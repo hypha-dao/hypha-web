@@ -11,6 +11,7 @@ import {
   ACTIVE_QUEST_HEALTH_LABEL,
   isRejectedProposedQuest,
   questHealthDisplay,
+  questListBucket,
   questOverviewVisibility,
   readableQuestErrorMessage,
   bulletsToMarkdownList,
@@ -46,6 +47,7 @@ import {
 } from './quest-detail-presentation';
 import { QuestUpdateCard } from './quest-update-card';
 import { ArrowLeft, ArrowUpRight, Pencil, Send } from 'lucide-react';
+import { RecordPager } from '../../common/record-pager';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -70,6 +72,7 @@ import {
   toQuestSpaceMemberPersons,
   useQuestSpaceMembers,
   useSpaceQuestDetail,
+  useSpaceQuests,
 } from '../hooks/use-space-quests';
 import {
   useAiPanel,
@@ -1268,6 +1271,7 @@ export function SpaceQuestDetail({
   tab?: SpaceQuestDetailTab;
 }) {
   const locale = useLocale();
+  const t = useTranslations('SpaceQuests');
   const router = useRouter();
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
@@ -1286,6 +1290,7 @@ export function SpaceQuestDetail({
     spaceSlug,
     questSlug,
   );
+  const { overview: questList } = useSpaceQuests(spaceSlug);
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
   const { spaceTokens } = useQuestRewardTokenCatalog(spaceSlug);
   const [editingModal, setEditingModal] = useState<EditingModal>(null);
@@ -1323,6 +1328,29 @@ export function SpaceQuestDetail({
     questSlug,
   )}`;
   const listHref = `/${locale}/dho/${spaceSlug}/quests`;
+  const questNeighbors = useMemo(() => {
+    const ordered = [...(questList?.quests ?? [])]
+      .filter((item) => questListBucket(item) !== 'archived')
+      .sort(
+        (a, b) =>
+          new Date(b.latestUpdateAt).getTime() -
+          new Date(a.latestUpdateAt).getTime(),
+      );
+    const index = ordered.findIndex((item) => item.slug === questSlug);
+    const previous = index > 0 ? ordered[index - 1] : null;
+    const next =
+      index >= 0 && index < ordered.length - 1 ? ordered[index + 1] : null;
+    const hrefFor = (slug: string) => {
+      const base = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
+        slug,
+      )}`;
+      return tab === 'overview' ? base : `${base}/${tab}`;
+    };
+    return {
+      previousHref: previous ? hrefFor(previous.slug) : null,
+      nextHref: next ? hrefFor(next.slug) : null,
+    };
+  }, [locale, questList?.quests, questSlug, spaceSlug, tab]);
 
   const openingDiscussionRef = useRef(false);
   const openDiscussionRef = useRef<() => void>(() => {});
@@ -1775,13 +1803,26 @@ export function SpaceQuestDetail({
 
   return (
     <div className="space-y-4" data-testid="quest-detail">
-      <Link
-        href={listHref}
-        className="inline-flex items-center gap-1 text-xs font-medium text-neutral-11 hover:text-foreground"
+      <nav
+        aria-label={t('title')}
+        className="flex items-center justify-between gap-3"
       >
-        <ArrowLeft className="size-3" aria-hidden />
-        Quests
-      </Link>
+        <Link
+          href={listHref}
+          className="inline-flex items-center gap-1 text-xs font-medium text-neutral-11 hover:text-foreground"
+        >
+          <ArrowLeft className="size-3" aria-hidden />
+          {t('title')}
+        </Link>
+        <RecordPager
+          previousHref={questNeighbors.previousHref}
+          nextHref={questNeighbors.nextHref}
+          previousLabel={t('previous')}
+          nextLabel={t('next')}
+          previousTestId="quest-previous"
+          nextTestId="quest-next"
+        />
+      </nav>
 
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-3">

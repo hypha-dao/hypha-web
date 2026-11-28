@@ -60,19 +60,44 @@ export const SIGNAL_TYPE_QUERY_KEY = 'type';
 export const SIGNAL_DOMAIN_QUERY_KEY = 'domain';
 const ARCHIVED_QUERY_KEY = 'archived';
 
-function parsePersonId(raw: string | null): number | null {
-  if (!raw) return null;
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) return null;
-  return id;
+function parsePersonIds(raw: string | null): number[] {
+  if (!raw) return [];
+  const seen = new Set<number>();
+  const ids: number[] = [];
+  for (const part of raw.split(',')) {
+    const id = Number(part.trim());
+    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
 }
 
-function parseOverviewType(raw: string | null): CoherenceOverviewType | null {
-  const value = raw?.split(',')[0]?.trim() ?? '';
-  if ((COHERENCE_OVERVIEW_TYPES as readonly string[]).includes(value)) {
-    return value as CoherenceOverviewType;
+function parseOverviewTypes(raw: string | null): CoherenceOverviewType[] {
+  if (!raw) return [];
+  const allowed = new Set<string>(COHERENCE_OVERVIEW_TYPES);
+  const seen = new Set<string>();
+  const types: CoherenceOverviewType[] = [];
+  for (const part of raw.split(',')) {
+    const value = part.trim();
+    if (!allowed.has(value) || seen.has(value)) continue;
+    seen.add(value);
+    types.push(value as CoherenceOverviewType);
   }
-  return null;
+  return types;
+}
+
+function parseDomainSlugs(raw: string | null): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const slugs: string[] = [];
+  for (const part of raw.split(',')) {
+    const slug = part.trim();
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+    slugs.push(slug);
+  }
+  return slugs;
 }
 
 function FeedPeopleLoader({
@@ -159,19 +184,40 @@ export function CoherenceBlock({
   }, []);
 
   const sort = parseSignalSort(searchParams.get(SIGNAL_SORT_QUERY_KEY));
-  const personId = parsePersonId(searchParams.get(SIGNAL_PERSON_QUERY_KEY));
-  const signalType = parseOverviewType(searchParams.get(SIGNAL_TYPE_QUERY_KEY));
-  const domainSlug = searchParams.get(SIGNAL_DOMAIN_QUERY_KEY)?.trim() || null;
+  const personQuery = searchParams.get(SIGNAL_PERSON_QUERY_KEY);
+  const typeQuery = searchParams.get(SIGNAL_TYPE_QUERY_KEY);
+  const domainQuery = searchParams.get(SIGNAL_DOMAIN_QUERY_KEY);
+  const personIds = React.useMemo(
+    () => parsePersonIds(personQuery),
+    [personQuery],
+  );
+  const signalTypes = React.useMemo(
+    () => parseOverviewTypes(typeQuery),
+    [typeQuery],
+  );
+  const domainSlugs = React.useMemo(
+    () => parseDomainSlugs(domainQuery),
+    [domainQuery],
+  );
   const { workflow } = useSignalWorkflow(spaceSlug);
   const workflowConfig = workflow ?? DEFAULT_SIGNAL_WORKFLOW;
-  const domains = React.useMemo(
-    () =>
-      domainBoardChoices(workflowConfig, domainSlug).map((board) => ({
-        slug: board.slug,
-        name: board.name,
-      })),
-    [domainSlug, workflowConfig],
-  );
+  const domains = React.useMemo(() => {
+    const choices = domainBoardChoices(workflowConfig, null);
+    const bySlug = new Map(
+      choices.map((board) => [board.slug, board] as const),
+    );
+    for (const slug of domainSlugs) {
+      if (bySlug.has(slug)) continue;
+      const archived = workflowConfig.boards.find(
+        (board) => board.slug === slug,
+      );
+      if (archived) bySlug.set(slug, archived);
+    }
+    return [...bySlug.values()].map((board) => ({
+      slug: board.slug,
+      name: board.name,
+    }));
+  }, [domainSlugs, workflowConfig]);
   const [people, setPeople] = React.useState<SignalFeedPerson[]>([]);
   React.useEffect(() => {
     if (!searchParams.has(ARCHIVED_QUERY_KEY)) return;
@@ -201,22 +247,18 @@ export function CoherenceBlock({
     [replaceQuery],
   );
   const handlePersonChange = React.useCallback(
-    (next: number | null) =>
-      replaceQuery(
-        SIGNAL_PERSON_QUERY_KEY,
-        next == null ? '' : String(next),
-        '',
-      ),
+    (next: readonly number[]) =>
+      replaceQuery(SIGNAL_PERSON_QUERY_KEY, next.join(','), ''),
     [replaceQuery],
   );
   const handleTypeChange = React.useCallback(
-    (next: CoherenceOverviewType | null) =>
-      replaceQuery(SIGNAL_TYPE_QUERY_KEY, next ?? '', ''),
+    (next: readonly CoherenceOverviewType[]) =>
+      replaceQuery(SIGNAL_TYPE_QUERY_KEY, next.join(','), ''),
     [replaceQuery],
   );
   const handleDomainChange = React.useCallback(
-    (next: string | null) =>
-      replaceQuery(SIGNAL_DOMAIN_QUERY_KEY, next ?? '', ''),
+    (next: readonly string[]) =>
+      replaceQuery(SIGNAL_DOMAIN_QUERY_KEY, next.join(','), ''),
     [replaceQuery],
   );
   const titleQuery = searchParams.get(SIGNAL_TITLE_QUERY_KEY) ?? '';
@@ -256,18 +298,26 @@ export function CoherenceBlock({
     // list, then rank across all time, so a match past page one is kept.
     const matched = filterSignalsByTitle(signals ?? [], titleQuery).filter(
       (signal) => {
-        if (personId != null) {
+        if (personIds.length > 0) {
           const assignees = signal.assigneeIds ?? [];
-          if (signal.creatorId !== personId && !assignees.includes(personId)) {
-            return false;
-          }
+          const matchesPerson = personIds.some(
+            (id) => signal.creatorId === id || assignees.includes(id),
+          );
+          if (!matchesPerson) return false;
         }
-        if (signalType && canonicalSignalType(signal.type) !== signalType) {
+        if (
+          signalTypes.length > 0 &&
+          !signalTypes.includes(
+            canonicalSignalType(signal.type) as CoherenceOverviewType,
+          )
+        ) {
           return false;
         }
         if (
-          domainSlug &&
-          resolveEffectiveBoard(signal.board, workflowConfig) !== domainSlug
+          domainSlugs.length > 0 &&
+          !domainSlugs.includes(
+            resolveEffectiveBoard(signal.board, workflowConfig),
+          )
         ) {
           return false;
         }
@@ -276,9 +326,9 @@ export function CoherenceBlock({
     );
     return rankSignals(matched, { sort, timeFrame: 'all' });
   }, [
-    domainSlug,
-    personId,
-    signalType,
+    domainSlugs,
+    personIds,
+    signalTypes,
     signals,
     sort,
     titleQuery,
@@ -328,12 +378,12 @@ export function CoherenceBlock({
         }
         sort={sort}
         onSortChange={handleSortChange}
-        personId={personId}
+        personIds={personIds}
         people={people}
         onPersonChange={handlePersonChange}
-        signalType={signalType}
+        signalTypes={signalTypes}
         onTypeChange={handleTypeChange}
-        domainSlug={domainSlug}
+        domainSlugs={domainSlugs}
         domains={domains}
         onDomainChange={handleDomainChange}
         titleQuery={titleInput}

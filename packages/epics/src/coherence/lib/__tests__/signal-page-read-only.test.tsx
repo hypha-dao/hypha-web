@@ -17,6 +17,8 @@ const h = vi.hoisted(() => ({
     upvotes: 0,
     assigneeIds: [5],
     assigneeAcknowledgedAt: {},
+    createdAt: new Date('2026-06-01'),
+    archived: false,
   },
 }));
 
@@ -26,7 +28,23 @@ vi.mock('@hypha-platform/core/client', () => ({
     acknowledgeCoherenceAssignment: h.acknowledge,
   }),
   useFindCoherences: () => ({
-    coherences: [h.signal],
+    coherences: [
+      {
+        ...h.signal,
+        id: 3,
+        slug: 'newer',
+        title: 'Newer',
+        createdAt: new Date('2026-12-01'),
+      },
+      h.signal,
+      {
+        ...h.signal,
+        id: 2,
+        slug: 'older',
+        title: 'Older',
+        createdAt: new Date('2026-01-01'),
+      },
+    ],
     isLoading: false,
     error: null,
     refresh: vi.fn(),
@@ -53,10 +71,25 @@ vi.mock('next/link', () => ({
   default: ({
     children,
     href,
+    'data-testid': testId,
+    'aria-label': ariaLabel,
+    className,
   }: {
     children: React.ReactNode;
     href: string;
-  }) => <a href={href}>{children}</a>,
+    'data-testid'?: string;
+    'aria-label'?: string;
+    className?: string;
+  }) => (
+    <a
+      href={href}
+      data-testid={testId}
+      aria-label={ariaLabel}
+      className={className}
+    >
+      {children}
+    </a>
+  ),
 }));
 vi.mock('next-intl', () => ({
   useFormatter: () => ({ relativeTime: () => '' }),
@@ -151,6 +184,12 @@ describe('SignalPage readOnly', () => {
     expect(queryByTestId('upvote')).not.toBeNull();
     expect(queryByTestId('creator-actions')).not.toBeNull();
     expect(queryByTestId('signal-convert')).not.toBeNull();
+    expect(queryByTestId('signal-previous')?.getAttribute('href')).toBe(
+      '/en/dho/space/coherence/signal/newer',
+    );
+    expect(queryByTestId('signal-next')?.getAttribute('href')).toBe(
+      '/en/dho/space/coherence/signal/older',
+    );
     expect(h.acknowledge).toHaveBeenCalledTimes(1);
   });
 

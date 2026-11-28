@@ -4890,6 +4890,7 @@
     "filterTypesPlaceholder": "Alle typer",
     "filterPrioritiesPlaceholder": "Alle prioriteter",
     "filterOptionSearch": "Søk",
+    "filterNoResults": "Ingen resultater",
     "filtersActive": "Filtre er på",
     "filtersClear": "Fjern filtre",
     "signalOwnerSeen": "Sett",
@@ -4935,6 +4936,8 @@
     "signalConvertStorageError": "Omgjøringen kunne ikke lagres i denne nettleseren. Frigjør plass og prøv igjen.",
     "signalAttachmentsLabel": "Vedlegg",
     "signalNotFound": "Fant ikke dette signalet.",
+    "signalPrevious": "Forrige signal",
+    "signalNext": "Neste signal",
     "signalFormVoteWithPercent": "Bestem hvor mye stemmekraft dette signalet skal få",
     "signalFormVotingPowerReadout": "{percent}% · ♦ {amount} av {max}",
     "unknownMember": "Ukjent",
@@ -4952,6 +4955,8 @@
     "signalFilters": "Filter",
     "signalFilterPeople": "Etter personer",
     "signalFilterAllPeople": "Alle personer",
+    "signalFilterSearchPeople": "Søk etter personer",
+    "signalFilterNoPeople": "Ingen personer funnet",
     "signalFilterType": "Signaltype",
     "signalFilterAllTypes": "Alle typer",
     "signalFilterDomain": "Etter domene",
@@ -5133,6 +5138,10 @@
     "fieldLinkedSignalNone": "Ingen tilknyttet signal",
     "fieldAllDay": "Hele dagen",
     "noUpcoming": "Ingen hendelser",
+    "empty": {
+      "title": "Ingen hendelser ennå",
+      "description": "Planlegg en samtale, et arrangement, et møte eller en booking, så medlemmene vet når de skal møte opp."
+    },
     "fieldAllDayHint": "Vis i kalenderen uten spesifikke tidspunkter",
     "fieldStarts": "Starter",
     "fieldEnds": "Slutter",
@@ -5991,6 +6000,8 @@
   },
   "SpaceQuests": {
     "title": "Oppdrag",
+    "previous": "Forrige oppdrag",
+    "next": "Neste oppdrag",
     "subtitle": "Fokusert, tidsavgrenset arbeid med tydelig mål, medlemmer og milepæler",
     "newQuest": "NYTT OPPDRAG",
     "empty": {
@@ -6016,6 +6027,8 @@
       "label": "Filter",
       "people": "Etter personer",
       "allPeople": "Alle personer",
+      "searchPeople": "Søk etter personer",
+      "noPeople": "Ingen personer funnet",
       "domain": "Etter domene",
       "allDomains": "Alle domener"
     },

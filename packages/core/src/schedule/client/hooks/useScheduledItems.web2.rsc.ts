@@ -125,6 +125,57 @@ export function useScheduledItems({
   };
 }
 
+const SPACE_EVENT_PROBE_FROM = '1970-01-01T00:00:00.000Z';
+const SPACE_EVENT_PROBE_TO = '2100-01-01T00:00:00.000Z';
+
+/** True when the space has any scheduled item, not only one in the visible month. */
+export function useSpaceHasScheduledItems(spaceSlug?: string) {
+  const { getAccessToken } = useAuthentication();
+  const slug = spaceSlug?.trim() || null;
+  const swrKey = slug
+    ? ([SCHEDULED_ITEMS_SWR_KEY, slug, 'exists'] as const)
+    : null;
+
+  const { data, isLoading, error } = useSWR(
+    swrKey,
+    async ([, resolvedSlug]) => {
+      const headers: HeadersInit = {};
+      const token = await getAccessToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const params = new URLSearchParams({
+        from: SPACE_EVENT_PROBE_FROM,
+        to: SPACE_EVENT_PROBE_TO,
+        page: '1',
+        pageSize: '1',
+      });
+      const response = await fetch(
+        `/api/v1/spaces/${encodeURIComponent(
+          resolvedSlug,
+        )}/scheduled-items?${params.toString()}`,
+        { headers },
+      );
+      if (!response.ok) {
+        throw new Error(`Failed to fetch scheduled items: ${response.status}`);
+      }
+      const payload =
+        (await response.json()) as PaginatedResponse<ScheduledItem>;
+      return payload.data.length > 0;
+    },
+    {
+      revalidateOnFocus: true,
+      dedupingInterval: 30_000,
+    },
+  );
+
+  return {
+    hasEvents: data,
+    isLoading: Boolean(slug) && data === undefined && isLoading,
+    error,
+  };
+}
+
 function serializeScheduledItemPayload(payload: Record<string, unknown>) {
   const serialized = { ...payload };
   for (const key of ['startsAt', 'endsAt', 'recurrenceUntil'] as const) {

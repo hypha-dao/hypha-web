@@ -4891,6 +4891,7 @@
     "filterTypesPlaceholder": "Alle types",
     "filterPrioritiesPlaceholder": "Alle prioriteiten",
     "filterOptionSearch": "Zoeken",
+    "filterNoResults": "Geen resultaten",
     "filtersActive": "Filters actief",
     "filtersClear": "Filters wissen",
     "signalOwnerSeen": "Gezien",
@@ -4936,6 +4937,8 @@
     "signalConvertStorageError": "De omzetting kon niet in deze browser worden opgeslagen. Maak ruimte vrij en probeer het opnieuw.",
     "signalAttachmentsLabel": "Bijlagen",
     "signalNotFound": "Dit signaal is niet gevonden.",
+    "signalPrevious": "Vorig signaal",
+    "signalNext": "Volgend signaal",
     "signalFormVoteWithPercent": "Bepaal hoeveel stemkracht dit signaal krijgt",
     "signalFormVotingPowerReadout": "{percent}% · ♦ {amount} van {max}",
     "unknownMember": "Onbekend",
@@ -4953,6 +4956,8 @@
     "signalFilters": "Filter",
     "signalFilterPeople": "Op mensen",
     "signalFilterAllPeople": "Alle mensen",
+    "signalFilterSearchPeople": "Mensen zoeken",
+    "signalFilterNoPeople": "Geen mensen gevonden",
     "signalFilterType": "Signaaltype",
     "signalFilterAllTypes": "Alle typen",
     "signalFilterDomain": "Op domein",
@@ -5134,6 +5139,10 @@
     "fieldLinkedSignalNone": "Geen gekoppeld signaal",
     "fieldAllDay": "De hele dag",
     "noUpcoming": "Geen afspraken",
+    "empty": {
+      "title": "Nog geen afspraken",
+      "description": "Plan een gesprek, een evenement, een vergadering of een boeking, zodat leden weten wanneer ze erbij zijn."
+    },
     "fieldAllDayHint": "Toon op de kalender zonder specifieke tijden",
     "fieldStarts": "Begint",
     "fieldEnds": "Eindigt",
@@ -5992,6 +6001,8 @@
   },
   "SpaceQuests": {
     "title": "Quests",
+    "previous": "Vorige quest",
+    "next": "Volgende quest",
     "subtitle": "Gericht, tijdgebonden werk met een duidelijk doel, leden en mijlpalen",
     "newQuest": "NIEUWE QUEST",
     "empty": {
@@ -6017,6 +6028,8 @@
       "label": "Filter",
       "people": "Op mensen",
       "allPeople": "Alle mensen",
+      "searchPeople": "Mensen zoeken",
+      "noPeople": "Geen mensen gevonden",
       "domain": "Op domein",
       "allDomains": "Alle domeinen"
     },

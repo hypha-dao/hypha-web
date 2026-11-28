@@ -601,6 +601,8 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           ]}
           onChange={(next) => setPersonId(next === 'all' ? null : Number(next))}
           testId="quest-people-pill"
+          searchPlaceholder={t('filters.searchPeople')}
+          searchEmptyLabel={t('filters.noPeople')}
         />
         <FilterPill
           label={

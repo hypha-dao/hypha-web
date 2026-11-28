@@ -4872,6 +4872,7 @@
     "filterTypesPlaceholder": "Сите типови",
     "filterPrioritiesPlaceholder": "Сите приоритети",
     "filterOptionSearch": "Пребарај",
+    "filterNoResults": "Нема резултати",
     "filtersActive": "Филтрите се вклучени",
     "filtersClear": "Исчисти филтри",
     "signalOwnerSeen": "Видено",
@@ -4917,6 +4918,8 @@
     "signalConvertStorageError": "Конверзијата не можеше да се зачува во овој прелистувач. Ослободи простор и обиди се повторно.",
     "signalAttachmentsLabel": "Прилози",
     "signalNotFound": "Овој сигнал не може да се најде.",
+    "signalPrevious": "Претходен сигнал",
+    "signalNext": "Следен сигнал",
     "signalFormVoteWithPercent": "Одлучете колку гласачка моќ да му дадете на овој сигнал",
     "signalFormVotingPowerReadout": "{percent}% · ♦ {amount} од {max}",
     "unknownMember": "Непознат",
@@ -4934,6 +4937,8 @@
     "signalFilters": "Филтер",
     "signalFilterPeople": "По луѓе",
     "signalFilterAllPeople": "Сите луѓе",
+    "signalFilterSearchPeople": "Пребарај луѓе",
+    "signalFilterNoPeople": "Нема пронајдени луѓе",
     "signalFilterType": "Тип на сигнал",
     "signalFilterAllTypes": "Сите типови",
     "signalFilterDomain": "По домен",
@@ -5115,6 +5120,10 @@
     "fieldLinkedSignalNone": "Нема поврзан сигнал",
     "fieldAllDay": "Цел ден",
     "noUpcoming": "Нема настани",
+    "empty": {
+      "title": "Сè уште нема настани",
+      "description": "Закажи повик, настан, состанок или резервација, за членовите да знаат кога да дојдат."
+    },
     "fieldAllDayHint": "Прикажи на календарот без конкретни часови",
     "fieldStarts": "Започнува",
     "fieldEnds": "Завршува",
@@ -5973,6 +5982,8 @@
   },
   "SpaceQuests": {
     "title": "Мисии",
+    "previous": "Претходна мисија",
+    "next": "Следна мисија",
     "subtitle": "Фокусирана, временски ограничена работа со јасна цел, членови и пресвртници",
     "newQuest": "НОВА МИСИЈА",
     "empty": {
@@ -5998,6 +6009,8 @@
       "label": "Филтер",
       "people": "По луѓе",
       "allPeople": "Сите луѓе",
+      "searchPeople": "Пребарај луѓе",
+      "noPeople": "Нема пронајдени луѓе",
       "domain": "По домен",
       "allDomains": "Сите домени"
     },

@@ -3,6 +3,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Download } from 'lucide-react';
+import { getSignalPath } from '../../common/get-path-function';
+import { RecordPager } from '../../common/record-pager';
 import { useTranslations } from 'next-intl';
 import {
   signalListUpvoteSummaryState,
@@ -243,6 +245,24 @@ export function SignalPage({
     () => coherences?.find((item) => item.slug?.trim() === signalSlug) ?? null,
     [coherences, signalSlug],
   );
+  const signalNeighbors = React.useMemo(() => {
+    const ordered = [...(coherences ?? [])]
+      .filter((item) => item.slug && item.archived !== true)
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    const index = ordered.findIndex((item) => item.slug?.trim() === signalSlug);
+    const previous = index > 0 ? ordered[index - 1] : null;
+    const next =
+      index >= 0 && index < ordered.length - 1 ? ordered[index + 1] : null;
+    return {
+      previousHref: previous?.slug
+        ? getSignalPath(lang, spaceSlug, previous.slug)
+        : null,
+      nextHref: next?.slug ? getSignalPath(lang, spaceSlug, next.slug) : null,
+    };
+  }, [coherences, lang, signalSlug, spaceSlug]);
 
   const activityRooms = React.useMemo(() => (signal ? [signal] : []), [signal]);
   const activity = useSignalRoomActivity(activityRooms)[signal?.roomId ?? ''];
@@ -427,7 +447,10 @@ export function SignalPage({
       data-testid="signal-page"
       data-member-signal-detail=""
     >
-      <nav aria-label={t('signals')}>
+      <nav
+        aria-label={t('signals')}
+        className="flex items-center justify-between gap-3"
+      >
         <Link
           href={feedHref}
           className="inline-flex items-center gap-1.5 text-1 text-muted-foreground hover:text-foreground"
@@ -435,6 +458,14 @@ export function SignalPage({
           <ArrowLeft className="craft-icon" aria-hidden />
           {t('signals')}
         </Link>
+        <RecordPager
+          previousHref={signalNeighbors.previousHref}
+          nextHref={signalNeighbors.nextHref}
+          previousLabel={t('signalPrevious')}
+          nextLabel={t('signalNext')}
+          previousTestId="signal-previous"
+          nextTestId="signal-next"
+        />
       </nav>
 
       {signalsError ? (

@@ -4921,6 +4921,7 @@
     "filterTypesPlaceholder": "All types",
     "filterPrioritiesPlaceholder": "All priorities",
     "filterOptionSearch": "Search",
+    "filterNoResults": "No results",
     "filtersActive": "Filters are on",
     "filtersClear": "Clear filters",
     "signalOwnerSeen": "Seen",
@@ -4966,6 +4967,8 @@
     "signalConvertStorageError": "The conversion could not be saved in this browser. Free some space and try again.",
     "signalAttachmentsLabel": "Attachments",
     "signalNotFound": "This signal could not be found.",
+    "signalPrevious": "Previous signal",
+    "signalNext": "Next signal",
     "signalFormVoteWithPercent": "Decide how much voting power to give this signal",
     "signalFormVotingPowerReadout": "{percent}% · ♦ {amount} of {max}",
     "unknownMember": "Unknown",
@@ -4983,6 +4986,8 @@
     "signalFilters": "Filter",
     "signalFilterPeople": "By people",
     "signalFilterAllPeople": "All people",
+    "signalFilterSearchPeople": "Search people",
+    "signalFilterNoPeople": "No people found",
     "signalFilterType": "Signal type",
     "signalFilterAllTypes": "All types",
     "signalFilterDomain": "By domain",
@@ -5164,6 +5169,10 @@
     "fieldLinkedSignalNone": "No linked signal",
     "fieldAllDay": "All day",
     "noUpcoming": "No events",
+    "empty": {
+      "title": "No events yet",
+      "description": "Schedule a call, event, meeting, or booking so members know when to show up."
+    },
     "fieldAllDayHint": "Show on the calendar without specific times",
     "fieldStarts": "Starts",
     "fieldEnds": "Ends",
@@ -6008,6 +6017,8 @@
   },
   "SpaceQuests": {
     "title": "Quests",
+    "previous": "Previous quest",
+    "next": "Next quest",
     "subtitle": "Focused, time-bound work with a clear goal, members and milestones",
     "newQuest": "New Quest",
     "empty": {
@@ -6033,6 +6044,8 @@
       "label": "Filter",
       "people": "By people",
       "allPeople": "All people",
+      "searchPeople": "Search people",
+      "noPeople": "No people found",
       "domain": "By domain",
       "allDomains": "All domains"
     },

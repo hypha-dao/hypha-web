@@ -130,10 +130,25 @@ vi.mock('next/link', () => ({
   default: ({
     children,
     href,
+    'data-testid': testId,
+    'aria-label': ariaLabel,
+    className,
   }: {
     children: React.ReactNode;
     href: string;
-  }) => <a href={href}>{children}</a>,
+    'data-testid'?: string;
+    'aria-label'?: string;
+    className?: string;
+  }) => (
+    <a
+      href={href}
+      data-testid={testId}
+      aria-label={ariaLabel}
+      className={className}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -207,6 +222,30 @@ vi.mock('../../hooks/use-space-quests', async () => {
   >('../../hooks/use-space-quests');
   return {
     ...actual,
+    useSpaceQuests: () => {
+      const current = harness.quest ?? questFixture();
+      return {
+        overview: {
+          quests: [
+            {
+              ...current,
+              slug: 'newer',
+              latestUpdateAt: '2026-12-01T00:00:00.000Z',
+            },
+            current,
+            {
+              ...current,
+              slug: 'older',
+              latestUpdateAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+        },
+        error: null,
+        isLoading: false,
+        isValidating: false,
+        refresh: async () => undefined,
+      };
+    },
     useSpaceQuestDetail: () => ({
       quest: harness.quest ?? questFixture(),
       isLoading: false,
@@ -344,6 +383,12 @@ describe('saved quest helper entry', () => {
   it('keeps overview read-only, including the participants list', () => {
     render(<SpaceQuestDetail spaceSlug="sandbox" questSlug="onboarding" />);
 
+    expect(screen.getByTestId('quest-previous').getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/newer',
+    );
+    expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/older',
+    );
     expect(screen.queryByTestId('open-quest-helper-button')).toBeNull();
     expect(screen.queryByRole('button', { name: /^edit$/i })).toBeNull();
     expect(screen.queryByLabelText(/edit quest name/i)).toBeNull();
@@ -380,6 +425,19 @@ describe('saved quest helper entry', () => {
     );
 
     expect(screen.queryByTestId('quest-overview-deliverables')).toBeNull();
+  });
+
+  it('keeps the current tab when moving to the next quest', () => {
+    render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="updates"
+      />,
+    );
+    expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/older/updates',
+    );
   });
 
   it('splits goal and scope into separate overview cards', () => {

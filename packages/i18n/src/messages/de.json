@@ -4889,6 +4889,7 @@
     "filterTypesPlaceholder": "Alle Typen",
     "filterPrioritiesPlaceholder": "Alle Prioritäten",
     "filterOptionSearch": "Suchen",
+    "filterNoResults": "Keine Ergebnisse",
     "filtersActive": "Filter aktiv",
     "filtersClear": "Filter löschen",
     "signalOwnerSeen": "Gesehen",
@@ -4934,6 +4935,8 @@
     "signalConvertStorageError": "Die Umwandlung konnte in diesem Browser nicht gespeichert werden. Gib etwas Speicher frei und versuche es erneut.",
     "signalAttachmentsLabel": "Anhänge",
     "signalNotFound": "Dieses Signal wurde nicht gefunden.",
+    "signalPrevious": "Vorheriges Signal",
+    "signalNext": "Nächstes Signal",
     "signalFormVoteWithPercent": "Entscheide, wie viel Stimmkraft dieses Signal erhalten soll",
     "signalFormVotingPowerReadout": "{percent}% · ♦ {amount} von {max}",
     "unknownMember": "Unbekannt",
@@ -4951,6 +4954,8 @@
     "signalFilters": "Filter",
     "signalFilterPeople": "Nach Personen",
     "signalFilterAllPeople": "Alle Personen",
+    "signalFilterSearchPeople": "Personen suchen",
+    "signalFilterNoPeople": "Keine Personen gefunden",
     "signalFilterType": "Signaltyp",
     "signalFilterAllTypes": "Alle Typen",
     "signalFilterDomain": "Nach Domäne",
@@ -5128,6 +5133,10 @@
     "fieldLinkedSignalNone": "Kein verknüpftes Signal",
     "fieldAllDay": "Ganztägig",
     "noUpcoming": "Keine Termine",
+    "empty": {
+      "title": "Noch keine Termine",
+      "description": "Plane einen Anruf, ein Event, ein Treffen oder eine Buchung, damit Mitglieder wissen, wann sie dabei sein sollen."
+    },
     "fieldAllDayHint": "Ohne konkrete Uhrzeit im Kalender anzeigen",
     "fieldStarts": "Beginn",
     "fieldEnds": "Ende",
@@ -5986,6 +5995,8 @@
   },
   "SpaceQuests": {
     "title": "Quests",
+    "previous": "Vorherige Quest",
+    "next": "Nächste Quest",
     "subtitle": "Fokussierte, befristete Arbeit mit klarem Ziel, Mitgliedern und Meilensteinen",
     "newQuest": "NEUE QUEST",
     "empty": {
@@ -6011,6 +6022,8 @@
       "label": "Filter",
       "people": "Nach Personen",
       "allPeople": "Alle Personen",
+      "searchPeople": "Personen suchen",
+      "noPeople": "Keine Personen gefunden",
       "domain": "Nach Domäne",
       "allDomains": "Alle Domänen"
     },

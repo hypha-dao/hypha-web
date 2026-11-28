@@ -18,12 +18,18 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
   Input,
+  MultiSelect,
   Tabs,
   TabsList,
   TabsTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useSpaceAccentPortalStyles } from '../../spaces/components/space-accent-portal-context';
+import { signalTypeIcon } from './signal-type-icon';
+import {
+  SIGNAL_BOARD_SELECT_TEXT_CLASS,
+  SIGNAL_FILTER_MULTI_SELECT_CLASS,
+} from '../utils/signal-tag-badge-styles';
 
 type CoherenceTabKey =
   | 'signalSortNew'
@@ -43,9 +49,10 @@ const MENU_CLASS =
 const ITEM_CLASS =
   'rounded-none text-1 uppercase tracking-[0.12em] data-[state=checked]:bg-foreground/5';
 
-const ALL_PEOPLE = 'all';
-const ALL_TYPES = 'all';
-const ALL_DOMAINS = 'all';
+const FILTER_SELECT_CLASS = cn(
+  SIGNAL_BOARD_SELECT_TEXT_CLASS,
+  SIGNAL_FILTER_MULTI_SELECT_CLASS,
+);
 
 type FilterPillProps<T extends string> = {
   label: string;
@@ -54,6 +61,8 @@ type FilterPillProps<T extends string> = {
   options: ReadonlyArray<{ value: T; label: string }>;
   onChange: (value: T) => void;
   testId: string;
+  searchPlaceholder?: string;
+  searchEmptyLabel?: string;
 };
 
 export function FilterPill<T extends string>({
@@ -63,10 +72,26 @@ export function FilterPill<T extends string>({
   options,
   onChange,
   testId,
+  searchPlaceholder,
+  searchEmptyLabel,
 }: FilterPillProps<T>) {
   const portalStyle = useSpaceAccentPortalStyles();
+  const searchRef = React.useRef<HTMLInputElement>(null);
+  const [query, setQuery] = React.useState('');
+  const searchable = Boolean(searchPlaceholder);
+  const needle = query.trim().toLocaleLowerCase();
+  const visibleOptions =
+    searchable && needle
+      ? options.filter((option) =>
+          option.label.toLocaleLowerCase().includes(needle),
+        )
+      : options;
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (!open) setQuery('');
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -85,27 +110,70 @@ export function FilterPill<T extends string>({
       <DropdownMenuContent
         align="start"
         sideOffset={6}
-        className={cn(MENU_CLASS, 'max-h-72 overflow-y-auto')}
+        className={cn(
+          MENU_CLASS,
+          searchable
+            ? 'flex max-h-80 min-w-64 flex-col overflow-hidden'
+            : 'max-h-72 overflow-y-auto',
+        )}
         style={portalStyle}
         data-space-accent-scope
+        onOpenAutoFocus={(event) => {
+          if (!searchable) return;
+          event.preventDefault();
+          searchRef.current?.focus();
+        }}
       >
         <DropdownMenuLabel className="px-3 pb-1.5 pt-2 text-1 font-medium text-muted-foreground">
           {heading}
         </DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={value}
-          onValueChange={(next) => onChange(next as T)}
-        >
-          {options.map((option) => (
-            <DropdownMenuRadioItem
-              key={option.value}
-              value={option.value}
-              className={ITEM_CLASS}
+        {searchable ? (
+          <div className="px-1 pb-1">
+            <div className="relative">
+              <SearchIcon
+                className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <input
+                ref={searchRef}
+                type="search"
+                value={query}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                data-testid={`${testId}-search`}
+                autoComplete="off"
+                className="h-8 w-full rounded-none border border-border bg-background pl-7 pr-2 text-2 text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:border-foreground"
+                onChange={(event) => setQuery(event.target.value)}
+                onPointerDown={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') event.stopPropagation();
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
+        <div className={cn(searchable && 'min-h-0 overflow-y-auto')}>
+          {visibleOptions.length === 0 ? (
+            <p className="px-3 py-2 text-1 text-muted-foreground">
+              {searchEmptyLabel}
+            </p>
+          ) : (
+            <DropdownMenuRadioGroup
+              value={value}
+              onValueChange={(next) => onChange(next as T)}
             >
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+              {visibleOptions.map((option) => (
+                <DropdownMenuRadioItem
+                  key={option.value}
+                  value={option.value}
+                  className={ITEM_CLASS}
+                >
+                  {option.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          )}
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -119,14 +187,14 @@ export type SignalFeedPerson = {
 export type SignalFeedFiltersProps = {
   sort: SignalSort;
   onSortChange: (sort: SignalSort) => void;
-  personId: number | null;
+  personIds: readonly number[];
   people: readonly SignalFeedPerson[];
-  onPersonChange: (personId: number | null) => void;
-  signalType: CoherenceOverviewType | null;
-  onTypeChange: (signalType: CoherenceOverviewType | null) => void;
-  domainSlug: string | null;
+  onPersonChange: (personIds: number[]) => void;
+  signalTypes: readonly CoherenceOverviewType[];
+  onTypeChange: (signalTypes: CoherenceOverviewType[]) => void;
+  domainSlugs: readonly string[];
   domains: readonly { slug: string; name: string }[];
-  onDomainChange: (domainSlug: string | null) => void;
+  onDomainChange: (domainSlugs: string[]) => void;
   titleQuery: string;
   onTitleQueryChange: (titleQuery: string) => void;
   /** Sits at the end of the search row, the same slot as Agreements. */
@@ -142,12 +210,12 @@ export type SignalFeedFiltersProps = {
 export function SignalFeedFilters({
   sort,
   onSortChange,
-  personId,
+  personIds,
   people,
   onPersonChange,
-  signalType,
+  signalTypes,
   onTypeChange,
-  domainSlug,
+  domainSlugs,
   domains,
   onDomainChange,
   titleQuery,
@@ -157,6 +225,14 @@ export function SignalFeedFilters({
   className,
 }: SignalFeedFiltersProps) {
   const t = useTranslations('CoherenceTab');
+  const tCommon = useTranslations('Common');
+  const selectLabels = React.useMemo(
+    () => ({
+      close: tCommon('close'),
+      noResults: t('filterNoResults'),
+    }),
+    [t, tCommon],
+  );
 
   const sortOptions = React.useMemo(
     () =>
@@ -167,37 +243,30 @@ export function SignalFeedFilters({
     [t],
   );
   const peopleOptions = React.useMemo(
-    () => [
-      { value: ALL_PEOPLE, label: t('signalFilterAllPeople') },
-      ...people.map((person) => ({
+    () =>
+      people.map((person) => ({
         value: String(person.id),
         label: person.label,
       })),
-    ],
-    [people, t],
+    [people],
   );
   const typeOptions = React.useMemo(
-    () => [
-      { value: ALL_TYPES, label: t('signalFilterAllTypes') },
-      ...COHERENCE_OVERVIEW_TYPES.map((value) => ({
+    () =>
+      COHERENCE_OVERVIEW_TYPES.map((value) => ({
         value,
         label: t(`types.${value}`),
+        icon: signalTypeIcon(value),
       })),
-    ],
     [t],
   );
   const domainOptions = React.useMemo(
-    () => [
-      { value: ALL_DOMAINS, label: t('signalFilterAllDomains') },
-      ...domains.map((domain) => ({
+    () =>
+      domains.map((domain) => ({
         value: domain.slug,
         label: domain.name,
       })),
-    ],
-    [domains, t],
+    [domains],
   );
-  const selectedPerson = people.find((person) => person.id === personId);
-  const selectedDomain = domains.find((domain) => domain.slug === domainSlug);
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>
@@ -247,40 +316,63 @@ export function SignalFeedFilters({
           <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
             {t('signalFilters')}
           </span>
-          <FilterPill
-            label={selectedPerson?.label ?? t('signalFilterPeople')}
-            heading={t('signalFilterPeople')}
-            value={personId == null ? ALL_PEOPLE : String(personId)}
-            options={peopleOptions}
-            onChange={(next) =>
-              onPersonChange(next === ALL_PEOPLE ? null : Number(next))
-            }
-            testId="signal-people-pill"
-          />
-          <FilterPill
-            label={selectedDomain?.name ?? t('signalFilterDomain')}
-            heading={t('signalFilterDomain')}
-            value={domainSlug ?? ALL_DOMAINS}
-            options={domainOptions}
-            onChange={(next) =>
-              onDomainChange(next === ALL_DOMAINS ? null : next)
-            }
-            testId="signal-domain-pill"
-          />
-          <FilterPill
-            label={
-              signalType ? t(`types.${signalType}`) : t('signalFilterType')
-            }
-            heading={t('signalFilterType')}
-            value={signalType ?? ALL_TYPES}
-            options={typeOptions}
-            onChange={(next) =>
-              onTypeChange(
-                next === ALL_TYPES ? null : (next as CoherenceOverviewType),
-              )
-            }
-            testId="signal-type-pill"
-          />
+          <div className="w-56" data-testid="signal-people-pill">
+            <MultiSelect
+              options={peopleOptions}
+              value={personIds.map(String)}
+              allowCreate={false}
+              allowToggleAll={false}
+              showFullSelection
+              placeholder={t('signalFilterAllPeople')}
+              searchPlaceholder={t('filterOptionSearch')}
+              labels={selectLabels}
+              textClassName={SIGNAL_BOARD_SELECT_TEXT_CLASS}
+              className={FILTER_SELECT_CLASS}
+              onValueChange={(values) =>
+                onPersonChange(
+                  values
+                    .map((value) => Number(value))
+                    .filter((id) => Number.isInteger(id) && id > 0),
+                )
+              }
+            />
+          </div>
+          <div className="w-56" data-testid="signal-domain-pill">
+            <MultiSelect
+              options={domainOptions}
+              value={[...domainSlugs]}
+              allowCreate={false}
+              allowToggleAll={false}
+              showFullSelection
+              placeholder={t('signalFilterAllDomains')}
+              searchPlaceholder={t('filterOptionSearch')}
+              labels={selectLabels}
+              textClassName={SIGNAL_BOARD_SELECT_TEXT_CLASS}
+              className={FILTER_SELECT_CLASS}
+              onValueChange={(values) => onDomainChange(values)}
+            />
+          </div>
+          <div className="w-56" data-testid="signal-type-pill">
+            <MultiSelect
+              options={typeOptions}
+              value={[...signalTypes]}
+              allowCreate={false}
+              allowToggleAll={false}
+              showFullSelection
+              placeholder={t('signalFilterAllTypes')}
+              searchPlaceholder={t('filterOptionSearch')}
+              labels={selectLabels}
+              textClassName={SIGNAL_BOARD_SELECT_TEXT_CLASS}
+              className={FILTER_SELECT_CLASS}
+              onValueChange={(values) =>
+                onTypeChange(
+                  COHERENCE_OVERVIEW_TYPES.filter((type) =>
+                    values.includes(type),
+                  ),
+                )
+              }
+            />
+          </div>
         </div>
       </div>
     </div>
