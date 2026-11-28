@@ -201,7 +201,7 @@ export type SignalFeedFiltersProps = {
   onSortChange: (sort: SignalSort) => void;
   personIds: readonly number[];
   people: readonly SignalFeedPerson[];
-  /** Signed-in member. Powers the Mine shortcut. */
+  /** Signed-in member. Their name is listed first in the creator filter. */
   currentPersonId?: number | null;
   onPersonChange: (personIds: number[]) => void;
   signalTypes: readonly CoherenceOverviewType[];
@@ -251,14 +251,19 @@ export function SignalFeedFilters({
     [t, tCommon],
   );
 
-  const peopleOptions = React.useMemo(
-    () =>
-      people.map((person) => ({
-        value: String(person.id),
-        label: person.label,
-      })),
-    [people],
-  );
+  const peopleOptions = React.useMemo(() => {
+    const ordered =
+      currentPersonId == null
+        ? people
+        : [
+            ...people.filter((person) => person.id === currentPersonId),
+            ...people.filter((person) => person.id !== currentPersonId),
+          ];
+    return ordered.map((person) => ({
+      value: String(person.id),
+      label: person.label,
+    }));
+  }, [currentPersonId, people]);
   const typeOptions = React.useMemo(
     () =>
       COHERENCE_OVERVIEW_TYPES.map((value) => ({
@@ -276,10 +281,6 @@ export function SignalFeedFilters({
       })),
     [domains],
   );
-  const mineActive =
-    currentPersonId != null &&
-    personIds.length === 1 &&
-    personIds[0] === currentPersonId;
 
   return (
     <div className={cn('flex flex-col gap-4', className)}>
@@ -357,26 +358,6 @@ export function SignalFeedFilters({
                 }
               />
             </div>
-            {currentPersonId != null ? (
-              <Button
-                type="button"
-                variant={mineActive ? 'default' : 'outline'}
-                colorVariant="neutral"
-                size="sm"
-                aria-pressed={mineActive}
-                data-testid="signal-creator-mine"
-                className={cn(
-                  'h-7 min-h-0 px-2.5 py-0',
-                  mineActive &&
-                    '!bg-foreground !text-background hover:!bg-foreground/90',
-                )}
-                onClick={() =>
-                  onPersonChange(mineActive ? [] : [currentPersonId])
-                }
-              >
-                {t('signalFilterMine')}
-              </Button>
-            ) : null}
           </div>
           <div className="w-56" data-testid="signal-domain-pill">
             <MultiSelect
