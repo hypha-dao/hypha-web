@@ -8,7 +8,7 @@ import {
 
 describe('forms of capital', () => {
   it('keeps one catalog in canonical order', () => {
-    expect(CAPITALS).toHaveLength(11);
+    expect(CAPITALS).toHaveLength(12);
     CAPITALS.forEach((key, order) => {
       expect(CAPITAL_FORM[key]).toEqual({ key, order });
     });

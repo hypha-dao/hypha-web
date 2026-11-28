@@ -52,6 +52,7 @@ const CAPITAL_MARK: Record<CapitalKey, string> = {
   creative: '✧',
   cultural: '❖',
   intellectual: '✦',
+  liminal: '◐',
 };
 
 type Kind = 'project' | 'funder' | 'signal' | 'agreement' | 'story';
