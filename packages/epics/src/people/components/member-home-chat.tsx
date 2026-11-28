@@ -31,6 +31,7 @@ import {
   isMemberHomeItemDeferral,
   memberHomeCardForSpeech,
   memberHomeSpeechConflictsWithItem,
+  isOpenHomeQuestion,
   memberHomeThreadItemForMessage,
   memberHomeThreadItemKey,
   type MemberHomeThreadItem,
@@ -238,6 +239,18 @@ function homeItemForMessage(
   });
 }
 
+/** A general question names no waiting item, so the reply stays a chat turn. */
+function generalHomeQuestion(
+  items: readonly MemberHomeThreadItem[],
+  messages: readonly HomeMessage[],
+  index: number,
+  home?: MemberIntelligence,
+): boolean {
+  const asked = userTextBefore(messages, index);
+  if (!isOpenHomeQuestion(asked)) return false;
+  return !memberHomeThreadItemForMessage(items, { content: asked }, home);
+}
+
 /** The card above the spoken line for this reply. Set-aside items stay off it. */
 function pinnedHomeItem(
   items: readonly MemberHomeThreadItem[],
@@ -247,6 +260,7 @@ function pinnedHomeItem(
 ): MemberHomeThreadItem | null {
   const message = messages[index];
   if (!message || message.role !== 'assistant') return null;
+  if (generalHomeQuestion(items, messages, index, home)) return null;
   const item = homeItemForMessage(items, message, home);
   if (!item) return null;
   const asked = userTextBefore(messages, index);
@@ -1462,6 +1476,11 @@ export function MemberHomeChat({
       if (asked === 'people' || asked === 'spaces' || asked === 'tokens') {
         return;
       }
+      if (
+        generalHomeQuestion(liveCardItems, homeMessages, index, intelligence)
+      ) {
+        return;
+      }
       const item = homeItemForMessage(liveCardItems, message, intelligence);
       if (!item) return;
       rememberHomeShownItem(item);
@@ -1495,6 +1514,10 @@ export function MemberHomeChat({
       // A tool call on that turn must not pin the next signal underneath.
       const asked = widgetKindFor(userTextBefore(homeMessages, index));
       if (asked === 'people' || asked === 'spaces' || asked === 'tokens') {
+        return;
+      }
+      if (generalHomeQuestion(cardItems, homeMessages, index, intelligence)) {
+        frozenHomeCards.current.delete(message.id);
         return;
       }
       const streamingThis = isStreaming && message.id === lastMessage?.id;

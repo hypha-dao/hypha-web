@@ -531,6 +531,18 @@ describe('formatMemberHomeFacts', () => {
     expect(brief.text).not.toMatch(/Card for this reply:[\s\S]*slug=path/);
   });
 
+  it('answers a general question without placing a card', () => {
+    const brief = formatMemberHomeFacts(home, {
+      alreadyShown: ['proposal:path'],
+      asked: 'How does the wider network work?',
+    });
+    expect(brief.card).toBeNull();
+    expect(brief.text).toMatch(/Do not call show_member_home_item/);
+    expect(brief.text).toMatch(/Do not place a card/);
+    expect(brief.text).not.toContain('slug=path');
+    expect(brief.text).not.toMatch(/Card for this reply/);
+  });
+
   it('does not pin the card they just set aside', () => {
     const brief = formatMemberHomeFacts(home, {
       held: 'proposal:path',
