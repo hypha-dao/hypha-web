@@ -25,5 +25,6 @@ Project skills live under [`.agents/skills/`](../skills/). Each skill has a `SKI
 | Hypha checkpoint | [../skills/hypha-checkpoint/SKILL.md](../skills/hypha-checkpoint/SKILL.md) |
 | Hypha feedback | [../skills/hypha-feedback/SKILL.md](../skills/hypha-feedback/SKILL.md) |
 | Hypha brief | [../skills/hypha-brief/SKILL.md](../skills/hypha-brief/SKILL.md) |
+| Hypha walkthrough (one item at a time) | [../skills/hypha-walkthrough/SKILL.md](../skills/hypha-walkthrough/SKILL.md) |
 
 To register a new skill: add `skill-name/SKILL.md` under `.agents/skills/`, then add a row to this table.
