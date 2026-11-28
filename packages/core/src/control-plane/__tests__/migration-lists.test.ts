@@ -1,0 +1,88 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  CHANNEL_SLUG_PATTERN,
+  CHANNEL_SOURCE_LEVELS,
+  CHANNEL_SOURCE_PROVIDERS,
+  CHANNEL_SOURCE_STATUSES,
+  CHANNEL_SOURCE_TYPES,
+  CHANNEL_STATUSES,
+  CLIENT_PROFILE_KINDS,
+  CLIENT_PROFILE_STATUSES,
+  CONTROL_PLANE_AUDIT_ACTIONS,
+  HYPHA_CHANNEL_ID,
+  HYPHA_CHANNEL_SLUG,
+  SOURCE_ENVIRONMENT_PATTERN,
+} from '@hypha-platform/storage-postgres';
+
+/**
+ * The hand-written migration and the Drizzle schema describe the same tables: the closed lists
+ * in the CHECKs, the patterns and the Hypha channel id must agree.
+ */
+const MIGRATIONS = path.resolve(
+  __dirname,
+  '../../../../storage-postgres/migrations',
+);
+const TAG = '0108_channels_client_registry';
+const sqlText = readFileSync(path.join(MIGRATIONS, `${TAG}.sql`), 'utf8');
+
+/** The values of `CHECK ("<column>" IN (...))` in the named constraint. */
+function checkList(constraint: string, column: string): string[] {
+  const match = sqlText.match(
+    new RegExp(
+      `CONSTRAINT "${constraint}" CHECK \\("${column}" IN \\(([^)]*)\\)\\)`,
+    ),
+  );
+  if (!match) throw new Error(`constraint ${constraint} not found`);
+  return match[1]!.split(',').map((value) => value.trim().replace(/'/g, ''));
+}
+
+describe('migration 0108 matches the Drizzle schema', () => {
+  it.each([
+    ['channels_status_check', 'status', CHANNEL_STATUSES],
+    ['client_profiles_kind_check', 'kind', CLIENT_PROFILE_KINDS],
+    ['client_profiles_status_check', 'status', CLIENT_PROFILE_STATUSES],
+    ['channel_sources_source_type_check', 'source_type', CHANNEL_SOURCE_TYPES],
+    ['channel_sources_level_check', 'level', CHANNEL_SOURCE_LEVELS],
+    ['channel_sources_provider_check', 'provider', CHANNEL_SOURCE_PROVIDERS],
+    ['channel_sources_status_check', 'status', CHANNEL_SOURCE_STATUSES],
+    ['control_plane_audit_action_check', 'action', CONTROL_PLANE_AUDIT_ACTIONS],
+  ])('%s lists the same values', (constraint, column, values) => {
+    expect(checkList(constraint, column)).toEqual([...values]);
+  });
+
+  it('uses the same slug and environment patterns', () => {
+    expect(sqlText).toContain(`"slug" ~ '${CHANNEL_SLUG_PATTERN.source}'`);
+    expect(sqlText).toContain(
+      `"environment" ~ '${SOURCE_ENVIRONMENT_PATTERN.source}'`,
+    );
+  });
+
+  it('writes the Hypha channel with the exported id and its source on it', () => {
+    expect(sqlText).toContain(
+      `VALUES ('${HYPHA_CHANNEL_ID}', '${HYPHA_CHANNEL_SLUG}', 'Hypha', 'active') ON CONFLICT DO NOTHING`,
+    );
+    expect(sqlText).toMatch(
+      new RegExp(
+        `INSERT INTO "channel_sources" [^;]* VALUES \\('${HYPHA_CHANNEL_ID}', 'postgres', 'production', 'L0', 'neon', 'active', 'env:[A-Z_]+'\\) ON CONFLICT DO NOTHING;`,
+      ),
+    );
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    const entry = journal.entries.find((item) => item.tag === TAG);
+    expect(entry?.idx).toBe(Number(TAG.slice(0, 4)));
+  });
+
+  it('accepts a Hypha-style slug and refuses others (the shared pattern)', () => {
+    expect(CHANNEL_SLUG_PATTERN.test('hypha')).toBe(true);
+    expect(CHANNEL_SLUG_PATTERN.test('argonauts-2')).toBe(true);
+    for (const bad of ['h', '-hypha', 'Hypha', 'hy_pha', 'a'.repeat(64)]) {
+      expect(CHANNEL_SLUG_PATTERN.test(bad)).toBe(false);
+    }
+  });
+});

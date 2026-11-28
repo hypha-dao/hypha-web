@@ -55,6 +55,10 @@ import {
   spaceQuestDeliverables,
   spaceQuestUpdates,
 } from './space-quests';
+import { channels } from './channels';
+import { clientProfiles } from './client-profiles';
+import { channelSources } from './channel-sources';
+import { controlPlaneAudit } from './control-plane-audit';
 
 export { SPACE_FLAGS } from './flags';
 export { CATEGORIES } from './categories';
@@ -88,6 +92,10 @@ export * from './notification-processed-events';
 export * from './space-member-invite';
 export * from './space-context';
 export * from './space-quests';
+export * from './channels';
+export * from './client-profiles';
+export * from './channel-sources';
+export * from './control-plane-audit';
 
 export const schema = {
   documents,
@@ -137,4 +145,8 @@ export const schema = {
   spaceQuestMembers,
   spaceQuestDeliverables,
   spaceQuestUpdates,
+  channels,
+  clientProfiles,
+  channelSources,
+  controlPlaneAudit,
 };
