@@ -17,6 +17,7 @@ import {
   RichTextEditor,
   Separator,
   Slider,
+  Switch,
   AddAttachment,
 } from '@hypha-platform/ui';
 import { Text } from '@radix-ui/themes';
@@ -1296,6 +1297,33 @@ export const CreateSignalForm = ({
                 }}
               />
             ) : null}
+            <FormField
+              control={form.control}
+              name="sharedWithNetwork"
+              render={({ field }) => (
+                <FormItem data-signal-field="sharedWithNetwork">
+                  <div className="flex items-center justify-between gap-4 border-t border-border pt-8">
+                    <div className="min-w-0">
+                      <FormLabel className="text-foreground">
+                        {t('shareWithNetwork')}
+                      </FormLabel>
+                      <FormDescription>
+                        {t('shareWithNetworkHint')}
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value === true}
+                        onCheckedChange={field.onChange}
+                        disabled={isMutating}
+                        aria-label={t('shareWithNetwork')}
+                      />
+                    </FormControl>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             {mode === 'create' && votingModeStatus === 'error' ? (
               <section className="flex flex-col gap-3 border-t border-border pt-8">
                 <Label className="text-foreground">
