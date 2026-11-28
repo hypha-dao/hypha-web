@@ -1,7 +1,7 @@
 'use client';
 
 import { DEFAULT_SPACE_AVATAR_IMAGE } from '@hypha-platform/core/client';
-import { Combobox, Input, Image, Label } from '@hypha-platform/ui';
+import { Checkbox, Combobox, Image, Label } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';
 import React from 'react';
@@ -29,7 +29,6 @@ export const ParentSpaceSelector = ({
   className,
 }: ParentSpaceSelectorProps) => {
   const tSpaces = useTranslations('Spaces');
-  const checkboxRef = React.useRef(null);
   const checkboxId = `checkbox-${crypto.randomUUID()}`;
   const [checked, setChecked] = React.useState(!parentSpaceId);
   const [dirty, setDirty] = React.useState(false);
@@ -49,18 +48,12 @@ export const ParentSpaceSelector = ({
   return (
     <div className="flex flex-col gap-4">
       <div
-        className={cn('flex flex-row gap-1', className)}
+        className={cn('flex flex-row items-center gap-1', className)}
         aria-disabled={isLoading}
       >
-        <span className="flex flex-row">
-          <div className="pt-1 pb-1 align-middle">
-            <Label className="text-sm text-neutral-11">
-              {tSpaces('linkedTo')}
-            </Label>
-          </div>
-        </span>
+        <Label className="text-sm text-neutral-11">{tSpaces('linkedTo')}</Label>
         <span className="flex grow"></span>
-        <span className="flex flex-row gap-1">
+        <span className="flex flex-row items-center gap-2">
           <Combobox
             options={options ?? []}
             initialValue={parentSpaceIdString}
@@ -102,20 +95,16 @@ export const ParentSpaceSelector = ({
             }
             allowEmptyChoice={checked}
           />
-          <div className="h-4 w-4">
-            <Input
+          <div className="flex items-center gap-2">
+            <Checkbox
               id={checkboxId}
-              ref={checkboxRef}
-              type="checkbox"
               checked={checked}
               disabled={isLoading || isReadOnly}
-              onChange={(e) => {
-                setChecked(e.target.checked);
+              onCheckedChange={(value) => {
+                setChecked(value === true);
                 setDirty(true);
               }}
             />
-          </div>
-          <div className="pt-1 pb-1 align-middle">
             <Label htmlFor={checkboxId} className="text-sm text-neutral-11">
               {tSpaces('rootSpace')}
             </Label>
