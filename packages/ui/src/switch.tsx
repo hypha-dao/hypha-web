@@ -7,14 +7,14 @@ import { cn } from '@hypha-platform/ui-utils';
 
 const switchSizeClass = {
   default: {
-    root: 'h-6 w-11 p-0.5',
+    root: 'h-6 w-11',
     thumb:
-      'size-5 data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0',
+      'top-0.5 size-5 left-0.5 data-[state=checked]:left-[calc(100%-1.375rem)]',
   },
   sm: {
-    root: 'h-5 w-9 p-0.5',
+    root: 'h-5 w-9',
     thumb:
-      'size-4 data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0',
+      'top-0.5 size-4 left-0.5 data-[state=checked]:left-[calc(100%-1.125rem)]',
   },
 } as const;
 
@@ -30,7 +30,7 @@ const Switch = React.forwardRef<
 >(({ className, size = 'default', ...props }, ref) => (
   <SwitchPrimitives.Root
     className={cn(
-      'peer inline-flex shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-accent-9 data-[state=unchecked]:bg-input',
+      'peer relative inline-flex shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-accent-9 data-[state=unchecked]:bg-input',
       switchSizeClass[size].root,
       className,
     )}
@@ -39,7 +39,7 @@ const Switch = React.forwardRef<
   >
     <SwitchPrimitives.Thumb
       className={cn(
-        'pointer-events-none block shrink-0 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:bg-accent-contrast',
+        'pointer-events-none absolute block rounded-full bg-white shadow-sm transition-[left] duration-200 data-[state=checked]:bg-accent-contrast',
         switchSizeClass[size].thumb,
       )}
     />
