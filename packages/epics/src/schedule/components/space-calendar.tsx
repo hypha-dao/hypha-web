@@ -293,23 +293,13 @@ export function SpaceCalendar({
     [dateFnsLocale, t, view],
   );
 
-  const renderDayCellContent = React.useCallback(
-    (arg: DayCellContentArg) => {
-      const dayNum = escapeCalendarHtml(arg.dayNumberText);
-      if (!arg.isToday) {
-        return { html: `<span class="hypha-cal-day-num">${dayNum}</span>` };
-      }
-      return {
-        html: `<span class="hypha-cal-day-num hypha-cal-day-num--today">
-          <span class="hypha-cal-day-num__value">${dayNum}</span>
-          <span class="hypha-cal-day-num__badge">${escapeCalendarHtml(
-            t('today'),
-          )}</span>
-        </span>`,
-      };
-    },
-    [t],
-  );
+  const renderDayCellContent = React.useCallback((arg: DayCellContentArg) => {
+    const dayNum = escapeCalendarHtml(arg.dayNumberText);
+    const todayClass = arg.isToday ? ' hypha-cal-day-num--today' : '';
+    return {
+      html: `<span class="hypha-cal-day-num${todayClass}"><span class="hypha-cal-day-num__value">${dayNum}</span></span>`,
+    };
+  }, []);
 
   const renderSlotLabel = React.useCallback(
     (arg: SlotLabelContentArg) => {
