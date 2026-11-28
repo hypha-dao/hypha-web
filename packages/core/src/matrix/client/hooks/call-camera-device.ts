@@ -5,7 +5,7 @@
  * `switchActiveDevice`).
  */
 
-import { type LocalVideoTrack, TrackEvent } from 'livekit-client';
+import { type LocalTrack, TrackEvent } from 'livekit-client';
 
 /** A camera as the picker shows it. `label` is empty until camera permission is granted. */
 export type CallCameraDevice = {
@@ -198,7 +198,8 @@ export type CallCameraDeviceNotice =
   /** The camera in use went away and no other camera works: camera off. */
   | { kind: 'disconnected_off' };
 
-type CameraTrackEvents = Pick<LocalVideoTrack, 'isMuted' | 'on' | 'off'>;
+/** Any local track (camera; the microphone reuses it, #2797). */
+type CameraTrackEvents = Pick<LocalTrack, 'isMuted' | 'on' | 'off'>;
 
 /**
  * After the camera capture ended (unplugged), livekit restarts the track on its own (the old

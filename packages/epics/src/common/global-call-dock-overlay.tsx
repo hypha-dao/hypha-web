@@ -59,6 +59,7 @@ import { resolveSignalThreadByMatrixRoom } from './human-chat-panel/resolve-sign
 import { useGlobalCallDock } from './global-call-dock-context';
 import { toCallBackgroundEffectControl } from './human-chat-panel/human-chat-panel-call-background-effect-menu';
 import { toCallCameraDeviceControl } from './human-chat-panel/human-chat-panel-call-camera-menu';
+import { toCallMicrophoneDeviceControl } from './human-chat-panel/human-chat-panel-call-audio-device-menu';
 import { useHumanChatPanel } from './human-chat-panel-context';
 import { getLocaleFromPath } from './get-locale-from-path';
 import { useCallDockDocumentPip } from './use-call-dock-document-pip';
@@ -549,6 +550,13 @@ export function GlobalCallDockOverlay({
     refreshCameraDevices,
     cameraDeviceNotice,
     dismissCameraDeviceNotice,
+    microphoneDevices,
+    selectedMicrophoneDeviceId,
+    microphoneSwitching,
+    setMicrophoneDevice,
+    refreshMicrophoneDevices,
+    microphoneDeviceNotice,
+    dismissMicrophoneDeviceNotice,
     dismissCallError,
     retryFromError,
     isLocalVideoMuted,
@@ -1247,6 +1255,13 @@ export function GlobalCallDockOverlay({
     setCameraDevice,
     refreshCameraDevices,
   });
+  const microphoneDeviceControl = toCallMicrophoneDeviceControl({
+    microphoneDevices,
+    selectedMicrophoneDeviceId,
+    microphoneSwitching,
+    setMicrophoneDevice,
+    refreshMicrophoneDevices,
+  });
   const onCapturePreferenceChange = (
     mode: Exclude<SpaceGroupCallCaptureMode, 'none'>,
   ) => {
@@ -1284,6 +1299,7 @@ export function GlobalCallDockOverlay({
     (!inDocumentPip && screenshareTabAudioMissing && isScreensharing) ||
     cameraAccessBlocked ||
     cameraDeviceNotice != null ||
+    microphoneDeviceNotice != null ||
     sessionRefreshFailedDuringCall;
   const dockCallSessionActive =
     callState === 'connected' ||
@@ -1640,6 +1656,10 @@ export function GlobalCallDockOverlay({
                   onDismissCameraAccessBlocked={dismissCameraAccessBlocked}
                   cameraDeviceNotice={cameraDeviceNotice}
                   onDismissCameraDeviceNotice={dismissCameraDeviceNotice}
+                  microphoneDeviceNotice={microphoneDeviceNotice}
+                  onDismissMicrophoneDeviceNotice={
+                    dismissMicrophoneDeviceNotice
+                  }
                   sessionRefreshFailedDuringCall={
                     sessionRefreshFailedDuringCall
                   }
@@ -1671,6 +1691,7 @@ export function GlobalCallDockOverlay({
                   onVoiceProcessingPresetChange={onVoiceProcessingPresetChange}
                   backgroundEffect={backgroundEffectControl}
                   cameraDevice={cameraDeviceControl}
+                  microphoneDevice={microphoneDeviceControl}
                   unsupportedVoiceProcessingConstraints={
                     unsupportedVoiceProcessingConstraints
                   }
@@ -1720,6 +1741,10 @@ export function GlobalCallDockOverlay({
                     onDismissCameraAccessBlocked={dismissCameraAccessBlocked}
                     cameraDeviceNotice={cameraDeviceNotice}
                     onDismissCameraDeviceNotice={dismissCameraDeviceNotice}
+                    microphoneDeviceNotice={microphoneDeviceNotice}
+                    onDismissMicrophoneDeviceNotice={
+                      dismissMicrophoneDeviceNotice
+                    }
                     sessionRefreshFailedDuringCall={
                       sessionRefreshFailedDuringCall
                     }
@@ -1749,6 +1774,7 @@ export function GlobalCallDockOverlay({
                     }
                     backgroundEffect={backgroundEffectControl}
                     cameraDevice={cameraDeviceControl}
+                    microphoneDevice={microphoneDeviceControl}
                     unsupportedVoiceProcessingConstraints={
                       unsupportedVoiceProcessingConstraints
                     }
@@ -1797,6 +1823,7 @@ export function GlobalCallDockOverlay({
                 onVoiceProcessingPresetChange={onVoiceProcessingPresetChange}
                 backgroundEffect={backgroundEffectControl}
                 cameraDevice={cameraDeviceControl}
+                microphoneDevice={microphoneDeviceControl}
                 unsupportedVoiceProcessingConstraints={
                   unsupportedVoiceProcessingConstraints
                 }
