@@ -59,8 +59,6 @@ import {
 } from './app-nav-visibility';
 const OPEN_MOBILE_CREATE = 'hypha:open-mobile-create';
 
-const SPACE_SLIDE_KEY = 'hypha:mobile-space-slide';
-
 const iconClass = 'block h-5 w-5 shrink-0';
 /** Secondary strip — a step quieter than primary tab icons. */
 const subIconClass = 'block h-4 w-4 shrink-0';
@@ -76,42 +74,7 @@ function segmentActive(pathname: string, segment: string) {
 }
 
 export function MobileContentFrame({ children }: { children: ReactNode }) {
-  const pathname = usePathname() ?? '';
-  const [slideIn, setSlideIn] = useState(false);
-
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      if (!window.matchMedia('(max-width: 1279px)').matches) return;
-      const anchor = (event.target as Element | null)?.closest?.('a');
-      if (!(anchor instanceof HTMLAnchorElement)) return;
-      const href = anchor.getAttribute('href') ?? '';
-      if (!href.includes('/dho/')) return;
-      sessionStorage.setItem(SPACE_SLIDE_KEY, '1');
-    };
-    document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
-  }, []);
-
-  useEffect(() => {
-    if (!window.matchMedia('(max-width: 1279px)').matches) return;
-    if (!pathname.includes('/dho/')) return;
-    if (sessionStorage.getItem(SPACE_SLIDE_KEY) !== '1') return;
-    sessionStorage.removeItem(SPACE_SLIDE_KEY);
-    setSlideIn(true);
-    const timer = window.setTimeout(() => setSlideIn(false), 420);
-    return () => window.clearTimeout(timer);
-  }, [pathname]);
-
-  return (
-    <div
-      className={cn(
-        slideIn &&
-          'max-md:animate-in max-md:slide-in-from-right max-md:duration-300 max-md:ease-out',
-      )}
-    >
-      {children}
-    </div>
-  );
+  return children;
 }
 
 export function MobileTabBar({
