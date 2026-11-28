@@ -729,19 +729,14 @@ export const MultiSelect = React.forwardRef<
               {...props}
               onClick={handleTogglePopover}
               className={cn(
-                'flex h-auto min-h-11 w-full items-center justify-between rounded-md border p-1 [&_svg]:pointer-events-auto',
+                'flex h-auto min-h-11 w-full min-w-0 items-center justify-between overflow-hidden rounded-md border p-1 [&_svg]:pointer-events-auto',
                 textClassName,
                 className,
               )}
             >
               {selectedValues.length > 0 ? (
-                <div
-                  className={cn(
-                    'flex w-full justify-between',
-                    showFullSelection ? 'items-start' : 'items-center',
-                  )}
-                >
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                <div className="flex w-full min-w-0 items-center justify-between overflow-hidden">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 overflow-hidden">
                     {(showFullSelection
                       ? selectedValues
                       : selectedValues.slice(0, maxCount)
@@ -756,8 +751,7 @@ export const MultiSelect = React.forwardRef<
                           size={1}
                           className={cn(
                             multiSelectVariants({ variant }),
-                            showFullSelection &&
-                              'max-w-none shrink-0 overflow-visible whitespace-normal',
+                            'min-w-0 max-w-full shrink overflow-hidden',
                             textClassName,
                           )}
                           style={{ animationDuration: `${animation}s` }}
@@ -765,13 +759,7 @@ export const MultiSelect = React.forwardRef<
                           {IconComponent && (
                             <IconComponent className="mr-1 h-3.5 w-3.5 shrink-0" />
                           )}
-                          <span
-                            className={
-                              showFullSelection
-                                ? 'whitespace-normal'
-                                : 'min-w-0 truncate'
-                            }
-                          >
+                          <span className="min-w-0 flex-1 truncate">
                             {option?.label ?? value}
                           </span>
                           <button
@@ -815,7 +803,7 @@ export const MultiSelect = React.forwardRef<
                       </Badge>
                     )}
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex shrink-0 items-center justify-between">
                     <button
                       type="button"
                       className="mx-2 inline-flex h-4 items-center justify-center text-muted-foreground"
@@ -835,16 +823,16 @@ export const MultiSelect = React.forwardRef<
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between w-full mx-auto">
+                <div className="mx-auto flex w-full min-w-0 items-center justify-between">
                   <span
                     className={cn(
-                      'mx-3 text-muted-foreground',
+                      'mx-3 min-w-0 flex-1 truncate text-muted-foreground',
                       textClassName ?? 'text-sm',
                     )}
                   >
                     {placeholder}
                   </span>
-                  <ChevronDown className="h-4 cursor-pointer text-muted-foreground mx-2" />
+                  <ChevronDown className="mx-2 h-4 shrink-0 cursor-pointer text-muted-foreground" />
                 </div>
               )}
             </Button>

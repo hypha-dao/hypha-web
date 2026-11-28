@@ -337,7 +337,7 @@ export function SignalFeedFilters({
             className="flex items-center gap-2"
             data-testid="signal-people-pill"
           >
-            <div className="w-56">
+            <div className="w-56 min-w-0 max-w-56 overflow-hidden">
               <MultiSelect
                 options={peopleOptions}
                 value={personIds.map(String)}
@@ -359,7 +359,10 @@ export function SignalFeedFilters({
               />
             </div>
           </div>
-          <div className="w-56" data-testid="signal-domain-pill">
+          <div
+            className="w-56 min-w-0 max-w-56 overflow-hidden"
+            data-testid="signal-domain-pill"
+          >
             <MultiSelect
               options={domainOptions}
               value={[...domainSlugs]}
@@ -374,7 +377,10 @@ export function SignalFeedFilters({
               onValueChange={(values) => onDomainChange(values)}
             />
           </div>
-          <div className="w-56" data-testid="signal-type-pill">
+          <div
+            className="w-56 min-w-0 max-w-56 overflow-hidden"
+            data-testid="signal-type-pill"
+          >
             <MultiSelect
               options={typeOptions}
               value={[...signalTypes]}
