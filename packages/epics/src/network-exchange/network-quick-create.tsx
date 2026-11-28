@@ -8,12 +8,11 @@ import type { Locale } from '@hypha-platform/i18n';
 import {
   CAPITALS,
   EXCHANGE_CAPITALS_DRAFT_KEY,
-  NETWORK_FIELD_KINDS,
+  RECIPROCAL_EXCHANGE_TYPES,
   useAttachmentUpload,
   useJwt,
   useMe,
   type CapitalKey,
-  type NetworkFieldSignalKind,
 } from '@hypha-platform/core/client';
 import { AddAttachment, Input } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -87,16 +86,14 @@ function toggle(list: CapitalKey[], key: CapitalKey): CapitalKey[] {
 
 function signalKindLabel(
   t: (key: string) => string,
-  option: NetworkFieldSignalKind,
+  option: (typeof RECIPROCAL_EXCHANGE_TYPES)[number],
 ) {
   if (option === 'Need') return t('filterNeed');
+  if (option === 'Resource') return t('filterResource');
   if (option === 'Opportunity') return t('filterOpportunity');
   if (option === 'Risk') return t('filterRisk');
   if (option === 'Tension') return t('filterTension');
-  if (option === 'Insight') return t('filterInsight');
-  if (option === 'Action') return t('filterAction');
-  if (option === 'Bug') return t('filterBug');
-  return t('filterImpact');
+  return t('filterInsight');
 }
 
 function normalizeMemberSpaces(
@@ -166,7 +163,7 @@ export function NetworkQuickCreate({
   const [seeks, setSeeks] = useState<CapitalKey[]>(['financial']);
   const [offers, setOffers] = useState<CapitalKey[]>(['social']);
   const [signalType, setSignalType] =
-    useState<NetworkFieldSignalKind>('Insight');
+    useState<(typeof RECIPROCAL_EXCHANGE_TYPES)[number]>('Insight');
   const [signalText, setSignalText] = useState('');
   const [signalImages, setSignalImages] = useState<File[]>([]);
   const [signalDocuments, setSignalDocuments] = useState<File[]>([]);
@@ -552,7 +549,7 @@ export function NetworkQuickCreate({
             <div>
               <p className="text-1 text-neutral-11">{t('signalType')}</p>
               <div className="mt-2 flex flex-wrap gap-1">
-                {NETWORK_FIELD_KINDS.map((option) => (
+                {RECIPROCAL_EXCHANGE_TYPES.map((option) => (
                   <button
                     key={option}
                     type="button"
