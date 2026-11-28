@@ -48,7 +48,7 @@ export function AiPanelSuggestions({
 
   return (
     <div
-      className="grid grid-cols-2 gap-2 pt-2"
+      className="grid grid-cols-1 gap-2 pt-3 sm:grid-cols-2"
       data-testid="ai-panel-suggestion-cards"
     >
       {items.map((item) => (
@@ -56,10 +56,7 @@ export function AiPanelSuggestions({
           key={item.id}
           type="button"
           onClick={() => onSelect(item.prompt)}
-          className={cn(
-            'craft-card-interactive px-3 py-2.5 text-left text-xs text-muted-foreground',
-            'dark:bg-background-5 hover:text-foreground',
-          )}
+          className="border border-border bg-transparent px-3 py-2.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
         >
           {item.prompt}
         </button>

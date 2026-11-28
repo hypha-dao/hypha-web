@@ -3688,11 +3688,21 @@ export function AiLeftPanel({
       </SidebarContent>
       <SidebarFooter className="relative z-20 overflow-visible bg-page-background p-0 dark:bg-background-2">
         {hasUserMessage && !blockSpaceAiForInteraction ? (
-          <AiPanelSuggestions
-            items={suggestionItems}
-            onSelect={handleSuggestionSelect}
-            variant="tags"
-          />
+          embed === 'page' ? (
+            <div className="px-4 pb-2">
+              <AiPanelSuggestions
+                items={suggestionItems}
+                onSelect={handleSuggestionSelect}
+                variant="cards"
+              />
+            </div>
+          ) : (
+            <AiPanelSuggestions
+              items={suggestionItems}
+              onSelect={handleSuggestionSelect}
+              variant="tags"
+            />
+          )
         ) : null}
         {dialogue && voiceInterview.voiceError ? (
           <p className="px-4 pb-1 text-1 text-neutral-11">
@@ -3716,6 +3726,8 @@ export function AiLeftPanel({
           onStop={handleStop}
           isStreaming={isStreaming}
           composerDisabled={blockSpaceAiForInteraction}
+          framed={embed === 'page'}
+          topRule={embed !== 'page'}
           conversationMicrophone={
             conversationOpen
               ? {
