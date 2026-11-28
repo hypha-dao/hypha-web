@@ -6000,6 +6000,7 @@
     },
     "filters": {
       "active": "Активни",
+      "onVoting": "На гласање",
       "proposed": "Предложени",
       "paused": "Паузирани",
       "completed": "Завршени",

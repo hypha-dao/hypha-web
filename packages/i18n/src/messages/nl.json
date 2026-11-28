@@ -6019,6 +6019,7 @@
     },
     "filters": {
       "active": "Actief",
+      "onVoting": "In stemming",
       "proposed": "Voorgesteld",
       "paused": "Gepauzeerd",
       "completed": "Voltooid",

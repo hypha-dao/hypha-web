@@ -6018,6 +6018,7 @@
     },
     "filters": {
       "active": "Aktive",
+      "onVoting": "Til avstemning",
       "proposed": "Foreslått",
       "paused": "Pauset",
       "completed": "Fullført",

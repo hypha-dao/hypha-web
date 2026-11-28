@@ -6035,6 +6035,7 @@
     },
     "filters": {
       "active": "Active",
+      "onVoting": "On Voting",
       "proposed": "Proposed",
       "paused": "Paused",
       "completed": "Completed",

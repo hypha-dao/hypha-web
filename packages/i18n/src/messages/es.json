@@ -6027,6 +6027,7 @@
     },
     "filters": {
       "active": "Activas",
+      "onVoting": "En votación",
       "proposed": "Propuestas",
       "paused": "En pausa",
       "completed": "Completadas",

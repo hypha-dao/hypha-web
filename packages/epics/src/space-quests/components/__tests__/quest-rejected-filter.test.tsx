@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QuestRecord } from '@hypha-platform/core/client';
 import { SpaceQuestsSection } from '../space-quests-section';
@@ -120,20 +120,36 @@ vi.mock('@hypha-platform/authentication', () => ({
   }),
 }));
 
-vi.mock('@hypha-platform/core/client', async () => {
-  const actual = await vi.importActual<
-    typeof import('@hypha-platform/core/client')
-  >('@hypha-platform/core/client');
-  return {
-    ...actual,
-    useSpaceBySlug: () => ({
-      space: {
-        slug: 'sandbox',
-        leadImage: 'https://cdn.example/space.jpg',
-      },
-    }),
-  };
-});
+vi.mock('@hypha-platform/core/client', () => ({
+  DEFAULT_SIGNAL_WORKFLOW: { statuses: [], boards: [] },
+  formatQuestCalendarDate: () => '',
+  isRejectedProposedQuest: (quest: {
+    status: string;
+    proposalStatus?: string | null;
+  }) => quest.status === 'proposed' && quest.proposalStatus === 'rejected',
+  questListBucket: (quest: {
+    status: string;
+    proposalStatus?: string | null;
+  }) =>
+    quest.status === 'proposed' && quest.proposalStatus === 'rejected'
+      ? 'rejected'
+      : quest.status,
+  questHealthDisplay: () => ({
+    notStarted: false,
+    state: 'on_track',
+    label: '',
+  }),
+  resolveEffectiveBoard: (board?: string | null) => board || 'general',
+  useSignalWorkflow: () => ({ workflow: undefined }),
+  useSpaceProposalsWeb3Rpc: () => ({ spaceProposalsIds: undefined }),
+  useWithdrawnProposalsWeb3Rpc: () => ({ withdrawnProposalsIds: undefined }),
+  useSpaceBySlug: () => ({
+    space: {
+      slug: 'sandbox',
+      leadImage: 'https://cdn.example/space.jpg',
+    },
+  }),
+}));
 
 vi.mock('../../../spaces/hooks/use-can-mutate-in-space.web3.rpc', () => ({
   useCanMutateInSpace: () => ({ canMutate: false }),
@@ -167,36 +183,42 @@ afterEach(() => {
   cleanup();
 });
 
-describe('rejected quest column', () => {
-  it('lists a rejected proposal under Rejected and not under Proposed', () => {
+describe('rejected quest tab', () => {
+  it('lists a rejected proposal under Rejected and not under On voting', () => {
     render(<SpaceQuestsSection spaceSlug="sandbox" />);
 
-    const board = screen.getByTestId('quest-board');
-    expect(board.getAttribute('data-layout')).toBe('kanban');
-    expect(screen.queryByTestId('quest-status-filter')).toBeNull();
+    const tabs = screen.getByTestId('quest-status-tabs');
+    const search = screen.getByTestId('search-quests-input');
+    expect(tabs.compareDocumentPosition(search)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.queryByTestId('quest-board')).toBeNull();
+    expect(screen.getByTestId('quest-status-proposed').textContent).toContain(
+      'filters.onVoting',
+    );
     expect(
       ['proposed', 'active', 'paused', 'completed', 'rejected'].map(
-        (key) => screen.getByTestId(`quest-column-${key}`).textContent,
+        (key) => screen.getByTestId(`quest-status-${key}`).textContent,
       ),
     ).toEqual([
-      expect.stringContaining('filters.proposed'),
+      expect.stringContaining('filters.onVoting'),
       expect.stringContaining('filters.active'),
       expect.stringContaining('filters.paused'),
       expect.stringContaining('filters.completed'),
       expect.stringContaining('filters.rejected'),
     ]);
 
-    const proposed = screen.getByTestId('quest-column-proposed');
-    expect(proposed.textContent).toContain('Voting quest');
-    expect(proposed.textContent).not.toContain('Voted down');
+    const votingList = screen.getByTestId('quest-list-grid');
+    expect(votingList.textContent).toContain('Voting quest');
+    expect(votingList.textContent).not.toContain('Voted down');
     expect(screen.getByTestId('quest-card-voting').textContent).toContain(
       'Vlad · 3h ago: proposed, waiting for votes',
     );
 
+    fireEvent.mouseDown(screen.getByTestId('quest-status-rejected'));
     const card = screen.getByTestId('quest-card-voted-down');
-    expect(screen.getByTestId('quest-column-rejected').contains(card)).toBe(
-      true,
-    );
+    expect(screen.getByTestId('quest-list-grid').contains(card)).toBe(true);
+    expect(screen.queryByTestId('quest-card-voting')).toBeNull();
     expect(card.textContent).toContain('Voted down');
     expect(card.textContent).toContain('Rejected');
     expect(card.textContent).toContain('Vlad · 3h ago: proposal rejected');
@@ -205,6 +227,5 @@ describe('rejected quest column', () => {
     expect(card.textContent).not.toMatch(/On track|Off track|Not started/);
     expect(card.querySelector('img')).toBeNull();
     expect(screen.queryByTestId('quest-card-image-voted-down')).toBeNull();
-    expect(card.querySelector('[class*="border-error-8/70"]')).toBeTruthy();
   });
 });

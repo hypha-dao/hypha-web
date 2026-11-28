@@ -6013,6 +6013,7 @@
     },
     "filters": {
       "active": "Aktiv",
+      "onVoting": "In Abstimmung",
       "proposed": "Vorgeschlagen",
       "paused": "Pausiert",
       "completed": "Abgeschlossen",

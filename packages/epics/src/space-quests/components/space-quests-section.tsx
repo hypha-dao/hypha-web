@@ -14,6 +14,7 @@ import {
   type QuestHealthState,
   type QuestRecord,
   useSpaceBySlug,
+  type QuestListFilter,
 } from '@hypha-platform/core/client';
 import {
   Button,
@@ -22,7 +23,10 @@ import {
   DialogDescription,
   DialogTitle,
   Input,
+  ScrollableTabsList,
   Skeleton,
+  Tabs,
+  TabsTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { Flag, SearchIcon } from 'lucide-react';
@@ -33,7 +37,6 @@ import { FilterPill } from '../../coherence/components/signal-feed-filters';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import { QuestStatusBadge } from './quest-status-badge';
-import { QuestBoard, type QuestBoardLayout } from './quest-board';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
 import {
   questDomainChoices,
@@ -149,6 +152,15 @@ export const QUEST_LIST_TITLE_CLASS =
 
 export const QUEST_LIST_GRID_CLASS =
   'grid min-w-0 grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3 [grid-auto-rows:1fr]';
+
+/** Same order as the agreements status tabs, with On voting in place of Proposed. */
+const QUEST_STATUS_TABS = [
+  'proposed',
+  'active',
+  'paused',
+  'completed',
+  'rejected',
+] as const satisfies readonly QuestListFilter[];
 
 function cardHealth(quest: QuestRecord): {
   dotClass: string;
@@ -356,19 +368,6 @@ export function QuestCard({
   );
 }
 
-const QUEST_BOARD_LAYOUT_KEY = 'hypha.questBoardLayout';
-
-function readQuestBoardLayout(): QuestBoardLayout {
-  if (typeof window === 'undefined') return 'kanban';
-  try {
-    return window.localStorage.getItem(QUEST_BOARD_LAYOUT_KEY) === 'swimlane'
-      ? 'swimlane'
-      : 'kanban';
-  } catch {
-    return 'kanban';
-  }
-}
-
 export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
@@ -387,25 +386,12 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const { workflow } = useSignalWorkflow(spaceSlug);
   const { drafts, visible: draftsVisible } = useMyQuestDrafts(spaceSlug);
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
-  const [layout, setLayout] = useState<QuestBoardLayout>('kanban');
+  const [status, setStatus] = useState<QuestListFilter>('proposed');
   const [search, setSearch] = useState('');
   const [personId, setPersonId] = useState<number | null>(null);
   const [domainSlug, setDomainSlug] = useState<string | null>(null);
   const [draftToDelete, setDraftToDelete] = useState<number | null>(null);
   const [draftDeleteError, setDraftDeleteError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setLayout(readQuestBoardLayout());
-  }, []);
-
-  const chooseLayout = (next: QuestBoardLayout) => {
-    setLayout(next);
-    try {
-      window.localStorage.setItem(QUEST_BOARD_LAYOUT_KEY, next);
-    } catch {
-      // Private browsing can reject storage. The choice still applies now.
-    }
-  };
 
   useEffect(() => {
     if (!draftDeleteError) return;
@@ -442,10 +428,30 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   );
   const workflowConfig = workflow ?? DEFAULT_SIGNAL_WORKFLOW;
 
+  const statusCounts = useMemo(() => {
+    const next: Record<(typeof QUEST_STATUS_TABS)[number], number> = {
+      proposed: 0,
+      active: 0,
+      paused: 0,
+      completed: 0,
+      rejected: 0,
+    };
+    for (const quest of quests) {
+      const bucket = questListBucket(quest);
+      if (bucket === 'archived') continue;
+      next[bucket] += 1;
+    }
+    return next;
+  }, [quests]);
+  const domainBySlug = useMemo(
+    () => new Map(domains.map((domain) => [domain.slug, domain])),
+    [domains],
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return quests
-      .filter((quest) => questListBucket(quest) !== 'archived')
+      .filter((quest) => questListBucket(quest) === status)
       .filter((quest) => {
         if (
           q &&
@@ -475,7 +481,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           new Date(b.latestUpdateAt).getTime() -
           new Date(a.latestUpdateAt).getTime(),
       );
-  }, [domainSlug, personId, quests, search, workflowConfig]);
+  }, [domainSlug, personId, quests, search, status, workflowConfig]);
 
   const visibleDrafts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -553,6 +559,42 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         </h1>
       </header>
 
+      <Tabs
+        value={status}
+        onValueChange={(value) => {
+          if ((QUEST_STATUS_TABS as readonly string[]).includes(value)) {
+            setStatus(value as QuestListFilter);
+          }
+        }}
+        className="w-full"
+      >
+        <ScrollableTabsList
+          triggerVariant="switch"
+          aria-label={t('filters.status')}
+          data-testid="quest-status-tabs"
+        >
+          {QUEST_STATUS_TABS.map((key) => (
+            <TabsTrigger
+              key={key}
+              value={key}
+              variant="switch"
+              data-testid={`quest-status-${key}`}
+            >
+              <span className="inline-flex items-center gap-1">
+                <span>
+                  {key === 'proposed'
+                    ? t('filters.onVoting')
+                    : t(`filters.${key}`)}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  ({new Intl.NumberFormat(locale).format(statusCounts[key])})
+                </span>
+              </span>
+            </TabsTrigger>
+          ))}
+        </ScrollableTabsList>
+      </Tabs>
+
       <div
         className="flex w-full items-center gap-3"
         data-testid="quest-list-toolbar"
@@ -623,30 +665,6 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         />
       </div>
 
-      <div
-        className="flex flex-wrap items-center gap-2"
-        data-testid="quest-board-layout"
-        role="group"
-        aria-label={t('board.layout')}
-      >
-        {(['kanban', 'swimlane'] as const).map((value) => (
-          <Button
-            key={value}
-            type="button"
-            variant="outline"
-            aria-pressed={layout === value}
-            data-testid={`quest-layout-${value}`}
-            className={cn(
-              'rounded-none uppercase tracking-[0.12em]',
-              layout === value && 'border-foreground bg-foreground/5',
-            )}
-            onClick={() => chooseLayout(value)}
-          >
-            {t(`board.${value}`)}
-          </Button>
-        ))}
-      </div>
-
       {draftsVisible && visibleDrafts.length > 0 ? (
         <div className="space-y-2" data-testid="quest-drafts-list">
           <h2 className="text-1 font-medium uppercase tracking-[0.12em] text-neutral-11">
@@ -693,7 +711,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         </div>
       ) : null}
 
-      {quests.length === 0 &&
+      {quests.every((quest) => questListBucket(quest) === 'archived') &&
       !search.trim() &&
       personId == null &&
       !domainSlug ? (
@@ -717,14 +735,26 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           {t('empty.filtered')}
         </p>
       ) : (
-        <QuestBoard
-          layout={layout}
-          quests={filtered}
-          workflow={workflow}
-          spaceSlug={spaceSlug}
-          spaceMembers={spaceMembers}
-          columnLabel={(column) => t(`filters.${column}`)}
-        />
+        <div className={QUEST_LIST_GRID_CLASS} data-testid="quest-list-grid">
+          {filtered.map((quest) => (
+            <QuestCard
+              key={quest.slug}
+              quest={quest}
+              locale={locale}
+              spaceMembers={spaceMembers}
+              domain={
+                workflow?.boards?.length
+                  ? domainBySlug.get(
+                      resolveEffectiveBoard(quest.domain, workflowConfig),
+                    ) ?? null
+                  : null
+              }
+              href={`/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
+                quest.slug,
+              )}`}
+            />
+          ))}
+        </div>
       )}
 
       <Dialog

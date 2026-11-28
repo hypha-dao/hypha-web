@@ -157,16 +157,14 @@ describe('quest list drafts', () => {
       '/en/dho/sandbox/quests/new?fresh=1',
     );
     expect(create.textContent).toBe('newQuest');
-    const layout = screen.getByTestId('quest-board-layout');
-    expect(toolbar.compareDocumentPosition(layout)).toBe(
+    const tabs = screen.getByTestId('quest-status-tabs');
+    expect(tabs.compareDocumentPosition(toolbar)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(layout.contains(screen.getByTestId('quest-layout-kanban'))).toBe(
-      true,
+    expect(screen.getByTestId('quest-status-proposed').textContent).toContain(
+      'filters.onVoting',
     );
-    expect(screen.getByTestId('quest-layout-kanban').textContent).toContain(
-      'board.kanban',
-    );
+    expect(screen.queryByTestId('quest-board-layout')).toBeNull();
     expect(
       screen
         .getByRole('heading', { level: 1 })

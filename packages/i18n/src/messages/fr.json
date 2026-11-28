@@ -6010,6 +6010,7 @@
     },
     "filters": {
       "active": "Actives",
+      "onVoting": "En vote",
       "proposed": "Proposées",
       "paused": "En pause",
       "completed": "Terminées",
