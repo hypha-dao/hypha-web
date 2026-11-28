@@ -1,7 +1,7 @@
 /**
  * Order and visibility of the screens in a space.
  * Pipeline activation is `spaces.pipeline_enabled`, not a hidden flag.
- * Overview stays visible. Energy and memory are omitted by their own gates.
+ * Energy and memory are omitted by their own gates.
  */
 
 export const SPACE_SCREEN_LAYOUT_KEYS = [
@@ -20,17 +20,46 @@ export const SPACE_SCREEN_LAYOUT_KEYS = [
 
 export type SpaceScreenLayoutKey = (typeof SPACE_SCREEN_LAYOUT_KEYS)[number];
 
+/**
+ * Parts of the overview. Saved inside `screen_layout`, not a new column.
+ * Missing order or hidden means every section, in this sequence.
+ */
+export const SPACE_OVERVIEW_SECTION_KEYS = [
+  'around',
+  'needs',
+  'signals',
+  'quarter',
+  'activity',
+  'calendar',
+  'governance',
+  'ecosystem',
+  'treasury',
+] as const;
+
+export type SpaceOverviewSectionKey =
+  (typeof SPACE_OVERVIEW_SECTION_KEYS)[number];
+
+export type SpaceOverviewLayoutInput = {
+  order?: readonly string[] | null;
+  hidden?: readonly string[] | null;
+};
+
 export type SpaceScreenLayoutInput = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
   /** False hides the space photo and name. Missing means shown. */
   showBanner?: boolean | null;
+  overview?: SpaceOverviewLayoutInput | null;
 };
 
 export type SpaceScreenLayout = {
   order: SpaceScreenLayoutKey[];
   hidden: SpaceScreenLayoutKey[];
   showBanner: boolean;
+  overview: {
+    order: SpaceOverviewSectionKey[];
+    hidden: SpaceOverviewSectionKey[];
+  };
 };
 
 /** The space photo and name stay on unless this space turned them off. */
@@ -42,8 +71,8 @@ export function spaceScreenShowsBanner(
 
 const KEY_SET = new Set<string>(SPACE_SCREEN_LAYOUT_KEYS);
 
-/** Screens a space cannot turn off from this setting. Pipeline uses its own switch. */
-const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>(['overview', 'pipeline']);
+/** Pipeline uses its own activation switch, so this list cannot hide it. */
+const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>(['pipeline']);
 
 export const DEFAULT_SPACE_SCREEN_ORDER: readonly SpaceScreenLayoutKey[] =
   SPACE_SCREEN_LAYOUT_KEYS;
@@ -114,7 +143,105 @@ export function normalizeSpaceScreenLayout(
     order: resolveSpaceScreenOrder(layout?.order),
     hidden: sanitizeSpaceScreenHidden(layout?.hidden),
     showBanner: spaceScreenShowsBanner(layout),
+    overview: normalizeSpaceOverviewLayout(layout?.overview),
   };
+}
+
+const OVERVIEW_KEY_SET = new Set<string>(SPACE_OVERVIEW_SECTION_KEYS);
+
+export function isSpaceOverviewSectionKey(
+  value: string,
+): value is SpaceOverviewSectionKey {
+  return OVERVIEW_KEY_SET.has(value);
+}
+
+/** Saved overview order first. A section missing from a saved list keeps its default slot. */
+export function resolveSpaceOverviewOrder(
+  order?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of order ?? []) {
+    if (!isSpaceOverviewSectionKey(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(key);
+  }
+  if (result.length === 0) return [...SPACE_OVERVIEW_SECTION_KEYS];
+  for (const key of SPACE_OVERVIEW_SECTION_KEYS) {
+    if (seen.has(key)) continue;
+    const defaultIndex = SPACE_OVERVIEW_SECTION_KEYS.indexOf(key);
+    let insertAt = 0;
+    for (let index = 0; index < result.length; index += 1) {
+      const placed = result[index];
+      if (!placed) continue;
+      if (SPACE_OVERVIEW_SECTION_KEYS.indexOf(placed) < defaultIndex) {
+        insertAt = index + 1;
+      }
+    }
+    result.splice(insertAt, 0, key);
+    seen.add(key);
+  }
+  return result;
+}
+
+export function sanitizeSpaceOverviewHidden(
+  hidden?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of hidden ?? []) {
+    if (!isSpaceOverviewSectionKey(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(key);
+  }
+  return result;
+}
+
+export function normalizeSpaceOverviewLayout(
+  overview?: SpaceOverviewLayoutInput | null,
+): SpaceScreenLayout['overview'] {
+  return {
+    order: resolveSpaceOverviewOrder(overview?.order),
+    hidden: sanitizeSpaceOverviewHidden(overview?.hidden),
+  };
+}
+
+export function visibleOverviewSections(
+  layout?: SpaceScreenLayoutInput | null,
+): SpaceOverviewSectionKey[] {
+  const overview = normalizeSpaceOverviewLayout(layout?.overview);
+  const hidden = new Set(overview.hidden);
+  return overview.order.filter((key) => !hidden.has(key));
+}
+
+export function moveVisibleOverviewSection(
+  order: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  direction: -1 | 1,
+): SpaceOverviewSectionKey[] {
+  const resolved = resolveSpaceOverviewOrder(order);
+  const index = resolved.indexOf(key);
+  const nextIndex = index + direction;
+  if (index < 0 || nextIndex < 0 || nextIndex >= resolved.length) {
+    return resolved;
+  }
+  const swapped = [...resolved];
+  const moved = swapped[index];
+  if (!moved) return resolved;
+  swapped.splice(index, 1);
+  swapped.splice(nextIndex, 0, moved);
+  return swapped;
+}
+
+export function setSpaceOverviewHidden(
+  hidden: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  hiddenNext: boolean,
+): SpaceOverviewSectionKey[] {
+  const current = sanitizeSpaceOverviewHidden(hidden);
+  if (!hiddenNext) return current.filter((item) => item !== key);
+  if (current.includes(key)) return current;
+  return [...current, key];
 }
 
 /** Screens the configuration list can show. Energy and memory follow their gates. */

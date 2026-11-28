@@ -5,7 +5,10 @@ import {
   UPLOADTHING_STANDARD_MAX_SIZE_LABEL,
 } from '../assets/constant';
 import { z } from 'zod';
-import { SPACE_SCREEN_LAYOUT_KEYS } from './screen-layout';
+import {
+  SPACE_OVERVIEW_SECTION_KEYS,
+  SPACE_SCREEN_LAYOUT_KEYS,
+} from './screen-layout';
 import { CATEGORIES, SPACE_FLAGS } from '../categories/types';
 import {
   spaceLatitudeSchema,
@@ -121,6 +124,18 @@ const createSpaceWeb2Props = {
         .max(SPACE_SCREEN_LAYOUT_KEYS.length)
         .optional(),
       showBanner: z.boolean().optional(),
+      overview: z
+        .object({
+          order: z
+            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
+            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
+            .optional(),
+          hidden: z
+            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
+            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
+            .optional(),
+        })
+        .optional(),
     })
     .optional(),
   latitude: spaceLatitudeSchema.nullable().optional(),

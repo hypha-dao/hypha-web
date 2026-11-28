@@ -210,7 +210,6 @@ describe('buildSpaceSectionNavItems', () => {
     });
     expect(items.map((item) => item.key)).toEqual([
       'members',
-      'overview',
       'quests',
       'pipeline',
       'context',

@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SPACE_SCREEN_ORDER,
+  moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
   normalizeSpaceScreenLayout,
   resolveSpaceScreenOrder,
+  setSpaceOverviewHidden,
   setSpaceScreenHidden,
   spaceScreenEditorKeys,
+  SPACE_OVERVIEW_SECTION_KEYS,
+  visibleOverviewSections,
 } from '../screen-layout';
 
 describe('resolveSpaceScreenOrder', () => {
@@ -62,12 +66,12 @@ describe('normalizeSpaceScreenLayout', () => {
     );
   });
 
-  it('never hides overview or pipeline', () => {
+  it('can hide overview and never hides pipeline', () => {
     expect(
       normalizeSpaceScreenLayout({
         hidden: ['overview', 'pipeline', 'agreements', 'agreements', 'nope'],
       }).hidden,
-    ).toEqual(['agreements']);
+    ).toEqual(['overview', 'agreements']);
   });
 });
 
@@ -114,10 +118,51 @@ describe('moveVisibleSpaceScreen', () => {
 });
 
 describe('setSpaceScreenHidden', () => {
-  it('hides and shows a screen without touching overview', () => {
+  it('hides and shows a screen, including overview', () => {
     const hidden = setSpaceScreenHidden([], 'treasury', true);
     expect(hidden).toEqual(['treasury']);
     expect(setSpaceScreenHidden(hidden, 'treasury', false)).toEqual([]);
-    expect(setSpaceScreenHidden([], 'overview', true)).toEqual([]);
+    expect(setSpaceScreenHidden([], 'overview', true)).toEqual(['overview']);
+    expect(setSpaceScreenHidden(['overview'], 'pipeline', true)).toEqual([
+      'overview',
+    ]);
+  });
+});
+
+describe('overview sections inside screen layout', () => {
+  it('shows every section when nothing is saved', () => {
+    expect(visibleOverviewSections(undefined)).toEqual([
+      ...SPACE_OVERVIEW_SECTION_KEYS,
+    ]);
+    expect(normalizeSpaceScreenLayout({}).overview.hidden).toEqual([]);
+  });
+
+  it('keeps a saved order and drops unknown section keys', () => {
+    expect(
+      visibleOverviewSections({
+        overview: {
+          order: ['treasury', 'around', 'nope'],
+          hidden: ['calendar', 'calendar', 'signals'],
+        },
+      }),
+    ).toEqual([
+      'treasury',
+      'around',
+      'needs',
+      'quarter',
+      'activity',
+      'governance',
+      'ecosystem',
+    ]);
+  });
+
+  it('moves and hides a section without a new column', () => {
+    const order = moveVisibleOverviewSection(
+      SPACE_OVERVIEW_SECTION_KEYS,
+      'treasury',
+      -1,
+    );
+    expect(order.slice(-2)).toEqual(['treasury', 'ecosystem']);
+    expect(setSpaceOverviewHidden([], 'needs', true)).toEqual(['needs']);
   });
 });

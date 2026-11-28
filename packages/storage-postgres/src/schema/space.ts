@@ -66,6 +66,11 @@ export const spaces = pgTable(
         order?: string[];
         hidden?: string[];
         showBanner?: boolean;
+        /** Which overview sections appear, and in what order. */
+        overview?: {
+          order?: string[];
+          hidden?: string[];
+        };
       }>()
       .notNull()
       .default({}),

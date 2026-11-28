@@ -2,7 +2,7 @@
 
 import {
   moveVisibleSpaceScreen,
-  resolveSpaceScreenOrder,
+  normalizeSpaceScreenLayout,
   setSpaceScreenHidden,
   spaceScreenEditorKeys,
   type SpaceScreenLayout,
@@ -72,12 +72,19 @@ export function SpaceScreenLayoutFields({
     }
   };
 
+  const commit = (patch: Partial<SpaceScreenLayout>) => {
+    onLayoutChange(
+      normalizeSpaceScreenLayout({
+        order,
+        hidden,
+        showBanner,
+        ...patch,
+      }),
+    );
+  };
+
   const commitOrder = (nextOrder: SpaceScreenLayout['order']) => {
-    onLayoutChange({
-      order: nextOrder,
-      hidden: setSpaceScreenHidden(hidden, 'overview', false),
-      showBanner,
-    });
+    commit({ order: nextOrder });
   };
 
   return (
@@ -89,6 +96,7 @@ export function SpaceScreenLayoutFields({
         </p>
       </div>
       <div className="flex items-center gap-3 border-t border-neutral-6 px-4 py-3">
+        <span className="w-6 shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-2 font-medium">
             {tSpaces('screenBannerTitle')}
@@ -96,6 +104,10 @@ export function SpaceScreenLayoutFields({
           <span className="text-1 text-neutral-11">
             {tSpaces('screenBannerDescription')}
           </span>
+        </div>
+        <div className="flex shrink-0 border border-transparent" aria-hidden>
+          <span className="size-5 border-r border-transparent" />
+          <span className="size-5" />
         </div>
         <Switch
           size="sm"
@@ -107,20 +119,15 @@ export function SpaceScreenLayoutFields({
               : tSpaces('screenShow', { screen: tSpaces('screenBannerTitle') })
           }
           onCheckedChange={(next) => {
-            onLayoutChange({
-              order: resolveSpaceScreenOrder(order),
-              hidden: setSpaceScreenHidden(hidden, 'overview', false),
-              showBanner: next,
-            });
+            commit({ showBanner: next });
           }}
         />
       </div>
       <ul aria-label={tSpaces('screensTitle')}>
         {rows.map((key, index) => {
           const label = labelFor(key);
-          const isOverview = key === 'overview';
           const isPipeline = key === 'pipeline';
-          const shown = isOverview || isPipeline || !hiddenSet.has(key);
+          const shown = isPipeline || !hiddenSet.has(key);
           const checked = isPipeline ? pipelineEnabled : shown;
           return (
             <li
@@ -142,11 +149,6 @@ export function SpaceScreenLayoutFields({
                 {isPipeline ? (
                   <span className="text-1 text-neutral-11">
                     {tSpaces('pipelineEnabledDescription')}
-                  </span>
-                ) : null}
-                {isOverview ? (
-                  <span className="text-1 text-neutral-11">
-                    {tSpaces('screenOverviewAlwaysOn')}
                   </span>
                 ) : null}
               </div>
@@ -181,11 +183,9 @@ export function SpaceScreenLayoutFields({
               <Switch
                 size="sm"
                 checked={checked}
-                disabled={disabled || isOverview}
+                disabled={disabled}
                 aria-label={
-                  isOverview
-                    ? tSpaces('screenOverviewAlwaysOn')
-                    : checked
+                  checked
                     ? tSpaces('screenHide', { screen: label })
                     : tSpaces('screenShow', { screen: label })
                 }
@@ -194,10 +194,8 @@ export function SpaceScreenLayoutFields({
                     onPipelineEnabledChange(next);
                     return;
                   }
-                  onLayoutChange({
-                    order: resolveSpaceScreenOrder(order),
+                  commit({
                     hidden: setSpaceScreenHidden(hidden, key, !next),
-                    showBanner,
                   });
                 }}
               />
