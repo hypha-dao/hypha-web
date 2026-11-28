@@ -2674,6 +2674,8 @@
     "screenBannerDescription": "Foto und Namensleiste des Spaces anzeigen. Aus beginnt jeder Bildschirm beim Titel.",
     "overviewSectionsTitle": "Übersicht",
     "overviewSectionsDescription": "Wähle, welche Teile der Übersicht erscheinen und in welcher Reihenfolge.",
+    "overviewSectionsExpand": "Übersichtsteile anzeigen",
+    "overviewSectionsCollapse": "Übersichtsteile ausblenden",
     "overviewSectionAround": "Rundherum",
     "overviewSectionAsk": "Fragen",
     "overviewSectionNeeds": "Braucht dich",

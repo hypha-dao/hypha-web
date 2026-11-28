@@ -2102,6 +2102,8 @@
     "screenBannerDescription": "Affiche la photo et la barre avec le nom de l'espace. Désactivé, chaque écran commence à son titre.",
     "overviewSectionsTitle": "Aperçu",
     "overviewSectionsDescription": "Choisissez les parties de l'aperçu et leur ordre.",
+    "overviewSectionsExpand": "Afficher les parties de l'aperçu",
+    "overviewSectionsCollapse": "Masquer les parties de l'aperçu",
     "overviewSectionAround": "Autour",
     "overviewSectionAsk": "Demander",
     "overviewSectionNeeds": "A besoin de vous",

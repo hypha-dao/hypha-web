@@ -2701,6 +2701,8 @@
     "screenBannerDescription": "Show the space photo and the name bar. Off starts each screen at its title.",
     "overviewSectionsTitle": "Overview",
     "overviewSectionsDescription": "Choose which parts of the overview appear, and the order people see them.",
+    "overviewSectionsExpand": "Show overview sections",
+    "overviewSectionsCollapse": "Hide overview sections",
     "overviewSectionAround": "Around",
     "overviewSectionAsk": "Ask",
     "overviewSectionNeeds": "Needs you",

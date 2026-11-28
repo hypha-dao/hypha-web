@@ -2653,6 +2653,8 @@
     "screenBannerDescription": "Прикажи ја фотографијата и лентата со името. Исклучено, секој екран започнува од насловот.",
     "overviewSectionsTitle": "Преглед",
     "overviewSectionsDescription": "Избери кои делови од прегледот се прикажуваат и по кој редослед.",
+    "overviewSectionsExpand": "Прикажи делови од прегледот",
+    "overviewSectionsCollapse": "Скриј делови од прегледот",
     "overviewSectionAround": "Околу",
     "overviewSectionAsk": "Прашај",
     "overviewSectionNeeds": "Те треба",

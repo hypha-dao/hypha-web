@@ -2673,6 +2673,8 @@
     "screenBannerDescription": "Toon de foto en de balk met de naam van de space. Uit begint elk scherm bij de titel.",
     "overviewSectionsTitle": "Overzicht",
     "overviewSectionsDescription": "Kies welke delen van het overzicht zichtbaar zijn en in welke volgorde.",
+    "overviewSectionsExpand": "Overzichtsonderdelen tonen",
+    "overviewSectionsCollapse": "Overzichtsonderdelen verbergen",
     "overviewSectionAround": "Rondom",
     "overviewSectionAsk": "Vragen",
     "overviewSectionNeeds": "Heeft je nodig",

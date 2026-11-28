@@ -22,7 +22,7 @@ import {
 } from '@hypha-platform/core/space/screen-layout';
 import { Button, Card, Input, Switch } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -66,6 +66,7 @@ export function SpaceScreenLayoutFields({
   const [editing, setEditing] = useState<
     Partial<Record<SpaceScreenLayoutKey, string>>
   >({});
+  const [overviewOpen, setOverviewOpen] = useState(true);
 
   const rows = spaceScreenEditorKeys({ order, energyEnabled, memoryEnabled });
   const hiddenSet = new Set(hidden ?? []);
@@ -221,80 +222,227 @@ export function SpaceScreenLayoutFields({
           const isPipeline = key === 'pipeline';
           const shown = isPipeline || !hiddenSet.has(key);
           const checked = isPipeline ? pipelineEnabled : shown;
+          const isOverview = key === 'overview';
           return (
-            <li
-              key={key}
-              className="flex items-center gap-3 border-t border-neutral-6 px-4 py-3"
-            >
-              <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
-                {index + 1}
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <Input
-                  value={nameFor(key)}
-                  maxLength={48}
+            <li key={key} className="border-t border-neutral-6">
+              <div className="flex items-center gap-3 px-4 py-3">
+                <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
+                  {index + 1}
+                </span>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  {isOverview ? (
+                    <button
+                      type="button"
+                      className="flex size-5 shrink-0 items-center justify-center border border-border text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      aria-expanded={overviewOpen}
+                      aria-controls="space-overview-sections"
+                      aria-label={
+                        overviewOpen
+                          ? tSpaces('overviewSectionsCollapse')
+                          : tSpaces('overviewSectionsExpand')
+                      }
+                      onClick={() => setOverviewOpen((open) => !open)}
+                    >
+                      {overviewOpen ? (
+                        <ChevronDown
+                          className="size-3"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      ) : (
+                        <ChevronRight
+                          className="size-3"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      )}
+                    </button>
+                  ) : null}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <Input
+                      value={nameFor(key)}
+                      maxLength={48}
+                      disabled={disabled}
+                      placeholder={fallback}
+                      aria-label={tSpaces('screensNamePlaceholder')}
+                      onChange={(event) => writeLabel(key, event.target.value)}
+                      onBlur={() => finishLabel(key)}
+                    />
+                    {isPipeline ? (
+                      <span className="text-1 text-neutral-11">
+                        {tSpaces('pipelineEnabledDescription')}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="flex shrink-0 border border-border">
+                  <button
+                    type="button"
+                    className="flex size-5 items-center justify-center border-r border-border text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+                    aria-label={tSpaces('screenMoveUp', { screen: label })}
+                    disabled={disabled || index === 0}
+                    onClick={() =>
+                      commit({
+                        order: moveVisibleSpaceScreen(order, rows, key, -1),
+                      })
+                    }
+                  >
+                    <ChevronUp
+                      className="size-3"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className="flex size-5 items-center justify-center text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+                    aria-label={tSpaces('screenMoveDown', { screen: label })}
+                    disabled={disabled || index === rows.length - 1}
+                    onClick={() =>
+                      commit({
+                        order: moveVisibleSpaceScreen(order, rows, key, 1),
+                      })
+                    }
+                  >
+                    <ChevronDown
+                      className="size-3"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                  </button>
+                </div>
+                <Switch
+                  checked={checked}
                   disabled={disabled}
-                  placeholder={fallback}
-                  aria-label={tSpaces('screensNamePlaceholder')}
-                  onChange={(event) => writeLabel(key, event.target.value)}
-                  onBlur={() => finishLabel(key)}
+                  aria-label={
+                    checked
+                      ? tSpaces('screenHide', { screen: label })
+                      : tSpaces('screenShow', { screen: label })
+                  }
+                  onCheckedChange={(next) => {
+                    if (isPipeline) {
+                      onPipelineEnabledChange(next);
+                      return;
+                    }
+                    commit({
+                      hidden: setSpaceScreenHidden(hidden, key, !next),
+                    });
+                  }}
                 />
-                {isPipeline ? (
-                  <span className="text-1 text-neutral-11">
-                    {tSpaces('pipelineEnabledDescription')}
-                  </span>
-                ) : null}
               </div>
-              <div className="flex shrink-0 border border-border">
-                <button
-                  type="button"
-                  className="flex size-5 items-center justify-center border-r border-border text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
-                  aria-label={tSpaces('screenMoveUp', { screen: label })}
-                  disabled={disabled || index === 0}
-                  onClick={() =>
-                    commit({
-                      order: moveVisibleSpaceScreen(order, rows, key, -1),
-                    })
-                  }
+              {isOverview && overviewOpen ? (
+                <ul
+                  id="space-overview-sections"
+                  aria-label={tSpaces('overviewSectionsTitle')}
+                  className="border-t border-neutral-6 bg-neutral-2"
                 >
-                  <ChevronUp className="size-3" strokeWidth={1.5} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  className="flex size-5 items-center justify-center text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
-                  aria-label={tSpaces('screenMoveDown', { screen: label })}
-                  disabled={disabled || index === rows.length - 1}
-                  onClick={() =>
-                    commit({
-                      order: moveVisibleSpaceScreen(order, rows, key, 1),
-                    })
-                  }
-                >
-                  <ChevronDown
-                    className="size-3"
-                    strokeWidth={1.5}
-                    aria-hidden
-                  />
-                </button>
-              </div>
-              <Switch
-                checked={checked}
-                disabled={disabled}
-                aria-label={
-                  checked
-                    ? tSpaces('screenHide', { screen: label })
-                    : tSpaces('screenShow', { screen: label })
-                }
-                onCheckedChange={(next) => {
-                  if (isPipeline) {
-                    onPipelineEnabledChange(next);
-                    return;
-                  }
-                  commit({
-                    hidden: setSpaceScreenHidden(hidden, key, !next),
-                  });
-                }}
-              />
+                  <li className="px-4 py-3 pl-14">
+                    <p className="text-1 text-neutral-11">
+                      {tSpaces('overviewSectionsDescription')}
+                    </p>
+                  </li>
+                  {overviewRows.map((sectionKey, sectionIndex) => {
+                    const sectionLabel = labelForOverview(sectionKey);
+                    const sectionShown = !overviewHiddenSet.has(sectionKey);
+                    return (
+                      <li
+                        key={sectionKey}
+                        className="flex items-center gap-3 border-t border-neutral-6 px-4 py-3 pl-14"
+                      >
+                        <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
+                          {sectionIndex + 1}
+                        </span>
+                        <span
+                          className={cn(
+                            'min-w-0 flex-1 text-2 font-medium',
+                            !sectionShown && 'text-neutral-11',
+                          )}
+                        >
+                          {sectionLabel}
+                        </span>
+                        <div className="flex shrink-0 border border-border">
+                          <button
+                            type="button"
+                            className="flex size-5 items-center justify-center border-r border-border text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+                            aria-label={tSpaces('screenMoveUp', {
+                              screen: sectionLabel,
+                            })}
+                            disabled={disabled || sectionIndex === 0}
+                            onClick={() =>
+                              commit({
+                                overview: {
+                                  order: moveVisibleOverviewSection(
+                                    overviewOrder,
+                                    sectionKey,
+                                    -1,
+                                  ),
+                                  hidden: savedOverview.hidden,
+                                },
+                              })
+                            }
+                          >
+                            <ChevronUp
+                              className="size-3"
+                              strokeWidth={1.5}
+                              aria-hidden
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            className="flex size-5 items-center justify-center text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+                            aria-label={tSpaces('screenMoveDown', {
+                              screen: sectionLabel,
+                            })}
+                            disabled={
+                              disabled ||
+                              sectionIndex === overviewRows.length - 1
+                            }
+                            onClick={() =>
+                              commit({
+                                overview: {
+                                  order: moveVisibleOverviewSection(
+                                    overviewOrder,
+                                    sectionKey,
+                                    1,
+                                  ),
+                                  hidden: savedOverview.hidden,
+                                },
+                              })
+                            }
+                          >
+                            <ChevronDown
+                              className="size-3"
+                              strokeWidth={1.5}
+                              aria-hidden
+                            />
+                          </button>
+                        </div>
+                        <Switch
+                          checked={sectionShown}
+                          disabled={disabled}
+                          aria-label={
+                            sectionShown
+                              ? tSpaces('screenHide', { screen: sectionLabel })
+                              : tSpaces('screenShow', { screen: sectionLabel })
+                          }
+                          onCheckedChange={(next) =>
+                            commit({
+                              overview: {
+                                order: savedOverview.order,
+                                hidden: setSpaceOverviewHidden(
+                                  overviewHidden,
+                                  sectionKey,
+                                  !next,
+                                ),
+                              },
+                            })
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
             </li>
           );
         })}
@@ -312,103 +460,6 @@ export function SpaceScreenLayoutFields({
           {tSpaces('screensSave')}
         </Button>
       </div>
-      <div className="flex flex-col gap-1 border-t border-neutral-6 p-6 pb-4">
-        <p className="text-2 font-medium">{tSpaces('overviewSectionsTitle')}</p>
-        <p className="text-1 text-neutral-11">
-          {tSpaces('overviewSectionsDescription')}
-        </p>
-      </div>
-      <ul aria-label={tSpaces('overviewSectionsTitle')}>
-        {overviewRows.map((key, index) => {
-          const label = labelForOverview(key);
-          const shown = !overviewHiddenSet.has(key);
-          return (
-            <li
-              key={key}
-              className="flex items-center gap-3 border-t border-neutral-6 px-4 py-3"
-            >
-              <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
-                {index + 1}
-              </span>
-              <span
-                className={cn(
-                  'min-w-0 flex-1 text-2 font-medium',
-                  !shown && 'text-neutral-11',
-                )}
-              >
-                {label}
-              </span>
-              <div className="flex shrink-0 border border-border">
-                <button
-                  type="button"
-                  className="flex size-5 items-center justify-center border-r border-border text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
-                  aria-label={tSpaces('screenMoveUp', { screen: label })}
-                  disabled={disabled || index === 0}
-                  onClick={() =>
-                    commit({
-                      overview: {
-                        order: moveVisibleOverviewSection(
-                          overviewOrder,
-                          key,
-                          -1,
-                        ),
-                        hidden: savedOverview.hidden,
-                      },
-                    })
-                  }
-                >
-                  <ChevronUp className="size-3" strokeWidth={1.5} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  className="flex size-5 items-center justify-center text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
-                  aria-label={tSpaces('screenMoveDown', { screen: label })}
-                  disabled={disabled || index === overviewRows.length - 1}
-                  onClick={() =>
-                    commit({
-                      overview: {
-                        order: moveVisibleOverviewSection(
-                          overviewOrder,
-                          key,
-                          1,
-                        ),
-                        hidden: savedOverview.hidden,
-                      },
-                    })
-                  }
-                >
-                  <ChevronDown
-                    className="size-3"
-                    strokeWidth={1.5}
-                    aria-hidden
-                  />
-                </button>
-              </div>
-              <Switch
-                checked={shown}
-                disabled={disabled}
-                aria-label={
-                  shown
-                    ? tSpaces('screenHide', { screen: label })
-                    : tSpaces('screenShow', { screen: label })
-                }
-                onCheckedChange={(next) =>
-                  commit({
-                    overview: {
-                      order: savedOverview.order,
-                      hidden: setSpaceOverviewHidden(
-                        overviewHidden,
-                        key,
-                        !next,
-                      ),
-                    },
-                  })
-                }
-              />
-            </li>
-          );
-        })}
-      </ul>
     </Card>
   );
 }

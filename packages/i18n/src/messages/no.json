@@ -2673,6 +2673,8 @@
     "screenBannerDescription": "Vis bildet og linjen med navnet på rommet. Av starter hvert skjermbilde ved tittelen.",
     "overviewSectionsTitle": "Oversikt",
     "overviewSectionsDescription": "Velg hvilke deler av oversikten som vises, og rekkefølgen.",
+    "overviewSectionsExpand": "Vis oversiktsdeler",
+    "overviewSectionsCollapse": "Skjul oversiktsdeler",
     "overviewSectionAround": "Rundt",
     "overviewSectionAsk": "Spør",
     "overviewSectionNeeds": "Trenger deg",
