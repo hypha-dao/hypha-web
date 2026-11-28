@@ -526,8 +526,19 @@ export function SignalPage({
                   spaceSlug={spaceSlug}
                   slug={signal.slug ?? ''}
                   creatorId={signal.creatorId}
+                  archived={signal.archived === true}
                   className="flex items-center gap-2"
-                />
+                >
+                  <SignalConvertMenu
+                    lang={lang}
+                    spaceSlug={spaceSlug}
+                    source={{
+                      title: signal.title,
+                      description: signal.description,
+                      board: signal.board,
+                    }}
+                  />
+                </SignalCreatorActions>
               )}
             </div>
             <h1 className="m-0 text-balance text-[22px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[24px]">
@@ -590,17 +601,6 @@ export function SignalPage({
                 <span aria-hidden>→</span>
               </button>
             ) : null}
-            {readOnly ? null : (
-              <SignalConvertMenu
-                lang={lang}
-                spaceSlug={spaceSlug}
-                source={{
-                  title: signal.title,
-                  description: signal.description,
-                  board: signal.board,
-                }}
-              />
-            )}
           </div>
 
           {description ? <SignalDescriptionBody source={description} /> : null}

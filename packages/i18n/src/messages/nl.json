@@ -4678,6 +4678,13 @@
     "signalDeleteYes": "Ja, verwijderen",
     "signalDeleting": "Verwijderen…",
     "signalDeleteFailed": "Het signaal kon niet worden verwijderd. Probeer het opnieuw.",
+    "signalArchive": "Archiveren",
+    "signalArchiveTitle": "Dit signaal archiveren?",
+    "signalArchiveConfirm": "Het verdwijnt uit de lijst en er kan niet meer op worden gestemd. Het signaal blijft bewaard.",
+    "signalArchiveCancel": "Annuleren",
+    "signalArchiveYes": "Archiveren",
+    "signalArchiving": "Archiveren…",
+    "signalArchiveFailed": "Het signaal kon niet worden gearchiveerd. Probeer het opnieuw.",
     "editSignalNoPermission": "Alleen de maker van het signaal kan het bewerken.",
     "keepWindowOpenWhileCreating": "Houd dit venster open totdat we klaar zijn.",
     "provisioning": {

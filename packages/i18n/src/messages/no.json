@@ -4677,6 +4677,13 @@
     "signalDeleteYes": "Ja, slett",
     "signalDeleting": "Sletter…",
     "signalDeleteFailed": "Kunne ikke slette signalet. Prøv igjen.",
+    "signalArchive": "Arkiver",
+    "signalArchiveTitle": "Arkivere dette signalet?",
+    "signalArchiveConfirm": "Det forsvinner fra listen og kan ikke lenger stemmes på. Signalet beholdes.",
+    "signalArchiveCancel": "Avbryt",
+    "signalArchiveYes": "Arkiver",
+    "signalArchiving": "Arkiverer…",
+    "signalArchiveFailed": "Kunne ikke arkivere signalet. Prøv igjen.",
     "editSignalNoPermission": "Bare den som opprettet signalet kan redigere det.",
     "keepWindowOpenWhileCreating": "Hold dette vinduet åpent til vi er ferdige.",
     "provisioning": {

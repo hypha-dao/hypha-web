@@ -3997,6 +3997,13 @@
     "signalDeleteYes": "Oui, supprimer",
     "signalDeleting": "Suppression…",
     "signalDeleteFailed": "Impossible de supprimer le signal. Veuillez réessayer.",
+    "signalArchive": "Archiver",
+    "signalArchiveTitle": "Archiver ce signal ?",
+    "signalArchiveConfirm": "Il quitte la liste et ne peut plus recevoir de votes. Le signal est conservé.",
+    "signalArchiveCancel": "Annuler",
+    "signalArchiveYes": "Archiver",
+    "signalArchiving": "Archivage…",
+    "signalArchiveFailed": "Impossible d'archiver le signal. Veuillez réessayer.",
     "editSignalNoPermission": "Seule la personne qui a créé le signal peut le modifier.",
     "keepWindowOpenWhileCreating": "Gardez cette fenêtre ouverte jusqu’à la fin.",
     "provisioning": {

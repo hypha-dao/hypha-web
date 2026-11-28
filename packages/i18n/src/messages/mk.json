@@ -4659,6 +4659,13 @@
     "signalDeleteYes": "Да, избриши",
     "signalDeleting": "Се брише…",
     "signalDeleteFailed": "Сигналот не можеше да се избрише. Обидете се повторно.",
+    "signalArchive": "Архивирај",
+    "signalArchiveTitle": "Да се архивира овој сигнал?",
+    "signalArchiveConfirm": "Излегува од листата и повеќе не може да се гласа. Сигналот се чува.",
+    "signalArchiveCancel": "Откажи",
+    "signalArchiveYes": "Архивирај",
+    "signalArchiving": "Се архивира…",
+    "signalArchiveFailed": "Сигналот не можеше да се архивира. Обидете се повторно.",
     "editSignalNoPermission": "Само авторот на сигналот може да го уредува.",
     "keepWindowOpenWhileCreating": "Држете го овој прозорец отворен додека не завршиме.",
     "provisioning": {

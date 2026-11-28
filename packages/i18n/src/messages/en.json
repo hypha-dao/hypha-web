@@ -4708,6 +4708,13 @@
     "signalDeleteYes": "Yes, delete",
     "signalDeleting": "Deleting…",
     "signalDeleteFailed": "Could not delete the signal. Please try again.",
+    "signalArchive": "Archive",
+    "signalArchiveTitle": "Archive this signal?",
+    "signalArchiveConfirm": "It leaves the signal list and can no longer be voted on. The signal is kept.",
+    "signalArchiveCancel": "Cancel",
+    "signalArchiveYes": "Archive",
+    "signalArchiving": "Archiving…",
+    "signalArchiveFailed": "Could not archive the signal. Please try again.",
     "editSignalNoPermission": "Only the signal creator can edit this signal.",
     "keepWindowOpenWhileCreating": "Keep this window open until we're finished.",
     "provisioning": {

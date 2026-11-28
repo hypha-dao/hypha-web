@@ -146,7 +146,9 @@ vi.mock('../../hooks/use-signal-voting-mode', () => ({
   }),
 }));
 vi.mock('../../components/signal-creator-actions', () => ({
-  SignalCreatorActions: () => <div data-testid="creator-actions" />,
+  SignalCreatorActions: ({ children }: { children?: React.ReactNode }) => (
+    <div data-testid="creator-actions">{children}</div>
+  ),
 }));
 vi.mock('../../components/signal-upvote-button', () => ({
   SignalUpvoteButton: () => <div data-testid="upvote" />,

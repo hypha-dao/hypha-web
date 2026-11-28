@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -17,9 +18,6 @@ import {
   writeQuestFromSignal,
   type SignalConvertSource,
 } from '../lib/signal-convert';
-
-const TRIGGER_CLASS =
-  'box-border inline-flex h-[36px] min-h-[36px] shrink-0 items-center gap-1.5 border border-border bg-transparent px-3 text-[11px] font-semibold uppercase leading-none tracking-[0.12em] text-foreground hover:bg-foreground/5';
 
 const ITEM_CLASS =
   'rounded-none text-[11px] font-semibold uppercase tracking-[0.12em]';
@@ -57,14 +55,15 @@ export function SignalConvertMenu({
     <div className="flex flex-col items-start gap-1">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            colorVariant="neutral"
             data-testid="signal-convert"
-            className={TRIGGER_CLASS}
           >
             {t('signalConvert')}
             <ChevronDown className="size-3.5 shrink-0" aria-hidden />
-          </button>
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"

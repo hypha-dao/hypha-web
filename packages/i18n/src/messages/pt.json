@@ -3999,6 +3999,13 @@
     "signalDeleteYes": "Sim, excluir",
     "signalDeleting": "Excluindo…",
     "signalDeleteFailed": "Não foi possível excluir o sinal. Tente novamente.",
+    "signalArchive": "Arquivar",
+    "signalArchiveTitle": "Arquivar este sinal?",
+    "signalArchiveConfirm": "Sai da lista e deixa de poder ser votado. O sinal é mantido.",
+    "signalArchiveCancel": "Cancelar",
+    "signalArchiveYes": "Arquivar",
+    "signalArchiving": "A arquivar…",
+    "signalArchiveFailed": "Não foi possível arquivar o sinal. Tente novamente.",
     "editSignalNoPermission": "Apenas quem criou o sinal pode editá-lo.",
     "keepWindowOpenWhileCreating": "Mantenha esta janela aberta até terminarmos.",
     "provisioning": {
