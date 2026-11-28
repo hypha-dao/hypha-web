@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
@@ -54,11 +54,14 @@ export function SpaceAttention({
   lang,
   spaceSlug,
   turn = 0,
+  intro,
 }: {
   lang: Locale;
   spaceSlug: string;
   /** Rotates which item leads, so a second visit is not the same card. */
   turn?: number;
+  /** The space greeting. It belongs with this section, not above the page. */
+  intro?: ReactNode;
 }) {
   const t = useTranslations('OverviewOps');
   const tCoherence = useTranslations('CoherenceTab');
@@ -82,10 +85,6 @@ export function SpaceAttention({
     return listSpaceAttentionLead(data, spaceSlug, turn);
   }, [data, spaceSlug, turn]);
 
-  const inSpace =
-    data?.spaces.some((space) => space.slug === spaceSlug) ?? false;
-  if (!isLoading && (!data || !inSpace) && lead == null) return null;
-
   const eyebrow = (item: MemberHomeThreadItem) => {
     if (item.category) {
       const typeKey = `types.${item.category}` as 'types.Need';
@@ -97,7 +96,7 @@ export function SpaceAttention({
       : tCoherence('signals');
   };
 
-  if (!isLoading && lead == null) return null;
+  if (!isLoading && lead == null && intro == null) return null;
 
   return (
     <section>
@@ -107,13 +106,14 @@ export function SpaceAttention({
       <h2 className="craft-page-title mt-2 min-w-0 text-6 font-medium">
         {t('nowTitle')}
       </h2>
-      {isLoading || lead == null ? (
+      {intro ? <div className="mt-4 flex flex-col gap-2">{intro}</div> : null}
+      {isLoading ? (
         <div className="mt-4 grid gap-3">
           <div className="h-3 w-16 bg-neutral-3" />
           <div className="h-5 w-2/3 bg-neutral-3" />
           <div className="h-4 w-full bg-neutral-3" />
         </div>
-      ) : (
+      ) : lead ? (
         <Link href={itemHref(lang, lead)} className="group mt-4 block">
           <span className="text-1 uppercase tracking-[0.12em] text-foreground">
             {lead.kind === 'proposal'
@@ -135,7 +135,7 @@ export function SpaceAttention({
             </span>
           ) : null}
         </Link>
-      )}
+      ) : null}
     </section>
   );
 }

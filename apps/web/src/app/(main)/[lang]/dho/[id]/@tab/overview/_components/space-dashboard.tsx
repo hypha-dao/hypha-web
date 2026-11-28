@@ -669,55 +669,53 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
     });
   })();
 
+  const greeting = name ? (
+    <>
+      {greetingLink ? (
+        <Link
+          href={greetingLink.href}
+          className="group inline-flex max-w-full items-baseline gap-2 text-foreground hover:text-[color:var(--space-spot,var(--space-accent))]"
+        >
+          <span className="text-3 font-medium [font-family:var(--font-family-heading)]">
+            {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
+          </span>
+          <span className="inline-flex min-w-0 max-w-[16rem] shrink items-center gap-1 text-1 text-neutral-11 group-hover:text-[color:var(--space-spot,var(--space-accent))]">
+            <span className="truncate">{greetingLink.title}</span>
+            <ArrowUpRight
+              className="size-4 shrink-0"
+              strokeWidth={1.5}
+              aria-hidden
+            />
+          </span>
+        </Link>
+      ) : (
+        <p className="text-3 font-medium text-foreground [font-family:var(--font-family-heading)]">
+          {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
+        </p>
+      )}
+      <p className="text-2 text-neutral-11">{sinceLine}</p>
+      {diagnosis ? (
+        <p className="text-2 text-[color:var(--space-spot,var(--space-accent))]">
+          {diagnosis}
+        </p>
+      ) : null}
+      {nextSignal?.slug &&
+      greetingLink?.href !==
+        `${home}/coherence?signal=${encodeURIComponent(nextSignal.slug)}` ? (
+        <Link
+          href={`${home}/coherence?signal=${encodeURIComponent(
+            nextSignal.slug,
+          )}`}
+          className="text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {t('briefNext', { title: nextSignal.title })}
+        </Link>
+      ) : null}
+    </>
+  ) : null;
+
   return (
     <div className="space-dashboard-surface flex flex-col gap-12">
-      {name ? (
-        <header className="flex min-w-0 flex-col gap-2">
-          {greetingLink ? (
-            <Link
-              href={greetingLink.href}
-              className="group inline-flex max-w-full items-baseline gap-2 text-foreground hover:text-[color:var(--space-spot,var(--space-accent))]"
-            >
-              <h1 className={SECTION_TITLE}>
-                {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
-              </h1>
-              <span className="inline-flex min-w-0 max-w-[16rem] shrink items-center gap-1 text-1 text-neutral-11 group-hover:text-[color:var(--space-spot,var(--space-accent))]">
-                <span className="truncate">{greetingLink.title}</span>
-                <ArrowUpRight
-                  className="size-4 shrink-0"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              </span>
-            </Link>
-          ) : (
-            <h1 className={SECTION_TITLE}>
-              {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
-            </h1>
-          )}
-          <p className="text-2 text-neutral-11">{sinceLine}</p>
-          {diagnosis ? (
-            <p className="text-2 text-[color:var(--space-spot,var(--space-accent))]">
-              {diagnosis}
-            </p>
-          ) : null}
-          {nextSignal?.slug &&
-          greetingLink?.href !==
-            `${home}/coherence?signal=${encodeURIComponent(
-              nextSignal.slug,
-            )}` ? (
-            <Link
-              href={`${home}/coherence?signal=${encodeURIComponent(
-                nextSignal.slug,
-              )}`}
-              className="text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t('briefNext', { title: nextSignal.title })}
-            </Link>
-          ) : null}
-        </header>
-      ) : null}
-
       {membersLoading ? (
         <div className="mt-1 min-w-0 max-w-full pb-3" aria-hidden>
           <div className="h-4 w-28 rounded bg-neutral-3" />
@@ -757,6 +755,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               lang={locale as Locale}
               spaceSlug={spaceSlug}
               turn={turn}
+              intro={greeting}
             />
           );
         }
