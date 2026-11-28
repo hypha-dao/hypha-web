@@ -66,7 +66,7 @@ export function getDhoSpaceContextPath({
 
   const match = pathname.match(/^\/[^/]+\/dho\/[^/]+(?:\/([^/]+))?/);
   if (!match) {
-    return `/${lang}/dho/${spaceSlug}/overview`;
+    return firstVisibleScreen(lang, spaceSlug, space);
   }
 
   const segment = match[1];
@@ -94,7 +94,27 @@ export function getDhoSpaceContextPath({
     }
     return stayed;
   }
-  return items[0]?.href ?? `/${lang}/dho/${spaceSlug}/overview`;
+  return items[0]?.href ?? firstVisibleScreen(lang, spaceSlug, space);
+}
+
+function firstVisibleScreen(
+  lang: string,
+  spaceSlug: string,
+  space: SpaceSwitchDestination | null | undefined,
+): string {
+  const overview = `/${lang}/dho/${spaceSlug}/overview`;
+  if (!knowsScreens(space)) return overview;
+  const items = buildSpaceSectionNavItems({
+    lang,
+    spaceSlug,
+    pathname: overview,
+    pipelineEnabled: Boolean(space.pipelineEnabled),
+    energyEnabled: space.energyEnabled === true,
+    coherenceEnabled: true,
+    memoryEnabled: true,
+    screenLayout: space.screenLayout,
+  });
+  return items[0]?.href ?? overview;
 }
 
 function stayPath(

@@ -10,6 +10,7 @@ import {
   resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
   sanitizeSpaceOverviewHidden,
+  sanitizeSpaceScreenHidden,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
   setSpaceScreenHidden,
@@ -113,7 +114,7 @@ export function SpaceScreenLayoutFields({
   }) => {
     onLayoutChange({
       order: next.order ?? resolveSpaceScreenOrder(order),
-      hidden: next.hidden ?? setSpaceScreenHidden(hidden, 'overview', false),
+      hidden: next.hidden ?? sanitizeSpaceScreenHidden(hidden),
       showBanner: next.showBanner ?? showBanner,
       overview: next.overview ?? savedOverview,
       labels: next.labels ?? sanitizeSpaceScreenLabels(labels),
@@ -201,7 +202,6 @@ export function SpaceScreenLayoutFields({
           </span>
         </div>
         <Switch
-          size="sm"
           checked={showBanner}
           disabled={disabled}
           aria-label={
@@ -218,9 +218,8 @@ export function SpaceScreenLayoutFields({
         {rows.map((key, index) => {
           const fallback = labelFor(key);
           const label = nameFor(key).trim() || fallback;
-          const isOverview = key === 'overview';
           const isPipeline = key === 'pipeline';
-          const shown = isOverview || isPipeline || !hiddenSet.has(key);
+          const shown = isPipeline || !hiddenSet.has(key);
           const checked = isPipeline ? pipelineEnabled : shown;
           return (
             <li
@@ -243,11 +242,6 @@ export function SpaceScreenLayoutFields({
                 {isPipeline ? (
                   <span className="text-1 text-neutral-11">
                     {tSpaces('pipelineEnabledDescription')}
-                  </span>
-                ) : null}
-                {isOverview ? (
-                  <span className="text-1 text-neutral-11">
-                    {tSpaces('screenOverviewAlwaysOn')}
                   </span>
                 ) : null}
               </div>
@@ -284,13 +278,10 @@ export function SpaceScreenLayoutFields({
                 </button>
               </div>
               <Switch
-                size="sm"
                 checked={checked}
-                disabled={disabled || isOverview}
+                disabled={disabled}
                 aria-label={
-                  isOverview
-                    ? tSpaces('screenOverviewAlwaysOn')
-                    : checked
+                  checked
                     ? tSpaces('screenHide', { screen: label })
                     : tSpaces('screenShow', { screen: label })
                 }
@@ -394,7 +385,6 @@ export function SpaceScreenLayoutFields({
                 </button>
               </div>
               <Switch
-                size="sm"
                 checked={shown}
                 disabled={disabled}
                 aria-label={

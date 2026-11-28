@@ -68,12 +68,12 @@ describe('normalizeSpaceScreenLayout', () => {
     );
   });
 
-  it('never hides overview or pipeline', () => {
+  it('can hide overview, and never stores pipeline as hidden', () => {
     expect(
       normalizeSpaceScreenLayout({
         hidden: ['overview', 'pipeline', 'agreements', 'agreements', 'nope'],
       }).hidden,
-    ).toEqual(['agreements']);
+    ).toEqual(['overview', 'agreements']);
   });
 });
 
@@ -120,11 +120,14 @@ describe('moveVisibleSpaceScreen', () => {
 });
 
 describe('setSpaceScreenHidden', () => {
-  it('hides and shows a screen without touching overview', () => {
+  it('hides overview and leaves pipeline on its own switch', () => {
     const hidden = setSpaceScreenHidden([], 'treasury', true);
     expect(hidden).toEqual(['treasury']);
     expect(setSpaceScreenHidden(hidden, 'treasury', false)).toEqual([]);
-    expect(setSpaceScreenHidden([], 'overview', true)).toEqual([]);
+    expect(setSpaceScreenHidden([], 'overview', true)).toEqual(['overview']);
+    expect(setSpaceScreenHidden(['overview'], 'pipeline', true)).toEqual([
+      'overview',
+    ]);
   });
 });
 

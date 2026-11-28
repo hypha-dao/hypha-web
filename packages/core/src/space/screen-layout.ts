@@ -1,7 +1,7 @@
 /**
  * Order and visibility of the screens in a space.
  * Pipeline activation is `spaces.pipeline_enabled`, not a hidden flag.
- * Overview stays visible. Energy and memory are omitted by their own gates.
+ * Energy and memory are omitted by their own gates. Overview can be hidden.
  */
 
 export const SPACE_SCREEN_LAYOUT_KEYS = [
@@ -101,8 +101,8 @@ export function spaceScreenShowsBanner(
 
 const KEY_SET = new Set<string>(SPACE_SCREEN_LAYOUT_KEYS);
 
-/** Screens a space cannot turn off from this setting. Pipeline uses its own switch. */
-const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>(['overview', 'pipeline']);
+/** Pipeline uses its own switch, so it is not stored as a hidden screen. */
+const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>(['pipeline']);
 
 export const DEFAULT_SPACE_SCREEN_ORDER: readonly SpaceScreenLayoutKey[] =
   SPACE_SCREEN_LAYOUT_KEYS;

@@ -106,6 +106,22 @@ describe('getDhoSpaceContextPath', () => {
     ).toBe('/en/dho/next-space/overview');
   });
 
+  it('opens the first screen when overview is hidden', () => {
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/my-spaces',
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: {
+          screenLayout: {
+            order: ['treasury', 'overview', 'agreements'],
+            hidden: ['overview'],
+          },
+        },
+      }),
+    ).toBe('/en/dho/next-space/treasury');
+  });
+
   it('keeps every space screen, including quests, energy, and pipeline', () => {
     for (const screen of [
       'overview',
