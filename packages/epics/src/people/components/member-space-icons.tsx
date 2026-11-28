@@ -31,6 +31,13 @@ export type MemberSpaceIconsProps = {
   /** Opens the member profile aside with the full space list. */
   overflowHref?: string | null;
   size?: number;
+  /** Cap how many logos show before +N. Defaults to five. */
+  maxVisible?: number;
+  /**
+   * Cards stack the logos with an even overlap and a ring.
+   * List rows show each logo in full, with the same gap between them.
+   */
+  spread?: boolean;
   isLoading?: boolean;
   className?: string;
 };
@@ -39,14 +46,18 @@ export type MemberSpaceIconsProps = {
 export function MemberSpaceIcons({
   spaces,
   overflowHref,
-  size = 28,
+  size = 22,
+  maxVisible = MAX_VISIBLE_SPACES,
+  spread = false,
   isLoading = false,
   className,
 }: MemberSpaceIconsProps) {
   const tCommon = useTranslations('Common');
   const { lang } = useParams<{ lang: Locale }>();
-  const visible = spaces.slice(0, MAX_VISIBLE_SPACES);
+  const limit = Math.max(0, maxVisible);
+  const visible = spaces.slice(0, limit);
   const overflow = Math.max(0, spaces.length - visible.length);
+  const overlap = spread ? 0 : Math.round(size * 0.28);
 
   if (isLoading) {
     return (
@@ -74,12 +85,16 @@ export function MemberSpaceIcons({
       className={`flex min-w-0 items-center gap-1.5 ${className ?? ''}`}
       aria-label={tCommon('Spaces')}
     >
-      <div className="flex min-w-0 items-center -space-x-1.5">
+      <div className={`flex min-w-0 items-center ${spread ? 'gap-1' : ''}`}>
         {visible.map((space, index) => {
+          const stackStyle = {
+            marginLeft: index === 0 || spread ? 0 : -overlap,
+            zIndex: index + 1,
+          };
           const logo = (
             <span
               title={space.title}
-              className="relative inline-flex shrink-0 overflow-hidden rounded-full border border-border/70 bg-background"
+              className="relative inline-flex shrink-0 overflow-hidden rounded-full bg-background-2 ring-2 ring-background-2"
               style={{ width: size, height: size }}
             >
               <Image
@@ -93,7 +108,11 @@ export function MemberSpaceIcons({
           );
           if (!space.slug) {
             return (
-              <span key={`${space.title}-${index}`} className="relative z-[1]">
+              <span
+                key={`${space.title}-${index}`}
+                className="relative inline-flex"
+                style={stackStyle}
+              >
                 {logo}
               </span>
             );
@@ -104,7 +123,8 @@ export function MemberSpaceIcons({
               href={getDhoPathDefaultLanding(lang, space.slug)}
               title={space.title}
               aria-label={space.title}
-              className="relative z-[1] inline-flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative inline-flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              style={stackStyle}
               onClick={(event) => {
                 event.stopPropagation();
               }}
