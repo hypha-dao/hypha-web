@@ -244,7 +244,7 @@ export function MemberHome({
     useMemberEnergyCommunities(home?.person.slug);
   useEffect(() => {
     if (!viewReady || energyLoading || homeView !== 'energy') return;
-    if (energyCommunities.length === 0) writeHomeView('field');
+    if (energyCommunities.length === 0) writeHomeView('ai');
   }, [energyCommunities.length, energyLoading, homeView, viewReady]);
   const rawOrientation = home?.person.primaryOrientation;
   const orientation = isSignupOrientation(rawOrientation)
