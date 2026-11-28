@@ -2752,10 +2752,12 @@ export function useSpaceGroupCall(
         const track = lkRoom.localParticipant.getTrackPublication(
           Track.Source.Camera,
         )?.track as LocalVideoTrack | undefined;
-        const previousId = track
-          ? (await track.getDeviceId(false).catch(() => undefined)) ?? null
-          : null;
-        if (track && !track.isMuted && previousId === deviceId) return;
+        // No camera track yet: camera-on applies the saved choice. Switching here would store an
+        // exact constraint in the room defaults that blocks the fallback if this camera is unplugged.
+        if (!track) return;
+        const previousId =
+          (await track.getDeviceId(false).catch(() => undefined)) ?? null;
+        if (!track.isMuted && previousId === deviceId) return;
         setCameraSwitching(true);
         try {
           const outcome = await switchCameraDevice(
@@ -2829,6 +2831,7 @@ export function useSpaceGroupCall(
         let cameraOn = false;
         if (fallback) {
           await switchLiveCamera(lkRoom, fallback).catch(() => undefined);
+          if (superseded()) return;
           cameraOn = await enableLocalCamera(lkRoom).catch(() => false);
         }
         // Not turned on because a newer request arrived: leave the camera to that request.
