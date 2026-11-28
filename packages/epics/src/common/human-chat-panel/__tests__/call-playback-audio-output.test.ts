@@ -12,15 +12,16 @@ function sinkElement(
   tag: 'audio' | 'video' = 'audio',
   { fail = new Set<string>() }: { fail?: Set<string> } = {},
 ) {
-  const el = document.createElement(tag) as HTMLMediaElement & {
-    sinkId: string;
-    setSinkId: ReturnType<typeof vi.fn>;
-  };
-  el.sinkId = '';
-  el.setSinkId = vi.fn(async (id: string) => {
+  const setSinkId = vi.fn(async (id: string): Promise<void> => {
     if (fail.has(id)) throw new DOMException('gone', 'NotFoundError');
     el.sinkId = id;
   });
+  const el = document.createElement(tag) as HTMLMediaElement & {
+    sinkId: string;
+    setSinkId: typeof setSinkId;
+  };
+  el.sinkId = '';
+  el.setSinkId = setSinkId;
   return el;
 }
 
