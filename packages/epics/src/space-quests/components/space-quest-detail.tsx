@@ -150,6 +150,13 @@ const LABEL_CLASS =
 
 const CARD_CLASS = 'border border-border bg-background p-5';
 
+/** Matches the signal detail title. */
+const DETAIL_PAGE_TITLE_CLASS =
+  'm-0 min-w-0 text-balance text-[22px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[24px]';
+
+const OPEN_DISCUSSION_CLASS =
+  'box-border inline-flex h-[36px] min-h-[36px] shrink-0 items-center gap-1.5 border border-border bg-transparent px-3 text-1 font-medium leading-none text-foreground hover:bg-foreground/5';
+
 function statusLabel(status: QuestStatus): string {
   switch (status) {
     case 'proposed':
@@ -1803,49 +1810,30 @@ export function SpaceQuestDetail({
 
   return (
     <div className="space-y-4" data-testid="quest-detail">
-      <nav
-        aria-label={t('title')}
-        className="flex items-center justify-between gap-3"
-      >
-        <Link
-          href={listHref}
-          className="inline-flex items-center gap-1 text-xs font-medium text-neutral-11 hover:text-foreground"
-        >
-          <ArrowLeft className="size-3" aria-hidden />
-          {t('title')}
-        </Link>
-        <RecordPager
-          previousHref={questNeighbors.previousHref}
-          nextHref={questNeighbors.nextHref}
-          previousLabel={t('previous')}
-          nextLabel={t('next')}
-          previousTestId="quest-previous"
-          nextTestId="quest-next"
-        />
-      </nav>
-
       <header className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 min-w-0 text-4 leading-tight text-foreground">
-              {quest.name}
-            </h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h1 className={DETAIL_PAGE_TITLE_CLASS}>{quest.name}</h1>
             <QuestStatusBadge quest={quest} />
           </div>
-          {quest.status !== 'proposed' ? (
-            <div className="flex shrink-0 items-center gap-3">
-              <button
-                type="button"
-                onClick={openDiscussion}
-                data-testid="open-quest-discussion-button"
-                className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline"
-              >
-                Open discussion
-                <span aria-hidden>→</span>
-              </button>
-            </div>
-          ) : null}
+          <RecordPager
+            previousHref={questNeighbors.previousHref}
+            nextHref={questNeighbors.nextHref}
+            previousLabel={t('previous')}
+            nextLabel={t('next')}
+            previousTestId="quest-previous"
+            nextTestId="quest-next"
+          />
         </div>
+        <nav aria-label={t('title')}>
+          <Link
+            href={listHref}
+            className="inline-flex w-fit items-center gap-1.5 text-1 text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden />
+            {t('title')}
+          </Link>
+        </nav>
         <QuestDetailSubheading
           lead={resolveQuestLeadIdentity({
             leadName: quest.leadName,
@@ -1870,6 +1858,20 @@ export function SpaceQuestDetail({
           })}
         />
       </header>
+
+      {quest.status !== 'proposed' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openDiscussion}
+            data-testid="open-quest-discussion-button"
+            className={OPEN_DISCUSSION_CLASS}
+          >
+            Open discussion
+            <span aria-hidden>→</span>
+          </button>
+        </div>
+      ) : null}
 
       <nav
         className="flex gap-1 overflow-x-auto border-b border-border"

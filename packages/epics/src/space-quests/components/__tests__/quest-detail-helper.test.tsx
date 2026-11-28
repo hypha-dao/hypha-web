@@ -397,8 +397,9 @@ describe('saved quest helper entry', () => {
     expect(screen.queryByText(/any participant can edit/i)).toBeNull();
     const title = screen.getByRole('heading', { name: 'Onboarding' });
     expect(title.className).toContain('m-0');
-    expect(title.className).toContain('text-4');
-    expect(title.className).toContain('leading-tight');
+    expect(title.className).toContain('text-[22px]');
+    expect(title.className).toContain('sm:text-[24px]');
+    expect(title.className).toContain('leading-[1.2]');
     expect(
       screen.getByTestId('open-quest-discussion-button').textContent,
     ).toContain('Open discussion');

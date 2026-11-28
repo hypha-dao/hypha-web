@@ -85,6 +85,10 @@ type MarkdownComponents = NonNullable<
 >;
 type MarkdownChildren = { children?: React.ReactNode };
 
+/** Same title size on signal and quest detail pages. */
+const DETAIL_PAGE_TITLE_CLASS =
+  'm-0 min-w-0 text-balance text-[22px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[24px]';
+
 /** Section titles sit on a hairline so a long write-up reads as sections, not one block. */
 const SIGNAL_SECTION_TITLE_CLASS =
   'mb-2 mt-7 border-t border-border/60 pt-5 font-medium leading-snug tracking-tight text-foreground first:mt-0 first:border-t-0 first:pt-0';
@@ -447,27 +451,6 @@ export function SignalPage({
       data-testid="signal-page"
       data-member-signal-detail=""
     >
-      <nav
-        aria-label={t('signals')}
-        className="flex items-center justify-between gap-3"
-      >
-        <Link
-          href={feedHref}
-          className="inline-flex items-center gap-1.5 text-1 text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="craft-icon" aria-hidden />
-          {t('signals')}
-        </Link>
-        <RecordPager
-          previousHref={signalNeighbors.previousHref}
-          nextHref={signalNeighbors.nextHref}
-          previousLabel={t('signalPrevious')}
-          nextLabel={t('signalNext')}
-          previousTestId="signal-previous"
-          nextTestId="signal-next"
-        />
-      </nav>
-
       {signalsError ? (
         <div
           role="alert"
@@ -496,54 +479,73 @@ export function SignalPage({
       >
         <div className="flex min-w-0 flex-col gap-5">
           <header className="flex min-w-0 flex-col gap-3">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h1 className={DETAIL_PAGE_TITLE_CLASS}>{signal.title}</h1>
                 <SignalTypeBadge type={signal.type} variant="pill" />
-                <SignalDomainControl
-                  spaceSlug={spaceSlug}
-                  signalSlug={signal.slug}
-                  board={signal.board}
-                  editable={!readOnly && canUpdateTasks}
-                  refresh={refresh}
-                />
-                {priority && priorityLabel ? (
-                  <span className="inline-flex items-center gap-1.5 text-1 text-muted-foreground">
-                    <span
-                      className={cn(
-                        PRIORITY_DOT_MARK_CLASS,
-                        priorityDotClass(priority),
-                      )}
-                      aria-hidden
-                    />
-                    <span className="sr-only">{t('priority')}: </span>
-                    {priorityLabel}
-                  </span>
-                ) : null}
               </div>
-              {readOnly ? null : (
-                <SignalCreatorActions
-                  lang={lang}
-                  spaceSlug={spaceSlug}
-                  slug={signal.slug ?? ''}
-                  creatorId={signal.creatorId}
-                  archived={signal.archived === true}
-                  className="flex items-center gap-2"
-                >
-                  <SignalConvertMenu
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <RecordPager
+                  previousHref={signalNeighbors.previousHref}
+                  nextHref={signalNeighbors.nextHref}
+                  previousLabel={t('signalPrevious')}
+                  nextLabel={t('signalNext')}
+                  previousTestId="signal-previous"
+                  nextTestId="signal-next"
+                />
+                {readOnly ? null : (
+                  <SignalCreatorActions
                     lang={lang}
                     spaceSlug={spaceSlug}
-                    source={{
-                      title: signal.title,
-                      description: signal.description,
-                      board: signal.board,
-                    }}
-                  />
-                </SignalCreatorActions>
-              )}
+                    slug={signal.slug ?? ''}
+                    creatorId={signal.creatorId}
+                    archived={signal.archived === true}
+                    className="flex items-center gap-2"
+                  >
+                    <SignalConvertMenu
+                      lang={lang}
+                      spaceSlug={spaceSlug}
+                      source={{
+                        title: signal.title,
+                        description: signal.description,
+                        board: signal.board,
+                      }}
+                    />
+                  </SignalCreatorActions>
+                )}
+              </div>
             </div>
-            <h1 className="m-0 text-balance text-[22px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[24px]">
-              {signal.title}
-            </h1>
+            <nav aria-label={t('signals')}>
+              <Link
+                href={feedHref}
+                className="inline-flex w-fit items-center gap-1.5 text-1 text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="craft-icon" aria-hidden />
+                {t('signals')}
+              </Link>
+            </nav>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <SignalDomainControl
+                spaceSlug={spaceSlug}
+                signalSlug={signal.slug}
+                board={signal.board}
+                editable={!readOnly && canUpdateTasks}
+                refresh={refresh}
+              />
+              {priority && priorityLabel ? (
+                <span className="inline-flex items-center gap-1.5 text-1 text-muted-foreground">
+                  <span
+                    className={cn(
+                      PRIORITY_DOT_MARK_CLASS,
+                      priorityDotClass(priority),
+                    )}
+                    aria-hidden
+                  />
+                  <span className="sr-only">{t('priority')}: </span>
+                  {priorityLabel}
+                </span>
+              ) : null}
+            </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-1 text-muted-foreground">
               <PersonAvatar
                 size="sm"
