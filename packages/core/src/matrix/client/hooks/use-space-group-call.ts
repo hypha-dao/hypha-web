@@ -2770,10 +2770,15 @@ export function useSpaceGroupCall(
   const handleCameraCaptureEnded = useCallback(
     (lkRoom: LiveKitRoom, track: LocalVideoTrack) =>
       runCameraDeviceTask(async () => {
+        // A camera request made while this runs owns the camera state from then on.
+        const requestEpoch = cameraRequestEpochRef.current;
+        const superseded = () =>
+          liveKitRoomRef.current !== lkRoom ||
+          cameraRequestEpochRef.current !== requestEpoch;
         const lostId =
           (await track.getDeviceId(false).catch(() => undefined)) ?? null;
         const outcome = await waitForCameraRecovery(track, 5_000);
-        if (liveKitRoomRef.current !== lkRoom) return;
+        if (superseded()) return;
         if (!cameraRequestedOnRef.current) return;
         const cameras = await refreshCameraDevices();
         if (!track.isMuted) {
@@ -2804,6 +2809,8 @@ export function useSpaceGroupCall(
             .catch(() => undefined);
           cameraOn = await enableLocalCamera(lkRoom).catch(() => false);
         }
+        // Not turned on because a newer request arrived: leave the camera to that request.
+        if (superseded()) return;
         if (cameraOn) {
           setCameraDeviceNotice({
             kind: 'disconnected_switched',
