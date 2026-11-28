@@ -83,32 +83,35 @@ function emptyColumns(): QuestBoardColumns {
 }
 
 /**
- * A proposed quest whose vote was not accepted belongs in Rejected.
- * The list stamp can miss that outcome; the chain's rejected set is the
- * same list the agreements board uses. A withdrawal is in that set too,
- * and stays Proposed.
+ * Move a proposed quest with the same chain lists the agreements board uses.
+ * Accepted becomes Active. Rejected becomes Rejected. A withdrawal stays
+ * Proposed. While those lists are still loading, the quests stay as stored.
  */
 export function withChainRejectedProposals(
   quests: readonly QuestRecord[],
   rejectedIds: readonly (bigint | number)[] | null | undefined,
   withdrawnIds: readonly (bigint | number)[] | null | undefined,
+  acceptedIds?: readonly (bigint | number)[] | null,
 ): QuestRecord[] {
-  if (!rejectedIds?.length) return [...quests];
-  const rejected = new Set(rejectedIds.map((id) => Number(id)));
+  if (rejectedIds == null && acceptedIds == null) return [...quests];
+  const rejected = new Set((rejectedIds ?? []).map((id) => Number(id)));
+  const accepted = new Set((acceptedIds ?? []).map((id) => Number(id)));
   const withdrawn = new Set((withdrawnIds ?? []).map((id) => Number(id)));
   return quests.map((quest) => {
     if (quest.status !== 'proposed' || quest.proposalStatus === 'rejected') {
       return quest;
     }
     const proposalId = quest.proposalWeb3Id;
-    if (
-      proposalId == null ||
-      !rejected.has(Number(proposalId)) ||
-      withdrawn.has(Number(proposalId))
-    ) {
-      return quest;
+    if (proposalId == null) return quest;
+    const id = Number(proposalId);
+    if (withdrawn.has(id)) return quest;
+    if (accepted.has(id)) {
+      return { ...quest, status: 'active', proposalStatus: 'accepted' };
     }
-    return { ...quest, proposalStatus: 'rejected' };
+    if (rejectedIds != null && rejected.has(id)) {
+      return { ...quest, proposalStatus: 'rejected' };
+    }
+    return quest;
   });
 }
 

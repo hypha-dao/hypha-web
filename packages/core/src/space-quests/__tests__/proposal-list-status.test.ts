@@ -87,6 +87,16 @@ describe('rejected quest list status', () => {
     ).toBe(false);
   });
 
+  it('moves a proposed quest to Active when its proposal was accepted', () => {
+    const accepted = quest({
+      id: 7,
+      status: 'proposed',
+      proposalDocumentId: 20,
+      proposalStatus: 'accepted',
+    });
+    expect(questListBucket(accepted)).toBe('active');
+  });
+
   it('moves a proposed quest to Rejected when the proposal status is rejected', () => {
     const rejected = quest({
       id: 3,

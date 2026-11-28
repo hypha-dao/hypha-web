@@ -6007,6 +6007,9 @@
     "next": "Nächste Quest",
     "subtitle": "Fokussierte, befristete Arbeit mit klarem Ziel, Mitgliedern und Meilensteinen",
     "newQuest": "NEUE QUEST",
+    "layout": "Quest-Ansicht",
+    "layoutList": "Liste",
+    "layoutCards": "Karten",
     "empty": {
       "title": "Noch keine Quests",
       "description": "Quests sind fokussierte Arbeit mit einem Ziel, Mitgliedern und Meilensteinen. Schlage eine vor, wenn dieser Space bereit ist, sich festzulegen.",

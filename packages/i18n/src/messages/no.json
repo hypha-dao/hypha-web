@@ -6012,6 +6012,9 @@
     "next": "Neste oppdrag",
     "subtitle": "Fokusert, tidsavgrenset arbeid med tydelig mål, medlemmer og milepæler",
     "newQuest": "NYTT OPPDRAG",
+    "layout": "Oppdragsvisning",
+    "layoutList": "Liste",
+    "layoutCards": "Kort",
     "empty": {
       "title": "Ingen oppdrag ennå",
       "description": "Oppdrag er fokusert arbeid med et mål, medlemmer og milepæler. Foreslå ett når dette området er klart til å forplikte seg.",

@@ -32,10 +32,23 @@ import { cn } from '@hypha-platform/ui-utils';
 import { Flag, SearchIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { FilterPill } from '../../coherence/components/signal-feed-filters';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { PersonAvatar } from '../../people/components/person-avatar';
+import {
+  DEFAULT_QUEST_FEED_LAYOUT,
+  readStoredQuestFeedLayout,
+  writeStoredQuestFeedLayout,
+  type QuestFeedLayout,
+} from '../utils/quest-feed-layout';
+import { QuestFeedLayoutToggle } from './quest-feed-layout-toggle';
 import { QuestStatusBadge } from './quest-status-badge';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
 import {
@@ -368,6 +381,115 @@ export function QuestCard({
   );
 }
 
+export function QuestRow({
+  quest,
+  href,
+  locale = 'en',
+  spaceMembers = [],
+  domain = null,
+  className,
+}: {
+  quest: QuestRecord;
+  href: string;
+  locale?: string;
+  spaceMembers?: readonly QuestSpaceMember[];
+  domain?: QuestDomainChoice | null;
+  className?: string;
+}) {
+  const health = cardHealth(quest);
+  const progress = milestoneProgressMeta(quest);
+  const leadName = quest.leadName.trim();
+  const leadInitial = leadName[0]?.toUpperCase() ?? '';
+  const leadPortrait = questLeadPortrait(quest, spaceMembers);
+  const goalPlain = questRichTextPlain(quest.goal);
+  const targetLabel = questCardTargetLabel(quest.targetDate, locale);
+
+  return (
+    <Link
+      href={href}
+      data-testid={`quest-row-${quest.slug}`}
+      className={cn(
+        'craft-card-interactive group flex min-w-0 flex-col gap-1.5 px-3.5 py-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <QuestStatusBadge quest={quest} />
+          {domain ? (
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-neutral-11">
+              <span
+                className={cn(
+                  'size-2 shrink-0 rounded-full',
+                  questDomainDotClass(domain.color),
+                )}
+                aria-hidden
+              />
+              <span className="truncate">{domain.name}</span>
+            </span>
+          ) : null}
+        </div>
+        {showQuestHealthTag(quest) ? (
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold">
+            <span
+              className={cn('size-2 shrink-0 rounded-full', health.dotClass)}
+              aria-hidden
+            />
+            <span className={health.textClass}>{health.label}</span>
+          </span>
+        ) : null}
+      </div>
+      <h2 className="truncate font-display text-4 font-medium leading-tight tracking-tight text-foreground">
+        {quest.name}
+      </h2>
+      {goalPlain ? (
+        <p className="truncate text-[13px] leading-relaxed text-neutral-11">
+          {goalPlain}
+        </p>
+      ) : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-11">
+        {leadName ? (
+          <span
+            className="inline-flex min-w-0 items-center gap-1.5"
+            data-testid={`quest-row-lead-${quest.slug}`}
+          >
+            {leadPortrait.avatarSrc ? (
+              <PersonAvatar
+                size="sm"
+                shape="circle"
+                showPresence={false}
+                avatarSrc={leadPortrait.avatarSrc}
+                userName={leadName}
+                personId={leadPortrait.personId}
+                className="h-5 w-5"
+              />
+            ) : (
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-[9px] font-bold text-background">
+                {leadInitial}
+              </span>
+            )}
+            <span className="truncate font-medium text-foreground">
+              {leadName}
+            </span>
+          </span>
+        ) : null}
+        {targetLabel ? <span className="shrink-0">{targetLabel}</span> : null}
+        <span className="inline-flex shrink-0 items-center gap-2 sm:ml-auto">
+          <span className="h-1.5 w-16 overflow-hidden bg-neutral-4">
+            <span
+              className="block h-full bg-foreground"
+              style={{ width: `${progress.percent}%` }}
+            />
+          </span>
+          <span className="font-semibold text-foreground">
+            {progress.label}
+          </span>
+        </span>
+      </div>
+    </Link>
+  );
+}
+
 export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
@@ -392,6 +514,16 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const [domainSlug, setDomainSlug] = useState<string | null>(null);
   const [draftToDelete, setDraftToDelete] = useState<number | null>(null);
   const [draftDeleteError, setDraftDeleteError] = useState<string | null>(null);
+  const [layout, setLayout] = useState<QuestFeedLayout>(
+    DEFAULT_QUEST_FEED_LAYOUT,
+  );
+  useLayoutEffect(() => {
+    setLayout(readStoredQuestFeedLayout());
+  }, []);
+  const handleLayoutChange = useCallback((next: QuestFeedLayout) => {
+    setLayout(next);
+    writeStoredQuestFeedLayout(next);
+  }, []);
 
   useEffect(() => {
     if (!draftDeleteError) return;
@@ -405,6 +537,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         overview?.quests ?? [],
         spaceProposalsIds?.rejected,
         withdrawnProposalsIds,
+        spaceProposalsIds?.accepted,
       ),
     [overview, spaceProposalsIds, withdrawnProposalsIds],
   );
@@ -513,9 +646,18 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-16 w-full" />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} className="h-48 w-full" />
+        <div
+          className={
+            layout === 'list'
+              ? 'flex flex-col gap-2'
+              : 'grid gap-4 md:grid-cols-2 xl:grid-cols-3'
+          }
+        >
+          {Array.from({ length: layout === 'list' ? 4 : 6 }).map((_, index) => (
+            <Skeleton
+              key={index}
+              className={layout === 'list' ? 'h-24 w-full' : 'h-48 w-full'}
+            />
           ))}
         </div>
       </div>
@@ -621,9 +763,10 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
       </div>
 
       <div
-        className="flex flex-wrap items-center gap-2"
+        className="flex flex-wrap items-center gap-x-6 gap-y-2"
         data-testid="quest-feed-filters"
       >
+        <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
         <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
           {t('filters.label')}
         </span>
@@ -735,25 +878,43 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           {t('empty.filtered')}
         </p>
       ) : (
-        <div className={QUEST_LIST_GRID_CLASS} data-testid="quest-list-grid">
-          {filtered.map((quest) => (
-            <QuestCard
-              key={quest.slug}
-              quest={quest}
-              locale={locale}
-              spaceMembers={spaceMembers}
-              domain={
-                workflow?.boards?.length
-                  ? domainBySlug.get(
-                      resolveEffectiveBoard(quest.domain, workflowConfig),
-                    ) ?? null
-                  : null
-              }
-              href={`/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
-                quest.slug,
-              )}`}
-            />
-          ))}
+        <div
+          className={
+            layout === 'list'
+              ? 'flex min-w-0 flex-col gap-2'
+              : QUEST_LIST_GRID_CLASS
+          }
+          data-testid={layout === 'list' ? 'quest-list' : 'quest-list-grid'}
+        >
+          {filtered.map((quest) => {
+            const domain = workflow?.boards?.length
+              ? domainBySlug.get(
+                  resolveEffectiveBoard(quest.domain, workflowConfig),
+                ) ?? null
+              : null;
+            const href = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
+              quest.slug,
+            )}`;
+            return layout === 'list' ? (
+              <QuestRow
+                key={quest.slug}
+                quest={quest}
+                locale={locale}
+                spaceMembers={spaceMembers}
+                domain={domain}
+                href={href}
+              />
+            ) : (
+              <QuestCard
+                key={quest.slug}
+                quest={quest}
+                locale={locale}
+                spaceMembers={spaceMembers}
+                domain={domain}
+                href={href}
+              />
+            );
+          })}
         </div>
       )}
 

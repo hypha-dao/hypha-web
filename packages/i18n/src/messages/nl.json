@@ -6013,6 +6013,9 @@
     "next": "Volgende quest",
     "subtitle": "Gericht, tijdgebonden werk met een duidelijk doel, leden en mijlpalen",
     "newQuest": "NIEUWE QUEST",
+    "layout": "Questweergave",
+    "layoutList": "Lijst",
+    "layoutCards": "Kaarten",
     "empty": {
       "title": "Nog geen quests",
       "description": "Quests zijn gericht werk met een doel, leden en mijlpalen. Stel er een voor wanneer deze space klaar is om zich vast te leggen.",

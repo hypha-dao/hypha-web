@@ -6029,6 +6029,9 @@
     "next": "Next quest",
     "subtitle": "Focused, time-bound work with a clear goal, members and milestones",
     "newQuest": "New Quest",
+    "layout": "Quest layout",
+    "layoutList": "List",
+    "layoutCards": "Cards",
     "empty": {
       "title": "No quests yet",
       "description": "Quests are focused pieces of work with a goal, members, and milestones. Propose one when this space is ready to commit.",

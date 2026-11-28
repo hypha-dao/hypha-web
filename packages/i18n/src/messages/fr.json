@@ -6004,6 +6004,9 @@
     "next": "Quête suivante",
     "subtitle": "Travail ciblé et limité dans le temps, avec un objectif clair, des membres et des jalons",
     "newQuest": "NOUVELLE QUÊTE",
+    "layout": "Affichage des quêtes",
+    "layoutList": "Liste",
+    "layoutCards": "Cartes",
     "empty": {
       "title": "Aucune quête pour le moment",
       "description": "Les quêtes sont un travail ciblé, avec un objectif, des membres et des jalons. Propose-en une quand cet espace est prêt à s’engager.",

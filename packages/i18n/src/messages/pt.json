@@ -6006,6 +6006,9 @@
     "next": "Próxima missão",
     "subtitle": "Trabalho focado e com prazo, com objetivo claro, membros e marcos",
     "newQuest": "NOVA MISSÃO",
+    "layout": "Vista das missões",
+    "layoutList": "Lista",
+    "layoutCards": "Cartões",
     "empty": {
       "title": "Ainda não há missões",
       "description": "As missões são trabalho focado, com um objetivo, membros e marcos. Proponha uma quando este espaço estiver pronto para se comprometer.",

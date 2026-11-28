@@ -6021,6 +6021,9 @@
     "next": "Misión siguiente",
     "subtitle": "Trabajo enfocado y con plazo, con un objetivo claro, miembros e hitos",
     "newQuest": "NUEVA MISIÓN",
+    "layout": "Vista de misiones",
+    "layoutList": "Lista",
+    "layoutCards": "Tarjetas",
     "empty": {
       "title": "Aún no hay misiones",
       "description": "Las misiones son trabajo concreto con un objetivo, miembros e hitos. Propón una cuando este espacio esté listo para comprometerse.",

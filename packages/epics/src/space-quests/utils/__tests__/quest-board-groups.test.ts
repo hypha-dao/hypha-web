@@ -132,6 +132,28 @@ describe('quest board groups', () => {
     expect(groupQuestsByColumn(kept).rejected).toEqual([]);
   });
 
+  it('moves a proposed quest to Active when the chain vote was accepted', () => {
+    const passed = quest({
+      slug: 'passed',
+      name: 'Passed',
+      status: 'proposed',
+      proposalWeb3Id: 12,
+      proposalStatus: 'onVoting',
+    });
+    const voting = quest({
+      slug: 'voting',
+      name: 'Voting',
+      status: 'proposed',
+      proposalWeb3Id: 4,
+      proposalStatus: 'onVoting',
+    });
+    const columns = groupQuestsByColumn(
+      withChainRejectedProposals([passed, voting], [], [], [12n]),
+    );
+    expect(columns.active.map((item) => item.slug)).toEqual(['passed']);
+    expect(columns.proposed.map((item) => item.slug)).toEqual(['voting']);
+  });
+
   it('lanes quests by domain and sends a missing domain to the default board', () => {
     const lanes = groupQuestsByLane(
       [
