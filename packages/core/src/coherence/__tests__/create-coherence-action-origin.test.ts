@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 vi.mock('../../common/server/get-db', () => ({ getDb: vi.fn(() => ({})) }));
@@ -6,44 +6,131 @@ vi.mock('../../people/server/queries', () => ({
   findSelf: vi.fn(async () => ({ id: 42 })),
   findPersonsBySlug: vi.fn(async () => []),
 }));
+vi.mock('../../space/server/queries', () => ({
+  findSpaceById: vi.fn(async ({ id }: { id: number }) => ({
+    id,
+    slug: 'space-one',
+  })),
+  findSpaceBySlug: vi.fn(async () => null),
+}));
+vi.mock('../../space/server/authorize-space-panel-interaction', () => ({
+  authorizeSpacePanelInteraction: vi.fn(async () => ({
+    authorized: true,
+    person: { id: 42 },
+  })),
+}));
 vi.mock('../server/mutations', () => ({
   createCoherence: vi.fn(async (input: Record<string, unknown>) => ({
     ...input,
     id: 1,
-    spaceId: null,
     slug: 'coh-1',
-    assigneeIds: [],
+    assigneeIds: [42],
   })),
 }));
 
 import { createCoherenceAction } from '../server/actions';
 import { createCoherence } from '../server/mutations';
+import { setSignalLifecycleNotifier } from '../server/signal-assigned-notifier';
+import { findSpaceById } from '../../space/server/queries';
+import { authorizeSpacePanelInteraction } from '../../space/server/authorize-space-panel-interaction';
 import type { CreateCoherenceInput } from '../types';
+
+const notifier = vi.fn(async () => {});
+
+function input(overrides: Record<string, unknown> = {}): CreateCoherenceInput {
+  return {
+    creatorId: 7,
+    spaceId: 5,
+    type: 'Need',
+    priority: 'medium',
+    title: 't',
+    description: 'd',
+    archived: false,
+    tags: [],
+    ...overrides,
+  } as unknown as CreateCoherenceInput;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  setSignalLifecycleNotifier(notifier);
+});
 
 describe('createCoherenceAction origin', () => {
   it('always writes the app origin, whatever the browser sends', async () => {
-    const hostile = {
-      creatorId: 7,
-      spaceId: null,
-      type: 'Need',
-      priority: 'medium',
-      title: 't',
-      description: 'd',
-      archived: false,
-      tags: [],
+    const hostile = input({
       originKind: 'mcp_client',
       origin: { kind: 'hypha_intelligence', clientId: 'x', clientLabel: 'x' },
-    } as unknown as CreateCoherenceInput;
+    });
 
     await createCoherenceAction(hostile, { authToken: 'token' });
 
-    const [input, options] = vi.mocked(createCoherence).mock.calls[0]!;
+    const [written, options] = vi.mocked(createCoherence).mock.calls[0]!;
     expect(options.origin).toMatchObject({
       kind: 'app',
       clientId: null,
       clientLabel: null,
     });
     // The signed-in person, not the one the browser named.
-    expect(input.creatorId).toBe(42);
+    expect(written.creatorId).toBe(42);
+  });
+});
+
+describe('createCoherenceAction membership check', () => {
+  it('checks the space of the new signal with the caller token', async () => {
+    await createCoherenceAction(input(), { authToken: 'token' });
+
+    expect(findSpaceById).toHaveBeenCalledWith({ id: 5 }, expect.anything());
+    expect(authorizeSpacePanelInteraction).toHaveBeenCalledWith({
+      spaceSlug: 'space-one',
+      authToken: 'token',
+    });
+    expect(createCoherence).toHaveBeenCalledTimes(1);
+    // Assignment notification for the new signal, as before.
+    expect(notifier).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'assigned', signalSlug: 'coh-1' }),
+    );
+  });
+
+  it('refuses a person who is not a member or delegate: nothing written, nobody notified', async () => {
+    vi.mocked(authorizeSpacePanelInteraction).mockResolvedValueOnce({
+      authorized: false,
+      message:
+        'You must be a space member or delegate to interact in this space.',
+    });
+
+    await expect(
+      createCoherenceAction(input(), { authToken: 'token' }),
+    ).rejects.toThrow('You must be a space member or delegate');
+    expect(createCoherence).not.toHaveBeenCalled();
+    expect(notifier).not.toHaveBeenCalled();
+  });
+
+  it.each([null, undefined, 0, -1, 1.5, '5'])(
+    'refuses a signal without a valid space (%s), so the check cannot be skipped',
+    async (spaceId) => {
+      await expect(
+        createCoherenceAction(input({ spaceId }), { authToken: 'token' }),
+      ).rejects.toThrow('A space is required');
+      expect(authorizeSpacePanelInteraction).not.toHaveBeenCalled();
+      expect(createCoherence).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses an unknown space', async () => {
+    vi.mocked(findSpaceById).mockResolvedValueOnce(null);
+
+    await expect(
+      createCoherenceAction(input(), { authToken: 'token' }),
+    ).rejects.toThrow('Space not found');
+    expect(createCoherence).not.toHaveBeenCalled();
+  });
+
+  it('refuses without a token before any lookup', async () => {
+    await expect(createCoherenceAction(input(), {})).rejects.toThrow(
+      'authToken is required',
+    );
+    expect(findSpaceById).not.toHaveBeenCalled();
+    expect(createCoherence).not.toHaveBeenCalled();
   });
 });
