@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  getCallPlaybackAudioOutput,
+  registerCallPlaybackElement,
+  resetCallPlaybackRegistryForTests,
+  setCallPlaybackAudioOutput,
+} from '../call-playback-registry';
+
+/** jsdom has no `setSinkId`: an element that records it like Chromium does. */
+function sinkElement(
+  tag: 'audio' | 'video' = 'audio',
+  { fail = new Set<string>() }: { fail?: Set<string> } = {},
+) {
+  const el = document.createElement(tag) as HTMLMediaElement & {
+    sinkId: string;
+    setSinkId: ReturnType<typeof vi.fn>;
+  };
+  el.sinkId = '';
+  el.setSinkId = vi.fn(async (id: string) => {
+    if (fail.has(id)) throw new DOMException('gone', 'NotFoundError');
+    el.sinkId = id;
+  });
+  return el;
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('call playback audio output (#2797)', () => {
+  beforeEach(() => {
+    resetCallPlaybackRegistryForTests();
+  });
+
+  it('changes nothing while no speaker is chosen (browser default as before)', () => {
+    const audio = sinkElement();
+    registerCallPlaybackElement(audio);
+    setCallPlaybackAudioOutput(null);
+    expect(audio.setSinkId).not.toHaveBeenCalled();
+    expect(getCallPlaybackAudioOutput()).toBeNull();
+  });
+
+  it('moves registered audio elements and ones registered later to the chosen speaker', async () => {
+    const before = sinkElement();
+    registerCallPlaybackElement(before);
+    setCallPlaybackAudioOutput('usb-speaker');
+    const after = sinkElement();
+    registerCallPlaybackElement(after);
+    await flush();
+    expect(before.sinkId).toBe('usb-speaker');
+    expect(after.sinkId).toBe('usb-speaker');
+    expect(getCallPlaybackAudioOutput()).toBe('usb-speaker');
+  });
+
+  it('back to the default output when the choice is cleared', async () => {
+    const audio = sinkElement();
+    registerCallPlaybackElement(audio);
+    setCallPlaybackAudioOutput('usb-speaker');
+    await flush();
+    setCallPlaybackAudioOutput(null);
+    await flush();
+    expect(audio.sinkId).toBe('');
+  });
+
+  it('leaves video elements alone (muted; call audio plays from the sinks)', () => {
+    const video = sinkElement('video');
+    registerCallPlaybackElement(video);
+    setCallPlaybackAudioOutput('usb-speaker');
+    expect(video.setSinkId).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the default output when the speaker cannot be used', async () => {
+    const audio = sinkElement('audio', { fail: new Set(['gone']) });
+    registerCallPlaybackElement(audio);
+    setCallPlaybackAudioOutput('gone');
+    await flush();
+    expect(audio.setSinkId).toHaveBeenLastCalledWith('');
+    expect(audio.sinkId).toBe('');
+  });
+
+  it('stops applying to released elements', () => {
+    const audio = sinkElement();
+    const release = registerCallPlaybackElement(audio);
+    release();
+    setCallPlaybackAudioOutput('usb-speaker');
+    expect(audio.setSinkId).not.toHaveBeenCalled();
+  });
+});

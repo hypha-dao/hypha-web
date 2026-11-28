@@ -96,6 +96,8 @@ type HumanChatPanelCallBannerProps = {
   cameraDevice?: CallCameraDeviceControl | null;
   /** #2797: microphone choice (Settings and More menus). */
   microphoneDevice?: CallAudioDeviceControl | null;
+  /** #2797: speaker choice; absent where the browser cannot choose the output. */
+  speakerDevice?: CallAudioDeviceControl | null;
   onVoiceProcessingPresetChange: (
     preset: 'standard' | 'voice_isolation' | 'music',
   ) => void;
@@ -214,6 +216,7 @@ export function HumanChatPanelCallBanner({
   backgroundEffect = null,
   cameraDevice = null,
   microphoneDevice = null,
+  speakerDevice = null,
   unsupportedVoiceProcessingConstraints = null,
   captureMode,
   capturePreference,
@@ -658,6 +661,7 @@ export function HumanChatPanelCallBanner({
                 backgroundEffect={backgroundEffect}
                 cameraDevice={cameraDevice}
                 microphoneDevice={microphoneDevice}
+                speakerDevice={speakerDevice}
                 unsupportedVoiceProcessingConstraints={
                   unsupportedVoiceProcessingConstraints
                 }

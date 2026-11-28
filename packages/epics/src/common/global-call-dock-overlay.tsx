@@ -59,7 +59,10 @@ import { resolveSignalThreadByMatrixRoom } from './human-chat-panel/resolve-sign
 import { useGlobalCallDock } from './global-call-dock-context';
 import { toCallBackgroundEffectControl } from './human-chat-panel/human-chat-panel-call-background-effect-menu';
 import { toCallCameraDeviceControl } from './human-chat-panel/human-chat-panel-call-camera-menu';
-import { toCallMicrophoneDeviceControl } from './human-chat-panel/human-chat-panel-call-audio-device-menu';
+import {
+  toCallMicrophoneDeviceControl,
+  toCallSpeakerDeviceControl,
+} from './human-chat-panel/human-chat-panel-call-audio-device-menu';
 import { useHumanChatPanel } from './human-chat-panel-context';
 import { getLocaleFromPath } from './get-locale-from-path';
 import { useCallDockDocumentPip } from './use-call-dock-document-pip';
@@ -557,6 +560,11 @@ export function GlobalCallDockOverlay({
     refreshMicrophoneDevices,
     microphoneDeviceNotice,
     dismissMicrophoneDeviceNotice,
+    speakerSelectionSupported,
+    speakerDevices,
+    selectedSpeakerDeviceId,
+    setSpeakerDevice,
+    refreshSpeakerDevices,
     dismissCallError,
     retryFromError,
     isLocalVideoMuted,
@@ -1262,6 +1270,13 @@ export function GlobalCallDockOverlay({
     setMicrophoneDevice,
     refreshMicrophoneDevices,
   });
+  const speakerDeviceControl = toCallSpeakerDeviceControl({
+    speakerSelectionSupported,
+    speakerDevices,
+    selectedSpeakerDeviceId,
+    setSpeakerDevice,
+    refreshSpeakerDevices,
+  });
   const onCapturePreferenceChange = (
     mode: Exclude<SpaceGroupCallCaptureMode, 'none'>,
   ) => {
@@ -1692,6 +1707,7 @@ export function GlobalCallDockOverlay({
                   backgroundEffect={backgroundEffectControl}
                   cameraDevice={cameraDeviceControl}
                   microphoneDevice={microphoneDeviceControl}
+                  speakerDevice={speakerDeviceControl}
                   unsupportedVoiceProcessingConstraints={
                     unsupportedVoiceProcessingConstraints
                   }
@@ -1775,6 +1791,7 @@ export function GlobalCallDockOverlay({
                     backgroundEffect={backgroundEffectControl}
                     cameraDevice={cameraDeviceControl}
                     microphoneDevice={microphoneDeviceControl}
+                    speakerDevice={speakerDeviceControl}
                     unsupportedVoiceProcessingConstraints={
                       unsupportedVoiceProcessingConstraints
                     }
@@ -1824,6 +1841,7 @@ export function GlobalCallDockOverlay({
                 backgroundEffect={backgroundEffectControl}
                 cameraDevice={cameraDeviceControl}
                 microphoneDevice={microphoneDeviceControl}
+                speakerDevice={speakerDeviceControl}
                 unsupportedVoiceProcessingConstraints={
                   unsupportedVoiceProcessingConstraints
                 }

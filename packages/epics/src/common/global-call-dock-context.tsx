@@ -17,6 +17,7 @@ import { revalidateSpaceMemoryOrg } from '../coherence/hooks/use-space-memory-or
 import { useCallReactions } from './human-chat-panel/use-call-reactions';
 import { useSpaceCallBackground } from './human-chat-panel/use-space-call-background';
 import { useCallBackgroundUploads } from './human-chat-panel/use-call-background-uploads';
+import { setCallPlaybackAudioOutput } from './human-chat-panel/call-playback-registry';
 import {
   clearCallDismissedByUser,
   clearCallResumeSnapshot,
@@ -197,6 +198,11 @@ function useGlobalCallDockValue() {
     onCallArtifactsUploaded,
     getCallLaunchContext: () => callLaunchContextRef.current,
   });
+  /** #2797: every call audio element (and the join chime) plays on the member's speaker. */
+  const speakerOutputDeviceId = call.speakerOutputDeviceId;
+  React.useEffect(() => {
+    setCallPlaybackAudioOutput(speakerOutputDeviceId);
+  }, [speakerOutputDeviceId]);
   const inCallForBackground =
     call.backgroundEffectSupported &&
     call.callState !== 'idle' &&

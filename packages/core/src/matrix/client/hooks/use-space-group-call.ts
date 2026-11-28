@@ -27,6 +27,7 @@ import {
 } from './call-camera-device';
 import { voicePresetRestartOptions } from './call-audio-device';
 import { useCallMicrophoneDevice } from './use-call-microphone-device';
+import { useCallSpeakerDevice } from './use-call-speaker-device';
 import {
   CALL_BACKGROUND_EFFECT_NONE,
   CALL_BACKGROUND_FALLBACK_BLUR,
@@ -1974,6 +1975,8 @@ export function useSpaceGroupCall(
   });
   const { prepareMicrophoneForEnable, runMicrophoneDeviceTask } =
     microphoneDevice;
+  /** #2797: the member's speaker (output of the call's own audio elements). */
+  const speakerDevice = useCallSpeakerDevice({ room });
 
   const attachLiveKitListeners = useCallback(
     (lkRoom: LiveKitRoom) => {
@@ -4058,6 +4061,14 @@ export function useSpaceGroupCall(
     microphoneDeviceNotice: microphoneDevice.microphoneDeviceNotice,
     dismissMicrophoneDeviceNotice:
       microphoneDevice.dismissMicrophoneDeviceNotice,
+    /** #2797: the speakers; false where the browser cannot choose the output (picker hidden). */
+    speakerSelectionSupported: speakerDevice.speakerSelectionSupported,
+    speakerDevices: speakerDevice.speakerDevices,
+    selectedSpeakerDeviceId: speakerDevice.selectedSpeakerDeviceId,
+    /** The output the call's audio elements use; null = browser default (nothing applied). */
+    speakerOutputDeviceId: speakerDevice.speakerOutputDeviceId,
+    setSpeakerDevice: speakerDevice.setSpeakerDevice,
+    refreshSpeakerDevices: speakerDevice.refreshSpeakerDevices,
     /** Drawn background of the call's space (`blob:` URL) and its setter (UI layer draws it). */
     spaceBackgroundImage,
     setSpaceBackgroundImage,

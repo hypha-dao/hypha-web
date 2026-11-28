@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getCallPlaybackAudioOutput } from './call-playback-registry';
 
 /** @see docs/requirements/voice-video-call-implementation-spec.md §1.2.1 */
 const LS_KEY = 'hypha.callJoinAlertSound';
@@ -28,6 +29,22 @@ export function persistCallJoinSoundPreference(on: boolean): void {
 const CHIME_MAX_MS = 3000;
 
 /**
+ * #2797: plays on the member's chosen speaker (`sinkId`, Chromium 110+); the browser default
+ * when none is chosen or the option is not supported.
+ */
+function createChimeAudioContext(Ctx: typeof AudioContext): AudioContext {
+  const sinkId = getCallPlaybackAudioOutput();
+  if (sinkId) {
+    try {
+      return new Ctx({ sinkId } as AudioContextOptions);
+    } catch {
+      // unknown or unplugged device: default output below
+    }
+  }
+  return new Ctx();
+}
+
+/**
  * Short four-beep chime (two rising pairs, Web Audio) at t0, t0+0.1s, t0+0.4s, t0+0.5s.
  * No file asset — easy CSP; stops the graph when done. Fails quietly if Autoplay is blocked.
  */
@@ -37,7 +54,7 @@ export function playCallJoinChime(): Promise<void> {
   if (!ACN) return Promise.resolve();
 
   const Ctx = ACN;
-  const ctx = new Ctx();
+  const ctx = createChimeAudioContext(Ctx);
   const master = ctx.createGain();
   master.gain.value = 0.12;
   master.connect(ctx.destination);

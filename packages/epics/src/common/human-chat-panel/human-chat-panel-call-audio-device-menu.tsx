@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Check, Loader2, Mic } from 'lucide-react';
+import { Check, Loader2, Mic, Volume2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 import type {
@@ -9,7 +9,7 @@ import type {
   CallMicrophoneDeviceNotice,
 } from '@hypha-platform/core/client';
 
-/** Microphone choice from `useSpaceGroupCall` (#2797). */
+/** Microphone or speaker choice from `useSpaceGroupCall` (#2797). */
 export type CallAudioDeviceControl = {
   /** The devices on this device; the system default entry first in Chromium. */
   devices: CallAudioDevice[];
@@ -21,7 +21,7 @@ export type CallAudioDeviceControl = {
   onMenuOpen: () => void;
 };
 
-export type CallAudioDeviceKind = 'microphone';
+export type CallAudioDeviceKind = 'microphone' | 'speaker';
 
 /** The picker's name for a device; unnamed ones are numbered in list order. */
 export function useCallAudioDeviceName() {
@@ -39,13 +39,16 @@ export function useCallAudioDeviceName() {
         ? t('callAudioDeviceSystemDefault', { device: device.label })
         : t('callAudioDeviceSystemDefaultPlain');
     }
-    return device.label || t('callMicrophoneUnnamed', { number: index + 1 });
+    if (device.label) return device.label;
+    return kind === 'speaker'
+      ? t('callSpeakerUnnamed', { number: index + 1 })
+      : t('callMicrophoneUnnamed', { number: index + 1 });
   };
 }
 
 /**
- * Microphone list for the Settings menu and the More menus (#2797). Names only (no level meter,
- * callout 3); a single device is listed too (callout 1), as for cameras.
+ * Microphone or speaker list for the Settings menu and the More menus (#2797). Names only (no
+ * level meter or test sound, callout 3); a single device is listed too (callout 1), as for cameras.
  */
 export function CallAudioDeviceMenuBody({
   kind,
@@ -68,7 +71,8 @@ export function CallAudioDeviceMenuBody({
     'px-2 py-1.5 text-[11px] leading-snug',
     dark ? 'text-zinc-400' : 'text-muted-foreground',
   );
-  const ItemIcon = Mic;
+  const speaker = kind === 'speaker';
+  const ItemIcon = speaker ? Volume2 : Mic;
   return (
     <>
       <div className="flex items-center gap-1">
@@ -79,12 +83,14 @@ export function CallAudioDeviceMenuBody({
             backButton ? 'pr-2' : 'px-2',
           )}
         >
-          {t('callMicrophoneLabel')}
+          {speaker ? t('callSpeakerLabel') : t('callMicrophoneLabel')}
         </p>
       </div>
       <div className="-mx-0 my-1 h-px bg-neutral-6" />
       {control.devices.length === 0 ? (
-        <p className={hintClass}>{t('callMicrophoneListEmpty')}</p>
+        <p className={hintClass}>
+          {speaker ? t('callSpeakerListEmpty') : t('callMicrophoneListEmpty')}
+        </p>
       ) : (
         control.devices.map((device) => {
           const selected = device.deviceId === control.selectedDeviceId;
@@ -172,6 +178,33 @@ export function toCallMicrophoneDeviceControl(call: {
     },
     onMenuOpen: () => {
       void call.refreshMicrophoneDevices();
+    },
+  };
+}
+
+/**
+ * Builds the speaker control; null (no picker) where the browser cannot choose the output or
+ * lists no speakers (callout 2 default: hidden).
+ */
+export function toCallSpeakerDeviceControl(call: {
+  speakerSelectionSupported: boolean;
+  speakerDevices: CallAudioDevice[];
+  selectedSpeakerDeviceId: string | null;
+  setSpeakerDevice: (deviceId: string) => Promise<void>;
+  refreshSpeakerDevices: () => Promise<unknown>;
+}): CallAudioDeviceControl | null {
+  if (!call.speakerSelectionSupported || call.speakerDevices.length === 0) {
+    return null;
+  }
+  return {
+    devices: call.speakerDevices,
+    selectedDeviceId: call.selectedSpeakerDeviceId,
+    switching: false,
+    onSelect: (deviceId) => {
+      void call.setSpeakerDevice(deviceId);
+    },
+    onMenuOpen: () => {
+      void call.refreshSpeakerDevices();
     },
   };
 }
