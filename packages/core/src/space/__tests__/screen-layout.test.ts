@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SPACE_SCREEN_ORDER,
+  moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
   normalizeSpaceScreenLayout,
+  resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
+  sanitizeSpaceScreenLabels,
+  setSpaceOverviewHidden,
   setSpaceScreenHidden,
+  SPACE_OVERVIEW_SECTION_KEYS,
   spaceScreenEditorKeys,
+  visibleOverviewSections,
 } from '../screen-layout';
 
 describe('resolveSpaceScreenOrder', () => {
@@ -119,5 +125,82 @@ describe('setSpaceScreenHidden', () => {
     expect(hidden).toEqual(['treasury']);
     expect(setSpaceScreenHidden(hidden, 'treasury', false)).toEqual([]);
     expect(setSpaceScreenHidden([], 'overview', true)).toEqual([]);
+  });
+});
+
+describe('overview sections inside screen layout', () => {
+  it('shows every section when nothing is saved', () => {
+    expect(visibleOverviewSections(undefined)).toEqual([
+      ...SPACE_OVERVIEW_SECTION_KEYS,
+    ]);
+    expect(normalizeSpaceScreenLayout({}).overview.hidden).toEqual([]);
+  });
+
+  it('keeps a saved order and drops unknown section keys', () => {
+    expect(
+      visibleOverviewSections({
+        overview: {
+          order: ['treasury', 'around', 'nope'],
+          hidden: ['calendar', 'calendar', 'signals'],
+        },
+      }),
+    ).toEqual([
+      'treasury',
+      'around',
+      'ask',
+      'needs',
+      'quarter',
+      'activity',
+      'governance',
+      'ecosystem',
+    ]);
+  });
+
+  it('moves and hides a section without a new column', () => {
+    const order = moveVisibleOverviewSection(
+      SPACE_OVERVIEW_SECTION_KEYS,
+      'treasury',
+      -1,
+    );
+    expect(order.slice(-2)).toEqual(['treasury', 'ecosystem']);
+    expect(setSpaceOverviewHidden([], 'needs', true)).toEqual(['needs']);
+  });
+});
+
+describe('screen labels inside screen layout', () => {
+  it('keeps a custom name per language and drops blanks', () => {
+    expect(
+      sanitizeSpaceScreenLabels({
+        coherence: { en: '  Needs  ', de: '   ', xx: 'Nope' },
+        nope: { en: 'Extra' },
+        quests: { es: 'Misiones' },
+      } as Parameters<typeof sanitizeSpaceScreenLabels>[0]),
+    ).toEqual({
+      coherence: { en: 'Needs' },
+      quests: { es: 'Misiones' },
+    });
+  });
+
+  it('uses this language, then any saved language, then the default name', () => {
+    const labels = { coherence: { en: 'Needs', de: 'Bedarf' } };
+    expect(resolveSpaceScreenLabel(labels, 'coherence', 'de', 'Signale')).toBe(
+      'Bedarf',
+    );
+    expect(resolveSpaceScreenLabel(labels, 'coherence', 'fr', 'Signaux')).toBe(
+      'Needs',
+    );
+    expect(
+      resolveSpaceScreenLabel(undefined, 'coherence', 'en', 'Signals'),
+    ).toBe('Signals');
+  });
+
+  it('stores names in the same layout object', () => {
+    const layout = normalizeSpaceScreenLayout({
+      overview: { hidden: ['needs'] },
+      labels: { members: { en: 'People' } },
+    });
+    expect(layout.labels).toEqual({ members: { en: 'People' } });
+    expect(layout.overview.hidden).toEqual(['needs']);
+    expect(normalizeSpaceScreenLayout({}).labels).toEqual({});
   });
 });

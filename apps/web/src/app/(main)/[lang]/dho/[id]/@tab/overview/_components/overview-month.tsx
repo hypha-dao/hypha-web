@@ -72,12 +72,9 @@ export function OverviewMonth({
   const time = { hour: '2-digit' as const, minute: '2-digit' as const };
 
   return (
-    <section className="craft-card flex h-full flex-col p-4">
-      <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2
-          className="text-3 text-foreground"
-          style={{ fontFamily: 'var(--font-family-heading)' }}
-        >
+    <section className="flex h-full flex-col gap-4">
+      <div className="flex w-full flex-wrap items-end justify-between gap-3">
+        <h2 className="m-0 min-w-0 text-balance text-[28px] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[32px]">
           {title}
         </h2>
         <Link

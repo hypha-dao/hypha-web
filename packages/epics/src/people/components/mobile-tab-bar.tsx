@@ -30,7 +30,10 @@ import {
   toLinkPrefetch,
   useEnergyOverviewIdleGate,
 } from '../../common/use-after-idle';
-import { buildSpaceSectionNavItems } from '../../common/space-section-nav';
+import {
+  buildSpaceSectionNavItems,
+  namedSpaceScreen,
+} from '../../common/space-section-nav';
 import type { SpaceSectionNavKey } from '../../common/space-section-nav';
 import { SPACE_SECTION_NAV_ICONS } from '../../common/space-section-nav-icons';
 import { isNetworkPath } from '../../common/use-is-space-context';
@@ -196,34 +199,37 @@ export function MobileTabBar({
     }
     if (spaceSlug) {
       const labelFor = (key: SpaceSectionNavKey): string => {
-        switch (key) {
-          case 'overview':
-            return tCommon('overview');
-          case 'agreements':
-            return tCommon('Agreements');
-          case 'quests':
-            return tCommon('quests');
-          case 'members':
-            return tCommon('Members');
-          case 'treasury':
-            return tCommon('Treasury');
-          case 'calendar':
-            return tCommon('Calendar');
-          case 'coherence':
-            return tCommon('Signals');
-          case 'pipeline':
-            return tCommon('Pipeline');
-          case 'energy':
-            return tCommon('Energy');
-          case 'rewards':
-            return tTreasury('rewardsSection.title');
-          case 'memory':
-            return tCoherence('spaceMemory');
-          case 'context':
-            return tCommon('context');
-          default:
-            return key;
-        }
+        const fallback = (() => {
+          switch (key) {
+            case 'overview':
+              return tCommon('overview');
+            case 'agreements':
+              return tCommon('Agreements');
+            case 'quests':
+              return tCommon('quests');
+            case 'members':
+              return tCommon('Members');
+            case 'treasury':
+              return tCommon('Treasury');
+            case 'calendar':
+              return tCommon('Calendar');
+            case 'coherence':
+              return tCommon('Signals');
+            case 'pipeline':
+              return tCommon('Pipeline');
+            case 'energy':
+              return tCommon('Energy');
+            case 'rewards':
+              return tTreasury('rewardsSection.title');
+            case 'memory':
+              return tCoherence('spaceMemory');
+            case 'context':
+              return tCommon('context');
+            default:
+              return key;
+          }
+        })();
+        return namedSpaceScreen(key, fallback, space?.screenLayout, lang);
       };
       return buildSpaceSectionNavItems({
         lang,

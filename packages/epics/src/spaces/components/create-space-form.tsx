@@ -1061,11 +1061,15 @@ export const SpaceForm = ({
             <SpaceScreenLayoutFields
               order={form.watch('screenLayout')?.order}
               hidden={form.watch('screenLayout')?.hidden}
+              labels={form.watch('screenLayout')?.labels}
               showBanner={form.watch('screenLayout')?.showBanner !== false}
+              overviewOrder={form.watch('screenLayout')?.overview?.order}
+              overviewHidden={form.watch('screenLayout')?.overview?.hidden}
               pipelineEnabled={Boolean(pipelineEnabled)}
               energyEnabled={energyEnabled}
               memoryEnabled={memoryEnabled}
               disabled={isSubmitting}
+              persistFormId={spaceConfigurationFormId}
               onLayoutChange={(layout) => {
                 form.setValue('screenLayout', layout, {
                   shouldDirty: true,

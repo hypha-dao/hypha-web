@@ -1,6 +1,8 @@
 import { getActiveTabFromPath } from './get-active-tab-from-path';
 import {
+  isSpaceScreenLayoutKey,
   normalizeSpaceScreenLayout,
+  resolveSpaceScreenLabel,
   SPACE_CONTEXT_PATH_SEGMENT,
   type SpaceScreenLayoutInput,
   type SpaceScreenLayoutKey,
@@ -175,4 +177,15 @@ export function partitionSpaceSectionNavForTabs(items: SpaceSectionNavItem[]): {
     primary: withDefaultGroups.filter((item) => item.group === 'primary'),
     more: withDefaultGroups.filter((item) => item.group === 'more'),
   };
+}
+
+/** A custom screen name for this language, or the translated default. */
+export function namedSpaceScreen(
+  key: string,
+  fallback: string,
+  layout: SpaceScreenLayoutInput | null | undefined,
+  locale: string,
+): string {
+  if (!isSpaceScreenLayoutKey(key)) return fallback;
+  return resolveSpaceScreenLabel(layout?.labels, key, locale, fallback);
 }

@@ -14,6 +14,7 @@ import {
   useMe,
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
+import { visibleOverviewSections } from '@hypha-platform/core/space/screen-layout';
 import {
   PersonAvatar,
   presenceRank,
@@ -21,6 +22,7 @@ import {
   useMemberPresence,
   SignalCategoryTag,
   SpaceAttention,
+  SpaceOverviewLead,
   SpacePendingRewardsSection,
   useDisplayCurrency,
   useSpaceDocumentsWithStatuses,
@@ -314,6 +316,9 @@ const DISTRIBUTION_FILLS = [
   'color-mix(in oklab, var(--space-spot, var(--space-accent)) 34%, white 66%)',
 ];
 
+const SECTION_TITLE =
+  'm-0 min-w-0 text-balance text-[28px] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[32px]';
+
 function pieWedge(start: number, end: number) {
   const radius = 1;
   const large = end - start > Math.PI ? 1 : 0;
@@ -330,31 +335,19 @@ function Panel({
   openLabel,
   children,
   className,
-  bare = false,
 }: {
   title: string;
   href: string;
   openLabel: string;
   children: ReactNode;
   className?: string;
-  /** Title sits above the children. Each child supplies its own card. */
+  /** Kept so existing call sites still compile. Sections stay open. */
   bare?: boolean;
 }) {
   return (
-    <section
-      className={
-        bare
-          ? `flex min-w-0 flex-col ${className ?? ''}`
-          : `craft-card flex min-w-0 flex-col p-4 ${className ?? ''}`
-      }
-    >
-      <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2
-          className="text-3 text-foreground"
-          style={{ fontFamily: 'var(--font-family-heading)' }}
-        >
-          {title}
-        </h2>
+    <section className={`flex min-w-0 flex-col gap-4 ${className ?? ''}`}>
+      <div className="flex w-full flex-wrap items-end justify-between gap-3">
+        <h2 className={SECTION_TITLE}>{title}</h2>
         <Link
           href={href}
           className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
@@ -362,7 +355,7 @@ function Panel({
           {openLabel}
         </Link>
       </div>
-      <div className="mt-3 min-w-0">{children}</div>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }
@@ -400,6 +393,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
+  const overviewSections = visibleOverviewSections(space?.screenLayout);
   const { coherences, isLoading: signalsLoading } = useFindCoherences({
     spaceSlug,
   });
@@ -677,18 +671,15 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   })();
 
   return (
-    <div className="space-dashboard-surface flex flex-col gap-6">
+    <div className="space-dashboard-surface flex flex-col gap-12">
       {name ? (
-        <header className="flex min-w-0 flex-col gap-1 border-b-2 border-[color:var(--space-spot,var(--space-accent))] pb-3">
+        <header className="flex min-w-0 flex-col gap-2">
           {greetingLink ? (
             <Link
               href={greetingLink.href}
               className="group inline-flex max-w-full items-baseline gap-2 text-foreground hover:text-[color:var(--space-spot,var(--space-accent))]"
             >
-              <h1
-                className="min-w-0 text-4 leading-tight sm:text-5"
-                style={{ fontFamily: 'var(--font-family-heading)' }}
-              >
+              <h1 className={SECTION_TITLE}>
                 {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
               </h1>
               <span className="inline-flex min-w-0 max-w-[16rem] shrink items-center gap-1 text-1 text-neutral-11 group-hover:text-[color:var(--space-spot,var(--space-accent))]">
@@ -701,10 +692,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               </span>
             </Link>
           ) : (
-            <h1
-              className="text-4 leading-tight text-foreground sm:text-5"
-              style={{ fontFamily: 'var(--font-family-heading)' }}
-            >
+            <h1 className={SECTION_TITLE}>
               {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
             </h1>
           )}
@@ -748,23 +736,36 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
         <SpaceMemberCircles people={people} membersHref={`${home}/members`} />
       ) : null}
 
-      <div
-        className={
-          showSignals
-            ? 'grid items-start gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(16rem,0.8fr)]'
-            : 'grid items-stretch gap-3 lg:grid-cols-2'
+      {overviewSections.map((section) => {
+        if (section === 'around') {
+          return (
+            <SpaceOverviewLead
+              key="around"
+              spaceSlug={spaceSlug}
+              part="around"
+            />
+          );
         }
-      >
-        {showSignals ? (
-          <div className="flex min-w-0 flex-col gap-6">
-            <section className="min-w-0">
-              <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h2
-                  className="text-3 text-foreground"
-                  style={{ fontFamily: 'var(--font-family-heading)' }}
-                >
-                  {t('signalsTitle')}
-                </h2>
+        if (section === 'ask') {
+          return (
+            <SpaceOverviewLead key="ask" spaceSlug={spaceSlug} part="ask" />
+          );
+        }
+        if (section === 'needs') {
+          return (
+            <SpaceAttention
+              key="needs"
+              lang={locale as Locale}
+              spaceSlug={spaceSlug}
+              turn={turn}
+            />
+          );
+        }
+        if (section === 'signals' && showSignals) {
+          return (
+            <section key="signals" className="min-w-0">
+              <div className="flex w-full flex-wrap items-end justify-between gap-3">
+                <h2 className={SECTION_TITLE}>{t('signalsTitle')}</h2>
                 <Link
                   href={`${home}/coherence`}
                   className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
@@ -811,254 +812,265 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                 </ul>
               )}
             </section>
-            {featuredSignals.length > 0 ? (
-              <Panel
-                title={t('insightsTitle')}
-                href={`${home}/coherence`}
-                openLabel={t('open')}
-              >
-                <div className="min-w-0 overflow-x-auto">
-                  <SignalHeatMaps
-                    signals={openSignals}
-                    isLoading={signalsLoading}
-                    empty={t('signalsEmpty')}
-                    hrefForType={(type) =>
-                      `${home}/coherence?type=${encodeURIComponent(type)}`
-                    }
-                  />
-                </div>
-              </Panel>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div
-          className={showSignals ? 'flex min-w-0 flex-col gap-3' : 'contents'}
-        >
-          <SpaceAttention
-            lang={locale as Locale}
-            spaceSlug={spaceSlug}
-            turn={turn}
-          />
-          <section className="min-w-0">
-            <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2
-                className="text-3 text-foreground"
-                style={{ fontFamily: 'var(--font-family-heading)' }}
-              >
-                {t('lastActivityTitle')}
-              </h2>
-              <Link
-                href={`${home}/agreements`}
-                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-              >
-                {t('open')}
-              </Link>
-            </div>
-            <div className="mt-3">
-              {updatesLoading ? (
-                <RowsSkeleton />
-              ) : recentActivity.length === 0 ? (
-                <Quiet>{t('noRecentActivity')}</Quiet>
-              ) : (
-                <SpaceActivityList
-                  items={recentActivity}
-                  untitled={t('untitledProposal')}
-                  hrefFor={(slug) =>
-                    slug
-                      ? `${home}/agreements/proposal/${slug}`
-                      : `${home}/agreements`
-                  }
-                  statusLabel={(status) =>
-                    status === 'accepted'
-                      ? t('statusAccepted')
-                      : status === 'rejected'
-                      ? t('statusRejected')
-                      : t('statusOnVoting')
+          );
+        }
+        if (section === 'quarter' && featuredSignals.length > 0) {
+          return (
+            <Panel
+              key="quarter"
+              title={t('insightsTitle')}
+              href={`${home}/coherence`}
+              openLabel={t('open')}
+            >
+              <div className="min-w-0 overflow-x-auto">
+                <SignalHeatMaps
+                  signals={openSignals}
+                  isLoading={signalsLoading}
+                  empty={t('signalsEmpty')}
+                  hrefForType={(type) =>
+                    `${home}/coherence?type=${encodeURIComponent(type)}`
                   }
                 />
-              )}
-            </div>
-          </section>
-          <OverviewMonth
-            spaceSlug={spaceSlug}
-            title={tCommon('Calendar')}
-            href={`${home}/calendar`}
-            openLabel={t('open')}
-          />
-        </div>
-      </div>
-
-      <Panel
-        bare
-        title={t('governanceTitle')}
-        href={`${home}/agreements`}
-        openLabel={t('open')}
-      >
-        <SpaceGovernanceCharts spaceSlug={spaceSlug} />
-      </Panel>
-
-      {showEcosystem ? (
-        <Panel
-          title={tNav('ecosystem')}
-          href={`${home}/ecosystem-navigation`}
-          openLabel={t('open')}
-        >
-          {spaces.length > 0 ? (
-            <p className="mb-3 text-2 text-neutral-11">
-              {t('ecosystemNote', { count: spaces.length })}
-            </p>
-          ) : null}
-          <EcosystemDiagram spaceSlug={spaceSlug} />
-        </Panel>
-      ) : null}
-
-      {showTreasury ? (
-        <Panel
-          title={t('treasuryTitle')}
-          href={`${home}/treasury`}
-          openLabel={t('open')}
-        >
-          {treasuryLoading ? (
-            <RowsSkeleton />
-          ) : assets.length === 0 ? (
-            <Quiet>{t('treasuryEmpty')}</Quiet>
-          ) : (
-            <>
-              <div className="grid gap-3 lg:grid-cols-3">
-                <div className="flex min-w-0 flex-col gap-4 border border-border p-3">
-                  <div className="min-w-0">
-                    <span
-                      className="block truncate text-3 tabular-nums text-foreground"
-                      style={{ fontFamily: 'var(--font-family-heading)' }}
-                    >
-                      {formatFromUsd(treasuryBalance)}
-                    </span>
-                    <span className="mt-1 block truncate text-1 uppercase tracking-[0.12em] text-neutral-11">
-                      {t('treasuryTotal')}
-                    </span>
-                  </div>
-                  <ul className="grid grid-cols-2 gap-3">
-                    {[...spaceTokens.slice(0, 3), ...liquidTokens].map(
-                      (asset) => (
-                        <li
-                          key={asset.address || asset.symbol}
-                          className="min-w-0"
+              </div>
+            </Panel>
+          );
+        }
+        if (section === 'activity') {
+          return (
+            <section key="activity" className="min-w-0">
+              <div className="flex w-full flex-wrap items-end justify-between gap-3">
+                <h2 className={SECTION_TITLE}>{t('lastActivityTitle')}</h2>
+                <Link
+                  href={`${home}/agreements`}
+                  className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  {t('open')}
+                </Link>
+              </div>
+              <div className="mt-3">
+                {updatesLoading ? (
+                  <RowsSkeleton />
+                ) : recentActivity.length === 0 ? (
+                  <Quiet>{t('noRecentActivity')}</Quiet>
+                ) : (
+                  <SpaceActivityList
+                    items={recentActivity}
+                    untitled={t('untitledProposal')}
+                    hrefFor={(slug) =>
+                      slug
+                        ? `${home}/agreements/proposal/${slug}`
+                        : `${home}/agreements`
+                    }
+                    statusLabel={(status) =>
+                      status === 'accepted'
+                        ? t('statusAccepted')
+                        : status === 'rejected'
+                        ? t('statusRejected')
+                        : t('statusOnVoting')
+                    }
+                  />
+                )}
+              </div>
+            </section>
+          );
+        }
+        if (section === 'calendar') {
+          return (
+            <OverviewMonth
+              key="calendar"
+              spaceSlug={spaceSlug}
+              title={tCommon('Calendar')}
+              href={`${home}/calendar`}
+              openLabel={t('open')}
+            />
+          );
+        }
+        if (section === 'governance') {
+          return (
+            <Panel
+              key="governance"
+              bare
+              title={t('governanceTitle')}
+              href={`${home}/agreements`}
+              openLabel={t('open')}
+            >
+              <SpaceGovernanceCharts spaceSlug={spaceSlug} />
+            </Panel>
+          );
+        }
+        if (section === 'ecosystem' && showEcosystem) {
+          return (
+            <Panel
+              key="ecosystem"
+              title={tNav('ecosystem')}
+              href={`${home}/ecosystem-navigation`}
+              openLabel={t('open')}
+            >
+              {spaces.length > 0 ? (
+                <p className="mb-3 text-2 text-neutral-11">
+                  {t('ecosystemNote', { count: spaces.length })}
+                </p>
+              ) : null}
+              <EcosystemDiagram spaceSlug={spaceSlug} />
+            </Panel>
+          );
+        }
+        if (section === 'treasury' && showTreasury) {
+          return (
+            <Panel
+              key="treasury"
+              title={t('treasuryTitle')}
+              href={`${home}/treasury`}
+              openLabel={t('open')}
+            >
+              {treasuryLoading ? (
+                <RowsSkeleton />
+              ) : assets.length === 0 ? (
+                <Quiet>{t('treasuryEmpty')}</Quiet>
+              ) : (
+                <>
+                  <div className="grid gap-3 lg:grid-cols-3">
+                    <div className="flex min-w-0 flex-col gap-4 border border-border p-3">
+                      <div className="min-w-0">
+                        <span
+                          className="block truncate text-3 tabular-nums text-foreground"
+                          style={{ fontFamily: 'var(--font-family-heading)' }}
                         >
-                          <span
-                            className="block truncate text-3 tabular-nums text-foreground"
-                            style={{ fontFamily: 'var(--font-family-heading)' }}
-                          >
-                            {format.number(asset.value, {
-                              minimumFractionDigits: isLiquidNonHypha(asset)
-                                ? 2
-                                : 0,
-                              maximumFractionDigits:
-                                isLiquidNonHypha(asset) || asset.value < 100
-                                  ? 2
-                                  : 0,
-                            })}
-                          </span>
-                          <span className="mt-1 block truncate text-1 text-neutral-11">
-                            {asset.symbol}
-                          </span>
-                        </li>
-                      ),
-                    )}
-                  </ul>
-                </div>
-                <div className="flex min-w-0 items-center gap-4 border border-border p-3">
-                  {distributionWedges.length > 0 ? (
-                    <>
-                      {distributionWedges.length > 1 ? (
-                        <svg
-                          viewBox="-1.08 -1.08 2.16 2.16"
-                          className="h-28 w-28 shrink-0"
-                          role="img"
-                          aria-label={t('distributionTitle')}
-                        >
-                          {distributionWedges.map((wedge) => (
-                            <path
-                              key={wedge.key}
-                              d={pieWedge(wedge.start, wedge.end)}
-                              fill={wedge.fill}
-                              stroke="var(--background)"
-                              strokeWidth={0.03}
+                          {formatFromUsd(treasuryBalance)}
+                        </span>
+                        <span className="mt-1 block truncate text-1 uppercase tracking-[0.12em] text-neutral-11">
+                          {t('treasuryTotal')}
+                        </span>
+                      </div>
+                      <ul className="grid grid-cols-2 gap-3">
+                        {[...spaceTokens.slice(0, 3), ...liquidTokens].map(
+                          (asset) => (
+                            <li
+                              key={asset.address || asset.symbol}
+                              className="min-w-0"
                             >
-                              <title>
-                                {`${wedge.symbol} ${format.number(wedge.share, {
-                                  style: 'percent',
+                              <span
+                                className="block truncate text-3 tabular-nums text-foreground"
+                                style={{
+                                  fontFamily: 'var(--font-family-heading)',
+                                }}
+                              >
+                                {format.number(asset.value, {
+                                  minimumFractionDigits: isLiquidNonHypha(asset)
+                                    ? 2
+                                    : 0,
                                   maximumFractionDigits:
-                                    wedge.share < 0.01 ? 1 : 0,
-                                })}`}
-                              </title>
-                            </path>
-                          ))}
-                        </svg>
-                      ) : null}
-                      <div className="min-w-0 flex-1">
+                                    isLiquidNonHypha(asset) || asset.value < 100
+                                      ? 2
+                                      : 0,
+                                })}
+                              </span>
+                              <span className="mt-1 block truncate text-1 text-neutral-11">
+                                {asset.symbol}
+                              </span>
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-4 border border-border p-3">
+                      {distributionWedges.length > 0 ? (
+                        <>
+                          {distributionWedges.length > 1 ? (
+                            <svg
+                              viewBox="-1.08 -1.08 2.16 2.16"
+                              className="h-28 w-28 shrink-0"
+                              role="img"
+                              aria-label={t('distributionTitle')}
+                            >
+                              {distributionWedges.map((wedge) => (
+                                <path
+                                  key={wedge.key}
+                                  d={pieWedge(wedge.start, wedge.end)}
+                                  fill={wedge.fill}
+                                  stroke="var(--background)"
+                                  strokeWidth={0.03}
+                                >
+                                  <title>
+                                    {`${wedge.symbol} ${format.number(
+                                      wedge.share,
+                                      {
+                                        style: 'percent',
+                                        maximumFractionDigits:
+                                          wedge.share < 0.01 ? 1 : 0,
+                                      },
+                                    )}`}
+                                  </title>
+                                </path>
+                              ))}
+                            </svg>
+                          ) : null}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
+                              {t('distributionTitle')}
+                            </p>
+                            <ul className="mt-2 grid gap-1">
+                              {distributionWedges.map((wedge) => (
+                                <li
+                                  key={`share-${wedge.key}`}
+                                  className="flex min-w-0 items-center gap-2 text-1 text-neutral-11"
+                                >
+                                  <span
+                                    className="h-2 w-2 shrink-0"
+                                    style={{ background: wedge.fill }}
+                                    aria-hidden
+                                  />
+                                  <span className="min-w-0 flex-1 truncate">
+                                    {wedge.symbol}
+                                  </span>
+                                  <span className="shrink-0 tabular-nums">
+                                    {format.number(wedge.share, {
+                                      style: 'percent',
+                                      maximumFractionDigits:
+                                        wedge.share < 0.01 ? 1 : 0,
+                                    })}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </>
+                      ) : (
                         <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
                           {t('distributionTitle')}
                         </p>
-                        <ul className="mt-2 grid gap-1">
-                          {distributionWedges.map((wedge) => (
-                            <li
-                              key={`share-${wedge.key}`}
-                              className="flex min-w-0 items-center gap-2 text-1 text-neutral-11"
-                            >
-                              <span
-                                className="h-2 w-2 shrink-0"
-                                style={{ background: wedge.fill }}
-                                aria-hidden
-                              />
-                              <span className="min-w-0 flex-1 truncate">
-                                {wedge.symbol}
-                              </span>
-                              <span className="shrink-0 tabular-nums">
-                                {format.number(wedge.share, {
-                                  style: 'percent',
-                                  maximumFractionDigits:
-                                    wedge.share < 0.01 ? 1 : 0,
-                                })}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
+                      )}
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-3 border border-border p-3">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
+                          {tTreasury('rewardsSection.title')}
+                        </p>
+                        <Link
+                          href={`${home}/rewards`}
+                          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+                        >
+                          {t('open')}
+                        </Link>
                       </div>
-                    </>
-                  ) : (
-                    <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-                      {t('distributionTitle')}
-                    </p>
-                  )}
-                </div>
-                <div className="flex min-w-0 flex-col gap-3 border border-border p-3">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-                      {tTreasury('rewardsSection.title')}
-                    </p>
-                    <Link
-                      href={`${home}/rewards`}
-                      className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-                    >
-                      {t('open')}
-                    </Link>
+                      {space?.web3SpaceId != null ? (
+                        <SpacePendingRewardsSection
+                          web3SpaceId={space.web3SpaceId}
+                          compactHeader
+                        />
+                      ) : (
+                        <Quiet>{t('treasuryEmpty')}</Quiet>
+                      )}
+                    </div>
                   </div>
-                  {space?.web3SpaceId != null ? (
-                    <SpacePendingRewardsSection
-                      web3SpaceId={space.web3SpaceId}
-                      compactHeader
-                    />
-                  ) : (
-                    <Quiet>{t('treasuryEmpty')}</Quiet>
-                  )}
-                </div>
-              </div>
-              <SpaceTokenHolderDiagrams spaceSlug={spaceSlug} />
-            </>
-          )}
-        </Panel>
-      ) : null}
+                  <SpaceTokenHolderDiagrams spaceSlug={spaceSlug} />
+                </>
+              )}
+            </Panel>
+          );
+        }
+        return null;
+      })}
     </div>
   );
 }

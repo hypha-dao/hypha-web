@@ -15,6 +15,7 @@ import {
   normalizeSpaceScreenLayout,
   type SpaceScreenLayout,
 } from '../screen-layout';
+import { translateMissingScreenLabels } from './screen-label-translations';
 import {
   rejectReplacementSpaceSlug,
   rejectSpaceSlugMatchingSignal,
@@ -130,8 +131,20 @@ function withNormalizedScreenLayout<T extends UpdateSpaceInput>(
   };
 }
 
-function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
-  return applyLocationFieldsIfPresent(withNormalizedScreenLayout(input));
+async function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
+  const normalized = withNormalizedScreenLayout(input);
+  const layout = normalized.screenLayout;
+  if (!layout || Object.keys(layout.labels).length === 0) {
+    return applyLocationFieldsIfPresent(normalized);
+  }
+  const translated = await translateMissingScreenLabels(layout.labels);
+  return applyLocationFieldsIfPresent({
+    ...normalized,
+    screenLayout: {
+      ...layout,
+      labels: translated,
+    },
+  });
 }
 
 export const updateSpaceBySlug = async (
@@ -139,7 +152,7 @@ export const updateSpaceBySlug = async (
   { db }: { db: DatabaseInstance },
 ) => {
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
-  const patch = prepareSpaceUpdate(spaceFields);
+  const patch = await prepareSpaceUpdate(spaceFields);
   await rejectReplacementSpaceSlug(db, { lookupSlug: slug, patch });
   const [updatedSpace] = await db
     .update(spaces)
@@ -163,6 +176,7 @@ export const updateSpaceById = async (
   { db }: { db: DatabaseInstance },
 ) => {
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
+  const patch = await prepareSpaceUpdate(spaceFields);
   const result = await db.transaction(async (tx) => {
     const [originalSpace] = await tx
       .select()
@@ -177,7 +191,7 @@ export const updateSpaceById = async (
 
     const [updatedSpace] = await tx
       .update(spaces)
-      .set(prepareSpaceUpdate(spaceFields))
+      .set(patch)
       .where(eq(spaces.id, id))
       .returning();
 
@@ -203,6 +217,7 @@ export const updateSpaceConfigurationById = async (
   { db }: { db: DatabaseInstance },
 ) => {
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
+  const prepared = await prepareSpaceUpdate(spaceFields);
   const result = await db.transaction(async (tx) => {
     const [originalSpace] = await tx
       .select()
@@ -217,14 +232,12 @@ export const updateSpaceConfigurationById = async (
     const nextFlags = spaceFields.flags ?? originalSpace.flags;
     const wasArchived = hasArchivedSpaceFlag(originalSpace.flags);
     const willBeArchived = hasArchivedSpaceFlag(nextFlags);
-    const normalizedRest = willBeArchived
-      ? { ...spaceFields, parentId: null }
-      : spaceFields;
+    const patch = willBeArchived ? { ...prepared, parentId: null } : prepared;
 
     await rejectSpaceSlugMatchingSignal(tx, {
       spaceId: originalSpace.id,
       currentSlug: originalSpace.slug,
-      nextSlug: normalizedRest.slug,
+      nextSlug: patch.slug,
     });
 
     if (!wasArchived && willBeArchived) {
@@ -236,9 +249,7 @@ export const updateSpaceConfigurationById = async (
     }
 
     const nextParentId =
-      normalizedRest.parentId !== undefined
-        ? normalizedRest.parentId
-        : originalSpace.parentId;
+      patch.parentId !== undefined ? patch.parentId : originalSpace.parentId;
 
     if (nextParentId != null && nextParentId === id) {
       throw new Error('A space cannot be its own parent');
@@ -279,7 +290,7 @@ export const updateSpaceConfigurationById = async (
 
     const [updatedSpace] = await tx
       .update(spaces)
-      .set(prepareSpaceUpdate(normalizedRest))
+      .set(patch)
       .where(eq(spaces.id, id))
       .returning();
 

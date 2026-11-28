@@ -72,6 +72,7 @@ import { HYPHA_SPACE_SWITCH_LINK_ATTR } from './main-column-scroll';
 import { getDhoSpaceSlugFromPathname } from './get-dho-space-slug-from-pathname';
 import {
   buildSpaceSectionNavItems,
+  namedSpaceScreen,
   type SpaceSectionNavKey,
 } from './space-section-nav';
 import { SPACE_SECTION_NAV_ICONS } from './space-section-nav-icons';
@@ -333,6 +334,8 @@ const NAV_CHROME_SURFACE_CLASS = 'bg-background-2 dark:bg-background-5';
 
 type AiLeftPanelProps = {
   enableSpaceMemory?: boolean;
+  /** Conversation on the page, without the icon rail. */
+  embed?: 'page';
 };
 
 type NavItem = {
@@ -370,7 +373,10 @@ function formatChatStreamErrorMessage(error: unknown): string {
   return rawMessage;
 }
 
-export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
+export function AiLeftPanel({
+  enableSpaceMemory = false,
+  embed,
+}: AiLeftPanelProps) {
   const { isAuthenticated, isLoading, getAccessToken } = useAuthentication();
   const matrix = useMatrix();
   const params = useParams<{ id?: string; lang?: string }>();
@@ -513,7 +519,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
   }, [voicePrefSlug]);
 
   const conversationOpen =
-    isAiOpen &&
+    (isAiOpen || embed === 'page') &&
     !blockSpaceAiForActivityAccess &&
     !blockSpaceAiForInteraction &&
     (Boolean(spaceSlug?.trim()) || isMemberAiSurface);
@@ -674,36 +680,39 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
   const sectionNavItems = useMemo<NavItem[]>(() => {
     if (!spaceSlug) return [];
     const labelFor = (key: SpaceSectionNavKey): string => {
-      switch (key) {
-        case 'overview':
-          return tCommon('overview');
-        case 'agreements':
-          return tCommon('Agreements');
-        case 'quests':
-          return tCommon('quests');
-        case 'members':
-          return tCommon('Members');
-        case 'treasury':
-          return tCommon('Treasury');
-        case 'calendar':
-          return tCommon('Calendar');
-        case 'coherence':
-          return tCommon('Signals');
-        case 'pipeline':
-          return tCommon('Pipeline');
-        case 'energy':
-          return tCommon('Energy');
-        case 'rewards':
-          return tTreasury('rewardsSection.title');
-        case 'memory':
-          return tCoherence('spaceMemory');
-        case 'context':
-          return tCommon('context');
-        case 'ecosystem-navigation':
-          return tSelectNavigation('ecosystem');
-        default:
-          return key;
-      }
+      const fallback = (() => {
+        switch (key) {
+          case 'overview':
+            return tCommon('overview');
+          case 'agreements':
+            return tCommon('Agreements');
+          case 'quests':
+            return tCommon('quests');
+          case 'members':
+            return tCommon('Members');
+          case 'treasury':
+            return tCommon('Treasury');
+          case 'calendar':
+            return tCommon('Calendar');
+          case 'coherence':
+            return tCommon('Signals');
+          case 'pipeline':
+            return tCommon('Pipeline');
+          case 'energy':
+            return tCommon('Energy');
+          case 'rewards':
+            return tTreasury('rewardsSection.title');
+          case 'memory':
+            return tCoherence('spaceMemory');
+          case 'context':
+            return tCommon('context');
+          case 'ecosystem-navigation':
+            return tSelectNavigation('ecosystem');
+          default:
+            return key;
+        }
+      })();
+      return namedSpaceScreen(key, fallback, space?.screenLayout, lang);
     };
     return buildSpaceSectionNavItems({
       lang,
@@ -3411,6 +3420,13 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
   };
   const withDesktopIconRail = (conversation: ReactNode) => {
     if (isOnboardingPath) return conversation;
+    if (embed === 'page') {
+      return (
+        <div className="flex min-h-[24rem] w-full min-w-0 flex-col bg-transparent [&_[data-sidebar=header]]:hidden">
+          {conversation}
+        </div>
+      );
+    }
     return (
       <div className="flex h-full min-h-0 w-full flex-1">
         <div
@@ -3427,7 +3443,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
     );
   };
 
-  if (!isAiOpen) {
+  if (!isAiOpen && embed !== 'page') {
     if (overlayVisible) {
       return (
         <>

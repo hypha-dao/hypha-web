@@ -3,8 +3,6 @@
 import { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MemberHomeBanner } from '@hypha-platform/epics';
-import { useTranslations } from 'next-intl';
-import { TabScreenTitle } from '../../_components/tab-screen-title';
 import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-lazy';
 import { SpaceDashboard } from './space-dashboard';
 
@@ -16,7 +14,6 @@ const GROUND_FRAME_CLASS =
   'relative isolate h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] w-full xl:h-[calc(100svh-var(--menu-top-height,4.5rem))]';
 
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
-  const tCommon = useTranslations('Common');
   const [groundHost, setGroundHost] = useState<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
@@ -34,11 +31,8 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
             groundHost,
           )
         : null}
-      <div className="relative z-[1] flex flex-col gap-8 py-4">
-        <div className="flex flex-col gap-3">
-          <TabScreenTitle title={tCommon('overview')} />
-          <SpaceDashboard spaceSlug={spaceSlug} />
-        </div>
+      <div className="relative z-[1] flex flex-col gap-12 py-4">
+        <SpaceDashboard spaceSlug={spaceSlug} />
         <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
       </div>
     </div>

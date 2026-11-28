@@ -4,11 +4,13 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
 import {
   SPACE_DASHBOARD_BOARD_PARAM,
   SPACE_DASHBOARD_BOARD_VALUE,
   SPACE_SECTION_NAV_ICONS,
+  namedSpaceScreen,
   type SpaceSectionNavKey,
 } from '@hypha-platform/epics';
 
@@ -33,6 +35,7 @@ export function WhiteLabelSectionNav({
   memoryEnabled: boolean;
 }) {
   const ctx = useWhiteLabel();
+  const { space } = useSpaceBySlug(spaceSlug);
   const pathname = usePathname() ?? '';
   const t = useTranslations('Common');
   const tNav = useTranslations('SelectNavigationAction');
@@ -65,34 +68,42 @@ export function WhiteLabelSectionNav({
     : '';
 
   const label = (key: SpaceSectionNavKey): string => {
-    switch (key) {
-      case 'overview':
-        return t('overview');
-      case 'agreements':
-        return t('Agreements');
-      case 'quests':
-        return t('quests');
-      case 'members':
-        return t('Members');
-      case 'treasury':
-        return t('Treasury');
-      case 'calendar':
-        return t('Calendar');
-      case 'coherence':
-        return t('Signals');
-      case 'pipeline':
-        return t('Pipeline');
-      case 'energy':
-        return t('Energy');
-      case 'rewards':
-        return tTreasury('rewardsSection.title');
-      case 'memory':
-        return tCoherence('spaceMemory');
-      case 'ecosystem-navigation':
-        return tNav('ecosystem');
-      default:
-        return key;
-    }
+    const fallback = (() => {
+      switch (key) {
+        case 'overview':
+          return t('overview');
+        case 'agreements':
+          return t('Agreements');
+        case 'quests':
+          return t('quests');
+        case 'members':
+          return t('Members');
+        case 'treasury':
+          return t('Treasury');
+        case 'calendar':
+          return t('Calendar');
+        case 'coherence':
+          return t('Signals');
+        case 'pipeline':
+          return t('Pipeline');
+        case 'energy':
+          return t('Energy');
+        case 'rewards':
+          return tTreasury('rewardsSection.title');
+        case 'memory':
+          return tCoherence('spaceMemory');
+        case 'ecosystem-navigation':
+          return tNav('ecosystem');
+        default:
+          return key;
+      }
+    })();
+    return namedSpaceScreen(
+      key,
+      fallback,
+      space?.screenLayout,
+      ctx?.lang ?? 'en',
+    );
   };
 
   // One visible tab (or none): nothing to choose between, no bar.

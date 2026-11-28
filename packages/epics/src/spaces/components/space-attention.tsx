@@ -100,14 +100,11 @@ export function SpaceAttention({
   if (!isLoading && lead == null) return null;
 
   return (
-    <section className="craft-card p-4">
-      <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
+    <section>
+      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
         {t('nowEyebrow')}
       </p>
-      <h2
-        className="mt-1 text-3 text-foreground"
-        style={{ fontFamily: 'var(--font-family-heading)' }}
-      >
+      <h2 className="m-0 mt-2 text-balance text-[28px] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[32px]">
         {t('nowTitle')}
       </h2>
       {isLoading || lead == null ? (
