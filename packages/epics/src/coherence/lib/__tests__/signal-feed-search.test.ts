@@ -153,7 +153,14 @@ describe('feed title search', () => {
     );
     expect(filtersSource).toContain('rootClassName="min-w-0 flex-1"');
     expect(filtersSource).not.toContain('sm:max-w-sm');
-    expect(filtersSource).toContain('flex flex-col gap-3');
+    expect(filtersSource).toContain('flex flex-col gap-4');
+    expect(filtersSource).toContain('data-testid="signal-sort-tabs"');
+    expect(filtersSource).toContain('variant="switch"');
+    expect(
+      filtersSource.indexOf('data-testid="signal-sort-tabs"'),
+    ).toBeLessThan(filtersSource.indexOf('data-testid="signal-title-search"'));
+    expect(feedSource).toContain('readStoredSignalFeedSort');
+    expect(feedSource).toContain('writeStoredSignalFeedSort');
     expect(filtersSource).toContain('signal-people-pill');
     expect(filtersSource).toContain('<MultiSelect');
     expect(filtersSource).toContain("t('filterOptionSearch')");

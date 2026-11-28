@@ -19,8 +19,8 @@ import {
   DropdownMenuTrigger,
   Input,
   MultiSelect,
+  ScrollableTabsList,
   Tabs,
-  TabsList,
   TabsTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -199,7 +199,7 @@ export type SignalFeedFiltersProps = {
   onTitleQueryChange: (titleQuery: string) => void;
   /** Sits at the end of the search row, the same slot as Agreements. */
   action?: React.ReactNode;
-  /** Sits at the start of the sort row, to the left of Sort by. */
+  /** Sits at the start of the filter row. */
   leading?: React.ReactNode;
   className?: string;
 };
@@ -269,7 +269,28 @@ export function SignalFeedFilters({
   );
 
   return (
-    <div className={cn('flex flex-col gap-3', className)}>
+    <div className={cn('flex flex-col gap-4', className)}>
+      <Tabs
+        value={sort}
+        onValueChange={(value) => onSortChange(value as SignalSort)}
+        className="w-full"
+      >
+        <ScrollableTabsList
+          triggerVariant="switch"
+          aria-label={t('signalSortBy')}
+          data-testid="signal-sort-tabs"
+        >
+          {sortOptions.map((option) => (
+            <TabsTrigger
+              key={option.value}
+              value={option.value}
+              variant="switch"
+            >
+              {option.label}
+            </TabsTrigger>
+          ))}
+        </ScrollableTabsList>
+      </Tabs>
       <div className="flex w-full items-center gap-3">
         <Input
           type="search"
@@ -286,32 +307,6 @@ export function SignalFeedFilters({
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         {leading}
-        <div className="flex items-center gap-2">
-          <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            {t('signalSortBy')}
-          </span>
-          <Tabs
-            value={sort}
-            onValueChange={(value) => onSortChange(value as SignalSort)}
-            className="w-auto"
-          >
-            <TabsList
-              className="h-7"
-              aria-label={t('signalSortBy')}
-              data-testid="signal-sort-tabs"
-            >
-              {sortOptions.map((option) => (
-                <TabsTrigger
-                  key={option.value}
-                  value={option.value}
-                  className="h-7 px-2.5 py-0"
-                >
-                  {option.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
             {t('signalFilters')}

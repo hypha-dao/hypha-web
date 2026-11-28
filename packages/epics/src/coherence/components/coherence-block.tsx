@@ -49,6 +49,10 @@ import {
   writeStoredSignalFeedLayout,
   type SignalFeedLayout,
 } from '../lib/signal-feed-layout';
+import {
+  readStoredSignalFeedSort,
+  writeStoredSignalFeedSort,
+} from '../lib/signal-feed-sort';
 import { personRosterDisplayLabel } from '../../common/human-chat-panel/build-space-roster-mention-candidates';
 import type { UseMembers } from '../../spaces/hooks/types';
 
@@ -183,7 +187,14 @@ export function CoherenceBlock({
     writeStoredSignalFeedLayout(next);
   }, []);
 
-  const sort = parseSignalSort(searchParams.get(SIGNAL_SORT_QUERY_KEY));
+  const sortParam = searchParams.get(SIGNAL_SORT_QUERY_KEY);
+  const [storedSort, setStoredSort] =
+    React.useState<SignalSort>(DEFAULT_SIGNAL_SORT);
+  React.useLayoutEffect(() => {
+    setStoredSort(readStoredSignalFeedSort());
+  }, []);
+  // A shared link wins. With no sort in the URL, use this browser's last choice.
+  const sort = sortParam === null ? storedSort : parseSignalSort(sortParam);
   const personQuery = searchParams.get(SIGNAL_PERSON_QUERY_KEY);
   const typeQuery = searchParams.get(SIGNAL_TYPE_QUERY_KEY);
   const domainQuery = searchParams.get(SIGNAL_DOMAIN_QUERY_KEY);
@@ -242,8 +253,11 @@ export function CoherenceBlock({
     [pathname, router, searchParams],
   );
   const handleSortChange = React.useCallback(
-    (next: SignalSort) =>
-      replaceQuery(SIGNAL_SORT_QUERY_KEY, next, DEFAULT_SIGNAL_SORT),
+    (next: SignalSort) => {
+      setStoredSort(next);
+      writeStoredSignalFeedSort(next);
+      replaceQuery(SIGNAL_SORT_QUERY_KEY, next, DEFAULT_SIGNAL_SORT);
+    },
     [replaceQuery],
   );
   const handlePersonChange = React.useCallback(
