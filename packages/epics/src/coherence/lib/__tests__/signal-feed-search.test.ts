@@ -194,6 +194,12 @@ describe('feed title search', () => {
     expect(feedSource).toContain('resolveEffectiveBoard');
     expect(filtersSource).toContain('COHERENCE_OVERVIEW_TYPES');
     expect(filtersSource).not.toContain('signal-time-frame-pill');
+    const cardSource = readFileSync(
+      resolve(__dirname, '../../components/signal-feed-card.tsx'),
+      'utf8',
+    );
+    expect(cardSource).toContain('useSignalCreatorMeta');
+    expect(cardSource).toContain('data-testid="signal-card-creator"');
     expect(feedSource).toContain('SignalFeedLayoutToggle');
     expect(feedSource).toContain('writeStoredSignalFeedLayout');
     const layoutToggleSource = readFileSync(

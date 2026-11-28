@@ -44,9 +44,9 @@ describe('signal types', () => {
       'Need',
       'Resource',
       'Opportunity',
-      'Insight',
-      'Tension',
       'Risk',
+      'Tension',
+      'Insight',
     ]);
   });
 

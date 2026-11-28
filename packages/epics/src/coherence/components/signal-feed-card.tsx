@@ -10,6 +10,7 @@ import {
 } from '@hypha-platform/core/client';
 import { SignalDomainControl } from './signal-domain';
 import { signalOneLiner, type SignalFeedItemProps } from './signal-feed-row';
+import { useSignalCreatorMeta } from '../hooks/use-signal-creator-meta';
 import { SignalUpvoteButton } from './signal-upvote-button';
 import { ActionGate } from '../../common/action-capabilities';
 import { signalListImage } from '../utils/signal-media';
@@ -52,6 +53,14 @@ export function SignalFeedCard({
     [signal.description],
   );
   const image = signalListImage(signal, spaceBanner);
+  const { creatorDisplayName } = useSignalCreatorMeta({
+    creatorId: signal.creatorId,
+    createdAt: signal.createdAt,
+    description: signal.description,
+    title: signal.title,
+    tags: signal.tags,
+    origin: signal.origin,
+  });
 
   return (
     <article
@@ -85,6 +94,14 @@ export function SignalFeedCard({
             editable={canEditDomain}
             refresh={refresh}
           />
+          {creatorDisplayName ? (
+            <span
+              data-testid="signal-card-creator"
+              className="min-w-0 truncate text-[12px] text-muted-foreground"
+            >
+              {creatorDisplayName}
+            </span>
+          ) : null}
         </div>
         <h3 className="m-0 text-[18px] font-medium leading-snug tracking-[-0.01em] text-foreground">
           <Link
