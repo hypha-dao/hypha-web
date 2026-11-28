@@ -104,7 +104,7 @@ export function SpaceAttention({
       <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
         {t('nowEyebrow')}
       </p>
-      <h2 className="m-0 mt-2 text-balance text-[28px] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[32px]">
+      <h2 className="craft-page-title mt-2 min-w-0 text-6 font-medium">
         {t('nowTitle')}
       </h2>
       {isLoading || lead == null ? (

@@ -316,8 +316,7 @@ const DISTRIBUTION_FILLS = [
   'color-mix(in oklab, var(--space-spot, var(--space-accent)) 34%, white 66%)',
 ];
 
-const SECTION_TITLE =
-  'm-0 min-w-0 text-balance text-[28px] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[32px]';
+const SECTION_TITLE = 'craft-page-title min-w-0 text-6 font-medium';
 
 function pieWedge(start: number, end: number) {
   const radius = 1;

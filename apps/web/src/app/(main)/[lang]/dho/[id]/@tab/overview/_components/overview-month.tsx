@@ -74,9 +74,7 @@ export function OverviewMonth({
   return (
     <section className="flex h-full flex-col gap-4">
       <div className="flex w-full flex-wrap items-end justify-between gap-3">
-        <h2 className="m-0 min-w-0 text-balance text-[28px] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[32px]">
-          {title}
-        </h2>
+        <h2 className="craft-page-title min-w-0 text-6 font-medium">{title}</h2>
         <Link
           href={href}
           className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"

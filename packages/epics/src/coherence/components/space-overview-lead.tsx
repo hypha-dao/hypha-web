@@ -23,8 +23,7 @@ import { SignalUpvoteButton } from './signal-upvote-button';
 
 const EYEBROW =
   'inline-flex max-w-full items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground';
-const TITLE =
-  'm-0 min-w-0 text-balance text-[28px] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[32px]';
+const TITLE = 'craft-page-title min-w-0 text-6 font-medium';
 const CARD_WIDTH =
   'w-[min(22rem,calc((100%-2rem)/2.2))] max-md:w-[78%] min-w-[14rem]';
 const CARD_IMAGE = 'mb-2.5 aspect-[16/9] w-full object-cover';
