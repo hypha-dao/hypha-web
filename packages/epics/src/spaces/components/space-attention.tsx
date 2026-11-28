@@ -101,15 +101,8 @@ export function SpaceAttention({
 
   return (
     <section className="craft-card p-4">
-      <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-        {t('nowEyebrow')}
-      </p>
-      <h2
-        className="mt-1 text-3 text-foreground"
-        style={{ fontFamily: 'var(--font-family-heading)' }}
-      >
-        {t('nowTitle')}
-      </h2>
+      <p className="member-eyebrow">{t('nowEyebrow')}</p>
+      <h2 className="member-page-title mt-2">{t('nowTitle')}</h2>
       {isLoading || lead == null ? (
         <div className="mt-4 grid gap-3">
           <div className="h-3 w-16 bg-neutral-3" />
@@ -118,22 +111,17 @@ export function SpaceAttention({
         </div>
       ) : (
         <Link href={itemHref(lang, lead)} className="group mt-4 block">
-          <span className="text-1 uppercase tracking-[0.12em] text-foreground">
+          <span className="member-eyebrow text-foreground">
             {lead.kind === 'proposal'
               ? t('nowActionVote')
               : t('nowActionSignal')}
           </span>
-          <span className="mt-2 block text-1 text-neutral-11">
-            {eyebrow(lead)}
-          </span>
-          <span
-            className="mt-1 block text-3 text-foreground group-hover:underline"
-            style={{ fontFamily: 'var(--font-family-heading)' }}
-          >
+          <span className="member-body mt-2 block">{eyebrow(lead)}</span>
+          <span className="member-row-title mt-1 block group-hover:underline">
             {lead.title}
           </span>
           {plainSummary(lead.summary) ? (
-            <span className="mt-2 block line-clamp-4 text-2 text-neutral-11">
+            <span className="member-body mt-2 block line-clamp-4">
               {plainSummary(lead.summary)}
             </span>
           ) : null}

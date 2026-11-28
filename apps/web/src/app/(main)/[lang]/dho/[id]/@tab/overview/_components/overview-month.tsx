@@ -74,15 +74,10 @@ export function OverviewMonth({
   return (
     <section className="craft-card flex h-full flex-col p-4">
       <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2
-          className="text-3 text-foreground"
-          style={{ fontFamily: 'var(--font-family-heading)' }}
-        >
-          {title}
-        </h2>
+        <h2 className="member-section-title">{title}</h2>
         <Link
           href={href}
-          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          className="member-body shrink-0 hover:text-foreground"
         >
           {openLabel}
         </Link>
@@ -93,7 +88,7 @@ export function OverviewMonth({
           <div className="h-10 bg-neutral-3" />
         </div>
       ) : events.length === 0 ? (
-        <p className="mt-3 text-2 text-neutral-11">{tCalendar('noUpcoming')}</p>
+        <p className="member-body mt-3">{tCalendar('noUpcoming')}</p>
       ) : (
         <ol className="mt-3 flex flex-col gap-3">
           {events.map((event) => (
@@ -105,10 +100,7 @@ export function OverviewMonth({
                 <span className="block text-1 text-neutral-11">
                   {format.dateTime(event.start, { weekday: 'short' })}
                 </span>
-                <span
-                  className="block text-4 tabular-nums text-foreground"
-                  style={{ fontFamily: 'var(--font-family-heading)' }}
-                >
+                <span className="member-kpi-sm block tabular-nums">
                   {format.dateTime(event.start, { day: 'numeric' })}
                 </span>
                 <span className="block text-1 text-neutral-11">
@@ -116,7 +108,7 @@ export function OverviewMonth({
                 </span>
               </div>
               <div className="min-w-0 self-center">
-                <p className="truncate text-2 text-foreground">{event.title}</p>
+                <p className="member-row-title truncate">{event.title}</p>
                 <p className="mt-1 text-1 text-neutral-11">
                   {event.allDay
                     ? tCalendar('fieldAllDay')

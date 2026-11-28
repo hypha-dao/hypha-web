@@ -191,7 +191,7 @@ export function SignalHeatMaps({
 
   if (isLoading) return <HeatSkeleton />;
   if (groups.length === 0) {
-    return <p className="text-2 text-neutral-11">{empty}</p>;
+    return <p className="member-body">{empty}</p>;
   }
 
   return (

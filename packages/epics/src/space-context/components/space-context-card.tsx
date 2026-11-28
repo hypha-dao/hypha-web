@@ -78,19 +78,29 @@ export function SpaceContextCard({
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const [bodyOverflows, setBodyOverflows] = useState(false);
+  const [bodyAtEnd, setBodyAtEnd] = useState(true);
   useLayoutEffect(() => {
     const el = bodyRef.current;
     if (!el || empty) {
       setBodyOverflows(false);
+      setBodyAtEnd(true);
       return;
     }
     const measure = () => {
-      setBodyOverflows(el.scrollHeight > el.clientHeight + 1);
+      const overflows = el.scrollHeight > el.clientHeight + 1;
+      setBodyOverflows(overflows);
+      setBodyAtEnd(
+        !overflows || el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
+      );
     };
     measure();
+    el.addEventListener('scroll', measure, { passive: true });
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      el.removeEventListener('scroll', measure);
+      observer.disconnect();
+    };
   }, [empty, featured, lead, rest, unofficial]);
 
   const readFromSurface = (event: MouseEvent<HTMLDivElement>) => {
@@ -132,7 +142,7 @@ export function SpaceContextCard({
           <SpaceContextStatusChip status={section.status} />
         ) : null}
       </div>
-      <div className="flex-1">
+      <div className="relative flex-1">
         {empty ? (
           <p className="craft-meta">{t('card.emptyBody')}</p>
         ) : (
@@ -140,7 +150,7 @@ export function SpaceContextCard({
             ref={bodyRef}
             className={cn(
               featured ? 'max-h-[28rem]' : 'max-h-44',
-              'relative space-y-3.5 overflow-hidden',
+              'space-y-3.5 overflow-y-auto overscroll-y-contain',
               unofficial &&
                 'border-l-2 border-dashed border-neutral-6 pl-3 text-neutral-11',
             )}
@@ -167,14 +177,14 @@ export function SpaceContextCard({
                 />
               </div>
             ) : null}
-            {bodyOverflows ? (
-              <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-background-2 to-transparent"
-                aria-hidden
-              />
-            ) : null}
           </div>
         )}
+        {bodyOverflows && !bodyAtEnd ? (
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-background-2 to-transparent"
+            aria-hidden
+          />
+        ) : null}
       </div>
       {notice ? <p className="craft-meta">{notice}</p> : null}
       <div className="space-y-2 border-t border-border/70 pt-2.5">

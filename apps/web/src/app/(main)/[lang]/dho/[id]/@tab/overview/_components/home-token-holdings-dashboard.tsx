@@ -143,14 +143,7 @@ const DONUT_CORNER_RADIUS = 0;
 const CHART_SECTION_CLASS = 'craft-card flex min-w-0 flex-col p-4';
 
 function DashboardSectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2
-      className="text-3 text-foreground"
-      style={{ fontFamily: 'var(--font-family-heading)' }}
-    >
-      {children}
-    </h2>
-  );
+  return <h2 className="member-section-title">{children}</h2>;
 }
 
 function toNumericValue(raw: string): number {
@@ -581,7 +574,7 @@ function DistributionOverTimeChart({
       <div className="flex flex-col gap-1 pb-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <CardTitle className="text-4 font-medium tracking-tight">
+            <CardTitle className="member-section-title">
               {tTokenHoldings('distribution.title')}
             </CardTitle>
             <CardDescription className="text-1 text-muted-foreground">
@@ -834,7 +827,7 @@ function ProposalsPieWidget({
       }
     >
       <div className="flex flex-col gap-0.5 pb-2">
-        <CardTitle className="text-3 font-medium tracking-tight">
+        <CardTitle className="member-section-title">
           {tTokenHoldings('proposals.title')}
         </CardTitle>
         <CardDescription className="text-1 text-muted-foreground">
@@ -981,7 +974,7 @@ function MembersEvolutionWidget({
       }
     >
       <div className="flex flex-col gap-0.5 pb-2">
-        <CardTitle className="text-3 font-medium tracking-tight">
+        <CardTitle className="member-section-title">
           {tTokenHoldings('members.title')}
         </CardTitle>
         <CardDescription className="text-1 text-muted-foreground">
@@ -1499,7 +1492,7 @@ export function SpaceTokenHolderDiagrams({ spaceSlug }: { spaceSlug: string }) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <CardTitle className="truncate text-4 font-medium tracking-tight">
+                      <CardTitle className="member-row-title truncate">
                         {token.name}
                       </CardTitle>
                       <Tooltip>

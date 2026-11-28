@@ -25,10 +25,10 @@ function ActivityVoteLine({
     });
   const { voters, isLoading: votersLoading } = useProposalVoters(slug);
   if ((proposalId == null && !slug) || (detailsLoading && votersLoading)) {
-    return <span className="text-1 text-neutral-11">{fallback}</span>;
+    return <span className="member-body">{fallback}</span>;
   }
   if (proposalDetails == null && voters == null) {
-    return <span className="text-1 text-neutral-11">{fallback}</span>;
+    return <span className="member-body">{fallback}</span>;
   }
 
   const yesVoters = (voters ?? []).filter((voter) => voter.vote === 'yes');
@@ -49,7 +49,7 @@ function ActivityVoteLine({
       ? t('activityOpenCount', { yes, no })
       : t('activityOpen');
 
-  return <span className="text-1 text-neutral-11">{sentence}</span>;
+  return <span className="member-body">{sentence}</span>;
 }
 
 export function SpaceActivityList({
@@ -83,11 +83,9 @@ export function SpaceActivityList({
             className="craft-card-interactive flex flex-col gap-1 p-4"
           >
             {status ? (
-              <span className="text-1 text-neutral-11">
-                {statusLabel(status)}
-              </span>
+              <span className="member-body">{statusLabel(status)}</span>
             ) : null}
-            <span className="truncate text-2 text-foreground">
+            <span className="member-row-title truncate">
               {item.title?.trim() || untitled}
             </span>
             {status ? (

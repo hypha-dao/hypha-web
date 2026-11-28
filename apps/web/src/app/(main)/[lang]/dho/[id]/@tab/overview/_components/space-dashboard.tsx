@@ -165,9 +165,7 @@ function SpaceMemberCircles({
 
   return (
     <nav aria-label={t('peopleHere')} className="mt-1 min-w-0 max-w-full pb-3">
-      <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
-        {t('peopleHere')}
-      </p>
+      <p className="member-eyebrow">{t('peopleHere')}</p>
       {presenceLoading ? (
         <div className="mt-2 flex gap-2" aria-hidden>
           {Array.from(
@@ -349,15 +347,10 @@ function Panel({
       }
     >
       <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2
-          className="text-3 text-foreground"
-          style={{ fontFamily: 'var(--font-family-heading)' }}
-        >
-          {title}
-        </h2>
+        <h2 className="member-section-title">{title}</h2>
         <Link
           href={href}
-          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          className="member-body shrink-0 hover:text-foreground"
         >
           {openLabel}
         </Link>
@@ -368,7 +361,7 @@ function Panel({
 }
 
 function Quiet({ children }: { children: ReactNode }) {
-  return <p className="text-2 text-neutral-11">{children}</p>;
+  return <p className="member-body">{children}</p>;
 }
 
 type TreasuryAsset = SpaceTreasuryAsset;
@@ -679,16 +672,13 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   return (
     <div className="space-dashboard-surface flex flex-col gap-6">
       {name ? (
-        <header className="flex min-w-0 flex-col gap-1 border-b-2 border-[color:var(--space-spot,var(--space-accent))] pb-3">
+        <header className="flex min-w-0 flex-col gap-2">
           {greetingLink ? (
             <Link
               href={greetingLink.href}
-              className="group inline-flex max-w-full items-baseline gap-2 text-foreground hover:text-[color:var(--space-spot,var(--space-accent))]"
+              className="group inline-flex max-w-full items-baseline gap-2 text-foreground"
             >
-              <h1
-                className="min-w-0 text-4 leading-tight sm:text-5"
-                style={{ fontFamily: 'var(--font-family-heading)' }}
-              >
+              <h1 className="member-page-title min-w-0">
                 {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
               </h1>
               <span className="inline-flex min-w-0 max-w-[16rem] shrink items-center gap-1 text-1 text-neutral-11 group-hover:text-[color:var(--space-spot,var(--space-accent))]">
@@ -701,19 +691,12 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               </span>
             </Link>
           ) : (
-            <h1
-              className="text-4 leading-tight text-foreground sm:text-5"
-              style={{ fontFamily: 'var(--font-family-heading)' }}
-            >
+            <h1 className="member-page-title">
               {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
             </h1>
           )}
-          <p className="text-2 text-neutral-11">{sinceLine}</p>
-          {diagnosis ? (
-            <p className="text-2 text-[color:var(--space-spot,var(--space-accent))]">
-              {diagnosis}
-            </p>
-          ) : null}
+          <p className="member-body">{sinceLine}</p>
+          {diagnosis ? <p className="member-body">{diagnosis}</p> : null}
           {nextSignal?.slug &&
           greetingLink?.href !==
             `${home}/coherence?signal=${encodeURIComponent(
@@ -723,7 +706,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               href={`${home}/coherence?signal=${encodeURIComponent(
                 nextSignal.slug,
               )}`}
-              className="text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+              className="member-body hover:text-foreground"
             >
               {t('briefNext', { title: nextSignal.title })}
             </Link>
@@ -759,15 +742,10 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           <div className="flex min-w-0 flex-col gap-6">
             <section className="min-w-0">
               <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h2
-                  className="text-3 text-foreground"
-                  style={{ fontFamily: 'var(--font-family-heading)' }}
-                >
-                  {t('signalsTitle')}
-                </h2>
+                <h2 className="member-section-title">{t('signalsTitle')}</h2>
                 <Link
                   href={`${home}/coherence`}
-                  className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+                  className="member-body shrink-0 hover:text-foreground"
                 >
                   {t('open')}
                 </Link>
@@ -791,16 +769,16 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                           aria-current={selected ? 'true' : undefined}
                           className={
                             selected
-                              ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border-foreground p-4 outline outline-1 outline-foreground'
+                              ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border-2 border-foreground p-4'
                               : 'craft-card-interactive flex h-full flex-col gap-2 p-4'
                           }
                         >
                           <SignalCategoryTag type={signal.type} withLabel />
-                          <span className="text-2 text-foreground">
+                          <span className="member-row-title">
                             {signal.title}
                           </span>
                           {body ? (
-                            <span className="line-clamp-4 text-1 text-neutral-11">
+                            <span className="member-body line-clamp-4">
                               {body}
                             </span>
                           ) : null}
@@ -842,15 +820,10 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           />
           <section className="min-w-0">
             <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2
-                className="text-3 text-foreground"
-                style={{ fontFamily: 'var(--font-family-heading)' }}
-              >
-                {t('lastActivityTitle')}
-              </h2>
+              <h2 className="member-section-title">{t('lastActivityTitle')}</h2>
               <Link
                 href={`${home}/agreements`}
-                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+                className="member-body shrink-0 hover:text-foreground"
               >
                 {t('open')}
               </Link>
@@ -905,7 +878,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           openLabel={t('open')}
         >
           {spaces.length > 0 ? (
-            <p className="mb-3 text-2 text-neutral-11">
+            <p className="member-body mb-3">
               {t('ecosystemNote', { count: spaces.length })}
             </p>
           ) : null}
@@ -928,13 +901,10 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               <div className="grid gap-3 lg:grid-cols-3">
                 <div className="flex min-w-0 flex-col gap-4 border border-border p-3">
                   <div className="min-w-0">
-                    <span
-                      className="block truncate text-3 tabular-nums text-foreground"
-                      style={{ fontFamily: 'var(--font-family-heading)' }}
-                    >
+                    <span className="member-kpi block truncate tabular-nums">
                       {formatFromUsd(treasuryBalance)}
                     </span>
-                    <span className="mt-1 block truncate text-1 uppercase tracking-[0.12em] text-neutral-11">
+                    <span className="member-eyebrow mt-2 block truncate">
                       {t('treasuryTotal')}
                     </span>
                   </div>
@@ -945,10 +915,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                           key={asset.address || asset.symbol}
                           className="min-w-0"
                         >
-                          <span
-                            className="block truncate text-3 tabular-nums text-foreground"
-                            style={{ fontFamily: 'var(--font-family-heading)' }}
-                          >
+                          <span className="member-kpi-sm block truncate tabular-nums">
                             {format.number(asset.value, {
                               minimumFractionDigits: isLiquidNonHypha(asset)
                                 ? 2
@@ -959,7 +926,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                                   : 0,
                             })}
                           </span>
-                          <span className="mt-1 block truncate text-1 text-neutral-11">
+                          <span className="member-eyebrow mt-2 block truncate">
                             {asset.symbol}
                           </span>
                         </li>
@@ -997,7 +964,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                         </svg>
                       ) : null}
                       <div className="min-w-0 flex-1">
-                        <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
+                        <p className="member-eyebrow">
                           {t('distributionTitle')}
                         </p>
                         <ul className="mt-2 grid gap-1">
@@ -1027,19 +994,17 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                       </div>
                     </>
                   ) : (
-                    <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-                      {t('distributionTitle')}
-                    </p>
+                    <p className="member-eyebrow">{t('distributionTitle')}</p>
                   )}
                 </div>
                 <div className="flex min-w-0 flex-col gap-3 border border-border p-3">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
+                    <p className="member-eyebrow">
                       {tTreasury('rewardsSection.title')}
                     </p>
                     <Link
                       href={`${home}/rewards`}
-                      className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+                      className="member-body shrink-0 hover:text-foreground"
                     >
                       {t('open')}
                     </Link>
