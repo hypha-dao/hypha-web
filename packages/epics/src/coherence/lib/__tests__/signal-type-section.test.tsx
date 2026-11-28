@@ -128,7 +128,7 @@ const layoutCss = `
 `;
 
 describe('signal type section', () => {
-  it('maps every supported type to an icon and ends the modal grid on Risk', () => {
+  it('maps every supported type to an icon and ends the modal grid on Insight', () => {
     const formSource = readFileSync(
       join(here, '../../components/create-signal-form.tsx'),
       'utf8',
@@ -144,8 +144,8 @@ describe('signal type section', () => {
     expect(
       options.map((node) => node.getAttribute('data-signal-type')),
     ).toEqual([...COHERENCE_OVERVIEW_TYPES]);
-    expect(options.at(-1)?.textContent).toContain('Risk');
-    expect(options.at(-1)?.getAttribute('data-signal-type')).toBe('Risk');
+    expect(options.at(-1)?.textContent).toContain('Insight');
+    expect(options.at(-1)?.getAttribute('data-signal-type')).toBe('Insight');
 
     for (const option of COHERENCE_TYPE_OPTIONS) {
       const icon = signalTypeIcon(option.type);
