@@ -2642,6 +2642,30 @@ export function useSpaceGroupCall(
   );
 
   /**
+   * #2789: `switchActiveDevice`, then release the camera if it was turned off meanwhile. livekit's
+   * `mute()` stops only the capture it has; a restart still waiting on `getUserMedia` then installs
+   * its new capture disabled but live, so the camera light stays on. The next camera-on restarts
+   * the capture anyway.
+   */
+  const switchLiveCamera = useCallback(
+    async (lkRoom: LiveKitRoom, deviceId: string) => {
+      try {
+        await lkRoom.switchActiveDevice('videoinput', deviceId);
+      } finally {
+        const track = lkRoom.localParticipant.getTrackPublication(
+          Track.Source.Camera,
+        )?.track as LocalVideoTrack | undefined;
+        if (track?.isMuted) {
+          for (const capture of track.mediaStream?.getVideoTracks() ?? []) {
+            if (capture.readyState === 'live') capture.stop();
+          }
+        }
+      }
+    },
+    [],
+  );
+
+  /**
    * #2789: switches the camera live. livekit keeps the track, its publication (no republish) and
    * the background processor (`restartTrack` restarts it with the new capture). It stops the old
    * capture before opening the new one, so a failure leaves no camera: the previous camera comes
@@ -2654,7 +2678,7 @@ export function useSpaceGroupCall(
       previousId: string | null,
     ): Promise<'switched' | 'reverted' | 'off'> => {
       try {
-        await lkRoom.switchActiveDevice('videoinput', deviceId);
+        await switchLiveCamera(lkRoom, deviceId);
         failedCameraDeviceIdRef.current = null;
         return 'switched';
       } catch (err) {
@@ -2673,7 +2697,7 @@ export function useSpaceGroupCall(
       }
       if (previousId && previousId !== deviceId) {
         try {
-          await lkRoom.switchActiveDevice('videoinput', previousId);
+          await switchLiveCamera(lkRoom, previousId);
           return 'reverted';
         } catch (err) {
           logCallDebug('camera-device:revert-failed', {
@@ -2688,7 +2712,7 @@ export function useSpaceGroupCall(
         .catch(() => undefined);
       return 'off';
     },
-    [],
+    [switchLiveCamera],
   );
 
   const afterCameraDeviceChange = useCallback(
@@ -2804,9 +2828,7 @@ export function useSpaceGroupCall(
         );
         let cameraOn = false;
         if (fallback) {
-          await lkRoom
-            .switchActiveDevice('videoinput', fallback)
-            .catch(() => undefined);
+          await switchLiveCamera(lkRoom, fallback).catch(() => undefined);
           cameraOn = await enableLocalCamera(lkRoom).catch(() => false);
         }
         // Not turned on because a newer request arrived: leave the camera to that request.
@@ -2833,6 +2855,7 @@ export function useSpaceGroupCall(
       readActiveCameraDeviceId,
       refreshCameraDevices,
       runCameraDeviceTask,
+      switchLiveCamera,
     ],
   );
 
