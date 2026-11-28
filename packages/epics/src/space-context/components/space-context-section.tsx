@@ -189,8 +189,8 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-              <div className="flex flex-col items-start gap-1.5 sm:items-end">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground">
+              <div className="relative w-max max-w-full pb-2.5">
+                <p className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground">
                   {t('progress', {
                     ratified: overview.ratifiedCount,
                     total: overview.totalCount,
@@ -205,7 +205,7 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
                     ratified: overview.ratifiedCount,
                     total: overview.totalCount,
                   })}
-                  className="h-1 w-[200px] max-w-full overflow-hidden bg-neutral-4"
+                  className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-neutral-4"
                 >
                   <div
                     className="h-full bg-success-11 transition-[width]"
