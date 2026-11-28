@@ -15,6 +15,7 @@ import {
   resolveEffectiveBoard,
   signalListUpvoteSummaryState,
   useFindCoherences,
+  useMe,
   useSignalWorkflow,
   useSpaceBySlug,
   type CoherenceOverviewType,
@@ -53,10 +54,19 @@ import {
   readStoredSignalFeedSort,
   writeStoredSignalFeedSort,
 } from '../lib/signal-feed-sort';
+import {
+  DEFAULT_SIGNAL_FEED_STAGE,
+  parseSignalFeedStage,
+  readStoredSignalFeedStage,
+  signalFeedStage,
+  writeStoredSignalFeedStage,
+  type SignalFeedStage,
+} from '../lib/signal-feed-stage';
 import { personRosterDisplayLabel } from '../../common/human-chat-panel/build-space-roster-mention-candidates';
 import type { UseMembers } from '../../spaces/hooks/types';
 
 export const SIGNAL_SORT_QUERY_KEY = 'sort';
+export const SIGNAL_STAGE_QUERY_KEY = 'stage';
 /** Title-only feed search. Distinct from the board's `title` query. */
 export const SIGNAL_TITLE_QUERY_KEY = 'q';
 export const SIGNAL_PERSON_QUERY_KEY = 'person';
@@ -149,6 +159,7 @@ export function CoherenceBlock({
 }: CoherenceBlockProps) {
   const t = useTranslations('CoherenceTab');
   const format = useFormatter();
+  const { person } = useMe();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -260,6 +271,34 @@ export function CoherenceBlock({
     },
     [replaceQuery],
   );
+  const stageParam = searchParams.get(SIGNAL_STAGE_QUERY_KEY);
+  const [storedStage, setStoredStage] = React.useState<SignalFeedStage>(
+    DEFAULT_SIGNAL_FEED_STAGE,
+  );
+  React.useLayoutEffect(() => {
+    setStoredStage(readStoredSignalFeedStage());
+  }, []);
+  const stage =
+    stageParam === null
+      ? storedStage
+      : parseSignalFeedStage(stageParam) ?? DEFAULT_SIGNAL_FEED_STAGE;
+  const handleStageChange = React.useCallback(
+    (next: SignalFeedStage) => {
+      setStoredStage(next);
+      writeStoredSignalFeedStage(next);
+      replaceQuery(SIGNAL_STAGE_QUERY_KEY, next, DEFAULT_SIGNAL_FEED_STAGE);
+    },
+    [replaceQuery],
+  );
+  const doneStatuses = React.useMemo(
+    () =>
+      new Set(
+        workflowConfig.statuses
+          .filter((status) => status.category === 'done')
+          .map((status) => status.slug),
+      ),
+    [workflowConfig],
+  );
   const handlePersonChange = React.useCallback(
     (next: readonly number[]) =>
       replaceQuery(SIGNAL_PERSON_QUERY_KEY, next.join(','), ''),
@@ -293,6 +332,7 @@ export function CoherenceBlock({
   } = useFindCoherences({
     spaceSlug,
     orderBy: 'mostupvoted',
+    includeArchived: true,
   });
 
   const [isRetrying, setIsRetrying] = React.useState(false);
@@ -312,12 +352,11 @@ export function CoherenceBlock({
     // list, then rank across all time, so a match past page one is kept.
     const matched = filterSignalsByTitle(signals ?? [], titleQuery).filter(
       (signal) => {
-        if (personIds.length > 0) {
-          const assignees = signal.assigneeIds ?? [];
-          const matchesPerson = personIds.some(
-            (id) => signal.creatorId === id || assignees.includes(id),
-          );
-          if (!matchesPerson) return false;
+        if (
+          personIds.length > 0 &&
+          (signal.creatorId == null || !personIds.includes(signal.creatorId))
+        ) {
+          return false;
         }
         if (
           signalTypes.length > 0 &&
@@ -335,16 +374,19 @@ export function CoherenceBlock({
         ) {
           return false;
         }
+        if (signalFeedStage(signal, doneStatuses) !== stage) return false;
         return true;
       },
     );
     return rankSignals(matched, { sort, timeFrame: 'all' });
   }, [
     domainSlugs,
+    doneStatuses,
     personIds,
     signalTypes,
     signals,
     sort,
+    stage,
     titleQuery,
     workflowConfig,
   ]);
@@ -390,10 +432,13 @@ export function CoherenceBlock({
             onChange={handleLayoutChange}
           />
         }
+        stage={stage}
+        onStageChange={handleStageChange}
         sort={sort}
         onSortChange={handleSortChange}
         personIds={personIds}
         people={people}
+        currentPersonId={person?.id ?? null}
         onPersonChange={handlePersonChange}
         signalTypes={signalTypes}
         onTypeChange={handleTypeChange}

@@ -1,3 +1,5 @@
+import { SPACE_CONTEXT_PATH_SEGMENT } from '@hypha-platform/core/space/screen-layout';
+
 /**
  * How an existing conversation is shown on Messages.
  * Kinds follow `m.room.create` types when those exist. Rooms created before
@@ -709,8 +711,10 @@ export function inboxContextHref(
     if (!space) return null;
     const section = place.contextSectionKey?.trim();
     return section
-      ? `/${locale}/dho/${space}/context?section=${encodeURIComponent(section)}`
-      : `/${locale}/dho/${space}/context`;
+      ? `/${locale}/dho/${space}/${SPACE_CONTEXT_PATH_SEGMENT}?section=${encodeURIComponent(
+          section,
+        )}`
+      : `/${locale}/dho/${space}/${SPACE_CONTEXT_PATH_SEGMENT}`;
   }
   if (place.kind === 'space') {
     // Space dashboard with the member space room open.

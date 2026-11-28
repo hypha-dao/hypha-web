@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import { ChevronDown, SearchIcon } from 'lucide-react';
 import {
   COHERENCE_OVERVIEW_TYPES,
-  SIGNAL_SORTS,
   type CoherenceOverviewType,
   type SignalSort,
 } from '@hypha-platform/core/client';
@@ -27,21 +26,21 @@ import { cn } from '@hypha-platform/ui-utils';
 import { useSpaceAccentPortalStyles } from '../../spaces/components/space-accent-portal-context';
 import { signalTypeIcon } from './signal-type-icon';
 import {
+  SIGNAL_FEED_STAGES,
+  type SignalFeedStage,
+} from '../lib/signal-feed-stage';
+import {
   SIGNAL_BOARD_SELECT_TEXT_CLASS,
   SIGNAL_FILTER_MULTI_SELECT_CLASS,
 } from '../utils/signal-tag-badge-styles';
+import { SignalFeedSortToggle } from './signal-feed-sort-toggle';
 
-type CoherenceTabKey =
-  | 'signalSortNew'
-  | 'signalSortTopVoters'
-  | 'signalSortTopPower'
-  | `types.${CoherenceOverviewType}`;
-
-const SORT_LABEL_KEY: Record<SignalSort, CoherenceTabKey> = {
-  new: 'signalSortNew',
-  'top-voters': 'signalSortTopVoters',
-  'top-power': 'signalSortTopPower',
-};
+const STAGE_LABEL_KEY = {
+  open: 'signalStageOpen',
+  discussion: 'signalStageDiscussion',
+  converted: 'signalStageConverted',
+  archived: 'signalStageArchived',
+} as const;
 
 const MENU_CLASS =
   'min-w-44 rounded-none border border-border bg-background p-1 text-foreground shadow-none';
@@ -196,10 +195,14 @@ export type SignalFeedPerson = {
 };
 
 export type SignalFeedFiltersProps = {
+  stage: SignalFeedStage;
+  onStageChange: (stage: SignalFeedStage) => void;
   sort: SignalSort;
   onSortChange: (sort: SignalSort) => void;
   personIds: readonly number[];
   people: readonly SignalFeedPerson[];
+  /** Signed-in member. Powers the Mine shortcut. */
+  currentPersonId?: number | null;
   onPersonChange: (personIds: number[]) => void;
   signalTypes: readonly CoherenceOverviewType[];
   onTypeChange: (signalTypes: CoherenceOverviewType[]) => void;
@@ -216,13 +219,16 @@ export type SignalFeedFiltersProps = {
 };
 
 /**
- * Sort is one control. People, domain, and signal type are filters.
+ * Sort is one control. Creator, domain, and signal type are filters.
  */
 export function SignalFeedFilters({
+  stage,
+  onStageChange,
   sort,
   onSortChange,
   personIds,
   people,
+  currentPersonId,
   onPersonChange,
   signalTypes,
   onTypeChange,
@@ -245,14 +251,6 @@ export function SignalFeedFilters({
     [t, tCommon],
   );
 
-  const sortOptions = React.useMemo(
-    () =>
-      SIGNAL_SORTS.map((value) => ({
-        value,
-        label: t(SORT_LABEL_KEY[value]),
-      })),
-    [t],
-  );
   const peopleOptions = React.useMemo(
     () =>
       people.map((person) => ({
@@ -278,26 +276,35 @@ export function SignalFeedFilters({
       })),
     [domains],
   );
+  const mineActive =
+    currentPersonId != null &&
+    personIds.length === 1 &&
+    personIds[0] === currentPersonId;
 
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       <Tabs
-        value={sort}
-        onValueChange={(value) => onSortChange(value as SignalSort)}
+        value={stage}
+        onValueChange={(value) => {
+          if ((SIGNAL_FEED_STAGES as readonly string[]).includes(value)) {
+            onStageChange(value as SignalFeedStage);
+          }
+        }}
         className="w-full"
       >
         <ScrollableTabsList
           triggerVariant="switch"
-          aria-label={t('signalSortBy')}
-          data-testid="signal-sort-tabs"
+          aria-label={t('signalStages')}
+          data-testid="signal-stage-tabs"
         >
-          {sortOptions.map((option) => (
+          {SIGNAL_FEED_STAGES.map((value) => (
             <TabsTrigger
-              key={option.value}
-              value={option.value}
+              key={value}
+              value={value}
               variant="switch"
+              data-testid={`signal-stage-${value}`}
             >
-              {option.label}
+              {t(STAGE_LABEL_KEY[value])}
             </TabsTrigger>
           ))}
         </ScrollableTabsList>
@@ -317,31 +324,59 @@ export function SignalFeedFilters({
         {action}
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        {leading}
+        <div className="flex flex-wrap items-center gap-2">
+          {leading}
+          <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
             {t('signalFilters')}
           </span>
-          <div className="w-56" data-testid="signal-people-pill">
-            <MultiSelect
-              options={peopleOptions}
-              value={personIds.map(String)}
-              allowCreate={false}
-              allowToggleAll={false}
-              showFullSelection
-              placeholder={t('signalFilterAllPeople')}
-              searchPlaceholder={t('filterOptionSearch')}
-              labels={selectLabels}
-              textClassName={SIGNAL_BOARD_SELECT_TEXT_CLASS}
-              className={FILTER_SELECT_CLASS}
-              onValueChange={(values) =>
-                onPersonChange(
-                  values
-                    .map((value) => Number(value))
-                    .filter((id) => Number.isInteger(id) && id > 0),
-                )
-              }
-            />
+          <div
+            className="flex items-center gap-2"
+            data-testid="signal-people-pill"
+          >
+            <div className="w-56">
+              <MultiSelect
+                options={peopleOptions}
+                value={personIds.map(String)}
+                allowCreate={false}
+                allowToggleAll={false}
+                showFullSelection
+                placeholder={t('signalFilterCreator')}
+                searchPlaceholder={t('filterOptionSearch')}
+                labels={selectLabels}
+                textClassName={SIGNAL_BOARD_SELECT_TEXT_CLASS}
+                className={FILTER_SELECT_CLASS}
+                onValueChange={(values) =>
+                  onPersonChange(
+                    values
+                      .map((value) => Number(value))
+                      .filter((id) => Number.isInteger(id) && id > 0),
+                  )
+                }
+              />
+            </div>
+            {currentPersonId != null ? (
+              <Button
+                type="button"
+                variant={mineActive ? 'default' : 'outline'}
+                colorVariant="neutral"
+                size="sm"
+                aria-pressed={mineActive}
+                data-testid="signal-creator-mine"
+                className={cn(
+                  'h-7 min-h-0 px-2.5 py-0',
+                  mineActive &&
+                    '!bg-foreground !text-background hover:!bg-foreground/90',
+                )}
+                onClick={() =>
+                  onPersonChange(mineActive ? [] : [currentPersonId])
+                }
+              >
+                {t('signalFilterMine')}
+              </Button>
+            ) : null}
           </div>
           <div className="w-56" data-testid="signal-domain-pill">
             <MultiSelect

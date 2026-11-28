@@ -1,3 +1,5 @@
+import { SPACE_CONTEXT_PATH_SEGMENT } from '@hypha-platform/core/space/screen-layout';
+
 export type SpaceScreen =
   | 'overview'
   | 'ecosystem_navigation'
@@ -42,7 +44,8 @@ export function resolveSpaceScreenPath(
   if (screen === 'treasury') return `/${lang}/dho/${spaceSlug}/treasury`;
   if (screen === 'rewards') return `/${lang}/dho/${spaceSlug}/rewards`;
   if (screen === 'memory') return `/${lang}/dho/${spaceSlug}/memory`;
-  if (screen === 'context') return `/${lang}/dho/${spaceSlug}/context`;
+  if (screen === 'context')
+    return `/${lang}/dho/${spaceSlug}/${SPACE_CONTEXT_PATH_SEGMENT}`;
   return `/${lang}/dho/${spaceSlug}/agreements/space-configuration`;
 }
 

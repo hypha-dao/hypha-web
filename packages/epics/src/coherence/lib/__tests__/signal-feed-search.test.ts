@@ -154,14 +154,38 @@ describe('feed title search', () => {
     expect(filtersSource).toContain('rootClassName="min-w-0 flex-1"');
     expect(filtersSource).not.toContain('sm:max-w-sm');
     expect(filtersSource).toContain('flex flex-col gap-4');
-    expect(filtersSource).toContain('data-testid="signal-sort-tabs"');
+    expect(filtersSource).toContain('data-testid="signal-stage-tabs"');
+    expect(filtersSource).toContain('signalStageOpen');
+    expect(filtersSource).toContain('signalStageDiscussion');
+    expect(filtersSource).toContain('signalStageConverted');
+    expect(filtersSource).toContain('signalStageArchived');
     expect(filtersSource).toContain('variant="switch"');
     expect(
-      filtersSource.indexOf('data-testid="signal-sort-tabs"'),
+      filtersSource.indexOf('data-testid="signal-stage-tabs"'),
     ).toBeLessThan(filtersSource.indexOf('data-testid="signal-title-search"'));
+    expect(filtersSource.indexOf('{leading}')).toBeLessThan(
+      filtersSource.indexOf('<SignalFeedSortToggle'),
+    );
+    const sortToggleSource = readFileSync(
+      resolve(__dirname, '../../components/signal-feed-sort-toggle.tsx'),
+      'utf8',
+    );
+    expect(sortToggleSource).toContain('data-testid="signal-sort-tabs"');
+    expect(sortToggleSource).toContain('h-7 min-h-0');
+    expect(sortToggleSource).toContain(
+      '!bg-foreground !text-background hover:!bg-foreground/90',
+    );
     expect(feedSource).toContain('readStoredSignalFeedSort');
     expect(feedSource).toContain('writeStoredSignalFeedSort');
+    expect(feedSource).toContain('readStoredSignalFeedStage');
+    expect(feedSource).toContain('signalFeedStage');
+    expect(feedSource).toContain('includeArchived: true');
     expect(filtersSource).toContain('signal-people-pill');
+    expect(filtersSource).toContain("t('signalFilterCreator')");
+    expect(filtersSource).toContain('data-testid="signal-creator-mine"');
+    expect(filtersSource).toContain("t('signalFilterMine')");
+    expect(feedSource).toContain('signal.creatorId');
+    expect(feedSource).not.toContain('assigneeIds');
     expect(filtersSource).toContain('<MultiSelect');
     expect(filtersSource).toContain("t('filterOptionSearch')");
     expect(filtersSource).toContain('signal-domain-pill');

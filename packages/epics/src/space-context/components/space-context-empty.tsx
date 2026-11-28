@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@hypha-platform/ui';
-import { BookOpen } from 'lucide-react';
+import { Compass } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 
@@ -16,7 +16,7 @@ export function SpaceContextEmpty({
 
   return (
     <SpaceEmptyCard
-      icon={BookOpen}
+      icon={Compass}
       title={t('empty.title')}
       description={t('empty.description')}
       action={

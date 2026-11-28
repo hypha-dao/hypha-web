@@ -680,7 +680,7 @@
     "spaceBannerRevealMeta": "Детали",
     "moreNav": "Повеќе",
     "bankingTab": "Банкарство",
-    "context": "Контекст"
+    "context": "Северна ѕвезда"
   },
   "ModalAside": {
     "spaceSettings": "Поставки на просторот",
@@ -785,8 +785,8 @@
       "signalsBody": "Потреби, ресурси, можности, ризици, тензии, увиди, акции и влијание",
       "questsTitle": "Мисии",
       "questsBody": "Канали за мисии што се отвораат кога ќе помине предлог за мисија",
-      "contextTitle": "Контекст",
-      "contextBody": "Разговори за делови од Контекстот на твоите простори",
+      "contextTitle": "Северна ѕвезда",
+      "contextBody": "Разговори за делови од Северната ѕвезда на твоите простори",
       "ecosystemTitle": "Екосистеми",
       "ecosystemBody": "Соработка меѓу простори и споделени разговори",
       "networkTitle": "Мрежа",
@@ -798,7 +798,7 @@
       "tagProposal": "Предлог",
       "tagSignal": "Сигнали на просторот",
       "tagQuest": "Мисија",
-      "tagContext": "Контекст на просторот",
+      "tagContext": "Северна ѕвезда",
       "tagEcosystem": "Канал на екосистемот",
       "tagNetwork": "Канал на мрежата",
       "filterLabel": "Филтри за пораки",
@@ -2677,7 +2677,7 @@
       "addEnergyMember": "Додај енергетски член",
       "changeEnergyOptimization": "Промени енергетска оптимизација",
       "whitelistEnergySettlement": "Whitelist на енергетско порамнување",
-      "spaceContext": "Контекст на просторот",
+      "spaceContext": "Северна ѕвезда",
       "quest": "Мисија"
     },
     "documentBadges": {
@@ -3902,7 +3902,7 @@
     "tabChatSpace": "Канал на просторот",
     "tabChatPublic": "Јавен канал на просторот",
     "tabChatProposal": "Предлог",
-    "tabChatContext": "Контекст",
+    "tabChatContext": "Северна ѕвезда",
     "tabChatSignal": "Сигнал",
     "tabChatQuest": "Мисија",
     "tabChatEcosystem": "Канал на екосистемот",
@@ -4397,6 +4397,11 @@
     "signalLayout": "Распоред на сигнали",
     "signalLayoutList": "Листа",
     "signalLayoutCards": "Картички",
+    "signalStages": "Фаза на сигналот",
+    "signalStageOpen": "Отворено",
+    "signalStageDiscussion": "Во дискусија",
+    "signalStageConverted": "Претворено",
+    "signalStageArchived": "Архивирано",
     "signalOpen": "Отвори",
     "signalTitleNoResults": "Ниту еден сигнал не одговара на тој наслов.",
     "newSignal": "Нов сигнал",
@@ -4807,7 +4812,6 @@
     "signalFormUploadFailed": "Датотеката не можеше да се прикачи. Обидете се повторно.",
     "scheduleOnCalendar": "Закажи на календар",
     "signalWorkflowSettingsTitle": "Работен тек на сигналите",
-    "signalWorkflowSettingsDescription": "Изберете ги домените на кои можат да припаѓаат сигналите во овој простор.",
     "signalWorkflowStatuses": "Канбан статуси",
     "signalWorkflowBoards": "Домен",
     "signalWorkflowAddStatus": "Додај статус",
@@ -4944,7 +4948,8 @@
     "signalSortTopPower": "Најдобри по гласачка моќ",
     "signalFilters": "Филтер",
     "signalFilterPeople": "По луѓе",
-    "signalFilterAllPeople": "Сите луѓе",
+    "signalFilterCreator": "Создавач",
+    "signalFilterMine": "Мои",
     "signalFilterSearchPeople": "Пребарај луѓе",
     "signalFilterNoPeople": "Нема пронајдени луѓе",
     "signalFilterType": "Тип на сигнал",
@@ -5858,7 +5863,7 @@
     "backHome": "Назад кон домот"
   },
   "SpaceContext": {
-    "title": "Контекст",
+    "title": "Северна ѕвезда",
     "progress": "{ratified} од {total} одобрени",
     "propose": "Поднеси за гласање",
     "filters": {
@@ -5888,7 +5893,7 @@
       "read": "Прочитај {section}"
     },
     "empty": {
-      "title": "Сè уште нема контекст",
+      "title": "Сè уште нема северна ѕвезда",
       "description": "Дефинирајте кој е овој простор — мисија, визија, стратегија и повеќе. Отворете дел за да го дискутирате со членовите, спомнете го неговиот агент кога сакате нацрт, и ратификувајте го со предлог кога е подготвен.",
       "startMission": "Почни со мисија",
       "filter": "Нема делови во овој филтер."
@@ -5902,7 +5907,7 @@
       "unavailable": "Дискусијата моментално не е достапна. Обидете се подоцна.",
       "signInHint": "Најавете се за да го дискутирате овој дел со членовите.",
       "membersOnly": "Само членовите на просторот може да се приклучат на оваа дискусија.",
-      "roomTitle": "{section} · Контекст — {space}",
+      "roomTitle": "{section} · Северна ѕвезда — {space}",
       "draftLabel": "Заеднички нацрт",
       "showDraft": "Прикажи нацрт",
       "draftPlaceholder": "Залепете или напишете го {section} овде…",
@@ -5926,13 +5931,13 @@
     },
     "proposeForm": {
       "header": "Создај предлог",
-      "title": "Ратификувај контекст: {sections}",
-      "titleShort": "Ратификувај делови од контекстот",
+      "title": "Ратификувај северна ѕвезда: {sections}",
+      "titleShort": "Ратификувај делови од северната ѕвезда",
       "sections": "Делови за ратификација",
       "alreadyVoting": "Веќе на гласање (Договор #{agreement})",
       "noDraft": "Сè уште нема нацрт",
       "proposalType": "Тип на предлог",
-      "proposalTypeValue": "Ратификувај дел(ови) од контекстот",
+      "proposalTypeValue": "Ратификувај дел(ови) од северната ѕвезда",
       "contentPrefilled": "пополнето од нацртите",
       "ratifiedAmend": "Ратификувано #{agreement} — нацрт измена",
       "draftVersion": "Нацрт v{version}",
@@ -5943,7 +5948,7 @@
       "ratifiedUnchanged": "Ратификувано #{agreement} — нема промени во нацртот"
     },
     "error": {
-      "load": "Контекстот на просторот не може да се вчита.",
+      "load": "Северната ѕвезда не може да се вчита.",
       "retry": "Обиди се повторно",
       "save": "Нацртот не можеше да се зачува.",
       "link": "Не можеше да се поврзе овој предлог со секциите на Context.",

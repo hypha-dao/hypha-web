@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ElementType, type ReactNode } from 'react';
 import {
-  BookOpen,
+  Compass,
   ChevronDown,
   ChevronRight,
   Circle,
@@ -56,7 +56,7 @@ const FILTER_ICONS: Record<InboxFilter, ElementType> = {
   proposals: FileText,
   signals: Radio,
   quests: Scroll,
-  context: BookOpen,
+  context: Compass,
   ecosystem: Target,
   network: Globe2,
 };

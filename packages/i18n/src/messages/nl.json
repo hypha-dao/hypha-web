@@ -680,7 +680,7 @@
     "spaceBannerRevealMeta": "Details",
     "moreNav": "Meer",
     "bankingTab": "Bankieren",
-    "context": "Context"
+    "context": "Poolster"
   },
   "ModalAside": {
     "spaceSettings": "Ruimte-instellingen",
@@ -785,8 +785,8 @@
       "signalsBody": "Behoeften, middelen, kansen, risico's, spanningen, inzichten, acties en impact",
       "questsTitle": "Quests",
       "questsBody": "Questkanalen die openen wanneer een questvoorstel wordt aangenomen",
-      "contextTitle": "Context",
-      "contextBody": "Gesprekken over Context-secties in je spaces",
+      "contextTitle": "Poolster",
+      "contextBody": "Gesprekken over Poolster-secties in je spaces",
       "ecosystemTitle": "Ecosystemen",
       "ecosystemBody": "Samenwerking tussen spaces en gedeelde gesprekken",
       "networkTitle": "Netwerk",
@@ -798,7 +798,7 @@
       "tagProposal": "Voorstel",
       "tagSignal": "Space-signalen",
       "tagQuest": "Quest",
-      "tagContext": "Space-context",
+      "tagContext": "Poolster",
       "tagEcosystem": "Ecosysteemkanaal",
       "tagNetwork": "Netwerkkanaal",
       "filterLabel": "Berichtfilters",
@@ -2697,7 +2697,7 @@
       "addEnergyMember": "Energielid toevoegen",
       "changeEnergyOptimization": "Verander energieoptimalisatie",
       "whitelistEnergySettlement": "Energieafwikkeling op de witte lijst",
-      "spaceContext": "Space-context",
+      "spaceContext": "Poolster",
       "quest": "Quest"
     },
     "documentBadges": {
@@ -3922,7 +3922,7 @@
     "tabChatSpace": "Space-kanaal",
     "tabChatPublic": "Openbaar space-kanaal",
     "tabChatProposal": "Voorstel",
-    "tabChatContext": "Context",
+    "tabChatContext": "Poolster",
     "tabChatSignal": "Signaal",
     "tabChatQuest": "Quest",
     "tabChatEcosystem": "Ecosysteemkanaal",
@@ -4416,6 +4416,11 @@
     "signalLayout": "Signaalweergave",
     "signalLayoutList": "Lijst",
     "signalLayoutCards": "Kaarten",
+    "signalStages": "Signaalfase",
+    "signalStageOpen": "Open",
+    "signalStageDiscussion": "In gesprek",
+    "signalStageConverted": "Omgezet",
+    "signalStageArchived": "Gearchiveerd",
     "signalOpen": "Openen",
     "signalTitleNoResults": "Geen signalen komen overeen met die titel.",
     "newSignal": "Nieuw signaal",
@@ -4826,7 +4831,6 @@
     "signalFormUploadFailed": "Het bestand kon niet worden geüpload. Probeer het opnieuw.",
     "scheduleOnCalendar": "Plannen in kalender",
     "signalWorkflowSettingsTitle": "Signaalworkflow",
-    "signalWorkflowSettingsDescription": "Kies de domeinen waartoe signalen in deze ruimte kunnen behoren.",
     "signalWorkflowStatuses": "Kanban-statussen",
     "signalWorkflowBoards": "Domein",
     "signalWorkflowAddStatus": "Status toevoegen",
@@ -4963,7 +4967,8 @@
     "signalSortTopPower": "Top op stemkracht",
     "signalFilters": "Filter",
     "signalFilterPeople": "Op mensen",
-    "signalFilterAllPeople": "Alle mensen",
+    "signalFilterCreator": "Maker",
+    "signalFilterMine": "Van mij",
     "signalFilterSearchPeople": "Mensen zoeken",
     "signalFilterNoPeople": "Geen mensen gevonden",
     "signalFilterType": "Signaaltype",
@@ -5877,7 +5882,7 @@
     "backHome": "Terug naar start"
   },
   "SpaceContext": {
-    "title": "Context",
+    "title": "Poolster",
     "progress": "{ratified} van {total} goedgekeurd",
     "propose": "Indienen voor stemming",
     "filters": {
@@ -5907,7 +5912,7 @@
       "read": "{section} lezen"
     },
     "empty": {
-      "title": "Nog geen context",
+      "title": "Nog geen poolster",
       "description": "Bepaal wie deze space is — missie, visie, strategie en meer. Open een sectie om die met leden te bespreken, noem de agent wanneer je een concept wilt en bekrachtig haar met een voorstel wanneer ze klaar is.",
       "startMission": "Begin met Missie",
       "filter": "No sections in this filter."
@@ -5921,7 +5926,7 @@
       "unavailable": "De discussie is nu niet beschikbaar. Probeer het later opnieuw.",
       "signInHint": "Log in om deze sectie met leden te bespreken.",
       "membersOnly": "Alleen leden van de space kunnen aan deze discussie deelnemen.",
-      "roomTitle": "{section} · Context — {space}",
+      "roomTitle": "{section} · Poolster — {space}",
       "draftLabel": "Gedeeld concept",
       "showDraft": "Concept tonen",
       "draftPlaceholder": "Plak of schrijf hier {section}…",
@@ -5945,13 +5950,13 @@
     },
     "proposeForm": {
       "header": "Create a proposal",
-      "title": "Ratify context: {sections}",
-      "titleShort": "Ratify context sections",
+      "title": "Poolster bekrachtigen: {sections}",
+      "titleShort": "Poolstersecties bekrachtigen",
       "sections": "Sections to ratify",
       "alreadyVoting": "Al in stemming (Overeenkomst #{agreement})",
       "noDraft": "No draft yet",
       "proposalType": "Type voorstel",
-      "proposalTypeValue": "Contextsectie(s) bekrachtigen",
+      "proposalTypeValue": "Poolstersectie(s) bekrachtigen",
       "contentPrefilled": "vooraf ingevuld uit concepten",
       "ratifiedAmend": "Bekrachtigd #{agreement} — conceptwijziging",
       "draftVersion": "Concept v{version}",
@@ -5962,7 +5967,7 @@
       "ratifiedUnchanged": "Bekrachtigd #{agreement} — geen conceptwijzigingen"
     },
     "error": {
-      "load": "Could not load Space Context.",
+      "load": "Poolster kon niet worden geladen.",
       "retry": "Try again",
       "save": "Dit concept kon niet worden opgeslagen.",
       "link": "Dit voorstel kon niet aan de Context-secties worden gekoppeld.",

@@ -4,7 +4,10 @@ export function getActiveTabFromPath(pathname: string) {
   const match = pathname.match(/\/[^/]+\/dho\/[^/]+\/([^/]+)/);
 
   // Return the matched tab name or default to overview (bare `/dho/[slug]` URLs).
-  return match?.[1] || 'overview';
+  // North Star is served at /north-star. The screen key stays `context`.
+  const segment = match?.[1] || 'overview';
+  if (segment === 'north-star') return 'context';
+  return segment;
 }
 
 /** True for `/dho/{slug}/energy` even without a locale prefix. */

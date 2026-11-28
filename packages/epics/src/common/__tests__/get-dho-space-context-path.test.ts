@@ -42,14 +42,21 @@ describe('getDhoSpaceContextPath', () => {
     ).toBe('/en/dho/next-space/calendar');
   });
 
-  it('preserves context when switching spaces from the Context tab', () => {
+  it('keeps North Star when switching spaces from the old or new path', () => {
     expect(
       getDhoSpaceContextPath({
         pathname: '/en/dho/current-space/context',
         lang: 'en',
         spaceSlug: 'next-space',
       }),
-    ).toBe('/en/dho/next-space/context');
+    ).toBe('/en/dho/next-space/north-star');
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/dho/current-space/north-star/create',
+        lang: 'en',
+        spaceSlug: 'next-space',
+      }),
+    ).toBe('/en/dho/next-space/north-star');
   });
 
   it('preserves calendar when switching spaces from the calendar create overlay', () => {

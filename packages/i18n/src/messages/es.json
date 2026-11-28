@@ -680,7 +680,7 @@
     "spaceBannerRevealMeta": "Detalles",
     "moreNav": "Más",
     "bankingTab": "Banca",
-    "context": "Contexto"
+    "context": "Estrella del Norte"
   },
   "ModalAside": {
     "spaceSettings": "Configuración del espacio",
@@ -1314,7 +1314,7 @@
       "addEnergyMember": "Añadir miembro de energía",
       "changeEnergyOptimization": "Cambiar optimización energética",
       "whitelistEnergySettlement": "Lista blanca de liquidación energética",
-      "spaceContext": "Contexto del espacio",
+      "spaceContext": "Estrella del Norte",
       "quest": "Misión"
     },
     "documentBadges": {
@@ -1565,8 +1565,8 @@
       "signalsBody": "Necesidades, recursos, oportunidades, riesgos, tensiones, ideas, acciones e impacto",
       "questsTitle": "Misiones",
       "questsBody": "Canales de misión que se abren cuando se aprueba una propuesta de misión",
-      "contextTitle": "Contexto",
-      "contextBody": "Conversaciones sobre secciones del Contexto de tus espacios",
+      "contextTitle": "Estrella del Norte",
+      "contextBody": "Conversaciones sobre secciones de la Estrella del Norte de tus espacios",
       "ecosystemTitle": "Ecosistemas",
       "ecosystemBody": "Colaboración entre espacios y conversaciones compartidas",
       "networkTitle": "Red",
@@ -1578,7 +1578,7 @@
       "tagProposal": "Propuesta",
       "tagSignal": "Señales del espacio",
       "tagQuest": "Misión",
-      "tagContext": "Contexto del espacio",
+      "tagContext": "Estrella del Norte",
       "tagEcosystem": "Canal del ecosistema",
       "tagNetwork": "Canal de la red",
       "filterLabel": "Filtros de mensajes",
@@ -3361,7 +3361,7 @@
     "tabChatSpace": "Canal del espacio",
     "tabChatPublic": "Canal público del espacio",
     "tabChatProposal": "Propuesta",
-    "tabChatContext": "Contexto",
+    "tabChatContext": "Estrella del Norte",
     "tabChatSignal": "Señal",
     "tabChatQuest": "Misión",
     "tabChatEcosystem": "Canal del ecosistema",
@@ -3856,6 +3856,11 @@
     "signalLayout": "Vista de señales",
     "signalLayoutList": "Lista",
     "signalLayoutCards": "Tarjetas",
+    "signalStages": "Etapa de la señal",
+    "signalStageOpen": "Abierto",
+    "signalStageDiscussion": "En discusión",
+    "signalStageConverted": "Convertido",
+    "signalStageArchived": "Archivado",
     "signalOpen": "Abrir",
     "signalTitleNoResults": "Ninguna señal coincide con ese título.",
     "newSignal": "Nueva señal",
@@ -4266,7 +4271,6 @@
     "signalFormUploadFailed": "No se pudo subir el archivo. Inténtalo de nuevo.",
     "scheduleOnCalendar": "Programar en el calendario",
     "signalWorkflowSettingsTitle": "Flujo de trabajo de señales",
-    "signalWorkflowSettingsDescription": "Elige los dominios a los que pueden pertenecer las señales de este espacio.",
     "signalWorkflowStatuses": "Estados Kanban",
     "signalWorkflowBoards": "Dominio",
     "signalWorkflowAddStatus": "Añadir estado",
@@ -4403,7 +4407,8 @@
     "signalSortTopPower": "Top por poder de voto",
     "signalFilters": "Filtro",
     "signalFilterPeople": "Por personas",
-    "signalFilterAllPeople": "Todas las personas",
+    "signalFilterCreator": "Creador",
+    "signalFilterMine": "Míos",
     "signalFilterSearchPeople": "Buscar personas",
     "signalFilterNoPeople": "Ninguna persona encontrada",
     "signalFilterType": "Tipo de señal",
@@ -5885,7 +5890,7 @@
     "backHome": "Volver al inicio"
   },
   "SpaceContext": {
-    "title": "Contexto",
+    "title": "Estrella del Norte",
     "progress": "{ratified} de {total} aprobadas",
     "propose": "Enviar a votación",
     "filters": {
@@ -5915,7 +5920,7 @@
       "read": "Leer {section}"
     },
     "empty": {
-      "title": "Aún no hay contexto",
+      "title": "Aún no hay estrella del Norte",
       "description": "Define quién es este espacio: misión, visión, estrategia y más. Abre una sección para debatirla con los miembros, menciona a su agente cuando quieras un borrador y ratifícala con una propuesta cuando esté lista.",
       "startMission": "Empezar por la Misión",
       "filter": "No sections in this filter."
@@ -5929,7 +5934,7 @@
       "unavailable": "El debate no está disponible ahora. Inténtalo más tarde.",
       "signInHint": "Inicia sesión para debatir esta sección con los miembros.",
       "membersOnly": "Solo los miembros del espacio pueden unirse a este debate.",
-      "roomTitle": "{section} · Contexto — {space}",
+      "roomTitle": "{section} · Estrella del Norte — {space}",
       "draftLabel": "Borrador compartido",
       "showDraft": "Ver borrador",
       "draftPlaceholder": "Pega o escribe aquí {section}…",
@@ -5953,13 +5958,13 @@
     },
     "proposeForm": {
       "header": "Crear una propuesta",
-      "title": "Ratificar contexto: {sections}",
-      "titleShort": "Ratificar secciones de contexto",
+      "title": "Ratificar estrella del Norte: {sections}",
+      "titleShort": "Ratificar secciones de la estrella del Norte",
       "sections": "Sections to ratify",
       "alreadyVoting": "Ya en votación (Acuerdo #{agreement})",
       "noDraft": "No draft yet",
       "proposalType": "Tipo de propuesta",
-      "proposalTypeValue": "Ratificar sección(es) de contexto",
+      "proposalTypeValue": "Ratificar sección(es) de la estrella del Norte",
       "contentPrefilled": "rellenado a partir de los borradores",
       "ratifiedAmend": "Ratificada #{agreement} — enmienda en borrador",
       "draftVersion": "Borrador v{version}",
@@ -5970,7 +5975,7 @@
       "ratifiedUnchanged": "Ratificada #{agreement} — sin cambios de borrador"
     },
     "error": {
-      "load": "Could not load Space Context.",
+      "load": "No se pudo cargar la Estrella del Norte.",
       "retry": "Try again",
       "save": "No se pudo guardar este borrador.",
       "link": "No se pudo vincular esta propuesta a las secciones de Context.",

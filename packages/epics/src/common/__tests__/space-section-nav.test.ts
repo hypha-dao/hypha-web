@@ -32,6 +32,9 @@ describe('buildSpaceSectionNavItems', () => {
     ).toBe(true);
     expect(SPACE_SECTION_NAV_GROUP.memory).toBe('primary');
     expect(items.find((item) => item.key === 'overview')?.active).toBe(true);
+    expect(items.find((item) => item.key === 'context')?.href).toBe(
+      '/en/dho/hypha/north-star',
+    );
     expect(items.filter((item) => item.active)).toHaveLength(1);
   });
 
@@ -174,6 +177,15 @@ describe('buildSpaceSectionNavItems', () => {
       pipelineEnabled: true,
     });
     expect(items.find((item) => item.active)?.key).toBe('pipeline');
+  });
+
+  it('treats /north-star as the context screen', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      pathname: '/en/dho/hypha/north-star',
+    });
+    expect(items.find((item) => item.key === 'context')?.active).toBe(true);
+    expect(items.filter((item) => item.active)).toHaveLength(1);
   });
 
   it('treats /banking as treasury for active state', () => {

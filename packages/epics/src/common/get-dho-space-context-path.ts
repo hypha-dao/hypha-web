@@ -1,5 +1,7 @@
 'use client';
 
+import { SPACE_CONTEXT_PATH_SEGMENT } from '@hypha-platform/core/space/screen-layout';
+
 const VALID_DHO_TABS = new Set([
   'overview',
   'ecosystem-navigation',
@@ -12,6 +14,7 @@ const VALID_DHO_TABS = new Set([
   'rewards',
   'memory',
   'context',
+  SPACE_CONTEXT_PATH_SEGMENT,
 ]);
 
 type GetDhoSpaceContextPathParams = {
@@ -44,7 +47,11 @@ export function getDhoSpaceContextPath({
 
   const nextSegment = match?.[1];
   const activeTab =
-    nextSegment && VALID_DHO_TABS.has(nextSegment) ? nextSegment : 'agreements';
+    nextSegment === 'context' || nextSegment === SPACE_CONTEXT_PATH_SEGMENT
+      ? SPACE_CONTEXT_PATH_SEGMENT
+      : nextSegment && VALID_DHO_TABS.has(nextSegment)
+      ? nextSegment
+      : 'agreements';
 
   return `/${lang}/dho/${spaceSlug}/${activeTab}`;
 }

@@ -20,6 +20,11 @@ export const SPACE_SCREEN_LAYOUT_KEYS = [
 
 export type SpaceScreenLayoutKey = (typeof SPACE_SCREEN_LAYOUT_KEYS)[number];
 
+/**
+ * Public path for the North Star screen. The stored screen key stays `context`.
+ */
+export const SPACE_CONTEXT_PATH_SEGMENT = 'north-star';
+
 export type SpaceScreenLayoutInput = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;

@@ -2,8 +2,8 @@
 
 import type { ComponentType } from 'react';
 import {
-  BookOpen,
   CalendarDays,
+  Compass,
   Coins,
   FileCheck2,
   HandCoins,
@@ -55,6 +55,6 @@ export const SPACE_SECTION_NAV_ICONS: Record<
   energy: Zap,
   rewards: HandCoins,
   memory: MemorySectionNavIcon,
-  context: BookOpen,
+  context: Compass,
   'ecosystem-navigation': Navigation,
 };

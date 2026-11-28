@@ -1,6 +1,7 @@
 import { getActiveTabFromPath } from './get-active-tab-from-path';
 import {
   normalizeSpaceScreenLayout,
+  SPACE_CONTEXT_PATH_SEGMENT,
   type SpaceScreenLayoutInput,
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
@@ -72,8 +73,13 @@ export type BuildSpaceSectionNavItemsOptions = {
   screenLayout?: SpaceScreenLayoutInput | null;
 };
 
-function sectionHref(lang: string, spaceSlug: string, section: string): string {
-  return `/${lang}/dho/${spaceSlug}/${section}`;
+function sectionHref(
+  lang: string,
+  spaceSlug: string,
+  section: SpaceSectionNavKey,
+): string {
+  const segment = section === 'context' ? SPACE_CONTEXT_PATH_SEGMENT : section;
+  return `/${lang}/dho/${spaceSlug}/${segment}`;
 }
 
 function navItem(

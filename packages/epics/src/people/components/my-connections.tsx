@@ -60,7 +60,7 @@ import { Badge, Button, Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
   ArrowUpRight,
-  BookOpen,
+  Compass,
   Circle,
   FileText,
   Globe,
@@ -3829,7 +3829,7 @@ const CHANNEL_MARK_ICONS: Partial<Record<InboxChannelKind, typeof Circle>> = {
   signal: Radio,
   quest: Scroll,
   proposal: FileText,
-  context: BookOpen,
+  context: Compass,
   ecosystem: Target,
   network: Globe2,
 };

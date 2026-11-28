@@ -679,7 +679,7 @@
     "spaceBannerRevealMeta": "Detaljer",
     "moreNav": "Mer",
     "bankingTab": "Bank",
-    "context": "Kontekst"
+    "context": "Nordstjerne"
   },
   "ModalAside": {
     "spaceSettings": "Rominnstillinger",
@@ -784,8 +784,8 @@
       "signalsBody": "Behov, ressurser, muligheter, risiko, spenninger, innsikt, handlinger og virkning",
       "questsTitle": "Oppdrag",
       "questsBody": "Oppdragskanaler som åpnes når et oppdragsforslag vedtas",
-      "contextTitle": "Kontekst",
-      "contextBody": "Samtaler om Kontekst-seksjoner i områdene dine",
+      "contextTitle": "Nordstjerne",
+      "contextBody": "Samtaler om Nordstjerne-seksjoner i områdene dine",
       "ecosystemTitle": "Økosystemer",
       "ecosystemBody": "Samarbeid på tvers av områder og delte samtaler",
       "networkTitle": "Nettverk",
@@ -797,7 +797,7 @@
       "tagProposal": "Forslag",
       "tagSignal": "Områdesignaler",
       "tagQuest": "Oppdrag",
-      "tagContext": "Områdekontekst",
+      "tagContext": "Nordstjerne",
       "tagEcosystem": "Økosystemkanal",
       "tagNetwork": "Nettverkskanal",
       "filterLabel": "Meldingsfiltre",
@@ -2696,7 +2696,7 @@
       "addEnergyMember": "Legg til energimedlem",
       "changeEnergyOptimization": "Endre energioptimalisering",
       "whitelistEnergySettlement": "Hvitelist energioppgjør",
-      "spaceContext": "Space-kontekst",
+      "spaceContext": "Nordstjerne",
       "quest": "Oppdrag"
     },
     "documentBadges": {
@@ -3921,7 +3921,7 @@
     "tabChatSpace": "Områdekanal",
     "tabChatPublic": "Offentlig områdekanal",
     "tabChatProposal": "Forslag",
-    "tabChatContext": "Kontekst",
+    "tabChatContext": "Nordstjerne",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Oppdrag",
     "tabChatEcosystem": "Økosystemkanal",
@@ -4415,6 +4415,11 @@
     "signalLayout": "Signalvisning",
     "signalLayoutList": "Liste",
     "signalLayoutCards": "Kort",
+    "signalStages": "Signalfase",
+    "signalStageOpen": "Åpen",
+    "signalStageDiscussion": "I diskusjon",
+    "signalStageConverted": "Konvertert",
+    "signalStageArchived": "Arkivert",
     "signalOpen": "Åpne",
     "signalTitleNoResults": "Ingen signaler samsvarer med den tittelen.",
     "newSignal": "Nytt signal",
@@ -4825,7 +4830,6 @@
     "signalFormUploadFailed": "Kunne ikke laste opp filen. Prøv igjen.",
     "scheduleOnCalendar": "Planlegg i kalenderen",
     "signalWorkflowSettingsTitle": "Signalarbeidsflyt",
-    "signalWorkflowSettingsDescription": "Velg domenene signaler i dette rommet kan tilhøre.",
     "signalWorkflowStatuses": "Kanban-statuser",
     "signalWorkflowBoards": "Domene",
     "signalWorkflowAddStatus": "Legg til status",
@@ -4962,7 +4966,8 @@
     "signalSortTopPower": "Topp etter stemmevekt",
     "signalFilters": "Filter",
     "signalFilterPeople": "Etter personer",
-    "signalFilterAllPeople": "Alle personer",
+    "signalFilterCreator": "Skaper",
+    "signalFilterMine": "Mine",
     "signalFilterSearchPeople": "Søk etter personer",
     "signalFilterNoPeople": "Ingen personer funnet",
     "signalFilterType": "Signaltype",
@@ -5876,7 +5881,7 @@
     "backHome": "Tilbake til hjem"
   },
   "SpaceContext": {
-    "title": "Kontekst",
+    "title": "Nordstjerne",
     "progress": "{ratified} av {total} godkjent",
     "propose": "Send til avstemning",
     "filters": {
@@ -5906,7 +5911,7 @@
       "read": "Les {section}"
     },
     "empty": {
-      "title": "Ingen kontekst ennå",
+      "title": "Ingen nordstjerne ennå",
       "description": "Definer hvem denne spacen er — misjon, visjon, strategi og mer. Åpne en seksjon for å diskutere den med medlemmene, nevn agenten når du vil ha et utkast, og ratifiser den med et forslag når den er klar.",
       "startMission": "Start med misjon",
       "filter": "Ingen seksjoner i dette filteret."
@@ -5920,7 +5925,7 @@
       "unavailable": "Diskusjonen er ikke tilgjengelig nå. Prøv igjen senere.",
       "signInHint": "Logg inn for å diskutere denne seksjonen med medlemmene.",
       "membersOnly": "Bare medlemmer av spacen kan delta i denne diskusjonen.",
-      "roomTitle": "{section} · Kontekst — {space}",
+      "roomTitle": "{section} · Nordstjerne — {space}",
       "draftLabel": "Felles utkast",
       "showDraft": "Vis utkast",
       "draftPlaceholder": "Lim inn eller skriv {section} her…",
@@ -5944,13 +5949,13 @@
     },
     "proposeForm": {
       "header": "Opprett et forslag",
-      "title": "Ratifiser kontekst: {sections}",
-      "titleShort": "Ratifiser kontekstseksjoner",
+      "title": "Ratifiser nordstjerne: {sections}",
+      "titleShort": "Ratifiser nordstjerneseksjoner",
       "sections": "Seksjoner som skal ratifiseres",
       "alreadyVoting": "Allerede til avstemning (Avtale #{agreement})",
       "noDraft": "Ingen utkast ennå",
       "proposalType": "Forslagstype",
-      "proposalTypeValue": "Ratifiser kontekstseksjon(er)",
+      "proposalTypeValue": "Ratifiser nordstjerneseksjon(er)",
       "contentPrefilled": "forhåndsutfylt fra utkast",
       "ratifiedAmend": "Ratifisert #{agreement} — utkast til endring",
       "draftVersion": "Utkast v{version}",
@@ -5961,7 +5966,7 @@
       "ratifiedUnchanged": "Ratifisert #{agreement} — ingen utkastendringer"
     },
     "error": {
-      "load": "Kunne ikke laste konteksten for spacen.",
+      "load": "Kunne ikke laste nordstjernen.",
       "retry": "Prøv igjen",
       "save": "Kunne ikke lagre dette utkastet.",
       "link": "Kunne ikke knytte dette forslaget til Context-seksjonene.",
