@@ -7,11 +7,12 @@ import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-
 import { SpaceDashboard } from './space-dashboard';
 
 /**
- * Full viewport from the top of the space column, so the ground continues
- * under the banner. The host is the full column, outside the content inset.
+ * Full viewport up to the top menu. The page pads the column (`pt-4` / `pt-5`
+ * plus the space margin), and that padding was a blank strip above the ground.
+ * The host is the full column, outside the content inset.
  */
 const GROUND_FRAME_CLASS =
-  'relative isolate h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] w-full xl:h-[calc(100svh-var(--menu-top-height,4.5rem))]';
+  'relative isolate -mt-[calc(1rem+2px)] h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] w-full md:-mt-[calc(1.25rem+6px)] xl:h-[calc(100svh-var(--menu-top-height,4.5rem))]';
 
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   const [groundHost, setGroundHost] = useState<HTMLElement | null>(null);
