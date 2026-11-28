@@ -184,14 +184,9 @@ export const SignalWorkflowSettings = React.forwardRef<
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h3 className="text-3 font-medium text-foreground">
-          {t('signalWorkflowSettingsTitle')}
-        </h3>
-        <p className="mt-1 text-1 text-neutral-11">
-          {t('signalWorkflowSettingsDescription')}
-        </p>
-      </div>
+      <p className="text-1 text-neutral-11">
+        {t('signalWorkflowSettingsDescription')}
+      </p>
 
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
