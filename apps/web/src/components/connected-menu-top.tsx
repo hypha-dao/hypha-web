@@ -187,7 +187,7 @@ export function ConnectedMenuTop({
         <Link
           href={rootSpaceHref ?? '#'}
           prefetch={true}
-          className="group relative inline-flex h-[36px] max-w-[min(10.5rem,36vw)] items-center justify-start overflow-hidden rounded-chrome px-0.5 transition-colors hover:bg-muted/40 sm:max-w-[12rem]"
+          className="group relative hidden h-[36px] max-w-[min(10.5rem,36vw)] items-center justify-start overflow-hidden rounded-chrome px-0.5 transition-colors hover:bg-muted/40 sm:max-w-[12rem] xl:inline-flex"
           aria-label={logoA11yLabel}
           title={logoA11yLabel}
         >
@@ -203,7 +203,7 @@ export function ConnectedMenuTop({
         <Link
           href={rootSpaceHref ?? '#'}
           prefetch={true}
-          className="group relative inline-flex h-[36px] max-w-[min(11rem,40vw)] items-center justify-center overflow-hidden rounded-chrome border border-border/70 bg-background px-2.5 text-sm font-semibold text-muted-foreground transition-[background-color,border-color,color] duration-200 hover:border-border hover:bg-muted/40 hover:text-foreground sm:max-w-[13.5rem] sm:px-3.5"
+          className="group relative hidden h-[36px] max-w-[min(11rem,40vw)] items-center justify-center overflow-hidden rounded-chrome border border-border/70 bg-background px-2.5 text-sm font-semibold text-muted-foreground transition-[background-color,border-color,color] duration-200 hover:border-border hover:bg-muted/40 hover:text-foreground sm:max-w-[13.5rem] sm:px-3.5 xl:inline-flex"
           aria-label={logoA11yLabel}
           title={logoA11yLabel}
         >
@@ -220,14 +220,15 @@ export function ConnectedMenuTop({
     ) : undefined;
   const pendingLogoNode = rootLogoPending ? (
     <span
-      className="inline-flex h-[36px] w-[7.5rem]"
+      className="hidden h-[36px] w-[7.5rem] xl:inline-flex"
       aria-hidden
       title={tNavigation('ecosystemLogo')}
     />
   ) : undefined;
   // The Hypha wordmark is the brand mark. Inside a space the header shows
   // that space's root icon instead, including while the icon is still loading
-  // and when the left menu is open.
+  // and when the left menu is open. Below xl the space switcher already
+  // names the space, so the root icon stays off until the wide bar.
   const useReplacementLogoNode = Boolean(logoNode) || Boolean(pendingLogoNode);
 
   return (
