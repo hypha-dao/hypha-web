@@ -104,6 +104,7 @@ export const MembersList: FC<MembersListProps> = ({
               pathname,
               lang,
               spaceSlug: space.slug,
+              space,
             }) ?? `/${lang}/dho/${space.slug}/agreements`;
           return (
             <Link

@@ -364,6 +364,7 @@ export function EcosystemNavigationMainPanel({
         pathname,
         lang,
         spaceSlug: selectedSpaceSlug,
+        space: selectedSpaceRecord,
       })
     : null;
   const canVisitSpace = Boolean(currentSpace && visitSpaceHref);

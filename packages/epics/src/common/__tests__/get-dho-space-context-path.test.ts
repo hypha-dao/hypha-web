@@ -105,4 +105,104 @@ describe('getDhoSpaceContextPath', () => {
       }),
     ).toBe('/en/dho/next-space/overview');
   });
+
+  it('keeps every space screen, including quests, energy, and pipeline', () => {
+    for (const screen of [
+      'overview',
+      'energy',
+      'north-star',
+      'coherence',
+      'calendar',
+      'quests',
+      'pipeline',
+      'agreements',
+      'treasury',
+      'members',
+      'memory',
+    ]) {
+      expect(
+        getDhoSpaceContextPath({
+          pathname: `/en/dho/current-space/${screen}/detail`,
+          lang: 'en',
+          spaceSlug: 'next-space',
+        }),
+      ).toBe(`/en/dho/next-space/${screen}`);
+    }
+  });
+
+  it('stays on quests when the next space shows quests', () => {
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/dho/current-space/quests/some-quest',
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: {
+          screenLayout: { hidden: ['calendar'] },
+          pipelineEnabled: true,
+        },
+      }),
+    ).toBe('/en/dho/next-space/quests');
+  });
+
+  it('opens the first screen when the next space hides this one', () => {
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/dho/current-space/quests',
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: {
+          screenLayout: {
+            order: ['treasury', 'overview', 'quests'],
+            hidden: ['quests'],
+          },
+        },
+      }),
+    ).toBe('/en/dho/next-space/treasury');
+  });
+
+  it('opens the first screen when pipeline or energy is off', () => {
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/dho/current-space/pipeline/track/one',
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: { pipelineEnabled: false, energyEnabled: false },
+      }),
+    ).toBe('/en/dho/next-space/overview');
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/dho/current-space/energy',
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: { pipelineEnabled: false, energyEnabled: false },
+      }),
+    ).toBe('/en/dho/next-space/overview');
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/dho/current-space/energy',
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: { energyEnabled: true, pipelineEnabled: false },
+      }),
+    ).toBe('/en/dho/next-space/energy');
+  });
+
+  it('keeps banking with treasury, and leaves it when treasury is hidden', () => {
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/dho/current-space/banking',
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: { screenLayout: { hidden: [] } },
+      }),
+    ).toBe('/en/dho/next-space/banking');
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/dho/current-space/banking',
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: { screenLayout: { hidden: ['treasury'] } },
+      }),
+    ).toBe('/en/dho/next-space/overview');
+  });
 });

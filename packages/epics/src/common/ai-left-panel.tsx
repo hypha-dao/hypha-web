@@ -1085,6 +1085,7 @@ export function AiLeftPanel({
         pathname,
         lang,
         spaceSlug: space.slug,
+        space,
       });
       const safeHref = href ?? `/${lang}/dho/${space.slug}/agreements`;
       const recentSpaceIcon = resolveSpaceDisplayLogoUrl(

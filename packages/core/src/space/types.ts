@@ -45,6 +45,8 @@ export interface Space {
   chatRoomId?: string | null;
   /** When true, Pipeline is available for this space. */
   pipelineEnabled?: boolean;
+  /** When true, this space has an energy community and shows Energy. */
+  energyEnabled?: boolean;
   /** Saved screen order and hidden screens. Empty means the default order. */
   screenLayout?: SpaceScreenLayoutInput | null;
   flags: SpaceFlags[];
