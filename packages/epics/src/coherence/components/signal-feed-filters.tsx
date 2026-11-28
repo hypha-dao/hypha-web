@@ -77,6 +77,7 @@ export function FilterPill<T extends string>({
 }: FilterPillProps<T>) {
   const portalStyle = useSpaceAccentPortalStyles();
   const searchRef = React.useRef<HTMLInputElement>(null);
+  const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
   const searchable = Boolean(searchPlaceholder);
   const needle = query.trim().toLocaleLowerCase();
@@ -86,10 +87,25 @@ export function FilterPill<T extends string>({
           option.label.toLocaleLowerCase().includes(needle),
         )
       : options;
+  React.useEffect(() => {
+    if (!open || !searchable) return;
+    // DropdownMenuContent's public types omit onOpenAutoFocus.
+    const focusSearch = () => {
+      searchRef.current?.focus({ preventScroll: true });
+    };
+    const rafId = requestAnimationFrame(focusSearch);
+    const timeoutId = window.setTimeout(focusSearch, 0);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timeoutId);
+    };
+  }, [open, searchable]);
   return (
     <DropdownMenu
-      onOpenChange={(open) => {
-        if (!open) setQuery('');
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery('');
       }}
     >
       <DropdownMenuTrigger asChild>
@@ -118,11 +134,6 @@ export function FilterPill<T extends string>({
         )}
         style={portalStyle}
         data-space-accent-scope
-        onOpenAutoFocus={(event) => {
-          if (!searchable) return;
-          event.preventDefault();
-          searchRef.current?.focus();
-        }}
       >
         <DropdownMenuLabel className="px-3 pb-1.5 pt-2 text-1 font-medium text-muted-foreground">
           {heading}
