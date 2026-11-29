@@ -1,6 +1,6 @@
 /*
- * Overview cards: hairline border, no fill. Mycelium stays on HOME only;
- * transparent cards keep the normal canvas readable without white slabs.
+ * Overview sits on a quiet mycelium wash. Cards keep a hairline border and
+ * drop the fill so the field shows through without white slabs.
  * !important beats `.craft-card { @apply bg-background-2 }` source order.
  */
 .space-dashboard-surface {
