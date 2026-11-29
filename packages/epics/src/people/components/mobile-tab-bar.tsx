@@ -94,6 +94,7 @@ export function MobileTabBar({
   const tHome = useTranslations('MemberHome');
   const tEnergy = useTranslations('MemberHome.energy');
   const tTreasury = useTranslations('TreasuryTab');
+  const tSelectNavigation = useTranslations('SelectNavigationAction');
   const pathname = usePathname() ?? '';
   const prefetchNav = useEnergyOverviewIdleGate();
   const params = useParams<{ lang?: string }>();
@@ -192,6 +193,8 @@ export function MobileTabBar({
               return tCoherence('spaceMemory');
             case 'context':
               return tCommon('context');
+            case 'ecosystem-navigation':
+              return tSelectNavigation('ecosystem');
             default:
               return key;
           }
@@ -230,6 +233,7 @@ export function MobileTabBar({
     t,
     tCoherence,
     tCommon,
+    tSelectNavigation,
     tTreasury,
   ]);
 

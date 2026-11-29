@@ -210,13 +210,7 @@ function SpaceMemberCircles({
                           void openChat(person);
                         }}
                       >
-                        <span
-                          className={
-                            index === 0
-                              ? 'inline-flex rounded-full ring-1 ring-foreground'
-                              : 'inline-flex rounded-full'
-                          }
-                        >
+                        <span className="inline-flex rounded-full">
                           <PersonAvatar
                             avatarSrc={person.avatarUrl ?? undefined}
                             userName={name}
@@ -240,7 +234,7 @@ function SpaceMemberCircles({
             <li>
               <Link
                 href={membersHref}
-                className="flex items-center justify-center rounded-full border border-neutral-7 text-2 text-neutral-12"
+                className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
                 style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
               >
                 +{rest}

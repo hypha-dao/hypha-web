@@ -9,13 +9,14 @@ import {
 
 /**
  * Path segment to the screen it belongs to.
- * Banking stays under Treasury. Rewards and ecosystem stay under Overview.
+ * Banking stays under Treasury. Rewards stay under Overview.
  */
 const SEGMENT_SCREEN: Record<string, SpaceSectionNavKey> = {
   overview: 'overview',
   energy: 'energy',
   context: 'context',
   [SPACE_CONTEXT_PATH_SEGMENT]: 'context',
+  'ecosystem-navigation': 'ecosystem-navigation',
   coherence: 'coherence',
   calendar: 'calendar',
   quests: 'quests',
@@ -28,7 +29,6 @@ const SEGMENT_SCREEN: Record<string, SpaceSectionNavKey> = {
   messages: 'messages',
   memory: 'memory',
   rewards: 'overview',
-  'ecosystem-navigation': 'overview',
 };
 
 /** Screens whose own URL is kept when that screen is visible. */

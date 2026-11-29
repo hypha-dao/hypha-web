@@ -33,6 +33,7 @@ describe('resolveSpaceScreenOrder', () => {
       'overview',
       'energy',
       'context',
+      'ecosystem-navigation',
       'coherence',
       'calendar',
       'quests',
@@ -52,6 +53,7 @@ describe('resolveSpaceScreenOrder', () => {
       'overview',
       'energy',
       'context',
+      'ecosystem-navigation',
       'coherence',
       'calendar',
       'quests',
@@ -94,6 +96,7 @@ describe('normalizeSpaceScreenLayout', () => {
     expect(layout.showBanner).toBe(false);
     expect(layout.hidden).toEqual([
       'energy',
+      'ecosystem-navigation',
       'calendar',
       'members',
       'wallet',
@@ -133,6 +136,7 @@ describe('spaceScreenEditorKeys', () => {
     ).toEqual([
       'overview',
       'context',
+      'ecosystem-navigation',
       'coherence',
       'calendar',
       'quests',
@@ -162,7 +166,7 @@ describe('moveVisibleSpaceScreen', () => {
       'context',
       'energy',
       'overview',
-      'coherence',
+      'ecosystem-navigation',
     ]);
   });
 });

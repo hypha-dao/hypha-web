@@ -6,13 +6,14 @@
 
 /**
  * Default menu order. Matches production for existing spaces
- * (Overview · Context · Signals · Calendar · Quests · Agreements · Treasury ·
- * Members · Memory), with gated/new screens slotted in.
+ * (Overview · North Star · Ecosystem · Signals · Calendar · Quests ·
+ * Agreements · Treasury · Members · Memory), with gated/new screens slotted in.
  */
 export const SPACE_SCREEN_LAYOUT_KEYS = [
   'overview',
   'energy',
   'context',
+  'ecosystem-navigation',
   'coherence',
   'calendar',
   'quests',
@@ -86,6 +87,7 @@ export type SpaceOverviewLayoutInput = {
 
 export type {
   SpaceNoun,
+  SpaceNounCopy,
   SpaceNounCustomMap,
   SpaceNounInput,
   SpaceNounKind,
@@ -161,6 +163,7 @@ export const LEGACY_DEFAULT_HIDDEN_SCREENS = [
  */
 export const NEW_SPACE_HIDDEN_SCREENS = [
   'energy',
+  'ecosystem-navigation',
   'calendar',
   'members',
   'wallet',

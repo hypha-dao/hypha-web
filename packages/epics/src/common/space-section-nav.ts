@@ -42,18 +42,15 @@ export const SPACE_SECTION_NAV_GROUP: Record<
   messages: 'primary',
   memory: 'primary',
   context: 'primary',
+  'ecosystem-navigation': 'primary',
   pipeline: 'primary',
   calendar: 'primary',
-  'ecosystem-navigation': 'more',
   energy: 'primary',
   rewards: 'more',
 };
 
 /** These screens live on the space dashboard. The menu keeps Overview selected there. */
-const HOME_DASHBOARD_TABS = new Set<string>([
-  'rewards',
-  'ecosystem-navigation',
-]);
+const HOME_DASHBOARD_TABS = new Set<string>(['rewards']);
 
 /** Overview link that stays on the space dashboard inside an energy community. */
 export const SPACE_DASHBOARD_BOARD_PARAM = 'board';
@@ -108,10 +105,10 @@ function navItem(
  *
  * An energy community keeps Energy directly under Overview unless the space
  * saved another order. Existing spaces with no saved layout match production:
- * Overview · Energy (when on) · Context · Signals · Calendar · Quests ·
- * Pipeline (when on) · Agreements · Treasury · Members · Memory (when on).
+ * Overview · Energy (when on) · North Star · Ecosystem · Signals · Calendar ·
+ * Quests · Pipeline (when on) · Agreements · Treasury · Members · Memory (when on).
  * Wallet and Messages stay off until the space saves a layout (or is new).
- * Rewards and ecosystem stay on the space dashboard.
+ * Rewards stays on the space dashboard.
  */
 export function buildSpaceSectionNavItems({
   lang,
@@ -168,7 +165,8 @@ export function buildSpaceSectionNavItems({
  * Partition space section nav for the main tab strip.
  *
  * Primary tabs stay fixed from {@link SPACE_SECTION_NAV_GROUP}:
- * Overview, Energy, Context, Signals, Calendar, Quests, Pipeline, Agreements, Treasury, Members, and Memory.
+ * Overview, Energy, North Star, Ecosystem, Signals, Calendar, Quests, Pipeline,
+ * Agreements, Treasury, Members, and Memory.
  */
 export function partitionSpaceSectionNavForTabs(items: SpaceSectionNavItem[]): {
   primary: SpaceSectionNavItem[];

@@ -60,7 +60,7 @@ export function MemberSpaceIcons({
   const overlap = spread ? 0 : Math.round(size * 0.22);
   const gapClass = spread ? 'gap-1.5' : '';
   const markClass =
-    'relative inline-flex shrink-0 overflow-hidden rounded-full bg-background shadow-sm ring-1 ring-border/80';
+    'relative inline-flex shrink-0 overflow-hidden rounded-full bg-background';
 
   if (isLoading) {
     return (
@@ -85,7 +85,7 @@ export function MemberSpaceIcons({
 
   const overflowMark = (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full border border-border/80 bg-background text-[11px] font-medium tabular-nums text-muted-foreground"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-neutral-3 text-[11px] font-medium tabular-nums text-muted-foreground"
       style={{ width: size, height: size }}
       aria-hidden={!overflowHref}
     >

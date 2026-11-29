@@ -18,6 +18,7 @@ import {
   SPACE_NOUN_KINDS,
   spaceScreenEditorKeys,
   type SpaceNoun,
+  type SpaceNounInput,
   type SpaceNounKind,
   type SpaceOverviewLabelMap,
   type SpaceOverviewSectionKey,
@@ -35,7 +36,7 @@ type SpaceScreenLayoutFieldsProps = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
   labels?: SpaceScreenLabelMap | null;
-  noun?: SpaceNoun | null;
+  noun?: SpaceNounInput | null;
   pipelineEnabled: boolean;
   showBanner?: boolean;
   overviewOrder?: readonly string[] | null;
@@ -71,6 +72,7 @@ export function SpaceScreenLayoutFields({
   const tCommon = useTranslations('Common');
   const tCoherence = useTranslations('CoherenceTab');
   const tNavigation = useTranslations('Navigation');
+  const tSelectNavigation = useTranslations('SelectNavigationAction');
   const locale = useLocale();
   const localeCode = isSpaceScreenLabelLocale(locale) ? locale : 'en';
   const [editing, setEditing] = useState<
@@ -198,6 +200,8 @@ export function SpaceScreenLayoutFields({
         return tCommon('Energy');
       case 'context':
         return tCommon('context');
+      case 'ecosystem-navigation':
+        return tSelectNavigation('ecosystem');
       case 'coherence':
         return tCommon('Signals');
       case 'calendar':
