@@ -203,7 +203,8 @@ run('per-client resources, default profiles and the caller claim', () => {
        values ('q1', 'query-client', '[]', now(), now())`,
     );
     await backfill();
-    expect(await links('query-client')).toEqual(
+    // Sorted on both sides: the database's collation may order them differently.
+    expect((await links('query-client')).sort()).toEqual(
       [MCP, withQuery, upperScheme].sort(),
     );
   });
