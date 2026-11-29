@@ -160,7 +160,7 @@ const OPEN_DISCUSSION_CLASS =
 function statusLabel(status: QuestStatus): string {
   switch (status) {
     case 'proposed':
-      return 'Proposed';
+      return 'On voting';
     case 'paused':
       return 'Paused';
     case 'completed':

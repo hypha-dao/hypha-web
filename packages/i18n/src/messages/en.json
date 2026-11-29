@@ -5021,6 +5021,7 @@
     "signalFilterSearchPeople": "Search people",
     "signalFilterNoPeople": "No people found",
     "signalFilterType": "Signal type",
+    "signalFilterByType": "By type",
     "signalFilterAllTypes": "All types",
     "signalFilterDomain": "By domain",
     "signalFilterAllDomains": "All domains",

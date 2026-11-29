@@ -181,7 +181,10 @@ describe('feed title search', () => {
     expect(feedSource).toContain('signalFeedStage');
     expect(feedSource).toContain('includeArchived: true');
     expect(filtersSource).toContain('signal-people-pill');
-    expect(filtersSource).toContain("t('signalFilterCreator')");
+    expect(filtersSource).toContain("t('signalFilterPeople')");
+    expect(filtersSource).toContain("t('signalFilterDomain')");
+    expect(filtersSource).toContain("t('signalFilterByType')");
+    expect(filtersSource).toContain('labelTrigger');
     expect(filtersSource).toContain('person.id === currentPersonId');
     expect(filtersSource).not.toContain('data-testid="signal-creator-mine"');
     expect(filtersSource).not.toContain("t('signalFilterMine')");

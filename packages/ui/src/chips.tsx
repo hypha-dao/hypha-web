@@ -150,6 +150,12 @@ interface MultiSelectProps
   uiStyle?: 'default' | 'tag-picker';
 
   /**
+   * Closed control is a content-sized outline button that keeps `placeholder`
+   * as its label. The menu stays wide enough for the option list.
+   */
+  labelTrigger?: boolean;
+
+  /**
    * Additional class names to apply custom styles to the multi-select component.
    * Optional, can be used to add custom styles.
    */
@@ -242,6 +248,7 @@ export const MultiSelect = React.forwardRef<
       allowToggleAll = true,
       allowCreate = false,
       uiStyle = 'default',
+      labelTrigger = false,
       className,
       textClassName,
       headingClassName,
@@ -720,6 +727,29 @@ export const MultiSelect = React.forwardRef<
               />
             </div>
           </PopoverAnchor>
+        ) : labelTrigger ? (
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              ref={ref}
+              {...props}
+              onClick={handleTogglePopover}
+              className={cn(
+                'w-auto shrink-0',
+                selectedValues.length > 0 &&
+                  'border-foreground/40 bg-foreground/5',
+                className,
+              )}
+            >
+              {placeholder}
+              <ChevronDown
+                className="size-3.5 shrink-0"
+                strokeWidth={1.25}
+                aria-hidden
+              />
+            </Button>
+          </PopoverTrigger>
         ) : (
           <PopoverTrigger asChild>
             <Button
@@ -843,7 +873,9 @@ export const MultiSelect = React.forwardRef<
           id={listboxId}
           role="listbox"
           className={cn(
-            uiStyle === 'tag-picker'
+            labelTrigger
+              ? 'w-64 p-0'
+              : uiStyle === 'tag-picker'
               ? 'w-[var(--radix-popover-anchor-width,var(--radix-popover-trigger-width))] p-0'
               : 'w-[var(--radix-popover-trigger-width)] p-0',
           )}

@@ -4414,6 +4414,7 @@
     "signalFilterSearchPeople": "Rechercher des personnes",
     "signalFilterNoPeople": "Aucune personne trouvée",
     "signalFilterType": "Type de signal",
+    "signalFilterByType": "Par type",
     "signalFilterAllTypes": "Tous les types",
     "signalFilterDomain": "Par domaine",
     "signalFilterAllDomains": "Tous les domaines",

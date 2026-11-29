@@ -39,7 +39,8 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { FilterPill } from '../../coherence/components/signal-feed-filters';
+import { FilterMultiSelect } from '../../coherence/components/signal-feed-filters';
+import { useSpaceDocumentsWithStatuses } from '../../governance/hooks/use-space-documents-with-statuses';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import {
@@ -54,6 +55,7 @@ import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.
 import {
   questDomainChoices,
   questDomainDotClass,
+  stampQuestsFromAgreementDocuments,
   withChainRejectedProposals,
   type QuestDomainChoice,
 } from '../utils/quest-board-groups';
@@ -66,6 +68,16 @@ import {
   type QuestSpaceMember,
 } from '../hooks/use-space-quests';
 import { questRichTextPlain } from '../utils/quest-rich-text';
+
+function chainSpaceId(value: unknown): number | null {
+  const id =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+      ? Number(value)
+      : Number.NaN;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
 
 function showQuestHealthTag(
   quest: Pick<QuestRecord, 'status' | 'proposalStatus'>,
@@ -493,12 +505,17 @@ export function QuestRow({
 export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
+  const tCommon = useTranslations('Common');
+  const tCoherence = useTranslations('CoherenceTab');
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
-  const web3SpaceId =
-    typeof space?.web3SpaceId === 'number' ? space.web3SpaceId : null;
+  const web3SpaceId = chainSpaceId(space?.web3SpaceId);
   const { spaceProposalsIds } = useSpaceProposalsWeb3Rpc({
     spaceId: web3SpaceId,
+  });
+  const { documents } = useSpaceDocumentsWithStatuses({
+    spaceId: web3SpaceId,
+    spaceSlug,
   });
   const { withdrawnProposalsIds } = useWithdrawnProposalsWeb3Rpc({
     spaceId: web3SpaceId,
@@ -510,8 +527,8 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
   const [status, setStatus] = useState<QuestListFilter>('proposed');
   const [search, setSearch] = useState('');
-  const [personId, setPersonId] = useState<number | null>(null);
-  const [domainSlug, setDomainSlug] = useState<string | null>(null);
+  const [personIds, setPersonIds] = useState<number[]>([]);
+  const [domainSlugs, setDomainSlugs] = useState<string[]>([]);
   const [draftToDelete, setDraftToDelete] = useState<number | null>(null);
   const [draftDeleteError, setDraftDeleteError] = useState<string | null>(null);
   const [layout, setLayout] = useState<QuestFeedLayout>(
@@ -533,13 +550,16 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
 
   const quests = useMemo(
     () =>
-      withChainRejectedProposals(
-        overview?.quests ?? [],
-        spaceProposalsIds?.rejected,
-        withdrawnProposalsIds,
-        spaceProposalsIds?.accepted,
+      stampQuestsFromAgreementDocuments(
+        withChainRejectedProposals(
+          overview?.quests ?? [],
+          spaceProposalsIds?.rejected,
+          withdrawnProposalsIds,
+          spaceProposalsIds?.accepted,
+        ),
+        documents,
       ),
-    [overview, spaceProposalsIds, withdrawnProposalsIds],
+    [documents, overview, spaceProposalsIds, withdrawnProposalsIds],
   );
   const counts = overview?.counts ?? {
     active: 0,
@@ -594,18 +614,18 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         ) {
           return false;
         }
-        if (personId != null) {
-          const onQuest =
-            quest.leadPersonId === personId ||
-            quest.creatorPersonId === personId ||
-            quest.members.some((member) => member.personId === personId);
+        if (personIds.length > 0) {
+          const onQuest = personIds.some(
+            (id) =>
+              quest.leadPersonId === id ||
+              quest.creatorPersonId === id ||
+              quest.members.some((member) => member.personId === id),
+          );
           if (!onQuest) return false;
         }
-        if (
-          domainSlug &&
-          resolveEffectiveBoard(quest.domain, workflowConfig) !== domainSlug
-        ) {
-          return false;
+        if (domainSlugs.length > 0) {
+          const board = resolveEffectiveBoard(quest.domain, workflowConfig);
+          if (!domainSlugs.includes(board)) return false;
         }
         return true;
       })
@@ -614,7 +634,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           new Date(b.latestUpdateAt).getTime() -
           new Date(a.latestUpdateAt).getTime(),
       );
-  }, [domainSlug, personId, quests, search, status, workflowConfig]);
+  }, [domainSlugs, personIds, quests, search, status, workflowConfig]);
 
   const visibleDrafts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -770,41 +790,41 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
           {t('filters.label')}
         </span>
-        <FilterPill
-          label={
-            people.find((person) => person.personId === personId)?.name ??
-            t('filters.people')
-          }
-          heading={t('filters.people')}
-          value={personId == null ? 'all' : String(personId)}
-          options={[
-            { value: 'all', label: t('filters.allPeople') },
-            ...people.map((person) => ({
-              value: String(person.personId),
-              label: person.name,
-            })),
-          ]}
-          onChange={(next) => setPersonId(next === 'all' ? null : Number(next))}
+        <FilterMultiSelect
           testId="quest-people-pill"
+          placeholder={t('filters.people')}
+          options={people.map((person) => ({
+            value: String(person.personId),
+            label: person.name,
+          }))}
+          value={personIds.map(String)}
           searchPlaceholder={t('filters.searchPeople')}
-          searchEmptyLabel={t('filters.noPeople')}
-        />
-        <FilterPill
-          label={
-            domains.find((domain) => domain.slug === domainSlug)?.name ??
-            t('filters.domain')
+          labels={{
+            close: tCommon('close'),
+            noResults: t('filters.noPeople'),
+          }}
+          onValueChange={(values) =>
+            setPersonIds(
+              values
+                .map((value) => Number(value))
+                .filter((id) => Number.isInteger(id) && id > 0),
+            )
           }
-          heading={t('filters.domain')}
-          value={domainSlug ?? 'all'}
-          options={[
-            { value: 'all', label: t('filters.allDomains') },
-            ...domains.map((domain) => ({
-              value: domain.slug,
-              label: domain.name,
-            })),
-          ]}
-          onChange={(next) => setDomainSlug(next === 'all' ? null : next)}
+        />
+        <FilterMultiSelect
           testId="quest-domain-pill"
+          placeholder={t('filters.domain')}
+          options={domains.map((domain) => ({
+            value: domain.slug,
+            label: domain.name,
+          }))}
+          value={domainSlugs}
+          searchPlaceholder={tCoherence('filterOptionSearch')}
+          labels={{
+            close: tCommon('close'),
+            noResults: tCoherence('filterNoResults'),
+          }}
+          onValueChange={setDomainSlugs}
         />
       </div>
 
@@ -856,8 +876,8 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
 
       {quests.every((quest) => questListBucket(quest) === 'archived') &&
       !search.trim() &&
-      personId == null &&
-      !domainSlug ? (
+      personIds.length === 0 &&
+      domainSlugs.length === 0 ? (
         <SpaceEmptyCard
           icon={Flag}
           title={t('empty.title')}

@@ -230,6 +230,22 @@ export function SpaceScreenLayoutFields({
                   {index + 1}
                 </span>
                 <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <Input
+                      value={nameFor(key)}
+                      maxLength={48}
+                      disabled={disabled}
+                      placeholder={fallback}
+                      aria-label={tSpaces('screensNamePlaceholder')}
+                      onChange={(event) => writeLabel(key, event.target.value)}
+                      onBlur={() => finishLabel(key)}
+                    />
+                    {isPipeline ? (
+                      <span className="text-1 text-neutral-11">
+                        {tSpaces('pipelineEnabledDescription')}
+                      </span>
+                    ) : null}
+                  </div>
                   {isOverview ? (
                     <button
                       type="button"
@@ -258,22 +274,6 @@ export function SpaceScreenLayoutFields({
                       )}
                     </button>
                   ) : null}
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <Input
-                      value={nameFor(key)}
-                      maxLength={48}
-                      disabled={disabled}
-                      placeholder={fallback}
-                      aria-label={tSpaces('screensNamePlaceholder')}
-                      onChange={(event) => writeLabel(key, event.target.value)}
-                      onBlur={() => finishLabel(key)}
-                    />
-                    {isPipeline ? (
-                      <span className="text-1 text-neutral-11">
-                        {tSpaces('pipelineEnabledDescription')}
-                      </span>
-                    ) : null}
-                  </div>
                 </div>
                 <div className="flex shrink-0 items-center">
                   <Button

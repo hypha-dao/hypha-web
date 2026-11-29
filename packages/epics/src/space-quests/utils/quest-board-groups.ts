@@ -1,6 +1,7 @@
 import {
   DEFAULT_SIGNAL_WORKFLOW,
   QUEST_LIST_FILTERS,
+  parseQuestProposalFromDescription,
   questListBucket,
   resolveEffectiveBoard,
   type QuestListFilter,
@@ -110,6 +111,86 @@ export function withChainRejectedProposals(
     }
     if (rejectedIds != null && rejected.has(id)) {
       return { ...quest, proposalStatus: 'rejected' };
+    }
+    return quest;
+  });
+}
+
+export type AgreementQuestProposal = {
+  id: number;
+  web3ProposalId?: number | null;
+  description?: string | null;
+  status?: 'accepted' | 'rejected' | 'onVoting';
+};
+
+const AGREEMENT_STATUS_RANK = {
+  rejected: 1,
+  accepted: 2,
+  onVoting: 3,
+} as const;
+
+type AgreementProposalStatus = keyof typeof AGREEMENT_STATUS_RANK;
+
+/**
+ * Bucket quests with the same lists the agreements tab shows.
+ * A linked proposal follows that document. A quest whose proposal was never
+ * linked still follows the quest payload embedded in the agreement.
+ */
+export function stampQuestsFromAgreementDocuments(
+  quests: readonly QuestRecord[],
+  groups: {
+    onVoting: readonly AgreementQuestProposal[];
+    accepted: readonly AgreementQuestProposal[];
+    rejected: readonly AgreementQuestProposal[];
+  },
+): QuestRecord[] {
+  const byId = new Map<number, AgreementProposalStatus>();
+  const byWeb3 = new Map<number, AgreementProposalStatus>();
+  const bySlug = new Map<string, AgreementProposalStatus>();
+  for (const status of ['rejected', 'accepted', 'onVoting'] as const) {
+    for (const doc of groups[status]) {
+      byId.set(doc.id, status);
+      if (doc.web3ProposalId != null) {
+        byWeb3.set(Number(doc.web3ProposalId), status);
+      }
+      const slug = parseQuestProposalFromDescription(
+        doc.description,
+      )?.questSlug;
+      if (!slug) continue;
+      const previous = bySlug.get(slug);
+      if (
+        !previous ||
+        AGREEMENT_STATUS_RANK[status] >= AGREEMENT_STATUS_RANK[previous]
+      ) {
+        bySlug.set(slug, status);
+      }
+    }
+  }
+
+  return quests.map((quest) => {
+    if (quest.status !== 'proposed' || quest.proposalStatus === 'rejected') {
+      return quest;
+    }
+    let status: AgreementProposalStatus | undefined;
+    if (quest.proposalDocumentId != null) {
+      status = byId.get(quest.proposalDocumentId);
+      if (!status && quest.proposalWeb3Id != null) {
+        status = byWeb3.get(Number(quest.proposalWeb3Id));
+      }
+    } else if (quest.proposalWeb3Id != null) {
+      status =
+        byWeb3.get(Number(quest.proposalWeb3Id)) ?? bySlug.get(quest.slug);
+    } else {
+      status = bySlug.get(quest.slug);
+    }
+    if (status === 'rejected') {
+      return { ...quest, proposalStatus: 'rejected' };
+    }
+    if (status === 'accepted') {
+      return { ...quest, status: 'active', proposalStatus: 'accepted' };
+    }
+    if (status === 'onVoting') {
+      return { ...quest, proposalStatus: 'onVoting' };
     }
     return quest;
   });

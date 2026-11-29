@@ -4989,6 +4989,7 @@
     "signalFilterSearchPeople": "Personen suchen",
     "signalFilterNoPeople": "Keine Personen gefunden",
     "signalFilterType": "Signaltyp",
+    "signalFilterByType": "Nach Typ",
     "signalFilterAllTypes": "Alle Typen",
     "signalFilterDomain": "Nach Domäne",
     "signalFilterAllDomains": "Alle Domänen",

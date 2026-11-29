@@ -7,6 +7,7 @@ import {
   groupQuestsByColumn,
   groupQuestsByLane,
   questDomainDotClass,
+  stampQuestsFromAgreementDocuments,
   withChainRejectedProposals,
 } from '../quest-board-groups';
 
@@ -186,6 +187,44 @@ describe('quest board groups', () => {
     ]);
     expect(lanes[1]?.columns.active.map((item) => item.slug)).toEqual([
       'built',
+    ]);
+  });
+
+  it('moves an unlinked quest to Rejected when its agreement was rejected', () => {
+    const voting = quest({
+      slug: 'voting',
+      name: 'Voting',
+      status: 'proposed',
+    });
+    const lost = quest({
+      slug: 'lost',
+      name: 'Lost',
+      status: 'proposed',
+    });
+    const linked = quest({
+      slug: 'linked-lost',
+      name: 'Linked',
+      status: 'proposed',
+      proposalDocumentId: 8,
+    });
+    const marker = (slug: string) =>
+      `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
+        JSON.stringify({ name: slug, questSlug: slug }),
+      )}\nhypha-quest-proposal:end -->`;
+    const columns = groupQuestsByColumn(
+      stampQuestsFromAgreementDocuments([voting, lost, linked], {
+        onVoting: [{ id: 1, description: marker('voting'), web3ProposalId: 4 }],
+        accepted: [],
+        rejected: [
+          { id: 2, description: marker('lost'), web3ProposalId: 9 },
+          { id: 8, web3ProposalId: 10 },
+        ],
+      }),
+    );
+    expect(columns.proposed.map((item) => item.slug)).toEqual(['voting']);
+    expect(columns.rejected.map((item) => item.slug)).toEqual([
+      'lost',
+      'linked-lost',
     ]);
   });
 

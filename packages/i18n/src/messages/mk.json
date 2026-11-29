@@ -4972,6 +4972,7 @@
     "signalFilterSearchPeople": "Пребарај луѓе",
     "signalFilterNoPeople": "Нема пронајдени луѓе",
     "signalFilterType": "Тип на сигнал",
+    "signalFilterByType": "По тип",
     "signalFilterAllTypes": "Сите типови",
     "signalFilterDomain": "По домен",
     "signalFilterAllDomains": "Сите домени",

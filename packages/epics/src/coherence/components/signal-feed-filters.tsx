@@ -29,10 +29,6 @@ import {
   SIGNAL_FEED_STAGES,
   type SignalFeedStage,
 } from '../lib/signal-feed-stage';
-import {
-  SIGNAL_BOARD_SELECT_TEXT_CLASS,
-  SIGNAL_FILTER_MULTI_SELECT_CLASS,
-} from '../utils/signal-tag-badge-styles';
 import { SignalFeedSortToggle } from './signal-feed-sort-toggle';
 
 const STAGE_LABEL_KEY = {
@@ -47,11 +43,6 @@ const MENU_CLASS =
 
 const ITEM_CLASS =
   'rounded-none text-1 uppercase tracking-[0.12em] data-[state=checked]:bg-foreground/5';
-
-const FILTER_SELECT_CLASS = cn(
-  SIGNAL_BOARD_SELECT_TEXT_CLASS,
-  SIGNAL_FILTER_MULTI_SELECT_CLASS,
-);
 
 type FilterPillProps<T extends string> = {
   label: string;
@@ -186,6 +177,46 @@ export function FilterPill<T extends string>({
         </div>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+type FilterMultiSelectOption = {
+  value: string;
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+};
+
+/** Compact multiselect. The closed label stays the category name. */
+export function FilterMultiSelect({
+  testId,
+  placeholder,
+  options,
+  value,
+  onValueChange,
+  searchPlaceholder,
+  labels,
+}: {
+  testId: string;
+  placeholder: string;
+  options: readonly FilterMultiSelectOption[];
+  value: readonly string[];
+  onValueChange: (values: string[]) => void;
+  searchPlaceholder: string;
+  labels: { close: string; noResults: string };
+}) {
+  return (
+    <MultiSelect
+      labelTrigger
+      data-testid={testId}
+      options={[...options]}
+      value={[...value]}
+      allowCreate={false}
+      allowToggleAll={false}
+      placeholder={placeholder}
+      searchPlaceholder={searchPlaceholder}
+      labels={labels}
+      onValueChange={onValueChange}
+    />
   );
 }
 
@@ -333,74 +364,45 @@ export function SignalFeedFilters({
           <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
             {t('signalFilters')}
           </span>
-          <div
-            className="flex items-center gap-2"
-            data-testid="signal-people-pill"
-          >
-            <div className="w-56 min-w-0 max-w-56 overflow-hidden">
-              <MultiSelect
-                options={peopleOptions}
-                value={personIds.map(String)}
-                allowCreate={false}
-                allowToggleAll={false}
-                showFullSelection
-                placeholder={t('signalFilterCreator')}
-                searchPlaceholder={t('filterOptionSearch')}
-                labels={selectLabels}
-                textClassName={SIGNAL_BOARD_SELECT_TEXT_CLASS}
-                className={FILTER_SELECT_CLASS}
-                onValueChange={(values) =>
-                  onPersonChange(
-                    values
-                      .map((value) => Number(value))
-                      .filter((id) => Number.isInteger(id) && id > 0),
-                  )
-                }
-              />
-            </div>
-          </div>
-          <div
-            className="w-56 min-w-0 max-w-56 overflow-hidden"
-            data-testid="signal-domain-pill"
-          >
-            <MultiSelect
-              options={domainOptions}
-              value={[...domainSlugs]}
-              allowCreate={false}
-              allowToggleAll={false}
-              showFullSelection
-              placeholder={t('signalFilterAllDomains')}
-              searchPlaceholder={t('filterOptionSearch')}
-              labels={selectLabels}
-              textClassName={SIGNAL_BOARD_SELECT_TEXT_CLASS}
-              className={FILTER_SELECT_CLASS}
-              onValueChange={(values) => onDomainChange(values)}
-            />
-          </div>
-          <div
-            className="w-56 min-w-0 max-w-56 overflow-hidden"
-            data-testid="signal-type-pill"
-          >
-            <MultiSelect
-              options={typeOptions}
-              value={[...signalTypes]}
-              allowCreate={false}
-              allowToggleAll={false}
-              showFullSelection
-              placeholder={t('signalFilterAllTypes')}
-              searchPlaceholder={t('filterOptionSearch')}
-              labels={selectLabels}
-              textClassName={SIGNAL_BOARD_SELECT_TEXT_CLASS}
-              className={FILTER_SELECT_CLASS}
-              onValueChange={(values) =>
-                onTypeChange(
-                  COHERENCE_OVERVIEW_TYPES.filter((type) =>
-                    values.includes(type),
-                  ),
-                )
-              }
-            />
-          </div>
+          <FilterMultiSelect
+            testId="signal-people-pill"
+            placeholder={t('signalFilterPeople')}
+            options={peopleOptions}
+            value={personIds.map(String)}
+            searchPlaceholder={t('filterOptionSearch')}
+            labels={selectLabels}
+            onValueChange={(values) =>
+              onPersonChange(
+                values
+                  .map((value) => Number(value))
+                  .filter((id) => Number.isInteger(id) && id > 0),
+              )
+            }
+          />
+          <FilterMultiSelect
+            testId="signal-domain-pill"
+            placeholder={t('signalFilterDomain')}
+            options={domainOptions}
+            value={[...domainSlugs]}
+            searchPlaceholder={t('filterOptionSearch')}
+            labels={selectLabels}
+            onValueChange={(values) => onDomainChange(values)}
+          />
+          <FilterMultiSelect
+            testId="signal-type-pill"
+            placeholder={t('signalFilterByType')}
+            options={typeOptions}
+            value={[...signalTypes]}
+            searchPlaceholder={t('filterOptionSearch')}
+            labels={selectLabels}
+            onValueChange={(values) =>
+              onTypeChange(
+                COHERENCE_OVERVIEW_TYPES.filter((type) =>
+                  values.includes(type),
+                ),
+              )
+            }
+          />
         </div>
       </div>
     </div>

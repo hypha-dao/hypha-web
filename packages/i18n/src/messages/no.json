@@ -4990,6 +4990,7 @@
     "signalFilterSearchPeople": "Søk etter personer",
     "signalFilterNoPeople": "Ingen personer funnet",
     "signalFilterType": "Signaltype",
+    "signalFilterByType": "Etter type",
     "signalFilterAllTypes": "Alle typer",
     "signalFilterDomain": "Etter domene",
     "signalFilterAllDomains": "Alle domener",
