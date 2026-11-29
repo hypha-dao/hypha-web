@@ -97,8 +97,9 @@ export function PanelProviders({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // Below xl the bottom tab bar owns space nav. An open left menu (overlay or
-  // conversation) would sit beside those tabs — close it when chrome goes mobile.
+  // Below xl the bottom tab bar owns space nav. Close the hamburger overlay
+  // when chrome goes mobile, but leave the AI conversation open — the top-bar
+  // sparkles control opens that chat as a sheet on small viewports.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia(
@@ -107,7 +108,6 @@ export function PanelProviders({ children }: { children: React.ReactNode }) {
     const sync = () => {
       if (mq.matches) return;
       setLeftOverlayVisible(false);
-      setLeftOpen(false);
     };
     sync();
     mq.addEventListener('change', sync);

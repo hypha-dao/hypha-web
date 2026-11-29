@@ -15,6 +15,20 @@ function rightPanelSidebarOnOpenChangeBody() {
   return match![1];
 }
 
+describe('AI panel below xl', () => {
+  it('closes only the nav overlay below xl, so sparkles can keep chat open', () => {
+    expect(source).toContain('DESKTOP_CHROME_BREAKPOINT_PX');
+    expect(source).toMatch(
+      /const sync = \(\) => \{[\s\S]*?if \(mq\.matches\) return;[\s\S]*?setLeftOverlayVisible\(false\);/,
+    );
+    const syncBody = source.match(
+      /const sync = \(\) => \{([\s\S]*?)\n    \};/,
+    )?.[1];
+    expect(syncBody).toBeTruthy();
+    expect(syncBody).not.toContain('setLeftOpen(false)');
+  });
+});
+
 describe('chat panel open from Messages', () => {
   it('sets the right panel open instead of toggling it', () => {
     const body = rightPanelSidebarOnOpenChangeBody();

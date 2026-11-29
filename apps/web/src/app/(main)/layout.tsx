@@ -13,7 +13,6 @@ import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { AuthProvider } from '@hypha-platform/authentication';
 import {
   AiLeftPanel,
-  AiPanelTrigger,
   GlobalCallDockProvider,
   MemberPresenceProvider,
   PanelProviders,
@@ -291,11 +290,6 @@ export default async function RootLayout({
                                   logoHref={ROOT_URL}
                                   openMenuLabel={navOpenMenuLabel}
                                   closeMenuLabel={navCloseMenuLabel}
-                                  leadingAction={
-                                    aiChatEnabled ? (
-                                      <AiPanelTrigger />
-                                    ) : undefined
-                                  }
                                   trailingAction={
                                     humanChatEnabled ? (
                                       <HumanSidebarTrigger />
