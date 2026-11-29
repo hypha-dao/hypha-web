@@ -3366,10 +3366,11 @@ export function AiLeftPanel({
     showAiOverlay,
   ]);
   const shouldCloseFromTrigger = isAiOpen || overlayVisible;
-  // Collapsed rail: space mark is the trigger. Expanded header already shows
-  // that mark beside the space name — keep a menu icon here so it is not twice.
-  const showSpaceMarkOnTrigger =
-    Boolean(assistantAvatarUrl) && !shouldCloseFromTrigger;
+  // Collapsed rail / overlay open: keep the space mark (overlay header has no
+  // leftSlot, so this never doubles). Only the docked AI conversation rail
+  // swaps to a menu icon — swapping on overlayVisible flashed a hamburger
+  // for a frame during the expand width animation.
+  const showSpaceMarkOnTrigger = Boolean(spaceSlug?.trim()) && !isAiOpen;
 
   const triggerButton = (
     <button
@@ -3382,13 +3383,20 @@ export function AiLeftPanel({
       }
       aria-label={shouldCloseFromTrigger ? t('closePanel') : t('openPanel')}
     >
-      {showSpaceMarkOnTrigger && assistantAvatarUrl ? (
-        <OptimizedAvatarImage
-          src={assistantAvatarUrl}
-          alt=""
-          pixelSize={72}
-          className="pointer-events-none h-full w-full object-cover"
-        />
+      {showSpaceMarkOnTrigger ? (
+        assistantAvatarUrl ? (
+          <OptimizedAvatarImage
+            src={assistantAvatarUrl}
+            alt=""
+            pixelSize={72}
+            className="pointer-events-none h-full w-full object-cover"
+          />
+        ) : (
+          <span
+            className="block h-full w-full rounded-full bg-muted"
+            aria-hidden
+          />
+        )
       ) : (
         <Menu className="craft-icon pointer-events-none" />
       )}
