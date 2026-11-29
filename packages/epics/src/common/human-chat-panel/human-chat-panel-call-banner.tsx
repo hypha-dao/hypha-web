@@ -28,6 +28,7 @@ import { HumanChatPanelInCallControls } from './human-chat-panel-in-call-control
 import { HumanChatPanelInCallStatusRow } from './human-chat-panel-in-call-status-row';
 import type { CallFloatingReactionStyle } from './call-zoom-reaction-catalog';
 import { HumanChatPanelCaptureConsentBanner } from './human-chat-panel-capture-consent-banner';
+import { useLocalCallConnectionLevel } from './call-connection-quality-context';
 import {
   callAccentAlertActionButtonClassName,
   callAccentAlertCompactRowClassName,
@@ -252,6 +253,8 @@ export function HumanChatPanelCallBanner({
   // Before the early returns below: hooks must run on every render.
   const cameraNoticeText = useCallCameraNoticeText();
   const microphoneNoticeText = useCallMicrophoneNoticeText();
+  /** #2799: the member's own connection, debounced (nothing while it is good). */
+  const localConnectionLevel = useLocalCallConnectionLevel();
   const isPipAlertDensity = alertDensity === 'pip';
   const alertRowClassName = isPipAlertDensity
     ? callAccentAlertCompactRowClassName
@@ -351,6 +354,8 @@ export function HumanChatPanelCallBanner({
     microphoneDeviceNotice != null && callState === 'connected';
   const showCaptureConsentAlert =
     callState === 'connected' && captureConsent != null;
+  const showConnectionQualityAlert =
+    localConnectionLevel !== 'ok' && callState === 'connected';
 
   if (alertsOnly) {
     const hasDockAlerts =
@@ -364,6 +369,7 @@ export function HumanChatPanelCallBanner({
       showCameraAccessBlockedAlert ||
       showCameraDeviceNoticeAlert ||
       showMicrophoneDeviceNoticeAlert ||
+      showConnectionQualityAlert ||
       showCaptureConsentAlert;
     if (!hasDockAlerts) {
       return null;
@@ -573,6 +579,19 @@ export function HumanChatPanelCallBanner({
               {t('callScreenshareDismiss')}
             </button>
           ) : null}
+        </div>
+      ) : null}
+      {showConnectionQualityAlert ? (
+        <div
+          role="status"
+          className={alertRowClassName()}
+          data-call-connection-quality={localConnectionLevel}
+        >
+          <p className={cn('min-w-0 flex-1', alertTextClassName)}>
+            {localConnectionLevel === 'lost'
+              ? t('callConnectionNoticeLost')
+              : t('callConnectionNoticePoor')}
+          </p>
         </div>
       ) : null}
       {showCaptureConsentAlert ? (
