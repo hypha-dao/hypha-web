@@ -49,10 +49,10 @@ export function AiPanelSuggestions({
               title={item.prompt}
               onClick={() => onSelect(item.prompt)}
               className={cn(
-                'shrink-0 rounded-none border bg-transparent leading-none text-foreground',
+                'inline-flex shrink-0 items-center justify-center rounded-none border bg-transparent leading-none text-foreground',
                 wrap
                   ? 'border-border px-3 py-2 text-2'
-                  : 'border-foreground px-3 py-1 text-[11px] font-medium',
+                  : 'border-foreground px-3 py-1.5 text-[11px] font-medium',
               )}
             >
               {item.tagLabel}
@@ -73,7 +73,7 @@ export function AiPanelSuggestions({
           key={item.id}
           type="button"
           onClick={() => onSelect(item.prompt)}
-          className="border border-border bg-transparent px-3 py-2.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+          className="inline-flex items-center border border-border bg-transparent px-3 py-2.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
         >
           {item.prompt}
         </button>

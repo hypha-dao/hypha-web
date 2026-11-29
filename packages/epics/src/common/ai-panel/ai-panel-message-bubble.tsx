@@ -751,8 +751,7 @@ export function AiPanelMessageBubble({
     fileParts.length === 0 &&
     renderedToolParts.length === 0 &&
     !generatedVisualsCard;
-  const isSingleLineAssistantText =
-    !isUser &&
+  const isSingleLineText =
     !isStreaming &&
     hasVisibleText &&
     fileParts.length === 0 &&
@@ -887,26 +886,26 @@ export function AiPanelMessageBubble({
 
   const showMobilizedAgents = !isUser && mobilizedAgents.length > 0;
   const isWelcome = message.id === 'welcome';
-  const alignSingleLine = isSingleLineAssistantText && !showMobilizedAgents;
+  // Welcome, short replies, and short user lines sit on the avatar midline.
+  // Longer threads stay top-aligned so the mark tracks the first line.
+  const centerOnAvatar =
+    !showMobilizedAgents && (isWelcome || isSingleLineText);
 
   return (
     <div
       className={cn(
-        // Top-align avatar + bubble so photo intrinsic size / stretch cannot
-        // inflate the message row (and the filled bubble) vertically.
-        // The opening line sits beside the mark, on the same midline.
-        'flex items-start gap-2',
+        'flex gap-2',
         isUser && 'flex-row-reverse',
-        (alignSingleLine || isWelcome) && 'items-center',
+        centerOnAvatar ? 'items-center' : 'items-start',
       )}
     >
       {isUser ? (
         chrome === 'quiet' && !userAvatarUrl?.trim() ? (
-          <div className="mt-px flex h-7 w-7 shrink-0 items-center justify-center self-start text-muted-foreground">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground">
             <User className="size-3.5" strokeWidth={1.25} aria-hidden />
           </div>
         ) : (
-          <div className="mt-px h-7 w-7 shrink-0 self-start overflow-hidden rounded-full">
+          <div className="h-7 w-7 shrink-0 overflow-hidden rounded-full">
             <PersonAvatar
               size="sm"
               avatarSrc={userAvatarUrl?.trim() || undefined}
@@ -917,12 +916,7 @@ export function AiPanelMessageBubble({
           </div>
         )
       ) : assistantAvatarSrc && !assistantImageFailed ? (
-        <div
-          className={cn(
-            'flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border-0 bg-transparent',
-            isWelcome || alignSingleLine ? 'mt-0' : 'mt-px self-start',
-          )}
-        >
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border-0 bg-transparent">
           {/* eslint-disable-next-line @next/next/no-img-element -- space logo URLs are external / CDN */}
           <img
             src={assistantAvatarSrc}
@@ -932,12 +926,7 @@ export function AiPanelMessageBubble({
           />
         </div>
       ) : (
-        <MemberHomeMark
-          className={cn(
-            'h-8 w-8',
-            isWelcome || alignSingleLine ? 'mt-0' : 'mt-px self-start',
-          )}
-        />
+        <MemberHomeMark className="h-7 w-7" />
       )}
       <div
         className={cn(
