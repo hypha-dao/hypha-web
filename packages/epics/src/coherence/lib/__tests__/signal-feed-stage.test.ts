@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseSignalFeedStage, signalFeedStage } from '../signal-feed-stage';
+import {
+  leadSignalFeedStage,
+  parseSignalFeedStage,
+  signalFeedStage,
+} from '../signal-feed-stage';
 
 const done = new Set(['done']);
 
@@ -38,6 +42,17 @@ describe('signalFeedStage', () => {
         done,
       ),
     ).toBe('archived');
+  });
+});
+
+describe('leadSignalFeedStage', () => {
+  it('opens In Discussion when Open is empty', () => {
+    expect(leadSignalFeedStage('open', 0)).toBe('discussion');
+  });
+
+  it('stays on Open when it has signals, and leaves other stages alone', () => {
+    expect(leadSignalFeedStage('open', 2)).toBe('open');
+    expect(leadSignalFeedStage('converted', 0)).toBe('converted');
   });
 });
 

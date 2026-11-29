@@ -56,6 +56,7 @@ import {
 } from '../lib/signal-feed-sort';
 import {
   DEFAULT_SIGNAL_FEED_STAGE,
+  leadSignalFeedStage,
   parseSignalFeedStage,
   readStoredSignalFeedStage,
   signalFeedStage,
@@ -278,17 +279,21 @@ export function CoherenceBlock({
   React.useLayoutEffect(() => {
     setStoredStage(readStoredSignalFeedStage());
   }, []);
-  const stage =
+  const requestedStage =
     stageParam === null
       ? storedStage
       : parseSignalFeedStage(stageParam) ?? DEFAULT_SIGNAL_FEED_STAGE;
+  // Clicking Open on an empty list stays there. The slug keeps that choice
+  // on this space only.
+  const [heldOpen, setHeldOpen] = React.useState<{ slug: string } | null>(null);
   const handleStageChange = React.useCallback(
     (next: SignalFeedStage) => {
+      setHeldOpen(next === 'open' ? { slug: spaceSlug } : null);
       setStoredStage(next);
       writeStoredSignalFeedStage(next);
       replaceQuery(SIGNAL_STAGE_QUERY_KEY, next, DEFAULT_SIGNAL_FEED_STAGE);
     },
-    [replaceQuery],
+    [replaceQuery, spaceSlug],
   );
   const doneStatuses = React.useMemo(
     () =>
@@ -347,6 +352,32 @@ export function CoherenceBlock({
     }
   }, [refresh]);
 
+  const stageCounts = React.useMemo(() => {
+    const counts: Record<SignalFeedStage, number> = {
+      open: 0,
+      discussion: 0,
+      converted: 0,
+      archived: 0,
+    };
+    for (const signal of signals ?? []) {
+      counts[signalFeedStage(signal, doneStatuses)] += 1;
+    }
+    return counts;
+  }, [doneStatuses, signals]);
+  const listReady = Boolean(signals) && !isSignalsLoading && !isPreviousSignals;
+  const keepOpen =
+    stageParam === 'open' ||
+    (heldOpen?.slug === spaceSlug && requestedStage === 'open');
+  const stage =
+    listReady && !keepOpen
+      ? leadSignalFeedStage(requestedStage, stageCounts.open)
+      : requestedStage;
+  React.useEffect(() => {
+    if (!listReady || stage === requestedStage) return;
+    // This visit only. The remembered tab stays Open for a space that has some.
+    replaceQuery(SIGNAL_STAGE_QUERY_KEY, stage, DEFAULT_SIGNAL_FEED_STAGE);
+  }, [listReady, replaceQuery, requestedStage, stage]);
+
   const ranked = React.useMemo(() => {
     // `useFindCoherences` already concatenates every page. Filter that full
     // list, then rank across all time, so a match past page one is kept.
@@ -390,18 +421,6 @@ export function CoherenceBlock({
     titleQuery,
     workflowConfig,
   ]);
-  const stageCounts = React.useMemo(() => {
-    const counts: Record<SignalFeedStage, number> = {
-      open: 0,
-      discussion: 0,
-      converted: 0,
-      archived: 0,
-    };
-    for (const signal of signals ?? []) {
-      counts[signalFeedStage(signal, doneStatuses)] += 1;
-    }
-    return counts;
-  }, [doneStatuses, signals]);
   const activity = useSignalRoomActivity(ranked);
   const upvoteSummaryState = signalListUpvoteSummaryState({
     hasSettledList: Boolean(signals),
