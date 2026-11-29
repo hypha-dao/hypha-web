@@ -19,7 +19,7 @@ import {
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import type { Locale } from '@hypha-platform/i18n';
-import { useMe, type MemberIntelligence } from '@hypha-platform/core/client';
+import type { MemberIntelligence } from '@hypha-platform/core/client';
 
 import {
   readRecentSpaceSlugs,
@@ -72,8 +72,6 @@ export function MemberHomeSpacesRail({
   layout?: 'column' | 'row';
 }) {
   const t = useTranslations('MemberHome');
-  const { person } = useMe();
-  const hideSpacesListing = person?.primaryOrientation === 'member';
   const { resolvedTheme } = useTheme();
   const prefetchNav = useEnergyOverviewIdleGate();
   const logoVariant = resolvedTheme === 'dark' ? 'dark' : 'light';
@@ -103,7 +101,7 @@ export function MemberHomeSpacesRail({
     ? resolveSpaceDisplayLogoUrl(currentSpace, logoVariant)
     : null;
 
-  const allSpacesMark = hideSpacesListing ? null : (
+  const allSpacesMark = (
     <Tooltip>
       <TooltipTrigger asChild>
         <Link
@@ -168,31 +166,27 @@ export function MemberHomeSpacesRail({
             ))}
           </>
         ) : spaceCount === 0 ? (
-          hideSpacesListing ? null : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link
-                  href={`/${lang}/my-spaces`}
-                  prefetch={toLinkPrefetch(prefetchNav)}
-                  aria-label={t('openMySpaces')}
-                  className={cn(
-                    'grid place-items-center rounded-full border border-dashed border-border text-neutral-11',
-                    'hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                  )}
-                  style={{ width: RAIL_ICON, height: RAIL_ICON }}
-                >
-                  <LayoutGrid
-                    className="h-3.5 w-3.5"
-                    strokeWidth={1.5}
-                    aria-hidden
-                  />
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side={tipSide}>
-                {t('openMySpaces')}
-              </TooltipContent>
-            </Tooltip>
-          )
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href={`/${lang}/my-spaces`}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                aria-label={t('openMySpaces')}
+                className={cn(
+                  'grid place-items-center rounded-full border border-dashed border-border text-neutral-11',
+                  'hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                )}
+                style={{ width: RAIL_ICON, height: RAIL_ICON }}
+              >
+                <LayoutGrid
+                  className="h-3.5 w-3.5"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side={tipSide}>{t('openMySpaces')}</TooltipContent>
+          </Tooltip>
         ) : (
           <>
             {row && allSpacesMark ? (

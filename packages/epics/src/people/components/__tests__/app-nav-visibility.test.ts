@@ -8,21 +8,15 @@ import {
 } from '../app-nav-visibility';
 
 describe('app nav visibility', () => {
-  it('hides the spaces screen from members and keeps messages', () => {
-    expect(shouldShowSpacesScreen('member')).toBe(false);
+  it('shows Spaces and Messages for every persona', () => {
+    expect(shouldShowSpacesScreen('member')).toBe(true);
     expect(shouldShowMessagesNav('member')).toBe(true);
-  });
-
-  it('keeps both entries for builders and an unset persona', () => {
     expect(shouldShowSpacesScreen('builder')).toBe(true);
     expect(shouldShowMessagesNav('builder')).toBe(true);
+    expect(shouldShowSpacesScreen('investor')).toBe(true);
+    expect(shouldShowMessagesNav('investor')).toBe(true);
     expect(shouldShowSpacesScreen(null)).toBe(true);
     expect(shouldShowMessagesNav(undefined)).toBe(true);
-  });
-
-  it('keeps investors on home, wallet, network, and messages', () => {
-    expect(shouldShowSpacesScreen('investor')).toBe(false);
-    expect(shouldShowMessagesNav('investor')).toBe(true);
   });
 
   it('matches messages and spaces hrefs separately', () => {
