@@ -118,9 +118,17 @@ vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({
     getAccessToken: async () => 'token',
   }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => 'token',
+    isAuthenticated: false,
+    isAuthLoading: false,
+    accessTokenReady: false,
+  }),
 }));
 
 vi.mock('@hypha-platform/core/client', () => ({
+  DirectionType: { ASC: 'asc', DESC: 'desc' },
+  POLL: { BACKGROUND: 0 },
   DEFAULT_SIGNAL_WORKFLOW: { statuses: [], boards: [] },
   formatQuestCalendarDate: () => '',
   isRejectedProposedQuest: (quest: {

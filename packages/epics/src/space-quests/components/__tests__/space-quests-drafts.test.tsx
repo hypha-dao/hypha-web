@@ -53,9 +53,17 @@ vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({
     getAccessToken: async () => 'token',
   }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => 'token',
+    isAuthenticated: false,
+    isAuthLoading: false,
+    accessTokenReady: false,
+  }),
 }));
 
 vi.mock('@hypha-platform/core/client', () => ({
+  DirectionType: { ASC: 'asc', DESC: 'desc' },
+  POLL: { BACKGROUND: 0 },
   QUEST_LIST_FILTERS: ['active', 'proposed', 'paused', 'completed', 'rejected'],
   questListBucket: (quest: {
     status: string;
