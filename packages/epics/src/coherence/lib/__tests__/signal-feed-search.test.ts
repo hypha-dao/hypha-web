@@ -195,7 +195,7 @@ describe('feed title search', () => {
     expect(filtersSource).toContain('signal-domain-pill');
     expect(filtersSource).toContain('signal-type-pill');
     expect(feedSource).toContain('SIGNAL_DOMAIN_QUERY_KEY');
-    expect(feedSource).toContain('resolveEffectiveBoard');
+    expect(feedSource).toContain('selectedDomainSlug');
     expect(filtersSource).toContain('COHERENCE_OVERVIEW_TYPES');
     expect(filtersSource).not.toContain('signal-time-frame-pill');
     const cardSource = readFileSync(

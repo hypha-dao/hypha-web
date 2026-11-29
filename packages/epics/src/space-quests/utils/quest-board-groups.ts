@@ -218,8 +218,10 @@ export function groupQuestsByLane(
   quests: QuestRecord[],
   workflow: SignalWorkflowConfig | null | undefined,
 ): Array<{ domain: QuestDomainChoice; columns: QuestBoardColumns }> {
-  const hasLiveBoard = workflow?.boards?.some((board) => !board.archived);
-  const config = hasLiveBoard ? workflow : DEFAULT_SIGNAL_WORKFLOW;
+  const config: SignalWorkflowConfig =
+    workflow && workflow.boards.some((board) => !board.archived)
+      ? workflow
+      : DEFAULT_SIGNAL_WORKFLOW;
   const lanes = new Map<
     string,
     { domain: QuestDomainChoice; columns: QuestBoardColumns }
