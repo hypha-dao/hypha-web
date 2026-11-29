@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PageMyceliumWash } from '@hypha-platform/epics';
 import { Container, Heading } from '@hypha-platform/ui';
 import { getTranslations } from 'next-intl/server';
 
@@ -19,12 +20,13 @@ export async function MessagesPageFrame({
       : t('titleLineTwo');
 
   return (
-    <div className="w-full min-w-0 overflow-x-clip">
+    <div className="relative isolate w-full min-w-0 overflow-x-clip">
+      <PageMyceliumWash />
       <Container
         className={
           // Match One Wallet: xl:gap-9 under the title. Page still scrolls;
           // the conversation list is capped separately so it scrolls too.
-          'flex min-w-0 flex-col gap-4 py-3 sm:py-4 lg:py-5 xl:gap-9 xl:pt-3 xl:pb-9'
+          'relative z-[1] flex min-w-0 flex-col gap-4 py-3 sm:py-4 lg:py-5 xl:gap-9 xl:pt-3 xl:pb-9'
         }
       >
         <header className="shrink-0 xl:hidden">
