@@ -2719,7 +2719,7 @@
     "nounOther": "Other",
     "nounOtherPlaceholder": "Your word",
     "overviewSectionsTitle": "Overview",
-    "overviewSectionsDescription": "Choose which parts of the overview appear, their order, and which ones sit as tiles in the right panel. A section is either on the page or in the right panel — never both. Token holdings stay on the page unless you move them.",
+    "overviewSectionsDescription": "Choose which parts of the overview appear, their order, and which ones sit as tiles in the right panel. A section is either on the page or in the right panel — never both. By default the page holds people, around, ask, signals, this quarter, governance, structure, treasury, and holdings; needs you, last activity, and calendar sit in the right panel.",
     "overviewSectionsExpand": "Show overview sections",
     "overviewSectionsCollapse": "Hide overview sections",
     "overviewSectionRightPanel": "Right panel",

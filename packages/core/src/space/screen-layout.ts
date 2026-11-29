@@ -145,12 +145,12 @@ export type SpaceScreenLayout = {
 };
 
 /**
- * Overview parts that stay on for a new space. Everything else starts hidden.
- * Existing spaces with no saved overview keep every section (live dashboard).
- * Same defaults for every persona — layout is not orientation-gated.
+ * Overview parts that stay on by default. Same for new spaces and spaces that
+ * never saved an overview. Same defaults for every persona — not orientation-gated.
  *
- * Main column: people, around, ask, governance, ecosystem, token holdings.
- * Right panel: needs, signals, activity, treasury, calendar.
+ * Main column: people, around, ask, signals, this quarter, governance,
+ * ecosystem (structure), treasury (total + rewards), token holdings.
+ * Right panel: needs you, last activity, calendar.
  * A section is never on both — rail membership removes it from main.
  */
 export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
@@ -159,6 +159,7 @@ export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
   'ask',
   'needs',
   'signals',
+  'quarter',
   'activity',
   'calendar',
   'governance',
@@ -176,14 +177,11 @@ export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[
 /**
  * Default right-panel membership (toggle set). Tile order always follows
  * {@link SPACE_OVERVIEW_SECTION_KEYS} / saved `overview.order` — not this array.
- * Around stays in the main column. Token holdings stay on the main column only.
- * Treasury defaults to the rail only (not also on the page).
+ * Compact tiles only — full dashboard blocks stay on the main column.
  */
 export const DEFAULT_OVERVIEW_RAIL_SECTIONS = [
   'needs',
-  'signals',
   'activity',
-  'treasury',
   'calendar',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
@@ -251,10 +249,7 @@ export function defaultNewSpaceScreenLayout(): SpaceScreenLayout {
   return normalizeSpaceScreenLayout({
     showBanner: false,
     hidden: [...NEW_SPACE_HIDDEN_SCREENS],
-    overview: {
-      hidden: [...DEFAULT_OVERVIEW_HIDDEN_SECTIONS],
-      rail: [...DEFAULT_OVERVIEW_RAIL_SECTIONS],
-    },
+    overview: defaultSpaceOverviewLayout(),
   });
 }
 
@@ -389,6 +384,16 @@ export function resolveSpaceScreenLabel(
   return fallback;
 }
 
+/** Shared overview defaults (rail + visibility) for new and unconfigured spaces. */
+export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
+  return {
+    order: resolveSpaceOverviewOrder(null),
+    hidden: [...DEFAULT_OVERVIEW_HIDDEN_SECTIONS],
+    rail: [...DEFAULT_OVERVIEW_RAIL_SECTIONS],
+    labels: {},
+  };
+}
+
 export function normalizeSpaceScreenLayout(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceScreenLayout {
@@ -397,7 +402,7 @@ export function normalizeSpaceScreenLayout(
       order: [...DEFAULT_SPACE_SCREEN_ORDER],
       hidden: [...LEGACY_DEFAULT_HIDDEN_SCREENS],
       showBanner: true,
-      overview: normalizeSpaceOverviewLayout(null),
+      overview: defaultSpaceOverviewLayout(),
       labels: {},
       noun: sanitizeSpaceNoun(null),
     };
@@ -406,7 +411,12 @@ export function normalizeSpaceScreenLayout(
     order: resolveSpaceScreenOrder(layout?.order),
     hidden: resolveHiddenForExistingSpace(layout?.hidden, layout?.order),
     showBanner: spaceScreenShowsBanner(layout),
-    overview: normalizeSpaceOverviewLayout(layout?.overview),
+    // Missing overview → same dashboard defaults as a new space. An explicit
+    // `overview: {}` (or saved rail/hidden) keeps the space's own choice.
+    overview:
+      layout?.overview == null
+        ? defaultSpaceOverviewLayout()
+        : normalizeSpaceOverviewLayout(layout.overview),
     labels: sanitizeSpaceScreenLabels(layout?.labels),
     noun: sanitizeSpaceNoun(layout?.noun),
   };
