@@ -75,6 +75,7 @@ export function CallCameraMenuBody({
       ) : (
         control.devices.map((camera) => {
           const selected = camera.deviceId === control.selectedDeviceId;
+          const name = cameraName(control.devices, camera.deviceId);
           return (
             <button
               key={camera.deviceId}
@@ -90,8 +91,9 @@ export function CallCameraMenuBody({
             >
               <span className="inline-flex min-w-0 items-center gap-2">
                 <Camera className="h-4 w-4 shrink-0" aria-hidden />
-                <span className="truncate">
-                  {cameraName(control.devices, camera.deviceId)}
+                {/* Full name on hover: long names are cut in narrow menus (PiP). */}
+                <span className="truncate" title={name ?? undefined}>
+                  {name}
                 </span>
               </span>
               {selected ? (

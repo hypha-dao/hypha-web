@@ -94,6 +94,7 @@ export function CallAudioDeviceMenuBody({
       ) : (
         control.devices.map((device) => {
           const selected = device.deviceId === control.selectedDeviceId;
+          const name = deviceName(kind, control.devices, device.deviceId);
           return (
             <button
               key={device.deviceId}
@@ -109,8 +110,9 @@ export function CallAudioDeviceMenuBody({
             >
               <span className="inline-flex min-w-0 items-center gap-2">
                 <ItemIcon className="h-4 w-4 shrink-0" aria-hidden />
-                <span className="truncate">
-                  {deviceName(kind, control.devices, device.deviceId)}
+                {/* Full name on hover: long names are cut in narrow menus (PiP). */}
+                <span className="truncate" title={name ?? undefined}>
+                  {name}
                 </span>
               </span>
               {selected ? (

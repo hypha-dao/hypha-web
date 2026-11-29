@@ -995,7 +995,11 @@ export function HumanChatPanelInCallControls({
           isFull ? 'text-zinc-400' : 'text-muted-foreground',
         )}
       >
-        {value ? <span className="max-w-28 truncate">{value}</span> : null}
+        {value ? (
+          <span className="max-w-28 truncate" title={value}>
+            {value}
+          </span>
+        ) : null}
         <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
       </span>
     </button>
@@ -1126,7 +1130,7 @@ export function HumanChatPanelInCallControls({
                  * toolbar, so trigger-relative centering can still clip an
                  * edge of the PiP window).
                  */
-                'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-52 -translate-x-1/2'
+                'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-72 -translate-x-1/2'
               : 'absolute bottom-full mb-2 right-0 min-w-52',
             isFull && 'border-zinc-700 bg-zinc-900 text-white',
           )}
@@ -1316,7 +1320,7 @@ export function HumanChatPanelInCallControls({
           className={cn(
             'z-[70] max-h-[min(70vh,calc(100dvh-8rem),var(--hypha-call-dock-popover-max-h,9999px))] overflow-y-auto rounded-xl border bg-popover px-2 py-2 text-popover-foreground shadow-xl',
             isPipDensity
-              ? 'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-52 -translate-x-1/2'
+              ? 'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-72 -translate-x-1/2'
               : 'absolute bottom-full mb-2 right-0 min-w-52',
             isFull && 'border-zinc-700 bg-zinc-900 text-white',
           )}
