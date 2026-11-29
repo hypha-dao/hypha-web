@@ -507,20 +507,20 @@ export function PanelWrapLayout({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const leftExpanded = Boolean(leftOpen || leftOverlayVisible);
   const isMobileViewport = viewportWidth < MOBILE_PANEL_BREAKPOINT_PX;
-  /** Bottom tab bar band — AI opens from the right here, left of Messages. */
-  const useRightAiSheet = viewportWidth < DESKTOP_CHROME_BREAKPOINT_PX;
+  // Icon rail + Ask always dock on the left. Below xl the collapsed rail is
+  // CSS-hidden (spaces rail / bottom tabs own that band) — do not reserve it.
+  const isDesktopChrome = viewportWidth >= DESKTOP_CHROME_BREAKPOINT_PX;
   // Desktop conversation sits beside the icon rail, so the left track is
   // rail + panel. The hamburger menu still replaces the rail and stays 320px.
   // Below md the sheet stays full width and does not reserve a rail column.
-  // Collapsed icon rail hides below xl via Sidebar CSS (spaces rail owns that band).
   const dockIconRailBesideAi =
-    !isOnboarding && !useRightAiSheet && leftOpen && !leftOverlayVisible;
+    !isOnboarding && isDesktopChrome && leftOpen && !leftOverlayVisible;
   const leftIconRailPx = dockIconRailBesideAi ? LEFT_SIDEBAR_ICON_WIDTH_PX : 0;
   const leftExpandedWidthPx = LEFT_AI_PANEL_WIDTH_PX + leftIconRailPx;
-  // Mobile sheets do not reserve a column — footprint stays 0 so dual-panel
-  // compact math and fixed chrome insets stay aligned with the full-width column.
+  // Phone / below-xl: no left rail footprint. Desktop: reserve icon rail or
+  // expanded conversation column.
   const leftFootprintPx =
-    isOnboarding || isMobileViewport
+    isOnboarding || isMobileViewport || !isDesktopChrome
       ? 0
       : leftExpanded
       ? leftExpandedWidthPx
@@ -719,7 +719,6 @@ export function PanelWrapLayout({
         leftPanelOpen={leftOpen}
         leftSidebarWidth={leftExpandedSidebarWidth}
         leftIconRailPx={leftIconRailPx}
-        aiSheetSide={useRightAiSheet ? 'right' : 'left'}
         onLeftOpenChange={(open) => {
           if (open === leftExpanded) return;
           if (open) {
@@ -814,7 +813,7 @@ export function PanelWrapLayout({
         }
       >
         <Sidebar
-          side={useRightAiSheet ? 'right' : 'left'}
+          side="left"
           variant="sidebar"
           collapsible={leftCollapsibleMode}
           mobileWidth={leftExpanded || isOnboarding ? '100vw' : undefined}
