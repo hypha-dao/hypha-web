@@ -683,7 +683,7 @@
     "spaceBannerRevealMeta": "Detaljer",
     "moreNav": "Mer",
     "bankingTab": "Bank",
-    "context": "Nordstjerne"
+    "context": "Formål"
   },
   "ModalAside": {
     "spaceSettings": "Rominnstillinger",
@@ -789,8 +789,8 @@
       "signalsBody": "Behov, ressurser, muligheter, risiko, spenninger, innsikt, handlinger og virkning",
       "questsTitle": "Oppdrag",
       "questsBody": "Oppdragskanaler som åpnes når et oppdragsforslag vedtas",
-      "contextTitle": "Nordstjerne",
-      "contextBody": "Samtaler om Nordstjerne-seksjoner i områdene dine",
+      "contextTitle": "Formål",
+      "contextBody": "Samtaler om Formål-seksjoner i områdene dine",
       "ecosystemTitle": "Økosystemer",
       "ecosystemBody": "Samarbeid på tvers av områder og delte samtaler",
       "networkTitle": "Nettverk",
@@ -802,7 +802,7 @@
       "tagProposal": "Forslag",
       "tagSignal": "Områdesignaler",
       "tagQuest": "Oppdrag",
-      "tagContext": "Nordstjerne",
+      "tagContext": "Formål",
       "tagEcosystem": "Økosystemkanal",
       "tagNetwork": "Nettverkskanal",
       "filterLabel": "Meldingsfiltre",
@@ -2730,7 +2730,7 @@
       "addEnergyMember": "Legg til energimedlem",
       "changeEnergyOptimization": "Endre energioptimalisering",
       "whitelistEnergySettlement": "Hvitelist energioppgjør",
-      "spaceContext": "Nordstjerne",
+      "spaceContext": "Formål",
       "quest": "Oppdrag"
     },
     "documentBadges": {
@@ -3955,7 +3955,7 @@
     "tabChatSpace": "Områdekanal",
     "tabChatPublic": "Offentlig områdekanal",
     "tabChatProposal": "Forslag",
-    "tabChatContext": "Nordstjerne",
+    "tabChatContext": "Formål",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Oppdrag",
     "tabChatEcosystem": "Økosystemkanal",
@@ -4312,11 +4312,8 @@
     "callLayoutPip": "Video oppå delingen",
     "callRaiseHandBadgeOrder": "Hånd rukket opp (#{order})",
     "callParticipantMuted": "Dempet",
-
     "callShareQualityImproving": "Forbedrer kvaliteten…",
-
     "callShareQualityShow": "Vis oppløsning",
-
     "callShareQualityHide": "Skjul oppløsning",
     "callShareQualityPicker": "Mottakskvalitet",
     "callShareQualityAuto": "Auto",
@@ -4734,7 +4731,7 @@
     },
     "tagLabels": {
       "Purpose": "Formål",
-      "North Star": "Ledestjerne",
+      "North Star": "Formål",
       "Vision": "Visjon",
       "Strategy": "Strategi",
       "Values": "Verdier",
@@ -5927,7 +5924,7 @@
     "backHome": "Tilbake til hjem"
   },
   "SpaceContext": {
-    "title": "Nordstjerne",
+    "title": "Formål",
     "progress": "{ratified} av {total} godkjent",
     "propose": "Send til avstemning",
     "filters": {
@@ -5957,7 +5954,7 @@
       "read": "Les {section}"
     },
     "empty": {
-      "title": "Ingen nordstjerne ennå",
+      "title": "Ingen formål ennå",
       "description": "Definer hvem denne spacen er — misjon, visjon, strategi og mer. Åpne en seksjon for å diskutere den med medlemmene, nevn agenten når du vil ha et utkast, og ratifiser den med et forslag når den er klar.",
       "startMission": "Start med misjon",
       "filter": "Ingen seksjoner i dette filteret."
@@ -5971,7 +5968,7 @@
       "unavailable": "Diskusjonen er ikke tilgjengelig nå. Prøv igjen senere.",
       "signInHint": "Logg inn for å diskutere denne seksjonen med medlemmene.",
       "membersOnly": "Bare medlemmer av spacen kan delta i denne diskusjonen.",
-      "roomTitle": "{section} · Nordstjerne — {space}",
+      "roomTitle": "{section} · Formål — {space}",
       "officialLabel": "Offisiell tekst",
       "draftLabel": "Felles utkast",
       "showDraft": "Vis utkast",
@@ -5996,13 +5993,13 @@
     },
     "proposeForm": {
       "header": "Opprett et forslag",
-      "title": "Ratifiser nordstjerne: {sections}",
-      "titleShort": "Ratifiser nordstjerneseksjoner",
+      "title": "Ratifiser formål: {sections}",
+      "titleShort": "Ratifiser formålseksjoner",
       "sections": "Seksjoner som skal ratifiseres",
       "alreadyVoting": "Allerede til avstemning (Avtale #{agreement})",
       "noDraft": "Ingen utkast ennå",
       "proposalType": "Forslagstype",
-      "proposalTypeValue": "Ratifiser nordstjerneseksjon(er)",
+      "proposalTypeValue": "Ratifiser formålseksjon(er)",
       "contentPrefilled": "forhåndsutfylt fra utkast",
       "ratifiedAmend": "Ratifisert #{agreement} — utkast til endring",
       "draftVersion": "Utkast v{version}",
@@ -6013,10 +6010,10 @@
       "ratifiedUnchanged": "Ratifisert #{agreement} — ingen utkastendringer"
     },
     "error": {
-      "load": "Kunne ikke laste nordstjernen.",
+      "load": "Kunne ikke laste formåln.",
       "retry": "Prøv igjen",
       "save": "Kunne ikke lagre dette utkastet.",
-      "link": "Kunne ikke knytte dette forslaget til Context-seksjonene.",
+      "link": "Kunne ikke knytte dette forslaget til formålseksjonene.",
       "change": "Kunne ikke oppdatere denne seksjonen. Prøv igjen.",
       "onVoting": "Denne seksjonen er til avstemning. Den kan endres etter avstemningen."
     },

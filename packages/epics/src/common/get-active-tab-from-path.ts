@@ -4,9 +4,16 @@ export function getActiveTabFromPath(pathname: string) {
   const match = pathname.match(/\/[^/]+\/dho\/[^/]+\/([^/]+)/);
 
   // Return the matched tab name or default to overview (bare `/dho/[slug]` URLs).
-  // North Star is served at /north-star. The screen key stays `context`.
+  // Purpose is served at /purpose (and legacy /north-star, /context). The screen
+  // key stays `context`.
   const segment = match?.[1] || 'overview';
-  if (segment === 'north-star') return 'context';
+  if (
+    segment === 'purpose' ||
+    segment === 'north-star' ||
+    segment === 'context'
+  ) {
+    return 'context';
+  }
   return segment;
 }
 

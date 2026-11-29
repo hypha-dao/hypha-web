@@ -42,21 +42,21 @@ describe('getDhoSpaceContextPath', () => {
     ).toBe('/en/dho/next-space/calendar');
   });
 
-  it('keeps North Star when switching spaces from the old or new path', () => {
+  it('keeps Purpose when switching spaces from the old or new path', () => {
     expect(
       getDhoSpaceContextPath({
         pathname: '/en/dho/current-space/context',
         lang: 'en',
         spaceSlug: 'next-space',
       }),
-    ).toBe('/en/dho/next-space/north-star');
+    ).toBe('/en/dho/next-space/purpose');
     expect(
       getDhoSpaceContextPath({
-        pathname: '/en/dho/current-space/north-star/create',
+        pathname: '/en/dho/current-space/purpose/create',
         lang: 'en',
         spaceSlug: 'next-space',
       }),
-    ).toBe('/en/dho/next-space/north-star');
+    ).toBe('/en/dho/next-space/purpose');
   });
 
   it('preserves calendar when switching spaces from the calendar create overlay', () => {
@@ -126,7 +126,7 @@ describe('getDhoSpaceContextPath', () => {
     for (const screen of [
       'overview',
       'energy',
-      'north-star',
+      'purpose',
       'coherence',
       'calendar',
       'quests',
@@ -146,6 +146,16 @@ describe('getDhoSpaceContextPath', () => {
         }),
       ).toBe(`/en/dho/next-space/${screen}`);
     }
+  });
+
+  it('maps legacy /north-star paths to /purpose when switching spaces', () => {
+    expect(
+      getDhoSpaceContextPath({
+        pathname: '/en/dho/current-space/north-star/create',
+        lang: 'en',
+        spaceSlug: 'next-space',
+      }),
+    ).toBe('/en/dho/next-space/purpose');
   });
 
   it('stays on quests when the next space shows quests', () => {

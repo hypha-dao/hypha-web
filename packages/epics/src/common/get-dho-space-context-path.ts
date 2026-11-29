@@ -15,6 +15,7 @@ const SEGMENT_SCREEN: Record<string, SpaceSectionNavKey> = {
   overview: 'overview',
   energy: 'energy',
   context: 'context',
+  'north-star': 'context',
   [SPACE_CONTEXT_PATH_SEGMENT]: 'context',
   'ecosystem-navigation': 'ecosystem-navigation',
   coherence: 'coherence',

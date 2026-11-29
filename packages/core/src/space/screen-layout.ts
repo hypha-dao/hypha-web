@@ -6,7 +6,7 @@
 
 /**
  * Default menu order. Matches production for existing spaces
- * (Overview · North Star · Ecosystem · Signals · Calendar · Quests ·
+ * (Overview · Purpose · Ecosystem · Signals · Calendar · Quests ·
  * Agreements · Treasury · Members · Memory), with gated/new screens slotted in.
  */
 export const SPACE_SCREEN_LAYOUT_KEYS = [
@@ -29,9 +29,9 @@ export const SPACE_SCREEN_LAYOUT_KEYS = [
 export type SpaceScreenLayoutKey = (typeof SPACE_SCREEN_LAYOUT_KEYS)[number];
 
 /**
- * Public path for the North Star screen. The stored screen key stays `context`.
+ * Public path for the Purpose screen. The stored screen key stays `context`.
  */
-export const SPACE_CONTEXT_PATH_SEGMENT = 'north-star';
+export const SPACE_CONTEXT_PATH_SEGMENT = 'purpose';
 
 export {
   isSpaceScreenLabelLocale,
@@ -158,7 +158,7 @@ export const LEGACY_DEFAULT_HIDDEN_SCREENS = [
 ] as const satisfies readonly SpaceScreenLayoutKey[];
 
 /**
- * Screens off when a space is first created. Visible: Overview, North Star,
+ * Screens off when a space is first created. Visible: Overview, Purpose,
  * Signals, Quests, Agreements, Treasury.
  */
 export const NEW_SPACE_HIDDEN_SCREENS = [

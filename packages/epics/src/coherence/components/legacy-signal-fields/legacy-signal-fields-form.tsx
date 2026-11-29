@@ -295,7 +295,6 @@ function signalTagOptions(
       title: categoryLabelFor('purposeDirection', 'Purpose & Direction'),
       tags: [
         'Purpose',
-        'North Star',
         'Vision',
         'Strategy',
         'Values',

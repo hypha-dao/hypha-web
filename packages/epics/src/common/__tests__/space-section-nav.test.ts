@@ -34,7 +34,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(SPACE_SECTION_NAV_GROUP.memory).toBe('primary');
     expect(items.find((item) => item.key === 'overview')?.active).toBe(true);
     expect(items.find((item) => item.key === 'context')?.href).toBe(
-      '/en/dho/hypha/north-star',
+      '/en/dho/hypha/purpose',
     );
     expect(items.filter((item) => item.active)).toHaveLength(1);
   });
@@ -107,7 +107,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.find((item) => item.active)?.key).toBe('overview');
   });
 
-  it('keeps rewards off the menu and places ecosystem under north star', () => {
+  it('keeps rewards off the menu and places ecosystem under purpose', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
       pipelineEnabled: true,
@@ -197,10 +197,10 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.find((item) => item.active)?.key).toBe('pipeline');
   });
 
-  it('treats /north-star as the context screen', () => {
+  it('treats /purpose as the context screen', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
-      pathname: '/en/dho/hypha/north-star',
+      pathname: '/en/dho/hypha/purpose',
     });
     expect(items.find((item) => item.key === 'context')?.active).toBe(true);
     expect(items.filter((item) => item.active)).toHaveLength(1);

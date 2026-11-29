@@ -682,7 +682,7 @@ describe('messages inbox context', () => {
       expect(row?.unread).toBe(1);
       expect(inboxContextLine(row!.inbox, null)).toBe('Hypha Platform · Hypha');
       expect(inboxContextHref('en', row?.inbox)).toBe(
-        '/en/dho/hypha-platform/north-star?section=mission',
+        '/en/dho/hypha-platform/purpose?section=mission',
       );
       expect(
         inboxFilterCounts([{ kind: row!.inbox.kind, unread: row!.unread }])
@@ -1049,7 +1049,7 @@ describe('inboxContextHref', () => {
       '/en/dho/hypha-platform/agreements/proposal/garden-vote',
     );
     expect(inboxContextHref('en', { ...place, kind: 'context' })).toBe(
-      '/en/dho/hypha-platform/north-star?section=mission',
+      '/en/dho/hypha-platform/purpose?section=mission',
     );
     expect(inboxContextHref('en', { ...place, kind: 'quest' })).toBe(
       '/en/dho/hypha-platform/quests/onboarding-matcher',

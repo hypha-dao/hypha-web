@@ -78,7 +78,7 @@
     "spaceBannerRevealMeta": "Details",
     "moreNav": "More",
     "bankingTab": "Banking",
-    "context": "North Star"
+    "context": "Purpose"
   },
   "ModalAside": {
     "spaceSettings": "Space Settings",
@@ -184,8 +184,8 @@
       "signalsBody": "Needs, resources, opportunities, risks, tensions, insights, actions and impact",
       "questsTitle": "Quests",
       "questsBody": "Quest channels that open when a quest proposal passes",
-      "contextTitle": "North Star",
-      "contextBody": "Discussions on North Star sections in your spaces",
+      "contextTitle": "Purpose",
+      "contextBody": "Discussions on Purpose sections in your spaces",
       "ecosystemTitle": "Ecosystems",
       "ecosystemBody": "Cross-Space collaboration and shared conversations",
       "networkTitle": "Network",
@@ -197,7 +197,7 @@
       "tagProposal": "Proposal",
       "tagSignal": "Space Signals",
       "tagQuest": "Quest",
-      "tagContext": "North Star",
+      "tagContext": "Purpose",
       "tagEcosystem": "Ecosystem Channel",
       "tagNetwork": "Network Channel",
       "filterLabel": "Message filters",
@@ -2759,7 +2759,7 @@
       "addEnergyMember": "Add Energy Member",
       "changeEnergyOptimization": "Change Energy Optimization",
       "whitelistEnergySettlement": "Whitelist Energy Settlement",
-      "spaceContext": "North Star",
+      "spaceContext": "Purpose",
       "quest": "Quest"
     },
     "documentBadges": {
@@ -3984,7 +3984,7 @@
     "tabChatSpace": "Space Channel",
     "tabChatPublic": "Public Space Channel",
     "tabChatProposal": "Proposal",
-    "tabChatContext": "North Star",
+    "tabChatContext": "Purpose",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Quest",
     "tabChatEcosystem": "Ecosystem Channel",
@@ -4343,11 +4343,8 @@
     "callLayoutPip": "Video on top of share",
     "callRaiseHandBadgeOrder": "Hand raised (#{order})",
     "callParticipantMuted": "Muted",
-
     "callShareQualityImproving": "Improving quality…",
-
     "callShareQualityShow": "Show resolution",
-
     "callShareQualityHide": "Hide resolution",
     "callShareQualityPicker": "Receive quality",
     "callShareQualityAuto": "Auto",
@@ -4765,7 +4762,7 @@
     },
     "tagLabels": {
       "Purpose": "Purpose",
-      "North Star": "North Star",
+      "North Star": "Purpose",
       "Vision": "Vision",
       "Strategy": "Strategy",
       "Values": "Values",
@@ -5944,7 +5941,7 @@
     "errorGenericDescription": "We could not confirm this email. Please try again later."
   },
   "SpaceContext": {
-    "title": "North Star",
+    "title": "Purpose",
     "progress": "{ratified} of {total} approved",
     "propose": "Submit for voting",
     "filters": {
@@ -5974,7 +5971,7 @@
       "read": "Read {section}"
     },
     "empty": {
-      "title": "No North Star yet",
+      "title": "No Purpose yet",
       "description": "Define who this space is — mission, vision, strategy and more. Open a section to discuss it with members, mention its agent when you want a draft, and ratify it with a proposal when it is ready.",
       "startMission": "Start with Mission",
       "filter": "No sections in this filter."
@@ -5988,7 +5985,7 @@
       "unavailable": "The discussion is unavailable right now. Try again later.",
       "signInHint": "Sign in to discuss this section with members.",
       "membersOnly": "Only space members can join this discussion.",
-      "roomTitle": "{section} · North Star — {space}",
+      "roomTitle": "{section} · Purpose — {space}",
       "officialLabel": "Official text",
       "draftLabel": "Shared draft",
       "showDraft": "Show draft",
@@ -6013,13 +6010,13 @@
     },
     "proposeForm": {
       "header": "Create a proposal",
-      "title": "Ratify North Star: {sections}",
-      "titleShort": "Ratify North Star sections",
+      "title": "Ratify Purpose: {sections}",
+      "titleShort": "Ratify Purpose sections",
       "sections": "Sections to ratify",
       "alreadyVoting": "Already on voting (Agreement #{agreement})",
       "noDraft": "No draft yet",
       "proposalType": "Proposal type",
-      "proposalTypeValue": "Ratify North Star section(s)",
+      "proposalTypeValue": "Ratify Purpose section(s)",
       "contentPrefilled": "pre-filled from drafts",
       "ratifiedAmend": "Ratified #{agreement} — draft amendment",
       "draftVersion": "Draft v{version}",
@@ -6030,16 +6027,16 @@
       "ratifiedUnchanged": "Ratified #{agreement} — no draft changes"
     },
     "error": {
-      "load": "Could not load North Star.",
+      "load": "Could not load Purpose.",
       "retry": "Try again",
       "save": "Could not save this draft.",
-      "link": "Could not attach this proposal to the North Star sections.",
+      "link": "Could not attach this proposal to the Purpose sections.",
       "change": "Could not update this section. Try again.",
       "onVoting": "This section is on voting. It can change after the vote."
     },
     "success": {
       "saved": "Draft saved.",
-      "suggested": "Section suggested. It joins the North Star once a proposal adding it passes.",
+      "suggested": "Section suggested. It becomes part of Purpose once a proposal adding it passes.",
       "removalSuggested": "Removal suggested. Include it in a proposal to apply it.",
       "removalWithdrawn": "Removal suggestion withdrawn.",
       "additionWithdrawn": "Suggestion withdrawn."
@@ -6049,7 +6046,7 @@
       "remove": "Removal suggested"
     },
     "notice": {
-      "addition": "Suggested section. It joins the North Star only when a proposal adding it passes.",
+      "addition": "Suggested section. It becomes part of Purpose only when a proposal adding it passes.",
       "removal": "Removal suggested. The section stays until a proposal removing it passes."
     },
     "reader": {

@@ -684,7 +684,7 @@
     "spaceBannerRevealMeta": "Details",
     "moreNav": "Mehr",
     "bankingTab": "Banking",
-    "context": "Nordstern"
+    "context": "Zweck"
   },
   "ModalAside": {
     "spaceSettings": "Space-Einstellungen",
@@ -790,8 +790,8 @@
       "signalsBody": "Bedürfnisse, Ressourcen, Chancen, Risiken, Spannungen, Einsichten, Handlungen und Wirkung",
       "questsTitle": "Quests",
       "questsBody": "Quest-Kanäle, die sich öffnen, wenn ein Quest-Vorschlag angenommen wird",
-      "contextTitle": "Nordstern",
-      "contextBody": "Diskussionen zu Nordstern-Abschnitten in deinen Spaces",
+      "contextTitle": "Zweck",
+      "contextBody": "Diskussionen zu Zweck-Abschnitten in deinen Spaces",
       "ecosystemTitle": "Ökosysteme",
       "ecosystemBody": "Zusammenarbeit über Spaces hinweg und geteilte Gespräche",
       "networkTitle": "Netzwerk",
@@ -803,7 +803,7 @@
       "tagProposal": "Vorschlag",
       "tagSignal": "Space-Signale",
       "tagQuest": "Quest",
-      "tagContext": "Nordstern",
+      "tagContext": "Zweck",
       "tagEcosystem": "Ökosystem-Kanal",
       "tagNetwork": "Netzwerk-Kanal",
       "filterLabel": "Nachrichtenfilter",
@@ -2732,7 +2732,7 @@
       "addEnergyMember": "Energiemitglied hinzufügen",
       "changeEnergyOptimization": "Energieoptimierung ändern",
       "whitelistEnergySettlement": "Energieabrechnung whitelisten",
-      "spaceContext": "Nordstern",
+      "spaceContext": "Zweck",
       "quest": "Quest"
     },
     "documentBadges": {
@@ -3953,7 +3953,7 @@
     "tabChatSpace": "Space-Kanal",
     "tabChatPublic": "Öffentlicher Space-Kanal",
     "tabChatProposal": "Vorschlag",
-    "tabChatContext": "Nordstern",
+    "tabChatContext": "Zweck",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Quest",
     "tabChatEcosystem": "Ökosystem-Kanal",
@@ -4311,11 +4311,8 @@
     "callRaiseHandBadgeOrder": "Hand erhoben (#{order})",
     "callRaisedHandsTitle": "Erhobene Hände",
     "callParticipantMuted": "Stumm",
-
     "callShareQualityImproving": "Qualität wird verbessert…",
-
     "callShareQualityShow": "Auflösung anzeigen",
-
     "callShareQualityHide": "Auflösung ausblenden",
     "callShareQualityPicker": "Empfangsqualität",
     "callShareQualityAuto": "Auto",
@@ -4629,7 +4626,7 @@
     },
     "tagLabels": {
       "Purpose": "Zweck",
-      "North Star": "Nordstern",
+      "North Star": "Zweck",
       "Vision": "Vision",
       "Strategy": "Strategie",
       "Values": "Werte",
@@ -5922,7 +5919,7 @@
     "backHome": "Zurück nach Hause"
   },
   "SpaceContext": {
-    "title": "Nordstern",
+    "title": "Zweck",
     "progress": "{ratified} von {total} genehmigt",
     "propose": "Zur Abstimmung einreichen",
     "filters": {
@@ -5952,7 +5949,7 @@
       "read": "{section} lesen"
     },
     "empty": {
-      "title": "Noch kein Nordstern",
+      "title": "Noch kein Zweck",
       "description": "Lege fest, wer dieser Space ist — Mission, Vision, Strategie und mehr. Öffne einen Abschnitt, um ihn mit Mitgliedern zu besprechen, erwähne seinen Agenten, wenn du einen Entwurf möchtest, und ratifiziere ihn per Vorschlag, wenn er fertig ist.",
       "startMission": "Mit der Mission starten",
       "filter": "Keine Abschnitte in diesem Filter."
@@ -5966,7 +5963,7 @@
       "unavailable": "Die Diskussion ist gerade nicht verfügbar. Versuche es später erneut.",
       "signInHint": "Melde dich an, um diesen Abschnitt mit Mitgliedern zu besprechen.",
       "membersOnly": "Nur Mitglieder des Space können an dieser Diskussion teilnehmen.",
-      "roomTitle": "{section} · Nordstern — {space}",
+      "roomTitle": "{section} · Zweck — {space}",
       "officialLabel": "Offizieller Text",
       "draftLabel": "Gemeinsamer Entwurf",
       "showDraft": "Entwurf anzeigen",
@@ -5991,13 +5988,13 @@
     },
     "proposeForm": {
       "header": "Vorschlag erstellen",
-      "title": "Nordstern ratifizieren: {sections}",
-      "titleShort": "Nordstern-Abschnitte ratifizieren",
+      "title": "Zweck ratifizieren: {sections}",
+      "titleShort": "Zweck-Abschnitte ratifizieren",
       "sections": "Zu ratifizierende Abschnitte",
       "alreadyVoting": "Bereits in Abstimmung (Vereinbarung #{agreement})",
       "noDraft": "Noch kein Entwurf",
       "proposalType": "Vorschlagstyp",
-      "proposalTypeValue": "Nordstern-Abschnitt(e) ratifizieren",
+      "proposalTypeValue": "Zweck-Abschnitt(e) ratifizieren",
       "contentPrefilled": "aus Entwürfen vorausgefüllt",
       "ratifiedAmend": "Ratifiziert #{agreement} — Änderungsentwurf",
       "draftVersion": "Entwurf v{version}",
@@ -6008,16 +6005,16 @@
       "ratifiedUnchanged": "Ratifiziert #{agreement} — keine Entwurfsänderungen"
     },
     "error": {
-      "load": "Nordstern konnte nicht geladen werden.",
+      "load": "Zweck konnte nicht geladen werden.",
       "retry": "Erneut versuchen",
       "save": "Dieser Entwurf konnte nicht gespeichert werden.",
-      "link": "Dieser Vorschlag konnte den Context-Abschnitten nicht zugeordnet werden.",
+      "link": "Dieser Vorschlag konnte den Zweck-Abschnitten nicht zugeordnet werden.",
       "change": "Dieser Abschnitt konnte nicht aktualisiert werden. Versuche es erneut.",
       "onVoting": "Dieser Abschnitt ist in Abstimmung. Er kann nach der Abstimmung geändert werden."
     },
     "success": {
       "saved": "Entwurf gespeichert.",
-      "suggested": "Abschnitt vorgeschlagen. Er kommt in den Kontext, sobald ein Vorschlag zum Hinzufügen angenommen wird.",
+      "suggested": "Abschnitt vorgeschlagen. Er wird Teil des Zwecks, sobald ein Vorschlag zum Hinzufügen angenommen wird.",
       "removalSuggested": "Entfernung vorgeschlagen. Nimm sie in einen Vorschlag auf, um sie umzusetzen.",
       "removalWithdrawn": "Entfernungsvorschlag zurückgezogen.",
       "additionWithdrawn": "Vorschlag zurückgezogen."
@@ -6027,7 +6024,7 @@
       "remove": "Entfernung vorgeschlagen"
     },
     "notice": {
-      "addition": "Vorgeschlagener Abschnitt. Er kommt erst in den Kontext, wenn ein Vorschlag zum Hinzufügen angenommen wird.",
+      "addition": "Vorgeschlagener Abschnitt. Er wird erst Teil des Zwecks, wenn ein Vorschlag zum Hinzufügen angenommen wird.",
       "removal": "Entfernung vorgeschlagen. Der Abschnitt bleibt, bis ein Vorschlag zum Entfernen angenommen wird."
     },
     "reader": {

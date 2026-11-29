@@ -6,7 +6,7 @@ import { Locale } from '@hypha-platform/i18n';
 import { findSpaceBySlug } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { notFound } from 'next/navigation';
-import { getDhoPathContext } from '../../../@tab/north-star/constants';
+import { getDhoPathContext } from '../../../@tab/purpose/constants';
 
 type PageProps = {
   params: Promise<{ lang: Locale; id: string }>;

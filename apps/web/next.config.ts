@@ -253,15 +253,25 @@ const nextConfig: NextConfig = {
         destination: '/:lang/dho/:id/overview',
         permanent: false,
       },
-      // North Star used to live at /context. Old links keep working.
+      // Purpose used to live at /context and /north-star. Old links keep working.
       {
         source: `/:lang(${LOCALES.join('|')})/dho/:id/context`,
-        destination: '/:lang/dho/:id/north-star',
+        destination: '/:lang/dho/:id/purpose',
         permanent: true,
       },
       {
         source: `/:lang(${LOCALES.join('|')})/dho/:id/context/:path*`,
-        destination: '/:lang/dho/:id/north-star/:path*',
+        destination: '/:lang/dho/:id/purpose/:path*',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/north-star`,
+        destination: '/:lang/dho/:id/purpose',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/north-star/:path*`,
+        destination: '/:lang/dho/:id/purpose/:path*',
         permanent: true,
       },
     ];

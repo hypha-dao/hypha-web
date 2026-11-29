@@ -684,7 +684,7 @@
     "spaceBannerRevealMeta": "Detalhes",
     "moreNav": "Mais",
     "bankingTab": "Banca",
-    "context": "Estrela do Norte"
+    "context": "Propósito"
   },
   "ModalAside": {
     "spaceSettings": "Definições do espaço",
@@ -1318,7 +1318,7 @@
       "addEnergyMember": "Adicionar membro de energia",
       "changeEnergyOptimization": "Alterar otimização de energia",
       "whitelistEnergySettlement": "Whitelist de liquidação de energia",
-      "spaceContext": "Estrela do Norte",
+      "spaceContext": "Propósito",
       "quest": "Missão"
     },
     "documentBadges": {
@@ -1570,8 +1570,8 @@
       "signalsBody": "Necessidades, recursos, oportunidades, riscos, tensões, ideias, ações e impacto",
       "questsTitle": "Missões",
       "questsBody": "Canais de missão abertos quando uma proposta de missão é aprovada",
-      "contextTitle": "Estrela do Norte",
-      "contextBody": "Conversas sobre secções da Estrela do Norte dos teus espaços",
+      "contextTitle": "Propósito",
+      "contextBody": "Conversas sobre secções do Propósito dos teus espaços",
       "ecosystemTitle": "Ecossistemas",
       "ecosystemBody": "Colaboração entre espaços e conversas partilhadas",
       "networkTitle": "Rede",
@@ -1583,7 +1583,7 @@
       "tagProposal": "Proposta",
       "tagSignal": "Sinais do espaço",
       "tagQuest": "Missão",
-      "tagContext": "Estrela do Norte",
+      "tagContext": "Propósito",
       "tagEcosystem": "Canal do ecossistema",
       "tagNetwork": "Canal da rede",
       "filterLabel": "Filtros de mensagens",
@@ -3381,7 +3381,7 @@
     "tabChatSpace": "Canal do espaço",
     "tabChatPublic": "Canal público do espaço",
     "tabChatProposal": "Proposta",
-    "tabChatContext": "Estrela do Norte",
+    "tabChatContext": "Propósito",
     "tabChatSignal": "Sinal",
     "tabChatQuest": "Missão",
     "tabChatEcosystem": "Canal do ecossistema",
@@ -3739,11 +3739,8 @@
     "callRaiseHandBadgeOrder": "Mão levantada (#{order})",
     "callRaisedHandsTitle": "Mãos levantadas",
     "callParticipantMuted": "Silenciado",
-
     "callShareQualityImproving": "Melhorando a qualidade…",
-
     "callShareQualityShow": "Mostrar resolução",
-
     "callShareQualityHide": "Ocultar resolução",
     "callShareQualityPicker": "Qualidade de receção",
     "callShareQualityAuto": "Auto",
@@ -4056,7 +4053,7 @@
     },
     "tagLabels": {
       "Purpose": "Propósito",
-      "North Star": "Estrela guia",
+      "North Star": "Propósito",
       "Vision": "Visão",
       "Strategy": "Estratégia",
       "Values": "Valores",
@@ -5921,7 +5918,7 @@
     "backHome": "Voltar ao início"
   },
   "SpaceContext": {
-    "title": "Estrela do Norte",
+    "title": "Propósito",
     "progress": "{ratified} de {total} aprovadas",
     "propose": "Enviar para votação",
     "filters": {
@@ -5951,7 +5948,7 @@
       "read": "Ler {section}"
     },
     "empty": {
-      "title": "Ainda sem estrela do Norte",
+      "title": "Ainda sem propósito",
       "description": "Defina quem é este espaço — missão, visão, estratégia e mais. Abra uma secção para a discutir com os membros, mencione o seu agente quando quiser um rascunho e ratifique-a com uma proposta quando estiver pronta.",
       "startMission": "Começar pela Missão",
       "filter": "No sections in this filter."
@@ -5965,7 +5962,7 @@
       "unavailable": "A discussão não está disponível agora. Tente mais tarde.",
       "signInHint": "Inicie sessão para discutir esta secção com os membros.",
       "membersOnly": "Apenas membros do espaço podem participar nesta discussão.",
-      "roomTitle": "{section} · Estrela do Norte — {space}",
+      "roomTitle": "{section} · Propósito — {space}",
       "officialLabel": "Texto oficial",
       "draftLabel": "Rascunho partilhado",
       "showDraft": "Ver rascunho",
@@ -5990,13 +5987,13 @@
     },
     "proposeForm": {
       "header": "Criar uma proposta",
-      "title": "Ratificar estrela do Norte: {sections}",
-      "titleShort": "Ratificar seções da estrela do Norte",
+      "title": "Ratificar propósito: {sections}",
+      "titleShort": "Ratificar seções da propósito",
       "sections": "Sections to ratify",
       "alreadyVoting": "Já em votação (Acordo #{agreement})",
       "noDraft": "No draft yet",
       "proposalType": "Tipo de proposta",
-      "proposalTypeValue": "Ratificar seção(ões) da estrela do Norte",
+      "proposalTypeValue": "Ratificar seção(ões) da propósito",
       "contentPrefilled": "preenchido a partir dos rascunhos",
       "ratifiedAmend": "Ratificada #{agreement} — emenda em rascunho",
       "draftVersion": "Rascunho v{version}",
@@ -6007,10 +6004,10 @@
       "ratifiedUnchanged": "Ratificada #{agreement} — sem alterações de rascunho"
     },
     "error": {
-      "load": "Não foi possível carregar a Estrela do Norte.",
+      "load": "Não foi possível carregar o Propósito.",
       "retry": "Try again",
       "save": "Não foi possível salvar este rascunho.",
-      "link": "Não foi possível vincular esta proposta às seções de Context.",
+      "link": "Não foi possível vincular esta proposta às seções de Propósito.",
       "change": "Não foi possível atualizar esta seção. Tente novamente.",
       "onVoting": "Esta seção está em votação. Pode mudar depois da votação."
     },

@@ -684,7 +684,7 @@
     "spaceBannerRevealMeta": "Détails",
     "moreNav": "Plus",
     "bankingTab": "Banque",
-    "context": "Étoile polaire"
+    "context": "Objectif"
   },
   "ModalAside": {
     "spaceSettings": "Paramètres de l’espace",
@@ -790,8 +790,8 @@
       "signalsBody": "Besoins, ressources, opportunités, risques, tensions, idées, actions et impact",
       "questsTitle": "Quêtes",
       "questsBody": "Canaux de quête ouverts lorsqu’une proposition de quête est adoptée",
-      "contextTitle": "Étoile polaire",
-      "contextBody": "Discussions sur les sections de l’étoile polaire de tes espaces",
+      "contextTitle": "Objectif",
+      "contextBody": "Discussions sur les sections de l’objectif de tes espaces",
       "ecosystemTitle": "Écosystèmes",
       "ecosystemBody": "Collaboration entre espaces et conversations partagées",
       "networkTitle": "Réseau",
@@ -803,7 +803,7 @@
       "tagProposal": "Proposition",
       "tagSignal": "Signaux de l'espace",
       "tagQuest": "Quête",
-      "tagContext": "Étoile polaire",
+      "tagContext": "Objectif",
       "tagEcosystem": "Canal de l'écosystème",
       "tagNetwork": "Canal du réseau",
       "filterLabel": "Filtres des messages",
@@ -2160,7 +2160,7 @@
       "addEnergyMember": "Ajouter un membre énergie",
       "changeEnergyOptimization": "Modifier l'optimisation énergétique",
       "whitelistEnergySettlement": "Liste blanche de règlement énergétique",
-      "spaceContext": "Étoile polaire",
+      "spaceContext": "Objectif",
       "quest": "Quête"
     },
     "documentBadges": {
@@ -3381,7 +3381,7 @@
     "tabChatSpace": "Canal de l'espace",
     "tabChatPublic": "Canal public de l'espace",
     "tabChatProposal": "Proposition",
-    "tabChatContext": "Étoile polaire",
+    "tabChatContext": "Objectif",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Quête",
     "tabChatEcosystem": "Canal de l'écosystème",
@@ -3739,11 +3739,8 @@
     "callRaiseHandBadgeOrder": "Main levée (#{order})",
     "callRaisedHandsTitle": "Mains levées",
     "callParticipantMuted": "Muet",
-
     "callShareQualityImproving": "Amélioration de la qualité…",
-
     "callShareQualityShow": "Afficher la résolution",
-
     "callShareQualityHide": "Masquer la résolution",
     "callShareQualityPicker": "Qualité de réception",
     "callShareQualityAuto": "Auto",
@@ -4054,7 +4051,7 @@
     },
     "tagLabels": {
       "Purpose": "Raison d'être",
-      "North Star": "Étoile polaire",
+      "North Star": "Objectif",
       "Vision": "Vision",
       "Strategy": "Stratégie",
       "Values": "Valeurs",
@@ -5919,7 +5916,7 @@
     "backHome": "Retour à l'accueil"
   },
   "SpaceContext": {
-    "title": "Étoile polaire",
+    "title": "Objectif",
     "progress": "{ratified} sur {total} approuvées",
     "propose": "Soumettre au vote",
     "filters": {
@@ -5949,7 +5946,7 @@
       "read": "Lire {section}"
     },
     "empty": {
-      "title": "Pas encore d’étoile polaire",
+      "title": "Pas encore d’objectif",
       "description": "Définissez qui est cet espace — mission, vision, stratégie et plus. Ouvrez une section pour en discuter avec les membres, mentionnez son agent quand vous voulez un brouillon, et ratifiez-la par une proposition quand elle est prête.",
       "startMission": "Commencer par la mission",
       "filter": "No sections in this filter."
@@ -5963,7 +5960,7 @@
       "unavailable": "La discussion est indisponible pour le moment. Réessayez plus tard.",
       "signInHint": "Connectez-vous pour discuter de cette section avec les membres.",
       "membersOnly": "Seuls les membres de l’espace peuvent rejoindre cette discussion.",
-      "roomTitle": "{section} · Étoile polaire — {space}",
+      "roomTitle": "{section} · Objectif — {space}",
       "officialLabel": "Texte officiel",
       "draftLabel": "Brouillon partagé",
       "showDraft": "Voir le brouillon",
@@ -5988,13 +5985,13 @@
     },
     "proposeForm": {
       "header": "Créer une proposition",
-      "title": "Ratifier l’étoile polaire : {sections}",
-      "titleShort": "Ratifier des sections de l’étoile polaire",
+      "title": "Ratifier l’objectif : {sections}",
+      "titleShort": "Ratifier des sections de l’objectif",
       "sections": "Sections to ratify",
       "alreadyVoting": "Déjà en vote (Accord n°{agreement})",
       "noDraft": "No draft yet",
       "proposalType": "Type de proposition",
-      "proposalTypeValue": "Ratifier des sections de l’étoile polaire",
+      "proposalTypeValue": "Ratifier des sections de l’objectif",
       "contentPrefilled": "prérempli à partir des brouillons",
       "ratifiedAmend": "Ratifiée n°{agreement} — amendement en brouillon",
       "draftVersion": "Brouillon v{version}",
@@ -6005,16 +6002,16 @@
       "ratifiedUnchanged": "Ratifiée n°{agreement} — aucune modification de brouillon"
     },
     "error": {
-      "load": "Impossible de charger l’étoile polaire.",
+      "load": "Impossible de charger l’objectif.",
       "retry": "Try again",
       "save": "Impossible d'enregistrer ce brouillon.",
-      "link": "Impossible de lier cette proposition aux sections Context.",
+      "link": "Impossible de lier cette proposition aux sections de l’Objectif.",
       "change": "Impossible de mettre à jour cette section. Réessayez.",
       "onVoting": "Cette section est en vote. Elle pourra changer après le vote."
     },
     "success": {
       "saved": "Brouillon enregistré.",
-      "suggested": "Section suggérée. Elle rejoint l’étoile polaire dès qu’une proposition qui l’ajoute est adoptée.",
+      "suggested": "Section suggérée. Elle rejoint l’objectif dès qu’une proposition qui l’ajoute est adoptée.",
       "removalSuggested": "Suppression suggérée. Incluez-la dans une proposition pour l’appliquer.",
       "removalWithdrawn": "Suggestion de suppression retirée.",
       "additionWithdrawn": "Suggestion retirée."

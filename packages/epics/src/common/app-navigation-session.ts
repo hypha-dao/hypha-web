@@ -12,7 +12,7 @@ export function isSpaceSettingsOverlay(pathname: string): boolean {
   return SPACE_SETTINGS_OVERLAY.test(pathname);
 }
 
-/** URL segment after the space slug. North Star stays `north-star`. */
+/** URL segment after the space slug. Purpose uses `purpose`. */
 export function spaceTabSegment(pathname: string): string {
   const match = pathname.match(/\/[^/]+\/dho\/[^/]+\/([^/]+)/);
   return match?.[1] || 'overview';
