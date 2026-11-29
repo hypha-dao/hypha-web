@@ -42,7 +42,8 @@ import {
 import type { CoherenceUpvoteSummary } from '../types';
 import { getMemberVotingPower } from './web3/get-member-voting-power';
 import { findPersonsBySlug } from '../../people/server/queries';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceById, findSpaceBySlug } from '../../space/server/queries';
+import { authorizeSpacePanelInteraction } from '../../space/server/authorize-space-panel-interaction';
 import { newlyMentionedSlugs } from '../signal-mentions';
 import {
   dueAtHasChanged,
@@ -199,6 +200,39 @@ async function notifyNewMentions({
   });
 }
 
+/**
+ * Only a member or delegate of the space may create a signal in it: the same check the other
+ * space writes use (edit a signal, quests, space context). The browser hides the button for
+ * others, but this action can be called directly, so the server decides. A signal created here
+ * always belongs to a space.
+ */
+async function assertCanCreateSignalInSpace({
+  spaceId,
+  authToken,
+}: {
+  spaceId: unknown;
+  authToken: string;
+}): Promise<void> {
+  if (
+    typeof spaceId !== 'number' ||
+    !Number.isInteger(spaceId) ||
+    spaceId < 1
+  ) {
+    throw new Error('A space is required to create a signal');
+  }
+  const space = await findSpaceById({ id: spaceId }, { db });
+  if (!space?.slug) {
+    throw new Error('Space not found.');
+  }
+  const interactionAuth = await authorizeSpacePanelInteraction({
+    spaceSlug: space.slug,
+    authToken,
+  });
+  if (!interactionAuth.authorized) {
+    throw new Error(interactionAuth.message);
+  }
+}
+
 export async function createCoherenceAction(
   data: CreateCoherenceInput,
   { authToken }: { authToken?: string },
@@ -211,6 +245,8 @@ export async function createCoherenceAction(
       'Could not resolve authenticated user for create coherence',
     );
   }
+  // Before anything is written or anyone is notified.
+  await assertCanCreateSignalInSpace({ spaceId: data.spaceId, authToken });
   // The origin comes from this entry point, never from `data` (which the browser supplies);
   // createCoherence also ignores any key it does not list, so `data` cannot set one.
   const newSignal = await createCoherence(
