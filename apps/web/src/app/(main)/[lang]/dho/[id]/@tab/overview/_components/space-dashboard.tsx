@@ -43,6 +43,7 @@ import {
 import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
 import { useMembers } from '@web/hooks/use-members';
 
+import { ExportTokenHoldersButton } from './export-token-holders-button';
 import { OverviewMonth } from './overview-month';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
 import { SignalHeatMaps } from './signal-heat-map';
@@ -917,22 +918,38 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
       );
     }
     if (section === 'token-holdings') {
+      const holdingsTitle =
+        overviewTitle('token-holdings') ?? t('tokenHoldingsTitle');
       return (
-        <section key="token-holdings" className="flex min-w-0 flex-col gap-4">
-          <div className="flex w-full flex-wrap items-end justify-between gap-3">
-            <h2 className={SECTION_TITLE}>
-              {overviewTitle('token-holdings') ?? t('tokenHoldingsTitle')}
-            </h2>
-            <Link
-              href={`${home}/treasury`}
-              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+        <section
+          key="token-holdings"
+          className="flex min-w-0 flex-col gap-4"
+          aria-labelledby="space-overview-token-holdings-title"
+        >
+          <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
+            <h2
+              id="space-overview-token-holdings-title"
+              className={SECTION_TITLE}
             >
-              {t('open')}
-            </Link>
+              {holdingsTitle}
+            </h2>
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <ExportTokenHoldersButton
+                spaceSlug={spaceSlug}
+                getAccessToken={getAccessToken}
+              />
+              <Link
+                href={`${home}/treasury`}
+                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {t('open')}
+              </Link>
+            </div>
           </div>
           <SpaceTokenHolderDiagrams
             spaceSlug={spaceSlug}
             stacked={placement === 'rail'}
+            showExport={false}
           />
         </section>
       );
@@ -940,20 +957,29 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
     return null;
   };
 
+  const showRail = railSections.length > 0;
+  const sideBySideRail = showRail && !stackOverviewRail;
+
   return (
     <div
       className={cn(
         'space-dashboard-surface flex flex-col gap-12',
-        railSections.length > 0 && 'lg:flex-row lg:items-start lg:gap-8',
+        sideBySideRail && 'lg:flex-row lg:items-start lg:gap-8',
       )}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-12">
         {mainSections.map((section) => renderSection(section, 'main'))}
       </div>
-      {railSections.length > 0 ? (
+      {showRail ? (
         <aside
           aria-label={t('overviewRailLabel')}
-          className="flex w-full min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:w-[min(22rem,36%)] lg:max-h-[calc(100dvh-5.5rem)] lg:shrink-0 lg:overflow-y-auto [&_.craft-page-title]:text-5"
+          className={cn(
+            'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
+            // Stick with the page scroll — no nested overflow (that fights the
+            // main column wheel and makes space home scrolling feel broken).
+            sideBySideRail &&
+              'lg:sticky lg:top-4 lg:w-[min(22rem,36%)] lg:shrink-0',
+          )}
         >
           {railSections.map((section) => {
             const node = renderSection(section, 'rail');

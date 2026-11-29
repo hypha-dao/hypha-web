@@ -1417,9 +1417,12 @@ export function SpaceTokenHolderDiagrams({
   spaceSlug,
   /** Right overview rail — one column of holder cards. */
   stacked = false,
+  /** When false, the parent section owns Export in its header. */
+  showExport = true,
 }: {
   spaceSlug: string;
   stacked?: boolean;
+  showExport?: boolean;
 }) {
   const { getAccessToken, isAuthenticated, isAuthLoading, accessTokenReady } =
     useAccessTokenReady();
@@ -1486,12 +1489,14 @@ export function SpaceTokenHolderDiagrams({
 
   return (
     <div className="flex flex-col gap-4" style={chartStyle}>
-      <div className="flex justify-end">
-        <ExportTokenHoldersButton
-          spaceSlug={spaceSlug}
-          getAccessToken={getAccessToken}
-        />
-      </div>
+      {showExport ? (
+        <div className="flex justify-end">
+          <ExportTokenHoldersButton
+            spaceSlug={spaceSlug}
+            getAccessToken={getAccessToken}
+          />
+        </div>
+      ) : null}
       <div
         className={
           stacked
