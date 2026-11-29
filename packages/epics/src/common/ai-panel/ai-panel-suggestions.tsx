@@ -65,7 +65,7 @@ export function AiPanelSuggestions({
 
   return (
     <div
-      className="grid grid-cols-1 gap-2 pt-3 sm:grid-cols-2"
+      className="grid grid-cols-1 gap-2 pt-3"
       data-testid="ai-panel-suggestion-cards"
     >
       {items.map((item) => (
