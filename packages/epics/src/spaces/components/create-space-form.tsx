@@ -1065,6 +1065,7 @@ export const SpaceForm = ({
               showBanner={form.watch('screenLayout')?.showBanner !== false}
               overviewOrder={form.watch('screenLayout')?.overview?.order}
               overviewHidden={form.watch('screenLayout')?.overview?.hidden}
+              overviewLabels={form.watch('screenLayout')?.overview?.labels}
               pipelineEnabled={Boolean(pipelineEnabled)}
               energyEnabled={energyEnabled}
               memoryEnabled={memoryEnabled}

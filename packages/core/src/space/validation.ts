@@ -135,6 +135,15 @@ const createSpaceWeb2Props = {
             .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
             .max(SPACE_OVERVIEW_SECTION_KEYS.length)
             .optional(),
+          labels: z
+            .record(
+              z.enum(SPACE_OVERVIEW_SECTION_KEYS),
+              z.record(
+                z.enum(SPACE_SCREEN_LABEL_LOCALES),
+                z.string().trim().min(1).max(48),
+              ),
+            )
+            .optional(),
         })
         .optional(),
       labels: z

@@ -72,9 +72,12 @@ function plainText(value: string) {
 export function SpaceOverviewLead({
   spaceSlug,
   part,
+  title,
 }: {
   spaceSlug: string;
   part: 'around' | 'ask';
+  /** A space-chosen title. Missing keeps the default heading. */
+  title?: string;
 }) {
   const t = useTranslations('OverviewOps');
   const signalTypes = useTranslations('CoherenceTab');
@@ -123,10 +126,13 @@ export function SpaceOverviewLead({
     strip.scrollBy({ left: direction * distance, behavior: 'smooth' });
   };
 
+  const askTitle = title?.trim() || t('askSpace', { name: askName });
+  const aroundTitle = title?.trim() || t('aroundTitle');
+
   if (part === 'ask') {
     return (
       <section
-        aria-label={t('askSpace', { name: askName })}
+        aria-label={askTitle}
         className="box-border w-full min-w-0"
         data-space-overview-ask=""
       >
@@ -142,7 +148,7 @@ export function SpaceOverviewLead({
             </span>
           </p>
           <h2 id="space-overview-ask-title" className={TITLE}>
-            {t('askSpace', { name: askName })}
+            {askTitle}
           </h2>
         </header>
         <SidebarProvider open className="h-auto min-h-[24rem]">
@@ -190,7 +196,7 @@ export function SpaceOverviewLead({
         </div>
         <div className="flex w-full items-center justify-between gap-4">
           <h2 id="space-overview-around-title" className={TITLE}>
-            {t('aroundTitle')}
+            {aroundTitle}
           </h2>
           {signals.length > 0 ? (
             <div className="hidden shrink-0 items-center gap-1.5 md:flex">

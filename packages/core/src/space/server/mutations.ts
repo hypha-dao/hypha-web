@@ -15,7 +15,10 @@ import {
   normalizeSpaceScreenLayout,
   type SpaceScreenLayout,
 } from '../screen-layout';
-import { translateMissingScreenLabels } from './screen-label-translations';
+import {
+  translateMissingOverviewLabels,
+  translateMissingScreenLabels,
+} from './screen-label-translations';
 import {
   rejectReplacementSpaceSlug,
   rejectSpaceSlugMatchingSignal,
@@ -134,15 +137,32 @@ function withNormalizedScreenLayout<T extends UpdateSpaceInput>(
 async function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
   const normalized = withNormalizedScreenLayout(input);
   const layout = normalized.screenLayout;
-  if (!layout || Object.keys(layout.labels).length === 0) {
+  const hasScreenLabels = Boolean(
+    layout && Object.keys(layout.labels).length > 0,
+  );
+  const hasOverviewLabels = Boolean(
+    layout && Object.keys(layout.overview.labels).length > 0,
+  );
+  if (!layout || (!hasScreenLabels && !hasOverviewLabels)) {
     return applyLocationFieldsIfPresent(normalized);
   }
-  const translated = await translateMissingScreenLabels(layout.labels);
+  const [translated, overviewLabels] = await Promise.all([
+    hasScreenLabels
+      ? translateMissingScreenLabels(layout.labels)
+      : Promise.resolve(layout.labels),
+    hasOverviewLabels
+      ? translateMissingOverviewLabels(layout.overview.labels)
+      : Promise.resolve(layout.overview.labels),
+  ]);
   return applyLocationFieldsIfPresent({
     ...normalized,
     screenLayout: {
       ...layout,
       labels: translated,
+      overview: {
+        ...layout.overview,
+        labels: overviewLabels,
+      },
     },
   });
 }

@@ -66,9 +66,18 @@ export const SPACE_OVERVIEW_SECTION_KEYS = [
 export type SpaceOverviewSectionKey =
   (typeof SPACE_OVERVIEW_SECTION_KEYS)[number];
 
+export type SpaceOverviewLabelMap = Partial<
+  Record<
+    SpaceOverviewSectionKey,
+    Partial<Record<SpaceScreenLabelLocale, string>>
+  >
+>;
+
 export type SpaceOverviewLayoutInput = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
+  /** Custom section titles. Missing locale uses the dashboard title, then any saved language. */
+  labels?: SpaceOverviewLabelMap | null;
 };
 
 export type SpaceScreenLayoutInput = {
@@ -88,6 +97,7 @@ export type SpaceScreenLayout = {
   overview: {
     order: SpaceOverviewSectionKey[];
     hidden: SpaceOverviewSectionKey[];
+    labels: SpaceOverviewLabelMap;
   };
   labels: SpaceScreenLabelMap;
 };
@@ -276,12 +286,55 @@ export function sanitizeSpaceOverviewHidden(
   return result;
 }
 
+/** Drop unknown sections, unknown locales, and blank titles. */
+export function sanitizeSpaceOverviewLabels(
+  labels?: SpaceOverviewLabelMap | null,
+): SpaceOverviewLabelMap {
+  const result: SpaceOverviewLabelMap = {};
+  if (!labels) return result;
+  for (const key of SPACE_OVERVIEW_SECTION_KEYS) {
+    const entry = labels[key];
+    if (!entry) continue;
+    const cleaned: Partial<Record<SpaceScreenLabelLocale, string>> = {};
+    for (const locale of SPACE_SCREEN_LABEL_LOCALES) {
+      const text = entry[locale]?.trim().slice(0, SCREEN_LABEL_MAX);
+      if (text) cleaned[locale] = text;
+    }
+    if (Object.keys(cleaned).length > 0) result[key] = cleaned;
+  }
+  return result;
+}
+
+/**
+ * The title people see. A saved translation for this language wins. Otherwise
+ * any saved language, then the dashboard's own title.
+ */
+export function resolveSpaceOverviewLabel(
+  labels: SpaceOverviewLabelMap | null | undefined,
+  key: SpaceOverviewSectionKey,
+  locale: string,
+  fallback: string,
+): string {
+  const entry = labels?.[key];
+  if (!entry) return fallback;
+  if (isSpaceScreenLabelLocale(locale)) {
+    const local = entry[locale]?.trim();
+    if (local) return local;
+  }
+  for (const code of SPACE_SCREEN_LABEL_LOCALES) {
+    const text = entry[code]?.trim();
+    if (text) return text;
+  }
+  return fallback;
+}
+
 export function normalizeSpaceOverviewLayout(
   overview?: SpaceOverviewLayoutInput | null,
 ): SpaceScreenLayout['overview'] {
   return {
     order: resolveSpaceOverviewOrder(overview?.order),
     hidden: sanitizeSpaceOverviewHidden(overview?.hidden),
+    labels: sanitizeSpaceOverviewLabels(overview?.labels),
   };
 }
 

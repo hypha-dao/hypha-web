@@ -1,7 +1,10 @@
 import {
+  sanitizeSpaceOverviewLabels,
   sanitizeSpaceScreenLabels,
+  SPACE_OVERVIEW_SECTION_KEYS,
   SPACE_SCREEN_LABEL_LOCALES,
   SPACE_SCREEN_LAYOUT_KEYS,
+  type SpaceOverviewLabelMap,
   type SpaceScreenLabelLocale,
   type SpaceScreenLabelMap,
   type SpaceScreenLayoutKey,
@@ -9,11 +12,15 @@ import {
 
 const TRANSLATION_TIMEOUT_MS = 8000;
 
-type TranslationJob = {
-  key: SpaceScreenLayoutKey;
+type TranslationJob<K extends string> = {
+  key: K;
   text: string;
   missing: SpaceScreenLabelLocale[];
 };
+
+type LocaleLabelMap<K extends string> = Partial<
+  Record<K, Partial<Record<SpaceScreenLabelLocale, string>>>
+>;
 
 function openRouterHeaders(apiKey: string): Record<string, string> {
   const referer =
@@ -32,24 +39,18 @@ function openRouterHeaders(apiKey: string): Record<string, string> {
   };
 }
 
-/** Read a model JSON object of screen id to locale to label. */
-export function parseScreenLabelTranslations(
+/** Read a model JSON object of id to locale to label, keeping only known ids. */
+export function parseLabelTranslations<K extends string>(
   raw: string,
-): Partial<
-  Record<SpaceScreenLayoutKey, Partial<Record<SpaceScreenLabelLocale, string>>>
-> {
+  keys: readonly K[],
+): LocaleLabelMap<K> {
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
   if (start < 0 || end < start) return {};
   const parsed = JSON.parse(raw.slice(start, end + 1)) as unknown;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-  const result: Partial<
-    Record<
-      SpaceScreenLayoutKey,
-      Partial<Record<SpaceScreenLabelLocale, string>>
-    >
-  > = {};
-  for (const key of SPACE_SCREEN_LAYOUT_KEYS) {
+  const result: LocaleLabelMap<K> = {};
+  for (const key of keys) {
     const entry = (parsed as Record<string, unknown>)[key];
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const cleaned: Partial<Record<SpaceScreenLabelLocale, string>> = {};
@@ -64,9 +65,21 @@ export function parseScreenLabelTranslations(
   return result;
 }
 
-function jobsFor(labels: SpaceScreenLabelMap): TranslationJob[] {
-  const jobs: TranslationJob[] = [];
-  for (const key of SPACE_SCREEN_LAYOUT_KEYS) {
+/** Read a model JSON object of screen id to locale to label. */
+export function parseScreenLabelTranslations(
+  raw: string,
+): Partial<
+  Record<SpaceScreenLayoutKey, Partial<Record<SpaceScreenLabelLocale, string>>>
+> {
+  return parseLabelTranslations(raw, SPACE_SCREEN_LAYOUT_KEYS);
+}
+
+function jobsFor<K extends string>(
+  keys: readonly K[],
+  labels: LocaleLabelMap<K>,
+): TranslationJob<K>[] {
+  const jobs: TranslationJob<K>[] = [];
+  for (const key of keys) {
     const entry = labels[key];
     if (!entry) continue;
     const present = SPACE_SCREEN_LABEL_LOCALES.filter((locale) =>
@@ -83,17 +96,10 @@ function jobsFor(labels: SpaceScreenLabelMap): TranslationJob[] {
   return jobs;
 }
 
-async function requestTranslations(
-  jobs: TranslationJob[],
+async function requestTranslations<K extends string>(
+  jobs: TranslationJob<K>[],
   apiKey: string,
-): Promise<
-  Partial<
-    Record<
-      SpaceScreenLayoutKey,
-      Partial<Record<SpaceScreenLabelLocale, string>>
-    >
-  >
-> {
+): Promise<LocaleLabelMap<K>> {
   const model =
     process.env.OPENROUTER_CHAT_MODEL?.trim() || 'deepseek/deepseek-v4.1-flash';
   const response = await fetch(
@@ -134,23 +140,28 @@ async function requestTranslations(
   };
   const content = payload.choices?.[0]?.message?.content;
   if (typeof content !== 'string' || !content.trim()) return {};
-  return parseScreenLabelTranslations(content);
+  return parseLabelTranslations(
+    content,
+    jobs.map((job) => job.key),
+  );
 }
 
 /**
  * Fill locales a space left blank. No API key, or a failed request, keeps the
  * names that were saved. Display then uses any saved language.
  */
-export async function translateMissingScreenLabels(
-  labels: SpaceScreenLabelMap | null | undefined,
-): Promise<SpaceScreenLabelMap> {
-  const sanitized = sanitizeSpaceScreenLabels(labels);
+async function translateMissingLabels<K extends string>(
+  keys: readonly K[],
+  labels: LocaleLabelMap<K> | null | undefined,
+  sanitize: (labels: LocaleLabelMap<K> | null | undefined) => LocaleLabelMap<K>,
+): Promise<LocaleLabelMap<K>> {
+  const sanitized = sanitize(labels);
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
-  const jobs = jobsFor(sanitized);
+  const jobs = jobsFor(keys, sanitized);
   if (!apiKey || jobs.length === 0) return sanitized;
   try {
     const translated = await requestTranslations(jobs, apiKey);
-    const next: SpaceScreenLabelMap = { ...sanitized };
+    const next: LocaleLabelMap<K> = { ...sanitized };
     for (const job of jobs) {
       const incoming = translated[job.key];
       if (!incoming) continue;
@@ -161,8 +172,29 @@ export async function translateMissingScreenLabels(
       }
       next[job.key] = filled;
     }
-    return sanitizeSpaceScreenLabels(next);
+    return sanitize(next);
   } catch {
     return sanitized;
   }
+}
+
+export async function translateMissingScreenLabels(
+  labels: SpaceScreenLabelMap | null | undefined,
+): Promise<SpaceScreenLabelMap> {
+  return translateMissingLabels(
+    SPACE_SCREEN_LAYOUT_KEYS,
+    labels,
+    sanitizeSpaceScreenLabels,
+  );
+}
+
+/** Fill locales left blank on an overview section title. */
+export async function translateMissingOverviewLabels(
+  labels: SpaceOverviewLabelMap | null | undefined,
+): Promise<SpaceOverviewLabelMap> {
+  return translateMissingLabels(
+    SPACE_OVERVIEW_SECTION_KEYS,
+    labels,
+    sanitizeSpaceOverviewLabels,
+  );
 }

@@ -70,6 +70,8 @@ export const spaces = pgTable(
         overview?: {
           order?: string[];
           hidden?: string[];
+          /** Custom section titles: section key, then locale, then the title. */
+          labels?: Record<string, Record<string, string>>;
         };
         /** Custom screen names: screen key, then locale, then the label. */
         labels?: Record<string, Record<string, string>>;

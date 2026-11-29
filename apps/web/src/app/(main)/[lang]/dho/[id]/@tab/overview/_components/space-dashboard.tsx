@@ -14,7 +14,11 @@ import {
   useMe,
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
-import { visibleOverviewSections } from '@hypha-platform/core/space/screen-layout';
+import {
+  resolveSpaceOverviewLabel,
+  visibleOverviewSections,
+  type SpaceOverviewSectionKey,
+} from '@hypha-platform/core/space/screen-layout';
 import {
   PersonAvatar,
   presenceRank,
@@ -393,6 +397,12 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
   const overviewSections = visibleOverviewSections(space?.screenLayout);
+  const overviewTitle = (key: SpaceOverviewSectionKey) => {
+    const labels = space?.screenLayout?.overview?.labels;
+    if (!labels?.[key]) return undefined;
+    const text = resolveSpaceOverviewLabel(labels, key, locale, '').trim();
+    return text || undefined;
+  };
   const calendarBesideActivity =
     overviewSections.includes('activity') &&
     overviewSections.includes('calendar');
@@ -743,12 +753,18 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               key="around"
               spaceSlug={spaceSlug}
               part="around"
+              title={overviewTitle('around')}
             />
           );
         }
         if (section === 'ask') {
           return (
-            <SpaceOverviewLead key="ask" spaceSlug={spaceSlug} part="ask" />
+            <SpaceOverviewLead
+              key="ask"
+              spaceSlug={spaceSlug}
+              part="ask"
+              title={overviewTitle('ask')}
+            />
           );
         }
         if (section === 'needs') {
@@ -759,6 +775,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               spaceSlug={spaceSlug}
               turn={turn}
               intro={greeting}
+              title={overviewTitle('needs')}
             />
           );
         }
@@ -766,7 +783,9 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           return (
             <section key="signals" className="min-w-0">
               <div className="flex w-full flex-wrap items-end justify-between gap-3">
-                <h2 className={SECTION_TITLE}>{t('signalsTitle')}</h2>
+                <h2 className={SECTION_TITLE}>
+                  {overviewTitle('signals') ?? t('signalsTitle')}
+                </h2>
                 <Link
                   href={`${home}/coherence`}
                   className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
@@ -819,7 +838,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           return (
             <Panel
               key="quarter"
-              title={t('insightsTitle')}
+              title={overviewTitle('quarter') ?? t('insightsTitle')}
               href={`${home}/coherence`}
               openLabel={t('open')}
             >
@@ -840,7 +859,9 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           const activity = (
             <section key="activity" className="min-w-0">
               <div className="flex w-full flex-wrap items-end justify-between gap-3">
-                <h2 className={SECTION_TITLE}>{t('lastActivityTitle')}</h2>
+                <h2 className={SECTION_TITLE}>
+                  {overviewTitle('activity') ?? t('lastActivityTitle')}
+                </h2>
                 <Link
                   href={`${home}/agreements`}
                   className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
@@ -883,7 +904,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               {activity}
               <OverviewMonth
                 spaceSlug={spaceSlug}
-                title={tCommon('Calendar')}
+                title={overviewTitle('calendar') ?? tCommon('Calendar')}
                 href={`${home}/calendar`}
                 openLabel={t('open')}
               />
@@ -896,7 +917,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
             <OverviewMonth
               key="calendar"
               spaceSlug={spaceSlug}
-              title={tCommon('Calendar')}
+              title={overviewTitle('calendar') ?? tCommon('Calendar')}
               href={`${home}/calendar`}
               openLabel={t('open')}
             />
@@ -907,7 +928,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
             <Panel
               key="governance"
               bare
-              title={t('governanceTitle')}
+              title={overviewTitle('governance') ?? t('governanceTitle')}
               href={`${home}/agreements`}
               openLabel={t('open')}
             >
@@ -919,7 +940,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           return (
             <Panel
               key="ecosystem"
-              title={tNav('ecosystem')}
+              title={overviewTitle('ecosystem') ?? tNav('ecosystem')}
               href={`${home}/ecosystem-navigation`}
               openLabel={t('open')}
             >
@@ -936,7 +957,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           return (
             <Panel
               key="treasury"
-              title={t('treasuryTitle')}
+              title={overviewTitle('treasury') ?? t('treasuryTitle')}
               href={`${home}/treasury`}
               openLabel={t('open')}
             >

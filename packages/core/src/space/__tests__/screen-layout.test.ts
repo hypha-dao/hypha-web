@@ -4,7 +4,9 @@ import {
   moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
   normalizeSpaceScreenLayout,
+  resolveSpaceOverviewLabel,
   resolveSpaceScreenLabel,
+  sanitizeSpaceOverviewLabels,
   resolveSpaceScreenOrder,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
@@ -204,6 +206,44 @@ describe('screen labels inside screen layout', () => {
     });
     expect(layout.labels).toEqual({ members: { en: 'People' } });
     expect(layout.overview.hidden).toEqual(['needs']);
+    expect(layout.overview.labels).toEqual({});
     expect(normalizeSpaceScreenLayout({}).labels).toEqual({});
+  });
+});
+
+describe('overview section titles', () => {
+  it('keeps a custom title per language and drops blanks', () => {
+    expect(
+      sanitizeSpaceOverviewLabels({
+        around: { en: '  Nearby  ', de: '   ', xx: 'Nope' },
+        nope: { en: 'Extra' },
+        ask: { es: 'Pregunta' },
+      } as Parameters<typeof sanitizeSpaceOverviewLabels>[0]),
+    ).toEqual({
+      around: { en: 'Nearby' },
+      ask: { es: 'Pregunta' },
+    });
+  });
+
+  it('uses this language, then any saved language, then the dashboard title', () => {
+    const labels = { needs: { en: 'Open items', de: 'Offen' } };
+    expect(resolveSpaceOverviewLabel(labels, 'needs', 'de', 'Needs you')).toBe(
+      'Offen',
+    );
+    expect(resolveSpaceOverviewLabel(labels, 'needs', 'fr', 'Needs you')).toBe(
+      'Open items',
+    );
+    expect(
+      resolveSpaceOverviewLabel(undefined, 'needs', 'en', 'Needs you'),
+    ).toBe('Needs you');
+  });
+
+  it('stores section titles beside the overview order', () => {
+    const layout = normalizeSpaceScreenLayout({
+      overview: { labels: { signals: { en: 'Open signals' } } },
+    });
+    expect(layout.overview.labels).toEqual({
+      signals: { en: 'Open signals' },
+    });
   });
 });

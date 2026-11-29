@@ -6,6 +6,7 @@ import {
   moveVisibleSpaceScreen,
   normalizeSpaceOverviewLayout,
   normalizeSpaceScreenLayout,
+  resolveSpaceOverviewLabel,
   resolveSpaceOverviewOrder,
   resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
@@ -15,13 +16,13 @@ import {
   setSpaceOverviewHidden,
   setSpaceScreenHidden,
   spaceScreenEditorKeys,
+  type SpaceOverviewLabelMap,
   type SpaceOverviewSectionKey,
   type SpaceScreenLabelMap,
   type SpaceScreenLayout,
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
 import { Button, Card, Input, Switch } from '@hypha-platform/ui';
-import { cn } from '@hypha-platform/ui-utils';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -34,6 +35,7 @@ type SpaceScreenLayoutFieldsProps = {
   showBanner?: boolean;
   overviewOrder?: readonly string[] | null;
   overviewHidden?: readonly string[] | null;
+  overviewLabels?: SpaceOverviewLabelMap | null;
   energyEnabled: boolean;
   memoryEnabled: boolean;
   disabled?: boolean;
@@ -51,6 +53,7 @@ export function SpaceScreenLayoutFields({
   showBanner = true,
   overviewOrder,
   overviewHidden,
+  overviewLabels,
   energyEnabled,
   memoryEnabled,
   disabled = false,
@@ -66,6 +69,9 @@ export function SpaceScreenLayoutFields({
   const [editing, setEditing] = useState<
     Partial<Record<SpaceScreenLayoutKey, string>>
   >({});
+  const [overviewEditing, setOverviewEditing] = useState<
+    Partial<Record<SpaceOverviewSectionKey, string>>
+  >({});
   const [overviewOpen, setOverviewOpen] = useState(true);
 
   const rows = spaceScreenEditorKeys({ order, energyEnabled, memoryEnabled });
@@ -77,6 +83,7 @@ export function SpaceScreenLayoutFields({
   const savedOverview = normalizeSpaceOverviewLayout({
     order: overviewOrder,
     hidden: overviewHidden,
+    labels: overviewLabels,
   });
 
   const labelForOverview = (key: SpaceOverviewSectionKey): string => {
@@ -180,8 +187,48 @@ export function SpaceScreenLayoutFields({
     });
   };
 
+  const overviewNameFor = (key: SpaceOverviewSectionKey): string => {
+    if (Object.prototype.hasOwnProperty.call(overviewEditing, key)) {
+      return overviewEditing[key] ?? '';
+    }
+    return resolveSpaceOverviewLabel(
+      overviewLabels,
+      key,
+      localeCode,
+      labelForOverview(key),
+    );
+  };
+
+  const writeOverviewLabel = (key: SpaceOverviewSectionKey, raw: string) => {
+    const text = raw.slice(0, 48);
+    setOverviewEditing((current) => ({ ...current, [key]: text }));
+    const trimmed = text.trim();
+    const next: SpaceOverviewLabelMap = { ...(overviewLabels ?? {}) };
+    if (!trimmed || trimmed === labelForOverview(key)) {
+      delete next[key];
+    } else {
+      next[key] = { [localeCode]: trimmed };
+    }
+    commit({
+      overview: {
+        ...savedOverview,
+        labels: next,
+      },
+    });
+  };
+
+  const finishOverviewLabel = (key: SpaceOverviewSectionKey) => {
+    setOverviewEditing((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
+
   const resetScreens = () => {
     setEditing({});
+    setOverviewEditing({});
     onLayoutChange(normalizeSpaceScreenLayout({ overview: savedOverview }));
   };
 
@@ -336,7 +383,9 @@ export function SpaceScreenLayoutFields({
                     </p>
                   </li>
                   {overviewRows.map((sectionKey, sectionIndex) => {
-                    const sectionLabel = labelForOverview(sectionKey);
+                    const sectionFallback = labelForOverview(sectionKey);
+                    const sectionLabel =
+                      overviewNameFor(sectionKey).trim() || sectionFallback;
                     const sectionShown = !overviewHiddenSet.has(sectionKey);
                     return (
                       <li
@@ -346,14 +395,19 @@ export function SpaceScreenLayoutFields({
                         <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
                           {sectionIndex + 1}
                         </span>
-                        <span
-                          className={cn(
-                            'min-w-0 flex-1 text-2 font-medium',
-                            !sectionShown && 'text-neutral-11',
-                          )}
-                        >
-                          {sectionLabel}
-                        </span>
+                        <div className="min-w-0 flex-1">
+                          <Input
+                            value={overviewNameFor(sectionKey)}
+                            maxLength={48}
+                            disabled={disabled}
+                            placeholder={sectionFallback}
+                            aria-label={tSpaces('screensNamePlaceholder')}
+                            onChange={(event) =>
+                              writeOverviewLabel(sectionKey, event.target.value)
+                            }
+                            onBlur={() => finishOverviewLabel(sectionKey)}
+                          />
+                        </div>
                         <div className="flex shrink-0 items-center">
                           <Button
                             type="button"
@@ -366,12 +420,12 @@ export function SpaceScreenLayoutFields({
                             onClick={() =>
                               commit({
                                 overview: {
+                                  ...savedOverview,
                                   order: moveVisibleOverviewSection(
                                     overviewOrder,
                                     sectionKey,
                                     -1,
                                   ),
-                                  hidden: savedOverview.hidden,
                                 },
                               })
                             }
@@ -392,12 +446,12 @@ export function SpaceScreenLayoutFields({
                             onClick={() =>
                               commit({
                                 overview: {
+                                  ...savedOverview,
                                   order: moveVisibleOverviewSection(
                                     overviewOrder,
                                     sectionKey,
                                     1,
                                   ),
-                                  hidden: savedOverview.hidden,
                                 },
                               })
                             }
@@ -416,7 +470,7 @@ export function SpaceScreenLayoutFields({
                           onCheckedChange={(next) =>
                             commit({
                               overview: {
-                                order: savedOverview.order,
+                                ...savedOverview,
                                 hidden: setSpaceOverviewHidden(
                                   overviewHidden,
                                   sectionKey,

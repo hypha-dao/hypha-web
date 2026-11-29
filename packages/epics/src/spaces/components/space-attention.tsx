@@ -55,6 +55,7 @@ export function SpaceAttention({
   spaceSlug,
   turn = 0,
   intro,
+  title,
 }: {
   lang: Locale;
   spaceSlug: string;
@@ -62,6 +63,8 @@ export function SpaceAttention({
   turn?: number;
   /** The space greeting. It belongs with this section, not above the page. */
   intro?: ReactNode;
+  /** A space-chosen title for this section. */
+  title?: string;
 }) {
   const t = useTranslations('OverviewOps');
   const tCoherence = useTranslations('CoherenceTab');
@@ -104,7 +107,7 @@ export function SpaceAttention({
         {t('nowEyebrow')}
       </p>
       <h2 className="craft-page-title mt-2 min-w-0 text-6 font-medium">
-        {t('nowTitle')}
+        {title?.trim() || t('nowTitle')}
       </h2>
       {intro ? <div className="mt-4 flex flex-col gap-2">{intro}</div> : null}
       {isLoading ? (
