@@ -787,45 +787,47 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         data-testid="quest-feed-filters"
       >
         <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
-        <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
-          {t('filters.label')}
-        </span>
-        <FilterMultiSelect
-          testId="quest-people-pill"
-          placeholder={t('filters.people')}
-          options={people.map((person) => ({
-            value: String(person.personId),
-            label: person.name,
-          }))}
-          value={personIds.map(String)}
-          searchPlaceholder={t('filters.searchPeople')}
-          labels={{
-            close: tCommon('close'),
-            noResults: t('filters.noPeople'),
-          }}
-          onValueChange={(values) =>
-            setPersonIds(
-              values
-                .map((value) => Number(value))
-                .filter((id) => Number.isInteger(id) && id > 0),
-            )
-          }
-        />
-        <FilterMultiSelect
-          testId="quest-domain-pill"
-          placeholder={t('filters.domain')}
-          options={domains.map((domain) => ({
-            value: domain.slug,
-            label: domain.name,
-          }))}
-          value={domainSlugs}
-          searchPlaceholder={tCoherence('filterOptionSearch')}
-          labels={{
-            close: tCommon('close'),
-            noResults: tCoherence('filterNoResults'),
-          }}
-          onValueChange={setDomainSlugs}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            {t('filters.label')}
+          </span>
+          <FilterMultiSelect
+            testId="quest-people-pill"
+            placeholder={t('filters.people')}
+            options={people.map((person) => ({
+              value: String(person.personId),
+              label: person.name,
+            }))}
+            value={personIds.map(String)}
+            searchPlaceholder={t('filters.searchPeople')}
+            labels={{
+              close: tCommon('close'),
+              noResults: t('filters.noPeople'),
+            }}
+            onValueChange={(values) =>
+              setPersonIds(
+                values
+                  .map((value) => Number(value))
+                  .filter((id) => Number.isInteger(id) && id > 0),
+              )
+            }
+          />
+          <FilterMultiSelect
+            testId="quest-domain-pill"
+            placeholder={t('filters.domain')}
+            options={domains.map((domain) => ({
+              value: domain.slug,
+              label: domain.name,
+            }))}
+            value={domainSlugs}
+            searchPlaceholder={tCoherence('filterOptionSearch')}
+            labels={{
+              close: tCommon('close'),
+              noResults: tCoherence('filterNoResults'),
+            }}
+            onValueChange={setDomainSlugs}
+          />
+        </div>
       </div>
 
       {draftsVisible && visibleDrafts.length > 0 ? (
