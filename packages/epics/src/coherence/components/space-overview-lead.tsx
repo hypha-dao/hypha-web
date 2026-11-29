@@ -79,16 +79,24 @@ export function SpaceOverviewLead({
   spaceSlug,
   part,
   title,
+  /**
+   * `rail` — overview side panel: one full-width card at a time.
+   * `strip` — main column: peek-ahead carousel (unchanged).
+   */
+  variant = 'strip',
 }: {
   spaceSlug: string;
   part: 'around' | 'ask';
   /** A space-chosen title. Missing keeps the default heading. */
   title?: string;
+  variant?: 'strip' | 'rail';
 }) {
   const locale = useLocale();
   const t = useTranslations('OverviewOps');
   const signalTypes = useTranslations('CoherenceTab');
   const stripRef = useRef<HTMLDivElement>(null);
+  const rail = variant === 'rail';
+  const cardWidthClass = rail ? 'w-full' : CARD_WIDTH;
   const { resolvedTheme } = useTheme();
   const { open, mode, coherenceSlug, coherenceChannel, openCoherenceChat } =
     useHumanChatPanel();
@@ -215,7 +223,12 @@ export function SpaceOverviewLead({
             {aroundTitle}
           </h2>
           {signals.length > 0 ? (
-            <div className="hidden shrink-0 items-center gap-1.5 md:flex">
+            <div
+              className={cn(
+                'shrink-0 items-center gap-1.5',
+                rail ? 'flex' : 'hidden md:flex',
+              )}
+            >
               <button
                 type="button"
                 className={ARROW}
@@ -243,17 +256,20 @@ export function SpaceOverviewLead({
 
       {signals.length === 0 && (isLoading || spaceLoading) ? (
         <div
-          className="flex snap-x items-stretch gap-4 overflow-hidden"
+          className={cn(
+            'flex snap-x items-stretch overflow-hidden',
+            rail ? 'gap-0' : 'gap-4',
+          )}
           aria-busy="true"
           aria-hidden
         >
-          {[0, 1, 2].map((index) => (
+          {(rail ? [0] : [0, 1, 2]).map((index) => (
             <div
               key={index}
               className={cn(
-                `flex min-w-0 ${CARD_WIDTH} shrink-0 flex-col border border-border p-3`,
-                index === 1 && 'hidden md:flex',
-                index === 2 && 'hidden lg:flex',
+                `flex min-w-0 ${cardWidthClass} shrink-0 flex-col border border-border p-3`,
+                !rail && index === 1 && 'hidden md:flex',
+                !rail && index === 2 && 'hidden lg:flex',
               )}
             >
               <div className={cn(CARD_IMAGE, 'bg-foreground/[0.08]')} />
@@ -281,7 +297,10 @@ export function SpaceOverviewLead({
       ) : (
         <div
           ref={stripRef}
-          className="flex snap-x items-stretch gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className={cn(
+            'flex snap-x snap-mandatory items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+            rail ? 'gap-0' : 'gap-4',
+          )}
         >
           {signals.map((signal) => {
             const image = signalListImage(signal, space?.leadImage);
@@ -307,7 +326,7 @@ export function SpaceOverviewLead({
               <article
                 key={signal.id}
                 className={cn(
-                  `relative flex min-w-0 ${CARD_WIDTH} shrink-0 snap-start flex-col border bg-transparent p-3 transition-colors`,
+                  `relative flex min-w-0 ${cardWidthClass} shrink-0 snap-start snap-always flex-col border bg-transparent p-3 transition-colors`,
                   selected
                     ? 'border-foreground ring-1 ring-foreground'
                     : 'border-border hover:bg-foreground/[0.02]',

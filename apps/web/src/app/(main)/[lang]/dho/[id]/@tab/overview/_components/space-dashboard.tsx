@@ -709,6 +709,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           spaceSlug={spaceSlug}
           part="around"
           title={overviewTitle('around')}
+          variant={placement === 'rail' ? 'rail' : 'strip'}
         />
       );
     }
@@ -719,6 +720,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           spaceSlug={spaceSlug}
           part="ask"
           title={overviewTitle('ask')}
+          variant={placement === 'rail' ? 'rail' : 'strip'}
         />
       );
     }
@@ -765,7 +767,11 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                 return (
                   <li key={signal.slug}>
                     <Link
-                      href={getSignalPath(locale, spaceSlug, signal.slug)}
+                      href={getSignalPath(
+                        locale as Locale,
+                        spaceSlug,
+                        signal.slug,
+                      )}
                       aria-current={selected ? 'true' : undefined}
                       className={
                         selected
@@ -908,7 +914,6 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           rewardsHref={
             space?.web3SpaceId != null ? `${home}/treasury?tab=rewards` : null
           }
-          includeHoldings={false}
           variant={placement === 'rail' ? 'summary' : 'strip'}
         />
       );
