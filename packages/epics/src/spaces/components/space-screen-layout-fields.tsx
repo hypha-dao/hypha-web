@@ -14,6 +14,7 @@ import {
   sanitizeSpaceScreenHidden,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
+  setSpaceOverviewRail,
   setSpaceScreenHidden,
   SPACE_NOUN_KINDS,
   spaceScreenEditorKeys,
@@ -60,6 +61,7 @@ type SpaceScreenLayoutFieldsProps = {
   showBanner?: boolean;
   overviewOrder?: readonly string[] | null;
   overviewHidden?: readonly string[] | null;
+  overviewRail?: readonly string[] | null;
   overviewLabels?: SpaceOverviewLabelMap | null;
   energyEnabled: boolean;
   memoryEnabled: boolean;
@@ -79,6 +81,7 @@ export function SpaceScreenLayoutFields({
   showBanner = false,
   overviewOrder,
   overviewHidden,
+  overviewRail,
   overviewLabels,
   energyEnabled,
   memoryEnabled,
@@ -109,9 +112,11 @@ export function SpaceScreenLayoutFields({
   const savedOverview = normalizeSpaceOverviewLayout({
     order: overviewOrder,
     hidden: overviewHidden,
+    rail: overviewRail,
     labels: overviewLabels,
   });
   const overviewHiddenSet = new Set(savedOverview.hidden);
+  const overviewRailSet = new Set(savedOverview.rail);
   const savedNoun = sanitizeSpaceNoun(noun);
 
   const labelForOverview = (key: SpaceOverviewSectionKey): string => {
@@ -526,99 +531,150 @@ export function SpaceScreenLayoutFields({
                     const sectionLabel =
                       overviewNameFor(sectionKey).trim() || sectionFallback;
                     const sectionShown = !overviewHiddenSet.has(sectionKey);
+                    const sectionInRail = overviewRailSet.has(sectionKey);
                     return (
                       <li
                         key={sectionKey}
-                        className="flex items-center gap-3 border border-border p-3"
+                        className="flex flex-col gap-2 border border-border p-3 sm:flex-row sm:items-center sm:gap-3"
                       >
-                        <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
-                          {sectionIndex + 1}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <Input
-                            value={overviewNameFor(sectionKey)}
-                            maxLength={48}
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
+                            {sectionIndex + 1}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <Input
+                              value={overviewNameFor(sectionKey)}
+                              maxLength={48}
+                              disabled={disabled}
+                              placeholder={sectionFallback}
+                              aria-label={tSpaces('screensNamePlaceholder')}
+                              onChange={(event) =>
+                                writeOverviewLabel(
+                                  sectionKey,
+                                  event.target.value,
+                                )
+                              }
+                              onBlur={() => finishOverviewLabel(sectionKey)}
+                            />
+                          </div>
+                          <div className="flex shrink-0 items-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={tSpaces('screenMoveUp', {
+                                screen: sectionLabel,
+                              })}
+                              disabled={disabled || sectionIndex === 0}
+                              onClick={() =>
+                                commit({
+                                  overview: {
+                                    ...savedOverview,
+                                    order: moveVisibleOverviewSection(
+                                      overviewOrder,
+                                      sectionKey,
+                                      -1,
+                                    ),
+                                  },
+                                })
+                              }
+                            >
+                              <ArrowUp className="size-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={tSpaces('screenMoveDown', {
+                                screen: sectionLabel,
+                              })}
+                              disabled={
+                                disabled ||
+                                sectionIndex === overviewRows.length - 1
+                              }
+                              onClick={() =>
+                                commit({
+                                  overview: {
+                                    ...savedOverview,
+                                    order: moveVisibleOverviewSection(
+                                      overviewOrder,
+                                      sectionKey,
+                                      1,
+                                    ),
+                                  },
+                                })
+                              }
+                            >
+                              <ArrowDown className="size-4" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center justify-end gap-4 pl-9 sm:pl-0">
+                          <label className="flex items-center gap-2 text-1 text-neutral-11">
+                            <span className="whitespace-nowrap">
+                              {tSpaces('overviewSectionRightPanel')}
+                            </span>
+                            <Switch
+                              checked={sectionInRail}
+                              disabled={disabled || !sectionShown}
+                              aria-label={
+                                sectionInRail
+                                  ? tSpaces('overviewSectionRightPanelOff', {
+                                      screen: sectionLabel,
+                                    })
+                                  : tSpaces('overviewSectionRightPanelOn', {
+                                      screen: sectionLabel,
+                                    })
+                              }
+                              onCheckedChange={(next) =>
+                                commit({
+                                  overview: {
+                                    ...savedOverview,
+                                    rail: setSpaceOverviewRail(
+                                      savedOverview.rail,
+                                      sectionKey,
+                                      next,
+                                    ),
+                                  },
+                                })
+                              }
+                            />
+                          </label>
+                          <Switch
+                            checked={sectionShown}
                             disabled={disabled}
-                            placeholder={sectionFallback}
-                            aria-label={tSpaces('screensNamePlaceholder')}
-                            onChange={(event) =>
-                              writeOverviewLabel(sectionKey, event.target.value)
+                            aria-label={
+                              sectionShown
+                                ? tSpaces('screenHide', {
+                                    screen: sectionLabel,
+                                  })
+                                : tSpaces('screenShow', {
+                                    screen: sectionLabel,
+                                  })
                             }
-                            onBlur={() => finishOverviewLabel(sectionKey)}
+                            onCheckedChange={(next) =>
+                              commit({
+                                overview: {
+                                  ...savedOverview,
+                                  hidden: setSpaceOverviewHidden(
+                                    overviewHidden,
+                                    sectionKey,
+                                    !next,
+                                  ),
+                                  ...(next
+                                    ? {}
+                                    : {
+                                        rail: setSpaceOverviewRail(
+                                          savedOverview.rail,
+                                          sectionKey,
+                                          false,
+                                        ),
+                                      }),
+                                },
+                              })
+                            }
                           />
                         </div>
-                        <div className="flex shrink-0 items-center">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={tSpaces('screenMoveUp', {
-                              screen: sectionLabel,
-                            })}
-                            disabled={disabled || sectionIndex === 0}
-                            onClick={() =>
-                              commit({
-                                overview: {
-                                  ...savedOverview,
-                                  order: moveVisibleOverviewSection(
-                                    overviewOrder,
-                                    sectionKey,
-                                    -1,
-                                  ),
-                                },
-                              })
-                            }
-                          >
-                            <ArrowUp className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={tSpaces('screenMoveDown', {
-                              screen: sectionLabel,
-                            })}
-                            disabled={
-                              disabled ||
-                              sectionIndex === overviewRows.length - 1
-                            }
-                            onClick={() =>
-                              commit({
-                                overview: {
-                                  ...savedOverview,
-                                  order: moveVisibleOverviewSection(
-                                    overviewOrder,
-                                    sectionKey,
-                                    1,
-                                  ),
-                                },
-                              })
-                            }
-                          >
-                            <ArrowDown className="size-4" />
-                          </Button>
-                        </div>
-                        <Switch
-                          checked={sectionShown}
-                          disabled={disabled}
-                          aria-label={
-                            sectionShown
-                              ? tSpaces('screenHide', { screen: sectionLabel })
-                              : tSpaces('screenShow', { screen: sectionLabel })
-                          }
-                          onCheckedChange={(next) =>
-                            commit({
-                              overview: {
-                                ...savedOverview,
-                                hidden: setSpaceOverviewHidden(
-                                  overviewHidden,
-                                  sectionKey,
-                                  !next,
-                                ),
-                              },
-                            })
-                          }
-                        />
                       </li>
                     );
                   })}
