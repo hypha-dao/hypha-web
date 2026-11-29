@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   mapSpaceTreasuryAssets,
   spaceTreasuryDistributionShare,
+  topSpaceTreasuryAssets,
 } from '../space-treasury-assets';
 
 describe('mapSpaceTreasuryAssets', () => {
@@ -26,6 +27,35 @@ describe('mapSpaceTreasuryAssets', () => {
         address: '0xabc',
       },
     ]);
+  });
+});
+
+describe('topSpaceTreasuryAssets', () => {
+  it('keeps the five largest holdings and drops the rest', () => {
+    const assets = [
+      { symbol: 'SMALL', value: 1 },
+      { symbol: 'BIG', value: 55 },
+      { symbol: 'MID', value: 14 },
+      { symbol: 'ZERO', value: 0 },
+      { symbol: 'NEXT', value: 13 },
+      { symbol: 'ALSO', value: 13 },
+      { symbol: 'SIXTH', value: 6 },
+    ];
+    expect(topSpaceTreasuryAssets(assets).map((asset) => asset.symbol)).toEqual(
+      ['BIG', 'MID', 'NEXT', 'ALSO', 'SIXTH'],
+    );
+  });
+
+  it('keeps a tie in the original order', () => {
+    expect(
+      topSpaceTreasuryAssets(
+        [
+          { symbol: 'A', value: 0 },
+          { symbol: 'B', value: 0 },
+        ],
+        5,
+      ).map((asset) => asset.symbol),
+    ).toEqual(['A', 'B']);
   });
 });
 

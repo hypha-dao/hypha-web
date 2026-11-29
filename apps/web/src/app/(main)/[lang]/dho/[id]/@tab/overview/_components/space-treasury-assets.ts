@@ -42,6 +42,28 @@ export function mapSpaceTreasuryAssets(
   });
 }
 
+/** How many holdings the overview pie and legend name. */
+export const SPACE_TREASURY_DISTRIBUTION_LIMIT = 5;
+
+/**
+ * The largest holdings, in value order. Ties keep the original order.
+ * Fewer than the limit returns every holding.
+ */
+export function topSpaceTreasuryAssets<T extends { value: number }>(
+  assets: readonly T[],
+  limit = SPACE_TREASURY_DISTRIBUTION_LIMIT,
+): T[] {
+  return assets
+    .map((asset, index) => ({ asset, index }))
+    .sort((left, right) => {
+      const byValue = right.asset.value - left.asset.value;
+      if (byValue !== 0) return byValue;
+      return left.index - right.index;
+    })
+    .slice(0, Math.max(0, limit))
+    .map((entry) => entry.asset);
+}
+
 /** Pie share for overview distribution; equal slices when every balance is 0. */
 export function spaceTreasuryDistributionShare(
   value: number,

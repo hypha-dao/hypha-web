@@ -42,6 +42,7 @@ import { SpaceActivityList } from './space-activity';
 import {
   mapSpaceTreasuryAssets,
   spaceTreasuryDistributionShare,
+  topSpaceTreasuryAssets,
   type SpaceTreasuryAsset,
 } from './space-treasury-assets';
 import './space-dashboard-surface.css';
@@ -657,9 +658,8 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const showTreasury = treasuryLoading || assets.length > 0;
   const showEcosystem = spaces.length > 0 || space?.parentId != null;
   const showSignals = signalsLoading || featuredSignals.length > 0;
-  // Include zero-balance tokens in the distribution legend/pie so a lone
-  // unfunded issued token still appears (equal slices when total is 0).
-  const distributionSlices = distributionTokens;
+  // Name the five largest holdings. A lone unfunded token still appears.
+  const distributionSlices = topSpaceTreasuryAssets(distributionTokens);
   const distributionWedges = (() => {
     let cursor = -Math.PI / 2;
     return distributionSlices.map((asset, index) => {
@@ -678,8 +678,33 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
         start,
         end,
         fill: DISTRIBUTION_FILLS[index % DISTRIBUTION_FILLS.length] ?? '',
+        listed: true,
       };
     });
+  })();
+  const distributionChart = (() => {
+    const covered = distributionWedges.reduce(
+      (sum, wedge) => sum + wedge.share,
+      0,
+    );
+    const rest = 1 - covered;
+    if (rest <= 0.0005 || distributionWedges.length === 0) {
+      return distributionWedges;
+    }
+    const last = distributionWedges[distributionWedges.length - 1];
+    if (!last) return distributionWedges;
+    return [
+      ...distributionWedges,
+      {
+        key: 'remainder',
+        symbol: '',
+        share: rest,
+        start: last.end,
+        end: last.end + rest * Math.PI * 2,
+        fill: 'color-mix(in srgb, var(--foreground) 14%, transparent)',
+        listed: false,
+      },
+    ];
   })();
 
   const greeting = name ? (
@@ -1023,16 +1048,16 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                       </ul>
                     </div>
                     <div className="flex min-w-0 items-center gap-4 border border-border p-3">
-                      {distributionWedges.length > 0 ? (
+                      {distributionChart.length > 0 ? (
                         <>
-                          {distributionWedges.length > 1 ? (
+                          {distributionChart.length > 1 ? (
                             <svg
                               viewBox="-1.08 -1.08 2.16 2.16"
                               className="h-28 w-28 shrink-0"
                               role="img"
                               aria-label={t('distributionTitle')}
                             >
-                              {distributionWedges.map((wedge) => (
+                              {distributionChart.map((wedge) => (
                                 <path
                                   key={wedge.key}
                                   d={pieWedge(wedge.start, wedge.end)}
@@ -1040,16 +1065,18 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                                   stroke="var(--background)"
                                   strokeWidth={0.03}
                                 >
-                                  <title>
-                                    {`${wedge.symbol} ${format.number(
-                                      wedge.share,
-                                      {
-                                        style: 'percent',
-                                        maximumFractionDigits:
-                                          wedge.share < 0.01 ? 1 : 0,
-                                      },
-                                    )}`}
-                                  </title>
+                                  {wedge.listed ? (
+                                    <title>
+                                      {`${wedge.symbol} ${format.number(
+                                        wedge.share,
+                                        {
+                                          style: 'percent',
+                                          maximumFractionDigits:
+                                            wedge.share < 0.01 ? 1 : 0,
+                                        },
+                                      )}`}
+                                    </title>
+                                  ) : null}
                                 </path>
                               ))}
                             </svg>
@@ -1059,28 +1086,30 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                               {t('distributionTitle')}
                             </p>
                             <ul className="mt-2 grid gap-1">
-                              {distributionWedges.map((wedge) => (
-                                <li
-                                  key={`share-${wedge.key}`}
-                                  className="flex min-w-0 items-center gap-2 text-1 text-neutral-11"
-                                >
-                                  <span
-                                    className="h-2 w-2 shrink-0"
-                                    style={{ background: wedge.fill }}
-                                    aria-hidden
-                                  />
-                                  <span className="min-w-0 flex-1 truncate">
-                                    {wedge.symbol}
-                                  </span>
-                                  <span className="shrink-0 tabular-nums">
-                                    {format.number(wedge.share, {
-                                      style: 'percent',
-                                      maximumFractionDigits:
-                                        wedge.share < 0.01 ? 1 : 0,
-                                    })}
-                                  </span>
-                                </li>
-                              ))}
+                              {distributionWedges
+                                .filter((wedge) => wedge.listed)
+                                .map((wedge) => (
+                                  <li
+                                    key={`share-${wedge.key}`}
+                                    className="flex min-w-0 items-center gap-2 text-1 text-neutral-11"
+                                  >
+                                    <span
+                                      className="h-2 w-2 shrink-0"
+                                      style={{ background: wedge.fill }}
+                                      aria-hidden
+                                    />
+                                    <span className="min-w-0 flex-1 truncate">
+                                      {wedge.symbol}
+                                    </span>
+                                    <span className="shrink-0 tabular-nums">
+                                      {format.number(wedge.share, {
+                                        style: 'percent',
+                                        maximumFractionDigits:
+                                          wedge.share < 0.01 ? 1 : 0,
+                                      })}
+                                    </span>
+                                  </li>
+                                ))}
                             </ul>
                           </div>
                         </>
@@ -1096,7 +1125,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                           {tTreasury('rewardsSection.title')}
                         </p>
                         <Link
-                          href={`${home}/rewards`}
+                          href={`${home}/treasury?tab=rewards`}
                           className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
                         >
                           {t('open')}
