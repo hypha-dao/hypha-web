@@ -2,9 +2,8 @@ import {
   MyWalletDashboard,
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { getSpaceBySlug } from '@hypha-platform/core/server';
 import { Locale } from '@hypha-platform/i18n';
-import { db } from '@hypha-platform/storage-postgres';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
@@ -17,7 +16,7 @@ type PageProps = {
 export default async function SpaceWalletPage(props: PageProps) {
   const params = await props.params;
   const { lang, id } = params;
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await getSpaceBySlug({ slug: id });
   if (!spaceFromDb) notFound();
   const t = await getTranslations('Navigation');
 
