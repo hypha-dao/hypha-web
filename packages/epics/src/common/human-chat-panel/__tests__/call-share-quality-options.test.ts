@@ -210,32 +210,56 @@ describe('resolveCallShareQualityReason', () => {
         phase: 'improving',
         manual: false,
         limitedByNetwork: false,
+        connectionProblem: true,
       }),
     ).toBe('improving');
   });
-  it('network limit wins when done', () => {
+  it('network limit wins when done and a connection problem shows', () => {
     expect(
       resolveCallShareQualityReason({
         phase: 'done',
         manual: true,
         limitedByNetwork: true,
+        connectionProblem: true,
       }),
     ).toBe('limited-by-network');
   });
-  it('auto vs capped', () => {
+  it('does not blame the network while no connection problem shows (#2799)', () => {
     expect(
       resolveCallShareQualityReason({
         phase: 'done',
         manual: false,
-        limitedByNetwork: false,
+        limitedByNetwork: true,
+        connectionProblem: false,
       }),
-    ).toBe('auto');
+    ).toBe('limited');
     expect(
       resolveCallShareQualityReason({
         phase: 'done',
         manual: true,
-        limitedByNetwork: false,
+        limitedByNetwork: true,
+        connectionProblem: false,
       }),
-    ).toBe('capped');
+    ).toBe('limited');
+  });
+  it('auto vs capped', () => {
+    for (const connectionProblem of [false, true]) {
+      expect(
+        resolveCallShareQualityReason({
+          phase: 'done',
+          manual: false,
+          limitedByNetwork: false,
+          connectionProblem,
+        }),
+      ).toBe('auto');
+      expect(
+        resolveCallShareQualityReason({
+          phase: 'done',
+          manual: true,
+          limitedByNetwork: false,
+          connectionProblem,
+        }),
+      ).toBe('capped');
+    }
   });
 });

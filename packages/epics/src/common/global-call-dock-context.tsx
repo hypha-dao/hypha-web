@@ -18,6 +18,7 @@ import { useCallReactions } from './human-chat-panel/use-call-reactions';
 import { useSpaceCallBackground } from './human-chat-panel/use-space-call-background';
 import { useCallBackgroundUploads } from './human-chat-panel/use-call-background-uploads';
 import { setCallPlaybackAudioOutput } from './human-chat-panel/call-playback-registry';
+import { CallConnectionQualityProvider } from './human-chat-panel/call-connection-quality-context';
 import {
   clearCallDismissedByUser,
   clearCallResumeSnapshot,
@@ -1073,7 +1074,9 @@ export function GlobalCallDockProvider({
   const value = useGlobalCallDockValue();
   return (
     <GlobalCallDockContext.Provider value={value}>
-      {children}
+      <CallConnectionQualityProvider value={value.connectionQuality}>
+        {children}
+      </CallConnectionQualityProvider>
     </GlobalCallDockContext.Provider>
   );
 }

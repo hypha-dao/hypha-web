@@ -7,6 +7,10 @@ import { cn } from '@hypha-platform/ui-utils';
 
 import { resolveCallShareQualityReason } from './call-share-quality-options';
 import {
+  useCallParticipantConnectionLevel,
+  useLocalCallConnectionLevel,
+} from './call-connection-quality-context';
+import {
   formatCallShareResolution,
   type CallShareQualityPhase,
 } from './call-share-quality-state';
@@ -54,6 +58,8 @@ export function CallShareQualityOverlay({
     /** Label of the viewer's cap ("720p"); undefined = Auto. */
     manualLabel?: string;
     limitedByNetwork: boolean;
+    /** LiveKit sid of the sharer, to check their connection level (#2799). */
+    senderSid?: string;
   };
   t: (key: string, values?: Record<string, string | number>) => string;
 }) {
@@ -66,6 +72,10 @@ export function CallShareQualityOverlay({
     writeHidden(next);
   }, []);
 
+  const senderConnectionLevel = useCallParticipantConnectionLevel(
+    reason?.senderSid,
+  );
+  const localConnectionLevel = useLocalCallConnectionLevel();
   const resolution = formatCallShareResolution(receivedWidth, receivedHeight);
   const improving = phase === 'starting' || phase === 'improving';
   const reasonKind = reason
@@ -73,6 +83,8 @@ export function CallShareQualityOverlay({
         phase,
         manual: Boolean(reason.manualLabel),
         limitedByNetwork: reason.limitedByNetwork,
+        connectionProblem:
+          senderConnectionLevel !== 'ok' || localConnectionLevel !== 'ok',
       })
     : null;
   const reasonText =
