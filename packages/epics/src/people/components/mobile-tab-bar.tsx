@@ -457,36 +457,41 @@ export function MobileTabBar({
         aria-label={t('openMenu')}
       >
         {showSectionStrip ? (
+          // Outer scrolls; inner `mx-auto` centers when the row fits. Do not put
+          // `justify-center` on the scrollport — overflowing centered flex clips
+          // the first tab and scrollLeft cannot reach it.
           <div
-            className="flex justify-center gap-0.5 overflow-x-auto border-b border-border bg-background-2 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="overflow-x-auto border-b border-border bg-background-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{ height: SUB_NAV_PX }}
             aria-label={t('mySpaces')}
           >
-            {secondLevel.map((item) => (
-              <Link
-                key={item.key}
-                href={item.href}
-                prefetch={toLinkPrefetch(prefetchNav)}
-                aria-current={item.active ? 'page' : undefined}
-                className={cn(
-                  'flex w-[4.25rem] shrink-0 flex-col items-center justify-end gap-0.5 border-0 bg-transparent px-0.5 pb-1.5 text-muted-foreground',
-                  item.active && 'text-foreground',
-                )}
-              >
-                <span
+            <div className="mx-auto flex w-max gap-0.5 px-2">
+              {secondLevel.map((item) => (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  prefetch={toLinkPrefetch(prefetchNav)}
+                  aria-current={item.active ? 'page' : undefined}
                   className={cn(
-                    'grid shrink-0 place-items-center',
-                    item.active && 'border-t border-foreground',
+                    'flex w-[4.25rem] shrink-0 flex-col items-center justify-end gap-0.5 border-0 bg-transparent px-0.5 pb-1.5 text-muted-foreground',
+                    item.active && 'text-foreground',
                   )}
-                  style={{ width: SUB_GLYPH_PX, height: SUB_GLYPH_PX }}
                 >
-                  {item.icon}
-                </span>
-                <span className="max-w-full truncate text-[9px] leading-tight tracking-tight">
-                  {item.label}
-                </span>
-              </Link>
-            ))}
+                  <span
+                    className={cn(
+                      'grid shrink-0 place-items-center',
+                      item.active && 'border-t border-foreground',
+                    )}
+                    style={{ width: SUB_GLYPH_PX, height: SUB_GLYPH_PX }}
+                  >
+                    {item.icon}
+                  </span>
+                  <span className="max-w-full truncate text-[9px] leading-tight tracking-tight">
+                    {item.label}
+                  </span>
+                </Link>
+              ))}
+            </div>
           </div>
         ) : null}
         {showAppMenu ? (
