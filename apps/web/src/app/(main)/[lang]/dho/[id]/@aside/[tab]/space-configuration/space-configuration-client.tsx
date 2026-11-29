@@ -275,17 +275,12 @@ export function SpaceConfigurationClient({
           nextSlug === spaceSlug
             ? closeUrl
             : closeUrl.replace(`/dho/${spaceSlug}/`, `/dho/${nextSlug}/`);
-        const plan = navigateToLastSpaceScreen({
+        navigateToLastSpaceScreen({
           previousSlug: spaceSlug,
           nextSlug,
           fallbackPath,
-          push: (href) => router.push(href),
+          replace: (href) => router.replace(href),
         });
-        if (plan.type === 'history') {
-          window.addEventListener('popstate', () => router.refresh(), {
-            once: true,
-          });
-        }
       } catch (e) {
         console.warn(e);
         setIsRefreshingCaches(false);

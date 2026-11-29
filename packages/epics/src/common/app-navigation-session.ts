@@ -94,14 +94,16 @@ function readStoredSpaceScreen(): StoredSpaceScreen | null {
   }
 }
 
-export type SpaceScreenReturnPlan =
-  | { type: 'history'; delta: number }
-  | { type: 'push'; path: string };
+export type SpaceScreenReturnPlan = { type: 'replace'; path: string };
 
-/** Where a saved configuration should land, and whether history can reach it. */
+/**
+ * Where a saved configuration should land.
+ * Always a concrete path so the overlay can be replaced out of history —
+ * stepping back with `history.go` was leaving settings in the stack, so it
+ * reopened on the next Back.
+ */
 export function spaceScreenReturnPlan(input: {
   stored: StoredSpaceScreen | null;
-  overlayDepth: number;
   previousSlug: string;
   nextSlug: string;
   fallbackPath: string;
@@ -111,38 +113,43 @@ export function spaceScreenReturnPlan(input: {
     slugChanged
       ? path.replace(`/dho/${input.previousSlug}/`, `/dho/${input.nextSlug}/`)
       : path;
-  const destination = rewrite(input.stored?.path ?? input.fallbackPath);
-  if (!input.stored || slugChanged) {
-    return { type: 'push', path: destination };
+  return {
+    type: 'replace',
+    path: rewrite(input.stored?.path ?? input.fallbackPath),
+  };
+}
+
+function clearOverlaySession() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(SPACE_OVERLAY_DEPTH_KEY, '0');
+    window.sessionStorage.removeItem(COUNTED_SPACE_PATH_KEY);
+  } catch {
+    // Private mode can block storage. Navigation still works.
   }
-  if (input.overlayDepth > 0) {
-    return { type: 'history', delta: input.overlayDepth };
-  }
-  return { type: 'push', path: destination };
 }
 
 /**
  * Leave the configuration overlay for the screen that was open before it.
- * History back drops the overlay, so it does not reopen on the way to that screen.
+ * Uses replace so settings overlays are not left behind for Back to reopen.
  */
 export function navigateToLastSpaceScreen(options: {
   previousSlug: string;
   nextSlug: string;
   fallbackPath: string;
-  push: (href: string) => void;
+  /** @deprecated Prefer `replace`. Kept so older callers still compile. */
+  push?: (href: string) => void;
+  replace?: (href: string) => void;
 }): SpaceScreenReturnPlan {
   const plan = spaceScreenReturnPlan({
     stored: readStoredSpaceScreen(),
-    overlayDepth: readOverlayDepth(),
     previousSlug: options.previousSlug,
     nextSlug: options.nextSlug,
     fallbackPath: options.fallbackPath,
   });
-  if (plan.type === 'history') {
-    window.history.go(-plan.delta);
-    return plan;
-  }
-  options.push(plan.path);
+  clearOverlaySession();
+  const go = options.replace ?? options.push;
+  go?.(plan.path);
   return plan;
 }
 

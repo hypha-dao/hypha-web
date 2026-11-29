@@ -18,29 +18,30 @@ describe('space screen return', () => {
     );
   });
 
-  it('walks back over the settings overlays to the screen that was open', () => {
+  it('returns to the screen that was open before settings', () => {
     expect(
       spaceScreenReturnPlan({
         stored: { path: '/en/dho/hypha-flywheel/overview' },
-        overlayDepth: 2,
         previousSlug: 'hypha-flywheel',
         nextSlug: 'hypha-flywheel',
         fallbackPath: '/en/dho/hypha-flywheel/agreements',
       }),
-    ).toEqual({ type: 'history', delta: 2 });
+    ).toEqual({
+      type: 'replace',
+      path: '/en/dho/hypha-flywheel/overview',
+    });
   });
 
   it('opens the renamed space when the slug changed', () => {
     expect(
       spaceScreenReturnPlan({
         stored: { path: '/en/dho/old-slug/coherence?signal=a' },
-        overlayDepth: 2,
         previousSlug: 'old-slug',
         nextSlug: 'new-slug',
         fallbackPath: '/en/dho/old-slug/coherence',
       }),
     ).toEqual({
-      type: 'push',
+      type: 'replace',
       path: '/en/dho/new-slug/coherence?signal=a',
     });
   });
