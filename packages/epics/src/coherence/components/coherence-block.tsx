@@ -390,6 +390,18 @@ export function CoherenceBlock({
     titleQuery,
     workflowConfig,
   ]);
+  const stageCounts = React.useMemo(() => {
+    const counts: Record<SignalFeedStage, number> = {
+      open: 0,
+      discussion: 0,
+      converted: 0,
+      archived: 0,
+    };
+    for (const signal of signals ?? []) {
+      counts[signalFeedStage(signal, doneStatuses)] += 1;
+    }
+    return counts;
+  }, [doneStatuses, signals]);
   const activity = useSignalRoomActivity(ranked);
   const upvoteSummaryState = signalListUpvoteSummaryState({
     hasSettledList: Boolean(signals),
@@ -447,6 +459,7 @@ export function CoherenceBlock({
         onDomainChange={handleDomainChange}
         titleQuery={titleInput}
         onTitleQueryChange={onTitleChange}
+        stageCounts={signals ? stageCounts : undefined}
         action={
           canMutate ? (
             <div className="shrink-0">

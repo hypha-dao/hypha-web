@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { ChevronDown, SearchIcon } from 'lucide-react';
 import {
   COHERENCE_OVERVIEW_TYPES,
@@ -242,6 +242,8 @@ export type SignalFeedFiltersProps = {
   onDomainChange: (domainSlugs: string[]) => void;
   titleQuery: string;
   onTitleQueryChange: (titleQuery: string) => void;
+  /** Signals in each stage, before the selected tab. Omitted while the list is loading. */
+  stageCounts?: Partial<Record<SignalFeedStage, number>>;
   /** Sits at the end of the search row, the same slot as Agreements. */
   action?: React.ReactNode;
   /** Sits at the start of the filter row. */
@@ -268,12 +270,14 @@ export function SignalFeedFilters({
   onDomainChange,
   titleQuery,
   onTitleQueryChange,
+  stageCounts,
   action,
   leading,
   className,
 }: SignalFeedFiltersProps) {
   const t = useTranslations('CoherenceTab');
   const tCommon = useTranslations('Common');
+  const format = useFormatter();
   const selectLabels = React.useMemo(
     () => ({
       close: tCommon('close'),
@@ -336,7 +340,14 @@ export function SignalFeedFilters({
               variant="switch"
               data-testid={`signal-stage-${value}`}
             >
-              {t(STAGE_LABEL_KEY[value])}
+              <span className="inline-flex items-center gap-1">
+                <span>{t(STAGE_LABEL_KEY[value])}</span>
+                {stageCounts ? (
+                  <span className="text-xs text-muted-foreground">
+                    ({format.number(stageCounts[value] ?? 0)})
+                  </span>
+                ) : null}
+              </span>
             </TabsTrigger>
           ))}
         </ScrollableTabsList>
