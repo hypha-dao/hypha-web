@@ -24,6 +24,11 @@ export type {
   CallAudioDevice,
   CallMicrophoneDeviceNotice,
 } from './call-audio-device';
+export type {
+  CallConnectionLevel,
+  CallConnectionQualityState,
+} from './call-connection-quality';
+export { EMPTY_CALL_CONNECTION_QUALITY } from './call-connection-quality';
 export {
   getCallControlsPhase,
   type SpaceGroupCallCaptureMode,

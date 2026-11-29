@@ -28,6 +28,7 @@ import {
 import { voicePresetRestartOptions } from './call-audio-device';
 import { useCallMicrophoneDevice } from './use-call-microphone-device';
 import { useCallSpeakerDevice } from './use-call-speaker-device';
+import { useCallConnectionQuality } from './use-call-connection-quality';
 import {
   CALL_BACKGROUND_EFFECT_NONE,
   CALL_BACKGROUND_FALLBACK_BLUR,
@@ -1980,6 +1981,8 @@ export function useSpaceGroupCall(
   } = microphoneDevice;
   /** #2797: the member's speaker (output of the call's own audio elements). */
   const speakerDevice = useCallSpeakerDevice({ room });
+  /** #2799: debounced poor/lost connection levels (tile badges, self-notice). */
+  const connectionQuality = useCallConnectionQuality(room);
 
   const attachLiveKitListeners = useCallback(
     (lkRoom: LiveKitRoom) => {
@@ -4113,5 +4116,6 @@ export function useSpaceGroupCall(
     isLocalVideoMuted,
     room,
     feedVersion,
+    connectionQuality,
   };
 }
