@@ -63,8 +63,8 @@ const SpaceTokenHolderDiagrams = dynamic(
 );
 
 const VISIBLE_MEMBERS = 8;
-/** Match home “Sensing who is around” portrait size. */
-const PORTRAIT_PX = 32;
+/** Large enough to read on a phone, and they wrap instead of overflowing. */
+const PORTRAIT_PX = 64;
 /** A week or more away is enough for a warm welcome back. No judgment. */
 const LONG_ABSENCE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -139,6 +139,7 @@ function stampOf(value: string | Date | null | undefined) {
 function SpaceMemberCircles({
   people,
   membersHref,
+  title,
 }: {
   people: Array<{
     id: number;
@@ -149,6 +150,7 @@ function SpaceMemberCircles({
     nickname?: string | null;
   }>;
   membersHref: string;
+  title: string;
 }) {
   const t = useTranslations('OverviewOps');
   const { person: me } = useMe();
@@ -170,12 +172,10 @@ function SpaceMemberCircles({
   const rest = ordered.length - visible.length;
 
   return (
-    <nav aria-label={t('peopleHere')} className="mt-1 min-w-0 max-w-full pb-3">
-      <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
-        {t('peopleHere')}
-      </p>
+    <section aria-label={title} className="min-w-0 max-w-full">
+      <h2 className={SECTION_TITLE}>{title}</h2>
       {presenceLoading ? (
-        <div className="mt-2 flex gap-2" aria-hidden>
+        <div className="mt-4 flex max-w-full flex-wrap gap-3" aria-hidden>
           {Array.from(
             { length: Math.min(VISIBLE_MEMBERS, people.length) },
             (_, index) => (
@@ -188,7 +188,7 @@ function SpaceMemberCircles({
           )}
         </div>
       ) : (
-        <ul className="mt-2 flex max-w-full flex-wrap items-center gap-2">
+        <ul className="mt-4 flex max-w-full flex-wrap items-center gap-3">
           {visible.map((person, index) => {
             const name = personLabel(person);
             const presence = presenceById.get(person.id) ?? 'offline';
@@ -219,7 +219,7 @@ function SpaceMemberCircles({
                           <PersonAvatar
                             avatarSrc={person.avatarUrl ?? undefined}
                             userName={name}
-                            size="md"
+                            size="lg"
                             shape="circle"
                             personId={person.id}
                             presence={presence}
@@ -239,7 +239,7 @@ function SpaceMemberCircles({
             <li>
               <Link
                 href={membersHref}
-                className="flex items-center justify-center rounded-full border border-neutral-7 text-1 text-neutral-12"
+                className="flex items-center justify-center rounded-full border border-neutral-7 text-2 text-neutral-12"
                 style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
               >
                 +{rest}
@@ -253,7 +253,7 @@ function SpaceMemberCircles({
           {notice}
         </p>
       ) : null}
-    </nav>
+    </section>
   );
 }
 
@@ -729,24 +729,35 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
 
   return (
     <div className="space-dashboard-surface flex flex-col gap-12">
-      {membersLoading ? (
-        <div className="mt-1 min-w-0 max-w-full pb-3" aria-hidden>
-          <div className="h-4 w-28 rounded bg-neutral-3" />
-          <div className="mt-2 flex gap-2">
-            {Array.from({ length: 5 }, (_, index) => (
-              <span
-                key={index}
-                className="animate-pulse rounded-full bg-neutral-3"
-                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-              />
-            ))}
-          </div>
-        </div>
-      ) : people.length > 0 ? (
-        <SpaceMemberCircles people={people} membersHref={`${home}/members`} />
-      ) : null}
-
       {overviewSections.map((section) => {
+        if (section === 'people') {
+          const peopleTitle = overviewTitle('people') ?? t('peopleHere');
+          if (membersLoading) {
+            return (
+              <section key="people" className="min-w-0 max-w-full" aria-hidden>
+                <div className="h-7 w-40 bg-neutral-3" />
+                <div className="mt-4 flex max-w-full flex-wrap gap-3">
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <span
+                      key={index}
+                      className="animate-pulse rounded-full bg-neutral-3"
+                      style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          }
+          if (people.length === 0) return null;
+          return (
+            <SpaceMemberCircles
+              key="people"
+              people={people}
+              membersHref={`${home}/members`}
+              title={peopleTitle}
+            />
+          );
+        }
         if (section === 'around') {
           return (
             <SpaceOverviewLead

@@ -88,6 +88,8 @@ export function SpaceScreenLayoutFields({
 
   const labelForOverview = (key: SpaceOverviewSectionKey): string => {
     switch (key) {
+      case 'people':
+        return tSpaces('overviewSectionPeople');
       case 'around':
         return tSpaces('overviewSectionAround');
       case 'ask':

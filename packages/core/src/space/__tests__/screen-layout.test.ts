@@ -150,6 +150,7 @@ describe('overview sections inside screen layout', () => {
         },
       }),
     ).toEqual([
+      'people',
       'treasury',
       'around',
       'ask',

@@ -51,6 +51,7 @@ const SCREEN_LABEL_MAX = 48;
  * Missing order or hidden means every section, in this sequence.
  */
 export const SPACE_OVERVIEW_SECTION_KEYS = [
+  'people',
   'around',
   'ask',
   'needs',
