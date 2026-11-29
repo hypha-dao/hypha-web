@@ -463,6 +463,10 @@ export function CoherenceBlock({
         stageCounts={signals ? stageCounts : undefined}
         action={
           <>
+            <SignalFeedLayoutToggle
+              layout={layout}
+              onChange={handleLayoutChange}
+            />
             {canMutate ? (
               <div className="shrink-0">
                 <ActionGate
@@ -481,10 +485,6 @@ export function CoherenceBlock({
                 </ActionGate>
               </div>
             ) : null}
-            <SignalFeedLayoutToggle
-              layout={layout}
-              onChange={handleLayoutChange}
-            />
           </>
         }
       />

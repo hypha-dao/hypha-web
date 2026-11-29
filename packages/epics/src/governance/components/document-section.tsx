@@ -77,8 +77,8 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
         ) : (
           <div className="min-w-0 flex-1" />
         )}
-        {showRecordEmpty ? null : headSectionButton}
         <DocumentFeedLayoutToggle layout={layout} onChange={onLayoutChange} />
+        {showRecordEmpty ? null : headSectionButton}
       </div>
 
       {isLoading && pagination?.totalPages === 0 ? (

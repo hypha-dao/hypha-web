@@ -771,6 +771,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           className="min-w-0"
           data-testid="search-quests-input"
         />
+        <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
         {canMutate ? (
           <Button
             asChild
@@ -780,7 +781,6 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
             <Link href={newQuestHref}>{t('newQuest')}</Link>
           </Button>
         ) : null}
-        <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
       </div>
 
       <div

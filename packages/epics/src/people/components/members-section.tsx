@@ -159,6 +159,10 @@ export const MembersSection: FC<MemberSectionProps> = ({
           disabled={entityFilter === 'ai'}
         />
         <div className="flex w-full items-center justify-end gap-2 lg:w-auto">
+          <MemberFeedLayoutToggle
+            layout={layout}
+            onChange={handleLayoutChange}
+          />
           {isMember && spaceSlug ? (
             <ActionGate
               kind="member-action"
@@ -207,10 +211,6 @@ export const MembersSection: FC<MemberSectionProps> = ({
               )}
             </ActionGate>
           ) : null}
-          <MemberFeedLayoutToggle
-            layout={layout}
-            onChange={handleLayoutChange}
-          />
         </div>
       </div>
       {entityFilter === 'ai' ? (
