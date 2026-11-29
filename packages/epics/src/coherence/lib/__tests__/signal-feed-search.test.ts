@@ -213,7 +213,7 @@ describe('feed title search', () => {
     );
     expect(layoutToggleSource).toContain('signal-layout-list');
     expect(layoutToggleSource).toContain('signal-layout-cards');
-    expect(layoutToggleSource).toContain('hidden sm:inline');
+    expect(layoutToggleSource).toContain('size-7');
     expect(feedSource).toContain("t('newSignal')");
     expect(feedSource).toContain('coherence/new-signal');
     expect(feedSource).not.toContain("t('createSignal')");

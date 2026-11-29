@@ -55,14 +55,13 @@ export function DocumentFeedLayoutToggle({
             aria-label={t(option.labelKey)}
             data-testid={option.testId}
             className={cn(
-              'h-7 min-h-0 gap-0 px-2 py-0 sm:gap-1.5 sm:px-2.5',
+              'size-7 min-h-7 min-w-7 shrink-0 gap-0 p-0',
               active &&
                 '!bg-foreground !text-background hover:!bg-foreground/90',
             )}
             onClick={() => onChange(option.value)}
           >
             <Icon className="size-3.5" aria-hidden />
-            <span className="hidden sm:inline">{t(option.labelKey)}</span>
           </Button>
         );
       })}
