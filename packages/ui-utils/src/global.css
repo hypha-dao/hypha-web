@@ -172,7 +172,8 @@
   --color-neutral-11: var(--neutral-11);
   --color-neutral-12: var(--neutral-12);
 
-  /* Domain dots beyond the five semantic colors */
+  /* Domain dots. Blue is fixed; the other four semantic hues stay on their tokens. */
+  --color-domain-blue: var(--domain-blue);
   --color-domain-sky: var(--domain-sky);
   --color-domain-teal: var(--domain-teal);
   --color-domain-indigo: var(--domain-indigo);

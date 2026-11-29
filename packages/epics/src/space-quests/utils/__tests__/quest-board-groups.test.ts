@@ -190,7 +190,7 @@ describe('quest board groups', () => {
   });
 
   it('maps domain colors to the existing color tokens', () => {
-    expect(questDomainDotClass('accent')).toBe('bg-accent-9');
+    expect(questDomainDotClass('accent')).toBe('bg-domain-blue');
     expect(questDomainDotClass('warn')).toBe('bg-warning-9');
     expect(questDomainDotClass('success')).toBe('bg-success-9');
     expect(questDomainDotClass('error')).toBe('bg-error-9');

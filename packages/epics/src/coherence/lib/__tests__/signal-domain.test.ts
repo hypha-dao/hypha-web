@@ -23,7 +23,7 @@ const workflow: SignalWorkflowConfig = {
 
 describe('signal domain', () => {
   it('maps each configured color to a solid dot', () => {
-    expect(domainDotClass('accent')).toBe('bg-accent-9');
+    expect(domainDotClass('accent')).toBe('bg-domain-blue');
     expect(domainDotClass('warn')).toBe('bg-warning-9');
     expect(domainDotClass('success')).toBe('bg-success-9');
     expect(domainDotClass('error')).toBe('bg-error-9');

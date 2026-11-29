@@ -393,6 +393,9 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
   const overviewSections = visibleOverviewSections(space?.screenLayout);
+  const calendarBesideActivity =
+    overviewSections.includes('activity') &&
+    overviewSections.includes('calendar');
   const { coherences, isLoading: signalsLoading } = useFindCoherences({
     spaceSlug,
   });
@@ -834,7 +837,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           );
         }
         if (section === 'activity') {
-          return (
+          const activity = (
             <section key="activity" className="min-w-0">
               <div className="flex w-full flex-wrap items-end justify-between gap-3">
                 <h2 className={SECTION_TITLE}>{t('lastActivityTitle')}</h2>
@@ -871,8 +874,24 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               </div>
             </section>
           );
+          if (!calendarBesideActivity) return activity;
+          return (
+            <div
+              key="activity"
+              className="grid min-w-0 items-start gap-12 lg:grid-cols-2"
+            >
+              {activity}
+              <OverviewMonth
+                spaceSlug={spaceSlug}
+                title={tCommon('Calendar')}
+                href={`${home}/calendar`}
+                openLabel={t('open')}
+              />
+            </div>
+          );
         }
         if (section === 'calendar') {
+          if (calendarBesideActivity) return null;
           return (
             <OverviewMonth
               key="calendar"

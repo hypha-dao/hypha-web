@@ -694,7 +694,7 @@ export function AiPanelChatBar({
         className={cn(
           'relative flex min-w-0 flex-col',
           framed
-            ? CHAT_COMPOSER_FIELD_CLASS
+            ? cn(CHAT_COMPOSER_FIELD_CLASS, 'bg-transparent')
             : frameless
             ? cn(
                 'bg-transparent shadow-none',

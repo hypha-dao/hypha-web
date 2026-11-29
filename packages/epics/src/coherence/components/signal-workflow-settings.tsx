@@ -232,8 +232,9 @@ export const SignalWorkflowSettings = React.forwardRef<
                   }
                   placeholder={t('signalWorkflowNamePlaceholder')}
                   aria-label={t('signalFormBoard')}
+                  rootClassName="min-h-0 min-w-0 flex-1"
                   className={cn(
-                    'min-w-0 flex-1',
+                    'h-auto min-h-0 border-transparent bg-transparent px-0 py-0 shadow-none focus-visible:border-foreground',
                     board.archived && 'opacity-60',
                   )}
                 />
@@ -242,7 +243,10 @@ export const SignalWorkflowSettings = React.forwardRef<
                 value={board.color}
                 onValueChange={(value) => updateBoard(index, { color: value })}
               >
-                <SelectTrigger aria-label={t('signalWorkflowColor')}>
+                <SelectTrigger
+                  aria-label={t('signalWorkflowColor')}
+                  className="h-auto rounded-none border-transparent bg-transparent px-0 py-0 shadow-none"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

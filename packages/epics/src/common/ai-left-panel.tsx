@@ -3491,10 +3491,15 @@ export function AiLeftPanel({
     return renderCollapsedRail(true);
   }
 
+  const conversationSurface =
+    embed === 'page'
+      ? 'bg-transparent'
+      : 'bg-page-background dark:bg-background-2';
+
   if (isLoading) {
     return withDesktopIconRail(
       <>
-        <SidebarHeader className="bg-page-background dark:bg-background-2 p-0">
+        <SidebarHeader className={cn(conversationSurface, 'p-0')}>
           <AiPanelHeader
             showCloseButton={false}
             collapseLeftSlotAtMd={!isOnboardingPath}
@@ -3502,7 +3507,12 @@ export function AiLeftPanel({
             rightSlot={closeButton}
           />
         </SidebarHeader>
-        <SidebarContent className="flex flex-1 items-center justify-center bg-page-background dark:bg-background-2">
+        <SidebarContent
+          className={cn(
+            'flex flex-1 items-center justify-center',
+            conversationSurface,
+          )}
+        >
           <div className="text-sm text-muted-foreground">{t('loading')}</div>
         </SidebarContent>
       </>,
@@ -3512,7 +3522,7 @@ export function AiLeftPanel({
   if (blockSpaceAiForActivityAccess) {
     return withDesktopIconRail(
       <>
-        <SidebarHeader className="bg-page-background dark:bg-background-2 p-0">
+        <SidebarHeader className={cn(conversationSurface, 'p-0')}>
           <AiPanelHeader
             showCloseButton={false}
             collapseLeftSlotAtMd={!isOnboardingPath}
@@ -3520,7 +3530,12 @@ export function AiLeftPanel({
             rightSlot={closeButton}
           />
         </SidebarHeader>
-        <SidebarContent className="flex flex-1 items-center justify-center bg-page-background px-6 dark:bg-background-2">
+        <SidebarContent
+          className={cn(
+            'flex flex-1 items-center justify-center px-6',
+            conversationSurface,
+          )}
+        >
           <SpaceAccessDenied
             userState={userSpaceState}
             spaceId={effectiveSpaceWeb3Id}
@@ -3534,7 +3549,7 @@ export function AiLeftPanel({
   if (!isAuthenticated) {
     return withDesktopIconRail(
       <>
-        <SidebarHeader className="bg-page-background dark:bg-background-2 p-0">
+        <SidebarHeader className={cn(conversationSurface, 'p-0')}>
           <AiPanelHeader
             showCloseButton={false}
             collapseLeftSlotAtMd={!isOnboardingPath}
@@ -3542,7 +3557,12 @@ export function AiLeftPanel({
             rightSlot={closeButton}
           />
         </SidebarHeader>
-        <SidebarContent className="flex flex-1 items-center justify-center bg-page-background px-6 dark:bg-background-2">
+        <SidebarContent
+          className={cn(
+            'flex flex-1 items-center justify-center px-6',
+            conversationSurface,
+          )}
+        >
           <SpaceAccessDenied
             userState={userSpaceState}
             spaceId={effectiveSpaceWeb3Id}
@@ -3555,7 +3575,7 @@ export function AiLeftPanel({
 
   return withDesktopIconRail(
     <>
-      <SidebarHeader className="bg-page-background dark:bg-background-2 p-0">
+      <SidebarHeader className={cn(conversationSurface, 'p-0')}>
         <AiPanelHeader
           showCloseButton={false}
           collapseLeftSlotAtMd={!isOnboardingPath}
@@ -3563,7 +3583,7 @@ export function AiLeftPanel({
           rightSlot={closeButton}
         />
       </SidebarHeader>
-      <SidebarContent className="bg-page-background dark:bg-background-2 min-h-0">
+      <SidebarContent className={cn(conversationSurface, 'min-h-0')}>
         {spaceSlug && blockSpaceAiForSubscription ? (
           <div className="mx-3 mt-3 shrink-0">
             <AiPanelSubscriptionBanner spaceSlug={spaceSlug} />
@@ -3686,7 +3706,12 @@ export function AiLeftPanel({
           }
         />
       </SidebarContent>
-      <SidebarFooter className="relative z-20 overflow-visible bg-page-background p-0 dark:bg-background-2">
+      <SidebarFooter
+        className={cn(
+          'relative z-20 overflow-visible p-0',
+          conversationSurface,
+        )}
+      >
         {hasUserMessage && !blockSpaceAiForInteraction ? (
           embed === 'page' ? (
             <div className="px-4 pb-2">

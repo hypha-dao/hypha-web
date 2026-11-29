@@ -21,7 +21,7 @@ import { cn } from '@hypha-platform/ui-utils';
 
 const DOMAIN_DOT: Record<string, string> = {
   neutral: 'bg-neutral-9',
-  accent: 'bg-accent-9',
+  accent: 'bg-domain-blue',
   warn: 'bg-warning-9',
   warning: 'bg-warning-9',
   success: 'bg-success-9',

@@ -265,6 +265,8 @@ export function SpaceScreenLayoutFields({
                       disabled={disabled}
                       placeholder={fallback}
                       aria-label={tSpaces('screensNamePlaceholder')}
+                      rootClassName="min-h-0"
+                      className="h-auto min-h-0 border-transparent bg-transparent px-0 py-0 shadow-none focus-visible:border-foreground"
                       onChange={(event) => writeLabel(key, event.target.value)}
                       onBlur={() => finishLabel(key)}
                     />

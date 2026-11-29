@@ -9,7 +9,7 @@ import {
 } from '@hypha-platform/core/client';
 
 const HORIZON_DAYS = 45;
-/** Four rows sit level with the signal heat map beside this card. */
+/** Four rows sit beside Last activity. */
 const AGENDA_LIMIT = 4;
 
 function startOfDay(date: Date) {
@@ -72,7 +72,7 @@ export function OverviewMonth({
   const time = { hour: '2-digit' as const, minute: '2-digit' as const };
 
   return (
-    <section className="flex h-full flex-col gap-4">
+    <section className="min-w-0">
       <div className="flex w-full flex-wrap items-end justify-between gap-3">
         <h2 className="craft-page-title min-w-0 text-6 font-medium">{title}</h2>
         <Link
@@ -83,7 +83,7 @@ export function OverviewMonth({
         </Link>
       </div>
       {isLoading ? (
-        <div className="mt-4 grid gap-3">
+        <div className="mt-3 grid gap-3">
           <div className="h-10 bg-neutral-3" />
           <div className="h-10 bg-neutral-3" />
         </div>

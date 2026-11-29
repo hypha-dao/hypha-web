@@ -30,7 +30,7 @@ export type QuestBoardColumns = Record<QuestBoardColumn, QuestRecord[]>;
 export function questDomainDotClass(color: string | null | undefined): string {
   switch (color) {
     case 'accent':
-      return 'bg-accent-9';
+      return 'bg-domain-blue';
     case 'warn':
     case 'warning':
       return 'bg-warning-9';
