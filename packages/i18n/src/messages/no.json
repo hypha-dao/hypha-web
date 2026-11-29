@@ -2707,7 +2707,8 @@
     "overviewSectionCalendar": "Kalender",
     "overviewSectionGovernance": "Styring",
     "overviewSectionEcosystem": "Økosystem",
-    "overviewSectionTreasury": "Treasury"
+    "overviewSectionTreasury": "Treasury",
+    "overviewSectionTokenHoldings": "Token Holdings"
   },
   "AgreementFlow": {
     "labels": {
@@ -5911,7 +5912,8 @@
     "treasuryCardRewardsTitle": "Ventende belønninger",
     "treasuryCardRewardsBody": "Åpne belønningsfanen for å se gjennom og kreve.",
     "ecosystemNote": "{count} naborom.",
-    "ecosystemEmpty": "Ingen andre rom ennå."
+    "ecosystemEmpty": "Ingen andre rom ennå.",
+    "tokenHoldingsTitle": "Token Holdings"
   },
   "Landing": {
     "brand": "Hypha",

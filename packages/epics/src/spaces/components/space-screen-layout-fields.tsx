@@ -143,6 +143,8 @@ export function SpaceScreenLayoutFields({
         return tSpaces('overviewSectionEcosystem');
       case 'treasury':
         return tSpaces('overviewSectionTreasury');
+      case 'token-holdings':
+        return tSpaces('overviewSectionTokenHoldings');
       default:
         return key;
     }

@@ -1413,7 +1413,14 @@ function SignalsPulseMapWidget({
   );
 }
 
-export function SpaceTokenHolderDiagrams({ spaceSlug }: { spaceSlug: string }) {
+export function SpaceTokenHolderDiagrams({
+  spaceSlug,
+  /** Right overview rail — one column of holder cards. */
+  stacked = false,
+}: {
+  spaceSlug: string;
+  stacked?: boolean;
+}) {
   const { getAccessToken, isAuthenticated, isAuthLoading, accessTokenReady } =
     useAccessTokenReady();
   const locale = useLocale();
@@ -1478,14 +1485,20 @@ export function SpaceTokenHolderDiagrams({ spaceSlug }: { spaceSlug: string }) {
   if (!data || data.tokens.length === 0) return null;
 
   return (
-    <div className="mt-4 flex flex-col gap-4" style={chartStyle}>
+    <div className="flex flex-col gap-4" style={chartStyle}>
       <div className="flex justify-end">
         <ExportTokenHoldersButton
           spaceSlug={spaceSlug}
           getAccessToken={getAccessToken}
         />
       </div>
-      <div className="grid min-w-0 items-stretch gap-4 md:grid-cols-2">
+      <div
+        className={
+          stacked
+            ? 'grid min-w-0 grid-cols-1 items-stretch gap-4'
+            : 'grid min-w-0 items-stretch gap-4 md:grid-cols-2'
+        }
+      >
         {data.tokens.map((token) => {
           const showSymbolSubtitle =
             token.symbol.trim().toLowerCase() !==
@@ -1572,7 +1585,14 @@ export function SpaceTokenHolderDiagrams({ spaceSlug }: { spaceSlug: string }) {
   );
 }
 
-export function SpaceGovernanceCharts({ spaceSlug }: { spaceSlug: string }) {
+export function SpaceGovernanceCharts({
+  spaceSlug,
+  /** Right overview rail — always one column; never side-by-side charts. */
+  stacked = false,
+}: {
+  spaceSlug: string;
+  stacked?: boolean;
+}) {
   const { getAccessToken, isAuthenticated, isAuthLoading, accessTokenReady } =
     useAccessTokenReady();
   const locale = useLocale();
@@ -1612,7 +1632,11 @@ export function SpaceGovernanceCharts({ spaceSlug }: { spaceSlug: string }) {
 
   return (
     <div
-      className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+      className={
+        stacked
+          ? 'grid grid-cols-1 items-stretch gap-4'
+          : 'grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]'
+      }
       style={chartStyle}
     >
       <MembersEvolutionWidget

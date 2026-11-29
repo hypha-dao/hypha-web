@@ -4,12 +4,21 @@ import { useRef } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { cn } from '@hypha-platform/ui-utils';
-import { isCatalogueToken, isHyphaToken } from '@hypha-platform/core/client';
+import {
+  isCatalogueToken,
+  isHyphaToken,
+  usePendingRewards,
+  useSpaceDetailsWeb3Rpc,
+} from '@hypha-platform/core/client';
+import { hyphaTokenAddress } from '@hypha-platform/core/generated';
+import { cn, formatCurrencyValue } from '@hypha-platform/ui-utils';
 import { useDisplayCurrency } from '@hypha-platform/epics';
 
 import type { SpaceTreasuryAsset } from './space-treasury-assets';
 import { topSpaceTreasuryAssets } from './space-treasury-assets';
+
+const HYPHA_TOKEN_FALLBACK =
+  '0x8b93862835C36e9689E9bb1Ab21De3982e266CD3' as const;
 
 const TITLE = 'craft-page-title min-w-0 text-6 font-medium';
 const CARD_WIDTH =
@@ -56,9 +65,16 @@ type OverviewTreasuryStripProps = {
   assets: readonly SpaceTreasuryAsset[];
   isLoading?: boolean;
   rewardsHref?: string | null;
+  /** Needed to load pending HYPHA for the rewards card. */
+  web3SpaceId?: number | null;
+  /**
+   * When false, only Total + Rewards cards (no per-asset holdings cards).
+   * Main treasury and the rail both use this — holdings live in Token Holdings.
+   */
+  includeHoldings?: boolean;
   /**
    * `summary` — right panel: total + rewards only (stacked).
-   * `strip` — horizontal cards including holdings.
+   * `strip` — horizontal cards (optionally including holdings).
    */
   variant?: 'strip' | 'summary';
 };
@@ -71,6 +87,8 @@ export function OverviewTreasuryStrip({
   assets,
   isLoading = false,
   rewardsHref = null,
+  web3SpaceId = null,
+  includeHoldings = true,
   variant = 'strip',
 }: OverviewTreasuryStripProps) {
   const t = useTranslations('OverviewOps');
@@ -79,12 +97,27 @@ export function OverviewTreasuryStrip({
   const stripRef = useRef<HTMLDivElement>(null);
   const summary = variant === 'summary';
 
-  const holdings = summary
-    ? []
-    : topSpaceTreasuryAssets(
-        [...assets].sort((left, right) => right.usdEqual - left.usdEqual),
-        ASSET_CARD_LIMIT,
-      );
+  const showRewards = rewardsHref != null && web3SpaceId != null;
+  const { spaceDetails } = useSpaceDetailsWeb3Rpc({
+    spaceId: web3SpaceId ?? undefined,
+  });
+  const executor = spaceDetails?.executor as `0x${string}` | undefined;
+  const rewardsTokenAddress = (hyphaTokenAddress[8453] ??
+    HYPHA_TOKEN_FALLBACK) as `0x${string}`;
+  const { pendingRewards, isLoading: rewardsLoading } = usePendingRewards({
+    user: showRewards ? executor : undefined,
+    hyphaTokenAddress: rewardsTokenAddress,
+  });
+  const pendingHypha =
+    pendingRewards !== undefined ? Number(pendingRewards) / 1e18 : null;
+
+  const holdings =
+    summary || !includeHoldings
+      ? []
+      : topSpaceTreasuryAssets(
+          [...assets].sort((left, right) => right.usdEqual - left.usdEqual),
+          ASSET_CARD_LIMIT,
+        );
 
   const scrollStrip = (direction: -1 | 1) => {
     const strip = stripRef.current;
@@ -94,7 +127,7 @@ export function OverviewTreasuryStrip({
     strip.scrollBy({ left: direction * distance, behavior: 'smooth' });
   };
 
-  const cardCount = 1 + holdings.length + (rewardsHref ? 1 : 0);
+  const cardCount = 1 + holdings.length + (showRewards ? 1 : 0);
   const showArrows = !summary && cardCount > 1;
   const heroClass = summary ? HERO_COMPACT : HERO;
   const cardShell = summary
@@ -134,18 +167,30 @@ export function OverviewTreasuryStrip({
     </article>
   );
 
+  const rewardsHeroAmount =
+    pendingHypha == null || rewardsLoading
+      ? null
+      : formatCurrencyValue(pendingHypha);
+
   const rewardsCard =
-    rewardsHref != null ? (
+    showRewards && rewardsHref != null ? (
       <article data-treasury-card className={cardShell}>
         <div className={heroClass}>
-          <span
-            className="block max-w-full truncate text-[1.75rem] font-medium leading-none text-foreground"
-            style={{ fontFamily: 'var(--font-family-heading)' }}
-          >
-            {t('treasuryCardRewardsHero')}
-          </span>
+          {rewardsHeroAmount == null ? (
+            <span
+              className="block h-[1.75rem] w-24 animate-pulse bg-foreground/[0.08]"
+              aria-hidden
+            />
+          ) : (
+            <span
+              className="block max-w-full truncate text-[1.75rem] font-medium leading-none tabular-nums text-foreground"
+              style={{ fontFamily: 'var(--font-family-heading)' }}
+            >
+              {rewardsHeroAmount}
+            </span>
+          )}
           <span className="text-[12px] leading-[1.45] text-muted-foreground">
-            {t('treasuryCardRewardsHint')}
+            {t('treasuryCardRewardsHero')}
           </span>
         </div>
         <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
@@ -237,7 +282,7 @@ export function OverviewTreasuryStrip({
             </div>
           ))}
         </div>
-      ) : assets.length === 0 && !summary ? (
+      ) : assets.length === 0 && includeHoldings && !summary ? (
         <p className="max-w-md text-2 text-muted-foreground">
           {t('treasuryEmpty')}
         </p>

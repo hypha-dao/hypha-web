@@ -2708,7 +2708,8 @@
     "overviewSectionGovernance": "Governance",
     "overviewSectionEcosystem": "Ecosysteem",
     "overviewSectionTreasury": "Treasury",
-    "mySpacesSupport": "Maak een ruimte of open er een waar je al lid van bent."
+    "mySpacesSupport": "Maak een ruimte of open er een waar je al lid van bent.",
+    "overviewSectionTokenHoldings": "Token Holdings"
   },
   "AgreementFlow": {
     "labels": {
@@ -5912,7 +5913,8 @@
     "treasuryCardRewardsTitle": "Openstaande beloningen",
     "treasuryCardRewardsBody": "Open het beloningen-tabblad om te bekijken en te claimen.",
     "ecosystemNote": "{count} naburige spaces.",
-    "ecosystemEmpty": "Nog geen andere spaces."
+    "ecosystemEmpty": "Nog geen andere spaces.",
+    "tokenHoldingsTitle": "Token Holdings"
   },
   "Landing": {
     "brand": "Hypha",

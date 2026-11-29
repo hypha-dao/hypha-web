@@ -168,6 +168,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'governance',
       'ecosystem',
       'treasury',
+      'token-holdings',
     ]);
     expect(visibleOverviewMainSections(layout)).toEqual([
       'people',
@@ -176,6 +177,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'governance',
       'ecosystem',
       'treasury',
+      'token-holdings',
     ]);
     expect(visibleOverviewRailSections(layout)).toEqual([
       'needs',
@@ -284,6 +286,7 @@ describe('overview sections inside screen layout', () => {
       'activity',
       'governance',
       'ecosystem',
+      'token-holdings',
     ]);
   });
 
@@ -293,7 +296,11 @@ describe('overview sections inside screen layout', () => {
       'treasury',
       -1,
     );
-    expect(order.slice(-2)).toEqual(['treasury', 'ecosystem']);
+    expect(order.slice(-3)).toEqual([
+      'treasury',
+      'ecosystem',
+      'token-holdings',
+    ]);
     expect(setSpaceOverviewHidden([], 'needs', true)).toEqual(['needs']);
   });
 
@@ -315,6 +322,7 @@ describe('overview sections inside screen layout', () => {
       'people',
       'ask',
       'treasury',
+      'token-holdings',
     ]);
     expect(setSpaceOverviewRail(['activity'], 'calendar', true)).toEqual([
       'activity',

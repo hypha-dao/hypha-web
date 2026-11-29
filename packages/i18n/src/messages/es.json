@@ -2931,7 +2931,8 @@
     "overviewSectionGovernance": "Gobernanza",
     "overviewSectionEcosystem": "Ecosistema",
     "overviewSectionTreasury": "Tesorería",
-    "mySpacesSupport": "Crea un espacio o abre uno al que ya perteneces."
+    "mySpacesSupport": "Crea un espacio o abre uno al que ya perteneces.",
+    "overviewSectionTokenHoldings": "Participaciones de tokens"
   },
   "ProposalDetails": {
     "investment": {
@@ -5920,7 +5921,8 @@
     "treasuryCardRewardsTitle": "Recompensas pendientes",
     "treasuryCardRewardsBody": "Abre la pestaña de recompensas para revisar y reclamar.",
     "ecosystemNote": "{count} espacios vecinos.",
-    "ecosystemEmpty": "Aún no hay otros espacios."
+    "ecosystemEmpty": "Aún no hay otros espacios.",
+    "tokenHoldingsTitle": "Participaciones de tokens"
   },
   "Landing": {
     "brand": "Hypha",

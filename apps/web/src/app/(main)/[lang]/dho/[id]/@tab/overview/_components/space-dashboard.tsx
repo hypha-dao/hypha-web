@@ -22,6 +22,8 @@ import { cn } from '@hypha-platform/ui-utils';
 import {
   PersonAvatar,
   sortByMostRecentlyActive,
+  useAiPanel,
+  useHumanChatPanel,
   useMemberDirectoryConnect,
   useMemberPresence,
   SignalCategoryTag,
@@ -32,12 +34,16 @@ import {
   useSpaceNoun,
 } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@hypha-platform/ui';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useCompactPanelsMode,
+} from '@hypha-platform/ui';
 import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
 import { useMembers } from '@web/hooks/use-members';
 
 import { OverviewMonth } from './overview-month';
-import { OverviewTreasuryFull } from './overview-treasury-full';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
 import { SignalHeatMaps } from './signal-heat-map';
 import { SpaceActivityList } from './space-activity';
@@ -51,6 +57,14 @@ const SpaceGovernanceCharts = dynamic(
   () =>
     import('./home-token-holdings-dashboard').then(
       (mod) => mod.SpaceGovernanceCharts,
+    ),
+  { ssr: false },
+);
+
+const SpaceTokenHolderDiagrams = dynamic(
+  () =>
+    import('./home-token-holdings-dashboard').then(
+      (mod) => mod.SpaceTokenHolderDiagrams,
     ),
   { ssr: false },
 );
@@ -340,6 +354,11 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
   const noun = useSpaceNoun(space);
+  const { open: leftAiOpen } = useAiPanel();
+  const { open: rightChatOpen } = useHumanChatPanel();
+  const compactPanels = useCompactPanelsMode();
+  /** Docked left AI or right chat is eating width — keep overview as one column. */
+  const stackOverviewRail = (leftAiOpen || rightChatOpen) && !compactPanels;
   const mainSections = visibleOverviewMainSections(space?.screenLayout);
   const railSections = visibleOverviewRailSections(space?.screenLayout);
   const overviewTitle = (key: SpaceOverviewSectionKey) => {
@@ -610,31 +629,25 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   })();
   const greeting = name ? (
     <>
+      <p className="w-full min-w-0 text-3 font-medium text-foreground [font-family:var(--font-family-heading)]">
+        {greetingLine}
+      </p>
       {greetingLink ? (
         <Link
           href={greetingLink.href}
-          className="group inline-flex max-w-full items-baseline gap-2 text-foreground hover:text-[color:var(--space-spot,var(--space-accent))]"
+          className="group inline-flex w-full min-w-0 max-w-full items-center gap-1 text-1 text-neutral-11 hover:text-[color:var(--space-spot,var(--space-accent))]"
         >
-          <span className="text-3 font-medium [font-family:var(--font-family-heading)]">
-            {greetingLine}
-          </span>
-          <span className="inline-flex min-w-0 max-w-[16rem] shrink items-center gap-1 text-1 text-neutral-11 group-hover:text-[color:var(--space-spot,var(--space-accent))]">
-            <span className="truncate">{greetingLink.title}</span>
-            <ArrowUpRight
-              className="size-4 shrink-0"
-              strokeWidth={1.5}
-              aria-hidden
-            />
-          </span>
+          <span className="min-w-0 flex-1 truncate">{greetingLink.title}</span>
+          <ArrowUpRight
+            className="size-4 shrink-0"
+            strokeWidth={1.5}
+            aria-hidden
+          />
         </Link>
-      ) : (
-        <p className="text-3 font-medium text-foreground [font-family:var(--font-family-heading)]">
-          {greetingLine}
-        </p>
-      )}
-      <p className="text-2 text-neutral-11">{sinceLine}</p>
+      ) : null}
+      <p className="w-full min-w-0 text-2 text-neutral-11">{sinceLine}</p>
       {diagnosis ? (
-        <p className="text-2 text-[color:var(--space-spot,var(--space-accent))]">
+        <p className="w-full min-w-0 text-2 text-[color:var(--space-spot,var(--space-accent))]">
           {diagnosis}
         </p>
       ) : null}
@@ -645,7 +658,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           href={`${home}/coherence?signal=${encodeURIComponent(
             nextSignal.slug,
           )}`}
-          className="text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          className="w-full min-w-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
         >
           {t('briefNext', { title: nextSignal.title })}
         </Link>
@@ -860,7 +873,10 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           href={`${home}/agreements`}
           openLabel={t('open')}
         >
-          <SpaceGovernanceCharts spaceSlug={spaceSlug} />
+          <SpaceGovernanceCharts
+            spaceSlug={spaceSlug}
+            stacked={placement === 'rail'}
+          />
         </Panel>
       );
     }
@@ -882,35 +898,43 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
       );
     }
     if (section === 'treasury' && showTreasury) {
-      if (placement === 'rail') {
-        return (
-          <OverviewTreasuryStrip
-            key="treasury-rail"
-            title={overviewTitle('treasury') ?? t('treasuryTitle')}
-            href={`${home}/treasury`}
-            openLabel={t('open')}
-            balance={treasuryBalance}
-            assets={assets}
-            isLoading={treasuryLoading}
-            rewardsHref={
-              space?.web3SpaceId != null ? `${home}/treasury?tab=rewards` : null
-            }
-            variant="summary"
-          />
-        );
-      }
       return (
-        <OverviewTreasuryFull
-          key="treasury"
+        <OverviewTreasuryStrip
+          key={placement === 'rail' ? 'treasury-rail' : 'treasury'}
           title={overviewTitle('treasury') ?? t('treasuryTitle')}
           href={`${home}/treasury`}
           openLabel={t('open')}
-          spaceSlug={spaceSlug}
-          web3SpaceId={space?.web3SpaceId}
           balance={treasuryBalance}
           assets={assets}
           isLoading={treasuryLoading}
+          web3SpaceId={space?.web3SpaceId}
+          rewardsHref={
+            space?.web3SpaceId != null ? `${home}/treasury?tab=rewards` : null
+          }
+          includeHoldings={false}
+          variant={placement === 'rail' ? 'summary' : 'strip'}
         />
+      );
+    }
+    if (section === 'token-holdings') {
+      return (
+        <section key="token-holdings" className="flex min-w-0 flex-col gap-4">
+          <div className="flex w-full flex-wrap items-end justify-between gap-3">
+            <h2 className={SECTION_TITLE}>
+              {overviewTitle('token-holdings') ?? t('tokenHoldingsTitle')}
+            </h2>
+            <Link
+              href={`${home}/treasury`}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {t('open')}
+            </Link>
+          </div>
+          <SpaceTokenHolderDiagrams
+            spaceSlug={spaceSlug}
+            stacked={placement === 'rail'}
+          />
+        </section>
       );
     }
     return null;

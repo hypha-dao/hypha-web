@@ -70,6 +70,7 @@ export const SPACE_OVERVIEW_SECTION_KEYS = [
   'governance',
   'ecosystem',
   'treasury',
+  'token-holdings',
 ] as const;
 
 export type SpaceOverviewSectionKey =
@@ -148,7 +149,8 @@ export type SpaceScreenLayout = {
  * Existing spaces with no saved overview keep every section (live dashboard).
  * Same defaults for every persona — layout is not orientation-gated.
  *
- * Main column: people, around, ask, governance, ecosystem, treasury (full).
+ * Main column: people, around, ask, governance, ecosystem, treasury
+ * (total + rewards), token holdings.
  * Right panel: needs, signals, activity, treasury (summary), calendar.
  */
 export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
@@ -162,6 +164,7 @@ export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
   'governance',
   'ecosystem',
   'treasury',
+  'token-holdings',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[] =
@@ -172,7 +175,8 @@ export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[
 
 /**
  * Right-panel tiles (order = tile order). Around stays in the main column.
- * `treasury` is dual: full charts on the page, total + rewards in the rail.
+ * `treasury` is dual: total + rewards cards on the page and in the rail.
+ * Token holdings (holder diagrams) stay on the main column only.
  */
 export const DEFAULT_OVERVIEW_RAIL_SECTIONS = [
   'needs',
