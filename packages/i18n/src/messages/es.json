@@ -2251,7 +2251,10 @@
     "emptyCard": {
       "title": "Aún no hay acuerdos",
       "description": "Las discusiones, propuestas y acuerdos aceptados de este espacio aparecen aquí."
-    }
+    },
+    "layout": "Diseño de acuerdos",
+    "layoutList": "Lista",
+    "layoutCards": "Tarjetas"
   },
   "MembersTab": {
     "member": "Miembro",

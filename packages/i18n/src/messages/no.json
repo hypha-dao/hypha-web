@@ -1455,7 +1455,10 @@
     "emptyCard": {
       "title": "Ingen avtaler ennå",
       "description": "Diskusjoner, forslag og godkjente avtaler for dette området vises her."
-    }
+    },
+    "layout": "Avtaleoppsett",
+    "layoutList": "Liste",
+    "layoutCards": "Kort"
   },
   "MembersTab": {
     "member": "Medlem",

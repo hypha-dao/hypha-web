@@ -1457,7 +1457,10 @@
     "emptyCard": {
       "title": "Noch keine Vereinbarungen",
       "description": "Diskussionen, Vorschläge und angenommene Vereinbarungen dieses Space erscheinen hier."
-    }
+    },
+    "layout": "Vereinbarungs-Layout",
+    "layoutList": "Liste",
+    "layoutCards": "Karten"
   },
   "MembersTab": {
     "member": "Mitglied",

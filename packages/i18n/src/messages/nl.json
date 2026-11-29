@@ -1456,7 +1456,10 @@
     "emptyCard": {
       "title": "Nog geen overeenkomsten",
       "description": "Discussies, voorstellen en geaccepteerde overeenkomsten van deze space verschijnen hier."
-    }
+    },
+    "layout": "Overeenkomstenindeling",
+    "layoutList": "Lijst",
+    "layoutCards": "Kaarten"
   },
   "MembersTab": {
     "member": "Lid",

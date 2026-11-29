@@ -1484,7 +1484,10 @@
     "emptyCard": {
       "title": "No agreements yet",
       "description": "Discussions, proposals, and accepted agreements for this space show up here."
-    }
+    },
+    "layout": "Agreement layout",
+    "layoutList": "List",
+    "layoutCards": "Cards"
   },
   "MembersTab": {
     "member": "Member",

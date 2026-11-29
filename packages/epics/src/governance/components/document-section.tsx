@@ -11,6 +11,8 @@ import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { useTranslations } from 'next-intl';
 import { Input } from '@hypha-platform/ui';
 import { Scale, SearchIcon } from 'lucide-react';
+import { DocumentFeedLayoutToggle } from './document-feed-layout-toggle';
+import type { DocumentFeedLayout } from '../utils/document-feed-layout';
 
 type DocumentSectionProps = {
   basePath: string;
@@ -24,6 +26,8 @@ type DocumentSectionProps = {
   error?: Error | unknown;
   firstPageSize?: number;
   pageSize?: number;
+  layout: DocumentFeedLayout;
+  onLayoutChange: (layout: DocumentFeedLayout) => void;
 };
 
 export const DocumentSection: FC<DocumentSectionProps> = ({
@@ -38,6 +42,8 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
   error,
   firstPageSize = 3,
   pageSize = 3,
+  layout,
+  onLayoutChange,
 }) => {
   const tAgreements = useTranslations('AgreementsTab');
   const tCommon = useTranslations('Common');
@@ -72,6 +78,7 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
           <div className="min-w-0 flex-1" />
         )}
         {showRecordEmpty ? null : headSectionButton}
+        <DocumentFeedLayoutToggle layout={layout} onChange={onLayoutChange} />
       </div>
 
       {isLoading && pagination?.totalPages === 0 ? (
@@ -94,6 +101,7 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
             }}
             documents={[]}
             isLoading
+            layout={layout}
           />
         </div>
       ) : pagination?.totalPages === 0 ? (
@@ -134,6 +142,7 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
                 ],
               }}
               documents={filteredDocuments}
+              layout={layout}
             />
           ))}
         </div>

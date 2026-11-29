@@ -1457,7 +1457,10 @@
     "emptyCard": {
       "title": "Aucun accord pour le moment",
       "description": "Les discussions, propositions et accords acceptés de cet espace apparaissent ici."
-    }
+    },
+    "layout": "Disposition des accords",
+    "layoutList": "Liste",
+    "layoutCards": "Cartes"
   },
   "MembersTab": {
     "member": "Membre",
