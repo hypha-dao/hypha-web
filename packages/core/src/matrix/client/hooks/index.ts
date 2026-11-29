@@ -20,6 +20,10 @@ export type {
   CallCameraDevice,
   CallCameraDeviceNotice,
 } from './call-camera-device';
+export type {
+  CallAudioDevice,
+  CallMicrophoneDeviceNotice,
+} from './call-audio-device';
 export {
   getCallControlsPhase,
   type SpaceGroupCallCaptureMode,

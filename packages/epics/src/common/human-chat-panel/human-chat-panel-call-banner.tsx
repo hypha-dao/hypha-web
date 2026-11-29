@@ -6,7 +6,14 @@ import {
   type CallCameraDeviceControl,
   useCallCameraNoticeText,
 } from './human-chat-panel-call-camera-menu';
-import type { CallCameraDeviceNotice } from '@hypha-platform/core/client';
+import {
+  type CallAudioDeviceControl,
+  useCallMicrophoneNoticeText,
+} from './human-chat-panel-call-audio-device-menu';
+import type {
+  CallCameraDeviceNotice,
+  CallMicrophoneDeviceNotice,
+} from '@hypha-platform/core/client';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 import {
@@ -52,6 +59,9 @@ type HumanChatPanelCallBannerProps = {
   /** #2789: a failed camera switch or an unplugged camera. */
   cameraDeviceNotice?: CallCameraDeviceNotice | null;
   onDismissCameraDeviceNotice?: () => void;
+  /** #2797: a failed microphone switch or an unplugged microphone. */
+  microphoneDeviceNotice?: CallMicrophoneDeviceNotice | null;
+  onDismissMicrophoneDeviceNotice?: () => void;
   /** Matrix token refresh failed mid-call — blocking reconnect (WCUX-SESSION-3). */
   sessionRefreshFailedDuringCall?: boolean;
   onReconnectMatrixSession?: () => void;
@@ -84,6 +94,10 @@ type HumanChatPanelCallBannerProps = {
   backgroundEffect?: CallBackgroundEffectControl | null;
   /** #2789: camera choice (Settings and More menus). */
   cameraDevice?: CallCameraDeviceControl | null;
+  /** #2797: microphone choice (Settings and More menus). */
+  microphoneDevice?: CallAudioDeviceControl | null;
+  /** #2797: speaker choice; absent where the browser cannot choose the output. */
+  speakerDevice?: CallAudioDeviceControl | null;
   onVoiceProcessingPresetChange: (
     preset: 'standard' | 'voice_isolation' | 'music',
   ) => void;
@@ -177,6 +191,8 @@ export function HumanChatPanelCallBanner({
   onDismissCameraAccessBlocked,
   cameraDeviceNotice = null,
   onDismissCameraDeviceNotice,
+  microphoneDeviceNotice = null,
+  onDismissMicrophoneDeviceNotice,
   sessionRefreshFailedDuringCall = false,
   onReconnectMatrixSession,
   isMicrophoneMuted,
@@ -199,6 +215,8 @@ export function HumanChatPanelCallBanner({
   onVoiceProcessingPresetChange,
   backgroundEffect = null,
   cameraDevice = null,
+  microphoneDevice = null,
+  speakerDevice = null,
   unsupportedVoiceProcessingConstraints = null,
   captureMode,
   capturePreference,
@@ -233,6 +251,7 @@ export function HumanChatPanelCallBanner({
   const t = useTranslations('HumanChatPanel');
   // Before the early returns below: hooks must run on every render.
   const cameraNoticeText = useCallCameraNoticeText();
+  const microphoneNoticeText = useCallMicrophoneNoticeText();
   const isPipAlertDensity = alertDensity === 'pip';
   const alertRowClassName = isPipAlertDensity
     ? callAccentAlertCompactRowClassName
@@ -328,6 +347,8 @@ export function HumanChatPanelCallBanner({
     cameraAccessBlocked && callState === 'connected';
   const showCameraDeviceNoticeAlert =
     cameraDeviceNotice != null && callState === 'connected';
+  const showMicrophoneDeviceNoticeAlert =
+    microphoneDeviceNotice != null && callState === 'connected';
   const showCaptureConsentAlert =
     callState === 'connected' && captureConsent != null;
 
@@ -342,6 +363,7 @@ export function HumanChatPanelCallBanner({
       showScreenshareTabAudioAlert ||
       showCameraAccessBlockedAlert ||
       showCameraDeviceNoticeAlert ||
+      showMicrophoneDeviceNoticeAlert ||
       showCaptureConsentAlert;
     if (!hasDockAlerts) {
       return null;
@@ -537,6 +559,22 @@ export function HumanChatPanelCallBanner({
           ) : null}
         </div>
       ) : null}
+      {showMicrophoneDeviceNoticeAlert && microphoneDeviceNotice ? (
+        <div role="alert" className={alertRowClassName()}>
+          <p className={cn('min-w-0 flex-1', alertTextClassName)}>
+            {microphoneNoticeText(microphoneDeviceNotice)}
+          </p>
+          {onDismissMicrophoneDeviceNotice ? (
+            <button
+              type="button"
+              onClick={onDismissMicrophoneDeviceNotice}
+              className={callAccentAlertDismissClassName}
+            >
+              {t('callScreenshareDismiss')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {showCaptureConsentAlert ? (
         <HumanChatPanelCaptureConsentBanner
           consent={captureConsent}
@@ -622,6 +660,8 @@ export function HumanChatPanelCallBanner({
                 onVoiceProcessingPresetChange={onVoiceProcessingPresetChange}
                 backgroundEffect={backgroundEffect}
                 cameraDevice={cameraDevice}
+                microphoneDevice={microphoneDevice}
+                speakerDevice={speakerDevice}
                 unsupportedVoiceProcessingConstraints={
                   unsupportedVoiceProcessingConstraints
                 }
