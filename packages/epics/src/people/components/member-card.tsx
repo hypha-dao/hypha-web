@@ -157,17 +157,17 @@ export const MemberCard: React.FC<MemberCardProps> = ({
 
   if (layout === 'list') {
     return (
-      <Card className="flex h-full w-full flex-row items-start gap-3 px-3 py-2.5">
+      <Card className="flex h-full w-full flex-row items-start gap-3 px-3 py-3">
         <PersonAvatar
           avatarSrc={avatarUrl}
           userName={nickname}
-          size="sm"
+          size="lg"
           isLoading={isLoading}
           shape="rounded"
-          className="mt-0.5 shrink-0"
+          className="shrink-0"
           personId={id}
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
           <Skeleton height="20px" width="160px" loading={isLoading}>
             <p className="truncate text-2 font-medium text-foreground">
               {displayName}
