@@ -886,10 +886,9 @@ export function AiPanelMessageBubble({
 
   const showMobilizedAgents = !isUser && mobilizedAgents.length > 0;
   const isWelcome = message.id === 'welcome';
-  // Welcome, short replies, and short user lines sit on the avatar midline.
-  // Longer threads stay top-aligned so the mark tracks the first line.
-  const centerOnAvatar =
-    !showMobilizedAgents && (isWelcome || isSingleLineText);
+  // Short single-line replies sit on the avatar midline. Multi-line text
+  // (including the welcome) stays top-aligned so the mark tracks the first line.
+  const centerOnAvatar = !showMobilizedAgents && isSingleLineText;
 
   return (
     <div
