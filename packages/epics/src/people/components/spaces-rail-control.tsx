@@ -32,6 +32,7 @@ import {
 import { MySpacesSwitcherMenu } from '../../spaces/components/my-spaces-switcher-menu';
 import { SpaceSwitcherMark } from '../../spaces/components/space-switcher-option';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
+import { MemberHomeMark } from './member-home-mark';
 
 export const SPACES_RAIL_ID = 'member-spaces-rail';
 
@@ -135,7 +136,18 @@ function MemberMobileSpaceSwitcher() {
           aria-label={title ? tNavigation('mySpaces') : networkTitle}
           data-testid="member-spaces-switcher"
         >
-          <SpaceSwitcherMark iconUrl={iconUrl} alt="" />
+          {title ? (
+            <SpaceSwitcherMark iconUrl={iconUrl} alt="" />
+          ) : (
+            // Network / home — mycelium mark, not the AI sparkles fallback.
+            <span
+              className="grid shrink-0 place-items-center overflow-hidden rounded-full text-foreground"
+              style={{ width: 24, height: 24 }}
+              aria-hidden
+            >
+              <MemberHomeMark className="h-5 w-5" />
+            </span>
+          )}
           <span className="min-w-0 truncate">{label}</span>
           <ChevronsUpDown className="h-3 w-3 shrink-0" aria-hidden />
         </button>

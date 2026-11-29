@@ -16,7 +16,6 @@ import {
   Plus,
   Rows3,
   Settings,
-  Sparkles,
   Zap,
   Wallet,
 } from 'lucide-react';
@@ -67,11 +66,6 @@ import {
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
 import { spacesTabHref } from '../../common/app-navigation-session';
-import {
-  useAiPanel,
-  useHumanChatPanel,
-} from '../../common/human-chat-panel-context';
-import { isNetworkAiPath } from '../../common/use-is-space-context';
 const OPEN_MOBILE_CREATE = 'hypha:open-mobile-create';
 
 const iconClass = 'block h-5 w-5 shrink-0';
@@ -94,10 +88,8 @@ export function MobileContentFrame({ children }: { children: ReactNode }) {
 
 export function MobileTabBar({
   spaceMemoryEnabled = false,
-  aiChatEnabled = false,
 }: {
   spaceMemoryEnabled?: boolean;
-  aiChatEnabled?: boolean;
 }) {
   const t = useTranslations('Navigation');
   const tCommon = useTranslations('Common');
@@ -109,8 +101,6 @@ export function MobileTabBar({
   const tEnergy = useTranslations('MemberHome.energy');
   const tTreasury = useTranslations('TreasuryTab');
   const tSelectNavigation = useTranslations('SelectNavigationAction');
-  const tAi = useTranslations('AiPanel');
-  const tOverview = useTranslations('OverviewOps');
   const pathname = usePathname() ?? '';
   const prefetchNav = useEnergyOverviewIdleGate();
   const params = useParams<{ lang?: string }>();
@@ -118,8 +108,6 @@ export function MobileTabBar({
   const { person } = useMe();
   const showMessages = shouldShowMessagesNav(person?.primaryOrientation);
   const showSpaces = shouldShowSpacesScreen(person?.primaryOrientation);
-  const { open: aiOpen, openAiPanel, closeAiPanel } = useAiPanel();
-  const { open: humanChatOpen, closeHumanChatPanel } = useHumanChatPanel();
   const onHome =
     pathname === `/${lang}/my-dashboard` ||
     pathname === `/${lang}/my-dashboard/` ||
@@ -168,14 +156,9 @@ export function MobileTabBar({
   }, [pathname]);
 
   const spaceSlug = getDhoSpaceSlugFromPathname(pathname);
-  const showAi =
-    aiChatEnabled && (Boolean(spaceSlug) || isNetworkAiPath(pathname));
+  // Ask / AI stays in the top chrome — do not duplicate it in the bottom tabs.
   const appTabCount =
-    3 +
-    Number(showEnergy) +
-    Number(showAi) +
-    Number(showMessages) +
-    Number(showSpaces);
+    3 + Number(showEnergy) + Number(showMessages) + Number(showSpaces);
   const { space } = useSpaceBySlug(spaceSlug ?? '');
   const { data: spaceEnergy } = useSpaceEnergy(spaceSlug);
   const secondLevel = useMemo((): Array<{
@@ -534,35 +517,6 @@ export function MobileTabBar({
               onClick={() => setCreateOpen(false)}
               icon={<Wallet className={iconClass} strokeWidth={1.25} />}
             />
-            {showAi ? (
-              <button
-                type="button"
-                aria-pressed={aiOpen}
-                aria-label={aiOpen ? tAi('closeAiPanel') : tAi('openAiPanel')}
-                onClick={() => {
-                  setCreateOpen(false);
-                  if (aiOpen) {
-                    closeAiPanel();
-                    return;
-                  }
-                  if (humanChatOpen) {
-                    closeHumanChatPanel();
-                  }
-                  openAiPanel();
-                }}
-                className={cn(
-                  'flex flex-col items-center justify-end gap-0.5 overflow-visible pb-2 text-muted-foreground',
-                  aiOpen && 'text-foreground',
-                )}
-              >
-                <TabGlyph active={aiOpen}>
-                  <Sparkles className={iconClass} strokeWidth={1.25} />
-                </TabGlyph>
-                <span className="max-w-full truncate px-0.5 text-[10px] leading-tight tracking-tight">
-                  {tOverview('overviewSectionAsk')}
-                </span>
-              </button>
-            ) : null}
             {showMessages ? (
               <TabLink
                 href={connectionsHref}
