@@ -353,13 +353,13 @@ export function SpaceCalendar({
           ? `<span class="hypha-cal-month-event__time">${timeRange}</span>`
           : '';
         return {
-          html: `<div class="hypha-cal-month-event" title="${title}">${timeMarkup}<span class="hypha-cal-month-event__title">${title}</span></div>`,
+          html: `<div class="hypha-cal-month-event hypha-cal-month-event--${itemType}" title="${title}">${timeMarkup}<span class="hypha-cal-month-event__title">${title}</span></div>`,
         };
       }
 
       if (arg.view.type === 'listWeek') {
         return {
-          html: `<article class="hypha-cal-agenda-card">
+          html: `<article class="hypha-cal-agenda-card hypha-cal-agenda-card--${itemType}">
             <div class="hypha-cal-agenda-card__time">${
               timeRange || escapeCalendarHtml(arg.timeText)
             }</div>
