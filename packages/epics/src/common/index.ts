@@ -237,7 +237,11 @@ export {
 } from './human-chat-panel';
 export { HumanRightPanel } from './human-right-panel';
 export {
+  isConnectionsPath,
+  isMemberHomePath,
+  isMyWalletPath,
   isNetworkAiPath,
+  isNetworkPath,
   useIsNetworkContext,
   useIsSpaceContext,
 } from './use-is-space-context';

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { MenuTop } from '@hypha-platform/ui';
+import { Logo, MenuTop } from '@hypha-platform/ui';
 import {
   getDhoSpaceSlugFromPathname,
   getRootSpace,
@@ -13,6 +13,10 @@ import {
   AiPanelTrigger,
   SpacesRailTopToggle,
   useSpacesRailControl,
+  isConnectionsPath,
+  isMemberHomePath,
+  isMyWalletPath,
+  isNetworkPath,
 } from '@hypha-platform/epics';
 import useSWR from 'swr';
 import { fetchJson, type Space } from '@hypha-platform/core/client';
@@ -249,12 +253,28 @@ export function ConnectedMenuTop({
   // and when the left menu is open. Below xl the space switcher already
   // names the space, so the root icon stays off until the wide bar.
   const useReplacementLogoNode = Boolean(logoNode) || Boolean(pendingLogoNode);
+  // Same surfaces as SpacesRailTopToggle's mobile switcher — bottom tabs are
+  // on and "Hypha Network" / the space name is already in the dropdown.
+  const hideBrandBelowXl =
+    isMemberHomePath(pathname) ||
+    isConnectionsPath(pathname) ||
+    isMyWalletPath(pathname) ||
+    isNetworkPath(pathname) ||
+    isSpaceRoute;
 
   return (
     <MenuTop
-      logoHref={useReplacementLogoNode ? undefined : logoHref}
+      logoHref={
+        useReplacementLogoNode || hideBrandBelowXl ? undefined : logoHref
+      }
       logoNode={
-        useReplacementLogoNode ? logoNode ?? pendingLogoNode : undefined
+        useReplacementLogoNode ? (
+          logoNode ?? pendingLogoNode
+        ) : hideBrandBelowXl && logoHref ? (
+          <span className="hidden xl:inline-flex">
+            <Logo width={96} href={logoHref} target={hrefTarget} />
+          </span>
+        ) : undefined
       }
       hrefTarget={hrefTarget}
       openMenuLabel={openMenuLabel}
