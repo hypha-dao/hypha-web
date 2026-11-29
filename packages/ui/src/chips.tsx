@@ -933,13 +933,16 @@ export const MultiSelect = React.forwardRef<
                     >
                       <div
                         className={cn(
-                          'mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
+                          'mr-2 flex h-4 w-4 items-center justify-center rounded-none border',
                           selectedValues.length === options.length
-                            ? 'bg-primary text-primary-foreground'
-                            : 'opacity-50 [&_svg]:invisible',
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border bg-transparent text-transparent',
                         )}
                       >
-                        <CheckIcon className="h-4 w-4" />
+                        <CheckIcon
+                          className="size-3 stroke-[2.5]"
+                          aria-hidden
+                        />
                       </div>
                       <span>(Select All)</span>
                     </CommandItem>
@@ -997,13 +1000,16 @@ export const MultiSelect = React.forwardRef<
                       {uiStyle === 'default' ? (
                         <div
                           className={cn(
-                            'mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
+                            'mr-2 flex h-4 w-4 items-center justify-center rounded-none border',
                             isSelected
-                              ? 'bg-primary text-primary-foreground'
-                              : 'opacity-50 [&_svg]:invisible',
+                              ? 'border-foreground bg-foreground text-background'
+                              : 'border-border bg-transparent text-transparent',
                           )}
                         >
-                          <CheckIcon className="h-4 w-4" />
+                          <CheckIcon
+                            className="size-3 stroke-[2.5]"
+                            aria-hidden
+                          />
                         </div>
                       ) : null}
                       {option.icon && (
