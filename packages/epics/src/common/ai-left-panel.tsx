@@ -3652,7 +3652,9 @@ export function AiLeftPanel({
           messages={messages as ChatUIMessage[]}
           suggestionItems={suggestionItems}
           welcomeText={welcomeText}
-          showInlineSuggestions={!hasUserMessage && !blockSpaceAiForInteraction}
+          showInlineSuggestions={
+            embed !== 'page' && !hasUserMessage && !blockSpaceAiForInteraction
+          }
           onSuggestionSelect={
             blockSpaceAiForInteraction ? undefined : handleSuggestionSelect
           }
@@ -3714,22 +3716,13 @@ export function AiLeftPanel({
           conversationSurface,
         )}
       >
-        {hasUserMessage && !blockSpaceAiForInteraction ? (
-          embed === 'page' ? (
-            <div className="px-4 pb-2">
-              <AiPanelSuggestions
-                items={suggestionItems}
-                onSelect={handleSuggestionSelect}
-                variant="cards"
-              />
-            </div>
-          ) : (
-            <AiPanelSuggestions
-              items={suggestionItems}
-              onSelect={handleSuggestionSelect}
-              variant="tags"
-            />
-          )
+        {(embed === 'page' || hasUserMessage) && !blockSpaceAiForInteraction ? (
+          <AiPanelSuggestions
+            items={suggestionItems}
+            onSelect={handleSuggestionSelect}
+            variant="tags"
+            wrap={embed === 'page'}
+          />
         ) : null}
         {dialogue && voiceInterview.voiceError ? (
           <p className="px-4 pb-1 text-1 text-neutral-11">

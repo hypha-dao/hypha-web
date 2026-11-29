@@ -943,7 +943,7 @@ export function AiPanelMessageBubble({
         className={cn(
           // Mentions-dense stack: expertise header → bubble (gap-0.5)
           'group flex min-w-0 flex-col gap-0.5',
-          isWelcome ? 'flex-1' : 'max-w-[85%]',
+          isWelcome ? 'w-full max-w-[42ch]' : 'max-w-[85%]',
           isUser && 'items-end',
         )}
       >
