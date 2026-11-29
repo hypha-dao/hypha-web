@@ -21,6 +21,7 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import {
   PersonAvatar,
+  getSignalPath,
   sortByMostRecentlyActive,
   useAiPanel,
   useHumanChatPanel,
@@ -764,9 +765,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                 return (
                   <li key={signal.slug}>
                     <Link
-                      href={`${home}/coherence?signal=${encodeURIComponent(
-                        signal.slug,
-                      )}`}
+                      href={getSignalPath(locale, spaceSlug, signal.slug)}
                       aria-current={selected ? 'true' : undefined}
                       className={
                         selected
