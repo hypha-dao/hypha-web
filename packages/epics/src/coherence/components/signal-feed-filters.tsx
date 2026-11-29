@@ -251,7 +251,8 @@ export type SignalFeedFiltersProps = {
 };
 
 /**
- * Sort is one control. Creator, domain, and signal type are filters.
+ * Sort is one control. Creator (author), domain, and signal type are filters.
+ * The people filter matches `creatorId` only — not tagged members.
  */
 export function SignalFeedFilters({
   stage,
@@ -379,7 +380,7 @@ export function SignalFeedFilters({
             placeholder={t('signalFilterPeople')}
             options={peopleOptions}
             value={personIds.map(String)}
-            searchPlaceholder={t('filterOptionSearch')}
+            searchPlaceholder={t('signalFilterSearchPeople')}
             labels={selectLabels}
             onValueChange={(values) =>
               onPersonChange(
