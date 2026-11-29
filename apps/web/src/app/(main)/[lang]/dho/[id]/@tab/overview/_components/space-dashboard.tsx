@@ -1035,10 +1035,12 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           aria-label={t('overviewRailLabel')}
           className={cn(
             'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
-            // Stick with the page scroll — no nested overflow (that fights the
-            // main column wheel and makes space home scrolling feel broken).
+            // Connected layout (same page row) but independent scroll: sticky
+            // rail with its own max-height overflow, like the network right
+            // panel. overscroll-contain keeps the rail wheel from fighting the
+            // main column until the rail hits an edge.
             sideBySideRail &&
-              'lg:sticky lg:top-4 lg:w-[min(22rem,36%)] lg:shrink-0',
+              'narrow-scrollbar lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+1rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,0px)-2rem)] lg:w-[min(22rem,36%)] lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain',
           )}
         >
           {railSections.map((section) => {
