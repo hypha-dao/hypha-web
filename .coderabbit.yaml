@@ -63,6 +63,16 @@ reviews:
         - Fixtures used for shared setup (auth, navigation)
         - No flaky patterns (race conditions, hardcoded timeouts, network dependencies)
 
+    # ── Vitest Unit Tests ────────────────────────────────────────────────
+    - path: "**/*.test.{ts,tsx}"
+      instructions: |
+        Vitest unit test. Conventions: docs/development/testing.md ("Deterministic tests").
+        Flag:
+        - Results that depend on the current time (new Date(), Date.now(), asOf/createdAt in the output) without a fixed clock (vi.useFakeTimers({ toFake: ['Date'] }) + vi.setSystemTime)
+        - Absence checks with short or common values (e.g. not.toContain('99'), not.toContain(String(id)) with a small id) on serialized output; ask for a sentinel that cannot occur by chance, or a structural check (not.toHaveProperty)
+        - Real randomness, network or database access, or dependence on another test's state or order
+        - New assertions on a source file's text (readFileSync + toContain of class names or markup) where the rendered or returned behavior could be tested instead
+
     # ── Fastify API Application ──────────────────────────────────────────
     - path: "apps/api/**"
       instructions: |
