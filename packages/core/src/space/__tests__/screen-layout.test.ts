@@ -84,14 +84,57 @@ describe('normalizeSpaceScreenLayout', () => {
     expect(normalizeSpaceScreenLayout(undefined).hidden).toEqual([
       'wallet',
       'messages',
+      'ecosystem-navigation',
     ]);
     expect(normalizeSpaceScreenLayout({}).hidden).toEqual([
       'wallet',
       'messages',
+      'ecosystem-navigation',
     ]);
     expect(visibleOverviewSections(undefined)).toEqual([
       ...SPACE_OVERVIEW_SECTION_KEYS,
     ]);
+  });
+
+  it('does not unlock newer screens from a partial saved layout', () => {
+    expect(
+      normalizeSpaceScreenLayout({
+        showBanner: false,
+        overview: { rail: ['activity'] },
+      }).hidden,
+    ).toEqual(['wallet', 'messages', 'ecosystem-navigation']);
+
+    expect(
+      normalizeSpaceScreenLayout({
+        order: [
+          'overview',
+          'context',
+          'coherence',
+          'quests',
+          'agreements',
+          'treasury',
+          'members',
+        ],
+        hidden: ['calendar'],
+      }).hidden,
+    ).toEqual(['calendar', 'wallet', 'messages', 'ecosystem-navigation']);
+  });
+
+  it('keeps newer screens on when a space saved them in order', () => {
+    expect(
+      normalizeSpaceScreenLayout({
+        order: [
+          'overview',
+          'context',
+          'ecosystem-navigation',
+          'coherence',
+          'wallet',
+          'messages',
+          'quests',
+        ],
+        hidden: [],
+      }).hidden,
+    ).toEqual([]);
   });
 
   it('starts a new space with the shared overview main + right panel defaults', () => {
@@ -148,7 +191,13 @@ describe('normalizeSpaceScreenLayout', () => {
       normalizeSpaceScreenLayout({
         hidden: ['overview', 'pipeline', 'agreements', 'agreements', 'nope'],
       }).hidden,
-    ).toEqual(['overview', 'agreements']);
+    ).toEqual([
+      'overview',
+      'agreements',
+      'wallet',
+      'messages',
+      'ecosystem-navigation',
+    ]);
   });
 });
 

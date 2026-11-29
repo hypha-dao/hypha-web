@@ -15,7 +15,6 @@ const base = {
 const menuKeys = [
   'overview',
   'context',
-  'ecosystem-navigation',
   'coherence',
   'quests',
   'agreements',
@@ -47,7 +46,6 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.map((item) => item.key)).toEqual([
       'overview',
       'context',
-      'ecosystem-navigation',
       'coherence',
       'quests',
       'agreements',
@@ -75,7 +73,6 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.map((item) => item.key)).toEqual([
       'overview',
       'context',
-      'ecosystem-navigation',
       'coherence',
       'quests',
       'agreements',
@@ -98,7 +95,6 @@ describe('buildSpaceSectionNavItems', () => {
       'overview',
       'energy',
       'context',
-      'ecosystem-navigation',
       'coherence',
       'quests',
       'agreements',
@@ -118,7 +114,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.find((item) => item.active)?.key).toBe('overview');
   });
 
-  it('keeps rewards off the menu and places ecosystem under purpose', () => {
+  it('keeps wallet, messages, and ecosystem off until a space opts in', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
       pipelineEnabled: true,
@@ -126,15 +122,37 @@ describe('buildSpaceSectionNavItems', () => {
       memoryEnabled: true,
     });
     const keys = items.map((item) => item.key);
-    expect(keys.indexOf('ecosystem-navigation')).toBe(
-      keys.indexOf('context') + 1,
-    );
     expect(keys.indexOf('calendar')).toBe(keys.length - 1);
     expect(keys.indexOf('quests')).toBe(keys.indexOf('coherence') + 1);
     expect(keys).toContain('members');
     expect(keys).not.toContain('wallet');
     expect(keys).not.toContain('messages');
+    expect(keys).not.toContain('ecosystem-navigation');
     expect(keys).not.toContain('rewards');
+  });
+
+  it('shows ecosystem when a space saved it in screen order', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      screenLayout: {
+        order: [
+          'overview',
+          'context',
+          'ecosystem-navigation',
+          'coherence',
+          'quests',
+          'agreements',
+          'treasury',
+          'members',
+          'calendar',
+        ],
+        hidden: [],
+      },
+    });
+    const keys = items.map((item) => item.key);
+    expect(keys.indexOf('ecosystem-navigation')).toBe(
+      keys.indexOf('context') + 1,
+    );
   });
 
   it('marks the matching menu pathname active', () => {
@@ -191,6 +209,20 @@ describe('buildSpaceSectionNavItems', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
       pathname: '/en/dho/hypha/ecosystem-navigation',
+      screenLayout: {
+        order: [
+          'overview',
+          'context',
+          'ecosystem-navigation',
+          'coherence',
+          'quests',
+          'agreements',
+          'treasury',
+          'members',
+          'calendar',
+        ],
+        hidden: [],
+      },
     });
     expect(
       items.find((item) => item.key === 'ecosystem-navigation')?.active,
@@ -258,9 +290,6 @@ describe('buildSpaceSectionNavItems', () => {
       'coherence',
       'treasury',
       'energy',
-      'ecosystem-navigation',
-      'wallet',
-      'messages',
       'memory',
       'calendar',
     ]);
@@ -290,7 +319,6 @@ describe('partitionSpaceSectionNavForTabs', () => {
     expect(primary.map((item) => item.key)).toEqual([
       'overview',
       'context',
-      'ecosystem-navigation',
       'coherence',
       'quests',
       'agreements',

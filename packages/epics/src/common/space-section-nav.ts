@@ -105,11 +105,11 @@ function navItem(
  *
  * An energy community keeps Energy directly under Overview unless the space
  * saved another order. Existing spaces with no saved layout follow the default
- * configuration order: Overview · Energy (when on) · Purpose · Ecosystem ·
- * Signals · Wallet · Messages · Quests · Agreements · Treasury · Pipeline
- * (when on) · Members · Memory (when on) · Calendar.
- * Wallet and Messages stay off until the space saves a layout (or is new).
- * Rewards stays on the space dashboard.
+ * configuration order: Overview · Energy (when on) · Purpose · Signals ·
+ * Quests · Agreements · Treasury · Pipeline (when on) · Members · Memory
+ * (when on) · Calendar.
+ * Wallet, Messages, and Ecosystem stay off until a space opts in (saved order)
+ * or is created with those screens enabled. Rewards stays on the space dashboard.
  */
 export function buildSpaceSectionNavItems({
   lang,

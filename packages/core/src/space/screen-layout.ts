@@ -191,13 +191,23 @@ export const OVERVIEW_DUAL_PANEL_SECTIONS = [
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**
- * Screens that stay off for spaces that never saved a layout — same as prod
- * before wallet/messages shipped. Energy, pipeline, and memory still use their
- * own gates.
+ * Screens added after many spaces already had a saved layout. They stay off
+ * unless a space opts in by listing them in its saved `order` (and not hiding
+ * them). Blank layouts also keep them off via {@link LEGACY_DEFAULT_HIDDEN_SCREENS}.
  */
-export const LEGACY_DEFAULT_HIDDEN_SCREENS = [
+export const EXISTING_SPACE_OPT_IN_SCREENS = [
   'wallet',
   'messages',
+  'ecosystem-navigation',
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Screens that stay off for spaces that never saved a layout — same as prod
+ * before wallet / messages / ecosystem navigation shipped. Energy, pipeline,
+ * and memory still use their own gates.
+ */
+export const LEGACY_DEFAULT_HIDDEN_SCREENS = [
+  ...EXISTING_SPACE_OPT_IN_SCREENS,
 ] as const satisfies readonly SpaceScreenLayoutKey[];
 
 /**
@@ -318,6 +328,28 @@ export function sanitizeSpaceScreenHidden(
   return result;
 }
 
+/**
+ * Keep newer screens off for spaces that never listed them in a saved order.
+ * Saving config with those screens visible (in `order`, not in `hidden`) opts in.
+ */
+export function resolveHiddenForExistingSpace(
+  hidden?: readonly string[] | null,
+  order?: readonly string[] | null,
+): SpaceScreenLayoutKey[] {
+  const result = sanitizeSpaceScreenHidden(hidden);
+  const savedOrderKeys = new Set<SpaceScreenLayoutKey>();
+  for (const key of order ?? []) {
+    if (isSpaceScreenLayoutKey(key)) savedOrderKeys.add(key);
+  }
+  const hasSavedOrder = savedOrderKeys.size > 0;
+  for (const key of EXISTING_SPACE_OPT_IN_SCREENS) {
+    if (result.includes(key)) continue;
+    if (hasSavedOrder && savedOrderKeys.has(key)) continue;
+    result.push(key);
+  }
+  return result;
+}
+
 /** Drop unknown screens, unknown locales, and blank names. */
 export function sanitizeSpaceScreenLabels(
   labels?: SpaceScreenLabelMap | null,
@@ -375,7 +407,7 @@ export function normalizeSpaceScreenLayout(
   }
   return {
     order: resolveSpaceScreenOrder(layout?.order),
-    hidden: sanitizeSpaceScreenHidden(layout?.hidden),
+    hidden: resolveHiddenForExistingSpace(layout?.hidden, layout?.order),
     showBanner: spaceScreenShowsBanner(layout),
     overview: normalizeSpaceOverviewLayout(layout?.overview),
     labels: sanitizeSpaceScreenLabels(layout?.labels),
