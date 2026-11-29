@@ -144,26 +144,30 @@ export const MemberCard: React.FC<MemberCardProps> = ({
       spaces={memberSpaces}
       overflowHref={overflowHref}
       isLoading={Boolean(address) && (isLoading || spacesLoading)}
-      size={layout === 'list' ? 28 : 32}
-      maxVisible={layout === 'list' ? 5 : 4}
+      size={layout === 'list' ? 24 : 32}
+      maxVisible={layout === 'list' ? 6 : 4}
       spread={layout === 'list'}
-      className={layout === 'list' ? 'shrink-0' : 'justify-end'}
+      className={
+        layout === 'list'
+          ? 'max-w-[12rem] flex-wrap justify-end sm:max-w-[16rem]'
+          : 'justify-end'
+      }
     />
   );
 
   if (layout === 'list') {
     return (
-      <Card className="flex h-full w-full flex-row items-center gap-3 px-3 py-2">
+      <Card className="flex h-full w-full flex-row items-start gap-3 px-3 py-2.5">
         <PersonAvatar
           avatarSrc={avatarUrl}
           userName={nickname}
           size="sm"
           isLoading={isLoading}
           shape="rounded"
-          className="shrink-0"
+          className="mt-0.5 shrink-0"
           personId={id}
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
           <Skeleton height="20px" width="160px" loading={isLoading}>
             <p className="truncate text-2 font-medium text-foreground">
               {displayName}
@@ -177,50 +181,52 @@ export const MemberCard: React.FC<MemberCardProps> = ({
             </p>
           </Skeleton>
         </div>
-        {localIsDelegate && canLogin ? (
-          <ActionGate
-            kind="member-action"
-            fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
-            label={tMembers('delegateSection.undelegate')}
-          >
-            <Button
-              size="sm"
-              variant="outline"
-              colorVariant="neutral"
-              disabled={isDisabled}
-              className="h-7 min-h-0 shrink-0 px-2.5"
-              onClick={async (event) => {
-                event.stopPropagation();
-                event.preventDefault();
-                try {
-                  await undelegate({
-                    spaceId: space?.web3SpaceId as number,
-                  });
-                  setLocalIsDelegate(false);
-                  if (delegateCacheKey) {
-                    await mutateCache(delegateCacheKey);
-                  }
-                } catch (error) {
-                  console.error('Undelegate failed:', error);
-                }
-              }}
-              title={tooltipMessage}
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          {localIsDelegate && canLogin ? (
+            <ActionGate
+              kind="member-action"
+              fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
+              label={tMembers('delegateSection.undelegate')}
             >
-              {isUndelegating ? 'Undelegating...' : 'Undelegate'}
-            </Button>
-          </ActionGate>
-        ) : null}
-        {showConnect ? (
-          <MemberConnectActions
-            chatLabel={tHome('chatPerson', { name: displayName })}
-            callLabel={tHome('callPerson', { name: displayName })}
-            videoLabel={tHome('videoPerson', { name: displayName })}
-            onChat={onChat}
-            onCall={onCall}
-            onVideo={onVideo}
-          />
-        ) : null}
-        {spaceIcons}
+              <Button
+                size="sm"
+                variant="outline"
+                colorVariant="neutral"
+                disabled={isDisabled}
+                className="h-7 min-h-0 shrink-0 px-2.5"
+                onClick={async (event) => {
+                  event.stopPropagation();
+                  event.preventDefault();
+                  try {
+                    await undelegate({
+                      spaceId: space?.web3SpaceId as number,
+                    });
+                    setLocalIsDelegate(false);
+                    if (delegateCacheKey) {
+                      await mutateCache(delegateCacheKey);
+                    }
+                  } catch (error) {
+                    console.error('Undelegate failed:', error);
+                  }
+                }}
+                title={tooltipMessage}
+              >
+                {isUndelegating ? 'Undelegating...' : 'Undelegate'}
+              </Button>
+            </ActionGate>
+          ) : null}
+          {showConnect ? (
+            <MemberConnectActions
+              chatLabel={tHome('chatPerson', { name: displayName })}
+              callLabel={tHome('callPerson', { name: displayName })}
+              videoLabel={tHome('videoPerson', { name: displayName })}
+              onChat={onChat}
+              onCall={onCall}
+              onVideo={onVideo}
+            />
+          ) : null}
+          {spaceIcons}
+        </div>
       </Card>
     );
   }

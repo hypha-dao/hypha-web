@@ -780,13 +780,13 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
             <Link href={newQuestHref}>{t('newQuest')}</Link>
           </Button>
         ) : null}
+        <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
       </div>
 
       <div
         className="flex flex-wrap items-center gap-x-6 gap-y-2"
         data-testid="quest-feed-filters"
       >
-        <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
             {t('filters.label')}

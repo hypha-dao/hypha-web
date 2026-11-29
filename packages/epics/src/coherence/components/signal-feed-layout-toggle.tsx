@@ -52,16 +52,17 @@ export function SignalFeedLayoutToggle({
             colorVariant="neutral"
             size="sm"
             aria-pressed={active}
+            aria-label={t(option.labelKey)}
             data-testid={option.testId}
             className={cn(
-              'h-7 min-h-0 gap-1.5 px-2.5 py-0',
+              'h-7 min-h-0 gap-0 px-2 py-0 sm:gap-1.5 sm:px-2.5',
               active &&
                 '!bg-foreground !text-background hover:!bg-foreground/90',
             )}
             onClick={() => onChange(option.value)}
           >
             <Icon className="size-3.5" aria-hidden />
-            {t(option.labelKey)}
+            <span className="hidden sm:inline">{t(option.labelKey)}</span>
           </Button>
         );
       })}

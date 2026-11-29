@@ -206,12 +206,14 @@ describe('feed title search', () => {
     expect(cardSource).toContain('data-testid="signal-card-creator"');
     expect(feedSource).toContain('SignalFeedLayoutToggle');
     expect(feedSource).toContain('writeStoredSignalFeedLayout');
+    expect(feedSource).not.toContain('leading={');
     const layoutToggleSource = readFileSync(
       resolve(__dirname, '../../components/signal-feed-layout-toggle.tsx'),
       'utf8',
     );
     expect(layoutToggleSource).toContain('signal-layout-list');
     expect(layoutToggleSource).toContain('signal-layout-cards');
+    expect(layoutToggleSource).toContain('hidden sm:inline');
     expect(feedSource).toContain("t('newSignal')");
     expect(feedSource).toContain('coherence/new-signal');
     expect(feedSource).not.toContain("t('createSignal')");

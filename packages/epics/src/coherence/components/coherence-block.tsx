@@ -445,12 +445,6 @@ export function CoherenceBlock({
         />
       ) : null}
       <SignalFeedFilters
-        leading={
-          <SignalFeedLayoutToggle
-            layout={layout}
-            onChange={handleLayoutChange}
-          />
-        }
         stage={stage}
         onStageChange={handleStageChange}
         sort={sort}
@@ -468,24 +462,30 @@ export function CoherenceBlock({
         onTitleQueryChange={onTitleChange}
         stageCounts={signals ? stageCounts : undefined}
         action={
-          canMutate ? (
-            <div className="shrink-0">
-              <ActionGate
-                kind="create-signal"
-                fullAppPath={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
-                label={t('newSignal')}
-              >
-                <Button asChild variant="default" colorVariant="accent">
-                  <Link
-                    href={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
-                    scroll={false}
-                  >
-                    {t('newSignal')}
-                  </Link>
-                </Button>
-              </ActionGate>
-            </div>
-          ) : null
+          <>
+            {canMutate ? (
+              <div className="shrink-0">
+                <ActionGate
+                  kind="create-signal"
+                  fullAppPath={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
+                  label={t('newSignal')}
+                >
+                  <Button asChild variant="default" colorVariant="accent">
+                    <Link
+                      href={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
+                      scroll={false}
+                    >
+                      {t('newSignal')}
+                    </Link>
+                  </Button>
+                </ActionGate>
+              </div>
+            ) : null}
+            <SignalFeedLayoutToggle
+              layout={layout}
+              onChange={handleLayoutChange}
+            />
+          </>
         }
       />
 
