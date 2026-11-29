@@ -95,6 +95,7 @@ export function withChainRejectedProposals(
   acceptedIds?: readonly (bigint | number)[] | null,
 ): QuestRecord[] {
   if (rejectedIds == null && acceptedIds == null) return [...quests];
+  if (withdrawnIds == null) return [...quests];
   const rejected = new Set((rejectedIds ?? []).map((id) => Number(id)));
   const accepted = new Set((acceptedIds ?? []).map((id) => Number(id)));
   const withdrawn = new Set((withdrawnIds ?? []).map((id) => Number(id)));
@@ -217,7 +218,8 @@ export function groupQuestsByLane(
   quests: QuestRecord[],
   workflow: SignalWorkflowConfig | null | undefined,
 ): Array<{ domain: QuestDomainChoice; columns: QuestBoardColumns }> {
-  const config = workflow?.boards?.length ? workflow : DEFAULT_SIGNAL_WORKFLOW;
+  const hasLiveBoard = workflow?.boards?.some((board) => !board.archived);
+  const config = hasLiveBoard ? workflow : DEFAULT_SIGNAL_WORKFLOW;
   const lanes = new Map<
     string,
     { domain: QuestDomainChoice; columns: QuestBoardColumns }

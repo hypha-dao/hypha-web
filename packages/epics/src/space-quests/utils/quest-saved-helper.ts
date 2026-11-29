@@ -10,6 +10,7 @@ import type { z } from 'zod';
 import type { QuestSpaceMember } from '../hooks/use-space-quests';
 import {
   LEGACY_QUEST_DRAFT_READY_REPLY,
+  LEGACY_QUEST_DRAFT_READY_REPLY_CREATE_PROPOSAL,
   QUEST_DRAFT_READY_REPLY,
   QUEST_EDIT_NOT_FILED_REPLY,
   formatPendingQuestPatch,
@@ -219,7 +220,14 @@ function withoutCreateFlowQuestions(reply: string, message: string): string {
   const prompts = QUEST_STEWARD_STEPS.map((step) =>
     stewardQuestionForStep(step),
   );
-  const pieces = reply.split(/(\n+|(?<=[.!?])\s+)/);
+  const cleaned = reply
+    .split(QUEST_DRAFT_READY_REPLY)
+    .join(' ')
+    .split(LEGACY_QUEST_DRAFT_READY_REPLY)
+    .join(' ')
+    .split(LEGACY_QUEST_DRAFT_READY_REPLY_CREATE_PROPOSAL)
+    .join(' ');
+  const pieces = cleaned.split(/(\n+|(?<=[.!?])\s+)/);
   let kept = '';
   for (let index = 0; index < pieces.length; index += 2) {
     const sentence = pieces[index] ?? '';

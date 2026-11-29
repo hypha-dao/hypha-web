@@ -59,6 +59,14 @@ describe('prepareSignalDescriptionMarkdown', () => {
     );
   });
 
+  it('leaves a URL that is already a markdown link label unchanged', () => {
+    expect(
+      prepareSignalDescriptionMarkdown(
+        '[https://example.com](https://example.com/dest)',
+      ),
+    ).toBe('[https://example.com](https://example.com/dest)');
+  });
+
   it('leaves ordinary paragraphs alone', () => {
     expect(
       prepareSignalDescriptionMarkdown(

@@ -4402,6 +4402,7 @@
     "signalConvertQuest": "Missão",
     "signalConvertProposal": "Proposta",
     "signalConvertStorageError": "A conversão não pôde ser guardada neste navegador. Liberta espaço e tenta novamente.",
+    "signalConvertDraftExists": "Este espaço já tem um rascunho de missão. Termina-o ou apaga-o antes de converter este sinal.",
     "signalAttachmentsLabel": "Anexos",
     "signalNotFound": "Não foi possível encontrar este sinal.",
     "signalPrevious": "Sinal anterior",
@@ -5961,6 +5962,7 @@
       "signInHint": "Inicie sessão para discutir esta secção com os membros.",
       "membersOnly": "Apenas membros do espaço podem participar nesta discussão.",
       "roomTitle": "{section} · Estrela do Norte — {space}",
+      "officialLabel": "Texto oficial",
       "draftLabel": "Rascunho partilhado",
       "showDraft": "Ver rascunho",
       "draftPlaceholder": "Cole ou escreva {section} aqui…",
@@ -6100,7 +6102,7 @@
     },
     "deliverableUrl": "Introduza um link que comece por http:// ou https://",
     "deliverableSaveError": "Não foi possível guardar as entregas. Tente novamente.",
-    "draftReady": "O rascunho da quest está pronto. Clica em {action} quando quiseres submetê-lo como proposta para votação.",
+    "draftReady": "O rascunho da missão está pronto. Clica em {action} quando quiseres submetê-lo como proposta para votação.",
     "activity": {
       "proposalRejected": "proposta rejeitada"
     },

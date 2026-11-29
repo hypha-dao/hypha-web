@@ -14,6 +14,7 @@ import {
 import {
   proposalPathFromSignal,
   questPathFromSignal,
+  QUEST_DRAFT_SESSION_EXISTS,
   writeProposalFromSignal,
   writeQuestFromSignal,
   type SignalConvertSource,
@@ -46,8 +47,12 @@ export function SignalConvertMenu({
       }
       writeProposalFromSignal(window.sessionStorage, source);
       router.push(proposalPathFromSignal(lang, spaceSlug));
-    } catch {
-      setStorageError(t('signalConvertStorageError'));
+    } catch (error) {
+      setStorageError(
+        error instanceof Error && error.message === QUEST_DRAFT_SESSION_EXISTS
+          ? t('signalConvertDraftExists')
+          : t('signalConvertStorageError'),
+      );
     }
   };
 

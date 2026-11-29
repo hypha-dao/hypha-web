@@ -190,6 +190,40 @@ describe('quest board groups', () => {
     ]);
   });
 
+  it('keeps proposed status until withdrawal data has loaded', () => {
+    const voting = quest({
+      slug: 'maybe',
+      name: 'Maybe',
+      status: 'proposed',
+      proposalWeb3Id: 9,
+      proposalStatus: 'onVoting',
+    });
+    const pending = withChainRejectedProposals([voting], [9n], undefined);
+    expect(pending[0]?.proposalStatus).toBe('onVoting');
+    const loaded = withChainRejectedProposals([voting], [9n], []);
+    expect(loaded[0]?.proposalStatus).toBe('rejected');
+  });
+
+  it('falls back to the default workflow when every board is archived', () => {
+    const lanes = groupQuestsByLane(
+      [quest({ slug: 'plain', name: 'Plain', status: 'active' })],
+      {
+        statuses: [],
+        boards: [
+          {
+            slug: 'old',
+            name: 'Old',
+            color: 'error',
+            position: 0,
+            archived: true,
+          },
+        ],
+      },
+    );
+    expect(lanes.length).toBeGreaterThan(0);
+    expect(lanes.some((lane) => lane.columns.active.length > 0)).toBe(true);
+  });
+
   it('moves an unlinked quest to Rejected when its agreement was rejected', () => {
     const voting = quest({
       slug: 'voting',

@@ -12,7 +12,6 @@ import {
   filterSignalsByTitle,
   parseSignalSort,
   rankSignals,
-  resolveEffectiveBoard,
   signalListUpvoteSummaryState,
   useFindCoherences,
   useMe,
@@ -35,7 +34,7 @@ import {
   signalVotingSpaceId,
   useSignalVotingMode,
 } from '../hooks/use-signal-voting-mode';
-import { domainBoardChoices } from './signal-domain';
+import { domainBoardChoices, selectedDomainSlug } from './signal-domain';
 import {
   SignalFeedFilters,
   type SignalFeedPerson,
@@ -400,7 +399,7 @@ export function CoherenceBlock({
         if (
           domainSlugs.length > 0 &&
           !domainSlugs.includes(
-            resolveEffectiveBoard(signal.board, workflowConfig),
+            selectedDomainSlug(signal.board, workflowConfig),
           )
         ) {
           return false;

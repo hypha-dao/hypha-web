@@ -580,7 +580,7 @@ export function SpaceCalendar({
           title={t('empty.title')}
           description={t('empty.description')}
           action={
-            isSignedIn ? (
+            !embedded && isSignedIn ? (
               <ActionGate
                 kind="calendar-write"
                 fullAppPath={`/${lang}/dho/${spaceSlug}/calendar`}

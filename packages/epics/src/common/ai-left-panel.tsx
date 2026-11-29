@@ -19,6 +19,7 @@ import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import {
   ArrowLeftRight,
+  ChevronDown,
   Globe2,
   LayoutGrid,
   Menu,
@@ -332,6 +333,73 @@ const RECENT_SPACE_AVATAR_CLASS =
  * Light: white. Dark: card (#1c1c1c), not the page ground.
  */
 const NAV_CHROME_SURFACE_CLASS = 'bg-background-2 dark:bg-background-5';
+
+/** Screen list scrolls; Settings + recent stay pinned. Chevron when more below. */
+function LeftMenuScrollSection({
+  nav,
+  footer,
+  moreLabel,
+}: {
+  nav: ReactNode;
+  footer?: ReactNode;
+  moreLabel: string;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollDown, setCanScrollDown] = useState(false);
+
+  const updateCanScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      setCanScrollDown(false);
+      return;
+    }
+    setCanScrollDown(el.scrollHeight - el.clientHeight - el.scrollTop > 1);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    updateCanScroll();
+    const ro = new ResizeObserver(() => updateCanScroll());
+    ro.observe(el);
+    const inner = el.firstElementChild;
+    if (inner) ro.observe(inner);
+    window.addEventListener('resize', updateCanScroll);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateCanScroll);
+    };
+  }, [updateCanScroll]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          className="narrow-scrollbar h-full overflow-y-auto overflow-x-hidden p-2 pt-4"
+          onScroll={updateCanScroll}
+        >
+          {nav}
+        </div>
+        {canScrollDown ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-background-2 from-35% to-transparent pb-0.5 pt-5 dark:from-background-5">
+            <button
+              type="button"
+              className="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-none text-muted-foreground transition-colors hover:text-foreground"
+              aria-label={moreLabel}
+              onClick={() => {
+                scrollRef.current?.scrollBy({ top: 48, behavior: 'smooth' });
+              }}
+            >
+              <ChevronDown className="craft-icon" />
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {footer ? <div className="flex shrink-0 flex-col">{footer}</div> : null}
+    </div>
+  );
+}
 
 type AiLeftPanelProps = {
   enableSpaceMemory?: boolean;
@@ -3298,19 +3366,23 @@ export function AiLeftPanel({
     showAiOverlay,
   ]);
   const shouldCloseFromTrigger = isAiOpen || overlayVisible;
+  // Collapsed rail: space mark is the trigger. Expanded header already shows
+  // that mark beside the space name — keep a menu icon here so it is not twice.
+  const showSpaceMarkOnTrigger =
+    Boolean(assistantAvatarUrl) && !shouldCloseFromTrigger;
 
   const triggerButton = (
     <button
       type="button"
       onClick={handleTriggerClick}
       className={
-        assistantAvatarUrl
+        showSpaceMarkOnTrigger
           ? 'box-border flex h-[36px] w-[36px] shrink-0 items-center justify-center overflow-hidden rounded-full border-0 bg-transparent p-0 shadow-none outline-none ring-0'
           : MENU_TRIGGER_CANVAS_CLASS
       }
       aria-label={shouldCloseFromTrigger ? t('closePanel') : t('openPanel')}
     >
-      {assistantAvatarUrl ? (
+      {showSpaceMarkOnTrigger && assistantAvatarUrl ? (
         <OptimizedAvatarImage
           src={assistantAvatarUrl}
           alt=""
@@ -3337,39 +3409,53 @@ export function AiLeftPanel({
   const collapsedRailHeaderClass = `flex h-[var(--menu-top-height,70px)] min-w-0 flex-shrink-0 items-center justify-center border-b border-border px-4 py-2 ${NAV_CHROME_SURFACE_CLASS}`;
   // Outer clips; the screen list inside scrolls so Settings + recent spaces stay put.
   const collapsedRailContentClass = `relative flex min-h-0 flex-1 flex-col overflow-hidden ${NAV_CHROME_SURFACE_CLASS}`;
-  const collapsedMenu = (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <SidebarGroup className="narrow-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2 pt-4">
-        <SidebarGroupContent>
-          <SidebarMenu className="gap-2">
-            {menuNavItems.map((item) =>
-              renderSectionNavItem(item, 'collapsed', 'collapsed'),
-            )}
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-      <div className="flex shrink-0 flex-col">
-        {spaceSettingsItem ? (
-          <SidebarGroup className="p-2 pb-0">
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-2">
-                {renderSectionNavItem(
-                  spaceSettingsItem,
-                  'collapsed',
-                  'settings-collapsed',
-                )}
-              </SidebarMenu>
-              <div className="mt-2 h-px bg-border/60" aria-hidden />
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ) : null}
-        {recentSpaces.length > 0 ? (
+  const leftMenuFooter = (
+    mode: 'collapsed' | 'expanded',
+    keyPrefix: string,
+  ) => (
+    <>
+      {spaceSettingsItem ? (
+        <SidebarGroup className="p-2 pb-0">
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-2">
+              {renderSectionNavItem(
+                spaceSettingsItem,
+                mode,
+                `settings-${keyPrefix}`,
+              )}
+            </SidebarMenu>
+            <div className="mt-2 h-px bg-border/60" aria-hidden />
+          </SidebarGroupContent>
+        </SidebarGroup>
+      ) : null}
+      {recentSpaces.length > 0 ? (
+        mode === 'collapsed' ? (
           <div className="max-xl:hidden">
-            {renderRecentSpacesSection('collapsed', 'recent-collapsed')}
+            {renderRecentSpacesSection('collapsed', `recent-${keyPrefix}`)}
           </div>
-        ) : null}
-      </div>
-    </div>
+        ) : (
+          renderRecentSpacesSection('expanded', `recent-${keyPrefix}`)
+        )
+      ) : null}
+    </>
+  );
+  const collapsedMenu = (
+    <LeftMenuScrollSection
+      key={`collapsed-nav-${menuNavItems.length}`}
+      moreLabel={tCommon('moreNav')}
+      nav={
+        <SidebarGroup className="p-0">
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-2">
+              {menuNavItems.map((item) =>
+                renderSectionNavItem(item, 'collapsed', 'collapsed'),
+              )}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      }
+      footer={leftMenuFooter('collapsed', 'collapsed')}
+    />
   );
   // Below xl the bottom menu is the chrome, so the open conversation can
   // show spaces in this column. On the wide layout the icon menu stays.
@@ -3455,37 +3541,28 @@ export function AiLeftPanel({
             <AiPanelHeader
               className={NAV_CHROME_SURFACE_CLASS}
               showCloseButton={false}
-              leftSlot={triggerButton}
               rightSlot={closeButton}
             />
           </SidebarHeader>
-          <SidebarContent className={NAV_CHROME_SURFACE_CLASS}>
-            <SidebarGroup className="p-2 pt-4">
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-2">
-                  {menuNavItems.map((item) =>
-                    renderSectionNavItem(item, 'expanded', 'overlay'),
-                  )}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            {spaceSettingsItem ? (
-              <SidebarGroup className="mt-auto p-2 pb-0">
-                <SidebarGroupContent>
-                  <SidebarMenu className="gap-2">
-                    {renderSectionNavItem(
-                      spaceSettingsItem,
-                      'expanded',
-                      'settings-overlay',
-                    )}
-                  </SidebarMenu>
-                  <div className="mt-2 h-px bg-border/60" aria-hidden />
-                </SidebarGroupContent>
-              </SidebarGroup>
-            ) : null}
-            {recentSpaces.length > 0
-              ? renderRecentSpacesSection('expanded', 'recent-overlay')
-              : null}
+          <SidebarContent
+            className={`${NAV_CHROME_SURFACE_CLASS} gap-0 overflow-hidden`}
+          >
+            <LeftMenuScrollSection
+              key={`overlay-nav-${menuNavItems.length}`}
+              moreLabel={tCommon('moreNav')}
+              nav={
+                <SidebarGroup className="p-0">
+                  <SidebarGroupContent>
+                    <SidebarMenu className="gap-2">
+                      {menuNavItems.map((item) =>
+                        renderSectionNavItem(item, 'expanded', 'overlay'),
+                      )}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              }
+              footer={leftMenuFooter('expanded', 'overlay')}
+            />
           </SidebarContent>
         </>
       );
@@ -3505,7 +3582,7 @@ export function AiLeftPanel({
         <SidebarHeader className={cn(conversationSurface, 'p-0')}>
           <AiPanelHeader
             showCloseButton={false}
-            collapseLeftSlotAtMd={!isOnboardingPath}
+            collapseLeftSlotAtXl={!isOnboardingPath}
             leftSlot={triggerButton}
             rightSlot={closeButton}
           />
@@ -3528,7 +3605,7 @@ export function AiLeftPanel({
         <SidebarHeader className={cn(conversationSurface, 'p-0')}>
           <AiPanelHeader
             showCloseButton={false}
-            collapseLeftSlotAtMd={!isOnboardingPath}
+            collapseLeftSlotAtXl={!isOnboardingPath}
             leftSlot={triggerButton}
             rightSlot={closeButton}
           />
@@ -3555,7 +3632,7 @@ export function AiLeftPanel({
         <SidebarHeader className={cn(conversationSurface, 'p-0')}>
           <AiPanelHeader
             showCloseButton={false}
-            collapseLeftSlotAtMd={!isOnboardingPath}
+            collapseLeftSlotAtXl={!isOnboardingPath}
             leftSlot={triggerButton}
             rightSlot={closeButton}
           />
@@ -3581,7 +3658,7 @@ export function AiLeftPanel({
       <SidebarHeader className={cn(conversationSurface, 'p-0')}>
         <AiPanelHeader
           showCloseButton={false}
-          collapseLeftSlotAtMd={!isOnboardingPath}
+          collapseLeftSlotAtXl={!isOnboardingPath}
           leftSlot={triggerButton}
           rightSlot={closeButton}
         />

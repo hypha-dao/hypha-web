@@ -4417,6 +4417,7 @@
     "signalConvertQuest": "Misión",
     "signalConvertProposal": "Propuesta",
     "signalConvertStorageError": "No se pudo guardar la conversión en este navegador. Libera espacio e inténtalo de nuevo.",
+    "signalConvertDraftExists": "Este espacio ya tiene un borrador de misión. Termínalo o bórralo antes de convertir esta señal.",
     "signalAttachmentsLabel": "Adjuntos",
     "signalNotFound": "No se encontró esta señal.",
     "signalPrevious": "Señal anterior",
@@ -5976,6 +5977,7 @@
       "signInHint": "Inicia sesión para debatir esta sección con los miembros.",
       "membersOnly": "Solo los miembros del espacio pueden unirse a este debate.",
       "roomTitle": "{section} · Estrella del Norte — {space}",
+      "officialLabel": "Texto oficial",
       "draftLabel": "Borrador compartido",
       "showDraft": "Ver borrador",
       "draftPlaceholder": "Pega o escribe aquí {section}…",
@@ -6115,7 +6117,7 @@
     },
     "deliverableUrl": "Introduce un enlace que empiece por http:// o https://",
     "deliverableSaveError": "No se pudieron guardar los entregables. Inténtalo de nuevo.",
-    "draftReady": "Tu borrador de quest está listo. Pulsa {action} cuando quieras enviarlo como propuesta para votación.",
+    "draftReady": "Tu borrador de misión está listo. Pulsa {action} cuando quieras enviarlo como propuesta para votación.",
     "activity": {
       "proposalRejected": "propuesta rechazada"
     },

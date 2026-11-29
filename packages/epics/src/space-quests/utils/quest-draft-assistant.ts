@@ -1666,6 +1666,10 @@ export const QUEST_DRAFT_READY_REPLY = '[[quest-draft-ready]]';
 export const LEGACY_QUEST_DRAFT_READY_REPLY =
   "Your quest draft is ready. Click SUBMIT FOR VOTING whenever you're ready to submit it as a proposal for voting.";
 
+/** Merge-base sessions used CREATE PROPOSAL instead of SUBMIT FOR VOTING. */
+export const LEGACY_QUEST_DRAFT_READY_REPLY_CREATE_PROPOSAL =
+  "Your quest draft is ready. Click CREATE PROPOSAL whenever you're ready to submit it as a proposal for voting.";
+
 export function presentQuestDraftReadyReply(
   text: string,
   readyLabel: string,
@@ -1674,6 +1678,8 @@ export function presentQuestDraftReadyReply(
     .split(QUEST_DRAFT_READY_REPLY)
     .join(readyLabel)
     .split(LEGACY_QUEST_DRAFT_READY_REPLY)
+    .join(readyLabel)
+    .split(LEGACY_QUEST_DRAFT_READY_REPLY_CREATE_PROPOSAL)
     .join(readyLabel);
 }
 

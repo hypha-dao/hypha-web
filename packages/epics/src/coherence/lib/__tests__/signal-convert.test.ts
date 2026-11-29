@@ -45,6 +45,24 @@ describe('signal convert', () => {
     expect(session.draftId).toBeNull();
   });
 
+  it('does not replace an unfinished quest session', () => {
+    const storage = memory();
+    writeQuestFromSignal(storage, 'sandbox', {
+      title: 'First',
+      description: 'Keep me.',
+    });
+    expect(() =>
+      writeQuestFromSignal(storage, 'sandbox', {
+        title: 'Second',
+        description: 'Overwrite.',
+      }),
+    ).toThrow('quest-draft-exists');
+    const session = JSON.parse(
+      storage.getItem('hypha-quest-create:sandbox') ?? '{}',
+    );
+    expect(session.draft.name).toBe('First');
+  });
+
   it('prefills the proposal title and description', () => {
     const storage = memory();
     writeProposalFromSignal(storage, {

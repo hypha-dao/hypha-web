@@ -12,7 +12,37 @@ export type SignalConvertSource = {
   board?: string | null;
 };
 
-type StorageLike = Pick<Storage, 'setItem'> | null | undefined;
+type StorageLike =
+  | (Pick<Storage, 'setItem'> & Partial<Pick<Storage, 'getItem'>>)
+  | null
+  | undefined;
+
+export const QUEST_DRAFT_SESSION_EXISTS = 'quest-draft-exists';
+
+function questSessionUnfinished(raw: string | null): boolean {
+  if (!raw?.trim()) return false;
+  try {
+    const parsed = JSON.parse(raw) as {
+      draftId?: unknown;
+      checkpoint?: unknown;
+      pending?: unknown;
+      messages?: unknown;
+      draft?: { name?: unknown; goal?: unknown };
+    };
+    if (parsed.draftId != null) return true;
+    if (parsed.checkpoint != null || parsed.pending != null) return true;
+    if (Array.isArray(parsed.messages) && parsed.messages.length > 0) {
+      return true;
+    }
+    const name =
+      typeof parsed.draft?.name === 'string' ? parsed.draft.name.trim() : '';
+    const goal =
+      typeof parsed.draft?.goal === 'string' ? parsed.draft.goal.trim() : '';
+    return Boolean(name || goal);
+  } catch {
+    return true;
+  }
+}
 
 function clean(value: string | null | undefined): string {
   return value?.trim() ?? '';
@@ -36,6 +66,10 @@ export function writeQuestFromSignal(
   source: SignalConvertSource,
 ): void {
   if (!storage) return;
+  const key = `${QUEST_CREATE_SESSION_PREFIX}${spaceSlug}`;
+  if (questSessionUnfinished(storage.getItem?.(key) ?? null)) {
+    throw new Error(QUEST_DRAFT_SESSION_EXISTS);
+  }
   const domain = clean(source.board);
   storage.setItem(
     `${QUEST_CREATE_SESSION_PREFIX}${spaceSlug}`,

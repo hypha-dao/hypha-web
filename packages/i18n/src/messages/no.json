@@ -4976,6 +4976,7 @@
     "signalConvertQuest": "Oppdrag",
     "signalConvertProposal": "Forslag",
     "signalConvertStorageError": "Omgjøringen kunne ikke lagres i denne nettleseren. Frigjør plass og prøv igjen.",
+    "signalConvertDraftExists": "Dette rommet har allerede et oppdrag-utkast. Fullfør eller slett det før du konverterer dette signalet.",
     "signalAttachmentsLabel": "Vedlegg",
     "signalNotFound": "Fant ikke dette signalet.",
     "signalPrevious": "Forrige signal",
@@ -5967,6 +5968,7 @@
       "signInHint": "Logg inn for å diskutere denne seksjonen med medlemmene.",
       "membersOnly": "Bare medlemmer av spacen kan delta i denne diskusjonen.",
       "roomTitle": "{section} · Nordstjerne — {space}",
+      "officialLabel": "Offisiell tekst",
       "draftLabel": "Felles utkast",
       "showDraft": "Vis utkast",
       "draftPlaceholder": "Lim inn eller skriv {section} her…",
@@ -6106,7 +6108,7 @@
     },
     "deliverableUrl": "Skriv inn en lenke som starter med http:// eller https://",
     "deliverableSaveError": "Kunne ikke lagre leveransene. Prøv igjen.",
-    "draftReady": "Quest-utkastet ditt er klart. Klikk {action} når du vil sende det inn som et forslag til avstemning.",
+    "draftReady": "Oppdrag-utkastet ditt er klart. Klikk {action} når du vil sende det inn som et forslag til avstemning.",
     "activity": {
       "proposalRejected": "forslag avvist"
     },

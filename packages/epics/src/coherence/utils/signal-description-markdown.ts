@@ -57,8 +57,9 @@ function linkBareUrls(line: string): string {
       continue;
     }
     const prev = i > 0 ? line[i - 1] : '';
-    if (prev === '(' || prev === '<') {
-      const close = prev === '(' ? ')' : '>';
+    // Skip destinations (`](url)`) and labels (`[url](...)`).
+    if (prev === '(' || prev === '<' || prev === '[') {
+      const close = prev === '(' ? ')' : prev === '<' ? '>' : ']';
       const end = line.indexOf(close, i);
       const stop = end === -1 ? line.length : end;
       out += line.slice(i, stop);
