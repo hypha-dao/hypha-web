@@ -176,11 +176,10 @@ describe('normalizeSpaceScreenLayout', () => {
       'ask',
       'governance',
       'ecosystem',
-      'treasury',
       'token-holdings',
     ]);
     // Rail membership from defaults; order follows overview.order (calendar
-    // before treasury).
+    // before treasury). Treasury is rail-only by default.
     expect(visibleOverviewRailSections(layout)).toEqual([
       'needs',
       'signals',
@@ -365,15 +364,25 @@ describe('overview sections inside screen layout', () => {
     ]);
   });
 
-  it('keeps treasury on the main column when it is also in the rail', () => {
+  it('puts a section on the rail or main, never both', () => {
     const layout = {
       overview: {
         rail: ['needs', 'treasury', 'calendar'],
         hidden: ['quarter'],
       },
     };
-    expect(visibleOverviewMainSections(layout)).toContain('treasury');
+    expect(visibleOverviewMainSections(layout)).not.toContain('treasury');
     expect(visibleOverviewRailSections(layout)).toContain('treasury');
+    expect(visibleOverviewMainSections(layout)).toEqual([
+      'people',
+      'around',
+      'ask',
+      'signals',
+      'activity',
+      'governance',
+      'ecosystem',
+      'token-holdings',
+    ]);
   });
 
   it('hides the rail when every rail section is also hidden', () => {

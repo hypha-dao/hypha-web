@@ -149,9 +149,9 @@ export type SpaceScreenLayout = {
  * Existing spaces with no saved overview keep every section (live dashboard).
  * Same defaults for every persona — layout is not orientation-gated.
  *
- * Main column: people, around, ask, governance, ecosystem, treasury
- * (total + rewards), token holdings.
- * Right panel: needs, signals, activity, treasury (summary), calendar.
+ * Main column: people, around, ask, governance, ecosystem, token holdings.
+ * Right panel: needs, signals, activity, treasury, calendar.
+ * A section is never on both — rail membership removes it from main.
  */
 export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
   'people',
@@ -176,8 +176,8 @@ export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[
 /**
  * Default right-panel membership (toggle set). Tile order always follows
  * {@link SPACE_OVERVIEW_SECTION_KEYS} / saved `overview.order` — not this array.
- * Around stays in the main column. `treasury` is dual: total + rewards on the
- * page and in the rail. Token holdings stay on the main column only.
+ * Around stays in the main column. Token holdings stay on the main column only.
+ * Treasury defaults to the rail only (not also on the page).
  */
 export const DEFAULT_OVERVIEW_RAIL_SECTIONS = [
   'needs',
@@ -185,14 +185,6 @@ export const DEFAULT_OVERVIEW_RAIL_SECTIONS = [
   'activity',
   'treasury',
   'calendar',
-] as const satisfies readonly SpaceOverviewSectionKey[];
-
-/**
- * Sections that keep a full main-column block even when listed in `rail`
- * (rail shows a compact variant).
- */
-export const OVERVIEW_DUAL_PANEL_SECTIONS = [
-  'treasury',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**
@@ -545,16 +537,13 @@ export function visibleOverviewSections(
   return overview.order.filter((key) => !hidden.has(key));
 }
 
-/** Visible overview sections that stay in the main column. */
+/** Visible overview sections that stay in the main column (never also on rail). */
 export function visibleOverviewMainSections(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceOverviewSectionKey[] {
   const overview = normalizeSpaceOverviewLayout(layout?.overview);
   const rail = new Set(overview.rail);
-  const dual = new Set<string>(OVERVIEW_DUAL_PANEL_SECTIONS);
-  return visibleOverviewSections(layout).filter(
-    (key) => !rail.has(key) || dual.has(key),
-  );
+  return visibleOverviewSections(layout).filter((key) => !rail.has(key));
 }
 
 /**

@@ -2719,7 +2719,7 @@
     "nounOther": "Other",
     "nounOtherPlaceholder": "Your word",
     "overviewSectionsTitle": "Overview",
-    "overviewSectionsDescription": "Choose which parts of the overview appear, their order, and which ones sit as tiles in the right panel. Around stays in the main column. Needs you, signals, last activity, calendar, and a compact treasury summary are typical right-panel tiles; treasury (total + rewards) and token holdings stay on the page.",
+    "overviewSectionsDescription": "Choose which parts of the overview appear, their order, and which ones sit as tiles in the right panel. A section is either on the page or in the right panel — never both. Token holdings stay on the page unless you move them.",
     "overviewSectionsExpand": "Show overview sections",
     "overviewSectionsCollapse": "Hide overview sections",
     "overviewSectionRightPanel": "Right panel",
