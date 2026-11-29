@@ -113,18 +113,23 @@ export function SpaceAttention({
       <h2 className="craft-page-title mt-2 min-w-0 text-6 font-medium">
         {title?.trim() || t('nowTitle')}
       </h2>
-      <div className="mt-4 grid items-start gap-x-12 gap-y-6 md:grid-cols-2">
+      <div className="mt-4 flex min-w-0 flex-col gap-4">
         {intro ? (
-          <div className="flex min-w-0 flex-col gap-2">{intro}</div>
+          <div className="flex min-w-0 flex-col gap-2 border border-border bg-background/90 p-4">
+            {intro}
+          </div>
         ) : null}
         {isLoading ? (
-          <div className="grid gap-3">
+          <div className="grid gap-3 border border-border bg-background/90 p-4">
             <div className="h-3 w-16 bg-neutral-3" />
             <div className="h-5 w-2/3 bg-neutral-3" />
             <div className="h-4 w-full bg-neutral-3" />
           </div>
         ) : lead ? (
-          <Link href={itemHref(lang, lead)} className="group block min-w-0">
+          <Link
+            href={itemHref(lang, lead)}
+            className="craft-card-interactive group block min-w-0 border border-border bg-background p-4"
+          >
             <span className="text-1 uppercase tracking-[0.12em] text-foreground">
               {lead.kind === 'proposal'
                 ? t('nowActionVote')
