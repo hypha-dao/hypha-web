@@ -45,7 +45,7 @@ export const DB_IMPORTERS: readonly string[] = [
   'apps/web/src/app/(main)/[lang]/dho/[id]/@aside/pipeline/deal/[dealId]/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@tab/banking/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@tab/calendar/page.tsx',
-  'apps/web/src/app/(main)/[lang]/dho/[id]/@tab/coherence/signal/[signalSlug]/page.tsx',
+  'apps/web/src/app/(main)/[lang]/dho/[id]/@tab/compass/signal/[signalSlug]/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@tab/ecosystem-navigation/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@tab/energy/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@tab/pipeline/page.tsx',

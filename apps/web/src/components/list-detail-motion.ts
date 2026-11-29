@@ -4,7 +4,7 @@ export type SlideMotion = 'forward' | 'back' | null;
 /** List is 0. A signal or quest page is 1. Tabs on that page stay at 1. */
 export function listDetailLayer(kind: SlideKind, pathname: string): 0 | 1 {
   if (kind === 'signal') {
-    return /\/coherence\/signal(?:\/|$)/.test(pathname) ? 1 : 0;
+    return /\/(?:compass|coherence)\/signal(?:\/|$)/.test(pathname) ? 1 : 0;
   }
   const rest = pathname.match(/\/quests(\/.*)?$/)?.[1] ?? '';
   if (rest === '' || rest === '/') return 0;

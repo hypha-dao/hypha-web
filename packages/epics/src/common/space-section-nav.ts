@@ -3,6 +3,7 @@ import {
   isSpaceScreenLayoutKey,
   normalizeSpaceScreenLayout,
   resolveSpaceScreenLabel,
+  SPACE_COHERENCE_PATH_SEGMENT,
   SPACE_CONTEXT_PATH_SEGMENT,
   type SpaceScreenLayoutInput,
   type SpaceScreenLayoutKey,
@@ -69,7 +70,7 @@ export type BuildSpaceSectionNavItemsOptions = {
   pathname: string;
   pipelineEnabled?: boolean;
   energyEnabled?: boolean;
-  /** When false, Signals/Coherence is omitted. Default true for AI rail parity. */
+  /** When false, Compass is omitted. Default true for AI rail parity. */
   coherenceEnabled?: boolean;
   memoryEnabled?: boolean;
   /** Saved order and hidden screens. Pipeline visibility follows `pipelineEnabled`. */
@@ -81,7 +82,12 @@ function sectionHref(
   spaceSlug: string,
   section: SpaceSectionNavKey,
 ): string {
-  const segment = section === 'context' ? SPACE_CONTEXT_PATH_SEGMENT : section;
+  const segment =
+    section === 'context'
+      ? SPACE_CONTEXT_PATH_SEGMENT
+      : section === 'coherence'
+      ? SPACE_COHERENCE_PATH_SEGMENT
+      : section;
   return `/${lang}/dho/${spaceSlug}/${segment}`;
 }
 
@@ -105,7 +111,7 @@ function navItem(
  *
  * An energy community keeps Energy directly under Overview unless the space
  * saved another order. Existing spaces with no saved layout follow the default
- * configuration order: Overview · Energy (when on) · Purpose · Signals ·
+ * configuration order: Overview · Energy (when on) · Purpose · Compass ·
  * Quests · Agreements · Treasury · Pipeline (when on) · Members · Memory
  * (when on) · Calendar.
  * Wallet, Messages, and Ecosystem stay off until a space opts in (saved order)
@@ -166,7 +172,7 @@ export function buildSpaceSectionNavItems({
  * Partition space section nav for the main tab strip.
  *
  * Primary tabs stay fixed from {@link SPACE_SECTION_NAV_GROUP}:
- * Overview, Energy, Purpose, Ecosystem, Signals, Wallet, Messages, Quests,
+ * Overview, Energy, Purpose, Ecosystem, Compass, Wallet, Messages, Quests,
  * Agreements, Treasury, Pipeline, Members, Memory, and Calendar.
  */
 export function partitionSpaceSectionNavForTabs(items: SpaceSectionNavItem[]): {

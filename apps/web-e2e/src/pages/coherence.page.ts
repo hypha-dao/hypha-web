@@ -4,7 +4,7 @@ import { BasePage } from './base.page';
 /**
  * Page Object Model for the Coherence screen.
  *
- * URL pattern: /en/dho/:spaceSlug/coherence
+ * URL pattern: /en/dho/:spaceSlug/compass
  *
  * This page object covers:
  * - Navigation tab in DHO layout
@@ -89,7 +89,7 @@ export class CoherencePage extends BasePage {
    * Navigate directly to the coherence page URL.
    */
   async openCoherencePage() {
-    await this.gotoApp(`/en/dho/${this.spaceSlug}/coherence`);
+    await this.gotoApp(`/en/dho/${this.spaceSlug}/compass`);
     await this.waitForPageLoad();
   }
 

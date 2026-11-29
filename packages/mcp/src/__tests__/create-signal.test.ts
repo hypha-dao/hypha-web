@@ -93,7 +93,7 @@ describe('hypha_create_signal', () => {
     expect(createSignal).toHaveBeenCalledWith(args, caller);
     expect(r.structuredContent).toEqual({
       slug: 'coh-abcd1234',
-      url: 'https://app.example/en/dho/alpha/coherence?signal=coh-abcd1234',
+      url: 'https://app.example/en/dho/alpha/compass?signal=coh-abcd1234',
       spaceSlug: 'alpha',
       type: 'Need',
       tags: ['water', 'urgent'],

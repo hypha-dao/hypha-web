@@ -124,7 +124,7 @@ describe('hypha_list_signals', () => {
     expect(r.isError).toBeUndefined();
     const first = r.structuredContent!.items[0]!;
     expect(first.url).toBe(
-      'https://app.example/en/dho/alpha/coherence?signal=water-need',
+      'https://app.example/en/dho/alpha/compass?signal=water-need',
     );
     expect(first.userText).toEqual({
       title: 'We need clean water',

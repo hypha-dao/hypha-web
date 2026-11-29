@@ -9,7 +9,7 @@ const SPACE_B = 'hypha-platform';
 
 async function openSpaceChat(page: Page, spaceSlug: string) {
   const chatPanel = new HumanChatPanelPage(page);
-  await gotoApp(page, `/en/dho/${spaceSlug}/coherence`);
+  await gotoApp(page, `/en/dho/${spaceSlug}/compass`);
   await page.waitForLoadState('domcontentloaded');
   await chatPanel.openPanel();
 }

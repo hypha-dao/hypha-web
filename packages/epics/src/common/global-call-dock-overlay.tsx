@@ -1116,7 +1116,7 @@ export function GlobalCallDockOverlay({
     useMembers,
   });
   const callSpaceHref = callSpaceSlug
-    ? `/${locale}/dho/${callSpaceSlug}/coherence`
+    ? `/${locale}/dho/${callSpaceSlug}/compass`
     : null;
 
   const onOpenCallSpace = React.useCallback(async () => {
@@ -1130,7 +1130,7 @@ export function GlobalCallDockOverlay({
     window.focus();
 
     const normalizedPath = (pathname.split('?')[0] ?? '').replace(/\/$/, '');
-    const destinationHref = `/${locale}/dho/${callSpaceSlug}/coherence`.replace(
+    const destinationHref = `/${locale}/dho/${callSpaceSlug}/compass`.replace(
       /\/$/,
       '',
     );

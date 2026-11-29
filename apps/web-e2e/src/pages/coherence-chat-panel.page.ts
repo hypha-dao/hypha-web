@@ -4,7 +4,7 @@ import { BasePage } from './base.page';
 /**
  * Page Object Model for the Coherence Chat Panel integration.
  *
- * URL: /en/dho/:spaceSlug/coherence
+ * URL: /en/dho/:spaceSlug/compass
  *
  * This page object covers the integration between:
  * - The Coherence signal cards (click targets)
@@ -151,7 +151,7 @@ export class CoherenceChatPanelPage extends BasePage {
    * Navigate directly to the coherence page.
    */
   async openCoherencePage() {
-    await this.gotoApp(`/en/dho/${this.spaceSlug}/coherence`);
+    await this.gotoApp(`/en/dho/${this.spaceSlug}/compass`);
     await this.waitForPageLoad();
   }
 

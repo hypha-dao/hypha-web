@@ -55,7 +55,7 @@ describe('lastVisitedSpaceSlug', () => {
     expect(lastVisitedSpaceSlug()).toBeNull();
     window.sessionStorage.setItem(
       'hypha.lastSpaceScreen',
-      JSON.stringify({ path: '/pt/dho/my-space/coherence?signal=a' }),
+      JSON.stringify({ path: '/pt/dho/my-space/compass?signal=a' }),
     );
     expect(lastVisitedSpaceSlug()).toBe('my-space');
   });

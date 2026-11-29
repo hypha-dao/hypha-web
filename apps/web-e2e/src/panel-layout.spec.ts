@@ -209,7 +209,7 @@ test.describe('Panel Layout', () => {
   }) => {
     // Below md the aside uses the docked SidePanel geometry; centered modal otherwise.
     await page.setViewportSize({ width: 767, height: 900 });
-    await layout.open('/en/dho/hypha/coherence/select-settings-action');
+    await layout.open('/en/dho/hypha/compass/select-settings-action');
 
     // Wait for the SidePanel to render — use the heading inside the panel
     const spaceSettingsHeading = page.getByText('Space Settings');
@@ -252,7 +252,7 @@ test.describe('Panel Layout', () => {
 
   test('SidePanel top aligns with bottom of MenuTop', async ({ page }) => {
     await page.setViewportSize({ width: 767, height: 900 });
-    await layout.open('/en/dho/hypha/coherence/select-settings-action');
+    await layout.open('/en/dho/hypha/compass/select-settings-action');
 
     const spaceSettingsHeading = page.getByText('Space Settings');
     await expect(spaceSettingsHeading).toBeVisible({ timeout: 10000 });

@@ -450,7 +450,7 @@ function StoryCard({
           {byline}
         </p>
         <Link
-          href={`/${lang}/dho/${signal.spaceSlug}/coherence?signal=${signal.slug}`}
+          href={`/${lang}/dho/${signal.spaceSlug}/compass?signal=${signal.slug}`}
           className="relative z-[2] mt-2 self-start text-1 uppercase tracking-[0.12em]"
         >
           {t('openSignal')}

@@ -471,12 +471,12 @@ export function CoherenceBlock({
               <div className="shrink-0">
                 <ActionGate
                   kind="create-signal"
-                  fullAppPath={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
+                  fullAppPath={`/${lang}/dho/${spaceSlug}/compass/new-signal`}
                   label={t('newSignal')}
                 >
                   <Button asChild variant="default" colorVariant="accent">
                     <Link
-                      href={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
+                      href={`/${lang}/dho/${spaceSlug}/compass/new-signal`}
                       scroll={false}
                     >
                       {t('newSignal')}
@@ -541,11 +541,11 @@ export function CoherenceBlock({
               canMutate ? (
                 <ActionGate
                   kind="create-signal"
-                  fullAppPath={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
+                  fullAppPath={`/${lang}/dho/${spaceSlug}/compass/new-signal`}
                   label={t('newSignal')}
                 >
                   <SignalEmptyCreateButton
-                    href={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
+                    href={`/${lang}/dho/${spaceSlug}/compass/new-signal`}
                   />
                 </ActionGate>
               ) : null

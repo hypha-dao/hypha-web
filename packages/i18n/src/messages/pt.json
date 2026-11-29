@@ -667,7 +667,7 @@
     "invalidTransactions": "Transações inválidas",
     "Coherence": "Coerência",
     "Calendar": "Calendário",
-    "Signals": "Sinais",
+    "Signals": "Bússola",
     "uploadLeadImage": {
       "cropTitle": "Carregar uma imagem",
       "cropDescription": "Ajuste o enquadramento e salve. Arraste para reposicionar e use o zoom para a área do banner (JPEG, PNG ou WebP — máx. 16 MB).",
@@ -3876,7 +3876,7 @@
     "tabSignalChat": "Chat"
   },
   "CoherenceTab": {
-    "signals": "Sinais",
+    "signals": "Bússola",
     "loadingSignals": "Carregando sinais...",
     "signInToSee": "Por favor, faça login para ver sinais, a memória do espaço e conversas",
     "searchSignals": "Pesquisar sinais...",
@@ -3890,7 +3890,7 @@
     "signalOpen": "Abrir",
     "signalTitleNoResults": "Nenhum sinal corresponde a esse título.",
     "newSignal": "Novo sinal",
-    "backToCoherence": "Voltar à Coerência",
+    "backToCoherence": "Voltar à Bússola",
     "all": "Todos",
     "listIsEmpty": "A lista está vazia",
     "empty": {

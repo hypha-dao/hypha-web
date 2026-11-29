@@ -274,6 +274,17 @@ const nextConfig: NextConfig = {
         destination: '/:lang/dho/:id/purpose/:path*',
         permanent: true,
       },
+      // Compass used to live at /coherence. Old links keep working.
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/coherence`,
+        destination: '/:lang/dho/:id/compass',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/coherence/:path*`,
+        destination: '/:lang/dho/:id/compass/:path*',
+        permanent: true,
+      },
     ];
   },
   rewrites: async () => {

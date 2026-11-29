@@ -46,22 +46,22 @@ describe('setSignalSearchParam', () => {
   it('adds signal slug to the current path', () => {
     expect(
       setSignalSearchParam(
-        '/en/dho/hypha-platform/coherence',
+        '/en/dho/hypha-platform/compass',
         'priority=high',
         'guidelines-for-signal-creation',
       ),
     ).toBe(
-      '/en/dho/hypha-platform/coherence?priority=high&signal=guidelines-for-signal-creation',
+      '/en/dho/hypha-platform/compass?priority=high&signal=guidelines-for-signal-creation',
     );
   });
 
   it('removes signal slug when cleared', () => {
     expect(
       setSignalSearchParam(
-        '/en/dho/hypha-platform/coherence',
+        '/en/dho/hypha-platform/compass',
         'priority=high&signal=old-signal',
         null,
       ),
-    ).toBe('/en/dho/hypha-platform/coherence?priority=high');
+    ).toBe('/en/dho/hypha-platform/compass?priority=high');
   });
 });

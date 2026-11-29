@@ -667,7 +667,7 @@
     "invalidTransactions": "Ongeldige transacties",
     "Coherence": "Coherentie",
     "Calendar": "Kalender",
-    "Signals": "Signalen",
+    "Signals": "Kompas",
     "uploadLeadImage": {
       "cropTitle": "Upload een afbeelding",
       "cropDescription": "Pas aan hoe uw afbeelding wordt ingelijst en sla vervolgens op. Sleep om te herpositioneren en gebruik zoom om in het bannergebied te passen (JPEG, PNG of WebP – max. 16 MB).",
@@ -4450,7 +4450,7 @@
     "tabSignalChat": "Chatten"
   },
   "CoherenceTab": {
-    "signals": "Signalen",
+    "signals": "Kompas",
     "loadingSignals": "Signalen laden...",
     "signInToSee": "Meld u aan om signalen, ruimtegeheugen en gesprekken te bekijken",
     "searchSignals": "Zoek signalen...",
@@ -4464,7 +4464,7 @@
     "signalOpen": "Openen",
     "signalTitleNoResults": "Geen signalen komen overeen met die titel.",
     "newSignal": "Nieuw signaal",
-    "backToCoherence": "Terug naar Signalen",
+    "backToCoherence": "Terug naar Kompas",
     "all": "Alle",
     "listIsEmpty": "Lijst is leeg",
     "empty": {

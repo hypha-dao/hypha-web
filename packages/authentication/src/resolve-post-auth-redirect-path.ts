@@ -10,6 +10,7 @@ const VALID_DHO_TABS = new Set([
   'overview',
   'ecosystem-navigation',
   'coherence',
+  'compass',
   'agreements',
   'members',
   'treasury',

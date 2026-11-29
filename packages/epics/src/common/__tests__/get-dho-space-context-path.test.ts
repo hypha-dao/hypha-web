@@ -5,11 +5,11 @@ describe('getDhoSpaceContextPath', () => {
   it('preserves the active tab when switching spaces', () => {
     expect(
       getDhoSpaceContextPath({
-        pathname: '/en/dho/current-space/coherence/new-signal',
+        pathname: '/en/dho/current-space/compass/new-signal',
         lang: 'en',
         spaceSlug: 'next-space',
       }),
-    ).toBe('/en/dho/next-space/coherence');
+    ).toBe('/en/dho/next-space/compass');
   });
 
   it('preserves supported tabs beyond agreements', () => {
@@ -127,7 +127,7 @@ describe('getDhoSpaceContextPath', () => {
       'overview',
       'energy',
       'purpose',
-      'coherence',
+      'compass',
       'calendar',
       'quests',
       'pipeline',

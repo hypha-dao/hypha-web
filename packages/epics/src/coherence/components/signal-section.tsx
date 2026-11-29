@@ -66,7 +66,7 @@ export const SignalSection: FC<SignalSectionProps> = ({
     web3SpaceId,
   });
 
-  const createSignalHref = `/${lang}/dho/${spaceSlug}/coherence/new-signal`;
+  const createSignalHref = `/${lang}/dho/${spaceSlug}/compass/new-signal`;
   const resolvedWorkflow = workflow ?? DEFAULT_SIGNAL_WORKFLOW;
 
   const filteredSignals = signals;

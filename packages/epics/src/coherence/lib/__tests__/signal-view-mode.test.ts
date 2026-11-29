@@ -39,7 +39,7 @@ describe('signal workflow configuration return paths', () => {
     const url = buildSignalWorkflowConfigurationPath('en', 'my-space', params);
     const parsed = new URL(url, 'http://local');
     expect(parsed.pathname).toBe(
-      '/en/dho/my-space/coherence/space-configuration',
+      '/en/dho/my-space/compass/space-configuration',
     );
     expect(parsed.searchParams.get('from')).toBe('signal-workflow');
     expect(parsed.searchParams.get('view')).toBe('grid');
@@ -53,7 +53,7 @@ describe('signal workflow configuration return paths', () => {
       priority: 'critical',
     });
     expect(getSignalWorkflowReturnPath('en', 'my-space', params)).toBe(
-      '/en/dho/my-space/coherence?view=swimlane&priority=critical',
+      '/en/dho/my-space/compass?view=swimlane&priority=critical',
     );
   });
 });

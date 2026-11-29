@@ -47,7 +47,7 @@ test.describe('Coherence Chat Panel Integration', () => {
       page,
     }) => {
       const chatPanel = new HumanChatPanelPage(page);
-      await gotoApp(page, `/en/dho/${SPACE_SLUG}/coherence`);
+      await gotoApp(page, `/en/dho/${SPACE_SLUG}/compass`);
       await page.waitForLoadState('domcontentloaded');
 
       await expect(chatPanel.openButton).toBeVisible();
@@ -61,7 +61,7 @@ test.describe('Coherence Chat Panel Integration', () => {
       page,
     }) => {
       const chatPanel = new HumanChatPanelPage(page);
-      await gotoApp(page, `/en/dho/${SPACE_SLUG}/coherence`);
+      await gotoApp(page, `/en/dho/${SPACE_SLUG}/compass`);
       await page.waitForLoadState('domcontentloaded');
       await chatPanel.openPanel();
 
@@ -74,7 +74,7 @@ test.describe('Coherence Chat Panel Integration', () => {
       page,
     }) => {
       const chatPanel = new CoherenceChatPanelPage(page, SPACE_SLUG);
-      await gotoApp(page, `/en/dho/${SPACE_SLUG}/coherence`);
+      await gotoApp(page, `/en/dho/${SPACE_SLUG}/compass`);
       await page.waitForLoadState('domcontentloaded');
       // Open button exists; back button should NOT be present in space mode
       await chatPanel.openPanelButton.click();
@@ -86,7 +86,7 @@ test.describe('Coherence Chat Panel Integration', () => {
       page,
     }) => {
       const chatPanel = new HumanChatPanelPage(page);
-      await gotoApp(page, `/en/dho/${SPACE_SLUG}/coherence`);
+      await gotoApp(page, `/en/dho/${SPACE_SLUG}/compass`);
       await page.waitForLoadState('domcontentloaded');
       await chatPanel.openPanel();
 
@@ -133,7 +133,7 @@ test.describe('Coherence Chat Panel Integration', () => {
 
         // URL must remain on the coherence page — no navigation to /chat/:slug
         await expect(page).toHaveURL(
-          new RegExp(`/en/dho/${SPACE_SLUG}/coherence$`),
+          new RegExp(`/en/dho/${SPACE_SLUG}/compass$`),
         );
       },
     );
@@ -439,7 +439,7 @@ test.describe('Coherence Chat Panel Integration', () => {
       'space chat mode is the default state of the panel on coherence page',
       async ({ page }) => {
         const chatPanel = new HumanChatPanelPage(page);
-        await gotoApp(page, `/en/dho/${SPACE_SLUG}/coherence`);
+        await gotoApp(page, `/en/dho/${SPACE_SLUG}/compass`);
         await page.waitForLoadState('domcontentloaded');
 
         await chatPanel.openPanel();
@@ -460,7 +460,7 @@ test.describe('Coherence Chat Panel Integration', () => {
         await expect(chatPanel.headerText).toBeVisible(); // "Chat"
 
         // Navigate to coherence page
-        await gotoApp(page, `/en/dho/${SPACE_SLUG}/coherence`);
+        await gotoApp(page, `/en/dho/${SPACE_SLUG}/compass`);
         await page.waitForLoadState('domcontentloaded');
 
         // Panel should still be in space chat mode (no signal was clicked)

@@ -158,7 +158,7 @@ export function HyphaNetworkFeedbackDialog({
               tagline={t('community.tagline')}
               description={t('community.description')}
               actionLabel={t('community.action')}
-              actionHref={`/${locale}/dho/hypha/coherence`}
+              actionHref={`/${locale}/dho/hypha/compass`}
               onNavigate={close}
             />
             <FeedbackOption
@@ -181,7 +181,7 @@ export function HyphaNetworkFeedbackDialog({
                 </>
               }
               actionLabel={t('governance.action')}
-              actionHref={`/${locale}/dho/hypha-tokenomics/coherence`}
+              actionHref={`/${locale}/dho/hypha-tokenomics/compass`}
               onNavigate={close}
             />
           </div>

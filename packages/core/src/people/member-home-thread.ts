@@ -782,7 +782,7 @@ function homeBoardSpace(
 
 function homeBoardHref(lang: string, slug: string) {
   const locale = lang.trim().split('-')[0]?.toLowerCase() || 'en';
-  return `/${locale}/dho/${slug}/coherence`;
+  return `/${locale}/dho/${slug}/compass`;
 }
 
 /**
