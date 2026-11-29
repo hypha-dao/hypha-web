@@ -100,27 +100,28 @@
 }
 
 /*
- * Space overview: same field, much quieter. Threads stay as atmosphere;
- * cards and type keep contrast.
+ * Shared quiet wash (PageMyceliumWash): home, overview, messages, wallet,
+ * network. A bit stronger than the first trial so threads read, still soft
+ * enough for type. Revert with the PageMyceliumWash call sites.
  */
 .member-home-banner--subtle .member-home-banner-image {
-  opacity: 0.14;
-  filter: grayscale(1) invert(1) contrast(1.02) brightness(1.12);
+  opacity: 0.22;
+  filter: grayscale(1) invert(1) contrast(1.02) brightness(1.1);
 }
 
 :is(.dark, .dark-theme, [data-theme='dark'])
   .member-home-banner--subtle
   .member-home-banner-image {
-  opacity: 0.12;
-  filter: grayscale(1) contrast(1.08) brightness(0.95);
+  opacity: 0.18;
+  filter: grayscale(1) contrast(1.1) brightness(0.92);
 }
 
 .member-home-banner--subtle .member-home-banner-veil {
   background: radial-gradient(
     ellipse 88% 78% at 50% 42%,
-    oklch(from var(--hypha-paper) l c h / 0.88),
-    oklch(from var(--hypha-paper) l c h / 0.62) 55%,
-    oklch(from var(--hypha-paper) l c h / 0.34)
+    oklch(from var(--hypha-paper) l c h / 0.78),
+    oklch(from var(--hypha-paper) l c h / 0.48) 55%,
+    oklch(from var(--hypha-paper) l c h / 0.22)
   );
 }
 
@@ -129,9 +130,9 @@
   .member-home-banner-veil {
   background: radial-gradient(
     ellipse 88% 78% at 50% 42%,
-    oklch(from var(--hypha-ink) l c h / 0.86),
-    oklch(from var(--hypha-ink) l c h / 0.58) 55%,
-    oklch(from var(--hypha-ink) l c h / 0.3)
+    oklch(from var(--hypha-ink) l c h / 0.76),
+    oklch(from var(--hypha-ink) l c h / 0.46) 55%,
+    oklch(from var(--hypha-ink) l c h / 0.2)
   );
 }
 
@@ -140,9 +141,9 @@
   .member-home-banner-veil {
   background: radial-gradient(
     ellipse 90% 80% at 50% 58%,
-    oklch(from var(--hypha-paper) l c h / 0.82),
-    oklch(from var(--hypha-paper) l c h / 0.52) 58%,
-    oklch(from var(--hypha-paper) l c h / 0.28)
+    oklch(from var(--hypha-paper) l c h / 0.72),
+    oklch(from var(--hypha-paper) l c h / 0.42) 58%,
+    oklch(from var(--hypha-paper) l c h / 0.2)
   );
 }
 
@@ -151,9 +152,9 @@
   .member-home-banner-veil {
   background: radial-gradient(
     ellipse 90% 80% at 50% 58%,
-    oklch(from var(--hypha-ink) l c h / 0.8),
-    oklch(from var(--hypha-ink) l c h / 0.5) 58%,
-    oklch(from var(--hypha-ink) l c h / 0.26)
+    oklch(from var(--hypha-ink) l c h / 0.7),
+    oklch(from var(--hypha-ink) l c h / 0.4) 58%,
+    oklch(from var(--hypha-ink) l c h / 0.18)
   );
 }
 
