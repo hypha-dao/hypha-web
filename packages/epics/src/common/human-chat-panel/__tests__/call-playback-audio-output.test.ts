@@ -142,6 +142,23 @@ describe('call playback audio output (#2797)', () => {
     expect(audio.sinkId).toBe('speaker-a');
   });
 
+  it('does not let a superseded default failure block the fallback for a newer choice', async () => {
+    const fail = new Set(['']);
+    const audio = sinkElement('audio', { fail });
+    registerCallPlaybackElement(audio);
+    setCallPlaybackAudioOutput('speaker-a');
+    await flush();
+    setCallPlaybackAudioOutput(null); // setSinkId('') pending; it fails for that choice only
+    fail.clear();
+    fail.add('speaker-b');
+    setCallPlaybackAudioOutput('speaker-b'); // fails too: falls back to the default
+    await flush();
+    await flush();
+    await flush();
+    expect(audio.setSinkId).toHaveBeenLastCalledWith('');
+    expect(audio.sinkId).toBe('');
+  });
+
   it('stops applying to released elements', () => {
     const audio = sinkElement();
     const release = registerCallPlaybackElement(audio);

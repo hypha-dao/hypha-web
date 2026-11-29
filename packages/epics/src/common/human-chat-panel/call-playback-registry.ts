@@ -15,6 +15,8 @@ const pendingSinkElements = new WeakSet<HTMLMediaElement>();
 let unusableSinkIds = new WeakMap<HTMLMediaElement, string>();
 /** Elements where the default output failed too; reset when the member chooses again. */
 let defaultSinkFailed = new WeakSet<HTMLMediaElement>();
+/** Bumped on every new choice: a failure is recorded only for the choice that is still current. */
+let audioOutputChoice = 0;
 
 /**
  * #2797: sends an audio element to the chosen speaker. Only `<audio>`: call audio plays from the
@@ -33,9 +35,12 @@ function applyCallAudioOutput(element: HTMLMediaElement): void {
   // The default output failed on this element: nothing better to try until a new choice.
   if (!target && defaultSinkFailed.has(element)) return;
   pendingSinkElements.add(element);
+  const choice = audioOutputChoice;
   sink.setSinkId(target).then(settle, () => {
-    if (target) unusableSinkIds.set(element, target);
-    else defaultSinkFailed.add(element);
+    if (choice === audioOutputChoice) {
+      if (target) unusableSinkIds.set(element, target);
+      else defaultSinkFailed.add(element);
+    }
     settle();
   });
   /** Always re-checked: a choice made while this request was pending is applied now. */
@@ -50,6 +55,7 @@ export function setCallPlaybackAudioOutput(deviceId: string | null): void {
   const next = deviceId || null;
   if (next === audioOutputDeviceId) return;
   audioOutputDeviceId = next;
+  audioOutputChoice += 1;
   unusableSinkIds = new WeakMap();
   defaultSinkFailed = new WeakSet();
   playbackElements.forEach(applyCallAudioOutput);
