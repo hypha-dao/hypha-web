@@ -42,11 +42,11 @@ export type MemberSpaceIconsProps = {
   className?: string;
 };
 
-/** Compact space logos — at most five, then +N into the member pop-up. */
+/** Space logos on a member row — at most five, then +N into the member pop-up. */
 export function MemberSpaceIcons({
   spaces,
   overflowHref,
-  size = 22,
+  size = 32,
   maxVisible = MAX_VISIBLE_SPACES,
   spread = false,
   isLoading = false,
@@ -57,7 +57,10 @@ export function MemberSpaceIcons({
   const limit = Math.max(0, maxVisible);
   const visible = spaces.slice(0, limit);
   const overflow = Math.max(0, spaces.length - visible.length);
-  const overlap = spread ? 0 : Math.round(size * 0.28);
+  const overlap = spread ? 0 : Math.round(size * 0.22);
+  const gapClass = spread ? 'gap-1.5' : '';
+  const markClass =
+    'relative inline-flex shrink-0 overflow-hidden rounded-full bg-background shadow-sm ring-1 ring-border/80';
 
   if (isLoading) {
     return (
@@ -80,12 +83,22 @@ export function MemberSpaceIcons({
 
   if (spaces.length === 0) return null;
 
+  const overflowMark = (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-full border border-border/80 bg-background text-[11px] font-medium tabular-nums text-muted-foreground"
+      style={{ width: size, height: size }}
+      aria-hidden={!overflowHref}
+    >
+      +{overflow}
+    </span>
+  );
+
   return (
     <div
       className={`flex min-w-0 items-center gap-1.5 ${className ?? ''}`}
       aria-label={tCommon('Spaces')}
     >
-      <div className={`flex min-w-0 items-center ${spread ? 'gap-1' : ''}`}>
+      <div className={`flex min-w-0 items-center ${gapClass}`}>
         {visible.map((space, index) => {
           const stackStyle = {
             marginLeft: index === 0 || spread ? 0 : -overlap,
@@ -94,7 +107,7 @@ export function MemberSpaceIcons({
           const logo = (
             <span
               title={space.title}
-              className="relative inline-flex shrink-0 overflow-hidden rounded-full bg-background-2 ring-2 ring-background-2"
+              className={markClass}
               style={{ width: size, height: size }}
             >
               <Image
@@ -123,7 +136,7 @@ export function MemberSpaceIcons({
               href={getDhoPathDefaultLanding(lang, space.slug)}
               title={space.title}
               aria-label={space.title}
-              className="relative inline-flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative inline-flex rounded-full outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring"
               style={stackStyle}
               onClick={(event) => {
                 event.stopPropagation();
@@ -139,17 +152,16 @@ export function MemberSpaceIcons({
           <Link
             href={overflowHref}
             scroll={false}
-            className="shrink-0 text-1 font-medium text-muted-foreground hover:text-foreground hover:underline"
+            className="shrink-0 rounded-full outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={tCommon('Spaces')}
             onClick={(event) => {
               event.stopPropagation();
             }}
           >
-            +{overflow}
+            {overflowMark}
           </Link>
         ) : (
-          <span className="shrink-0 text-1 font-medium text-muted-foreground">
-            +{overflow}
-          </span>
+          overflowMark
         )
       ) : null}
     </div>

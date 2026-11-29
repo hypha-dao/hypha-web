@@ -144,7 +144,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
       spaces={memberSpaces}
       overflowHref={overflowHref}
       isLoading={Boolean(address) && (isLoading || spacesLoading)}
-      size={22}
+      size={layout === 'list' ? 28 : 32}
       maxVisible={layout === 'list' ? 5 : 4}
       spread={layout === 'list'}
       className={layout === 'list' ? 'shrink-0' : 'justify-end'}
@@ -353,7 +353,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
           </div>
         </div>
       </div>
-      <div className="mt-auto flex min-h-7 min-w-0 items-center justify-end gap-2">
+      <div className="mt-auto flex min-h-9 min-w-0 items-center justify-end gap-2 pt-1">
         {localIsDelegate ? (
           <span className="craft-meta mr-auto font-medium">
             {tCommon('delegatedVotingMemberLabel')}
