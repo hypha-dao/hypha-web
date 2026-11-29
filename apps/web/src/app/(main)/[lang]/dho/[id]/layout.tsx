@@ -114,9 +114,9 @@ export default async function DhoLayout({
           className="mt-[2px] min-w-0 flex-1 md:mt-[6px]"
           style={{ minHeight: 'var(--hypha-space-scroll-hold, 0px)' }}
         >
-          {/* Overview portals the mycelium into this host. It stays behind the column:
-              a sticky z-0 layer paints over later in-flow content, which hid the
-              renewal banner under the marble and left only its buttons visible. */}
+          {/* Optional ground host for page-level backdrops. Space overview no
+              longer paints mycelium here (HOME keeps that). Kept empty so a
+              sticky z-0 layer cannot cover later in-flow content. */}
           <div
             data-space-ground=""
             className="pointer-events-none sticky top-0 z-0 h-0"

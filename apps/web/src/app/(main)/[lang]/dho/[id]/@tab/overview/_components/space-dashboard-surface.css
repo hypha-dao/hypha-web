@@ -1,20 +1,4 @@
 /*
- * The overview sits on a photographic ground. Cards keep their border and
- * drop the fill in light and dark so the ground shows through.
+ * Space overview no longer sits on the mycelium field (HOME keeps that).
+ * Cards use the normal craft surfaces so light and dark stay readable.
  */
-.space-dashboard-surface {
-  --craft-card-rest: transparent;
-}
-
-.space-dashboard-surface :is(.craft-card, .craft-card-interactive) {
-  background-color: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.space-dashboard-surface .craft-card-interactive:hover,
-.space-dashboard-surface :is(a, button):focus-visible > .craft-card-interactive,
-.space-dashboard-surface .craft-card-interactive:focus-visible,
-.space-dashboard-surface .craft-card-interactive:has(:focus-visible) {
-  background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
-}
