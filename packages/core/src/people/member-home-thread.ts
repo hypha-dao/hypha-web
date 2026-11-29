@@ -1429,22 +1429,18 @@ const HOME_QUEUE_FOLLOW =
   /\b(?:waiting|what else|what's next|whats next|next item|continue with what|decision|useful|this proposal|this signal|the proposal|the card)\b/i;
 
 /**
- * A typed question about the network, spaces, or how things work.
- * It is not a request to open the next waiting item.
+ * Free-flow chat with the assistant — not a request to open the next
+ * waiting item. Short yes/no/continue replies and queue chips stay on the
+ * card path; everything else is ordinary conversation without a card.
  */
 export function isOpenHomeQuestion(text: string): boolean {
   const normalized = text.trim();
-  if (normalized.length < 12) return false;
+  if (!normalized) return false;
   if (HOME_STAY_ON_ITEM.test(normalized)) return false;
   if (HOME_QUEUE_FOLLOW.test(normalized)) return false;
   if (/carried out the recommended action/i.test(normalized)) return false;
   if (/i am on my home|i'm back|i’m back/i.test(normalized)) return false;
-  return (
-    /[?]/.test(normalized) ||
-    /\b(?:network|how does|how do|what is|who is|explain|tell me about)\b/i.test(
-      normalized,
-    )
-  );
+  return true;
 }
 
 /**

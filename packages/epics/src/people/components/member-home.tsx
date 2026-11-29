@@ -333,6 +333,56 @@ export function MemberHome({
     return [...ids];
   }, [home]);
 
+  const renderGreetingHeading = () => (
+    <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span
+          className="inline-flex shrink-0"
+          style={{ width: 24, height: 24 }}
+        >
+          <MemberHomeMark className="h-full w-full" />
+        </span>
+        <div className="min-w-0 flex-1">
+          {greetingPending ? (
+            <HomePulse text className="h-[28px] w-56 max-w-full" />
+          ) : (
+            <h1
+              className={cn(
+                'text-7',
+                showUnavailable ? 'text-wrap break-words' : 'truncate',
+              )}
+              style={{ fontFamily: 'var(--font-family-heading)' }}
+            >
+              {t(greetingKey(), { name: displayName })}
+            </h1>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderGreetingSensing = () => (
+    <div className="min-w-0 pt-1 pl-[calc(24px+var(--spacing-3))]">
+      {showUnavailable ? (
+        <div
+          className="mt-2 flex max-w-xl flex-wrap items-center gap-x-3 gap-y-2"
+          role="status"
+        >
+          {unavailable}
+        </div>
+      ) : home == null || home.partial ? (
+        <MemberHomeClosestSkeleton />
+      ) : (
+        <MemberHomeClosest
+          lang={lang}
+          people={home.connections}
+          fallbackName={memberFallback}
+          onOpenChat={openChat}
+        />
+      )}
+    </div>
+  );
+
   return (
     <div className="@container/home relative isolate -mb-8 -mt-4 flex h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] min-h-0 w-full min-w-0 flex-col overflow-hidden px-3 sm:px-4 md:-mt-5 md:px-6 lg:h-[calc(100svh-var(--menu-top-height,4.5rem))] lg:px-8">
       <MemberHomeBanner />
@@ -351,6 +401,12 @@ export function MemberHome({
                 'max-lg:flex max-lg:shrink-0 max-lg:overflow-visible max-lg:border-0 max-lg:px-5',
             )}
           >
+            {showField ? (
+              <div className="shrink-0 pt-4 lg:hidden">
+                {renderGreetingHeading()}
+                {renderGreetingSensing()}
+              </div>
+            ) : null}
             {showUnavailable ? null : (
               <section
                 aria-busy={railsBusy || undefined}
@@ -490,68 +546,22 @@ export function MemberHome({
             )}
           >
             <div className={cn('shrink-0 pt-4', HOME_CHAT_INSET)}>
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span
-                    className="inline-flex shrink-0"
-                    style={{ width: 24, height: 24 }}
-                  >
-                    <MemberHomeMark className="h-full w-full" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    {greetingPending ? (
-                      <HomePulse text className="h-[28px] w-56 max-w-full" />
-                    ) : (
-                      <h1
-                        className={cn(
-                          'text-7',
-                          showUnavailable
-                            ? 'text-wrap break-words'
-                            : 'truncate',
-                        )}
-                        style={{ fontFamily: 'var(--font-family-heading)' }}
-                      >
-                        {t(greetingKey(), { name: displayName })}
-                      </h1>
-                    )}
-                  </div>
+              {renderGreetingHeading()}
+              {renderGreetingSensing()}
+              {!showUnavailable && home != null ? (
+                <div className="min-w-0 pl-[calc(24px+var(--spacing-3))]">
+                  <MemberHomePeople
+                    people={home.connections}
+                    chatSpaceSlug={home.chatSpaceSlug}
+                    fallbackName={memberFallback}
+                    extraPersonIds={reachIds}
+                    onOpenChatReady={onOpenChatReady}
+                    onOpenCallReady={onOpenCallReady}
+                    onOpenVideoReady={onOpenVideoReady}
+                    onNotice={setChatNotice}
+                  />
                 </div>
-              </div>
-              <div className="min-w-0 pt-1 pl-[calc(24px+var(--spacing-3))]">
-                {showUnavailable ? (
-                  <div
-                    className="mt-2 flex max-w-xl flex-wrap items-center gap-x-3 gap-y-2"
-                    role="status"
-                  >
-                    {unavailable}
-                  </div>
-                ) : home == null ? (
-                  <MemberHomeClosestSkeleton />
-                ) : (
-                  <>
-                    {home.partial ? (
-                      <MemberHomeClosestSkeleton />
-                    ) : (
-                      <MemberHomeClosest
-                        lang={lang}
-                        people={home.connections}
-                        fallbackName={memberFallback}
-                        onOpenChat={openChat}
-                      />
-                    )}
-                    <MemberHomePeople
-                      people={home.connections}
-                      chatSpaceSlug={home.chatSpaceSlug}
-                      fallbackName={memberFallback}
-                      extraPersonIds={reachIds}
-                      onOpenChatReady={onOpenChatReady}
-                      onOpenCallReady={onOpenCallReady}
-                      onOpenVideoReady={onOpenVideoReady}
-                      onNotice={setChatNotice}
-                    />
-                  </>
-                )}
-              </div>
+              ) : null}
             </div>
             {showUnavailable ? null : home && showAssistant ? (
               <MemberHomeChat

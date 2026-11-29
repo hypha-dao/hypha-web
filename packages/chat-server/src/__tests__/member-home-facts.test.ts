@@ -543,6 +543,19 @@ describe('formatMemberHomeFacts', () => {
     expect(brief.text).not.toMatch(/Card for this reply/);
   });
 
+  it('keeps free chat without placing a card', () => {
+    const brief = formatMemberHomeFacts(home, {
+      alreadyShown: ['proposal:path'],
+      asked: 'can I CHAT WITH YOU',
+    });
+    expect(brief.card).toBeNull();
+    expect(brief.text).toMatch(/free conversation/i);
+    expect(brief.text).toMatch(/Do not call show_member_home_item/);
+    expect(brief.text).toMatch(/Do not place a card/);
+    expect(brief.text).not.toContain('slug=path');
+    expect(brief.text).not.toMatch(/Card for this reply/);
+  });
+
   it('does not pin the card they just set aside', () => {
     const brief = formatMemberHomeFacts(home, {
       held: 'proposal:path',

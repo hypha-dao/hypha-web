@@ -570,9 +570,9 @@ export function formatMemberHomeFacts(
     return {
       card: null,
       text: [
-        'This turn is a general question. Answer that question from the records below. It can be about the network, their spaces, the people they share them with, or how Hypha works.',
-        'Do not call show_member_home_item. Do not place a card. Do not mention a waiting item, a deadline, or an opportunity unless their question named it.',
-        'Three or four short sentences. Warm. Address them by first name once. Every sentence ends with a full stop. Then stop.',
+        'This turn is free conversation. Answer them from the records below. Stay with what they said — chat, questions about the network, their spaces, the people they share them with, or how Hypha works.',
+        'Do not call show_member_home_item. Do not place a card. Do not mention a waiting item, a deadline, or an opportunity unless they named it.',
+        'Do not steer them back to the queue. Do not ask where they can be useful unless they asked. Three or four short sentences. Warm. Address them by first name once. Every sentence ends with a full stop. Then stop.',
         `Person: ${member}. First name: ${first}. You are speaking to ${first}.`,
         networkOrientationLens(home.person.primaryOrientation),
         spaces

@@ -239,7 +239,7 @@ function homeItemForMessage(
   });
 }
 
-/** A general question names no waiting item, so the reply stays a chat turn. */
+/** Free chat names no waiting item, so the reply stays a chat turn. */
 function generalHomeQuestion(
   items: readonly MemberHomeThreadItem[],
   messages: readonly HomeMessage[],
