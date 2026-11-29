@@ -34,6 +34,8 @@ import {
 } from '../../common/get-path-function';
 import { ButtonNavItemProps } from '@hypha-platform/ui';
 import { useTheme } from 'next-themes';
+import { spacesTabHref } from '../../common/app-navigation-session';
+import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import {
   isMessagesNavHref,
   isSpacesNavHref,
@@ -223,18 +225,45 @@ export const ConnectedButtonProfile = ({
     console.log('Delete profile');
   };
 
+  const { data: membership } = useMemberIntelligence();
+  const membershipSlugs = useMemo(
+    () =>
+      (membership?.spaces ?? [])
+        .map((space) => space.slug?.trim())
+        .filter((slug): slug is string => Boolean(slug)),
+    [membership?.spaces],
+  );
+
   const visibleNavItems = useMemo(() => {
     const orientation = person?.primaryOrientation;
-    return navItems.filter((item) => {
-      if (isMessagesNavHref(item.href) && !shouldShowMessagesNav(orientation)) {
-        return false;
-      }
-      if (isSpacesNavHref(item.href) && !shouldShowSpacesScreen(orientation)) {
-        return false;
-      }
-      return true;
-    });
-  }, [navItems, person?.primaryOrientation]);
+    const langCode = typeof lang === 'string' ? lang : 'en';
+    return navItems
+      .filter((item) => {
+        if (
+          isMessagesNavHref(item.href) &&
+          !shouldShowMessagesNav(orientation)
+        ) {
+          return false;
+        }
+        if (
+          isSpacesNavHref(item.href) &&
+          !shouldShowSpacesScreen(orientation)
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .map((item) => {
+        if (!isSpacesNavHref(item.href)) return item;
+        return {
+          ...item,
+          href: spacesTabHref({
+            lang: langCode,
+            membershipSlugs,
+          }),
+        };
+      });
+  }, [lang, membershipSlugs, navItems, person?.primaryOrientation]);
 
   return (
     <ButtonProfile

@@ -15,5 +15,7 @@ export function isMessagesNavHref(href: string | undefined) {
 }
 
 export function isSpacesNavHref(href: string | undefined) {
-  return Boolean(href?.includes('/my-spaces'));
+  if (!href) return false;
+  // Spaces tab may target /my-spaces (list) or a membership /dho/... (skip list).
+  return href.includes('/my-spaces') || /\/dho\/[^/?#]+/.test(href);
 }

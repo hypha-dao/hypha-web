@@ -29,6 +29,8 @@ describe('app nav visibility', () => {
     expect(isMessagesNavHref('/en/messages')).toBe(true);
     expect(isSpacesNavHref('/en/messages')).toBe(false);
     expect(isSpacesNavHref('/en/my-spaces')).toBe(true);
+    expect(isSpacesNavHref('/en/dho/hypha')).toBe(true);
+    expect(isSpacesNavHref('/en/dho/hypha/overview')).toBe(true);
     expect(isMessagesNavHref('/en/my-spaces')).toBe(false);
     expect(isSpacesNavHref(undefined)).toBe(false);
   });

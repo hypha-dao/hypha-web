@@ -112,7 +112,7 @@ function resolveNavItemIcon(href?: string) {
       <MessagesSquare className="craft-icon" strokeWidth={1.25} aria-hidden />
     );
   }
-  if (href.includes('/my-spaces')) {
+  if (href.includes('/my-spaces') || /\/dho\/[^/?#]+/.test(href)) {
     return <LayoutGrid className="craft-icon" strokeWidth={1.25} aria-hidden />;
   }
   if (href.includes('/my-wallet')) {
@@ -136,6 +136,7 @@ function isMobileTabBarNavHref(href?: string) {
     href.includes('/messages') ||
     href.includes('/connections') ||
     href.includes('/my-spaces') ||
+    /\/dho\/[^/?#]+/.test(href) ||
     href.includes('/my-wallet') ||
     href.includes('/network')
   );
