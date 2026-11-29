@@ -33,11 +33,11 @@ describe('resolveSpaceScreenOrder', () => {
       'energy',
       'context',
       'coherence',
-      'calendar',
       'quests',
       'pipeline',
       'agreements',
       'treasury',
+      'calendar',
       'memory',
     ]);
   });
@@ -50,12 +50,12 @@ describe('resolveSpaceScreenOrder', () => {
       'energy',
       'context',
       'coherence',
-      'calendar',
       'quests',
       'pipeline',
       'agreements',
       'treasury',
       'members',
+      'calendar',
       'memory',
     ]);
   });
@@ -90,12 +90,12 @@ describe('spaceScreenEditorKeys', () => {
       'overview',
       'context',
       'coherence',
-      'calendar',
       'quests',
       'pipeline',
       'agreements',
       'treasury',
       'members',
+      'calendar',
     ]);
   });
 });

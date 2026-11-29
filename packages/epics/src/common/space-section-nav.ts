@@ -104,7 +104,7 @@ function navItem(
  *
  * An energy community keeps Energy directly under Overview unless the space
  * saved another order. Default menu:
- * Overview · Energy (when on) · Context · Signals · Calendar · Quests · Pipeline (when on) · Agreements · Treasury · Members · Memory
+ * Overview · Energy (when on) · Context · Signals · Quests · Pipeline (when on) · Agreements · Treasury · Members · Calendar · Memory
  * Rewards and ecosystem stay on the space dashboard.
  */
 export function buildSpaceSectionNavItems({
