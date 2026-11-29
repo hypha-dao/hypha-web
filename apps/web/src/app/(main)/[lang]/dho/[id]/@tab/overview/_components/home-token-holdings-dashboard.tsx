@@ -252,12 +252,9 @@ function formatMonthLabel(monthKey: string, locale: string): string {
 function TokenDonutChart({
   title,
   slices,
-  split = false,
 }: {
   title: string;
   slices: TokenHoldingResponse['tokens'][number]['holdings'];
-  /** Chart beside legend from md up (main overview); rail keeps chart above list. */
-  split?: boolean;
 }) {
   const locale = useLocale();
   const tTokenHoldings = useTranslations('TokenHoldingsDashboard');
@@ -334,14 +331,8 @@ function TokenDonutChart({
     : null;
 
   return (
-    <div
-      className={
-        split
-          ? 'flex flex-col gap-5 md:flex-row md:items-start md:gap-6'
-          : 'flex flex-col gap-5'
-      }
-    >
-      <div className="relative flex w-full shrink-0 items-center justify-center md:w-auto">
+    <div className="flex flex-col gap-5">
+      <div className="relative flex w-full items-center justify-center">
         <svg
           viewBox="-140 -140 280 280"
           role="img"
@@ -398,13 +389,7 @@ function TokenDonutChart({
         </svg>
       </div>
 
-      <div
-        className={
-          split
-            ? 'grid min-w-0 flex-1 grid-cols-1 gap-x-5 gap-y-1.5'
-            : 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5'
-        }
-      >
+      <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5">
         {chartData.map((slice) => (
           <button
             type="button"
@@ -888,13 +873,13 @@ function ProposalsPieWidget({
           {tTokenHoldings('proposals.subtitle')}
         </CardDescription>
       </div>
-      <div className="flex flex-1 flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
-        <div className="relative flex w-full shrink-0 items-center justify-center sm:w-auto">
+      <div className="flex flex-1 flex-col gap-5">
+        <div className="relative flex w-full shrink-0 items-center justify-center">
           <svg
             viewBox="-130 -130 260 260"
             role="img"
             aria-label={tTokenHoldings('proposals.ariaLabel')}
-            className="h-auto w-full max-w-[200px] sm:max-w-[220px]"
+            className="h-auto w-full max-w-[220px]"
           >
             {arcs.map((slice, index) => {
               const isActive = total > 0 && hoveredKey === slice.data.key;
@@ -1629,8 +1614,8 @@ function SignalsPulseMapWidget({
 
 export function SpaceTokenHolderDiagrams({
   spaceSlug,
-  /** Right overview rail — one column of holder cards. */
-  stacked = false,
+  /** One column of holder cards — side-by-side tokens were too noisy. */
+  stacked = true,
   /** When false, the parent section owns Export in its header. */
   showExport = true,
 }: {
@@ -1794,11 +1779,7 @@ export function SpaceTokenHolderDiagrams({
                 </div>
               </div>
               <div className="flex flex-1 flex-col">
-                <TokenDonutChart
-                  title={token.symbol}
-                  slices={token.holdings}
-                  split={!stacked}
-                />
+                <TokenDonutChart title={token.symbol} slices={token.holdings} />
               </div>
             </section>
           );
@@ -1810,8 +1791,8 @@ export function SpaceTokenHolderDiagrams({
 
 export function SpaceGovernanceCharts({
   spaceSlug,
-  /** Right overview rail — always one column; never side-by-side charts. */
-  stacked = false,
+  /** Stack members above proposals — side-by-side was cramped and broke the pie. */
+  stacked = true,
 }: {
   spaceSlug: string;
   stacked?: boolean;

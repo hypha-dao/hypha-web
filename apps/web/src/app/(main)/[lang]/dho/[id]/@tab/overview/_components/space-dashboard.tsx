@@ -23,8 +23,6 @@ import {
   PersonAvatar,
   getSignalPath,
   sortByMostRecentlyActive,
-  useAiPanel,
-  useHumanChatPanel,
   useMemberDirectoryConnect,
   useMemberPresence,
   SignalCategoryTag,
@@ -35,12 +33,7 @@ import {
   useSpaceNoun,
 } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  useCompactPanelsMode,
-} from '@hypha-platform/ui';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@hypha-platform/ui';
 import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
 import { useMembers } from '@web/hooks/use-members';
 
@@ -428,11 +421,6 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
   const noun = useSpaceNoun(space);
-  const { open: leftAiOpen } = useAiPanel();
-  const { open: rightChatOpen } = useHumanChatPanel();
-  const compactPanels = useCompactPanelsMode();
-  /** Docked left AI or right chat is eating width — keep overview as one column. */
-  const stackOverviewRail = (leftAiOpen || rightChatOpen) && !compactPanels;
   const mainSections = visibleOverviewMainSections(space?.screenLayout);
   const railSections = visibleOverviewRailSections(space?.screenLayout);
   const overviewTitle = (key: SpaceOverviewSectionKey) => {
@@ -807,7 +795,6 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
       );
     }
     if (section === 'signals' && showSignals) {
-      const signalsOnMain = placement === 'main';
       return (
         <section key="signals" className="min-w-0">
           <div className="flex w-full flex-wrap items-end justify-between gap-3">
@@ -823,13 +810,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           </div>
           <div className="mt-3 min-w-0 border border-border !bg-transparent">
             {signalsLoading && featuredSignals.length === 0 ? (
-              <div
-                className={cn(
-                  'grid grid-cols-1 divide-y divide-border',
-                  signalsOnMain &&
-                    'md:grid-cols-2 md:divide-y-0 md:[&>div]:border-b md:[&>div]:border-border md:[&>div:nth-child(odd)]:border-r',
-                )}
-              >
+              <div className="flex flex-col divide-y divide-border">
                 <div className="p-4">
                   <RowsSkeleton />
                 </div>
@@ -838,20 +819,12 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                 </div>
               </div>
             ) : (
-              <ul
-                className={cn(
-                  'grid grid-cols-1 divide-y divide-border',
-                  // Main column: two cards across when width allows. Rail stays
-                  // a single stack so the right panel is unchanged.
-                  signalsOnMain &&
-                    'md:grid-cols-2 md:divide-y-0 md:[&>li]:border-b md:[&>li]:border-border md:[&>li:nth-child(odd)]:border-r',
-                )}
-              >
+              <ul className="flex flex-col divide-y divide-border">
                 {featuredSignals.map((signal) => {
                   const body = plainText(signal.description ?? '');
                   const selected = greetingLink?.signalSlug === signal.slug;
                   return (
-                    <li key={signal.slug} className="min-w-0">
+                    <li key={signal.slug}>
                       <FeaturedSignalCard
                         href={getSignalPath(
                           locale as Locale,
@@ -951,10 +924,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           href={`${home}/agreements`}
           openLabel={t('open')}
         >
-          <SpaceGovernanceCharts
-            spaceSlug={spaceSlug}
-            stacked={placement === 'rail'}
-          />
+          <SpaceGovernanceCharts spaceSlug={spaceSlug} stacked />
         </Panel>
       );
     }
@@ -971,10 +941,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               {t('ecosystemNote', { count: spaces.length })}
             </p>
           ) : null}
-          <EcosystemDiagram
-            spaceSlug={spaceSlug}
-            stacked={placement === 'rail'}
-          />
+          <EcosystemDiagram spaceSlug={spaceSlug} stacked />
         </Panel>
       );
     }
@@ -1027,7 +994,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           </div>
           <SpaceTokenHolderDiagrams
             spaceSlug={spaceSlug}
-            stacked={placement === 'rail'}
+            stacked
             showExport={false}
           />
         </section>
@@ -1037,13 +1004,14 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   };
 
   const showRail = railSections.length > 0;
-  const sideBySideRail = showRail && !stackOverviewRail;
 
   return (
     <div
       className={cn(
         'space-dashboard-surface flex flex-col gap-12',
-        sideBySideRail && 'lg:flex-row lg:items-start lg:gap-8',
+        // Rail stays on the right at lg+. Never reflow under main when AI/chat
+        // opens — that jump (right → below/left) made scrolling feel broken.
+        showRail && 'lg:flex-row lg:items-start lg:gap-8',
       )}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-12">
@@ -1054,12 +1022,9 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           aria-label={t('overviewRailLabel')}
           className={cn(
             'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
-            // Connected layout (same page row) but independent scroll: sticky
-            // rail with its own max-height overflow, like the network right
-            // panel. overscroll-contain keeps the rail wheel from fighting the
-            // main column until the rail hits an edge.
-            sideBySideRail &&
-              'narrow-scrollbar lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+1rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,0px)-2rem)] lg:w-[min(22rem,36%)] lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain',
+            // Stick with the page scroll — no nested overflow (that fights the
+            // main column wheel and makes space home scrolling feel broken).
+            'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+1rem)] lg:w-[min(22rem,36%)] lg:shrink-0',
           )}
         >
           {railSections.map((section) => {
