@@ -40,11 +40,11 @@ export const STICKY_SPACE_CHROME_TITLE_CLASSNAME = cn(
   '[font-family:var(--font-family-heading)]',
 );
 
-/** Purpose column — compact identity strip (two lines max). */
+/** Purpose column — two-line window; longer copy scrolls inside it. */
 const DESCRIPTION_SCROLL_BOX = cn(
   'w-full max-w-full min-h-0 lg:max-w-[50%]',
-  'max-h-[2lh] overflow-hidden',
-  'text-2 leading-relaxed',
+  'max-h-[2lh] overflow-y-auto overscroll-contain',
+  'narrow-scrollbar text-2 leading-relaxed',
 );
 
 type CompactSpaceBannerCommon = {
@@ -271,7 +271,7 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
               'outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent',
             )}
           >
-            <p className="line-clamp-2 text-pretty text-2 font-normal leading-relaxed text-white/72 [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]">
+            <p className="text-pretty text-2 font-normal leading-relaxed text-white/72 [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]">
               {description}
             </p>
           </div>
