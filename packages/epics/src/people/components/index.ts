@@ -15,6 +15,7 @@ export {
   presenceRank,
   readMemberPresence,
   resolveRegisteredPresence,
+  sortByMostRecentlyActive,
 } from './member-presence';
 export { PresenceDot } from './presence-dot';
 export { useMemberPresence } from './use-member-presence';

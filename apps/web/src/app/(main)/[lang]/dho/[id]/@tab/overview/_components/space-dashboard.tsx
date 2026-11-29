@@ -21,7 +21,7 @@ import {
 } from '@hypha-platform/core/space/screen-layout';
 import {
   PersonAvatar,
-  presenceRank,
+  sortByMostRecentlyActive,
   useMemberDirectoryConnect,
   useMemberPresence,
   SignalCategoryTag,
@@ -64,8 +64,8 @@ const SpaceTokenHolderDiagrams = dynamic(
 );
 
 const VISIBLE_MEMBERS = 8;
-/** Large enough to read on a phone, and they wrap instead of overflowing. */
-const PORTRAIT_PX = 64;
+/** Readable on a phone without dominating the title. They wrap instead of overflowing. */
+const PORTRAIT_PX = 40;
 /** A week or more away is enough for a warm welcome back. No judgment. */
 const LONG_ABSENCE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -157,18 +157,16 @@ function SpaceMemberCircles({
   const { person: me } = useMe();
   const { openChat, notice } = useMemberDirectoryConnect(people);
   const personIds = useMemo(() => people.map((person) => person.id), [people]);
-  const { presenceById, isLoading: presenceLoading } =
-    useMemberPresence(personIds);
+  const {
+    presenceById,
+    lastActiveById,
+    isLoading: presenceLoading,
+  } = useMemberPresence(personIds);
 
   const ordered = useMemo(() => {
     if (presenceLoading) return people;
-    return [...people].sort((left, right) => {
-      return (
-        presenceRank(presenceById.get(left.id) ?? 'offline') -
-        presenceRank(presenceById.get(right.id) ?? 'offline')
-      );
-    });
-  }, [people, presenceById, presenceLoading]);
+    return sortByMostRecentlyActive(people, presenceById, lastActiveById);
+  }, [people, presenceById, lastActiveById, presenceLoading]);
   const visible = ordered.slice(0, VISIBLE_MEMBERS);
   const rest = ordered.length - visible.length;
 
@@ -220,7 +218,7 @@ function SpaceMemberCircles({
                           <PersonAvatar
                             avatarSrc={person.avatarUrl ?? undefined}
                             userName={name}
-                            size="lg"
+                            size="chat"
                             shape="circle"
                             personId={person.id}
                             presence={presence}
