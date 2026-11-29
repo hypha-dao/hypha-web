@@ -40,7 +40,7 @@ export const DB_IMPORTERS: readonly string[] = [
   'apps/web/src/app/(main)/[lang]/dho/[id]/@aside/agreements/create/whitelist-energy-settlement/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@aside/calendar/edit-scheduled-item/[itemId]/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@aside/calendar/new-scheduled-item/page.tsx',
-  'apps/web/src/app/(main)/[lang]/dho/[id]/@aside/purpose/create/page.tsx',
+  'apps/web/src/app/(main)/[lang]/dho/[id]/@aside/compass/create/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@aside/memory/new-memory/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@aside/pipeline/deal/[dealId]/page.tsx',
   'apps/web/src/app/(main)/[lang]/dho/[id]/@tab/banking/page.tsx',

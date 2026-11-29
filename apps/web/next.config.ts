@@ -253,25 +253,35 @@ const nextConfig: NextConfig = {
         destination: '/:lang/dho/:id/overview',
         permanent: false,
       },
-      // Purpose used to live at /context and /north-star. Old links keep working.
+      // Compass used to live at /purpose, /context, and /north-star. Old links keep working.
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/purpose`,
+        destination: '/:lang/dho/:id/compass',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/purpose/:path*`,
+        destination: '/:lang/dho/:id/compass/:path*',
+        permanent: true,
+      },
       {
         source: `/:lang(${LOCALES.join('|')})/dho/:id/context`,
-        destination: '/:lang/dho/:id/purpose',
+        destination: '/:lang/dho/:id/compass',
         permanent: true,
       },
       {
         source: `/:lang(${LOCALES.join('|')})/dho/:id/context/:path*`,
-        destination: '/:lang/dho/:id/purpose/:path*',
+        destination: '/:lang/dho/:id/compass/:path*',
         permanent: true,
       },
       {
         source: `/:lang(${LOCALES.join('|')})/dho/:id/north-star`,
-        destination: '/:lang/dho/:id/purpose',
+        destination: '/:lang/dho/:id/compass',
         permanent: true,
       },
       {
         source: `/:lang(${LOCALES.join('|')})/dho/:id/north-star/:path*`,
-        destination: '/:lang/dho/:id/purpose/:path*',
+        destination: '/:lang/dho/:id/compass/:path*',
         permanent: true,
       },
     ];

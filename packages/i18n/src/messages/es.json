@@ -684,7 +684,7 @@
     "spaceBannerRevealMeta": "Detalles",
     "moreNav": "Más",
     "bankingTab": "Banca",
-    "context": "Propósito"
+    "context": "Brújula"
   },
   "ModalAside": {
     "spaceSettings": "Configuración del espacio",
@@ -1318,7 +1318,7 @@
       "addEnergyMember": "Añadir miembro de energía",
       "changeEnergyOptimization": "Cambiar optimización energética",
       "whitelistEnergySettlement": "Lista blanca de liquidación energética",
-      "spaceContext": "Propósito",
+      "spaceContext": "Brújula",
       "quest": "Misión"
     },
     "documentBadges": {
@@ -1570,7 +1570,7 @@
       "signalsBody": "Necesidades, recursos, oportunidades, riesgos, tensiones, ideas, acciones e impacto",
       "questsTitle": "Misiones",
       "questsBody": "Canales de misión que se abren cuando se aprueba una propuesta de misión",
-      "contextTitle": "Propósito",
+      "contextTitle": "Brújula",
       "contextBody": "Conversaciones sobre secciones de el Propósito de tus espacios",
       "ecosystemTitle": "Ecosistemas",
       "ecosystemBody": "Colaboración entre espacios y conversaciones compartidas",
@@ -1583,7 +1583,7 @@
       "tagProposal": "Propuesta",
       "tagSignal": "Señales del espacio",
       "tagQuest": "Misión",
-      "tagContext": "Propósito",
+      "tagContext": "Brújula",
       "tagEcosystem": "Canal del ecosistema",
       "tagNetwork": "Canal de la red",
       "filterLabel": "Filtros de mensajes",
@@ -3405,7 +3405,7 @@
     "tabChatSpace": "Canal del espacio",
     "tabChatPublic": "Canal público del espacio",
     "tabChatProposal": "Propuesta",
-    "tabChatContext": "Propósito",
+    "tabChatContext": "Brújula",
     "tabChatSignal": "Señal",
     "tabChatQuest": "Misión",
     "tabChatEcosystem": "Canal del ecosistema",
@@ -4076,8 +4076,8 @@
       "tagPeopleFailed": "Señal creada, pero no se pudo notificar a las personas etiquetadas. Menciónalas en el chat de la señal."
     },
     "tagLabels": {
-      "Purpose": "Propósito",
-      "North Star": "Propósito",
+      "Purpose": "Brújula",
+      "North Star": "Brújula",
       "Vision": "Visión",
       "Strategy": "Estrategia",
       "Values": "Valores",
@@ -5964,7 +5964,7 @@
     "backHome": "Volver al inicio"
   },
   "SpaceContext": {
-    "title": "Propósito",
+    "title": "Brújula",
     "propose": "Enviar a votación",
     "filters": {
       "all": "Todas",
@@ -5993,7 +5993,7 @@
       "read": "Leer {section}"
     },
     "empty": {
-      "title": "Aún no hay propósito",
+      "title": "Aún no hay brújula",
       "description": "Define quién es este espacio: misión, visión, estrategia y más. Abre una sección para debatirla con los miembros, menciona a su agente cuando quieras un borrador y ratifícala con una propuesta cuando esté lista.",
       "startMission": "Empezar por la Misión",
       "filter": "No sections in this filter."
@@ -6007,7 +6007,7 @@
       "unavailable": "El debate no está disponible ahora. Inténtalo más tarde.",
       "signInHint": "Inicia sesión para debatir esta sección con los miembros.",
       "membersOnly": "Solo los miembros del espacio pueden unirse a este debate.",
-      "roomTitle": "{section} · Propósito — {space}",
+      "roomTitle": "{section} · Brújula — {space}",
       "officialLabel": "Texto oficial",
       "draftLabel": "Borrador compartido",
       "showDraft": "Ver borrador",
@@ -6032,13 +6032,13 @@
     },
     "proposeForm": {
       "header": "Crear una propuesta",
-      "title": "Ratificar propósito: {sections}",
-      "titleShort": "Ratificar secciones de la propósito",
+      "title": "Ratificar brújula: {sections}",
+      "titleShort": "Ratificar secciones de la brújula",
       "sections": "Sections to ratify",
       "alreadyVoting": "Ya en votación (Acuerdo #{agreement})",
       "noDraft": "No draft yet",
       "proposalType": "Tipo de propuesta",
-      "proposalTypeValue": "Ratificar sección(es) de la propósito",
+      "proposalTypeValue": "Ratificar sección(es) de la brújula",
       "contentPrefilled": "rellenado a partir de los borradores",
       "ratifiedAmend": "Ratificada #{agreement} — enmienda en borrador",
       "draftVersion": "Borrador v{version}",
@@ -6049,10 +6049,10 @@
       "ratifiedUnchanged": "Ratificada #{agreement} — sin cambios de borrador"
     },
     "error": {
-      "load": "No se pudo cargar el Propósito.",
+      "load": "No se pudo cargar la Brújula.",
       "retry": "Try again",
       "save": "No se pudo guardar este borrador.",
-      "link": "No se pudo vincular esta propuesta a las secciones de Propósito.",
+      "link": "No se pudo vincular esta propuesta a las secciones de la Brújula.",
       "change": "No se pudo actualizar esta sección. Inténtalo de nuevo.",
       "onVoting": "Esta sección está en votación. Puede cambiar después de la votación."
     },

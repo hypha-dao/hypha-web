@@ -684,7 +684,7 @@
     "spaceBannerRevealMeta": "Détails",
     "moreNav": "Plus",
     "bankingTab": "Banque",
-    "context": "Objectif"
+    "context": "Boussole"
   },
   "ModalAside": {
     "spaceSettings": "Paramètres de l’espace",
@@ -790,7 +790,7 @@
       "signalsBody": "Besoins, ressources, opportunités, risques, tensions, idées, actions et impact",
       "questsTitle": "Quêtes",
       "questsBody": "Canaux de quête ouverts lorsqu’une proposition de quête est adoptée",
-      "contextTitle": "Objectif",
+      "contextTitle": "Boussole",
       "contextBody": "Discussions sur les sections de l’objectif de tes espaces",
       "ecosystemTitle": "Écosystèmes",
       "ecosystemBody": "Collaboration entre espaces et conversations partagées",
@@ -803,7 +803,7 @@
       "tagProposal": "Proposition",
       "tagSignal": "Signaux de l'espace",
       "tagQuest": "Quête",
-      "tagContext": "Objectif",
+      "tagContext": "Boussole",
       "tagEcosystem": "Canal de l'écosystème",
       "tagNetwork": "Canal du réseau",
       "filterLabel": "Filtres des messages",
@@ -2170,7 +2170,7 @@
       "addEnergyMember": "Ajouter un membre énergie",
       "changeEnergyOptimization": "Modifier l'optimisation énergétique",
       "whitelistEnergySettlement": "Liste blanche de règlement énergétique",
-      "spaceContext": "Objectif",
+      "spaceContext": "Boussole",
       "quest": "Quête"
     },
     "documentBadges": {
@@ -3391,7 +3391,7 @@
     "tabChatSpace": "Canal de l'espace",
     "tabChatPublic": "Canal public de l'espace",
     "tabChatProposal": "Proposition",
-    "tabChatContext": "Objectif",
+    "tabChatContext": "Boussole",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Quête",
     "tabChatEcosystem": "Canal de l'écosystème",
@@ -4059,8 +4059,8 @@
       "tagPeopleFailed": "Signal créé, mais les personnes identifiées n'ont pas pu être notifiées. Mentionnez-les dans le chat du signal."
     },
     "tagLabels": {
-      "Purpose": "Raison d'être",
-      "North Star": "Objectif",
+      "Purpose": "Boussole",
+      "North Star": "Boussole",
       "Vision": "Vision",
       "Strategy": "Stratégie",
       "Values": "Valeurs",
@@ -5947,7 +5947,7 @@
     "backHome": "Retour à l'accueil"
   },
   "SpaceContext": {
-    "title": "Objectif",
+    "title": "Boussole",
     "propose": "Soumettre au vote",
     "filters": {
       "all": "Toutes",
@@ -5976,7 +5976,7 @@
       "read": "Lire {section}"
     },
     "empty": {
-      "title": "Pas encore d’objectif",
+      "title": "Pas encore de boussole",
       "description": "Définissez qui est cet espace — mission, vision, stratégie et plus. Ouvrez une section pour en discuter avec les membres, mentionnez son agent quand vous voulez un brouillon, et ratifiez-la par une proposition quand elle est prête.",
       "startMission": "Commencer par la mission",
       "filter": "No sections in this filter."
@@ -5990,7 +5990,7 @@
       "unavailable": "La discussion est indisponible pour le moment. Réessayez plus tard.",
       "signInHint": "Connectez-vous pour discuter de cette section avec les membres.",
       "membersOnly": "Seuls les membres de l’espace peuvent rejoindre cette discussion.",
-      "roomTitle": "{section} · Objectif — {space}",
+      "roomTitle": "{section} · Boussole — {space}",
       "officialLabel": "Texte officiel",
       "draftLabel": "Brouillon partagé",
       "showDraft": "Voir le brouillon",
@@ -6015,13 +6015,13 @@
     },
     "proposeForm": {
       "header": "Créer une proposition",
-      "title": "Ratifier l’objectif : {sections}",
-      "titleShort": "Ratifier des sections de l’objectif",
+      "title": "Ratifier la boussole : {sections}",
+      "titleShort": "Ratifier les sections de la boussole",
       "sections": "Sections to ratify",
       "alreadyVoting": "Déjà en vote (Accord n°{agreement})",
       "noDraft": "No draft yet",
       "proposalType": "Type de proposition",
-      "proposalTypeValue": "Ratifier des sections de l’objectif",
+      "proposalTypeValue": "Ratifier la/les section(s) de la boussole",
       "contentPrefilled": "prérempli à partir des brouillons",
       "ratifiedAmend": "Ratifiée n°{agreement} — amendement en brouillon",
       "draftVersion": "Brouillon v{version}",
@@ -6035,7 +6035,7 @@
       "load": "Impossible de charger l’objectif.",
       "retry": "Try again",
       "save": "Impossible d'enregistrer ce brouillon.",
-      "link": "Impossible de lier cette proposition aux sections de l’Objectif.",
+      "link": "Impossible de lier cette proposition aux sections de la Boussole.",
       "change": "Impossible de mettre à jour cette section. Réessayez.",
       "onVoting": "Cette section est en vote. Elle pourra changer après le vote."
     },

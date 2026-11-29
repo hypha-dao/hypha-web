@@ -33,7 +33,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(SPACE_SECTION_NAV_GROUP.memory).toBe('primary');
     expect(items.find((item) => item.key === 'overview')?.active).toBe(true);
     expect(items.find((item) => item.key === 'context')?.href).toBe(
-      '/en/dho/hypha/purpose',
+      '/en/dho/hypha/compass',
     );
     expect(items.filter((item) => item.active)).toHaveLength(1);
   });
@@ -241,13 +241,15 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.find((item) => item.active)?.key).toBe('pipeline');
   });
 
-  it('treats /purpose as the context screen', () => {
-    const items = buildSpaceSectionNavItems({
-      ...base,
-      pathname: '/en/dho/hypha/purpose',
-    });
-    expect(items.find((item) => item.key === 'context')?.active).toBe(true);
-    expect(items.filter((item) => item.active)).toHaveLength(1);
+  it('treats /compass and legacy /purpose as the context screen', () => {
+    for (const pathname of ['/en/dho/hypha/compass', '/en/dho/hypha/purpose']) {
+      const items = buildSpaceSectionNavItems({
+        ...base,
+        pathname,
+      });
+      expect(items.find((item) => item.key === 'context')?.active).toBe(true);
+      expect(items.filter((item) => item.active)).toHaveLength(1);
+    }
   });
 
   it('treats /banking as treasury for active state', () => {

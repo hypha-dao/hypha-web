@@ -684,7 +684,7 @@
     "spaceBannerRevealMeta": "Details",
     "moreNav": "Mehr",
     "bankingTab": "Banking",
-    "context": "Zweck"
+    "context": "Kompass"
   },
   "ModalAside": {
     "spaceSettings": "Space-Einstellungen",
@@ -790,7 +790,7 @@
       "signalsBody": "Bedürfnisse, Ressourcen, Chancen, Risiken, Spannungen, Einsichten, Handlungen und Wirkung",
       "questsTitle": "Quests",
       "questsBody": "Quest-Kanäle, die sich öffnen, wenn ein Quest-Vorschlag angenommen wird",
-      "contextTitle": "Zweck",
+      "contextTitle": "Kompass",
       "contextBody": "Diskussionen zu Zweck-Abschnitten in deinen Spaces",
       "ecosystemTitle": "Ökosysteme",
       "ecosystemBody": "Zusammenarbeit über Spaces hinweg und geteilte Gespräche",
@@ -803,7 +803,7 @@
       "tagProposal": "Vorschlag",
       "tagSignal": "Space-Signale",
       "tagQuest": "Quest",
-      "tagContext": "Zweck",
+      "tagContext": "Kompass",
       "tagEcosystem": "Ökosystem-Kanal",
       "tagNetwork": "Netzwerk-Kanal",
       "filterLabel": "Nachrichtenfilter",
@@ -2742,7 +2742,7 @@
       "addEnergyMember": "Energiemitglied hinzufügen",
       "changeEnergyOptimization": "Energieoptimierung ändern",
       "whitelistEnergySettlement": "Energieabrechnung whitelisten",
-      "spaceContext": "Zweck",
+      "spaceContext": "Kompass",
       "quest": "Quest"
     },
     "documentBadges": {
@@ -3963,7 +3963,7 @@
     "tabChatSpace": "Space-Kanal",
     "tabChatPublic": "Öffentlicher Space-Kanal",
     "tabChatProposal": "Vorschlag",
-    "tabChatContext": "Zweck",
+    "tabChatContext": "Kompass",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Quest",
     "tabChatEcosystem": "Ökosystem-Kanal",
@@ -4634,8 +4634,8 @@
       "tagPeopleFailed": "Signal erstellt, aber markierte Personen konnten nicht benachrichtigt werden. Erwähne sie im Signal-Chat."
     },
     "tagLabels": {
-      "Purpose": "Zweck",
-      "North Star": "Zweck",
+      "Purpose": "Kompass",
+      "North Star": "Kompass",
       "Vision": "Vision",
       "Strategy": "Strategie",
       "Values": "Werte",
@@ -5950,7 +5950,7 @@
     "backHome": "Zurück nach Hause"
   },
   "SpaceContext": {
-    "title": "Zweck",
+    "title": "Kompass",
     "propose": "Zur Abstimmung einreichen",
     "filters": {
       "all": "Alle",
@@ -5979,7 +5979,7 @@
       "read": "{section} lesen"
     },
     "empty": {
-      "title": "Noch kein Zweck",
+      "title": "Noch kein Kompass",
       "description": "Lege fest, wer dieser Space ist — Mission, Vision, Strategie und mehr. Öffne einen Abschnitt, um ihn mit Mitgliedern zu besprechen, erwähne seinen Agenten, wenn du einen Entwurf möchtest, und ratifiziere ihn per Vorschlag, wenn er fertig ist.",
       "startMission": "Mit der Mission starten",
       "filter": "Keine Abschnitte in diesem Filter."
@@ -5993,7 +5993,7 @@
       "unavailable": "Die Diskussion ist gerade nicht verfügbar. Versuche es später erneut.",
       "signInHint": "Melde dich an, um diesen Abschnitt mit Mitgliedern zu besprechen.",
       "membersOnly": "Nur Mitglieder des Space können an dieser Diskussion teilnehmen.",
-      "roomTitle": "{section} · Zweck — {space}",
+      "roomTitle": "{section} · Kompass — {space}",
       "officialLabel": "Offizieller Text",
       "draftLabel": "Gemeinsamer Entwurf",
       "showDraft": "Entwurf anzeigen",
@@ -6018,13 +6018,13 @@
     },
     "proposeForm": {
       "header": "Vorschlag erstellen",
-      "title": "Zweck ratifizieren: {sections}",
-      "titleShort": "Zweck-Abschnitte ratifizieren",
+      "title": "Kompass ratifizieren: {sections}",
+      "titleShort": "Kompass-Abschnitte ratifizieren",
       "sections": "Zu ratifizierende Abschnitte",
       "alreadyVoting": "Bereits in Abstimmung (Vereinbarung #{agreement})",
       "noDraft": "Noch kein Entwurf",
       "proposalType": "Vorschlagstyp",
-      "proposalTypeValue": "Zweck-Abschnitt(e) ratifizieren",
+      "proposalTypeValue": "Kompass-Abschnitt(e) ratifizieren",
       "contentPrefilled": "aus Entwürfen vorausgefüllt",
       "ratifiedAmend": "Ratifiziert #{agreement} — Änderungsentwurf",
       "draftVersion": "Entwurf v{version}",
@@ -6035,16 +6035,16 @@
       "ratifiedUnchanged": "Ratifiziert #{agreement} — keine Entwurfsänderungen"
     },
     "error": {
-      "load": "Zweck konnte nicht geladen werden.",
+      "load": "Kompass konnte nicht geladen werden.",
       "retry": "Erneut versuchen",
       "save": "Dieser Entwurf konnte nicht gespeichert werden.",
-      "link": "Dieser Vorschlag konnte den Zweck-Abschnitten nicht zugeordnet werden.",
+      "link": "Dieser Vorschlag konnte den Kompass-Abschnitten nicht zugeordnet werden.",
       "change": "Dieser Abschnitt konnte nicht aktualisiert werden. Versuche es erneut.",
       "onVoting": "Dieser Abschnitt ist in Abstimmung. Er kann nach der Abstimmung geändert werden."
     },
     "success": {
       "saved": "Entwurf gespeichert.",
-      "suggested": "Abschnitt vorgeschlagen. Er wird Teil des Zwecks, sobald ein Vorschlag zum Hinzufügen angenommen wird.",
+      "suggested": "Abschnitt vorgeschlagen. Er wird Teil des Kompasses, sobald ein Vorschlag zum Hinzufügen angenommen wird.",
       "removalSuggested": "Entfernung vorgeschlagen. Nimm sie in einen Vorschlag auf, um sie umzusetzen.",
       "removalWithdrawn": "Entfernungsvorschlag zurückgezogen.",
       "additionWithdrawn": "Vorschlag zurückgezogen."
@@ -6054,7 +6054,7 @@
       "remove": "Entfernung vorgeschlagen"
     },
     "notice": {
-      "addition": "Vorgeschlagener Abschnitt. Er wird erst Teil des Zwecks, wenn ein Vorschlag zum Hinzufügen angenommen wird.",
+      "addition": "Vorgeschlagener Abschnitt. Er wird erst Teil des Kompasses, wenn ein Vorschlag zum Hinzufügen angenommen wird.",
       "removal": "Entfernung vorgeschlagen. Der Abschnitt bleibt, bis ein Vorschlag zum Entfernen angenommen wird."
     },
     "reader": {

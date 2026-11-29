@@ -9,7 +9,7 @@
  * Energy only appears for energy communities. Calendar stays available but sits
  * after Memory when the space has not customized order.
  *
- * Overview · Energy (when on) · Purpose · Ecosystem · Signals · Wallet ·
+ * Overview · Energy (when on) · Compass · Ecosystem · Signals · Wallet ·
  * Messages · Quests · Agreements · Treasury · Pipeline · Members · Memory ·
  * Calendar
  */
@@ -33,9 +33,9 @@ export const SPACE_SCREEN_LAYOUT_KEYS = [
 export type SpaceScreenLayoutKey = (typeof SPACE_SCREEN_LAYOUT_KEYS)[number];
 
 /**
- * Public path for the Purpose screen. The stored screen key stays `context`.
+ * Public path for the Compass screen. The stored screen key stays `context`.
  */
-export const SPACE_CONTEXT_PATH_SEGMENT = 'purpose';
+export const SPACE_CONTEXT_PATH_SEGMENT = 'compass';
 
 export {
   isSpaceScreenLabelLocale,
@@ -206,7 +206,7 @@ export const LEGACY_DEFAULT_HIDDEN_SCREENS = [
 ] as const satisfies readonly SpaceScreenLayoutKey[];
 
 /**
- * Screens off when a space is first created. Visible: Overview, Purpose,
+ * Screens off when a space is first created. Visible: Overview, Compass,
  * Signals, Quests, Agreements, Treasury.
  */
 export const NEW_SPACE_HIDDEN_SCREENS = [

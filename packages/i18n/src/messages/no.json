@@ -683,7 +683,7 @@
     "spaceBannerRevealMeta": "Detaljer",
     "moreNav": "Mer",
     "bankingTab": "Bank",
-    "context": "Formål"
+    "context": "Kompass"
   },
   "ModalAside": {
     "spaceSettings": "Rominnstillinger",
@@ -789,7 +789,7 @@
       "signalsBody": "Behov, ressurser, muligheter, risiko, spenninger, innsikt, handlinger og virkning",
       "questsTitle": "Oppdrag",
       "questsBody": "Oppdragskanaler som åpnes når et oppdragsforslag vedtas",
-      "contextTitle": "Formål",
+      "contextTitle": "Kompass",
       "contextBody": "Samtaler om Formål-seksjoner i områdene dine",
       "ecosystemTitle": "Økosystemer",
       "ecosystemBody": "Samarbeid på tvers av områder og delte samtaler",
@@ -802,7 +802,7 @@
       "tagProposal": "Forslag",
       "tagSignal": "Områdesignaler",
       "tagQuest": "Oppdrag",
-      "tagContext": "Formål",
+      "tagContext": "Kompass",
       "tagEcosystem": "Økosystemkanal",
       "tagNetwork": "Nettverkskanal",
       "filterLabel": "Meldingsfiltre",
@@ -2740,7 +2740,7 @@
       "addEnergyMember": "Legg til energimedlem",
       "changeEnergyOptimization": "Endre energioptimalisering",
       "whitelistEnergySettlement": "Hvitelist energioppgjør",
-      "spaceContext": "Formål",
+      "spaceContext": "Kompass",
       "quest": "Oppdrag"
     },
     "documentBadges": {
@@ -3965,7 +3965,7 @@
     "tabChatSpace": "Områdekanal",
     "tabChatPublic": "Offentlig områdekanal",
     "tabChatProposal": "Forslag",
-    "tabChatContext": "Formål",
+    "tabChatContext": "Kompass",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Oppdrag",
     "tabChatEcosystem": "Økosystemkanal",
@@ -4739,8 +4739,8 @@
       "tagPeopleFailed": "Signalet er opprettet, men merkede personer kunne ikke varsles. Omtal dem i signalchatten."
     },
     "tagLabels": {
-      "Purpose": "Formål",
-      "North Star": "Formål",
+      "Purpose": "Kompass",
+      "North Star": "Kompass",
       "Vision": "Visjon",
       "Strategy": "Strategi",
       "Values": "Verdier",
@@ -5955,7 +5955,7 @@
     "backHome": "Tilbake til hjem"
   },
   "SpaceContext": {
-    "title": "Formål",
+    "title": "Kompass",
     "propose": "Send til avstemning",
     "filters": {
       "all": "Alle",
@@ -5984,7 +5984,7 @@
       "read": "Les {section}"
     },
     "empty": {
-      "title": "Ingen formål ennå",
+      "title": "Ingen kompass ennå",
       "description": "Definer hvem denne spacen er — misjon, visjon, strategi og mer. Åpne en seksjon for å diskutere den med medlemmene, nevn agenten når du vil ha et utkast, og ratifiser den med et forslag når den er klar.",
       "startMission": "Start med misjon",
       "filter": "Ingen seksjoner i dette filteret."
@@ -5998,7 +5998,7 @@
       "unavailable": "Diskusjonen er ikke tilgjengelig nå. Prøv igjen senere.",
       "signInHint": "Logg inn for å diskutere denne seksjonen med medlemmene.",
       "membersOnly": "Bare medlemmer av spacen kan delta i denne diskusjonen.",
-      "roomTitle": "{section} · Formål — {space}",
+      "roomTitle": "{section} · Kompass — {space}",
       "officialLabel": "Offisiell tekst",
       "draftLabel": "Felles utkast",
       "showDraft": "Vis utkast",
@@ -6023,13 +6023,13 @@
     },
     "proposeForm": {
       "header": "Opprett et forslag",
-      "title": "Ratifiser formål: {sections}",
-      "titleShort": "Ratifiser formålseksjoner",
+      "title": "Ratifiser kompass: {sections}",
+      "titleShort": "Ratifiser kompass-seksjoner",
       "sections": "Seksjoner som skal ratifiseres",
       "alreadyVoting": "Allerede til avstemning (Avtale #{agreement})",
       "noDraft": "Ingen utkast ennå",
       "proposalType": "Forslagstype",
-      "proposalTypeValue": "Ratifiser formålseksjon(er)",
+      "proposalTypeValue": "Ratifiser kompass-seksjon(er)",
       "contentPrefilled": "forhåndsutfylt fra utkast",
       "ratifiedAmend": "Ratifisert #{agreement} — utkast til endring",
       "draftVersion": "Utkast v{version}",

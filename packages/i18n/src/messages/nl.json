@@ -684,7 +684,7 @@
     "spaceBannerRevealMeta": "Details",
     "moreNav": "Meer",
     "bankingTab": "Bankieren",
-    "context": "Doel"
+    "context": "Kompas"
   },
   "ModalAside": {
     "spaceSettings": "Ruimte-instellingen",
@@ -790,7 +790,7 @@
       "signalsBody": "Behoeften, middelen, kansen, risico's, spanningen, inzichten, acties en impact",
       "questsTitle": "Quests",
       "questsBody": "Questkanalen die openen wanneer een questvoorstel wordt aangenomen",
-      "contextTitle": "Doel",
+      "contextTitle": "Kompas",
       "contextBody": "Gesprekken over Doel-secties in je spaces",
       "ecosystemTitle": "Ecosystemen",
       "ecosystemBody": "Samenwerking tussen spaces en gedeelde gesprekken",
@@ -803,7 +803,7 @@
       "tagProposal": "Voorstel",
       "tagSignal": "Space-signalen",
       "tagQuest": "Quest",
-      "tagContext": "Doel",
+      "tagContext": "Kompas",
       "tagEcosystem": "Ecosysteemkanaal",
       "tagNetwork": "Netwerkkanaal",
       "filterLabel": "Berichtfilters",
@@ -2741,7 +2741,7 @@
       "addEnergyMember": "Energielid toevoegen",
       "changeEnergyOptimization": "Verander energieoptimalisatie",
       "whitelistEnergySettlement": "Energieafwikkeling op de witte lijst",
-      "spaceContext": "Doel",
+      "spaceContext": "Kompas",
       "quest": "Quest"
     },
     "documentBadges": {
@@ -3966,7 +3966,7 @@
     "tabChatSpace": "Space-kanaal",
     "tabChatPublic": "Openbaar space-kanaal",
     "tabChatProposal": "Voorstel",
-    "tabChatContext": "Doel",
+    "tabChatContext": "Kompas",
     "tabChatSignal": "Signaal",
     "tabChatQuest": "Quest",
     "tabChatEcosystem": "Ecosysteemkanaal",
@@ -4740,8 +4740,8 @@
       "tagPeopleFailed": "Signaal aangemaakt, maar getagde personen konden niet worden gemeld. Vermeld ze in de signaalchat."
     },
     "tagLabels": {
-      "Purpose": "Doel",
-      "North Star": "Doel",
+      "Purpose": "Kompas",
+      "North Star": "Kompas",
       "Vision": "Visie",
       "Strategy": "Strategie",
       "Values": "Waarden",
@@ -5956,7 +5956,7 @@
     "backHome": "Terug naar start"
   },
   "SpaceContext": {
-    "title": "Doel",
+    "title": "Kompas",
     "propose": "Indienen voor stemming",
     "filters": {
       "all": "Alle",
@@ -5985,7 +5985,7 @@
       "read": "{section} lezen"
     },
     "empty": {
-      "title": "Nog geen doel",
+      "title": "Nog geen kompas",
       "description": "Bepaal wie deze space is — missie, visie, strategie en meer. Open een sectie om die met leden te bespreken, noem de agent wanneer je een concept wilt en bekrachtig haar met een voorstel wanneer ze klaar is.",
       "startMission": "Begin met Missie",
       "filter": "No sections in this filter."
@@ -5999,7 +5999,7 @@
       "unavailable": "De discussie is nu niet beschikbaar. Probeer het later opnieuw.",
       "signInHint": "Log in om deze sectie met leden te bespreken.",
       "membersOnly": "Alleen leden van de space kunnen aan deze discussie deelnemen.",
-      "roomTitle": "{section} · Doel — {space}",
+      "roomTitle": "{section} · Kompas — {space}",
       "officialLabel": "Officiële tekst",
       "draftLabel": "Gedeeld concept",
       "showDraft": "Concept tonen",
@@ -6024,13 +6024,13 @@
     },
     "proposeForm": {
       "header": "Create a proposal",
-      "title": "Doel bekrachtigen: {sections}",
-      "titleShort": "Doelsecties bekrachtigen",
+      "title": "Kompas bekrachtigen: {sections}",
+      "titleShort": "Kompassecties bekrachtigen",
       "sections": "Sections to ratify",
       "alreadyVoting": "Al in stemming (Overeenkomst #{agreement})",
       "noDraft": "No draft yet",
       "proposalType": "Type voorstel",
-      "proposalTypeValue": "Doelsectie(s) bekrachtigen",
+      "proposalTypeValue": "Kompassectie(s) bekrachtigen",
       "contentPrefilled": "vooraf ingevuld uit concepten",
       "ratifiedAmend": "Bekrachtigd #{agreement} — conceptwijziging",
       "draftVersion": "Concept v{version}",
@@ -6041,16 +6041,16 @@
       "ratifiedUnchanged": "Bekrachtigd #{agreement} — geen conceptwijzigingen"
     },
     "error": {
-      "load": "Doel kon niet worden geladen.",
+      "load": "Kompas kon niet worden geladen.",
       "retry": "Try again",
       "save": "Dit concept kon niet worden opgeslagen.",
-      "link": "Dit voorstel kon niet aan de Doel-secties worden gekoppeld.",
+      "link": "Dit voorstel kon niet aan de Kompas-secties worden gekoppeld.",
       "change": "Deze sectie kon niet worden bijgewerkt. Probeer het opnieuw.",
       "onVoting": "Deze sectie is in stemming. Ze kan na de stemming veranderen."
     },
     "success": {
       "saved": "Concept opgeslagen.",
-      "suggested": "Sectie voorgesteld. Ze wordt onderdeel van het Doel zodra een voorstel om haar toe te voegen wordt aangenomen.",
+      "suggested": "Sectie voorgesteld. Ze wordt onderdeel van het Kompas zodra een voorstel om haar toe te voegen wordt aangenomen.",
       "removalSuggested": "Verwijdering voorgesteld. Neem haar op in een voorstel om haar door te voeren.",
       "removalWithdrawn": "Verwijderingsvoorstel ingetrokken.",
       "additionWithdrawn": "Voorstel ingetrokken."
@@ -6060,7 +6060,7 @@
       "remove": "Verwijdering voorgesteld"
     },
     "notice": {
-      "addition": "Voorgestelde sectie. Ze wordt pas onderdeel van het Doel als een voorstel om haar toe te voegen wordt aangenomen.",
+      "addition": "Voorgestelde sectie. Ze wordt pas onderdeel van het Kompas als een voorstel om haar toe te voegen wordt aangenomen.",
       "removal": "Verwijdering voorgesteld. De sectie blijft tot een voorstel om haar te verwijderen wordt aangenomen."
     },
     "reader": {

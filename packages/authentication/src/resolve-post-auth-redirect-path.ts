@@ -17,6 +17,7 @@ const VALID_DHO_TABS = new Set([
   'rewards',
   'memory',
   'context',
+  'compass',
   'purpose',
   'north-star',
   'quests',
