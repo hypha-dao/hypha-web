@@ -20,6 +20,8 @@ const OPEN =
   'box-border inline-flex h-[36px] min-h-[36px] shrink-0 items-center gap-1.5 border border-border bg-transparent px-3 text-[12px] leading-none text-foreground hover:bg-foreground/5';
 const HERO =
   'mb-2.5 flex aspect-[16/9] w-full flex-col items-start justify-end gap-1 border border-border bg-foreground/[0.03] p-4';
+const HERO_COMPACT =
+  'mb-2.5 flex min-h-[5.5rem] w-full flex-col items-start justify-end gap-1 border border-border bg-foreground/[0.03] p-4';
 
 const ASSET_CARD_LIMIT = 5;
 
@@ -54,6 +56,11 @@ type OverviewTreasuryStripProps = {
   assets: readonly SpaceTreasuryAsset[];
   isLoading?: boolean;
   rewardsHref?: string | null;
+  /**
+   * `summary` — right panel: total + rewards only (stacked).
+   * `strip` — horizontal cards including holdings.
+   */
+  variant?: 'strip' | 'summary';
 };
 
 export function OverviewTreasuryStrip({
@@ -64,16 +71,20 @@ export function OverviewTreasuryStrip({
   assets,
   isLoading = false,
   rewardsHref = null,
+  variant = 'strip',
 }: OverviewTreasuryStripProps) {
   const t = useTranslations('OverviewOps');
   const format = useFormatter();
   const { formatFromUsd } = useDisplayCurrency();
   const stripRef = useRef<HTMLDivElement>(null);
+  const summary = variant === 'summary';
 
-  const holdings = topSpaceTreasuryAssets(
-    [...assets].sort((left, right) => right.usdEqual - left.usdEqual),
-    ASSET_CARD_LIMIT,
-  );
+  const holdings = summary
+    ? []
+    : topSpaceTreasuryAssets(
+        [...assets].sort((left, right) => right.usdEqual - left.usdEqual),
+        ASSET_CARD_LIMIT,
+      );
 
   const scrollStrip = (direction: -1 | 1) => {
     const strip = stripRef.current;
@@ -84,7 +95,76 @@ export function OverviewTreasuryStrip({
   };
 
   const cardCount = 1 + holdings.length + (rewardsHref ? 1 : 0);
-  const showArrows = cardCount > 1;
+  const showArrows = !summary && cardCount > 1;
+  const heroClass = summary ? HERO_COMPACT : HERO;
+  const cardShell = summary
+    ? 'relative flex w-full min-w-0 flex-col border border-border bg-transparent p-3 transition-colors hover:bg-foreground/[0.02]'
+    : cn(
+        `relative flex min-w-0 ${CARD_WIDTH} shrink-0 snap-start flex-col border border-border bg-transparent p-3 transition-colors hover:bg-foreground/[0.02]`,
+      );
+
+  const totalCard = (
+    <article data-treasury-card className={cardShell}>
+      <div className={heroClass}>
+        <span
+          className="block max-w-full truncate text-[1.75rem] font-medium leading-none tabular-nums text-foreground"
+          style={{ fontFamily: 'var(--font-family-heading)' }}
+        >
+          {formatFromUsd(balance)}
+        </span>
+        <span className="text-[12px] leading-[1.45] text-muted-foreground">
+          {t('treasuryCardTotalHint')}
+        </span>
+      </div>
+      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+        {t('treasuryCardKindTotal')}
+      </p>
+      <h3 className="mt-1.5 line-clamp-2 min-w-0 break-words text-[16px] font-medium leading-[1.25] text-foreground">
+        {t('treasuryCardTotalTitle')}
+      </h3>
+      <p className="mb-3 mt-1.5 line-clamp-2 min-w-0 text-[12px] leading-[1.45] text-muted-foreground">
+        {t('treasuryCardTotalBody', { count: assets.length })}
+      </p>
+      <div className="mt-auto flex w-full min-w-0 items-center justify-end border-t border-border pt-3">
+        <Link href={href} className={OPEN}>
+          {t('treasuryCardOpen')}
+          <ChevronRight className="size-3.5" strokeWidth={1.5} aria-hidden />
+        </Link>
+      </div>
+    </article>
+  );
+
+  const rewardsCard =
+    rewardsHref != null ? (
+      <article data-treasury-card className={cardShell}>
+        <div className={heroClass}>
+          <span
+            className="block max-w-full truncate text-[1.75rem] font-medium leading-none text-foreground"
+            style={{ fontFamily: 'var(--font-family-heading)' }}
+          >
+            {t('treasuryCardRewardsHero')}
+          </span>
+          <span className="text-[12px] leading-[1.45] text-muted-foreground">
+            {t('treasuryCardRewardsHint')}
+          </span>
+        </div>
+        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          {t('treasuryCardKindRewards')}
+        </p>
+        <h3 className="mt-1.5 line-clamp-2 min-w-0 break-words text-[16px] font-medium leading-[1.25] text-foreground">
+          {t('treasuryCardRewardsTitle')}
+        </h3>
+        <p className="mb-3 mt-1.5 line-clamp-2 min-w-0 text-[12px] leading-[1.45] text-muted-foreground">
+          {t('treasuryCardRewardsBody')}
+        </p>
+        <div className="mt-auto flex w-full min-w-0 items-center justify-end border-t border-border pt-3">
+          <Link href={rewardsHref} className={OPEN}>
+            {t('treasuryCardOpen')}
+            <ChevronRight className="size-3.5" strokeWidth={1.5} aria-hidden />
+          </Link>
+        </div>
+      </article>
+    ) : null;
 
   return (
     <section
@@ -131,75 +211,47 @@ export function OverviewTreasuryStrip({
 
       {isLoading ? (
         <div
-          className="flex snap-x items-stretch gap-4 overflow-hidden"
+          className={
+            summary
+              ? 'flex flex-col gap-3'
+              : 'flex snap-x items-stretch gap-4 overflow-hidden'
+          }
           aria-busy="true"
           aria-hidden
         >
-          {[0, 1, 2].map((index) => (
+          {[0, 1].map((index) => (
             <div
               key={index}
               className={cn(
-                `flex min-w-0 ${CARD_WIDTH} shrink-0 flex-col border border-border p-3`,
-                index === 1 && 'hidden md:flex',
-                index === 2 && 'hidden lg:flex',
+                'flex min-w-0 flex-col border border-border p-3',
+                !summary && CARD_WIDTH,
+                !summary && 'shrink-0',
+                !summary && index === 1 && 'hidden md:flex',
               )}
             >
-              <div className={cn(HERO, 'animate-pulse')} />
+              <div className={cn(heroClass, 'animate-pulse')} />
               <div className="mt-1 flex flex-1 flex-col gap-1.5">
                 <div className="h-2.5 w-14 bg-foreground/[0.08]" />
                 <div className="h-4 w-4/5 bg-foreground/[0.08]" />
-                <div className="h-2.5 w-full bg-foreground/[0.06]" />
               </div>
             </div>
           ))}
         </div>
-      ) : assets.length === 0 ? (
+      ) : assets.length === 0 && !summary ? (
         <p className="max-w-md text-2 text-muted-foreground">
           {t('treasuryEmpty')}
         </p>
+      ) : summary ? (
+        <div className="flex flex-col gap-3">
+          {totalCard}
+          {rewardsCard}
+        </div>
       ) : (
         <div
           ref={stripRef}
           className="flex snap-x items-stretch gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          <article
-            data-treasury-card
-            className={cn(
-              `relative flex min-w-0 ${CARD_WIDTH} shrink-0 snap-start flex-col border border-border bg-transparent p-3 transition-colors hover:bg-foreground/[0.02]`,
-            )}
-          >
-            <div className={HERO}>
-              <span
-                className="block max-w-full truncate text-[1.75rem] font-medium leading-none tabular-nums text-foreground"
-                style={{ fontFamily: 'var(--font-family-heading)' }}
-              >
-                {formatFromUsd(balance)}
-              </span>
-              <span className="text-[12px] leading-[1.45] text-muted-foreground">
-                {t('treasuryCardTotalHint')}
-              </span>
-            </div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-              {t('treasuryCardKindTotal')}
-            </p>
-            <h3 className="mt-1.5 line-clamp-2 min-w-0 break-words text-[16px] font-medium leading-[1.25] text-foreground">
-              {t('treasuryCardTotalTitle')}
-            </h3>
-            <p className="mb-3 mt-1.5 line-clamp-2 min-w-0 text-[12px] leading-[1.45] text-muted-foreground">
-              {t('treasuryCardTotalBody', { count: assets.length })}
-            </p>
-            <div className="mt-auto flex w-full min-w-0 items-center justify-end border-t border-border pt-3">
-              <Link href={href} className={OPEN}>
-                {t('treasuryCardOpen')}
-                <ChevronRight
-                  className="size-3.5"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              </Link>
-            </div>
-          </article>
-
+          {totalCard}
           {holdings.map((asset) => {
             const usdLine =
               asset.usdEqual > 0
@@ -209,9 +261,7 @@ export function OverviewTreasuryStrip({
               <article
                 key={asset.address || asset.symbol}
                 data-treasury-card
-                className={cn(
-                  `relative flex min-w-0 ${CARD_WIDTH} shrink-0 snap-start flex-col border border-border bg-transparent p-3 transition-colors hover:bg-foreground/[0.02]`,
-                )}
+                className={cardShell}
               >
                 <div className={HERO}>
                   <span
@@ -246,46 +296,7 @@ export function OverviewTreasuryStrip({
               </article>
             );
           })}
-
-          {rewardsHref ? (
-            <article
-              data-treasury-card
-              className={cn(
-                `relative flex min-w-0 ${CARD_WIDTH} shrink-0 snap-start flex-col border border-border bg-transparent p-3 transition-colors hover:bg-foreground/[0.02]`,
-              )}
-            >
-              <div className={HERO}>
-                <span
-                  className="block max-w-full truncate text-[1.75rem] font-medium leading-none text-foreground"
-                  style={{ fontFamily: 'var(--font-family-heading)' }}
-                >
-                  {t('treasuryCardRewardsHero')}
-                </span>
-                <span className="text-[12px] leading-[1.45] text-muted-foreground">
-                  {t('treasuryCardRewardsHint')}
-                </span>
-              </div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                {t('treasuryCardKindRewards')}
-              </p>
-              <h3 className="mt-1.5 line-clamp-2 min-w-0 break-words text-[16px] font-medium leading-[1.25] text-foreground">
-                {t('treasuryCardRewardsTitle')}
-              </h3>
-              <p className="mb-3 mt-1.5 line-clamp-2 min-w-0 text-[12px] leading-[1.45] text-muted-foreground">
-                {t('treasuryCardRewardsBody')}
-              </p>
-              <div className="mt-auto flex w-full min-w-0 items-center justify-end border-t border-border pt-3">
-                <Link href={rewardsHref} className={OPEN}>
-                  {t('treasuryCardOpen')}
-                  <ChevronRight
-                    className="size-3.5"
-                    strokeWidth={1.5}
-                    aria-hidden
-                  />
-                </Link>
-              </div>
-            </article>
-          ) : null}
+          {rewardsCard}
         </div>
       )}
     </section>

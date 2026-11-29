@@ -145,12 +145,23 @@ export type SpaceScreenLayout = {
 
 /**
  * Overview parts that stay on for a new space. Everything else starts hidden.
- * People and Ask match the default configuration screen.
  * Existing spaces with no saved overview keep every section (live dashboard).
+ * Same defaults for every persona — layout is not orientation-gated.
+ *
+ * Main column: people, around, ask, governance, ecosystem, treasury (full).
+ * Right panel: needs, signals, activity, treasury (summary), calendar.
  */
 export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
   'people',
+  'around',
   'ask',
+  'needs',
+  'signals',
+  'activity',
+  'calendar',
+  'governance',
+  'ecosystem',
+  'treasury',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[] =
@@ -158,6 +169,26 @@ export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[
     (key) =>
       !(DEFAULT_OVERVIEW_VISIBLE_SECTIONS as readonly string[]).includes(key),
   );
+
+/**
+ * Right-panel tiles (order = tile order). Around stays in the main column.
+ * `treasury` is dual: full charts on the page, total + rewards in the rail.
+ */
+export const DEFAULT_OVERVIEW_RAIL_SECTIONS = [
+  'needs',
+  'signals',
+  'activity',
+  'treasury',
+  'calendar',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+/**
+ * Sections that keep a full main-column block even when listed in `rail`
+ * (rail shows a compact variant).
+ */
+export const OVERVIEW_DUAL_PANEL_SECTIONS = [
+  'treasury',
+] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**
  * Screens that stay off for spaces that never saved a layout — same as prod
@@ -213,7 +244,10 @@ export function defaultNewSpaceScreenLayout(): SpaceScreenLayout {
   return normalizeSpaceScreenLayout({
     showBanner: false,
     hidden: [...NEW_SPACE_HIDDEN_SCREENS],
-    overview: { hidden: [...DEFAULT_OVERVIEW_HIDDEN_SECTIONS] },
+    overview: {
+      hidden: [...DEFAULT_OVERVIEW_HIDDEN_SECTIONS],
+      rail: [...DEFAULT_OVERVIEW_RAIL_SECTIONS],
+    },
   });
 }
 
@@ -474,25 +508,28 @@ export function visibleOverviewSections(
   return overview.order.filter((key) => !hidden.has(key));
 }
 
-/** Visible overview sections that stay in the main column (not the right rail). */
+/** Visible overview sections that stay in the main column. */
 export function visibleOverviewMainSections(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceOverviewSectionKey[] {
   const overview = normalizeSpaceOverviewLayout(layout?.overview);
   const rail = new Set(overview.rail);
-  return visibleOverviewSections(layout).filter((key) => !rail.has(key));
+  const dual = new Set<string>(OVERVIEW_DUAL_PANEL_SECTIONS);
+  return visibleOverviewSections(layout).filter(
+    (key) => !rail.has(key) || dual.has(key),
+  );
 }
 
 /**
- * Visible overview sections for the right tile panel, in overview `order`.
+ * Visible overview sections for the right tile panel, in `rail` array order.
  * Empty when nothing is assigned — callers should hide the panel.
  */
 export function visibleOverviewRailSections(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceOverviewSectionKey[] {
   const overview = normalizeSpaceOverviewLayout(layout?.overview);
-  const rail = new Set(overview.rail);
-  return visibleOverviewSections(layout).filter((key) => rail.has(key));
+  const visible = new Set(visibleOverviewSections(layout));
+  return overview.rail.filter((key) => visible.has(key));
 }
 
 export function moveVisibleOverviewSection(

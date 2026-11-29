@@ -94,7 +94,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ]);
   });
 
-  it('starts a new space with a quieter menu and only people and ask', () => {
+  it('starts a new space with the shared overview main + right panel defaults', () => {
     const layout = defaultNewSpaceScreenLayout();
     expect(layout.showBanner).toBe(false);
     expect(layout.hidden).toEqual([
@@ -106,18 +106,41 @@ describe('normalizeSpaceScreenLayout', () => {
       'messages',
       'memory',
     ]);
-    expect(layout.overview.hidden).toEqual([
-      'around',
+    expect(layout.overview.hidden).toEqual(['quarter']);
+    expect(layout.overview.rail).toEqual([
       'needs',
       'signals',
-      'quarter',
+      'activity',
+      'treasury',
+      'calendar',
+    ]);
+    expect(visibleOverviewSections(layout)).toEqual([
+      'people',
+      'around',
+      'ask',
+      'needs',
+      'signals',
       'activity',
       'calendar',
       'governance',
       'ecosystem',
       'treasury',
     ]);
-    expect(visibleOverviewSections(layout)).toEqual(['people', 'ask']);
+    expect(visibleOverviewMainSections(layout)).toEqual([
+      'people',
+      'around',
+      'ask',
+      'governance',
+      'ecosystem',
+      'treasury',
+    ]);
+    expect(visibleOverviewRailSections(layout)).toEqual([
+      'needs',
+      'signals',
+      'activity',
+      'treasury',
+      'calendar',
+    ]);
   });
 
   it('can hide overview, and never stores pipeline as hidden', () => {
@@ -233,11 +256,11 @@ describe('overview sections inside screen layout', () => {
         rail: ['activity', 'calendar', 'around', 'nope', 'activity'],
       },
     };
-    // Tile order follows overview order (around before activity/calendar).
+    // Tile order follows the rail array (not overview order).
     expect(visibleOverviewRailSections(layout)).toEqual([
-      'around',
       'activity',
       'calendar',
+      'around',
     ]);
     expect(visibleOverviewMainSections(layout)).toEqual([
       'people',
@@ -251,6 +274,17 @@ describe('overview sections inside screen layout', () => {
     expect(
       setSpaceOverviewRail(['activity', 'calendar'], 'activity', false),
     ).toEqual(['calendar']);
+  });
+
+  it('keeps treasury on the main column when it is also in the rail', () => {
+    const layout = {
+      overview: {
+        rail: ['needs', 'treasury', 'calendar'],
+        hidden: ['quarter'],
+      },
+    };
+    expect(visibleOverviewMainSections(layout)).toContain('treasury');
+    expect(visibleOverviewRailSections(layout)).toContain('treasury');
   });
 
   it('hides the rail when every rail section is also hidden', () => {

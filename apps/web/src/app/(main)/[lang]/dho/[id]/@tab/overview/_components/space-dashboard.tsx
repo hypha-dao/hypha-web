@@ -37,6 +37,7 @@ import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
 import { useMembers } from '@web/hooks/use-members';
 
 import { OverviewMonth } from './overview-month';
+import { OverviewTreasuryFull } from './overview-treasury-full';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
 import { SignalHeatMaps } from './signal-heat-map';
 import { SpaceActivityList } from './space-activity';
@@ -652,7 +653,10 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
     </>
   ) : null;
 
-  const renderSection = (section: SpaceOverviewSectionKey): ReactNode => {
+  const renderSection = (
+    section: SpaceOverviewSectionKey,
+    placement: 'main' | 'rail' = 'main',
+  ): ReactNode => {
     if (section === 'people') {
       const peopleTitle =
         overviewTitle('people') ??
@@ -730,12 +734,16 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
             </Link>
           </div>
           {signalsLoading && featuredSignals.length === 0 ? (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <RowsSkeleton />
-              <RowsSkeleton />
+            <div className="mt-3 flex flex-col gap-3">
+              <div className="border border-border bg-background p-4">
+                <RowsSkeleton />
+              </div>
+              <div className="border border-border bg-background p-4">
+                <RowsSkeleton />
+              </div>
             </div>
           ) : (
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            <ul className="mt-3 flex flex-col gap-3">
               {featuredSignals.map((signal) => {
                 const body = plainText(signal.description);
                 const selected = greetingLink?.signalSlug === signal.slug;
@@ -748,8 +756,8 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                       aria-current={selected ? 'true' : undefined}
                       className={
                         selected
-                          ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border-foreground p-4 outline outline-1 outline-foreground'
-                          : 'craft-card-interactive flex h-full flex-col gap-2 p-4'
+                          ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border-foreground bg-background p-4 outline outline-1 outline-foreground'
+                          : 'craft-card-interactive flex h-full flex-col gap-2 border border-border bg-background p-4'
                       }
                     >
                       <SignalCategoryTag type={signal.type} withLabel />
@@ -874,18 +882,34 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
       );
     }
     if (section === 'treasury' && showTreasury) {
+      if (placement === 'rail') {
+        return (
+          <OverviewTreasuryStrip
+            key="treasury-rail"
+            title={overviewTitle('treasury') ?? t('treasuryTitle')}
+            href={`${home}/treasury`}
+            openLabel={t('open')}
+            balance={treasuryBalance}
+            assets={assets}
+            isLoading={treasuryLoading}
+            rewardsHref={
+              space?.web3SpaceId != null ? `${home}/treasury?tab=rewards` : null
+            }
+            variant="summary"
+          />
+        );
+      }
       return (
-        <OverviewTreasuryStrip
+        <OverviewTreasuryFull
           key="treasury"
           title={overviewTitle('treasury') ?? t('treasuryTitle')}
           href={`${home}/treasury`}
           openLabel={t('open')}
+          spaceSlug={spaceSlug}
+          web3SpaceId={space?.web3SpaceId}
           balance={treasuryBalance}
           assets={assets}
           isLoading={treasuryLoading}
-          rewardsHref={
-            space?.web3SpaceId != null ? `${home}/treasury?tab=rewards` : null
-          }
         />
       );
     }
@@ -900,7 +924,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
       )}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-12">
-        {mainSections.map((section) => renderSection(section))}
+        {mainSections.map((section) => renderSection(section, 'main'))}
       </div>
       {railSections.length > 0 ? (
         <aside
@@ -908,9 +932,9 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           className="flex w-full min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:w-[min(22rem,36%)] lg:max-h-[calc(100dvh-5.5rem)] lg:shrink-0 lg:overflow-y-auto [&_.craft-page-title]:text-5"
         >
           {railSections.map((section) => {
-            const node = renderSection(section);
+            const node = renderSection(section, 'rail');
             if (node == null) return null;
-            // Strip sections already carry their own card chrome (Around / Treasury).
+            // Strip / summary sections already carry their own card chrome.
             const bareStrip =
               section === 'around' ||
               section === 'treasury' ||
