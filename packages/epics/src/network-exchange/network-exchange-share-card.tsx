@@ -311,7 +311,7 @@ export function NetworkExchangeShareCard({
           />
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="sticky top-0 z-10 -mx-3 flex flex-col gap-1.5 border-b border-border bg-background px-3 py-2">
           <WalletFlowLabel>{t('chooseSpace')}</WalletFlowLabel>
           <MemberSpaceSelect
             spaces={spaces}
@@ -489,20 +489,24 @@ export function NetworkExchangeShareCard({
                 {note}
               </p>
             ) : null}
-
-            <Button
-              type="button"
-              disabled={!kind || !spaceSlug || !text.trim() || saving}
-              onClick={() => {
-                void share();
-              }}
-              className="h-10 min-h-10 w-full px-2"
-            >
-              {t('share')}
-            </Button>
           </>
         ) : null}
       </div>
+
+      {opened ? (
+        <div className="sticky bottom-0 border-t border-border bg-background px-3 py-3">
+          <Button
+            type="button"
+            disabled={!kind || !spaceSlug || !text.trim() || saving}
+            onClick={() => {
+              void share();
+            }}
+            className="h-10 min-h-10 w-full px-2"
+          >
+            {t('share')}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

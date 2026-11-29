@@ -109,7 +109,7 @@ function showsMobileSpaceSwitcher(pathname: string) {
   );
 }
 
-/** Phone and iPad: the current space opens the spaces list. */
+/** Current space opens the spaces list. */
 function MemberMobileSpaceSwitcher() {
   const pathname = usePathname() ?? '';
   const slug = getDhoSpaceSlugFromPathname(pathname);
@@ -154,15 +154,15 @@ function MemberMobileSpaceSwitcher() {
 }
 
 /**
- * Top bar, below the wide layout.
- * Phone and iPad get the space dropdown unless the AI panel header already
- * shows that switcher (`hideSpaceSwitcher`). The circle is only for a mounted
- * rail on a page that does not use that dropdown, and it leaves at xl.
+ * Top bar space control.
+ * The labeled space dropdown lives here (AI panel header is label-only).
+ * The circle is only for a mounted rail on a page that does not use that
+ * dropdown, and it leaves at xl.
  */
 export function SpacesRailTopToggle({
   hideSpaceSwitcher = false,
 }: {
-  /** When the AI panel header already names the space or network. */
+  /** Escape hatch to omit the dropdown when a sibling already owns it. */
   hideSpaceSwitcher?: boolean;
 } = {}) {
   const pathname = usePathname() ?? '';
@@ -175,11 +175,7 @@ export function SpacesRailTopToggle({
 
   return (
     <>
-      {showSwitcher ? (
-        <div className="xl:hidden">
-          <MemberMobileSpaceSwitcher />
-        </div>
-      ) : null}
+      {showSwitcher ? <MemberMobileSpaceSwitcher /> : null}
       {active && !dropdown ? (
         <button
           type="button"

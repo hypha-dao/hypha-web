@@ -22,6 +22,12 @@ import {
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useMe, useSpaceBySlug } from '@hypha-platform/core/client';
 import type { Locale } from '@hypha-platform/i18n';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
@@ -400,23 +406,29 @@ export function MobileTabBar({
       </div>
 
       {screenToggles.length > 0 ? (
-        <div className="fixed top-[4.75rem] right-3 z-30 flex items-center gap-1 xl:hidden">
-          {screenToggles.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              aria-pressed={item.active}
-              aria-label={item.label}
-              onClick={item.onClick}
-              className={cn(
-                'grid size-8 place-items-center border border-transparent text-muted-foreground',
-                item.active && 'border-foreground text-foreground',
-              )}
-            >
-              {item.icon}
-            </button>
-          ))}
-        </div>
+        <TooltipProvider delayDuration={200}>
+          <div className="fixed top-[4.75rem] right-3 z-30 flex items-center gap-1 xl:hidden">
+            {screenToggles.map((item) => (
+              <Tooltip key={item.key}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-pressed={item.active}
+                    aria-label={item.label}
+                    onClick={item.onClick}
+                    className={cn(
+                      'grid size-8 place-items-center border border-transparent text-muted-foreground',
+                      item.active && 'border-foreground text-foreground',
+                    )}
+                  >
+                    {item.icon}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{item.label}</TooltipContent>
+              </Tooltip>
+            ))}
+          </div>
+        </TooltipProvider>
       ) : null}
 
       <nav

@@ -158,91 +158,78 @@ function SpaceMemberCircles({
   const t = useTranslations('OverviewOps');
   const { person: me } = useMe();
   const { openChat, notice } = useMemberDirectoryConnect(people);
-  const personIds = useMemo(() => people.map((person) => person.id), [people]);
-  const {
-    presenceById,
-    lastActiveById,
-    isLoading: presenceLoading,
-  } = useMemberPresence(personIds);
+  // Presence is only needed to order and mark the strip — not the full roster.
+  const presenceIds = useMemo(
+    () => people.slice(0, VISIBLE_MEMBERS * 3).map((person) => person.id),
+    [people],
+  );
+  const { presenceById, lastActiveById } = useMemberPresence(presenceIds);
 
-  const ordered = useMemo(() => {
-    if (presenceLoading) return people;
-    return sortByMostRecentlyActive(people, presenceById, lastActiveById);
-  }, [people, presenceById, lastActiveById, presenceLoading]);
+  // Paint faces as soon as the roster is known. Presence dots and most-active
+  // order fill in when Matrix answers — waiting on that left an empty strip.
+  const ordered = useMemo(
+    () => sortByMostRecentlyActive(people, presenceById, lastActiveById),
+    [people, presenceById, lastActiveById],
+  );
   const visible = ordered.slice(0, VISIBLE_MEMBERS);
   const rest = ordered.length - visible.length;
 
   return (
     <section aria-label={title} className="min-w-0 max-w-full">
       <h2 className={SECTION_TITLE}>{title}</h2>
-      {presenceLoading ? (
-        <div className="mt-4 flex max-w-full flex-wrap gap-3" aria-hidden>
-          {Array.from(
-            { length: Math.min(VISIBLE_MEMBERS, people.length) },
-            (_, index) => (
-              <span
-                key={index}
-                className="animate-pulse rounded-full bg-neutral-3"
-                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-              />
-            ),
-          )}
-        </div>
-      ) : (
-        <ul className="mt-4 flex max-w-full flex-wrap items-center gap-3">
-          {visible.map((person, index) => {
-            const name = personLabel(person);
-            const presence = presenceById.get(person.id) ?? 'offline';
-            const around = presence === 'active' || presence === 'idle';
-            const canChat = person.id !== me?.id;
-            return (
-              <li key={person.id} className="flex shrink-0 items-center">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex">
-                      <button
-                        type="button"
-                        disabled={!canChat}
-                        aria-label={name}
-                        className="inline-flex rounded-full disabled:cursor-default"
-                        onClick={() => {
-                          if (!canChat) return;
-                          void openChat(person);
-                        }}
-                      >
-                        <span className="inline-flex rounded-full">
-                          <PersonAvatar
-                            avatarSrc={person.avatarUrl ?? undefined}
-                            userName={name}
-                            size="chat"
-                            shape="circle"
-                            personId={person.id}
-                            presence={presence}
-                          />
-                        </span>
-                      </button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent side="top">
-                    {around ? `${name}. ${t('connectedNow')}` : name}
-                  </TooltipContent>
-                </Tooltip>
-              </li>
-            );
-          })}
-          {rest > 0 ? (
-            <li>
-              <Link
-                href={membersHref}
-                className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
-                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-              >
-                +{rest}
-              </Link>
+      <ul className="mt-4 flex max-w-full flex-wrap items-center gap-3">
+        {visible.map((person) => {
+          const name = personLabel(person);
+          const presence = presenceById.get(person.id) ?? 'offline';
+          const around = presence === 'active' || presence === 'idle';
+          const canChat = person.id !== me?.id;
+          return (
+            <li key={person.id} className="flex shrink-0 items-center">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <button
+                      type="button"
+                      disabled={!canChat}
+                      aria-label={name}
+                      className="inline-flex rounded-full disabled:cursor-default"
+                      onClick={() => {
+                        if (!canChat) return;
+                        void openChat(person);
+                      }}
+                    >
+                      <span className="inline-flex rounded-full">
+                        <PersonAvatar
+                          avatarSrc={person.avatarUrl ?? undefined}
+                          userName={name}
+                          size="chat"
+                          shape="circle"
+                          personId={person.id}
+                          presence={presence}
+                        />
+                      </span>
+                    </button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {around ? `${name}. ${t('connectedNow')}` : name}
+                </TooltipContent>
+              </Tooltip>
             </li>
-          ) : null}
-        </ul>
-      )}
+          );
+        })}
+        {rest > 0 ? (
+          <li>
+            <Link
+              href={membersHref}
+              className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
+              style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+            >
+              +{rest}
+            </Link>
+          </li>
+        ) : null}
+      </ul>
       {notice ? (
         <p className="mt-2 text-1 text-error-11" role="alert">
           {notice}
