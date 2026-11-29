@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
@@ -34,28 +34,32 @@ const WRITE = new RegExp(
 );
 
 function candidateFiles(): string[] {
-  return execFileSync(
-    'git',
-    // Untracked files too, so a new writer is caught before it is committed.
-    [
-      'ls-files',
-      '--cached',
-      '--others',
-      '--exclude-standard',
-      '--',
-      'packages',
-      'apps',
-    ],
-    { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-  )
-    .split('\n')
-    .filter((file) => /\.(ts|tsx|mts|mjs|js|sql)$/.test(file))
-    .filter(
-      (file) =>
-        !file.includes('/__tests__/') &&
-        !/\.(test|spec)\.[a-z]+$/.test(file) &&
-        !file.includes('/testing/'),
-    );
+  return (
+    execFileSync(
+      'git',
+      // Untracked files too, so a new writer is caught before it is committed.
+      [
+        'ls-files',
+        '--cached',
+        '--others',
+        '--exclude-standard',
+        '--',
+        'packages',
+        'apps',
+      ],
+      { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    )
+      .split('\n')
+      .filter((file) => /\.(ts|tsx|mts|mjs|js|sql)$/.test(file))
+      // A tracked file deleted but not yet staged is still listed: skip what is not on disk.
+      .filter((file) => existsSync(path.join(REPO_ROOT, file)))
+      .filter(
+        (file) =>
+          !file.includes('/__tests__/') &&
+          !/\.(test|spec)\.[a-z]+$/.test(file) &&
+          !file.includes('/testing/'),
+      )
+  );
 }
 
 describe('client_profiles writers guard', () => {

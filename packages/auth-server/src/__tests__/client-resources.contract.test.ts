@@ -180,6 +180,24 @@ run('per-client resources, default profiles and the caller claim', () => {
     expect((await profile('named-client'))?.display_name).toBe('Old App');
   });
 
+  it('the backfill links an MCP resource whose identifier has a query, as the AS classifies it', async () => {
+    const withQuery = `${MCP}?tenant=hypha`;
+    await s.pool.query(
+      `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1)`,
+      [withQuery],
+    );
+    await s.pool.query(
+      `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1)`,
+      ['https://resource.example.com/mcp/other'],
+    );
+    await s.pool.query(
+      `insert into as_oauth_client (id, "clientId", "redirectUris", "createdAt", "updatedAt")
+       values ('q1', 'query-client', '[]', now(), now())`,
+    );
+    await backfill();
+    expect(await links('query-client')).toEqual([MCP, withQuery].sort());
+  });
+
   it('a metadata-document client whose profile is missing gets it back when its document is fetched again', async () => {
     await h.fullFlow(s, { resource: MCP });
     await s.pool.query('delete from client_profiles where client_id = $1', [

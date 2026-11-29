@@ -1,6 +1,6 @@
 -- #2781 PR 2: every existing authorization-server client gets the MCP resource link and a default
 -- profile on the Hypha channel, before per-client resource enforcement is switched on. Data only.
--- The MCP resource is the configured resource whose path is exactly /mcp (the rule the AS uses,
+-- The MCP resource is the configured resource whose path is exactly /mcp, query allowed (the AS rule,
 -- `kindOfResource` in packages/auth-server/src/config.ts); its row is seeded by the running AS.
 -- Idempotent: production migrates before the new code is live, so the same two statements are
 -- run again after deploy to cover clients created in between (ON CONFLICT DO NOTHING).
@@ -11,7 +11,7 @@ INSERT INTO "as_oauth_client_resource" ("id", "clientId", "resourceId", "created
 SELECT gen_random_uuid()::text, c."clientId", r."identifier", now()
 FROM "as_oauth_client" c
 CROSS JOIN "as_oauth_resource" r
-WHERE r."identifier" ~ '^https?://[^/?#]+/mcp$'
+WHERE r."identifier" ~ '^https?://[^/?#]+/mcp(\?[^#]*)?$'
 ON CONFLICT ("clientId", "resourceId") DO NOTHING;
 --> statement-breakpoint
 -- Display name: the client's own name, else its client id; control characters removed, capped
