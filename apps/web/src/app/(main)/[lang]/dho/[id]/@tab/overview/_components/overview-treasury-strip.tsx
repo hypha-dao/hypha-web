@@ -61,8 +61,8 @@ type OverviewTreasuryStripProps = {
    */
   includeHoldings?: boolean;
   /**
-   * `summary` — stacked tiles (right panel).
-   * `strip` — treasury + rewards side by side when width allows.
+   * `summary` — right panel: one full-width card at a time (carousel).
+   * `strip` — main column: peek-ahead horizontal strip.
    */
   variant?: 'strip' | 'summary';
 };
@@ -107,14 +107,18 @@ export function OverviewTreasuryStrip({
     const strip = stripRef.current;
     if (!strip) return;
     const card = strip.querySelector<HTMLElement>('[data-treasury-card]');
-    const distance = (card?.offsetWidth ?? 280) + 16;
+    const styles = window.getComputedStyle(strip);
+    const gap = Number.parseFloat(styles.columnGap || styles.gap) || 0;
+    const distance = card
+      ? card.getBoundingClientRect().width + gap
+      : strip.clientWidth * 0.9;
     strip.scrollBy({ left: direction * distance, behavior: 'smooth' });
   };
 
   const cardCount = 1 + (showRewards ? 1 : 0);
-  const showArrows = !summary && cardCount > 1;
+  const showArrows = cardCount > 1;
   const cardShell = summary
-    ? 'relative flex w-full min-w-0 flex-col border border-border !bg-transparent p-4 transition-colors hover:bg-foreground/[0.02]'
+    ? 'relative flex w-full min-w-0 shrink-0 snap-start snap-always flex-col border border-border !bg-transparent p-4 transition-colors hover:bg-foreground/[0.02]'
     : cn(
         `relative flex min-w-0 ${CARD_WIDTH} shrink-0 snap-start flex-col border border-border !bg-transparent p-4 transition-colors hover:bg-foreground/[0.02]`,
       );
@@ -215,7 +219,13 @@ export function OverviewTreasuryStrip({
         </h2>
         <div className="flex shrink-0 items-center gap-1.5">
           {showArrows ? (
-            <div className="hidden items-center gap-1.5 md:flex">
+            <div
+              className={cn(
+                'shrink-0 items-center gap-1.5',
+                // Rail always shows arrows; main strip keeps them from md up.
+                summary ? 'flex' : 'hidden md:flex',
+              )}
+            >
               <button
                 type="button"
                 className={ARROW}
@@ -249,21 +259,20 @@ export function OverviewTreasuryStrip({
 
       {isLoading ? (
         <div
-          className={
-            summary
-              ? 'flex flex-col gap-3'
-              : 'flex snap-x items-stretch gap-4 overflow-hidden'
-          }
+          className={cn(
+            'flex snap-x items-stretch overflow-hidden',
+            summary ? 'gap-0' : 'gap-4',
+          )}
           aria-busy="true"
           aria-hidden
         >
-          {[0, 1].map((index) => (
+          {(summary ? [0] : [0, 1]).map((index) => (
             <div
               key={index}
               className={cn(
                 'flex min-w-0 flex-col gap-3 border border-border !bg-transparent p-4',
-                !summary && CARD_WIDTH,
-                !summary && 'shrink-0',
+                summary ? 'w-full' : CARD_WIDTH,
+                'shrink-0',
                 !summary && index === 1 && 'hidden md:flex',
               )}
             >
@@ -278,15 +287,13 @@ export function OverviewTreasuryStrip({
         <p className="max-w-md text-2 text-muted-foreground">
           {t('treasuryEmpty')}
         </p>
-      ) : summary ? (
-        <div className="flex flex-col gap-3">
-          {treasuryCard}
-          {rewardsCard}
-        </div>
       ) : (
         <div
           ref={stripRef}
-          className="flex snap-x items-stretch gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className={cn(
+            'flex snap-x snap-mandatory items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+            summary ? 'gap-0' : 'gap-4',
+          )}
         >
           {treasuryCard}
           {rewardsCard}
