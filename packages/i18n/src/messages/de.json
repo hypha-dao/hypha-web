@@ -5919,7 +5919,6 @@
   },
   "SpaceContext": {
     "title": "Zweck",
-    "progress": "{ratified} von {total} genehmigt",
     "propose": "Zur Abstimmung einreichen",
     "filters": {
       "all": "Alle",

@@ -5916,7 +5916,6 @@
   },
   "SpaceContext": {
     "title": "Objectif",
-    "progress": "{ratified} sur {total} approuvées",
     "propose": "Soumettre au vote",
     "filters": {
       "all": "Toutes",

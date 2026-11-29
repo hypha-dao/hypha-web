@@ -5906,7 +5906,6 @@
   },
   "SpaceContext": {
     "title": "Цел",
-    "progress": "{ratified} од {total} одобрени",
     "propose": "Поднеси за гласање",
     "filters": {
       "all": "Сите",

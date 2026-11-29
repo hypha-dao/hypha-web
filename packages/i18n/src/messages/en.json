@@ -5941,7 +5941,6 @@
   },
   "SpaceContext": {
     "title": "Purpose",
-    "progress": "{ratified} of {total} approved",
     "propose": "Submit for voting",
     "filters": {
       "all": "All",

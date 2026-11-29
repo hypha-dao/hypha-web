@@ -124,10 +124,6 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
     if (shownSectionRef.current && !openSection) writeSectionParam(null);
     shownSectionRef.current = openSection;
   }, [openSection]);
-  const ratifiedPercent =
-    overview && overview.totalCount > 0
-      ? Math.round((overview.ratifiedCount / overview.totalCount) * 100)
-      : 0;
   const featured = sections.find(
     (section) =>
       section.sectionKey === 'mission' &&
@@ -189,30 +185,6 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-              <div className="relative w-max max-w-full pb-2.5">
-                <p className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground">
-                  {t('progress', {
-                    ratified: overview.ratifiedCount,
-                    total: overview.totalCount,
-                  })}
-                </p>
-                <div
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={ratifiedPercent}
-                  aria-label={t('progress', {
-                    ratified: overview.ratifiedCount,
-                    total: overview.totalCount,
-                  })}
-                  className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-neutral-4"
-                >
-                  <div
-                    className="h-full bg-success-11 transition-[width]"
-                    style={{ width: `${ratifiedPercent}%` }}
-                  />
-                </div>
-              </div>
               {canMutate ? (
                 <Button
                   type="button"

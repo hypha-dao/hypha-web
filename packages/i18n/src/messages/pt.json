@@ -5918,7 +5918,6 @@
   },
   "SpaceContext": {
     "title": "Propósito",
-    "progress": "{ratified} de {total} aprovadas",
     "propose": "Enviar para votação",
     "filters": {
       "all": "Todas",

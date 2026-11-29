@@ -5924,7 +5924,6 @@
   },
   "SpaceContext": {
     "title": "Formål",
-    "progress": "{ratified} av {total} godkjent",
     "propose": "Send til avstemning",
     "filters": {
       "all": "Alle",

@@ -5925,7 +5925,6 @@
   },
   "SpaceContext": {
     "title": "Doel",
-    "progress": "{ratified} van {total} goedgekeurd",
     "propose": "Indienen voor stemming",
     "filters": {
       "all": "Alle",
