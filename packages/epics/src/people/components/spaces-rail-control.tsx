@@ -155,7 +155,9 @@ function MemberMobileSpaceSwitcher() {
 
 /**
  * Top bar space control.
- * The labeled space dropdown lives here (AI panel header is label-only).
+ * Phone / tablet (below xl, with the bottom menu) get the space dropdown.
+ * Desktop keeps space identity in the AI panel / icon rail — not a second
+ * switcher beside the sparkle.
  * The circle is only for a mounted rail on a page that does not use that
  * dropdown, and it leaves at xl.
  */
@@ -175,7 +177,11 @@ export function SpacesRailTopToggle({
 
   return (
     <>
-      {showSwitcher ? <MemberMobileSpaceSwitcher /> : null}
+      {showSwitcher ? (
+        <div className="xl:hidden">
+          <MemberMobileSpaceSwitcher />
+        </div>
+      ) : null}
       {active && !dropdown ? (
         <button
           type="button"

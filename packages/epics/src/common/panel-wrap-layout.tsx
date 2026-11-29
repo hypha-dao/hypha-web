@@ -56,6 +56,9 @@ import { useOpenSpacePublicChat } from './use-open-space-public-chat';
 // context providers. This allows components outside PanelWrapLayout (like
 // MenuTop) to access panel state via useAiPanel() and useHumanChatPanel().
 
+/** Matches Tailwind `xl` — bottom tab bar and mobile space switcher appear here. */
+const DESKTOP_CHROME_BREAKPOINT_PX = 1280;
+
 export function PanelProviders({ children }: { children: React.ReactNode }) {
   const [leftOpen, setLeftOpen] = useState(false);
   const [leftOverlayVisible, setLeftOverlayVisible] = useState(false);
@@ -92,6 +95,23 @@ export function PanelProviders({ children }: { children: React.ReactNode }) {
       setLeftOverlayVisible(false);
       return next;
     });
+  }, []);
+
+  // Below xl the bottom tab bar owns space nav. An open left menu (overlay or
+  // conversation) would sit beside those tabs — close it when chrome goes mobile.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia(
+      `(min-width: ${DESKTOP_CHROME_BREAKPOINT_PX}px)`,
+    );
+    const sync = () => {
+      if (mq.matches) return;
+      setLeftOverlayVisible(false);
+      setLeftOpen(false);
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
   }, []);
 
   return (

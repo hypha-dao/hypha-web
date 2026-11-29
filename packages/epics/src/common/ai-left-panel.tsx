@@ -1169,9 +1169,7 @@ export function AiLeftPanel({
     (mode: 'expanded' | 'collapsed', keyPrefix: string) => {
       return (
         <SidebarGroup
-          className={`${
-            spaceSettingsItem ? 'p-2 pb-4 pt-2' : 'mt-auto p-2 pb-4'
-          }`}
+          className={spaceSettingsItem ? 'p-2 pb-4 pt-2' : 'p-2 pb-4'}
         >
           {mode === 'expanded' ? (
             <SidebarGroupLabel className="pointer-events-none">
@@ -3337,10 +3335,11 @@ export function AiLeftPanel({
   ) : undefined;
 
   const collapsedRailHeaderClass = `flex h-[var(--menu-top-height,70px)] min-w-0 flex-shrink-0 items-center justify-center border-b border-border px-4 py-2 ${NAV_CHROME_SURFACE_CLASS}`;
-  const collapsedRailContentClass = `relative overflow-visible ${NAV_CHROME_SURFACE_CLASS}`;
+  // Outer clips; the screen list inside scrolls so Settings + recent spaces stay put.
+  const collapsedRailContentClass = `relative flex min-h-0 flex-1 flex-col overflow-hidden ${NAV_CHROME_SURFACE_CLASS}`;
   const collapsedMenu = (
-    <>
-      <SidebarGroup className="p-2 pt-4">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <SidebarGroup className="narrow-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2 pt-4">
         <SidebarGroupContent>
           <SidebarMenu className="gap-2">
             {menuNavItems.map((item) =>
@@ -3349,30 +3348,28 @@ export function AiLeftPanel({
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>
-      {spaceSettingsItem ? (
-        <SidebarGroup className="mt-auto p-2 pb-0">
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-2">
-              {renderSectionNavItem(
-                spaceSettingsItem,
-                'collapsed',
-                'settings-collapsed',
-              )}
-            </SidebarMenu>
-            <div className="mt-2 h-px bg-border/60" aria-hidden />
-          </SidebarGroupContent>
-        </SidebarGroup>
-      ) : null}
-      {recentSpaces.length > 0 ? (
-        <div
-          className={
-            spaceSettingsItem ? 'max-xl:hidden' : 'mt-auto max-xl:hidden'
-          }
-        >
-          {renderRecentSpacesSection('collapsed', 'recent-collapsed')}
-        </div>
-      ) : null}
-    </>
+      <div className="flex shrink-0 flex-col">
+        {spaceSettingsItem ? (
+          <SidebarGroup className="p-2 pb-0">
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-2">
+                {renderSectionNavItem(
+                  spaceSettingsItem,
+                  'collapsed',
+                  'settings-collapsed',
+                )}
+              </SidebarMenu>
+              <div className="mt-2 h-px bg-border/60" aria-hidden />
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : null}
+        {recentSpaces.length > 0 ? (
+          <div className="max-xl:hidden">
+            {renderRecentSpacesSection('collapsed', 'recent-collapsed')}
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
   // Below xl the bottom menu is the chrome, so the open conversation can
   // show spaces in this column. On the wide layout the icon menu stays.
@@ -3385,7 +3382,9 @@ export function AiLeftPanel({
       ) : null}
       <div
         className={
-          isAiOpen ? 'hidden min-h-0 flex-1 flex-col xl:flex' : 'contents'
+          isAiOpen
+            ? 'hidden min-h-0 flex-1 flex-col xl:flex'
+            : 'flex min-h-0 flex-1 flex-col'
         }
       >
         {collapsedMenu}
@@ -3419,11 +3418,7 @@ export function AiLeftPanel({
         >
           {trigger}
         </div>
-        <div
-          className={`${collapsedRailContentClass} flex min-h-0 flex-1 flex-col gap-2`}
-        >
-          {collapsedRailBody}
-        </div>
+        <div className={collapsedRailContentClass}>{collapsedRailBody}</div>
       </>
     );
   };
