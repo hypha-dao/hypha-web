@@ -2689,7 +2689,7 @@
     "overviewSectionEcosystem": "Екосистем",
     "overviewSectionTreasury": "Ризница",
     "mySpacesSupport": "Креирај простор или отвори еден во кој веќе членуваш.",
-    "overviewSectionTokenHoldings": "Холдинзи на токени"
+    "overviewSectionTokenHoldings": "Холдинзи"
   },
   "AgreementFlow": {
     "labels": {
@@ -5897,7 +5897,7 @@
     "treasuryCardRewardsBody": "Отвори го јазичето за награди за преглед и подигање.",
     "ecosystemNote": "{count} соседни простори.",
     "ecosystemEmpty": "Сè уште нема други простори.",
-    "tokenHoldingsTitle": "Холдинзи на токени"
+    "tokenHoldingsTitle": "Холдинзи"
   },
   "Landing": {
     "brand": "Hypha",

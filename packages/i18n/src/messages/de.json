@@ -2710,7 +2710,7 @@
     "overviewSectionEcosystem": "Ökosystem",
     "overviewSectionTreasury": "Treasury",
     "mySpacesSupport": "Erstellen Sie einen Space oder öffnen Sie einen, dem Sie angehören.",
-    "overviewSectionTokenHoldings": "Token-Bestände"
+    "overviewSectionTokenHoldings": "Bestände"
   },
   "AgreementFlow": {
     "labels": {
@@ -5910,7 +5910,7 @@
     "treasuryCardRewardsBody": "Im Belohnungs-Tab prüfen und beanspruchen.",
     "ecosystemNote": "{count} benachbarte Spaces.",
     "ecosystemEmpty": "Noch keine weiteren Spaces.",
-    "tokenHoldingsTitle": "Token-Bestände"
+    "tokenHoldingsTitle": "Bestände"
   },
   "Landing": {
     "brand": "Hypha",

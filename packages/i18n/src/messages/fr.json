@@ -2138,7 +2138,7 @@
     "overviewSectionEcosystem": "Écosystème",
     "overviewSectionTreasury": "Trésorerie",
     "mySpacesSupport": "Créez un espace ou ouvrez-en un auquel vous appartenez déjà.",
-    "overviewSectionTokenHoldings": "Détention de tokens"
+    "overviewSectionTokenHoldings": "Détentions"
   },
   "AgreementFlow": {
     "labels": {
@@ -5907,7 +5907,7 @@
     "treasuryCardRewardsBody": "Ouvrez l’onglet récompenses pour consulter et réclamer.",
     "ecosystemNote": "{count} espaces voisins.",
     "ecosystemEmpty": "Pas encore d'autres espaces.",
-    "tokenHoldingsTitle": "Détention de tokens"
+    "tokenHoldingsTitle": "Détentions"
   },
   "Landing": {
     "brand": "Hypha",

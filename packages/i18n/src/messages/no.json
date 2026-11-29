@@ -2708,7 +2708,7 @@
     "overviewSectionGovernance": "Styring",
     "overviewSectionEcosystem": "Økosystem",
     "overviewSectionTreasury": "Treasury",
-    "overviewSectionTokenHoldings": "Token Holdings"
+    "overviewSectionTokenHoldings": "Holdings"
   },
   "AgreementFlow": {
     "labels": {
@@ -5915,7 +5915,7 @@
     "treasuryCardRewardsBody": "Åpne belønningsfanen for å se gjennom og kreve.",
     "ecosystemNote": "{count} naborom.",
     "ecosystemEmpty": "Ingen andre rom ennå.",
-    "tokenHoldingsTitle": "Token Holdings"
+    "tokenHoldingsTitle": "Holdings"
   },
   "Landing": {
     "brand": "Hypha",

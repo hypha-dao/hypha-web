@@ -2736,7 +2736,7 @@
     "overviewSectionGovernance": "Governance",
     "overviewSectionEcosystem": "Ecosystem",
     "overviewSectionTreasury": "Treasury",
-    "overviewSectionTokenHoldings": "Token Holdings",
+    "overviewSectionTokenHoldings": "Holdings",
     "mySpacesSupport": "Create a space or open one you already belong to."
   },
   "AgreementFlow": {
@@ -5923,7 +5923,7 @@
     "insightsAgreements": "Agreements",
     "insightsEmpty": "Not enough activity yet.",
     "treasuryTitle": "Treasury",
-    "tokenHoldingsTitle": "Token Holdings",
+    "tokenHoldingsTitle": "Holdings",
     "treasuryTotal": "Total",
     "treasuryEmpty": "No balances in view.",
     "distributionTitle": "Distribution",
