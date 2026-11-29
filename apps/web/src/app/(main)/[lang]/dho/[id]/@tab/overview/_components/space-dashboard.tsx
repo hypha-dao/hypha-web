@@ -328,7 +328,7 @@ function FeaturedSignalCard({
         <span className="text-2 text-foreground">{title}</span>
       </Link>
       {body ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1">
           <p
             className={cn(
               'text-1 text-neutral-11',
@@ -340,14 +340,14 @@ function FeaturedSignalCard({
           {canExpand ? (
             <button
               type="button"
-              className="inline-flex size-7 items-center justify-center self-start text-neutral-11 transition-colors hover:text-foreground"
+              className="inline-flex h-6 w-full items-center justify-center text-neutral-11 transition-colors hover:text-foreground"
               aria-expanded={expanded}
               aria-label={expanded ? collapseLabel : expandLabel}
               onClick={() => setExpanded((open) => !open)}
             >
               <ChevronDown
                 className={cn(
-                  'size-4 transition-transform',
+                  'size-3.5 transition-transform',
                   expanded && 'rotate-180',
                 )}
                 strokeWidth={1.5}
