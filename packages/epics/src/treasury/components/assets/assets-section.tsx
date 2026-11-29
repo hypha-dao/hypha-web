@@ -163,7 +163,6 @@ export const AssetsSection: FC<AssetSectionProps> = ({
         )
       ) : (
         <AssetsList
-          basePath={`${basePath}/token`}
           assets={filteredAssets}
           activeFilter={activeFilter}
           isLoading={isLoading}
