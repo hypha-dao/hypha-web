@@ -35,7 +35,8 @@ export function isSpaceNounKind(value: string): value is SpaceNounKind {
 }
 
 export function sanitizeSpaceNoun(noun?: SpaceNounInput | null): SpaceNoun {
-  const kind = isSpaceNounKind(noun?.kind ?? '') ? noun!.kind! : 'space';
+  const raw = noun?.kind ?? '';
+  const kind: SpaceNounKind = isSpaceNounKind(raw) ? raw : 'space';
   const custom: SpaceNounCustomMap = {};
   if (kind === 'other' && noun?.custom) {
     for (const locale of SPACE_SCREEN_LABEL_LOCALES) {
