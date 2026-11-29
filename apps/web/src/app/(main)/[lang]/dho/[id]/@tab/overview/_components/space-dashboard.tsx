@@ -804,7 +804,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                   {t('open')}
                 </Link>
               </div>
-              {signalsLoading ? (
+              {signalsLoading && featuredSignals.length === 0 ? (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <RowsSkeleton />
                   <RowsSkeleton />

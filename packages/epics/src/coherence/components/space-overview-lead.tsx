@@ -1,8 +1,9 @@
 'use client';
 
 import { useRef } from 'react';
+import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Radio, Sparkles } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import { useFindCoherences, useSpaceBySlug } from '@hypha-platform/core/client';
 import { SidebarProvider } from '@hypha-platform/ui';
@@ -18,6 +19,7 @@ import {
   signalVotingSpaceId,
   useSignalVotingMode,
 } from '../hooks/use-signal-voting-mode';
+import { signalDetailPath } from '../lib/signal-detail-path';
 import { signalListImage } from '../utils/signal-media';
 import { SignalUpvoteButton } from './signal-upvote-button';
 
@@ -79,6 +81,7 @@ export function SpaceOverviewLead({
   /** A space-chosen title. Missing keeps the default heading. */
   title?: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations('OverviewOps');
   const signalTypes = useTranslations('CoherenceTab');
   const stripRef = useRef<HTMLDivElement>(null);
@@ -225,7 +228,7 @@ export function SpaceOverviewLead({
         </div>
       </header>
 
-      {isLoading || spaceLoading ? (
+      {signals.length === 0 && (isLoading || spaceLoading) ? (
         <div
           className="flex snap-x items-stretch gap-4 overflow-hidden"
           aria-busy="true"
@@ -357,11 +360,15 @@ export function SpaceOverviewLead({
                         />
                       </ActionGate>
                     </div>
-                    <button
-                      type="button"
-                      className="box-border inline-flex h-[36px] min-h-[36px] shrink-0 items-center gap-1.5 border border-border bg-transparent px-3 text-[12px] leading-none text-foreground hover:bg-foreground/5 disabled:opacity-50"
-                      onClick={openSignalChat}
-                      disabled={!slug}
+                    <Link
+                      href={
+                        slug ? signalDetailPath(locale, spaceSlug, slug) : '#'
+                      }
+                      aria-disabled={!slug}
+                      className="box-border inline-flex h-[36px] min-h-[36px] shrink-0 items-center gap-1.5 border border-border bg-transparent px-3 text-[12px] leading-none text-foreground hover:bg-foreground/5 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                      onClick={(event) => {
+                        if (!slug) event.preventDefault();
+                      }}
                     >
                       {t('openSignal')}
                       <ChevronRight
@@ -369,7 +376,7 @@ export function SpaceOverviewLead({
                         strokeWidth={1.5}
                         aria-hidden
                       />
-                    </button>
+                    </Link>
                   </div>
                 </div>
               </article>

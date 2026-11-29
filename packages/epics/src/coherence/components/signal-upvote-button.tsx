@@ -4,6 +4,7 @@ import React from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   applyPendingSignalUpvotes,
+  signalVoteSummaryCaughtUp,
   resolveSignalVoteAction,
   signalUpvoteCellMeasure,
   useCoherenceUpvoteMutations,
@@ -169,7 +170,12 @@ export function SignalUpvoteButton({
   const [rejectedAsNonMember, setRejectedAsNonMember] = React.useState(false);
 
   React.useEffect(() => {
-    setLocalSummary(null);
+    setLocalSummary((current) => {
+      if (!current) return null;
+      // A list refresh that still has the previous total must not snap the
+      // figure back. Drop the local vote once that list has caught up.
+      return signalVoteSummaryCaughtUp(upvotes, current) ? null : current;
+    });
   }, [upvotes]);
 
   // A server rejection only holds for the membership it was judged against.

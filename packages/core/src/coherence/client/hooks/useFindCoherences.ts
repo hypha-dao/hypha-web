@@ -161,16 +161,53 @@ function myVoteMatches(
   if (serverVote == null || pendingVote == null) return false;
   const serverDirection = serverVote.direction === 'down' ? 'down' : 'up';
   const pendingDirection = pendingVote.direction === 'down' ? 'down' : 'up';
+  if (serverDirection !== pendingDirection) return false;
+  try {
+    return BigInt(serverVote.votingPower) === BigInt(pendingVote.votingPower);
+  } catch {
+    return serverVote.votingPower === pendingVote.votingPower;
+  }
+}
+
+function powerOf(value: string): bigint | null {
+  try {
+    return BigInt(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The list has caught up when it shows this member's vote and the total has
+ * moved with that vote. A row that already knows the vote but still has the
+ * previous total must not replace the vote that was just cast.
+ */
+export function signalVoteSummaryCaughtUp(
+  server: CoherenceUpvoteSummary | null | undefined,
+  pending: CoherenceUpvoteSummary,
+): boolean {
+  if (!server || !myVoteMatches(server, pending)) return false;
+  const serverPower = powerOf(server.totalVotingPower);
+  const pendingPower = powerOf(pending.totalVotingPower);
+  if (serverPower == null || pendingPower == null) {
+    return server.netVoteCount === pending.netVoteCount;
+  }
+  const movedDown =
+    pending.myUpvote == null || pending.myUpvote.direction === 'down';
+  if (movedDown) {
+    return (
+      serverPower <= pendingPower && server.netVoteCount <= pending.netVoteCount
+    );
+  }
   return (
-    serverDirection === pendingDirection &&
-    serverVote.votingPower === pendingVote.votingPower
+    serverPower >= pendingPower && server.netVoteCount >= pending.netVoteCount
   );
 }
 
 /**
  * Keep a just-cast vote on every cached signal list until a fetch shows that
- * same vote. A list request that started before the write must not snap the
- * ranking back.
+ * same vote and a total that moved with it. A list request that started
+ * before the write must not snap the ranking back.
  */
 export function mergePendingSignalUpvotes(
   spaceSlug: string,
@@ -188,7 +225,10 @@ export function mergePendingSignalUpvotes(
     const pending = pendingSignalUpvotes.get(key);
     if (!pending) return item;
 
-    if (options?.fromFetch && myVoteMatches(item.upvotes, pending.upvotes)) {
+    if (
+      options?.fromFetch &&
+      signalVoteSummaryCaughtUp(item.upvotes, pending.upvotes)
+    ) {
       pendingSignalUpvotes.delete(key);
       return item;
     }
@@ -256,7 +296,10 @@ export function applyPendingCoherenceTaskPatch(
   touchCoherenceCache(spaceSlug);
 }
 
-/** Revalidate signal lists for a space (e.g. after create, edit, or delete). */
+/**
+ * Refetch signal lists for a space. Passing a new value of `undefined` would
+ * wipe the cached list and make the page show its skeleton on every vote.
+ */
 export function revalidateCoherences(spaceSlug?: string) {
   const normalizedSlug = spaceSlug?.trim() || null;
   return mutate(
@@ -264,8 +307,6 @@ export function revalidateCoherences(spaceSlug?: string) {
       Array.isArray(key) &&
       key[0] === COHERENCES_SWR_KEY &&
       (normalizedSlug == null || key[1] === normalizedSlug),
-    undefined,
-    { revalidate: true },
   );
 }
 
