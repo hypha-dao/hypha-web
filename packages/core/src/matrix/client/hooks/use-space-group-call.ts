@@ -2592,12 +2592,14 @@ export function useSpaceGroupCall(
     async (muted: boolean) => {
       const lkRoom = liveKitRoomRef.current;
       if (!lkRoom) return;
-      noteMicrophoneMuteRequest();
       if (!muted) await prepareMicrophoneForEnable(lkRoom);
       await lkRoom.localParticipant.setMicrophoneEnabled(
         !muted,
         constraintsForVoicePreset(voiceProcessingPresetRef.current),
       );
+      // #2797: counted once it took effect. A failed unmute (mic just unplugged) must not stop
+      // the unplug recovery from bringing the microphone back, which is what the member asked.
+      noteMicrophoneMuteRequest();
       syncLocalMuteState(lkRoom);
       scheduleFeedBatched();
     },

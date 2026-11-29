@@ -13,6 +13,8 @@ type SinkCapableElement = HTMLMediaElement & {
 const pendingSinkElements = new WeakSet<HTMLMediaElement>();
 /** The speaker that failed on an element (unplugged); reset when the member chooses again. */
 let unusableSinkIds = new WeakMap<HTMLMediaElement, string>();
+/** Elements where the default output failed too; reset when the member chooses again. */
+let defaultSinkFailed = new WeakSet<HTMLMediaElement>();
 
 /**
  * #2797: sends an audio element to the chosen speaker. Only `<audio>`: call audio plays from the
@@ -28,20 +30,18 @@ function applyCallAudioOutput(element: HTMLMediaElement): void {
   const wanted = audioOutputDeviceId ?? '';
   const target = unusableSinkIds.get(element) === wanted ? '' : wanted;
   if ((sink.sinkId ?? '') === target) return;
+  // The default output failed on this element: nothing better to try until a new choice.
+  if (!target && defaultSinkFailed.has(element)) return;
   pendingSinkElements.add(element);
-  sink.setSinkId(target).then(
-    () => settle(true),
-    () => {
-      if (target) unusableSinkIds.set(element, target);
-      // The default output failing too leaves nothing better to try.
-      settle(Boolean(target));
-    },
-  );
-  function settle(recheck: boolean) {
+  sink.setSinkId(target).then(settle, () => {
+    if (target) unusableSinkIds.set(element, target);
+    else defaultSinkFailed.add(element);
+    settle();
+  });
+  /** Always re-checked: a choice made while this request was pending is applied now. */
+  function settle() {
     pendingSinkElements.delete(element);
-    if (recheck && playbackElements.has(element)) {
-      applyCallAudioOutput(element);
-    }
+    if (playbackElements.has(element)) applyCallAudioOutput(element);
   }
 }
 
@@ -51,6 +51,7 @@ export function setCallPlaybackAudioOutput(deviceId: string | null): void {
   if (next === audioOutputDeviceId) return;
   audioOutputDeviceId = next;
   unusableSinkIds = new WeakMap();
+  defaultSinkFailed = new WeakSet();
   playbackElements.forEach(applyCallAudioOutput);
 }
 
@@ -117,4 +118,5 @@ export function resetCallPlaybackRegistryForTests(): void {
   playbackElements.clear();
   audioOutputDeviceId = null;
   unusableSinkIds = new WeakMap();
+  defaultSinkFailed = new WeakSet();
 }

@@ -83,7 +83,7 @@ export function useCallMicrophoneDevice({
     useState<CallMicrophoneDeviceNotice | null>(null);
   /** Switches, unplug recovery, device changes and preset restarts run one at a time. */
   const chainRef = useRef<Promise<unknown>>(Promise.resolve());
-  /** Counts the member's mute/unmute requests: recovery never overrides a later one. */
+  /** Counts the member's mute/unmute changes that took effect: recovery never overrides one. */
   const memberMuteRequestRef = useRef(0);
   const onChangedRef = useRef(onMicrophoneChanged);
   onChangedRef.current = onMicrophoneChanged;
@@ -490,7 +490,7 @@ export function useCallMicrophoneDevice({
     [activeMicrophoneDeviceId, microphoneDevices, savedMicrophone],
   );
 
-  /** The member asked to mute or unmute (call before acting on it). */
+  /** The member's mute or unmute took effect (call after it succeeded). */
   const noteMicrophoneMuteRequest = useCallback(() => {
     memberMuteRequestRef.current += 1;
   }, []);

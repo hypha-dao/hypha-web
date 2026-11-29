@@ -30,13 +30,27 @@ const CHIME_MAX_MS = 3000;
 
 /**
  * #2797: plays on the member's chosen speaker (`sinkId`, Chromium 110+); the browser default
- * when none is chosen or the option is not supported.
+ * when none is chosen, the option is not supported or the speaker cannot be used. A speaker can
+ * fail in the constructor or later through the context's `error` event (Web Audio 1.1); the
+ * latter plays the chime once more on the default output.
  */
-function createChimeAudioContext(Ctx: typeof AudioContext): AudioContext {
-  const sinkId = getCallPlaybackAudioOutput();
+function createChimeAudioContext(
+  Ctx: typeof AudioContext,
+  useDefaultOutput: boolean,
+): AudioContext {
+  const sinkId = useDefaultOutput ? null : getCallPlaybackAudioOutput();
   if (sinkId) {
     try {
-      return new Ctx({ sinkId } as AudioContextOptions);
+      const ctx = new Ctx({ sinkId } as AudioContextOptions);
+      ctx.addEventListener(
+        'error',
+        () => {
+          void ctx.close().catch(() => undefined);
+          void playChime(true);
+        },
+        { once: true },
+      );
+      return ctx;
     } catch {
       // unknown or unplugged device: default output below
     }
@@ -49,12 +63,16 @@ function createChimeAudioContext(Ctx: typeof AudioContext): AudioContext {
  * No file asset — easy CSP; stops the graph when done. Fails quietly if Autoplay is blocked.
  */
 export function playCallJoinChime(): Promise<void> {
+  return playChime(false);
+}
+
+function playChime(useDefaultOutput: boolean): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
   const ACN = window.AudioContext;
   if (!ACN) return Promise.resolve();
 
   const Ctx = ACN;
-  const ctx = createChimeAudioContext(Ctx);
+  const ctx = createChimeAudioContext(Ctx, useDefaultOutput);
   const master = ctx.createGain();
   master.gain.value = 0.12;
   master.connect(ctx.destination);
@@ -78,7 +96,7 @@ export function playCallJoinChime(): Promise<void> {
     .catch(() => undefined)
     .then(() => {
       if (ctx.state === 'closed' || ctx.state === 'suspended') {
-        void ctx.close();
+        void ctx.close().catch(() => undefined);
         return;
       }
       const t0 = ctx.currentTime + 0.01;
@@ -87,7 +105,7 @@ export function playCallJoinChime(): Promise<void> {
       beep(t0 + 0.4, 523.25);
       beep(t0 + 0.5, 659.25);
       window.setTimeout(() => {
-        void ctx.close();
+        void ctx.close().catch(() => undefined);
       }, CHIME_MAX_MS);
     });
 }

@@ -117,6 +117,31 @@ describe('call playback audio output (#2797)', () => {
     expect(audio.sinkId).toBe('usb-speaker');
   });
 
+  it('applies a newer choice after a pending switch to the default fails', async () => {
+    const audio = sinkElement('audio', { fail: new Set(['']) });
+    registerCallPlaybackElement(audio);
+    setCallPlaybackAudioOutput('speaker-a');
+    await flush();
+    expect(audio.sinkId).toBe('speaker-a');
+    setCallPlaybackAudioOutput(null); // setSinkId('') pending, will fail
+    setCallPlaybackAudioOutput('speaker-b');
+    await flush();
+    await flush();
+    expect(audio.sinkId).toBe('speaker-b');
+  });
+
+  it('does not retry a failing default output forever', async () => {
+    const audio = sinkElement('audio', { fail: new Set(['']) });
+    registerCallPlaybackElement(audio);
+    setCallPlaybackAudioOutput('speaker-a');
+    await flush();
+    setCallPlaybackAudioOutput(null);
+    await flush();
+    await flush();
+    expect(audio.setSinkId).toHaveBeenCalledTimes(2);
+    expect(audio.sinkId).toBe('speaker-a');
+  });
+
   it('stops applying to released elements', () => {
     const audio = sinkElement();
     const release = registerCallPlaybackElement(audio);
