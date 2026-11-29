@@ -10,7 +10,6 @@ import {
   normalizeSpaceScreenLayout,
 } from '@hypha-platform/core/client';
 import {
-  getDhoPathAgreements,
   SchemaCreateSpaceForm,
   ProposalOverlayShell,
   SpaceForm,
@@ -19,6 +18,7 @@ import {
   isNetworkAddLocationReturn,
   getSignalWorkflowReturnPath,
   isSignalWorkflowConfigurationReturn,
+  navigateToLastSpaceScreen,
   useSpaceEnergy,
 } from '@hypha-platform/epics';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
@@ -271,7 +271,21 @@ export function SpaceConfigurationClient({
           );
           return;
         }
-        router.push(getDhoPathAgreements(lang as Locale, nextSlug));
+        const fallbackPath =
+          nextSlug === spaceSlug
+            ? closeUrl
+            : closeUrl.replace(`/dho/${spaceSlug}/`, `/dho/${nextSlug}/`);
+        const plan = navigateToLastSpaceScreen({
+          previousSlug: spaceSlug,
+          nextSlug,
+          fallbackPath,
+          push: (href) => router.push(href),
+        });
+        if (plan.type === 'history') {
+          window.addEventListener('popstate', () => router.refresh(), {
+            once: true,
+          });
+        }
       } catch (e) {
         console.warn(e);
         setIsRefreshingCaches(false);
@@ -282,6 +296,7 @@ export function SpaceConfigurationClient({
       returnToNetworkMap,
       returnToSignals,
       router,
+      closeUrl,
       searchParams,
       space,
       spaceSlug,

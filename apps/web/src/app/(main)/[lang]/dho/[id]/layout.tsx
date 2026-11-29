@@ -15,7 +15,6 @@ import '../../_shared/space-accent.css';
 import { Locale } from '@hypha-platform/i18n';
 import { findSpaceBySlug } from '@hypha-platform/core/server';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
-import { getDhoPathAgreements } from './@tab/agreements/constants';
 import {
   DEFAULT_SPACE_AVATAR_IMAGE,
   DEFAULT_SPACE_LEAD_IMAGE,
@@ -137,10 +136,8 @@ export default async function DhoLayout({
               actionsSlot={
                 <>
                   <SpaceSettingsButton
-                    href={`${getDhoPathAgreements(
-                      lang,
-                      daoSlug,
-                    )}/select-settings-action`}
+                    lang={lang}
+                    spaceSlug={daoSlug}
                     variant="chrome"
                     className="me-3"
                   />
@@ -155,10 +152,8 @@ export default async function DhoLayout({
                     isSandbox={spaceFlags.includes('sandbox')}
                     isDemo={spaceFlags.includes('demo')}
                     isArchived={compactBannerSpaceArchived}
-                    configPath={`${getDhoPathAgreements(
-                      lang,
-                      daoSlug,
-                    )}/space-configuration`}
+                    lang={lang}
+                    spaceSlug={daoSlug}
                     className={
                       compactBannerSpaceArchived
                         ? '[&_.border-error-8]:rounded-none [&_.border-error-8]:border-error-8! [&_.border-error-8]:bg-transparent [&_.border-error-8]:text-foreground [&_.border-error-8]:hover:border-error-9! [&_.border-error-8]:hover:bg-transparent'
@@ -194,10 +189,8 @@ export default async function DhoLayout({
                   footerTrailing={
                     <>
                       <SpaceSettingsButton
-                        href={`${getDhoPathAgreements(
-                          lang,
-                          daoSlug,
-                        )}/select-settings-action`}
+                        lang={lang}
+                        spaceSlug={daoSlug}
                         variant="hero"
                         className="me-3"
                       />
@@ -213,10 +206,8 @@ export default async function DhoLayout({
                         isSandbox={spaceFlags.includes('sandbox')}
                         isDemo={spaceFlags.includes('demo')}
                         isArchived={compactBannerSpaceArchived}
-                        configPath={`${getDhoPathAgreements(
-                          lang,
-                          daoSlug,
-                        )}/space-configuration`}
+                        lang={lang}
+                        spaceSlug={daoSlug}
                         className={
                           compactBannerSpaceArchived
                             ? '[&_.border-error-8]:rounded-none [&_.border-error-8]:border-error-8! [&_.border-error-8]:bg-transparent [&_.border-error-8]:text-white [&_.border-error-8]:hover:border-error-9! [&_.border-error-8]:hover:bg-transparent'

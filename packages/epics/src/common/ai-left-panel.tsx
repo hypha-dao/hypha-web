@@ -70,6 +70,7 @@ import { toLinkPrefetch, useEnergyOverviewIdleGate } from './use-after-idle';
 import { getDhoSpaceContextPath } from './get-dho-space-context-path';
 import { HYPHA_SPACE_SWITCH_LINK_ATTR } from './main-column-scroll';
 import { getDhoSpaceSlugFromPathname } from './get-dho-space-slug-from-pathname';
+import { spaceSettingsHref } from './app-navigation-session';
 import {
   buildSpaceSectionNavItems,
   namedSpaceScreen,
@@ -876,7 +877,7 @@ export function AiLeftPanel({
       key: 'space-settings',
       label: tModalAside('spaceSettings'),
       icon: Settings,
-      href: `/${lang}/dho/${spaceSlug}/agreements/select-settings-action`,
+      href: spaceSettingsHref(lang, spaceSlug, pathname),
       active: isSpaceSettingsActive,
       disabled: isSpaceSettingsDisabled,
     };
@@ -884,6 +885,7 @@ export function AiLeftPanel({
     isSpaceSettingsActive,
     isSpaceSettingsDisabled,
     lang,
+    pathname,
     spaceSlug,
     tModalAside,
   ]);
