@@ -5,7 +5,7 @@
 -- No application code reads or writes these tables yet. RLS is on with no policies (as 0104): not exposed.
 -- client_profiles.client_id has no foreign key to as_oauth_client on purpose (the AS owns its tables).
 -- Rollback: DROP TABLE control_plane_audit, channel_sources, client_profiles, channels; DROP FUNCTION
---   control_plane_audit_append_only(), channels_slug_immutable() (no data elsewhere depends on them).
+--   control_plane_audit_append_only() (no data elsewhere depends on them).
 -- Hand-authored (repo convention: IF NOT EXISTS; drizzle-kit generate/migrate/push are not used for authoring).
 
 CREATE TABLE IF NOT EXISTS "channels" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid(), "slug" text NOT NULL, "display_name" text NOT NULL, "owner_person_id" integer REFERENCES "people" ("id") ON DELETE SET NULL, "status" text NOT NULL DEFAULT 'pending', "created_at" timestamptz NOT NULL DEFAULT now(), "updated_at" timestamptz NOT NULL DEFAULT now(), "revoked_at" timestamptz, CONSTRAINT "channels_slug_unique" UNIQUE ("slug"), CONSTRAINT "channels_slug_check" CHECK ("slug" ~ '^[a-z0-9][a-z0-9-]{1,62}$'), CONSTRAINT "channels_display_name_check" CHECK (length(btrim("display_name")) BETWEEN 1 AND 120), CONSTRAINT "channels_status_check" CHECK ("status" IN ('pending', 'active', 'suspended', 'revoked')));
@@ -37,20 +37,6 @@ CREATE TRIGGER "control_plane_audit_no_update_delete" BEFORE UPDATE OR DELETE ON
 DROP TRIGGER IF EXISTS "control_plane_audit_no_truncate" ON "control_plane_audit";
 --> statement-breakpoint
 CREATE TRIGGER "control_plane_audit_no_truncate" BEFORE TRUNCATE ON "control_plane_audit" FOR EACH STATEMENT EXECUTE FUNCTION "control_plane_audit_append_only"();
---> statement-breakpoint
--- A channel's slug is its handle in ops, logs and the directory: it can change only while the channel is pending.
-CREATE OR REPLACE FUNCTION "channels_slug_immutable"() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-  IF NEW."slug" IS DISTINCT FROM OLD."slug" AND OLD."status" <> 'pending' THEN
-    RAISE EXCEPTION 'channels.slug cannot change once the channel has left pending' USING ERRCODE = 'check_violation';
-  END IF;
-  RETURN NEW;
-END;
-$$;
---> statement-breakpoint
-DROP TRIGGER IF EXISTS "channels_slug_immutable" ON "channels";
---> statement-breakpoint
-CREATE TRIGGER "channels_slug_immutable" BEFORE UPDATE OF "slug" ON "channels" FOR EACH ROW EXECUTE FUNCTION "channels_slug_immutable"();
 --> statement-breakpoint
 ALTER TABLE "channels" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint

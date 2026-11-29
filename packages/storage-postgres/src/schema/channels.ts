@@ -35,8 +35,9 @@ export const CHANNEL_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
  * its spaces and, later, its sharing (#2781, #2785). Clients belong to a channel through
  * `client_profiles`. A channel starts `pending` and is activated once it has an active source.
  *
- * The slug is the handle in ops, logs and the directory; a trigger refuses to change it once the
- * channel has left `pending`. RLS is on with no policies: never member-facing.
+ * The slug is the handle in ops, logs and the directory; it does not change once the channel has
+ * left `pending` (enforced by the ops commands that write channels, not by the database).
+ * RLS is on with no policies: never member-facing.
  */
 export const channels = pgTable(
   'channels',

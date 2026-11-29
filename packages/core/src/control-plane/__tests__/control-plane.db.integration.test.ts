@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Pool } from 'pg';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 /**
  * Migration 0108 and the control-plane reads on a real Postgres.
@@ -26,7 +26,9 @@ describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
   let pool: Pool;
   let tables: typeof import('@hypha-platform/storage-postgres');
   let reads: typeof import('../queries');
-  let db: ReturnType<typeof drizzle>;
+  let db: NodePgDatabase<
+    typeof import('@hypha-platform/storage-postgres')['schema']
+  >;
 
   const statements = readFileSync(MIGRATION, 'utf8')
     .split('--> statement-breakpoint')
@@ -229,14 +231,21 @@ describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
   });
 
   it('allows one source per channel, type and environment', async () => {
+    const channelId = (
+      await pool.query(
+        `insert into channels (slug, display_name) values ($1, 'Unique') returning id`,
+        [`${PREFIX}-unique`],
+      )
+    ).rows[0].id;
     const insert = (environment: string) =>
       errorCode(
         `insert into channel_sources (channel_id, source_type, environment, level, provider, secret_ref)
          values ($1, 'postgres', $2, 'L1', 'neon', 'enc:k1.abc')`,
-        [otherChannelId, environment],
+        [channelId, environment],
       );
     expect(await insert('staging')).toBeNull();
     expect(await insert('staging')).toBe('23505');
+    expect(await insert('development')).toBeNull();
   });
 
   it('keeps the audit trail append-only', async () => {
@@ -267,41 +276,6 @@ describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
     ).toEqual([{ actor: 'test' }]);
   });
 
-  it('lets a slug change only while the channel is pending', async () => {
-    const id = (
-      await pool.query(
-        `insert into channels (slug, display_name) values ($1, 'Slug') returning id`,
-        [`${PREFIX}-slug-a`],
-      )
-    ).rows[0].id;
-    expect(
-      await errorCode(`update channels set slug = $2 where id = $1`, [
-        id,
-        `${PREFIX}-slug-b`,
-      ]),
-    ).toBeNull();
-    await pool.query(`update channels set status = 'active' where id = $1`, [
-      id,
-    ]);
-    expect(
-      await errorCode(`update channels set slug = $2 where id = $1`, [
-        id,
-        `${PREFIX}-slug-c`,
-      ]),
-    ).toBe('23514');
-    expect(
-      await errorCode(
-        `update channels set slug = 'renamed' where slug = 'hypha'`,
-      ),
-    ).toBe('23514');
-    expect(
-      await errorCode(
-        `update channels set display_name = 'Slug 2' where id = $1`,
-        [id],
-      ),
-    ).toBeNull();
-  });
-
   describe('reads', () => {
     beforeAll(async () => {
       await pool.query(
@@ -315,14 +289,11 @@ describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
         ],
       );
       // The other channel's production source exists but is still provisioning; its staging
-      // source (from the uniqueness test) is not active either until activated here.
+      // source is active. These reads set up their own sources and depend on no other test.
       await pool.query(
-        `insert into channel_sources (channel_id, source_type, level, provider, status, secret_ref)
-         values ($1, 'postgres', 'L1', 'neon', 'provisioning', 'enc:k1.prod')`,
-        [otherChannelId],
-      );
-      await pool.query(
-        `update channel_sources set status = 'active' where channel_id = $1 and environment = 'staging'`,
+        `insert into channel_sources (channel_id, source_type, environment, level, provider, status, secret_ref)
+         values ($1, 'postgres', 'production', 'L1', 'neon', 'provisioning', 'enc:k1.prod'),
+                ($1, 'postgres', 'staging', 'L1', 'neon', 'active', 'enc:k1.staging')`,
         [otherChannelId],
       );
     });
