@@ -369,6 +369,9 @@ export function SignalFeedFilters({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <div className="flex flex-wrap items-center gap-2">
           {leading}
+          <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            {t('signalSortBy')}
+          </span>
           <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
