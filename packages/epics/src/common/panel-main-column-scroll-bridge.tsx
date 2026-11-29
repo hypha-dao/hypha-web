@@ -19,6 +19,11 @@ type Props = {
   leftSidebarWidth: string;
   /** Pixels of persistent icon rail included in the left sidebar width. */
   leftIconRailPx?: number;
+  /**
+   * Mobile sheet edge for the AI panel. Desktop stays a left dock; below the
+   * mobile breakpoint the sheet should come from the right (next to Messages).
+   */
+  aiSheetSide?: 'left' | 'right';
   onLeftOpenChange: (open: boolean) => void;
   onRightOpenChange: (open: boolean) => void;
   rightOpen: boolean;
@@ -40,6 +45,7 @@ export function PanelDualSidebarScrollBridge({
   leftPanelOpen,
   leftSidebarWidth,
   leftIconRailPx = 0,
+  aiSheetSide = 'left',
   onLeftOpenChange,
   rightOpen,
   onRightOpenChange,
@@ -65,7 +71,7 @@ export function PanelDualSidebarScrollBridge({
       }
     >
       <Sidebar
-        side="left"
+        side={aiSheetSide}
         variant="sidebar"
         collapsible="icon"
         mobileWidth={leftOpen ? '100vw' : undefined}

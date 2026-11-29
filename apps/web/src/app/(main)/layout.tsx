@@ -424,6 +424,7 @@ export default async function RootLayout({
                               </Suspense>
                               <MobileTabBar
                                 spaceMemoryEnabled={spaceMemoryEnabled}
+                                aiChatEnabled={aiChatEnabled}
                               />
                             </PanelWrapLayout>
                             <Suspense fallback={null}>
