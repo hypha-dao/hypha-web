@@ -2394,7 +2394,10 @@
     "unlimitedSupply": "Suministro ilimitado",
     "selectTokenPlaceholder": "Selecciona un token",
     "noTokensAvailable": "No hay tokens disponibles",
-    "tokenPendingContractAddress": "Dirección on-chain pendiente (ejecuta primero la propuesta de emisión de token)"
+    "tokenPendingContractAddress": "Dirección on-chain pendiente (ejecuta primero la propuesta de emisión de token)",
+    "layout": "Diseño de tesorería",
+    "layoutList": "Lista",
+    "layoutCards": "Tarjetas"
   },
   "Footer": {
     "network": "Red",

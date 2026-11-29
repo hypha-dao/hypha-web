@@ -2172,7 +2172,10 @@
     "unlimitedSupply": "Unbegrenztes Angebot",
     "selectTokenPlaceholder": "Token auswählen",
     "noTokensAvailable": "Keine Tokens verfügbar",
-    "tokenPendingContractAddress": "On-Chain-Adresse ausstehend (Issue-Token-Vorschlag zuerst ausführen)"
+    "tokenPendingContractAddress": "On-Chain-Adresse ausstehend (Issue-Token-Vorschlag zuerst ausführen)",
+    "layout": "Treasury-Layout",
+    "layoutList": "Liste",
+    "layoutCards": "Karten"
   },
   "Footer": {
     "network": "Netzwerk",

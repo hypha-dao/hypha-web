@@ -2199,7 +2199,10 @@
     "unlimitedSupply": "Unlimited Supply",
     "selectTokenPlaceholder": "Select a token",
     "noTokensAvailable": "No tokens available",
-    "tokenPendingContractAddress": "Awaiting on-chain address (execute the issue-token proposal first)"
+    "tokenPendingContractAddress": "Awaiting on-chain address (execute the issue-token proposal first)",
+    "layout": "Treasury layout",
+    "layoutList": "List",
+    "layoutCards": "Cards"
   },
   "Footer": {
     "network": "Network",

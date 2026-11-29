@@ -2170,7 +2170,10 @@
     "unlimitedSupply": "Ubegrenset forsyning",
     "selectTokenPlaceholder": "Velg et token",
     "noTokensAvailable": "Ingen tokener tilgjengelig",
-    "tokenPendingContractAddress": "Venter på adresse på kjeden (utfør forslaget om tokenutstedelse først)"
+    "tokenPendingContractAddress": "Venter på adresse på kjeden (utfør forslaget om tokenutstedelse først)",
+    "layout": "Treasury-layout",
+    "layoutList": "Liste",
+    "layoutCards": "Kort"
   },
   "Footer": {
     "network": "Nettverk",

@@ -2171,7 +2171,10 @@
     "unlimitedSupply": "Onbeperkt aanbod",
     "selectTokenPlaceholder": "Selecteer een token",
     "noTokensAvailable": "Geen tokens beschikbaar",
-    "tokenPendingContractAddress": "In afwachting van een on-chain-adres (voer eerst het issue-token-voorstel uit)"
+    "tokenPendingContractAddress": "In afwachting van een on-chain-adres (voer eerst het issue-token-voorstel uit)",
+    "layout": "Treasury-indeling",
+    "layoutList": "Lijst",
+    "layoutCards": "Kaarten"
   },
   "Footer": {
     "network": "Netwerk",

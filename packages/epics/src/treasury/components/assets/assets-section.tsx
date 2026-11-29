@@ -1,5 +1,5 @@
 'use client';
-import { FC } from 'react';
+import { FC, useCallback, useEffect, useState } from 'react';
 import { AssetsList } from './assets-list';
 import { Text } from '@radix-ui/themes';
 import { useAssetsSection } from '../../hooks/use-assets-section';
@@ -21,6 +21,12 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';
 import { SearchIcon, Wallet } from 'lucide-react';
+import { TreasuryFeedLayoutToggle } from './treasury-feed-layout-toggle';
+import {
+  readStoredTreasuryFeedLayout,
+  writeStoredTreasuryFeedLayout,
+  type TreasuryFeedLayout,
+} from '../../utils/treasury-feed-layout';
 
 type AssetSectionProps = {
   basePath: string;
@@ -57,6 +63,18 @@ export const AssetsSection: FC<AssetSectionProps> = ({
   } = useAssetsSection();
 
   const { isAuthenticated, canLogin } = useAuthentication();
+  const [layout, setLayout] = useState<TreasuryFeedLayout>(
+    readStoredTreasuryFeedLayout,
+  );
+
+  useEffect(() => {
+    setLayout(readStoredTreasuryFeedLayout());
+  }, []);
+
+  const handleLayoutChange = useCallback((next: TreasuryFeedLayout) => {
+    setLayout(next);
+    writeStoredTreasuryFeedLayout(next);
+  }, []);
 
   const isDisabled = !(isAuthenticated && (isMember || isDelegate));
   const tooltipMessage = !isAuthenticated
@@ -87,58 +105,64 @@ export const AssetsSection: FC<AssetSectionProps> = ({
           <span className="whitespace-nowrap">{tTreasury('hideSmall')}</span>
         </label>
       </div>
-      {canLogin ? (
-        <div className="flex w-full items-center justify-end gap-2 lg:w-auto lg:shrink-0">
-          <ActionGate
-            kind="create-flow"
-            fullAppPath={`${basePath}/create/issue-new-token?hideBack=true`}
-            label={tTreasury('newToken')}
-          >
-            {isDisabled ? (
-              <Button
-                colorVariant="accent"
-                variant="outline"
-                disabled
-                title={tooltipMessage || ''}
-              >
-                <RadiobuttonIcon />
-                {tTreasury('newToken')}
-              </Button>
-            ) : (
-              <Button
-                asChild
-                colorVariant="accent"
-                variant="outline"
-                title={tooltipMessage || ''}
-              >
-                <Link
-                  href={`${basePath}/create/issue-new-token?hideBack=true`}
-                  scroll={false}
+      <div className="flex w-full items-center justify-end gap-2 lg:w-auto lg:shrink-0">
+        <TreasuryFeedLayoutToggle
+          layout={layout}
+          onChange={handleLayoutChange}
+        />
+        {canLogin ? (
+          <>
+            <ActionGate
+              kind="create-flow"
+              fullAppPath={`${basePath}/create/issue-new-token?hideBack=true`}
+              label={tTreasury('newToken')}
+            >
+              {isDisabled ? (
+                <Button
+                  colorVariant="accent"
+                  variant="outline"
+                  disabled
+                  title={tooltipMessage || ''}
                 >
                   <RadiobuttonIcon />
                   {tTreasury('newToken')}
-                </Link>
-              </Button>
-            )}
-          </ActionGate>
+                </Button>
+              ) : (
+                <Button
+                  asChild
+                  colorVariant="accent"
+                  variant="outline"
+                  title={tooltipMessage || ''}
+                >
+                  <Link
+                    href={`${basePath}/create/issue-new-token?hideBack=true`}
+                    scroll={false}
+                  >
+                    <RadiobuttonIcon />
+                    {tTreasury('newToken')}
+                  </Link>
+                </Button>
+              )}
+            </ActionGate>
 
-          <ActionGate
-            kind="wallet-action"
-            fullAppPath={basePath}
-            label={tTreasury('depositFunds')}
-          >
-            <Button
-              className={cn(isDisabled && 'cursor-not-allowed')}
-              title={tooltipMessage || ''}
-              onClick={fundWallet}
-              disabled={isDisabled}
+            <ActionGate
+              kind="wallet-action"
+              fullAppPath={basePath}
+              label={tTreasury('depositFunds')}
             >
-              <CopyIcon />
-              {tTreasury('depositFunds')}
-            </Button>
-          </ActionGate>
-        </div>
-      ) : null}
+              <Button
+                className={cn(isDisabled && 'cursor-not-allowed')}
+                title={tooltipMessage || ''}
+                onClick={fundWallet}
+                disabled={isDisabled}
+              >
+                <CopyIcon />
+                {tTreasury('depositFunds')}
+              </Button>
+            </ActionGate>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 
@@ -166,6 +190,7 @@ export const AssetsSection: FC<AssetSectionProps> = ({
           assets={filteredAssets}
           activeFilter={activeFilter}
           isLoading={isLoading}
+          layout={layout}
         />
       )}
       {hasMore &&

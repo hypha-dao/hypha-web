@@ -2151,7 +2151,10 @@
     "unlimitedSupply": "Неограничена понуда",
     "selectTokenPlaceholder": "Изберете токен",
     "noTokensAvailable": "Нема достапни токени",
-    "tokenPendingContractAddress": "Се чека адреса на блокчејн (прво извршете го предлогот за издавање токен)"
+    "tokenPendingContractAddress": "Се чека адреса на блокчејн (прво извршете го предлогот за издавање токен)",
+    "layout": "Распоред на трезорот",
+    "layoutList": "Список",
+    "layoutCards": "Картички"
   },
   "Footer": {
     "network": "Мрежа",

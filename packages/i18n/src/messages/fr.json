@@ -1600,7 +1600,10 @@
     "unlimitedSupply": "Offre illimitée",
     "selectTokenPlaceholder": "Sélectionner un token",
     "noTokensAvailable": "Aucun token disponible",
-    "tokenPendingContractAddress": "Adresse on-chain en attente (exécutez d'abord la proposition d'émission de token)"
+    "tokenPendingContractAddress": "Adresse on-chain en attente (exécutez d'abord la proposition d'émission de token)",
+    "layout": "Disposition de la trésorerie",
+    "layoutList": "Liste",
+    "layoutCards": "Cartes"
   },
   "Footer": {
     "network": "Réseau",
