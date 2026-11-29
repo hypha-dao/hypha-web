@@ -18,8 +18,6 @@ import Link from 'next/link';
 import {
   Fragment,
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
   type MouseEvent,
   type ReactNode,
@@ -82,23 +80,6 @@ export function SpaceContextCard({
   const linkClassName =
     'inline-flex shrink-0 items-center gap-1 text-2 font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const [bodyOverflows, setBodyOverflows] = useState(false);
-  useLayoutEffect(() => {
-    const el = bodyRef.current;
-    if (!el || empty) {
-      setBodyOverflows(false);
-      return;
-    }
-    const measure = () => {
-      setBodyOverflows(el.scrollHeight > el.clientHeight + 1);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [empty, featured, lead, rest, unofficial]);
-
   const openFromSurface = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
     if (target.closest(NESTED_CONTROLS)) return;
@@ -150,10 +131,9 @@ export function SpaceContextCard({
           <p className="craft-meta">{t('card.emptyBody')}</p>
         ) : (
           <div
-            ref={bodyRef}
             className={cn(
               featured ? 'max-h-[28rem]' : 'max-h-44',
-              'relative space-y-3.5 overflow-hidden',
+              'space-y-3.5 overflow-y-auto overscroll-contain',
               unofficial &&
                 'border-l-2 border-dashed border-neutral-6 pl-3 text-neutral-11',
             )}
@@ -179,12 +159,6 @@ export function SpaceContextCard({
                   )}
                 />
               </div>
-            ) : null}
-            {bodyOverflows ? (
-              <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-background-2 to-transparent"
-                aria-hidden
-              />
             ) : null}
           </div>
         )}

@@ -186,7 +186,7 @@ type FilterMultiSelectOption = {
   icon?: React.ComponentType<{ className?: string }>;
 };
 
-/** Compact multiselect. The closed label stays the category name. */
+/** Compact multiselect. The closed label shows the category or the selection. */
 export function FilterMultiSelect({
   testId,
   placeholder,

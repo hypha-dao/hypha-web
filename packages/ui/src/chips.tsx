@@ -150,8 +150,9 @@ interface MultiSelectProps
   uiStyle?: 'default' | 'tag-picker';
 
   /**
-   * Closed control is a content-sized outline button that keeps `placeholder`
-   * as its label. The menu stays wide enough for the option list.
+   * Closed control is a content-sized outline button. Empty shows
+   * `placeholder`; with a selection it shows the chosen labels. The menu
+   * stays wide enough for the option list.
    */
   labelTrigger?: boolean;
 
@@ -599,6 +600,20 @@ export const MultiSelect = React.forwardRef<
       }
     };
 
+    const labelTriggerText =
+      selectedValues.length === 0
+        ? placeholder
+        : (() => {
+            const names = selectedValues.map(
+              (value) =>
+                options.find((option) => option.value === value)?.label ??
+                value,
+            );
+            return names.length === 1
+              ? names[0]!
+              : `${names[0]} +${names.length - 1}`;
+          })();
+
     return (
       <Popover
         open={isPopoverOpen}
@@ -736,13 +751,13 @@ export const MultiSelect = React.forwardRef<
               {...props}
               onClick={handleTogglePopover}
               className={cn(
-                'w-auto shrink-0',
+                'w-auto max-w-[16rem] shrink-0',
                 selectedValues.length > 0 &&
                   'border-foreground/40 bg-foreground/5',
                 className,
               )}
             >
-              {placeholder}
+              <span className="min-w-0 truncate">{labelTriggerText}</span>
               <ChevronDown
                 className="size-3.5 shrink-0"
                 strokeWidth={1.25}
