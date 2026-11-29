@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MemberHomeBanner } from '@hypha-platform/epics';
+import { PageMyceliumWash } from '@hypha-platform/epics';
 import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-lazy';
 import { SpaceDashboard } from './space-dashboard';
 
@@ -11,8 +11,8 @@ import { SpaceDashboard } from './space-dashboard';
  * plus the space margin), and that padding was a blank strip above the ground.
  * The host is the full column, outside the content inset.
  *
- * Mycelium returns as a quiet wash (`--subtle`) so transparent cards stay
- * readable. Top padding matches Signals (`@tab/coherence`).
+ * Shared trial wash (`PageMyceliumWash`) — same as home / messages / wallet /
+ * network. Top padding matches Signals (`@tab/coherence`).
  */
 const GROUND_FRAME_CLASS =
   'relative isolate -mt-[calc(1rem+2px)] h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] w-full md:-mt-[calc(1.25rem+6px)] xl:h-[calc(100svh-var(--menu-top-height,4.5rem))]';
@@ -30,7 +30,7 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
       {groundHost
         ? createPortal(
             <div aria-hidden className={GROUND_FRAME_CLASS}>
-              <MemberHomeBanner className="member-home-banner--under-plate member-home-banner--subtle" />
+              <PageMyceliumWash underPlate />
             </div>,
             groundHost,
           )

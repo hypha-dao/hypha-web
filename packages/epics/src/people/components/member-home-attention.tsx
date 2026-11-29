@@ -21,7 +21,7 @@ import {
   readHomeActed,
   readHomeChoices,
 } from './member-home-resume';
-import { MemberHomeBanner } from './member-home-banner';
+import { PageMyceliumWash } from './page-mycelium-wash';
 
 function AttentionMark({
   kind,
@@ -89,8 +89,8 @@ export function MemberHomeAttention({
 
   return (
     <div className="relative min-h-[calc(100dvh-4.5rem)]">
-      <MemberHomeBanner />
-      <div className="relative mx-auto w-full max-w-xl px-4 py-6 md:py-10">
+      <PageMyceliumWash />
+      <div className="relative z-[1] mx-auto w-full max-w-xl px-4 py-6 md:py-10">
         <Link
           href={`/${lang}/home`}
           className="text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"

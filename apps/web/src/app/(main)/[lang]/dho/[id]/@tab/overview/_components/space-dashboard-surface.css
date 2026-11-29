@@ -1,6 +1,6 @@
 /*
- * Overview sits on a quiet mycelium wash. Cards keep a hairline border and
- * drop the fill so the field shows through without white slabs.
+ * Overview shares PageMyceliumWash with home / messages / wallet / network.
+ * Cards keep a hairline border and drop the fill so the field shows through.
  * !important beats `.craft-card { @apply bg-background-2 }` source order.
  */
 .space-dashboard-surface {
