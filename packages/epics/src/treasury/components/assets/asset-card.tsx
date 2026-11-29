@@ -147,7 +147,7 @@ export const AssetCard: React.FC<AssetCardProps> = ({
     return (
       <Card
         className={cn(
-          'craft-card-interactive group relative flex h-full w-full flex-row items-start gap-3 px-3 py-2.5',
+          'craft-card-interactive group relative flex h-full w-full flex-row items-start gap-3 px-3 py-3.5',
           actionHref && 'cursor-pointer',
         )}
         data-asset-layout="list"
