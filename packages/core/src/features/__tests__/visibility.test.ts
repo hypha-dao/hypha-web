@@ -1416,7 +1416,10 @@ describe('visibility: list signals', () => {
 });
 
 describe('visibility: list quests', () => {
-  const OTHER_PERSON_ID = 99;
+  // A sentinel that cannot occur by chance: the leak check below searches the whole
+  // serialized response, which also carries the current time (`asOf`). A short id
+  // such as 99 matched timestamps like `…12.099Z` (#2788).
+  const OTHER_PERSON_ID = 987_654_321;
   const quest = (over: Record<string, unknown> = {}) => ({
     id: 1,
     slug: 'garden',
