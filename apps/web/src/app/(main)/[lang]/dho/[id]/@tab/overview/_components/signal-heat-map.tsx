@@ -195,7 +195,7 @@ export function SignalHeatMaps({
   }
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-4">
+    <div className="flex w-full min-w-0 flex-col gap-4 border border-border !bg-transparent p-4">
       <div className="-mx-1 flex w-full min-w-0 gap-6 overflow-x-auto px-1 pb-1">
         {groups.map((group) => {
           const label = tSignals.has(`types.${group.type}` as 'types.Need')

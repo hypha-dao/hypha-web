@@ -28,9 +28,9 @@ const ARROW =
 const OPEN =
   'box-border inline-flex h-[36px] min-h-[36px] shrink-0 items-center gap-1.5 border border-border bg-transparent px-3 text-[12px] leading-none text-foreground hover:bg-foreground/5';
 const HERO =
-  'mb-2.5 flex aspect-[16/9] w-full flex-col items-start justify-end gap-1 border border-border bg-foreground/[0.03] p-4';
+  'mb-2.5 flex aspect-[16/9] w-full flex-col items-start justify-end gap-1 border border-border !bg-transparent p-4';
 const HERO_COMPACT =
-  'mb-2.5 flex min-h-[5.5rem] w-full flex-col items-start justify-end gap-1 border border-border bg-foreground/[0.03] p-4';
+  'mb-2.5 flex min-h-[5.5rem] w-full flex-col items-start justify-end gap-1 border border-border !bg-transparent p-4';
 
 const ASSET_CARD_LIMIT = 5;
 
@@ -131,9 +131,9 @@ export function OverviewTreasuryStrip({
   const showArrows = !summary && cardCount > 1;
   const heroClass = summary ? HERO_COMPACT : HERO;
   const cardShell = summary
-    ? 'relative flex w-full min-w-0 flex-col border border-border bg-transparent p-3 transition-colors hover:bg-foreground/[0.02]'
+    ? 'relative flex w-full min-w-0 flex-col border border-border !bg-transparent p-3 transition-colors hover:bg-foreground/[0.02]'
     : cn(
-        `relative flex min-w-0 ${CARD_WIDTH} shrink-0 snap-start flex-col border border-border bg-transparent p-3 transition-colors hover:bg-foreground/[0.02]`,
+        `relative flex min-w-0 ${CARD_WIDTH} shrink-0 snap-start flex-col border border-border !bg-transparent p-3 transition-colors hover:bg-foreground/[0.02]`,
       );
 
   const totalCard = (
@@ -268,7 +268,7 @@ export function OverviewTreasuryStrip({
             <div
               key={index}
               className={cn(
-                'flex min-w-0 flex-col border border-border p-3',
+                'flex min-w-0 flex-col border border-border !bg-transparent p-3',
                 !summary && CARD_WIDTH,
                 !summary && 'shrink-0',
                 !summary && index === 1 && 'hidden md:flex',

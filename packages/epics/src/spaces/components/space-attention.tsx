@@ -115,12 +115,12 @@ export function SpaceAttention({
       </h2>
       <div className="mt-4 flex min-w-0 flex-col gap-4">
         {intro ? (
-          <div className="flex min-w-0 flex-col gap-2 border border-border bg-background/90 p-4">
+          <div className="flex min-w-0 flex-col gap-2 border border-border bg-transparent p-4">
             {intro}
           </div>
         ) : null}
         {isLoading ? (
-          <div className="grid gap-3 border border-border bg-background/90 p-4">
+          <div className="grid gap-3 border border-border bg-transparent p-4">
             <div className="h-3 w-16 bg-neutral-3" />
             <div className="h-5 w-2/3 bg-neutral-3" />
             <div className="h-4 w-full bg-neutral-3" />
@@ -128,7 +128,7 @@ export function SpaceAttention({
         ) : lead ? (
           <Link
             href={itemHref(lang, lead)}
-            className="craft-card-interactive group block min-w-0 border border-border bg-background p-4"
+            className="craft-card-interactive group block min-w-0 border border-border !bg-transparent p-4"
           >
             <span className="text-1 uppercase tracking-[0.12em] text-foreground">
               {lead.kind === 'proposal'

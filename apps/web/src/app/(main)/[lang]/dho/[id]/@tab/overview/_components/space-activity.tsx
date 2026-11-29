@@ -80,7 +80,7 @@ export function SpaceActivityList({
           <Link
             key={item.id}
             href={hrefFor(item.slug)}
-            className="craft-card-interactive flex flex-col gap-1 border border-border bg-background p-4"
+            className="craft-card-interactive flex flex-col gap-1 border border-border !bg-transparent p-4"
           >
             {status ? (
               <span className="text-1 text-neutral-11">

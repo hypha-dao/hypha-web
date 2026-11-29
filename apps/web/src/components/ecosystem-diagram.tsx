@@ -70,7 +70,14 @@ function buildHierarchy(
   };
 }
 
-export function EcosystemDiagram({ spaceSlug }: { spaceSlug: string }) {
+export function EcosystemDiagram({
+  spaceSlug,
+  /** Overview: stack structure + flows panes (never side-by-side). */
+  stacked = false,
+}: {
+  spaceSlug: string;
+  stacked?: boolean;
+}) {
   const t = useTranslations('SelectNavigationAction');
   const { lang } = useParams<{ lang: string }>();
   const [focus, setFocus] = useState<{
@@ -161,6 +168,7 @@ export function EcosystemDiagram({ spaceSlug }: { spaceSlug: string }) {
           data={hierarchy}
           currentSpaceId={currentSpace?.id}
           ariaLabel={t('diagram.ariaLabel')}
+          stacked={stacked}
           onVisibleSpacesChange={onVisibleSpacesChange}
           corner={() => (
             <>

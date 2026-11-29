@@ -749,10 +749,10 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           </div>
           {signalsLoading && featuredSignals.length === 0 ? (
             <div className="mt-3 flex flex-col gap-3">
-              <div className="border border-border bg-background p-4">
+              <div className="border border-border !bg-transparent p-4">
                 <RowsSkeleton />
               </div>
-              <div className="border border-border bg-background p-4">
+              <div className="border border-border !bg-transparent p-4">
                 <RowsSkeleton />
               </div>
             </div>
@@ -770,8 +770,8 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                       aria-current={selected ? 'true' : undefined}
                       className={
                         selected
-                          ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border-foreground bg-background p-4 outline outline-1 outline-foreground'
-                          : 'craft-card-interactive flex h-full flex-col gap-2 border border-border bg-background p-4'
+                          ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border border-foreground !bg-transparent p-4'
+                          : 'craft-card-interactive flex h-full flex-col gap-2 border border-border !bg-transparent p-4'
                       }
                     >
                       <SignalCategoryTag type={signal.type} withLabel />
@@ -874,10 +874,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           href={`${home}/agreements`}
           openLabel={t('open')}
         >
-          <SpaceGovernanceCharts
-            spaceSlug={spaceSlug}
-            stacked={placement === 'rail'}
-          />
+          <SpaceGovernanceCharts spaceSlug={spaceSlug} stacked />
         </Panel>
       );
     }
@@ -894,7 +891,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               {t('ecosystemNote', { count: spaces.length })}
             </p>
           ) : null}
-          <EcosystemDiagram spaceSlug={spaceSlug} />
+          <EcosystemDiagram spaceSlug={spaceSlug} stacked />
         </Panel>
       );
     }
@@ -948,7 +945,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           </div>
           <SpaceTokenHolderDiagrams
             spaceSlug={spaceSlug}
-            stacked={placement === 'rail'}
+            stacked
             showExport={false}
           />
         </section>
@@ -985,17 +982,19 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
             const node = renderSection(section, 'rail');
             if (node == null) return null;
             // Strip / summary sections already carry their own card chrome.
+            // Same hairline chrome as main-column cards — no filled shell.
             const bareStrip =
               section === 'around' ||
               section === 'treasury' ||
-              section === 'signals';
+              section === 'signals' ||
+              section === 'token-holdings';
             return (
               <div
                 key={`rail-${section}`}
                 className={
                   bareStrip
                     ? 'min-w-0'
-                    : 'craft-card min-w-0 border border-border bg-background/85 p-4'
+                    : 'min-w-0 border border-border !bg-transparent p-4'
                 }
               >
                 {node}

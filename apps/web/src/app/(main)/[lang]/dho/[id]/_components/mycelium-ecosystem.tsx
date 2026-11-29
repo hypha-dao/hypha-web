@@ -742,6 +742,7 @@ export function MyceliumEcosystem({
   onVisibleSpacesChange,
   className,
   corner,
+  stacked = false,
 }: {
   data: MyceliumHierarchyNode;
   currentSpaceId?: number;
@@ -750,6 +751,8 @@ export function MyceliumEcosystem({
   className?: string;
   /** Visit and add, in the top-right corner of each lens. */
   corner?: () => ReactNode;
+  /** One column of structure + flows panes (space overview). */
+  stacked?: boolean;
 }) {
   const t = useTranslations('SelectNavigationAction');
   const tCoherence = useTranslations('CoherenceTab');
@@ -1441,7 +1444,13 @@ export function MyceliumEcosystem({
           </nav>
         </div>
       ) : null}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div
+        className={
+          stacked
+            ? 'grid grid-cols-1 gap-3'
+            : 'grid grid-cols-1 gap-3 md:grid-cols-2'
+        }
+      >
         {(
           [
             {
@@ -1466,7 +1475,10 @@ export function MyceliumEcosystem({
           const focusNode = pane.node;
           const showMembers = lens === 'structure' && !personFocus;
           return (
-            <section key={lens} className="craft-card flex flex-col p-3">
+            <section
+              key={lens}
+              className="flex flex-col border border-border !bg-transparent p-3"
+            >
               <div className="flex items-start justify-between gap-2">
                 <h3 className="px-1 pb-2 text-1 tracking-[0.12em] text-neutral-11 uppercase">
                   {pane.title}

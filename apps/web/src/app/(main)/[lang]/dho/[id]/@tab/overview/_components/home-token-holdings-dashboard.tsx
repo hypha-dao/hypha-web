@@ -139,8 +139,9 @@ const DONUT_SEGMENT_STROKE = 'var(--background)';
 const DONUT_SEGMENT_STROKE_WIDTH = 0.5;
 const DONUT_PAD_ANGLE = 0;
 const DONUT_CORNER_RADIUS = 0;
-/** Chart panels use the same card as the rest of the space dashboard. */
-const CHART_SECTION_CLASS = 'craft-card flex min-w-0 flex-col p-4';
+/** Chart panels: hairline only — never a filled white slab. */
+const CHART_SECTION_CLASS =
+  'flex min-w-0 flex-col border border-border !bg-transparent p-4';
 
 function DashboardSectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -388,7 +389,7 @@ function TokenDonutChart({
         </svg>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5 sm:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5">
         {chartData.map((slice) => (
           <button
             type="button"
