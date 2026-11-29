@@ -1,6 +1,6 @@
 'use client';
 
-import { WifiLow, WifiOff } from 'lucide-react';
+import { Wifi, WifiOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 import { useCallParticipantConnectionLevel } from './call-connection-quality-context';
@@ -19,7 +19,9 @@ type CallConnectionQualityBadgeProps = {
 
 /**
  * #2799: small badge on a remote participant's tile when their connection is poor or lost.
- * Renders nothing while the connection is good. The text is in `title` (a native tooltip also
+ * Poor: a full Wi-Fi icon pulsing amber (a struggling connection; a static low-signal icon was too
+ * easy to miss). Lost: a static crossed-out icon. Renders nothing while the connection is good;
+ * the pulse respects reduced motion. The text is in `title` (a native tooltip also
  * works inside the Document PiP window) and in `aria-label` for screen readers.
  */
 export function CallConnectionQualityBadge({
@@ -36,7 +38,7 @@ export function CallConnectionQualityBadge({
     level === 'lost'
       ? t('callConnectionLostBadge')
       : t('callConnectionPoorBadge');
-  const Icon = level === 'lost' ? WifiOff : WifiLow;
+  const Icon = level === 'lost' ? WifiOff : Wifi;
 
   return (
     <span
@@ -53,7 +55,10 @@ export function CallConnectionQualityBadge({
       title={label}
     >
       <Icon
-        className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'}
+        className={cn(
+          compact ? 'h-3.5 w-3.5' : 'h-4 w-4',
+          level === 'poor' && 'motion-safe:animate-pulse',
+        )}
         strokeWidth={2.25}
         aria-hidden
       />
