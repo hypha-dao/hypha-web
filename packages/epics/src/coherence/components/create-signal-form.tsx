@@ -1302,8 +1302,8 @@ export const CreateSignalForm = ({
               name="sharedWithNetwork"
               render={({ field }) => (
                 <FormItem data-signal-field="sharedWithNetwork">
-                  <div className="flex items-center justify-between gap-4 border-t border-border pt-8">
-                    <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-4 border-t border-border py-6">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <FormLabel className="text-foreground">
                         {t('shareWithNetwork')}
                       </FormLabel>
@@ -1313,6 +1313,7 @@ export const CreateSignalForm = ({
                     </div>
                     <FormControl>
                       <Switch
+                        className="shrink-0"
                         checked={field.value === true}
                         onCheckedChange={field.onChange}
                         disabled={isMutating}
