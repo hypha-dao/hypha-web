@@ -293,13 +293,22 @@ export function SpaceCalendar({
     [dateFnsLocale, t, view],
   );
 
-  const renderDayCellContent = React.useCallback((arg: DayCellContentArg) => {
-    const dayNum = escapeCalendarHtml(arg.dayNumberText);
-    const todayClass = arg.isToday ? ' hypha-cal-day-num--today' : '';
-    return {
-      html: `<span class="hypha-cal-day-num${todayClass}"><span class="hypha-cal-day-num__value">${dayNum}</span></span>`,
-    };
-  }, []);
+  const renderDayCellContent = React.useCallback(
+    (arg: DayCellContentArg) => {
+      const showMonth = arg.date.getDate() === 1;
+      const label = escapeCalendarHtml(
+        showMonth
+          ? formatDate(arg.date, 'd MMM', { locale: dateFnsLocale })
+          : arg.dayNumberText,
+      );
+      const todayClass = arg.isToday ? ' hypha-cal-day-num--today' : '';
+      const monthClass = showMonth ? ' hypha-cal-day-num--month' : '';
+      return {
+        html: `<span class="hypha-cal-day-num${todayClass}${monthClass}"><span class="hypha-cal-day-num__value">${label}</span></span>`,
+      };
+    },
+    [dateFnsLocale],
+  );
 
   const renderSlotLabel = React.useCallback(
     (arg: SlotLabelContentArg) => {
@@ -344,7 +353,7 @@ export function SpaceCalendar({
           ? `<span class="hypha-cal-month-event__time">${timeRange}</span>`
           : '';
         return {
-          html: `<div class="hypha-cal-month-event">${timeMarkup}<span class="hypha-cal-month-event__title">${title}</span></div>`,
+          html: `<div class="hypha-cal-month-event" title="${title}">${timeMarkup}<span class="hypha-cal-month-event__title">${title}</span></div>`,
         };
       }
 
