@@ -25,6 +25,9 @@ import {
   type SavedCallCamera,
   waitForCameraRecovery,
 } from './call-camera-device';
+import { voicePresetRestartOptions } from './call-audio-device';
+import { useCallMicrophoneDevice } from './use-call-microphone-device';
+import { useCallSpeakerDevice } from './use-call-speaker-device';
 import {
   CALL_BACKGROUND_EFFECT_NONE,
   CALL_BACKGROUND_FALLBACK_BLUR,
@@ -374,7 +377,12 @@ async function applyVoiceProcessingPresetToRoom(
     Track.Source.Microphone,
   )?.track;
   if (micTrack instanceof LocalAudioTrack) {
-    await micTrack.restartTrack(constraints).catch(() => undefined);
+    // #2797: keep the member's microphone. Without a `deviceId` livekit restarts on the default.
+    await micTrack
+      .restartTrack(
+        voicePresetRestartOptions(constraints, micTrack.constraints.deviceId),
+      )
+      .catch(() => undefined);
   } else if (micTrack) {
     await micTrack.mediaStreamTrack
       .applyConstraints(constraints)
@@ -1955,6 +1963,24 @@ export function useSpaceGroupCall(
     setIsScreensharing(state.screensharing);
   }, []);
 
+  /** #2797: the member's microphone (own module; the camera path stays as it is). */
+  const microphoneDevice = useCallMicrophoneDevice({
+    room,
+    liveKitRoomRef,
+    voiceProcessingPresetRef,
+    onMicrophoneChanged: (lkRoom) => {
+      syncLocalMuteState(lkRoom);
+      scheduleFeedBatched();
+    },
+  });
+  const {
+    prepareMicrophoneForEnable,
+    runMicrophoneDeviceTask,
+    noteMicrophoneMuteRequest,
+  } = microphoneDevice;
+  /** #2797: the member's speaker (output of the call's own audio elements). */
+  const speakerDevice = useCallSpeakerDevice({ room });
+
   const attachLiveKitListeners = useCallback(
     (lkRoom: LiveKitRoom) => {
       liveKitListenerCleanupRef.current?.();
@@ -2332,6 +2358,15 @@ export function useSpaceGroupCall(
         logJoinDebugStep('join-step:enabling-microphone-and-camera', {
           enableCamera,
         });
+        await prepareMicrophoneForEnable(lkRoom);
+        // #2797: the member may have left while the microphones were listed.
+        if (joinEpoch !== joinEpochRef.current) {
+          await lkRoom.disconnect().catch(() => undefined);
+          await session.leaveRoomSession(5000).catch(() => undefined);
+          isJoiningRef.current = false;
+          abortStaleJoinAttempt(setCallState);
+          return;
+        }
         await Promise.all([
           lkRoom.localParticipant.setMicrophoneEnabled(
             true,
@@ -2475,6 +2510,7 @@ export function useSpaceGroupCall(
       authToken,
       client,
       enableLocalCamera,
+      prepareMicrophoneForEnable,
       warmUpBackgroundEffectIfSaved,
       spaceSlug,
       roomId,
@@ -2556,14 +2592,23 @@ export function useSpaceGroupCall(
     async (muted: boolean) => {
       const lkRoom = liveKitRoomRef.current;
       if (!lkRoom) return;
+      if (!muted) await prepareMicrophoneForEnable(lkRoom);
       await lkRoom.localParticipant.setMicrophoneEnabled(
         !muted,
         constraintsForVoicePreset(voiceProcessingPresetRef.current),
       );
+      // #2797: counted once it took effect. A failed unmute (mic just unplugged) must not stop
+      // the unplug recovery from bringing the microphone back, which is what the member asked.
+      noteMicrophoneMuteRequest();
       syncLocalMuteState(lkRoom);
       scheduleFeedBatched();
     },
-    [scheduleFeedBatched, syncLocalMuteState],
+    [
+      noteMicrophoneMuteRequest,
+      prepareMicrophoneForEnable,
+      scheduleFeedBatched,
+      syncLocalMuteState,
+    ],
   );
 
   const setCameraMuted = useCallback(
@@ -3183,11 +3228,15 @@ export function useSpaceGroupCall(
       persistVoiceProcessingPreset(preset);
       voiceProcessingPresetRef.current = preset;
 
-      if (liveKitRoomRef.current) {
-        await applyVoiceProcessingPresetToRoom(liveKitRoomRef.current, preset);
+      const lkRoom = liveKitRoomRef.current;
+      if (lkRoom) {
+        // #2797: never concurrently with a microphone switch (both restart the mic track).
+        await runMicrophoneDeviceTask(() =>
+          applyVoiceProcessingPresetToRoom(lkRoom, preset),
+        );
       }
     },
-    [],
+    [runMicrophoneDeviceTask],
   );
 
   useEffect(() => {
@@ -4022,6 +4071,23 @@ export function useSpaceGroupCall(
     /** A failed switch or an unplugged camera; the UI shows it until dismissed. */
     cameraDeviceNotice,
     dismissCameraDeviceNotice,
+    /** #2797: the microphones on this device; the stored or in-use one; switch; notices. */
+    microphoneDevices: microphoneDevice.microphoneDevices,
+    selectedMicrophoneDeviceId: microphoneDevice.selectedMicrophoneDeviceId,
+    setMicrophoneDevice: microphoneDevice.setMicrophoneDevice,
+    refreshMicrophoneDevices: microphoneDevice.refreshMicrophoneDevices,
+    microphoneSwitching: microphoneDevice.microphoneSwitching,
+    microphoneDeviceNotice: microphoneDevice.microphoneDeviceNotice,
+    dismissMicrophoneDeviceNotice:
+      microphoneDevice.dismissMicrophoneDeviceNotice,
+    /** #2797: the speakers; false where the browser cannot choose the output (picker hidden). */
+    speakerSelectionSupported: speakerDevice.speakerSelectionSupported,
+    speakerDevices: speakerDevice.speakerDevices,
+    selectedSpeakerDeviceId: speakerDevice.selectedSpeakerDeviceId,
+    /** The output the call's audio elements use; null = browser default (nothing applied). */
+    speakerOutputDeviceId: speakerDevice.speakerOutputDeviceId,
+    setSpeakerDevice: speakerDevice.setSpeakerDevice,
+    refreshSpeakerDevices: speakerDevice.refreshSpeakerDevices,
     /** Drawn background of the call's space (`blob:` URL) and its setter (UI layer draws it). */
     spaceBackgroundImage,
     setSpaceBackgroundImage,

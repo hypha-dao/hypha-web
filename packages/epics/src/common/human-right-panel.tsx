@@ -4,6 +4,10 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { toCallBackgroundEffectControl } from './human-chat-panel/human-chat-panel-call-background-effect-menu';
 import { toCallCameraDeviceControl } from './human-chat-panel/human-chat-panel-call-camera-menu';
 import {
+  toCallMicrophoneDeviceControl,
+  toCallSpeakerDeviceControl,
+} from './human-chat-panel/human-chat-panel-call-audio-device-menu';
+import {
   ClientEvent,
   MatrixEventEvent,
   RoomStateEvent,
@@ -1722,6 +1726,18 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     refreshCameraDevices: refreshSpaceCallCameraDevices,
     cameraDeviceNotice: spaceCallCameraDeviceNotice,
     dismissCameraDeviceNotice: dismissSpaceCallCameraDeviceNotice,
+    microphoneDevices: spaceCallMicrophoneDevices,
+    selectedMicrophoneDeviceId: spaceCallSelectedMicrophoneDeviceId,
+    microphoneSwitching: spaceCallMicrophoneSwitching,
+    setMicrophoneDevice: setSpaceCallMicrophoneDevice,
+    refreshMicrophoneDevices: refreshSpaceCallMicrophoneDevices,
+    microphoneDeviceNotice: spaceCallMicrophoneDeviceNotice,
+    dismissMicrophoneDeviceNotice: dismissSpaceCallMicrophoneDeviceNotice,
+    speakerSelectionSupported: spaceCallSpeakerSelectionSupported,
+    speakerDevices: spaceCallSpeakerDevices,
+    selectedSpeakerDeviceId: spaceCallSelectedSpeakerDeviceId,
+    setSpeakerDevice: setSpaceCallSpeakerDevice,
+    refreshSpeakerDevices: refreshSpaceCallSpeakerDevices,
     captureMode: spaceCallCaptureMode,
     capturePreference: spaceCallCapturePreference,
     capturePreferenceSelected: spaceCallCapturePreferenceSelected,
@@ -7052,6 +7068,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                 }
                 cameraDeviceNotice={spaceCallCameraDeviceNotice}
                 onDismissCameraDeviceNotice={dismissSpaceCallCameraDeviceNotice}
+                microphoneDeviceNotice={spaceCallMicrophoneDeviceNotice}
+                onDismissMicrophoneDeviceNotice={
+                  dismissSpaceCallMicrophoneDeviceNotice
+                }
                 sessionRefreshFailedDuringCall={sessionRefreshFailedDuringCall}
                 onReconnectMatrixSession={() => {
                   void refreshSession();
@@ -7095,6 +7115,21 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                   cameraSwitching: spaceCallCameraSwitching,
                   setCameraDevice: setSpaceCallCameraDevice,
                   refreshCameraDevices: refreshSpaceCallCameraDevices,
+                })}
+                microphoneDevice={toCallMicrophoneDeviceControl({
+                  microphoneDevices: spaceCallMicrophoneDevices,
+                  selectedMicrophoneDeviceId:
+                    spaceCallSelectedMicrophoneDeviceId,
+                  microphoneSwitching: spaceCallMicrophoneSwitching,
+                  setMicrophoneDevice: setSpaceCallMicrophoneDevice,
+                  refreshMicrophoneDevices: refreshSpaceCallMicrophoneDevices,
+                })}
+                speakerDevice={toCallSpeakerDeviceControl({
+                  speakerSelectionSupported: spaceCallSpeakerSelectionSupported,
+                  speakerDevices: spaceCallSpeakerDevices,
+                  selectedSpeakerDeviceId: spaceCallSelectedSpeakerDeviceId,
+                  setSpeakerDevice: setSpaceCallSpeakerDevice,
+                  refreshSpeakerDevices: refreshSpaceCallSpeakerDevices,
                 })}
                 onVoiceProcessingPresetChange={
                   handleCallVoiceProcessingPresetChange

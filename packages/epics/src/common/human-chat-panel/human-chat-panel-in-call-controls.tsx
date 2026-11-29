@@ -19,6 +19,7 @@ import {
   FileText,
   Loader2,
   Mic,
+  Volume2,
   MicOff,
   MicVocal,
   Music2,
@@ -42,6 +43,11 @@ import {
   type CallCameraDeviceControl,
   useCallCameraName,
 } from './human-chat-panel-call-camera-menu';
+import {
+  CallAudioDeviceMenuBody,
+  type CallAudioDeviceControl,
+  useCallAudioDeviceName,
+} from './human-chat-panel-call-audio-device-menu';
 import { useTranslations } from 'next-intl';
 import {
   AlertDialog,
@@ -90,6 +96,10 @@ type HumanChatPanelInCallControlsProps = {
   backgroundEffect?: CallBackgroundEffectControl | null;
   /** #2789: camera choice; listed in the Settings and More menus when present. */
   cameraDevice?: CallCameraDeviceControl | null;
+  /** #2797: microphone choice; listed in the Settings and More menus when present. */
+  microphoneDevice?: CallAudioDeviceControl | null;
+  /** #2797: speaker choice; absent where the browser cannot choose the output. */
+  speakerDevice?: CallAudioDeviceControl | null;
   /** Which audio constraints the local device/browser can't actually apply (detected via `getCapabilities()` at join). */
   unsupportedVoiceProcessingConstraints?: {
     autoGainControl: boolean;
@@ -153,6 +163,8 @@ export function HumanChatPanelInCallControls({
   onVoiceProcessingPresetChange,
   backgroundEffect = null,
   cameraDevice = null,
+  microphoneDevice = null,
+  speakerDevice = null,
   unsupportedVoiceProcessingConstraints = null,
   captureMode,
   capturePreference,
@@ -197,13 +209,20 @@ export function HumanChatPanelInCallControls({
   /** Share toolbar overflow: record, mic setup and leave (they would not fit the narrow share dock / PiP). */
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [moreMenuView, setMoreMenuView] = useState<
-    'root' | 'capture' | 'audio' | 'effects' | 'camera'
+    | 'root'
+    | 'capture'
+    | 'audio'
+    | 'effects'
+    | 'camera'
+    | 'microphone'
+    | 'speaker'
   >('root');
   /** #2789: the Settings menu (former mic setup) lists Camera and Voice setup. */
   const [settingsMenuView, setSettingsMenuView] = useState<
-    'root' | 'audio' | 'camera'
+    'root' | 'audio' | 'camera' | 'microphone' | 'speaker'
   >('root');
   const cameraName = useCallCameraName();
+  const audioDeviceName = useCallAudioDeviceName();
   const [isEffectsMenuOpen, setIsEffectsMenuOpen] = useState(false);
   const effectsMenuRef = useRef<HTMLDivElement | null>(null);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
@@ -572,6 +591,22 @@ export function HumanChatPanelInCallControls({
     if (cameraMenuVisible) onCameraMenuOpen?.();
   }, [cameraMenuVisible, onCameraMenuOpen]);
 
+  /** #2797: refresh the microphone list whenever it is on screen. */
+  const microphoneMenuVisible =
+    (isAudioMenuOpen && settingsMenuView === 'microphone') ||
+    (isMoreMenuOpen && moreMenuView === 'microphone');
+  const onMicrophoneMenuOpen = microphoneDevice?.onMenuOpen;
+  useEffect(() => {
+    if (microphoneMenuVisible) onMicrophoneMenuOpen?.();
+  }, [microphoneMenuVisible, onMicrophoneMenuOpen]);
+  const speakerMenuVisible =
+    (isAudioMenuOpen && settingsMenuView === 'speaker') ||
+    (isMoreMenuOpen && moreMenuView === 'speaker');
+  const onSpeakerMenuOpen = speakerDevice?.onMenuOpen;
+  useEffect(() => {
+    if (speakerMenuVisible) onSpeakerMenuOpen?.();
+  }, [speakerMenuVisible, onSpeakerMenuOpen]);
+
   const selectVoicePreset = (
     preset: 'standard' | 'voice_isolation' | 'music',
   ) => {
@@ -921,6 +956,20 @@ export function HumanChatPanelInCallControls({
   const selectedCameraName = cameraDevice
     ? cameraName(cameraDevice.devices, cameraDevice.selectedDeviceId)
     : null;
+  const selectedMicrophoneName = microphoneDevice
+    ? audioDeviceName(
+        'microphone',
+        microphoneDevice.devices,
+        microphoneDevice.selectedDeviceId,
+      )
+    : null;
+  const selectedSpeakerName = speakerDevice
+    ? audioDeviceName(
+        'speaker',
+        speakerDevice.devices,
+        speakerDevice.selectedDeviceId,
+      )
+    : null;
   /** A row that opens a sub-view: icon + label, the current value and an arrow. */
   const renderSubmenuItem = (
     itemIcon: ReactNode,
@@ -946,7 +995,11 @@ export function HumanChatPanelInCallControls({
           isFull ? 'text-zinc-400' : 'text-muted-foreground',
         )}
       >
-        {value ? <span className="max-w-28 truncate">{value}</span> : null}
+        {value ? (
+          <span className="max-w-28 truncate" title={value}>
+            {value}
+          </span>
+        ) : null}
         <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
       </span>
     </button>
@@ -964,14 +1017,42 @@ export function HumanChatPanelInCallControls({
         onDone={closeAllCallMenus}
       />
     ) : null;
+  const renderMicrophoneMenuBody = (backButton: ReactNode) =>
+    microphoneDevice ? (
+      <CallAudioDeviceMenuBody
+        kind="microphone"
+        control={microphoneDevice}
+        dark={isFull}
+        backButton={backButton}
+        onDone={closeAllCallMenus}
+      />
+    ) : null;
+  const renderSpeakerMenuBody = (backButton: ReactNode) =>
+    speakerDevice ? (
+      <CallAudioDeviceMenuBody
+        kind="speaker"
+        control={speakerDevice}
+        dark={isFull}
+        backButton={backButton}
+        onDone={closeAllCallMenus}
+      />
+    ) : null;
+  /** #2789/#2797: device choices next to Voice setup in the Settings menu. */
+  const hasDeviceSettings = Boolean(
+    cameraDevice || microphoneDevice || speakerDevice,
+  );
   /**
-   * #2789: Settings (former mic setup). With a camera control it lists Camera and Voice setup,
-   * each with its own sub-view; without one it opens Voice setup directly, as before.
+   * #2789: Settings (former mic setup). With device controls it lists Camera, Microphone, Speaker
+   * and Voice setup, each with its own sub-view; without them it opens Voice setup directly.
    */
-  const settingsMenuBody = !cameraDevice ? (
+  const settingsMenuBody = !hasDeviceSettings ? (
     renderAudioMenuBody(null)
   ) : settingsMenuView === 'camera' ? (
     renderCameraMenuBody(settingsMenuBackButton)
+  ) : settingsMenuView === 'microphone' ? (
+    renderMicrophoneMenuBody(settingsMenuBackButton)
+  ) : settingsMenuView === 'speaker' ? (
+    renderSpeakerMenuBody(settingsMenuBackButton)
   ) : settingsMenuView === 'audio' ? (
     renderAudioMenuBody(settingsMenuBackButton)
   ) : (
@@ -980,12 +1061,30 @@ export function HumanChatPanelInCallControls({
         {t('callSettingsLabel')}
       </p>
       <div className="-mx-0 my-1 h-px bg-neutral-6" />
-      {renderSubmenuItem(
-        <Camera className="h-4 w-4" />,
-        t('callCameraLabel'),
-        selectedCameraName,
-        () => setSettingsMenuView('camera'),
-      )}
+      {cameraDevice
+        ? renderSubmenuItem(
+            <Camera className="h-4 w-4" />,
+            t('callCameraLabel'),
+            selectedCameraName,
+            () => setSettingsMenuView('camera'),
+          )
+        : null}
+      {microphoneDevice
+        ? renderSubmenuItem(
+            <Mic className="h-4 w-4" />,
+            t('callMicrophoneLabel'),
+            selectedMicrophoneName,
+            () => setSettingsMenuView('microphone'),
+          )
+        : null}
+      {speakerDevice
+        ? renderSubmenuItem(
+            <Volume2 className="h-4 w-4" />,
+            t('callSpeakerLabel'),
+            selectedSpeakerName,
+            () => setSettingsMenuView('speaker'),
+          )
+        : null}
       {renderSubmenuItem(
         <SlidersHorizontal className="h-4 w-4" />,
         t('callVoiceProcessingLabel'),
@@ -994,7 +1093,7 @@ export function HumanChatPanelInCallControls({
       )}
     </>
   );
-  const settingsMenuLabel = cameraDevice
+  const settingsMenuLabel = hasDeviceSettings
     ? t('callSettingsLabel')
     : t('callVoiceProcessingLabel');
   const renderAudioSettingsMenu = (
@@ -1011,7 +1110,7 @@ export function HumanChatPanelInCallControls({
           setIsAudioMenuOpen((open) => !open);
         }}
       >
-        {cameraDevice ? (
+        {hasDeviceSettings ? (
           <Settings className={icon} strokeWidth={lucideStroke} />
         ) : (
           <SlidersHorizontal className={icon} strokeWidth={lucideStroke} />
@@ -1031,7 +1130,7 @@ export function HumanChatPanelInCallControls({
                  * toolbar, so trigger-relative centering can still clip an
                  * edge of the PiP window).
                  */
-                'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-52 -translate-x-1/2'
+                'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-72 -translate-x-1/2'
               : 'absolute bottom-full mb-2 right-0 min-w-52',
             isFull && 'border-zinc-700 bg-zinc-900 text-white',
           )}
@@ -1221,7 +1320,7 @@ export function HumanChatPanelInCallControls({
           className={cn(
             'z-[70] max-h-[min(70vh,calc(100dvh-8rem),var(--hypha-call-dock-popover-max-h,9999px))] overflow-y-auto rounded-xl border bg-popover px-2 py-2 text-popover-foreground shadow-xl',
             isPipDensity
-              ? 'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-52 -translate-x-1/2'
+              ? 'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-72 -translate-x-1/2'
               : 'absolute bottom-full mb-2 right-0 min-w-52',
             isFull && 'border-zinc-700 bg-zinc-900 text-white',
           )}
@@ -1267,6 +1366,22 @@ export function HumanChatPanelInCallControls({
                     () => setMoreMenuView('camera'),
                   )
                 : null}
+              {microphoneDevice
+                ? renderSubmenuItem(
+                    <Mic className="h-4 w-4" />,
+                    t('callMicrophoneLabel'),
+                    selectedMicrophoneName,
+                    () => setMoreMenuView('microphone'),
+                  )
+                : null}
+              {speakerDevice
+                ? renderSubmenuItem(
+                    <Volume2 className="h-4 w-4" />,
+                    t('callSpeakerLabel'),
+                    selectedSpeakerName,
+                    () => setMoreMenuView('speaker'),
+                  )
+                : null}
               {backgroundEffectAvailable && backgroundEffect ? (
                 <button
                   type="button"
@@ -1288,7 +1403,9 @@ export function HumanChatPanelInCallControls({
                 <>
                   {showAdvancedCallControls ||
                   backgroundEffectAvailable ||
-                  cameraDevice ? (
+                  cameraDevice ||
+                  microphoneDevice ||
+                  speakerDevice ? (
                     <div className="-mx-0 my-1 h-px bg-neutral-6" />
                   ) : null}
                   <button
@@ -1315,6 +1432,10 @@ export function HumanChatPanelInCallControls({
             renderEffectsMenuBody(moreMenuBackButton)
           ) : moreMenuView === 'camera' ? (
             renderCameraMenuBody(moreMenuBackButton)
+          ) : moreMenuView === 'microphone' ? (
+            renderMicrophoneMenuBody(moreMenuBackButton)
+          ) : moreMenuView === 'speaker' ? (
+            renderSpeakerMenuBody(moreMenuBackButton)
           ) : (
             renderAudioMenuBody(moreMenuBackButton)
           )}
