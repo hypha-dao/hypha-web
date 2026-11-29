@@ -4151,7 +4151,7 @@
     "callMicrophoneNoticeSwitchFailedMuted": "Wechsel zu {microphone} nicht möglich, und das vorherige Mikrofon kam nicht zurück. Dein Mikrofon ist stummgeschaltet.",
     "callMicrophoneNoticeDisconnectedSwitched": "Dein Mikrofon wurde getrennt. Jetzt wird {microphone} verwendet.",
     "callMicrophoneNoticeDisconnectedMuted": "Dein Mikrofon wurde getrennt. Dein Mikrofon ist stummgeschaltet.",
-    "callMicrophoneNoticeSelectedMicrophone": "das ausgewählte Mikrofon",
+    "callMicrophoneNoticeSelectedMicrophone": "dem ausgewählten Mikrofon",
     "callMicrophoneNoticeOtherMicrophone": "ein anderes Mikrofon",
     "callSpeakerLabel": "Lautsprecher",
     "callSpeakerUnnamed": "Lautsprecher {number}",

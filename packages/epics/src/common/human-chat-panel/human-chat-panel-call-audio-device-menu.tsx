@@ -176,9 +176,8 @@ export function toCallMicrophoneDeviceControl(call: {
     onSelect: (deviceId) => {
       void call.setMicrophoneDevice(deviceId);
     },
-    onMenuOpen: () => {
-      void call.refreshMicrophoneDevices();
-    },
+    // The hook's stable refresh: the list is re-read when the menu opens, not on every render.
+    onMenuOpen: call.refreshMicrophoneDevices,
   };
 }
 
@@ -203,8 +202,7 @@ export function toCallSpeakerDeviceControl(call: {
     onSelect: (deviceId) => {
       void call.setSpeakerDevice(deviceId);
     },
-    onMenuOpen: () => {
-      void call.refreshSpeakerDevices();
-    },
+    // The hook's stable refresh: the list is re-read when the menu opens, not on every render.
+    onMenuOpen: call.refreshSpeakerDevices,
   };
 }

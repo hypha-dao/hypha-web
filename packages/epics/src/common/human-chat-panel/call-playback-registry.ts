@@ -9,23 +9,40 @@ type SinkCapableElement = HTMLMediaElement & {
   setSinkId?: (sinkId: string) => Promise<void>;
 };
 
+/** Elements with a `setSinkId` in flight: `sinkId` changes only once it succeeds. */
+const pendingSinkElements = new WeakSet<HTMLMediaElement>();
+/** The speaker that failed on an element (unplugged); reset when the member chooses again. */
+let unusableSinkIds = new WeakMap<HTMLMediaElement, string>();
+
 /**
  * #2797: sends an audio element to the chosen speaker. Only `<audio>`: call audio plays from the
- * remote audio sinks (#2708); the video elements here are muted. A speaker that cannot be used
- * (unplugged) falls back to the default output.
+ * remote audio sinks (#2708); the video elements here are muted. One request per element at a
+ * time; when it settles the element is checked against the latest choice again, so a choice made
+ * meanwhile is never skipped. A speaker that cannot be used falls back to the default output.
  */
 function applyCallAudioOutput(element: HTMLMediaElement): void {
   if (element.localName !== 'audio') return;
   const sink = element as SinkCapableElement;
   if (typeof sink.setSinkId !== 'function') return;
-  const target = audioOutputDeviceId ?? '';
+  if (pendingSinkElements.has(element)) return;
+  const wanted = audioOutputDeviceId ?? '';
+  const target = unusableSinkIds.get(element) === wanted ? '' : wanted;
   if ((sink.sinkId ?? '') === target) return;
-  sink.setSinkId(target).catch(() => {
-    // Only when no newer choice arrived meanwhile.
-    if (target && audioOutputDeviceId === target) {
-      void sink.setSinkId?.('').catch(() => undefined);
+  pendingSinkElements.add(element);
+  sink.setSinkId(target).then(
+    () => settle(true),
+    () => {
+      if (target) unusableSinkIds.set(element, target);
+      // The default output failing too leaves nothing better to try.
+      settle(Boolean(target));
+    },
+  );
+  function settle(recheck: boolean) {
+    pendingSinkElements.delete(element);
+    if (recheck && playbackElements.has(element)) {
+      applyCallAudioOutput(element);
     }
-  });
+  }
 }
 
 /** #2797: the speaker for all call audio, now and for elements registered later. */
@@ -33,6 +50,7 @@ export function setCallPlaybackAudioOutput(deviceId: string | null): void {
   const next = deviceId || null;
   if (next === audioOutputDeviceId) return;
   audioOutputDeviceId = next;
+  unusableSinkIds = new WeakMap();
   playbackElements.forEach(applyCallAudioOutput);
 }
 
@@ -98,4 +116,5 @@ export async function resumeCallPlayback(): Promise<void> {
 export function resetCallPlaybackRegistryForTests(): void {
   playbackElements.clear();
   audioOutputDeviceId = null;
+  unusableSinkIds = new WeakMap();
 }

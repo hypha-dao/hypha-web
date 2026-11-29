@@ -72,10 +72,49 @@ describe('call playback audio output (#2797)', () => {
   it('falls back to the default output when the speaker cannot be used', async () => {
     const audio = sinkElement('audio', { fail: new Set(['gone']) });
     registerCallPlaybackElement(audio);
+    setCallPlaybackAudioOutput('usb-speaker');
+    await flush();
+    expect(audio.sinkId).toBe('usb-speaker');
     setCallPlaybackAudioOutput('gone');
+    await flush();
     await flush();
     expect(audio.setSinkId).toHaveBeenLastCalledWith('');
     expect(audio.sinkId).toBe('');
+  });
+
+  it('does not skip a choice made while an earlier switch is still pending', async () => {
+    const audio = sinkElement();
+    let finishUsb: () => void = () => undefined;
+    audio.setSinkId.mockImplementationOnce(
+      (id: string) =>
+        new Promise<void>((resolve) => {
+          finishUsb = () => {
+            audio.sinkId = id;
+            resolve();
+          };
+        }),
+    );
+    registerCallPlaybackElement(audio);
+    setCallPlaybackAudioOutput('usb-speaker');
+    // Back to the default before the USB switch settles: sinkId is still ''.
+    setCallPlaybackAudioOutput(null);
+    finishUsb();
+    await flush();
+    expect(audio.sinkId).toBe('');
+  });
+
+  it('tries a speaker that failed again when the member chooses it again', async () => {
+    const fail = new Set(['usb-speaker']);
+    const audio = sinkElement('audio', { fail });
+    registerCallPlaybackElement(audio);
+    setCallPlaybackAudioOutput('usb-speaker');
+    await flush();
+    expect(audio.sinkId).toBe('');
+    fail.clear();
+    setCallPlaybackAudioOutput(null);
+    setCallPlaybackAudioOutput('usb-speaker');
+    await flush();
+    expect(audio.sinkId).toBe('usb-speaker');
   });
 
   it('stops applying to released elements', () => {

@@ -83,6 +83,8 @@ export function useCallMicrophoneDevice({
     useState<CallMicrophoneDeviceNotice | null>(null);
   /** Switches, unplug recovery, device changes and preset restarts run one at a time. */
   const chainRef = useRef<Promise<unknown>>(Promise.resolve());
+  /** Counts the member's mute/unmute requests: recovery never overrides a later one. */
+  const memberMuteRequestRef = useRef(0);
   const onChangedRef = useRef(onMicrophoneChanged);
   onChangedRef.current = onMicrophoneChanged;
 
@@ -297,9 +299,13 @@ export function useCallMicrophoneDevice({
       lostDeviceId: string | null,
       wasMuted: boolean,
       recovery: Promise<'restarted' | 'muted' | 'timeout'>,
+      muteRequestAtEnd: number,
     ) =>
       runMicrophoneDeviceTask(async () => {
         const outcome = await recovery;
+        /** The member muted or unmuted since the capture ended: the mute state is theirs. */
+        const memberActed = () =>
+          memberMuteRequestRef.current !== muteRequestAtEnd;
         if (liveKitRoomRef.current !== lkRoom || micTrackOf(lkRoom) !== track) {
           return;
         }
@@ -316,7 +322,7 @@ export function useCallMicrophoneDevice({
           hasTarget: !!target,
         });
         if (!target) {
-          if (!wasMuted) {
+          if (!wasMuted && !memberActed()) {
             await lkRoom.localParticipant
               .setMicrophoneEnabled(false)
               .catch(() => undefined);
@@ -334,7 +340,7 @@ export function useCallMicrophoneDevice({
               target,
               target !== SYSTEM_DEFAULT_AUDIO_DEVICE_ID,
             );
-            if (!wasMuted) {
+            if (!wasMuted && !memberActed()) {
               // livekit muted it because the default failed: the member was talking, so unmute.
               await lkRoom.localParticipant.setMicrophoneEnabled(true);
             }
@@ -355,7 +361,7 @@ export function useCallMicrophoneDevice({
             message: err instanceof Error ? err.message : String(err),
           });
         }
-        if (!ok && !wasMuted) {
+        if (!ok && !wasMuted && !memberActed()) {
           await lkRoom.localParticipant
             .setMicrophoneEnabled(false)
             .catch(() => undefined);
@@ -439,6 +445,7 @@ export function useCallMicrophoneDevice({
         lostDeviceId ?? null,
         wasMuted,
         recovery,
+        memberMuteRequestRef.current,
       );
     };
     const watchMicrophoneTrack = () => {
@@ -483,6 +490,11 @@ export function useCallMicrophoneDevice({
     [activeMicrophoneDeviceId, microphoneDevices, savedMicrophone],
   );
 
+  /** The member asked to mute or unmute (call before acting on it). */
+  const noteMicrophoneMuteRequest = useCallback(() => {
+    memberMuteRequestRef.current += 1;
+  }, []);
+
   const dismissMicrophoneDeviceNotice = useCallback(() => {
     setMicrophoneDeviceNotice(null);
   }, []);
@@ -497,5 +509,6 @@ export function useCallMicrophoneDevice({
     dismissMicrophoneDeviceNotice,
     prepareMicrophoneForEnable,
     runMicrophoneDeviceTask,
+    noteMicrophoneMuteRequest,
   };
 }

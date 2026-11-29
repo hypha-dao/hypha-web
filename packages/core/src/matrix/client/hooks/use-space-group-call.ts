@@ -1973,8 +1973,11 @@ export function useSpaceGroupCall(
       scheduleFeedBatched();
     },
   });
-  const { prepareMicrophoneForEnable, runMicrophoneDeviceTask } =
-    microphoneDevice;
+  const {
+    prepareMicrophoneForEnable,
+    runMicrophoneDeviceTask,
+    noteMicrophoneMuteRequest,
+  } = microphoneDevice;
   /** #2797: the member's speaker (output of the call's own audio elements). */
   const speakerDevice = useCallSpeakerDevice({ room });
 
@@ -2356,6 +2359,14 @@ export function useSpaceGroupCall(
           enableCamera,
         });
         await prepareMicrophoneForEnable(lkRoom);
+        // #2797: the member may have left while the microphones were listed.
+        if (joinEpoch !== joinEpochRef.current) {
+          await lkRoom.disconnect().catch(() => undefined);
+          await session.leaveRoomSession(5000).catch(() => undefined);
+          isJoiningRef.current = false;
+          abortStaleJoinAttempt(setCallState);
+          return;
+        }
         await Promise.all([
           lkRoom.localParticipant.setMicrophoneEnabled(
             true,
@@ -2581,6 +2592,7 @@ export function useSpaceGroupCall(
     async (muted: boolean) => {
       const lkRoom = liveKitRoomRef.current;
       if (!lkRoom) return;
+      noteMicrophoneMuteRequest();
       if (!muted) await prepareMicrophoneForEnable(lkRoom);
       await lkRoom.localParticipant.setMicrophoneEnabled(
         !muted,
@@ -2589,7 +2601,12 @@ export function useSpaceGroupCall(
       syncLocalMuteState(lkRoom);
       scheduleFeedBatched();
     },
-    [prepareMicrophoneForEnable, scheduleFeedBatched, syncLocalMuteState],
+    [
+      noteMicrophoneMuteRequest,
+      prepareMicrophoneForEnable,
+      scheduleFeedBatched,
+      syncLocalMuteState,
+    ],
   );
 
   const setCameraMuted = useCallback(
