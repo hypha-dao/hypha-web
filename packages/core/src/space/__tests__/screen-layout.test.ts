@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SPACE_SCREEN_ORDER,
+  defaultNewSpaceScreenLayout,
   moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
   normalizeSpaceScreenLayout,
@@ -72,6 +73,23 @@ describe('normalizeSpaceScreenLayout', () => {
     expect(normalizeSpaceScreenLayout({ showBanner: false }).showBanner).toBe(
       false,
     );
+  });
+
+  it('starts a new space with the banner off and only people and ask', () => {
+    const layout = defaultNewSpaceScreenLayout();
+    expect(layout.showBanner).toBe(false);
+    expect(layout.overview.hidden).toEqual([
+      'around',
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+      'ecosystem',
+      'treasury',
+    ]);
+    expect(visibleOverviewSections(layout)).toEqual(['people', 'ask']);
   });
 
   it('can hide overview, and never stores pipeline as hidden', () => {

@@ -1,16 +1,15 @@
 'use client';
 
 import {
+  defaultNewSpaceScreenLayout,
   isSpaceScreenLabelLocale,
   moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
   normalizeSpaceOverviewLayout,
-  normalizeSpaceScreenLayout,
   resolveSpaceOverviewLabel,
   resolveSpaceOverviewOrder,
   resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
-  sanitizeSpaceOverviewHidden,
   sanitizeSpaceScreenHidden,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
@@ -50,7 +49,7 @@ export function SpaceScreenLayoutFields({
   hidden,
   labels,
   pipelineEnabled,
-  showBanner = true,
+  showBanner = false,
   overviewOrder,
   overviewHidden,
   overviewLabels,
@@ -78,14 +77,12 @@ export function SpaceScreenLayoutFields({
   const rows = spaceScreenEditorKeys({ order, energyEnabled, memoryEnabled });
   const hiddenSet = new Set(hidden ?? []);
   const overviewRows = resolveSpaceOverviewOrder(overviewOrder);
-  const overviewHiddenSet = new Set(
-    sanitizeSpaceOverviewHidden(overviewHidden),
-  );
   const savedOverview = normalizeSpaceOverviewLayout({
     order: overviewOrder,
     hidden: overviewHidden,
     labels: overviewLabels,
   });
+  const overviewHiddenSet = new Set(savedOverview.hidden);
 
   const labelForOverview = (key: SpaceOverviewSectionKey): string => {
     switch (key) {
@@ -236,18 +233,13 @@ export function SpaceScreenLayoutFields({
   const resetScreens = () => {
     setEditing({});
     setOverviewEditing({});
-    onLayoutChange(normalizeSpaceScreenLayout({ overview: savedOverview }));
+    onLayoutChange(defaultNewSpaceScreenLayout());
   };
 
   return (
     <Card className="flex flex-col">
-      <div className="flex flex-col gap-1 p-6 pb-4">
-        <p className="text-2 font-medium">{tSpaces('screensTitle')}</p>
-        <p className="text-1 text-neutral-11">
-          {tSpaces('screensDescription')}
-        </p>
-      </div>
-      <div className="flex items-center gap-3 border-t border-neutral-6 px-4 py-3">
+      <div className="flex items-center gap-3 px-4 py-3">
+        <span className="w-6 shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-2 font-medium">
             {tSpaces('screenBannerTitle')}
@@ -268,6 +260,12 @@ export function SpaceScreenLayoutFields({
             commit({ showBanner: next });
           }}
         />
+      </div>
+      <div className="flex flex-col gap-1 border-t border-neutral-6 px-4 py-4">
+        <p className="text-2 font-medium">{tSpaces('screensTitle')}</p>
+        <p className="text-1 text-neutral-11">
+          {tSpaces('screensDescription')}
+        </p>
       </div>
       <ul aria-label={tSpaces('screensTitle')}>
         {rows.map((key, index) => {

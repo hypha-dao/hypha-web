@@ -12,6 +12,7 @@ import { spaces } from '@hypha-platform/storage-postgres';
 import { parseCapitalKeys } from '../../network/capitals';
 import { writeSpaceCapitals } from '../../network/exchange-capitals';
 import {
+  defaultNewSpaceScreenLayout,
   normalizeSpaceScreenLayout,
   type SpaceScreenLayout,
 } from '../screen-layout';
@@ -51,6 +52,7 @@ export const createSpace = async (
   { db }: { db: DatabaseInstance },
 ) => {
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
+  const { screenLayout: incomingLayout, ...insertFields } = spaceFields;
   const slug = maybeSlug || slugify(title, { lower: true });
   const normalizedLocation = normalizeSpaceLocationFields({
     latitude: rest.latitude,
@@ -68,9 +70,13 @@ export const createSpace = async (
     .values({
       title,
       slug,
-      ...spaceFields,
+      ...insertFields,
       ...normalizedLocation,
       ...locatedAtPatch,
+      screenLayout:
+        incomingLayout != null
+          ? normalizeSpaceScreenLayout(incomingLayout)
+          : defaultNewSpaceScreenLayout(),
     })
     .returning();
 

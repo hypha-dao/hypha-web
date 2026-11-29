@@ -72,6 +72,10 @@ import {
   type SpaceLocationPickerHandle,
 } from './space-location-picker';
 import { SpaceScreenLayoutFields } from './space-screen-layout-fields';
+import {
+  defaultNewSpaceScreenLayout,
+  spaceScreenShowsBanner,
+} from '@hypha-platform/core/space/screen-layout';
 import slugify from 'slugify';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -131,6 +135,7 @@ const DEFAULT_VALUES = {
   address: '',
   flags: ['sandbox'] as SpaceFlags[],
   pipelineEnabled: false,
+  screenLayout: defaultNewSpaceScreenLayout(),
   latitude: null,
   longitude: null,
   locationLabel: null,
@@ -1062,7 +1067,7 @@ export const SpaceForm = ({
               order={form.watch('screenLayout')?.order}
               hidden={form.watch('screenLayout')?.hidden}
               labels={form.watch('screenLayout')?.labels}
-              showBanner={form.watch('screenLayout')?.showBanner !== false}
+              showBanner={spaceScreenShowsBanner(form.watch('screenLayout'))}
               overviewOrder={form.watch('screenLayout')?.overview?.order}
               overviewHidden={form.watch('screenLayout')?.overview?.hidden}
               overviewLabels={form.watch('screenLayout')?.overview?.labels}

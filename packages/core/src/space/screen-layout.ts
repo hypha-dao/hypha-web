@@ -86,7 +86,7 @@ export type SpaceOverviewLayoutInput = {
 export type SpaceScreenLayoutInput = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
-  /** False hides the space photo and name. Missing means shown. */
+  /** False hides the space photo and name. Missing keeps the saved default for that space. */
   showBanner?: boolean | null;
   overview?: SpaceOverviewLayoutInput | null;
   /** Custom names. Missing locale uses the app's translation, then any saved language. */
@@ -105,11 +105,37 @@ export type SpaceScreenLayout = {
   labels: SpaceScreenLabelMap;
 };
 
-/** The space photo and name stay on unless this space turned them off. */
+/**
+ * Overview parts that stay on for a new space. Everything else starts hidden.
+ * People and Ask match the default configuration screen.
+ */
+export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
+  'people',
+  'ask',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[] =
+  SPACE_OVERVIEW_SECTION_KEYS.filter(
+    (key) =>
+      !(DEFAULT_OVERVIEW_VISIBLE_SECTIONS as readonly string[]).includes(key),
+  );
+
+/**
+ * Spaces that never saved a banner flag still show it. New spaces write
+ * `showBanner: false` via `defaultNewSpaceScreenLayout`.
+ */
 export function spaceScreenShowsBanner(
   layout?: SpaceScreenLayoutInput | null,
 ): boolean {
   return layout?.showBanner !== false;
+}
+
+/** Layout written for a newly created space. */
+export function defaultNewSpaceScreenLayout(): SpaceScreenLayout {
+  return normalizeSpaceScreenLayout({
+    showBanner: false,
+    overview: { hidden: [...DEFAULT_OVERVIEW_HIDDEN_SECTIONS] },
+  });
 }
 
 const KEY_SET = new Set<string>(SPACE_SCREEN_LAYOUT_KEYS);
