@@ -61,7 +61,7 @@ export function SignalCreatorActions({
     return children ? <div className={className}>{children}</div> : null;
   }
 
-  const feedHref = `/${lang}/dho/${spaceSlug}/compass`;
+  const feedHref = `/${lang}/dho/${spaceSlug}/coherence`;
 
   const handleArchive = async () => {
     setError(null);

@@ -35,16 +35,16 @@ describe('auth-return-path', () => {
   });
 
   it('stores and consumes a DHO return path', () => {
-    saveAuthReturnPath('/en/dho/hypha/compass');
-    expect(peekAuthReturnPath()).toBe('/en/dho/hypha/compass');
-    expect(consumeAuthReturnPath()).toBe('/en/dho/hypha/compass');
+    saveAuthReturnPath('/en/dho/hypha/coherence');
+    expect(peekAuthReturnPath()).toBe('/en/dho/hypha/coherence');
+    expect(consumeAuthReturnPath()).toBe('/en/dho/hypha/coherence');
     expect(peekAuthReturnPath()).toBeNull();
   });
 
   it('keeps a space link when a later page is not a space', () => {
-    saveAuthReturnPath('/en/dho/hypha/compass');
+    saveAuthReturnPath('/en/dho/hypha/coherence');
     saveAuthReturnPath('/en/network');
-    expect(peekAuthReturnPath()).toBe('/en/dho/hypha/compass');
+    expect(peekAuthReturnPath()).toBe('/en/dho/hypha/coherence');
   });
 });
 
@@ -65,7 +65,7 @@ describe('resolvePostAuthRedirectPath', () => {
   });
 
   it('normalizes stored space context paths to the active tab', () => {
-    saveAuthReturnPath('/en/dho/hypha/compass/signals/abc');
+    saveAuthReturnPath('/en/dho/hypha/coherence/signals/abc');
 
     expect(
       resolvePostAuthRedirectPath({
@@ -73,7 +73,7 @@ describe('resolvePostAuthRedirectPath', () => {
         lang: 'en',
         baseRedirectPath: '/my-spaces',
       }),
-    ).toBe('/en/dho/hypha/compass');
+    ).toBe('/en/dho/hypha/coherence');
   });
 
   it('normalizes bare stored space paths to overview', () => {

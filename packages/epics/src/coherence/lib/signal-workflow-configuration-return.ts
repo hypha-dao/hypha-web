@@ -21,7 +21,7 @@ export function buildSignalWorkflowConfigurationPath(
     new URLSearchParams(returnSearchParams?.toString() ?? ''),
   );
   params.set(SIGNAL_WORKFLOW_FROM_PARAM, SIGNAL_WORKFLOW_FROM_VALUE);
-  return `/${lang}/dho/${spaceSlug}/compass/space-configuration?${params.toString()}`;
+  return `/${lang}/dho/${spaceSlug}/coherence/space-configuration?${params.toString()}`;
 }
 
 export function isSignalWorkflowConfigurationReturn(
@@ -42,6 +42,6 @@ export function getSignalWorkflowReturnPath(
   );
   const qs = params.toString();
   return qs
-    ? `/${lang}/dho/${spaceSlug}/compass?${qs}`
-    : `/${lang}/dho/${spaceSlug}/compass`;
+    ? `/${lang}/dho/${spaceSlug}/coherence?${qs}`
+    : `/${lang}/dho/${spaceSlug}/coherence`;
 }

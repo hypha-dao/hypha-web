@@ -748,7 +748,7 @@ export function getPostOnboardingLandingPath(
   if (setupJourney === 'ecosystem') {
     return `/${locale}/dho/${safeSlug}/ecosystem-navigation`;
   }
-  return `/${locale}/dho/${safeSlug}/compass`;
+  return `/${locale}/dho/${safeSlug}/coherence`;
 }
 
 /** Auto-continue AI discovery after landing on the new space. */

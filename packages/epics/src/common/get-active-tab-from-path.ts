@@ -5,8 +5,7 @@ export function getActiveTabFromPath(pathname: string) {
 
   // Return the matched tab name or default to overview (bare `/dho/[slug]` URLs).
   // Purpose is served at /purpose (and legacy /north-star, /context). The screen
-  // key stays `context`. Compass is served at /compass (legacy /coherence);
-  // the screen key stays `coherence`.
+  // key stays `context`.
   const segment = match?.[1] || 'overview';
   if (
     segment === 'purpose' ||
@@ -14,9 +13,6 @@ export function getActiveTabFromPath(pathname: string) {
     segment === 'context'
   ) {
     return 'context';
-  }
-  if (segment === 'compass' || segment === 'coherence') {
-    return 'coherence';
   }
   return segment;
 }

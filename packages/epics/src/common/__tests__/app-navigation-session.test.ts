@@ -35,14 +35,14 @@ describe('space screen return', () => {
   it('opens the renamed space when the slug changed', () => {
     expect(
       spaceScreenReturnPlan({
-        stored: { path: '/en/dho/old-slug/compass?signal=a' },
+        stored: { path: '/en/dho/old-slug/coherence?signal=a' },
         previousSlug: 'old-slug',
         nextSlug: 'new-slug',
-        fallbackPath: '/en/dho/old-slug/compass',
+        fallbackPath: '/en/dho/old-slug/coherence',
       }),
     ).toEqual({
       type: 'replace',
-      path: '/en/dho/new-slug/compass?signal=a',
+      path: '/en/dho/new-slug/coherence?signal=a',
     });
   });
 });

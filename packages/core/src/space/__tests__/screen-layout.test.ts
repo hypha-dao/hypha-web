@@ -434,8 +434,8 @@ describe('screen labels inside screen layout', () => {
       'Needs',
     );
     expect(
-      resolveSpaceScreenLabel(undefined, 'coherence', 'en', 'Compass'),
-    ).toBe('Compass');
+      resolveSpaceScreenLabel(undefined, 'coherence', 'en', 'Signals'),
+    ).toBe('Signals');
   });
 
   it('stores names in the same layout object', () => {

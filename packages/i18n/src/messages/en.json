@@ -61,7 +61,7 @@
     "invalidTransactions": "Invalid transactions",
     "Coherence": "Coherence",
     "Calendar": "Calendar",
-    "Signals": "Compass",
+    "Signals": "Signals",
     "uploadLeadImage": {
       "cropTitle": "Upload an image",
       "cropDescription": "Adjust how your image is framed, then save. Drag to reposition and use zoom to fit the banner area (JPEG, PNG, or WebP — max 16 MB).",
@@ -4480,7 +4480,7 @@
     "tabSignalChat": "Chat"
   },
   "CoherenceTab": {
-    "signals": "Compass",
+    "signals": "Signals",
     "loadingSignals": "Loading signals...",
     "signInToSee": "Please, sign in to see signals, space memory, and conversations",
     "searchSignals": "Search signals...",
@@ -4494,7 +4494,7 @@
     "signalOpen": "Open",
     "signalTitleNoResults": "No signals match that title.",
     "newSignal": "New Signal",
-    "backToCoherence": "Back to Compass",
+    "backToCoherence": "Back to Signals",
     "all": "All",
     "listIsEmpty": "List is empty",
     "empty": {

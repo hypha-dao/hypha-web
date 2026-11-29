@@ -58,7 +58,7 @@ export function NetworkSignalList({
               {t('connect')}
             </button>
             <Link
-              href={`/${lang}/dho/${signal.spaceSlug}/compass?signal=${signal.slug}`}
+              href={`/${lang}/dho/${signal.spaceSlug}/coherence?signal=${signal.slug}`}
               className="border border-border px-3 py-2 text-1 uppercase tracking-[0.12em]"
             >
               {t('visit')}

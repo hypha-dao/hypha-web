@@ -653,7 +653,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
         : null;
     if (!signal?.slug) return null;
     return {
-      href: `${home}/compass?signal=${encodeURIComponent(signal.slug)}`,
+      href: `${home}/coherence?signal=${encodeURIComponent(signal.slug)}`,
       title: signal.title?.trim() || signal.slug,
       signalSlug: signal.slug,
     };
@@ -715,9 +715,11 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
       ) : null}
       {nextSignal?.slug &&
       greetingLink?.href !==
-        `${home}/compass?signal=${encodeURIComponent(nextSignal.slug)}` ? (
+        `${home}/coherence?signal=${encodeURIComponent(nextSignal.slug)}` ? (
         <Link
-          href={`${home}/compass?signal=${encodeURIComponent(nextSignal.slug)}`}
+          href={`${home}/coherence?signal=${encodeURIComponent(
+            nextSignal.slug,
+          )}`}
           className="w-full min-w-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
         >
           {t('briefNext', { title: nextSignal.title })}
@@ -802,7 +804,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               {overviewTitle('signals') ?? t('signalsTitle')}
             </h2>
             <Link
-              href={`${home}/compass`}
+              href={`${home}/coherence`}
               className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
             >
               {t('open')}
@@ -852,13 +854,13 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
         <SignalHeatMaps
           key="quarter"
           title={overviewTitle('quarter') ?? t('insightsTitle')}
-          href={`${home}/compass`}
+          href={`${home}/coherence`}
           openLabel={t('open')}
           signals={openSignals}
           isLoading={signalsLoading}
           empty={t('signalsEmpty')}
           hrefForType={(type) =>
-            `${home}/compass?type=${encodeURIComponent(type)}`
+            `${home}/coherence?type=${encodeURIComponent(type)}`
           }
         />
       );

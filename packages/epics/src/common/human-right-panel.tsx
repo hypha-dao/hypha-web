@@ -5660,8 +5660,9 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     // `?signal=` is a deep link and would replace the room that was just
     // opened. The board owns its query, so leave that value in place.
     if (mode === 'coherence' && !channelSyncsSignalQuery(coherenceChannel)) {
-      const onCoherenceBoard =
-        /^\/[^/]+\/dho\/[^/]+\/(?:compass|coherence)(?:\/|$)/.test(pathname);
+      const onCoherenceBoard = /^\/[^/]+\/dho\/[^/]+\/coherence(?:\/|$)/.test(
+        pathname,
+      );
       if (!onCoherenceBoard && readSignalDeepLinkSlug(searchParams)) {
         signalDeepLinkEpochRef.current += 1;
         const cleaned = setSignalSearchParam(
@@ -5784,8 +5785,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     // open chat). Resolving here races that path and can strip the param on a
     // transient API failure before the board selects the card. Match only the
     // tab segment so a space slug like `coherence-team` still resolves here.
-    if (/^\/[^/]+\/dho\/[^/]+\/(?:compass|coherence)(?:\/|$)/.test(pathname))
-      return;
+    if (/^\/[^/]+\/dho\/[^/]+\/coherence(?:\/|$)/.test(pathname)) return;
 
     openHumanChatPanel();
     setActiveTab('chat');

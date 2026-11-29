@@ -201,7 +201,7 @@ function StoryDialog({
     : null;
   const href =
     signal && SLUG.test(signal.spaceSlug) && SLUG.test(signal.slug)
-      ? `/${lang}/dho/${signal.spaceSlug}/compass?signal=${signal.slug}`
+      ? `/${lang}/dho/${signal.spaceSlug}/coherence?signal=${signal.slug}`
       : null;
 
   return (

@@ -1,10 +1,7 @@
 'use client';
 
 import type { SpaceScreenLayoutInput } from '@hypha-platform/core/space/screen-layout';
-import {
-  SPACE_COHERENCE_PATH_SEGMENT,
-  SPACE_CONTEXT_PATH_SEGMENT,
-} from '@hypha-platform/core/space/screen-layout';
+import { SPACE_CONTEXT_PATH_SEGMENT } from '@hypha-platform/core/space/screen-layout';
 import {
   buildSpaceSectionNavItems,
   type SpaceSectionNavKey,
@@ -22,7 +19,6 @@ const SEGMENT_SCREEN: Record<string, SpaceSectionNavKey> = {
   [SPACE_CONTEXT_PATH_SEGMENT]: 'context',
   'ecosystem-navigation': 'ecosystem-navigation',
   coherence: 'coherence',
-  [SPACE_COHERENCE_PATH_SEGMENT]: 'coherence',
   calendar: 'calendar',
   quests: 'quests',
   pipeline: 'pipeline',
@@ -135,8 +131,6 @@ function stayPath(
       ? segment
       : screen === 'context'
       ? SPACE_CONTEXT_PATH_SEGMENT
-      : screen === 'coherence'
-      ? SPACE_COHERENCE_PATH_SEGMENT
       : screen;
   return `/${lang}/dho/${spaceSlug}/${kept}`;
 }

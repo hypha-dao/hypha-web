@@ -327,7 +327,7 @@ export function NetworkQuickCreate({
     params.set('title', title.trim().slice(0, 120));
     if (payout) appendIndicativePayoutParams(params, payout);
     router.push(
-      `/${lang}/dho/${spaceSlug}/compass/new-signal?${params.toString()}`,
+      `/${lang}/dho/${spaceSlug}/coherence/new-signal?${params.toString()}`,
     );
   };
 

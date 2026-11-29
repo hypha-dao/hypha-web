@@ -249,7 +249,7 @@ export function NetworkExchangeShareCard({
       });
       await revalidateCoherences(spaceSlug);
       router.refresh();
-      router.push(`/${lang}/dho/${spaceSlug}/compass`);
+      router.push(`/${lang}/dho/${spaceSlug}/coherence`);
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       const uploadFailed =

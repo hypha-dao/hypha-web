@@ -667,7 +667,7 @@
     "invalidTransactions": "Ugyldige transaksjoner",
     "Coherence": "Koherens",
     "Calendar": "Kalender",
-    "Signals": "Kompass",
+    "Signals": "Signaler",
     "uploadLeadImage": {
       "cropTitle": "Last opp et bilde",
       "cropDescription": "Juster hvordan bildet er innrammet, og lagre. Dra for å flytte og bruk zoom for å tilpasse bannerområdet (JPEG, PNG eller WebP — maks 16 MB).",
@@ -4449,7 +4449,7 @@
     "tabSignalChat": "Chat"
   },
   "CoherenceTab": {
-    "signals": "Kompass",
+    "signals": "Signaler",
     "loadingSignals": "Laster signaler...",
     "signInToSee": "Logg inn for å se signaler, romminne og samtaler",
     "searchSignals": "Søk i signaler...",
@@ -4463,7 +4463,7 @@
     "signalOpen": "Åpne",
     "signalTitleNoResults": "Ingen signaler samsvarer med den tittelen.",
     "newSignal": "Nytt signal",
-    "backToCoherence": "Tilbake til kompass",
+    "backToCoherence": "Tilbake til signaler",
     "all": "Alle",
     "listIsEmpty": "Listen er tom",
     "empty": {

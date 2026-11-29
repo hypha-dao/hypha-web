@@ -23,7 +23,7 @@ import { CoherencePage } from './pages/coherence.page';
 
 test.describe('Coherence Screen', () => {
   const SPACE_SLUG = 'hypha';
-  const COHERENCE_PATH = `/en/dho/${SPACE_SLUG}/compass`;
+  const COHERENCE_PATH = `/en/dho/${SPACE_SLUG}/coherence`;
 
   // ---------------------------------------------------------------------------
   // Navigation

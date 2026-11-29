@@ -5,13 +5,13 @@ import { getSignalPath, getSpaceChatPath } from '../get-path-function';
 describe('getSignalPath', () => {
   it('opens the signal page in its space', () => {
     expect(getSignalPath('en', 'noord', 'budget-q2')).toBe(
-      '/en/dho/noord/compass/signal/budget-q2',
+      '/en/dho/noord/coherence/signal/budget-q2',
     );
   });
 
   it('keeps the signal slug when it contains reserved characters', () => {
     expect(getSignalPath('pt', 'hypha', 'a&b/c')).toBe(
-      '/pt/dho/hypha/compass/signal/a%26b%2Fc',
+      '/pt/dho/hypha/coherence/signal/a%26b%2Fc',
     );
   });
 });

@@ -191,10 +191,10 @@ describe('SignalPage readOnly', () => {
     expect(queryByTestId('creator-actions')).not.toBeNull();
     expect(queryByTestId('signal-convert')).not.toBeNull();
     expect(queryByTestId('signal-previous')?.getAttribute('href')).toBe(
-      '/en/dho/space/compass/signal/newer',
+      '/en/dho/space/coherence/signal/newer',
     );
     expect(queryByTestId('signal-next')?.getAttribute('href')).toBe(
-      '/en/dho/space/compass/signal/older',
+      '/en/dho/space/coherence/signal/older',
     );
     expect(h.acknowledge).toHaveBeenCalledTimes(1);
   });

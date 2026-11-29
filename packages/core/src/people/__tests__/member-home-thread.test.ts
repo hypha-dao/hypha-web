@@ -1470,7 +1470,7 @@ describe('memberHomeBoardDestination', () => {
       lang: 'en',
     });
     expect(destination).toEqual({
-      href: '/en/dho/hypha-energy/compass',
+      href: '/en/dho/hypha-energy/coherence',
       title: 'Hypha Energy',
     });
   });
@@ -1492,7 +1492,7 @@ describe('memberHomeBoardDestination', () => {
       spaces,
       'en',
     );
-    expect(destination?.href).toBe('/en/dho/hypha-energy/compass');
+    expect(destination?.href).toBe('/en/dho/hypha-energy/coherence');
   });
 
   it('treats a numbered signal list as a catalogue', () => {
@@ -1501,7 +1501,7 @@ describe('memberHomeBoardDestination', () => {
       spaces,
       'en',
     );
-    expect(destination?.href).toBe('/en/dho/hypha-energy/compass');
+    expect(destination?.href).toBe('/en/dho/hypha-energy/coherence');
   });
 });
 

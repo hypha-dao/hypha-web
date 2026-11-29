@@ -4,7 +4,7 @@ export function signalDetailPath(
   spaceSlug: string,
   signalSlug: string,
 ): string {
-  return `/${lang}/dho/${spaceSlug}/compass/signal/${encodeURIComponent(
+  return `/${lang}/dho/${spaceSlug}/coherence/signal/${encodeURIComponent(
     signalSlug,
   )}`;
 }

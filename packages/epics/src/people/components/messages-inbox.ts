@@ -729,7 +729,7 @@ export function inboxContextHref(
     const signal = place.signalSlug?.trim();
     if (!signal) return `/${locale}/dho/${space}/overview?spaceChat=space`;
     // Signals board with that card selected (and its chat opened when enabled).
-    return `/${locale}/dho/${space}/compass?signal=${encodeURIComponent(
+    return `/${locale}/dho/${space}/coherence?signal=${encodeURIComponent(
       signal,
     )}`;
   }

@@ -177,7 +177,7 @@ describe('link guard: create flows by delivery and setting', () => {
     '/en/dho/s1/agreements/create/issue-new-token',
     '/en/dho/s1/treasury/create/token-backing-vault?hideBack=true',
     '/en/dho/s1/memory/new-memory',
-    '/en/dho/s1/compass/new-signal',
+    '/en/dho/s1/coherence/new-signal',
     '/en/dho/s1/calendar/new-scheduled-item?allDay=0',
   ];
 

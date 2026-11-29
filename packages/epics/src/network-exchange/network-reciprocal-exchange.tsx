@@ -1272,7 +1272,7 @@ export function NetworkReciprocalExchange({
                     cardImages.length > 0 ||
                     signalDocuments.length > 0,
                 );
-                const signalHref = `/${lang}/dho/${signal.spaceSlug}/compass?signal=${signal.slug}`;
+                const signalHref = `/${lang}/dho/${signal.spaceSlug}/coherence?signal=${signal.slug}`;
                 const dueLabel = signal.dueAt
                   ? formatSignalDueDateLabel(signal.dueAt)
                   : null;

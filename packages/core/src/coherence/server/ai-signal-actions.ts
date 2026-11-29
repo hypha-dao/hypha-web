@@ -82,7 +82,7 @@ export function buildAiSignalNavigation(args: {
   const signalTitle = args.signalTitle.trim() || signalSlug;
   const params = new URLSearchParams();
   params.set('signal', signalSlug);
-  const href = `/${lang}/dho/${args.spaceSlug.trim()}/compass?${params.toString()}`;
+  const href = `/${lang}/dho/${args.spaceSlug.trim()}/coherence?${params.toString()}`;
 
   return {
     kind: 'internal',

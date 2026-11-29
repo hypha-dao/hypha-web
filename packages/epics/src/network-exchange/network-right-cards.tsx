@@ -746,7 +746,7 @@ export function ActionShareCard({
       params.set('description', body.slice(0, 4000));
       appendIndicativePayoutParams(params, payouts);
       router.push(
-        `/${lang}/dho/${spaceSlug}/compass/new-signal?${params.toString()}`,
+        `/${lang}/dho/${spaceSlug}/coherence/new-signal?${params.toString()}`,
       );
     } catch {
       setNote(tSignals('signalFormUploadFailed'));

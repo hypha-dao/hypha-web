@@ -379,7 +379,7 @@ export function SignalPage({
     }
   }, [refresh]);
 
-  const feedHref = `/${lang}/dho/${spaceSlug}/compass`;
+  const feedHref = `/${lang}/dho/${spaceSlug}/coherence`;
   if (!signal) {
     if (isSignalsLoading) {
       return (

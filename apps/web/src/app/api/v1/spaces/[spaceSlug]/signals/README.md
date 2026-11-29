@@ -113,7 +113,7 @@ accepts `null`).
   "id": 501,
   "slug": "coh-1a2b3c4d",
   "spaceSlug": "acme-dao",
-  "url": "https://app.hypha.earth/en/dho/acme-dao/compass?signal=coh-1a2b3c4d",
+  "url": "https://app.hypha.earth/en/dho/acme-dao/coherence?signal=coh-1a2b3c4d",
   "attributedTo": "author",
   "signal": { "…": "full record" }
 }

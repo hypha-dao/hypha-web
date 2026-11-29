@@ -20,10 +20,10 @@ const editPage = readFileSync(
 describe('signalDetailPath', () => {
   it('opens that signal', () => {
     expect(signalDetailPath('en', 'noord', 'budget-q2')).toBe(
-      '/en/dho/noord/compass/signal/budget-q2',
+      '/en/dho/noord/coherence/signal/budget-q2',
     );
     expect(signalDetailPath('pt', 'hypha', 'a&b/c')).toBe(
-      '/pt/dho/hypha/compass/signal/a%26b%2Fc',
+      '/pt/dho/hypha/coherence/signal/a%26b%2Fc',
     );
   });
 

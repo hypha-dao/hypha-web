@@ -24,7 +24,7 @@ describe('findLatestAiPanelNavigationTarget', () => {
                 title: 'Increase Member Engagement Through Local Activities',
                 navigation: {
                   kind: 'internal',
-                  href: '/en/dho/football-ecosystem/compass?signal=increase-member-engagement',
+                  href: '/en/dho/football-ecosystem/coherence?signal=increase-member-engagement',
                   open_human_chat: true,
                   chat_target: 'signal_chat',
                   signal_slug: 'increase-member-engagement',
@@ -41,7 +41,7 @@ describe('findLatestAiPanelNavigationTarget', () => {
     );
 
     expect(target?.href).toBe(
-      '/en/dho/football-ecosystem/compass?signal=increase-member-engagement',
+      '/en/dho/football-ecosystem/coherence?signal=increase-member-engagement',
     );
     expect(target?.coherenceChat?.slug).toBe('increase-member-engagement');
     expect(target?.toolName).toBe('create_space_signal_by_slug');
@@ -63,7 +63,7 @@ describe('findLatestAiPanelNavigationTarget', () => {
                 spaceSlug: 'football-ecosystem',
                 title: 'New Signal',
                 navigation: {
-                  href: '/en/dho/football-ecosystem/compass?signal=new-signal',
+                  href: '/en/dho/football-ecosystem/coherence?signal=new-signal',
                   open_human_chat: true,
                   chat_target: 'signal_chat',
                   signal_slug: 'new-signal',
@@ -76,7 +76,7 @@ describe('findLatestAiPanelNavigationTarget', () => {
               output: {
                 ok: true,
                 navigation: {
-                  href: '/en/dho/football-ecosystem/compass',
+                  href: '/en/dho/football-ecosystem/coherence',
                 },
               },
             },
@@ -93,21 +93,21 @@ describe('findLatestAiPanelNavigationTarget', () => {
   it('detects when the browser is already on a signal deep link', () => {
     expect(
       isAtNavigationTarget(
-        '/en/dho/audio-5/compass?signal=coh-364c0330',
-        '/en/dho/audio-5/compass',
+        '/en/dho/audio-5/coherence?signal=coh-364c0330',
+        '/en/dho/audio-5/coherence',
         '?signal=coh-364c0330',
       ),
     ).toBe(true);
     expect(
       isAtNavigationTarget(
-        '/en/dho/audio-5/compass?signal=coh-new',
-        '/en/dho/audio-5/compass',
+        '/en/dho/audio-5/coherence?signal=coh-new',
+        '/en/dho/audio-5/coherence',
         '?signal=coh-old',
       ),
     ).toBe(false);
     expect(
       isAtNavigationTarget(
-        '/en/dho/audio-5/compass?signal=coh-new',
+        '/en/dho/audio-5/coherence?signal=coh-new',
         '/en/dho/audio-5/agreements',
         '',
       ),
@@ -117,14 +117,14 @@ describe('findLatestAiPanelNavigationTarget', () => {
   it('pickBestNavigationTarget honors tool priority', () => {
     const best = pickBestNavigationTarget([
       {
-        href: '/en/dho/x/compass',
+        href: '/en/dho/x/coherence',
         openInNewTab: false,
         openHumanChat: false,
         toolName: 'mcp_navigation',
         key: 'a',
       },
       {
-        href: '/en/dho/x/compass?signal=y',
+        href: '/en/dho/x/coherence?signal=y',
         openInNewTab: false,
         openHumanChat: true,
         toolName: 'create_space_signal_by_slug',
@@ -204,7 +204,7 @@ describe('shouldSkipStaleOverviewAutoNavigation', () => {
   it('blocks stale overview auto-navigation when the member opened signals', () => {
     expect(
       shouldSkipStaleOverviewAutoNavigation(
-        '/en/dho/treetop/compass',
+        '/en/dho/treetop/coherence',
         '/en/dho/treetop/overview',
       ),
     ).toBe(true);
@@ -222,7 +222,7 @@ describe('shouldSkipStaleOverviewAutoNavigation', () => {
   it('allows AI navigation to non-overview targets from signals', () => {
     expect(
       shouldSkipStaleOverviewAutoNavigation(
-        '/en/dho/treetop/compass',
+        '/en/dho/treetop/coherence',
         '/en/dho/treetop/agreements/create/pay-for-expenses',
       ),
     ).toBe(false);

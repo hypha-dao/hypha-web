@@ -64,7 +64,7 @@ describe('link guard: a hidden tab is inert', () => {
     for (const href of [
       '/en/dho/s1/agreements',
       '/en/dho/s1/agreements/proposal/p1',
-      '/en/dho/s1/compass/new-signal',
+      '/en/dho/s1/coherence/new-signal',
       '/pt/dho/s1/calendar',
     ]) {
       expect(link(href, host(SHOWN)), href).toEqual({ kind: 'blocked' });
@@ -117,7 +117,7 @@ describe('link guard: a hidden tab is inert', () => {
       kind: 'internal',
       href: '/en/agreements/proposal/p1',
     });
-    expect(link('/en/dho/s1/compass/signal/x', ctx)).toEqual({
+    expect(link('/en/dho/s1/coherence/signal/x', ctx)).toEqual({
       kind: 'internal',
       href: '/en/coherence/signal/x',
     });

@@ -168,7 +168,7 @@ function parseNavigationTarget(args: {
     if (spaceSlug && signalSlug) {
       const params = new URLSearchParams();
       params.set('signal', signalSlug);
-      href = `/en/dho/${spaceSlug}/compass?${params.toString()}`;
+      href = `/en/dho/${spaceSlug}/coherence?${params.toString()}`;
     }
   }
 

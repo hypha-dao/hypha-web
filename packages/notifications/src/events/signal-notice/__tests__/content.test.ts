@@ -7,7 +7,7 @@ const recipient: Recipient = {
   role: 'mentioned',
   data: {
     actorDisplayName: 'Alice',
-    url: 'https://app.hypha.earth/en/dho/hypha-energy/compass?signal=coh-1',
+    url: 'https://app.hypha.earth/en/dho/hypha-energy/coherence?signal=coh-1',
   },
 };
 

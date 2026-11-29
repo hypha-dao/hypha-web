@@ -7,7 +7,7 @@ import {
 } from '..';
 
 const links = {
-  url: 'https://app.hypha.earth/en/dho/acme/compass?signal=s1',
+  url: 'https://app.hypha.earth/en/dho/acme/coherence?signal=s1',
   settingsUrl: 'https://app.hypha.earth/en/network?dialog=notification-centre',
 };
 

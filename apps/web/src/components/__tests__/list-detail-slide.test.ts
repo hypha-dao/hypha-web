@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { listDetailLayer, listDetailMotion } from '../list-detail-motion';
 
-const signalList = '/en/dho/hypha/compass';
-const signalDetail = '/en/dho/hypha/compass/signal/a-need';
-const newSignal = '/en/dho/hypha/compass/new-signal';
+const signalList = '/en/dho/hypha/coherence';
+const signalDetail = '/en/dho/hypha/coherence/signal/a-need';
+const newSignal = '/en/dho/hypha/coherence/new-signal';
 const questList = '/en/dho/hypha/quests';
 const questDetail = '/en/dho/hypha/quests/build-the-bridge';
 const questTab = '/en/dho/hypha/quests/build-the-bridge/updates';

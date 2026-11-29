@@ -235,7 +235,7 @@ describe('link guard: served detail pages', () => {
   it('signal detail links stay on the host, in every shape', () => {
     for (const [href, expected] of [
       ['/en/coherence/signal/s1', '/en/coherence/signal/s1'],
-      ['/en/dho/space-one/compass/signal/s1', '/en/coherence/signal/s1'],
+      ['/en/dho/space-one/coherence/signal/s1', '/en/coherence/signal/s1'],
       ['/pt/coherence/signal/a%20b?x=1', '/pt/coherence/signal/a%20b?x=1'],
     ] as const) {
       expect(classifyLink(href, host(), here, locales), href).toEqual({
@@ -248,7 +248,7 @@ describe('link guard: served detail pages', () => {
   it('signal detail links stay in the frame (main-app and frame shapes)', () => {
     for (const href of [
       '/embed/space-one/en/coherence/signal/s1',
-      '/en/dho/space-one/compass/signal/s1',
+      '/en/dho/space-one/coherence/signal/s1',
     ]) {
       expect(classifyLink(href, embed(), app, locales), href).toEqual({
         kind: 'internal',
@@ -262,14 +262,14 @@ describe('link guard: served detail pages', () => {
       classifyLink('/en/coherence/signal/s1', host('full-app'), here, locales),
     ).toEqual({
       kind: 'external',
-      href: `${app}/en/dho/space-one/compass/signal/s1`,
+      href: `${app}/en/dho/space-one/coherence/signal/s1`,
     });
   });
 
   it('coherence pages that are not served still leave (another Space); new signal is a create flow', () => {
     expect(
       classifyLink(
-        '/en/dho/space-one/compass/new-signal',
+        '/en/dho/space-one/coherence/new-signal',
         host(),
         here,
         locales,
@@ -277,14 +277,14 @@ describe('link guard: served detail pages', () => {
     ).toEqual({ kind: 'blocked' });
     expect(
       classifyLink(
-        '/en/dho/other-space/compass/signal/s1',
+        '/en/dho/other-space/coherence/signal/s1',
         host(),
         here,
         locales,
       ),
     ).toEqual({
       kind: 'external',
-      href: `${app}/en/dho/other-space/compass/signal/s1`,
+      href: `${app}/en/dho/other-space/coherence/signal/s1`,
     });
   });
 

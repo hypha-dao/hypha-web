@@ -85,7 +85,7 @@ function setup(
     proposalUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/agreements/proposal/${slug}`,
     signalUrl: (space, slug) =>
-      `https://app.example/en/dho/${space}/compass?signal=${slug}`,
+      `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
     keys: issuer.keys as never,

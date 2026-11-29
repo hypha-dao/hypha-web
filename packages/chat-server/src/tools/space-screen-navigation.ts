@@ -39,7 +39,7 @@ export function resolveSpaceScreenPath(
   if (screen === 'overview') return `/${lang}/dho/${spaceSlug}/overview`;
   if (screen === 'ecosystem_navigation')
     return `/${lang}/dho/${spaceSlug}/ecosystem-navigation`;
-  if (screen === 'signals') return `/${lang}/dho/${spaceSlug}/compass`;
+  if (screen === 'signals') return `/${lang}/dho/${spaceSlug}/coherence`;
   if (screen === 'agreements') return `/${lang}/dho/${spaceSlug}/agreements`;
   if (screen === 'members') return `/${lang}/dho/${spaceSlug}/members`;
   if (screen === 'calendar') return `/${lang}/dho/${spaceSlug}/calendar`;
