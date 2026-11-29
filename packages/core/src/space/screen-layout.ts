@@ -13,8 +13,10 @@ export const SPACE_SCREEN_LAYOUT_KEYS = [
   'pipeline',
   'agreements',
   'treasury',
+  'wallet',
   'members',
   'calendar',
+  'messages',
   'memory',
 ] as const;
 

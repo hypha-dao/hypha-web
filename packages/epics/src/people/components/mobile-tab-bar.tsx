@@ -173,6 +173,10 @@ export function MobileTabBar({
               return tCommon('Members');
             case 'treasury':
               return tCommon('Treasury');
+            case 'wallet':
+              return t('myWallet');
+            case 'messages':
+              return t('chat');
             case 'calendar':
               return tCommon('Calendar');
             case 'coherence':
@@ -222,6 +226,7 @@ export function MobileTabBar({
     spaceEnergy?.enabled,
     spaceMemoryEnabled,
     spaceSlug,
+    t,
     tCoherence,
     tCommon,
     tTreasury,

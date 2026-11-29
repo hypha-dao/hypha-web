@@ -37,7 +37,9 @@ describe('resolveSpaceScreenOrder', () => {
       'pipeline',
       'agreements',
       'treasury',
+      'wallet',
       'calendar',
+      'messages',
       'memory',
     ]);
   });
@@ -54,8 +56,10 @@ describe('resolveSpaceScreenOrder', () => {
       'pipeline',
       'agreements',
       'treasury',
+      'wallet',
       'members',
       'calendar',
+      'messages',
       'memory',
     ]);
   });
@@ -94,8 +98,10 @@ describe('spaceScreenEditorKeys', () => {
       'pipeline',
       'agreements',
       'treasury',
+      'wallet',
       'members',
       'calendar',
+      'messages',
     ]);
   });
 });

@@ -14,6 +14,8 @@ export type SpaceSectionNavKey =
   | 'quests'
   | 'members'
   | 'treasury'
+  | 'wallet'
+  | 'messages'
   | 'calendar'
   | 'coherence'
   | 'pipeline'
@@ -36,6 +38,8 @@ export const SPACE_SECTION_NAV_GROUP: Record<
   agreements: 'primary',
   quests: 'primary',
   treasury: 'primary',
+  wallet: 'primary',
+  messages: 'primary',
   memory: 'primary',
   context: 'primary',
   pipeline: 'primary',
@@ -104,7 +108,7 @@ function navItem(
  *
  * An energy community keeps Energy directly under Overview unless the space
  * saved another order. Default menu:
- * Overview · Energy (when on) · Context · Signals · Quests · Pipeline (when on) · Agreements · Treasury · Members · Calendar · Memory
+ * Overview · Energy (when on) · Context · Signals · Quests · Pipeline (when on) · Agreements · Treasury · Wallet · Members · Calendar · Messages · Memory
  * Rewards and ecosystem stay on the space dashboard.
  */
 export function buildSpaceSectionNavItems({

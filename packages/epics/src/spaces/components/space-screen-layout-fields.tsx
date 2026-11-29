@@ -64,6 +64,7 @@ export function SpaceScreenLayoutFields({
   const tSpaces = useTranslations('Spaces');
   const tCommon = useTranslations('Common');
   const tCoherence = useTranslations('CoherenceTab');
+  const tNavigation = useTranslations('Navigation');
   const locale = useLocale();
   const localeCode = isSpaceScreenLabelLocale(locale) ? locale : 'en';
   const [editing, setEditing] = useState<
@@ -151,8 +152,12 @@ export function SpaceScreenLayoutFields({
         return tCommon('Agreements');
       case 'treasury':
         return tCommon('Treasury');
+      case 'wallet':
+        return tNavigation('myWallet');
       case 'members':
         return tCommon('Members');
+      case 'messages':
+        return tNavigation('chat');
       case 'memory':
         return tCoherence('spaceMemory');
       default:

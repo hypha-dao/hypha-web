@@ -19,12 +19,14 @@ const menuKeys = [
   'quests',
   'agreements',
   'treasury',
+  'wallet',
   'members',
   'calendar',
+  'messages',
 ] as const;
 
 describe('buildSpaceSectionNavItems', () => {
-  it('keeps the menu to overview, context, signals, quests, agreements, treasury, members, and calendar', () => {
+  it('keeps the menu to the screens a space shows by default', () => {
     const items = buildSpaceSectionNavItems(base);
     expect(items.map((item) => item.key)).toEqual([...menuKeys]);
     expect(
@@ -68,8 +70,10 @@ describe('buildSpaceSectionNavItems', () => {
       'pipeline',
       'agreements',
       'treasury',
+      'wallet',
       'members',
       'calendar',
+      'messages',
       'memory',
     ]);
   });
@@ -90,8 +94,10 @@ describe('buildSpaceSectionNavItems', () => {
       'pipeline',
       'agreements',
       'treasury',
+      'wallet',
       'members',
       'calendar',
+      'messages',
       'memory',
     ]);
     expect(items.find((item) => item.key === 'energy')?.href).toBe(
@@ -228,7 +234,9 @@ describe('buildSpaceSectionNavItems', () => {
       'coherence',
       'treasury',
       'energy',
+      'wallet',
       'calendar',
+      'messages',
       'memory',
     ]);
   });

@@ -22,6 +22,8 @@ const VALID_DHO_TABS = new Set([
   'energy',
   'pipeline',
   'calendar',
+  'wallet',
+  'messages',
 ]);
 
 const DHO_SPACE_SLUG_FROM_PATH = /^\/[^/]+\/dho\/([^/]+)/;

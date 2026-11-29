@@ -44,6 +44,7 @@ export function NavigationTabs({
   memoryEnabled?: boolean;
 }) {
   const t = useTranslations('Common');
+  const tNavigation = useTranslations('Navigation');
   const tNav = useTranslations('SelectNavigationAction');
   const tTreasury = useTranslations('TreasuryTab');
   const tCoherence = useTranslations('CoherenceTab');
@@ -71,6 +72,10 @@ export function NavigationTabs({
             return t('Members');
           case 'treasury':
             return t('Treasury');
+          case 'wallet':
+            return tNavigation('myWallet');
+          case 'messages':
+            return tNavigation('chat');
           case 'calendar':
             return t('Calendar');
           case 'coherence':
@@ -93,7 +98,7 @@ export function NavigationTabs({
       })();
       return namedSpaceScreen(key, fallback, space?.screenLayout, lang);
     },
-    [lang, space?.screenLayout, t, tNav, tTreasury, tCoherence],
+    [lang, space?.screenLayout, t, tNav, tNavigation, tTreasury, tCoherence],
   );
 
   const items = React.useMemo(

@@ -17,6 +17,7 @@ import {
   isInboxChannelKind,
   resolveInboxPlace,
   rowMatchesInboxFilter,
+  memberConversationInSpace,
   mobileInboxTabCounts,
   rowMatchesMobileInboxTab,
   type InboxContext,
@@ -1062,6 +1063,36 @@ describe('inboxContextHref', () => {
     expect(inboxCoherenceSlug({ ...place, kind: 'proposal' })).toBe('');
     expect(inboxCoherenceSlug({ ...place, kind: 'space' })).toBe('');
     expect(inboxCoherenceSlug({ ...place, kind: 'context' })).toBe('');
+  });
+
+  it('keeps direct and groups, and only this space’s channels', () => {
+    expect(
+      memberConversationInSpace({ kind: 'dm', spaceSlug: null }, 'hypha'),
+    ).toBe(true);
+    expect(
+      memberConversationInSpace({ kind: 'group', spaceSlug: null }, 'hypha'),
+    ).toBe(true);
+    expect(
+      memberConversationInSpace(
+        { kind: 'dm', spaceSlug: 'other-space' },
+        'hypha',
+      ),
+    ).toBe(false);
+    expect(
+      memberConversationInSpace({ kind: 'space', spaceSlug: 'hypha' }, 'hypha'),
+    ).toBe(true);
+    expect(
+      memberConversationInSpace(
+        { kind: 'signal', spaceSlug: 'other-space' },
+        'hypha',
+      ),
+    ).toBe(false);
+    expect(
+      memberConversationInSpace(
+        { kind: 'ecosystem', spaceSlug: 'hypha' },
+        'hypha',
+      ),
+    ).toBe(false);
   });
 
   it('leaves direct chats in the inbox', () => {

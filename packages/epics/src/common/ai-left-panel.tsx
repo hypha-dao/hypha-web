@@ -403,6 +403,7 @@ export function AiLeftPanel({
   const tNetwork = useTranslations('NetworkExchange');
   const tMyWallet = useTranslations('MyWallet');
   const tConnections = useTranslations('Connections');
+  const tNavigation = useTranslations('Navigation');
   const tHome = useTranslations('MemberHome');
   const [homeView, setHomeView] = useState<HomeView>('ai');
   const [mySpacesListing, setMySpacesListing] =
@@ -693,6 +694,10 @@ export function AiLeftPanel({
             return tCommon('Members');
           case 'treasury':
             return tCommon('Treasury');
+          case 'wallet':
+            return tNavigation('myWallet');
+          case 'messages':
+            return tNavigation('chat');
           case 'calendar':
             return tCommon('Calendar');
           case 'coherence':
@@ -743,6 +748,7 @@ export function AiLeftPanel({
     spaceSlug,
     tCommon,
     tCoherence,
+    tNavigation,
     tSelectNavigation,
     tTreasury,
   ]);

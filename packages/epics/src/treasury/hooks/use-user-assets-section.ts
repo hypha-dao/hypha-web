@@ -4,9 +4,12 @@ import React from 'react';
 import { FILTER_OPTIONS_ASSETS } from '../../common/constants';
 import { useUserAssets } from './use-user-assets';
 import { useDisplayCurrency } from './use-display-currency';
+import { spaceRelevantAssetsFirst } from './space-wallet-order';
 
 export interface UseUserAssetsSectionProps {
   personSlug?: string;
+  /** Tokens issued by this space are listed before the rest. */
+  spaceSlug?: string;
   pageSize?: number;
   filterOptions?: {
     label: string;
@@ -16,6 +19,7 @@ export interface UseUserAssetsSectionProps {
 
 export const useUserAssetsSection = ({
   personSlug,
+  spaceSlug,
   pageSize = 9,
   filterOptions = FILTER_OPTIONS_ASSETS,
 }: UseUserAssetsSectionProps = {}) => {
@@ -57,8 +61,8 @@ export const useUserAssetsSection = ({
       );
     }
 
-    return result;
-  }, [assets, hideSmallBalances, searchTerm]);
+    return spaceRelevantAssetsFirst(result, spaceSlug);
+  }, [assets, hideSmallBalances, searchTerm, spaceSlug]);
 
   const filteredAssets = React.useMemo(
     () => displayableAssets.slice(0, visibleCount),

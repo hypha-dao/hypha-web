@@ -133,7 +133,9 @@ describe('getDhoSpaceContextPath', () => {
       'pipeline',
       'agreements',
       'treasury',
+      'wallet',
       'members',
+      'messages',
       'memory',
     ]) {
       expect(

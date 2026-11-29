@@ -8,12 +8,15 @@ import {
   Circle,
   FileText,
   Globe2,
+  Hash,
   LayoutGrid,
   MessageSquare,
   MessagesSquare,
   Radio,
   Scroll,
   Target,
+  User,
+  Users,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
@@ -23,6 +26,13 @@ import {
   type InboxFilter,
   type MobileInboxTab,
 } from './messages-inbox';
+
+const SPACE_CATEGORY_ICONS: Record<MobileInboxTab, ElementType> = {
+  all: MessagesSquare,
+  direct: User,
+  groups: Users,
+  channels: Hash,
+};
 
 /** Channels, proposals, signals, quests, and context sit under Spaces. */
 const SPACE_FILTERS: readonly InboxFilter[] = [
@@ -253,6 +263,66 @@ function SpaceFilters({
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Categories for a space's messages screen: All, Direct, Groups, Channels.
+ * Direct and groups stay. Channels are already limited to this space.
+ */
+export function SpaceInboxCategories({
+  value,
+  counts,
+  onChange,
+}: {
+  value: MobileInboxTab;
+  counts: Record<MobileInboxTab, number>;
+  onChange: (tab: MobileInboxTab) => void;
+}) {
+  const t = useTranslations('Connections');
+  const labelFor = (tab: MobileInboxTab) =>
+    tab === 'all'
+      ? t('inbox.tabAll')
+      : tab === 'direct'
+      ? t('inbox.directTitle')
+      : tab === 'groups'
+      ? t('groups')
+      : t('inbox.roomsTitle');
+  return (
+    <div
+      role="tablist"
+      aria-label={t('inbox.filterLabel')}
+      className="flex flex-col"
+    >
+      {MOBILE_INBOX_TABS.map((tab) => {
+        const selected = value === tab;
+        const Icon = SPACE_CATEGORY_ICONS[tab];
+        const label = labelFor(tab);
+        const count = counts[tab];
+        return (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            data-testid={`space-inbox-category-${tab}`}
+            onClick={() => onChange(tab)}
+            className={cn(
+              'flex items-center gap-3 border-l-2 border-transparent px-3 py-3 text-left text-2 text-muted-foreground',
+              selected && 'border-foreground bg-neutral-3 text-foreground',
+            )}
+          >
+            <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {count > 0 ? (
+              <span className="shrink-0 text-1 text-muted-foreground">
+                {count}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
     </div>
   );
 }
