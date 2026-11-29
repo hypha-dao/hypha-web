@@ -946,7 +946,12 @@ function MembersEvolutionWidget({
     .domain(chartMonthly.map((item) => item.month))
     .range([0, innerWidth])
     .padding(0.5);
-  const y = d3.scaleSqrt().domain([0, maxValue]).range([innerHeight, 0]).nice();
+  // Linear axis — sqrt left a huge empty band under flat mid-size counts.
+  const y = d3
+    .scaleLinear()
+    .domain([0, maxValue])
+    .range([innerHeight, 0])
+    .nice();
   const memberAxisTicks = React.useMemo(() => {
     if (maxValue <= 6) {
       return Array.from({ length: maxValue + 1 }, (_, index) => index);
@@ -1007,12 +1012,14 @@ function MembersEvolutionWidget({
           </span>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col space-y-3">
-        <div className="min-h-0 flex-1 overflow-x-auto">
+      <div className="flex min-h-0 flex-col gap-3">
+        {/* Fixed chart height — `lg:h-full` + meet stretched a short viewBox
+            and floated the plot in empty card space. */}
+        <div className="w-full overflow-x-auto">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="xMidYMid meet"
-            className="h-[150px] w-full lg:h-full"
+            className="h-[150px] w-full"
           >
             <g transform={`translate(${margin.left},${margin.top})`}>
               {memberAxisTicks.map((tick) => (
