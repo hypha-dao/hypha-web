@@ -186,16 +186,37 @@ run('per-client resources, default profiles and the caller claim', () => {
       `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1)`,
       [withQuery],
     );
+    const upperScheme = 'HTTPS://upper.example.com/mcp';
     await s.pool.query(
       `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1)`,
-      ['https://resource.example.com/mcp/other'],
+      [upperScheme],
+    );
+    await s.pool.query(
+      `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1), ($2, $2, $2)`,
+      [
+        'https://resource.example.com/mcp/other',
+        'https://upper.example.com/MCP',
+      ],
     );
     await s.pool.query(
       `insert into as_oauth_client (id, "clientId", "redirectUris", "createdAt", "updatedAt")
        values ('q1', 'query-client', '[]', now(), now())`,
     );
     await backfill();
-    expect(await links('query-client')).toEqual([MCP, withQuery].sort());
+    expect(await links('query-client')).toEqual(
+      [MCP, withQuery, upperScheme].sort(),
+    );
+  });
+
+  it('the backfill never fails on a blank client id: it gets no profile, the rest do', async () => {
+    await s.pool.query(
+      `insert into as_oauth_client (id, "clientId", name, "redirectUris", "createdAt", "updatedAt")
+       values ('b1', '   ', null, '[]', now(), now()),
+              ('b2', '  padded-id  ', ' ', '[]', now(), now())`,
+    );
+    await backfill();
+    expect(await profile('   ')).toBeNull();
+    expect((await profile('  padded-id  '))?.display_name).toBe('padded-id');
   });
 
   it('a metadata-document client whose profile is missing gets it back when its document is fetched again', async () => {
