@@ -797,49 +797,80 @@ function ProposalsPieWidget({
   embedded?: boolean;
 }) {
   const tTokenHoldings = useTranslations('TokenHoldingsDashboard');
+  const [hoveredKey, setHoveredKey] = React.useState<string | null>(null);
   const pieData = React.useMemo(
-    () => [
-      {
-        label: tTokenHoldings('proposals.onVoting'),
-        value: data.onVoting,
-        color: PROPOSALS_COLOR_RANGE[0],
-      },
-      {
-        label: tTokenHoldings('proposals.accepted'),
-        value: data.accepted,
-        color: PROPOSALS_COLOR_RANGE[1],
-      },
-      {
-        label: tTokenHoldings('proposals.refused'),
-        value: data.refused,
-        color: PROPOSALS_COLOR_RANGE[2],
-      },
-    ],
+    () =>
+      [
+        {
+          key: 'onVoting',
+          label: tTokenHoldings('proposals.onVoting'),
+          value: data.onVoting,
+          color: PROPOSALS_COLOR_RANGE[0],
+        },
+        {
+          key: 'accepted',
+          label: tTokenHoldings('proposals.accepted'),
+          value: data.accepted,
+          color: PROPOSALS_COLOR_RANGE[1],
+        },
+        {
+          key: 'refused',
+          label: tTokenHoldings('proposals.refused'),
+          value: data.refused,
+          color: PROPOSALS_COLOR_RANGE[2],
+        },
+      ] as const,
     [data.accepted, data.onVoting, data.refused, tTokenHoldings],
   );
 
   const total = pieData.reduce((sum, item) => sum + item.value, 0);
-  const chartInput =
+  type ProposalSlice =
+    | (typeof pieData)[number]
+    | {
+        key: 'empty';
+        label: string;
+        value: number;
+        color: string;
+      };
+  const chartInput: ProposalSlice[] =
     total > 0
-      ? pieData
+      ? [...pieData]
       : [
           {
+            key: 'empty',
             label: tTokenHoldings('proposals.noData'),
             value: 1,
-            color: 'var(--neutral-6)',
+            color:
+              'color-mix(in oklab, var(--muted-foreground) 28%, transparent)',
           },
         ];
   const arcs = d3
-    .pie<(typeof chartInput)[number]>()
+    .pie<ProposalSlice>()
     .value((item) => item.value)
     .padAngle(DONUT_PAD_ANGLE)
     .sort(null)(chartInput);
+  const outerRadius = 108;
+  const activeOuterRadius = 112;
+  const innerRadius = 74;
   const arc = d3
-    .arc<d3.PieArcDatum<(typeof chartInput)[number]>>()
-    .innerRadius(76)
-    .outerRadius(104)
+    .arc<d3.PieArcDatum<ProposalSlice>>()
+    .innerRadius(innerRadius)
+    .outerRadius(outerRadius)
     .cornerRadius(DONUT_CORNER_RADIUS)
     .padAngle(DONUT_PAD_ANGLE);
+  const activeArc = d3
+    .arc<d3.PieArcDatum<ProposalSlice>>()
+    .innerRadius(innerRadius)
+    .outerRadius(activeOuterRadius)
+    .cornerRadius(DONUT_CORNER_RADIUS)
+    .padAngle(DONUT_PAD_ANGLE);
+
+  const hasHover = hoveredKey !== null;
+  const hovered = pieData.find((item) => item.key === hoveredKey);
+  const centerPrimary = hovered ? hovered.value : total;
+  const centerSecondary = hovered
+    ? hovered.label
+    : tTokenHoldings('proposals.title');
 
   return (
     <section
@@ -849,7 +880,7 @@ function ProposalsPieWidget({
           : `${CHART_SECTION_CLASS} h-full`
       }
     >
-      <div className="flex flex-col gap-0.5 pb-2">
+      <div className="flex flex-col gap-0.5 pb-3">
         <CardTitle className="text-3 font-medium tracking-tight">
           {tTokenHoldings('proposals.title')}
         </CardTitle>
@@ -857,60 +888,108 @@ function ProposalsPieWidget({
           {tTokenHoldings('proposals.subtitle')}
         </CardDescription>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-2">
-        <svg
-          viewBox="-120 -120 240 240"
-          className="h-[132px] w-full max-w-[160px]"
-          aria-label={tTokenHoldings('proposals.ariaLabel')}
-        >
-          {arcs.map((slice, index) => (
-            <path
-              key={`${slice.data.label}-${index}`}
-              d={arc(slice) ?? ''}
-              fill={slice.data.color}
-              stroke={DONUT_SEGMENT_STROKE}
-              strokeWidth={DONUT_SEGMENT_STROKE_WIDTH}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-          <text
-            textAnchor="middle"
-            dominantBaseline="middle"
-            y={-4}
-            className="fill-foreground text-[26px] font-medium tabular-nums"
+      <div className="flex flex-1 flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
+        <div className="relative flex w-full shrink-0 items-center justify-center sm:w-auto">
+          <svg
+            viewBox="-130 -130 260 260"
+            role="img"
+            aria-label={tTokenHoldings('proposals.ariaLabel')}
+            className="h-auto w-full max-w-[200px] sm:max-w-[220px]"
           >
-            {total}
-          </text>
-          <text
-            textAnchor="middle"
-            dominantBaseline="middle"
-            y={16}
-            className="fill-muted-foreground text-[10px] font-normal tracking-wide"
-          >
-            {tTokenHoldings('proposals.title')}
-          </text>
-        </svg>
-
-        <div className="grid w-full max-w-sm grid-cols-3 gap-2 text-1">
-          {pieData.map((item) => (
-            <div
-              key={item.label}
-              className="flex min-w-0 flex-col items-center gap-1 text-center"
+            {arcs.map((slice, index) => {
+              const isActive = total > 0 && hoveredKey === slice.data.key;
+              return (
+                <path
+                  key={`${slice.data.key}-${index}`}
+                  d={(isActive ? activeArc(slice) : arc(slice)) ?? ''}
+                  fill={slice.data.color}
+                  stroke={DONUT_SEGMENT_STROKE}
+                  strokeWidth={DONUT_SEGMENT_STROKE_WIDTH}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                  aria-hidden="true"
+                  opacity={
+                    total === 0 ? 0.55 : !hasHover || isActive ? 1 : 0.42
+                  }
+                  className={
+                    total > 0
+                      ? 'cursor-pointer transition-opacity duration-150'
+                      : undefined
+                  }
+                  onMouseEnter={() => {
+                    if (slice.data.key !== 'empty') {
+                      setHoveredKey(slice.data.key);
+                    }
+                  }}
+                  onMouseLeave={() => setHoveredKey(null)}
+                >
+                  <title>
+                    {slice.data.key === 'empty'
+                      ? slice.data.label
+                      : `${slice.data.label} — ${slice.data.value}`}
+                  </title>
+                </path>
+              );
+            })}
+            <text
+              textAnchor="middle"
+              dominantBaseline="middle"
+              y={-8}
+              className="fill-foreground text-[28px] font-medium tabular-nums tracking-tight"
             >
-              <span
-                className="h-1.5 w-5 rounded-none"
-                style={{ backgroundColor: item.color }}
-                aria-hidden
-              />
-              <span className="truncate text-muted-foreground">
-                {item.label}
-              </span>
-              <span className="tabular-nums text-2 font-medium text-foreground">
-                {item.value}
-              </span>
-            </div>
-          ))}
+              {centerPrimary}
+            </text>
+            <text
+              textAnchor="middle"
+              dominantBaseline="middle"
+              y={16}
+              className="fill-muted-foreground text-[11px] font-normal tracking-wide"
+            >
+              {centerSecondary}
+            </text>
+          </svg>
+        </div>
+
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-1">
+          {pieData.map((item) => {
+            const share = total > 0 ? (item.value / total) * 100 : 0;
+            const isActive = hoveredKey === item.key;
+            return (
+              <button
+                type="button"
+                key={item.key}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-none border-0 bg-transparent px-1.5 py-2 text-left transition-colors duration-150 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border"
+                style={{
+                  background: isActive
+                    ? 'color-mix(in oklab, var(--space-accent, var(--muted-foreground)) 10%, transparent)'
+                    : undefined,
+                  opacity: !hasHover || isActive ? 1 : 0.5,
+                }}
+                onMouseEnter={() => setHoveredKey(item.key)}
+                onMouseLeave={() => setHoveredKey(null)}
+                onFocus={() => setHoveredKey(item.key)}
+                onBlur={() => setHoveredKey(null)}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 rounded-[2px]"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  <span className="truncate text-2 text-foreground">
+                    {item.label}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums text-1 text-muted-foreground">
+                  <span className="text-2 font-medium text-foreground">
+                    {item.value}
+                  </span>
+                  <span className="mx-1 text-border">·</span>
+                  {PERCENTAGE_FORMATTER(share)}%
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -927,6 +1006,8 @@ function MembersEvolutionWidget({
   embedded?: boolean;
 }) {
   const tTokenHoldings = useTranslations('TokenHoldingsDashboard');
+  const gradientId = React.useId().replace(/:/g, '');
+  const [hoveredMonth, setHoveredMonth] = React.useState<string | null>(null);
   const chartMonthly = React.useMemo(
     () => withMembersChartBaseline(monthly),
     [monthly],
@@ -951,8 +1032,8 @@ function MembersEvolutionWidget({
   }, [chartMonthly]);
 
   const width = 760;
-  const height = 210;
-  const margin = { top: 8, right: 16, bottom: 36, left: 36 };
+  const height = 236;
+  const margin = { top: 14, right: 18, bottom: 34, left: 34 };
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
 
@@ -960,7 +1041,7 @@ function MembersEvolutionWidget({
     .scalePoint<string>()
     .domain(chartMonthly.map((item) => item.month))
     .range([0, innerWidth])
-    .padding(0.5);
+    .padding(0.45);
   // Linear axis — sqrt left a huge empty band under flat mid-size counts.
   const y = d3
     .scaleLinear()
@@ -992,6 +1073,16 @@ function MembersEvolutionWidget({
     .x((item) => x(item.month) ?? 0)
     .y((item) => y(item.spaces))
     .curve(d3.curveMonotoneX);
+  const areaPeople = d3
+    .area<MembersMonthlyPoint>()
+    .x((item) => x(item.month) ?? 0)
+    .y0(innerHeight)
+    .y1((item) => y(item.people))
+    .curve(d3.curveMonotoneX);
+
+  const hovered = chartMonthly.find((item) => item.month === hoveredMonth);
+  const lastPoint = chartMonthly.at(-1);
+  const formatDelta = (value: number) => `${value >= 0 ? '+' : ''}${value}`;
 
   return (
     <section
@@ -1001,41 +1092,86 @@ function MembersEvolutionWidget({
           : `${CHART_SECTION_CLASS} h-full min-h-0`
       }
     >
-      <div className="flex flex-col gap-0.5 pb-2">
+      <div className="flex flex-col gap-0.5 pb-3">
         <CardTitle className="text-3 font-medium tracking-tight">
           {tTokenHoldings('members.title')}
         </CardTitle>
         <CardDescription className="text-1 text-muted-foreground">
           {tTokenHoldings('members.subtitle')}
         </CardDescription>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-1 text-muted-foreground">
-          <span className="tabular-nums">
-            <span className="text-foreground">{totals.people}</span>{' '}
+      </div>
+
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        <div className="flex min-w-0 flex-col gap-1 border border-border/70 px-3 py-2">
+          <span className="inline-flex items-center gap-1.5 text-1 text-muted-foreground">
+            <span
+              className="h-0.5 w-3 shrink-0"
+              style={{ background: MEMBERS_COLOR_RANGE.people }}
+              aria-hidden
+            />
             {tTokenHoldings('members.people')}
-            <span className="ms-1 text-muted-foreground/80">
-              ({totals.deltaPeople >= 0 ? '+' : ''}
-              {totals.deltaPeople})
+          </span>
+          <span className="flex items-baseline gap-1.5 tabular-nums">
+            <span className="text-4 font-medium tracking-tight text-foreground">
+              {totals.people}
+            </span>
+            <span className="text-1 text-muted-foreground">
+              ({formatDelta(totals.deltaPeople)})
             </span>
           </span>
-          <span className="tabular-nums">
-            <span className="text-foreground">{totals.spaces}</span>{' '}
+        </div>
+        <div className="flex min-w-0 flex-col gap-1 border border-border/70 px-3 py-2">
+          <span className="inline-flex items-center gap-1.5 text-1 text-muted-foreground">
+            <span
+              className="h-0.5 w-3 shrink-0 opacity-90"
+              style={{
+                background: `repeating-linear-gradient(90deg, ${MEMBERS_COLOR_RANGE.spaces} 0 2px, transparent 2px 4px)`,
+              }}
+              aria-hidden
+            />
             {tTokenHoldings('members.spaces')}
-            <span className="ms-1 text-muted-foreground/80">
-              ({totals.deltaSpaces >= 0 ? '+' : ''}
-              {totals.deltaSpaces})
+          </span>
+          <span className="flex items-baseline gap-1.5 tabular-nums">
+            <span className="text-4 font-medium tracking-tight text-foreground">
+              {totals.spaces}
+            </span>
+            <span className="text-1 text-muted-foreground">
+              ({formatDelta(totals.deltaSpaces)})
             </span>
           </span>
         </div>
       </div>
-      <div className="flex min-h-0 flex-col gap-3">
-        {/* Fixed chart height — `lg:h-full` + meet stretched a short viewBox
-            and floated the plot in empty card space. */}
+
+      <div className="relative min-h-0 flex-1">
+        {/* Fixed chart height — avoid meet-stretch floating the plot. */}
         <div className="w-full overflow-x-auto">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="xMidYMid meet"
-            className="h-[150px] w-full"
+            className="h-[168px] w-full"
+            role="img"
+            aria-label={tTokenHoldings('members.subtitle')}
           >
+            <defs>
+              <linearGradient
+                id={`members-people-fill-${gradientId}`}
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop
+                  offset="0%"
+                  stopColor={MEMBERS_COLOR_RANGE.people}
+                  stopOpacity={0.28}
+                />
+                <stop
+                  offset="100%"
+                  stopColor={MEMBERS_COLOR_RANGE.people}
+                  stopOpacity={0.02}
+                />
+              </linearGradient>
+            </defs>
             <g transform={`translate(${margin.left},${margin.top})`}>
               {memberAxisTicks.map((tick) => (
                 <g key={tick} transform={`translate(0,${y(tick)})`}>
@@ -1043,8 +1179,8 @@ function MembersEvolutionWidget({
                     x1={0}
                     x2={innerWidth}
                     stroke="var(--border)"
-                    strokeDasharray="1.5 4"
-                    opacity={0.45}
+                    strokeDasharray={tick === 0 ? undefined : '2 5'}
+                    opacity={tick === 0 ? 0.7 : 0.4}
                   />
                   <text
                     x={-8}
@@ -1058,10 +1194,14 @@ function MembersEvolutionWidget({
               ))}
 
               <path
+                d={areaPeople(chartMonthly) ?? ''}
+                fill={`url(#members-people-fill-${gradientId})`}
+              />
+              <path
                 d={linePeople(chartMonthly) ?? ''}
                 fill="none"
                 stroke={MEMBERS_COLOR_RANGE.people}
-                strokeWidth={1.75}
+                strokeWidth={2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -1069,68 +1209,119 @@ function MembersEvolutionWidget({
                 d={lineSpaces(chartMonthly) ?? ''}
                 fill="none"
                 stroke={MEMBERS_COLOR_RANGE.spaces}
-                strokeWidth={1.5}
-                strokeDasharray="3.5 3.5"
+                strokeWidth={1.6}
+                strokeDasharray="4 3.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity={0.9}
+                opacity={0.92}
               />
 
-              {chartMonthly.map((item) => {
+              {hovered ? (
+                <line
+                  x1={x(hovered.month) ?? 0}
+                  x2={x(hovered.month) ?? 0}
+                  y1={0}
+                  y2={innerHeight}
+                  stroke="var(--border)"
+                  strokeWidth={1}
+                  opacity={0.85}
+                />
+              ) : null}
+
+              {chartMonthly.map((item, index) => {
                 const monthX = x(item.month) ?? 0;
                 const peopleY = y(item.people);
                 const spacesY = y(item.spaces);
+                const isLast = index === chartMonthly.length - 1;
+                const isHovered = hoveredMonth === item.month;
+                const showPeopleDot = isLast || isHovered || item.people > 0;
+                const showSpacesDot = isLast || isHovered || item.spaces > 0;
                 return (
                   <g key={item.month}>
-                    <circle
-                      cx={monthX}
-                      cy={peopleY}
-                      r={item.people > 0 ? 3 : 1.5}
-                      fill="var(--background)"
-                      stroke={MEMBERS_COLOR_RANGE.people}
-                      strokeWidth={1.5}
-                    />
-                    <circle
-                      cx={monthX}
-                      cy={spacesY}
-                      r={item.spaces > 0 ? 2.5 : 1.25}
-                      fill="var(--background)"
-                      stroke={MEMBERS_COLOR_RANGE.spaces}
-                      strokeWidth={1.25}
-                    />
+                    {showPeopleDot ? (
+                      <circle
+                        cx={monthX}
+                        cy={peopleY}
+                        r={isHovered || isLast ? 4 : 2.75}
+                        fill="var(--background)"
+                        stroke={MEMBERS_COLOR_RANGE.people}
+                        strokeWidth={1.6}
+                      />
+                    ) : null}
+                    {showSpacesDot ? (
+                      <circle
+                        cx={monthX}
+                        cy={spacesY}
+                        r={isHovered || isLast ? 3.25 : 2.25}
+                        fill="var(--background)"
+                        stroke={MEMBERS_COLOR_RANGE.spaces}
+                        strokeWidth={1.35}
+                      />
+                    ) : null}
                     <text
                       x={monthX}
-                      y={innerHeight + 16}
+                      y={innerHeight + 18}
                       textAnchor="middle"
-                      className="fill-muted-foreground text-[10px]"
+                      className={
+                        isHovered
+                          ? 'fill-foreground text-[10px] font-medium'
+                          : 'fill-muted-foreground text-[10px]'
+                      }
                     >
                       {formatMonthLabel(item.month, locale)}
                     </text>
+                    <rect
+                      x={monthX - innerWidth / (chartMonthly.length * 2)}
+                      y={0}
+                      width={Math.max(
+                        24,
+                        innerWidth / Math.max(chartMonthly.length, 1),
+                      )}
+                      height={innerHeight}
+                      fill="transparent"
+                      className="cursor-crosshair"
+                      onMouseEnter={() => setHoveredMonth(item.month)}
+                      onMouseLeave={() => setHoveredMonth(null)}
+                    />
                   </g>
                 );
               })}
+
+              {lastPoint && !hovered ? (
+                <text
+                  x={(x(lastPoint.month) ?? 0) + 8}
+                  y={y(lastPoint.people)}
+                  dominantBaseline="middle"
+                  className="fill-foreground text-[11px] font-medium tabular-nums"
+                >
+                  {Math.round(lastPoint.people)}
+                </text>
+              ) : null}
             </g>
           </svg>
         </div>
 
-        <div className="flex items-center gap-4 text-1 text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="h-0.5 w-3 rounded-none"
-              style={{ background: MEMBERS_COLOR_RANGE.people }}
-            />
-            {tTokenHoldings('members.people')}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="h-0.5 w-3 rounded-none opacity-80"
-              style={{
-                background: `repeating-linear-gradient(90deg, ${MEMBERS_COLOR_RANGE.spaces} 0 2px, transparent 2px 4px)`,
-              }}
-            />
-            {tTokenHoldings('members.spaces')}
-          </span>
-        </div>
+        {hovered ? (
+          <div className="pointer-events-none absolute end-0 top-0 border border-border bg-background/90 px-2.5 py-1.5 text-1 shadow-sm backdrop-blur-sm">
+            <div className="mb-1 font-medium text-foreground">
+              {formatMonthLabel(hovered.month, locale)}
+            </div>
+            <div className="flex flex-col gap-0.5 tabular-nums text-muted-foreground">
+              <span>
+                <span className="text-foreground">
+                  {Math.round(hovered.people)}
+                </span>{' '}
+                {tTokenHoldings('members.people')}
+              </span>
+              <span>
+                <span className="text-foreground">
+                  {Math.round(hovered.spaces)}
+                </span>{' '}
+                {tTokenHoldings('members.spaces')}
+              </span>
+            </div>
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -1667,7 +1858,7 @@ export function SpaceGovernanceCharts({
       className={
         stacked
           ? 'grid grid-cols-1 items-stretch gap-4'
-          : 'grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]'
+          : 'grid items-stretch gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'
       }
       style={chartStyle}
     >
