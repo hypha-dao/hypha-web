@@ -4,6 +4,7 @@ import {
   mapSpaceTreasuryAssets,
   spaceTreasuryDistributionShare,
   topSpaceTreasuryAssets,
+  topTreasuryCardPreview,
 } from '../space-treasury-assets';
 
 describe('mapSpaceTreasuryAssets', () => {
@@ -56,6 +57,28 @@ describe('topSpaceTreasuryAssets', () => {
         5,
       ).map((asset) => asset.symbol),
     ).toEqual(['A', 'B']);
+  });
+});
+
+describe('topTreasuryCardPreview', () => {
+  it('returns up to three positive holdings ranked by USD', () => {
+    expect(
+      topTreasuryCardPreview([
+        { symbol: 'DUST', value: 0, usdEqual: 0, address: '0x0' },
+        { symbol: 'ETH', value: 1.2, usdEqual: 4000, address: '0x1' },
+        { symbol: 'USDC', value: 800, usdEqual: 800, address: '0x2' },
+        { symbol: 'HYPHA', value: 10000, usdEqual: 1200, address: '0x3' },
+        { symbol: 'EXTRA', value: 50, usdEqual: 50, address: '0x4' },
+      ]).map((asset) => asset.symbol),
+    ).toEqual(['ETH', 'HYPHA', 'USDC']);
+  });
+
+  it('returns an empty list when nothing has a balance', () => {
+    expect(
+      topTreasuryCardPreview([
+        { symbol: 'ZERO', value: 0, usdEqual: 0, address: '0x0' },
+      ]),
+    ).toEqual([]);
   });
 });
 
