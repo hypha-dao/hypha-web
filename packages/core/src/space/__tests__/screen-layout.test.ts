@@ -11,9 +11,12 @@ import {
   resolveSpaceScreenOrder,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
+  setSpaceOverviewRail,
   setSpaceScreenHidden,
   SPACE_OVERVIEW_SECTION_KEYS,
   spaceScreenEditorKeys,
+  visibleOverviewMainSections,
+  visibleOverviewRailSections,
   visibleOverviewSections,
 } from '../screen-layout';
 
@@ -220,6 +223,45 @@ describe('overview sections inside screen layout', () => {
     );
     expect(order.slice(-2)).toEqual(['treasury', 'ecosystem']);
     expect(setSpaceOverviewHidden([], 'needs', true)).toEqual(['needs']);
+  });
+
+  it('puts visible sections on the right rail and leaves the rest in main', () => {
+    expect(normalizeSpaceScreenLayout({}).overview.rail).toEqual([]);
+    const layout = {
+      overview: {
+        hidden: ['needs', 'signals', 'quarter', 'governance', 'ecosystem'],
+        rail: ['activity', 'calendar', 'around', 'nope', 'activity'],
+      },
+    };
+    // Tile order follows overview order (around before activity/calendar).
+    expect(visibleOverviewRailSections(layout)).toEqual([
+      'around',
+      'activity',
+      'calendar',
+    ]);
+    expect(visibleOverviewMainSections(layout)).toEqual([
+      'people',
+      'ask',
+      'treasury',
+    ]);
+    expect(setSpaceOverviewRail(['activity'], 'calendar', true)).toEqual([
+      'activity',
+      'calendar',
+    ]);
+    expect(
+      setSpaceOverviewRail(['activity', 'calendar'], 'activity', false),
+    ).toEqual(['calendar']);
+  });
+
+  it('hides the rail when every rail section is also hidden', () => {
+    expect(
+      visibleOverviewRailSections({
+        overview: {
+          hidden: ['activity', 'calendar'],
+          rail: ['activity', 'calendar'],
+        },
+      }),
+    ).toEqual([]);
   });
 });
 

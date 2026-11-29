@@ -85,6 +85,13 @@ export type SpaceOverviewLabelMap = Partial<
 export type SpaceOverviewLayoutInput = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
+  /**
+   * Overview sections that render as tiles in the right panel (desktop) /
+   * below the main column (mobile). Empty or missing = no right panel.
+   * Membership only — tile order follows `order` among these keys.
+   * Keys must also be visible (not in `hidden`) to appear.
+   */
+  rail?: readonly string[] | null;
   /** Custom section titles. Missing locale uses the dashboard title, then any saved language. */
   labels?: SpaceOverviewLabelMap | null;
 };
@@ -129,6 +136,7 @@ export type SpaceScreenLayout = {
   overview: {
     order: SpaceOverviewSectionKey[];
     hidden: SpaceOverviewSectionKey[];
+    rail: SpaceOverviewSectionKey[];
     labels: SpaceOverviewLabelMap;
   };
   labels: SpaceScreenLabelMap;
@@ -391,6 +399,20 @@ export function sanitizeSpaceOverviewHidden(
   return result;
 }
 
+/** Right-panel tile keys. Unknown / duplicate entries are dropped. */
+export function sanitizeSpaceOverviewRail(
+  rail?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of rail ?? []) {
+    if (!isSpaceOverviewSectionKey(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(key);
+  }
+  return result;
+}
+
 /** Drop unknown sections, unknown locales, and blank titles. */
 export function sanitizeSpaceOverviewLabels(
   labels?: SpaceOverviewLabelMap | null,
@@ -439,6 +461,7 @@ export function normalizeSpaceOverviewLayout(
   return {
     order: resolveSpaceOverviewOrder(overview?.order),
     hidden: sanitizeSpaceOverviewHidden(overview?.hidden),
+    rail: sanitizeSpaceOverviewRail(overview?.rail),
     labels: sanitizeSpaceOverviewLabels(overview?.labels),
   };
 }
@@ -449,6 +472,27 @@ export function visibleOverviewSections(
   const overview = normalizeSpaceOverviewLayout(layout?.overview);
   const hidden = new Set(overview.hidden);
   return overview.order.filter((key) => !hidden.has(key));
+}
+
+/** Visible overview sections that stay in the main column (not the right rail). */
+export function visibleOverviewMainSections(
+  layout?: SpaceScreenLayoutInput | null,
+): SpaceOverviewSectionKey[] {
+  const overview = normalizeSpaceOverviewLayout(layout?.overview);
+  const rail = new Set(overview.rail);
+  return visibleOverviewSections(layout).filter((key) => !rail.has(key));
+}
+
+/**
+ * Visible overview sections for the right tile panel, in overview `order`.
+ * Empty when nothing is assigned — callers should hide the panel.
+ */
+export function visibleOverviewRailSections(
+  layout?: SpaceScreenLayoutInput | null,
+): SpaceOverviewSectionKey[] {
+  const overview = normalizeSpaceOverviewLayout(layout?.overview);
+  const rail = new Set(overview.rail);
+  return visibleOverviewSections(layout).filter((key) => rail.has(key));
 }
 
 export function moveVisibleOverviewSection(
@@ -477,6 +521,18 @@ export function setSpaceOverviewHidden(
 ): SpaceOverviewSectionKey[] {
   const current = sanitizeSpaceOverviewHidden(hidden);
   if (!hiddenNext) return current.filter((item) => item !== key);
+  if (current.includes(key)) return current;
+  return [...current, key];
+}
+
+/** Add or remove a section from the overview right panel. */
+export function setSpaceOverviewRail(
+  rail: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  inRail: boolean,
+): SpaceOverviewSectionKey[] {
+  const current = sanitizeSpaceOverviewRail(rail);
+  if (!inRail) return current.filter((item) => item !== key);
   if (current.includes(key)) return current;
   return [...current, key];
 }
