@@ -809,6 +809,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
       );
     }
     if (section === 'signals' && showSignals) {
+      const signalsOnMain = placement === 'main';
       return (
         <section key="signals" className="min-w-0">
           <div className="flex w-full flex-wrap items-end justify-between gap-3">
@@ -824,7 +825,13 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           </div>
           <div className="mt-3 min-w-0 border border-border !bg-transparent">
             {signalsLoading && featuredSignals.length === 0 ? (
-              <div className="flex flex-col divide-y divide-border">
+              <div
+                className={cn(
+                  'grid grid-cols-1 divide-y divide-border',
+                  signalsOnMain &&
+                    'md:grid-cols-2 md:divide-y-0 md:[&>div]:border-b md:[&>div]:border-border md:[&>div:nth-child(odd)]:border-r',
+                )}
+              >
                 <div className="p-4">
                   <RowsSkeleton />
                 </div>
@@ -833,12 +840,20 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
                 </div>
               </div>
             ) : (
-              <ul className="flex flex-col divide-y divide-border">
+              <ul
+                className={cn(
+                  'grid grid-cols-1 divide-y divide-border',
+                  // Main column: two cards across when width allows. Rail stays
+                  // a single stack so the right panel is unchanged.
+                  signalsOnMain &&
+                    'md:grid-cols-2 md:divide-y-0 md:[&>li]:border-b md:[&>li]:border-border md:[&>li:nth-child(odd)]:border-r',
+                )}
+              >
                 {featuredSignals.map((signal) => {
                   const body = plainText(signal.description ?? '');
                   const selected = greetingLink?.signalSlug === signal.slug;
                   return (
-                    <li key={signal.slug}>
+                    <li key={signal.slug} className="min-w-0">
                       <FeaturedSignalCard
                         href={getSignalPath(
                           locale as Locale,
@@ -938,7 +953,10 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           href={`${home}/agreements`}
           openLabel={t('open')}
         >
-          <SpaceGovernanceCharts spaceSlug={spaceSlug} stacked />
+          <SpaceGovernanceCharts
+            spaceSlug={spaceSlug}
+            stacked={placement === 'rail'}
+          />
         </Panel>
       );
     }
@@ -955,7 +973,10 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               {t('ecosystemNote', { count: spaces.length })}
             </p>
           ) : null}
-          <EcosystemDiagram spaceSlug={spaceSlug} stacked />
+          <EcosystemDiagram
+            spaceSlug={spaceSlug}
+            stacked={placement === 'rail'}
+          />
         </Panel>
       );
     }
@@ -1008,7 +1029,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           </div>
           <SpaceTokenHolderDiagrams
             spaceSlug={spaceSlug}
-            stacked
+            stacked={placement === 'rail'}
             showExport={false}
           />
         </section>

@@ -252,9 +252,12 @@ function formatMonthLabel(monthKey: string, locale: string): string {
 function TokenDonutChart({
   title,
   slices,
+  split = false,
 }: {
   title: string;
   slices: TokenHoldingResponse['tokens'][number]['holdings'];
+  /** Chart beside legend from md up (main overview); rail keeps chart above list. */
+  split?: boolean;
 }) {
   const locale = useLocale();
   const tTokenHoldings = useTranslations('TokenHoldingsDashboard');
@@ -331,8 +334,14 @@ function TokenDonutChart({
     : null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="relative flex w-full items-center justify-center">
+    <div
+      className={
+        split
+          ? 'flex flex-col gap-5 md:flex-row md:items-start md:gap-6'
+          : 'flex flex-col gap-5'
+      }
+    >
+      <div className="relative flex w-full shrink-0 items-center justify-center md:w-auto">
         <svg
           viewBox="-140 -140 280 280"
           role="img"
@@ -389,7 +398,13 @@ function TokenDonutChart({
         </svg>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5">
+      <div
+        className={
+          split
+            ? 'grid min-w-0 flex-1 grid-cols-1 gap-x-5 gap-y-1.5'
+            : 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5'
+        }
+      >
         {chartData.map((slice) => (
           <button
             type="button"
@@ -1588,7 +1603,11 @@ export function SpaceTokenHolderDiagrams({
                 </div>
               </div>
               <div className="flex flex-1 flex-col">
-                <TokenDonutChart title={token.symbol} slices={token.holdings} />
+                <TokenDonutChart
+                  title={token.symbol}
+                  slices={token.holdings}
+                  split={!stacked}
+                />
               </div>
             </section>
           );
