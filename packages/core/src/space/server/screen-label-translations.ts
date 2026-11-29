@@ -164,8 +164,11 @@ async function translateMissingLabels<K extends string>(
     const next: LocaleLabelMap<K> = { ...sanitized };
     for (const job of jobs) {
       const incoming = translated[job.key];
-      if (!incoming) continue;
-      const filled = { ...sanitized[job.key] };
+      const current = sanitized[job.key];
+      if (!incoming || !current) continue;
+      const filled: Partial<Record<SpaceScreenLabelLocale, string>> = {
+        ...current,
+      };
       for (const locale of job.missing) {
         const text = incoming[locale]?.trim();
         if (text) filled[locale] = text;
