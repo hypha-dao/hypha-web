@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { useParams, usePathname } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import {
@@ -16,7 +16,6 @@ import {
   Plus,
   Rows3,
   Settings,
-  Sparkles,
   Zap,
   Wallet,
 } from 'lucide-react';
@@ -45,8 +44,8 @@ import {
 import {
   buildMessagesSectionNavItems,
   isMessagesSectionNavActive,
-  isMessagesSectionPath,
 } from './messages-section-nav';
+import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
 import { useMemberEnergyCommunities } from './member-home-energy-panel';
 import {
@@ -101,15 +100,21 @@ export function MobileTabBar({
   const { person } = useMe();
   const showMessages = shouldShowMessagesNav(person?.primaryOrientation);
   const showSpaces = shouldShowSpacesScreen(person?.primaryOrientation);
-  const appTabCount = 3 + Number(showMessages) + Number(showSpaces);
   const onHome =
     pathname === `/${lang}/my-dashboard` ||
     pathname === `/${lang}/my-dashboard/` ||
     pathname === `/${lang}/home` ||
     pathname === `/${lang}/home/`;
   const { communities: energyCommunities } = useMemberEnergyCommunities(
-    onHome ? person?.slug : null,
+    person?.slug,
   );
+  const showEnergy = energyCommunities.length > 0;
+  const { data: membership } = useMemberIntelligence();
+  const memberSpaces = membership?.spaces ?? [];
+  const singleSpace = memberSpaces.length === 1 ? memberSpaces[0] : null;
+  const appTabCount =
+    3 + Number(showEnergy) + Number(showMessages) + Number(showSpaces);
+  const router = useRouter();
   const { isAuthenticated, logout } = useAuthentication();
   const { resolvedTheme, setTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
@@ -147,56 +152,13 @@ export function MobileTabBar({
   const spaceSlug = getDhoSpaceSlugFromPathname(pathname);
   const { space } = useSpaceBySlug(spaceSlug ?? '');
   const { data: spaceEnergy } = useSpaceEnergy(spaceSlug);
-  const networkRoute = isNetworkPath(pathname);
   const secondLevel = useMemo((): Array<{
     key: string;
     href: string;
     label: string;
     active: boolean;
     icon: ReactNode;
-    onClick?: () => void;
-    external?: boolean;
-    disabled?: boolean;
   }> => {
-    const homeRoute =
-      pathname === `/${lang}/my-dashboard` ||
-      pathname === `/${lang}/my-dashboard/` ||
-      pathname === `/${lang}/home` ||
-      pathname === `/${lang}/home/`;
-    if (homeRoute) {
-      const views: Array<{
-        key: HomeView;
-        label: string;
-        icon: typeof Sparkles;
-      }> = [
-        { key: 'ai', label: tHome('viewAi'), icon: Sparkles },
-        {
-          key: 'classic' as const,
-          label: tHome('viewClassic'),
-          icon: Rows3,
-        },
-        {
-          key: 'field' as const,
-          label: tHome('viewField'),
-          icon: LayoutDashboard,
-        },
-      ];
-      if (energyCommunities.length > 0) {
-        views.push({
-          key: 'energy',
-          label: tEnergy('title'),
-          icon: Zap,
-        });
-      }
-      return views.map((view) => ({
-        key: view.key,
-        href: '',
-        label: view.label,
-        active: homeView === view.key,
-        onClick: () => writeHomeView(view.key),
-        icon: <view.icon className={subIconClass} strokeWidth={1.5} />,
-      }));
-    }
     if (spaceSlug) {
       const labelFor = (key: SpaceSectionNavKey): string => {
         const fallback = (() => {
@@ -251,77 +213,17 @@ export function MobileTabBar({
         };
       });
     }
-    if (segmentActive(pathname, 'my-wallet')) {
-      const base = `/${lang}/my-wallet`;
-      return buildWalletSectionNavItems(base).map((item) => {
-        const Icon = item.icon;
-        return {
-          key: item.key,
-          href: item.href,
-          label: tMyWallet(item.labelKey),
-          active: isWalletSectionNavActive(item, pathname),
-          icon: <Icon className={subIconClass} strokeWidth={1.5} />,
-        };
-      });
-    }
-    if (isMessagesSectionPath(pathname)) {
-      const base = `/${lang}/messages`;
-      return buildMessagesSectionNavItems(base).map((item) => {
-        const Icon = item.icon;
-        return {
-          key: item.key,
-          href: item.href,
-          label: tConnections(item.labelKey),
-          active: isMessagesSectionNavActive(item, pathname),
-          icon: <Icon className={subIconClass} strokeWidth={1.5} />,
-        };
-      });
-    }
-    if (!networkRoute) return [];
-    const base = `/${lang}/network`;
-    const links = [
-      {
-        key: 'network',
-        label: tNetwork('navNetwork'),
-        href: base,
-        icon: Globe2,
-        exact: true,
-      },
-      {
-        key: 'exchange',
-        label: tNetwork('navExchange'),
-        href: `${base}/exchange`,
-        icon: ArrowLeftRight,
-      },
-    ] as const;
-    return links.map((link) => ({
-      key: link.key,
-      href: link.href,
-      label: link.label,
-      active:
-        'exact' in link && link.exact
-          ? pathname === base || pathname === `${base}/`
-          : pathname === link.href || pathname.startsWith(`${link.href}/`),
-      icon: <link.icon className={subIconClass} strokeWidth={1.5} />,
-    }));
+    return [];
   }, [
-    energyCommunities.length,
-    homeView,
     lang,
-    networkRoute,
     pathname,
     space?.pipelineEnabled,
     space?.screenLayout,
     spaceEnergy?.enabled,
     spaceMemoryEnabled,
     spaceSlug,
-    tMyWallet,
-    tConnections,
     tCoherence,
-    tEnergy,
-    tHome,
     tCommon,
-    tNetwork,
     tTreasury,
   ]);
 
@@ -342,17 +244,18 @@ export function MobileTabBar({
 
   const dashboardHref = `/${lang}/home`;
   const connectionsHref = `/${lang}/messages`;
-  const spacesHref = `/${lang}/my-spaces`;
+  const spacesHref = singleSpace
+    ? `/${lang}/dho/${singleSpace.slug}`
+    : `/${lang}/my-spaces`;
+  const spacesLabel = singleSpace ? t('space') : t('mySpaces');
   const walletHref = `/${lang}/my-wallet`;
   const networkHref = `/${lang}/network`;
   const profileHref = person?.slug
     ? `/${lang}/profile/${person.slug}`
     : `/${lang}/profile/signup`;
 
-  const dashboardActive =
-    !createOpen &&
-    (segmentActive(pathname, 'my-dashboard') ||
-      segmentActive(pathname, 'home'));
+  const dashboardActive = !createOpen && onHome && homeView !== 'energy';
+  const energyActive = !createOpen && onHome && homeView === 'energy';
   const connectionsActive =
     !createOpen &&
     (segmentActive(pathname, 'messages') ||
@@ -362,6 +265,69 @@ export function MobileTabBar({
     (segmentActive(pathname, 'my-spaces') || segmentActive(pathname, 'dho'));
   const walletActive = !createOpen && segmentActive(pathname, 'my-wallet');
   const networkActive = !createOpen && segmentActive(pathname, 'network');
+
+  const screenToggles: Array<{
+    key: string;
+    label: string;
+    active: boolean;
+    icon: ReactNode;
+    onClick: () => void;
+  }> = [];
+  if (onHome && homeView !== 'energy') {
+    screenToggles.push(
+      {
+        key: 'classic',
+        label: tHome('viewClassic'),
+        active: homeView === 'classic',
+        icon: <Rows3 className="size-4" strokeWidth={1.5} />,
+        onClick: () => writeHomeView(homeView === 'classic' ? 'ai' : 'classic'),
+      },
+      {
+        key: 'field',
+        label: tHome('viewField'),
+        active: homeView === 'field',
+        icon: <LayoutDashboard className="size-4" strokeWidth={1.5} />,
+        onClick: () => writeHomeView(homeView === 'field' ? 'ai' : 'field'),
+      },
+    );
+  } else if (walletActive) {
+    for (const item of buildWalletSectionNavItems(walletHref)) {
+      if (item.key === 'wallet') continue;
+      const Icon = item.icon;
+      const active = isWalletSectionNavActive(item, pathname);
+      screenToggles.push({
+        key: item.key,
+        label: tMyWallet(item.labelKey),
+        active,
+        icon: <Icon className="size-4" strokeWidth={1.5} />,
+        onClick: () => router.push(active ? walletHref : item.href),
+      });
+    }
+  } else if (connectionsActive) {
+    for (const item of buildMessagesSectionNavItems(connectionsHref)) {
+      if (item.key === 'messages') continue;
+      const Icon = item.icon;
+      const active = isMessagesSectionNavActive(item, pathname);
+      screenToggles.push({
+        key: item.key,
+        label: tConnections(item.labelKey),
+        active,
+        icon: <Icon className="size-4" strokeWidth={1.5} />,
+        onClick: () => router.push(active ? connectionsHref : item.href),
+      });
+    }
+  } else if (networkActive && isNetworkPath(pathname)) {
+    const exchangeHref = `${networkHref}/exchange`;
+    const active =
+      pathname === exchangeHref || pathname.startsWith(`${exchangeHref}/`);
+    screenToggles.push({
+      key: 'exchange',
+      label: tNetwork('navExchange'),
+      active,
+      icon: <ArrowLeftRight className="size-4" strokeWidth={1.5} />,
+      onClick: () => router.push(active ? networkHref : exchangeHref),
+    });
+  }
 
   if (!mounted) return null;
   if (!showSectionStrip && !showAppMenu) return null;
@@ -422,6 +388,26 @@ export function MobileTabBar({
         </div>
       </div>
 
+      {screenToggles.length > 0 ? (
+        <div className="fixed top-[4.75rem] right-3 z-30 flex items-center gap-1 xl:hidden">
+          {screenToggles.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={item.active}
+              aria-label={item.label}
+              onClick={item.onClick}
+              className={cn(
+                'grid size-8 place-items-center border border-transparent text-muted-foreground',
+                item.active && 'border-foreground text-foreground',
+              )}
+            >
+              {item.icon}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       <nav
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-page-background xl:hidden"
         style={{
@@ -433,74 +419,33 @@ export function MobileTabBar({
           <div
             className="flex justify-center gap-0.5 overflow-x-auto border-b border-border bg-background-2 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{ height: SUB_NAV_PX }}
-            aria-label={
-              spaceSlug
-                ? t('mySpaces')
-                : isMessagesSectionPath(pathname)
-                ? tConnections('tabs.messages')
-                : t('network')
-            }
+            aria-label={t('mySpaces')}
           >
-            {secondLevel.map((item) => {
-              const className = cn(
-                'flex w-[4.25rem] shrink-0 flex-col items-center justify-end gap-0.5 border-0 bg-transparent px-0.5 pb-1.5 text-muted-foreground',
-                item.active && 'text-foreground',
-                item.disabled && 'opacity-50',
-              );
-              const body = (
-                <>
-                  <span
-                    className={cn(
-                      'grid shrink-0 place-items-center',
-                      item.active && 'border-t border-foreground',
-                    )}
-                    style={{ width: SUB_GLYPH_PX, height: SUB_GLYPH_PX }}
-                  >
-                    {item.icon}
-                  </span>
-                  <span className="max-w-full truncate text-[9px] leading-tight tracking-tight">
-                    {item.label}
-                  </span>
-                </>
-              );
-              if (item.onClick || item.disabled) {
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    disabled={item.disabled}
-                    onClick={item.onClick}
-                    className={className}
-                  >
-                    {body}
-                  </button>
-                );
-              }
-              if (item.external) {
-                return (
-                  <a
-                    key={item.key}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={className}
-                  >
-                    {body}
-                  </a>
-                );
-              }
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  prefetch={toLinkPrefetch(prefetchNav)}
-                  aria-current={item.active ? 'page' : undefined}
-                  className={className}
+            {secondLevel.map((item) => (
+              <Link
+                key={item.key}
+                href={item.href}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                aria-current={item.active ? 'page' : undefined}
+                className={cn(
+                  'flex w-[4.25rem] shrink-0 flex-col items-center justify-end gap-0.5 border-0 bg-transparent px-0.5 pb-1.5 text-muted-foreground',
+                  item.active && 'text-foreground',
+                )}
+              >
+                <span
+                  className={cn(
+                    'grid shrink-0 place-items-center',
+                    item.active && 'border-t border-foreground',
+                  )}
+                  style={{ width: SUB_GLYPH_PX, height: SUB_GLYPH_PX }}
                 >
-                  {body}
-                </Link>
-              );
-            })}
+                  {item.icon}
+                </span>
+                <span className="max-w-full truncate text-[9px] leading-tight tracking-tight">
+                  {item.label}
+                </span>
+              </Link>
+            ))}
           </div>
         ) : null}
         {showAppMenu ? (
@@ -516,8 +461,32 @@ export function MobileTabBar({
               label={t('myDashboard')}
               active={dashboardActive}
               prefetch={toLinkPrefetch(prefetchNav)}
-              onClick={() => setCreateOpen(false)}
+              onClick={() => {
+                writeHomeView('ai');
+                setCreateOpen(false);
+              }}
               icon={<House className={iconClass} strokeWidth={1.25} />}
+            />
+            {showEnergy ? (
+              <TabLink
+                href={dashboardHref}
+                label={tEnergy('title')}
+                active={energyActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => {
+                  writeHomeView('energy');
+                  setCreateOpen(false);
+                }}
+                icon={<Zap className={iconClass} strokeWidth={1.25} />}
+              />
+            ) : null}
+            <TabLink
+              href={walletHref}
+              label={t('myWallet')}
+              active={walletActive}
+              prefetch={toLinkPrefetch(prefetchNav)}
+              onClick={() => setCreateOpen(false)}
+              icon={<Wallet className={iconClass} strokeWidth={1.25} />}
             />
             {showMessages ? (
               <TabLink
@@ -532,21 +501,10 @@ export function MobileTabBar({
                 }
               />
             ) : null}
-            <TabLink
-              href={walletHref}
-              label={t('myWallet')}
-              active={walletActive}
-              center
-              prefetch={toLinkPrefetch(prefetchNav)}
-              onClick={() => setCreateOpen(false)}
-              icon={
-                <Wallet className="block h-5 w-5 shrink-0" strokeWidth={1.25} />
-              }
-            />
             {showSpaces ? (
               <TabLink
                 href={spacesHref}
-                label={t('mySpaces')}
+                label={spacesLabel}
                 active={spacesActive}
                 prefetch={toLinkPrefetch(prefetchNav)}
                 onClick={() => setCreateOpen(false)}
