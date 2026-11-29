@@ -1,5 +1,4 @@
 import { Locale } from '@hypha-platform/i18n';
-import { PageMyceliumWash } from '@hypha-platform/epics';
 import { Container, Heading } from '@hypha-platform/ui';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -21,7 +20,7 @@ export async function WalletPageFrame({
 
   return (
     <div className="relative isolate w-full min-w-0 overflow-x-hidden overflow-y-auto">
-      <PageMyceliumWash />
+      {/* Mycelium wash mounts once in the main layout (top-level only). */}
       <Container className="relative z-[1] flex min-w-0 flex-col gap-4 py-3 sm:py-4 lg:py-5 xl:gap-9 xl:pt-3 xl:pb-9">
         <header className="xl:hidden">
           <p className="mb-2 text-1 font-bold uppercase text-foreground">

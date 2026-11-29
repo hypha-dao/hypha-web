@@ -56,7 +56,6 @@ import {
 } from './member-home-resume';
 
 export { HOME_REFRESH_EVENT } from './member-home-resume';
-import { PageMyceliumWash } from './page-mycelium-wash';
 import { MemberHomeThreadCard } from './member-home-thread-card';
 import { MemberHomeMark } from './member-home-mark';
 import { HomeWave } from './member-home-wave';
@@ -385,7 +384,7 @@ export function MemberHome({
 
   return (
     <div className="@container/home relative isolate -mb-8 -mt-4 flex h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] min-h-0 w-full min-w-0 flex-col overflow-hidden px-3 sm:px-4 md:-mt-5 md:px-6 lg:h-[calc(100svh-var(--menu-top-height,4.5rem))] lg:px-8">
-      <PageMyceliumWash />
+      {/* Mycelium wash mounts once in the main layout (top-level only). */}
       <div className="relative z-[1] flex min-h-0 w-full min-w-0 flex-1 flex-row overflow-hidden">
         <div
           className={cn(

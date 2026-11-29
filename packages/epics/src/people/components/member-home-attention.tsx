@@ -21,8 +21,6 @@ import {
   readHomeActed,
   readHomeChoices,
 } from './member-home-resume';
-import { PageMyceliumWash } from './page-mycelium-wash';
-
 function AttentionMark({
   kind,
   iconUrl,
@@ -89,7 +87,6 @@ export function MemberHomeAttention({
 
   return (
     <div className="relative min-h-[calc(100dvh-4.5rem)]">
-      <PageMyceliumWash />
       <div className="relative z-[1] mx-auto w-full max-w-xl px-4 py-6 md:py-10">
         <Link
           href={`/${lang}/home`}

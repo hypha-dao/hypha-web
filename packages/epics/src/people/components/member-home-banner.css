@@ -100,9 +100,8 @@
 }
 
 /*
- * Shared quiet wash (PageMyceliumWash): home, overview, messages, wallet,
- * network. A bit stronger than the first trial so threads read, still soft
- * enough for type. Revert with the PageMyceliumWash call sites.
+ * Shared quiet wash (TopLevelPageMyceliumWash): home, messages, wallet,
+ * spaces, network only. Soft enough for type. Revert with the layout mount.
  */
 .member-home-banner--subtle .member-home-banner-image {
   opacity: 0.22;

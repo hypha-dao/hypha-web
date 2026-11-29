@@ -11,8 +11,6 @@ import type { MemberIntelligence } from '@hypha-platform/core/client';
 
 import { getProposalPath, getSignalPath } from '../../common/get-path-function';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
-import { PageMyceliumWash } from './page-mycelium-wash';
-
 type NotificationItem = MemberIntelligence['notifications'][number];
 
 function NotificationMark({
@@ -75,7 +73,6 @@ export function MemberHomeNotifications({
 
   return (
     <div className="relative min-h-[calc(100dvh-4.5rem)]">
-      <PageMyceliumWash />
       <div className="relative z-[1] mx-auto w-full max-w-xl px-4 py-6 md:py-10">
         <Link
           href={`/${lang}/home`}

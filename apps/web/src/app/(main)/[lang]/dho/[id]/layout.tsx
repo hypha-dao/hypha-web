@@ -114,13 +114,6 @@ export default async function DhoLayout({
           className="mt-[2px] min-w-0 flex-1 md:mt-[6px]"
           style={{ minHeight: 'var(--hypha-space-scroll-hold, 0px)' }}
         >
-          {/* Overview portals a quiet mycelium wash into this host. Sticky z-0
-              with h-0 keeps the ground behind the column so later in-flow
-              content (renewal banner, etc.) is not covered. */}
-          <div
-            data-space-ground=""
-            className="pointer-events-none sticky top-0 z-0 h-0"
-          />
           <Container className="relative z-[1]">
             {/* React 19+: link rel="preload" is hoisted to document head.
                 Sized /_next/image URL only — never the UploadThing original. */}
