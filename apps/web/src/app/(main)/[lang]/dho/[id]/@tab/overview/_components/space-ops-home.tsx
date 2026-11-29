@@ -10,6 +10,10 @@ import { SpaceDashboard } from './space-dashboard';
  * Full viewport up to the top menu. The page pads the column (`pt-4` / `pt-5`
  * plus the space margin), and that padding was a blank strip above the ground.
  * The host is the full column, outside the content inset.
+ *
+ * Top padding is `py-4` — same as Signals (`@tab/coherence`). When the space
+ * photo banner is off, sticky chrome releases scroll to the top so this padding
+ * is the only gap under the menu.
  */
 const GROUND_FRAME_CLASS =
   'relative isolate -mt-[calc(1rem+2px)] h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] w-full md:-mt-[calc(1.25rem+6px)] xl:h-[calc(100svh-var(--menu-top-height,4.5rem))]';
