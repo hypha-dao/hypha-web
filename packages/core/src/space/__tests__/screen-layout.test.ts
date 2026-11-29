@@ -179,12 +179,14 @@ describe('normalizeSpaceScreenLayout', () => {
       'treasury',
       'token-holdings',
     ]);
+    // Rail membership from defaults; order follows overview.order (calendar
+    // before treasury).
     expect(visibleOverviewRailSections(layout)).toEqual([
       'needs',
       'signals',
       'activity',
-      'treasury',
       'calendar',
+      'treasury',
     ]);
   });
 
@@ -309,14 +311,15 @@ describe('overview sections inside screen layout', () => {
     const layout = {
       overview: {
         hidden: ['needs', 'signals', 'quarter', 'governance', 'ecosystem'],
+        // Membership only — display order follows overview.order (around
+        // before activity/calendar), not this array's sequence.
         rail: ['activity', 'calendar', 'around', 'nope', 'activity'],
       },
     };
-    // Tile order follows the rail array (not overview order).
     expect(visibleOverviewRailSections(layout)).toEqual([
+      'around',
       'activity',
       'calendar',
-      'around',
     ]);
     expect(visibleOverviewMainSections(layout)).toEqual([
       'people',
@@ -331,6 +334,35 @@ describe('overview sections inside screen layout', () => {
     expect(
       setSpaceOverviewRail(['activity', 'calendar'], 'activity', false),
     ).toEqual(['calendar']);
+  });
+
+  it('keeps rail tile order aligned with overview order', () => {
+    const layout = {
+      overview: {
+        order: [
+          'people',
+          'needs',
+          'around',
+          'ask',
+          'signals',
+          'activity',
+          'calendar',
+          'governance',
+          'ecosystem',
+          'treasury',
+          'token-holdings',
+          'quarter',
+        ],
+        rail: ['signals', 'people', 'needs'],
+        hidden: ['quarter'],
+      },
+    };
+    // people is first in order and on the rail → first in the right panel.
+    expect(visibleOverviewRailSections(layout)).toEqual([
+      'people',
+      'needs',
+      'signals',
+    ]);
   });
 
   it('keeps treasury on the main column when it is also in the rail', () => {

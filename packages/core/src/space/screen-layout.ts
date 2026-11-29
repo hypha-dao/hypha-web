@@ -174,9 +174,10 @@ export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[
   );
 
 /**
- * Right-panel tiles (order = tile order). Around stays in the main column.
- * `treasury` is dual: total + rewards cards on the page and in the rail.
- * Token holdings (holder diagrams) stay on the main column only.
+ * Default right-panel membership (toggle set). Tile order always follows
+ * {@link SPACE_OVERVIEW_SECTION_KEYS} / saved `overview.order` — not this array.
+ * Around stays in the main column. `treasury` is dual: total + rewards on the
+ * page and in the rail. Token holdings stay on the main column only.
  */
 export const DEFAULT_OVERVIEW_RAIL_SECTIONS = [
   'needs',
@@ -557,15 +558,17 @@ export function visibleOverviewMainSections(
 }
 
 /**
- * Visible overview sections for the right tile panel, in `rail` array order.
+ * Visible overview sections for the right tile panel, in overview `order`.
+ * `rail` is membership only — moving a section up in the editor keeps it first
+ * in the right panel when that section is toggled onto the rail.
  * Empty when nothing is assigned — callers should hide the panel.
  */
 export function visibleOverviewRailSections(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceOverviewSectionKey[] {
   const overview = normalizeSpaceOverviewLayout(layout?.overview);
-  const visible = new Set(visibleOverviewSections(layout));
-  return overview.rail.filter((key) => visible.has(key));
+  const rail = new Set(overview.rail);
+  return visibleOverviewSections(layout).filter((key) => rail.has(key));
 }
 
 export function moveVisibleOverviewSection(
