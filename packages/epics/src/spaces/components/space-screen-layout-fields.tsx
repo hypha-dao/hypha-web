@@ -28,9 +28,28 @@ import {
 } from '@hypha-platform/core/space/screen-layout';
 import { Button, Input, Switch } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Building2,
+  ChevronDown,
+  ChevronRight,
+  LayoutGrid,
+  Network,
+  PenLine,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+
+const SPACE_NOUN_ICONS: Record<SpaceNounKind, LucideIcon> = {
+  space: LayoutGrid,
+  community: Users,
+  organisation: Building2,
+  ecosystem: Network,
+  other: PenLine,
+};
 
 type SpaceScreenLayoutFieldsProps = {
   order?: readonly string[] | null;
@@ -316,6 +335,7 @@ export function SpaceScreenLayoutFields({
         >
           {SPACE_NOUN_KINDS.map((kind) => {
             const selected = savedNoun.kind === kind;
+            const Icon = SPACE_NOUN_ICONS[kind];
             return (
               <button
                 key={kind}
@@ -324,13 +344,19 @@ export function SpaceScreenLayoutFields({
                 aria-checked={selected}
                 disabled={disabled}
                 className={cn(
-                  'flex min-h-20 cursor-pointer items-center justify-center border border-border p-3 text-center transition-colors',
-                  selected ? 'border-foreground' : 'hover:border-foreground/40',
+                  'flex min-h-[5.5rem] cursor-pointer flex-col items-center justify-center gap-2 border px-3 py-3 text-center transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  selected
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-border bg-transparent text-foreground hover:border-foreground/40',
                   disabled && 'cursor-not-allowed opacity-60',
                 )}
                 onClick={() => writeNounKind(kind)}
               >
-                <span className="text-2 font-medium">{nounLabel(kind)}</span>
+                <Icon className="size-5 shrink-0 stroke-[1.5]" aria-hidden />
+                <span className="text-2 font-medium leading-none">
+                  {nounLabel(kind)}
+                </span>
               </button>
             );
           })}
