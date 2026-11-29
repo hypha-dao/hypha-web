@@ -102,6 +102,7 @@ import { CallRemoteAudioSinks } from './call-remote-audio-sinks';
 import { callAccentAlertOnDarkText } from './call-accent-alert-styles';
 import { CallFloatingReactionOverlay } from './call-floating-reaction-overlay';
 import { CallRaiseHandBadge } from './call-raise-hand-badge';
+import { CallConnectionQualityBadge } from './call-connection-quality-badge';
 import {
   buildCallFeedsFromLiveKitRoom,
   feedKeyForActive,
@@ -2904,6 +2905,12 @@ const FeedContent = ({
               : t('callRaiseHandBadge')
           }
         />
+        {!isShare && !feed.isLocal() ? (
+          <CallConnectionQualityBadge
+            participantSid={feed.deviceId}
+            compact={compactTileLayout}
+          />
+        ) : null}
         <CallFloatingReactionOverlay reactions={floatingReactions} />
         {showVideoElement ? (
           <video
@@ -2942,6 +2949,7 @@ const FeedContent = ({
                 ? `${Math.round(remoteShareChoice.selectedLayer.height)}p`
                 : undefined,
               limitedByNetwork: remoteShareQuality.limitedByNetwork,
+              senderSid: feed.deviceId,
             }}
           />
         ) : null}

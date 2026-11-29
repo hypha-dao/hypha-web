@@ -150,15 +150,25 @@ export type CallShareQualityReason =
   | 'improving'
   | 'auto'
   | 'capped'
-  | 'limited-by-network';
+  | 'limited-by-network'
+  | 'limited';
 
-/** Short reason shown next to the resolution badge. */
+/**
+ * Short reason shown next to the resolution badge. `limitedByNetwork` is a guess (the picture
+ * stayed below the target); it is named as the network only when the measured connection agrees
+ * (#2799: the sender's tile badge or the viewer's own notice), so the badge never blames the
+ * network while no connection problem shows. Otherwise `limited`: resolution only, no reason.
+ */
 export function resolveCallShareQualityReason(input: {
   phase: 'starting' | 'improving' | 'done';
   manual: boolean;
   limitedByNetwork: boolean;
+  /** The sender or the viewer shows a poor/lost connection (#2799). */
+  connectionProblem: boolean;
 }): CallShareQualityReason {
   if (input.phase !== 'done') return 'improving';
-  if (input.limitedByNetwork) return 'limited-by-network';
+  if (input.limitedByNetwork) {
+    return input.connectionProblem ? 'limited-by-network' : 'limited';
+  }
   return input.manual ? 'capped' : 'auto';
 }
