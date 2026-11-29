@@ -43,6 +43,7 @@ run(
           JSON.stringify(['spaces:read', 'agreements:vote', 'offline_access']),
         ],
       );
+      await h.linkClientResources(s.pool, TIER_A, s.config.resources);
       handle = createAuthServerHandler(
         () => s.config,
         () => s,

@@ -33,7 +33,7 @@ export const DCR_ALLOWED_SCOPES: readonly AuthServerScope[] = [
 /**
  * Scopes a client identified by its metadata document (CIMD, for example Claude Code or ChatGPT)
  * may carry. Its host is proven, and write scopes are offered unticked, not capped (K73); the
- * MCP write scope is still accepted only while MCP writes are on (`scopesForChannel`).
+ * MCP write scope is still accepted only while MCP writes are on (`scopesForResourceKind`).
  */
 export const CIMD_ALLOWED_SCOPES: readonly AuthServerScope[] = [
   'spaces:read',
@@ -77,11 +77,12 @@ export const SCOPES_REQUIRING_SPACES_READ: readonly AuthServerScope[] = [
 ];
 
 /**
- * The channel a resource belongs to. Each channel has its own list of the scopes it accepts (the
- * support grid of the integration kit): the hosted MCP server is the configured resource whose
- * path is `/mcp`, the same rule the app uses to find its host; every other resource is the API.
+ * The kind of a resource (not a channel: a channel is a tenant, #2781). Each kind has its own list
+ * of the scopes it accepts (the support grid of the integration kit): the hosted MCP server is the
+ * configured resource whose path is `/mcp`, the same rule the app uses to find its host; every
+ * other resource is the API.
  */
-export type ResourceChannel = 'mcp' | 'api';
+export type ResourceKind = 'mcp' | 'api';
 
 /** Scopes the hosted MCP resource accepts for reading (E52, P5). */
 export const MCP_READ_SCOPES: readonly AuthServerScope[] = [
@@ -97,7 +98,7 @@ export const API_RESOURCE_SCOPES: readonly AuthServerScope[] = [
   'offline_access',
 ];
 
-export function channelForResource(identifier: string): ResourceChannel {
+export function kindOfResource(identifier: string): ResourceKind {
   try {
     return new URL(identifier).pathname === '/mcp' ? 'mcp' : 'api';
   } catch {
@@ -105,15 +106,24 @@ export function channelForResource(identifier: string): ResourceChannel {
   }
 }
 
-/** The scopes a channel accepts now. MCP write scopes depend on the MCP write switch. */
-export function scopesForChannel(
-  channel: ResourceChannel,
+/** The scopes a resource kind accepts now. MCP write scopes depend on the MCP write switch. */
+export function scopesForResourceKind(
+  kind: ResourceKind,
   options: { mcpWritesEnabled: boolean },
 ): string[] {
-  if (channel === 'api') return [...API_RESOURCE_SCOPES];
+  if (kind === 'api') return [...API_RESOURCE_SCOPES];
   return options.mcpWritesEnabled
     ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES]
     : [...MCP_READ_SCOPES];
+}
+
+/**
+ * Resources every client the library registers itself (metadata document or dynamic
+ * registration) is linked to: the configured MCP resource only. With per-client resource
+ * enforcement on, any other resource needs a link made on purpose.
+ */
+export function defaultClientResources(resources: readonly string[]): string[] {
+  return resources.filter((identifier) => kindOfResource(identifier) === 'mcp');
 }
 
 /**
@@ -125,7 +135,7 @@ export function allowedScopesForResource(
   identifier: string,
   options: { mcpWritesEnabled: boolean },
 ): string[] {
-  return scopesForChannel(channelForResource(identifier), options);
+  return scopesForResourceKind(kindOfResource(identifier), options);
 }
 
 /** Product defaults (reported for confirmation). Seconds. */
