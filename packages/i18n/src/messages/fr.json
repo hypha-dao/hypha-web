@@ -5838,6 +5838,8 @@
     "retry": "Réessayer",
     "openSignal": "Ouvrir",
     "signalsEmpty": "Rien d'ouvert.",
+    "signalExpand": "Afficher le texte complet du signal",
+    "signalCollapse": "Masquer le texte complet du signal",
     "openCount": "{count} ouverts",
     "nowEyebrow": "Cet espace",
     "nowTitle": "A besoin de vous",

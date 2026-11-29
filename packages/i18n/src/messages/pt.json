@@ -5840,6 +5840,8 @@
     "retry": "Tentar de novo",
     "openSignal": "Abrir",
     "signalsEmpty": "Nada em aberto.",
+    "signalExpand": "Mostrar o texto completo do sinal",
+    "signalCollapse": "Ocultar o texto completo do sinal",
     "openCount": "{count} em aberto",
     "nowEyebrow": "Este espaço",
     "nowTitle": "Precisa de você",

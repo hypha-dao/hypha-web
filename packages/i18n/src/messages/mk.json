@@ -5828,6 +5828,8 @@
     "retry": "Обиди се повторно",
     "openSignal": "Отвори",
     "signalsEmpty": "Нема ништо отворено.",
+    "signalExpand": "Прикажи го целиот текст на сигналот",
+    "signalCollapse": "Сокриј го целиот текст на сигналот",
     "openCount": "{count} отворени",
     "nowEyebrow": "Овој простор",
     "nowTitle": "Те треба",

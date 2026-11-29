@@ -5855,6 +5855,8 @@
     "retry": "Reintentar",
     "openSignal": "Abrir",
     "signalsEmpty": "Nada abierto.",
+    "signalExpand": "Mostrar el texto completo de la señal",
+    "signalCollapse": "Ocultar el texto completo de la señal",
     "openCount": "{count} abiertos",
     "nowEyebrow": "Este espacio",
     "nowTitle": "Te necesita",

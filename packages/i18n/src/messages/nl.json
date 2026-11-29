@@ -5847,6 +5847,8 @@
     "retry": "Opnieuw",
     "openSignal": "Openen",
     "signalsEmpty": "Niets open.",
+    "signalExpand": "Volledige signaaltekst tonen",
+    "signalCollapse": "Volledige signaaltekst verbergen",
     "openCount": "{count} open",
     "nowEyebrow": "Deze space",
     "nowTitle": "Heeft je nodig",

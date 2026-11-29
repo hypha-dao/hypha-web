@@ -5846,6 +5846,8 @@
     "retry": "Prøv igjen",
     "openSignal": "Åpne",
     "signalsEmpty": "Ingenting åpent.",
+    "signalExpand": "Vis hele signalteksten",
+    "signalCollapse": "Skjul hele signalteksten",
     "openCount": "{count} åpne",
     "nowEyebrow": "Dette space",
     "nowTitle": "Trenger deg",

@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import useSWR from 'swr';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
@@ -294,6 +294,78 @@ function plainText(value: string) {
     .replace(/[*_`>#]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** Short preview before the expand chevron; longer than this can open in place. */
+const SIGNAL_PREVIEW_CHARS = 140;
+
+function FeaturedSignalCard({
+  href,
+  selected,
+  type,
+  title,
+  body,
+  expandLabel,
+  collapseLabel,
+}: {
+  href: string;
+  selected: boolean;
+  type: string;
+  title: string;
+  body: string;
+  expandLabel: string;
+  collapseLabel: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = body.length > SIGNAL_PREVIEW_CHARS;
+
+  return (
+    <div
+      className={cn(
+        'flex flex-col gap-2 p-4',
+        selected && 'relative z-10 bg-foreground/[0.03]',
+      )}
+    >
+      <Link
+        href={href}
+        aria-current={selected ? 'true' : undefined}
+        className="flex flex-col gap-2 hover:opacity-90"
+      >
+        <SignalCategoryTag type={type} withLabel />
+        <span className="text-2 text-foreground">{title}</span>
+      </Link>
+      {body ? (
+        <div className="flex flex-col gap-1.5">
+          <p
+            className={cn(
+              'text-1 text-neutral-11',
+              !expanded && 'line-clamp-2',
+            )}
+          >
+            {body}
+          </p>
+          {canExpand ? (
+            <button
+              type="button"
+              className="inline-flex size-7 items-center justify-center self-start text-neutral-11 transition-colors hover:text-foreground"
+              aria-expanded={expanded}
+              aria-label={expanded ? collapseLabel : expandLabel}
+              onClick={() => setExpanded((open) => !open)}
+            >
+              <ChevronDown
+                className={cn(
+                  'size-4 transition-transform',
+                  expanded && 'rotate-180',
+                )}
+                strokeWidth={1.5}
+                aria-hidden
+              />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 const SECTION_TITLE = 'craft-page-title min-w-0 text-6 font-medium';
@@ -750,50 +822,42 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
               {t('open')}
             </Link>
           </div>
-          {signalsLoading && featuredSignals.length === 0 ? (
-            <div className="mt-3 flex flex-col gap-3">
-              <div className="border border-border !bg-transparent p-4">
-                <RowsSkeleton />
+          <div className="mt-3 min-w-0 border border-border !bg-transparent">
+            {signalsLoading && featuredSignals.length === 0 ? (
+              <div className="flex flex-col divide-y divide-border">
+                <div className="p-4">
+                  <RowsSkeleton />
+                </div>
+                <div className="p-4">
+                  <RowsSkeleton />
+                </div>
               </div>
-              <div className="border border-border !bg-transparent p-4">
-                <RowsSkeleton />
-              </div>
-            </div>
-          ) : (
-            <ul className="mt-3 flex flex-col gap-3">
-              {featuredSignals.map((signal) => {
-                const body = plainText(signal.description);
-                const selected = greetingLink?.signalSlug === signal.slug;
-                return (
-                  <li key={signal.slug}>
-                    <Link
-                      href={getSignalPath(
-                        locale as Locale,
-                        spaceSlug,
-                        signal.slug,
-                      )}
-                      aria-current={selected ? 'true' : undefined}
-                      className={
-                        selected
-                          ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border border-foreground !bg-transparent p-4'
-                          : 'craft-card-interactive flex h-full flex-col gap-2 border border-border !bg-transparent p-4'
-                      }
-                    >
-                      <SignalCategoryTag type={signal.type} withLabel />
-                      <span className="text-2 text-foreground">
-                        {signal.title}
-                      </span>
-                      {body ? (
-                        <span className="line-clamp-4 text-1 text-neutral-11">
-                          {body}
-                        </span>
-                      ) : null}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+            ) : (
+              <ul className="flex flex-col divide-y divide-border">
+                {featuredSignals.map((signal) => {
+                  const body = plainText(signal.description ?? '');
+                  const selected = greetingLink?.signalSlug === signal.slug;
+                  return (
+                    <li key={signal.slug}>
+                      <FeaturedSignalCard
+                        href={getSignalPath(
+                          locale as Locale,
+                          spaceSlug,
+                          signal.slug,
+                        )}
+                        selected={selected}
+                        type={signal.type}
+                        title={signal.title}
+                        body={body}
+                        expandLabel={t('signalExpand')}
+                        collapseLabel={t('signalCollapse')}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </section>
       );
     }

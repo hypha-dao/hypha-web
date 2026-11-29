@@ -5841,6 +5841,8 @@
     "retry": "Erneut versuchen",
     "openSignal": "Öffnen",
     "signalsEmpty": "Nichts offen.",
+    "signalExpand": "Vollständigen Signaltext anzeigen",
+    "signalCollapse": "Vollständigen Signaltext ausblenden",
     "openCount": "{count} offen",
     "nowEyebrow": "Dieser Space",
     "nowTitle": "Braucht dich",

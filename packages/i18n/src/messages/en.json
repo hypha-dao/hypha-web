@@ -5877,6 +5877,8 @@
     "retry": "Try again",
     "openSignal": "Open",
     "signalsEmpty": "Nothing open.",
+    "signalExpand": "Show full signal text",
+    "signalCollapse": "Hide full signal text",
     "openCount": "{count} open",
     "nowEyebrow": "This space",
     "nowTitle": "Needs you",
