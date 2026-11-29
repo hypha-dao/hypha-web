@@ -26,7 +26,7 @@ import {
   type SpaceScreenLayout,
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
-import { Button, Card, Input, Switch } from '@hypha-platform/ui';
+import { Button, Input, Switch } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -81,7 +81,7 @@ export function SpaceScreenLayoutFields({
   const [overviewEditing, setOverviewEditing] = useState<
     Partial<Record<SpaceOverviewSectionKey, string>>
   >({});
-  const [overviewOpen, setOverviewOpen] = useState(true);
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const [otherDraft, setOtherDraft] = useState<string | null>(null);
 
   const rows = spaceScreenEditorKeys({ order, energyEnabled, memoryEnabled });
@@ -303,14 +303,14 @@ export function SpaceScreenLayoutFields({
   };
 
   return (
-    <Card className="flex flex-col">
-      <div className="flex flex-col gap-3 border-b border-neutral-6 px-4 py-4">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <p className="text-2 font-medium">{tSpaces('nounQuestion')}</p>
           <p className="text-1 text-neutral-11">{tSpaces('nounDescription')}</p>
         </div>
         <div
-          className="flex flex-col gap-2"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
           role="radiogroup"
           aria-label={tSpaces('nounQuestion')}
         >
@@ -324,10 +324,8 @@ export function SpaceScreenLayoutFields({
                 aria-checked={selected}
                 disabled={disabled}
                 className={cn(
-                  'flex cursor-pointer flex-col border-2 bg-transparent px-4 py-3 text-left',
-                  selected
-                    ? 'border-primary'
-                    : 'border-border hover:border-foreground/25',
+                  'flex min-h-20 cursor-pointer items-center justify-center border border-border p-3 text-center transition-colors',
+                  selected ? 'border-foreground' : 'hover:border-foreground/40',
                   disabled && 'cursor-not-allowed opacity-60',
                 )}
                 onClick={() => writeNounKind(kind)}
@@ -349,9 +347,8 @@ export function SpaceScreenLayoutFields({
           />
         ) : null}
       </div>
-      <div className="flex items-center gap-3 px-4 py-3">
-        <span className="w-6 shrink-0" aria-hidden />
-        <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex items-center gap-3 py-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-2 font-medium">
             {tSpaces('screenBannerTitle')}
           </span>
@@ -372,13 +369,13 @@ export function SpaceScreenLayoutFields({
           }}
         />
       </div>
-      <div className="flex flex-col gap-1 border-t border-neutral-6 px-4 py-4">
+      <div className="flex flex-col gap-1">
         <p className="text-2 font-medium">{tSpaces('screensTitle')}</p>
         <p className="text-1 text-neutral-11">
           {tSpaces('screensDescription')}
         </p>
       </div>
-      <ul aria-label={tSpaces('screensTitle')}>
+      <ul className="flex flex-col gap-3" aria-label={tSpaces('screensTitle')}>
         {rows.map((key, index) => {
           const fallback = labelFor(key);
           const label = nameFor(key).trim() || fallback;
@@ -387,8 +384,8 @@ export function SpaceScreenLayoutFields({
           const checked = isPipeline ? pipelineEnabled : shown;
           const isOverview = key === 'overview';
           return (
-            <li key={key} className="border-t border-neutral-6">
-              <div className="flex items-center gap-3 px-4 py-3">
+            <li key={key} className="border border-border p-3">
+              <div className="flex items-center gap-3">
                 <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
                   {index + 1}
                 </span>
@@ -407,6 +404,11 @@ export function SpaceScreenLayoutFields({
                       <span className="text-1 text-neutral-11">
                         {tSpaces('pipelineEnabledDescription')}
                       </span>
+                    ) : null}
+                    {isOverview && overviewOpen ? (
+                      <p className="text-1 text-neutral-11">
+                        {tSpaces('overviewSectionsDescription')}
+                      </p>
                     ) : null}
                   </div>
                   {isOverview ? (
@@ -491,13 +493,8 @@ export function SpaceScreenLayoutFields({
                 <ul
                   id="space-overview-sections"
                   aria-label={tSpaces('overviewSectionsTitle')}
-                  className="border-t border-neutral-6 bg-neutral-2"
+                  className="mt-3 flex flex-col gap-2"
                 >
-                  <li className="px-4 py-3 pl-14">
-                    <p className="text-1 text-neutral-11">
-                      {tSpaces('overviewSectionsDescription')}
-                    </p>
-                  </li>
                   {overviewRows.map((sectionKey, sectionIndex) => {
                     const sectionFallback = labelForOverview(sectionKey);
                     const sectionLabel =
@@ -506,7 +503,7 @@ export function SpaceScreenLayoutFields({
                     return (
                       <li
                         key={sectionKey}
-                        className="flex items-center gap-3 border-t border-neutral-6 px-4 py-3 pl-14"
+                        className="flex items-center gap-3 border border-border p-3"
                       >
                         <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
                           {sectionIndex + 1}
@@ -605,7 +602,7 @@ export function SpaceScreenLayoutFields({
           );
         })}
       </ul>
-      <div className="flex flex-wrap justify-end gap-2 border-t border-neutral-6 px-4 py-3">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="ghost"
@@ -618,6 +615,6 @@ export function SpaceScreenLayoutFields({
           {tSpaces('screensSave')}
         </Button>
       </div>
-    </Card>
+    </div>
   );
 }
