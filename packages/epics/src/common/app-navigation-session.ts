@@ -145,3 +145,28 @@ export function navigateToLastSpaceScreen(options: {
   options.push(plan.path);
   return plan;
 }
+
+/** Slug from the last real space screen, if session storage has one. */
+export function lastVisitedSpaceSlug(): string | null {
+  const stored = readStoredSpaceScreen();
+  if (!stored) return null;
+  const match = stored.path.match(/\/dho\/([^/?#]+)/);
+  return match?.[1] ?? null;
+}
+
+/**
+ * Spaces tab target: last visited membership, else first membership,
+ * else the create/join list.
+ */
+export function spacesTabHref(input: {
+  lang: string;
+  membershipSlugs: readonly string[];
+}): string {
+  const { lang, membershipSlugs } = input;
+  if (membershipSlugs.length === 0) return `/${lang}/my-spaces`;
+  const last = lastVisitedSpaceSlug();
+  if (last && membershipSlugs.includes(last)) {
+    return `/${lang}/dho/${last}`;
+  }
+  return `/${lang}/dho/${membershipSlugs[0]}`;
+}

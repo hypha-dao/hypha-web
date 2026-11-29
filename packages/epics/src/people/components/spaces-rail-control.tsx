@@ -116,13 +116,15 @@ function MemberMobileSpaceSwitcher() {
   const { resolvedTheme } = useTheme();
   const { space } = useSpaceBySlug(slug ?? '');
   const tNavigation = useTranslations('Navigation');
+  const tAiPanel = useTranslations('AiPanel');
   const [open, setOpen] = useState(false);
   const title = space?.title?.trim() || '';
   const iconUrl = resolveSpaceDisplayLogoUrl(
     space,
     resolvedTheme === 'dark' ? 'dark' : 'light',
   );
-  const label = title || tNavigation('mySpaces');
+  const networkTitle = tAiPanel('networkTitle');
+  const label = title || networkTitle;
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -130,7 +132,7 @@ function MemberMobileSpaceSwitcher() {
         <button
           type="button"
           className="flex min-w-0 max-w-[min(12rem,46vw)] items-center gap-1.5 text-[11px] tracking-[0.14em] text-muted-foreground uppercase"
-          aria-label={tNavigation('mySpaces')}
+          aria-label={title ? tNavigation('mySpaces') : networkTitle}
           data-testid="member-spaces-switcher"
         >
           <SpaceSwitcherMark iconUrl={iconUrl} alt="" />
@@ -153,20 +155,27 @@ function MemberMobileSpaceSwitcher() {
 
 /**
  * Top bar, below the wide layout.
- * Phone and iPad get the space dropdown. The circle is only for a mounted
+ * Phone and iPad get the space dropdown unless the AI panel header already
+ * shows that switcher (`hideSpaceSwitcher`). The circle is only for a mounted
  * rail on a page that does not use that dropdown, and it leaves at xl.
  */
-export function SpacesRailTopToggle() {
+export function SpacesRailTopToggle({
+  hideSpaceSwitcher = false,
+}: {
+  /** When the AI panel header already names the space or network. */
+  hideSpaceSwitcher?: boolean;
+} = {}) {
   const pathname = usePathname() ?? '';
   const { active, open, toggle } = useSpacesRailControl();
   const t = useTranslations('MemberHome');
   const dropdown = showsMobileSpaceSwitcher(pathname);
+  const showSwitcher = dropdown && !hideSpaceSwitcher;
 
-  if (!dropdown && !active) return null;
+  if (!showSwitcher && !active) return null;
 
   return (
     <>
-      {dropdown ? (
+      {showSwitcher ? (
         <div className="xl:hidden">
           <MemberMobileSpaceSwitcher />
         </div>

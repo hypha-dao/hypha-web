@@ -72,6 +72,8 @@ export interface CreateSpaceInput {
   longitude?: number | null;
   locationLabel?: string | null;
   locationSource?: SpaceLocationSource | null;
+  /** Screen order and hidden screens. Missing uses quieter new-space defaults. */
+  screenLayout?: SpaceScreenLayoutInput;
   /** Forms of capital this space seeks and offers. Omitted leaves them unchanged. */
   exchangeCapitals?: {
     seeks: string[];

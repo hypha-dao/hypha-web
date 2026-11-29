@@ -34,12 +34,12 @@ describe('resolveSpaceScreenOrder', () => {
       'energy',
       'context',
       'coherence',
+      'calendar',
       'quests',
       'pipeline',
       'agreements',
       'treasury',
       'wallet',
-      'calendar',
       'messages',
       'memory',
     ]);
@@ -53,13 +53,13 @@ describe('resolveSpaceScreenOrder', () => {
       'energy',
       'context',
       'coherence',
+      'calendar',
       'quests',
       'pipeline',
       'agreements',
       'treasury',
-      'wallet',
       'members',
-      'calendar',
+      'wallet',
       'messages',
       'memory',
     ]);
@@ -75,9 +75,31 @@ describe('normalizeSpaceScreenLayout', () => {
     );
   });
 
-  it('starts a new space with the banner off and only people and ask', () => {
+  it('keeps existing spaces on the production menu until they save a layout', () => {
+    expect(normalizeSpaceScreenLayout(undefined).hidden).toEqual([
+      'wallet',
+      'messages',
+    ]);
+    expect(normalizeSpaceScreenLayout({}).hidden).toEqual([
+      'wallet',
+      'messages',
+    ]);
+    expect(visibleOverviewSections(undefined)).toEqual([
+      ...SPACE_OVERVIEW_SECTION_KEYS,
+    ]);
+  });
+
+  it('starts a new space with a quieter menu and only people and ask', () => {
     const layout = defaultNewSpaceScreenLayout();
     expect(layout.showBanner).toBe(false);
+    expect(layout.hidden).toEqual([
+      'energy',
+      'calendar',
+      'members',
+      'wallet',
+      'messages',
+      'memory',
+    ]);
     expect(layout.overview.hidden).toEqual([
       'around',
       'needs',
@@ -112,13 +134,13 @@ describe('spaceScreenEditorKeys', () => {
       'overview',
       'context',
       'coherence',
+      'calendar',
       'quests',
       'pipeline',
       'agreements',
       'treasury',
-      'wallet',
       'members',
-      'calendar',
+      'wallet',
       'messages',
     ]);
   });

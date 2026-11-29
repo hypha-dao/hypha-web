@@ -13,6 +13,10 @@ import { ActionGate } from '../../common/action-capabilities';
 import { AiLeftPanel } from '../../common/ai-left-panel';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { OptimizedAvatarImage } from '../../common/optimized-avatar-image';
+import {
+  fillSpaceNounTemplate,
+  useSpaceNoun,
+} from '../../spaces/hooks/use-space-noun';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
 import { useSignalSpaceMembership } from '../hooks/use-is-signal-space-non-member';
 import {
@@ -101,8 +105,10 @@ export function SpaceOverviewLead({
   } = useSignalVotingMode(signalVotingSpaceId(space));
   const { isNonMember, isMembershipPending } = useSignalSpaceMembership(space);
 
-  const spaceTitle = space?.title?.trim() || t('yourSpace');
-  const askName = spaceAskShortName(spaceTitle) || t('yourSpace');
+  const noun = useSpaceNoun(space);
+  const yourSpace = noun.kind === 'space' ? t('yourSpace') : noun.yourSpace;
+  const spaceTitle = space?.title?.trim() || yourSpace;
+  const askName = spaceAskShortName(spaceTitle) || yourSpace;
   const spaceMarkUrl = resolveSpaceDisplayLogoUrl(
     space,
     resolvedTheme === 'dark' ? 'dark' : 'light',
@@ -130,7 +136,16 @@ export function SpaceOverviewLead({
   };
 
   const askTitle = title?.trim() || t('askSpace', { name: askName });
-  const aroundTitle = title?.trim() || t('aroundTitle');
+  const aroundTitle =
+    title?.trim() ||
+    (noun.kind === 'space' ? t('aroundTitle') : noun.aroundTitle);
+  const askEyebrow =
+    noun.kind === 'space'
+      ? t('askSpaceEyebrow', { name: askName })
+      : fillSpaceNounTemplate(noun.askSpaceEyebrow, { name: askName });
+  const aroundEyebrow =
+    noun.kind === 'space' ? t('aroundEyebrow') : noun.aroundEyebrow;
+  const noSignals = noun.kind === 'space' ? t('noSignals') : noun.noSignals;
 
   if (part === 'ask') {
     return (
@@ -146,9 +161,7 @@ export function SpaceOverviewLead({
               strokeWidth={1.5}
               aria-hidden
             />
-            <span className="min-w-0 truncate">
-              {t('askSpaceEyebrow', { name: askName })}
-            </span>
+            <span className="min-w-0 truncate">{askEyebrow}</span>
           </p>
           <h2 id="space-overview-ask-title" className={TITLE}>
             {askTitle}
@@ -194,7 +207,7 @@ export function SpaceOverviewLead({
               strokeWidth={1.5}
               aria-hidden
             />
-            <span className="min-w-0 truncate">{t('aroundEyebrow')}</span>
+            <span className="min-w-0 truncate">{aroundEyebrow}</span>
           </p>
         </div>
         <div className="flex w-full items-center justify-between gap-4">
@@ -264,9 +277,7 @@ export function SpaceOverviewLead({
           </button>
         </div>
       ) : signals.length === 0 ? (
-        <p className="max-w-md text-2 text-muted-foreground">
-          {t('noSignals')}
-        </p>
+        <p className="max-w-md text-2 text-muted-foreground">{noSignals}</p>
       ) : (
         <div
           ref={stripRef}

@@ -175,7 +175,7 @@ export function ConnectedMenuTop({
           secondaryLeading || onHome ? '' : ' xl:hidden'
         }`}
       >
-        <SpacesRailTopToggle />
+        <SpacesRailTopToggle hideSpaceSwitcher={aiChatEnabled} />
         {secondaryLeading}
       </div>
     ) : undefined;

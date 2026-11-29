@@ -10,11 +10,15 @@ import {
   resolveSpaceOverviewOrder,
   resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
+  sanitizeSpaceNoun,
   sanitizeSpaceScreenHidden,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
   setSpaceScreenHidden,
+  SPACE_NOUN_KINDS,
   spaceScreenEditorKeys,
+  type SpaceNoun,
+  type SpaceNounKind,
   type SpaceOverviewLabelMap,
   type SpaceOverviewSectionKey,
   type SpaceScreenLabelMap,
@@ -22,6 +26,7 @@ import {
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
 import { Button, Card, Input, Switch } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -30,6 +35,7 @@ type SpaceScreenLayoutFieldsProps = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
   labels?: SpaceScreenLabelMap | null;
+  noun?: SpaceNoun | null;
   pipelineEnabled: boolean;
   showBanner?: boolean;
   overviewOrder?: readonly string[] | null;
@@ -48,6 +54,7 @@ export function SpaceScreenLayoutFields({
   order,
   hidden,
   labels,
+  noun,
   pipelineEnabled,
   showBanner = false,
   overviewOrder,
@@ -73,6 +80,7 @@ export function SpaceScreenLayoutFields({
     Partial<Record<SpaceOverviewSectionKey, string>>
   >({});
   const [overviewOpen, setOverviewOpen] = useState(true);
+  const [otherDraft, setOtherDraft] = useState<string | null>(null);
 
   const rows = spaceScreenEditorKeys({ order, energyEnabled, memoryEnabled });
   const hiddenSet = new Set(hidden ?? []);
@@ -83,6 +91,7 @@ export function SpaceScreenLayoutFields({
     labels: overviewLabels,
   });
   const overviewHiddenSet = new Set(savedOverview.hidden);
+  const savedNoun = sanitizeSpaceNoun(noun);
 
   const labelForOverview = (key: SpaceOverviewSectionKey): string => {
     switch (key) {
@@ -119,6 +128,7 @@ export function SpaceScreenLayoutFields({
     showBanner?: boolean;
     overview?: SpaceScreenLayout['overview'];
     labels?: SpaceScreenLabelMap;
+    noun?: SpaceNoun;
   }) => {
     onLayoutChange({
       order: next.order ?? resolveSpaceScreenOrder(order),
@@ -126,7 +136,58 @@ export function SpaceScreenLayoutFields({
       showBanner: next.showBanner ?? showBanner,
       overview: next.overview ?? savedOverview,
       labels: next.labels ?? sanitizeSpaceScreenLabels(labels),
+      noun: next.noun ?? savedNoun,
     });
+  };
+
+  const nounLabel = (kind: SpaceNounKind): string => {
+    switch (kind) {
+      case 'space':
+        return tSpaces('nounSpace');
+      case 'community':
+        return tSpaces('nounCommunity');
+      case 'organisation':
+        return tSpaces('nounOrganisation');
+      case 'ecosystem':
+        return tSpaces('nounEcosystem');
+      case 'other':
+        return tSpaces('nounOther');
+      default:
+        return kind;
+    }
+  };
+
+  const otherValue =
+    otherDraft ??
+    (isSpaceScreenLabelLocale(localeCode)
+      ? savedNoun.custom[localeCode] ?? ''
+      : '');
+
+  const writeNounKind = (kind: SpaceNounKind) => {
+    if (kind === 'other') {
+      commit({
+        noun: {
+          kind: 'other',
+          custom: savedNoun.custom,
+        },
+      });
+      return;
+    }
+    setOtherDraft(null);
+    commit({ noun: { kind, custom: {} } });
+  };
+
+  const writeNounOther = (raw: string) => {
+    const text = raw.slice(0, 48);
+    setOtherDraft(text);
+    const trimmed = text.trim();
+    const custom = { ...savedNoun.custom };
+    if (!trimmed) {
+      delete custom[localeCode];
+    } else {
+      custom[localeCode] = trimmed;
+    }
+    commit({ noun: { kind: 'other', custom } });
   };
 
   const labelFor = (key: SpaceScreenLayoutKey): string => {
@@ -233,11 +294,57 @@ export function SpaceScreenLayoutFields({
   const resetScreens = () => {
     setEditing({});
     setOverviewEditing({});
+    setOtherDraft(null);
     onLayoutChange(defaultNewSpaceScreenLayout());
   };
 
   return (
     <Card className="flex flex-col">
+      <div className="flex flex-col gap-3 border-b border-neutral-6 px-4 py-4">
+        <div className="flex flex-col gap-1">
+          <p className="text-2 font-medium">{tSpaces('nounQuestion')}</p>
+          <p className="text-1 text-neutral-11">{tSpaces('nounDescription')}</p>
+        </div>
+        <div
+          className="flex flex-col gap-2"
+          role="radiogroup"
+          aria-label={tSpaces('nounQuestion')}
+        >
+          {SPACE_NOUN_KINDS.map((kind) => {
+            const selected = savedNoun.kind === kind;
+            return (
+              <button
+                key={kind}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={disabled}
+                className={cn(
+                  'flex cursor-pointer flex-col border-2 bg-transparent px-4 py-3 text-left',
+                  selected
+                    ? 'border-primary'
+                    : 'border-border hover:border-foreground/25',
+                  disabled && 'cursor-not-allowed opacity-60',
+                )}
+                onClick={() => writeNounKind(kind)}
+              >
+                <span className="text-2 font-medium">{nounLabel(kind)}</span>
+              </button>
+            );
+          })}
+        </div>
+        {savedNoun.kind === 'other' ? (
+          <Input
+            value={otherValue}
+            maxLength={48}
+            disabled={disabled}
+            placeholder={tSpaces('nounOtherPlaceholder')}
+            aria-label={tSpaces('nounOtherPlaceholder')}
+            onChange={(event) => writeNounOther(event.target.value)}
+            onBlur={() => setOtherDraft(null)}
+          />
+        ) : null}
+      </div>
       <div className="flex items-center gap-3 px-4 py-3">
         <span className="w-6 shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col">

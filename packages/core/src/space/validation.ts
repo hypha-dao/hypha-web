@@ -6,6 +6,7 @@ import {
 } from '../assets/constant';
 import { z } from 'zod';
 import {
+  SPACE_NOUN_KINDS,
   SPACE_OVERVIEW_SECTION_KEYS,
   SPACE_SCREEN_LABEL_LOCALES,
   SPACE_SCREEN_LAYOUT_KEYS,
@@ -154,6 +155,17 @@ const createSpaceWeb2Props = {
             z.string().trim().min(1).max(48),
           ),
         )
+        .optional(),
+      noun: z
+        .object({
+          kind: z.enum(SPACE_NOUN_KINDS).optional(),
+          custom: z
+            .record(
+              z.enum(SPACE_SCREEN_LABEL_LOCALES),
+              z.string().trim().min(1).max(48),
+            )
+            .optional(),
+        })
         .optional(),
     })
     .optional(),

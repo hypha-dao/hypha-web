@@ -16,13 +16,11 @@ const menuKeys = [
   'overview',
   'context',
   'coherence',
+  'calendar',
   'quests',
   'agreements',
   'treasury',
-  'wallet',
   'members',
-  'calendar',
-  'messages',
 ] as const;
 
 describe('buildSpaceSectionNavItems', () => {
@@ -66,14 +64,12 @@ describe('buildSpaceSectionNavItems', () => {
       'overview',
       'context',
       'coherence',
+      'calendar',
       'quests',
       'pipeline',
       'agreements',
       'treasury',
-      'wallet',
       'members',
-      'calendar',
-      'messages',
       'memory',
     ]);
   });
@@ -90,14 +86,12 @@ describe('buildSpaceSectionNavItems', () => {
       'energy',
       'context',
       'coherence',
+      'calendar',
       'quests',
       'pipeline',
       'agreements',
       'treasury',
-      'wallet',
       'members',
-      'calendar',
-      'messages',
       'memory',
     ]);
     expect(items.find((item) => item.key === 'energy')?.href).toBe(
@@ -118,8 +112,10 @@ describe('buildSpaceSectionNavItems', () => {
       memoryEnabled: true,
     });
     const keys = items.map((item) => item.key);
-    expect(keys.indexOf('calendar')).toBe(keys.indexOf('members') + 1);
+    expect(keys.indexOf('calendar')).toBe(keys.indexOf('coherence') + 1);
     expect(keys).toContain('members');
+    expect(keys).not.toContain('wallet');
+    expect(keys).not.toContain('messages');
     expect(keys).not.toContain('rewards');
     expect(keys).not.toContain('ecosystem-navigation');
   });
@@ -234,8 +230,8 @@ describe('buildSpaceSectionNavItems', () => {
       'coherence',
       'treasury',
       'energy',
-      'wallet',
       'calendar',
+      'wallet',
       'messages',
       'memory',
     ]);

@@ -107,8 +107,10 @@ function navItem(
  * Flag/space gates omit items; destinations stay route-compatible.
  *
  * An energy community keeps Energy directly under Overview unless the space
- * saved another order. Default menu:
- * Overview · Energy (when on) · Context · Signals · Quests · Pipeline (when on) · Agreements · Treasury · Wallet · Members · Calendar · Messages · Memory
+ * saved another order. Existing spaces with no saved layout match production:
+ * Overview · Energy (when on) · Context · Signals · Calendar · Quests ·
+ * Pipeline (when on) · Agreements · Treasury · Members · Memory (when on).
+ * Wallet and Messages stay off until the space saves a layout (or is new).
  * Rewards and ecosystem stay on the space dashboard.
  */
 export function buildSpaceSectionNavItems({

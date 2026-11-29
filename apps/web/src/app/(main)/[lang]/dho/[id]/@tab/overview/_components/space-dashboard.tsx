@@ -28,8 +28,10 @@ import {
   SpaceAttention,
   SpaceOverviewLead,
   SpacePendingRewardsSection,
+  fillSpaceNounTemplate,
   useDisplayCurrency,
   useSpaceDocumentsWithStatuses,
+  useSpaceNoun,
 } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@hypha-platform/ui';
@@ -395,6 +397,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
+  const noun = useSpaceNoun(space);
   const overviewSections = visibleOverviewSections(space?.screenLayout);
   const overviewTitle = (key: SpaceOverviewSectionKey) => {
     const labels = space?.screenLayout?.overview?.labels;
@@ -705,6 +708,21 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
     ];
   })();
 
+  const greetingKey = GREETING[situation][turn % 2] ?? 'greetingQuietA';
+  const greetingLine = (() => {
+    if (noun.kind !== 'space') {
+      if (greetingKey === 'greetingFreshB') {
+        return fillSpaceNounTemplate(noun.greetingFreshB, { name });
+      }
+      if (greetingKey === 'greetingTensionA') {
+        return fillSpaceNounTemplate(noun.greetingTensionA, { name });
+      }
+      if (greetingKey === 'greetingQuietB') {
+        return fillSpaceNounTemplate(noun.greetingQuietB, { name });
+      }
+    }
+    return t(greetingKey, { name });
+  })();
   const greeting = name ? (
     <>
       {greetingLink ? (
@@ -713,7 +731,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           className="group inline-flex max-w-full items-baseline gap-2 text-foreground hover:text-[color:var(--space-spot,var(--space-accent))]"
         >
           <span className="text-3 font-medium [font-family:var(--font-family-heading)]">
-            {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
+            {greetingLine}
           </span>
           <span className="inline-flex min-w-0 max-w-[16rem] shrink items-center gap-1 text-1 text-neutral-11 group-hover:text-[color:var(--space-spot,var(--space-accent))]">
             <span className="truncate">{greetingLink.title}</span>
@@ -726,7 +744,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
         </Link>
       ) : (
         <p className="text-3 font-medium text-foreground [font-family:var(--font-family-heading)]">
-          {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
+          {greetingLine}
         </p>
       )}
       <p className="text-2 text-neutral-11">{sinceLine}</p>
@@ -754,7 +772,9 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
     <div className="space-dashboard-surface flex flex-col gap-12">
       {overviewSections.map((section) => {
         if (section === 'people') {
-          const peopleTitle = overviewTitle('people') ?? t('peopleHere');
+          const peopleTitle =
+            overviewTitle('people') ??
+            (noun.kind === 'space' ? t('peopleHere') : noun.peopleHere);
           if (membersLoading) {
             return (
               <section key="people" className="min-w-0 max-w-full" aria-hidden>

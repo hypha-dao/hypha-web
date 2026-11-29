@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
   listSpaceAttentionLead,
+  useSpaceBySlug,
   type MemberHomeThreadItem,
   POLL,
 } from '@hypha-platform/core/client';
@@ -13,6 +14,7 @@ import type { Locale } from '@hypha-platform/i18n';
 import { getProposalPath, getSignalPath } from '../../common/get-path-function';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { HOME_REFRESH_EVENT } from '../../people/components/member-home-resume';
+import { useSpaceNoun } from '../hooks/use-space-noun';
 
 function stripTags(value: string) {
   let out = '';
@@ -68,6 +70,8 @@ export function SpaceAttention({
 }) {
   const t = useTranslations('OverviewOps');
   const tCoherence = useTranslations('CoherenceTab');
+  const { space } = useSpaceBySlug(spaceSlug);
+  const noun = useSpaceNoun(space);
   const { data, isLoading, mutate } = useMemberIntelligence(null, {
     // Votes and signal status changes land elsewhere; keep this tile fresh.
     revalidateOnFocus: false,
@@ -104,7 +108,7 @@ export function SpaceAttention({
   return (
     <section>
       <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-        {t('nowEyebrow')}
+        {noun.kind === 'space' ? t('nowEyebrow') : noun.nowEyebrow}
       </p>
       <h2 className="craft-page-title mt-2 min-w-0 text-6 font-medium">
         {title?.trim() || t('nowTitle')}
