@@ -9,7 +9,6 @@ import {
   isConvertibleCurrency,
   type UsdRates,
 } from '@hypha-platform/core/client';
-import { formatCurrencyValue } from '@hypha-platform/ui-utils';
 
 const RATES_ENDPOINT = '/api/v1/currency-rates';
 
@@ -57,15 +56,22 @@ export const useDisplayCurrency = () => {
 
     const formatFromUsd = (usdAmount: number): string => {
       const value = convertFromUsd(usdAmount, currency, rates);
+      const amount = Number.isFinite(value) ? value : 0;
       try {
-        // Let Intl place the symbol and the sign: de-DE writes "1.234,56 €",
-        // not "€ 1.234,56". Fraction digits still adapt to the magnitude.
-        return formatCurrencyValue(value, locale, {
+        // Fiat totals only — two fraction digits. Do not use
+        // formatCurrencyValue here: its adaptive max can inflate past 2 and
+        // would change token-amount formatting elsewhere on the page.
+        return new Intl.NumberFormat(locale, {
           style: 'currency',
           currency,
-        });
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(amount);
       } catch {
-        return `${currency} ${formatCurrencyValue(value, locale)}`;
+        return `${currency} ${new Intl.NumberFormat(locale, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(amount)}`;
       }
     };
 
