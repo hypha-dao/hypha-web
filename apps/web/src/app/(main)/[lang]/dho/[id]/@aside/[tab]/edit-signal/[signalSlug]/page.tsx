@@ -1,6 +1,6 @@
 import { ConnectedCreateSignalForm } from '@web/components/connected-create-signal-form';
 import { ProposalOverlayShell, signalDetailPath } from '@hypha-platform/epics';
-import { getDhoPathCoherence } from '../../../../@tab/compass/constants';
+import { getDhoPathCoherence } from '../../../../@tab/coherence/constants';
 import { Locale } from '@hypha-platform/i18n';
 import {
   COHERENCE_SIGNAL_TYPES,

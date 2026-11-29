@@ -1,7 +1,7 @@
 import { ConnectedCreateSignalForm } from '@web/components/connected-create-signal-form';
 import { ConnectedSpaceMemberAsideGuard } from '@web/components/connected-space-member-aside-guard';
 import { ProposalOverlayShell } from '@hypha-platform/epics';
-import { getDhoPathCoherence } from '../../../@tab/compass/constants';
+import { getDhoPathCoherence } from '../../../@tab/coherence/constants';
 import { Locale } from '@hypha-platform/i18n';
 import {
   COHERENCE_SIGNAL_TYPES,

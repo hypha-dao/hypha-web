@@ -7,7 +7,7 @@ import {
   useConversation,
 } from '@hypha-platform/epics';
 import { useParams } from 'next/navigation';
-import { getDhoPathCoherence } from '../../../../@tab/compass/constants';
+import { getDhoPathCoherence } from '../../../../@tab/coherence/constants';
 import { usePersonById } from '@hypha-platform/core/client';
 
 export default function ChatPage() {
