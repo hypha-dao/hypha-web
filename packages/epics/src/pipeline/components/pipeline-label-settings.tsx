@@ -79,8 +79,6 @@ export function PipelineLabelSettings({
             setSavedAt(null);
           }}
           placeholder={t('labels.pageTitlePlaceholder')}
-          rootClassName="min-h-0"
-          className="h-auto min-h-0 border-transparent bg-transparent px-0 py-0 shadow-none focus-visible:border-foreground"
         />
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -93,8 +91,6 @@ export function PipelineLabelSettings({
               setSavedAt(null);
             }}
             placeholder={t('labels.itemSingularPlaceholder')}
-            rootClassName="min-h-0"
-            className="h-auto min-h-0 border-transparent bg-transparent px-0 py-0 shadow-none focus-visible:border-foreground"
           />
         </label>
         <label className="flex flex-col gap-1 text-1 text-neutral-11">
@@ -106,8 +102,6 @@ export function PipelineLabelSettings({
               setSavedAt(null);
             }}
             placeholder={t('labels.itemPluralPlaceholder')}
-            rootClassName="min-h-0"
-            className="h-auto min-h-0 border-transparent bg-transparent px-0 py-0 shadow-none focus-visible:border-foreground"
           />
         </label>
       </div>

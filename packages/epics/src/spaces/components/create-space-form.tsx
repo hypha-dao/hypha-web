@@ -980,7 +980,7 @@ export const SpaceForm = ({
           <div className="flex flex-col gap-2">
             <Card
               className={clsx(
-                'flex p-6 cursor-pointer space-x-4 items-center border-2',
+                'flex cursor-pointer items-center space-x-4 border-2 bg-transparent p-6',
                 {
                   'border-primary': isSandbox,
                   'hover:border-foreground/25': !isSandbox,
@@ -999,7 +999,7 @@ export const SpaceForm = ({
             </Card>
             <Card
               className={clsx(
-                'flex p-6 cursor-pointer space-x-4 items-center border-2',
+                'flex cursor-pointer items-center space-x-4 border-2 bg-transparent p-6',
                 {
                   'border-primary': isDemo,
                   'hover:border-foreground/25': !isDemo,
@@ -1018,7 +1018,7 @@ export const SpaceForm = ({
             </Card>
             <Card
               className={clsx(
-                'flex p-6 cursor-pointer space-x-4 items-center border-2',
+                'flex cursor-pointer items-center space-x-4 border-2 bg-transparent p-6',
                 {
                   'border-primary': isLive,
                   'hover:border-foreground/25': !isLive,
@@ -1038,7 +1038,7 @@ export const SpaceForm = ({
             {label === 'configure' && (
               <Card
                 className={clsx(
-                  'flex p-6 cursor-pointer space-x-4 items-center border-2',
+                  'flex cursor-pointer items-center space-x-4 border-2 bg-transparent p-6',
                   {
                     'border-primary': isArchived,
                     'hover:border-foreground/25': !isArchived,

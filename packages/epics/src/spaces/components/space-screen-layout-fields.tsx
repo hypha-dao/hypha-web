@@ -22,7 +22,7 @@ import {
 } from '@hypha-platform/core/space/screen-layout';
 import { Button, Card, Input, Switch } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -265,8 +265,6 @@ export function SpaceScreenLayoutFields({
                       disabled={disabled}
                       placeholder={fallback}
                       aria-label={tSpaces('screensNamePlaceholder')}
-                      rootClassName="min-h-0"
-                      className="h-auto min-h-0 border-transparent bg-transparent px-0 py-0 shadow-none focus-visible:border-foreground"
                       onChange={(event) => writeLabel(key, event.target.value)}
                       onBlur={() => finishLabel(key)}
                     />
@@ -277,10 +275,11 @@ export function SpaceScreenLayoutFields({
                     ) : null}
                   </div>
                 </div>
-                <div className="flex shrink-0 border border-border">
-                  <button
+                <div className="flex shrink-0 items-center">
+                  <Button
                     type="button"
-                    className="flex size-5 items-center justify-center border-r border-border text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+                    variant="ghost"
+                    size="icon"
                     aria-label={tSpaces('screenMoveUp', { screen: label })}
                     disabled={disabled || index === 0}
                     onClick={() =>
@@ -289,15 +288,12 @@ export function SpaceScreenLayoutFields({
                       })
                     }
                   >
-                    <ChevronUp
-                      className="size-3"
-                      strokeWidth={1.5}
-                      aria-hidden
-                    />
-                  </button>
-                  <button
+                    <ArrowUp className="size-4" />
+                  </Button>
+                  <Button
                     type="button"
-                    className="flex size-5 items-center justify-center text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+                    variant="ghost"
+                    size="icon"
                     aria-label={tSpaces('screenMoveDown', { screen: label })}
                     disabled={disabled || index === rows.length - 1}
                     onClick={() =>
@@ -306,12 +302,8 @@ export function SpaceScreenLayoutFields({
                       })
                     }
                   >
-                    <ChevronDown
-                      className="size-3"
-                      strokeWidth={1.5}
-                      aria-hidden
-                    />
-                  </button>
+                    <ArrowDown className="size-4" />
+                  </Button>
                 </div>
                 <Switch
                   checked={checked}
@@ -362,10 +354,11 @@ export function SpaceScreenLayoutFields({
                         >
                           {sectionLabel}
                         </span>
-                        <div className="flex shrink-0 border border-border">
-                          <button
+                        <div className="flex shrink-0 items-center">
+                          <Button
                             type="button"
-                            className="flex size-5 items-center justify-center border-r border-border text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+                            variant="ghost"
+                            size="icon"
                             aria-label={tSpaces('screenMoveUp', {
                               screen: sectionLabel,
                             })}
@@ -383,15 +376,12 @@ export function SpaceScreenLayoutFields({
                               })
                             }
                           >
-                            <ChevronUp
-                              className="size-3"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                          </button>
-                          <button
+                            <ArrowUp className="size-4" />
+                          </Button>
+                          <Button
                             type="button"
-                            className="flex size-5 items-center justify-center text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
+                            variant="ghost"
+                            size="icon"
                             aria-label={tSpaces('screenMoveDown', {
                               screen: sectionLabel,
                             })}
@@ -412,12 +402,8 @@ export function SpaceScreenLayoutFields({
                               })
                             }
                           >
-                            <ChevronDown
-                              className="size-3"
-                              strokeWidth={1.5}
-                              aria-hidden
-                            />
-                          </button>
+                            <ArrowDown className="size-4" />
+                          </Button>
                         </div>
                         <Switch
                           checked={sectionShown}
