@@ -34,7 +34,6 @@ import { SignalFeedSortToggle } from './signal-feed-sort-toggle';
 const STAGE_LABEL_KEY = {
   open: 'signalStageOpen',
   discussion: 'signalStageDiscussion',
-  converted: 'signalStageConverted',
   archived: 'signalStageArchived',
 } as const;
 

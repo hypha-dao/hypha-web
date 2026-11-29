@@ -294,15 +294,6 @@ export function CoherenceBlock({
     },
     [replaceQuery, spaceSlug],
   );
-  const doneStatuses = React.useMemo(
-    () =>
-      new Set(
-        workflowConfig.statuses
-          .filter((status) => status.category === 'done')
-          .map((status) => status.slug),
-      ),
-    [workflowConfig],
-  );
   const handlePersonChange = React.useCallback(
     (next: readonly number[]) =>
       replaceQuery(SIGNAL_PERSON_QUERY_KEY, next.join(','), ''),
@@ -355,14 +346,13 @@ export function CoherenceBlock({
     const counts: Record<SignalFeedStage, number> = {
       open: 0,
       discussion: 0,
-      converted: 0,
       archived: 0,
     };
     for (const signal of signals ?? []) {
-      counts[signalFeedStage(signal, doneStatuses)] += 1;
+      counts[signalFeedStage(signal)] += 1;
     }
     return counts;
-  }, [doneStatuses, signals]);
+  }, [signals]);
   const listReady = Boolean(signals) && !isSignalsLoading && !isPreviousSignals;
   const keepOpen =
     stageParam === 'open' ||
@@ -404,14 +394,13 @@ export function CoherenceBlock({
         ) {
           return false;
         }
-        if (signalFeedStage(signal, doneStatuses) !== stage) return false;
+        if (signalFeedStage(signal) !== stage) return false;
         return true;
       },
     );
     return rankSignals(matched, { sort, timeFrame: 'all' });
   }, [
     domainSlugs,
-    doneStatuses,
     personIds,
     signalTypes,
     signals,

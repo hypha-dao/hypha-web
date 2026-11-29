@@ -157,7 +157,7 @@ describe('feed title search', () => {
     expect(filtersSource).toContain('data-testid="signal-stage-tabs"');
     expect(filtersSource).toContain('signalStageOpen');
     expect(filtersSource).toContain('signalStageDiscussion');
-    expect(filtersSource).toContain('signalStageConverted');
+    expect(filtersSource).not.toContain('signalStageConverted');
     expect(filtersSource).toContain('signalStageArchived');
     expect(filtersSource).toContain('variant="switch"');
     expect(

@@ -1,9 +1,4 @@
-export const SIGNAL_FEED_STAGES = [
-  'open',
-  'discussion',
-  'converted',
-  'archived',
-] as const;
+export const SIGNAL_FEED_STAGES = ['open', 'discussion', 'archived'] as const;
 
 export type SignalFeedStage = (typeof SIGNAL_FEED_STAGES)[number];
 
@@ -48,21 +43,14 @@ export function writeStoredSignalFeedStage(stage: SignalFeedStage): void {
 
 /**
  * Where a signal sits in the feed.
- * Archived wins. A progress status in the Done category of this space's
- * workflow is Converted. A comment puts it In Discussion. Everything else
- * is Open. Turning a signal into a quest or agreement does not mark it.
+ * Archived wins. A comment puts it In Discussion. Everything else is Open.
+ * A dedicated Converted stage (via links) is deferred — see #2812.
  */
-export function signalFeedStage(
-  signal: {
-    archived?: boolean | null;
-    messages?: number | null;
-    progressStatus?: string | null;
-  },
-  doneStatuses: ReadonlySet<string>,
-): SignalFeedStage {
+export function signalFeedStage(signal: {
+  archived?: boolean | null;
+  messages?: number | null;
+}): SignalFeedStage {
   if (signal.archived === true) return 'archived';
-  const status = signal.progressStatus?.trim();
-  if (status && doneStatuses.has(status)) return 'converted';
   if ((signal.messages ?? 0) > 0) return 'discussion';
   return 'open';
 }
