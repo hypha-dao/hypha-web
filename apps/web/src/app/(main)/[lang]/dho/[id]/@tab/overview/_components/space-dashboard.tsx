@@ -8,17 +8,17 @@ import { ArrowUpRight } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
-  isCatalogueToken,
-  isHyphaToken,
   useFindCoherences,
   useMe,
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
 import {
   resolveSpaceOverviewLabel,
-  visibleOverviewSections,
+  visibleOverviewMainSections,
+  visibleOverviewRailSections,
   type SpaceOverviewSectionKey,
 } from '@hypha-platform/core/space/screen-layout';
+import { cn } from '@hypha-platform/ui-utils';
 import {
   PersonAvatar,
   sortByMostRecentlyActive,
@@ -27,9 +27,7 @@ import {
   SignalCategoryTag,
   SpaceAttention,
   SpaceOverviewLead,
-  SpacePendingRewardsSection,
   fillSpaceNounTemplate,
-  useDisplayCurrency,
   useSpaceDocumentsWithStatuses,
   useSpaceNoun,
 } from '@hypha-platform/epics';
@@ -39,12 +37,11 @@ import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
 import { useMembers } from '@web/hooks/use-members';
 
 import { OverviewMonth } from './overview-month';
+import { OverviewTreasuryStrip } from './overview-treasury-strip';
 import { SignalHeatMaps } from './signal-heat-map';
 import { SpaceActivityList } from './space-activity';
 import {
   mapSpaceTreasuryAssets,
-  spaceTreasuryDistributionShare,
-  topSpaceTreasuryAssets,
   type SpaceTreasuryAsset,
 } from './space-treasury-assets';
 import './space-dashboard-surface.css';
@@ -53,14 +50,6 @@ const SpaceGovernanceCharts = dynamic(
   () =>
     import('./home-token-holdings-dashboard').then(
       (mod) => mod.SpaceGovernanceCharts,
-    ),
-  { ssr: false },
-);
-
-const SpaceTokenHolderDiagrams = dynamic(
-  () =>
-    import('./home-token-holdings-dashboard').then(
-      (mod) => mod.SpaceTokenHolderDiagrams,
     ),
   { ssr: false },
 );
@@ -290,29 +279,7 @@ function plainText(value: string) {
     .trim();
 }
 
-/** Alternating light and dark mixes of the space hue so neighboring slices stay distinct. */
-const DISTRIBUTION_FILLS = [
-  'var(--space-spot, var(--space-accent))',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 22%, white 78%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 58%, black 42%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 50%, white 50%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 40%, black 60%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 68%, white 32%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 76%, black 24%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 34%, white 66%)',
-];
-
 const SECTION_TITLE = 'craft-page-title min-w-0 text-6 font-medium';
-
-function pieWedge(start: number, end: number) {
-  const radius = 1;
-  const large = end - start > Math.PI ? 1 : 0;
-  const x1 = Math.cos(start) * radius;
-  const y1 = Math.sin(start) * radius;
-  const x2 = Math.cos(end) * radius;
-  const y2 = Math.sin(end) * radius;
-  return `M 0 0 L ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} Z`;
-}
 
 function Panel({
   title,
@@ -351,11 +318,6 @@ function Quiet({ children }: { children: ReactNode }) {
 
 type TreasuryAsset = SpaceTreasuryAsset;
 
-/** USDC, EURC, and the other catalogue assets that are not HYPHA. */
-function isLiquidNonHypha(asset: TreasuryAsset) {
-  return isCatalogueToken(asset.address) && !isHyphaToken(asset.address);
-}
-
 function RowsSkeleton() {
   return (
     <div className="grid gap-3">
@@ -370,25 +332,21 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
   const format = useFormatter();
   const t = useTranslations('OverviewOps');
-  const tTreasury = useTranslations('TreasuryTab');
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('SelectNavigationAction');
   const tCoherence = useTranslations('CoherenceTab');
-  const { formatFromUsd } = useDisplayCurrency();
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
   const noun = useSpaceNoun(space);
-  const overviewSections = visibleOverviewSections(space?.screenLayout);
+  const mainSections = visibleOverviewMainSections(space?.screenLayout);
+  const railSections = visibleOverviewRailSections(space?.screenLayout);
   const overviewTitle = (key: SpaceOverviewSectionKey) => {
     const labels = space?.screenLayout?.overview?.labels;
     if (!labels?.[key]) return undefined;
     const text = resolveSpaceOverviewLabel(labels, key, locale, '').trim();
     return text || undefined;
   };
-  const calendarBesideActivity =
-    overviewSections.includes('activity') &&
-    overviewSections.includes('calendar');
   const { coherences, isLoading: signalsLoading } = useFindCoherences({
     spaceSlug,
   });
@@ -517,13 +475,6 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const spaces = memberSpaces.data ?? [];
   const assets = treasury?.assets ?? [];
   const treasuryBalance = treasury?.balance ?? 0;
-  const spaceTokens = assets.filter((asset) => !isLiquidNonHypha(asset));
-  const liquidTokens = assets.filter(isLiquidNonHypha);
-  const distributionTokens = assets;
-  const assetTotal = distributionTokens.reduce(
-    (sum, asset) => sum + asset.value,
-    0,
-  );
   const home = `/${locale}/dho/${spaceSlug}`;
   const turn = visit?.turn ?? 0;
   const name = person?.name?.trim() || person?.nickname?.trim() || '';
@@ -640,54 +591,6 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const showTreasury = treasuryLoading || assets.length > 0;
   const showEcosystem = spaces.length > 0 || space?.parentId != null;
   const showSignals = signalsLoading || featuredSignals.length > 0;
-  // Name the five largest holdings. A lone unfunded token still appears.
-  const distributionSlices = topSpaceTreasuryAssets(distributionTokens);
-  const distributionWedges = (() => {
-    let cursor = -Math.PI / 2;
-    return distributionSlices.map((asset, index) => {
-      const share = spaceTreasuryDistributionShare(
-        asset.value,
-        assetTotal,
-        distributionSlices.length,
-      );
-      const start = cursor;
-      const end = cursor + share * Math.PI * 2;
-      cursor = end;
-      return {
-        key: asset.address || asset.symbol,
-        symbol: asset.symbol,
-        share,
-        start,
-        end,
-        fill: DISTRIBUTION_FILLS[index % DISTRIBUTION_FILLS.length] ?? '',
-        listed: true,
-      };
-    });
-  })();
-  const distributionChart = (() => {
-    const covered = distributionWedges.reduce(
-      (sum, wedge) => sum + wedge.share,
-      0,
-    );
-    const rest = 1 - covered;
-    if (rest <= 0.0005 || distributionWedges.length === 0) {
-      return distributionWedges;
-    }
-    const last = distributionWedges[distributionWedges.length - 1];
-    if (!last) return distributionWedges;
-    return [
-      ...distributionWedges,
-      {
-        key: 'remainder',
-        symbol: '',
-        share: rest,
-        start: last.end,
-        end: last.end + rest * Math.PI * 2,
-        fill: 'color-mix(in srgb, var(--foreground) 14%, transparent)',
-        listed: false,
-      },
-    ];
-  })();
 
   const greetingKey = GREETING[situation][turn % 2] ?? 'greetingQuietA';
   const greetingLine = (() => {
@@ -749,405 +652,284 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
     </>
   ) : null;
 
-  return (
-    <div className="space-dashboard-surface flex flex-col gap-12">
-      {overviewSections.map((section) => {
-        if (section === 'people') {
-          const peopleTitle =
-            overviewTitle('people') ??
-            (noun.kind === 'space' ? t('peopleHere') : noun.peopleHere);
-          if (membersLoading) {
-            return (
-              <section key="people" className="min-w-0 max-w-full" aria-hidden>
-                <div className="h-7 w-40 bg-neutral-3" />
-                <div className="mt-4 flex max-w-full flex-wrap gap-3">
-                  {Array.from({ length: 5 }, (_, index) => (
-                    <span
-                      key={index}
-                      className="animate-pulse rounded-full bg-neutral-3"
-                      style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          }
-          if (people.length === 0) return null;
-          return (
-            <SpaceMemberCircles
-              key="people"
-              people={people}
-              membersHref={`${home}/members`}
-              title={peopleTitle}
-            />
-          );
-        }
-        if (section === 'around') {
-          return (
-            <SpaceOverviewLead
-              key="around"
-              spaceSlug={spaceSlug}
-              part="around"
-              title={overviewTitle('around')}
-            />
-          );
-        }
-        if (section === 'ask') {
-          return (
-            <SpaceOverviewLead
-              key="ask"
-              spaceSlug={spaceSlug}
-              part="ask"
-              title={overviewTitle('ask')}
-            />
-          );
-        }
-        if (section === 'needs') {
-          return (
-            <SpaceAttention
-              key="needs"
-              lang={locale as Locale}
-              spaceSlug={spaceSlug}
-              turn={turn}
-              intro={greeting}
-              title={overviewTitle('needs')}
-            />
-          );
-        }
-        if (section === 'signals' && showSignals) {
-          return (
-            <section key="signals" className="min-w-0">
-              <div className="flex w-full flex-wrap items-end justify-between gap-3">
-                <h2 className={SECTION_TITLE}>
-                  {overviewTitle('signals') ?? t('signalsTitle')}
-                </h2>
-                <Link
-                  href={`${home}/coherence`}
-                  className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  {t('open')}
-                </Link>
-              </div>
-              {signalsLoading && featuredSignals.length === 0 ? (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <RowsSkeleton />
-                  <RowsSkeleton />
-                </div>
-              ) : (
-                <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {featuredSignals.map((signal) => {
-                    const body = plainText(signal.description);
-                    const selected = greetingLink?.signalSlug === signal.slug;
-                    return (
-                      <li key={signal.slug}>
-                        <Link
-                          href={`${home}/coherence?signal=${encodeURIComponent(
-                            signal.slug,
-                          )}`}
-                          aria-current={selected ? 'true' : undefined}
-                          className={
-                            selected
-                              ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border-foreground p-4 outline outline-1 outline-foreground'
-                              : 'craft-card-interactive flex h-full flex-col gap-2 p-4'
-                          }
-                        >
-                          <SignalCategoryTag type={signal.type} withLabel />
-                          <span className="text-2 text-foreground">
-                            {signal.title}
-                          </span>
-                          {body ? (
-                            <span className="line-clamp-4 text-1 text-neutral-11">
-                              {body}
-                            </span>
-                          ) : null}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          );
-        }
-        if (section === 'quarter' && featuredSignals.length > 0) {
-          return (
-            <Panel
-              key="quarter"
-              title={overviewTitle('quarter') ?? t('insightsTitle')}
-              href={`${home}/coherence`}
-              openLabel={t('open')}
-            >
-              <div className="min-w-0 overflow-x-auto">
-                <SignalHeatMaps
-                  signals={openSignals}
-                  isLoading={signalsLoading}
-                  empty={t('signalsEmpty')}
-                  hrefForType={(type) =>
-                    `${home}/coherence?type=${encodeURIComponent(type)}`
-                  }
+  const renderSection = (section: SpaceOverviewSectionKey): ReactNode => {
+    if (section === 'people') {
+      const peopleTitle =
+        overviewTitle('people') ??
+        (noun.kind === 'space' ? t('peopleHere') : noun.peopleHere);
+      if (membersLoading) {
+        return (
+          <section key="people" className="min-w-0 max-w-full" aria-hidden>
+            <div className="h-7 w-40 bg-neutral-3" />
+            <div className="mt-4 flex max-w-full flex-wrap gap-3">
+              {Array.from({ length: 5 }, (_, index) => (
+                <span
+                  key={index}
+                  className="animate-pulse rounded-full bg-neutral-3"
+                  style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
                 />
-              </div>
-            </Panel>
-          );
-        }
-        if (section === 'activity') {
-          const activity = (
-            <section key="activity" className="min-w-0">
-              <div className="flex w-full flex-wrap items-end justify-between gap-3">
-                <h2 className={SECTION_TITLE}>
-                  {overviewTitle('activity') ?? t('lastActivityTitle')}
-                </h2>
-                <Link
-                  href={`${home}/agreements`}
-                  className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  {t('open')}
-                </Link>
-              </div>
-              <div className="mt-3">
-                {updatesLoading ? (
-                  <RowsSkeleton />
-                ) : recentActivity.length === 0 ? (
-                  <Quiet>{t('noRecentActivity')}</Quiet>
-                ) : (
-                  <SpaceActivityList
-                    items={recentActivity}
-                    untitled={t('untitledProposal')}
-                    hrefFor={(slug) =>
-                      slug
-                        ? `${home}/agreements/proposal/${slug}`
-                        : `${home}/agreements`
-                    }
-                    statusLabel={(status) =>
-                      status === 'accepted'
-                        ? t('statusAccepted')
-                        : status === 'rejected'
-                        ? t('statusRejected')
-                        : t('statusOnVoting')
-                    }
-                  />
-                )}
-              </div>
-            </section>
-          );
-          if (!calendarBesideActivity) return activity;
-          return (
-            <div
-              key="activity"
-              className="grid min-w-0 items-start gap-12 lg:grid-cols-2"
-            >
-              {activity}
-              <OverviewMonth
-                spaceSlug={spaceSlug}
-                title={overviewTitle('calendar') ?? tCommon('Calendar')}
-                href={`${home}/calendar`}
-                openLabel={t('open')}
-              />
+              ))}
             </div>
-          );
-        }
-        if (section === 'calendar') {
-          if (calendarBesideActivity) return null;
-          return (
-            <OverviewMonth
-              key="calendar"
-              spaceSlug={spaceSlug}
-              title={overviewTitle('calendar') ?? tCommon('Calendar')}
-              href={`${home}/calendar`}
-              openLabel={t('open')}
+          </section>
+        );
+      }
+      if (people.length === 0) return null;
+      return (
+        <SpaceMemberCircles
+          key="people"
+          people={people}
+          membersHref={`${home}/members`}
+          title={peopleTitle}
+        />
+      );
+    }
+    if (section === 'around') {
+      return (
+        <SpaceOverviewLead
+          key="around"
+          spaceSlug={spaceSlug}
+          part="around"
+          title={overviewTitle('around')}
+        />
+      );
+    }
+    if (section === 'ask') {
+      return (
+        <SpaceOverviewLead
+          key="ask"
+          spaceSlug={spaceSlug}
+          part="ask"
+          title={overviewTitle('ask')}
+        />
+      );
+    }
+    if (section === 'needs') {
+      return (
+        <SpaceAttention
+          key="needs"
+          lang={locale as Locale}
+          spaceSlug={spaceSlug}
+          turn={turn}
+          intro={greeting}
+          title={overviewTitle('needs')}
+        />
+      );
+    }
+    if (section === 'signals' && showSignals) {
+      return (
+        <section key="signals" className="min-w-0">
+          <div className="flex w-full flex-wrap items-end justify-between gap-3">
+            <h2 className={SECTION_TITLE}>
+              {overviewTitle('signals') ?? t('signalsTitle')}
+            </h2>
+            <Link
+              href={`${home}/coherence`}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {t('open')}
+            </Link>
+          </div>
+          {signalsLoading && featuredSignals.length === 0 ? (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <RowsSkeleton />
+              <RowsSkeleton />
+            </div>
+          ) : (
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+              {featuredSignals.map((signal) => {
+                const body = plainText(signal.description);
+                const selected = greetingLink?.signalSlug === signal.slug;
+                return (
+                  <li key={signal.slug}>
+                    <Link
+                      href={`${home}/coherence?signal=${encodeURIComponent(
+                        signal.slug,
+                      )}`}
+                      aria-current={selected ? 'true' : undefined}
+                      className={
+                        selected
+                          ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border-foreground p-4 outline outline-1 outline-foreground'
+                          : 'craft-card-interactive flex h-full flex-col gap-2 p-4'
+                      }
+                    >
+                      <SignalCategoryTag type={signal.type} withLabel />
+                      <span className="text-2 text-foreground">
+                        {signal.title}
+                      </span>
+                      {body ? (
+                        <span className="line-clamp-4 text-1 text-neutral-11">
+                          {body}
+                        </span>
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      );
+    }
+    if (section === 'quarter' && featuredSignals.length > 0) {
+      return (
+        <Panel
+          key="quarter"
+          title={overviewTitle('quarter') ?? t('insightsTitle')}
+          href={`${home}/coherence`}
+          openLabel={t('open')}
+        >
+          <div className="min-w-0 overflow-x-auto">
+            <SignalHeatMaps
+              signals={openSignals}
+              isLoading={signalsLoading}
+              empty={t('signalsEmpty')}
+              hrefForType={(type) =>
+                `${home}/coherence?type=${encodeURIComponent(type)}`
+              }
             />
-          );
-        }
-        if (section === 'governance') {
-          return (
-            <Panel
-              key="governance"
-              bare
-              title={overviewTitle('governance') ?? t('governanceTitle')}
+          </div>
+        </Panel>
+      );
+    }
+    if (section === 'activity') {
+      return (
+        <section key="activity" className="min-w-0">
+          <div className="flex w-full flex-wrap items-end justify-between gap-3">
+            <h2 className={SECTION_TITLE}>
+              {overviewTitle('activity') ?? t('lastActivityTitle')}
+            </h2>
+            <Link
               href={`${home}/agreements`}
-              openLabel={t('open')}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
             >
-              <SpaceGovernanceCharts spaceSlug={spaceSlug} />
-            </Panel>
-          );
-        }
-        if (section === 'ecosystem' && showEcosystem) {
-          return (
-            <Panel
-              key="ecosystem"
-              title={overviewTitle('ecosystem') ?? tNav('ecosystem')}
-              href={`${home}/ecosystem-navigation`}
-              openLabel={t('open')}
-            >
-              {spaces.length > 0 ? (
-                <p className="mb-3 text-2 text-neutral-11">
-                  {t('ecosystemNote', { count: spaces.length })}
-                </p>
-              ) : null}
-              <EcosystemDiagram spaceSlug={spaceSlug} />
-            </Panel>
-          );
-        }
-        if (section === 'treasury' && showTreasury) {
-          return (
-            <Panel
-              key="treasury"
-              title={overviewTitle('treasury') ?? t('treasuryTitle')}
-              href={`${home}/treasury`}
-              openLabel={t('open')}
-            >
-              {treasuryLoading ? (
-                <RowsSkeleton />
-              ) : assets.length === 0 ? (
-                <Quiet>{t('treasuryEmpty')}</Quiet>
-              ) : (
-                <>
-                  <div className="grid gap-3 lg:grid-cols-3">
-                    <div className="flex min-w-0 flex-col gap-4 border border-border p-3">
-                      <div className="min-w-0">
-                        <span
-                          className="block truncate text-3 tabular-nums text-foreground"
-                          style={{ fontFamily: 'var(--font-family-heading)' }}
-                        >
-                          {formatFromUsd(treasuryBalance)}
-                        </span>
-                        <span className="mt-1 block truncate text-1 uppercase tracking-[0.12em] text-neutral-11">
-                          {t('treasuryTotal')}
-                        </span>
-                      </div>
-                      <ul className="grid grid-cols-2 gap-3">
-                        {[...spaceTokens.slice(0, 3), ...liquidTokens].map(
-                          (asset) => (
-                            <li
-                              key={asset.address || asset.symbol}
-                              className="min-w-0"
-                            >
-                              <span
-                                className="block truncate text-3 tabular-nums text-foreground"
-                                style={{
-                                  fontFamily: 'var(--font-family-heading)',
-                                }}
-                              >
-                                {format.number(asset.value, {
-                                  minimumFractionDigits: isLiquidNonHypha(asset)
-                                    ? 2
-                                    : 0,
-                                  maximumFractionDigits:
-                                    isLiquidNonHypha(asset) || asset.value < 100
-                                      ? 2
-                                      : 0,
-                                })}
-                              </span>
-                              <span className="mt-1 block truncate text-1 text-neutral-11">
-                                {asset.symbol}
-                              </span>
-                            </li>
-                          ),
-                        )}
-                      </ul>
-                    </div>
-                    <div className="flex min-w-0 items-center gap-4 border border-border p-3">
-                      {distributionChart.length > 0 ? (
-                        <>
-                          {distributionChart.length > 1 ? (
-                            <svg
-                              viewBox="-1.08 -1.08 2.16 2.16"
-                              className="h-28 w-28 shrink-0"
-                              role="img"
-                              aria-label={t('distributionTitle')}
-                            >
-                              {distributionChart.map((wedge) => (
-                                <path
-                                  key={wedge.key}
-                                  d={pieWedge(wedge.start, wedge.end)}
-                                  fill={wedge.fill}
-                                  stroke="var(--background)"
-                                  strokeWidth={0.03}
-                                >
-                                  {wedge.listed ? (
-                                    <title>
-                                      {`${wedge.symbol} ${format.number(
-                                        wedge.share,
-                                        {
-                                          style: 'percent',
-                                          maximumFractionDigits:
-                                            wedge.share < 0.01 ? 1 : 0,
-                                        },
-                                      )}`}
-                                    </title>
-                                  ) : null}
-                                </path>
-                              ))}
-                            </svg>
-                          ) : null}
-                          <div className="min-w-0 flex-1">
-                            <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-                              {t('distributionTitle')}
-                            </p>
-                            <ul className="mt-2 grid gap-1">
-                              {distributionWedges
-                                .filter((wedge) => wedge.listed)
-                                .map((wedge) => (
-                                  <li
-                                    key={`share-${wedge.key}`}
-                                    className="flex min-w-0 items-center gap-2 text-1 text-neutral-11"
-                                  >
-                                    <span
-                                      className="h-2 w-2 shrink-0"
-                                      style={{ background: wedge.fill }}
-                                      aria-hidden
-                                    />
-                                    <span className="min-w-0 flex-1 truncate">
-                                      {wedge.symbol}
-                                    </span>
-                                    <span className="shrink-0 tabular-nums">
-                                      {format.number(wedge.share, {
-                                        style: 'percent',
-                                        maximumFractionDigits:
-                                          wedge.share < 0.01 ? 1 : 0,
-                                      })}
-                                    </span>
-                                  </li>
-                                ))}
-                            </ul>
-                          </div>
-                        </>
-                      ) : (
-                        <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-                          {t('distributionTitle')}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex min-w-0 flex-col gap-3 border border-border p-3">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-                          {tTreasury('rewardsSection.title')}
-                        </p>
-                        <Link
-                          href={`${home}/treasury?tab=rewards`}
-                          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-                        >
-                          {t('open')}
-                        </Link>
-                      </div>
-                      {space?.web3SpaceId != null ? (
-                        <SpacePendingRewardsSection
-                          web3SpaceId={space.web3SpaceId}
-                          compactHeader
-                        />
-                      ) : (
-                        <Quiet>{t('treasuryEmpty')}</Quiet>
-                      )}
-                    </div>
-                  </div>
-                  <SpaceTokenHolderDiagrams spaceSlug={spaceSlug} />
-                </>
-              )}
-            </Panel>
-          );
-        }
-        return null;
-      })}
+              {t('open')}
+            </Link>
+          </div>
+          <div className="mt-3">
+            {updatesLoading ? (
+              <RowsSkeleton />
+            ) : recentActivity.length === 0 ? (
+              <Quiet>{t('noRecentActivity')}</Quiet>
+            ) : (
+              <SpaceActivityList
+                items={recentActivity}
+                untitled={t('untitledProposal')}
+                hrefFor={(slug) =>
+                  slug
+                    ? `${home}/agreements/proposal/${slug}`
+                    : `${home}/agreements`
+                }
+                statusLabel={(status) =>
+                  status === 'accepted'
+                    ? t('statusAccepted')
+                    : status === 'rejected'
+                    ? t('statusRejected')
+                    : t('statusOnVoting')
+                }
+              />
+            )}
+          </div>
+        </section>
+      );
+    }
+    if (section === 'calendar') {
+      return (
+        <OverviewMonth
+          key="calendar"
+          spaceSlug={spaceSlug}
+          title={overviewTitle('calendar') ?? tCommon('Calendar')}
+          href={`${home}/calendar`}
+          openLabel={t('open')}
+        />
+      );
+    }
+    if (section === 'governance') {
+      return (
+        <Panel
+          key="governance"
+          bare
+          title={overviewTitle('governance') ?? t('governanceTitle')}
+          href={`${home}/agreements`}
+          openLabel={t('open')}
+        >
+          <SpaceGovernanceCharts spaceSlug={spaceSlug} />
+        </Panel>
+      );
+    }
+    if (section === 'ecosystem' && showEcosystem) {
+      return (
+        <Panel
+          key="ecosystem"
+          title={overviewTitle('ecosystem') ?? tNav('ecosystem')}
+          href={`${home}/ecosystem-navigation`}
+          openLabel={t('open')}
+        >
+          {spaces.length > 0 ? (
+            <p className="mb-3 text-2 text-neutral-11">
+              {t('ecosystemNote', { count: spaces.length })}
+            </p>
+          ) : null}
+          <EcosystemDiagram spaceSlug={spaceSlug} />
+        </Panel>
+      );
+    }
+    if (section === 'treasury' && showTreasury) {
+      return (
+        <OverviewTreasuryStrip
+          key="treasury"
+          title={overviewTitle('treasury') ?? t('treasuryTitle')}
+          href={`${home}/treasury`}
+          openLabel={t('open')}
+          balance={treasuryBalance}
+          assets={assets}
+          isLoading={treasuryLoading}
+          rewardsHref={
+            space?.web3SpaceId != null ? `${home}/treasury?tab=rewards` : null
+          }
+        />
+      );
+    }
+    return null;
+  };
+
+  return (
+    <div
+      className={cn(
+        'space-dashboard-surface flex flex-col gap-12',
+        railSections.length > 0 && 'lg:flex-row lg:items-start lg:gap-8',
+      )}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-12">
+        {mainSections.map((section) => renderSection(section))}
+      </div>
+      {railSections.length > 0 ? (
+        <aside
+          aria-label={t('overviewRailLabel')}
+          className="flex w-full min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:w-[min(22rem,36%)] lg:max-h-[calc(100dvh-5.5rem)] lg:shrink-0 lg:overflow-y-auto [&_.craft-page-title]:text-5"
+        >
+          {railSections.map((section) => {
+            const node = renderSection(section);
+            if (node == null) return null;
+            // Strip sections already carry their own card chrome (Around / Treasury).
+            const bareStrip =
+              section === 'around' ||
+              section === 'treasury' ||
+              section === 'signals';
+            return (
+              <div
+                key={`rail-${section}`}
+                className={
+                  bareStrip
+                    ? 'min-w-0'
+                    : 'craft-card min-w-0 border border-border bg-background/85 p-4'
+                }
+              >
+                {node}
+              </div>
+            );
+          })}
+        </aside>
+      ) : null}
     </div>
   );
 }
