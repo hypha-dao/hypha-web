@@ -65,6 +65,33 @@ export function withClient(ctx: WhiteLabelLinkContext, search: string): string {
 const SERVED_SECTIONS: readonly string[] = WL_SECTIONS;
 
 /**
+ * Main-app Compass path vs white-label `coherence` section. The DHO app uses
+ * `/compass`; host/embed trees still serve `/coherence`.
+ */
+const DHO_TO_WL_SECTION: Readonly<Record<string, string>> = {
+  compass: 'coherence',
+};
+const WL_TO_DHO_SECTION: Readonly<Record<string, string>> = {
+  coherence: 'compass',
+};
+
+/** Map a main-app section segment onto the white-label section name. */
+function toWlOwn(own: readonly string[]): string[] {
+  const first = own[0];
+  if (first === undefined) return [...own];
+  const mapped = DHO_TO_WL_SECTION[first];
+  return mapped ? [mapped, ...own.slice(1)] : [...own];
+}
+
+/** Map a white-label section onto the main-app DHO path segment. */
+function toDhoOwn(own: readonly string[]): string[] {
+  const first = own[0];
+  if (first === undefined) return [...own];
+  const mapped = WL_TO_DHO_SECTION[first];
+  return mapped ? [mapped, ...own.slice(1)] : [...own];
+}
+
+/**
  * Where an "Overview" link goes: overview when the client shows it, else the
  * landing (the first tab it lists).
  */
@@ -155,7 +182,11 @@ function mainAppPageOf(
   own: readonly string[],
   url: URL,
 ): LinkDecision {
-  return leaveSpace(ctx, url, `/${lang}/dho/${ctx.spaceSlug}/${own.join('/')}`);
+  return leaveSpace(
+    ctx,
+    url,
+    `/${lang}/dho/${ctx.spaceSlug}/${toDhoOwn(own).join('/')}`,
+  );
 }
 
 /**
@@ -409,7 +440,9 @@ export function classifyLink(
         href: sectionHref(ctx, overviewTarget(ctx), url.search),
       };
     }
-    const hiddenHere = hiddenTabLink(ctx, parts.slice(3));
+    // DHO may say `compass`; white-label section checks still use `coherence`.
+    const own = toWlOwn(parts.slice(3));
+    const hiddenHere = hiddenTabLink(ctx, own);
     if (hiddenHere === 'blocked') return { kind: 'blocked' };
     if (hiddenHere === 'landing') {
       return {
@@ -417,9 +450,9 @@ export function classifyLink(
         href: sectionHref(ctx, landingTab(ctx.tabs), url.search),
       };
     }
-    const section = parts[3];
+    const [section] = own;
     if (
-      parts.length === 4 &&
+      own.length === 1 &&
       section !== undefined &&
       SERVED_SECTIONS.includes(section)
     ) {
@@ -428,7 +461,7 @@ export function classifyLink(
         href: sectionHref(ctx, section, url.search),
       };
     }
-    if (isServedDetail(ctx, parts.slice(3))) {
+    if (isServedDetail(ctx, own)) {
       return {
         kind: 'internal',
         // Keep the locale the link names (as the host-shaped branch does).
@@ -436,24 +469,24 @@ export function classifyLink(
           parts[0] !== undefined && locales.includes(parts[0])
             ? { ...ctx, lang: parts[0] }
             : ctx,
-          parts.slice(3),
+          own,
           url.search,
         ),
       };
     }
-    if (isServedCreate(ctx, parts.slice(3))) {
+    if (isServedCreate(ctx, own)) {
       return {
         kind: 'internal',
         href: detailHref(
           parts[0] !== undefined && locales.includes(parts[0])
             ? { ...ctx, lang: parts[0] }
             : ctx,
-          parts.slice(3),
+          own,
           url.search,
         ),
       };
     }
-    if (isCreateFlow(parts.slice(3))) {
+    if (isCreateFlow(own)) {
       return createFlowDecision(ctx, parts[0] ?? ctx.lang, parts, url, true);
     }
   }
