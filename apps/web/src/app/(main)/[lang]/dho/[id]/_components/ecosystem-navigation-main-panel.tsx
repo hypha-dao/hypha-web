@@ -364,6 +364,7 @@ export function EcosystemNavigationMainPanel({
         pathname,
         lang,
         spaceSlug: selectedSpaceSlug,
+        space: selectedSpaceRecord,
       })
     : null;
   const canVisitSpace = Boolean(currentSpace && visitSpaceHref);
@@ -566,42 +567,6 @@ export function EcosystemNavigationMainPanel({
             <EcosystemMembershipModules
               spaceSlug={selectedSpaceSlug}
               spaceTitle={selectedSpaceTitle}
-              trailing={
-                <div className="flex shrink-0 items-center gap-1">
-                  {canVisitSpace && visitSpaceHref ? (
-                    <Tooltip delayDuration={80}>
-                      <TooltipTrigger asChild>
-                        <Link
-                          href={visitSpaceHref}
-                          className={APP_CHROME_ICON_TRIGGER}
-                          aria-label={t('visibleSpaces.visitSpace')}
-                        >
-                          <ArrowTopRightIcon />
-                        </Link>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {t('visibleSpaces.visitSpace')}
-                      </TooltipContent>
-                    </Tooltip>
-                  ) : null}
-                  {canAddSpace && addSpaceHref ? (
-                    <Tooltip delayDuration={80}>
-                      <TooltipTrigger asChild>
-                        <Link
-                          href={addSpaceHref}
-                          className={APP_CHROME_ICON_TRIGGER}
-                          aria-label={t('visibleSpaces.addSpace')}
-                        >
-                          <PlusIcon />
-                        </Link>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {t('visibleSpaces.addSpace')}
-                      </TooltipContent>
-                    </Tooltip>
-                  ) : null}
-                </div>
-              }
             />
             <div ref={diagramStageRef} className="relative w-full shrink-0">
               {hierarchyData ? (
@@ -610,6 +575,42 @@ export function EcosystemNavigationMainPanel({
                   currentSpaceId={currentSpace?.id}
                   ariaLabel={t('diagram.ariaLabel')}
                   onVisibleSpacesChange={handleVisibleSpacesChange}
+                  corner={() => (
+                    <>
+                      {canVisitSpace && visitSpaceHref ? (
+                        <Tooltip delayDuration={80}>
+                          <TooltipTrigger asChild>
+                            <Link
+                              href={visitSpaceHref}
+                              className={APP_CHROME_ICON_TRIGGER}
+                              aria-label={t('visibleSpaces.visitSpace')}
+                            >
+                              <ArrowTopRightIcon />
+                            </Link>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {t('visibleSpaces.visitSpace')}
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : null}
+                      {canAddSpace && addSpaceHref ? (
+                        <Tooltip delayDuration={80}>
+                          <TooltipTrigger asChild>
+                            <Link
+                              href={addSpaceHref}
+                              className={APP_CHROME_ICON_TRIGGER}
+                              aria-label={t('visibleSpaces.addSpace')}
+                            >
+                              <PlusIcon />
+                            </Link>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {t('visibleSpaces.addSpace')}
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : null}
+                    </>
+                  )}
                 />
               ) : (
                 <div className="flex h-full min-h-[20rem] flex-col items-center justify-center gap-3 px-4 py-8">

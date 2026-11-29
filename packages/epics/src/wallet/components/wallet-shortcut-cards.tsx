@@ -39,7 +39,7 @@ function ShortcutCard({
   disabled,
 }: Omit<Shortcut, 'key'>) {
   const className = cn(
-    'flex aspect-square min-w-0 flex-col items-center justify-center gap-2 rounded-none border border-border bg-background px-2 text-center text-foreground hover:bg-neutral-2',
+    'flex h-[7rem] min-w-0 flex-col items-center justify-center gap-2 rounded-none border border-border bg-background px-2 text-center text-foreground hover:bg-neutral-2 sm:h-auto sm:aspect-square',
     disabled && 'pointer-events-none opacity-40',
   );
   const body = (

@@ -2,17 +2,19 @@
 
 import type { ComponentType } from 'react';
 import {
-  BookOpen,
   CalendarDays,
+  Compass,
   Coins,
   FileCheck2,
   HandCoins,
   House,
   KanbanSquare,
+  MessagesSquare,
   Navigation,
   Radio,
   Scroll,
   UsersRound,
+  Wallet,
   Zap,
 } from 'lucide-react';
 import type { SpaceSectionNavKey } from './space-section-nav';
@@ -49,12 +51,14 @@ export const SPACE_SECTION_NAV_ICONS: Record<
   quests: Scroll,
   members: UsersRound,
   treasury: Coins,
+  wallet: Wallet,
+  messages: MessagesSquare,
   calendar: CalendarDays,
   coherence: Radio,
   pipeline: KanbanSquare,
   energy: Zap,
   rewards: HandCoins,
   memory: MemorySectionNavIcon,
-  context: BookOpen,
+  context: Compass,
   'ecosystem-navigation': Navigation,
 };

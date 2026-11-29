@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { documents } from '@hypha-platform/storage-postgres';
 import type { TransactionalDatabase } from '../../common/server/types';
 import { findSpaceBySlug } from '../../space/server/queries';
@@ -7,7 +7,12 @@ import {
   fetchProposalOutcomeSetsForSpace,
 } from '../../governance/server/resolve-document-proposal-status';
 import type { Document } from '../../governance/types';
-import { applyProposalStatusesToOverview } from '../proposal-list-status';
+import { QUEST_DOCUMENT_LABEL } from '../constants';
+import { parseQuestProposalFromDescription } from '../markdown';
+import {
+  applyProposalStatusesToOverview,
+  questOverviewCounts,
+} from '../proposal-list-status';
 import type { SpaceQuestsOverview } from '../types';
 import { listSpaceQuests } from './queries';
 import { activateSpaceQuestByDocumentId } from './mutations';
@@ -45,9 +50,7 @@ export async function syncSpaceQuestProposalStatuses(
     if (count > 0) changed = true;
   }
 
-  const proposed = overview.quests.filter(
-    (q) => q.status === 'proposed' && q.proposalDocumentId != null,
-  );
+  const proposed = overview.quests.filter((q) => q.status === 'proposed');
   if (proposed.length === 0) {
     return changed ? listSpaceQuests({ spaceSlug }, { db }) : overview;
   }
@@ -59,10 +62,13 @@ export async function syncSpaceQuestProposalStatuses(
         .filter((id): id is number => typeof id === 'number'),
     ),
   ];
-  const docs = await db
-    .select()
-    .from(documents)
-    .where(inArray(documents.id, documentIds));
+  const docs =
+    documentIds.length === 0
+      ? []
+      : await db
+          .select()
+          .from(documents)
+          .where(inArray(documents.id, documentIds));
 
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
   const outcomes =
@@ -76,7 +82,10 @@ export async function syncSpaceQuestProposalStatuses(
     number,
     'accepted' | 'rejected' | 'onVoting'
   >();
-  for (const doc of docs) {
+  const remember = async (doc: {
+    id: number;
+    web3ProposalId?: number | null;
+  }) => {
     const withStatus = attachProposalStatusToDocument(
       doc as Document,
       outcomes,
@@ -95,11 +104,68 @@ export async function syncSpaceQuestProposalStatuses(
       );
       if (count > 0) changed = true;
     }
+    return withStatus.status;
+  };
+  for (const doc of docs) {
+    await remember(doc);
+  }
+
+  // A rejected vote still belongs to the quest when the proposal row was
+  // never linked. The agreement description carries the quest slug.
+  const slugStatus = new Map<string, 'accepted' | 'rejected' | 'onVoting'>();
+  if (space && outcomes) {
+    const questDocs = await db
+      .select({
+        id: documents.id,
+        description: documents.description,
+        web3ProposalId: documents.web3ProposalId,
+      })
+      .from(documents)
+      .where(
+        and(
+          eq(documents.spaceId, space.id),
+          eq(documents.label, QUEST_DOCUMENT_LABEL),
+        ),
+      );
+    const rank = { rejected: 1, accepted: 2, onVoting: 3 } as const;
+    for (const doc of questDocs) {
+      const status = await remember(doc);
+      if (
+        status !== 'accepted' &&
+        status !== 'rejected' &&
+        status !== 'onVoting'
+      ) {
+        continue;
+      }
+      const slug = parseQuestProposalFromDescription(
+        doc.description,
+      )?.questSlug;
+      if (!slug) continue;
+      const previous = slugStatus.get(slug);
+      if (!previous || rank[status] >= rank[previous]) {
+        slugStatus.set(slug, status);
+      }
+    }
   }
 
   const fresh = changed
     ? await listSpaceQuests({ spaceSlug }, { db })
     : overview;
   if (!fresh) return null;
-  return applyProposalStatusesToOverview(fresh, statusByDocumentId);
+  const stamped = applyProposalStatusesToOverview(fresh, statusByDocumentId);
+  if (slugStatus.size === 0) return stamped;
+  const quests = stamped.quests.map((quest) => {
+    if (quest.status !== 'proposed' || quest.proposalStatus != null) {
+      return quest;
+    }
+    const status = slugStatus.get(quest.slug);
+    if (status === 'accepted') {
+      return { ...quest, status: 'active' as const, proposalStatus: status };
+    }
+    if (status === 'rejected' || status === 'onVoting') {
+      return { ...quest, proposalStatus: status };
+    }
+    return quest;
+  });
+  return { ...stamped, quests, counts: questOverviewCounts(quests) };
 }

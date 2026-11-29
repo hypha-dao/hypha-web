@@ -1,4 +1,4 @@
-/** Eleven forms of capital, in canonical order. Names are translated in the UI. */
+/** Twelve forms of capital, in canonical order. Names are translated in the UI. */
 export const CAPITALS = [
   'financial',
   'material',
@@ -11,6 +11,7 @@ export const CAPITALS = [
   'creative',
   'cultural',
   'intellectual',
+  'liminal',
 ] as const;
 
 export type CapitalKey = (typeof CAPITALS)[number];

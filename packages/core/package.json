@@ -37,6 +37,7 @@
     "./client": "./src/client.ts",
     "./server": "./src/server.ts",
     "./space/screen-layout": "./src/space/screen-layout.ts",
+    "./space/space-noun": "./src/space/space-noun.ts",
     "./space/server/actions": "./src/space/server/actions.ts",
     "./people/server/actions": "./src/people/server/actions.ts",
     "./governance/server/actions": "./src/governance/server/actions.ts",

@@ -886,6 +886,7 @@ export function AiPanelMessageBubble({
   });
 
   const showMobilizedAgents = !isUser && mobilizedAgents.length > 0;
+  const isWelcome = message.id === 'welcome';
   const alignSingleLine = isSingleLineAssistantText && !showMobilizedAgents;
 
   return (
@@ -893,9 +894,10 @@ export function AiPanelMessageBubble({
       className={cn(
         // Top-align avatar + bubble so photo intrinsic size / stretch cannot
         // inflate the message row (and the filled bubble) vertically.
+        // The opening line sits beside the mark, on the same midline.
         'flex items-start gap-2',
         isUser && 'flex-row-reverse',
-        alignSingleLine && 'items-center',
+        (alignSingleLine || isWelcome) && 'items-center',
       )}
     >
       {isUser ? (
@@ -917,8 +919,8 @@ export function AiPanelMessageBubble({
       ) : assistantAvatarSrc && !assistantImageFailed ? (
         <div
           className={cn(
-            'flex h-7 w-7 shrink-0 self-start items-center justify-center overflow-hidden rounded-full border-0 bg-transparent',
-            alignSingleLine ? 'mt-0' : 'mt-px',
+            'flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border-0 bg-transparent',
+            isWelcome || alignSingleLine ? 'mt-0' : 'mt-px self-start',
           )}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- space logo URLs are external / CDN */}
@@ -931,13 +933,17 @@ export function AiPanelMessageBubble({
         </div>
       ) : (
         <MemberHomeMark
-          className={cn('h-8 w-8', alignSingleLine ? 'mt-0' : 'mt-px')}
+          className={cn(
+            'h-8 w-8',
+            isWelcome || alignSingleLine ? 'mt-0' : 'mt-px self-start',
+          )}
         />
       )}
       <div
         className={cn(
           // Mentions-dense stack: expertise header → bubble (gap-0.5)
-          'group flex max-w-[85%] min-w-0 flex-col gap-0.5',
+          'group flex min-w-0 flex-col gap-0.5',
+          isWelcome ? 'w-full max-w-[42ch]' : 'max-w-[85%]',
           isUser && 'items-end',
         )}
       >
@@ -950,7 +956,8 @@ export function AiPanelMessageBubble({
         <div
           className={cn(
             // Transcript on the panel ground — no dialogue box or grey well.
-            'inline-flex h-fit w-fit max-w-full flex-col gap-1 rounded-none border-0 bg-transparent px-0 py-0.5 text-[13px] leading-[1.35] text-foreground shadow-none',
+            'inline-flex h-fit max-w-full flex-col gap-1 rounded-none border-0 bg-transparent px-0 py-0.5 text-[13px] leading-[1.35] text-foreground shadow-none',
+            isWelcome ? 'w-full' : 'w-fit',
           )}
         >
           {hasVisibleText && (

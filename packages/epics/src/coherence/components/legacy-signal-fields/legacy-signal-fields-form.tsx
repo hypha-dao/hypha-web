@@ -17,7 +17,6 @@ import {
   MultiSelect,
   RequirementMark,
   Skeleton,
-  Switch,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
@@ -123,36 +122,9 @@ function LegacySignalFieldsForm({ disabled }: { disabled: boolean }) {
     <div className="flex flex-col gap-6">
       <FormField
         control={form.control}
-        name="sharedWithNetwork"
-        render={({ field }) => (
-          <FormItem>
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <FormLabel className="text-sm font-medium text-foreground">
-                  {t('shareWithNetwork')}
-                </FormLabel>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  {t('shareWithNetworkHint')}
-                </p>
-              </div>
-              <FormControl>
-                <Switch
-                  checked={field.value === true}
-                  onCheckedChange={field.onChange}
-                  disabled={disabled}
-                  aria-label={t('shareWithNetwork')}
-                />
-              </FormControl>
-            </div>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
         name="capitals"
         render={({ field }) => (
-          <FormItem className="border-t border-border pt-6">
+          <FormItem>
             <FormLabel className="text-foreground">
               {tCapitals('formsOfCapital')}
             </FormLabel>

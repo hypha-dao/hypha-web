@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SPACE_SCREEN_ORDER,
+  defaultNewSpaceScreenLayout,
+  moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
   normalizeSpaceScreenLayout,
+  resolveSpaceOverviewLabel,
+  resolveSpaceScreenLabel,
+  sanitizeSpaceOverviewLabels,
   resolveSpaceScreenOrder,
+  sanitizeSpaceScreenLabels,
+  setSpaceOverviewHidden,
   setSpaceScreenHidden,
+  SPACE_OVERVIEW_SECTION_KEYS,
   spaceScreenEditorKeys,
+  visibleOverviewSections,
 } from '../screen-layout';
 
 describe('resolveSpaceScreenOrder', () => {
@@ -24,12 +33,15 @@ describe('resolveSpaceScreenOrder', () => {
       'overview',
       'energy',
       'context',
+      'ecosystem-navigation',
       'coherence',
       'calendar',
       'quests',
       'pipeline',
       'agreements',
       'treasury',
+      'wallet',
+      'messages',
       'memory',
     ]);
   });
@@ -41,6 +53,7 @@ describe('resolveSpaceScreenOrder', () => {
       'overview',
       'energy',
       'context',
+      'ecosystem-navigation',
       'coherence',
       'calendar',
       'quests',
@@ -48,6 +61,8 @@ describe('resolveSpaceScreenOrder', () => {
       'agreements',
       'treasury',
       'members',
+      'wallet',
+      'messages',
       'memory',
     ]);
   });
@@ -62,12 +77,52 @@ describe('normalizeSpaceScreenLayout', () => {
     );
   });
 
-  it('never hides overview or pipeline', () => {
+  it('keeps existing spaces on the production menu until they save a layout', () => {
+    expect(normalizeSpaceScreenLayout(undefined).hidden).toEqual([
+      'wallet',
+      'messages',
+    ]);
+    expect(normalizeSpaceScreenLayout({}).hidden).toEqual([
+      'wallet',
+      'messages',
+    ]);
+    expect(visibleOverviewSections(undefined)).toEqual([
+      ...SPACE_OVERVIEW_SECTION_KEYS,
+    ]);
+  });
+
+  it('starts a new space with a quieter menu and only people and ask', () => {
+    const layout = defaultNewSpaceScreenLayout();
+    expect(layout.showBanner).toBe(false);
+    expect(layout.hidden).toEqual([
+      'energy',
+      'ecosystem-navigation',
+      'calendar',
+      'members',
+      'wallet',
+      'messages',
+      'memory',
+    ]);
+    expect(layout.overview.hidden).toEqual([
+      'around',
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+      'ecosystem',
+      'treasury',
+    ]);
+    expect(visibleOverviewSections(layout)).toEqual(['people', 'ask']);
+  });
+
+  it('can hide overview, and never stores pipeline as hidden', () => {
     expect(
       normalizeSpaceScreenLayout({
         hidden: ['overview', 'pipeline', 'agreements', 'agreements', 'nope'],
       }).hidden,
-    ).toEqual(['agreements']);
+    ).toEqual(['overview', 'agreements']);
   });
 });
 
@@ -81,6 +136,7 @@ describe('spaceScreenEditorKeys', () => {
     ).toEqual([
       'overview',
       'context',
+      'ecosystem-navigation',
       'coherence',
       'calendar',
       'quests',
@@ -88,6 +144,8 @@ describe('spaceScreenEditorKeys', () => {
       'agreements',
       'treasury',
       'members',
+      'wallet',
+      'messages',
     ]);
   });
 });
@@ -108,16 +166,135 @@ describe('moveVisibleSpaceScreen', () => {
       'context',
       'energy',
       'overview',
-      'coherence',
+      'ecosystem-navigation',
     ]);
   });
 });
 
 describe('setSpaceScreenHidden', () => {
-  it('hides and shows a screen without touching overview', () => {
+  it('hides overview and leaves pipeline on its own switch', () => {
     const hidden = setSpaceScreenHidden([], 'treasury', true);
     expect(hidden).toEqual(['treasury']);
     expect(setSpaceScreenHidden(hidden, 'treasury', false)).toEqual([]);
-    expect(setSpaceScreenHidden([], 'overview', true)).toEqual([]);
+    expect(setSpaceScreenHidden([], 'overview', true)).toEqual(['overview']);
+    expect(setSpaceScreenHidden(['overview'], 'pipeline', true)).toEqual([
+      'overview',
+    ]);
+  });
+});
+
+describe('overview sections inside screen layout', () => {
+  it('shows every section when nothing is saved', () => {
+    expect(visibleOverviewSections(undefined)).toEqual([
+      ...SPACE_OVERVIEW_SECTION_KEYS,
+    ]);
+    expect(normalizeSpaceScreenLayout({}).overview.hidden).toEqual([]);
+  });
+
+  it('keeps a saved order and drops unknown section keys', () => {
+    expect(
+      visibleOverviewSections({
+        overview: {
+          order: ['treasury', 'around', 'nope'],
+          hidden: ['calendar', 'calendar', 'signals'],
+        },
+      }),
+    ).toEqual([
+      'people',
+      'treasury',
+      'around',
+      'ask',
+      'needs',
+      'quarter',
+      'activity',
+      'governance',
+      'ecosystem',
+    ]);
+  });
+
+  it('moves and hides a section without a new column', () => {
+    const order = moveVisibleOverviewSection(
+      SPACE_OVERVIEW_SECTION_KEYS,
+      'treasury',
+      -1,
+    );
+    expect(order.slice(-2)).toEqual(['treasury', 'ecosystem']);
+    expect(setSpaceOverviewHidden([], 'needs', true)).toEqual(['needs']);
+  });
+});
+
+describe('screen labels inside screen layout', () => {
+  it('keeps a custom name per language and drops blanks', () => {
+    expect(
+      sanitizeSpaceScreenLabels({
+        coherence: { en: '  Needs  ', de: '   ', xx: 'Nope' },
+        nope: { en: 'Extra' },
+        quests: { es: 'Misiones' },
+      } as Parameters<typeof sanitizeSpaceScreenLabels>[0]),
+    ).toEqual({
+      coherence: { en: 'Needs' },
+      quests: { es: 'Misiones' },
+    });
+  });
+
+  it('uses this language, then any saved language, then the default name', () => {
+    const labels = { coherence: { en: 'Needs', de: 'Bedarf' } };
+    expect(resolveSpaceScreenLabel(labels, 'coherence', 'de', 'Signale')).toBe(
+      'Bedarf',
+    );
+    expect(resolveSpaceScreenLabel(labels, 'coherence', 'fr', 'Signaux')).toBe(
+      'Needs',
+    );
+    expect(
+      resolveSpaceScreenLabel(undefined, 'coherence', 'en', 'Signals'),
+    ).toBe('Signals');
+  });
+
+  it('stores names in the same layout object', () => {
+    const layout = normalizeSpaceScreenLayout({
+      overview: { hidden: ['needs'] },
+      labels: { members: { en: 'People' } },
+    });
+    expect(layout.labels).toEqual({ members: { en: 'People' } });
+    expect(layout.overview.hidden).toEqual(['needs']);
+    expect(layout.overview.labels).toEqual({});
+    expect(normalizeSpaceScreenLayout({}).labels).toEqual({});
+  });
+});
+
+describe('overview section titles', () => {
+  it('keeps a custom title per language and drops blanks', () => {
+    expect(
+      sanitizeSpaceOverviewLabels({
+        around: { en: '  Nearby  ', de: '   ', xx: 'Nope' },
+        nope: { en: 'Extra' },
+        ask: { es: 'Pregunta' },
+      } as Parameters<typeof sanitizeSpaceOverviewLabels>[0]),
+    ).toEqual({
+      around: { en: 'Nearby' },
+      ask: { es: 'Pregunta' },
+    });
+  });
+
+  it('uses this language, then any saved language, then the dashboard title', () => {
+    const labels = { needs: { en: 'Open items', de: 'Offen' } };
+    expect(resolveSpaceOverviewLabel(labels, 'needs', 'de', 'Needs you')).toBe(
+      'Offen',
+    );
+    expect(resolveSpaceOverviewLabel(labels, 'needs', 'fr', 'Needs you')).toBe(
+      'Open items',
+    );
+    expect(
+      resolveSpaceOverviewLabel(undefined, 'needs', 'en', 'Needs you'),
+    ).toBe('Needs you');
+  });
+
+  it('stores section titles beside the overview order', () => {
+    const layout = normalizeSpaceScreenLayout({
+      overview: { labels: { signals: { en: 'Open signals' } } },
+    });
+    expect(layout.overview.labels).toEqual({
+      signals: { en: 'Open signals' },
+    });
   });
 });

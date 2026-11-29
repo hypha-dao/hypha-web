@@ -214,6 +214,21 @@ const MODULE_COLUMN_START = [
   'md:col-start-4',
 ] as const;
 
+/** Title is column 1. Trailing actions follow the last visible module. */
+const TRAILING_COLUMN_START = [
+  'md:col-start-2',
+  'md:col-start-3',
+  'md:col-start-4',
+  'md:col-start-5',
+] as const;
+
+const MEMBERSHIP_GRID_COLUMNS = [
+  'md:[grid-template-columns:fit-content(14rem)_auto]',
+  'md:[grid-template-columns:fit-content(14rem)_minmax(0,1fr)_auto]',
+  'md:[grid-template-columns:fit-content(14rem)_repeat(2,minmax(0,1fr))_auto]',
+  'md:[grid-template-columns:fit-content(14rem)_repeat(3,minmax(0,1fr))_auto]',
+] as const;
+
 /** Shared by the label and avatar cells so the desktop column divider stays continuous. */
 function membershipColumnClass(index: number, count: number): string {
   if (index <= 0) return 'min-w-0 md:pe-4';
@@ -224,12 +239,12 @@ function membershipColumnClass(index: number, count: number): string {
 }
 
 /**
- * Below md the space name and actions share one line and the three groups
- * stack under that name. From md up, one row: the name is vertically centered
- * on the label + avatar group, labels share a line, avatars sit under them.
+ * Below md the space name and actions share one line and the groups stack
+ * under that name. From md up, one row: the name is vertically centered on
+ * the label + avatar group, labels share a line, avatars sit under them.
  */
 const MEMBERSHIP_ROW_CLASS =
-  'flex min-w-0 flex-col gap-3 border-b border-border/50 py-2.5 md:grid md:gap-0 md:overflow-x-auto md:[grid-template-columns:fit-content(14rem)_repeat(3,minmax(0,1fr))_auto]';
+  'flex min-w-0 flex-col gap-3 border-b border-border/50 py-2.5 md:grid md:gap-0 md:overflow-x-auto';
 
 export function EcosystemMembershipModules({
   spaceSlug,
@@ -310,10 +325,8 @@ export function EcosystemMembershipModules({
 
   const membersHref = `/${lang}/dho/${spaceSlug}/members`;
 
-  // Always render all three modules — including empty Agents — so the control
-  // stays visible on the header row (hiding was causing AI agent to vanish).
-  const modules = useMemo(
-    () => [
+  const modules = useMemo(() => {
+    const defined = [
       {
         key: 'individuals' as const,
         label: t('navigation.individuals'),
@@ -333,13 +346,20 @@ export function EcosystemMembershipModules({
         members: agents,
         emptyLabel: t('navigation.noAgents'),
       },
-    ],
-    [agents, individuals, memberSpaces, membersHref, t],
-  );
+    ];
+    return defined.filter((module) => {
+      if (module.members.length > 0) return true;
+      // People and member spaces can still be loading. Agents are local and
+      // empty means there is nothing to show.
+      return module.key !== 'agents' && isLoading;
+    });
+  }, [agents, individuals, isLoading, memberSpaces, membersHref, t]);
 
   return (
     <div
-      className={MEMBERSHIP_ROW_CLASS}
+      className={`${MEMBERSHIP_ROW_CLASS} ${
+        MEMBERSHIP_GRID_COLUMNS[modules.length] ?? MEMBERSHIP_GRID_COLUMNS[0]
+      }`}
       role={isLoading ? 'status' : undefined}
       aria-live={isLoading ? 'polite' : undefined}
     >
@@ -353,7 +373,11 @@ export function EcosystemMembershipModules({
           </p>
         ) : null}
         {trailing ? (
-          <div className="flex w-max shrink-0 items-center gap-1 md:col-start-5 md:row-span-2 md:row-start-1 md:self-center">
+          <div
+            className={`flex w-max shrink-0 items-center gap-1 md:row-span-2 md:row-start-1 md:self-center ${
+              TRAILING_COLUMN_START[modules.length] ?? TRAILING_COLUMN_START[0]
+            }`}
+          >
             {trailing}
           </div>
         ) : null}

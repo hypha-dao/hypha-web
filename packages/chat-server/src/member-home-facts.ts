@@ -3,6 +3,7 @@ import {
   isMemberHomeItemDecline,
   isMemberHomeItemDeferral,
   isMemberHomeItemLook,
+  isOpenHomeQuestion,
   listMemberHomeThreadCatalog,
   listMemberHomeThreadItems,
   memberHomeThreadItemForMessage,
@@ -463,12 +464,24 @@ export function formatMemberHomeFacts(
   const unspokenDecision = openDecisions.find(
     (item) => !shownKeys.has(memberHomeThreadItemKey(item)),
   );
+  const freeAsk =
+    !listAsk &&
+    !shareTurn &&
+    !continueAsk &&
+    !usefulAsk &&
+    !decisionAsk &&
+    !settingAside &&
+    !lookAsk &&
+    !askedItem &&
+    isOpenHomeQuestion(options?.asked ?? '');
   // A new waiting item comes first. When every one was already placed, a
   // normal follow-up still carries that card — except a continue/return ask,
   // which must not re-brief the same item in a loop. A decision chip never
   // re-opens an already-placed vote and never falls through to a signal.
+  // A general question is chat: no waiting item, no card.
   const spoken = (() => {
     if (askedItem && stillOpen(askedItem)) return askedItem;
+    if (freeAsk) return null;
     if (decisionAsk) return unspokenDecision ?? null;
     return (
       unspoken.find(stillOpen) ??
@@ -546,6 +559,31 @@ export function formatMemberHomeFacts(
     .map((key) => key.trim())
     .filter((key) => Boolean(key) && key !== recallKey);
   const member = personName(home.person);
+
+  if (freeAsk) {
+    const first = givenName(home.person);
+    const spaces = home.spaces
+      .slice(0, 12)
+      .map((space) => space.title)
+      .filter(Boolean)
+      .join(', ');
+    return {
+      card: null,
+      text: [
+        'This turn is free conversation. Answer them from the records below. Stay with what they said — chat, questions about the network, their spaces, the people they share them with, or how Hypha works.',
+        'Do not call show_member_home_item. Do not place a card. Do not mention a waiting item, a deadline, or an opportunity unless they named it.',
+        'Do not steer them back to the queue. Do not ask where they can be useful unless they asked. Three or four short sentences. Warm. Address them by first name once. Every sentence ends with a full stop. Then stop.',
+        `Person: ${member}. First name: ${first}. You are speaking to ${first}.`,
+        networkOrientationLens(home.person.primaryOrientation),
+        spaces
+          ? `Spaces they belong to: ${spaces}. They belong to ${home.counts.spaces} spaces.`
+          : `They belong to ${home.counts.spaces} spaces.`,
+        networkLines
+          ? `Network signals:\n${networkLines}`
+          : 'No network signal is in this brief. Do not invent one.',
+      ].join('\n'),
+    };
+  }
 
   const text = [
     listAsk ? listTurnLine(listAsk) : null,
@@ -768,7 +806,9 @@ export function formatMemberHomeFacts(
   ]
     .filter((line): line is string => Boolean(line))
     .join('\n');
-  const broughtBack = settingAside
+  const broughtBack = freeAsk
+    ? null
+    : settingAside
     ? spoken
     : lookAsk
     ? looked ?? recalledItems[0] ?? null

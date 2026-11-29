@@ -2012,7 +2012,10 @@ describe('visibility: list quests', () => {
     const text = JSON.stringify(r.data);
     expect(text).not.toContain('0x');
     expect(text).not.toMatch(/personId|avatar|chatRoom|private chatter|!room/i);
-    expect(text).not.toContain(String(OTHER_PERSON_ID));
+    // Match the id as its own number. A timestamp such as ".993" must not count.
+    expect(text).not.toMatch(
+      new RegExp(`(?<![0-9])${OTHER_PERSON_ID}(?![0-9])`),
+    );
     expect(r.data.items[0]!.lead).toBe('Ada L');
     expect(r.data.items[0]!.members.map((m) => m.name)).toEqual([
       'Ada L',

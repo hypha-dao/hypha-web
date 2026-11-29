@@ -72,6 +72,10 @@ import {
   type SpaceLocationPickerHandle,
 } from './space-location-picker';
 import { SpaceScreenLayoutFields } from './space-screen-layout-fields';
+import {
+  defaultNewSpaceScreenLayout,
+  spaceScreenShowsBanner,
+} from '@hypha-platform/core/space/screen-layout';
 import slugify from 'slugify';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -131,6 +135,7 @@ const DEFAULT_VALUES = {
   address: '',
   flags: ['sandbox'] as SpaceFlags[],
   pipelineEnabled: false,
+  screenLayout: defaultNewSpaceScreenLayout(),
   latitude: null,
   longitude: null,
   locationLabel: null,
@@ -980,7 +985,7 @@ export const SpaceForm = ({
           <div className="flex flex-col gap-2">
             <Card
               className={clsx(
-                'flex p-6 cursor-pointer space-x-4 items-center border-2',
+                'flex cursor-pointer items-center space-x-4 border-2 bg-transparent p-6',
                 {
                   'border-primary': isSandbox,
                   'hover:border-foreground/25': !isSandbox,
@@ -999,7 +1004,7 @@ export const SpaceForm = ({
             </Card>
             <Card
               className={clsx(
-                'flex p-6 cursor-pointer space-x-4 items-center border-2',
+                'flex cursor-pointer items-center space-x-4 border-2 bg-transparent p-6',
                 {
                   'border-primary': isDemo,
                   'hover:border-foreground/25': !isDemo,
@@ -1018,7 +1023,7 @@ export const SpaceForm = ({
             </Card>
             <Card
               className={clsx(
-                'flex p-6 cursor-pointer space-x-4 items-center border-2',
+                'flex cursor-pointer items-center space-x-4 border-2 bg-transparent p-6',
                 {
                   'border-primary': isLive,
                   'hover:border-foreground/25': !isLive,
@@ -1038,7 +1043,7 @@ export const SpaceForm = ({
             {label === 'configure' && (
               <Card
                 className={clsx(
-                  'flex p-6 cursor-pointer space-x-4 items-center border-2',
+                  'flex cursor-pointer items-center space-x-4 border-2 bg-transparent p-6',
                   {
                     'border-primary': isArchived,
                     'hover:border-foreground/25': !isArchived,
@@ -1061,11 +1066,17 @@ export const SpaceForm = ({
             <SpaceScreenLayoutFields
               order={form.watch('screenLayout')?.order}
               hidden={form.watch('screenLayout')?.hidden}
-              showBanner={form.watch('screenLayout')?.showBanner !== false}
+              labels={form.watch('screenLayout')?.labels}
+              noun={form.watch('screenLayout')?.noun}
+              showBanner={spaceScreenShowsBanner(form.watch('screenLayout'))}
+              overviewOrder={form.watch('screenLayout')?.overview?.order}
+              overviewHidden={form.watch('screenLayout')?.overview?.hidden}
+              overviewLabels={form.watch('screenLayout')?.overview?.labels}
               pipelineEnabled={Boolean(pipelineEnabled)}
               energyEnabled={energyEnabled}
               memoryEnabled={memoryEnabled}
               disabled={isSubmitting}
+              persistFormId={spaceConfigurationFormId}
               onLayoutChange={(layout) => {
                 form.setValue('screenLayout', layout, {
                   shouldDirty: true,

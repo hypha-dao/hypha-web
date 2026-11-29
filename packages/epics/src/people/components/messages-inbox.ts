@@ -1,3 +1,5 @@
+import { SPACE_CONTEXT_PATH_SEGMENT } from '@hypha-platform/core/space/screen-layout';
+
 /**
  * How an existing conversation is shown on Messages.
  * Kinds follow `m.room.create` types when those exist. Rooms created before
@@ -300,6 +302,46 @@ export const MOBILE_INBOX_TABS = [
 ] as const;
 
 export type MobileInboxTab = (typeof MOBILE_INBOX_TABS)[number];
+
+/**
+ * A conversation belongs to this space when the room is tagged with it.
+ * A parent ecosystem tag counts, so a space channel opened from its ecosystem
+ * still matches. Sibling spaces do not.
+ */
+export function conversationInSpace(
+  place: { spaceSlug?: string | null; ecosystemSlug?: string | null },
+  spaceSlug: string,
+): boolean {
+  const wanted = spaceSlug.trim().toLowerCase();
+  if (!wanted) return false;
+  const space = place.spaceSlug?.trim().toLowerCase() ?? '';
+  const ecosystem = place.ecosystemSlug?.trim().toLowerCase() ?? '';
+  return space === wanted || ecosystem === wanted;
+}
+
+/**
+ * Space messages. Direct chats and groups stay, unless a tag says they belong
+ * to a different space. Channels count only when their own space is this one.
+ * Network rooms and a parent ecosystem's other rooms stay out.
+ */
+export function memberConversationInSpace(
+  place: {
+    kind: InboxChannelKind;
+    spaceSlug?: string | null;
+    ecosystemSlug?: string | null;
+  },
+  spaceSlug: string,
+): boolean {
+  if (place.kind === 'network' || place.kind === 'ecosystem') return false;
+  if (place.kind === 'dm' || place.kind === 'group') {
+    const tagged = place.spaceSlug?.trim() || place.ecosystemSlug?.trim();
+    if (!tagged) return true;
+    return conversationInSpace(place, spaceSlug);
+  }
+  const wanted = spaceSlug.trim().toLowerCase();
+  if (!wanted) return false;
+  return (place.spaceSlug?.trim().toLowerCase() ?? '') === wanted;
+}
 
 export function rowMatchesMobileInboxTab(
   kind: InboxChannelKind,
@@ -709,8 +751,10 @@ export function inboxContextHref(
     if (!space) return null;
     const section = place.contextSectionKey?.trim();
     return section
-      ? `/${locale}/dho/${space}/context?section=${encodeURIComponent(section)}`
-      : `/${locale}/dho/${space}/context`;
+      ? `/${locale}/dho/${space}/${SPACE_CONTEXT_PATH_SEGMENT}?section=${encodeURIComponent(
+          section,
+        )}`
+      : `/${locale}/dho/${space}/${SPACE_CONTEXT_PATH_SEGMENT}`;
   }
   if (place.kind === 'space') {
     // Space dashboard with the member space room open.

@@ -1,13 +1,19 @@
 /**
  * Order and visibility of the screens in a space.
  * Pipeline activation is `spaces.pipeline_enabled`, not a hidden flag.
- * Overview stays visible. Energy and memory are omitted by their own gates.
+ * Energy and memory are omitted by their own gates. Overview can be hidden.
  */
 
+/**
+ * Default menu order. Matches production for existing spaces
+ * (Overview · North Star · Ecosystem · Signals · Calendar · Quests ·
+ * Agreements · Treasury · Members · Memory), with gated/new screens slotted in.
+ */
 export const SPACE_SCREEN_LAYOUT_KEYS = [
   'overview',
   'energy',
   'context',
+  'ecosystem-navigation',
   'coherence',
   'calendar',
   'quests',
@@ -15,35 +21,194 @@ export const SPACE_SCREEN_LAYOUT_KEYS = [
   'agreements',
   'treasury',
   'members',
+  'wallet',
+  'messages',
   'memory',
 ] as const;
 
 export type SpaceScreenLayoutKey = (typeof SPACE_SCREEN_LAYOUT_KEYS)[number];
 
+/**
+ * Public path for the North Star screen. The stored screen key stays `context`.
+ */
+export const SPACE_CONTEXT_PATH_SEGMENT = 'north-star';
+
+export {
+  isSpaceScreenLabelLocale,
+  SPACE_SCREEN_LABEL_LOCALES,
+  type SpaceScreenLabelLocale,
+} from './label-locales';
+import {
+  isSpaceScreenLabelLocale,
+  SPACE_SCREEN_LABEL_LOCALES,
+  type SpaceScreenLabelLocale,
+} from './label-locales';
+
+export type SpaceScreenLabelMap = Partial<
+  Record<SpaceScreenLayoutKey, Partial<Record<SpaceScreenLabelLocale, string>>>
+>;
+
+const SCREEN_LABEL_MAX = 48;
+
+/**
+ * Parts of the overview. Saved inside `screen_layout`, not a new column.
+ * Missing order or hidden means every section, in this sequence.
+ */
+export const SPACE_OVERVIEW_SECTION_KEYS = [
+  'people',
+  'around',
+  'ask',
+  'needs',
+  'signals',
+  'quarter',
+  'activity',
+  'calendar',
+  'governance',
+  'ecosystem',
+  'treasury',
+] as const;
+
+export type SpaceOverviewSectionKey =
+  (typeof SPACE_OVERVIEW_SECTION_KEYS)[number];
+
+export type SpaceOverviewLabelMap = Partial<
+  Record<
+    SpaceOverviewSectionKey,
+    Partial<Record<SpaceScreenLabelLocale, string>>
+  >
+>;
+
+export type SpaceOverviewLayoutInput = {
+  order?: readonly string[] | null;
+  hidden?: readonly string[] | null;
+  /** Custom section titles. Missing locale uses the dashboard title, then any saved language. */
+  labels?: SpaceOverviewLabelMap | null;
+};
+
+export type {
+  SpaceNoun,
+  SpaceNounCopy,
+  SpaceNounCustomMap,
+  SpaceNounInput,
+  SpaceNounKind,
+} from './space-noun';
+export {
+  SPACE_NOUN_KINDS,
+  isSpaceNounKind,
+  resolveSpaceNounCopy,
+  resolveSpaceNounLabel,
+  sanitizeSpaceNoun,
+} from './space-noun';
+
+import {
+  sanitizeSpaceNoun,
+  type SpaceNoun,
+  type SpaceNounInput,
+} from './space-noun';
+
 export type SpaceScreenLayoutInput = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
-  /** False hides the space photo and name. Missing means shown. */
+  /** False hides the space photo and name. Missing keeps the saved default for that space. */
   showBanner?: boolean | null;
+  overview?: SpaceOverviewLayoutInput | null;
+  /** Custom names. Missing locale uses the app's translation, then any saved language. */
+  labels?: SpaceScreenLabelMap | null;
+  /** How this space prefers to be named in the product copy. */
+  noun?: SpaceNounInput | null;
 };
 
 export type SpaceScreenLayout = {
   order: SpaceScreenLayoutKey[];
   hidden: SpaceScreenLayoutKey[];
   showBanner: boolean;
+  overview: {
+    order: SpaceOverviewSectionKey[];
+    hidden: SpaceOverviewSectionKey[];
+    labels: SpaceOverviewLabelMap;
+  };
+  labels: SpaceScreenLabelMap;
+  noun: SpaceNoun;
 };
 
-/** The space photo and name stay on unless this space turned them off. */
+/**
+ * Overview parts that stay on for a new space. Everything else starts hidden.
+ * People and Ask match the default configuration screen.
+ * Existing spaces with no saved overview keep every section (live dashboard).
+ */
+export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
+  'people',
+  'ask',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[] =
+  SPACE_OVERVIEW_SECTION_KEYS.filter(
+    (key) =>
+      !(DEFAULT_OVERVIEW_VISIBLE_SECTIONS as readonly string[]).includes(key),
+  );
+
+/**
+ * Screens that stay off for spaces that never saved a layout — same as prod
+ * before wallet/messages shipped. Energy, pipeline, and memory still use their
+ * own gates.
+ */
+export const LEGACY_DEFAULT_HIDDEN_SCREENS = [
+  'wallet',
+  'messages',
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Screens off when a space is first created. Visible: Overview, North Star,
+ * Signals, Quests, Agreements, Treasury.
+ */
+export const NEW_SPACE_HIDDEN_SCREENS = [
+  'energy',
+  'ecosystem-navigation',
+  'calendar',
+  'members',
+  'wallet',
+  'messages',
+  'memory',
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Spaces that never saved a banner flag still show it. New spaces write
+ * `showBanner: false` via `defaultNewSpaceScreenLayout`.
+ */
 export function spaceScreenShowsBanner(
   layout?: SpaceScreenLayoutInput | null,
 ): boolean {
   return layout?.showBanner !== false;
 }
 
+/** True when this space has never saved screen layout fields. */
+export function isBlankSpaceScreenLayout(
+  layout?: SpaceScreenLayoutInput | null,
+): boolean {
+  if (layout == null) return true;
+  return (
+    layout.order == null &&
+    layout.hidden == null &&
+    layout.showBanner == null &&
+    layout.overview == null &&
+    layout.labels == null &&
+    layout.noun == null
+  );
+}
+
+/** Layout written for a newly created space. */
+export function defaultNewSpaceScreenLayout(): SpaceScreenLayout {
+  return normalizeSpaceScreenLayout({
+    showBanner: false,
+    hidden: [...NEW_SPACE_HIDDEN_SCREENS],
+    overview: { hidden: [...DEFAULT_OVERVIEW_HIDDEN_SECTIONS] },
+  });
+}
+
 const KEY_SET = new Set<string>(SPACE_SCREEN_LAYOUT_KEYS);
 
-/** Screens a space cannot turn off from this setting. Pipeline uses its own switch. */
-const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>(['overview', 'pipeline']);
+/** Pipeline uses its own switch, so it is not stored as a hidden screen. */
+const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>(['pipeline']);
 
 export const DEFAULT_SPACE_SCREEN_ORDER: readonly SpaceScreenLayoutKey[] =
   SPACE_SCREEN_LAYOUT_KEYS;
@@ -107,14 +272,209 @@ export function sanitizeSpaceScreenHidden(
   return result;
 }
 
+/** Drop unknown screens, unknown locales, and blank names. */
+export function sanitizeSpaceScreenLabels(
+  labels?: SpaceScreenLabelMap | null,
+): SpaceScreenLabelMap {
+  const result: SpaceScreenLabelMap = {};
+  if (!labels) return result;
+  for (const key of SPACE_SCREEN_LAYOUT_KEYS) {
+    const entry = labels[key];
+    if (!entry) continue;
+    const cleaned: Partial<Record<SpaceScreenLabelLocale, string>> = {};
+    for (const locale of SPACE_SCREEN_LABEL_LOCALES) {
+      const text = entry[locale]?.trim().slice(0, SCREEN_LABEL_MAX);
+      if (text) cleaned[locale] = text;
+    }
+    if (Object.keys(cleaned).length > 0) result[key] = cleaned;
+  }
+  return result;
+}
+
+/**
+ * The name people see. A saved translation for this language wins. Otherwise
+ * any saved language, then the app's own translation of the default name.
+ */
+export function resolveSpaceScreenLabel(
+  labels: SpaceScreenLabelMap | null | undefined,
+  key: SpaceScreenLayoutKey,
+  locale: string,
+  fallback: string,
+): string {
+  const entry = labels?.[key];
+  if (!entry) return fallback;
+  if (isSpaceScreenLabelLocale(locale)) {
+    const local = entry[locale]?.trim();
+    if (local) return local;
+  }
+  for (const code of SPACE_SCREEN_LABEL_LOCALES) {
+    const text = entry[code]?.trim();
+    if (text) return text;
+  }
+  return fallback;
+}
+
 export function normalizeSpaceScreenLayout(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceScreenLayout {
+  if (isBlankSpaceScreenLayout(layout)) {
+    return {
+      order: [...DEFAULT_SPACE_SCREEN_ORDER],
+      hidden: [...LEGACY_DEFAULT_HIDDEN_SCREENS],
+      showBanner: true,
+      overview: normalizeSpaceOverviewLayout(null),
+      labels: {},
+      noun: sanitizeSpaceNoun(null),
+    };
+  }
   return {
     order: resolveSpaceScreenOrder(layout?.order),
     hidden: sanitizeSpaceScreenHidden(layout?.hidden),
     showBanner: spaceScreenShowsBanner(layout),
+    overview: normalizeSpaceOverviewLayout(layout?.overview),
+    labels: sanitizeSpaceScreenLabels(layout?.labels),
+    noun: sanitizeSpaceNoun(layout?.noun),
   };
+}
+
+const OVERVIEW_KEY_SET = new Set<string>(SPACE_OVERVIEW_SECTION_KEYS);
+
+export function isSpaceOverviewSectionKey(
+  value: string,
+): value is SpaceOverviewSectionKey {
+  return OVERVIEW_KEY_SET.has(value);
+}
+
+/** Saved overview order first. A section missing from a saved list keeps its default slot. */
+export function resolveSpaceOverviewOrder(
+  order?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of order ?? []) {
+    if (!isSpaceOverviewSectionKey(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(key);
+  }
+  if (result.length === 0) return [...SPACE_OVERVIEW_SECTION_KEYS];
+  for (const key of SPACE_OVERVIEW_SECTION_KEYS) {
+    if (seen.has(key)) continue;
+    const defaultIndex = SPACE_OVERVIEW_SECTION_KEYS.indexOf(key);
+    let insertAt = 0;
+    for (let index = 0; index < result.length; index += 1) {
+      const placed = result[index];
+      if (!placed) continue;
+      if (SPACE_OVERVIEW_SECTION_KEYS.indexOf(placed) < defaultIndex) {
+        insertAt = index + 1;
+      }
+    }
+    result.splice(insertAt, 0, key);
+    seen.add(key);
+  }
+  return result;
+}
+
+export function sanitizeSpaceOverviewHidden(
+  hidden?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of hidden ?? []) {
+    if (!isSpaceOverviewSectionKey(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(key);
+  }
+  return result;
+}
+
+/** Drop unknown sections, unknown locales, and blank titles. */
+export function sanitizeSpaceOverviewLabels(
+  labels?: SpaceOverviewLabelMap | null,
+): SpaceOverviewLabelMap {
+  const result: SpaceOverviewLabelMap = {};
+  if (!labels) return result;
+  for (const key of SPACE_OVERVIEW_SECTION_KEYS) {
+    const entry = labels[key];
+    if (!entry) continue;
+    const cleaned: Partial<Record<SpaceScreenLabelLocale, string>> = {};
+    for (const locale of SPACE_SCREEN_LABEL_LOCALES) {
+      const text = entry[locale]?.trim().slice(0, SCREEN_LABEL_MAX);
+      if (text) cleaned[locale] = text;
+    }
+    if (Object.keys(cleaned).length > 0) result[key] = cleaned;
+  }
+  return result;
+}
+
+/**
+ * The title people see. A saved translation for this language wins. Otherwise
+ * any saved language, then the dashboard's own title.
+ */
+export function resolveSpaceOverviewLabel(
+  labels: SpaceOverviewLabelMap | null | undefined,
+  key: SpaceOverviewSectionKey,
+  locale: string,
+  fallback: string,
+): string {
+  const entry = labels?.[key];
+  if (!entry) return fallback;
+  if (isSpaceScreenLabelLocale(locale)) {
+    const local = entry[locale]?.trim();
+    if (local) return local;
+  }
+  for (const code of SPACE_SCREEN_LABEL_LOCALES) {
+    const text = entry[code]?.trim();
+    if (text) return text;
+  }
+  return fallback;
+}
+
+export function normalizeSpaceOverviewLayout(
+  overview?: SpaceOverviewLayoutInput | null,
+): SpaceScreenLayout['overview'] {
+  return {
+    order: resolveSpaceOverviewOrder(overview?.order),
+    hidden: sanitizeSpaceOverviewHidden(overview?.hidden),
+    labels: sanitizeSpaceOverviewLabels(overview?.labels),
+  };
+}
+
+export function visibleOverviewSections(
+  layout?: SpaceScreenLayoutInput | null,
+): SpaceOverviewSectionKey[] {
+  const overview = normalizeSpaceOverviewLayout(layout?.overview);
+  const hidden = new Set(overview.hidden);
+  return overview.order.filter((key) => !hidden.has(key));
+}
+
+export function moveVisibleOverviewSection(
+  order: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  direction: -1 | 1,
+): SpaceOverviewSectionKey[] {
+  const resolved = resolveSpaceOverviewOrder(order);
+  const index = resolved.indexOf(key);
+  const nextIndex = index + direction;
+  if (index < 0 || nextIndex < 0 || nextIndex >= resolved.length) {
+    return resolved;
+  }
+  const swapped = [...resolved];
+  const moved = swapped[index];
+  if (!moved) return resolved;
+  swapped.splice(index, 1);
+  swapped.splice(nextIndex, 0, moved);
+  return swapped;
+}
+
+export function setSpaceOverviewHidden(
+  hidden: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  hiddenNext: boolean,
+): SpaceOverviewSectionKey[] {
+  const current = sanitizeSpaceOverviewHidden(hidden);
+  if (!hiddenNext) return current.filter((item) => item !== key);
+  if (current.includes(key)) return current;
+  return [...current, key];
 }
 
 /** Screens the configuration list can show. Energy and memory follow their gates. */

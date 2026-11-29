@@ -28,6 +28,8 @@ const spaceScreenSchema = z.enum([
   'agreements',
   'members',
   'treasury',
+  'wallet',
+  'messages',
   'rewards',
   'memory',
   'context',
@@ -186,6 +188,12 @@ function inferScreenFromIntent(
     )
   ) {
     return 'members';
+  }
+  if (/\b(wallet|wallets)\b/.test(normalized)) {
+    return 'wallet';
+  }
+  if (/\b(message|messages|inbox)\b/.test(normalized)) {
+    return 'messages';
   }
   if (/\b(reward|rewards|incentive|incentives)\b/.test(normalized)) {
     return 'rewards';

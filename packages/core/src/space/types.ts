@@ -45,6 +45,8 @@ export interface Space {
   chatRoomId?: string | null;
   /** When true, Pipeline is available for this space. */
   pipelineEnabled?: boolean;
+  /** When true, this space has an energy community and shows Energy. */
+  energyEnabled?: boolean;
   /** Saved screen order and hidden screens. Empty means the default order. */
   screenLayout?: SpaceScreenLayoutInput | null;
   flags: SpaceFlags[];
@@ -70,6 +72,8 @@ export interface CreateSpaceInput {
   longitude?: number | null;
   locationLabel?: string | null;
   locationSource?: SpaceLocationSource | null;
+  /** Screen order and hidden screens. Missing uses quieter new-space defaults. */
+  screenLayout?: SpaceScreenLayoutInput;
   /** Forms of capital this space seeks and offers. Omitted leaves them unchanged. */
   exchangeCapitals?: {
     seeks: string[];

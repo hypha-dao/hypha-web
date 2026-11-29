@@ -42,7 +42,11 @@ import type { SignupOrientation } from './signup-flow';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
 
 import { requestMemberHomeAsk } from './member-home-ask';
-import { HOME_CHAT_COLUMN, MemberHomeChat } from './member-home-chat';
+import {
+  HOME_CHAT_COLUMN,
+  HOME_CHAT_INSET,
+  MemberHomeChat,
+} from './member-home-chat';
 import { rememberSignalThreadRooms } from './member-connections';
 import {
   HOME_QUEUE_EVENT,
@@ -244,7 +248,7 @@ export function MemberHome({
     useMemberEnergyCommunities(home?.person.slug);
   useEffect(() => {
     if (!viewReady || energyLoading || homeView !== 'energy') return;
-    if (energyCommunities.length === 0) writeHomeView('field');
+    if (energyCommunities.length === 0) writeHomeView('ai');
   }, [energyCommunities.length, energyLoading, homeView, viewReady]);
   const rawOrientation = home?.person.primaryOrientation;
   const orientation = isSignupOrientation(rawOrientation)
@@ -329,24 +333,80 @@ export function MemberHome({
     return [...ids];
   }, [home]);
 
+  const renderGreetingHeading = () => (
+    <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span
+          className="inline-flex shrink-0"
+          style={{ width: 24, height: 24 }}
+        >
+          <MemberHomeMark className="h-full w-full" />
+        </span>
+        <div className="min-w-0 flex-1">
+          {greetingPending ? (
+            <HomePulse text className="h-[28px] w-56 max-w-full" />
+          ) : (
+            <h1
+              className={cn(
+                'text-7',
+                showUnavailable ? 'text-wrap break-words' : 'truncate',
+              )}
+              style={{ fontFamily: 'var(--font-family-heading)' }}
+            >
+              {t(greetingKey(), { name: displayName })}
+            </h1>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderGreetingSensing = () => (
+    <div className="min-w-0 pt-1 pl-[calc(24px+var(--spacing-3))]">
+      {showUnavailable ? (
+        <div
+          className="mt-2 flex max-w-xl flex-wrap items-center gap-x-3 gap-y-2"
+          role="status"
+        >
+          {unavailable}
+        </div>
+      ) : home == null || home.partial ? (
+        <MemberHomeClosestSkeleton />
+      ) : (
+        <MemberHomeClosest
+          lang={lang}
+          people={home.connections}
+          fallbackName={memberFallback}
+          onOpenChat={openChat}
+        />
+      )}
+    </div>
+  );
+
   return (
-    <div className="@container/home relative isolate -mb-8 -mt-4 flex h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] min-h-0 w-full min-w-0 flex-col overflow-hidden md:-mt-5 xl:h-[calc(100svh-var(--menu-top-height,4.5rem))] xl:pt-5">
+    <div className="@container/home relative isolate -mb-8 -mt-4 flex h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] min-h-0 w-full min-w-0 flex-col overflow-hidden px-3 sm:px-4 md:-mt-5 md:px-6 lg:h-[calc(100svh-var(--menu-top-height,4.5rem))] lg:px-8">
       <MemberHomeBanner />
       <div className="flex min-h-0 w-full min-w-0 flex-1 flex-row overflow-hidden">
         <div
           className={cn(
-            'flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-hidden @min-[68rem]/home:grid @min-[68rem]/home:grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)] @min-[68rem]/home:grid-rows-[minmax(0,1fr)] @min-[80rem]/home:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)_minmax(17rem,22rem)]',
-            (showField || showEnergy) && 'max-xl:overflow-y-auto',
+            'flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-hidden @min-[60rem]/home:grid @min-[60rem]/home:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] @min-[60rem]/home:grid-rows-[minmax(0,1fr)] @min-[60rem]/home:gap-x-0 @min-[72rem]/home:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)_minmax(16rem,20rem)]',
+            (showField || showEnergy) && '@max-[71.99rem]/home:overflow-y-auto',
           )}
         >
           <aside
             aria-label={t('panelSpaces')}
             className={cn(
-              'member-home-pane narrow-scrollbar col-start-1 row-start-1 hidden min-h-0 min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto border-t border-border px-4 py-4 @min-[80rem]/home:flex @min-[80rem]/home:w-full @min-[80rem]/home:max-w-[20rem] @min-[80rem]/home:border-r @min-[80rem]/home:border-t-0',
+              'member-home-pane narrow-scrollbar col-start-1 row-start-1 hidden min-h-0 min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto border-t border-border px-5 py-4 @min-[72rem]/home:flex @min-[72rem]/home:w-full @min-[72rem]/home:border-t-0',
               showField &&
-                'max-xl:flex max-xl:shrink-0 max-xl:overflow-visible max-xl:border-0 max-xl:px-5',
+                '@max-[71.99rem]/home:flex @max-[71.99rem]/home:shrink-0 @max-[71.99rem]/home:overflow-visible @max-[71.99rem]/home:border-0 @max-[71.99rem]/home:px-5',
             )}
           >
+            {showField ? (
+              <div className="shrink-0 pt-4 @min-[72rem]/home:hidden">
+                {renderGreetingHeading()}
+                {renderGreetingSensing()}
+              </div>
+            ) : null}
             {showUnavailable ? null : (
               <section
                 aria-busy={railsBusy || undefined}
@@ -415,7 +475,7 @@ export function MemberHome({
             {home?.person.slug ? (
               <MemberHomeEnergyPanel
                 personSlug={home.person.slug}
-                className={cn(showField && 'max-xl:hidden')}
+                className={cn(showField && '@max-[71.99rem]/home:hidden')}
               />
             ) : null}
             {showUnavailable ? null : (
@@ -431,7 +491,7 @@ export function MemberHome({
                 <ResourceList
                   isLoading={railsBusy}
                   empty={t('noNotifications')}
-                  maxItems={5}
+                  maxItems={3}
                   markSize={24}
                   items={
                     home
@@ -469,7 +529,7 @@ export function MemberHome({
                       : []
                   }
                 />
-                {home && home.notifications.length > 5 ? (
+                {home && home.notifications.length > 3 ? (
                   <Button asChild className="mt-4 w-full text-sm">
                     <Link href={`/${lang}/home/notifications`}>
                       {t('seeMoreNotifications')}
@@ -481,73 +541,29 @@ export function MemberHome({
           </aside>
           <main
             className={cn(
-              'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden @min-[68rem]/home:col-start-1 @min-[68rem]/home:row-start-1 @min-[80rem]/home:col-start-2',
-              (showField || showEnergy) && !showUnavailable && 'max-xl:hidden',
+              'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden @min-[60rem]/home:col-start-1 @min-[60rem]/home:row-start-1 @min-[72rem]/home:col-start-2',
+              (showField || showEnergy) &&
+                !showUnavailable &&
+                '@max-[71.99rem]/home:hidden',
             )}
           >
-            <div className="shrink-0 px-5 pt-4 md:px-4">
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span
-                    className="inline-flex shrink-0"
-                    style={{ width: 24, height: 24 }}
-                  >
-                    <MemberHomeMark className="h-full w-full" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    {greetingPending ? (
-                      <HomePulse text className="h-[28px] w-56 max-w-full" />
-                    ) : (
-                      <h1
-                        className={cn(
-                          'text-7',
-                          showUnavailable
-                            ? 'text-wrap break-words'
-                            : 'truncate',
-                        )}
-                        style={{ fontFamily: 'var(--font-family-heading)' }}
-                      >
-                        {t(greetingKey(), { name: displayName })}
-                      </h1>
-                    )}
-                  </div>
+            <div className={cn('shrink-0 pt-4', HOME_CHAT_INSET)}>
+              {renderGreetingHeading()}
+              {renderGreetingSensing()}
+              {!showUnavailable && home != null ? (
+                <div className="min-w-0 pl-[calc(24px+var(--spacing-3))]">
+                  <MemberHomePeople
+                    people={home.connections}
+                    chatSpaceSlug={home.chatSpaceSlug}
+                    fallbackName={memberFallback}
+                    extraPersonIds={reachIds}
+                    onOpenChatReady={onOpenChatReady}
+                    onOpenCallReady={onOpenCallReady}
+                    onOpenVideoReady={onOpenVideoReady}
+                    onNotice={setChatNotice}
+                  />
                 </div>
-              </div>
-              <div className="min-w-0 pt-1 pl-[calc(24px+var(--spacing-3))]">
-                {showUnavailable ? (
-                  <div
-                    className="mt-2 flex max-w-xl flex-wrap items-center gap-x-3 gap-y-2"
-                    role="status"
-                  >
-                    {unavailable}
-                  </div>
-                ) : home == null ? (
-                  <MemberHomeClosestSkeleton />
-                ) : (
-                  <>
-                    {home.partial ? (
-                      <MemberHomeClosestSkeleton />
-                    ) : (
-                      <MemberHomeClosest
-                        lang={lang}
-                        people={home.connections}
-                        fallbackName={memberFallback}
-                        onOpenChat={openChat}
-                      />
-                    )}
-                    <MemberHomePeople
-                      people={home.connections}
-                      chatSpaceSlug={home.chatSpaceSlug}
-                      fallbackName={memberFallback}
-                      extraPersonIds={reachIds}
-                      onOpenChatReady={onOpenChatReady}
-                      onOpenCallReady={onOpenCallReady}
-                      onOpenVideoReady={onOpenVideoReady}
-                      onNotice={setChatNotice}
-                    />
-                  </>
-                )}
-              </div>
+              ) : null}
             </div>
             {showUnavailable ? null : home && showAssistant ? (
               <MemberHomeChat
@@ -574,9 +590,9 @@ export function MemberHome({
           <aside
             aria-label={t('panelInsights')}
             className={cn(
-              'narrow-scrollbar row-start-1 hidden min-h-0 flex-col gap-4 overflow-y-auto border-l border-border bg-transparent px-4 py-4 @min-[68rem]/home:col-start-2 @min-[68rem]/home:flex @min-[80rem]/home:col-start-3',
+              'narrow-scrollbar row-start-1 hidden min-h-0 flex-col gap-4 overflow-y-auto border-l border-border bg-transparent px-5 py-4 @min-[60rem]/home:col-start-2 @min-[60rem]/home:flex @min-[72rem]/home:col-start-3',
               showField &&
-                'max-xl:flex max-xl:shrink-0 max-xl:overflow-visible max-xl:border-0 max-xl:px-5',
+                '@max-[71.99rem]/home:flex @max-[71.99rem]/home:shrink-0 @max-[71.99rem]/home:overflow-visible @max-[71.99rem]/home:border-0 @max-[71.99rem]/home:px-5',
             )}
           >
             {orientation === 'member' && home ? (
@@ -677,7 +693,7 @@ export function MemberHome({
             )}
           </aside>
           {showEnergy && home?.person.slug ? (
-            <div className="flex shrink-0 flex-col gap-4 px-5 py-4 xl:hidden">
+            <div className="flex shrink-0 flex-col gap-4 px-5 py-4 @min-[72rem]/home:hidden">
               <MemberHomeEnergyPanel personSlug={home.person.slug} />
             </div>
           ) : null}
@@ -803,7 +819,7 @@ function ClassicBoard({
       ref={boardRef}
       className="narrow-scrollbar @container min-h-0 flex-1 overflow-y-auto py-6"
     >
-      <div className={cn(HOME_CHAT_COLUMN, 'px-5 md:px-4')}>
+      <div className={cn(HOME_CHAT_COLUMN, HOME_CHAT_INSET)}>
         <h2
           className="text-3"
           style={{ fontFamily: 'var(--font-family-heading)' }}
@@ -922,15 +938,18 @@ function ChatSkeleton() {
         <div
           className={cn(
             HOME_CHAT_COLUMN,
-            'grid w-full gap-4 px-5 py-4 md:px-4',
+            HOME_CHAT_INSET,
+            'grid w-full gap-4 py-4',
           )}
         >
           <ArrivalShape />
         </div>
       </div>
-      <div className={cn(HOME_CHAT_COLUMN, 'shrink-0 pt-2 pb-3')}>
+      <div
+        className={cn(HOME_CHAT_COLUMN, HOME_CHAT_INSET, 'shrink-0 pt-2 pb-3')}
+      >
         {/* Same place as live chips: above the composer, not in the scroll. */}
-        <div className="px-5 pb-2 md:px-4">
+        <div className="pb-2">
           <div className="narrow-scrollbar flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto">
             {chipWidths.map((width, index) => (
               <HomePulse
@@ -943,7 +962,7 @@ function ChatSkeleton() {
           </div>
         </div>
         {/* AiPanelChatBar panel: 36px icon wells + text line. */}
-        <div className="mx-5 border border-border bg-background md:mx-4">
+        <div className="border border-border bg-background">
           <div className="flex min-w-0 items-center gap-2 px-2 pt-0 pb-2.5">
             <HomePulse className="h-9 w-9 shrink-0" />
             <HomePulse className="h-9 w-9 shrink-0" delayMs={40} />
@@ -1042,7 +1061,7 @@ function Tile({
   );
 }
 
-const ATTENTION_PAGE = 5;
+const ATTENTION_PAGE = 3;
 
 function AttentionNeeded({
   lang,

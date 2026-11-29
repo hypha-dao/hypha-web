@@ -253,6 +253,17 @@ const nextConfig: NextConfig = {
         destination: '/:lang/dho/:id/overview',
         permanent: false,
       },
+      // North Star used to live at /context. Old links keep working.
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/context`,
+        destination: '/:lang/dho/:id/north-star',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/context/:path*`,
+        destination: '/:lang/dho/:id/north-star/:path*',
+        permanent: true,
+      },
     ];
   },
   rewrites: async () => {
