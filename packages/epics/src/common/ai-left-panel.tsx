@@ -283,6 +283,8 @@ import {
   clearSpaceAiChatMessages,
   readSpaceAiChatMessages,
   saveSpaceAiChatMessages,
+  SPACE_AI_CHAT_UPDATED_EVENT,
+  type SpaceAiChatUpdatedDetail,
 } from './space-ai-chat-persistence';
 import { setHomeLeftPanelVoiceActive } from './home-left-panel-voice';
 import { useOnboardingVoiceDiscovery } from './use-onboarding-voice-discovery';
@@ -1436,6 +1438,45 @@ export function AiLeftPanel({
     stop,
   ]);
 
+  const applyStoredSpaceChatMessages = useCallback(
+    (stored: NonNullable<ReturnType<typeof readSpaceAiChatMessages>>) => {
+      setMessages(
+        stored.map((message) => ({
+          id: message.id,
+          role: message.role,
+          parts: message.parts ?? [],
+        })) as Parameters<typeof setMessages>[0],
+      );
+    },
+    [setMessages],
+  );
+
+  /**
+   * Overview Ask (`embed="page"`) and the docked left rail are two mounts.
+   * Pull shared sessionStorage when this mount is behind (empty, or shorter).
+   */
+  const syncSpaceChatFromStorage = useCallback(
+    (options?: { force?: boolean }) => {
+      const slug = spaceSlug?.trim();
+      if (!slug || isOnboardingSetup || isStreaming) return false;
+      const stored = readSpaceAiChatMessages(slug);
+      if (!stored?.length) return false;
+      const localCount = messagesRef.current.length;
+      if (!options?.force && localCount >= stored.length && localCount > 0) {
+        return false;
+      }
+      if (localCount === stored.length && localCount > 0) {
+        const localLast = messagesRef.current[localCount - 1]?.id;
+        const storedLast = stored[stored.length - 1]?.id;
+        if (localLast && storedLast && localLast === storedLast) return false;
+      }
+      chatHydratedForSlugRef.current = slug;
+      applyStoredSpaceChatMessages(stored);
+      return true;
+    },
+    [applyStoredSpaceChatMessages, isOnboardingSetup, isStreaming, spaceSlug],
+  );
+
   useEffect(() => {
     const slug = spaceSlug?.trim();
     if (!slug || chatHydratedForSlugRef.current === slug) return;
@@ -1463,15 +1504,37 @@ export function AiLeftPanel({
 
     const stored = readSpaceAiChatMessages(slug);
     if (stored?.length) {
-      setMessages(
-        stored.map((message) => ({
-          id: message.id,
-          role: message.role,
-          parts: message.parts ?? [],
-        })) as Parameters<typeof setMessages>[0],
-      );
+      applyStoredSpaceChatMessages(stored);
     }
-  }, [isOnboardingSetup, messages.length, setMessages, spaceSlug]);
+  }, [
+    applyStoredSpaceChatMessages,
+    isOnboardingSetup,
+    messages.length,
+    setMessages,
+    spaceSlug,
+  ]);
+
+  // Docked rail opens after overview Ask already saved the transcript.
+  useEffect(() => {
+    if (embed === 'page' || !isAiOpen) return;
+    syncSpaceChatFromStorage({ force: messagesRef.current.length === 0 });
+  }, [embed, isAiOpen, syncSpaceChatFromStorage]);
+
+  // Keep both mounts on the same transcript within this tab.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<SpaceAiChatUpdatedDetail>).detail;
+      const slug = spaceSlug?.trim();
+      if (!slug || detail?.spaceSlug !== slug) return;
+      if (detail.messageCount <= 0) return;
+      syncSpaceChatFromStorage();
+    };
+    window.addEventListener(SPACE_AI_CHAT_UPDATED_EVENT, onUpdated);
+    return () => {
+      window.removeEventListener(SPACE_AI_CHAT_UPDATED_EVENT, onUpdated);
+    };
+  }, [spaceSlug, syncSpaceChatFromStorage]);
 
   // Network AI hydrate (home / messages / wallet / my-spaces / network).
   useEffect(() => {
