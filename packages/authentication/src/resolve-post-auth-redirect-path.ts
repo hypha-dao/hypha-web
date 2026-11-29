@@ -17,6 +17,13 @@ const VALID_DHO_TABS = new Set([
   'rewards',
   'memory',
   'context',
+  'north-star',
+  'quests',
+  'energy',
+  'pipeline',
+  'calendar',
+  'wallet',
+  'messages',
 ]);
 
 const DHO_SPACE_SLUG_FROM_PATH = /^\/[^/]+\/dho\/([^/]+)/;

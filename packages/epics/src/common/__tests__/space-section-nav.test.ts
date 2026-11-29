@@ -15,6 +15,7 @@ const base = {
 const menuKeys = [
   'overview',
   'context',
+  'ecosystem-navigation',
   'coherence',
   'calendar',
   'quests',
@@ -24,7 +25,7 @@ const menuKeys = [
 ] as const;
 
 describe('buildSpaceSectionNavItems', () => {
-  it('keeps the menu to overview, context, signals, calendar, quests, agreements, treasury, and members', () => {
+  it('keeps the menu to the screens a space shows by default', () => {
     const items = buildSpaceSectionNavItems(base);
     expect(items.map((item) => item.key)).toEqual([...menuKeys]);
     expect(
@@ -32,6 +33,9 @@ describe('buildSpaceSectionNavItems', () => {
     ).toBe(true);
     expect(SPACE_SECTION_NAV_GROUP.memory).toBe('primary');
     expect(items.find((item) => item.key === 'overview')?.active).toBe(true);
+    expect(items.find((item) => item.key === 'context')?.href).toBe(
+      '/en/dho/hypha/north-star',
+    );
     expect(items.filter((item) => item.active)).toHaveLength(1);
   });
 
@@ -60,6 +64,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.map((item) => item.key)).toEqual([
       'overview',
       'context',
+      'ecosystem-navigation',
       'coherence',
       'calendar',
       'quests',
@@ -82,6 +87,7 @@ describe('buildSpaceSectionNavItems', () => {
       'overview',
       'energy',
       'context',
+      'ecosystem-navigation',
       'coherence',
       'calendar',
       'quests',
@@ -101,7 +107,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.find((item) => item.active)?.key).toBe('overview');
   });
 
-  it('keeps rewards and ecosystem off the menu', () => {
+  it('keeps rewards off the menu and places ecosystem under north star', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
       pipelineEnabled: true,
@@ -109,10 +115,14 @@ describe('buildSpaceSectionNavItems', () => {
       memoryEnabled: true,
     });
     const keys = items.map((item) => item.key);
+    expect(keys.indexOf('ecosystem-navigation')).toBe(
+      keys.indexOf('context') + 1,
+    );
     expect(keys.indexOf('calendar')).toBe(keys.indexOf('coherence') + 1);
     expect(keys).toContain('members');
+    expect(keys).not.toContain('wallet');
+    expect(keys).not.toContain('messages');
     expect(keys).not.toContain('rewards');
-    expect(keys).not.toContain('ecosystem-navigation');
   });
 
   it('marks the matching menu pathname active', () => {
@@ -155,16 +165,27 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.find((item) => item.active)).toBeUndefined();
   });
 
-  it('keeps Home selected on screens that now live on the dashboard', () => {
-    for (const key of ['rewards', 'ecosystem-navigation']) {
-      const items = buildSpaceSectionNavItems({
-        ...base,
-        pathname: `/en/dho/hypha/${key}`,
-        pipelineEnabled: true,
-        energyEnabled: true,
-      });
-      expect(items.find((item) => item.active)?.key).toBe('overview');
-    }
+  it('keeps Home selected on rewards, which still live on the dashboard', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      pathname: '/en/dho/hypha/rewards',
+      pipelineEnabled: true,
+      energyEnabled: true,
+    });
+    expect(items.find((item) => item.active)?.key).toBe('overview');
+  });
+
+  it('selects ecosystem on the ecosystem navigation screen', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      pathname: '/en/dho/hypha/ecosystem-navigation',
+    });
+    expect(
+      items.find((item) => item.key === 'ecosystem-navigation')?.active,
+    ).toBe(true);
+    expect(
+      items.find((item) => item.key === 'ecosystem-navigation')?.href,
+    ).toBe('/en/dho/hypha/ecosystem-navigation');
   });
 
   it('selects deals on the deal screen', () => {
@@ -174,6 +195,15 @@ describe('buildSpaceSectionNavItems', () => {
       pipelineEnabled: true,
     });
     expect(items.find((item) => item.active)?.key).toBe('pipeline');
+  });
+
+  it('treats /north-star as the context screen', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      pathname: '/en/dho/hypha/north-star',
+    });
+    expect(items.find((item) => item.key === 'context')?.active).toBe(true);
+    expect(items.filter((item) => item.active)).toHaveLength(1);
   });
 
   it('treats /banking as treasury for active state', () => {
@@ -210,14 +240,16 @@ describe('buildSpaceSectionNavItems', () => {
     });
     expect(items.map((item) => item.key)).toEqual([
       'members',
-      'overview',
       'quests',
       'pipeline',
       'context',
       'coherence',
       'treasury',
       'energy',
+      'ecosystem-navigation',
       'calendar',
+      'wallet',
+      'messages',
       'memory',
     ]);
   });

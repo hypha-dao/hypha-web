@@ -32,5 +32,6 @@ export * from './signal-type-badge';
 export * from './signal-feed-row';
 export * from './signal-media-chips';
 export * from './signal-page';
+export * from './space-overview-lead';
 export * from './space-memory-section';
 export * from './space-memory-timeline-item';

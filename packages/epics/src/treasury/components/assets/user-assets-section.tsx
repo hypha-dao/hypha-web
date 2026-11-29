@@ -12,6 +12,8 @@ import { useTranslations } from 'next-intl';
 
 type UserAssetsSectionProps = {
   personSlug: string;
+  /** Puts this space's tokens ahead of the rest of the wallet. */
+  spaceSlug?: string;
   basePath?: string;
   isMyProfile?: boolean;
   showActionButtons?: boolean;
@@ -19,6 +21,7 @@ type UserAssetsSectionProps = {
 
 export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
   personSlug,
+  spaceSlug,
   basePath,
   isMyProfile,
   showActionButtons = true,
@@ -36,7 +39,7 @@ export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
     setSearchTerm,
     hideSmallBalances,
     setHideSmallBalances,
-  } = useUserAssetsSection({ personSlug });
+  } = useUserAssetsSection({ personSlug, spaceSlug });
 
   return (
     <div className="flex flex-col w-full justify-center items-center gap-4">

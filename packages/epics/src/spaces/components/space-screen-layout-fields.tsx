@@ -1,26 +1,52 @@
 'use client';
 
 import {
+  defaultNewSpaceScreenLayout,
+  isSpaceScreenLabelLocale,
+  moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
+  normalizeSpaceOverviewLayout,
+  resolveSpaceOverviewLabel,
+  resolveSpaceOverviewOrder,
+  resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
+  sanitizeSpaceNoun,
+  sanitizeSpaceScreenHidden,
+  sanitizeSpaceScreenLabels,
+  setSpaceOverviewHidden,
   setSpaceScreenHidden,
+  SPACE_NOUN_KINDS,
   spaceScreenEditorKeys,
+  type SpaceNoun,
+  type SpaceNounInput,
+  type SpaceNounKind,
+  type SpaceOverviewLabelMap,
+  type SpaceOverviewSectionKey,
+  type SpaceScreenLabelMap,
   type SpaceScreenLayout,
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
-import { Card, Switch } from '@hypha-platform/ui';
+import { Button, Input, Switch } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
 
 type SpaceScreenLayoutFieldsProps = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
+  labels?: SpaceScreenLabelMap | null;
+  noun?: SpaceNounInput | null;
   pipelineEnabled: boolean;
   showBanner?: boolean;
+  overviewOrder?: readonly string[] | null;
+  overviewHidden?: readonly string[] | null;
+  overviewLabels?: SpaceOverviewLabelMap | null;
   energyEnabled: boolean;
   memoryEnabled: boolean;
   disabled?: boolean;
+  /** Submits the space configuration form, which stores these names. */
+  persistFormId?: string;
   onLayoutChange: (layout: SpaceScreenLayout) => void;
   onPipelineEnabledChange: (enabled: boolean) => void;
 };
@@ -28,20 +54,143 @@ type SpaceScreenLayoutFieldsProps = {
 export function SpaceScreenLayoutFields({
   order,
   hidden,
+  labels,
+  noun,
   pipelineEnabled,
-  showBanner = true,
+  showBanner = false,
+  overviewOrder,
+  overviewHidden,
+  overviewLabels,
   energyEnabled,
   memoryEnabled,
   disabled = false,
+  persistFormId,
   onLayoutChange,
   onPipelineEnabledChange,
 }: SpaceScreenLayoutFieldsProps) {
   const tSpaces = useTranslations('Spaces');
   const tCommon = useTranslations('Common');
   const tCoherence = useTranslations('CoherenceTab');
+  const tNavigation = useTranslations('Navigation');
+  const tSelectNavigation = useTranslations('SelectNavigationAction');
+  const locale = useLocale();
+  const localeCode = isSpaceScreenLabelLocale(locale) ? locale : 'en';
+  const [editing, setEditing] = useState<
+    Partial<Record<SpaceScreenLayoutKey, string>>
+  >({});
+  const [overviewEditing, setOverviewEditing] = useState<
+    Partial<Record<SpaceOverviewSectionKey, string>>
+  >({});
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const [otherDraft, setOtherDraft] = useState<string | null>(null);
 
   const rows = spaceScreenEditorKeys({ order, energyEnabled, memoryEnabled });
   const hiddenSet = new Set(hidden ?? []);
+  const overviewRows = resolveSpaceOverviewOrder(overviewOrder);
+  const savedOverview = normalizeSpaceOverviewLayout({
+    order: overviewOrder,
+    hidden: overviewHidden,
+    labels: overviewLabels,
+  });
+  const overviewHiddenSet = new Set(savedOverview.hidden);
+  const savedNoun = sanitizeSpaceNoun(noun);
+
+  const labelForOverview = (key: SpaceOverviewSectionKey): string => {
+    switch (key) {
+      case 'people':
+        return tSpaces('overviewSectionPeople');
+      case 'around':
+        return tSpaces('overviewSectionAround');
+      case 'ask':
+        return tSpaces('overviewSectionAsk');
+      case 'needs':
+        return tSpaces('overviewSectionNeeds');
+      case 'signals':
+        return tSpaces('overviewSectionSignals');
+      case 'quarter':
+        return tSpaces('overviewSectionQuarter');
+      case 'activity':
+        return tSpaces('overviewSectionActivity');
+      case 'calendar':
+        return tSpaces('overviewSectionCalendar');
+      case 'governance':
+        return tSpaces('overviewSectionGovernance');
+      case 'ecosystem':
+        return tSpaces('overviewSectionEcosystem');
+      case 'treasury':
+        return tSpaces('overviewSectionTreasury');
+      default:
+        return key;
+    }
+  };
+
+  const commit = (next: {
+    order?: SpaceScreenLayout['order'];
+    hidden?: SpaceScreenLayout['hidden'];
+    showBanner?: boolean;
+    overview?: SpaceScreenLayout['overview'];
+    labels?: SpaceScreenLabelMap;
+    noun?: SpaceNoun;
+  }) => {
+    onLayoutChange({
+      order: next.order ?? resolveSpaceScreenOrder(order),
+      hidden: next.hidden ?? sanitizeSpaceScreenHidden(hidden),
+      showBanner: next.showBanner ?? showBanner,
+      overview: next.overview ?? savedOverview,
+      labels: next.labels ?? sanitizeSpaceScreenLabels(labels),
+      noun: next.noun ?? savedNoun,
+    });
+  };
+
+  const nounLabel = (kind: SpaceNounKind): string => {
+    switch (kind) {
+      case 'space':
+        return tSpaces('nounSpace');
+      case 'community':
+        return tSpaces('nounCommunity');
+      case 'organisation':
+        return tSpaces('nounOrganisation');
+      case 'ecosystem':
+        return tSpaces('nounEcosystem');
+      case 'other':
+        return tSpaces('nounOther');
+      default:
+        return kind;
+    }
+  };
+
+  const otherValue =
+    otherDraft ??
+    (isSpaceScreenLabelLocale(localeCode)
+      ? savedNoun.custom[localeCode] ?? ''
+      : '');
+
+  const writeNounKind = (kind: SpaceNounKind) => {
+    if (kind === 'other') {
+      commit({
+        noun: {
+          kind: 'other',
+          custom: savedNoun.custom,
+        },
+      });
+      return;
+    }
+    setOtherDraft(null);
+    commit({ noun: { kind, custom: {} } });
+  };
+
+  const writeNounOther = (raw: string) => {
+    const text = raw.slice(0, 48);
+    setOtherDraft(text);
+    const trimmed = text.trim();
+    const custom = { ...savedNoun.custom };
+    if (!trimmed) {
+      delete custom[localeCode];
+    } else {
+      custom[localeCode] = trimmed;
+    }
+    commit({ noun: { kind: 'other', custom } });
+  };
 
   const labelFor = (key: SpaceScreenLayoutKey): string => {
     switch (key) {
@@ -51,6 +200,8 @@ export function SpaceScreenLayoutFields({
         return tCommon('Energy');
       case 'context':
         return tCommon('context');
+      case 'ecosystem-navigation':
+        return tSelectNavigation('ecosystem');
       case 'coherence':
         return tCommon('Signals');
       case 'calendar':
@@ -63,8 +214,12 @@ export function SpaceScreenLayoutFields({
         return tCommon('Agreements');
       case 'treasury':
         return tCommon('Treasury');
+      case 'wallet':
+        return tNavigation('myWallet');
       case 'members':
         return tCommon('Members');
+      case 'messages':
+        return tNavigation('chat');
       case 'memory':
         return tCoherence('spaceMemory');
       default:
@@ -72,24 +227,128 @@ export function SpaceScreenLayoutFields({
     }
   };
 
-  const commitOrder = (nextOrder: SpaceScreenLayout['order']) => {
-    onLayoutChange({
-      order: nextOrder,
-      hidden: setSpaceScreenHidden(hidden, 'overview', false),
-      showBanner,
+  const nameFor = (key: SpaceScreenLayoutKey): string => {
+    if (Object.prototype.hasOwnProperty.call(editing, key)) {
+      return editing[key] ?? '';
+    }
+    return resolveSpaceScreenLabel(labels, key, localeCode, labelFor(key));
+  };
+
+  const writeLabel = (key: SpaceScreenLayoutKey, raw: string) => {
+    const text = raw.slice(0, 48);
+    setEditing((current) => ({ ...current, [key]: text }));
+    const trimmed = text.trim();
+    const next: SpaceScreenLabelMap = { ...(labels ?? {}) };
+    if (!trimmed || trimmed === labelFor(key)) {
+      delete next[key];
+    } else {
+      next[key] = { [localeCode]: trimmed };
+    }
+    commit({ labels: next });
+  };
+
+  const finishLabel = (key: SpaceScreenLayoutKey) => {
+    setEditing((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
     });
   };
 
+  const overviewNameFor = (key: SpaceOverviewSectionKey): string => {
+    if (Object.prototype.hasOwnProperty.call(overviewEditing, key)) {
+      return overviewEditing[key] ?? '';
+    }
+    return resolveSpaceOverviewLabel(
+      overviewLabels,
+      key,
+      localeCode,
+      labelForOverview(key),
+    );
+  };
+
+  const writeOverviewLabel = (key: SpaceOverviewSectionKey, raw: string) => {
+    const text = raw.slice(0, 48);
+    setOverviewEditing((current) => ({ ...current, [key]: text }));
+    const trimmed = text.trim();
+    const next: SpaceOverviewLabelMap = { ...(overviewLabels ?? {}) };
+    if (!trimmed || trimmed === labelForOverview(key)) {
+      delete next[key];
+    } else {
+      next[key] = { [localeCode]: trimmed };
+    }
+    commit({
+      overview: {
+        ...savedOverview,
+        labels: next,
+      },
+    });
+  };
+
+  const finishOverviewLabel = (key: SpaceOverviewSectionKey) => {
+    setOverviewEditing((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const resetScreens = () => {
+    setEditing({});
+    setOverviewEditing({});
+    setOtherDraft(null);
+    onLayoutChange(defaultNewSpaceScreenLayout());
+  };
+
   return (
-    <Card className="flex flex-col">
-      <div className="flex flex-col gap-1 p-6 pb-4">
-        <p className="text-2 font-medium">{tSpaces('screensTitle')}</p>
-        <p className="text-1 text-neutral-11">
-          {tSpaces('screensDescription')}
-        </p>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <p className="text-2 font-medium">{tSpaces('nounQuestion')}</p>
+          <p className="text-1 text-neutral-11">{tSpaces('nounDescription')}</p>
+        </div>
+        <div
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          role="radiogroup"
+          aria-label={tSpaces('nounQuestion')}
+        >
+          {SPACE_NOUN_KINDS.map((kind) => {
+            const selected = savedNoun.kind === kind;
+            return (
+              <button
+                key={kind}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={disabled}
+                className={cn(
+                  'flex min-h-20 cursor-pointer items-center justify-center border border-border p-3 text-center transition-colors',
+                  selected ? 'border-foreground' : 'hover:border-foreground/40',
+                  disabled && 'cursor-not-allowed opacity-60',
+                )}
+                onClick={() => writeNounKind(kind)}
+              >
+                <span className="text-2 font-medium">{nounLabel(kind)}</span>
+              </button>
+            );
+          })}
+        </div>
+        {savedNoun.kind === 'other' ? (
+          <Input
+            value={otherValue}
+            maxLength={48}
+            disabled={disabled}
+            placeholder={tSpaces('nounOtherPlaceholder')}
+            aria-label={tSpaces('nounOtherPlaceholder')}
+            onChange={(event) => writeNounOther(event.target.value)}
+            onBlur={() => setOtherDraft(null)}
+          />
+        ) : null}
       </div>
-      <div className="flex items-center gap-3 border-t border-neutral-6 px-4 py-3">
-        <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex items-center gap-3 py-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-2 font-medium">
             {tSpaces('screenBannerTitle')}
           </span>
@@ -98,7 +357,6 @@ export function SpaceScreenLayoutFields({
           </span>
         </div>
         <Switch
-          size="sm"
           checked={showBanner}
           disabled={disabled}
           aria-label={
@@ -107,104 +365,256 @@ export function SpaceScreenLayoutFields({
               : tSpaces('screenShow', { screen: tSpaces('screenBannerTitle') })
           }
           onCheckedChange={(next) => {
-            onLayoutChange({
-              order: resolveSpaceScreenOrder(order),
-              hidden: setSpaceScreenHidden(hidden, 'overview', false),
-              showBanner: next,
-            });
+            commit({ showBanner: next });
           }}
         />
       </div>
-      <ul aria-label={tSpaces('screensTitle')}>
+      <div className="flex flex-col gap-1">
+        <p className="text-2 font-medium">{tSpaces('screensTitle')}</p>
+        <p className="text-1 text-neutral-11">
+          {tSpaces('screensDescription')}
+        </p>
+      </div>
+      <ul className="flex flex-col gap-3" aria-label={tSpaces('screensTitle')}>
         {rows.map((key, index) => {
-          const label = labelFor(key);
-          const isOverview = key === 'overview';
+          const fallback = labelFor(key);
+          const label = nameFor(key).trim() || fallback;
           const isPipeline = key === 'pipeline';
-          const shown = isOverview || isPipeline || !hiddenSet.has(key);
+          const shown = isPipeline || !hiddenSet.has(key);
           const checked = isPipeline ? pipelineEnabled : shown;
+          const isOverview = key === 'overview';
           return (
-            <li
-              key={key}
-              className="flex items-center gap-3 border-t border-neutral-6 px-4 py-3"
-            >
-              <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
-                {index + 1}
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span
-                  className={cn(
-                    'text-2 font-medium',
-                    !checked && 'text-neutral-11',
-                  )}
-                >
-                  {label}
+            <li key={key} className="border border-border p-3">
+              <div className="flex items-center gap-3">
+                <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
+                  {index + 1}
                 </span>
-                {isPipeline ? (
-                  <span className="text-1 text-neutral-11">
-                    {tSpaces('pipelineEnabledDescription')}
-                  </span>
-                ) : null}
-                {isOverview ? (
-                  <span className="text-1 text-neutral-11">
-                    {tSpaces('screenOverviewAlwaysOn')}
-                  </span>
-                ) : null}
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <Input
+                      value={nameFor(key)}
+                      maxLength={48}
+                      disabled={disabled}
+                      placeholder={fallback}
+                      aria-label={tSpaces('screensNamePlaceholder')}
+                      onChange={(event) => writeLabel(key, event.target.value)}
+                      onBlur={() => finishLabel(key)}
+                    />
+                    {isPipeline ? (
+                      <span className="text-1 text-neutral-11">
+                        {tSpaces('pipelineEnabledDescription')}
+                      </span>
+                    ) : null}
+                    {isOverview && overviewOpen ? (
+                      <p className="text-1 text-neutral-11">
+                        {tSpaces('overviewSectionsDescription')}
+                      </p>
+                    ) : null}
+                  </div>
+                  {isOverview ? (
+                    <button
+                      type="button"
+                      className="flex size-5 shrink-0 items-center justify-center border border-border text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      aria-expanded={overviewOpen}
+                      aria-controls="space-overview-sections"
+                      aria-label={
+                        overviewOpen
+                          ? tSpaces('overviewSectionsCollapse')
+                          : tSpaces('overviewSectionsExpand')
+                      }
+                      onClick={() => setOverviewOpen((open) => !open)}
+                    >
+                      {overviewOpen ? (
+                        <ChevronDown
+                          className="size-3"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      ) : (
+                        <ChevronRight
+                          className="size-3"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                      )}
+                    </button>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 items-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={tSpaces('screenMoveUp', { screen: label })}
+                    disabled={disabled || index === 0}
+                    onClick={() =>
+                      commit({
+                        order: moveVisibleSpaceScreen(order, rows, key, -1),
+                      })
+                    }
+                  >
+                    <ArrowUp className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={tSpaces('screenMoveDown', { screen: label })}
+                    disabled={disabled || index === rows.length - 1}
+                    onClick={() =>
+                      commit({
+                        order: moveVisibleSpaceScreen(order, rows, key, 1),
+                      })
+                    }
+                  >
+                    <ArrowDown className="size-4" />
+                  </Button>
+                </div>
+                <Switch
+                  checked={checked}
+                  disabled={disabled}
+                  aria-label={
+                    checked
+                      ? tSpaces('screenHide', { screen: label })
+                      : tSpaces('screenShow', { screen: label })
+                  }
+                  onCheckedChange={(next) => {
+                    if (isPipeline) {
+                      onPipelineEnabledChange(next);
+                      return;
+                    }
+                    commit({
+                      hidden: setSpaceScreenHidden(hidden, key, !next),
+                    });
+                  }}
+                />
               </div>
-              <div className="flex shrink-0 border border-border">
-                <button
-                  type="button"
-                  className="flex size-5 items-center justify-center border-r border-border text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
-                  aria-label={tSpaces('screenMoveUp', { screen: label })}
-                  disabled={disabled || index === 0}
-                  onClick={() =>
-                    commitOrder(moveVisibleSpaceScreen(order, rows, key, -1))
-                  }
+              {isOverview && overviewOpen ? (
+                <ul
+                  id="space-overview-sections"
+                  aria-label={tSpaces('overviewSectionsTitle')}
+                  className="mt-3 flex flex-col gap-2"
                 >
-                  <ChevronUp className="size-3" strokeWidth={1.5} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  className="flex size-5 items-center justify-center text-neutral-11 hover:bg-neutral-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
-                  aria-label={tSpaces('screenMoveDown', { screen: label })}
-                  disabled={disabled || index === rows.length - 1}
-                  onClick={() =>
-                    commitOrder(moveVisibleSpaceScreen(order, rows, key, 1))
-                  }
-                >
-                  <ChevronDown
-                    className="size-3"
-                    strokeWidth={1.5}
-                    aria-hidden
-                  />
-                </button>
-              </div>
-              <Switch
-                size="sm"
-                checked={checked}
-                disabled={disabled || isOverview}
-                aria-label={
-                  isOverview
-                    ? tSpaces('screenOverviewAlwaysOn')
-                    : checked
-                    ? tSpaces('screenHide', { screen: label })
-                    : tSpaces('screenShow', { screen: label })
-                }
-                onCheckedChange={(next) => {
-                  if (isPipeline) {
-                    onPipelineEnabledChange(next);
-                    return;
-                  }
-                  onLayoutChange({
-                    order: resolveSpaceScreenOrder(order),
-                    hidden: setSpaceScreenHidden(hidden, key, !next),
-                    showBanner,
-                  });
-                }}
-              />
+                  {overviewRows.map((sectionKey, sectionIndex) => {
+                    const sectionFallback = labelForOverview(sectionKey);
+                    const sectionLabel =
+                      overviewNameFor(sectionKey).trim() || sectionFallback;
+                    const sectionShown = !overviewHiddenSet.has(sectionKey);
+                    return (
+                      <li
+                        key={sectionKey}
+                        className="flex items-center gap-3 border border-border p-3"
+                      >
+                        <span className="w-6 shrink-0 text-right text-1 tabular-nums text-neutral-11">
+                          {sectionIndex + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <Input
+                            value={overviewNameFor(sectionKey)}
+                            maxLength={48}
+                            disabled={disabled}
+                            placeholder={sectionFallback}
+                            aria-label={tSpaces('screensNamePlaceholder')}
+                            onChange={(event) =>
+                              writeOverviewLabel(sectionKey, event.target.value)
+                            }
+                            onBlur={() => finishOverviewLabel(sectionKey)}
+                          />
+                        </div>
+                        <div className="flex shrink-0 items-center">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={tSpaces('screenMoveUp', {
+                              screen: sectionLabel,
+                            })}
+                            disabled={disabled || sectionIndex === 0}
+                            onClick={() =>
+                              commit({
+                                overview: {
+                                  ...savedOverview,
+                                  order: moveVisibleOverviewSection(
+                                    overviewOrder,
+                                    sectionKey,
+                                    -1,
+                                  ),
+                                },
+                              })
+                            }
+                          >
+                            <ArrowUp className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={tSpaces('screenMoveDown', {
+                              screen: sectionLabel,
+                            })}
+                            disabled={
+                              disabled ||
+                              sectionIndex === overviewRows.length - 1
+                            }
+                            onClick={() =>
+                              commit({
+                                overview: {
+                                  ...savedOverview,
+                                  order: moveVisibleOverviewSection(
+                                    overviewOrder,
+                                    sectionKey,
+                                    1,
+                                  ),
+                                },
+                              })
+                            }
+                          >
+                            <ArrowDown className="size-4" />
+                          </Button>
+                        </div>
+                        <Switch
+                          checked={sectionShown}
+                          disabled={disabled}
+                          aria-label={
+                            sectionShown
+                              ? tSpaces('screenHide', { screen: sectionLabel })
+                              : tSpaces('screenShow', { screen: sectionLabel })
+                          }
+                          onCheckedChange={(next) =>
+                            commit({
+                              overview: {
+                                ...savedOverview,
+                                hidden: setSpaceOverviewHidden(
+                                  overviewHidden,
+                                  sectionKey,
+                                  !next,
+                                ),
+                              },
+                            })
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
             </li>
           );
         })}
       </ul>
-    </Card>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={disabled}
+          onClick={resetScreens}
+        >
+          {tSpaces('screensReset')}
+        </Button>
+        <Button type="submit" form={persistFormId} disabled={disabled}>
+          {tSpaces('screensSave')}
+        </Button>
+      </div>
+    </div>
   );
 }

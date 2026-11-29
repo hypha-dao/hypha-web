@@ -1,14 +1,16 @@
 'use client';
 
-import { FC, useState } from 'react';
+import { FC, useCallback, useLayoutEffect, useState } from 'react';
 import { Text } from '@radix-ui/themes';
 import { SectionLoadMore } from '@hypha-platform/ui/server';
 
 import { MembersList } from './members-list';
+import { MemberFeedLayoutToggle } from './member-feed-layout-toggle';
 import { SpaceMemberInviteButton } from './space-member-invite-button';
 import { useMembersSection } from '../hooks/use-members-section';
 import { ExitSpace, UseMembers, useSpaceMember } from '../../spaces';
 import { Empty } from '../../common';
+import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate } from '../../common/action-capabilities';
 import { Button, Input } from '@hypha-platform/ui';
 import {
@@ -20,13 +22,24 @@ import { useAuthentication } from '@hypha-platform/authentication';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { SearchIcon } from 'lucide-react';
+import { Bot, SearchIcon, Users } from 'lucide-react';
 import { Tabs, ScrollableTabsList, TabsTrigger } from '@hypha-platform/ui';
 import {
   getAgentAvatarInitials,
   tagGroupAccentClass,
   useMobilizedAiAgents,
 } from '../../common/ai-agent-competencies';
+import {
+  DEFAULT_MEMBER_FEED_LAYOUT,
+  readStoredMemberFeedLayout,
+  writeStoredMemberFeedLayout,
+  type MemberFeedLayout,
+} from '../utils/member-feed-layout';
+
+const memberDirectoryClass = (layout: MemberFeedLayout) =>
+  layout === 'list'
+    ? 'member-list flex w-full flex-col gap-2'
+    : 'member-list grid w-full grid-cols-1 gap-3 @min-[40rem]/members:grid-cols-2 @min-[62rem]/members:grid-cols-3';
 
 type MemberSectionProps = {
   basePath: string;
@@ -51,6 +64,16 @@ export const MembersSection: FC<MemberSectionProps> = ({
   const [entityFilter, setEntityFilter] = useState<'member' | 'space' | 'ai'>(
     'member',
   );
+  const [layout, setLayout] = useState<MemberFeedLayout>(
+    DEFAULT_MEMBER_FEED_LAYOUT,
+  );
+  useLayoutEffect(() => {
+    setLayout(readStoredMemberFeedLayout());
+  }, []);
+  const handleLayoutChange = useCallback((next: MemberFeedLayout) => {
+    setLayout(next);
+    writeStoredMemberFeedLayout(next);
+  }, []);
   const {
     pages,
     isLoading,
@@ -136,6 +159,10 @@ export const MembersSection: FC<MemberSectionProps> = ({
           disabled={entityFilter === 'ai'}
         />
         <div className="flex w-full items-center justify-end gap-2 lg:w-auto">
+          <MemberFeedLayoutToggle
+            layout={layout}
+            onChange={handleLayoutChange}
+          />
           {isMember && spaceSlug ? (
             <ActionGate
               kind="member-action"
@@ -188,15 +215,20 @@ export const MembersSection: FC<MemberSectionProps> = ({
       </div>
       {entityFilter === 'ai' ? (
         aiAgents.length === 0 ? (
-          <Empty>
-            <p>{tMembers('aiAgentsEmptyState')}</p>
-          </Empty>
+          <SpaceEmptyCard
+            icon={Bot}
+            title={tMembers('emptyCard.aiTitle')}
+            description={tMembers('aiAgentsEmptyState')}
+          />
         ) : (
           <div className="@container/members w-full">
-            <div className="member-list grid w-full grid-cols-1 gap-3 @min-[40rem]/members:grid-cols-2 @min-[62rem]/members:grid-cols-3">
-              {aiAgents.map((agent) => (
-                <div key={agent.id} className="craft-card p-4">
-                  <div className="mb-3 flex items-start gap-3">
+            <div className={memberDirectoryClass(layout)}>
+              {aiAgents.map((agent) =>
+                layout === 'list' ? (
+                  <div
+                    key={agent.id}
+                    className="craft-card flex items-center gap-3 px-3 py-2"
+                  >
                     <div
                       className={`craft-icon-box flex h-10 w-10 shrink-0 items-center justify-center text-xs font-semibold ${tagGroupAccentClass(
                         agent.tagGroup,
@@ -205,51 +237,80 @@ export const MembersSection: FC<MemberSectionProps> = ({
                     >
                       {getAgentAvatarInitials(tCoherence(agent.role))}
                     </div>
-                    <div className="min-w-0">
-                      <div className="mb-1 text-sm font-medium text-foreground">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium text-foreground">
                         {tCoherence(agent.role)}
                       </div>
-                      <div className="craft-meta">
-                        {tCoherence(`tagGroup.${agent.tagGroup}`)}
+                      <div className="craft-meta truncate">
+                        {tCoherence(agent.focus)}
                       </div>
                     </div>
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    {tCoherence(agent.focus)}
-                  </p>
-                  <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
-                    {agent.roleDefinition.map((line, index) => (
-                      <li
-                        key={`${agent.id}-def-${index}`}
-                        className="leading-relaxed"
+                ) : (
+                  <div key={agent.id} className="craft-card p-4">
+                    <div className="mb-3 flex items-start gap-3">
+                      <div
+                        className={`craft-icon-box flex h-10 w-10 shrink-0 items-center justify-center text-xs font-semibold ${tagGroupAccentClass(
+                          agent.tagGroup,
+                        )}`}
+                        aria-hidden="true"
                       >
-                        {index + 1}. {tCoherence(line)}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-4 text-xs text-muted-foreground">
-                    {tMembers('aiAgentsMobilizedCount', {
-                      count: agent.mobilizedCount,
-                    })}
-                    {' · '}
-                    {tMembers('aiAgentsLastActive', {
-                      date: format.dateTime(new Date(agent.lastMobilizedAt), {
-                        dateStyle: 'medium',
-                      }),
-                    })}
+                        {getAgentAvatarInitials(tCoherence(agent.role))}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="mb-1 text-sm font-medium text-foreground">
+                          {tCoherence(agent.role)}
+                        </div>
+                        <div className="craft-meta">
+                          {tCoherence(`tagGroup.${agent.tagGroup}`)}
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {tCoherence(agent.focus)}
+                    </p>
+                    <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
+                      {agent.roleDefinition.map((line, index) => (
+                        <li
+                          key={`${agent.id}-def-${index}`}
+                          className="leading-relaxed"
+                        >
+                          {index + 1}. {tCoherence(line)}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-4 text-xs text-muted-foreground">
+                      {tMembers('aiAgentsMobilizedCount', {
+                        count: agent.mobilizedCount,
+                      })}
+                      {' · '}
+                      {tMembers('aiAgentsLastActive', {
+                        date: format.dateTime(new Date(agent.lastMobilizedAt), {
+                          dateStyle: 'medium',
+                        }),
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ),
+              )}
             </div>
           </div>
         )
-      ) : pagination?.total === 0 ? (
-        <Empty>
-          <p>{tMembers('listIsEmpty')}</p>
-        </Empty>
+      ) : !isLoading && pagination?.total === 0 ? (
+        searchTerm?.trim() ? (
+          <Empty>
+            <p>{tMembers('listIsEmpty')}</p>
+          </Empty>
+        ) : (
+          <SpaceEmptyCard
+            icon={Users}
+            title={tMembers('emptyCard.title')}
+            description={tMembers('emptyCard.description')}
+          />
+        )
       ) : (
         <div className="@container/members w-full">
-          <div className="member-list grid w-full grid-cols-1 gap-3 @min-[40rem]/members:grid-cols-2 @min-[62rem]/members:grid-cols-3">
+          <div className={memberDirectoryClass(layout)}>
             {Array.from({ length: pages }).map((_, index) => (
               <MembersList
                 basePath={basePath}
@@ -262,6 +323,7 @@ export const MembersSection: FC<MemberSectionProps> = ({
                 refreshInterval={refreshInterval}
                 energySharingOnly={energySharingOnly}
                 entityFilter={entityFilter}
+                layout={layout}
               />
             ))}
           </div>

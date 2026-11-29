@@ -5,22 +5,26 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
+  canonicalSignalType,
+  COHERENCE_OVERVIEW_TYPES,
   DEFAULT_SIGNAL_SORT,
-  DEFAULT_SIGNAL_TIME_FRAME,
+  DEFAULT_SIGNAL_WORKFLOW,
   filterSignalsByTitle,
   parseSignalSort,
-  parseSignalTimeFrame,
   rankSignals,
   signalListUpvoteSummaryState,
   useFindCoherences,
+  useMe,
+  useSignalWorkflow,
   useSpaceBySlug,
+  type CoherenceOverviewType,
   type SignalSort,
-  type SignalTimeFrame,
 } from '@hypha-platform/core/client';
 import { Locale } from '@hypha-platform/i18n';
 import { Button, ErrorAlert, Skeleton } from '@hypha-platform/ui';
 import { CoherenceOrder } from '../types';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
+import { useCanUpdateSignalTasks } from '../hooks/use-can-update-signal-tasks';
 import { getSignalPath } from '../../common/get-path-function';
 import { ActionGate } from '../../common/action-capabilities';
 import { signalSpaceMembership } from '../hooks/use-is-signal-space-non-member';
@@ -30,18 +34,114 @@ import {
   signalVotingSpaceId,
   useSignalVotingMode,
 } from '../hooks/use-signal-voting-mode';
-import { SignalFeedFilters } from './signal-feed-filters';
+import { domainBoardChoices, selectedDomainSlug } from './signal-domain';
+import {
+  SignalFeedFilters,
+  type SignalFeedPerson,
+} from './signal-feed-filters';
+import { SignalEmpty, SignalEmptyCreateButton } from './signal-empty';
+import { SignalFeedCard } from './signal-feed-card';
+import { SignalFeedLayoutToggle } from './signal-feed-layout-toggle';
 import { SignalFeedRow } from './signal-feed-row';
 import { useDebouncedFeedTitle } from '../lib/use-debounced-feed-title';
+import {
+  readStoredSignalFeedLayout,
+  writeStoredSignalFeedLayout,
+  type SignalFeedLayout,
+} from '../lib/signal-feed-layout';
+import {
+  readStoredSignalFeedSort,
+  writeStoredSignalFeedSort,
+} from '../lib/signal-feed-sort';
+import {
+  DEFAULT_SIGNAL_FEED_STAGE,
+  leadSignalFeedStage,
+  parseSignalFeedStage,
+  readStoredSignalFeedStage,
+  signalFeedStage,
+  writeStoredSignalFeedStage,
+  type SignalFeedStage,
+} from '../lib/signal-feed-stage';
+import { personRosterDisplayLabel } from '../../common/human-chat-panel/build-space-roster-mention-candidates';
 import type { UseMembers } from '../../spaces/hooks/types';
 
 export const SIGNAL_SORT_QUERY_KEY = 'sort';
-export const SIGNAL_TIME_FRAME_QUERY_KEY = 't';
+export const SIGNAL_STAGE_QUERY_KEY = 'stage';
 /** Title-only feed search. Distinct from the board's `title` query. */
 export const SIGNAL_TITLE_QUERY_KEY = 'q';
-/** Earlier `?top=7d|30d|all` links still open on the matching time frame. */
-const LEGACY_TOP_WINDOW_QUERY_KEY = 'top';
+export const SIGNAL_PERSON_QUERY_KEY = 'person';
+export const SIGNAL_TYPE_QUERY_KEY = 'type';
+export const SIGNAL_DOMAIN_QUERY_KEY = 'domain';
 const ARCHIVED_QUERY_KEY = 'archived';
+
+function parsePersonIds(raw: string | null): number[] {
+  if (!raw) return [];
+  const seen = new Set<number>();
+  const ids: number[] = [];
+  for (const part of raw.split(',')) {
+    const id = Number(part.trim());
+    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+function parseOverviewTypes(raw: string | null): CoherenceOverviewType[] {
+  if (!raw) return [];
+  const allowed = new Set<string>(COHERENCE_OVERVIEW_TYPES);
+  const seen = new Set<string>();
+  const types: CoherenceOverviewType[] = [];
+  for (const part of raw.split(',')) {
+    const value = part.trim();
+    if (!allowed.has(value) || seen.has(value)) continue;
+    seen.add(value);
+    types.push(value as CoherenceOverviewType);
+  }
+  return types;
+}
+
+function parseDomainSlugs(raw: string | null): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const slugs: string[] = [];
+  for (const part of raw.split(',')) {
+    const slug = part.trim();
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+    slugs.push(slug);
+  }
+  return slugs;
+}
+
+function FeedPeopleLoader({
+  spaceSlug,
+  useMembers,
+  onPeople,
+}: {
+  spaceSlug: string;
+  useMembers: UseMembers;
+  onPeople: (people: SignalFeedPerson[]) => void;
+}) {
+  const t = useTranslations('CoherenceTab');
+  const { persons } = useMembers({
+    spaceSlug,
+    pageSize: 200,
+    paginationDisabled: true,
+  });
+  const people = React.useMemo(() => {
+    return [...(persons?.data ?? [])]
+      .map((person) => ({
+        id: person.id,
+        label: personRosterDisplayLabel(person, t('unknownMember')),
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [persons?.data, t]);
+  React.useEffect(() => {
+    onPeople(people);
+  }, [onPeople, people]);
+  return null;
+}
 
 export type CoherenceBlockProps = {
   lang: Locale;
@@ -52,9 +152,14 @@ export type CoherenceBlockProps = {
   useMembers?: UseMembers;
 };
 
-export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
+export function CoherenceBlock({
+  lang,
+  spaceSlug,
+  useMembers,
+}: CoherenceBlockProps) {
   const t = useTranslations('CoherenceTab');
   const format = useFormatter();
+  const { person } = useMe();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -68,6 +173,10 @@ export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
     spaceSlug,
     spaceId: space?.web3SpaceId ?? undefined,
   });
+  const { canUpdateTasks } = useCanUpdateSignalTasks({
+    spaceSlug,
+    web3SpaceId: space?.web3SpaceId ?? undefined,
+  });
   const { isNonMember, isMembershipPending } = signalSpaceMembership({
     space,
     isLoading: isMembershipLoading,
@@ -80,11 +189,58 @@ export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
   } = useSignalVotingMode(signalVotingSpaceId(space));
   const provisioningNoticeLines = useSignalProvisioningNotice();
 
-  const sort = parseSignalSort(searchParams.get(SIGNAL_SORT_QUERY_KEY));
-  const timeFrame = parseSignalTimeFrame(
-    searchParams.get(SIGNAL_TIME_FRAME_QUERY_KEY) ??
-      searchParams.get(LEGACY_TOP_WINDOW_QUERY_KEY),
+  const [layout, setLayout] = React.useState<SignalFeedLayout>('list');
+  React.useLayoutEffect(() => {
+    setLayout(readStoredSignalFeedLayout());
+  }, []);
+  const handleLayoutChange = React.useCallback((next: SignalFeedLayout) => {
+    setLayout(next);
+    writeStoredSignalFeedLayout(next);
+  }, []);
+
+  const sortParam = searchParams.get(SIGNAL_SORT_QUERY_KEY);
+  const [storedSort, setStoredSort] =
+    React.useState<SignalSort>(DEFAULT_SIGNAL_SORT);
+  React.useLayoutEffect(() => {
+    setStoredSort(readStoredSignalFeedSort());
+  }, []);
+  // A shared link wins. With no sort in the URL, use this browser's last choice.
+  const sort = sortParam === null ? storedSort : parseSignalSort(sortParam);
+  const personQuery = searchParams.get(SIGNAL_PERSON_QUERY_KEY);
+  const typeQuery = searchParams.get(SIGNAL_TYPE_QUERY_KEY);
+  const domainQuery = searchParams.get(SIGNAL_DOMAIN_QUERY_KEY);
+  const personIds = React.useMemo(
+    () => parsePersonIds(personQuery),
+    [personQuery],
   );
+  const signalTypes = React.useMemo(
+    () => parseOverviewTypes(typeQuery),
+    [typeQuery],
+  );
+  const domainSlugs = React.useMemo(
+    () => parseDomainSlugs(domainQuery),
+    [domainQuery],
+  );
+  const { workflow } = useSignalWorkflow(spaceSlug);
+  const workflowConfig = workflow ?? DEFAULT_SIGNAL_WORKFLOW;
+  const domains = React.useMemo(() => {
+    const choices = domainBoardChoices(workflowConfig, null);
+    const bySlug = new Map(
+      choices.map((board) => [board.slug, board] as const),
+    );
+    for (const slug of domainSlugs) {
+      if (bySlug.has(slug)) continue;
+      const archived = workflowConfig.boards.find(
+        (board) => board.slug === slug,
+      );
+      if (archived) bySlug.set(slug, archived);
+    }
+    return [...bySlug.values()].map((board) => ({
+      slug: board.slug,
+      name: board.name,
+    }));
+  }, [domainSlugs, workflowConfig]);
+  const [people, setPeople] = React.useState<SignalFeedPerson[]>([]);
   React.useEffect(() => {
     if (!searchParams.has(ARCHIVED_QUERY_KEY)) return;
     const params = new URLSearchParams(searchParams.toString());
@@ -98,17 +254,6 @@ export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
   const replaceQuery = React.useCallback(
     (key: string, value: string, defaultValue: string) => {
       const params = new URLSearchParams(searchParams.toString());
-      const legacyTop = params.get(LEGACY_TOP_WINDOW_QUERY_KEY);
-      if (legacyTop != null) {
-        params.delete(LEGACY_TOP_WINDOW_QUERY_KEY);
-        const legacyTimeFrame = parseSignalTimeFrame(legacyTop);
-        if (
-          !params.has(SIGNAL_TIME_FRAME_QUERY_KEY) &&
-          legacyTimeFrame !== DEFAULT_SIGNAL_TIME_FRAME
-        ) {
-          params.set(SIGNAL_TIME_FRAME_QUERY_KEY, legacyTimeFrame);
-        }
-      }
       if (value === defaultValue) params.delete(key);
       else params.set(key, value);
       const query = params.toString();
@@ -119,17 +264,58 @@ export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
     [pathname, router, searchParams],
   );
   const handleSortChange = React.useCallback(
-    (next: SignalSort) =>
-      replaceQuery(SIGNAL_SORT_QUERY_KEY, next, DEFAULT_SIGNAL_SORT),
+    (next: SignalSort) => {
+      setStoredSort(next);
+      writeStoredSignalFeedSort(next);
+      replaceQuery(SIGNAL_SORT_QUERY_KEY, next, DEFAULT_SIGNAL_SORT);
+    },
     [replaceQuery],
   );
-  const handleTimeFrameChange = React.useCallback(
-    (next: SignalTimeFrame) =>
-      replaceQuery(
-        SIGNAL_TIME_FRAME_QUERY_KEY,
-        next,
-        DEFAULT_SIGNAL_TIME_FRAME,
+  const stageParam = searchParams.get(SIGNAL_STAGE_QUERY_KEY);
+  const [storedStage, setStoredStage] = React.useState<SignalFeedStage>(
+    DEFAULT_SIGNAL_FEED_STAGE,
+  );
+  React.useLayoutEffect(() => {
+    setStoredStage(readStoredSignalFeedStage());
+  }, []);
+  const requestedStage =
+    stageParam === null
+      ? storedStage
+      : parseSignalFeedStage(stageParam) ?? DEFAULT_SIGNAL_FEED_STAGE;
+  // Clicking Open on an empty list stays there. The slug keeps that choice
+  // on this space only.
+  const [heldOpen, setHeldOpen] = React.useState<{ slug: string } | null>(null);
+  const handleStageChange = React.useCallback(
+    (next: SignalFeedStage) => {
+      setHeldOpen(next === 'open' ? { slug: spaceSlug } : null);
+      setStoredStage(next);
+      writeStoredSignalFeedStage(next);
+      replaceQuery(SIGNAL_STAGE_QUERY_KEY, next, DEFAULT_SIGNAL_FEED_STAGE);
+    },
+    [replaceQuery, spaceSlug],
+  );
+  const doneStatuses = React.useMemo(
+    () =>
+      new Set(
+        workflowConfig.statuses
+          .filter((status) => status.category === 'done')
+          .map((status) => status.slug),
       ),
+    [workflowConfig],
+  );
+  const handlePersonChange = React.useCallback(
+    (next: readonly number[]) =>
+      replaceQuery(SIGNAL_PERSON_QUERY_KEY, next.join(','), ''),
+    [replaceQuery],
+  );
+  const handleTypeChange = React.useCallback(
+    (next: readonly CoherenceOverviewType[]) =>
+      replaceQuery(SIGNAL_TYPE_QUERY_KEY, next.join(','), ''),
+    [replaceQuery],
+  );
+  const handleDomainChange = React.useCallback(
+    (next: readonly string[]) =>
+      replaceQuery(SIGNAL_DOMAIN_QUERY_KEY, next.join(','), ''),
     [replaceQuery],
   );
   const titleQuery = searchParams.get(SIGNAL_TITLE_QUERY_KEY) ?? '';
@@ -150,6 +336,7 @@ export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
   } = useFindCoherences({
     spaceSlug,
     orderBy: 'mostupvoted',
+    includeArchived: true,
   });
 
   const [isRetrying, setIsRetrying] = React.useState(false);
@@ -164,13 +351,75 @@ export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
     }
   }, [refresh]);
 
+  const stageCounts = React.useMemo(() => {
+    const counts: Record<SignalFeedStage, number> = {
+      open: 0,
+      discussion: 0,
+      converted: 0,
+      archived: 0,
+    };
+    for (const signal of signals ?? []) {
+      counts[signalFeedStage(signal, doneStatuses)] += 1;
+    }
+    return counts;
+  }, [doneStatuses, signals]);
+  const listReady = Boolean(signals) && !isSignalsLoading && !isPreviousSignals;
+  const keepOpen =
+    stageParam === 'open' ||
+    (heldOpen?.slug === spaceSlug && requestedStage === 'open');
+  const stage =
+    listReady && !keepOpen
+      ? leadSignalFeedStage(requestedStage, stageCounts.open)
+      : requestedStage;
+  React.useEffect(() => {
+    if (!listReady || stage === requestedStage) return;
+    // This visit only. The remembered tab stays Open for a space that has some.
+    replaceQuery(SIGNAL_STAGE_QUERY_KEY, stage, DEFAULT_SIGNAL_FEED_STAGE);
+  }, [listReady, replaceQuery, requestedStage, stage]);
+
   const ranked = React.useMemo(() => {
-    // `useFindCoherences` already concatenates every page. Filter titles on
-    // that full list, then rank, so sort and time frame apply to matches
-    // past the first page. The API `search` param also matches descriptions.
-    const matched = filterSignalsByTitle(signals ?? [], titleQuery);
-    return rankSignals(matched, { sort, timeFrame });
-  }, [signals, sort, timeFrame, titleQuery]);
+    // `useFindCoherences` already concatenates every page. Filter that full
+    // list, then rank across all time, so a match past page one is kept.
+    const matched = filterSignalsByTitle(signals ?? [], titleQuery).filter(
+      (signal) => {
+        if (
+          personIds.length > 0 &&
+          (signal.creatorId == null || !personIds.includes(signal.creatorId))
+        ) {
+          return false;
+        }
+        if (
+          signalTypes.length > 0 &&
+          !signalTypes.includes(
+            canonicalSignalType(signal.type) as CoherenceOverviewType,
+          )
+        ) {
+          return false;
+        }
+        if (
+          domainSlugs.length > 0 &&
+          !domainSlugs.includes(
+            selectedDomainSlug(signal.board, workflowConfig),
+          )
+        ) {
+          return false;
+        }
+        if (signalFeedStage(signal, doneStatuses) !== stage) return false;
+        return true;
+      },
+    );
+    return rankSignals(matched, { sort, timeFrame: 'all' });
+  }, [
+    domainSlugs,
+    doneStatuses,
+    personIds,
+    signalTypes,
+    signals,
+    sort,
+    stage,
+    titleQuery,
+    workflowConfig,
+  ]);
   const activity = useSignalRoomActivity(ranked);
   const upvoteSummaryState = signalListUpvoteSummaryState({
     hasSettledList: Boolean(signals),
@@ -199,13 +448,36 @@ export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
 
       <ErrorAlert lines={provisioningNoticeLines} bgColor="bg-yellow-600" />
 
+      {useMembers ? (
+        <FeedPeopleLoader
+          spaceSlug={spaceSlug}
+          useMembers={useMembers}
+          onPeople={setPeople}
+        />
+      ) : null}
       <SignalFeedFilters
+        leading={
+          <SignalFeedLayoutToggle
+            layout={layout}
+            onChange={handleLayoutChange}
+          />
+        }
+        stage={stage}
+        onStageChange={handleStageChange}
         sort={sort}
-        timeFrame={timeFrame}
         onSortChange={handleSortChange}
-        onTimeFrameChange={handleTimeFrameChange}
+        personIds={personIds}
+        people={people}
+        currentPersonId={person?.id ?? null}
+        onPersonChange={handlePersonChange}
+        signalTypes={signalTypes}
+        onTypeChange={handleTypeChange}
+        domainSlugs={domainSlugs}
+        domains={domains}
+        onDomainChange={handleDomainChange}
         titleQuery={titleInput}
         onTitleQueryChange={onTitleChange}
+        stageCounts={signals ? stageCounts : undefined}
         action={
           canMutate ? (
             <div className="shrink-0">
@@ -229,12 +501,22 @@ export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
       />
 
       {isLoading ? (
-        <div className="flex flex-col gap-2">
+        <div
+          className={
+            layout === 'cards'
+              ? 'grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3'
+              : 'flex flex-col gap-2'
+          }
+        >
           {Array.from({ length: 4 }, (_, index) => (
             <Skeleton
               key={index}
               loading
-              className="h-[104px] w-full rounded-none"
+              className={
+                layout === 'cards'
+                  ? 'h-[280px] w-full rounded-none'
+                  : 'h-[104px] w-full rounded-none'
+              }
             />
           ))}
         </div>
@@ -258,32 +540,61 @@ export function CoherenceBlock({ lang, spaceSlug }: CoherenceBlockProps) {
           </Button>
         </div>
       ) : ranked.length === 0 ? (
-        <p className="craft-card px-4 py-8 text-center text-1 text-muted-foreground">
-          {titleQuery.trim() && hasSignals
-            ? t('signalTitleNoResults')
-            : t('listIsEmpty')}
-        </p>
+        hasSignals ? (
+          <p className="craft-card px-4 py-8 text-center text-1 text-muted-foreground">
+            {titleQuery.trim()
+              ? t('signalTitleNoResults')
+              : t('empty.filtered')}
+          </p>
+        ) : (
+          <SignalEmpty
+            action={
+              canMutate ? (
+                <ActionGate
+                  kind="create-signal"
+                  fullAppPath={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
+                  label={t('newSignal')}
+                >
+                  <SignalEmptyCreateButton
+                    href={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
+                  />
+                </ActionGate>
+              ) : null
+            }
+          />
+        )
       ) : (
-        <div className="flex flex-col gap-2">
-          {ranked.map((signal) =>
-            signal.slug ? (
-              <SignalFeedRow
-                key={signal.id}
-                signal={signal}
-                spaceSlug={spaceSlug}
-                href={getSignalPath(lang, spaceSlug, signal.slug)}
-                votingMode={votingMode}
-                votingModeStatus={votingModeStatus}
-                onRetryVotingMode={retryVotingMode}
-                isNonMember={isNonMember}
-                isMembershipPending={isMembershipPending}
-                activity={signal.roomId ? activity[signal.roomId] : undefined}
-                refresh={refresh}
-                sort={sort}
-                summaryState={upvoteSummaryState}
-              />
-            ) : null,
-          )}
+        <div
+          className={
+            layout === 'cards'
+              ? 'grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3'
+              : 'flex flex-col gap-2'
+          }
+        >
+          {ranked.map((signal) => {
+            if (!signal.slug) return null;
+            const itemProps = {
+              signal,
+              spaceSlug,
+              href: getSignalPath(lang, spaceSlug, signal.slug),
+              votingMode,
+              votingModeStatus,
+              onRetryVotingMode: retryVotingMode,
+              isNonMember,
+              isMembershipPending,
+              activity: signal.roomId ? activity[signal.roomId] : undefined,
+              refresh,
+              sort,
+              summaryState: upvoteSummaryState,
+              canEditDomain: canUpdateTasks,
+              spaceBanner: space?.leadImage,
+            };
+            return layout === 'cards' ? (
+              <SignalFeedCard key={signal.id} {...itemProps} />
+            ) : (
+              <SignalFeedRow key={signal.id} {...itemProps} />
+            );
+          })}
         </div>
       )}
     </div>

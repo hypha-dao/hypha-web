@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import useSWR from 'swr';
 import * as d3 from 'd3';
@@ -734,12 +741,15 @@ export function MyceliumEcosystem({
   ariaLabel,
   onVisibleSpacesChange,
   className,
+  corner,
 }: {
   data: MyceliumHierarchyNode;
   currentSpaceId?: number;
   ariaLabel: string;
   onVisibleSpacesChange?: (spaces: VisibleSpace[]) => void;
   className?: string;
+  /** Visit and add, in the top-right corner of each lens. */
+  corner?: () => ReactNode;
 }) {
   const t = useTranslations('SelectNavigationAction');
   const tCoherence = useTranslations('CoherenceTab');
@@ -1457,9 +1467,16 @@ export function MyceliumEcosystem({
           const showMembers = lens === 'structure' && !personFocus;
           return (
             <section key={lens} className="craft-card flex flex-col p-3">
-              <h3 className="px-1 pb-2 text-1 tracking-[0.12em] text-neutral-11 uppercase">
-                {pane.title}
-              </h3>
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="px-1 pb-2 text-1 tracking-[0.12em] text-neutral-11 uppercase">
+                  {pane.title}
+                </h3>
+                {corner ? (
+                  <div className="flex shrink-0 items-center gap-1">
+                    {corner()}
+                  </div>
+                ) : null}
+              </div>
               <div
                 ref={pane.frame.ref}
                 className="relative w-full"

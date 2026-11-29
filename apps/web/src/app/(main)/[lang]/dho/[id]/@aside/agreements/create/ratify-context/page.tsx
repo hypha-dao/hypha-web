@@ -7,7 +7,7 @@ import { findSpaceBySlug } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { notFound } from 'next/navigation';
 import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
-import { getDhoPathContext } from '../../../../@tab/context/constants';
+import { getDhoPathContext } from '../../../../@tab/north-star/constants';
 
 type PageProps = {
   params: Promise<{ lang: Locale; id: string }>;

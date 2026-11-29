@@ -17,6 +17,7 @@ import {
   isInboxChannelKind,
   resolveInboxPlace,
   rowMatchesInboxFilter,
+  memberConversationInSpace,
   mobileInboxTabCounts,
   rowMatchesMobileInboxTab,
   type InboxContext,
@@ -681,7 +682,7 @@ describe('messages inbox context', () => {
       expect(row?.unread).toBe(1);
       expect(inboxContextLine(row!.inbox, null)).toBe('Hypha Platform · Hypha');
       expect(inboxContextHref('en', row?.inbox)).toBe(
-        '/en/dho/hypha-platform/context?section=mission',
+        '/en/dho/hypha-platform/north-star?section=mission',
       );
       expect(
         inboxFilterCounts([{ kind: row!.inbox.kind, unread: row!.unread }])
@@ -1048,7 +1049,7 @@ describe('inboxContextHref', () => {
       '/en/dho/hypha-platform/agreements/proposal/garden-vote',
     );
     expect(inboxContextHref('en', { ...place, kind: 'context' })).toBe(
-      '/en/dho/hypha-platform/context?section=mission',
+      '/en/dho/hypha-platform/north-star?section=mission',
     );
     expect(inboxContextHref('en', { ...place, kind: 'quest' })).toBe(
       '/en/dho/hypha-platform/quests/onboarding-matcher',
@@ -1062,6 +1063,36 @@ describe('inboxContextHref', () => {
     expect(inboxCoherenceSlug({ ...place, kind: 'proposal' })).toBe('');
     expect(inboxCoherenceSlug({ ...place, kind: 'space' })).toBe('');
     expect(inboxCoherenceSlug({ ...place, kind: 'context' })).toBe('');
+  });
+
+  it('keeps direct and groups, and only this space’s channels', () => {
+    expect(
+      memberConversationInSpace({ kind: 'dm', spaceSlug: null }, 'hypha'),
+    ).toBe(true);
+    expect(
+      memberConversationInSpace({ kind: 'group', spaceSlug: null }, 'hypha'),
+    ).toBe(true);
+    expect(
+      memberConversationInSpace(
+        { kind: 'dm', spaceSlug: 'other-space' },
+        'hypha',
+      ),
+    ).toBe(false);
+    expect(
+      memberConversationInSpace({ kind: 'space', spaceSlug: 'hypha' }, 'hypha'),
+    ).toBe(true);
+    expect(
+      memberConversationInSpace(
+        { kind: 'signal', spaceSlug: 'other-space' },
+        'hypha',
+      ),
+    ).toBe(false);
+    expect(
+      memberConversationInSpace(
+        { kind: 'ecosystem', spaceSlug: 'hypha' },
+        'hypha',
+      ),
+    ).toBe(false);
   });
 
   it('leaves direct chats in the inbox', () => {

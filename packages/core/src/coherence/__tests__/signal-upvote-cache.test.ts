@@ -86,4 +86,36 @@ describe('mergePendingSignalUpvotes', () => {
     ]);
     expect(cleared[0]?.upvotes?.netVoteCount).toBe(0);
   });
+
+  it('keeps the new total when a fetch already has the vote but the old aggregate', () => {
+    const pending = summary({
+      netVoteCount: 4,
+      upvoteCount: 4,
+      totalVotingPower: '5',
+      myUpvote: { votingPower: '2', maxVotingPower: '2', direction: 'up' },
+    });
+    const stale = summary({
+      netVoteCount: 3,
+      upvoteCount: 3,
+      totalVotingPower: '3',
+      myUpvote: { votingPower: '2', maxVotingPower: '2', direction: 'up' },
+    });
+    applyPendingSignalUpvotes('space', 'stale-total', pending);
+
+    const during = mergePendingSignalUpvotes(
+      'space',
+      [signal('stale-total', stale)],
+      { fromFetch: true },
+    );
+    expect(during[0]?.upvotes?.netVoteCount).toBe(4);
+    expect(during[0]?.upvotes?.totalVotingPower).toBe('5');
+
+    mergePendingSignalUpvotes('space', [signal('stale-total', pending)], {
+      fromFetch: true,
+    });
+    const released = mergePendingSignalUpvotes('space', [
+      signal('stale-total', stale),
+    ]);
+    expect(released[0]?.upvotes?.netVoteCount).toBe(3);
+  });
 });

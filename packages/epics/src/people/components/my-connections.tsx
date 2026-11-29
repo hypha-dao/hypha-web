@@ -60,7 +60,7 @@ import { Badge, Button, Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
   ArrowUpRight,
-  BookOpen,
+  Compass,
   Circle,
   FileText,
   Globe,
@@ -143,6 +143,7 @@ import {
 import {
   MessagesInboxFilters,
   MessagesInboxMobileTabs,
+  SpaceInboxCategories,
 } from './messages-inbox-filters';
 import {
   channelRowsFromSnapshots,
@@ -151,6 +152,7 @@ import {
   inboxContextHref,
   inboxContextLine,
   inboxFilterCounts,
+  memberConversationInSpace,
   mobileInboxTabCounts,
   isInboxDirectConversation,
   inboxListWindow,
@@ -1874,9 +1876,12 @@ function sameChannelSnapshots(
 
 export function MyConnections({
   section = 'messages',
+  spaceSlug,
 }: {
   /** Messages is the conversation list. Suggestions and Archived are their own screens. */
   section?: 'messages' | 'suggestions' | 'archived';
+  /** When set, this is one space's messages: direct and groups, plus its channels. */
+  spaceSlug?: string;
 }) {
   const t = useTranslations('Connections');
   const tChat = useTranslations('MemberHome');
@@ -2008,6 +2013,8 @@ export function MyConnections({
   // Direct skips the all-channels merge on open (faster first paint).
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('direct');
   const [mobileTab, setMobileTab] = useState<MobileInboxTab>('all');
+  const [spaceTab, setSpaceTab] = useState<MobileInboxTab>('all');
+  const spaceInbox = Boolean(spaceSlug?.trim());
   const [isLargeInbox, setIsLargeInbox] = useState(false);
   useLayoutEffect(() => {
     const media = window.matchMedia('(min-width: 64rem)');
@@ -2825,17 +2832,70 @@ export function MyConnections({
             ),
           )
         : [];
+    const inThisSpace = (row: {
+      inbox?: {
+        kind: InboxChannelKind;
+        spaceSlug?: string | null;
+        ecosystemSlug?: string | null;
+      } | null;
+    }) =>
+      !spaceSlug ||
+      (row.inbox != null && memberConversationInSpace(row.inbox, spaceSlug));
+    const scopedDirectConversations = directConversations.filter(inThisSpace);
+    const scopedDirectForList = directForList.filter(inThisSpace);
+    const scopedChannelRows = channelRows.filter(inThisSpace);
     const countedRows = [
-      ...directConversations.map((row) => ({
+      ...scopedDirectConversations.map((row) => ({
         kind: row.inbox?.kind ?? peopleInboxKind(row),
         unread: row.unread,
       })),
-      ...channelRows.flatMap((row) =>
+      ...scopedChannelRows.flatMap((row) =>
         row.inbox ? [{ kind: row.inbox.kind, unread: row.unread }] : [],
       ),
     ];
     const counts = inboxFilterCounts(countedRows);
     const tabCounts = mobileInboxTabCounts(countedRows);
+    if (spaceSlug && section === 'messages' && !picking) {
+      if (spaceTab === 'all') {
+        return {
+          rows: sortConversationsByLastMessage([
+            ...scopedDirectForList,
+            ...scopedChannelRows,
+          ]),
+          counts,
+          tabCounts,
+        };
+      }
+      if (spaceTab === 'channels') {
+        return {
+          rows: sortConversationsByLastMessage(
+            scopedChannelRows.filter(
+              (row) =>
+                row.inbox != null &&
+                rowMatchesMobileInboxTab(row.inbox.kind, 'channels'),
+            ),
+          ),
+          counts,
+          tabCounts,
+        };
+      }
+      const peopleRows =
+        spaceTab === 'direct' && needle.length > 0
+          ? scopedDirectForList
+          : scopedDirectConversations;
+      return {
+        rows: sortConversationsByLastMessage(
+          peopleRows.filter((row) =>
+            rowMatchesMobileInboxTab(
+              row.inbox?.kind ?? peopleInboxKind(row),
+              spaceTab,
+            ),
+          ),
+        ),
+        counts,
+        tabCounts,
+      };
+    }
     if (section === 'messages' && !picking && !isLargeInbox) {
       if (mobileTab === 'all') {
         return {
@@ -2878,13 +2938,13 @@ export function MyConnections({
       };
     }
     if (section !== 'messages' || picking || inboxFilter === 'direct') {
-      return { rows: directForList, counts, tabCounts };
+      return { rows: scopedDirectForList, counts, tabCounts };
     }
     if (inboxFilter === 'all') {
       return {
         rows: sortConversationsByLastMessage([
-          ...directForList,
-          ...channelRows,
+          ...scopedDirectForList,
+          ...scopedChannelRows,
         ]),
         counts,
         tabCounts,
@@ -2892,7 +2952,7 @@ export function MyConnections({
     }
     return {
       rows: sortConversationsByLastMessage(
-        channelRows.filter(
+        scopedChannelRows.filter(
           (row) =>
             row.inbox != null &&
             rowMatchesInboxFilter(row.inbox.kind, inboxFilter),
@@ -2908,6 +2968,8 @@ export function MyConnections({
     inboxFilter,
     isLargeInbox,
     mobileTab,
+    spaceSlug,
+    spaceTab,
     inboxMentionNames,
     needle,
     people,
@@ -3024,7 +3086,9 @@ export function MyConnections({
         !needle &&
         section !== 'archived' &&
         (picking ||
-          (isLargeInbox
+          (spaceSlug
+            ? spaceTab === 'all' || spaceTab === 'direct'
+            : isLargeInbox
             ? inboxFilter === 'all' || inboxFilter === 'direct'
             : mobileTab === 'all' || mobileTab === 'direct'))));
   useEffect(() => {
@@ -3422,14 +3486,26 @@ export function MyConnections({
                 // Same sticky edge as the conversation list. Page scroll and
                 // the list's own scroll are unchanged. The unread counts stay
                 // in view instead of leaving with the page.
-                'narrow-scrollbar hidden w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:block lg:w-80 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
+                'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
+                spaceInbox ? 'block lg:w-56' : 'hidden lg:block lg:w-80',
               )}
             >
-              <MessagesInboxFilters
-                value={inboxFilter}
-                counts={inboxView.counts}
-                onChange={selectInboxFilter}
-              />
+              {spaceInbox ? (
+                <SpaceInboxCategories
+                  value={spaceTab}
+                  counts={inboxView.tabCounts}
+                  onChange={(next) => {
+                    setSpaceTab(next);
+                    setInboxVisibleCount(INBOX_LIST_PAGE);
+                  }}
+                />
+              ) : (
+                <MessagesInboxFilters
+                  value={inboxFilter}
+                  counts={inboxView.counts}
+                  onChange={selectInboxFilter}
+                />
+              )}
             </div>
           ) : null}
           <div
@@ -3443,7 +3519,7 @@ export function MyConnections({
           >
             <div className="flex min-h-0 flex-1 flex-col gap-3">
               <div className="flex shrink-0 flex-col gap-3">
-                {section === 'messages' && !picking ? (
+                {section === 'messages' && !picking && !spaceInbox ? (
                   <MessagesInboxMobileTabs
                     value={mobileTab}
                     counts={inboxView.tabCounts}
@@ -3659,7 +3735,9 @@ export function MyConnections({
                         ? t('noMembersMatchSearch')
                         : t('noMatches')
                       : showChannelTags &&
-                        (isLargeInbox
+                        (spaceInbox
+                          ? spaceTab !== 'direct'
+                          : isLargeInbox
                           ? inboxFilter !== 'direct'
                           : mobileTab !== 'direct')
                       ? t('inbox.empty')
@@ -3829,7 +3907,7 @@ const CHANNEL_MARK_ICONS: Partial<Record<InboxChannelKind, typeof Circle>> = {
   signal: Radio,
   quest: Scroll,
   proposal: FileText,
-  context: BookOpen,
+  context: Compass,
   ecosystem: Target,
   network: Globe2,
 };

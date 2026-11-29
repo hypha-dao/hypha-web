@@ -181,6 +181,7 @@ describe('energy route intelligence fetches', () => {
 const INTELLIGENCE_PATH = '/api/v1/people/me/intelligence';
 
 const SWR_CALLERS = [
+  'packages/epics/src/people/components/mobile-tab-bar.tsx',
   'packages/epics/src/people/components/mobile-spaces-subnav.tsx',
   'packages/epics/src/common/human-right-panel.tsx',
   'packages/epics/src/spaces/components/space-attention.tsx',

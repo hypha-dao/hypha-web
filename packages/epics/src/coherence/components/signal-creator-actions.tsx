@@ -3,7 +3,7 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Archive, Pencil } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -27,41 +27,49 @@ type SignalCreatorActionsProps = {
   spaceSlug: string;
   slug: string;
   creatorId?: number | null;
+  archived?: boolean;
   className?: string;
+  /** Sits between Edit and Archive. Still shown when the viewer is not the creator. */
+  children?: React.ReactNode;
 };
 
 /**
- * Edit and Delete for the person who raised the signal. Everyone else sees
- * nothing; the server enforces the same rule. Delete is permanent.
+ * Edit and Archive for the person who raised the signal. Everyone else sees
+ * only `children`. Archiving keeps the signal and removes it from the list.
  */
 export function SignalCreatorActions({
   lang,
   spaceSlug,
   slug,
   creatorId,
+  archived = false,
   className,
+  children,
 }: SignalCreatorActionsProps) {
   const t = useTranslations('CoherenceTab');
   const router = useRouter();
   const spaceAccentPortalStyle = useSpaceAccentPortalStyles();
   const isCreator = useIsSignalCreator(creatorId);
   const { jwt } = useJwt();
-  const { deleteCoherenceBySlug, isDeletingCoherence } =
+  const { updateCoherenceBySlug, isUpdatingCoherence } =
     useCoherenceMutationsWeb2Rsc(jwt);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  if (!isCreator || !slug) return null;
+  if (!slug) return null;
+  if (!isCreator) {
+    return children ? <div className={className}>{children}</div> : null;
+  }
 
   const feedHref = `/${lang}/dho/${spaceSlug}/coherence`;
 
-  const handleDelete = async () => {
+  const handleArchive = async () => {
     setError(null);
     try {
-      await deleteCoherenceBySlug({ slug });
-    } catch (deleteError) {
-      console.warn('Could not delete signal:', deleteError);
-      setError(t('signalDeleteFailed'));
+      await updateCoherenceBySlug({ slug, archived: true });
+    } catch (archiveError) {
+      console.warn('Could not archive signal:', archiveError);
+      setError(t('signalArchiveFailed'));
       return;
     }
     setConfirmOpen(false);
@@ -83,24 +91,27 @@ export function SignalCreatorActions({
         <Pencil className="craft-icon" aria-hidden />
         {t('signalEdit')}
       </Button>
-      <Button
-        type="button"
-        variant="outline"
-        colorVariant="error"
-        onClick={() => {
-          setError(null);
-          setConfirmOpen(true);
-        }}
-        data-testid="signal-delete"
-      >
-        <Trash2 className="craft-icon" aria-hidden />
-        {t('signalDelete')}
-      </Button>
+      {children}
+      {archived ? null : (
+        <Button
+          type="button"
+          variant="outline"
+          colorVariant="neutral"
+          onClick={() => {
+            setError(null);
+            setConfirmOpen(true);
+          }}
+          data-testid="signal-archive"
+        >
+          <Archive className="craft-icon" aria-hidden />
+          {t('signalArchive')}
+        </Button>
+      )}
 
       <AlertDialog
         open={confirmOpen}
         onOpenChange={(open) => {
-          if (!isDeletingCoherence) setConfirmOpen(open);
+          if (!isUpdatingCoherence) setConfirmOpen(open);
         }}
       >
         <AlertDialogContent
@@ -108,9 +119,9 @@ export function SignalCreatorActions({
           data-space-accent-scope
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('signalDeleteTitle')}</AlertDialogTitle>
+            <AlertDialogTitle>{t('signalArchiveTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('signalDeleteConfirm')}
+              {t('signalArchiveConfirm')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error ? (
@@ -119,17 +130,18 @@ export function SignalCreatorActions({
             </p>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeletingCoherence}>
-              {t('signalDeleteCancel')}
+            <AlertDialogCancel disabled={isUpdatingCoherence}>
+              {t('signalArchiveCancel')}
             </AlertDialogCancel>
             <Button
               type="button"
-              colorVariant="error"
-              disabled={isDeletingCoherence}
-              onClick={() => void handleDelete()}
-              data-testid="signal-delete-confirm"
+              disabled={isUpdatingCoherence}
+              onClick={() => void handleArchive()}
+              data-testid="signal-archive-confirm"
             >
-              {isDeletingCoherence ? t('signalDeleting') : t('signalDeleteYes')}
+              {isUpdatingCoherence
+                ? t('signalArchiving')
+                : t('signalArchiveYes')}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

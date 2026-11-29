@@ -27,6 +27,7 @@ import {
   memberProfileAsideHref,
   usePersonMemberSpaces,
 } from './member-space-icons';
+import type { MemberFeedLayout } from '../utils/member-feed-layout';
 
 export type MemberCardProps = {
   spaceId?: number;
@@ -45,6 +46,7 @@ export type MemberCardProps = {
   onChat?: () => void;
   onCall?: () => void;
   onVideo?: () => void;
+  layout?: MemberFeedLayout;
 };
 
 export const MemberCard: React.FC<MemberCardProps> = ({
@@ -64,6 +66,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
   onChat,
   onCall,
   onVideo,
+  layout = 'cards',
 }) => {
   const tCommon = useTranslations('Common');
   const tMembers = useTranslations('MembersTab');
@@ -136,6 +139,91 @@ export const MemberCard: React.FC<MemberCardProps> = ({
     nickname ||
     tCommon('memberRoleLabel');
   const showConnect = Boolean(onChat || onCall || onVideo);
+  const spaceIcons = (
+    <MemberSpaceIcons
+      spaces={memberSpaces}
+      overflowHref={overflowHref}
+      isLoading={Boolean(address) && (isLoading || spacesLoading)}
+      size={layout === 'list' ? 28 : 32}
+      maxVisible={layout === 'list' ? 5 : 4}
+      spread={layout === 'list'}
+      className={layout === 'list' ? 'shrink-0' : 'justify-end'}
+    />
+  );
+
+  if (layout === 'list') {
+    return (
+      <Card className="flex h-full w-full flex-row items-center gap-3 px-3 py-2">
+        <PersonAvatar
+          avatarSrc={avatarUrl}
+          userName={nickname}
+          size="sm"
+          isLoading={isLoading}
+          shape="rounded"
+          className="shrink-0"
+          personId={id}
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <Skeleton height="20px" width="160px" loading={isLoading}>
+            <p className="truncate text-2 font-medium text-foreground">
+              {displayName}
+            </p>
+          </Skeleton>
+          <Skeleton height="16px" width="120px" loading={isLoading}>
+            <p className="craft-meta truncate">
+              {nickname ? `@${nickname}` : null}
+              {nickname && location ? ' · ' : null}
+              {location}
+            </p>
+          </Skeleton>
+        </div>
+        {localIsDelegate && canLogin ? (
+          <ActionGate
+            kind="member-action"
+            fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
+            label={tMembers('delegateSection.undelegate')}
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              colorVariant="neutral"
+              disabled={isDisabled}
+              className="h-7 min-h-0 shrink-0 px-2.5"
+              onClick={async (event) => {
+                event.stopPropagation();
+                event.preventDefault();
+                try {
+                  await undelegate({
+                    spaceId: space?.web3SpaceId as number,
+                  });
+                  setLocalIsDelegate(false);
+                  if (delegateCacheKey) {
+                    await mutateCache(delegateCacheKey);
+                  }
+                } catch (error) {
+                  console.error('Undelegate failed:', error);
+                }
+              }}
+              title={tooltipMessage}
+            >
+              {isUndelegating ? 'Undelegating...' : 'Undelegate'}
+            </Button>
+          </ActionGate>
+        ) : null}
+        {showConnect ? (
+          <MemberConnectActions
+            chatLabel={tHome('chatPerson', { name: displayName })}
+            callLabel={tHome('callPerson', { name: displayName })}
+            videoLabel={tHome('videoPerson', { name: displayName })}
+            onChat={onChat}
+            onCall={onCall}
+            onVideo={onVideo}
+          />
+        ) : null}
+        {spaceIcons}
+      </Card>
+    );
+  }
 
   return (
     <Card className="craft-card-interactive @container/member flex h-full w-full flex-col gap-2 p-3">
@@ -265,21 +353,13 @@ export const MemberCard: React.FC<MemberCardProps> = ({
           </div>
         </div>
       </div>
-      <div className="flex min-h-5 min-w-0 items-center justify-between gap-2">
+      <div className="mt-auto flex min-h-9 min-w-0 items-center justify-end gap-2 pt-1">
         {localIsDelegate ? (
-          <span className="craft-meta font-medium">
+          <span className="craft-meta mr-auto font-medium">
             {tCommon('delegatedVotingMemberLabel')}
           </span>
-        ) : (
-          <span />
-        )}
-        <MemberSpaceIcons
-          spaces={memberSpaces}
-          overflowHref={overflowHref}
-          isLoading={Boolean(address) && (isLoading || spacesLoading)}
-          size={minimize ? 24 : 28}
-          className="justify-end"
-        />
+        ) : null}
+        {spaceIcons}
       </div>
     </Card>
   );

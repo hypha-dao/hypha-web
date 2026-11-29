@@ -11,6 +11,7 @@ import {
   ACTIVE_QUEST_HEALTH_LABEL,
   isRejectedProposedQuest,
   questHealthDisplay,
+  questListBucket,
   questOverviewVisibility,
   readableQuestErrorMessage,
   bulletsToMarkdownList,
@@ -46,6 +47,7 @@ import {
 } from './quest-detail-presentation';
 import { QuestUpdateCard } from './quest-update-card';
 import { ArrowLeft, ArrowUpRight, Pencil, Send } from 'lucide-react';
+import { RecordPager } from '../../common/record-pager';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -70,6 +72,7 @@ import {
   toQuestSpaceMemberPersons,
   useQuestSpaceMembers,
   useSpaceQuestDetail,
+  useSpaceQuests,
 } from '../hooks/use-space-quests';
 import {
   useAiPanel,
@@ -147,10 +150,17 @@ const LABEL_CLASS =
 
 const CARD_CLASS = 'border border-border bg-background p-5';
 
+/** Matches the signal detail title. */
+const DETAIL_PAGE_TITLE_CLASS =
+  'm-0 min-w-0 text-balance text-[22px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[24px]';
+
+const OPEN_DISCUSSION_CLASS =
+  'box-border inline-flex h-[36px] min-h-[36px] shrink-0 items-center gap-1.5 border border-border bg-transparent px-3 text-1 font-medium leading-none text-foreground hover:bg-foreground/5';
+
 function statusLabel(status: QuestStatus): string {
   switch (status) {
     case 'proposed':
-      return 'Proposed';
+      return 'On voting';
     case 'paused':
       return 'Paused';
     case 'completed':
@@ -1268,6 +1278,7 @@ export function SpaceQuestDetail({
   tab?: SpaceQuestDetailTab;
 }) {
   const locale = useLocale();
+  const t = useTranslations('SpaceQuests');
   const router = useRouter();
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
@@ -1286,6 +1297,7 @@ export function SpaceQuestDetail({
     spaceSlug,
     questSlug,
   );
+  const { overview: questList } = useSpaceQuests(spaceSlug);
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
   const { spaceTokens } = useQuestRewardTokenCatalog(spaceSlug);
   const [editingModal, setEditingModal] = useState<EditingModal>(null);
@@ -1323,8 +1335,45 @@ export function SpaceQuestDetail({
     questSlug,
   )}`;
   const listHref = `/${locale}/dho/${spaceSlug}/quests`;
+  const questNeighbors = useMemo(() => {
+    const ordered = [...(questList?.quests ?? [])]
+      .filter((item) => questListBucket(item) !== 'archived')
+      .sort(
+        (a, b) =>
+          new Date(b.latestUpdateAt).getTime() -
+          new Date(a.latestUpdateAt).getTime(),
+      );
+    const index = ordered.findIndex((item) => item.slug === questSlug);
+    const previous = index > 0 ? ordered[index - 1] : null;
+    const next =
+      index >= 0 && index < ordered.length - 1 ? ordered[index + 1] : null;
+    const hrefFor = (slug: string) => {
+      const base = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
+        slug,
+      )}`;
+      return tab === 'overview' ? base : `${base}/${tab}`;
+    };
+    return {
+      previousHref: previous ? hrefFor(previous.slug) : null,
+      nextHref: next ? hrefFor(next.slug) : null,
+    };
+  }, [locale, questList?.quests, questSlug, spaceSlug, tab]);
 
   const openingDiscussionRef = useRef(false);
+  const openDiscussionRef = useRef<() => void>(() => {});
+  const autoOpenedDiscussionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    // A failed refresh can keep the previous quest while `error` is set.
+    // Recording the slug then blocks the open once the error clears.
+    if (error) return;
+    // Proposed and rejected quests have no discussion room.
+    if (!quest || quest.status === 'proposed') return;
+    if (!quest.chatRoomId?.trim()) return;
+    if (autoOpenedDiscussionRef.current === quest.slug) return;
+    autoOpenedDiscussionRef.current = quest.slug;
+    openDiscussionRef.current();
+  }, [error, quest]);
   const sendDetailRef = useRef<(overridePrompt?: string) => void>(() => {});
   const triggerDetailSend = useCallback(() => {
     sendDetailRef.current();
@@ -1507,6 +1556,7 @@ export function SpaceQuestDetail({
       );
     })();
   };
+  openDiscussionRef.current = openDiscussion;
 
   const handleSendDetailChatMessage = async (overridePrompt?: string) => {
     const rawTrimmed = (overridePrompt ?? detailChatInput).trim();
@@ -1760,36 +1810,30 @@ export function SpaceQuestDetail({
 
   return (
     <div className="space-y-4" data-testid="quest-detail">
-      <Link
-        href={listHref}
-        className="inline-flex items-center gap-1 text-xs font-medium text-neutral-11 hover:text-foreground"
-      >
-        <ArrowLeft className="size-3" aria-hidden />
-        Quests
-      </Link>
-
       <header className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 min-w-0 text-4 leading-tight text-foreground">
-              {quest.name}
-            </h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h1 className={DETAIL_PAGE_TITLE_CLASS}>{quest.name}</h1>
             <QuestStatusBadge quest={quest} />
           </div>
-          {quest.status !== 'proposed' ? (
-            <div className="flex shrink-0 items-center gap-3">
-              <button
-                type="button"
-                onClick={openDiscussion}
-                data-testid="open-quest-discussion-button"
-                className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline"
-              >
-                Open discussion
-                <span aria-hidden>→</span>
-              </button>
-            </div>
-          ) : null}
+          <RecordPager
+            previousHref={questNeighbors.previousHref}
+            nextHref={questNeighbors.nextHref}
+            previousLabel={t('previous')}
+            nextLabel={t('next')}
+            previousTestId="quest-previous"
+            nextTestId="quest-next"
+          />
         </div>
+        <nav aria-label={t('title')}>
+          <Link
+            href={listHref}
+            className="inline-flex w-fit items-center gap-1.5 text-1 text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden />
+            {t('title')}
+          </Link>
+        </nav>
         <QuestDetailSubheading
           lead={resolveQuestLeadIdentity({
             leadName: quest.leadName,
@@ -1814,6 +1858,20 @@ export function SpaceQuestDetail({
           })}
         />
       </header>
+
+      {quest.status !== 'proposed' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openDiscussion}
+            data-testid="open-quest-discussion-button"
+            className={OPEN_DISCUSSION_CLASS}
+          >
+            Open discussion
+            <span aria-hidden>→</span>
+          </button>
+        </div>
+      ) : null}
 
       <nav
         className="flex gap-1 overflow-x-auto border-b border-border"
