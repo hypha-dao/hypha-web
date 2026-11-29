@@ -5898,6 +5898,8 @@
     "distributionTitle": "Verdeling",
     "previousTreasuryCards": "Vorige treasury-kaarten",
     "nextTreasuryCards": "Volgende treasury-kaarten",
+    "previousHeatMaps": "Vorige signaal-heatmaps",
+    "nextHeatMaps": "Volgende signaal-heatmaps",
     "treasuryCardOpen": "Openen",
     "treasuryCardKindTotal": "Totaal",
     "treasuryCardKindAsset": "Asset",

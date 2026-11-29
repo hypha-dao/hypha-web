@@ -5897,6 +5897,8 @@
     "distributionTitle": "Fordeling",
     "previousTreasuryCards": "Forrige treasury-kort",
     "nextTreasuryCards": "Neste treasury-kort",
+    "previousHeatMaps": "Forrige signal-heatmaps",
+    "nextHeatMaps": "Neste signal-heatmaps",
     "treasuryCardOpen": "Åpne",
     "treasuryCardKindTotal": "Totalt",
     "treasuryCardKindAsset": "Eiendel",

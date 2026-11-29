@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { COHERENCE_TYPES } from '@hypha-platform/core/client';
 
@@ -9,6 +10,9 @@ import './signal-heat-map.css';
 
 const BUCKETS = 4;
 const PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
+const TITLE = 'craft-page-title min-w-0 text-6 font-medium';
+const ARROW =
+  'box-border grid h-[36px] w-[36px] min-h-[36px] min-w-[36px] shrink-0 place-items-center border border-border bg-transparent p-0 text-foreground transition-colors hover:bg-foreground/5';
 
 const TYPE_INK: Record<string, string> = {
   Need: 'var(--success-11)',
@@ -166,14 +170,23 @@ export function SignalHeatMaps({
   isLoading,
   hrefForType,
   empty,
+  title,
+  href,
+  openLabel,
 }: {
   signals: HeatSignal[];
   isLoading: boolean;
   hrefForType: (type: string) => string;
   empty: string;
+  /** When set with href + openLabel, owns the section chrome (title, arrows, open). */
+  title?: string;
+  href?: string;
+  openLabel?: string;
 }) {
   const tSignals = useTranslations('CoherenceTab');
   const tHeat = useTranslations('TokenHoldingsDashboard');
+  const tOps = useTranslations('OverviewOps');
+  const stripRef = useRef<HTMLDivElement>(null);
   const groups = useMemo(() => {
     const byType = new Map<string, HeatSignal[]>();
     for (const signal of signals) {
@@ -189,14 +202,27 @@ export function SignalHeatMaps({
       .slice(0, 4);
   }, [signals]);
 
-  if (isLoading) return <HeatSkeleton />;
-  if (groups.length === 0) {
-    return <p className="text-2 text-neutral-11">{empty}</p>;
-  }
+  const showHeader = Boolean(title && href && openLabel);
+  const showArrows = !isLoading && groups.length > 1;
 
-  return (
+  const scrollStrip = (direction: -1 | 1) => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const card = strip.querySelector<HTMLElement>('[data-heat-map]');
+    const distance = (card?.offsetWidth ?? 208) + 24;
+    strip.scrollBy({ left: direction * distance, behavior: 'smooth' });
+  };
+
+  const body = isLoading ? (
+    <HeatSkeleton />
+  ) : groups.length === 0 ? (
+    <p className="text-2 text-neutral-11">{empty}</p>
+  ) : (
     <div className="flex w-full min-w-0 flex-col gap-4 border border-border !bg-transparent p-4">
-      <div className="-mx-1 flex w-full min-w-0 gap-6 overflow-x-auto px-1 pb-1">
+      <div
+        ref={stripRef}
+        className="-mx-1 flex w-full min-w-0 gap-6 overflow-x-auto px-1 pb-1"
+      >
         {groups.map((group) => {
           const label = tSignals.has(`types.${group.type}` as 'types.Need')
             ? tSignals(`types.${group.type}` as 'types.Need')
@@ -204,6 +230,7 @@ export function SignalHeatMaps({
           return (
             <Link
               key={group.type}
+              data-heat-map
               href={hrefForType(group.type)}
               className="block w-[11.5rem] shrink-0 hover:opacity-80 sm:w-[13rem]"
             >
@@ -241,5 +268,50 @@ export function SignalHeatMaps({
         <span>{tHeat('signals.highActivity')}</span>
       </div>
     </div>
+  );
+
+  if (!showHeader) {
+    return body;
+  }
+
+  return (
+    <section className="flex min-w-0 flex-col gap-4">
+      <header className="flex w-full items-center justify-between gap-4">
+        <h2 className={TITLE}>{title}</h2>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {showArrows ? (
+            <div className="hidden items-center gap-1.5 md:flex">
+              <button
+                type="button"
+                className={ARROW}
+                aria-label={tOps('previousHeatMaps')}
+                onClick={() => scrollStrip(-1)}
+              >
+                <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className={ARROW}
+                aria-label={tOps('nextHeatMaps')}
+                onClick={() => scrollStrip(1)}
+              >
+                <ChevronRight
+                  className="size-4"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+              </button>
+            </div>
+          ) : null}
+          <Link
+            href={href!}
+            className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {openLabel}
+          </Link>
+        </div>
+      </header>
+      <div className="min-w-0">{body}</div>
+    </section>
   );
 }

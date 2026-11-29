@@ -5889,6 +5889,8 @@
     "distributionTitle": "Répartition",
     "previousTreasuryCards": "Cartes trésorerie précédentes",
     "nextTreasuryCards": "Cartes trésorerie suivantes",
+    "previousHeatMaps": "Cartes de chaleur de signaux précédentes",
+    "nextHeatMaps": "Cartes de chaleur de signaux suivantes",
     "treasuryCardOpen": "Ouvrir",
     "treasuryCardKindTotal": "Total",
     "treasuryCardKindAsset": "Actif",

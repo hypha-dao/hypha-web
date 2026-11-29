@@ -5906,6 +5906,8 @@
     "distributionTitle": "Distribución",
     "previousTreasuryCards": "Tarjetas de tesorería anteriores",
     "nextTreasuryCards": "Tarjetas de tesorería siguientes",
+    "previousHeatMaps": "Mapas de calor de señales anteriores",
+    "nextHeatMaps": "Mapas de calor de señales siguientes",
     "treasuryCardOpen": "Abrir",
     "treasuryCardKindTotal": "Total",
     "treasuryCardKindAsset": "Activo",

@@ -5929,6 +5929,8 @@
     "distributionTitle": "Distribution",
     "previousTreasuryCards": "Previous treasury cards",
     "nextTreasuryCards": "Next treasury cards",
+    "previousHeatMaps": "Previous signal heat maps",
+    "nextHeatMaps": "Next signal heat maps",
     "treasuryCardOpen": "Open",
     "treasuryCardKindTotal": "Total",
     "treasuryCardKindAsset": "Asset",

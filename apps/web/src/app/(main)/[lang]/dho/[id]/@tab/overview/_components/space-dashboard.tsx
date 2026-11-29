@@ -799,23 +799,18 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
     }
     if (section === 'quarter' && featuredSignals.length > 0) {
       return (
-        <Panel
+        <SignalHeatMaps
           key="quarter"
           title={overviewTitle('quarter') ?? t('insightsTitle')}
           href={`${home}/coherence`}
           openLabel={t('open')}
-        >
-          <div className="min-w-0 overflow-x-auto">
-            <SignalHeatMaps
-              signals={openSignals}
-              isLoading={signalsLoading}
-              empty={t('signalsEmpty')}
-              hrefForType={(type) =>
-                `${home}/coherence?type=${encodeURIComponent(type)}`
-              }
-            />
-          </div>
-        </Panel>
+          signals={openSignals}
+          isLoading={signalsLoading}
+          empty={t('signalsEmpty')}
+          hrefForType={(type) =>
+            `${home}/coherence?type=${encodeURIComponent(type)}`
+          }
+        />
       );
     }
     if (section === 'activity') {
