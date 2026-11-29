@@ -104,9 +104,10 @@ function navItem(
  * Flag/space gates omit items; destinations stay route-compatible.
  *
  * An energy community keeps Energy directly under Overview unless the space
- * saved another order. Existing spaces with no saved layout match production:
- * Overview · Energy (when on) · Purpose · Ecosystem · Signals · Calendar ·
- * Quests · Pipeline (when on) · Agreements · Treasury · Members · Memory (when on).
+ * saved another order. Existing spaces with no saved layout follow the default
+ * configuration order: Overview · Energy (when on) · Purpose · Ecosystem ·
+ * Signals · Wallet · Messages · Quests · Agreements · Treasury · Pipeline
+ * (when on) · Members · Memory (when on) · Calendar.
  * Wallet and Messages stay off until the space saves a layout (or is new).
  * Rewards stays on the space dashboard.
  */
@@ -165,8 +166,8 @@ export function buildSpaceSectionNavItems({
  * Partition space section nav for the main tab strip.
  *
  * Primary tabs stay fixed from {@link SPACE_SECTION_NAV_GROUP}:
- * Overview, Energy, Purpose, Ecosystem, Signals, Calendar, Quests, Pipeline,
- * Agreements, Treasury, Members, and Memory.
+ * Overview, Energy, Purpose, Ecosystem, Signals, Wallet, Messages, Quests,
+ * Agreements, Treasury, Pipeline, Members, Memory, and Calendar.
  */
 export function partitionSpaceSectionNavForTabs(items: SpaceSectionNavItem[]): {
   primary: SpaceSectionNavItem[];

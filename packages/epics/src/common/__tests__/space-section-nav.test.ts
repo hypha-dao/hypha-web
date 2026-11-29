@@ -17,11 +17,11 @@ const menuKeys = [
   'context',
   'ecosystem-navigation',
   'coherence',
-  'calendar',
   'quests',
   'agreements',
   'treasury',
   'members',
+  'calendar',
 ] as const;
 
 describe('buildSpaceSectionNavItems', () => {
@@ -44,7 +44,18 @@ describe('buildSpaceSectionNavItems', () => {
       ...base,
       memoryEnabled: true,
     });
-    expect(items.map((item) => item.key)).toEqual([...menuKeys, 'memory']);
+    expect(items.map((item) => item.key)).toEqual([
+      'overview',
+      'context',
+      'ecosystem-navigation',
+      'coherence',
+      'quests',
+      'agreements',
+      'treasury',
+      'members',
+      'memory',
+      'calendar',
+    ]);
   });
 
   it('omits signals when coherence is off', () => {
@@ -55,7 +66,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.map((item) => item.key)).not.toContain('coherence');
   });
 
-  it('places pipeline after quests when that screen is on', () => {
+  it('places pipeline after treasury when that screen is on', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
       pipelineEnabled: true,
@@ -66,13 +77,13 @@ describe('buildSpaceSectionNavItems', () => {
       'context',
       'ecosystem-navigation',
       'coherence',
-      'calendar',
       'quests',
-      'pipeline',
       'agreements',
       'treasury',
+      'pipeline',
       'members',
       'memory',
+      'calendar',
     ]);
   });
 
@@ -89,13 +100,13 @@ describe('buildSpaceSectionNavItems', () => {
       'context',
       'ecosystem-navigation',
       'coherence',
-      'calendar',
       'quests',
-      'pipeline',
       'agreements',
       'treasury',
+      'pipeline',
       'members',
       'memory',
+      'calendar',
     ]);
     expect(items.find((item) => item.key === 'energy')?.href).toBe(
       '/en/dho/hypha/energy',
@@ -118,7 +129,8 @@ describe('buildSpaceSectionNavItems', () => {
     expect(keys.indexOf('ecosystem-navigation')).toBe(
       keys.indexOf('context') + 1,
     );
-    expect(keys.indexOf('calendar')).toBe(keys.indexOf('coherence') + 1);
+    expect(keys.indexOf('calendar')).toBe(keys.length - 1);
+    expect(keys.indexOf('quests')).toBe(keys.indexOf('coherence') + 1);
     expect(keys).toContain('members');
     expect(keys).not.toContain('wallet');
     expect(keys).not.toContain('messages');
@@ -247,10 +259,10 @@ describe('buildSpaceSectionNavItems', () => {
       'treasury',
       'energy',
       'ecosystem-navigation',
-      'calendar',
       'wallet',
       'messages',
       'memory',
+      'calendar',
     ]);
   });
 
@@ -275,7 +287,18 @@ describe('partitionSpaceSectionNavForTabs', () => {
     const { primary, more } = partitionSpaceSectionNavForTabs(
       buildSpaceSectionNavItems({ ...base, memoryEnabled: true }),
     );
-    expect(primary.map((item) => item.key)).toEqual([...menuKeys, 'memory']);
+    expect(primary.map((item) => item.key)).toEqual([
+      'overview',
+      'context',
+      'ecosystem-navigation',
+      'coherence',
+      'quests',
+      'agreements',
+      'treasury',
+      'members',
+      'memory',
+      'calendar',
+    ]);
     expect(more).toEqual([]);
   });
 

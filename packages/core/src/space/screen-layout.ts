@@ -5,9 +5,13 @@
  */
 
 /**
- * Default menu order. Matches production for existing spaces
- * (Overview · Purpose · Ecosystem · Signals · Calendar · Quests ·
- * Agreements · Treasury · Members · Memory), with gated/new screens slotted in.
+ * Default menu order for space configuration and spaces with no saved layout.
+ * Energy only appears for energy communities. Calendar stays available but sits
+ * after Memory when the space has not customized order.
+ *
+ * Overview · Energy (when on) · Purpose · Ecosystem · Signals · Wallet ·
+ * Messages · Quests · Agreements · Treasury · Pipeline · Members · Memory ·
+ * Calendar
  */
 export const SPACE_SCREEN_LAYOUT_KEYS = [
   'overview',
@@ -15,15 +19,15 @@ export const SPACE_SCREEN_LAYOUT_KEYS = [
   'context',
   'ecosystem-navigation',
   'coherence',
-  'calendar',
-  'quests',
-  'pipeline',
-  'agreements',
-  'treasury',
-  'members',
   'wallet',
   'messages',
+  'quests',
+  'agreements',
+  'treasury',
+  'pipeline',
+  'members',
   'memory',
+  'calendar',
 ] as const;
 
 export type SpaceScreenLayoutKey = (typeof SPACE_SCREEN_LAYOUT_KEYS)[number];

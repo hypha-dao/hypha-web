@@ -35,14 +35,14 @@ describe('resolveSpaceScreenOrder', () => {
       'context',
       'ecosystem-navigation',
       'coherence',
-      'calendar',
-      'quests',
-      'pipeline',
-      'agreements',
-      'treasury',
       'wallet',
       'messages',
+      'quests',
+      'agreements',
+      'treasury',
+      'pipeline',
       'memory',
+      'calendar',
     ]);
   });
 
@@ -55,15 +55,15 @@ describe('resolveSpaceScreenOrder', () => {
       'context',
       'ecosystem-navigation',
       'coherence',
-      'calendar',
-      'quests',
-      'pipeline',
-      'agreements',
-      'treasury',
-      'members',
       'wallet',
       'messages',
+      'quests',
+      'agreements',
+      'treasury',
+      'pipeline',
+      'members',
       'memory',
+      'calendar',
     ]);
   });
 });
@@ -138,14 +138,14 @@ describe('spaceScreenEditorKeys', () => {
       'context',
       'ecosystem-navigation',
       'coherence',
-      'calendar',
-      'quests',
-      'pipeline',
-      'agreements',
-      'treasury',
-      'members',
       'wallet',
       'messages',
+      'quests',
+      'agreements',
+      'treasury',
+      'pipeline',
+      'members',
+      'calendar',
     ]);
   });
 });
