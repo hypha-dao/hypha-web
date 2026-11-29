@@ -165,9 +165,21 @@ export function ConnectedMenuTop({
       Boolean(spaceError) ||
       Boolean(organisationError));
 
-  const secondaryLeading = aiChatEnabled ? <AiPanelTrigger /> : leadingAction;
   const { active: spacesRailActive } = useSpacesRailControl();
   const onHome = /\/(?:home|my-dashboard)\/?$/.test(pathname ?? '');
+  // Below xl the bottom tab bar is on: keep the space switcher on the left,
+  // and park Ask beside Messages in the right cluster. xl+ keeps Ask on the left.
+  const desktopAiTrigger = aiChatEnabled ? (
+    <div className="hidden xl:flex">
+      <AiPanelTrigger />
+    </div>
+  ) : null;
+  const mobileAiTrigger = aiChatEnabled ? (
+    <div className="flex xl:hidden">
+      <AiPanelTrigger />
+    </div>
+  ) : null;
+  const secondaryLeading = desktopAiTrigger ?? leadingAction;
   const resolvedLeadingAction =
     spacesRailActive || secondaryLeading ? (
       <div
@@ -177,6 +189,13 @@ export function ConnectedMenuTop({
       >
         <SpacesRailTopToggle />
         {secondaryLeading}
+      </div>
+    ) : undefined;
+  const resolvedTrailingAction =
+    mobileAiTrigger || trailingAction ? (
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        {mobileAiTrigger}
+        {trailingAction}
       </div>
     ) : undefined;
 
@@ -241,7 +260,7 @@ export function ConnectedMenuTop({
       openMenuLabel={openMenuLabel}
       closeMenuLabel={closeMenuLabel}
       leadingAction={resolvedLeadingAction}
-      trailingAction={trailingAction}
+      trailingAction={resolvedTrailingAction}
       mobileAction={mobileAction}
       showMobileHamburger={false}
     >
