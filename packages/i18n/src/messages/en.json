@@ -4294,11 +4294,8 @@
     "callLayoutPip": "Video on top of share",
     "callRaiseHandBadgeOrder": "Hand raised (#{order})",
     "callParticipantMuted": "Muted",
-
     "callShareQualityImproving": "Improving quality…",
-
     "callShareQualityShow": "Show resolution",
-
     "callShareQualityHide": "Hide resolution",
     "callShareQualityPicker": "Receive quality",
     "callShareQualityAuto": "Auto",
@@ -6142,5 +6139,50 @@
         "unavailableKept": "Your spaces could not be loaded right now, so the spaces you chose before stay as they are. You can also choose “All my spaces”."
       }
     }
+  },
+  "BuyHypha": {
+    "title": "Buy HYPHA",
+    "description": "One page. Pay in euros, dollars, or crypto. HYPHA is sent to your account.",
+    "price": "1 HYPHA = {price}",
+    "youPay": "You pay",
+    "youReceive": "You receive",
+    "hypha": "HYPHA",
+    "payWith": "Pay with",
+    "card": "Card",
+    "cardDetail": "Debit or credit card",
+    "bank": "Bank transfer",
+    "bankDetail": "Hypha {currency} account",
+    "crypto": "Crypto",
+    "cryptoDetail": "QR code, Coinbase, Wirex, or Kraken",
+    "updatingRate": "Updating the euro price…",
+    "rateUnavailable": "The euro price is unavailable. Choose USD to continue.",
+    "bankToAccount": "Send {amount} to the Hypha account.",
+    "bankLoading": "Loading the Hypha account…",
+    "bankUnavailable": "The Hypha account is not available right now.",
+    "bankSignIn": "Create your account to see the transfer details.",
+    "cryptoHelp": "Send USDC on Base to this account, or tap Buy if the USDC is already here. The purchase contract sends the HYPHA.",
+    "cryptoAddress": "Wallet address",
+    "copy": "Copy",
+    "copied": "Copied",
+    "balance": "{amount} USDC in this account",
+    "needUsdc": "This account needs {amount} USDC.",
+    "buy": "Buy HYPHA",
+    "buying": "Sending HYPHA…",
+    "payCard": "Pay with card",
+    "payingCard": "Waiting for the card payment…",
+    "continue": "Continue",
+    "preparing": "Preparing your account…",
+    "cardTitle": "Buy Hypha",
+    "cardSubtitle": "Pay by card. HYPHA is sent to this account.",
+    "cardPending": "The card payment is on its way. Buy again when the USDC arrives.",
+    "successTitle": "HYPHA is in your account",
+    "successBody": "{amount} HYPHA was sent to this account.",
+    "buyMore": "Buy more",
+    "error": "The purchase did not go through. Try again.",
+    "baseOnly": "USDC on Base only.",
+    "sendUsdc": "Send {amount} USDC",
+    "payAmount": "Pay {amount}",
+    "bankAction": "Bank details",
+    "cryptoAction": "My address"
   }
 }

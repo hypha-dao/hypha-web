@@ -4262,11 +4262,8 @@
     "callRaiseHandBadgeOrder": "Hand erhoben (#{order})",
     "callRaisedHandsTitle": "Erhobene Hände",
     "callParticipantMuted": "Stumm",
-
     "callShareQualityImproving": "Qualität wird verbessert…",
-
     "callShareQualityShow": "Auflösung anzeigen",
-
     "callShareQualityHide": "Auflösung ausblenden",
     "callShareQualityPicker": "Empfangsqualität",
     "callShareQualityAuto": "Auto",
@@ -6120,5 +6117,50 @@
         "unavailableKept": "Deine Spaces konnten gerade nicht geladen werden. Die Spaces, die du vorher gewählt hast, bleiben unverändert. Du kannst auch „Alle meine Spaces“ wählen."
       }
     }
+  },
+  "BuyHypha": {
+    "title": "HYPHA kaufen",
+    "description": "Eine Seite. Zahle in Euro, Dollar oder Krypto. HYPHA geht auf dein Konto.",
+    "price": "1 HYPHA = {price}",
+    "youPay": "Du zahlst",
+    "youReceive": "Du erhältst",
+    "hypha": "HYPHA",
+    "payWith": "Zahlen mit",
+    "card": "Karte",
+    "cardDetail": "Debit- oder Kreditkarte",
+    "bank": "Banküberweisung",
+    "bankDetail": "Hypha-{currency}-Konto",
+    "crypto": "Krypto",
+    "cryptoDetail": "QR-Code, Coinbase, Wirex oder Kraken",
+    "updatingRate": "Euro-Preis wird geladen…",
+    "rateUnavailable": "Der Euro-Preis ist gerade nicht verfügbar. Wähle USD.",
+    "bankToAccount": "Überweise {amount} auf das Hypha-Konto.",
+    "bankLoading": "Hypha-Konto wird geladen…",
+    "bankUnavailable": "Das Hypha-Konto ist gerade nicht verfügbar.",
+    "bankSignIn": "Erstelle dein Konto, um die Überweisungsdaten zu sehen.",
+    "cryptoHelp": "Sende USDC auf Base an dieses Konto, oder tippe auf Kaufen, wenn das USDC schon hier ist. Der Kaufvertrag sendet das HYPHA.",
+    "cryptoAddress": "Wallet-Adresse",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "balance": "{amount} USDC auf diesem Konto",
+    "needUsdc": "Dieses Konto braucht {amount} USDC.",
+    "buy": "HYPHA kaufen",
+    "buying": "HYPHA wird gesendet…",
+    "payCard": "Mit Karte zahlen",
+    "payingCard": "Warten auf die Kartenzahlung…",
+    "continue": "Weiter",
+    "preparing": "Dein Konto wird vorbereitet…",
+    "cardTitle": "Hypha kaufen",
+    "cardSubtitle": "Mit Karte zahlen. HYPHA geht auf dieses Konto.",
+    "cardPending": "Die Kartenzahlung ist unterwegs. Kaufe erneut, wenn das USDC angekommen ist.",
+    "successTitle": "HYPHA ist auf deinem Konto",
+    "successBody": "{amount} HYPHA wurde auf dieses Konto gesendet.",
+    "buyMore": "Noch mehr kaufen",
+    "error": "Der Kauf ist nicht durchgegangen. Versuche es noch einmal.",
+    "baseOnly": "Nur USDC auf Base.",
+    "sendUsdc": "{amount} USDC senden",
+    "payAmount": "{amount} zahlen",
+    "bankAction": "Bankdaten",
+    "cryptoAction": "Meine Adresse"
   }
 }

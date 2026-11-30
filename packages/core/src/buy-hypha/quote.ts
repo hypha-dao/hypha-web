@@ -1,0 +1,53 @@
+import { HYPHA_PRICE_USD } from '../common/web3/tokens';
+
+export type BuyHyphaCurrency = 'eur' | 'usd';
+
+export type HyphaBuyQuote = {
+  /** USDC `investInHypha` pulls from the buyer, with 2 decimal places. */
+  usdcAmount: string;
+  /** HYPHA minted to the buyer, with 2 decimal places. */
+  hyphaAmount: string;
+};
+
+const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/;
+
+/** Accepts `10`, `10.5`, and `10,50`. Rejects empty, zero, and extra decimals. */
+export function parseBuyAmount(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.');
+  if (!AMOUNT_PATTERN.test(normalized)) return null;
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return value;
+}
+
+/**
+ * Quote a buy at the Hypha token contract rate ({@link HYPHA_PRICE_USD}).
+ * EUR is converted with the caller-supplied USD-per-EUR rate first.
+ */
+export function quoteHyphaBuy(input: {
+  fiatAmount: number;
+  currency: BuyHyphaCurrency;
+  /** USD value of 1 EUR. Required when `currency` is `eur`. */
+  eurUsdRate?: number;
+}): HyphaBuyQuote | null {
+  if (!Number.isFinite(input.fiatAmount) || input.fiatAmount <= 0) return null;
+  if (!Number.isFinite(HYPHA_PRICE_USD) || HYPHA_PRICE_USD <= 0) return null;
+
+  let usd = input.fiatAmount;
+  if (input.currency === 'eur') {
+    const rate = input.eurUsdRate;
+    if (rate == null || !Number.isFinite(rate) || rate <= 0) return null;
+    usd = input.fiatAmount * rate;
+  }
+
+  const usdcCents = Math.round(usd * 100);
+  if (usdcCents <= 0) return null;
+
+  const hyphaCents = Math.round(usdcCents / HYPHA_PRICE_USD);
+  if (hyphaCents <= 0) return null;
+
+  return {
+    usdcAmount: (usdcCents / 100).toFixed(2),
+    hyphaAmount: (hyphaCents / 100).toFixed(2),
+  };
+}

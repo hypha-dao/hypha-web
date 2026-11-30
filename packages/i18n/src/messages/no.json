@@ -4263,11 +4263,8 @@
     "callLayoutPip": "Video oppå delingen",
     "callRaiseHandBadgeOrder": "Hånd rukket opp (#{order})",
     "callParticipantMuted": "Dempet",
-
     "callShareQualityImproving": "Forbedrer kvaliteten…",
-
     "callShareQualityShow": "Vis oppløsning",
-
     "callShareQualityHide": "Skjul oppløsning",
     "callShareQualityPicker": "Mottakskvalitet",
     "callShareQualityAuto": "Auto",
@@ -6125,5 +6122,50 @@
         "unavailableKept": "Områdene dine kunne ikke lastes akkurat nå, så områdene du valgte tidligere forblir som de er. Du kan også velge «Alle områdene mine»."
       }
     }
+  },
+  "BuyHypha": {
+    "title": "Kjøp HYPHA",
+    "description": "Én side. Betal i euro, dollar eller krypto. HYPHA sendes til kontoen din.",
+    "price": "1 HYPHA = {price}",
+    "youPay": "Du betaler",
+    "youReceive": "Du mottar",
+    "hypha": "HYPHA",
+    "payWith": "Betal med",
+    "card": "Kort",
+    "cardDetail": "Debet- eller kredittkort",
+    "bank": "Bankoverføring",
+    "bankDetail": "Hypha-konto i {currency}",
+    "crypto": "Krypto",
+    "cryptoDetail": "QR-kode, Coinbase, Wirex eller Kraken",
+    "updatingRate": "Oppdaterer europrisen…",
+    "rateUnavailable": "Europrisen er ikke tilgjengelig. Velg USD for å fortsette.",
+    "bankToAccount": "Send {amount} til Hypha-kontoen.",
+    "bankLoading": "Laster Hypha-kontoen…",
+    "bankUnavailable": "Hypha-kontoen er ikke tilgjengelig nå.",
+    "bankSignIn": "Opprett kontoen din for å se overføringsdetaljene.",
+    "cryptoHelp": "Send USDC på Base til denne kontoen, eller trykk Kjøp hvis USDC allerede er her. Kjøpskontrakten sender HYPHA.",
+    "cryptoAddress": "Lommebokadresse",
+    "copy": "Kopier",
+    "copied": "Kopiert",
+    "balance": "{amount} USDC på denne kontoen",
+    "needUsdc": "Denne kontoen trenger {amount} USDC.",
+    "buy": "Kjøp HYPHA",
+    "buying": "Sender HYPHA…",
+    "payCard": "Betal med kort",
+    "payingCard": "Venter på kortbetalingen…",
+    "continue": "Fortsett",
+    "preparing": "Klargjør kontoen din…",
+    "cardTitle": "Kjøp Hypha",
+    "cardSubtitle": "Betal med kort. HYPHA sendes til denne kontoen.",
+    "cardPending": "Kortbetalingen er på vei. Kjøp igjen når USDC har kommet.",
+    "successTitle": "HYPHA er på kontoen din",
+    "successBody": "{amount} HYPHA ble sendt til denne kontoen.",
+    "buyMore": "Kjøp mer",
+    "error": "Kjøpet gikk ikke gjennom. Prøv igjen.",
+    "baseOnly": "Kun USDC på Base.",
+    "sendUsdc": "Send {amount} USDC",
+    "payAmount": "Betal {amount}",
+    "bankAction": "Bankdetaljer",
+    "cryptoAction": "Min adresse"
   }
 }

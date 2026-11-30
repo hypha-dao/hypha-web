@@ -4245,11 +4245,8 @@
     "callLayoutPip": "Видео врз споделувањето",
     "callRaiseHandBadgeOrder": "Крената рака (#{order})",
     "callParticipantMuted": "Исклучен звук",
-
     "callShareQualityImproving": "Подобрување на квалитетот…",
-
     "callShareQualityShow": "Прикажи резолуција",
-
     "callShareQualityHide": "Сокриј резолуција",
     "callShareQualityPicker": "Квалитет на примање",
     "callShareQualityAuto": "Автоматски",
@@ -6107,5 +6104,50 @@
         "unavailableKept": "Вашите простори не можеа да се вчитаат во моментов, па просторите што ги избравте претходно остануваат исти. Можете да изберете и „Сите мои простори“."
       }
     }
+  },
+  "BuyHypha": {
+    "title": "Купи HYPHA",
+    "description": "Една страница. Плати во евра, долари или крипто. HYPHA се испраќа на твојата сметка.",
+    "price": "1 HYPHA = {price}",
+    "youPay": "Плаќаш",
+    "youReceive": "Добиваш",
+    "hypha": "HYPHA",
+    "payWith": "Плати со",
+    "card": "Картичка",
+    "cardDetail": "Дебитна или кредитна картичка",
+    "bank": "Банкарски трансфер",
+    "bankDetail": "Hypha сметка во {currency}",
+    "crypto": "Крипто",
+    "cryptoDetail": "QR-код, Coinbase, Wirex или Kraken",
+    "updatingRate": "Се ажурира цената на еврото…",
+    "rateUnavailable": "Цената на еврото не е достапна. Избери USD за да продолжиш.",
+    "bankToAccount": "Испрати {amount} на Hypha сметката.",
+    "bankLoading": "Се вчитува Hypha сметката…",
+    "bankUnavailable": "Hypha сметката не е достапна во моментов.",
+    "bankSignIn": "Направи сметка за да ги видиш податоците за трансферот.",
+    "cryptoHelp": "Испрати USDC на Base на оваа сметка, или притисни Купи ако USDC веќе е тука. Договорот за купување го испраќа HYPHA.",
+    "cryptoAddress": "Адреса на паричникот",
+    "copy": "Копирај",
+    "copied": "Копирано",
+    "balance": "{amount} USDC на оваа сметка",
+    "needUsdc": "На оваа сметка ѝ требаат {amount} USDC.",
+    "buy": "Купи HYPHA",
+    "buying": "Се испраќа HYPHA…",
+    "payCard": "Плати со картичка",
+    "payingCard": "Се чека плаќањето со картичка…",
+    "continue": "Продолжи",
+    "preparing": "Сметката се подготвува…",
+    "cardTitle": "Купи Hypha",
+    "cardSubtitle": "Плати со картичка. HYPHA се испраќа на оваа сметка.",
+    "cardPending": "Плаќањето со картичка е на пат. Купи повторно кога ќе стигне USDC.",
+    "successTitle": "HYPHA е на твојата сметка",
+    "successBody": "{amount} HYPHA е испратен на оваа сметка.",
+    "buyMore": "Купи уште",
+    "error": "Купувањето не помина. Обиди се повторно.",
+    "baseOnly": "Само USDC на Base.",
+    "sendUsdc": "Испрати {amount} USDC",
+    "payAmount": "Плати {amount}",
+    "bankAction": "Банкарски податоци",
+    "cryptoAction": "Моја адреса"
   }
 }

@@ -1,0 +1,706 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import useSWR from 'swr';
+import { QRCodeSVG } from 'qrcode.react';
+import { Check, Copy, Loader2 } from 'lucide-react';
+import { useAuthentication } from '@hypha-platform/authentication';
+import {
+  CURRENCY_FEEDS,
+  extractRevertReason,
+  getBalance,
+  HYPHA_PRICE_USD,
+  parseBuyAmount,
+  parseFeedRate,
+  publicClient,
+  quoteHyphaBuy,
+  TOKENS,
+  useInvestInHyphaMutation,
+  type BuyHyphaCurrency,
+} from '@hypha-platform/core/client';
+import { Button } from '@hypha-platform/ui';
+import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
+
+import { DepositInstructionsPanel } from '../banking/components/deposit-instructions-fields';
+import {
+  useVirtualAccounts,
+  type BankVirtualAccountPublic,
+} from '../banking/hooks';
+import {
+  isBlockchainErrorMessage,
+  isInsufficientBalanceErrorMessage,
+} from '../common/format-blockchain-error';
+import { useFundWallet } from '../treasury/hooks';
+
+const QUICK_AMOUNTS = [25, 100, 250, 1000] as const;
+
+/** Same exchanges as Fund a Space, so a buyer can send USDC from an account they already have. */
+const EXCHANGE_LINKS = [
+  { id: 'coinbase', label: 'Coinbase', href: 'https://www.coinbase.com' },
+  { id: 'wirex', label: 'Wirex', href: 'https://wirexapp.com' },
+  { id: 'kraken', label: 'Kraken', href: 'https://www.kraken.com' },
+] as const;
+const USDC = TOKENS.find((token) => token.symbol === 'USDC');
+
+const chainlinkPriceFeedAbi = [
+  {
+    type: 'function',
+    name: 'decimals',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ name: '', type: 'uint8' }],
+  },
+  {
+    type: 'function',
+    name: 'latestRoundData',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [
+      { name: 'roundId', type: 'uint80' },
+      { name: 'answer', type: 'int256' },
+      { name: 'startedAt', type: 'uint256' },
+      { name: 'updatedAt', type: 'uint256' },
+      { name: 'answeredInRound', type: 'uint80' },
+    ],
+  },
+] as const;
+
+type PayMethod = 'card' | 'bank' | 'crypto';
+
+function sanitizeAmount(value: string) {
+  const cleaned = value.replace(',', '.').replace(/[^\d.]/g, '');
+  const [whole, ...fraction] = cleaned.split('.');
+  if (fraction.length === 0) return whole ?? '';
+  return `${whole}.${fraction.join('').slice(0, 2)}`;
+}
+
+async function readUsdcBalance(address: `0x${string}`) {
+  if (!USDC?.address) return 0;
+  const balance = await getBalance(USDC.address, address);
+  return balance.amount;
+}
+
+async function waitForUsdc(address: `0x${string}`, needed: number) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      const amount = await readUsdcBalance(address);
+      if (amount + 1e-6 >= needed) return true;
+    } catch {
+      // The card payment can still be settling.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+  return false;
+}
+
+export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
+  const t = useTranslations('BuyHypha');
+  const locale = useLocale();
+  const { isAuthenticated, login, user } = useAuthentication();
+  const resumeCard = useRef(false);
+  const copyTimer = useRef<number | null>(null);
+  const [amount, setAmount] = useState('100');
+  const [currency, setCurrency] = useState<BuyHyphaCurrency>('eur');
+  const [method, setMethod] = useState<PayMethod>('card');
+  const [busy, setBusy] = useState<'card' | 'buy' | null>(null);
+  const [awaitingUsdc, setAwaitingUsdc] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [purchasedHypha, setPurchasedHypha] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const address = user?.wallet?.address;
+  const fiatAmount = parseBuyAmount(amount);
+
+  const { data: eurUsdRate, error: eurRateError } = useSWR(
+    'buy-hypha-eur-usd',
+    async () => {
+      const feed = CURRENCY_FEEDS.EUR;
+      const [decimals, round] = await Promise.all([
+        publicClient.readContract({
+          address: feed,
+          abi: chainlinkPriceFeedAbi,
+          functionName: 'decimals',
+        }),
+        publicClient.readContract({
+          address: feed,
+          abi: chainlinkPriceFeedAbi,
+          functionName: 'latestRoundData',
+        }),
+      ]);
+      const parsed = parseFeedRate(
+        { answer: round[1], updatedAt: round[3] },
+        Number(decimals),
+      );
+      if (!parsed.ok) throw new Error(parsed.reason);
+      return parsed.rate;
+    },
+    { revalidateOnFocus: false },
+  );
+
+  const quote = useMemo(() => {
+    if (fiatAmount == null) return null;
+    return quoteHyphaBuy({
+      fiatAmount,
+      currency,
+      eurUsdRate,
+    });
+  }, [currency, eurUsdRate, fiatAmount]);
+
+  const { fundWallet } = useFundWallet({
+    address,
+    amount: quote?.usdcAmount,
+    asset: 'USDC',
+    defaultFundingMethod: 'card',
+    title: t('cardTitle'),
+    subtitle: t('cardSubtitle'),
+  });
+  const { investInHypha } = useInvestInHyphaMutation();
+
+  const { data: usdcBalance, mutate: refreshBalance } = useSWR(
+    address ? ['buy-hypha-usdc', address] : null,
+    () => readUsdcBalance(address as `0x${string}`),
+    { refreshInterval: 10000 },
+  );
+
+  const {
+    accounts,
+    isLoading: accountsLoading,
+    error: accountsError,
+  } = useVirtualAccounts({
+    basePath: spaceSlug ? `/api/v1/spaces/${spaceSlug}/funding` : undefined,
+    enabled: method === 'bank' && Boolean(spaceSlug) && isAuthenticated,
+  });
+
+  const bankAccounts = useMemo(
+    () =>
+      accounts.filter((account) => account.currency.toLowerCase() === currency),
+    [accounts, currency],
+  );
+
+  const money = useMemo(() => {
+    const code = currency === 'eur' ? 'EUR' : 'USD';
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: code,
+    });
+  }, [currency, locale]);
+
+  const chipMoney = useMemo(() => {
+    const code = currency === 'eur' ? 'EUR' : 'USD';
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: code,
+      maximumFractionDigits: 0,
+    });
+  }, [currency, locale]);
+
+  const hyphaFormat = useMemo(
+    () =>
+      new Intl.NumberFormat(locale, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+    [locale],
+  );
+
+  const priceLabel = t('price', {
+    price: new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'USD',
+    }).format(HYPHA_PRICE_USD),
+  });
+
+  const balanceKnown = usdcBalance != null;
+  const enoughUsdc =
+    !balanceKnown ||
+    (quote != null && usdcBalance + 1e-6 >= Number(quote.usdcAmount));
+  const cryptoReady =
+    method === 'crypto' &&
+    isAuthenticated &&
+    balanceKnown &&
+    enoughUsdc &&
+    quote != null;
+  const cryptoWaiting =
+    method === 'crypto' && isAuthenticated && balanceKnown && !enoughUsdc;
+
+  async function buyWithContract() {
+    if (!quote) return;
+    setBusy('buy');
+    setStatus(null);
+    try {
+      await investInHypha({ usdcAmount: quote.usdcAmount });
+      setPurchasedHypha(quote.hyphaAmount);
+      setAwaitingUsdc(false);
+      void refreshBalance();
+    } catch (error) {
+      const message = describePurchaseError(error, t('error'));
+      if (message === 'insufficient') {
+        setStatus(t('needUsdc', { amount: quote.usdcAmount }));
+      } else if (message) {
+        setStatus(message);
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function payWithCard() {
+    if (!quote || !address) return;
+    setBusy('card');
+    setStatus(null);
+    try {
+      const funded = await fundWallet();
+      if (!funded) return;
+      const ready = await waitForUsdc(address, Number(quote.usdcAmount));
+      void refreshBalance();
+      if (!ready) {
+        setAwaitingUsdc(true);
+        setStatus(t('cardPending'));
+        return;
+      }
+      await investInHypha({ usdcAmount: quote.usdcAmount });
+      setPurchasedHypha(quote.hyphaAmount);
+      setAwaitingUsdc(false);
+      void refreshBalance();
+    } catch (error) {
+      const message = describePurchaseError(error, t('error'));
+      if (message === 'insufficient') {
+        setAwaitingUsdc(true);
+        setStatus(t('cardPending'));
+      } else if (message) {
+        setStatus(message);
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const payWithCardRef = useRef(payWithCard);
+  payWithCardRef.current = payWithCard;
+
+  useEffect(() => {
+    if (method !== 'card' || fiatAmount == null) {
+      resumeCard.current = false;
+      return;
+    }
+    if (!resumeCard.current || !isAuthenticated || !address || !quote) return;
+    resumeCard.current = false;
+    void payWithCardRef.current();
+  }, [address, fiatAmount, isAuthenticated, method, quote]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current != null) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
+
+  function onPrimary() {
+    if (!isAuthenticated) {
+      resumeCard.current = method === 'card';
+      login();
+      return;
+    }
+    if (method === 'card' && !awaitingUsdc) {
+      void payWithCard();
+      return;
+    }
+    void buyWithContract();
+  }
+
+  function selectAmount(value: string) {
+    setAmount(sanitizeAmount(value));
+    setStatus(null);
+    setAwaitingUsdc(false);
+  }
+
+  if (purchasedHypha) {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-8 px-5 py-16">
+        <div className="flex flex-col gap-3">
+          <p className="craft-meta tracking-[0.14em] uppercase">
+            {t('successTitle')}
+          </p>
+          <p className="craft-page-title text-9 tabular-nums">
+            {hyphaFormat.format(Number(purchasedHypha))}
+          </p>
+          <p className="text-2 text-neutral-11">{t('hypha')}</p>
+        </div>
+        <Button
+          type="button"
+          className="h-12 w-full"
+          onClick={() => setPurchasedHypha(null)}
+        >
+          {t('buyMore')}
+        </Button>
+      </main>
+    );
+  }
+
+  const rateBlocked = currency === 'eur' && !quote && fiatAmount != null;
+  const primaryDisabled =
+    busy != null || !quote || (isAuthenticated && !address);
+  const payLabel =
+    fiatAmount != null
+      ? t('payAmount', { amount: money.format(fiatAmount) })
+      : t('payCard');
+
+  const primaryLabel = !isAuthenticated
+    ? method === 'bank'
+      ? t('bankAction')
+      : method === 'crypto'
+      ? t('cryptoAction')
+      : payLabel
+    : busy === 'card'
+    ? t('payingCard')
+    : busy === 'buy'
+    ? t('buying')
+    : method === 'card' && !awaitingUsdc
+    ? payLabel
+    : t('buy');
+
+  const showPrimary = (method !== 'bank' || !isAuthenticated) && !cryptoWaiting;
+
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-5 py-8 md:py-14">
+      <header className="craft-page-header">
+        <h1 className="craft-page-title text-6">{t('title')}</h1>
+        <p className="craft-meta">{priceLabel}</p>
+      </header>
+
+      <div className="flex flex-col gap-4">
+        <label
+          htmlFor="buy-hypha-amount"
+          className="craft-meta tracking-[0.14em] uppercase"
+        >
+          {t('youPay')}
+        </label>
+        <div className="flex items-end justify-between gap-3 border-b border-border pb-2">
+          <input
+            id="buy-hypha-amount"
+            inputMode="decimal"
+            autoComplete="off"
+            value={amount}
+            placeholder="0"
+            onChange={(event) => selectAmount(event.target.value)}
+            className="craft-page-title w-full min-w-0 bg-transparent text-8 tabular-nums outline-none placeholder:text-neutral-7 sm:text-9"
+          />
+          <div
+            className="mb-2 flex shrink-0 border border-border"
+            role="group"
+            aria-label={t('youPay')}
+          >
+            {(['eur', 'usd'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={currency === code}
+                onClick={() => {
+                  setCurrency(code);
+                  setStatus(null);
+                }}
+                className={cn(
+                  'h-10 px-3 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors duration-200',
+                  currency === code
+                    ? 'bg-accent-9 text-accent-contrast'
+                    : 'bg-transparent text-neutral-11 hover:bg-neutral-2',
+                )}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-4 border border-border">
+          {QUICK_AMOUNTS.map((value) => {
+            const selected = fiatAmount === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => selectAmount(String(value))}
+                className={cn(
+                  'h-11 truncate border-r border-border px-1 text-1 tabular-nums transition-colors duration-200 last:border-r-0',
+                  selected
+                    ? 'bg-accent-9 text-accent-contrast'
+                    : 'text-foreground hover:bg-neutral-2',
+                )}
+              >
+                {chipMoney.format(value)}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1" aria-live="polite">
+        <span className="craft-meta tracking-[0.14em] uppercase">
+          {t('youReceive')}
+        </span>
+        <p className="craft-page-title text-8 tabular-nums">
+          {quote ? hyphaFormat.format(Number(quote.hyphaAmount)) : '—'}
+          <span className="ms-2 text-2 text-neutral-11">{t('hypha')}</span>
+        </p>
+        {rateBlocked ? (
+          <p className="craft-meta" role="status">
+            {eurRateError ? t('rateUnavailable') : t('updatingRate')}
+          </p>
+        ) : null}
+      </div>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="craft-meta tracking-[0.14em] uppercase">
+          {t('payWith')}
+        </legend>
+        <div
+          className="divide-y divide-border border border-border"
+          role="radiogroup"
+          aria-label={t('payWith')}
+        >
+          <PayRow
+            selected={method === 'card'}
+            title={t('card')}
+            detail={t('cardDetail')}
+            onSelect={() => setMethod('card')}
+          />
+          <PayRow
+            selected={method === 'bank'}
+            title={t('bank')}
+            detail={t('bankDetail', {
+              currency: currency === 'eur' ? 'EUR' : 'USD',
+            })}
+            onSelect={() => setMethod('bank')}
+          />
+          <PayRow
+            selected={method === 'crypto'}
+            title={t('crypto')}
+            detail={t('cryptoDetail')}
+            onSelect={() => setMethod('crypto')}
+          />
+        </div>
+      </fieldset>
+
+      {method === 'bank' && isAuthenticated ? (
+        <BankPayment
+          loading={accountsLoading}
+          unavailable={!spaceSlug || Boolean(accountsError)}
+          accounts={bankAccounts}
+          amountLabel={fiatAmount != null ? money.format(fiatAmount) : null}
+        />
+      ) : null}
+
+      {method === 'crypto' && isAuthenticated && address && !cryptoReady ? (
+        <CryptoPayment
+          address={address}
+          copied={copied}
+          sendAmount={
+            quote && (!balanceKnown || !enoughUsdc) ? quote.usdcAmount : null
+          }
+          onCopy={() => {
+            copyToClipboard(address);
+            setCopied(true);
+            if (copyTimer.current != null) {
+              window.clearTimeout(copyTimer.current);
+            }
+            copyTimer.current = window.setTimeout(() => setCopied(false), 1600);
+          }}
+        />
+      ) : null}
+
+      {cryptoReady ? (
+        <p className="text-2 text-foreground" role="status">
+          {t('balance', {
+            amount: hyphaFormat.format(usdcBalance ?? 0),
+          })}
+        </p>
+      ) : null}
+
+      {method === 'crypto' && isAuthenticated && !address ? (
+        <p className="text-2 text-neutral-11" role="status">
+          {t('preparing')}
+        </p>
+      ) : null}
+
+      {status ? (
+        <p className="text-2 text-foreground" role="status">
+          {status}
+        </p>
+      ) : null}
+
+      {showPrimary ? (
+        <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border bg-page-background px-5 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0">
+          <Button
+            type="button"
+            className="h-12 w-full"
+            disabled={primaryDisabled}
+            onClick={onPrimary}
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+            {isAuthenticated && !address ? t('preparing') : primaryLabel}
+          </Button>
+        </div>
+      ) : null}
+    </main>
+  );
+}
+
+function PayRow({
+  selected,
+  title,
+  detail,
+  onSelect,
+}: {
+  selected: boolean;
+  title: string;
+  detail: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        'flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors duration-200',
+        selected ? 'bg-neutral-2' : 'bg-transparent hover:bg-neutral-2',
+      )}
+    >
+      <span>
+        <span className="block text-2 text-foreground">{title}</span>
+        <span className="mt-0.5 block text-1 text-neutral-11">{detail}</span>
+      </span>
+      <span
+        className={cn(
+          'size-3 shrink-0 border border-foreground transition-colors duration-200',
+          selected ? 'bg-foreground' : 'bg-transparent',
+        )}
+        aria-hidden
+      />
+    </button>
+  );
+}
+
+function BankPayment({
+  loading,
+  unavailable,
+  accounts,
+  amountLabel,
+}: {
+  loading: boolean;
+  unavailable: boolean;
+  accounts: BankVirtualAccountPublic[];
+  amountLabel: string | null;
+}) {
+  const t = useTranslations('BuyHypha');
+
+  if (loading && accounts.length === 0) {
+    return (
+      <p className="text-2 text-neutral-11" role="status">
+        {t('bankLoading')}
+      </p>
+    );
+  }
+  if (unavailable || accounts.length === 0) {
+    return <p className="text-2 text-neutral-11">{t('bankUnavailable')}</p>;
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {amountLabel ? (
+        <p className="text-2 text-foreground">
+          {t('bankToAccount', { amount: amountLabel })}
+        </p>
+      ) : null}
+      {accounts.map((account) => (
+        <DepositInstructionsPanel key={account.id} account={account} />
+      ))}
+    </div>
+  );
+}
+
+function CryptoPayment({
+  address,
+  copied,
+  sendAmount,
+  onCopy,
+}: {
+  address: string;
+  copied: boolean;
+  sendAmount: string | null;
+  onCopy: () => void;
+}) {
+  const t = useTranslations('BuyHypha');
+  const tFund = useTranslations('MyWallet.fundSpace.details');
+  const shortAddress = `${address.slice(0, 6)}...${address.slice(-4)}`;
+
+  return (
+    <div className="flex flex-col items-center gap-5 border border-border px-4 py-5">
+      {sendAmount ? (
+        <p className="text-center text-2 text-foreground">
+          {t('sendUsdc', { amount: sendAmount })}
+        </p>
+      ) : null}
+      <div className="border border-border bg-white p-4">
+        <QRCodeSVG
+          value={address}
+          size={180}
+          bgColor="#ffffff"
+          fgColor="#111111"
+          level="M"
+          aria-label={t('cryptoAddress')}
+        />
+      </div>
+      <button
+        type="button"
+        onClick={onCopy}
+        className="flex w-full items-center justify-between gap-3 text-left transition-colors duration-200 hover:bg-neutral-2"
+      >
+        <span className="min-w-0">
+          <span className="block text-1 text-neutral-11">
+            {t('cryptoAddress')}
+          </span>
+          <span className="block truncate font-mono text-2 text-foreground">
+            {shortAddress}
+          </span>
+        </span>
+        <span className="flex size-10 shrink-0 items-center justify-center text-foreground">
+          {copied ? (
+            <Check className="size-4" aria-hidden />
+          ) : (
+            <Copy className="size-4" aria-hidden />
+          )}
+          <span className="sr-only">
+            {copied ? tFund('copied') : tFund('copy')}
+          </span>
+        </span>
+      </button>
+      <p className="text-center text-1 text-neutral-11">{tFund('baseOnly')}</p>
+      <div className="grid w-full grid-cols-3 border border-border">
+        {EXCHANGE_LINKS.map((link) => (
+          <a
+            key={link.id}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-12 items-center justify-center border-r border-border text-2 text-foreground underline decoration-neutral-7 underline-offset-4 transition-colors duration-200 last:border-r-0 hover:bg-neutral-2"
+          >
+            {link.label}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function describePurchaseError(error: unknown, fallback: string) {
+  if (!(error instanceof Error)) return fallback;
+  if (error.message.toLowerCase().includes('user rejected')) return null;
+  const match = error.message.match(/Execution reverted with reason: (.*?)\./);
+  const reason =
+    match?.[1] != null ? extractRevertReason(match[1]) : error.message;
+  if (isInsufficientBalanceErrorMessage(reason)) return 'insufficient';
+  if (isBlockchainErrorMessage(reason)) return reason;
+  return fallback;
+}
