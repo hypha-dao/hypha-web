@@ -355,7 +355,8 @@
       "emailTaken": "Un compte avec cet e-mail existe déjà. Connecte-toi ou utilise un autre e-mail.",
       "createFailed": "Impossible de créer le profil",
       "walletNotReady": "Ton portefeuille est encore en cours de configuration. Réessaie dans un instant.",
-      "walletMismatch": "Ce profil est lié à un autre portefeuille. Contacte le support.",
+      "walletMismatch": "Cette adresse ne correspond pas au portefeuille lié à ton compte. Contacte le support.",
+      "walletLookupFailed": "Nous n’avons pas pu vérifier ton portefeuille pour le moment. Réessaie dans un instant.",
       "walletTaken": "Ce portefeuille est déjà lié à un autre profil. Contacte le support."
     },
     "step": "Étape {current} sur {total}",

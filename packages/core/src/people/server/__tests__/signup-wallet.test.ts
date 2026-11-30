@@ -22,6 +22,12 @@ describe('bindSignupWallet', () => {
     ).toEqual({ ok: true, address: LINKED });
   });
 
+  it('accepts the linked wallet without its 0x prefix, storing the linked form', () => {
+    expect(
+      bindSignupWallet({ submitted: LINKED.slice(2), linked: LINKED }),
+    ).toEqual({ ok: true, address: LINKED });
+  });
+
   it('refuses an address that is not the linked wallet', () => {
     expect(bindSignupWallet({ submitted: OTHER, linked: LINKED })).toEqual({
       ok: false,

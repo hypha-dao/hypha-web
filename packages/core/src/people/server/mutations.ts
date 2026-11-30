@@ -3,7 +3,10 @@ import { people } from '@hypha-platform/storage-postgres';
 import { mapToDomainPerson, personColumns } from './queries';
 import { isMissingPrimaryOrientationColumn } from './primary-orientation-column';
 import { writeNetworkOffer } from './network-offer';
-import { WALLET_ADDRESS_CHANGE_ERROR } from './signup-wallet';
+import {
+  isSameWalletAddress,
+  WALLET_ADDRESS_CHANGE_ERROR,
+} from './signup-wallet';
 import { Person } from '../types';
 import { eq, sql } from 'drizzle-orm';
 import type { DatabaseInstance } from '../../common/server/types';
@@ -237,7 +240,7 @@ export async function saveSignupProfile(
   if (
     kept.address?.trim() &&
     person.address?.trim() &&
-    kept.address.trim().toLowerCase() !== person.address.trim().toLowerCase()
+    !isSameWalletAddress(kept.address, person.address)
   ) {
     throw new Error(WALLET_ADDRESS_CHANGE_ERROR);
   }

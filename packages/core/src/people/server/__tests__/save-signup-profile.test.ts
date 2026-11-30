@@ -86,6 +86,12 @@ describe('saveSignupProfile re-submit and the wallet address', () => {
     expect(updates).toHaveLength(1);
   });
 
+  it('accepts the same wallet when the stored form has no 0x prefix', async () => {
+    const { db, updates } = fakeDb(storedRow(WALLET.slice(2)));
+    await saveSignupProfile(submit(WALLET), { db });
+    expect(updates[0]).toMatchObject({ address: WALLET });
+  });
+
   it('fills the wallet on a profile that had none', async () => {
     const { db, updates } = fakeDb(storedRow(null));
     await saveSignupProfile(submit(WALLET), { db });

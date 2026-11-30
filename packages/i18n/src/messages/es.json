@@ -355,7 +355,8 @@
       "emailTaken": "Ya existe una cuenta con este correo. Inicia sesión o usa otro correo.",
       "createFailed": "No se pudo crear el perfil",
       "walletNotReady": "Tu billetera aún se está configurando. Inténtalo de nuevo en un momento.",
-      "walletMismatch": "Este perfil está vinculado a otra billetera. Contacta con soporte.",
+      "walletMismatch": "Esta dirección no coincide con la billetera vinculada a tu cuenta. Contacta con soporte.",
+      "walletLookupFailed": "No pudimos comprobar tu billetera ahora. Inténtalo de nuevo en un momento.",
       "walletTaken": "Esta billetera ya está vinculada a otro perfil. Contacta con soporte."
     },
     "step": "Paso {current} de {total}",

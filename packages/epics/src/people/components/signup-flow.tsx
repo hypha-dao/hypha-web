@@ -61,8 +61,9 @@ function profileCreateErrorText(
     case 'profile_create_failed':
       return t('errors.createFailed');
     case 'wallet_not_ready':
-    case 'wallet_lookup_failed':
       return t('errors.walletNotReady');
+    case 'wallet_lookup_failed':
+      return t('errors.walletLookupFailed');
     case 'wallet_mismatch':
       return t('errors.walletMismatch');
     case 'wallet_taken':

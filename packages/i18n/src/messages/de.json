@@ -355,7 +355,8 @@
       "emailTaken": "Ein Konto mit dieser E-Mail existiert bereits. Melde dich an oder verwende eine andere E-Mail.",
       "createFailed": "Profil konnte nicht erstellt werden",
       "walletNotReady": "Deine Wallet wird noch eingerichtet. Bitte versuche es gleich noch einmal.",
-      "walletMismatch": "Dieses Profil ist mit einer anderen Wallet verknüpft. Bitte wende dich an den Support.",
+      "walletMismatch": "Diese Adresse stimmt nicht mit der Wallet deines Kontos überein. Bitte wende dich an den Support.",
+      "walletLookupFailed": "Wir konnten deine Wallet gerade nicht prüfen. Bitte versuche es gleich noch einmal.",
       "walletTaken": "Diese Wallet ist bereits mit einem anderen Profil verknüpft. Bitte wende dich an den Support."
     },
     "step": "Schritt {current} von {total}",
