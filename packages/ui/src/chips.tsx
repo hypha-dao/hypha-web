@@ -228,6 +228,27 @@ function arraysShallowEqual(
   return true;
 }
 
+/**
+ * Checkbox glyph for multi-select rows.
+ * Unselected must render an empty box — never a hidden checkmark. Hiding the
+ * icon with `text-transparent` still leaves a visible Lucide stroke.
+ */
+function MultiSelectCheck({ checked }: { checked: boolean }) {
+  return (
+    <div
+      className={cn(
+        'mr-2 flex size-4 shrink-0 items-center justify-center rounded-[3px] border',
+        checked
+          ? 'border-foreground bg-foreground text-background'
+          : 'border-muted-foreground/50 bg-background',
+      )}
+      aria-hidden
+    >
+      {checked ? <CheckIcon className="size-3 stroke-[2.5]" /> : null}
+    </div>
+  );
+}
+
 export const MultiSelect = React.forwardRef<
   HTMLButtonElement,
   MultiSelectProps
@@ -931,19 +952,9 @@ export const MultiSelect = React.forwardRef<
                       onSelect={toggleAll}
                       className="cursor-pointer"
                     >
-                      <div
-                        className={cn(
-                          'mr-2 flex h-4 w-4 items-center justify-center rounded-none border',
-                          selectedValues.length === options.length
-                            ? 'border-foreground bg-foreground text-background'
-                            : 'border-border bg-transparent text-transparent',
-                        )}
-                      >
-                        <CheckIcon
-                          className="size-3 stroke-[2.5]"
-                          aria-hidden
-                        />
-                      </div>
+                      <MultiSelectCheck
+                        checked={selectedValues.length === options.length}
+                      />
                       <span>(Select All)</span>
                     </CommandItem>
                     <CommandSeparator />
@@ -998,19 +1009,7 @@ export const MultiSelect = React.forwardRef<
                       )}
                     >
                       {uiStyle === 'default' ? (
-                        <div
-                          className={cn(
-                            'mr-2 flex h-4 w-4 items-center justify-center rounded-none border',
-                            isSelected
-                              ? 'border-foreground bg-foreground text-background'
-                              : 'border-border bg-transparent text-transparent',
-                          )}
-                        >
-                          <CheckIcon
-                            className="size-3 stroke-[2.5]"
-                            aria-hidden
-                          />
-                        </div>
+                        <MultiSelectCheck checked={isSelected} />
                       ) : null}
                       {option.icon && (
                         <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />
