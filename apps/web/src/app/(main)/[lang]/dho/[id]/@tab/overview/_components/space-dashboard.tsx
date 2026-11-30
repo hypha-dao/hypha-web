@@ -103,25 +103,6 @@ function readMenuTopPx(): number {
   return Number.isFinite(n) && n > 0 ? n : 70;
 }
 
-/**
- * True once the space cover has settled under the sticky chrome.
- * While the cover is still open, overview columns must not stick — otherwise
- * page scroll that reopens the banner slides them under the cover.
- */
-function readSpaceBannerSettled(): boolean {
-  if (typeof document === 'undefined') return true;
-  const sentinel = document.querySelector<HTMLElement>(
-    '[data-space-banner-bottom]',
-  );
-  if (!sentinel) return true;
-  const bar = document.querySelector<HTMLElement>('[data-space-sticky-bar]');
-  const barHeight = bar?.getBoundingClientRect().height ?? 0;
-  const appearAt =
-    readMenuTopPx() +
-    (Number.isFinite(barHeight) && barHeight > 0 ? barHeight : 0);
-  return sentinel.getBoundingClientRect().bottom <= appearAt + 2;
-}
-
 function visitStorageKey(personSlug: string, spaceSlug: string) {
   return `hypha.space-dashboard-visit:${personSlug}:${spaceSlug}`;
 }
@@ -453,8 +434,12 @@ function Panel({
   bare?: boolean;
 }) {
   return (
-    <section className={`flex min-w-0 flex-col gap-4 ${className ?? ''}`}>
-      <div className="flex w-full flex-wrap items-end justify-between gap-3">
+    <section
+      className={`flex h-full min-h-0 min-w-0 flex-col gap-4 ${
+        className ?? ''
+      }`}
+    >
+      <div className="flex w-full shrink-0 flex-wrap items-end justify-between gap-3">
         <h2 className={SECTION_TITLE}>{title}</h2>
         <Link
           href={href}
@@ -463,7 +448,7 @@ function Panel({
           {openLabel}
         </Link>
       </div>
-      <div className="min-w-0">{children}</div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
     </section>
   );
 }
@@ -1114,13 +1099,39 @@ export function SpaceDashboard({
   // Stick + fold-lock only after the cover has settled. While the cover is
   // open (or reopening via upward chain-scroll), columns stay in page flow so
   // they never slide under the banner. No banner → always fold-locked.
+  // Hysteresis avoids flip-flopping sticky/overflow classes around the settle
+  // line — that layout thrash is what made the otherwise-correct scroll feel
+  // choppy in the recording.
   const [bannerSettled, setBannerSettled] = useState(true);
   useEffect(() => {
     if (!showBanner) {
       setBannerSettled(true);
       return;
     }
-    const sync = () => setBannerSettled(readSpaceBannerSettled());
+    const SETTLE_IN_PX = 2;
+    const SETTLE_OUT_PX = 28;
+    const sync = () => {
+      const sentinel = document.querySelector<HTMLElement>(
+        '[data-space-banner-bottom]',
+      );
+      if (!sentinel) {
+        setBannerSettled(true);
+        return;
+      }
+      const bar = document.querySelector<HTMLElement>(
+        '[data-space-sticky-bar]',
+      );
+      const barHeight = bar?.getBoundingClientRect().height ?? 0;
+      const appearAt =
+        readMenuTopPx() +
+        (Number.isFinite(barHeight) && barHeight > 0 ? barHeight : 0);
+      const bottom = sentinel.getBoundingClientRect().bottom;
+      setBannerSettled((prev) =>
+        prev
+          ? bottom <= appearAt + SETTLE_OUT_PX
+          : bottom <= appearAt + SETTLE_IN_PX,
+      );
+    };
     sync();
     return subscribeMainColumnScroll(sync);
   }, [showBanner]);
@@ -1137,6 +1148,10 @@ export function SpaceDashboard({
   const columnFoldHeight = showBanner
     ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
+  // Last tile grows to the fold so main/rail card bottoms share one baseline.
+  const columnFillLastClass =
+    foldLocked &&
+    'lg:[&>:last-child]:flex lg:[&>:last-child]:min-h-0 lg:[&>:last-child]:flex-1 lg:[&>:last-child]:flex-col';
   const columnScrollClass = cn(
     foldLocked &&
       (showBanner
@@ -1145,6 +1160,7 @@ export function SpaceDashboard({
     foldLocked && columnFoldHeight,
     foldLocked &&
       'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+    columnFillLastClass,
   );
 
   return (
@@ -1193,8 +1209,8 @@ export function SpaceDashboard({
                 key={`rail-${section}`}
                 className={
                   bareStrip
-                    ? 'min-w-0'
-                    : 'min-w-0 border border-border bg-background p-4'
+                    ? 'flex min-h-0 min-w-0 flex-col'
+                    : 'flex min-h-0 min-w-0 flex-col border border-border bg-background p-4'
                 }
               >
                 {node}

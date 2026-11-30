@@ -35,20 +35,19 @@ function isInnerScrollport(el: HTMLElement): boolean {
  * footer. When the banner is off there is simply less page above the fold.
  */
 export function attachChainScrollAtEdge(el: HTMLElement): () => void {
-  const forward = (deltaY: number) => {
+  const onWheel = (event: WheelEvent) => {
     if (!isInnerScrollport(el)) return;
     const leftover = boundaryScrollLeftover(
       el.scrollTop,
       el.clientHeight,
       el.scrollHeight,
-      deltaY,
+      event.deltaY,
     );
     if (leftover == null) return;
+    // Own the edge handoff — otherwise the browser rubber-bands here while we
+    // also nudge the page, which reads as a hitch at the top/bottom.
+    event.preventDefault();
     scrollMainColumnBy(leftover);
-  };
-
-  const onWheel = (event: WheelEvent) => {
-    forward(event.deltaY);
   };
 
   let lastY = 0;
@@ -60,12 +59,21 @@ export function attachChainScrollAtEdge(el: HTMLElement): () => void {
     if (y == null) return;
     const delta = lastY - y;
     lastY = y;
-    forward(delta);
+    if (!isInnerScrollport(el)) return;
+    const leftover = boundaryScrollLeftover(
+      el.scrollTop,
+      el.clientHeight,
+      el.scrollHeight,
+      delta,
+    );
+    if (leftover == null) return;
+    event.preventDefault();
+    scrollMainColumnBy(leftover);
   };
 
-  el.addEventListener('wheel', onWheel, { passive: true });
+  el.addEventListener('wheel', onWheel, { passive: false });
   el.addEventListener('touchstart', onTouchStart, { passive: true });
-  el.addEventListener('touchmove', onTouchMove, { passive: true });
+  el.addEventListener('touchmove', onTouchMove, { passive: false });
   return () => {
     el.removeEventListener('wheel', onWheel);
     el.removeEventListener('touchstart', onTouchStart);
