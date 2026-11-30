@@ -9,7 +9,8 @@ import { SpaceDashboard } from './space-dashboard';
 /**
  * Space overview content. Mycelium wash mounts in the main layout for Home
  * and this Overview tab only. Token holdings live inside the dashboard main
- * column; page scroll + sticky dual columns are owned by SpaceDashboard.
+ * column. Equal-height sticky columns, per-column scroll, and chain-to-page
+ * at the edge (footer) are owned by SpaceDashboard — tile-agnostic.
  *
  * Top padding tracks the banner: a little more after the hero so overview
  * titles are not flush with the banner footer; a moderate inset when the

@@ -24,6 +24,7 @@ import {
   getSignalPath,
   sortByMostRecentlyActive,
   useAiPanel,
+  useChainScrollAtEdge,
   useMemberDirectoryConnect,
   useMemberPresence,
   SignalCategoryTag,
@@ -1023,16 +1024,31 @@ export function SpaceDashboard({
   // When AI is open, drop the overview rail (Needs you, etc.) so the center
   // column can breathe — same idea as mutually exclusive side panels.
   const showRail = railSections.length > 0 && !aiPanelOpen;
+  // Same Messages inbox move: wheel/touch past a column edge scrolls the page
+  // (footer). Tile set does not matter — both columns share one fold height.
+  const chainMainScroll = useChainScrollAtEdge();
+  const chainRailScroll = useChainScrollAtEdge();
 
-  // Messages-style at lg+: page still scrolls; both columns stick under the
-  // menu (and banner chrome when present) with the same max-height so their
-  // bottoms share one floor above the footer gap. Rail stays on the right —
-  // never reflow under main when AI/chat opens. Secondary chrome only mounts
-  // when the banner is on — without that offset, overview titles sit flush
-  // against the sticky actions hairline.
+  // Messages-style at lg+: both columns share one explicit height (not just
+  // max-height) so bottoms stay flush regardless of which tiles sit inside.
+  // Each scrolls on its own; chain-scroll hands leftover delta to the page.
+  // Rail stays on the right — never reflow under main when AI/chat opens.
+  // Secondary chrome only mounts when the banner is on — without that offset,
+  // overview titles sit flush against the sticky actions hairline.
+  const columnFoldHeight = showBanner
+    ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-0.75rem-2rem)]'
+    : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
   const columnScrollClass = showBanner
-    ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)+0.75rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-0.75rem-2rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
-    : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar';
+    ? cn(
+        'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)+0.75rem)]',
+        columnFoldHeight,
+        'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+      )
+    : cn(
+        'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)]',
+        columnFoldHeight,
+        'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+      );
 
   return (
     <div
@@ -1042,6 +1058,7 @@ export function SpaceDashboard({
       )}
     >
       <div
+        ref={showRail ? chainMainScroll : undefined}
         className={cn(
           'flex min-w-0 flex-1 flex-col gap-12',
           // Clear the column scrollbar / rail edge so "See more" and avatars
@@ -1054,6 +1071,7 @@ export function SpaceDashboard({
       </div>
       {showRail ? (
         <aside
+          ref={chainRailScroll}
           aria-label={t('overviewRailLabel')}
           className={cn(
             'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
