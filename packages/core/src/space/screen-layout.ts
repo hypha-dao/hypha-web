@@ -522,7 +522,7 @@ export function normalizeSpaceScreenLayout(
     // explicit `rail: []` (or other saved overview fields) keeps that choice.
     overview: isUnsetSpaceOverview(layout?.overview)
       ? defaultSpaceOverviewLayout()
-      : normalizeSpaceOverviewLayout(layout.overview),
+      : normalizeSpaceOverviewLayout(layout?.overview),
     labels: sanitizeSpaceScreenLabels(layout?.labels),
     noun: sanitizeSpaceNoun(layout?.noun),
   };
