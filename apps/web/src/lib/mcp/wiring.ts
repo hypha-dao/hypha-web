@@ -14,6 +14,8 @@ import {
   getAbsoluteAppUrl,
   getMyMembership,
   getMyVote,
+  getQuest,
+  getSignal,
   getSpace,
   getSpaceDhoPath,
   listProposals,
@@ -81,7 +83,9 @@ export const mcpHandlers = createMcpRequestHandlers({
     getSpace: (input, caller) => getSpace(input, { actor: caller }),
     listProposals: (input, caller) => listProposals(input, { actor: caller }),
     listSignals: (input, caller) => listSignals(input, { actor: caller }),
+    getSignal: (input, caller) => getSignal(input, { actor: caller }),
     listQuests: (input, caller) => listQuests(input, { actor: caller }),
+    getQuest: (input, caller) => getQuest(input, { actor: caller }),
     getMyVote: ({ spaceSlug, documentSlug }, caller) =>
       getMyVote({ spaceSlug, documentSlug }, { actor: caller }),
     getMyMembership: ({ spaceSlug }, caller) =>
