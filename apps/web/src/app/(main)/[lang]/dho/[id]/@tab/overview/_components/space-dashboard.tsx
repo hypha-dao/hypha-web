@@ -23,6 +23,7 @@ import {
   PersonAvatar,
   getSignalPath,
   sortByMostRecentlyActive,
+  useAiPanel,
   useMemberDirectoryConnect,
   useMemberPresence,
   SignalCategoryTag,
