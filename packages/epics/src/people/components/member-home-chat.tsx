@@ -1966,8 +1966,14 @@ export function MemberHomeChat({
               isStreaming &&
               message.id === homeMessages[homeMessages.length - 1]?.id;
             const listAsk = widgetKindFor(userTextBefore(homeMessages, index));
+            // Free-flow chat never gets a home card — do not flash the card
+            // skeleton just because the queue still has waiting items.
+            const freeAsk =
+              message.role === 'assistant' &&
+              generalHomeQuestion(cardItems, homeMessages, index, intelligence);
             const expectsCard =
               message.role === 'assistant' &&
+              !freeAsk &&
               listAsk !== 'people' &&
               listAsk !== 'spaces' &&
               listAsk !== 'tokens' &&
