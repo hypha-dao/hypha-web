@@ -64,9 +64,11 @@ reviews:
         - No flaky patterns (race conditions, hardcoded timeouts, network dependencies)
 
     # ── Vitest Unit Tests ────────────────────────────────────────────────
-    - path: "**/*.test.{ts,tsx}"
+    - path: "**/src/**/*.test.{ts,tsx}"
       instructions: |
         Vitest unit test. Conventions: docs/development/testing.md ("Deterministic tests").
+        Unit tests only: skip the integration tier (*.db.integration.test.ts needs a real
+        database, *.browser.test.ts(x) a real browser). Hardhat tests live outside src.
         Flag:
         - Results that depend on the current time (new Date(), Date.now(), asOf/createdAt in the output) without a fixed clock (vi.useFakeTimers({ toFake: ['Date'] }) + vi.setSystemTime)
         - Absence checks with short or common values (e.g. not.toContain('99'), not.toContain(String(id)) with a small id) on serialized output; ask for a sentinel that cannot occur by chance, or a structural check (not.toHaveProperty)
