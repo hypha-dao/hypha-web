@@ -117,7 +117,7 @@ function HeatField({
       >
         {ATTENTION.map((attention) => (
           <div key={attention} className="contents">
-            <span className="min-w-[4.25rem] pr-2 text-right text-1 text-neutral-11">
+            <span className="min-w-0 max-w-[4.25rem] truncate pr-2 text-right text-1 text-neutral-11">
               {attentionLabel(attention)}
             </span>
             {Array.from({ length: BUCKETS }, (_, column) => {
@@ -179,7 +179,10 @@ function HeatSkeleton() {
   return (
     <div className="flex w-full gap-6 overflow-hidden">
       {Array.from({ length: 2 }, (_, map) => (
-        <div key={map} className="w-[11.5rem] shrink-0 sm:w-[13rem]">
+        <div
+          key={map}
+          className="w-[min(100%,11.5rem)] shrink-0 sm:w-[min(100%,13rem)]"
+        >
           <div className="h-3 w-20 bg-muted" />
           <div className="mt-3 grid grid-cols-4 gap-1">
             {Array.from({ length: ATTENTION.length * BUCKETS }, (_, cell) => (
@@ -274,7 +277,7 @@ export function SignalHeatMaps({
               key={group.type}
               data-heat-map
               href={hrefForType(group.type)}
-              className="block w-[11.5rem] shrink-0 hover:opacity-80 sm:w-[13rem]"
+              className="block w-[min(100%,11.5rem)] shrink-0 hover:opacity-80 sm:w-[min(100%,13rem)]"
             >
               <span className="flex min-w-0 items-baseline gap-2">
                 <span className="truncate text-1 uppercase tracking-[0.12em] text-muted-foreground">

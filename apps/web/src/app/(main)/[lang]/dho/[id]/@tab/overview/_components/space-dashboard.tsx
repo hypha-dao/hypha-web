@@ -1167,7 +1167,9 @@ export function SpaceDashboard({
     <div
       className={cn(
         'space-dashboard-surface flex flex-col gap-12',
-        showRail && 'lg:flex-row lg:items-start lg:gap-8',
+        // Tighter column gap only below xl — at lg the dual panel shares a
+        // narrower viewport even after the wider space Container.
+        showRail && 'lg:flex-row lg:items-start lg:gap-5 xl:gap-8',
       )}
     >
       <div

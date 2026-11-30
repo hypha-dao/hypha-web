@@ -1558,7 +1558,7 @@ export function DhoStickySpaceChrome({
           style={{ top: 'var(--menu-top-height, 70px)' }}
           aria-hidden={!stuck}
         >
-          <Container className="flex h-full items-center gap-3">
+          <Container size="xl" className="flex h-full items-center gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
               <Avatar className={STICKY_SPACE_CHROME_AVATAR_CLASSNAME}>
                 <OptimizedAvatarImage

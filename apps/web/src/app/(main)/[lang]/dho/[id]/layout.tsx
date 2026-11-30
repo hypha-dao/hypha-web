@@ -114,7 +114,12 @@ export default async function DhoLayout({
           className="mt-[2px] min-w-0 flex-1 md:mt-[6px]"
           style={{ minHeight: 'var(--hypha-space-scroll-hold, 0px)' }}
         >
-          <Container className="relative z-[1]">
+          {/*
+            size=xl: at lg (tablet dual-column) use the 1200 cap instead of
+            820 — side margins were eating the rail and clipping cards. xl+
+            stays 1200 (same as default md), so desktop is unchanged.
+          */}
+          <Container size="xl" className="relative z-[1]">
             {/* React 19+: link rel="preload" is hoisted to document head.
                 Sized /_next/image URL only — never the UploadThing original. */}
             {showSpaceBanner
