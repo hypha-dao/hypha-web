@@ -11,7 +11,7 @@ import {
 } from 'react';
 import {
   Bold,
-  BookOpen,
+  Compass,
   Italic,
   Strikethrough,
   Code,
@@ -607,7 +607,7 @@ function AgentSkillMentionIcon({ icon }: { icon?: ChatMentionAgentIcon }) {
   if (icon?.kind === 'context') {
     return (
       <span className="grid size-6 shrink-0 place-items-center border border-border/70 text-foreground">
-        <BookOpen className="size-3.5" strokeWidth={1.25} aria-hidden />
+        <Compass className="size-3.5" strokeWidth={1.25} aria-hidden />
       </span>
     );
   }

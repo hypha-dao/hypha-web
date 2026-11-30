@@ -8,7 +8,7 @@ import { AddAttachment, Button } from '@hypha-platform/ui';
 import type { Locale } from '@hypha-platform/i18n';
 import {
   CAPITALS,
-  NETWORK_FIELD_KINDS,
+  RECIPROCAL_EXCHANGE_TYPES,
   revalidateCoherences,
   useAttachmentUpload,
   useCoherenceMutationsWeb2Rsc,
@@ -139,9 +139,10 @@ export function NetworkExchangeShareCard({
   const [chosenType, setChosenType] = useState<NetworkFieldSignalKind | null>(
     null,
   );
+  const [opened, setOpened] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const lockedType = (NETWORK_FIELD_KINDS as readonly string[]).includes(
+  const lockedType = (RECIPROCAL_EXCHANGE_TYPES as readonly string[]).includes(
     type ?? '',
   )
     ? type
@@ -151,6 +152,10 @@ export function NetworkExchangeShareCard({
   useEffect(() => {
     setChosenType(null);
   }, [lockedType]);
+
+  useEffect(() => {
+    if (title.trim() && text.trim() && spaceSlug) setOpened(true);
+  }, [title, text, spaceSlug]);
 
   useEffect(() => {
     if (touched.current) return;
@@ -273,55 +278,6 @@ export function NetworkExchangeShareCard({
         </h2>
       </header>
       <div className="flex flex-col gap-2.5 px-3 py-3">
-        {lockedType ? null : (
-          <div className="flex flex-col gap-1.5">
-            <WalletFlowLabel>{t('chooseSignalType')}</WalletFlowLabel>
-            <div
-              className="flex flex-wrap gap-1"
-              role="group"
-              aria-label={t('chooseSignalType')}
-            >
-              {NETWORK_FIELD_KINDS.map((option) => {
-                const selected = kind === option;
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setChosenType(option)}
-                    className={cn(
-                      'inline-flex h-10 items-center border bg-background px-2 text-1 text-foreground',
-                      selected
-                        ? 'border-foreground'
-                        : 'border-border hover:border-foreground',
-                    )}
-                  >
-                    <SignalTypeIcon
-                      type={option}
-                      className="mr-1 size-3 shrink-0"
-                    />
-                    <span>{typeLabel(option, t)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-1.5">
-          <WalletFlowLabel>{t('chooseSpace')}</WalletFlowLabel>
-          <MemberSpaceSelect
-            spaces={spaces}
-            value={spaceSlug}
-            onChange={(next) => {
-              touched.current = true;
-              setSpaceSlug(next);
-            }}
-            label={t('chooseSpace')}
-            emptyLabel={t('noneYet')}
-          />
-        </div>
-
         <div className="flex flex-col gap-1.5">
           <WalletFlowLabel>{t('signalTitle')}</WalletFlowLabel>
           <input
@@ -355,141 +311,202 @@ export function NetworkExchangeShareCard({
           />
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <WalletFlowLabel>{t('formOfCapital')}</WalletFlowLabel>
-          <div className="flex flex-wrap gap-1">
-            {CAPITALS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                className={cn(
-                  'inline-flex h-10 items-center border px-2 text-1',
-                  capitals.includes(key)
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-border hover:bg-accent-2',
-                )}
-                onClick={() => toggleCapital(key)}
-              >
-                <span aria-hidden className="mr-1">
-                  {CAPITAL_MARK[key]}
-                </span>
-                {t(`capitals.${key}`)}
-              </button>
-            ))}
-          </div>
+        <div className="sticky top-0 z-10 -mx-3 flex flex-col gap-1.5 border-b border-border bg-background px-3 py-2">
+          <WalletFlowLabel>{t('chooseSpace')}</WalletFlowLabel>
+          <MemberSpaceSelect
+            spaces={spaces}
+            value={spaceSlug}
+            onChange={(next) => {
+              touched.current = true;
+              setSpaceSlug(next);
+            }}
+            label={t('chooseSpace')}
+            emptyLabel={t('noneYet')}
+          />
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <WalletFlowLabel>{tSignals('signalFormMedia')}</WalletFlowLabel>
-          <div
-            role="group"
-            aria-label={tSignals('signalFormMedia')}
-            className="grid grid-cols-2 gap-1"
-          >
-            {(
-              [
-                {
-                  kind: 'images' as const,
-                  label: tSignals('signalFormImage'),
-                  Icon: Camera,
-                },
-                {
-                  kind: 'video' as const,
-                  label: tSignals('signalFormMediaVideo'),
-                  Icon: Video,
-                },
-              ] as const
-            ).map(({ kind: option, label, Icon }) => {
-              const selected = mediaKind === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setMediaKind(option)}
-                  className={cn(
-                    'flex h-10 items-center justify-center gap-1.5 border px-2 text-1',
-                    selected
-                      ? 'border-foreground bg-foreground text-background'
-                      : 'border-border bg-background text-foreground hover:bg-neutral-2',
-                  )}
+        {opened ? (
+          <>
+            {lockedType ? null : (
+              <div className="flex flex-col gap-1.5">
+                <WalletFlowLabel>{t('chooseSignalType')}</WalletFlowLabel>
+                <div
+                  className="flex flex-wrap gap-1"
+                  role="group"
+                  aria-label={t('chooseSignalType')}
                 >
-                  <Icon className="size-3.5" strokeWidth={1.5} aria-hidden />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-          {mediaKind === 'images' ? (
-            <AddAttachment
-              accept={SIGNAL_IMAGE_ACCEPT}
-              maxFiles={SIGNAL_IMAGE_LIMIT}
-              maxBytes={SIGNAL_MEDIA_MAX_BYTES}
-              label={tSignals('signalFormImageHint')}
-              value={images}
-              onChange={setImages}
-            />
-          ) : null}
-          {mediaKind === 'video' ? (
-            <input
-              type="url"
-              value={videoUrl}
-              placeholder="https://"
-              aria-label={tSignals('signalFormVideo')}
-              onChange={(event) => setVideoUrl(event.target.value)}
-              className="h-10 min-h-10 w-full border border-border bg-background px-3 text-2 outline-none"
-            />
-          ) : null}
-        </div>
+                  {RECIPROCAL_EXCHANGE_TYPES.map((option) => {
+                    const selected = kind === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setChosenType(option)}
+                        className={cn(
+                          'inline-flex h-10 items-center border bg-background px-2 text-1 text-foreground',
+                          selected
+                            ? 'border-foreground'
+                            : 'border-border hover:border-foreground',
+                        )}
+                      >
+                        <SignalTypeIcon
+                          type={option}
+                          className="mr-1 size-3 shrink-0"
+                        />
+                        <span>{typeLabel(option, t)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
-        <div className="flex flex-col gap-1.5">
-          <WalletFlowLabel>
-            <span className="inline-flex items-center gap-1.5">
-              <FileText className="size-3.5" aria-hidden />
-              {tSignals('signalFormAttachments')}
-            </span>
-          </WalletFlowLabel>
-          <AddAttachment
-            accept={SIGNAL_DOCUMENT_ACCEPT}
-            maxFiles={SIGNAL_DOCUMENT_LIMIT}
-            maxBytes={SIGNAL_MEDIA_MAX_BYTES}
-            label={tSignals('signalFormAttachmentsHint')}
-            value={documents}
-            onChange={setDocuments}
-          />
-        </div>
+            <div className="flex flex-col gap-1.5">
+              <WalletFlowLabel>{t('formOfCapital')}</WalletFlowLabel>
+              <div className="flex flex-wrap gap-1">
+                {CAPITALS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={cn(
+                      'inline-flex h-10 items-center border px-2 text-1',
+                      capitals.includes(key)
+                        ? 'border-foreground bg-foreground text-background'
+                        : 'border-border hover:bg-accent-2',
+                    )}
+                    onClick={() => toggleCapital(key)}
+                  >
+                    <span aria-hidden className="mr-1">
+                      {CAPITAL_MARK[key]}
+                    </span>
+                    {t(`capitals.${key}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        <div className="flex flex-col gap-1.5">
-          <WalletFlowLabel>
-            <span className="inline-flex items-center gap-1.5">
-              <Landmark className="size-3.5" aria-hidden />
-              {t('linkedAmountHint')}
-            </span>
-          </WalletFlowLabel>
-          <LinkedTreasuryAmountField
-            spaceSlug={spaceSlug}
-            value={payouts}
-            onChange={setPayouts}
-          />
-        </div>
+            <div className="flex flex-col gap-1.5">
+              <WalletFlowLabel>{tSignals('signalFormMedia')}</WalletFlowLabel>
+              <div
+                role="group"
+                aria-label={tSignals('signalFormMedia')}
+                className="grid grid-cols-2 gap-1"
+              >
+                {(
+                  [
+                    {
+                      kind: 'images' as const,
+                      label: tSignals('signalFormImage'),
+                      Icon: Camera,
+                    },
+                    {
+                      kind: 'video' as const,
+                      label: tSignals('signalFormMediaVideo'),
+                      Icon: Video,
+                    },
+                  ] as const
+                ).map(({ kind: option, label, Icon }) => {
+                  const selected = mediaKind === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setMediaKind(option)}
+                      className={cn(
+                        'flex h-10 items-center justify-center gap-1.5 border px-2 text-1',
+                        selected
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border bg-background text-foreground hover:bg-neutral-2',
+                      )}
+                    >
+                      <Icon
+                        className="size-3.5"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {mediaKind === 'images' ? (
+                <AddAttachment
+                  accept={SIGNAL_IMAGE_ACCEPT}
+                  maxFiles={SIGNAL_IMAGE_LIMIT}
+                  maxBytes={SIGNAL_MEDIA_MAX_BYTES}
+                  label={tSignals('signalFormImageHint')}
+                  value={images}
+                  onChange={setImages}
+                />
+              ) : null}
+              {mediaKind === 'video' ? (
+                <input
+                  type="url"
+                  value={videoUrl}
+                  placeholder="https://"
+                  aria-label={tSignals('signalFormVideo')}
+                  onChange={(event) => setVideoUrl(event.target.value)}
+                  className="h-10 min-h-10 w-full border border-border bg-background px-3 text-2 outline-none"
+                />
+              ) : null}
+            </div>
 
-        {note ? (
-          <p className="text-1 text-neutral-11" role="alert">
-            {note}
-          </p>
+            <div className="flex flex-col gap-1.5">
+              <WalletFlowLabel>
+                <span className="inline-flex items-center gap-1.5">
+                  <FileText className="size-3.5" aria-hidden />
+                  {tSignals('signalFormAttachments')}
+                </span>
+              </WalletFlowLabel>
+              <AddAttachment
+                accept={SIGNAL_DOCUMENT_ACCEPT}
+                maxFiles={SIGNAL_DOCUMENT_LIMIT}
+                maxBytes={SIGNAL_MEDIA_MAX_BYTES}
+                label={tSignals('signalFormAttachmentsHint')}
+                value={documents}
+                onChange={setDocuments}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <WalletFlowLabel>
+                <span className="inline-flex items-center gap-1.5">
+                  <Landmark className="size-3.5" aria-hidden />
+                  {t('linkedAmountHint')}
+                </span>
+              </WalletFlowLabel>
+              <LinkedTreasuryAmountField
+                spaceSlug={spaceSlug}
+                value={payouts}
+                onChange={setPayouts}
+              />
+            </div>
+
+            {note ? (
+              <p className="text-1 text-neutral-11" role="alert">
+                {note}
+              </p>
+            ) : null}
+          </>
         ) : null}
-
-        <Button
-          type="button"
-          disabled={!kind || !spaceSlug || !text.trim() || saving}
-          onClick={() => {
-            void share();
-          }}
-          className="h-10 min-h-10 w-full px-2"
-        >
-          {t('share')}
-        </Button>
       </div>
+
+      {opened ? (
+        <div className="sticky bottom-0 border-t border-border bg-background px-3 py-3">
+          <Button
+            type="button"
+            disabled={!kind || !spaceSlug || !text.trim() || saving}
+            onClick={() => {
+              void share();
+            }}
+            className="h-10 min-h-10 w-full px-2"
+          >
+            {t('share')}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

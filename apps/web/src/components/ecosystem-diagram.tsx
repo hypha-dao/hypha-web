@@ -70,7 +70,14 @@ function buildHierarchy(
   };
 }
 
-export function EcosystemDiagram({ spaceSlug }: { spaceSlug: string }) {
+export function EcosystemDiagram({
+  spaceSlug,
+  /** Overview: stack structure + flows panes (never side-by-side). */
+  stacked = false,
+}: {
+  spaceSlug: string;
+  stacked?: boolean;
+}) {
   const t = useTranslations('SelectNavigationAction');
   const { lang } = useParams<{ lang: string }>();
   const [focus, setFocus] = useState<{
@@ -155,45 +162,48 @@ export function EcosystemDiagram({ spaceSlug }: { spaceSlug: string }) {
       <EcosystemMembershipModules
         spaceSlug={selectedSlug}
         spaceTitle={selectedTitle}
-        trailing={
-          <div className="flex shrink-0 items-center gap-1">
-            {visitHref ? (
-              <Tooltip delayDuration={80}>
-                <TooltipTrigger asChild>
-                  <Link
-                    href={visitHref}
-                    className={APP_CHROME_ICON_TRIGGER}
-                    aria-label={t('visibleSpaces.visitSpace')}
-                  >
-                    <ArrowTopRightIcon />
-                  </Link>
-                </TooltipTrigger>
-                <TooltipContent>{t('visibleSpaces.visitSpace')}</TooltipContent>
-              </Tooltip>
-            ) : null}
-            {addHref ? (
-              <Tooltip delayDuration={80}>
-                <TooltipTrigger asChild>
-                  <Link
-                    href={addHref}
-                    className={APP_CHROME_ICON_TRIGGER}
-                    aria-label={t('visibleSpaces.addSpace')}
-                  >
-                    <PlusIcon />
-                  </Link>
-                </TooltipTrigger>
-                <TooltipContent>{t('visibleSpaces.addSpace')}</TooltipContent>
-              </Tooltip>
-            ) : null}
-          </div>
-        }
       />
       <div className="relative w-full">
         <MyceliumEcosystem
           data={hierarchy}
           currentSpaceId={currentSpace?.id}
           ariaLabel={t('diagram.ariaLabel')}
+          stacked={stacked}
           onVisibleSpacesChange={onVisibleSpacesChange}
+          corner={() => (
+            <>
+              {visitHref ? (
+                <Tooltip delayDuration={80}>
+                  <TooltipTrigger asChild>
+                    <Link
+                      href={visitHref}
+                      className={APP_CHROME_ICON_TRIGGER}
+                      aria-label={t('visibleSpaces.visitSpace')}
+                    >
+                      <ArrowTopRightIcon />
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t('visibleSpaces.visitSpace')}
+                  </TooltipContent>
+                </Tooltip>
+              ) : null}
+              {addHref ? (
+                <Tooltip delayDuration={80}>
+                  <TooltipTrigger asChild>
+                    <Link
+                      href={addHref}
+                      className={APP_CHROME_ICON_TRIGGER}
+                      aria-label={t('visibleSpaces.addSpace')}
+                    >
+                      <PlusIcon />
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('visibleSpaces.addSpace')}</TooltipContent>
+                </Tooltip>
+              ) : null}
+            </>
+          )}
         />
       </div>
     </div>

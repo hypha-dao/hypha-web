@@ -22,6 +22,7 @@ import {
   resolveMemberHomeThreadItem,
   memberHomeItemMemory,
   isMemberHomeItemLook,
+  isOpenHomeQuestion,
   memberHomeLookItem,
   passedMemberHomeItemKeys,
   shownMemberHomeItemKeys,
@@ -1638,6 +1639,16 @@ describe('memberHomeDirectReply', () => {
 
   it('leaves an ordinary message to the model', () => {
     expect(memberHomeDirectReply(home, 'Tell me about the budget')).toBeNull();
+  });
+});
+
+describe('isOpenHomeQuestion', () => {
+  it('treats free chat as conversation without a card', () => {
+    expect(isOpenHomeQuestion('can I CHAT WITH YOU')).toBe(true);
+    expect(isOpenHomeQuestion('How does the wider network work?')).toBe(true);
+    expect(isOpenHomeQuestion('ok')).toBe(false);
+    expect(isOpenHomeQuestion('What else is waiting?')).toBe(false);
+    expect(isOpenHomeQuestion('I am on my home.')).toBe(false);
   });
 });
 

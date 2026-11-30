@@ -28,7 +28,7 @@ import {
 } from '@hypha-platform/epics';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
-import { Avatar } from '@hypha-platform/ui';
+import { Avatar, Container } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 const STICKY_HYSTERESIS_PX = 16;
@@ -361,6 +361,26 @@ export function DhoStickySpaceChrome({
       : '';
 
   const menuTopPx = useMenuTopOffsetPx();
+  const { space: liveSpace } = useSpaceBySlug(spaceSlug ?? '');
+  /** Below `xl` matches MobileTabBar — banner can be web-only via showBannerMobile. */
+  const [isMobileViewport, setIsMobileViewport] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1279px)');
+    const apply = () => setIsMobileViewport(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+  /** Live layout wins over the SSR snapshot once SWR has the space. */
+  const bannerOn = (() => {
+    const layout = liveSpace?.screenLayout;
+    if (layout === undefined) {
+      return showBanner;
+    }
+    return spaceScreenShowsBanner(layout, {
+      mobile: isMobileViewport,
+    });
+  })();
   /** Bottom edge of the space cover. Sticky engages when this meets the row's bottom edge. */
   const bannerBottomSentinelRef = React.useRef<HTMLDivElement>(null);
   const stickyBarRef = React.useRef<HTMLDivElement>(null);
@@ -1047,6 +1067,15 @@ export function DhoStickySpaceChrome({
     const mem = spaceEntryMemory(spaceSlug);
     mem.introduced = true;
 
+    // No photo banner: every screen (including overview) starts under the
+    // menu with the same top padding as Signals — no sticky settle / hold.
+    if (!bannerOn) {
+      releaseColumnToTop();
+      mem.headerInView = true;
+      mem.scrollTop = 0;
+      return;
+    }
+
     const mobile = window.matchMedia('(max-width: 767px)').matches;
     // Mobile overview keeps the full cover. Other tabs settle on the sticky row.
     if (mobile && getActiveTabFromPath(pathname) === 'overview') {
@@ -1098,6 +1127,7 @@ export function DhoStickySpaceChrome({
     applyBannerPlan(plan);
   }, [
     applyBannerPlan,
+    bannerOn,
     bannerPinTop,
     bannerTopOrHeader,
     cancelSettleMotion,
@@ -1113,7 +1143,7 @@ export function DhoStickySpaceChrome({
   // skeleton is ignored until the real screen is in the DOM.
   // Mobile overview keeps the full cover.
   React.useLayoutEffect(() => {
-    if (!spaceSlug) return;
+    if (!spaceSlug || !bannerOn) return;
     if (
       window.matchMedia('(max-width: 767px)').matches &&
       getActiveTabFromPath(pathname) === 'overview'
@@ -1156,7 +1186,7 @@ export function DhoStickySpaceChrome({
     });
     observer.observe(root, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [pathname, spaceSlug]);
+  }, [bannerOn, pathname, spaceSlug]);
 
   // A height hold left over from the previous screen paints an empty band
   // under treasury, rewards, and other short tabs, and that band is what
@@ -1164,6 +1194,10 @@ export function DhoStickySpaceChrome({
   // content cannot keep the old offset, sit at the end of the real content.
   React.useLayoutEffect(() => {
     if (!spaceSlug) return;
+    if (!bannerOn) {
+      releaseColumnToTop();
+      return;
+    }
     let frames = 0;
     let raf = 0;
     const tick = () => {
@@ -1193,7 +1227,7 @@ export function DhoStickySpaceChrome({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [pathname, spaceSlug]);
+  }, [bannerOn, pathname, releaseColumnToTop, spaceSlug]);
 
   // Recently Visited landed on this space. Ease straight to the banner.
   // The long first-entry hold stays for other arrivals.
@@ -1201,11 +1235,16 @@ export function DhoStickySpaceChrome({
     if (!spaceSlug) return;
     const mem = spaceEntryMemory(spaceSlug);
     if (!mem.switchArrival) return;
-    if (window.matchMedia('(max-width: 767px)').matches) {
+    if (!bannerOn || window.matchMedia('(max-width: 767px)').matches) {
       mem.switchArrival = false;
       spaceSwitchFreezeHeld = false;
       clearMainColumnScrollFreeze();
       releaseMainColumnScrollHeightHold();
+      if (!bannerOn) {
+        releaseColumnToTop();
+        mem.headerInView = true;
+        mem.scrollTop = 0;
+      }
       return;
     }
 
@@ -1257,6 +1296,7 @@ export function DhoStickySpaceChrome({
       cancelled = true;
     };
   }, [
+    bannerOn,
     easeBanner,
     pinBanner,
     readBannerDelta,
@@ -1396,6 +1436,8 @@ export function DhoStickySpaceChrome({
 
       const mem = spaceEntryMemory(spaceSlug);
       if (!mem.startPath) return;
+      // No photo banner — do not freeze a settle offset; screens start at top.
+      if (!bannerOn) return;
       // Mobile overview keeps the full cover — do not pin before the layout
       // effect opens it. Other tabs settle on the sticky row like desktop.
       if (
@@ -1418,14 +1460,9 @@ export function DhoStickySpaceChrome({
     };
     document.addEventListener('click', onClickCapture, true);
     return () => document.removeEventListener('click', onClickCapture, true);
-  }, [cancelSettleMotion, readHeaderInView, spaceSlug]);
+  }, [bannerOn, cancelSettleMotion, readHeaderInView, spaceSlug]);
 
   const logoSrc = logoUrl || defaultLogoSrc;
-  const { space: liveSpace } = useSpaceBySlug(spaceSlug ?? '');
-  const bannerOn =
-    liveSpace?.screenLayout !== undefined
-      ? spaceScreenShowsBanner(liveSpace.screenLayout)
-      : showBanner;
 
   /*
    * Header row owns the gear, date pill, and mode pill while that row is on
@@ -1445,11 +1482,13 @@ export function DhoStickySpaceChrome({
       const header = column.querySelector(HEADER_ACTIONS_SELECTOR);
       if (!(header instanceof HTMLElement)) return;
       ro.observe(header);
-      const md = window.matchMedia('(min-width: 768px)').matches;
       // Header keeps the only painted cluster until the sticky row has taken
       // its place. Sticky nodes stay mounted (so widths match) but do not paint.
+      // Mobile must own the cluster when stuck too — otherwise Settings vanishes
+      // once the cover scrolls away (and overview with the mobile menu has no
+      // other chrome path to the gear).
       const stickyOwns =
-        stuck && md && sticky != null && sticky.childElementCount > 0;
+        stuck && sticky != null && sticky.childElementCount > 0;
       setHeaderActionsShowing(header, !stickyOwns);
       if (!sticky) return;
       sticky.style.visibility = stickyOwns ? 'visible' : 'hidden';
@@ -1519,7 +1558,7 @@ export function DhoStickySpaceChrome({
           style={{ top: 'var(--menu-top-height, 70px)' }}
           aria-hidden={!stuck}
         >
-          <div className="mx-auto flex h-full max-w-container-2xl items-center gap-3 px-3 sm:px-6 md:px-8">
+          <Container size="xl" className="flex h-full items-center gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
               <Avatar className={STICKY_SPACE_CHROME_AVATAR_CLASSNAME}>
                 <OptimizedAvatarImage
@@ -1545,7 +1584,7 @@ export function DhoStickySpaceChrome({
               ref={setStickyActionsEl}
               className="flex min-w-0 shrink items-center gap-2 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             />
-          </div>
+          </Container>
         </div>
       ) : null}
 

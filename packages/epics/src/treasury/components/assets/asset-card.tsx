@@ -34,10 +34,11 @@ type AssetCardProps = {
   lang?: Locale;
   createdAt?: Date;
   /**
-   * `grid` — uniform Balance token cells (default).
+   * `cards` — grid cells (default wallet view).
+   * `list` — compact horizontal rows.
    * `solo` — single Rewards card: auto height, filled composition, demoted meta.
    */
-  layout?: 'grid' | 'solo';
+  layout?: 'list' | 'cards' | 'solo';
   /** When set, the card opens this wallet action (token prefilled). */
   href?: string | null;
   /** Short note kept inside the card, so it stays with this token when more cards appear. */
@@ -69,7 +70,7 @@ export const AssetCard: React.FC<AssetCardProps> = ({
   type,
   capital,
   createdAt,
-  layout = 'grid',
+  layout = 'cards',
   href,
   mutualCredit,
   note,
@@ -79,6 +80,7 @@ export const AssetCard: React.FC<AssetCardProps> = ({
   const tNetwork = useTranslations('NetworkExchange');
   const format = useFormatter();
   const isSolo = layout === 'solo';
+  const isList = layout === 'list';
   const actionHref = href?.trim() || null;
   const tokenTypeLabel =
     type &&
@@ -116,6 +118,182 @@ export const AssetCard: React.FC<AssetCardProps> = ({
   const hasMeta =
     hasNameRow || Boolean(issuanceLabel) || hasSpaceRow || hasMutualCreditRow;
 
+  const badges = (
+    <>
+      {type ? (
+        <Badge
+          size={1}
+          colorVariant="neutral"
+          variant="soft"
+          className="h-fit w-fit shrink-0 font-normal"
+        >
+          {tokenTypeLabel}
+        </Badge>
+      ) : null}
+      {capitalLabel ? (
+        <Badge
+          size={1}
+          colorVariant="neutral"
+          variant="soft"
+          className="h-fit w-fit shrink-0 font-normal"
+        >
+          {capitalLabel}
+        </Badge>
+      ) : null}
+    </>
+  );
+
+  if (isList) {
+    return (
+      <Card
+        className={cn(
+          'craft-card-interactive group relative flex h-full w-full flex-row items-start gap-3 px-3 py-3.5',
+          actionHref && 'cursor-pointer',
+        )}
+        data-asset-layout="list"
+      >
+        {actionHref ? (
+          <Link
+            href={actionHref}
+            aria-label={
+              symbol
+                ? tTreasury('assetCard.openAction', { symbol })
+                : tTreasury('assetCard.openAction', { symbol: name ?? '' })
+            }
+            className="absolute inset-0 z-10"
+            onClick={() => prepareWalletActionNavigation()}
+          />
+        ) : null}
+        <Skeleton
+          width="28px"
+          height="28px"
+          loading={isLoading}
+          className={cn(
+            'mt-0.5 shrink-0 rounded-full',
+            actionHref && 'pointer-events-none',
+          )}
+        >
+          <Image
+            className="size-7 min-h-7 min-w-7 rounded-full"
+            src={icon ? icon : ''}
+            height={28}
+            width={28}
+            alt={name ? name : ''}
+          />
+        </Skeleton>
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5',
+            actionHref && 'pointer-events-none',
+          )}
+        >
+          <Skeleton width="140px" height="18px" loading={isLoading}>
+            <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-2 font-medium tracking-tight text-foreground">
+              <span className="tabular-nums">{amountLabel}</span>
+              {symbol ? (
+                <span className="text-1 font-normal text-muted-foreground">
+                  {symbol}
+                </span>
+              ) : null}
+              {type || capitalLabel ? (
+                <span className="inline-flex items-center gap-1.5">
+                  {badges}
+                </span>
+              ) : null}
+            </p>
+          </Skeleton>
+          {isLoading || hasMeta ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-1 text-muted-foreground">
+              {isLoading || name ? (
+                <Skeleton width="120px" height="14px" loading={isLoading}>
+                  {name ? (
+                    <span className="truncate text-foreground/75">{name}</span>
+                  ) : null}
+                </Skeleton>
+              ) : null}
+              {priceLabel ? (
+                <span className="shrink-0 tabular-nums">· {priceLabel}</span>
+              ) : null}
+              {issuanceLabel ? (
+                <span className="shrink-0 tabular-nums">· {issuanceLabel}</span>
+              ) : null}
+              {space?.title ? (
+                <Link
+                  href={getDhoPathDefaultLanding(lang as Locale, space.slug)}
+                  className="pointer-events-auto relative z-20 min-w-0 truncate text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                >
+                  {tTreasury('assetCard.fromSpace', {
+                    spaceTitle: space.title,
+                  })}
+                </Link>
+              ) : null}
+              {hasValidCreatedAt ? (
+                <span className="shrink-0 tabular-nums">
+                  {format.dateTime(createdAt, {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          {mutualCredit && symbol ? (
+            <div
+              className={cn(
+                'mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5',
+                actionHref && 'pointer-events-none',
+              )}
+            >
+              {mutualCredit.netBalance !== 0 ? (
+                <Badge
+                  size={1}
+                  colorVariant={
+                    mutualCredit.netBalance < 0 ? 'warn' : 'neutral'
+                  }
+                  variant="soft"
+                  className="h-fit w-fit font-normal"
+                >
+                  {mutualCredit.netBalance < 0
+                    ? tTreasury('assetCard.mutualCredit.debtBadge', {
+                        amount: formatCurrencyValue(
+                          Math.abs(mutualCredit.netBalance),
+                          lang,
+                        ),
+                        symbol,
+                      })
+                    : tTreasury('assetCard.mutualCredit.netBadge', {
+                        amount: formatCurrencyValue(
+                          mutualCredit.netBalance,
+                          lang,
+                        ),
+                        symbol,
+                      })}
+                </Badge>
+              ) : null}
+              {mutualCredit.defaultCreditLimit > 0 ? (
+                <span className="truncate tabular-nums text-1 text-muted-foreground">
+                  {tTreasury('assetCard.mutualCredit.limit', {
+                    limit: formatCurrencyValue(
+                      mutualCredit.defaultCreditLimit,
+                      lang,
+                    ),
+                    symbol,
+                  })}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          {note?.trim() ? (
+            <p className="mt-0.5 border-l border-border pl-2 text-1 leading-snug text-muted-foreground">
+              {note.trim()}
+            </p>
+          ) : null}
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <Card
       className={cn(
@@ -123,6 +301,7 @@ export const AssetCard: React.FC<AssetCardProps> = ({
         isSolo ? 'h-auto' : 'h-full min-h-[10.5rem]',
         actionHref && 'cursor-pointer',
       )}
+      data-asset-layout={isSolo ? 'solo' : 'cards'}
     >
       {actionHref ? (
         <Link
@@ -179,51 +358,13 @@ export const AssetCard: React.FC<AssetCardProps> = ({
                 <span className="truncate text-1 text-muted-foreground">
                   {symbol}
                 </span>
-                {type ? (
-                  <Badge
-                    size={1}
-                    colorVariant="neutral"
-                    variant="soft"
-                    className="h-fit w-fit shrink-0 font-normal"
-                  >
-                    {tokenTypeLabel}
-                  </Badge>
-                ) : null}
-                {capitalLabel ? (
-                  <Badge
-                    size={1}
-                    colorVariant="neutral"
-                    variant="soft"
-                    className="h-fit w-fit shrink-0 font-normal"
-                  >
-                    {capitalLabel}
-                  </Badge>
-                ) : null}
+                {badges}
               </div>
             </Skeleton>
           ) : type || capitalLabel ? (
             <Skeleton width="72px" height="16px" loading={isLoading}>
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                {type ? (
-                  <Badge
-                    size={1}
-                    colorVariant="neutral"
-                    variant="soft"
-                    className="h-fit w-fit shrink-0 font-normal"
-                  >
-                    {tokenTypeLabel}
-                  </Badge>
-                ) : null}
-                {capitalLabel ? (
-                  <Badge
-                    size={1}
-                    colorVariant="neutral"
-                    variant="soft"
-                    className="h-fit w-fit shrink-0 font-normal"
-                  >
-                    {capitalLabel}
-                  </Badge>
-                ) : null}
+                {badges}
               </div>
             </Skeleton>
           ) : null}

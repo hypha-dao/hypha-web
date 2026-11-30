@@ -751,8 +751,7 @@ export function AiPanelMessageBubble({
     fileParts.length === 0 &&
     renderedToolParts.length === 0 &&
     !generatedVisualsCard;
-  const isSingleLineAssistantText =
-    !isUser &&
+  const isSingleLineText =
     !isStreaming &&
     hasVisibleText &&
     fileParts.length === 0 &&
@@ -886,25 +885,26 @@ export function AiPanelMessageBubble({
   });
 
   const showMobilizedAgents = !isUser && mobilizedAgents.length > 0;
-  const alignSingleLine = isSingleLineAssistantText && !showMobilizedAgents;
+  const isWelcome = message.id === 'welcome';
+  // Short single-line replies sit on the avatar midline. Multi-line text
+  // (including the welcome) stays top-aligned so the mark tracks the first line.
+  const centerOnAvatar = !showMobilizedAgents && isSingleLineText;
 
   return (
     <div
       className={cn(
-        // Top-align avatar + bubble so photo intrinsic size / stretch cannot
-        // inflate the message row (and the filled bubble) vertically.
-        'flex items-start gap-2',
+        'flex gap-2',
         isUser && 'flex-row-reverse',
-        alignSingleLine && 'items-center',
+        centerOnAvatar ? 'items-center' : 'items-start',
       )}
     >
       {isUser ? (
         chrome === 'quiet' && !userAvatarUrl?.trim() ? (
-          <div className="mt-px flex h-7 w-7 shrink-0 items-center justify-center self-start text-muted-foreground">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground">
             <User className="size-3.5" strokeWidth={1.25} aria-hidden />
           </div>
         ) : (
-          <div className="mt-px h-7 w-7 shrink-0 self-start overflow-hidden rounded-full">
+          <div className="h-7 w-7 shrink-0 overflow-hidden rounded-full">
             <PersonAvatar
               size="sm"
               avatarSrc={userAvatarUrl?.trim() || undefined}
@@ -915,12 +915,7 @@ export function AiPanelMessageBubble({
           </div>
         )
       ) : assistantAvatarSrc && !assistantImageFailed ? (
-        <div
-          className={cn(
-            'flex h-7 w-7 shrink-0 self-start items-center justify-center overflow-hidden rounded-full border-0 bg-transparent',
-            alignSingleLine ? 'mt-0' : 'mt-px',
-          )}
-        >
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border-0 bg-transparent">
           {/* eslint-disable-next-line @next/next/no-img-element -- space logo URLs are external / CDN */}
           <img
             src={assistantAvatarSrc}
@@ -930,14 +925,13 @@ export function AiPanelMessageBubble({
           />
         </div>
       ) : (
-        <MemberHomeMark
-          className={cn('h-8 w-8', alignSingleLine ? 'mt-0' : 'mt-px')}
-        />
+        <MemberHomeMark className="h-7 w-7" />
       )}
       <div
         className={cn(
           // Mentions-dense stack: expertise header → bubble (gap-0.5)
-          'group flex max-w-[85%] min-w-0 flex-col gap-0.5',
+          'group flex min-w-0 flex-col gap-0.5',
+          isWelcome ? 'w-full max-w-[42ch]' : 'max-w-[85%]',
           isUser && 'items-end',
         )}
       >
@@ -950,7 +944,8 @@ export function AiPanelMessageBubble({
         <div
           className={cn(
             // Transcript on the panel ground — no dialogue box or grey well.
-            'inline-flex h-fit w-fit max-w-full flex-col gap-1 rounded-none border-0 bg-transparent px-0 py-0.5 text-[13px] leading-[1.35] text-foreground shadow-none',
+            'inline-flex h-fit max-w-full flex-col gap-1 rounded-none border-0 bg-transparent px-0 py-0.5 text-[13px] leading-[1.35] text-foreground shadow-none',
+            isWelcome ? 'w-full' : 'w-fit',
           )}
         >
           {hasVisibleText && (

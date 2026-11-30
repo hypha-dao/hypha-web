@@ -146,7 +146,7 @@ const KEYWORDS: Array<{ tagGroup: string; keywords: string[] }> = [
       'purpose',
       'mission',
       'vision',
-      'north star',
+      'purpose',
       'strategy',
       'strategic',
       'long term',

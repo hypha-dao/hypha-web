@@ -1063,7 +1063,7 @@ describe('quest list cards', () => {
     expect(rejected.textContent).not.toMatch(/On track|Off track|Not started/);
 
     const open = screen.getByTestId('quest-card-still-open');
-    expect(open.textContent).toContain('Proposed');
+    expect(open.textContent).toContain('On voting');
     expect(open.textContent).toContain('Not started');
   });
 });

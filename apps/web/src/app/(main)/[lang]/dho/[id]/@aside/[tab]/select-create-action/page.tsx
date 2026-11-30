@@ -28,7 +28,8 @@ export default async function SelectCreateActions({
           backToParent
           beforeNavActions={
             <SpaceSettingsButton
-              href={`/${lang}/dho/${daoSlug}/agreements/select-settings-action`}
+              lang={lang}
+              spaceSlug={daoSlug}
               variant="chrome"
             />
           }

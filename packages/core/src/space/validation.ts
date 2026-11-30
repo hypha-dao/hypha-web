@@ -5,7 +5,12 @@ import {
   UPLOADTHING_STANDARD_MAX_SIZE_LABEL,
 } from '../assets/constant';
 import { z } from 'zod';
-import { SPACE_SCREEN_LAYOUT_KEYS } from './screen-layout';
+import {
+  SPACE_NOUN_KINDS,
+  SPACE_OVERVIEW_SECTION_KEYS,
+  SPACE_SCREEN_LABEL_LOCALES,
+  SPACE_SCREEN_LAYOUT_KEYS,
+} from './screen-layout';
 import { CATEGORIES, SPACE_FLAGS } from '../categories/types';
 import {
   spaceLatitudeSchema,
@@ -120,7 +125,61 @@ const createSpaceWeb2Props = {
         .array(z.enum(SPACE_SCREEN_LAYOUT_KEYS))
         .max(SPACE_SCREEN_LAYOUT_KEYS.length)
         .optional(),
+      hiddenMobile: z
+        .array(z.enum(SPACE_SCREEN_LAYOUT_KEYS))
+        .max(SPACE_SCREEN_LAYOUT_KEYS.length)
+        .optional(),
       showBanner: z.boolean().optional(),
+      showBannerMobile: z.boolean().optional(),
+      overview: z
+        .object({
+          order: z
+            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
+            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
+            .optional(),
+          hidden: z
+            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
+            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
+            .optional(),
+          rail: z
+            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
+            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
+            .optional(),
+          hiddenMobile: z
+            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
+            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
+            .optional(),
+          labels: z
+            .record(
+              z.enum(SPACE_OVERVIEW_SECTION_KEYS),
+              z.record(
+                z.enum(SPACE_SCREEN_LABEL_LOCALES),
+                z.string().trim().min(1).max(48),
+              ),
+            )
+            .optional(),
+        })
+        .optional(),
+      labels: z
+        .record(
+          z.enum(SPACE_SCREEN_LAYOUT_KEYS),
+          z.record(
+            z.enum(SPACE_SCREEN_LABEL_LOCALES),
+            z.string().trim().min(1).max(48),
+          ),
+        )
+        .optional(),
+      noun: z
+        .object({
+          kind: z.enum(SPACE_NOUN_KINDS).optional(),
+          custom: z
+            .record(
+              z.enum(SPACE_SCREEN_LABEL_LOCALES),
+              z.string().trim().min(1).max(48),
+            )
+            .optional(),
+        })
+        .optional(),
     })
     .optional(),
   latitude: spaceLatitudeSchema.nullable().optional(),

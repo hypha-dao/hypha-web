@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { DocumentSection } from './document-section';
 import { useSpaceDocumentsWithStatuses } from '../hooks/use-space-documents-with-statuses';
 import { Document, Order, useSpaceBySlug } from '@hypha-platform/core/client';
@@ -18,6 +18,12 @@ import {
   UserSpaceState,
   useUserSpaceState,
 } from '../../spaces/hooks/use-user-space-state.web3.rpc';
+import {
+  DEFAULT_DOCUMENT_FEED_LAYOUT,
+  readStoredDocumentFeedLayout,
+  writeStoredDocumentFeedLayout,
+  type DocumentFeedLayout,
+} from '../utils/document-feed-layout';
 
 type DocumentsSectionsProps = {
   lang: string;
@@ -36,6 +42,16 @@ export function DocumentsSections({
   const format = useFormatter();
   const [activeTab, setActiveTab] = useState('on-voting');
   const [hasUserSelectedTab, setHasUserSelectedTab] = useState(false);
+  const [layout, setLayout] = useState<DocumentFeedLayout>(
+    DEFAULT_DOCUMENT_FEED_LAYOUT,
+  );
+  useLayoutEffect(() => {
+    setLayout(readStoredDocumentFeedLayout());
+  }, []);
+  const handleLayoutChange = useCallback((next: DocumentFeedLayout) => {
+    setLayout(next);
+    writeStoredDocumentFeedLayout(next);
+  }, []);
   const { documents, isLoading, error } = useSpaceDocumentsWithStatuses({
     spaceId: web3SpaceId,
     spaceSlug,
@@ -133,6 +149,8 @@ export function DocumentsSections({
           error={error}
           firstPageSize={12}
           pageSize={12}
+          layout={layout}
+          onLayoutChange={handleLayoutChange}
         />
       </TabsContent>
       <TabsContent value="accepted" className="mt-0">
@@ -149,6 +167,8 @@ export function DocumentsSections({
           error={error}
           firstPageSize={12}
           pageSize={12}
+          layout={layout}
+          onLayoutChange={handleLayoutChange}
         />
       </TabsContent>
       <TabsContent value="rejected" className="mt-0">
@@ -165,6 +185,8 @@ export function DocumentsSections({
           error={error}
           firstPageSize={12}
           pageSize={12}
+          layout={layout}
+          onLayoutChange={handleLayoutChange}
         />
       </TabsContent>
     </Tabs>

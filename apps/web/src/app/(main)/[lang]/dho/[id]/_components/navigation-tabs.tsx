@@ -20,6 +20,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import {
   SPACE_SECTION_NAV_ICONS,
   buildSpaceSectionNavItems,
+  namedSpaceScreen,
   getActiveTabFromPath,
   partitionSpaceSectionNavForTabs,
   type SpaceSectionNavKey,
@@ -43,6 +44,7 @@ export function NavigationTabs({
   memoryEnabled?: boolean;
 }) {
   const t = useTranslations('Common');
+  const tNavigation = useTranslations('Navigation');
   const tNav = useTranslations('SelectNavigationAction');
   const tTreasury = useTranslations('TreasuryTab');
   const tCoherence = useTranslations('CoherenceTab');
@@ -58,38 +60,45 @@ export function NavigationTabs({
 
   const labelFor = React.useCallback(
     (key: SpaceSectionNavKey): string => {
-      switch (key) {
-        case 'overview':
-          return t('overview');
-        case 'agreements':
-          return t('Agreements');
-        case 'quests':
-          return t('quests');
-        case 'members':
-          return t('Members');
-        case 'treasury':
-          return t('Treasury');
-        case 'calendar':
-          return t('Calendar');
-        case 'coherence':
-          return t('Signals');
-        case 'pipeline':
-          return t('Pipeline');
-        case 'energy':
-          return t('Energy');
-        case 'rewards':
-          return tTreasury('rewardsSection.title');
-        case 'memory':
-          return tCoherence('spaceMemory');
-        case 'context':
-          return t('context');
-        case 'ecosystem-navigation':
-          return tNav('ecosystem');
-        default:
-          return key;
-      }
+      const fallback = (() => {
+        switch (key) {
+          case 'overview':
+            return t('overview');
+          case 'agreements':
+            return t('Agreements');
+          case 'quests':
+            return t('quests');
+          case 'members':
+            return t('Members');
+          case 'treasury':
+            return t('Treasury');
+          case 'wallet':
+            return tNavigation('myWallet');
+          case 'messages':
+            return tNavigation('chat');
+          case 'calendar':
+            return t('Calendar');
+          case 'coherence':
+            return t('Signals');
+          case 'pipeline':
+            return t('Pipeline');
+          case 'energy':
+            return t('Energy');
+          case 'rewards':
+            return tTreasury('rewardsSection.title');
+          case 'memory':
+            return tCoherence('spaceMemory');
+          case 'context':
+            return t('context');
+          case 'ecosystem-navigation':
+            return tNav('ecosystem');
+          default:
+            return key;
+        }
+      })();
+      return namedSpaceScreen(key, fallback, space?.screenLayout, lang);
     },
-    [t, tNav, tTreasury, tCoherence],
+    [lang, space?.screenLayout, t, tNav, tNavigation, tTreasury, tCoherence],
   );
 
   const items = React.useMemo(

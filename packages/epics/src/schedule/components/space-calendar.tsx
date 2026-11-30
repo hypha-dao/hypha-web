@@ -36,10 +36,12 @@ import {
   toCalendarEventsInRange,
   useScheduledItemMutations,
   useScheduledItems,
+  useSpaceHasScheduledItems,
   type ScheduledItem,
 } from '@hypha-platform/core/client';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { ActionGate, useActionStatus } from '../../common/action-capabilities';
+import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { resolveDateFnsLocale } from '../../utils/date-fns-locale';
@@ -220,6 +222,22 @@ export function SpaceCalendar({
     from: effectiveRange.from,
     to: effectiveRange.to,
   });
+  const {
+    hasEvents,
+    isLoading: eventsProbeLoading,
+    error: eventsProbeError,
+  } = useSpaceHasScheduledItems(spaceSlug);
+  const rangeHasItems = (scheduledItems?.length ?? 0) > 0;
+  const rangeReady = !isLoading && scheduledItems !== undefined;
+  // Same empty card as Signals when the space has no events. A failed probe
+  // must not fall through to an empty month grid.
+  const showEmpty =
+    rangeReady &&
+    !rangeHasItems &&
+    (hasEvents === false ||
+      (hasEvents !== true && !eventsProbeLoading && Boolean(eventsProbeError)));
+  const showCalendar = rangeHasItems || hasEvents === true;
+  const holdForEmptyCheck = !showEmpty && !showCalendar;
 
   const calendarApiRef = React.useRef<CalendarApi | null>(null);
 
@@ -286,20 +304,19 @@ export function SpaceCalendar({
 
   const renderDayCellContent = React.useCallback(
     (arg: DayCellContentArg) => {
-      const dayNum = escapeCalendarHtml(arg.dayNumberText);
-      if (!arg.isToday) {
-        return { html: `<span class="hypha-cal-day-num">${dayNum}</span>` };
-      }
+      const showMonth = arg.date.getDate() === 1;
+      const label = escapeCalendarHtml(
+        showMonth
+          ? formatDate(arg.date, 'd MMM', { locale: dateFnsLocale })
+          : arg.dayNumberText,
+      );
+      const todayClass = arg.isToday ? ' hypha-cal-day-num--today' : '';
+      const monthClass = showMonth ? ' hypha-cal-day-num--month' : '';
       return {
-        html: `<span class="hypha-cal-day-num hypha-cal-day-num--today">
-          <span class="hypha-cal-day-num__value">${dayNum}</span>
-          <span class="hypha-cal-day-num__badge">${escapeCalendarHtml(
-            t('today'),
-          )}</span>
-        </span>`,
+        html: `<span class="hypha-cal-day-num${todayClass}${monthClass}"><span class="hypha-cal-day-num__value">${label}</span></span>`,
       };
     },
-    [t],
+    [dateFnsLocale],
   );
 
   const renderSlotLabel = React.useCallback(
@@ -345,13 +362,13 @@ export function SpaceCalendar({
           ? `<span class="hypha-cal-month-event__time">${timeRange}</span>`
           : '';
         return {
-          html: `<div class="hypha-cal-month-event">${timeMarkup}<span class="hypha-cal-month-event__title">${title}</span></div>`,
+          html: `<div class="hypha-cal-month-event hypha-cal-month-event--${itemType}" title="${title}">${timeMarkup}<span class="hypha-cal-month-event__title">${title}</span></div>`,
         };
       }
 
       if (arg.view.type === 'listWeek') {
         return {
-          html: `<article class="hypha-cal-agenda-card">
+          html: `<article class="hypha-cal-agenda-card hypha-cal-agenda-card--${itemType}">
             <div class="hypha-cal-agenda-card__time">${
               timeRange || escapeCalendarHtml(arg.timeText)
             }</div>
@@ -540,7 +557,7 @@ export function SpaceCalendar({
               </span>
             ) : null}
           </h1>
-          {isSignedIn ? (
+          {isSignedIn && !showEmpty ? (
             <div className="shrink-0">
               <ActionGate
                 kind="calendar-write"
@@ -566,139 +583,171 @@ export function SpaceCalendar({
         </header>
       )}
 
-      <div
-        className={cn(
-          'hypha-space-calendar relative',
-          viewToModifierClass(view),
-        )}
-      >
-        <div className="relative">
-          <div className="mb-1.5 flex flex-col gap-1.5 border-b border-border/50 px-1.5 pb-1.5 md:flex-row md:items-center md:flex-nowrap md:gap-3 md:px-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 md:flex-nowrap">
-              <div className="flex h-8 shrink-0 items-stretch overflow-hidden rounded-none border border-border/70">
+      {showEmpty ? (
+        <SpaceEmptyCard
+          icon={CalendarDays}
+          title={t('empty.title')}
+          description={t('empty.description')}
+          action={
+            !embedded && isSignedIn ? (
+              <ActionGate
+                kind="calendar-write"
+                fullAppPath={`/${lang}/dho/${spaceSlug}/calendar`}
+                label={t('newItem')}
+              >
                 <Button
                   type="button"
-                  variant="ghost"
-                  colorVariant="neutral"
-                  size="icon"
-                  className="size-8 min-h-0 shrink-0 rounded-none"
-                  aria-label={t('previous')}
-                  onClick={() => shiftAnchor(-1)}
+                  onClick={() =>
+                    openCreate(
+                      new Date(),
+                      new Date(Date.now() + 3_600_000),
+                      false,
+                    )
+                  }
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                  {t('newItem')}
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  colorVariant="neutral"
-                  size="sm"
-                  className="h-8 min-h-0 rounded-none px-2.5 py-0 text-xs font-medium uppercase tracking-wide"
-                  onClick={() => {
-                    const today = new Date();
-                    setAnchorDate(today);
-                    syncCalendarDate(today);
-                  }}
-                >
-                  {t('today')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  colorVariant="neutral"
-                  size="icon"
-                  className="size-8 min-h-0 shrink-0 rounded-none"
-                  aria-label={t('next')}
-                  onClick={() => shiftAnchor(1)}
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
+              </ActionGate>
+            ) : null
+          }
+        />
+      ) : holdForEmptyCheck ? (
+        <Wave className="h-full min-h-[20rem] w-full" />
+      ) : (
+        <div
+          className={cn(
+            'hypha-space-calendar relative',
+            viewToModifierClass(view),
+          )}
+        >
+          <div className="relative">
+            <div className="mb-1.5 flex flex-col gap-1.5 border-b border-border/50 px-1.5 pb-1.5 md:flex-row md:items-center md:flex-nowrap md:gap-3 md:px-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 md:flex-nowrap">
+                <div className="flex h-8 shrink-0 items-stretch overflow-hidden rounded-none border border-border/70">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    colorVariant="neutral"
+                    size="icon"
+                    className="size-8 min-h-0 shrink-0 rounded-none"
+                    aria-label={t('previous')}
+                    onClick={() => shiftAnchor(-1)}
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    colorVariant="neutral"
+                    size="sm"
+                    className="h-8 min-h-0 rounded-none px-2.5 py-0 text-xs font-medium uppercase tracking-wide"
+                    onClick={() => {
+                      const today = new Date();
+                      setAnchorDate(today);
+                      syncCalendarDate(today);
+                    }}
+                  >
+                    {t('today')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    colorVariant="neutral"
+                    size="icon"
+                    className="size-8 min-h-0 shrink-0 rounded-none"
+                    aria-label={t('next')}
+                    onClick={() => shiftAnchor(1)}
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
 
-              <div className="flex min-w-0 items-center gap-1.5 pl-0.5">
-                <CalendarDays
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden
-                />
-                <p className="truncate text-3 font-medium tracking-tight text-foreground">
-                  {headerLabel}
-                  <span className="ms-1.5 text-1 font-normal text-muted-foreground">
-                    {headerContextLabel}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 md:ms-auto md:flex-nowrap md:overflow-x-auto">
-              {TYPE_LEGEND.map(({ type, key }) => (
-                <span
-                  key={type}
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-1 font-medium uppercase tracking-wide text-muted-foreground"
-                >
-                  <span
-                    className={`hypha-cal-legend-dot hypha-cal-legend-dot--${type}`}
+                <div className="flex min-w-0 items-center gap-1.5 pl-0.5">
+                  <CalendarDays
+                    className="size-3.5 shrink-0 text-muted-foreground"
                     aria-hidden
                   />
-                  {t(key)}
-                </span>
-              ))}
+                  <p className="truncate text-3 font-medium tracking-tight text-foreground">
+                    {headerLabel}
+                    <span className="ms-1.5 text-1 font-normal text-muted-foreground">
+                      {headerContextLabel}
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 md:ms-auto md:flex-nowrap md:overflow-x-auto">
+                {TYPE_LEGEND.map(({ type, key }) => (
+                  <span
+                    key={type}
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-1 font-medium uppercase tracking-wide text-muted-foreground"
+                  >
+                    <span
+                      className={`hypha-cal-legend-dot hypha-cal-legend-dot--${type}`}
+                      aria-hidden
+                    />
+                    {t(key)}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div
+              className={cn(
+                'relative',
+                resolvedTheme === 'dark' ? 'fc-theme-dark' : 'fc-theme-light',
+              )}
+            >
+              <FullCalendar
+                key={`${resolvedTheme}-${view}`}
+                initialView={view}
+                initialDate={anchorDate}
+                headerToolbar={false}
+                events={calendarEvents}
+                height={calendarLayout.height ?? 'auto'}
+                contentHeight={calendarLayout.contentHeight}
+                selectable={isAuthenticated}
+                selectMirror
+                editable={isAuthenticated}
+                droppable={false}
+                eventResizableFromStart={isAuthenticated}
+                eventDisplay="block"
+                displayEventEnd
+                dayMaxEvents={calendarLayout.dayMaxEvents}
+                nowIndicator
+                slotMinTime={calendarLayout.slotMinTime}
+                slotMaxTime={calendarLayout.slotMaxTime}
+                slotDuration="00:30:00"
+                stickyHeaderDates
+                allDaySlot
+                weekends
+                datesSet={handleDatesSet}
+                select={handleDateSelect}
+                eventClick={handleEventClick}
+                eventContent={renderEventContent}
+                dayHeaderContent={renderDayHeader}
+                dayCellContent={renderDayCellContent}
+                slotLabelContent={renderSlotLabel}
+                eventDrop={handleEventDrop}
+                eventResize={handleEventResize}
+                locale={fullCalendarLocale}
+                listDayFormat={{
+                  weekday: 'long',
+                  month: 'long',
+                  day: 'numeric',
+                }}
+                listDaySideFormat={false}
+                eventTimeFormat={{
+                  hour: 'numeric',
+                  minute: '2-digit',
+                  meridiem: false,
+                  hour12: false,
+                }}
+              />
             </div>
           </div>
-
-          <div
-            className={cn(
-              'relative',
-              resolvedTheme === 'dark' ? 'fc-theme-dark' : 'fc-theme-light',
-            )}
-          >
-            <FullCalendar
-              key={`${resolvedTheme}-${view}`}
-              initialView={view}
-              initialDate={anchorDate}
-              headerToolbar={false}
-              events={calendarEvents}
-              height={calendarLayout.height ?? 'auto'}
-              contentHeight={calendarLayout.contentHeight}
-              selectable={isAuthenticated}
-              selectMirror
-              editable={isAuthenticated}
-              droppable={false}
-              eventResizableFromStart={isAuthenticated}
-              eventDisplay="block"
-              displayEventEnd
-              dayMaxEvents={calendarLayout.dayMaxEvents}
-              nowIndicator
-              slotMinTime={calendarLayout.slotMinTime}
-              slotMaxTime={calendarLayout.slotMaxTime}
-              slotDuration="00:30:00"
-              stickyHeaderDates
-              allDaySlot
-              weekends
-              datesSet={handleDatesSet}
-              select={handleDateSelect}
-              eventClick={handleEventClick}
-              eventContent={renderEventContent}
-              dayHeaderContent={renderDayHeader}
-              dayCellContent={renderDayCellContent}
-              slotLabelContent={renderSlotLabel}
-              eventDrop={handleEventDrop}
-              eventResize={handleEventResize}
-              locale={fullCalendarLocale}
-              listDayFormat={{
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-              }}
-              listDaySideFormat={false}
-              eventTimeFormat={{
-                hour: 'numeric',
-                minute: '2-digit',
-                meridiem: false,
-                hour12: false,
-              }}
-            />
-          </div>
         </div>
-      </div>
+      )}
 
       <ScheduledItemEventSheet
         item={selectedItem}

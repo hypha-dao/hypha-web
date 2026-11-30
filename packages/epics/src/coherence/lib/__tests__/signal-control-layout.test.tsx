@@ -342,7 +342,7 @@ describe('signal upvote cell and tag field', () => {
                 sample: card.getAttribute('data-upvote-sample'),
                 figure: figure.textContent,
                 pressed: cell.getAttribute('aria-pressed'),
-                title: cell.getAttribute('title'),
+                title: figure.getAttribute('title'),
                 exact: card.getAttribute('data-exact'),
                 overflow: cellStyle.overflow,
                 horizontal: cellBox.width > cellBox.height,

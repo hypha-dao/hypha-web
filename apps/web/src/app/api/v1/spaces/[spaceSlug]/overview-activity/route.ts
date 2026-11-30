@@ -376,6 +376,16 @@ export async function GET(
               type: signal.type,
               tags: signal.tags ?? [],
               created_at: createdAt,
+              messages:
+                typeof signal.messages === 'number' &&
+                Number.isFinite(signal.messages)
+                  ? signal.messages
+                  : 0,
+              net_vote_count:
+                typeof signal.upvotes?.netVoteCount === 'number' &&
+                Number.isFinite(signal.upvotes.netVoteCount)
+                  ? signal.upvotes.netVoteCount
+                  : 0,
             },
           ];
         }),

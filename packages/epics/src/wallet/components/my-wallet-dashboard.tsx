@@ -16,6 +16,8 @@ type MyWalletDashboardProps = {
   lang: string;
   /** Left-menu section. `wallet` is actions, assets, and transactions together. */
   section?: WalletSectionNavKey;
+  /** Tokens issued by this space are listed first. */
+  spaceSlug?: string;
   /** Raw `token=` query. Invalid values stay scoped — never drop the filter. */
   tokenFilter?: string;
 };
@@ -24,6 +26,7 @@ export function MyWalletDashboard({
   lang,
   section = 'wallet',
   tokenFilter,
+  spaceSlug,
 }: MyWalletDashboardProps) {
   const { isAuthenticated } = useAuthentication();
   const { person, isLoading } = useMe();
@@ -68,6 +71,7 @@ export function MyWalletDashboard({
       <WalletShortcutCards basePath={basePath} />
       <UserAssetsSection
         personSlug={personSlug}
+        spaceSlug={spaceSlug}
         basePath={basePath}
         isMyProfile
         showActionButtons={false}

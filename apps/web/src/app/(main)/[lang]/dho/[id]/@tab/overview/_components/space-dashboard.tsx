@@ -2,40 +2,60 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import useSWR from 'swr';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
-  isCatalogueToken,
-  isHyphaToken,
   useFindCoherences,
   useMe,
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
 import {
+  resolveSpaceOverviewLabel,
+  visibleOverviewMainSections,
+  visibleOverviewRailSections,
+  type SpaceOverviewSectionKey,
+} from '@hypha-platform/core/space/screen-layout';
+import { cn } from '@hypha-platform/ui-utils';
+import {
   PersonAvatar,
-  presenceRank,
+  getSignalPath,
+  sortByMostRecentlyActive,
+  subscribeMainColumnScroll,
+  useAiPanel,
+  useChainScrollAtEdge,
   useMemberDirectoryConnect,
   useMemberPresence,
   SignalCategoryTag,
   SpaceAttention,
-  SpacePendingRewardsSection,
-  useDisplayCurrency,
+  SpaceOverviewLead,
+  fillSpaceNounTemplate,
   useSpaceDocumentsWithStatuses,
+  useSpaceNoun,
 } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@hypha-platform/ui';
 import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
 import { useMembers } from '@web/hooks/use-members';
 
+import { ExportTokenHoldersButton } from './export-token-holders-button';
+import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-lazy';
+import { OVERVIEW_COLUMN_CHILD_LAYOUT } from './overview-column-layout';
 import { OverviewMonth } from './overview-month';
+import { OverviewTreasuryStrip } from './overview-treasury-strip';
 import { SignalHeatMaps } from './signal-heat-map';
 import { SpaceActivityList } from './space-activity';
 import {
   mapSpaceTreasuryAssets,
-  spaceTreasuryDistributionShare,
   type SpaceTreasuryAsset,
 } from './space-treasury-assets';
 import './space-dashboard-surface.css';
@@ -57,10 +77,32 @@ const SpaceTokenHolderDiagrams = dynamic(
 );
 
 const VISIBLE_MEMBERS = 8;
-/** Match home “Sensing who is around” portrait size. */
-const PORTRAIT_PX = 32;
+/** Matches PersonAvatar size="chat" (h-10). */
+const PORTRAIT_PX = 40;
+/** Tailwind `gap-3` between faces. */
+const PORTRAIT_GAP_PX = 12;
+
+/** How many face slots fit in `widthPx`, leaving room for a +N chip when needed. */
+function memberFacesThatFit(widthPx: number, total: number): number {
+  if (total <= 0) return 0;
+  if (!(widthPx > 0)) return Math.min(VISIBLE_MEMBERS, total);
+  const slot = PORTRAIT_PX + PORTRAIT_GAP_PX;
+  const maxSlots = Math.max(1, Math.floor((widthPx + PORTRAIT_GAP_PX) / slot));
+  if (total <= maxSlots) return Math.min(VISIBLE_MEMBERS, total);
+  // Reserve one slot for +N so the strip never wraps to a second line.
+  return Math.max(0, Math.min(VISIBLE_MEMBERS, maxSlots - 1, total - 1));
+}
 /** A week or more away is enough for a warm welcome back. No judgment. */
 const LONG_ABSENCE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function readMenuTopPx(): number {
+  if (typeof document === 'undefined') return 70;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(
+    '--menu-top-height',
+  );
+  const n = parseFloat(raw);
+  return Number.isFinite(n) && n > 0 ? n : 70;
+}
 
 function visitStorageKey(personSlug: string, spaceSlug: string) {
   return `hypha.space-dashboard-visit:${personSlug}:${spaceSlug}`;
@@ -133,6 +175,7 @@ function stampOf(value: string | Date | null | undefined) {
 function SpaceMemberCircles({
   people,
   membersHref,
+  title,
 }: {
   people: Array<{
     id: number;
@@ -143,111 +186,109 @@ function SpaceMemberCircles({
     nickname?: string | null;
   }>;
   membersHref: string;
+  title: string;
 }) {
   const t = useTranslations('OverviewOps');
   const { person: me } = useMe();
   const { openChat, notice } = useMemberDirectoryConnect(people);
-  const personIds = useMemo(() => people.map((person) => person.id), [people]);
-  const { presenceById, isLoading: presenceLoading } =
-    useMemberPresence(personIds);
+  // Presence is only needed to order and mark the strip — not the full roster.
+  const presenceIds = useMemo(
+    () => people.slice(0, VISIBLE_MEMBERS * 3).map((person) => person.id),
+    [people],
+  );
+  const { presenceById, lastActiveById } = useMemberPresence(presenceIds);
 
-  const ordered = useMemo(() => {
-    if (presenceLoading) return people;
-    return [...people].sort((left, right) => {
-      return (
-        presenceRank(presenceById.get(left.id) ?? 'offline') -
-        presenceRank(presenceById.get(right.id) ?? 'offline')
-      );
-    });
-  }, [people, presenceById, presenceLoading]);
-  const visible = ordered.slice(0, VISIBLE_MEMBERS);
+  // Paint faces as soon as the roster is known. Presence dots and most-active
+  // order fill in when Matrix answers — waiting on that left an empty strip.
+  const ordered = useMemo(
+    () => sortByMostRecentlyActive(people, presenceById, lastActiveById),
+    [people, presenceById, lastActiveById],
+  );
+  const listRef = useRef<HTMLUListElement>(null);
+  const [fitCount, setFitCount] = useState(() =>
+    Math.min(VISIBLE_MEMBERS, ordered.length),
+  );
+
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => {
+      setFitCount(memberFacesThatFit(el.clientWidth, ordered.length));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ordered.length]);
+
+  const visible = ordered.slice(0, fitCount);
   const rest = ordered.length - visible.length;
 
   return (
-    <nav aria-label={t('peopleHere')} className="mt-1 min-w-0 max-w-full pb-3">
-      <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
-        {t('peopleHere')}
-      </p>
-      {presenceLoading ? (
-        <div className="mt-2 flex gap-2" aria-hidden>
-          {Array.from(
-            { length: Math.min(VISIBLE_MEMBERS, people.length) },
-            (_, index) => (
-              <span
-                key={index}
-                className="animate-pulse rounded-full bg-neutral-3"
-                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-              />
-            ),
-          )}
-        </div>
-      ) : (
-        <ul className="mt-2 flex max-w-full flex-wrap items-center gap-2">
-          {visible.map((person, index) => {
-            const name = personLabel(person);
-            const presence = presenceById.get(person.id) ?? 'offline';
-            const around = presence === 'active' || presence === 'idle';
-            const canChat = person.id !== me?.id;
-            return (
-              <li key={person.id} className="flex shrink-0 items-center">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex">
-                      <button
-                        type="button"
-                        disabled={!canChat}
-                        aria-label={name}
-                        className="inline-flex rounded-full disabled:cursor-default"
-                        onClick={() => {
-                          if (!canChat) return;
-                          void openChat(person);
-                        }}
-                      >
-                        <span
-                          className={
-                            index === 0
-                              ? 'inline-flex rounded-full ring-1 ring-foreground'
-                              : 'inline-flex rounded-full'
-                          }
-                        >
-                          <PersonAvatar
-                            avatarSrc={person.avatarUrl ?? undefined}
-                            userName={name}
-                            size="md"
-                            shape="circle"
-                            personId={person.id}
-                            presence={presence}
-                          />
-                        </span>
-                      </button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent side="top">
-                    {around ? `${name}. ${t('connectedNow')}` : name}
-                  </TooltipContent>
-                </Tooltip>
-              </li>
-            );
-          })}
-          {rest > 0 ? (
-            <li>
-              <Link
-                href={membersHref}
-                className="flex items-center justify-center rounded-full border border-neutral-7 text-1 text-neutral-12"
-                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-              >
-                +{rest}
-              </Link>
+    <section aria-label={title} className="min-w-0 max-w-full">
+      <h2 className={SECTION_TITLE}>{title}</h2>
+      <ul
+        ref={listRef}
+        className="mt-4 flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
+      >
+        {visible.map((person) => {
+          const name = personLabel(person);
+          const presence = presenceById.get(person.id) ?? 'offline';
+          const around = presence === 'active' || presence === 'idle';
+          const canChat = person.id !== me?.id;
+          return (
+            <li key={person.id} className="flex shrink-0 items-center">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <button
+                      type="button"
+                      disabled={!canChat}
+                      aria-label={name}
+                      className="inline-flex rounded-full disabled:cursor-default"
+                      onClick={() => {
+                        if (!canChat) return;
+                        void openChat(person);
+                      }}
+                    >
+                      <span className="inline-flex rounded-full">
+                        <PersonAvatar
+                          avatarSrc={person.avatarUrl ?? undefined}
+                          userName={name}
+                          size="chat"
+                          shape="circle"
+                          personId={person.id}
+                          presence={presence}
+                        />
+                      </span>
+                    </button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {around ? `${name}. ${t('connectedNow')}` : name}
+                </TooltipContent>
+              </Tooltip>
             </li>
-          ) : null}
-        </ul>
-      )}
+          );
+        })}
+        {rest > 0 ? (
+          <li className="shrink-0">
+            <Link
+              href={membersHref}
+              className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
+              style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+            >
+              +{rest}
+            </Link>
+          </li>
+        ) : null}
+      </ul>
       {notice ? (
         <p className="mt-2 text-1 text-error-11" role="alert">
           {notice}
         </p>
       ) : null}
-    </nav>
+    </section>
   );
 }
 
@@ -302,27 +343,81 @@ function plainText(value: string) {
     .trim();
 }
 
-/** Alternating light and dark mixes of the space hue so neighboring slices stay distinct. */
-const DISTRIBUTION_FILLS = [
-  'var(--space-spot, var(--space-accent))',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 22%, white 78%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 58%, black 42%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 50%, white 50%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 40%, black 60%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 68%, white 32%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 76%, black 24%)',
-  'color-mix(in oklab, var(--space-spot, var(--space-accent)) 34%, white 66%)',
-];
+/** Short preview before the expand chevron; longer than this can open in place. */
+const SIGNAL_PREVIEW_CHARS = 140;
 
-function pieWedge(start: number, end: number) {
-  const radius = 1;
-  const large = end - start > Math.PI ? 1 : 0;
-  const x1 = Math.cos(start) * radius;
-  const y1 = Math.sin(start) * radius;
-  const x2 = Math.cos(end) * radius;
-  const y2 = Math.sin(end) * radius;
-  return `M 0 0 L ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} Z`;
+function FeaturedSignalCard({
+  href,
+  selected,
+  type,
+  title,
+  body,
+  expandLabel,
+  collapseLabel,
+}: {
+  href: string;
+  selected: boolean;
+  type: string;
+  title: string;
+  body: string;
+  expandLabel: string;
+  collapseLabel: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = body.length > SIGNAL_PREVIEW_CHARS;
+
+  return (
+    <div
+      className={cn(
+        'flex flex-col items-start gap-2 p-4',
+        selected && 'relative z-10 bg-foreground/[0.03]',
+      )}
+    >
+      <Link
+        href={href}
+        aria-current={selected ? 'true' : undefined}
+        className="flex w-full min-w-0 flex-col items-start gap-2 hover:opacity-90"
+      >
+        <SignalCategoryTag type={type} withLabel />
+        <span className="text-2 text-foreground">{title}</span>
+      </Link>
+      {body ? (
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-1">
+          <p
+            className={cn(
+              'text-1 text-neutral-11',
+              // Only clamp when there is more to reveal — short bodies should
+              // not look like empty two-line slots.
+              canExpand && !expanded && 'line-clamp-2',
+            )}
+          >
+            {body}
+          </p>
+          {canExpand ? (
+            <button
+              type="button"
+              className="inline-flex size-6 shrink-0 items-center justify-center self-center text-neutral-11 transition-colors hover:text-foreground"
+              aria-expanded={expanded}
+              aria-label={expanded ? collapseLabel : expandLabel}
+              onClick={() => setExpanded((open) => !open)}
+            >
+              <ChevronDown
+                className={cn(
+                  'size-3.5 transition-transform',
+                  expanded && 'rotate-180',
+                )}
+                strokeWidth={1.5}
+                aria-hidden
+              />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
 }
+
+const SECTION_TITLE = 'craft-page-title min-w-0 text-6 font-medium';
 
 function Panel({
   title,
@@ -330,31 +425,19 @@ function Panel({
   openLabel,
   children,
   className,
-  bare = false,
 }: {
   title: string;
   href: string;
   openLabel: string;
   children: ReactNode;
   className?: string;
-  /** Title sits above the children. Each child supplies its own card. */
+  /** Kept so existing call sites still compile. Sections stay open. */
   bare?: boolean;
 }) {
   return (
-    <section
-      className={
-        bare
-          ? `flex min-w-0 flex-col ${className ?? ''}`
-          : `craft-card flex min-w-0 flex-col p-4 ${className ?? ''}`
-      }
-    >
-      <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2
-          className="text-3 text-foreground"
-          style={{ fontFamily: 'var(--font-family-heading)' }}
-        >
-          {title}
-        </h2>
+    <section className={`flex min-w-0 flex-col gap-4 ${className ?? ''}`}>
+      <div className="flex w-full shrink-0 flex-wrap items-end justify-between gap-3">
+        <h2 className={SECTION_TITLE}>{title}</h2>
         <Link
           href={href}
           className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
@@ -362,7 +445,7 @@ function Panel({
           {openLabel}
         </Link>
       </div>
-      <div className="mt-3 min-w-0">{children}</div>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }
@@ -372,11 +455,6 @@ function Quiet({ children }: { children: ReactNode }) {
 }
 
 type TreasuryAsset = SpaceTreasuryAsset;
-
-/** USDC, EURC, and the other catalogue assets that are not HYPHA. */
-function isLiquidNonHypha(asset: TreasuryAsset) {
-  return isCatalogueToken(asset.address) && !isHyphaToken(asset.address);
-}
 
 function RowsSkeleton() {
   return (
@@ -388,18 +466,42 @@ function RowsSkeleton() {
   );
 }
 
-export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
+export function SpaceDashboard({
+  spaceSlug,
+  showBanner = true,
+  mobileLayout = false,
+}: {
+  spaceSlug: string;
+  /** When false, sticky columns clear only the menu — no secondary chrome. */
+  showBanner?: boolean;
+  /** Below `xl` (mobile menu) — honour overview `hiddenMobile`. */
+  mobileLayout?: boolean;
+}) {
   const locale = useLocale();
   const format = useFormatter();
   const t = useTranslations('OverviewOps');
-  const tTreasury = useTranslations('TreasuryTab');
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('SelectNavigationAction');
   const tCoherence = useTranslations('CoherenceTab');
-  const { formatFromUsd } = useDisplayCurrency();
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
+  const noun = useSpaceNoun(space);
+  const overviewVisibility = mobileLayout ? { mobile: true } : undefined;
+  const mainSections = visibleOverviewMainSections(
+    space?.screenLayout,
+    overviewVisibility,
+  );
+  const railSections = visibleOverviewRailSections(
+    space?.screenLayout,
+    overviewVisibility,
+  );
+  const overviewTitle = (key: SpaceOverviewSectionKey) => {
+    const labels = space?.screenLayout?.overview?.labels;
+    if (!labels?.[key]) return undefined;
+    const text = resolveSpaceOverviewLabel(labels, key, locale, '').trim();
+    return text || undefined;
+  };
   const { coherences, isLoading: signalsLoading } = useFindCoherences({
     spaceSlug,
   });
@@ -528,13 +630,6 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const spaces = memberSpaces.data ?? [];
   const assets = treasury?.assets ?? [];
   const treasuryBalance = treasury?.balance ?? 0;
-  const spaceTokens = assets.filter((asset) => !isLiquidNonHypha(asset));
-  const liquidTokens = assets.filter(isLiquidNonHypha);
-  const distributionTokens = assets;
-  const assetTotal = distributionTokens.reduce(
-    (sum, asset) => sum + asset.value,
-    0,
-  );
   const home = `/${locale}/dho/${spaceSlug}`;
   const turn = visit?.turn ?? 0;
   const name = person?.name?.trim() || person?.nickname?.trim() || '';
@@ -651,413 +746,481 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   const showTreasury = treasuryLoading || assets.length > 0;
   const showEcosystem = spaces.length > 0 || space?.parentId != null;
   const showSignals = signalsLoading || featuredSignals.length > 0;
-  // Include zero-balance tokens in the distribution legend/pie so a lone
-  // unfunded issued token still appears (equal slices when total is 0).
-  const distributionSlices = distributionTokens;
-  const distributionWedges = (() => {
-    let cursor = -Math.PI / 2;
-    return distributionSlices.map((asset, index) => {
-      const share = spaceTreasuryDistributionShare(
-        asset.value,
-        assetTotal,
-        distributionSlices.length,
-      );
-      const start = cursor;
-      const end = cursor + share * Math.PI * 2;
-      cursor = end;
-      return {
-        key: asset.address || asset.symbol,
-        symbol: asset.symbol,
-        share,
-        start,
-        end,
-        fill: DISTRIBUTION_FILLS[index % DISTRIBUTION_FILLS.length] ?? '',
-      };
-    });
+
+  const greetingKey = GREETING[situation][turn % 2] ?? 'greetingQuietA';
+  const greetingLine = (() => {
+    if (noun.kind !== 'space') {
+      if (greetingKey === 'greetingFreshB') {
+        return fillSpaceNounTemplate(noun.greetingFreshB, { name });
+      }
+      if (greetingKey === 'greetingTensionA') {
+        return fillSpaceNounTemplate(noun.greetingTensionA, { name });
+      }
+      if (greetingKey === 'greetingQuietB') {
+        return fillSpaceNounTemplate(noun.greetingQuietB, { name });
+      }
+    }
+    return t(greetingKey, { name });
   })();
-
-  return (
-    <div className="space-dashboard-surface flex flex-col gap-6">
-      {name ? (
-        <header className="flex min-w-0 flex-col gap-1 border-b-2 border-[color:var(--space-spot,var(--space-accent))] pb-3">
-          {greetingLink ? (
-            <Link
-              href={greetingLink.href}
-              className="group inline-flex max-w-full items-baseline gap-2 text-foreground hover:text-[color:var(--space-spot,var(--space-accent))]"
-            >
-              <h1
-                className="min-w-0 text-4 leading-tight sm:text-5"
-                style={{ fontFamily: 'var(--font-family-heading)' }}
-              >
-                {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
-              </h1>
-              <span className="inline-flex min-w-0 max-w-[16rem] shrink items-center gap-1 text-1 text-neutral-11 group-hover:text-[color:var(--space-spot,var(--space-accent))]">
-                <span className="truncate">{greetingLink.title}</span>
-                <ArrowUpRight
-                  className="size-4 shrink-0"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              </span>
-            </Link>
-          ) : (
-            <h1
-              className="text-4 leading-tight text-foreground sm:text-5"
-              style={{ fontFamily: 'var(--font-family-heading)' }}
-            >
-              {t(GREETING[situation][turn % 2] ?? 'greetingQuietA', { name })}
-            </h1>
-          )}
-          <p className="text-2 text-neutral-11">{sinceLine}</p>
-          {diagnosis ? (
-            <p className="text-2 text-[color:var(--space-spot,var(--space-accent))]">
-              {diagnosis}
-            </p>
-          ) : null}
-          {nextSignal?.slug &&
-          greetingLink?.href !==
-            `${home}/coherence?signal=${encodeURIComponent(
+  const greeting = name ? (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className="w-full min-w-0 text-3 font-medium leading-snug text-foreground [font-family:var(--font-family-heading)]">
+          {greetingLine}
+        </p>
+        {greetingLink ? (
+          <Link
+            href={greetingLink.href}
+            className="group inline-flex w-full min-w-0 max-w-full items-center gap-1.5 text-1 text-neutral-11 hover:text-[color:var(--space-spot,var(--space-accent))]"
+          >
+            <span className="min-w-0 flex-1 truncate">
+              {greetingLink.title}
+            </span>
+            <ArrowUpRight
+              className="size-3.5 shrink-0 opacity-70 transition-opacity group-hover:opacity-100"
+              strokeWidth={1.5}
+              aria-hidden
+            />
+          </Link>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5 border-t border-border pt-3">
+        <p className="w-full min-w-0 text-2 text-neutral-11">{sinceLine}</p>
+        {diagnosis ? (
+          <p className="w-full min-w-0 text-2 font-medium text-[color:var(--space-spot,var(--space-accent))]">
+            {diagnosis}
+          </p>
+        ) : null}
+      </div>
+      {nextSignal?.slug &&
+      greetingLink?.href !==
+        `${home}/coherence?signal=${encodeURIComponent(nextSignal.slug)}` ? (
+        <div className="border-t border-border pt-3">
+          <Link
+            href={`${home}/coherence?signal=${encodeURIComponent(
               nextSignal.slug,
-            )}` ? (
-            <Link
-              href={`${home}/coherence?signal=${encodeURIComponent(
-                nextSignal.slug,
-              )}`}
-              className="text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t('briefNext', { title: nextSignal.title })}
-            </Link>
-          ) : null}
-        </header>
-      ) : null}
-
-      {membersLoading ? (
-        <div className="mt-1 min-w-0 max-w-full pb-3" aria-hidden>
-          <div className="h-4 w-28 rounded bg-neutral-3" />
-          <div className="mt-2 flex gap-2">
-            {Array.from({ length: 5 }, (_, index) => (
-              <span
-                key={index}
-                className="animate-pulse rounded-full bg-neutral-3"
-                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-              />
-            ))}
-          </div>
+            )}`}
+            className="inline-flex w-full min-w-0 items-baseline gap-1.5 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {t('briefNext', { title: nextSignal.title })}
+          </Link>
         </div>
-      ) : people.length > 0 ? (
-        <SpaceMemberCircles people={people} membersHref={`${home}/members`} />
       ) : null}
+    </div>
+  ) : null;
 
-      <div
-        className={
-          showSignals
-            ? 'grid items-start gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(16rem,0.8fr)]'
-            : 'grid items-stretch gap-3 lg:grid-cols-2'
-        }
-      >
-        {showSignals ? (
-          <div className="flex min-w-0 flex-col gap-6">
-            <section className="min-w-0">
-              <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h2
-                  className="text-3 text-foreground"
-                  style={{ fontFamily: 'var(--font-family-heading)' }}
-                >
-                  {t('signalsTitle')}
-                </h2>
+  const renderSection = (
+    section: SpaceOverviewSectionKey,
+    placement: 'main' | 'rail' = 'main',
+  ): ReactNode => {
+    if (section === 'people') {
+      const peopleTitle =
+        overviewTitle('people') ??
+        (noun.kind === 'space' ? t('peopleHere') : noun.peopleHere);
+      if (membersLoading) {
+        return (
+          <section key="people" className="min-w-0 max-w-full" aria-hidden>
+            <div className="h-7 w-40 bg-neutral-3" />
+            <div className="mt-4 flex max-w-full flex-nowrap gap-3 overflow-hidden">
+              {Array.from({ length: 5 }, (_, index) => (
+                <span
+                  key={index}
+                  className="shrink-0 animate-pulse rounded-full bg-neutral-3"
+                  style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      }
+      if (people.length === 0) return null;
+      return (
+        <SpaceMemberCircles
+          key="people"
+          people={people}
+          membersHref={`${home}/members`}
+          title={peopleTitle}
+        />
+      );
+    }
+    if (section === 'around') {
+      return (
+        <SpaceOverviewLead
+          key="around"
+          spaceSlug={spaceSlug}
+          part="around"
+          title={overviewTitle('around')}
+          variant={placement === 'rail' ? 'rail' : 'strip'}
+        />
+      );
+    }
+    if (section === 'ask') {
+      return (
+        <SpaceOverviewLead
+          key="ask"
+          spaceSlug={spaceSlug}
+          part="ask"
+          title={overviewTitle('ask')}
+          variant={placement === 'rail' ? 'rail' : 'strip'}
+        />
+      );
+    }
+    if (section === 'needs') {
+      return (
+        <SpaceAttention
+          key="needs"
+          lang={locale as Locale}
+          spaceSlug={spaceSlug}
+          turn={turn}
+          intro={greeting}
+          title={overviewTitle('needs')}
+        />
+      );
+    }
+    if (section === 'signals' && showSignals) {
+      return (
+        <section key="signals" className="min-w-0">
+          <div className="flex w-full flex-wrap items-end justify-between gap-3">
+            <h2 className={SECTION_TITLE}>
+              {overviewTitle('signals') ?? t('signalsTitle')}
+            </h2>
+            <Link
+              href={`${home}/coherence`}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {t('open')}
+            </Link>
+          </div>
+          <div
+            className={cn(
+              'mt-3 min-w-0 border border-border',
+              placement === 'rail' ? 'bg-background' : '!bg-transparent',
+            )}
+          >
+            {signalsLoading && featuredSignals.length === 0 ? (
+              <div className="flex flex-col divide-y divide-border">
+                <div className="p-4">
+                  <RowsSkeleton />
+                </div>
+                <div className="p-4">
+                  <RowsSkeleton />
+                </div>
+              </div>
+            ) : (
+              <ul className="flex flex-col divide-y divide-border">
+                {featuredSignals.map((signal) => {
+                  const body = plainText(signal.description ?? '');
+                  const selected = greetingLink?.signalSlug === signal.slug;
+                  return (
+                    <li key={signal.slug}>
+                      <FeaturedSignalCard
+                        href={getSignalPath(
+                          locale as Locale,
+                          spaceSlug,
+                          signal.slug,
+                        )}
+                        selected={selected}
+                        type={signal.type}
+                        title={signal.title}
+                        body={body}
+                        expandLabel={t('signalExpand')}
+                        collapseLabel={t('signalCollapse')}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
+      );
+    }
+    if (section === 'quarter' && featuredSignals.length > 0) {
+      return (
+        <SignalHeatMaps
+          key="quarter"
+          title={overviewTitle('quarter') ?? t('insightsTitle')}
+          href={`${home}/coherence`}
+          openLabel={t('open')}
+          signals={openSignals}
+          isLoading={signalsLoading}
+          empty={t('signalsEmpty')}
+          hrefForType={(type) =>
+            `${home}/coherence?type=${encodeURIComponent(type)}`
+          }
+        />
+      );
+    }
+    if (section === 'activity') {
+      return (
+        <section key="activity" className="min-w-0">
+          <div className="flex w-full flex-wrap items-end justify-between gap-3">
+            <h2 className={SECTION_TITLE}>
+              {overviewTitle('activity') ?? t('lastActivityTitle')}
+            </h2>
+            <Link
+              href={`${home}/agreements`}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {t('open')}
+            </Link>
+          </div>
+          <div className="mt-3">
+            {updatesLoading ? (
+              <RowsSkeleton />
+            ) : recentActivity.length === 0 ? (
+              <Quiet>{t('noRecentActivity')}</Quiet>
+            ) : (
+              <SpaceActivityList
+                items={recentActivity}
+                untitled={t('untitledProposal')}
+                hrefFor={(slug) =>
+                  slug
+                    ? `${home}/agreements/proposal/${slug}`
+                    : `${home}/agreements`
+                }
+                statusLabel={(status) =>
+                  status === 'accepted'
+                    ? t('statusAccepted')
+                    : status === 'rejected'
+                    ? t('statusRejected')
+                    : t('statusOnVoting')
+                }
+              />
+            )}
+          </div>
+        </section>
+      );
+    }
+    if (section === 'calendar') {
+      return (
+        <OverviewMonth
+          key="calendar"
+          spaceSlug={spaceSlug}
+          title={overviewTitle('calendar') ?? tCommon('Calendar')}
+          href={`${home}/calendar`}
+          openLabel={t('open')}
+        />
+      );
+    }
+    if (section === 'governance') {
+      return (
+        <Panel
+          key="governance"
+          bare
+          title={overviewTitle('governance') ?? t('governanceTitle')}
+          href={`${home}/agreements`}
+          openLabel={t('open')}
+        >
+          <SpaceGovernanceCharts spaceSlug={spaceSlug} stacked />
+        </Panel>
+      );
+    }
+    if (section === 'ecosystem' && showEcosystem) {
+      return (
+        <Panel
+          key="ecosystem"
+          title={overviewTitle('ecosystem') ?? tNav('ecosystem')}
+          href={`${home}/ecosystem-navigation`}
+          openLabel={t('open')}
+        >
+          <EcosystemDiagram spaceSlug={spaceSlug} stacked />
+        </Panel>
+      );
+    }
+    if (section === 'treasury' && showTreasury) {
+      return (
+        <OverviewTreasuryStrip
+          key={placement === 'rail' ? 'treasury-rail' : 'treasury'}
+          title={overviewTitle('treasury') ?? t('treasuryTitle')}
+          href={`${home}/treasury`}
+          openLabel={t('open')}
+          balance={treasuryBalance}
+          assets={assets}
+          isLoading={treasuryLoading}
+          web3SpaceId={space?.web3SpaceId}
+          rewardsHref={
+            space?.web3SpaceId != null ? `${home}/treasury?tab=rewards` : null
+          }
+          variant={placement === 'rail' ? 'summary' : 'strip'}
+        />
+      );
+    }
+    if (section === 'token-holdings') {
+      const holdingsTitle =
+        overviewTitle('token-holdings') ?? t('tokenHoldingsTitle');
+      return (
+        <SpaceTokenHolderDiagrams
+          key="token-holdings"
+          spaceSlug={spaceSlug}
+          // Main web: two columns. Rail stays single-column (narrow).
+          stacked={placement === 'rail'}
+          showExport={false}
+          sectionHeader={
+            <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
+              <h2
+                id="space-overview-token-holdings-title"
+                className={SECTION_TITLE}
+              >
+                {holdingsTitle}
+              </h2>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <ExportTokenHoldersButton
+                  spaceSlug={spaceSlug}
+                  getAccessToken={getAccessToken}
+                />
                 <Link
-                  href={`${home}/coherence`}
+                  href={`${home}/treasury`}
                   className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
                 >
                   {t('open')}
                 </Link>
               </div>
-              {signalsLoading ? (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <RowsSkeleton />
-                  <RowsSkeleton />
-                </div>
-              ) : (
-                <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {featuredSignals.map((signal) => {
-                    const body = plainText(signal.description);
-                    const selected = greetingLink?.signalSlug === signal.slug;
-                    return (
-                      <li key={signal.slug}>
-                        <Link
-                          href={`${home}/coherence?signal=${encodeURIComponent(
-                            signal.slug,
-                          )}`}
-                          aria-current={selected ? 'true' : undefined}
-                          className={
-                            selected
-                              ? 'craft-card-interactive relative z-10 flex h-full flex-col gap-2 border-foreground p-4 outline outline-1 outline-foreground'
-                              : 'craft-card-interactive flex h-full flex-col gap-2 p-4'
-                          }
-                        >
-                          <SignalCategoryTag type={signal.type} withLabel />
-                          <span className="text-2 text-foreground">
-                            {signal.title}
-                          </span>
-                          {body ? (
-                            <span className="line-clamp-4 text-1 text-neutral-11">
-                              {body}
-                            </span>
-                          ) : null}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-            {featuredSignals.length > 0 ? (
-              <Panel
-                title={t('insightsTitle')}
-                href={`${home}/coherence`}
-                openLabel={t('open')}
-              >
-                <div className="min-w-0 overflow-x-auto">
-                  <SignalHeatMaps
-                    signals={openSignals}
-                    isLoading={signalsLoading}
-                    empty={t('signalsEmpty')}
-                    hrefForType={(type) =>
-                      `${home}/coherence?type=${encodeURIComponent(type)}`
-                    }
-                  />
-                </div>
-              </Panel>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div
-          className={showSignals ? 'flex min-w-0 flex-col gap-3' : 'contents'}
-        >
-          <SpaceAttention
-            lang={locale as Locale}
-            spaceSlug={spaceSlug}
-            turn={turn}
-          />
-          <section className="min-w-0">
-            <div className="flex w-fit max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2
-                className="text-3 text-foreground"
-                style={{ fontFamily: 'var(--font-family-heading)' }}
-              >
-                {t('lastActivityTitle')}
-              </h2>
-              <Link
-                href={`${home}/agreements`}
-                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-              >
-                {t('open')}
-              </Link>
             </div>
-            <div className="mt-3">
-              {updatesLoading ? (
-                <RowsSkeleton />
-              ) : recentActivity.length === 0 ? (
-                <Quiet>{t('noRecentActivity')}</Quiet>
-              ) : (
-                <SpaceActivityList
-                  items={recentActivity}
-                  untitled={t('untitledProposal')}
-                  hrefFor={(slug) =>
-                    slug
-                      ? `${home}/agreements/proposal/${slug}`
-                      : `${home}/agreements`
-                  }
-                  statusLabel={(status) =>
-                    status === 'accepted'
-                      ? t('statusAccepted')
-                      : status === 'rejected'
-                      ? t('statusRejected')
-                      : t('statusOnVoting')
-                  }
-                />
-              )}
-            </div>
-          </section>
-          <OverviewMonth
-            spaceSlug={spaceSlug}
-            title={tCommon('Calendar')}
-            href={`${home}/calendar`}
-            openLabel={t('open')}
-          />
-        </div>
-      </div>
+          }
+        />
+      );
+    }
+    return null;
+  };
 
-      <Panel
-        bare
-        title={t('governanceTitle')}
-        href={`${home}/agreements`}
-        openLabel={t('open')}
+  const { open: aiPanelOpen } = useAiPanel();
+  // When AI is open, drop the overview rail (Needs you, etc.) so the center
+  // column can breathe — same idea as mutually exclusive side panels.
+  const showRail = railSections.length > 0 && !aiPanelOpen;
+  // Same Messages inbox move: wheel/touch past a column edge scrolls the page
+  // — down to the footer, up to reopen the space banner when it is on. Tile
+  // set does not matter; both columns share one fold height.
+  const chainMainScroll = useChainScrollAtEdge();
+  const chainRailScroll = useChainScrollAtEdge();
+
+  // Stick only after the cover has settled — otherwise page scroll that
+  // reopens the banner slides the panels under it. Fold height stays on the
+  // whole time so locking/unlocking does not collapse document flow (that
+  // height snap was the remaining jump). While unsettled, overflow is hidden
+  // so wheel hits the page and collapses the banner; after settle it becomes
+  // an inner scrollport with chain-scroll to the footer / banner reopen.
+  // Hysteresis avoids flip-flopping sticky around the settle line.
+  // Start unsettled when the cover is on so the first paint does not flash
+  // sticky/overflow before the settle sync runs.
+  const [bannerSettled, setBannerSettled] = useState(() => !showBanner);
+  useEffect(() => {
+    if (!showBanner) {
+      setBannerSettled(true);
+      return;
+    }
+    const SETTLE_IN_PX = 2;
+    const SETTLE_OUT_PX = 40;
+    const sync = () => {
+      const sentinel = document.querySelector<HTMLElement>(
+        '[data-space-banner-bottom]',
+      );
+      if (!sentinel) {
+        setBannerSettled(true);
+        return;
+      }
+      const bar = document.querySelector<HTMLElement>(
+        '[data-space-sticky-bar]',
+      );
+      const barHeight = bar?.getBoundingClientRect().height ?? 0;
+      const appearAt =
+        readMenuTopPx() +
+        (Number.isFinite(barHeight) && barHeight > 0 ? barHeight : 0);
+      const bottom = sentinel.getBoundingClientRect().bottom;
+      setBannerSettled((prev) =>
+        prev
+          ? bottom <= appearAt + SETTLE_OUT_PX
+          : bottom <= appearAt + SETTLE_IN_PX,
+      );
+    };
+    sync();
+    return subscribeMainColumnScroll(sync);
+  }, [showBanner]);
+  const foldLocked = !showBanner || bannerSettled;
+
+  // Messages-style at lg+: both columns share one fold height so bottoms stay
+  // aligned whether or not sticky has engaged. Sticky + inner scroll only
+  // after settle (see above). Rail stays on the right — never reflow under
+  // main when AI/chat opens. Secondary chrome only mounts when the banner is
+  // on. Mobile already page-scrolls because these lg: rules do not apply.
+  const columnFoldHeight = showBanner
+    ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)]'
+    : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
+  const columnScrollClass = cn(
+    foldLocked &&
+      (showBanner
+        ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px))] lg:z-10 lg:bg-page-background'
+        : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:bg-page-background'),
+    columnFoldHeight,
+    // Stable gutter so enabling the scrollbar on settle does not nudge width.
+    'lg:min-h-0 lg:[scrollbar-gutter:stable]',
+    // Unsettled: clip to the fold (not a scrollport) so wheel collapses the
+    // banner. Settled: inner scroll + chain-scroll at the edges.
+    foldLocked
+      ? 'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
+      : 'lg:overflow-hidden',
+    OVERVIEW_COLUMN_CHILD_LAYOUT,
+  );
+
+  return (
+    <div
+      className={cn(
+        'space-dashboard-surface flex flex-col gap-12',
+        // Tighter column gap only below xl — at lg the dual panel shares a
+        // narrower viewport even after the wider space Container.
+        showRail && 'lg:flex-row lg:items-start lg:gap-5 xl:gap-8',
+      )}
+    >
+      <div
+        ref={showRail ? chainMainScroll : undefined}
+        data-overview-column={showRail ? '' : undefined}
+        className={cn(
+          'flex min-w-0 flex-1 flex-col gap-12',
+          // Clear the column scrollbar / rail edge so "See more" and avatars
+          // are not flush against the thumb.
+          showRail && cn(columnScrollClass, 'lg:pr-3'),
+        )}
       >
-        <SpaceGovernanceCharts spaceSlug={spaceSlug} />
-      </Panel>
-
-      {showEcosystem ? (
-        <Panel
-          title={tNav('ecosystem')}
-          href={`${home}/ecosystem-navigation`}
-          openLabel={t('open')}
-        >
-          {spaces.length > 0 ? (
-            <p className="mb-3 text-2 text-neutral-11">
-              {t('ecosystemNote', { count: spaces.length })}
-            </p>
-          ) : null}
-          <EcosystemDiagram spaceSlug={spaceSlug} />
-        </Panel>
-      ) : null}
-
-      {showTreasury ? (
-        <Panel
-          title={t('treasuryTitle')}
-          href={`${home}/treasury`}
-          openLabel={t('open')}
-        >
-          {treasuryLoading ? (
-            <RowsSkeleton />
-          ) : assets.length === 0 ? (
-            <Quiet>{t('treasuryEmpty')}</Quiet>
-          ) : (
-            <>
-              <div className="grid gap-3 lg:grid-cols-3">
-                <div className="flex min-w-0 flex-col gap-4 border border-border p-3">
-                  <div className="min-w-0">
-                    <span
-                      className="block truncate text-3 tabular-nums text-foreground"
-                      style={{ fontFamily: 'var(--font-family-heading)' }}
-                    >
-                      {formatFromUsd(treasuryBalance)}
-                    </span>
-                    <span className="mt-1 block truncate text-1 uppercase tracking-[0.12em] text-neutral-11">
-                      {t('treasuryTotal')}
-                    </span>
-                  </div>
-                  <ul className="grid grid-cols-2 gap-3">
-                    {[...spaceTokens.slice(0, 3), ...liquidTokens].map(
-                      (asset) => (
-                        <li
-                          key={asset.address || asset.symbol}
-                          className="min-w-0"
-                        >
-                          <span
-                            className="block truncate text-3 tabular-nums text-foreground"
-                            style={{ fontFamily: 'var(--font-family-heading)' }}
-                          >
-                            {format.number(asset.value, {
-                              minimumFractionDigits: isLiquidNonHypha(asset)
-                                ? 2
-                                : 0,
-                              maximumFractionDigits:
-                                isLiquidNonHypha(asset) || asset.value < 100
-                                  ? 2
-                                  : 0,
-                            })}
-                          </span>
-                          <span className="mt-1 block truncate text-1 text-neutral-11">
-                            {asset.symbol}
-                          </span>
-                        </li>
-                      ),
-                    )}
-                  </ul>
-                </div>
-                <div className="flex min-w-0 items-center gap-4 border border-border p-3">
-                  {distributionWedges.length > 0 ? (
-                    <>
-                      {distributionWedges.length > 1 ? (
-                        <svg
-                          viewBox="-1.08 -1.08 2.16 2.16"
-                          className="h-28 w-28 shrink-0"
-                          role="img"
-                          aria-label={t('distributionTitle')}
-                        >
-                          {distributionWedges.map((wedge) => (
-                            <path
-                              key={wedge.key}
-                              d={pieWedge(wedge.start, wedge.end)}
-                              fill={wedge.fill}
-                              stroke="var(--background)"
-                              strokeWidth={0.03}
-                            >
-                              <title>
-                                {`${wedge.symbol} ${format.number(wedge.share, {
-                                  style: 'percent',
-                                  maximumFractionDigits:
-                                    wedge.share < 0.01 ? 1 : 0,
-                                })}`}
-                              </title>
-                            </path>
-                          ))}
-                        </svg>
-                      ) : null}
-                      <div className="min-w-0 flex-1">
-                        <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-                          {t('distributionTitle')}
-                        </p>
-                        <ul className="mt-2 grid gap-1">
-                          {distributionWedges.map((wedge) => (
-                            <li
-                              key={`share-${wedge.key}`}
-                              className="flex min-w-0 items-center gap-2 text-1 text-neutral-11"
-                            >
-                              <span
-                                className="h-2 w-2 shrink-0"
-                                style={{ background: wedge.fill }}
-                                aria-hidden
-                              />
-                              <span className="min-w-0 flex-1 truncate">
-                                {wedge.symbol}
-                              </span>
-                              <span className="shrink-0 tabular-nums">
-                                {format.number(wedge.share, {
-                                  style: 'percent',
-                                  maximumFractionDigits:
-                                    wedge.share < 0.01 ? 1 : 0,
-                                })}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-                      {t('distributionTitle')}
-                    </p>
-                  )}
-                </div>
-                <div className="flex min-w-0 flex-col gap-3 border border-border p-3">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-                      {tTreasury('rewardsSection.title')}
-                    </p>
-                    <Link
-                      href={`${home}/rewards`}
-                      className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-                    >
-                      {t('open')}
-                    </Link>
-                  </div>
-                  {space?.web3SpaceId != null ? (
-                    <SpacePendingRewardsSection
-                      web3SpaceId={space.web3SpaceId}
-                      compactHeader
-                    />
-                  ) : (
-                    <Quiet>{t('treasuryEmpty')}</Quiet>
-                  )}
-                </div>
-              </div>
-              <SpaceTokenHolderDiagrams spaceSlug={spaceSlug} />
-            </>
+        {mainSections.map((section) => renderSection(section, 'main'))}
+        <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+      </div>
+      {showRail ? (
+        <aside
+          ref={chainRailScroll}
+          data-overview-column=""
+          data-overview-rail=""
+          aria-label={t('overviewRailLabel')}
+          className={cn(
+            'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
+            'lg:w-[min(22rem,36%)] lg:shrink-0',
+            columnScrollClass,
+            'lg:pl-1 lg:pr-3',
           )}
-        </Panel>
+        >
+          {railSections.map((section) => {
+            const node = renderSection(section, 'rail');
+            if (node == null) return null;
+            // Strip / summary sections already carry their own card chrome.
+            // Filled like home tiles — main column stays wash-transparent.
+            const bareStrip =
+              section === 'around' ||
+              section === 'treasury' ||
+              section === 'signals' ||
+              section === 'token-holdings';
+            return (
+              <div
+                key={`rail-${section}`}
+                className={
+                  bareStrip
+                    ? 'flex min-w-0 shrink-0 flex-col'
+                    : 'flex min-w-0 shrink-0 flex-col border border-border bg-background p-4'
+                }
+              >
+                {node}
+              </div>
+            );
+          })}
+        </aside>
       ) : null}
     </div>
   );

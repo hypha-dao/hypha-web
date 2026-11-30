@@ -75,9 +75,12 @@ export function LiveSpaceHero({
     liveSpace?.leadImage ?? leadImageUrl,
     DEFAULT_SPACE_LEAD_IMAGE,
   );
-  const bannerOn =
-    liveSpace?.screenLayout !== undefined
-      ? spaceScreenShowsBanner(liveSpace.screenLayout)
+  const layout = liveSpace?.screenLayout;
+  const bannerOnWeb =
+    layout !== undefined ? spaceScreenShowsBanner(layout) : showBanner;
+  const bannerOnMobile =
+    layout !== undefined
+      ? spaceScreenShowsBanner(layout, { mobile: true })
       : showBanner;
 
   return (
@@ -87,18 +90,20 @@ export function LiveSpaceHero({
       className="pt-0"
     >
       {beforeBanner}
-      {bannerOn ? (
-        <CompactSpaceBanner
-          key={`${resolvedLogoUrl}|${resolvedLeadImageUrl}|${resolvedTitle}`}
-          {...bannerRest}
-          showSpaceStats
-          title={resolvedTitle}
-          description={resolvedDescription}
-          logoUrl={resolvedLogoUrl}
-          logoAlt={resolvedTitle}
-          links={resolvedLinks}
-          leadImageUrl={resolvedLeadImageUrl}
-        />
+      {bannerOnWeb ? (
+        <div className={bannerOnMobile ? undefined : 'max-xl:hidden'}>
+          <CompactSpaceBanner
+            key={`${resolvedLogoUrl}|${resolvedLeadImageUrl}|${resolvedTitle}`}
+            {...bannerRest}
+            showSpaceStats
+            title={resolvedTitle}
+            description={resolvedDescription}
+            logoUrl={resolvedLogoUrl}
+            logoAlt={resolvedTitle}
+            links={resolvedLinks}
+            leadImageUrl={resolvedLeadImageUrl}
+          />
+        </div>
       ) : null}
       {children}
     </SpaceAccentFromImages>
