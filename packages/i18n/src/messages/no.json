@@ -4504,7 +4504,7 @@
     "createdOn": "Opprettet {date}",
     "errorCoherenceTab": "Oi, noe gikk galt. Kunne ikke laste signalfanen.",
     "spaceMemory": "Minne",
-    "searchSpaceMemory": "Søk i romminnet...",
+    "searchSpaceMemory": "Søk i minnet...",
     "spaceMemoryLoading": "Laster ressurser…",
     "spaceMemoryEmpty": "Ingen opplastede filer ennå. Vedlegg fra forslag og avtaler vises her.",
     "spaceMemoryFilesTitle": "Ingen filer ennå",

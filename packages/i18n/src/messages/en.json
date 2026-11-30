@@ -4535,7 +4535,7 @@
     "createdOn": "Created on {date}",
     "errorCoherenceTab": "Oops, something went wrong. Couldn't load signals tab.",
     "spaceMemory": "Memory",
-    "searchSpaceMemory": "Search space memory...",
+    "searchSpaceMemory": "Search memory...",
     "spaceMemoryLoading": "Loading assets…",
     "spaceMemoryEmpty": "No uploaded files yet. Attachments on proposals and agreements appear here.",
     "spaceMemoryFilesTitle": "No files yet",

@@ -3945,7 +3945,7 @@
     "createdOn": "Creado el {date}",
     "errorCoherenceTab": "Vaya, algo salió mal. No se pudo cargar la pestaña de coherencia.",
     "spaceMemory": "Memoria",
-    "searchSpaceMemory": "Buscar en la memoria del espacio...",
+    "searchSpaceMemory": "Buscar en la memoria...",
     "spaceMemoryLoading": "Cargando archivos…",
     "spaceMemoryEmpty": "Aún no hay archivos subidos. Los adjuntos en propuestas y acuerdos aparecen aquí.",
     "spaceMemoryFilesTitle": "Aún no hay archivos",

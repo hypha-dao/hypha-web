@@ -3929,7 +3929,7 @@
     "createdOn": "Créé le {date}",
     "errorCoherenceTab": "Oups, quelque chose s'est mal passé. Impossible de charger l'onglet signaux.",
     "spaceMemory": "Mémoire",
-    "searchSpaceMemory": "Rechercher dans la mémoire de l'espace...",
+    "searchSpaceMemory": "Rechercher dans la mémoire...",
     "spaceMemoryLoading": "Chargement des fichiers…",
     "spaceMemoryEmpty": "Aucun fichier téléchargé pour l'instant. Les pièces jointes des propositions et accords apparaissent ici.",
     "spaceMemoryFilesTitle": "Aucun fichier pour le moment",

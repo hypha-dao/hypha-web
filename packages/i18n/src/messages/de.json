@@ -4503,7 +4503,7 @@
     "createdOn": "Erstellt am {date}",
     "errorCoherenceTab": "Hoppla, etwas ist schiefgelaufen. Kohärenz-Tab konnte nicht geladen werden.",
     "spaceMemory": "Memory",
-    "searchSpaceMemory": "Space Memory durchsuchen…",
+    "searchSpaceMemory": "Memory durchsuchen…",
     "spaceMemoryLoading": "Assets werden geladen…",
     "spaceMemoryEmpty": "Noch keine hochgeladenen Dateien. Anhänge an Vorschlägen und Vereinbarungen erscheinen hier.",
     "spaceMemoryFilesTitle": "Noch keine Dateien",

@@ -3931,7 +3931,7 @@
     "createdOn": "Criado em {date}",
     "errorCoherenceTab": "Ops, algo deu errado. Não foi possível carregar a aba de coerência.",
     "spaceMemory": "Memória",
-    "searchSpaceMemory": "Pesquisar na memória do espaço...",
+    "searchSpaceMemory": "Pesquisar na memória...",
     "spaceMemoryLoading": "Carregando arquivos…",
     "spaceMemoryEmpty": "Ainda não há arquivos enviados. Anexos em propostas e acordos aparecem aqui.",
     "spaceMemoryFilesTitle": "Ainda não há arquivos",
