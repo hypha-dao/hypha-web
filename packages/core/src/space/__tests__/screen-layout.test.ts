@@ -84,9 +84,10 @@ describe('normalizeSpaceScreenLayout', () => {
     );
   });
 
-  it('keeps mobile banner following web unless showBannerMobile is false', () => {
-    expect(normalizeSpaceScreenLayout(undefined).showBannerMobile).toBe(true);
-    expect(normalizeSpaceScreenLayout({}).hiddenMobile).toEqual([]);
+  it('hides the banner on mobile by default and keeps Compass/Memory mobile-only hides', () => {
+    const blank = normalizeSpaceScreenLayout(undefined);
+    expect(blank.showBannerMobile).toBe(false);
+    expect(blank.hiddenMobile).toEqual(['context', 'memory']);
     expect(
       spaceScreenShowsBanner(
         { showBanner: true, showBannerMobile: false },
@@ -118,16 +119,18 @@ describe('normalizeSpaceScreenLayout', () => {
     ).toEqual(['messages']);
   });
 
-  it('keeps existing spaces on the production menu until they save a layout', () => {
+  it('keeps existing spaces on the Visibility-sheet menu until they save a layout', () => {
     expect(normalizeSpaceScreenLayout(undefined).hidden).toEqual([
       'wallet',
       'messages',
       'ecosystem-navigation',
+      'calendar',
     ]);
     expect(normalizeSpaceScreenLayout({}).hidden).toEqual([
       'wallet',
       'messages',
       'ecosystem-navigation',
+      'calendar',
     ]);
     expect(visibleOverviewSections(undefined)).toEqual([
       ...SPACE_OVERVIEW_SECTION_KEYS,
@@ -140,7 +143,7 @@ describe('normalizeSpaceScreenLayout', () => {
         showBanner: false,
         overview: { rail: ['activity'] },
       }).hidden,
-    ).toEqual(['wallet', 'messages', 'ecosystem-navigation']);
+    ).toEqual(['wallet', 'messages', 'ecosystem-navigation', 'calendar']);
 
     expect(
       normalizeSpaceScreenLayout({
@@ -169,24 +172,25 @@ describe('normalizeSpaceScreenLayout', () => {
           'wallet',
           'messages',
           'quests',
+          'calendar',
         ],
         hidden: [],
       }).hidden,
     ).toEqual([]);
   });
 
-  it('starts a new space with the lean overview main + right panel defaults', () => {
+  it('starts a new space with the Visibility-sheet screen + lean overview defaults', () => {
     const layout = defaultNewSpaceScreenLayout();
-    expect(layout.showBanner).toBe(false);
+    expect(layout.showBanner).toBe(true);
+    expect(layout.showBannerMobile).toBe(false);
     expect(layout.hidden).toEqual([
-      'energy',
       'ecosystem-navigation',
       'calendar',
-      'members',
       'wallet',
       'messages',
       'memory',
     ]);
+    expect(layout.hiddenMobile).toEqual(['context']);
     expect(layout.overview.hidden).toEqual([
       'signals',
       'quarter',
@@ -309,6 +313,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'wallet',
       'messages',
       'ecosystem-navigation',
+      'calendar',
     ]);
   });
 });

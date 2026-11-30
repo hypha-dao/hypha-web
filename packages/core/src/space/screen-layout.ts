@@ -244,34 +244,52 @@ export const EXISTING_SPACE_OPT_IN_SCREENS = [
   'wallet',
   'messages',
   'ecosystem-navigation',
+  'calendar',
 ] as const satisfies readonly SpaceScreenLayoutKey[];
 
 /**
- * Screens that stay off for spaces that never saved a layout — same as prod
- * before wallet / messages / ecosystem navigation shipped. Energy, pipeline,
- * and memory still use their own gates.
+ * Screens off for spaces that never saved a layout (Visibility sheet —
+ * existing web). Energy, pipeline, and memory still use their own gates on web;
+ * Compass + Memory are web-on and mobile-off via {@link LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS}.
  */
 export const LEGACY_DEFAULT_HIDDEN_SCREENS = [
   ...EXISTING_SPACE_OPT_IN_SCREENS,
 ] as const satisfies readonly SpaceScreenLayoutKey[];
 
 /**
- * Screens off when a space is first created. Visible: Overview, Compass,
- * Signals, Quests, Agreements, Treasury.
+ * Mobile-only screen hides for blank / existing defaults (Visibility sheet).
+ * Compass + Memory stay on web; Calendar is already web-hidden.
+ */
+export const LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS = [
+  'context',
+  'memory',
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Screens off when a space is first created (Visibility sheet — new web).
+ * Visible: Overview, Compass, Signals, Quests, Agreements, Treasury, Members.
+ * Energy / Pipeline use their own gates (pipeline stays off until enabled).
  */
 export const NEW_SPACE_HIDDEN_SCREENS = [
-  'energy',
   'ecosystem-navigation',
   'calendar',
-  'members',
   'wallet',
   'messages',
   'memory',
 ] as const satisfies readonly SpaceScreenLayoutKey[];
 
 /**
- * Spaces that never saved a banner flag still show it. New spaces write
- * `showBanner: false` via `defaultNewSpaceScreenLayout`.
+ * Mobile-only screen hides written for a newly created space.
+ * Compass stays on web; Memory is already web-hidden.
+ */
+export const NEW_SPACE_HIDDEN_MOBILE_SCREENS = [
+  'context',
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Spaces that never saved a banner flag still show it on web. Defaults hide
+ * the banner below `xl` (`showBannerMobile: false`) per the Visibility sheet.
+ * New spaces also write web banner on via `defaultNewSpaceScreenLayout`.
  *
  * Pass `{ mobile: true }` for the below-`xl` chrome: when the web banner is
  * on, missing `showBannerMobile` follows web; explicit `false` hides it.
@@ -306,8 +324,10 @@ export function isBlankSpaceScreenLayout(
 /** Layout written for a newly created space. */
 export function defaultNewSpaceScreenLayout(): SpaceScreenLayout {
   return normalizeSpaceScreenLayout({
-    showBanner: false,
+    showBanner: true,
+    showBannerMobile: false,
     hidden: [...NEW_SPACE_HIDDEN_SCREENS],
+    hiddenMobile: [...NEW_SPACE_HIDDEN_MOBILE_SCREENS],
     overview: defaultNewSpaceOverviewLayout(),
   });
 }
@@ -511,9 +531,9 @@ export function normalizeSpaceScreenLayout(
     return {
       order: [...DEFAULT_SPACE_SCREEN_ORDER],
       hidden: [...LEGACY_DEFAULT_HIDDEN_SCREENS],
-      hiddenMobile: [],
+      hiddenMobile: [...LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS],
       showBanner: true,
-      showBannerMobile: true,
+      showBannerMobile: false,
       overview: defaultSpaceOverviewLayout(),
       labels: {},
       noun: sanitizeSpaceNoun(null),
