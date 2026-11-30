@@ -75,6 +75,7 @@ import { callAccentAlertText } from './human-chat-panel/call-accent-alert-styles
 import { useCallBrowserFullscreen } from './use-call-browser-fullscreen';
 import {
   classifyCallPipClose,
+  isSharePickerNeedsClickError,
   shouldOpenPipOnCallStart,
 } from './call-auto-pip';
 import { useCallAutoPip, useCallAutoPipSupported } from './use-call-auto-pip';
@@ -980,6 +981,10 @@ export function GlobalCallDockOverlay({
   const callStartPipTriedRef = React.useRef(false);
   /** Our own code or button closed the PiP: it already set `pipDismissedRef`. */
   const pipClosedByUsRef = React.useRef(false);
+  /** The share attempt whose PiP may still be closed; cleared when any PiP closes. */
+  const sharePipAttemptRef = React.useRef<object | null>(null);
+  /** This browser refused a share after the PiP took the click (see below). */
+  const sharePickerNeedsClickRef = React.useRef(false);
   /** When the main page last became visible (Chrome closes the automatic PiP then). */
   const pageVisibleSinceRef = React.useRef<number | null>(null);
 
@@ -1009,6 +1014,8 @@ export function GlobalCallDockOverlay({
       prevDocumentPipOpenRef.current &&
       !isDocumentPipOpen
     ) {
+      /** A share attempt's delayed cleanup must not close a later PiP. */
+      sharePipAttemptRef.current = null;
       if (pipClosedByUsRef.current) {
         pipClosedByUsRef.current = false;
       } else {
@@ -1242,14 +1249,21 @@ export function GlobalCallDockOverlay({
   }, [closePip, isDocumentPipOpen, openPip]);
 
   /**
-   * #2740 M2: starting a share opens the PiP, in the same click and before the
-   * browser's share picker (the picker usually outlasts the click's activation).
-   * If no share starts (cancelled, refused), the PiP opened for it closes again.
+   * #2740 M2: starting a share opens the PiP in the same click, before the browser's
+   * share picker (the picker usually outlasts the click's activation, and a PiP that
+   * opens while the picker is up dismisses it in Chrome). If no share starts
+   * (cancelled, refused), the PiP opened for it closes again. A browser that needs
+   * the click for the picker refuses the share (`isSharePickerNeedsClickError`):
+   * the PiP then stays open so its own Share button (a fresh click) works, and
+   * later share clicks start the share without opening the PiP first.
    */
   const isScreensharingRef = React.useRef(isScreensharing);
   React.useEffect(() => {
     isScreensharingRef.current = isScreensharing;
-    if (isScreensharing) setSharePipStarting(false);
+    if (isScreensharing) {
+      setSharePipStarting(false);
+      sharePipAttemptRef.current = null;
+    }
   }, [isScreensharing]);
   const onStartScreenshareWithPip = React.useCallback(() => {
     const openForShare =
@@ -1258,19 +1272,36 @@ export function GlobalCallDockOverlay({
       isDocumentPipSupported &&
       !isDocumentPipOpen &&
       !isScreensharing &&
-      !remoteScreenshareActive;
+      !remoteScreenshareActive &&
+      !sharePickerNeedsClickRef.current;
     if (!openForShare) {
       onStartScreenshare();
       return;
     }
     setSharePipStarting(true);
     pipDismissedRef.current = false;
+    const attempt = {};
+    sharePipAttemptRef.current = attempt;
+    /** PiP first: `requestWindow` is reached synchronously, before the picker. */
     const pipOpened = openPip({
       mode: 'filmstrip',
       size: filmstripPipWindowSize,
     }).catch(() => false);
     const share = Promise.resolve(
-      setScreensharingEnabled(true, { surfaceMode: 'browser' }),
+      setScreensharingEnabled(true, {
+        surfaceMode: 'browser',
+        onStartError: (errorName) => {
+          if (!isSharePickerNeedsClickError(errorName)) return;
+          sharePickerNeedsClickRef.current = true;
+          /** Keep this PiP: the member starts the share from its own button. */
+          if (sharePipAttemptRef.current === attempt) {
+            sharePipAttemptRef.current = null;
+          }
+          setSharePipStarting(false);
+          /** Not a failure the member needs to read; runs after the hook sets it. */
+          window.setTimeout(dismissScreenshareError, 0);
+        },
+      }),
     ).catch(() => undefined);
     void Promise.all([pipOpened, share]).then(([opened]) => {
       if (!opened) {
@@ -1279,6 +1310,9 @@ export function GlobalCallDockOverlay({
       }
       /** The share state lands a moment after the call resolves. */
       window.setTimeout(() => {
+        /** The member closed that PiP meanwhile (maybe opened another): leave it. */
+        if (sharePipAttemptRef.current !== attempt) return;
+        sharePipAttemptRef.current = null;
         if (isScreensharingRef.current) return;
         setSharePipStarting(false);
         pipClosedByUsRef.current = true;
@@ -1287,6 +1321,7 @@ export function GlobalCallDockOverlay({
     });
   }, [
     closePip,
+    dismissScreenshareError,
     filmstripPipWindowSize,
     isDocumentPipOpen,
     isDocumentPipSupported,

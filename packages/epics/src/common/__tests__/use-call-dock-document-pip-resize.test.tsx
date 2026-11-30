@@ -33,9 +33,9 @@ function fakePipWindow() {
   };
   return {
     win,
-    press: () => {
+    press: (type: 'pointerdown' | 'click' | 'keydown' = 'pointerdown') => {
       allowResize = true;
-      pipDocument.dispatchEvent(new Event('pointerdown'));
+      pipDocument.dispatchEvent(new Event(type));
       allowResize = false;
     },
   };
@@ -83,6 +83,36 @@ describe('useCallDockDocumentPip resize', () => {
     act(() => press());
     expect(win.resizeTo).not.toHaveBeenCalled();
   });
+
+  it.each(['click', 'keydown'] as const)(
+    'also applies it on %s (touch, pen, keyboard)',
+    async (type) => {
+      const { win, press } = fakePipWindow();
+      (
+        window as unknown as { documentPictureInPicture: unknown }
+      ).documentPictureInPicture = {
+        requestWindow: vi.fn(async () => win),
+        window: null,
+      };
+      const dockRef = { current: null };
+      const { result, rerender } = renderHook(
+        ({ size, mode }) => useCallDockDocumentPip(dockRef, size, mode),
+        {
+          initialProps: {
+            size: { width: 480, height: 320 },
+            mode: 'call' as 'call' | 'filmstrip',
+          },
+        },
+      );
+      await act(async () => {
+        await result.current.openPip();
+      });
+      rerender({ size: { width: 224, height: 600 }, mode: 'filmstrip' });
+      expect(win.innerWidth).toBe(480);
+      act(() => press(type));
+      expect(win.innerWidth).toBe(224);
+    },
+  );
 
   it('a closePip kept from before the PiP opened still closes the window', async () => {
     const { win } = fakePipWindow();

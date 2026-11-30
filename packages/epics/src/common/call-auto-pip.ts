@@ -84,3 +84,16 @@ export function classifyCallPipClose({
   const delta = closedAt - pageVisibleSince;
   return delta >= 0 && delta <= windowMs ? 'returned-to-tab' : 'dismissed';
 }
+
+/**
+ * #2740 share start: the PiP opens in the share click before the picker, which
+ * consumes the click's activation. Chrome shows the picker anyway (measured on
+ * Chrome 158; the reverse order makes the opening PiP dismiss the picker). A
+ * browser that needs the activation for the picker refuses the share with
+ * `InvalidStateError` (Screen Capture spec), unlike a cancelled picker
+ * (`NotAllowedError`). That answer is the only reliable signal: no API says
+ * beforehand whether the picker needs the click.
+ */
+export function isSharePickerNeedsClickError(errorName: string): boolean {
+  return errorName === 'InvalidStateError';
+}

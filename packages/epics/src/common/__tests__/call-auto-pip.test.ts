@@ -4,6 +4,7 @@ import {
   CALL_PIP_RETURN_CLOSE_WINDOW_MS,
   classifyCallPipClose,
   isCallAutoPipSupported,
+  isSharePickerNeedsClickError,
   shouldOpenPipOnCallStart,
 } from '../call-auto-pip';
 
@@ -99,5 +100,17 @@ describe('classifyCallPipClose', () => {
         pageVisibleSince: 10_000,
       }),
     ).toBe('dismissed');
+  });
+});
+
+describe('isSharePickerNeedsClickError', () => {
+  it('recognises a share refused for lack of the click', () => {
+    expect(isSharePickerNeedsClickError('InvalidStateError')).toBe(true);
+  });
+
+  it('does not treat a cancelled or failed picker as that', () => {
+    expect(isSharePickerNeedsClickError('NotAllowedError')).toBe(false);
+    expect(isSharePickerNeedsClickError('NotReadableError')).toBe(false);
+    expect(isSharePickerNeedsClickError('Error')).toBe(false);
   });
 });

@@ -494,6 +494,10 @@ export function useSpaceGroupCall(
   const screenshareStopHandlersCleanupRef = useRef<(() => void) | null>(null);
   const screenshareSurfaceModeRef =
     useRef<CallScreenshareSurfaceMode>('browser');
+  /** #2740: reports why the current share start failed (the browser's error name). */
+  const screenshareStartErrorRef = useRef<((errorName: string) => void) | null>(
+    null,
+  );
   const setScreensharingEnabledRef = useRef<
     (enabled: boolean) => Promise<void>
   >(async () => undefined);
@@ -1851,6 +1855,12 @@ export function useSpaceGroupCall(
     [refreshLocalPreview, scheduleFeedBatched],
   );
 
+  const reportScreenshareStartError = useCallback((e: unknown) => {
+    const report = screenshareStartErrorRef.current;
+    screenshareStartErrorRef.current = null;
+    report?.(e instanceof Error ? e.name : 'Error');
+  }, []);
+
   const enableLocalScreenshareDirect = useCallback(
     async (lkRoom: LiveKitRoom) => {
       try {
@@ -1865,6 +1875,7 @@ export function useSpaceGroupCall(
           clearOrphanedMatrixScreenshareStreams(client);
           syncLocalScreenshareState(lkRoom);
           setScreenshareTabAudioMissing(false);
+          reportScreenshareStartError(e);
           if (isPermissionLikeGroupCallError(e)) {
             setScreenshareErrorCode('PERMISSION_DENIED');
           } else {
@@ -1874,6 +1885,7 @@ export function useSpaceGroupCall(
           return;
         }
         syncLocalScreenshareState(lkRoom);
+        screenshareStartErrorRef.current = null;
         const shareStream = localScreenshareStreamFromLiveKitRoom(lkRoom);
         setScreenshareTabAudioMissing(
           screenshareStreamIsBrowserTab(shareStream) &&
@@ -1890,6 +1902,7 @@ export function useSpaceGroupCall(
         clearOrphanedMatrixScreenshareStreams(client);
         syncLocalScreenshareState(lkRoom);
         setScreenshareTabAudioMissing(false);
+        reportScreenshareStartError(e);
         if (isPermissionLikeGroupCallError(e)) {
           setScreenshareErrorCode('PERMISSION_DENIED');
         } else {
@@ -1900,6 +1913,7 @@ export function useSpaceGroupCall(
     },
     [
       client,
+      reportScreenshareStartError,
       scheduleFeedBatched,
       syncLocalScreenshareState,
       applyScreenshareContentHints,
@@ -3070,10 +3084,17 @@ export function useSpaceGroupCall(
   const setScreensharingEnabled = useCallback(
     (
       enabled: boolean,
-      options?: { surfaceMode?: CallScreenshareSurfaceMode },
+      options?: {
+        surfaceMode?: CallScreenshareSurfaceMode;
+        /** Called with the browser's error name if this share start fails. */
+        onStartError?: (errorName: string) => void;
+      },
     ) => {
       if (options?.surfaceMode) {
         screenshareSurfaceModeRef.current = options.surfaceMode;
+      }
+      if (enabled) {
+        screenshareStartErrorRef.current = options?.onStartError ?? null;
       }
       const run = async () => {
         const lkRoom = liveKitRoomRef.current;

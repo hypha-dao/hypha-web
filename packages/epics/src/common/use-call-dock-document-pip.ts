@@ -232,24 +232,28 @@ export function useCallDockDocumentPip(
 
   useEffect(() => {
     if (!pipWindow) return;
-    const onPointerDown = () => {
+    const applyPending = () => {
       const pending = pendingResizeRef.current;
       if (!pending) return;
       try {
-        // The press is a user activation in the PiP document, so resizeTo is allowed now.
+        // The input is a user activation in the PiP document, so resizeTo is allowed now.
         pipWindow.resizeTo(pending.width, pending.height);
         pendingResizeRef.current = null;
       } catch {
-        // Still refused: keep it for the next press.
+        // Still refused: keep it for the next input.
       }
     };
-    pipWindow.document.addEventListener('pointerdown', onPointerDown, true);
+    /**
+     * A mouse press grants the activation on `pointerdown`; touch and pen only on
+     * release (`click` follows), and the keyboard on `keydown`.
+     */
+    const events = ['pointerdown', 'click', 'keydown'] as const;
+    const doc = pipWindow.document;
+    for (const type of events) doc.addEventListener(type, applyPending, true);
     return () => {
-      pipWindow.document.removeEventListener(
-        'pointerdown',
-        onPointerDown,
-        true,
-      );
+      for (const type of events) {
+        doc.removeEventListener(type, applyPending, true);
+      }
     };
   }, [pipWindow]);
 
