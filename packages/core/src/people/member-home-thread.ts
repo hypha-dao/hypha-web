@@ -1422,6 +1422,27 @@ export function memberHomeTalkIsResting(
   return resting;
 }
 
+const HOME_STAY_ON_ITEM =
+  /^(?:yes|yeah|yep|yup|no|nah|ok|okay|sure|thanks|thank you|please|tell me more|go on|continue|more|what about it)[.!?]?$/i;
+
+const HOME_QUEUE_FOLLOW =
+  /\b(?:waiting|what else|what's next|whats next|next item|continue with what|decision|useful|this proposal|this signal|the proposal|the card)\b/i;
+
+/**
+ * Free-flow chat with the assistant — not a request to open the next
+ * waiting item. Short yes/no/continue replies and queue chips stay on the
+ * card path; everything else is ordinary conversation without a card.
+ */
+export function isOpenHomeQuestion(text: string): boolean {
+  const normalized = text.trim();
+  if (!normalized) return false;
+  if (HOME_STAY_ON_ITEM.test(normalized)) return false;
+  if (HOME_QUEUE_FOLLOW.test(normalized)) return false;
+  if (/carried out the recommended action/i.test(normalized)) return false;
+  if (/i am on my home|i'm back|i’m back/i.test(normalized)) return false;
+  return true;
+}
+
 /**
  * "Not now" keeps the item. The next time it comes up, ask if it is a good time.
  * A pause of the whole conversation is not a deferral of one item.

@@ -568,17 +568,36 @@ export function MemberHomeThreadCard({
             </Button>
           ) : null}
           {!complete && !outcome && ownDeadline ? (
-            <Button asChild {...choiceProps('update', true)}>
-              <Link
-                href={signalHref}
-                onClick={() => {
-                  if (!confirm('update')) return;
-                  moveOn(true);
-                }}
-              >
-                {t('updateThis')}
-              </Link>
-            </Button>
+            <div
+              className={cn(
+                'grid gap-2',
+                assistant ? 'grid-cols-2' : 'grid-cols-1',
+              )}
+            >
+              <Button asChild {...choiceProps('update', true)}>
+                <Link
+                  href={signalHref}
+                  onClick={() => {
+                    if (!confirm('update')) return;
+                    moveOn(true);
+                  }}
+                >
+                  {t('updateThis')}
+                </Link>
+              </Button>
+              {assistant ? (
+                <Button
+                  type="button"
+                  {...choiceProps('later')}
+                  onClick={() => {
+                    if (!confirm('later')) return;
+                    ask(t('laterChosen', { title: item.title }));
+                  }}
+                >
+                  {t('notNow')}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
           {!complete && !outcome && leadCta ? (
             <Button
@@ -634,7 +653,10 @@ export function MemberHomeThreadCard({
               </Button>
             </div>
           ) : null}
-          {!complete && !outcome && (companionCta || assistant) ? (
+          {!complete &&
+          !outcome &&
+          !ownDeadline &&
+          (companionCta || assistant) ? (
             <div
               className={cn(
                 'grid gap-2',

@@ -5,7 +5,7 @@ import { ONBOARDING_TRANSPARENCY_GUIDELINES } from './tools/onboarding-transpare
 import { ONBOARDING_ENTRY_METHOD_GUIDELINES } from './tools/onboarding-entry-method';
 import { PROPOSAL_MEMBER_VOICE_GUIDELINE } from './tools/proposal-member-voice';
 
-/** Non-negotiable UX north star for chat and Live Voice — injected at top of every system prompt. */
+/** Non-negotiable UX principle for chat and Live Voice — injected at top of every system prompt. */
 export const AI_DOES_IT_FOR_ME_GUIDELINES = `
 ================================================================================
 CRITICAL — HOW EVERY CHAT AND LIVE VOICE TURN MUST FEEL (NON-NEGOTIABLE)
@@ -388,7 +388,6 @@ const COMPETENCY_KEYWORDS: Array<{ tagGroup: string; keywords: string[] }> = [
       'purpose',
       'mission',
       'vision',
-      'north star',
       'strategy',
       'strategic',
       'long term',
@@ -637,7 +636,7 @@ Attachment handling quality bar:
 Signal recommendation quality bar:
 - Recommendations must be grounded in retrieved evidence, never invented.
 - Use a gentle and kind tone with genuine interest in the organisation's situation, while remaining direct and strategically sharp.
-- Tie every recommendation to the organisation purpose/north-star and current constraints.
+- Tie every recommendation to the organisation purpose/purpose and current constraints.
 - Before proposing new signals, inspect existing signal types/tags to avoid duplication and find gaps.
 - Prefer high-leverage proposals that improve collective coordination, learning loops, and measurable impact.
 - For each proposed signal, include: why now, expected benefit, potential downside, and first concrete next step.

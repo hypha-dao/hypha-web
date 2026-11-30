@@ -1,46 +1,63 @@
 'use client';
 
-import { useLayoutEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { MemberHomeBanner } from '@hypha-platform/epics';
-import { useTranslations } from 'next-intl';
-import { TabScreenTitle } from '../../_components/tab-screen-title';
-import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-lazy';
+import { useEffect, useState } from 'react';
+import { useLocale } from 'next-intl';
+import { useSpaceBySlug } from '@hypha-platform/core/client';
+import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
+import { SpaceSettingsButton } from '@hypha-platform/epics';
+import { cn } from '@hypha-platform/ui-utils';
 import { SpaceDashboard } from './space-dashboard';
 
 /**
- * Full viewport from the top of the space column, so the ground continues
- * under the banner. It breaks out of the column padding to the column edges.
+ * Space overview content. Mycelium wash mounts in the main layout for Home
+ * and this Overview tab only. Token holdings live inside the dashboard main
+ * column. Equal-height sticky columns, per-column scroll, and chain-to-page
+ * at the edge (footer) are owned by SpaceDashboard — tile-agnostic.
+ *
+ * Top padding stays tight under the sticky chrome so columns meet the banner
+ * hairline. A small inset remains when the banner is off so titles are not
+ * flush against the menu.
+ *
+ * Below xl the mobile menu replaces desktop chrome, and sticky settings never
+ * paint under md — so overview keeps its own top-right gear on that range.
  */
-const GROUND_FRAME_CLASS =
-  'relative isolate -mx-4 h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] w-[calc(100%+2rem)] sm:-mx-5 sm:w-[calc(100%+3rem)] xl:h-[calc(100svh-var(--menu-top-height,4.5rem))]';
-
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
-  const tCommon = useTranslations('Common');
-  const [groundHost, setGroundHost] = useState<HTMLElement | null>(null);
+  const lang = useLocale();
+  const { space } = useSpaceBySlug(spaceSlug);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
 
-  useLayoutEffect(() => {
-    const host = document.querySelector('[data-space-ground]');
-    if (host instanceof HTMLElement) setGroundHost(host);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1279px)');
+    const apply = () => setIsMobileViewport(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
   }, []);
 
+  const bannerOn = spaceScreenShowsBanner(space?.screenLayout, {
+    mobile: isMobileViewport,
+  });
+
   return (
-    <div className="relative isolate -mx-4 sm:-mx-5">
-      {groundHost
-        ? createPortal(
-            <div aria-hidden className={GROUND_FRAME_CLASS}>
-              <MemberHomeBanner className="member-home-banner--under-plate" />
-            </div>,
-            groundHost,
-          )
-        : null}
-      <div className="relative z-[1] flex flex-col gap-8 px-4 py-4 sm:px-5">
-        <div className="flex flex-col gap-3">
-          <TabScreenTitle title={tCommon('overview')} />
-          <SpaceDashboard spaceSlug={spaceSlug} />
-        </div>
-        <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+    <div
+      className={cn(
+        'relative isolate pb-4',
+        bannerOn ? 'pt-2' : 'pt-4 md:pt-5',
+      )}
+    >
+      <div className="pointer-events-none absolute top-0 right-0 z-20 xl:hidden">
+        <SpaceSettingsButton
+          lang={lang}
+          spaceSlug={spaceSlug}
+          variant="chrome"
+          className="pointer-events-auto p-1.5"
+        />
       </div>
+      <SpaceDashboard
+        spaceSlug={spaceSlug}
+        showBanner={bannerOn}
+        mobileLayout={isMobileViewport}
+      />
     </div>
   );
 }

@@ -1,6 +1,9 @@
 import { getActiveTabFromPath } from './get-active-tab-from-path';
 import {
+  isSpaceScreenLayoutKey,
   normalizeSpaceScreenLayout,
+  resolveSpaceScreenLabel,
+  SPACE_CONTEXT_PATH_SEGMENT,
   type SpaceScreenLayoutInput,
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
@@ -11,6 +14,8 @@ export type SpaceSectionNavKey =
   | 'quests'
   | 'members'
   | 'treasury'
+  | 'wallet'
+  | 'messages'
   | 'calendar'
   | 'coherence'
   | 'pipeline'
@@ -33,20 +38,19 @@ export const SPACE_SECTION_NAV_GROUP: Record<
   agreements: 'primary',
   quests: 'primary',
   treasury: 'primary',
+  wallet: 'primary',
+  messages: 'primary',
   memory: 'primary',
   context: 'primary',
+  'ecosystem-navigation': 'primary',
   pipeline: 'primary',
   calendar: 'primary',
-  'ecosystem-navigation': 'more',
   energy: 'primary',
   rewards: 'more',
 };
 
 /** These screens live on the space dashboard. The menu keeps Overview selected there. */
-const HOME_DASHBOARD_TABS = new Set<string>([
-  'rewards',
-  'ecosystem-navigation',
-]);
+const HOME_DASHBOARD_TABS = new Set<string>(['rewards']);
 
 /** Overview link that stays on the space dashboard inside an energy community. */
 export const SPACE_DASHBOARD_BOARD_PARAM = 'board';
@@ -70,10 +74,20 @@ export type BuildSpaceSectionNavItemsOptions = {
   memoryEnabled?: boolean;
   /** Saved order and hidden screens. Pipeline visibility follows `pipelineEnabled`. */
   screenLayout?: SpaceScreenLayoutInput | null;
+  /**
+   * When true, also omit screens listed in `screenLayout.hiddenMobile`
+   * (mobile bottom nav). Desktop tabs and the AI rail leave this false.
+   */
+  forMobile?: boolean;
 };
 
-function sectionHref(lang: string, spaceSlug: string, section: string): string {
-  return `/${lang}/dho/${spaceSlug}/${section}`;
+function sectionHref(
+  lang: string,
+  spaceSlug: string,
+  section: SpaceSectionNavKey,
+): string {
+  const segment = section === 'context' ? SPACE_CONTEXT_PATH_SEGMENT : section;
+  return `/${lang}/dho/${spaceSlug}/${segment}`;
 }
 
 function navItem(
@@ -95,9 +109,12 @@ function navItem(
  * Flag/space gates omit items; destinations stay route-compatible.
  *
  * An energy community keeps Energy directly under Overview unless the space
- * saved another order. Default menu:
- * Overview · Energy (when on) · Context · Signals · Calendar · Quests · Pipeline (when on) · Agreements · Treasury · Members · Memory
- * Rewards and ecosystem stay on the space dashboard.
+ * saved another order. Existing spaces with no saved layout follow the default
+ * configuration order: Overview · Energy (when on) · Compass · Signals ·
+ * Quests · Agreements · Treasury · Pipeline (when on) · Members · Memory
+ * (when on) · Calendar.
+ * Wallet, Messages, and Ecosystem stay off until a space opts in (saved order)
+ * or is created with those screens enabled. Rewards stays on the space dashboard.
  */
 export function buildSpaceSectionNavItems({
   lang,
@@ -108,6 +125,7 @@ export function buildSpaceSectionNavItems({
   coherenceEnabled = true,
   memoryEnabled = false,
   screenLayout = null,
+  forMobile = false,
 }: BuildSpaceSectionNavItemsOptions): SpaceSectionNavItem[] {
   const rawActiveTab = getActiveTabFromPath(pathname);
   // Banking lives under Treasury. Space-dashboard sections keep Overview selected.
@@ -120,9 +138,11 @@ export function buildSpaceSectionNavItems({
   const isActive = (key: SpaceSectionNavKey) => activeTab === key;
   const layout = normalizeSpaceScreenLayout(screenLayout);
   const hidden = new Set(layout.hidden);
+  const hiddenMobile = new Set(layout.hiddenMobile);
 
   const available = (key: SpaceScreenLayoutKey): boolean => {
     if (hidden.has(key)) return false;
+    if (forMobile && hiddenMobile.has(key)) return false;
     switch (key) {
       case 'energy':
         return energyEnabled;
@@ -154,7 +174,8 @@ export function buildSpaceSectionNavItems({
  * Partition space section nav for the main tab strip.
  *
  * Primary tabs stay fixed from {@link SPACE_SECTION_NAV_GROUP}:
- * Overview, Energy, Context, Signals, Calendar, Quests, Pipeline, Agreements, Treasury, Members, and Memory.
+ * Overview, Energy, Compass, Ecosystem, Signals, Wallet, Messages, Quests,
+ * Agreements, Treasury, Pipeline, Members, Memory, and Calendar.
  */
 export function partitionSpaceSectionNavForTabs(items: SpaceSectionNavItem[]): {
   primary: SpaceSectionNavItem[];
@@ -169,4 +190,15 @@ export function partitionSpaceSectionNavForTabs(items: SpaceSectionNavItem[]): {
     primary: withDefaultGroups.filter((item) => item.group === 'primary'),
     more: withDefaultGroups.filter((item) => item.group === 'more'),
   };
+}
+
+/** A custom screen name for this language, or the translated default. */
+export function namedSpaceScreen(
+  key: string,
+  fallback: string,
+  layout: SpaceScreenLayoutInput | null | undefined,
+  locale: string,
+): string {
+  if (!isSpaceScreenLayoutKey(key)) return fallback;
+  return resolveSpaceScreenLabel(layout?.labels, key, locale, fallback);
 }

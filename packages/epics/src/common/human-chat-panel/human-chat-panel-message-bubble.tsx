@@ -13,7 +13,7 @@ import type { ReactNode, RefObject } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { TranslationValues } from 'next-intl';
 import {
-  BookOpen,
+  Compass,
   Smile,
   SmilePlus,
   X,
@@ -2236,7 +2236,7 @@ export function HumanChatPanelMessageBubble({
           <div ref={mainAvatarMeasureRef} className="relative">
             {message.id === 'welcome' ? (
               welcomeMark === 'context' ? (
-                <BookOpen
+                <Compass
                   className="h-10 w-10 text-foreground"
                   strokeWidth={1.25}
                   aria-hidden

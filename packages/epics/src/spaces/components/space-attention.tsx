@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
   listSpaceAttentionLead,
+  useSpaceBySlug,
   type MemberHomeThreadItem,
   POLL,
 } from '@hypha-platform/core/client';
@@ -13,6 +14,7 @@ import type { Locale } from '@hypha-platform/i18n';
 import { getProposalPath, getSignalPath } from '../../common/get-path-function';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { HOME_REFRESH_EVENT } from '../../people/components/member-home-resume';
+import { useSpaceNoun } from '../hooks/use-space-noun';
 
 function stripTags(value: string) {
   let out = '';
@@ -54,14 +56,22 @@ export function SpaceAttention({
   lang,
   spaceSlug,
   turn = 0,
+  intro,
+  title,
 }: {
   lang: Locale;
   spaceSlug: string;
   /** Rotates which item leads, so a second visit is not the same card. */
   turn?: number;
+  /** The space greeting. It belongs with this section, not above the page. */
+  intro?: ReactNode;
+  /** A space-chosen title for this section. */
+  title?: string;
 }) {
   const t = useTranslations('OverviewOps');
   const tCoherence = useTranslations('CoherenceTab');
+  const { space } = useSpaceBySlug(spaceSlug);
+  const noun = useSpaceNoun(space);
   const { data, isLoading, mutate } = useMemberIntelligence(null, {
     // Votes and signal status changes land elsewhere; keep this tile fresh.
     revalidateOnFocus: false,
@@ -82,10 +92,6 @@ export function SpaceAttention({
     return listSpaceAttentionLead(data, spaceSlug, turn);
   }, [data, spaceSlug, turn]);
 
-  const inSpace =
-    data?.spaces.some((space) => space.slug === spaceSlug) ?? false;
-  if (!isLoading && (!data || !inSpace) && lead == null) return null;
-
   const eyebrow = (item: MemberHomeThreadItem) => {
     if (item.category) {
       const typeKey = `types.${item.category}` as 'types.Need';
@@ -97,48 +103,55 @@ export function SpaceAttention({
       : tCoherence('signals');
   };
 
-  if (!isLoading && lead == null) return null;
+  if (!isLoading && lead == null && intro == null) return null;
 
   return (
-    <section className="craft-card p-4">
-      <p className="text-1 uppercase tracking-[0.12em] text-neutral-11">
-        {t('nowEyebrow')}
+    <section>
+      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+        {noun.kind === 'space' ? t('nowEyebrow') : noun.nowEyebrow}
       </p>
-      <h2
-        className="mt-1 text-3 text-foreground"
-        style={{ fontFamily: 'var(--font-family-heading)' }}
-      >
-        {t('nowTitle')}
+      <h2 className="craft-page-title mt-2 min-w-0 text-6 font-medium">
+        {title?.trim() || t('nowTitle')}
       </h2>
-      {isLoading || lead == null ? (
-        <div className="mt-4 grid gap-3">
-          <div className="h-3 w-16 bg-neutral-3" />
-          <div className="h-5 w-2/3 bg-neutral-3" />
-          <div className="h-4 w-full bg-neutral-3" />
-        </div>
-      ) : (
-        <Link href={itemHref(lang, lead)} className="group mt-4 block">
-          <span className="text-1 uppercase tracking-[0.12em] text-foreground">
-            {lead.kind === 'proposal'
-              ? t('nowActionVote')
-              : t('nowActionSignal')}
-          </span>
-          <span className="mt-2 block text-1 text-neutral-11">
-            {eyebrow(lead)}
-          </span>
-          <span
-            className="mt-1 block text-3 text-foreground group-hover:underline"
-            style={{ fontFamily: 'var(--font-family-heading)' }}
+      <div className="mt-4 flex min-w-0 flex-col gap-4">
+        {intro ? (
+          <div className="min-w-0 border border-border bg-transparent px-4 py-4 sm:px-5 sm:py-5">
+            {intro}
+          </div>
+        ) : null}
+        {isLoading ? (
+          <div className="grid gap-3 border border-border bg-transparent p-4">
+            <div className="h-3 w-16 bg-neutral-3" />
+            <div className="h-5 w-2/3 bg-neutral-3" />
+            <div className="h-4 w-full bg-neutral-3" />
+          </div>
+        ) : lead ? (
+          <Link
+            href={itemHref(lang, lead)}
+            className="craft-card-interactive group block min-w-0 border border-border !bg-transparent p-4"
           >
-            {lead.title}
-          </span>
-          {plainSummary(lead.summary) ? (
-            <span className="mt-2 block line-clamp-4 text-2 text-neutral-11">
-              {plainSummary(lead.summary)}
+            <span className="text-1 uppercase tracking-[0.12em] text-foreground">
+              {lead.kind === 'proposal'
+                ? t('nowActionVote')
+                : t('nowActionSignal')}
             </span>
-          ) : null}
-        </Link>
-      )}
+            <span className="mt-2 block text-1 text-neutral-11">
+              {eyebrow(lead)}
+            </span>
+            <span
+              className="mt-1 block text-3 text-foreground group-hover:underline"
+              style={{ fontFamily: 'var(--font-family-heading)' }}
+            >
+              {lead.title}
+            </span>
+            {plainSummary(lead.summary) ? (
+              <span className="mt-2 block line-clamp-4 text-2 text-neutral-11">
+                {plainSummary(lead.summary)}
+              </span>
+            ) : null}
+          </Link>
+        ) : null}
+      </div>
     </section>
   );
 }

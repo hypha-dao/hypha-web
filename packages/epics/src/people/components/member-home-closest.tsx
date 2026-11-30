@@ -46,7 +46,7 @@ type ClosestPerson = MemberIntelligence['connections'][number];
 
 const VISIBLE_PEOPLE = 5;
 /** Matches `PersonAvatar` size="md" on the live sensing row. */
-export const MEMBER_HOME_CLOSEST_PORTRAIT_PX = 32;
+export const MEMBER_HOME_CLOSEST_PORTRAIT_PX = 40;
 
 type MemberHomeClosestProps = {
   lang: Locale;
@@ -442,7 +442,7 @@ export function MemberHomeClosest({
                 <PersonAvatar
                   avatarSrc={person.avatarUrl ?? undefined}
                   userName={name}
-                  size="md"
+                  size="chat"
                   shape="circle"
                   personId={person.id}
                   presence={presence}

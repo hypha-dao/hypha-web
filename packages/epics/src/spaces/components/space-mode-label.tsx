@@ -5,13 +5,17 @@ import { Badge } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
 import clsx from 'clsx';
 import { useSpaceMember } from '../hooks';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { spaceConfigurationHref } from '../../common/app-navigation-session';
 
 interface SpaceModeLabelProps {
   isSandbox: boolean;
   isDemo: boolean;
   isArchived: boolean;
   configPath?: string;
+  /** With `spaceSlug`, the configuration link stays on the screen that is open. */
+  lang?: string;
+  spaceSlug?: string;
   web3SpaceId?: number;
   className?: string;
 }
@@ -98,11 +102,18 @@ export const SpaceModeLabel = ({
   isDemo,
   isArchived,
   configPath,
+  lang,
+  spaceSlug,
   web3SpaceId,
   className,
 }: SpaceModeLabelProps) => {
   const t = useTranslations('Spaces');
+  const pathname = usePathname();
   const { isAuthenticated } = useAuthentication();
+  const resolvedConfigPath =
+    lang && spaceSlug
+      ? spaceConfigurationHref(lang, spaceSlug, pathname)
+      : configPath;
   const isLive = !isSandbox && !isDemo && !isArchived;
   if (isLive) {
     return null;
@@ -117,11 +128,13 @@ export const SpaceModeLabel = ({
   const colorVariant = isArchived ? 'error' : 'accent';
   return (
     <div className={clsx('flex', className)}>
-      {isAuthenticated && !!configPath && Number.isFinite(web3SpaceId) ? (
+      {isAuthenticated &&
+      !!resolvedConfigPath &&
+      Number.isFinite(web3SpaceId) ? (
         <MemberLabel
           caption={caption}
           web3SpaceId={web3SpaceId as number}
-          configPath={configPath}
+          configPath={resolvedConfigPath}
           colorVariant={colorVariant}
         />
       ) : (

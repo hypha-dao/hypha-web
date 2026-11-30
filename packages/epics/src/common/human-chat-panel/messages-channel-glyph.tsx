@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import {
-  BookOpen,
+  Compass,
   Circle,
   FileText,
   Globe,
@@ -30,7 +30,7 @@ export const MESSAGES_CHANNEL_GLYPH: Record<
   signal: Radio,
   quest: Scroll,
   proposal: FileText,
-  context: BookOpen,
+  context: Compass,
 };
 
 export function messagesChannelGlyph(

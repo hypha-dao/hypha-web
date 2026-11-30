@@ -130,10 +130,25 @@ vi.mock('next/link', () => ({
   default: ({
     children,
     href,
+    'data-testid': testId,
+    'aria-label': ariaLabel,
+    className,
   }: {
     children: React.ReactNode;
     href: string;
-  }) => <a href={href}>{children}</a>,
+    'data-testid'?: string;
+    'aria-label'?: string;
+    className?: string;
+  }) => (
+    <a
+      href={href}
+      data-testid={testId}
+      aria-label={ariaLabel}
+      className={className}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -175,6 +190,9 @@ vi.mock('@hypha-platform/core/client', async () => {
     useAgreementMutationsWeb2Rsc: () => ({
       updateAgreementBySlug: harness.updateAgreementBySlug,
     }),
+    // QuestDomainControl mounts useSignalWorkflow; without this stub the
+    // suite's "no fetch" guards trip on /signal-workflow.
+    useSignalWorkflow: () => ({ workflow: undefined }),
   };
 });
 
@@ -207,6 +225,30 @@ vi.mock('../../hooks/use-space-quests', async () => {
   >('../../hooks/use-space-quests');
   return {
     ...actual,
+    useSpaceQuests: () => {
+      const current = harness.quest ?? questFixture();
+      return {
+        overview: {
+          quests: [
+            {
+              ...current,
+              slug: 'newer',
+              latestUpdateAt: '2026-12-01T00:00:00.000Z',
+            },
+            current,
+            {
+              ...current,
+              slug: 'older',
+              latestUpdateAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+        },
+        error: null,
+        isLoading: false,
+        isValidating: false,
+        refresh: async () => undefined,
+      };
+    },
     useSpaceQuestDetail: () => ({
       quest: harness.quest ?? questFixture(),
       isLoading: false,
@@ -344,6 +386,12 @@ describe('saved quest helper entry', () => {
   it('keeps overview read-only, including the participants list', () => {
     render(<SpaceQuestDetail spaceSlug="sandbox" questSlug="onboarding" />);
 
+    expect(screen.getByTestId('quest-previous').getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/newer',
+    );
+    expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/older',
+    );
     expect(screen.queryByTestId('open-quest-helper-button')).toBeNull();
     expect(screen.queryByRole('button', { name: /^edit$/i })).toBeNull();
     expect(screen.queryByLabelText(/edit quest name/i)).toBeNull();
@@ -352,8 +400,9 @@ describe('saved quest helper entry', () => {
     expect(screen.queryByText(/any participant can edit/i)).toBeNull();
     const title = screen.getByRole('heading', { name: 'Onboarding' });
     expect(title.className).toContain('m-0');
-    expect(title.className).toContain('text-4');
-    expect(title.className).toContain('leading-tight');
+    expect(title.className).toContain('text-[22px]');
+    expect(title.className).toContain('sm:text-[24px]');
+    expect(title.className).toContain('leading-[1.2]');
     expect(
       screen.getByTestId('open-quest-discussion-button').textContent,
     ).toContain('Open discussion');
@@ -380,6 +429,19 @@ describe('saved quest helper entry', () => {
     );
 
     expect(screen.queryByTestId('quest-overview-deliverables')).toBeNull();
+  });
+
+  it('keeps the current tab when moving to the next quest', () => {
+    render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="updates"
+      />,
+    );
+    expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/older/updates',
+    );
   });
 
   it('splits goal and scope into separate overview cards', () => {
@@ -554,6 +616,29 @@ describe('saved quest helper entry', () => {
         expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
       }
     }
+  });
+
+  it('opens the discussion side panel when the quest detail opens', async () => {
+    render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="overview"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        'room-1',
+        'Onboarding',
+        'onboarding',
+        'Keep the saved goal',
+        'sandbox',
+        { channel: 'quest' },
+      );
+    });
+    expect(harness.requestQuestChat).not.toHaveBeenCalled();
+    expect(harness.openHumanChatPanel).not.toHaveBeenCalled();
   });
 
   it('opens the quest discussion from Open discussion and has no chat icon', async () => {

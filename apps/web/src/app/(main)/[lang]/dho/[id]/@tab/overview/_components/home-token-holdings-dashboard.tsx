@@ -57,6 +57,8 @@ type ActivityResponse = {
       type: string;
       tags: string[];
       created_at: string;
+      messages?: number;
+      net_vote_count?: number;
     }>;
   };
   members: {
@@ -139,8 +141,9 @@ const DONUT_SEGMENT_STROKE = 'var(--background)';
 const DONUT_SEGMENT_STROKE_WIDTH = 0.5;
 const DONUT_PAD_ANGLE = 0;
 const DONUT_CORNER_RADIUS = 0;
-/** Chart panels use the same card as the rest of the space dashboard. */
-const CHART_SECTION_CLASS = 'craft-card flex min-w-0 flex-col p-4';
+/** Chart panels: hairline only — never a filled white slab. */
+const CHART_SECTION_CLASS =
+  'flex min-w-0 flex-col border border-border !bg-transparent p-4';
 
 function DashboardSectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -157,6 +160,13 @@ function toNumericValue(raw: string): number {
   const parsed = Number.parseFloat(raw);
   if (!Number.isFinite(parsed) || parsed < 0) return 0;
   return parsed;
+}
+
+/** True when the donut would show at least one slice — skip empty boxes. */
+function tokenHasVisibleHoldings(
+  token: TokenHoldingResponse['tokens'][number],
+): boolean {
+  return token.holdings.some((slice) => toNumericValue(slice.balance) > 0);
 }
 
 function formatAmount(raw: string, locale: string): string {
@@ -330,7 +340,7 @@ function TokenDonutChart({
     : null;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       <div className="relative flex w-full items-center justify-center">
         <svg
           viewBox="-140 -140 280 280"
@@ -388,7 +398,7 @@ function TokenDonutChart({
         </svg>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5 sm:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5">
         {chartData.map((slice) => (
           <button
             type="button"
@@ -781,59 +791,90 @@ function ProposalsPieWidget({
   embedded?: boolean;
 }) {
   const tTokenHoldings = useTranslations('TokenHoldingsDashboard');
+  const [hoveredKey, setHoveredKey] = React.useState<string | null>(null);
   const pieData = React.useMemo(
-    () => [
-      {
-        label: tTokenHoldings('proposals.onVoting'),
-        value: data.onVoting,
-        color: PROPOSALS_COLOR_RANGE[0],
-      },
-      {
-        label: tTokenHoldings('proposals.accepted'),
-        value: data.accepted,
-        color: PROPOSALS_COLOR_RANGE[1],
-      },
-      {
-        label: tTokenHoldings('proposals.refused'),
-        value: data.refused,
-        color: PROPOSALS_COLOR_RANGE[2],
-      },
-    ],
+    () =>
+      [
+        {
+          key: 'onVoting',
+          label: tTokenHoldings('proposals.onVoting'),
+          value: data.onVoting,
+          color: PROPOSALS_COLOR_RANGE[0],
+        },
+        {
+          key: 'accepted',
+          label: tTokenHoldings('proposals.accepted'),
+          value: data.accepted,
+          color: PROPOSALS_COLOR_RANGE[1],
+        },
+        {
+          key: 'refused',
+          label: tTokenHoldings('proposals.refused'),
+          value: data.refused,
+          color: PROPOSALS_COLOR_RANGE[2],
+        },
+      ] as const,
     [data.accepted, data.onVoting, data.refused, tTokenHoldings],
   );
 
   const total = pieData.reduce((sum, item) => sum + item.value, 0);
-  const chartInput =
+  type ProposalSlice =
+    | (typeof pieData)[number]
+    | {
+        key: 'empty';
+        label: string;
+        value: number;
+        color: string;
+      };
+  const chartInput: ProposalSlice[] =
     total > 0
-      ? pieData
+      ? [...pieData]
       : [
           {
+            key: 'empty',
             label: tTokenHoldings('proposals.noData'),
             value: 1,
-            color: 'var(--neutral-6)',
+            color:
+              'color-mix(in oklab, var(--muted-foreground) 28%, transparent)',
           },
         ];
   const arcs = d3
-    .pie<(typeof chartInput)[number]>()
+    .pie<ProposalSlice>()
     .value((item) => item.value)
     .padAngle(DONUT_PAD_ANGLE)
     .sort(null)(chartInput);
+  const outerRadius = 108;
+  const activeOuterRadius = 112;
+  const innerRadius = 74;
   const arc = d3
-    .arc<d3.PieArcDatum<(typeof chartInput)[number]>>()
-    .innerRadius(76)
-    .outerRadius(104)
+    .arc<d3.PieArcDatum<ProposalSlice>>()
+    .innerRadius(innerRadius)
+    .outerRadius(outerRadius)
     .cornerRadius(DONUT_CORNER_RADIUS)
     .padAngle(DONUT_PAD_ANGLE);
+  const activeArc = d3
+    .arc<d3.PieArcDatum<ProposalSlice>>()
+    .innerRadius(innerRadius)
+    .outerRadius(activeOuterRadius)
+    .cornerRadius(DONUT_CORNER_RADIUS)
+    .padAngle(DONUT_PAD_ANGLE);
+
+  const hasHover = hoveredKey !== null;
+  const hovered = pieData.find((item) => item.key === hoveredKey);
+  const centerPrimary = hovered ? hovered.value : total;
+  const centerSecondary = hovered
+    ? hovered.label
+    : tTokenHoldings('proposals.title');
 
   return (
     <section
       className={
         embedded
-          ? 'flex h-full min-h-0 min-w-0 flex-col'
-          : `${CHART_SECTION_CLASS} h-full`
+          ? 'flex min-w-0 flex-col'
+          : `${CHART_SECTION_CLASS} h-fit self-start`
       }
     >
-      <div className="flex flex-col gap-0.5 pb-2">
+      <div className="flex flex-col gap-0.5 pb-3">
         <CardTitle className="text-3 font-medium tracking-tight">
           {tTokenHoldings('proposals.title')}
         </CardTitle>
@@ -841,60 +882,108 @@ function ProposalsPieWidget({
           {tTokenHoldings('proposals.subtitle')}
         </CardDescription>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-2">
-        <svg
-          viewBox="-120 -120 240 240"
-          className="h-[132px] w-full max-w-[160px]"
-          aria-label={tTokenHoldings('proposals.ariaLabel')}
-        >
-          {arcs.map((slice, index) => (
-            <path
-              key={`${slice.data.label}-${index}`}
-              d={arc(slice) ?? ''}
-              fill={slice.data.color}
-              stroke={DONUT_SEGMENT_STROKE}
-              strokeWidth={DONUT_SEGMENT_STROKE_WIDTH}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-          <text
-            textAnchor="middle"
-            dominantBaseline="middle"
-            y={-4}
-            className="fill-foreground text-[26px] font-medium tabular-nums"
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className="relative flex w-full items-center justify-center">
+          <svg
+            viewBox="-130 -130 260 260"
+            role="img"
+            aria-label={tTokenHoldings('proposals.ariaLabel')}
+            className="h-auto w-full max-w-[220px]"
           >
-            {total}
-          </text>
-          <text
-            textAnchor="middle"
-            dominantBaseline="middle"
-            y={16}
-            className="fill-muted-foreground text-[10px] font-normal tracking-wide"
-          >
-            {tTokenHoldings('proposals.title')}
-          </text>
-        </svg>
-
-        <div className="grid w-full max-w-sm grid-cols-3 gap-2 text-1">
-          {pieData.map((item) => (
-            <div
-              key={item.label}
-              className="flex min-w-0 flex-col items-center gap-1 text-center"
+            {arcs.map((slice, index) => {
+              const isActive = total > 0 && hoveredKey === slice.data.key;
+              return (
+                <path
+                  key={`${slice.data.key}-${index}`}
+                  d={(isActive ? activeArc(slice) : arc(slice)) ?? ''}
+                  fill={slice.data.color}
+                  stroke={DONUT_SEGMENT_STROKE}
+                  strokeWidth={DONUT_SEGMENT_STROKE_WIDTH}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                  aria-hidden="true"
+                  opacity={
+                    total === 0 ? 0.55 : !hasHover || isActive ? 1 : 0.42
+                  }
+                  className={
+                    total > 0
+                      ? 'cursor-pointer transition-opacity duration-150'
+                      : undefined
+                  }
+                  onMouseEnter={() => {
+                    if (slice.data.key !== 'empty') {
+                      setHoveredKey(slice.data.key);
+                    }
+                  }}
+                  onMouseLeave={() => setHoveredKey(null)}
+                >
+                  <title>
+                    {slice.data.key === 'empty'
+                      ? slice.data.label
+                      : `${slice.data.label} — ${slice.data.value}`}
+                  </title>
+                </path>
+              );
+            })}
+            <text
+              textAnchor="middle"
+              dominantBaseline="middle"
+              y={-8}
+              className="fill-foreground text-[28px] font-medium tabular-nums tracking-tight"
             >
-              <span
-                className="h-1.5 w-5 rounded-none"
-                style={{ backgroundColor: item.color }}
-                aria-hidden
-              />
-              <span className="truncate text-muted-foreground">
-                {item.label}
-              </span>
-              <span className="tabular-nums text-2 font-medium text-foreground">
-                {item.value}
-              </span>
-            </div>
-          ))}
+              {centerPrimary}
+            </text>
+            <text
+              textAnchor="middle"
+              dominantBaseline="middle"
+              y={16}
+              className="fill-muted-foreground text-[11px] font-normal tracking-wide"
+            >
+              {centerSecondary}
+            </text>
+          </svg>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-1 gap-1">
+          {pieData.map((item) => {
+            const share = total > 0 ? (item.value / total) * 100 : 0;
+            const isActive = hoveredKey === item.key;
+            return (
+              <button
+                type="button"
+                key={item.key}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-none border-0 bg-transparent px-1.5 py-2 text-left transition-colors duration-150 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border"
+                style={{
+                  background: isActive
+                    ? 'color-mix(in oklab, var(--space-accent, var(--muted-foreground)) 10%, transparent)'
+                    : undefined,
+                  opacity: !hasHover || isActive ? 1 : 0.5,
+                }}
+                onMouseEnter={() => setHoveredKey(item.key)}
+                onMouseLeave={() => setHoveredKey(null)}
+                onFocus={() => setHoveredKey(item.key)}
+                onBlur={() => setHoveredKey(null)}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 rounded-[2px]"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  <span className="truncate text-2 text-foreground">
+                    {item.label}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums text-1 text-muted-foreground">
+                  <span className="text-2 font-medium text-foreground">
+                    {item.value}
+                  </span>
+                  <span className="mx-1 text-border">·</span>
+                  {PERCENTAGE_FORMATTER(share)}%
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -911,6 +1000,8 @@ function MembersEvolutionWidget({
   embedded?: boolean;
 }) {
   const tTokenHoldings = useTranslations('TokenHoldingsDashboard');
+  const gradientId = React.useId().replace(/:/g, '');
+  const [hoveredMonth, setHoveredMonth] = React.useState<string | null>(null);
   const chartMonthly = React.useMemo(
     () => withMembersChartBaseline(monthly),
     [monthly],
@@ -935,8 +1026,9 @@ function MembersEvolutionWidget({
   }, [chartMonthly]);
 
   const width = 760;
-  const height = 210;
-  const margin = { top: 8, right: 16, bottom: 36, left: 36 };
+  // Slightly taller viewBox so the rail card chart is not a flat strip.
+  const height = 380;
+  const margin = { top: 16, right: 28, bottom: 36, left: 36 };
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
 
@@ -944,8 +1036,14 @@ function MembersEvolutionWidget({
     .scalePoint<string>()
     .domain(chartMonthly.map((item) => item.month))
     .range([0, innerWidth])
-    .padding(0.5);
-  const y = d3.scaleSqrt().domain([0, maxValue]).range([innerHeight, 0]).nice();
+    // Few months need less padding or the line sits in a narrow middle band.
+    .padding(chartMonthly.length <= 3 ? 0.12 : 0.35);
+  // Linear axis — sqrt left a huge empty band under flat mid-size counts.
+  const y = d3
+    .scaleLinear()
+    .domain([0, maxValue])
+    .range([innerHeight, 0])
+    .nice();
   const memberAxisTicks = React.useMemo(() => {
     if (maxValue <= 6) {
       return Array.from({ length: maxValue + 1 }, (_, index) => index);
@@ -971,48 +1069,102 @@ function MembersEvolutionWidget({
     .x((item) => x(item.month) ?? 0)
     .y((item) => y(item.spaces))
     .curve(d3.curveMonotoneX);
+  const areaPeople = d3
+    .area<MembersMonthlyPoint>()
+    .x((item) => x(item.month) ?? 0)
+    .y0(innerHeight)
+    .y1((item) => y(item.people))
+    .curve(d3.curveMonotoneX);
+
+  const hovered = chartMonthly.find((item) => item.month === hoveredMonth);
+  const lastPoint = chartMonthly.at(-1);
+  const formatDelta = (value: number) => `${value >= 0 ? '+' : ''}${value}`;
 
   return (
     <section
       className={
         embedded
-          ? 'flex h-full min-h-0 min-w-0 flex-col'
-          : `${CHART_SECTION_CLASS} h-full min-h-0`
+          ? 'flex min-w-0 flex-col'
+          : `${CHART_SECTION_CLASS} h-fit self-start`
       }
     >
-      <div className="flex flex-col gap-0.5 pb-2">
-        <CardTitle className="text-3 font-medium tracking-tight">
-          {tTokenHoldings('members.title')}
-        </CardTitle>
-        <CardDescription className="text-1 text-muted-foreground">
-          {tTokenHoldings('members.subtitle')}
-        </CardDescription>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-1 text-muted-foreground">
-          <span className="tabular-nums">
-            <span className="text-foreground">{totals.people}</span>{' '}
-            {tTokenHoldings('members.people')}
-            <span className="ms-1 text-muted-foreground/80">
-              ({totals.deltaPeople >= 0 ? '+' : ''}
-              {totals.deltaPeople})
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <CardTitle className="text-3 font-medium tracking-tight">
+            {tTokenHoldings('members.title')}
+          </CardTitle>
+          <CardDescription className="text-1 text-muted-foreground">
+            {tTokenHoldings('members.subtitle')}
+          </CardDescription>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-1">
+          <span className="inline-flex items-baseline gap-1.5 tabular-nums">
+            <span
+              className="mb-0.5 h-0.5 w-3 shrink-0 self-center"
+              style={{ background: MEMBERS_COLOR_RANGE.people }}
+              aria-hidden
+            />
+            <span className="text-muted-foreground">
+              {tTokenHoldings('members.people')}
+            </span>
+            <span className="text-2 font-medium text-foreground">
+              {totals.people}
+            </span>
+            <span className="text-muted-foreground">
+              ({formatDelta(totals.deltaPeople)})
             </span>
           </span>
-          <span className="tabular-nums">
-            <span className="text-foreground">{totals.spaces}</span>{' '}
-            {tTokenHoldings('members.spaces')}
-            <span className="ms-1 text-muted-foreground/80">
-              ({totals.deltaSpaces >= 0 ? '+' : ''}
-              {totals.deltaSpaces})
+          <span className="inline-flex items-baseline gap-1.5 tabular-nums">
+            <span
+              className="mb-0.5 h-0.5 w-3 shrink-0 self-center opacity-90"
+              style={{
+                background: `repeating-linear-gradient(90deg, ${MEMBERS_COLOR_RANGE.spaces} 0 2px, transparent 2px 4px)`,
+              }}
+              aria-hidden
+            />
+            <span className="text-muted-foreground">
+              {tTokenHoldings('members.spaces')}
+            </span>
+            <span className="text-2 font-medium text-foreground">
+              {totals.spaces}
+            </span>
+            <span className="text-muted-foreground">
+              ({formatDelta(totals.deltaSpaces)})
             </span>
           </span>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col space-y-3">
-        <div className="min-h-0 flex-1 overflow-x-auto">
+
+      <div className="relative w-full">
+        {/* Width-led SVG — fixed height + meet left empty side bands on wide cards. */}
+        <div className="w-full">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="xMidYMid meet"
-            className="h-[150px] w-full lg:h-full"
+            className="h-auto w-full"
+            role="img"
+            aria-label={tTokenHoldings('members.subtitle')}
           >
+            <defs>
+              <linearGradient
+                id={`members-people-fill-${gradientId}`}
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop
+                  offset="0%"
+                  stopColor={MEMBERS_COLOR_RANGE.people}
+                  stopOpacity={0.28}
+                />
+                <stop
+                  offset="100%"
+                  stopColor={MEMBERS_COLOR_RANGE.people}
+                  stopOpacity={0.02}
+                />
+              </linearGradient>
+            </defs>
             <g transform={`translate(${margin.left},${margin.top})`}>
               {memberAxisTicks.map((tick) => (
                 <g key={tick} transform={`translate(0,${y(tick)})`}>
@@ -1020,8 +1172,8 @@ function MembersEvolutionWidget({
                     x1={0}
                     x2={innerWidth}
                     stroke="var(--border)"
-                    strokeDasharray="1.5 4"
-                    opacity={0.45}
+                    strokeDasharray={tick === 0 ? undefined : '2 5'}
+                    opacity={tick === 0 ? 0.7 : 0.4}
                   />
                   <text
                     x={-8}
@@ -1035,10 +1187,14 @@ function MembersEvolutionWidget({
               ))}
 
               <path
+                d={areaPeople(chartMonthly) ?? ''}
+                fill={`url(#members-people-fill-${gradientId})`}
+              />
+              <path
                 d={linePeople(chartMonthly) ?? ''}
                 fill="none"
                 stroke={MEMBERS_COLOR_RANGE.people}
-                strokeWidth={1.75}
+                strokeWidth={2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -1046,71 +1202,142 @@ function MembersEvolutionWidget({
                 d={lineSpaces(chartMonthly) ?? ''}
                 fill="none"
                 stroke={MEMBERS_COLOR_RANGE.spaces}
-                strokeWidth={1.5}
-                strokeDasharray="3.5 3.5"
+                strokeWidth={1.6}
+                strokeDasharray="4 3.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity={0.9}
+                opacity={0.92}
               />
 
-              {chartMonthly.map((item) => {
+              {hovered ? (
+                <line
+                  x1={x(hovered.month) ?? 0}
+                  x2={x(hovered.month) ?? 0}
+                  y1={0}
+                  y2={innerHeight}
+                  stroke="var(--border)"
+                  strokeWidth={1}
+                  opacity={0.85}
+                />
+              ) : null}
+
+              {chartMonthly.map((item, index) => {
                 const monthX = x(item.month) ?? 0;
                 const peopleY = y(item.people);
                 const spacesY = y(item.spaces);
+                const isLast = index === chartMonthly.length - 1;
+                const isHovered = hoveredMonth === item.month;
+                const showPeopleDot = isLast || isHovered || item.people > 0;
+                const showSpacesDot = isLast || isHovered || item.spaces > 0;
                 return (
                   <g key={item.month}>
-                    <circle
-                      cx={monthX}
-                      cy={peopleY}
-                      r={item.people > 0 ? 3 : 1.5}
-                      fill="var(--background)"
-                      stroke={MEMBERS_COLOR_RANGE.people}
-                      strokeWidth={1.5}
-                    />
-                    <circle
-                      cx={monthX}
-                      cy={spacesY}
-                      r={item.spaces > 0 ? 2.5 : 1.25}
-                      fill="var(--background)"
-                      stroke={MEMBERS_COLOR_RANGE.spaces}
-                      strokeWidth={1.25}
-                    />
+                    {showPeopleDot ? (
+                      <circle
+                        cx={monthX}
+                        cy={peopleY}
+                        r={isHovered || isLast ? 4 : 2.75}
+                        fill="var(--background)"
+                        stroke={MEMBERS_COLOR_RANGE.people}
+                        strokeWidth={1.6}
+                      />
+                    ) : null}
+                    {showSpacesDot ? (
+                      <circle
+                        cx={monthX}
+                        cy={spacesY}
+                        r={isHovered || isLast ? 3.25 : 2.25}
+                        fill="var(--background)"
+                        stroke={MEMBERS_COLOR_RANGE.spaces}
+                        strokeWidth={1.35}
+                      />
+                    ) : null}
                     <text
                       x={monthX}
-                      y={innerHeight + 16}
+                      y={innerHeight + 18}
                       textAnchor="middle"
-                      className="fill-muted-foreground text-[10px]"
+                      className={
+                        isHovered
+                          ? 'fill-foreground text-[10px] font-medium'
+                          : 'fill-muted-foreground text-[10px]'
+                      }
                     >
                       {formatMonthLabel(item.month, locale)}
                     </text>
+                    <rect
+                      x={monthX - innerWidth / (chartMonthly.length * 2)}
+                      y={0}
+                      width={Math.max(
+                        24,
+                        innerWidth / Math.max(chartMonthly.length, 1),
+                      )}
+                      height={innerHeight}
+                      fill="transparent"
+                      className="cursor-crosshair"
+                      onMouseEnter={() => setHoveredMonth(item.month)}
+                      onMouseLeave={() => setHoveredMonth(null)}
+                    />
                   </g>
                 );
               })}
+
+              {lastPoint && !hovered ? (
+                <text
+                  x={(x(lastPoint.month) ?? 0) + 8}
+                  y={y(lastPoint.people)}
+                  dominantBaseline="middle"
+                  className="fill-foreground text-[11px] font-medium tabular-nums"
+                >
+                  {Math.round(lastPoint.people)}
+                </text>
+              ) : null}
             </g>
           </svg>
         </div>
 
-        <div className="flex items-center gap-4 text-1 text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="h-0.5 w-3 rounded-none"
-              style={{ background: MEMBERS_COLOR_RANGE.people }}
-            />
-            {tTokenHoldings('members.people')}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="h-0.5 w-3 rounded-none opacity-80"
-              style={{
-                background: `repeating-linear-gradient(90deg, ${MEMBERS_COLOR_RANGE.spaces} 0 2px, transparent 2px 4px)`,
-              }}
-            />
-            {tTokenHoldings('members.spaces')}
-          </span>
-        </div>
+        {hovered ? (
+          <div className="pointer-events-none absolute end-0 top-0 border border-border bg-background/90 px-2.5 py-1.5 text-1 shadow-sm backdrop-blur-sm">
+            <div className="mb-1 font-medium text-foreground">
+              {formatMonthLabel(hovered.month, locale)}
+            </div>
+            <div className="flex flex-col gap-0.5 tabular-nums text-muted-foreground">
+              <span>
+                <span className="text-foreground">
+                  {Math.round(hovered.people)}
+                </span>{' '}
+                {tTokenHoldings('members.people')}
+              </span>
+              <span>
+                <span className="text-foreground">
+                  {Math.round(hovered.spaces)}
+                </span>{' '}
+                {tTokenHoldings('members.spaces')}
+              </span>
+            </div>
+          </div>
+        ) : null}
       </div>
     </section>
   );
+}
+
+const ATTENTION_BANDS = ['hot', 'rising', 'quiet', 'cold'] as const;
+type AttentionBand = (typeof ATTENTION_BANDS)[number];
+
+function attentionScoreForActivity(signal: {
+  messages?: number;
+  net_vote_count?: number;
+}): number {
+  return (
+    Math.max(0, signal.net_vote_count ?? 0) + Math.max(0, signal.messages ?? 0)
+  );
+}
+
+function attentionBandForScore(score: number, peak: number): AttentionBand {
+  if (peak <= 0 || score <= 0) return 'cold';
+  const ratio = score / peak;
+  if (ratio >= 0.75) return 'hot';
+  if (ratio >= 0.4) return 'rising';
+  return 'quiet';
 }
 
 function SignalsPulseMapWidget({
@@ -1120,53 +1347,27 @@ function SignalsPulseMapWidget({
 }) {
   const tTokenHoldings = useTranslations('TokenHoldingsDashboard');
   const [selectedTags, setSelectedTags] = React.useState<string[]>([]);
-  const priorityRank = React.useMemo(
-    () =>
-      new Map(
-        ['critical', 'high', 'medium', 'low'].map((key, index) => [key, index]),
-      ),
-    [],
-  );
-  const priorities = React.useMemo(() => {
-    const source = signals.priorities.length
-      ? signals.priorities
-      : ['critical', 'high', 'medium', 'low'];
-    return [...source].sort((a, b) => {
-      const aRank =
-        priorityRank.get(a.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
-      const bRank =
-        priorityRank.get(b.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
-      if (aRank !== bRank) return aRank - bRank;
-      return a.localeCompare(b);
-    });
-  }, [priorityRank, signals.priorities]);
-  const prioritySize = React.useMemo(
-    () => ({
-      critical: 28,
-      high: 24,
-      medium: 20,
-      low: 16,
-      default: 18,
-    }),
-    [],
-  );
+  const attentionRows = ATTENTION_BANDS;
   const filteredSignals = React.useMemo(() => {
     if (!selectedTags.length) return signals.items;
     return signals.items.filter((item) =>
       selectedTags.every((tag) => item.tags.includes(tag)),
     );
   }, [selectedTags, signals.items]);
-  const validSignals = React.useMemo(
-    () =>
-      filteredSignals
-        .map((signal) => ({
-          ...signal,
-          timestamp: new Date(signal.created_at).getTime(),
-          priorityKey: signal.priority.toLowerCase(),
-        }))
-        .filter((signal) => Number.isFinite(signal.timestamp)),
-    [filteredSignals],
-  );
+  const validSignals = React.useMemo(() => {
+    const scored = filteredSignals
+      .map((signal) => ({
+        ...signal,
+        timestamp: new Date(signal.created_at).getTime(),
+        score: attentionScoreForActivity(signal),
+      }))
+      .filter((signal) => Number.isFinite(signal.timestamp));
+    const peak = Math.max(0, ...scored.map((signal) => signal.score));
+    return scored.map((signal) => ({
+      ...signal,
+      attentionKey: attentionBandForScore(signal.score, peak),
+    }));
+  }, [filteredSignals]);
   const bucketCount = 6;
   const width = 760;
   const height = 360;
@@ -1195,19 +1396,19 @@ function SignalsPulseMapWidget({
 
   const matrix = React.useMemo(() => {
     const counts = new Map<string, number>();
-    for (const priority of priorities) {
+    for (const attention of attentionRows) {
       for (let bucketIndex = 0; bucketIndex < bucketCount; bucketIndex += 1) {
-        counts.set(`${priority}|${bucketIndex}`, 0);
+        counts.set(`${attention}|${bucketIndex}`, 0);
       }
     }
 
     for (const signal of validSignals) {
       const bucketIndex = bucketIndexByTimestamp(signal.timestamp);
-      const key = `${signal.priorityKey}|${bucketIndex}`;
+      const key = `${signal.attentionKey}|${bucketIndex}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return counts;
-  }, [bucketCount, bucketIndexByTimestamp, priorities, validSignals]);
+  }, [attentionRows, bucketCount, bucketIndexByTimestamp, validSignals]);
 
   const maxCellCount = React.useMemo(
     () => Math.max(1, ...Array.from(matrix.values())),
@@ -1225,15 +1426,23 @@ function SignalsPulseMapWidget({
     .paddingOuter(0.02);
   const y = d3
     .scalePoint<string>()
-    .domain(priorities)
+    .domain([...attentionRows])
     .range([0, innerHeight])
     .padding(0.5);
   const yBand = d3
     .scaleBand<string>()
-    .domain(priorities)
+    .domain([...attentionRows])
     .range([0, innerHeight])
     .paddingInner(0.18)
     .paddingOuter(0.08);
+
+  const attentionLabel = (attention: AttentionBand) => {
+    if (attention === 'hot') return tTokenHoldings('signals.attentionHot');
+    if (attention === 'rising')
+      return tTokenHoldings('signals.attentionRising');
+    if (attention === 'quiet') return tTokenHoldings('signals.attentionQuiet');
+    return tTokenHoldings('signals.attentionCold');
+  };
 
   return (
     <section className={CHART_SECTION_CLASS}>
@@ -1288,10 +1497,10 @@ function SignalsPulseMapWidget({
             className="h-[320px] min-w-[680px] w-full sm:h-[340px]"
           >
             <g transform={`translate(${margin.left},${margin.top})`}>
-              {priorities.map((priority) => {
-                const rowY = yBand(priority) ?? 0;
+              {attentionRows.map((attention) => {
+                const rowY = yBand(attention) ?? 0;
                 return (
-                  <g key={priority}>
+                  <g key={attention}>
                     <line
                       x1={0}
                       y1={rowY + (yBand.bandwidth() ?? 0)}
@@ -1303,23 +1512,23 @@ function SignalsPulseMapWidget({
                     />
                     <text
                       x={-10}
-                      y={y(priority) ?? rowY}
+                      y={y(attention) ?? rowY}
                       textAnchor="end"
                       dominantBaseline="middle"
                       className="fill-muted-foreground text-[13px] font-medium"
                     >
-                      {capitalizeWords(priority)}
+                      {attentionLabel(attention)}
                     </text>
                   </g>
                 );
               })}
 
-              {priorities.flatMap((priority) =>
+              {attentionRows.flatMap((attention) =>
                 d3.range(bucketCount).map((bucketIndex) => {
-                  const key = `${priority}|${bucketIndex}`;
+                  const key = `${attention}|${bucketIndex}`;
                   const count = matrix.get(key) ?? 0;
                   const cellX = x(bucketIndex) ?? 0;
-                  const cellY = yBand(priority) ?? 0;
+                  const cellY = yBand(attention) ?? 0;
                   const bandwidth = x.bandwidth();
                   const bandheight = yBand.bandwidth();
                   const labelColor =
@@ -1333,7 +1542,7 @@ function SignalsPulseMapWidget({
                     ((bucketIndex + 1) / bucketCount) * 100,
                   );
                   return (
-                    <g key={`${priority}-${bucketIndex}`}>
+                    <g key={`${attention}-${bucketIndex}`}>
                       <rect
                         x={cellX}
                         y={cellY}
@@ -1347,7 +1556,7 @@ function SignalsPulseMapWidget({
                       >
                         <title>
                           {tTokenHoldings('signals.cellTitle', {
-                            priority: capitalizeWords(priority),
+                            attention: attentionLabel(attention),
                             count,
                             start: rangeStartPct,
                             end: rangeEndPct,
@@ -1413,7 +1622,23 @@ function SignalsPulseMapWidget({
   );
 }
 
-export function SpaceTokenHolderDiagrams({ spaceSlug }: { spaceSlug: string }) {
+export function SpaceTokenHolderDiagrams({
+  spaceSlug,
+  /** One column of holder cards — side-by-side tokens were too noisy. */
+  stacked = true,
+  /** When false, the parent section owns Export in its header. */
+  showExport = true,
+  /**
+   * Optional chrome (title / export / open) rendered only when there is at
+   * least one token tile — keeps the overview free of empty section shells.
+   */
+  sectionHeader = null,
+}: {
+  spaceSlug: string;
+  stacked?: boolean;
+  showExport?: boolean;
+  sectionHeader?: React.ReactNode;
+}) {
   const { getAccessToken, isAuthenticated, isAuthLoading, accessTokenReady } =
     useAccessTokenReady();
   const locale = useLocale();
@@ -1459,41 +1684,71 @@ export function SpaceTokenHolderDiagrams({ spaceSlug }: { spaceSlug: string }) {
   if (holdingsLoading) return null;
   if (error) {
     return (
-      <section className={`${CHART_SECTION_CLASS} gap-1`}>
-        <CardTitle>
-          {error instanceof TokenHoldingsFetchError &&
-          (error.code === 'access_denied' || error.status === 401)
-            ? tTokenHoldings('error.accessDeniedTitle')
-            : tTokenHoldings('error.title')}
-        </CardTitle>
-        <CardDescription>
-          {error instanceof TokenHoldingsFetchError &&
-          (error.code === 'access_denied' || error.status === 401)
-            ? tTokenHoldings('error.accessDeniedDescription')
-            : tTokenHoldings('error.description')}
-        </CardDescription>
+      <section
+        className="flex min-w-0 flex-col gap-4"
+        aria-labelledby={
+          sectionHeader ? 'space-overview-token-holdings-title' : undefined
+        }
+      >
+        {sectionHeader}
+        <div className={`${CHART_SECTION_CLASS} gap-1`}>
+          <CardTitle>
+            {error instanceof TokenHoldingsFetchError &&
+            (error.code === 'access_denied' || error.status === 401)
+              ? tTokenHoldings('error.accessDeniedTitle')
+              : tTokenHoldings('error.title')}
+          </CardTitle>
+          <CardDescription>
+            {error instanceof TokenHoldingsFetchError &&
+            (error.code === 'access_denied' || error.status === 401)
+              ? tTokenHoldings('error.accessDeniedDescription')
+              : tTokenHoldings('error.description')}
+          </CardDescription>
+        </div>
       </section>
     );
   }
-  if (!data || data.tokens.length === 0) return null;
+  const visibleTokens = (data?.tokens ?? []).filter(tokenHasVisibleHoldings);
+  if (visibleTokens.length === 0) return null;
+  const multiHoldings = !stacked && visibleTokens.length > 1;
 
   return (
-    <div className="mt-4 flex flex-col gap-4" style={chartStyle}>
-      <div className="flex justify-end">
-        <ExportTokenHoldersButton
-          spaceSlug={spaceSlug}
-          getAccessToken={getAccessToken}
-        />
-      </div>
-      <div className="grid min-w-0 items-stretch gap-4 md:grid-cols-2">
-        {data.tokens.map((token) => {
+    <section
+      className="@container/holdings flex min-w-0 flex-col gap-4"
+      style={chartStyle}
+      aria-labelledby={
+        sectionHeader ? 'space-overview-token-holdings-title' : undefined
+      }
+    >
+      {sectionHeader}
+      {showExport ? (
+        <div className="flex justify-end">
+          <ExportTokenHoldersButton
+            spaceSlug={spaceSlug}
+            getAccessToken={getAccessToken}
+          />
+        </div>
+      ) : null}
+      <div
+        className={
+          multiHoldings
+            ? // Container width, not viewport — a docked chat/AI panel shrinks
+              // the main column and must collapse to one card sooner than md.
+              // Odd last card (1, 3, 5…) spans the full row.
+              'grid min-w-0 grid-cols-1 items-start gap-4 @min-[40rem]/holdings:grid-cols-2 @min-[40rem]/holdings:[&>:last-child:nth-child(odd)]:col-span-2'
+            : 'grid min-w-0 grid-cols-1 items-start gap-4'
+        }
+      >
+        {visibleTokens.map((token) => {
           const showSymbolSubtitle =
             token.symbol.trim().toLowerCase() !==
             token.name.trim().toLowerCase();
           return (
             <section
               key={token.token_address}
-              className={`${CHART_SECTION_CLASS} h-full`}
+              className={`${CHART_SECTION_CLASS} h-fit w-full ${
+                multiHoldings ? 'self-start' : ''
+              }`}
             >
               <div className="flex flex-col gap-2 pb-3">
                 <div className="flex items-start justify-between gap-3">
@@ -1561,18 +1816,25 @@ export function SpaceTokenHolderDiagrams({ spaceSlug }: { spaceSlug: string }) {
                   </Badge>
                 </div>
               </div>
-              <div className="flex flex-1 flex-col">
+              <div className="flex min-w-0 flex-col">
                 <TokenDonutChart title={token.symbol} slices={token.holdings} />
               </div>
             </section>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
 
-export function SpaceGovernanceCharts({ spaceSlug }: { spaceSlug: string }) {
+export function SpaceGovernanceCharts({
+  spaceSlug,
+  /** Stack members above proposals — side-by-side was cramped and broke the pie. */
+  stacked = true,
+}: {
+  spaceSlug: string;
+  stacked?: boolean;
+}) {
   const { getAccessToken, isAuthenticated, isAuthLoading, accessTokenReady } =
     useAccessTokenReady();
   const locale = useLocale();
@@ -1612,7 +1874,11 @@ export function SpaceGovernanceCharts({ spaceSlug }: { spaceSlug: string }) {
 
   return (
     <div
-      className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+      className={
+        stacked
+          ? 'flex min-w-0 flex-col items-stretch gap-4'
+          : 'grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'
+      }
       style={chartStyle}
     >
       <MembersEvolutionWidget
@@ -1632,16 +1898,16 @@ export function HomeTokenHoldingsDashboard({
   const tTokenHoldings = useTranslations('TokenHoldingsDashboard');
   const showPayingSpaces = isPayingSpacesDashboardEnabled({ slug: spaceSlug });
 
+  if (!showPayingSpaces) return null;
+
   return (
     <div className="flex flex-col gap-8">
-      {showPayingSpaces ? (
-        <section className="flex flex-col gap-4">
-          <DashboardSectionTitle>
-            {tTokenHoldings('filters.payingSpaces')}
-          </DashboardSectionTitle>
-          <PayingSpacesDashboard spaceSlug={spaceSlug} />
-        </section>
-      ) : null}
+      <section className="flex flex-col gap-4">
+        <DashboardSectionTitle>
+          {tTokenHoldings('filters.payingSpaces')}
+        </DashboardSectionTitle>
+        <PayingSpacesDashboard spaceSlug={spaceSlug} />
+      </section>
     </div>
   );
 }

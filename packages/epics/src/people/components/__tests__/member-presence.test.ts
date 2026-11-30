@@ -10,6 +10,7 @@ import {
   readMemberPresence,
   readMemberPresenceDetail,
   resolveRegisteredPresence,
+  sortByMostRecentlyActive,
   sortByPresenceThenShared,
   sortByRecencyThenPresence,
 } from '../member-presence';
@@ -274,6 +275,43 @@ describe('sort helpers', () => {
       presence,
     );
     expect(ranked.map((person) => person.id)).toEqual([2, 3, 1]);
+  });
+
+  it('puts the most recently active person first', () => {
+    const now = 1_000_000;
+    const presence = new Map([
+      [1, 'active' as const],
+      [2, 'offline' as const],
+      [3, 'idle' as const],
+      [4, 'active' as const],
+    ]);
+    const lastActiveAt = new Map<number, number | null>([
+      [1, now - 60_000],
+      [2, now - 10 * 60_000],
+      [3, now - 20 * 60_000],
+      [4, now - 5_000],
+    ]);
+    const ranked = sortByMostRecentlyActive(
+      [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
+      presence,
+      lastActiveAt,
+      now,
+    );
+    expect(ranked.map((person) => person.id)).toEqual([4, 1, 2, 3]);
+  });
+
+  it('keeps someone here now ahead of people with no activity time', () => {
+    const presence = new Map([
+      [1, 'offline' as const],
+      [2, 'active' as const],
+    ]);
+    const ranked = sortByMostRecentlyActive(
+      [{ id: 1 }, { id: 2 }],
+      presence,
+      new Map(),
+      1_000_000,
+    );
+    expect(ranked.map((person) => person.id)).toEqual([2, 1]);
   });
 
   it('keeps latest messages first on the connections list', () => {

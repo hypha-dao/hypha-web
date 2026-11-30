@@ -8,6 +8,7 @@ import { Locale } from '@hypha-platform/i18n';
 import { useMe } from '@hypha-platform/core/client';
 import { useMemberDirectoryConnect } from './use-member-directory-connect';
 import { MEMBER_DIRECTORY_PAGE_SIZE } from '../hooks/use-members-section';
+import type { MemberFeedLayout } from '../utils/member-feed-layout';
 
 type MembersListProps = {
   page: number;
@@ -20,6 +21,7 @@ type MembersListProps = {
   refreshInterval?: number;
   energySharingOnly?: boolean;
   entityFilter?: 'member' | 'space';
+  layout?: MemberFeedLayout;
 };
 
 export const MembersList: FC<MembersListProps> = ({
@@ -32,6 +34,7 @@ export const MembersList: FC<MembersListProps> = ({
   refreshInterval,
   energySharingOnly,
   entityFilter = 'member',
+  layout = 'cards',
 }) => {
   const { lang } = useParams<{ lang: Locale }>();
   const pathname = usePathname();
@@ -89,6 +92,7 @@ export const MembersList: FC<MembersListProps> = ({
                 onChat={connectable ? () => void openChat(member) : undefined}
                 onCall={connectable ? () => void openCall(member) : undefined}
                 onVideo={connectable ? () => void openVideo(member) : undefined}
+                layout={layout}
               />
             </div>
           );
@@ -100,6 +104,7 @@ export const MembersList: FC<MembersListProps> = ({
               pathname,
               lang,
               spaceSlug: space.slug,
+              space,
             }) ?? `/${lang}/dho/${space.slug}/agreements`;
           return (
             <Link
@@ -112,6 +117,7 @@ export const MembersList: FC<MembersListProps> = ({
                 hostSpaceId={spaceId}
                 space={space}
                 isLoading={isLoading}
+                layout={layout}
               />
             </Link>
           );
@@ -119,10 +125,10 @@ export const MembersList: FC<MembersListProps> = ({
 
       {isLoading && (
         <>
-          <MemberCard isLoading={isLoading} />
-          <MemberCard isLoading={isLoading} />
-          <MemberCard isLoading={isLoading} />
-          <MemberCard isLoading={isLoading} />
+          <MemberCard isLoading={isLoading} layout={layout} />
+          <MemberCard isLoading={isLoading} layout={layout} />
+          <MemberCard isLoading={isLoading} layout={layout} />
+          <MemberCard isLoading={isLoading} layout={layout} />
         </>
       )}
     </>

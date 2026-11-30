@@ -7,15 +7,27 @@ import {
   useMatrixUserIdsByPersonIds,
 } from '@hypha-platform/core/client';
 
-import { readMemberPresence, type PresenceLevel } from './member-presence';
+import {
+  readMemberPresenceDetail,
+  type PresenceLevel,
+} from './member-presence';
 
-function samePresence(
-  left: Map<number, PresenceLevel>,
-  right: Map<number, PresenceLevel>,
+type MemberActivity = {
+  level: PresenceLevel;
+  lastActiveAt: number | null;
+};
+
+function sameActivity(
+  left: Map<number, MemberActivity>,
+  right: Map<number, MemberActivity>,
 ) {
   if (left.size !== right.size) return false;
-  for (const [id, level] of left) {
-    if (right.get(id) !== level) return false;
+  for (const [id, activity] of left) {
+    const other = right.get(id);
+    if (!other || other.level !== activity.level) return false;
+    const previous = activity.lastActiveAt ?? 0;
+    const next = other.lastActiveAt ?? 0;
+    if (Math.abs(previous - next) > 15_000) return false;
   }
   return true;
 }
@@ -26,14 +38,14 @@ export function useMemberPresence(personIds: readonly number[]) {
   const ids = useMemo(() => [...personIds], [personIds]);
   const { personIdToMatrixUserId, isLoading: matrixIdsLoading } =
     useMatrixUserIdsByPersonIds({ personIds: ids });
-  const [presenceById, setPresenceById] = useState<Map<
+  const [activityById, setActivityById] = useState<Map<
     number,
-    PresenceLevel
+    MemberActivity
   > | null>(null);
 
   useEffect(() => {
     if (ids.length === 0) {
-      setPresenceById((current) =>
+      setActivityById((current) =>
         current && current.size === 0 ? current : new Map(),
       );
       return;
@@ -47,23 +59,27 @@ export function useMemberPresence(personIds: readonly number[]) {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         void (async () => {
-          const next = new Map<number, PresenceLevel>();
+          const next = new Map<number, MemberActivity>();
           await Promise.all(
             ids.map(async (personId) => {
               const matrixUserId = personIdToMatrixUserId[personId];
               if (!matrixUserId) {
-                next.set(personId, 'offline');
+                next.set(personId, { level: 'offline', lastActiveAt: null });
                 return;
               }
-              next.set(
-                personId,
-                await readMemberPresence(client, matrixUserId),
+              const detail = await readMemberPresenceDetail(
+                client,
+                matrixUserId,
               );
+              next.set(personId, {
+                level: detail.level,
+                lastActiveAt: detail.lastActiveAt,
+              });
             }),
           );
           if (cancelled) return;
-          setPresenceById((current) =>
-            current && samePresence(current, next) ? current : next,
+          setActivityById((current) =>
+            current && sameActivity(current, next) ? current : next,
           );
         })();
       }, 250);
@@ -86,8 +102,24 @@ export function useMemberPresence(personIds: readonly number[]) {
     personIdToMatrixUserId,
   ]);
 
+  const presenceById = useMemo(() => {
+    const levels = new Map<number, PresenceLevel>();
+    for (const [id, activity] of activityById ?? []) {
+      levels.set(id, activity.level);
+    }
+    return levels;
+  }, [activityById]);
+  const lastActiveById = useMemo(() => {
+    const times = new Map<number, number | null>();
+    for (const [id, activity] of activityById ?? []) {
+      times.set(id, activity.lastActiveAt);
+    }
+    return times;
+  }, [activityById]);
+
   return {
-    presenceById: presenceById ?? new Map<number, PresenceLevel>(),
-    isLoading: presenceById == null && ids.length > 0,
+    presenceById,
+    lastActiveById,
+    isLoading: activityById == null && ids.length > 0,
   };
 }

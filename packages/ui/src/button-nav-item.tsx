@@ -29,7 +29,14 @@ export const ButtonNavItem = ({
   ariaLabel,
 }: ButtonNavItemProps) => {
   const pathname = usePathname();
-  const isActive = href && pathname.includes(href);
+  // Spaces may link to a specific /dho/{slug}; keep the tab active on any space path.
+  const isSpacesHref =
+    Boolean(href?.includes('/my-spaces')) ||
+    Boolean(href && /\/dho\/[^/?#]+/.test(href));
+  const isActive =
+    Boolean(href && pathname.includes(href)) ||
+    (isSpacesHref && /\/[^/]+\/dho(?:\/|$)/.test(pathname)) ||
+    (isSpacesHref && /\/[^/]+\/my-spaces(?:\/|$)/.test(pathname));
   const badgeLabel = badge > 99 ? '99+' : String(badge);
   const content = (
     <>

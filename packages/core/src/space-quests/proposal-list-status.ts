@@ -19,6 +19,11 @@ export function questListBucket(
   quest: Pick<QuestRecord, 'status' | 'proposalStatus'>,
 ): QuestListFilter | 'archived' {
   if (isRejectedProposedQuest(quest)) return 'rejected';
+  // The vote passed. Activation writes `active`; until that lands, the list
+  // still follows the proposal so the quest leaves On voting.
+  if (quest.status === 'proposed' && quest.proposalStatus === 'accepted') {
+    return 'active';
+  }
   if (quest.status === 'archived') return 'archived';
   return quest.status;
 }
