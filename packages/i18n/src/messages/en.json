@@ -267,7 +267,10 @@
     "errors": {
       "nicknameTaken": "Profile with this nickname already exists. Please choose a different one.",
       "emailTaken": "An account with this email already exists. Try signing in or use a different email.",
-      "createFailed": "Failed to create profile"
+      "createFailed": "Failed to create profile",
+      "walletNotReady": "Your wallet is still being set up. Please try again in a moment.",
+      "walletMismatch": "This profile is linked to a different wallet. Please contact support.",
+      "walletTaken": "This wallet is already linked to another profile. Please contact support."
     }
   },
   "NetworkExchange": {

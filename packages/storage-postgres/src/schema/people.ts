@@ -1,6 +1,6 @@
 import { crudPolicy, authenticatedRole, authUid } from 'drizzle-orm/neon';
 import { InferInsertModel, InferSelectModel, sql } from 'drizzle-orm';
-import { pgTable, serial, text, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, serial, text, jsonb, uniqueIndex } from 'drizzle-orm/pg-core';
 import { commonDateFields } from './shared';
 
 export const people = pgTable(
@@ -36,6 +36,12 @@ export const people = pgTable(
     ...commonDateFields,
   },
   (table) => [
+    // One wallet address per person (migration 0109).
+    uniqueIndex('people_web3_address_lower_unique')
+      .on(sql`lower(btrim(${table.address}))`)
+      .where(
+        sql`${table.address} IS NOT NULL AND btrim(${table.address}) <> ''`,
+      ),
     // Apply RLS policy
     crudPolicy({
       role: authenticatedRole,

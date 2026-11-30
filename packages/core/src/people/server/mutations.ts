@@ -3,6 +3,7 @@ import { people } from '@hypha-platform/storage-postgres';
 import { mapToDomainPerson, personColumns } from './queries';
 import { isMissingPrimaryOrientationColumn } from './primary-orientation-column';
 import { writeNetworkOffer } from './network-offer';
+import { WALLET_ADDRESS_CHANGE_ERROR } from './signup-wallet';
 import { Person } from '../types';
 import { eq, sql } from 'drizzle-orm';
 import type { DatabaseInstance } from '../../common/server/types';
@@ -231,6 +232,15 @@ export async function saveSignupProfile(
   }
 
   const kept = mapToDomainPerson(current);
+  // A re-submit keeps the profile on the wallet it already has. Moving it to
+  // another wallet is refused, not done silently.
+  if (
+    kept.address?.trim() &&
+    person.address?.trim() &&
+    kept.address.trim().toLowerCase() !== person.address.trim().toLowerCase()
+  ) {
+    throw new Error(WALLET_ADDRESS_CHANGE_ERROR);
+  }
   return updatePerson(
     {
       ...kept,

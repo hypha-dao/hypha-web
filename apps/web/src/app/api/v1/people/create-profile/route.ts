@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Person, schemaSignupPerson } from '@hypha-platform/core/client';
 import {
+  bindSignupWallet,
+  findPrivySmartWalletAddress,
   saveSignupProfile,
   verifyPrivyAuthToken,
+  WALLET_ADDRESS_CHANGE_ERROR,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 
@@ -32,11 +35,32 @@ export async function POST(request: NextRequest) {
 
     const validatedData = validationResult.data;
 
+    // The stored address decides on-chain membership checks, so it must be a
+    // wallet this account controls: the smart wallet Privy links to it.
+    const linked = await findPrivySmartWalletAddress(verified.userId);
+    if (!linked.ok) {
+      return NextResponse.json(
+        { error: 'wallet_lookup_failed' },
+        { status: 503 },
+      );
+    }
+    const wallet = bindSignupWallet({
+      submitted: validatedData.address,
+      linked: linked.address,
+    });
+    if (!wallet.ok) {
+      return NextResponse.json({ error: wallet.error }, { status: 409 });
+    }
+
     // Profile pages read `db` (the service connection). Writing through the
     // authenticated Neon role stored the row where that page could not see
     // it, and the SQL default for `sub` never ran there either.
     const newProfile = await saveSignupProfile(
-      { ...(validatedData as Person), sub: verified.userId },
+      {
+        ...(validatedData as Person),
+        address: wallet.address,
+        sub: verified.userId,
+      },
       { db },
     );
 
@@ -86,6 +110,12 @@ function profileCreateErrorMessage(error: unknown): string {
   }
   if (combined.includes('people_email_unique')) {
     return 'email_taken';
+  }
+  if (combined.includes('people_web3_address_lower_unique')) {
+    return 'wallet_taken';
+  }
+  if (combined.includes(WALLET_ADDRESS_CHANGE_ERROR)) {
+    return 'wallet_mismatch';
   }
 
   return 'profile_create_failed';

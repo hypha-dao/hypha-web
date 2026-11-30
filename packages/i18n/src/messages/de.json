@@ -353,7 +353,10 @@
     "errors": {
       "nicknameTaken": "Ein Profil mit diesem Spitznamen existiert bereits. Bitte wähle einen anderen.",
       "emailTaken": "Ein Konto mit dieser E-Mail existiert bereits. Melde dich an oder verwende eine andere E-Mail.",
-      "createFailed": "Profil konnte nicht erstellt werden"
+      "createFailed": "Profil konnte nicht erstellt werden",
+      "walletNotReady": "Deine Wallet wird noch eingerichtet. Bitte versuche es gleich noch einmal.",
+      "walletMismatch": "Dieses Profil ist mit einer anderen Wallet verknüpft. Bitte wende dich an den Support.",
+      "walletTaken": "Diese Wallet ist bereits mit einem anderen Profil verknüpft. Bitte wende dich an den Support."
     },
     "step": "Schritt {current} von {total}",
     "continue": "Weiter",
