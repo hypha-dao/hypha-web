@@ -125,8 +125,10 @@ export function useScheduledItems({
   };
 }
 
-const SPACE_EVENT_PROBE_FROM = new Date(-8_640_000_000_000_000).toISOString();
-const SPACE_EVENT_PROBE_TO = new Date(8_640_000_000_000_000).toISOString();
+// Wide but Postgres-safe window — Date extremes used to 400 the probe and
+// leave the calendar stuck on an empty month grid instead of the empty card.
+const SPACE_EVENT_PROBE_FROM = '1970-01-01T00:00:00.000Z';
+const SPACE_EVENT_PROBE_TO = '2100-01-01T00:00:00.000Z';
 
 /** True when the space has any scheduled item, not only one in the visible month. */
 export function useSpaceHasScheduledItems(spaceSlug?: string) {

@@ -222,12 +222,21 @@ export function SpaceCalendar({
     from: effectiveRange.from,
     to: effectiveRange.to,
   });
-  const { hasEvents, error: eventsProbeError } =
-    useSpaceHasScheduledItems(spaceSlug);
+  const {
+    hasEvents,
+    isLoading: eventsProbeLoading,
+    error: eventsProbeError,
+  } = useSpaceHasScheduledItems(spaceSlug);
   const rangeHasItems = (scheduledItems?.length ?? 0) > 0;
-  const showEmpty = !rangeHasItems && hasEvents === false && !eventsProbeError;
-  const showCalendar =
-    rangeHasItems || Boolean(eventsProbeError) || hasEvents === true;
+  const rangeReady = !isLoading && scheduledItems !== undefined;
+  // Same empty card as Signals when the space has no events. A failed probe
+  // must not fall through to an empty month grid.
+  const showEmpty =
+    rangeReady &&
+    !rangeHasItems &&
+    (hasEvents === false ||
+      (hasEvents !== true && !eventsProbeLoading && Boolean(eventsProbeError)));
+  const showCalendar = rangeHasItems || hasEvents === true;
   const holdForEmptyCheck = !showEmpty && !showCalendar;
 
   const calendarApiRef = React.useRef<CalendarApi | null>(null);
