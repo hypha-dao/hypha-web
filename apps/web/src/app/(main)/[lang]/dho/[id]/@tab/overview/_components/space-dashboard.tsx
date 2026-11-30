@@ -2,7 +2,14 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import useSWR from 'swr';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -69,8 +76,21 @@ const SpaceTokenHolderDiagrams = dynamic(
 );
 
 const VISIBLE_MEMBERS = 8;
-/** Readable on a phone without dominating the title. They wrap instead of overflowing. */
+/** Matches PersonAvatar size="chat" (h-10). */
 const PORTRAIT_PX = 40;
+/** Tailwind `gap-3` between faces. */
+const PORTRAIT_GAP_PX = 12;
+
+/** How many face slots fit in `widthPx`, leaving room for a +N chip when needed. */
+function memberFacesThatFit(widthPx: number, total: number): number {
+  if (total <= 0) return 0;
+  if (!(widthPx > 0)) return Math.min(VISIBLE_MEMBERS, total);
+  const slot = PORTRAIT_PX + PORTRAIT_GAP_PX;
+  const maxSlots = Math.max(1, Math.floor((widthPx + PORTRAIT_GAP_PX) / slot));
+  if (total <= maxSlots) return Math.min(VISIBLE_MEMBERS, total);
+  // Reserve one slot for +N so the strip never wraps to a second line.
+  return Math.max(0, Math.min(VISIBLE_MEMBERS, maxSlots - 1, total - 1));
+}
 /** A week or more away is enough for a warm welcome back. No judgment. */
 const LONG_ABSENCE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -202,13 +222,33 @@ function SpaceMemberCircles({
     () => sortByMostRecentlyActive(people, presenceById, lastActiveById),
     [people, presenceById, lastActiveById],
   );
-  const visible = ordered.slice(0, VISIBLE_MEMBERS);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [fitCount, setFitCount] = useState(() =>
+    Math.min(VISIBLE_MEMBERS, ordered.length),
+  );
+
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => {
+      setFitCount(memberFacesThatFit(el.clientWidth, ordered.length));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ordered.length]);
+
+  const visible = ordered.slice(0, fitCount);
   const rest = ordered.length - visible.length;
 
   return (
     <section aria-label={title} className="min-w-0 max-w-full">
       <h2 className={SECTION_TITLE}>{title}</h2>
-      <ul className="mt-4 flex max-w-full flex-wrap items-center gap-3">
+      <ul
+        ref={listRef}
+        className="mt-4 flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
+      >
         {visible.map((person) => {
           const name = personLabel(person);
           const presence = presenceById.get(person.id) ?? 'offline';
@@ -250,7 +290,7 @@ function SpaceMemberCircles({
           );
         })}
         {rest > 0 ? (
-          <li>
+          <li className="shrink-0">
             <Link
               href={membersHref}
               className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
@@ -789,11 +829,11 @@ export function SpaceDashboard({
         return (
           <section key="people" className="min-w-0 max-w-full" aria-hidden>
             <div className="h-7 w-40 bg-neutral-3" />
-            <div className="mt-4 flex max-w-full flex-wrap gap-3">
+            <div className="mt-4 flex max-w-full flex-nowrap gap-3 overflow-hidden">
               {Array.from({ length: 5 }, (_, index) => (
                 <span
                   key={index}
-                  className="animate-pulse rounded-full bg-neutral-3"
+                  className="shrink-0 animate-pulse rounded-full bg-neutral-3"
                   style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
                 />
               ))}
