@@ -1,13 +1,9 @@
-import {
-  connectionFor,
-  findSpaceByAddress,
-  mapDbSpaceToSpace,
-} from '@hypha-platform/core/server';
+import { connectionFor, findSpaceBySlug } from '@hypha-platform/core/server';
 import { BuyHyphaToken } from '@hypha-platform/epics';
 import { getTranslations } from 'next-intl/server';
 
-/** Same treasury the existing Hypha purchase pays USDC to. */
-const HYPHA_USDC_RECIPIENT = '0x3dEf11d005F8C85c93e3374B28fcC69B25a650Af';
+/** Same slugs Fund a Space uses for the Hypha platform org. */
+const HYPHA_PLATFORM_SLUGS = ['hypha', 'hypha-platform'] as const;
 
 export async function generateMetadata() {
   const t = await getTranslations('BuyHypha');
@@ -21,14 +17,15 @@ export default async function BuyHyphaPage() {
   let spaceSlug: string | null = null;
 
   try {
-    const row = await findSpaceByAddress(
-      { address: HYPHA_USDC_RECIPIENT },
-      {
-        db: connectionFor({ actor: { kind: 'service', name: 'buy-hypha' } }),
-      },
-    );
-    const slug = row ? mapDbSpaceToSpace(row).slug : null;
-    spaceSlug = slug?.trim() || null;
+    const db = connectionFor({ actor: { kind: 'service', name: 'buy-hypha' } });
+    for (const slug of HYPHA_PLATFORM_SLUGS) {
+      const space = await findSpaceBySlug({ slug }, { db });
+      const resolved = space?.slug?.trim();
+      if (resolved) {
+        spaceSlug = resolved;
+        break;
+      }
+    }
   } catch (error) {
     console.error(
       'Buy Hypha: could not load the Hypha account',

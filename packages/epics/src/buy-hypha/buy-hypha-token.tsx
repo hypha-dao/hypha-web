@@ -69,6 +69,13 @@ const chainlinkPriceFeedAbi = [
 
 type PayMethod = 'card' | 'bank' | 'crypto';
 
+/** Same deposit accounts as Fund a Space. Missing destination means USDC. */
+function settlesInUsdc(instructions: Record<string, unknown>) {
+  const destination = instructions.destination_currency;
+  if (typeof destination !== 'string' || destination.trim() === '') return true;
+  return destination.toLowerCase() === 'usdc';
+}
+
 async function readUsdcBalance(address: `0x${string}`) {
   if (!USDC?.address) return 0;
   const balance = await getBalance(USDC.address, address);
@@ -169,7 +176,11 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
 
   const bankAccounts = useMemo(
     () =>
-      accounts.filter((account) => account.currency.toLowerCase() === currency),
+      accounts.filter(
+        (account) =>
+          account.currency.toLowerCase() === currency &&
+          settlesInUsdc(account.depositInstructions),
+      ),
     [accounts, currency],
   );
 
@@ -302,6 +313,11 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
       return;
     }
     void buyWithContract();
+  }
+
+  function selectMethod(next: PayMethod) {
+    setMethod(next);
+    setStatus(null);
   }
 
   function selectAmount(value: string) {
@@ -458,7 +474,7 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
             selected={method === 'card'}
             title={t('card')}
             detail={t('cardDetail')}
-            onSelect={() => setMethod('card')}
+            onSelect={() => selectMethod('card')}
           />
           <PayRow
             selected={method === 'bank'}
@@ -466,13 +482,13 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
             detail={t('bankDetail', {
               currency: currency === 'eur' ? 'EUR' : 'USD',
             })}
-            onSelect={() => setMethod('bank')}
+            onSelect={() => selectMethod('bank')}
           />
           <PayRow
             selected={method === 'crypto'}
             title={t('crypto')}
             detail={t('cryptoDetail')}
-            onSelect={() => setMethod('crypto')}
+            onSelect={() => selectMethod('crypto')}
           />
         </div>
       </fieldset>
