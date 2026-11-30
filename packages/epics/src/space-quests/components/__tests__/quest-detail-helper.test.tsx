@@ -190,6 +190,9 @@ vi.mock('@hypha-platform/core/client', async () => {
     useAgreementMutationsWeb2Rsc: () => ({
       updateAgreementBySlug: harness.updateAgreementBySlug,
     }),
+    // QuestDomainControl mounts useSignalWorkflow; without this stub the
+    // suite's "no fetch" guards trip on /signal-workflow.
+    useSignalWorkflow: () => ({ workflow: undefined }),
   };
 });
 
