@@ -4,15 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import useSWR from 'swr';
 import { QRCodeSVG } from 'qrcode.react';
-import {
-  Check,
-  Copy,
-  Loader2,
-  LogOut,
-  Moon,
-  Sun,
-  UserRound,
-} from 'lucide-react';
+import { Check, Copy, Loader2, LogOut, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
@@ -27,6 +19,7 @@ import {
   sanitizeBuyAmount,
   TOKENS,
   useInvestInHyphaMutation,
+  useMe,
   type BuyHyphaCurrency,
 } from '@hypha-platform/core/client';
 import {
@@ -39,6 +32,7 @@ import {
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
 
 import { DepositInstructionsPanel } from '../banking/components/deposit-instructions-fields';
+import { PersonAvatar } from '../people/components/person-avatar';
 import {
   useVirtualAccounts,
   type BankVirtualAccountPublic,
@@ -829,6 +823,7 @@ export function BuyAccountButton() {
   const t = useTranslations('Navigation');
   const { isAuthenticated, isLoading, login, logout, user } =
     useAuthentication();
+  const { person, isLoading: profileLoading } = useMe();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -853,7 +848,12 @@ export function BuyAccountButton() {
     );
   }
 
+  const profileName = [person?.name, person?.surname]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
   const label = user?.email ?? shortWallet(user?.wallet?.address);
+  const avatarName = profileName || label || undefined;
 
   return (
     <DropdownMenu modal={false}>
@@ -862,9 +862,16 @@ export function BuyAccountButton() {
           type="button"
           aria-label={t('openProfileMenu')}
           aria-haspopup="menu"
-          className="flex h-9 items-center gap-2 px-2 text-foreground transition-colors duration-200 hover:bg-neutral-2"
+          className="flex h-[36px] items-center gap-2 pe-2 text-foreground transition-colors duration-200 hover:bg-neutral-2"
         >
-          <UserRound className="size-4" strokeWidth={1.5} aria-hidden />
+          <PersonAvatar
+            size="toolbar"
+            shape="square"
+            avatarSrc={person?.avatarUrl}
+            userName={avatarName}
+            isLoading={profileLoading && !person}
+            showPresence={false}
+          />
           {label ? (
             <span className="hidden max-w-36 truncate text-1 sm:inline">
               {label}
@@ -877,8 +884,19 @@ export function BuyAccountButton() {
         sideOffset={6}
         className="min-w-44 rounded-none"
       >
-        {label ? (
-          <p className="truncate px-2 py-2 text-1 text-neutral-11">{label}</p>
+        {label || person?.avatarUrl ? (
+          <div className="flex items-center gap-2 px-2 py-2">
+            <PersonAvatar
+              size="sm"
+              shape="square"
+              avatarSrc={person?.avatarUrl}
+              userName={avatarName}
+              showPresence={false}
+            />
+            {label ? (
+              <p className="min-w-0 truncate text-1 text-neutral-11">{label}</p>
+            ) : null}
+          </div>
         ) : null}
         <DropdownMenuItem
           onClick={() => {
