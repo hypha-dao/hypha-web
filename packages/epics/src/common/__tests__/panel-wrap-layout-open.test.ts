@@ -6,6 +6,10 @@ const source = readFileSync(
   resolve(__dirname, '../panel-wrap-layout.tsx'),
   'utf8',
 );
+const dualBridgeSource = readFileSync(
+  resolve(__dirname, '../panel-main-column-scroll-bridge.tsx'),
+  'utf8',
+);
 
 function rightPanelSidebarOnOpenChangeBody() {
   const match = source.match(
@@ -28,20 +32,27 @@ describe('AI panel below xl', () => {
     expect(syncBody).not.toContain('setLeftOpen(false)');
   });
 
-  it('opens AI as a right sheet below xl without flipping the left Sidebar side', () => {
-    expect(source).toContain('useRightAiSheet');
-    expect(source).toMatch(/sheetSide=\{useRightAiSheet \? 'right' : 'left'\}/);
-    expect(source).toMatch(/forceSheet=\{useRightAiSheet\}/);
-    // Shared Sidebar stays left-docked — flipping `side` moved the icon rail.
-    expect(source).toMatch(/<Sidebar[\s\S]*?side="left"[\s\S]*?sheetSide=/);
-    expect(source).not.toMatch(/side=\{useRightAiSheet \? 'right' : 'left'\}/);
+  it('opens AI from the right below xl: phone sheet, iPad docked rail', () => {
+    expect(source).toContain('presentAiFromRight');
+    expect(source).toContain('forceAiSheet');
+    expect(source).toContain('dockAiOnRight');
+    // Phone keeps an overlay sheet from the right.
+    expect(source).toMatch(/forceSheet=\{forceAiSheet\}/);
+    expect(source).toMatch(/sheetSide=\{forceAiSheet \? 'right' : 'left'\}/);
+    // iPad docks on the right like messages — page scroll + footer stay.
+    expect(source).toMatch(/side=\{dockAiOnRight \? 'right' : 'left'\}/);
+    expect(source).toMatch(/aiDockSide=\{dockAiOnRight \? 'right' : 'left'\}/);
+    expect(dualBridgeSource).toContain('aiDockSide');
+    expect(dualBridgeSource).toMatch(/side=\{aiDockSide\}/);
+    expect(dualBridgeSource).toMatch(
+      /mobileWidth=\{forceAiSheet && leftOpen \? '100vw' : undefined\}/,
+    );
   });
 
-  it('sizes the iPad AI right sheet like the messages panel, not full width', () => {
+  it('uses the messages panel width when AI docks on iPad', () => {
     expect(source).toContain('RIGHT_SIDEBAR_WIDTH');
-    // Phone keeps 100vw; iPad forceSheet uses the messages right width.
     expect(source).toMatch(
-      /useRightAiSheet[\s\S]*?isMobileViewport[\s\S]*\? '100vw'[\s\S]*?: RIGHT_SIDEBAR_WIDTH/,
+      /dockAiOnRight[\s\S]*\? RIGHT_SIDEBAR_WIDTH[\s\S]*: dockIconRailBesideAi/,
     );
   });
 });

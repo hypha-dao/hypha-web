@@ -511,15 +511,18 @@ export function PanelWrapLayout({
   // CSS-hidden (spaces rail / bottom tabs own that band) — do not reserve it.
   const isDesktopChrome = viewportWidth >= DESKTOP_CHROME_BREAKPOINT_PX;
   /**
-   * Bottom-tab band (phone + iPad): open AI as a right sheet. Keep the shared
-   * Sidebar `side="left"` so the icon rail / hamburger never flip edges.
-   * Only force the sheet while the conversation is open — overlay nav stays left.
+   * Bottom-tab band (phone + iPad): open the AI conversation from the right.
+   * Phone: overlay sheet (full width). iPad: docked right rail like messages
+   * so the main column still scrolls and the footer stays reachable.
+   * Hamburger overlay stays on the left dock — never flip that edge.
    */
-  const useRightAiSheet =
+  const presentAiFromRight =
     !isOnboarding &&
     isDesktopChrome === false &&
     leftOpen &&
     !leftOverlayVisible;
+  const forceAiSheet = presentAiFromRight && isMobileViewport;
+  const dockAiOnRight = presentAiFromRight && !isMobileViewport;
   // Desktop conversation sits beside the icon rail, so the left track is
   // rail + panel. The hamburger menu still replaces the rail and stays 320px.
   // Below md the sheet stays full width and does not reserve a rail column.
@@ -558,6 +561,8 @@ export function PanelWrapLayout({
     : RIGHT_SIDEBAR_WIDTH;
   const leftExpandedSidebarWidth = isOnboarding
     ? '100vw'
+    : dockAiOnRight
+    ? RIGHT_SIDEBAR_WIDTH
     : dockIconRailBesideAi
     ? `${leftExpandedWidthPx}px`
     : LEFT_SIDEBAR_EXPANDED_WIDTH;
@@ -729,8 +734,9 @@ export function PanelWrapLayout({
         leftPanelOpen={leftOpen}
         leftSidebarWidth={leftExpandedSidebarWidth}
         leftIconRailPx={leftIconRailPx}
-        aiSheetSide={useRightAiSheet ? 'right' : 'left'}
-        forceAiSheet={useRightAiSheet}
+        aiSheetSide={forceAiSheet ? 'right' : 'left'}
+        forceAiSheet={forceAiSheet}
+        aiDockSide={dockAiOnRight ? 'right' : 'left'}
         onLeftOpenChange={(open) => {
           if (open === leftExpanded) return;
           if (open) {
@@ -825,21 +831,15 @@ export function PanelWrapLayout({
         }
       >
         <Sidebar
-          side="left"
-          sheetSide={useRightAiSheet ? 'right' : 'left'}
-          forceSheet={useRightAiSheet}
+          side={dockAiOnRight ? 'right' : 'left'}
+          sheetSide={forceAiSheet ? 'right' : 'left'}
+          forceSheet={forceAiSheet}
           variant="sidebar"
           collapsible={leftCollapsibleMode}
-          // Phone: full-bleed sheet. iPad (forceSheet below xl): same 320px
-          // as the messages right panel — not 100vw.
+          // Phone sheet: full bleed. iPad docks at RIGHT_SIDEBAR_WIDTH via
+          // --sidebar-width (same as messages) — no sheet, page keeps scrolling.
           mobileWidth={
-            isOnboarding
-              ? '100vw'
-              : useRightAiSheet
-              ? isMobileViewport
-                ? '100vw'
-                : RIGHT_SIDEBAR_WIDTH
-              : leftExpanded
+            isOnboarding || forceAiSheet || (leftExpanded && !dockAiOnRight)
               ? '100vw'
               : undefined
           }
