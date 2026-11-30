@@ -13,12 +13,15 @@ vi.mock('../../access/write-access', () => ({
 const findSignals = vi.fn();
 const update = vi.fn();
 const workflow = vi.fn();
+const { BoardGone } = vi.hoisted(() => ({
+  BoardGone: class UnknownBoardError extends Error {},
+}));
 vi.mock('../../data-access/signals', () => ({
   findSignalsInSpace: (_r: unknown, ...a: unknown[]) => findSignals(...a),
   updateSignalFields: (_r: unknown, ...a: unknown[]) => update(...a),
   readSignalWorkflowConfig: (_r: unknown, ...a: unknown[]) => workflow(...a),
   createSignalUnlessDuplicate: vi.fn(),
-  UnknownBoardError: class UnknownBoardError extends Error {},
+  UnknownBoardError: BoardGone,
 }));
 vi.mock('../../coherence/server/web3/get-member-voting-power', () => ({
   getMemberVotingPower: vi.fn(),
@@ -92,7 +95,12 @@ beforeEach(() => {
       'board',
       'archived',
     ].filter((k) => k in patch),
-    updatedAt: new Date('2026-11-30T10:00:00Z'),
+    // The row as the write left it: the stored signal with the patch applied.
+    signal: {
+      ...signal(),
+      ...patch,
+      updatedAt: new Date('2026-11-30T10:00:00Z'),
+    },
   }));
 });
 
@@ -221,9 +229,37 @@ describe('updateSignal', () => {
   });
 
   it('an unchanged edit reports no changed field and no time', async () => {
-    update.mockResolvedValue({ outcome: 'unchanged' });
+    update.mockResolvedValue({
+      outcome: 'unchanged',
+      signal: { ...signal(), updatedAt: new Date('2026-11-01T00:00:00Z') },
+    });
     const r = await run({ title: 'Old' });
     expect(r.ok && r.data).toMatchObject({ changed: [], updatedAt: null });
+  });
+
+  it('reports the signal as the write left it, not as it was read before', async () => {
+    // Someone moved the signal to `ops` between the lookup and this title edit.
+    update.mockResolvedValue({
+      outcome: 'updated',
+      changed: ['title'],
+      signal: {
+        ...signal(),
+        title: 'New',
+        board: 'ops',
+        updatedAt: new Date('2026-11-30T10:00:00Z'),
+      },
+    });
+    const r = await run({ title: 'New' });
+    expect(r.ok && r.data).toMatchObject({ title: 'New', board: 'ops' });
+  });
+
+  it('a board archived between the check and the write is refused as an unknown board', async () => {
+    update.mockRejectedValue(new BoardGone());
+    expect(await run({ board: 'ops' })).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'board',
+    });
   });
 
   it('the rate limit refuses after the checks and writes nothing', async () => {

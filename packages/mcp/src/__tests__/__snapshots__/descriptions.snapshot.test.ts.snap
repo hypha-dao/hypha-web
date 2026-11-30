@@ -1190,7 +1190,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "type": "string",
           },
           "updatedSince": {
-            "description": "Only signals created or updated at or after this moment, as an ISO 8601 date and time, for example \`2026-11-01T00:00:00Z\`. A signal counts as updated when its board, its tags or its legacy task fields change; votes and new messages do not count, and for now neither do edits of its title or description.",
+            "description": "Only signals created or updated at or after this moment, as an ISO 8601 date and time, for example \`2026-11-01T00:00:00Z\`. A signal counts as updated when its board, its tags or its legacy task fields change, and when its title, description, type or archived state is changed with \`hypha_update_signal\`; votes and new messages do not count, and for now neither do title or description edits made in the Hypha app.",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
             "type": "string",
@@ -3931,7 +3931,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "type": "object",
           },
           "items": {
-            "description": "One result per requested vote, in the order given. \`outcome\` is \`ok\`, \`not_found\` (no such signal in this space), \`archived\`, \`no_voting_power\`, \`rate_limited\` (not tried; try again later) or \`failed\`. \`vote\` is the user’s vote after the call and \`upvotes\` the signal’s totals after it; voters are counted, never named.",
+            "description": "One result per requested vote, in the order given. \`outcome\` is \`ok\`, \`not_found\` (no such signal in this space), \`archived\`, \`no_voting_power\`, \`rate_limited\` (not tried; try again later) or \`failed\`. \`vote\` is the user’s vote after the call and \`upvotes\` the signal’s totals after it (null when they could not be read; the vote itself still stands); voters are counted, never named.",
             "items": {
               "additionalProperties": false,
               "properties": {

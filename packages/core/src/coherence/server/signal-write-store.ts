@@ -294,21 +294,15 @@ export async function updateSignalFields(
   | {
       outcome: 'updated';
       changed: (keyof SignalFieldsPatch)[];
-      updatedAt: Date;
+      /** The row as this transaction left it. */
+      signal: UpdatedSignalRow;
     }
-  | { outcome: 'unchanged' }
+  | { outcome: 'unchanged'; signal: UpdatedSignalRow }
   | { outcome: 'conflict' }
 > {
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({
-        archived: coherences.archived,
-        title: coherences.title,
-        description: coherences.description,
-        tags: coherences.tags,
-        type: coherences.type,
-        board: coherences.board,
-      })
+      .select(updatedRowColumns)
       .from(coherences)
       .where(and(eq(coherences.id, signalId), eq(coherences.spaceId, spaceId)))
       .for('update');
@@ -332,7 +326,22 @@ export async function updateSignalFields(
       (set as Record<string, unknown>)[key] = next;
       changed.push(key);
     }
-    if (changed.length === 0) return { outcome: 'unchanged' as const };
+    if (changed.length === 0) {
+      return { outcome: 'unchanged' as const, signal: toUpdatedRow(row) };
+    }
+    if (set.board !== undefined) {
+      // Checked again here, like the create: a board archived since the feature's check is never
+      // written. The workflow read takes no lock, so this narrows the window rather than closing it.
+      const [space] = await tx
+        .select({ signalWorkflow: spaces.signalWorkflow })
+        .from(spaces)
+        .where(eq(spaces.id, spaceId))
+        .limit(1);
+      const workflow = normalizeSignalWorkflowConfig(space?.signalWorkflow);
+      if (!workflow.boards.some((b) => b.slug === set.board && !b.archived)) {
+        throw new UnknownBoardError();
+      }
+    }
     const [updated] = await tx
       .update(coherences)
       .set({ ...set, updatedAt: sql`now()` })
@@ -342,7 +351,48 @@ export async function updateSignalFields(
     return {
       outcome: 'updated' as const,
       changed,
-      updatedAt: updated.updatedAt,
+      signal: toUpdatedRow(updated),
     };
   });
+}
+
+/** The fields of a signal an update reports back, as stored. */
+export type UpdatedSignalRow = {
+  title: string;
+  description: string;
+  tags: string[];
+  type: string;
+  board: string | null;
+  archived: boolean;
+  updatedAt: Date;
+};
+
+const updatedRowColumns = {
+  archived: coherences.archived,
+  title: coherences.title,
+  description: coherences.description,
+  tags: coherences.tags,
+  type: coherences.type,
+  board: coherences.board,
+  updatedAt: coherences.updatedAt,
+};
+
+function toUpdatedRow(row: {
+  archived: boolean | null;
+  title: string;
+  description: string;
+  tags: string[] | null;
+  type: string;
+  board: string | null;
+  updatedAt: Date;
+}): UpdatedSignalRow {
+  return {
+    title: row.title,
+    description: row.description,
+    tags: row.tags ?? [],
+    type: row.type,
+    board: row.board,
+    archived: row.archived === true,
+    updatedAt: row.updatedAt,
+  };
 }

@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { WriteCtx } from '../../data-access/types';
 import {
+  UnknownBoardError,
   findSignalsInSpace,
   readSignalWorkflowConfig,
   updateSignalFields,
@@ -208,12 +209,21 @@ export async function updateSignal(
     });
   }
 
-  const written = await updateSignalFields(ctx, {
-    signalId: signal.id,
-    spaceId: space.id,
-    expectArchived: signal.archived,
-    patch,
-  });
+  let written: Awaited<ReturnType<typeof updateSignalFields>>;
+  try {
+    written = await updateSignalFields(ctx, {
+      signalId: signal.id,
+      spaceId: space.id,
+      expectArchived: signal.archived,
+      patch,
+    });
+  } catch (error) {
+    // The board was archived between the check above and the write.
+    if (error instanceof UnknownBoardError) {
+      return failure('invalid_input', FIELD_RULES.board, { field: 'board' });
+    }
+    throw error;
+  }
   if (written.outcome === 'conflict') {
     return failure(
       'conflict',
@@ -221,7 +231,9 @@ export async function updateSignal(
     );
   }
 
-  const merged = { ...signal, ...patch };
+  // The row as the write transaction left it, so a field changed by someone else meanwhile is
+  // reported as stored, not as it was read before the write.
+  const stored = written.signal;
   return {
     ok: true,
     data: {
@@ -230,14 +242,14 @@ export async function updateSignal(
       slug: signal.slug,
       spaceSlug: space.slug,
       changed: written.outcome === 'updated' ? written.changed : [],
-      title: merged.title,
-      description: merged.description,
-      tags: merged.tags,
-      type: merged.type,
-      board: merged.board,
-      archived: merged.archived,
+      title: stored.title,
+      description: stored.description,
+      tags: stored.tags,
+      type: stored.type,
+      board: stored.board,
+      archived: stored.archived,
       updatedAt:
-        written.outcome === 'updated' ? written.updatedAt.toISOString() : null,
+        written.outcome === 'updated' ? stored.updatedAt.toISOString() : null,
     },
   };
 }

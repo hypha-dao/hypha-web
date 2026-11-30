@@ -79,6 +79,7 @@ const run = (votes: unknown[], c = caller()) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mirror.mockReset();
   findSpace.mockResolvedValue({ id: 5, slug: 'alpha', web3SpaceId: 50 });
   decide.mockResolvedValue({ ok: true });
   take.mockResolvedValue({ ok: true });
@@ -231,7 +232,12 @@ describe('voteSignals', () => {
   });
 
   it('a list with mixed results reports each item and does not stop at a failure', async () => {
-    findSignals.mockResolvedValue([row(1), row(2, { archived: true }), row(4)]);
+    findSignals.mockResolvedValue([
+      row(1),
+      row(2, { archived: true }),
+      row(4),
+      row(5),
+    ]);
     cast.mockImplementation(async ({ signalId }: { signalId: number }) => {
       if (signalId === 4) throw new Error('db down');
       return { outcome: 'written', previous: null };
@@ -241,17 +247,23 @@ describe('voteSignals', () => {
       { signalSlug: 'coh-2', vote: 'up' },
       { signalSlug: 'coh-9', vote: 'up' },
       { signalSlug: 'coh-4', vote: 'up' },
+      { signalSlug: 'coh-5', vote: 'down' },
     ]);
     expect(r.ok && r.data.items.map((i) => i.outcome)).toEqual([
       'ok',
       'archived',
       'not_found',
       'failed',
+      'ok',
     ]);
-    expect(r.ok && r.data.counts).toEqual({ ok: 1, unchanged: 0, failed: 3 });
+    expect(r.ok && r.data.counts).toEqual({ ok: 2, unchanged: 0, failed: 3 });
     // Archived and unknown signals spend no budget and write nothing.
-    expect(take).toHaveBeenCalledTimes(2);
-    expect(cast).toHaveBeenCalledTimes(2);
+    expect(take).toHaveBeenCalledTimes(3);
+    expect(cast).toHaveBeenCalledTimes(3);
+    // The vote after the failure went through.
+    expect(cast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ signalId: 5, direction: 'down' }),
+    );
   });
 
   it('looks signals up in the checked space only, so a signal of another space is not found', async () => {
@@ -305,6 +317,56 @@ describe('voteSignals', () => {
     ]);
     expect(take).toHaveBeenCalledTimes(2);
     expect(cast).toHaveBeenCalledTimes(1);
+  });
+
+  it('a limiter that throws fails only that item; the next item asks again', async () => {
+    take
+      .mockResolvedValueOnce({ ok: true })
+      .mockRejectedValueOnce(new Error('firewall down'))
+      .mockResolvedValueOnce({ ok: true });
+    const r = await run([
+      { signalSlug: 'coh-1', vote: 'up' },
+      { signalSlug: 'coh-2', vote: 'up' },
+      { signalSlug: 'coh-3', vote: 'up' },
+    ]);
+    expect(r.ok && r.data.items.map((i) => i.outcome)).toEqual([
+      'ok',
+      'failed',
+      'ok',
+    ]);
+    expect(cast).toHaveBeenCalledTimes(2);
+  });
+
+  it('a mirror that throws does not turn a stored vote into a failure', async () => {
+    mirror.mockImplementation(() => {
+      throw new Error('no request scope');
+    });
+    remove.mockResolvedValue({ outcome: 'written', previous: 'up' });
+    const r = await run([
+      { signalSlug: 'coh-1', vote: 'up' },
+      { signalSlug: 'coh-2', vote: 'remove' },
+    ]);
+    expect(r.ok && r.data.items.map((i) => [i.outcome, i.changed])).toEqual([
+      ['ok', true],
+      ['ok', true],
+    ]);
+  });
+
+  it('a failed totals read keeps every outcome, with null totals and the vote as written', async () => {
+    totals.mockRejectedValue(new Error('db down'));
+    const r = await run([
+      { signalSlug: 'coh-1', vote: 'down' },
+      { signalSlug: 'coh-2', vote: 'remove' },
+    ]);
+    expect(r.ok && r.data.items).toEqual([
+      expect.objectContaining({
+        outcome: 'ok',
+        changed: true,
+        vote: 'down',
+        upvotes: null,
+      }),
+      expect.objectContaining({ outcome: 'ok', vote: null, upvotes: null }),
+    ]);
   });
 
   it('a failed voting power read fails the whole call and writes nothing', async () => {

@@ -176,6 +176,22 @@ export async function castVotesInSpace(
   const oneMemberOneVote =
     Number(power.votingPowerSource) === ONE_MEMBER_ONE_VOTE_SOURCE;
 
+  /**
+   * The on-chain record is scheduled after the vote is stored; a scheduling error is logged and
+   * never changes the stored vote's result.
+   */
+  const scheduleMirror = (event: SignalVoteMirrorEvent) => {
+    try {
+      mirror(event);
+    } catch (error) {
+      console.error('[features] signal vote mirror scheduling failed', {
+        spaceId: space.id,
+        signalId: event.signalId,
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+    }
+  };
+
   const items: SignalVoteItem[] = [];
   let budgetSpent = false;
   for (const planned of votes) {
@@ -200,10 +216,22 @@ export async function castVotesInSpace(
       items.push({ ...base, outcome: 'no_voting_power' });
       continue;
     }
-    // Once the budget is spent, the rest of the list is not tried.
-    const slot = budgetSpent
-      ? { ok: false as const }
-      : await rateLimiter.take(signalVoteRateKey(personId));
+    // Once the budget is spent, the rest of the list is not tried. A limiter that fails fails
+    // only this item; the next one asks again.
+    let slot: { ok: boolean };
+    try {
+      slot = budgetSpent
+        ? { ok: false }
+        : await rateLimiter.take(signalVoteRateKey(personId));
+    } catch (error) {
+      console.error('[features] signal vote rate check failed', {
+        spaceId: space.id,
+        signalId: row.id,
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+      items.push({ ...base, outcome: 'failed' });
+      continue;
+    }
     if (!slot.ok) {
       budgetSpent = true;
       items.push({ ...base, outcome: 'rate_limited' });
@@ -218,7 +246,7 @@ export async function castVotesInSpace(
           continue;
         }
         if (r.outcome === 'written' && r.previous === 'up') {
-          mirror({
+          scheduleMirror({
             web3SpaceId: space.web3SpaceId,
             signalId: row.id,
             voter: address,
@@ -229,6 +257,7 @@ export async function castVotesInSpace(
           ...base,
           outcome: 'ok',
           changed: r.outcome === 'written',
+          vote: null,
         });
         continue;
       }
@@ -255,7 +284,7 @@ export async function castVotesInSpace(
       // downvote records its removal. Nothing is sent when nothing changed.
       if (r.outcome === 'written') {
         if (direction === 'up') {
-          mirror({
+          scheduleMirror({
             web3SpaceId: space.web3SpaceId,
             signalId: row.id,
             voter: address,
@@ -263,7 +292,7 @@ export async function castVotesInSpace(
             kind: 'upvote',
           });
         } else if (r.previous === 'up') {
-          mirror({
+          scheduleMirror({
             web3SpaceId: space.web3SpaceId,
             signalId: row.id,
             voter: address,
@@ -275,6 +304,7 @@ export async function castVotesInSpace(
         ...base,
         outcome: 'ok',
         changed: r.outcome === 'written',
+        vote: direction,
         share,
       });
     } catch (error) {
@@ -291,9 +321,18 @@ export async function castVotesInSpace(
   const ids = items
     .map((i) => i.signalId)
     .filter((id): id is number => id !== null);
-  const totals = await selectSignalUpvotes(ctx, ids, personId);
-  for (const item of items) {
-    if (item.signalId === null) continue;
+  // A failed read of the totals keeps every item's outcome; the totals are then null, never zero.
+  let totals: Awaited<ReturnType<typeof selectSignalUpvotes>> | null = null;
+  try {
+    totals = await selectSignalUpvotes(ctx, ids, personId);
+  } catch (error) {
+    console.error('[features] signal vote totals read failed', {
+      spaceId: space.id,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+  for (const item of totals ? items : []) {
+    if (item.signalId === null || !totals) continue;
     const t = totals.get(item.signalId);
     item.upvotes = {
       upCount: t?.upCount ?? 0,

@@ -227,6 +227,43 @@ describe.skipIf(!HAS_DB)('signal writes of batch 2 (database)', () => {
     );
   });
 
+  it('returns the row as stored, and refuses a board that is no longer active', async () => {
+    const { signal } = await create();
+    // Moved by someone else after a lookup; this edit only changes the title.
+    await db.execute(
+      sql`update coherences set board = 'ops' where id = ${signal.id}`,
+    );
+    const r = await writes.updateSignalFields(
+      {
+        signalId: signal.id,
+        spaceId,
+        expectArchived: false,
+        patch: { title: 'Kept board' },
+      },
+      { db },
+    );
+    expect(r).toMatchObject({
+      outcome: 'updated',
+      changed: ['title'],
+      signal: { title: 'Kept board', board: 'ops', archived: false },
+    });
+    await expect(
+      writes.updateSignalFields(
+        {
+          signalId: signal.id,
+          spaceId,
+          expectArchived: false,
+          patch: { board: 'old', title: 'Never' },
+        },
+        { db },
+      ),
+    ).rejects.toBeInstanceOf(writes.UnknownBoardError);
+    expect(await rowOf(signal.id)).toMatchObject({
+      title: 'Kept board',
+      board: 'ops',
+    });
+  });
+
   it('an update with nothing new writes nothing, not even updated_at', async () => {
     const { signal } = await create();
     const before = await rowOf(signal.id);
@@ -239,7 +276,10 @@ describe.skipIf(!HAS_DB)('signal writes of batch 2 (database)', () => {
       },
       { db },
     );
-    expect(r).toEqual({ outcome: 'unchanged' });
+    expect(r).toMatchObject({
+      outcome: 'unchanged',
+      signal: { title: before.title, tags: ['water'] },
+    });
     expect((await rowOf(signal.id)).updatedAt).toEqual(before.updatedAt);
   });
 

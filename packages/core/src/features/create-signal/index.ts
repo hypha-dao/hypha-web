@@ -17,6 +17,7 @@ import {
 import { COHERENCE_SIGNAL_TYPES } from '../../coherence/coherence-types';
 import type { OriginView } from '../../origin';
 import {
+  requireWriteClient,
   DUPLICATE_WINDOW_MS,
   contentFingerprint,
   normaliseForDuplicate,
@@ -129,19 +130,11 @@ export async function createSignal(
   ctx: WriteCtx,
   { rateLimiter, readMembership, vote }: CreateSignalDeps,
 ): Promise<{ ok: true; data: CreatedSignal } | Failure> {
-  const caller = ctx.actor;
-  if (caller.kind !== 'user' || !caller.via) {
-    return failure('unauthenticated', 'A verified user is required.');
-  }
-  const clientId = caller.via.clientId?.trim();
-  if (!clientId) {
-    // A write is always attributed to a client; a token without one is refused, not anonymous.
-    return failure('forbidden', 'This app was not allowed to write.');
-  }
-  // The edge builds the origin; it has to name this same client, or nothing is written.
-  if (ctx.origin.kind !== 'mcp_client' || ctx.origin.clientId !== clientId) {
-    return failure('forbidden', 'This app was not allowed to write.');
-  }
+  // The same first check as every AI write: a verified person, a token naming its client, and an
+  // origin the edge built for that client.
+  const who = requireWriteClient(ctx);
+  if (!who.ok) return who;
+  const { personId, clientId } = who;
 
   const parsed = createSignalSchema.safeParse(input);
   if (!parsed.success) {
@@ -178,7 +171,7 @@ export async function createSignal(
   }
 
   // After the access checks, so a refused call spends nothing; a duplicate still counts.
-  const slot = await rateLimiter.take(signalCreateRateKey(caller.person.id));
+  const slot = await rateLimiter.take(signalCreateRateKey(personId));
   if (!slot.ok) {
     return failure('rate_limited', 'Too many signals created.', {
       retryAfterSeconds: slot.retryAfterSeconds,
@@ -186,7 +179,7 @@ export async function createSignal(
   }
 
   const fingerprint = contentFingerprint({
-    personId: caller.person.id,
+    personId: personId,
     spaceId: space.id,
     clientId,
     title,
@@ -201,7 +194,7 @@ export async function createSignal(
       ctx,
       {
         spaceId: space.id,
-        creatorId: caller.person.id,
+        creatorId: personId,
         type,
         title,
         description,
@@ -231,11 +224,7 @@ export async function createSignal(
   if (share !== undefined) {
     if (created.duplicate) {
       initialVote = { outcome: 'skipped_duplicate' };
-    } else if (
-      !vote ||
-      !caller.address ||
-      typeof space.web3SpaceId !== 'number'
-    ) {
+    } else if (!vote || !who.address || typeof space.web3SpaceId !== 'number') {
       initialVote = { outcome: 'not_attempted', share: null, upvotes: null };
     } else {
       // The same path as "vote on signals"; the write rule already ran for this space and person.
@@ -248,8 +237,8 @@ export async function createSignal(
               slug: space.slug,
               web3SpaceId: space.web3SpaceId,
             },
-            personId: caller.person.id,
-            address: caller.address,
+            personId: personId,
+            address: who.address,
             votes: [{ signalSlug: signal.slug, vote: 'up', share }],
           },
           vote,

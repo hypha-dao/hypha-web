@@ -239,7 +239,7 @@ export const TOOLS = {
         'Only signals where at least this many more people voted up than down (`netVoterCount`), 1 to 1,000.',
       includeArchived: 'Also return archived signals. Default false.',
       updatedSince:
-        'Only signals created or updated at or after this moment, as an ISO 8601 date and time, for example `2026-11-01T00:00:00Z`. A signal counts as updated when its board, its tags or its legacy task fields change; votes and new messages do not count, and for now neither do edits of its title or description.',
+        'Only signals created or updated at or after this moment, as an ISO 8601 date and time, for example `2026-11-01T00:00:00Z`. A signal counts as updated when its board, its tags or its legacy task fields change, and when its title, description, type or archived state is changed with `hypha_update_signal`; votes and new messages do not count, and for now neither do title or description edits made in the Hypha app.',
       order:
         'Sort order. `mostrecent`: by creation date, newest first (the default). `mostupvoted`: by voting power, the up votes’ voting power minus the down votes’, so a person with more voting power counts more (Hypha’s "Top by voting power"). `mostvoters`: by number of voters, people who voted up minus people who voted down, each person counting once (Hypha’s "Top by voters"). `mostmessages`: by the number of messages in the discussion. `leastrecentlyupdated`: the oldest last update first, for what has gone quiet (see `updatedSince` for what counts as an update). `relevance`: for the signed-in user, first the signals they have not voted on and did not create, then those carrying more of the tags they use (the tags on signals of this space they created or voted on recently; see `relevanceLookbackDays`), then those more people back, then newest. Ties go newest first.',
       relevanceLookbackDays:
@@ -438,7 +438,7 @@ export const TOOLS = {
       votingMode:
         '`token`: votes are weighted by the user’s voting power and `share` applies. `one-member-one-vote`: every vote counts as one.',
       items:
-        'One result per requested vote, in the order given. `outcome` is `ok`, `not_found` (no such signal in this space), `archived`, `no_voting_power`, `rate_limited` (not tried; try again later) or `failed`. `vote` is the user’s vote after the call and `upvotes` the signal’s totals after it; voters are counted, never named.',
+        'One result per requested vote, in the order given. `outcome` is `ok`, `not_found` (no such signal in this space), `archived`, `no_voting_power`, `rate_limited` (not tried; try again later) or `failed`. `vote` is the user’s vote after the call and `upvotes` the signal’s totals after it (null when they could not be read; the vote itself still stands); voters are counted, never named.',
       changed:
         'True when this call changed the user’s vote; false when it already was so, or when the item failed.',
       share:
