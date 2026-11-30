@@ -859,7 +859,12 @@ export function SpaceDashboard({
               {t('open')}
             </Link>
           </div>
-          <div className="mt-3 min-w-0 border border-border !bg-transparent">
+          <div
+            className={cn(
+              'mt-3 min-w-0 border border-border',
+              placement === 'rail' ? 'bg-background' : '!bg-transparent',
+            )}
+          >
             {signalsLoading && featuredSignals.length === 0 ? (
               <div className="flex flex-col divide-y divide-border">
                 <div className="p-4">
@@ -1117,6 +1122,7 @@ export function SpaceDashboard({
       {showRail ? (
         <aside
           ref={chainRailScroll}
+          data-overview-rail=""
           aria-label={t('overviewRailLabel')}
           className={cn(
             'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
@@ -1129,7 +1135,7 @@ export function SpaceDashboard({
             const node = renderSection(section, 'rail');
             if (node == null) return null;
             // Strip / summary sections already carry their own card chrome.
-            // Same hairline chrome as main-column cards — no filled shell.
+            // Filled like home tiles — main column stays wash-transparent.
             const bareStrip =
               section === 'around' ||
               section === 'treasury' ||
@@ -1141,7 +1147,7 @@ export function SpaceDashboard({
                 className={
                   bareStrip
                     ? 'min-w-0'
-                    : 'min-w-0 border border-border !bg-transparent p-4'
+                    : 'min-w-0 border border-border bg-background p-4'
                 }
               >
                 {node}
