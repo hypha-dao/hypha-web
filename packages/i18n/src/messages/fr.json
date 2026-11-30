@@ -6084,9 +6084,9 @@
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra vous demander de voter en votre nom. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "signalsWrite": {
-          "title": "Créer des signaux pour vous",
-          "detail": "Publier de nouveaux signaux dans les espaces que vous choisissez ci-dessous, en votre nom et marqués comme provenant de cette application. Elle ne peut rien modifier ni supprimer. Vous pouvez archiver ou supprimer ce qu’elle crée. Non sélectionné sauf si vous cochez la case.",
-          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra publier des signaux en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+          "title": "Créer et modifier des signaux, et voter, pour vous",
+          "detail": "Publier de nouveaux signaux (marqués comme provenant de cette application), modifier et archiver les signaux que vous avez créés, déplacer des signaux entre tableaux et voter sur des signaux avec votre pouvoir de vote, en votre nom, dans les espaces que vous choisissez ci-dessous. Elle ne peut rien supprimer. Non sélectionné sauf si vous cochez la case.",
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra publier et modifier des signaux, et voter sur des signaux, en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "offlineAccess": {
           "title": "Rester connecté",
@@ -6098,7 +6098,7 @@
       },
       "spaces": {
         "title": "Quels espaces cette application peut-elle lire ?",
-        "titleWithWrite": "Dans quels espaces cette application peut-elle lire et publier des signaux ?",
+        "titleWithWrite": "Dans quels espaces cette application peut-elle lire, créer et modifier des signaux, et voter ?",
         "explicit": {
           "title": "Seulement les espaces que je choisis",
           "detail": "Les espaces que vous rejoindrez plus tard ne sont pas inclus."

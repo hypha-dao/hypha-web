@@ -6086,9 +6086,9 @@
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode pedir-lhe que vote em seu nome. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "signalsWrite": {
-          "title": "Criar sinais por si",
-          "detail": "Publicar novos sinais nos espaços que escolher abaixo, em seu nome e marcados como vindos desta app. Não pode editar nem eliminar nada. Pode arquivar ou eliminar o que ela criar. Só fica selecionado se o marcar.",
-          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar sinais em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+          "title": "Criar, editar e votar em sinais por si",
+          "detail": "Publicar novos sinais (marcados como vindos desta app), editar e arquivar os sinais que criou, mover sinais entre quadros e votar em sinais com o seu poder de voto, em seu nome, nos espaços que escolher abaixo. Não pode eliminar nada. Só fica selecionado se o marcar.",
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar, editar e votar em sinais em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "offlineAccess": {
           "title": "Manter a ligação",
@@ -6100,7 +6100,7 @@
       },
       "spaces": {
         "title": "Que espaços este app pode ler?",
-        "titleWithWrite": "Em que espaços este app pode ler e publicar sinais?",
+        "titleWithWrite": "Em que espaços este app pode ler e criar, editar e votar em sinais?",
         "explicit": {
           "title": "Apenas os espaços que eu escolher",
           "detail": "Espaços em que você entrar mais tarde não estão incluídos."
