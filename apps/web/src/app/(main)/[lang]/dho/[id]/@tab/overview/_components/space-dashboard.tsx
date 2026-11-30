@@ -2,13 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import useSWR from 'swr';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -27,7 +21,6 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import {
   PersonAvatar,
-  getMainColumnScrollRoot,
   getSignalPath,
   sortByMostRecentlyActive,
   useMemberDirectoryConnect,
@@ -1020,44 +1013,24 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
 
   const showRail = railSections.length > 0;
 
-  // Home-style fixed fold at lg+: lock the parent main-column scroller so main
-  // and rail own independent overflow instead of fighting one page wheel.
-  useLayoutEffect(() => {
-    if (!showRail) return;
-    const root = getMainColumnScrollRoot() ?? document.documentElement;
-    const previousOverflow = root.style.overflowY;
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const apply = () => {
-      if (mq.matches) {
-        root.style.overflowY = 'hidden';
-        root.scrollTop = 0;
-      } else {
-        root.style.overflowY = previousOverflow;
-      }
-    };
-    apply();
-    mq.addEventListener('change', apply);
-    return () => {
-      mq.removeEventListener('change', apply);
-      root.style.overflowY = previousOverflow;
-    };
-  }, [showRail]);
+  // Messages-style at lg+: page still scrolls; both columns stick under the
+  // menu with the same max-height so their bottoms share one floor above the
+  // footer gap. Rail stays on the right — never reflow under main when AI/chat
+  // opens.
+  const columnScrollClass =
+    'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar';
 
   return (
     <div
       className={cn(
         'space-dashboard-surface flex flex-col gap-12',
-        // Fixed viewport fold + peer columns at lg+. Rail stays on the right —
-        // never reflow under main when AI/chat opens.
-        showRail &&
-          'lg:h-[calc(100svh-var(--menu-top-height,4.5rem))] lg:min-h-0 lg:flex-row lg:items-stretch lg:gap-8 lg:overflow-hidden',
+        showRail && 'lg:flex-row lg:items-start lg:gap-8',
       )}
     >
       <div
         className={cn(
           'flex min-w-0 flex-1 flex-col gap-12',
-          showRail &&
-            'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1 narrow-scrollbar',
+          showRail && cn(columnScrollClass, 'lg:pr-1'),
         )}
       >
         {mainSections.map((section) => renderSection(section, 'main'))}
@@ -1068,7 +1041,9 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           aria-label={t('overviewRailLabel')}
           className={cn(
             'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
-            'lg:w-[min(22rem,36%)] lg:shrink-0 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pl-1 narrow-scrollbar',
+            'lg:w-[min(22rem,36%)] lg:shrink-0',
+            columnScrollClass,
+            'lg:pl-1',
           )}
         >
           {railSections.map((section) => {
