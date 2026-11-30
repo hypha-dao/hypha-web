@@ -6134,7 +6134,7 @@
   },
   "BuyHypha": {
     "title": "Comprar HYPHA",
-    "description": "Paga con tarjeta, transferencia o cripto. La tarjeta y el cripto envían HYPHA a tu cuenta.",
+    "description": "Paga con tarjeta, transferencia o billetera. La tarjeta y la billetera envían HYPHA a tu cuenta.",
     "price": "1 HYPHA = {price}",
     "youPay": "Pagas",
     "youReceive": "Recibes",
@@ -6144,7 +6144,7 @@
     "cardDetail": "Tarjeta de débito o crédito",
     "bank": "Transferencia",
     "bankDetail": "Cuenta Hypha en {currency}",
-    "crypto": "Cripto",
+    "crypto": "Billetera",
     "cryptoDetail": "Código QR, Coinbase, Wirex o Kraken",
     "updatingRate": "Actualizando el precio del euro…",
     "rateUnavailable": "El precio del euro no está disponible. Elige USD para continuar.",

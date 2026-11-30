@@ -6125,7 +6125,7 @@
   },
   "BuyHypha": {
     "title": "Kjøp HYPHA",
-    "description": "Betal med kort, bankoverføring eller krypto. Kort og krypto sender HYPHA til kontoen din.",
+    "description": "Betal med kort, bankoverføring eller lommebok. Kort og lommebok sender HYPHA til kontoen din.",
     "price": "1 HYPHA = {price}",
     "youPay": "Du betaler",
     "youReceive": "Du mottar",
@@ -6135,7 +6135,7 @@
     "cardDetail": "Debet- eller kredittkort",
     "bank": "Bankoverføring",
     "bankDetail": "Hypha-konto i {currency}",
-    "crypto": "Krypto",
+    "crypto": "Lommebok",
     "cryptoDetail": "QR-kode, Coinbase, Wirex eller Kraken",
     "updatingRate": "Oppdaterer europrisen…",
     "rateUnavailable": "Europrisen er ikke tilgjengelig. Velg USD for å fortsette.",

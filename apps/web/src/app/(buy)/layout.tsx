@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'Buy Hypha Token',
   description:
-    'Buy HYPHA with a card, a bank transfer, or crypto. A card or crypto payment sends HYPHA to your account.',
+    'Buy HYPHA with a card, a bank transfer, or a wallet. A card or wallet payment sends HYPHA to your account.',
 };
 
 /**
