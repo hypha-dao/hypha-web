@@ -6268,9 +6268,9 @@
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie dich in deinem Namen zum Abstimmen auffordern. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "signalsWrite": {
-          "title": "Signale für dich erstellen",
-          "detail": "Neue Signale in den Spaces veröffentlichen, die du unten auswählst, in deinem Namen und als von dieser App stammend gekennzeichnet. Sie kann nichts bearbeiten oder löschen. Was sie erstellt, kannst du archivieren oder löschen. Nur ausgewählt, wenn du es ankreuzt.",
-          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen Signale in den Spaces unten veröffentlichen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+          "title": "Signale für dich erstellen, bearbeiten und darüber abstimmen",
+          "detail": "Neue Signale veröffentlichen (als von dieser App stammend gekennzeichnet), von dir erstellte Signale bearbeiten und archivieren, Signale zwischen Boards verschieben und mit deiner Stimmkraft über Signale abstimmen, in deinem Namen, in den Spaces, die du unten auswählst. Sie kann nichts löschen. Nur ausgewählt, wenn du es ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Signale veröffentlichen, bearbeiten und darüber abstimmen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
           "title": "Verbunden bleiben",
@@ -6282,7 +6282,7 @@
       },
       "spaces": {
         "title": "Welche Spaces darf diese App lesen?",
-        "titleWithWrite": "In welchen Spaces darf diese App lesen und Signale veröffentlichen?",
+        "titleWithWrite": "In welchen Spaces darf diese App lesen sowie Signale erstellen, bearbeiten und darüber abstimmen?",
         "explicit": {
           "title": "Nur die Spaces, die ich auswähle",
           "detail": "Spaces, denen du später beitrittst, sind nicht enthalten."

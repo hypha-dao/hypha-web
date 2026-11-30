@@ -10,6 +10,8 @@ vi.mock(
 import {
   createFirewallWriteRateLimiter,
   signalCreateWindows,
+  signalUpdateWindows,
+  signalVoteWindows,
   type FirewallCheck,
   type FirewallWindow,
 } from '../write-rate-limit';
@@ -231,5 +233,54 @@ describe('signalCreateWindows', () => {
       window: { limit: 100, windowMs: 3_600_000 },
     });
     expect(signalCreateWindows({})[0]!.ruleId).toBeUndefined();
+  });
+});
+
+describe('signalVoteWindows and signalUpdateWindows (#2775)', () => {
+  it('read their own rule ids by name and keep their own limits', () => {
+    expect(
+      signalVoteWindows({
+        WRITE_RATE_RULE_SIGNALS_VOTE_MINUTE: 'a',
+        WRITE_RATE_RULE_SIGNALS_VOTE_HOUR: 'b',
+      }),
+    ).toEqual([
+      {
+        name: 'signals-vote-minute',
+        ruleId: 'a',
+        window: { limit: 60, windowMs: 60_000 },
+      },
+      {
+        name: 'signals-vote-hour',
+        ruleId: 'b',
+        window: { limit: 600, windowMs: 3_600_000 },
+      },
+    ]);
+    expect(
+      signalUpdateWindows({
+        WRITE_RATE_RULE_SIGNALS_UPDATE_MINUTE: 'c',
+        WRITE_RATE_RULE_SIGNALS_UPDATE_HOUR: 'd',
+      }),
+    ).toEqual([
+      {
+        name: 'signals-update-minute',
+        ruleId: 'c',
+        window: { limit: 30, windowMs: 60_000 },
+      },
+      {
+        name: 'signals-update-hour',
+        ruleId: 'd',
+        window: { limit: 300, windowMs: 3_600_000 },
+      },
+    ]);
+  });
+
+  it('never read the create rules, so each budget stays separate', () => {
+    const env = {
+      WRITE_RATE_RULE_SIGNALS_CREATE_MINUTE: 'x',
+      WRITE_RATE_RULE_SIGNALS_CREATE_HOUR: 'y',
+    };
+    for (const w of [...signalVoteWindows(env), ...signalUpdateWindows(env)]) {
+      expect(w.ruleId).toBeUndefined();
+    }
   });
 });

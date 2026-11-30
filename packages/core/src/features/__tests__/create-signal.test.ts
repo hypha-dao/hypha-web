@@ -12,8 +12,21 @@ vi.mock('../../access/write-access', () => ({
   decideSpaceWrite: (...a: unknown[]) => decide(...a),
 }));
 const store = vi.fn();
+const workflow = vi.fn();
+const findSignals = vi.fn();
+const cast = vi.fn();
+const totals = vi.fn();
 vi.mock('../../data-access/signals', () => ({
+  UnknownBoardError: class UnknownBoardError extends Error {},
   createSignalUnlessDuplicate: (...a: unknown[]) => store(...a),
+  readSignalWorkflowConfig: (_r: unknown, ...a: unknown[]) => workflow(...a),
+  findSignalsInSpace: (_r: unknown, ...a: unknown[]) => findSignals(...a),
+  castSignalVote: (_r: unknown, ...a: unknown[]) => cast(...a),
+  removeSignalVote: vi.fn(),
+  selectSignalUpvotes: (_r: unknown, ...a: unknown[]) => totals(...a),
+}));
+vi.mock('../../coherence/server/web3/get-member-voting-power', () => ({
+  getMemberVotingPower: vi.fn(),
 }));
 
 import { createSignal } from '../create-signal';
@@ -78,8 +91,32 @@ beforeEach(() => {
       tags: signal.tags,
       createdAt: new Date('2026-11-27T10:00:00Z'),
       origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
+      board: signal.board ?? 'general',
     },
   }));
+  workflow.mockResolvedValue({
+    boards: [
+      { slug: 'general', name: 'General', position: 0, archived: false },
+      { slug: 'ops', name: 'Ops', position: 1, archived: false },
+      { slug: 'old', name: 'Old', position: 2, archived: true },
+    ],
+    statuses: [],
+  });
+  findSignals.mockResolvedValue([
+    {
+      id: 99,
+      slug: 'coh-abcd1234',
+      creatorId: 7,
+      archived: false,
+      type: 'Need',
+      title: 'Water',
+      description: 'd',
+      tags: [],
+      board: 'general',
+    },
+  ]);
+  cast.mockResolvedValue({ outcome: 'written', previous: null });
+  totals.mockResolvedValue(new Map());
 });
 
 describe('createSignal', () => {
@@ -99,6 +136,7 @@ describe('createSignal', () => {
         createdAt: '2026-11-27T10:00:00.000Z',
         duplicate: false,
         origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
+        board: 'general',
       },
     });
     const [written, signal, rule] = store.mock.calls[0]!;
@@ -185,6 +223,9 @@ describe('createSignal', () => {
     ['a long title', { title: 'x'.repeat(51) }, 'title'],
     ['a long description', { description: 'x'.repeat(4001) }, 'description'],
     ['an unknown type', { type: 'Trend' }, 'type'],
+    // Valid on older signals, no longer offered for new ones (#2811).
+    ['a type no longer offered', { type: 'Action' }, 'type'],
+    ['a type no longer offered', { type: 'Bug' }, 'type'],
     [
       'too many tags',
       { tags: Array.from({ length: 11 }, (_, i) => `t${i}`) },
@@ -250,5 +291,147 @@ describe('createSignal', () => {
       retryAfterSeconds: 60,
     });
     expect(store).not.toHaveBeenCalled();
+  });
+
+  describe('board and initial vote (#2775)', () => {
+    const readVotingPower = vi.fn();
+    const mirror = vi.fn();
+    const withVote = () => ({
+      ...deps(),
+      vote: { rateLimiter: { take }, mirror, readVotingPower },
+    });
+    beforeEach(() => {
+      readVotingPower.mockResolvedValue({
+        votingPower: 100n,
+        votingPowerSource: 1,
+        tokenDecimals: 18,
+      });
+    });
+
+    it('puts the signal on a chosen board of the space', async () => {
+      const r = await run({ ...input, board: 'ops' }, caller(), deps());
+      expect(store.mock.calls[0]![1]).toMatchObject({ board: 'ops' });
+      expect(r.ok && r.data.board).toBe('ops');
+    });
+
+    it('without a board the store picks the default board, as today', async () => {
+      await run(input, caller(), deps());
+      expect(store.mock.calls[0]![1]).not.toHaveProperty('board');
+      expect(workflow).not.toHaveBeenCalled();
+    });
+
+    it.each(['nope', 'old'])(
+      'refuses the unknown or archived board %s before writing or spending budget',
+      async (board) => {
+        expect(await run({ ...input, board }, caller(), deps())).toMatchObject({
+          ok: false,
+          code: 'invalid_input',
+          field: 'board',
+        });
+        expect(store).not.toHaveBeenCalled();
+        expect(take).not.toHaveBeenCalled();
+      },
+    );
+
+    it('casts no vote unless asked', async () => {
+      const r = await run(input, caller(), withVote());
+      expect(r.ok).toBe(true);
+      expect(cast).not.toHaveBeenCalled();
+      if (!r.ok) return;
+      expect(r.data).not.toHaveProperty('initialVote');
+    });
+
+    it('casts the initial upvote with the share, through the vote path', async () => {
+      const r = await run(
+        { ...input, initialVote: { share: 40 } },
+        caller(),
+        withVote(),
+      );
+      expect(cast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          signalId: 99,
+          personId: 7,
+          direction: 'up',
+          votingPower: '40',
+        }),
+      );
+      expect(take).toHaveBeenCalledWith('signals.vote:7');
+      expect(mirror).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'upvote', amount: 40n }),
+      );
+      expect(r.ok && r.data.initialVote).toMatchObject({
+        outcome: 'ok',
+        share: 40,
+      });
+    });
+
+    it('a failed vote leaves the signal created and says why', async () => {
+      readVotingPower.mockResolvedValue({
+        votingPower: 0n,
+        votingPowerSource: 1,
+        tokenDecimals: 18,
+      });
+      const r = await run(
+        { ...input, initialVote: { share: 100 } },
+        caller(),
+        withVote(),
+      );
+      expect(r.ok).toBe(true);
+      expect(r.ok && r.data.initialVote).toMatchObject({
+        outcome: 'no_voting_power',
+      });
+      expect(cast).not.toHaveBeenCalled();
+    });
+
+    it('a voting power that cannot be read is reported as such, and the signal stays', async () => {
+      readVotingPower.mockRejectedValue(new Error('rpc'));
+      const r = await run(
+        { ...input, initialVote: { share: 100 } },
+        caller(),
+        withVote(),
+      );
+      expect(r.ok).toBe(true);
+      expect(r.ok && r.data.initialVote).toMatchObject({
+        outcome: 'voting_power_unavailable',
+        share: null,
+      });
+      expect(cast).not.toHaveBeenCalled();
+    });
+
+    it('a duplicate create does not vote again', async () => {
+      store.mockImplementation(async (_ctx, signal) => ({
+        duplicate: true,
+        signal: {
+          id: 99,
+          slug: 'coh-abcd1234',
+          type: signal.type,
+          title: signal.title,
+          description: signal.description,
+          tags: signal.tags,
+          createdAt: new Date('2026-11-27T10:00:00Z'),
+          origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
+          board: 'general',
+        },
+      }));
+      const r = await run(
+        { ...input, initialVote: { share: 100 } },
+        caller(),
+        withVote(),
+      );
+      expect(r.ok && r.data.initialVote).toEqual({
+        outcome: 'skipped_duplicate',
+      });
+      expect(cast).not.toHaveBeenCalled();
+      expect(readVotingPower).not.toHaveBeenCalled();
+    });
+
+    it('refuses a share outside 1 to 100', async () => {
+      for (const share of [0, 101, 2.5]) {
+        expect(
+          await run({ ...input, initialVote: { share } }, caller(), withVote()),
+        ).toMatchObject({ ok: false, code: 'invalid_input' });
+      }
+      expect(store).not.toHaveBeenCalled();
+    });
   });
 });

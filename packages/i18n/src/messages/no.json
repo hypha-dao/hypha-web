@@ -6273,9 +6273,9 @@
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den be deg stemme i ditt navn. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "signalsWrite": {
-          "title": "Opprette signaler for deg",
-          "detail": "Publisere nye signaler i områdene du velger nedenfor, i ditt navn og merket som kommet fra denne appen. Den kan ikke redigere eller slette noe. Du kan arkivere eller slette det den oppretter. Ikke valgt med mindre du krysser av.",
-          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere signaler i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+          "title": "Opprette, redigere og stemme på signaler for deg",
+          "detail": "Publisere nye signaler (merket som kommet fra denne appen), redigere og arkivere signaler du har opprettet, flytte signaler mellom brett og stemme på signaler med stemmevekten din, i ditt navn, i områdene du velger nedenfor. Den kan ikke slette noe. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere, redigere og stemme på signaler i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
@@ -6287,7 +6287,7 @@
       },
       "spaces": {
         "title": "Hvilke områder kan denne appen lese?",
-        "titleWithWrite": "Hvilke områder kan denne appen lese og publisere signaler i?",
+        "titleWithWrite": "Hvilke områder kan denne appen lese i, og opprette, redigere og stemme på signaler i?",
         "explicit": {
           "title": "Bare områdene jeg velger",
           "detail": "Områder du blir med i senere, er ikke inkludert."

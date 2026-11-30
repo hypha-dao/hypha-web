@@ -14,7 +14,29 @@ const ALLOWED = [
 ] as const;
 
 /** Extra fields of the audit line of a write (`mcp.write`): ids and a flag, never content. */
-const WRITE_ALLOWED = ['personId', 'spaceId', 'signalId', 'duplicate'] as const;
+const WRITE_ALLOWED = [
+  'personId',
+  'spaceId',
+  'signalId',
+  'duplicate',
+  'changed',
+] as const;
+
+/** Fixed words a write line may carry; anything else is dropped. */
+const WRITE_WORDS = {
+  action: new Set(['create', 'update', 'vote']),
+  vote: new Set(['up', 'down', 'remove']),
+} as const;
+
+/** Field names an update line may list; never values. */
+const AUDIT_FIELDS = new Set([
+  'title',
+  'description',
+  'tags',
+  'type',
+  'board',
+  'archived',
+]);
 
 const MAX_STRING = 200;
 
@@ -37,6 +59,16 @@ export function buildToolLogLine(
       const value = write[key];
       if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
       else if (typeof value === 'boolean') out[key] = value;
+    }
+    for (const [key, words] of Object.entries(WRITE_WORDS)) {
+      const value = write[key];
+      if (typeof value === 'string' && words.has(value)) out[key] = value;
+    }
+    if (Array.isArray(write.fields)) {
+      const fields = write.fields.filter(
+        (f): f is string => typeof f === 'string' && AUDIT_FIELDS.has(f),
+      );
+      out.fields = fields.join(',');
     }
   }
   return out;

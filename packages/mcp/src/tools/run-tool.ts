@@ -38,12 +38,23 @@ export function failureText(failure: Failure): string {
 
 class DeadlineError extends Error {}
 
-/** Ids of what a write touched, for its audit line. */
+/** Ids of what a write touched, for its audit line. Never content. */
 export type WriteAudit = {
   spaceId?: number;
   signalId?: number;
   duplicate?: boolean;
+  /** Which write: a fixed word. */
+  action?: 'create' | 'update' | 'vote';
+  /** The vote asked for (fixed words). */
+  vote?: 'up' | 'down' | 'remove';
+  /** Names of the fields an update changed (fixed names, never their values). */
+  fields?: string[];
+  /** Whether the write changed anything. */
+  changed?: boolean;
 };
+
+/** One audit line per item of a list write, each with the item's own outcome. */
+export type ItemAudit = { outcome: string; audit: WriteAudit };
 
 /**
  * The one wrapper every tool goes through: refuses callers that could not be resolved, applies
@@ -61,10 +72,16 @@ export async function runTool(
         result: { [key: string]: unknown };
         itemCount?: number;
         audit?: WriteAudit;
+        /** A list write: one `mcp.write` line per item instead of one for the call. */
+        itemAudits?: ItemAudit[];
       }
     | { ok: false; text: string; outcome: string }
   >,
-  options: { write?: boolean } = {},
+  options: {
+    write?: boolean;
+    /** The text when a write outlives the deadline (its outcome is unknown). */
+    timeoutText?: string;
+  } = {},
 ): Promise<ToolResult> {
   const now = deps.now ?? Date.now;
   const started = now();
@@ -110,7 +127,13 @@ export async function runTool(
       finish(out.outcome);
       return toolError(out.text);
     }
-    finish('ok', out.itemCount, out.audit);
+    if (out.itemAudits && options.write) {
+      for (const item of out.itemAudits) {
+        finish(item.outcome, out.itemCount, item.audit);
+      }
+    } else {
+      finish('ok', out.itemCount, out.audit);
+    }
     return toolOk(out.result);
   } catch (error) {
     if (error instanceof DeadlineError) {
@@ -120,14 +143,20 @@ export async function runTool(
       // record how it ended, with its ids, in a second audit line (best effort; `keepAlive` keeps
       // the platform from freezing the function first). The model is told the outcome is unknown.
       const late = work.then(
-        (out) =>
-          out.ok
-            ? finish('late_ok', out.itemCount, out.audit)
-            : finish(`late_${out.outcome}`),
+        (out) => {
+          if (!out.ok) return finish(`late_${out.outcome}`);
+          if (out.itemAudits) {
+            for (const item of out.itemAudits) {
+              finish(`late_${item.outcome}`, out.itemCount, item.audit);
+            }
+            return;
+          }
+          finish('late_ok', out.itemCount, out.audit);
+        },
         () => finish('late_error'),
       );
       deps.keepAlive?.(late);
-      return toolError(ERRORS.writeTimeout);
+      return toolError(options.timeoutText ?? ERRORS.writeTimeout);
     }
     // Raw error text can carry data; the operator gets the outcome, the model a generic line.
     finish('error');

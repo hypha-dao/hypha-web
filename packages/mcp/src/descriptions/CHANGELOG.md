@@ -3,6 +3,15 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.11.0
+
+- New write tools, offered only while writes are on and with `signals:write` (#2775, batch 2 of #2610): `hypha_update_signal` (title, description, tags, type, board, archive; only the given fields change; title, description, tags, type and archive are creator only, the board any member or delegate; an archived signal only unarchived, on its own; legacy task fields not editable; nobody notified) and `hypha_vote_signal` (up, down or remove on up to 20 signals of one space, an optional share of the voting power in token spaces, item-by-item results with `changed`, the totals after the vote and `votingMode`; the text says to propose and wait for the user's confirmation before voting).
+- `hypha_create_signal`: new optional `board` (a slug from `hypha_get_space` `signalBoards`) and `initialVote` (a share; off unless the user asked), with `board` and `initialVote` in the result; a duplicate casts no vote again.
+- `hypha_list_signals` `updatedSince`: edits made with `hypha_update_signal` (title, description, type, archived state) count as updates; title and description edits made in the app still do not. `hypha_vote_signal` `items`: `upvotes` can be null when the totals could not be read, and the vote still stands; `vote` is `unknown` for a signal this call did not vote on when the totals could not be read. `hypha_create_signal` `initialVote.outcome`: new `voting_power_unavailable`.
+- `hypha_vote_signal`: not marked idempotent (the same share can write a new amount after the user's voting power changed); a failed voting-power read no longer stops removals: up and down votes get the item outcome `voting_power_unavailable` and `votingMode` is null. `hypha_update_signal`: a field that is not listed is refused instead of dropped.
+- Signal kinds: `hypha_create_signal` and `hypha_update_signal` offer the six kinds the app offers when creating a signal (`Need`, `Resource`, `Opportunity`, `Risk`, `Tension`, `Insight`, #2811); `Action`, `Impact` and `Bug` are no longer offered (older signals keep them).
+- Server instructions: the write sentence names the three signal writes and asks for the user's confirmation before writing. New error texts (creator-only per field, archived signal, a change made meanwhile, unknown board, no linked wallet, edit rate limit, vote and edit timeouts); the write refusal and the step-up text say "create, edit and vote on signals".
+
 ## 1.10.0
 
 - New tools `hypha_get_signal` (one signal with its whole description, its board, the votes and the user's own vote, voters counted and never named; `priority` sits in the legacy `taskFields` group) and `hypha_get_quest` (one quest as the list gives it in full, plus a page of its update posts with kind, author name, milestone, text, plain web links and origin), listed after their list tools (#2775, batch 1 of #2610).

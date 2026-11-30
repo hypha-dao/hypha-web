@@ -12,7 +12,18 @@ import {
   type SignalWorkflowView,
 } from '../coherence/server/list-signals-queries';
 import { readSignalWorkflowConfig as readSignalWorkflowConfigQuery } from '../coherence/server/signal-workflow';
-import { createSignalUnlessDuplicate as createSignalUnlessDuplicateQuery } from '../coherence/server/signal-write-store';
+import {
+  createSignalUnlessDuplicate as createSignalUnlessDuplicateQuery,
+  findSignalsInSpace as findSignalsInSpaceQuery,
+  updateSignalFields as updateSignalFieldsQuery,
+} from '../coherence/server/signal-write-store';
+
+/** Thrown by `createSignalUnlessDuplicate` when the chosen board is no longer active. */
+export { UnknownBoardError } from '../coherence/server/signal-write-store';
+import {
+  castSignalVote as castSignalVoteQuery,
+  removeSignalVote as removeSignalVoteQuery,
+} from '../coherence/server/signal-vote-store';
 import { connectionFor } from './connection';
 import type { DataRequest, WriteCtx } from './types';
 
@@ -106,4 +117,36 @@ export function createSignalUnlessDuplicate(
     db: connectionFor(ctx),
     origin: ctx.origin,
   });
+}
+
+/** Signals of one checked space, by slug, with what a write needs to decide (#2775). */
+export function findSignalsInSpace(
+  request: DataRequest,
+  input: Parameters<typeof findSignalsInSpaceQuery>[0],
+) {
+  return findSignalsInSpaceQuery(input, { db: connectionFor(request) });
+}
+
+/** Change only the given fields of one signal; sets `updated_at` when anything changed. */
+export function updateSignalFields(
+  ctx: WriteCtx,
+  input: Parameters<typeof updateSignalFieldsQuery>[0],
+) {
+  return updateSignalFieldsQuery(input, { db: connectionFor(ctx) });
+}
+
+/** Insert or replace the person's vote, unless it is already exactly so. */
+export function castSignalVote(
+  ctx: WriteCtx,
+  vote: Parameters<typeof castSignalVoteQuery>[0],
+) {
+  return castSignalVoteQuery(vote, { db: connectionFor(ctx) });
+}
+
+/** Remove the person's vote on a signal. */
+export function removeSignalVote(
+  ctx: WriteCtx,
+  input: Parameters<typeof removeSignalVoteQuery>[0],
+) {
+  return removeSignalVoteQuery(input, { db: connectionFor(ctx) });
 }
