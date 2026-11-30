@@ -19,6 +19,12 @@ type Props = {
   leftSidebarWidth: string;
   /** Pixels of persistent icon rail included in the left sidebar width. */
   leftIconRailPx?: number;
+  /**
+   * Below xl, open the AI conversation as a right sheet without moving the
+   * left dock used by the icon rail / hamburger.
+   */
+  aiSheetSide?: 'left' | 'right';
+  forceAiSheet?: boolean;
   onLeftOpenChange: (open: boolean) => void;
   onRightOpenChange: (open: boolean) => void;
   rightOpen: boolean;
@@ -40,6 +46,8 @@ export function PanelDualSidebarScrollBridge({
   leftPanelOpen,
   leftSidebarWidth,
   leftIconRailPx = 0,
+  aiSheetSide = 'left',
+  forceAiSheet = false,
   onLeftOpenChange,
   rightOpen,
   onRightOpenChange,
@@ -66,6 +74,8 @@ export function PanelDualSidebarScrollBridge({
     >
       <Sidebar
         side="left"
+        sheetSide={aiSheetSide}
+        forceSheet={forceAiSheet}
         variant="sidebar"
         collapsible="icon"
         mobileWidth={leftOpen ? '100vw' : undefined}

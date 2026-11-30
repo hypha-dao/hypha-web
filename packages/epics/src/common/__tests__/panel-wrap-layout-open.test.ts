@@ -27,6 +27,15 @@ describe('AI panel below xl', () => {
     expect(syncBody).toBeTruthy();
     expect(syncBody).not.toContain('setLeftOpen(false)');
   });
+
+  it('opens AI as a right sheet below xl without flipping the left Sidebar side', () => {
+    expect(source).toContain('useRightAiSheet');
+    expect(source).toMatch(/sheetSide=\{useRightAiSheet \? 'right' : 'left'\}/);
+    expect(source).toMatch(/forceSheet=\{useRightAiSheet\}/);
+    // Shared Sidebar stays left-docked — flipping `side` moved the icon rail.
+    expect(source).toMatch(/<Sidebar[\s\S]*?side="left"[\s\S]*?sheetSide=/);
+    expect(source).not.toMatch(/side=\{useRightAiSheet \? 'right' : 'left'\}/);
+  });
 });
 
 describe('chat panel open from Messages', () => {

@@ -210,6 +210,17 @@ export interface SidebarProps extends React.ComponentProps<'div'> {
   /** Optional mobile sheet width override (e.g. "100vw"). */
   mobileWidth?: string;
   /**
+   * Sheet edge when rendering as an overlay. Defaults to {@link side}.
+   * Use this to open AI from the right below xl without moving the left dock
+   * (icon rail / hamburger still use `side="left"`).
+   */
+  sheetSide?: 'left' | 'right';
+  /**
+   * Force the Sheet path even above the mobile breakpoint (e.g. iPad while
+   * bottom tabs are visible). Desktop dock chrome stays on {@link side}.
+   */
+  forceSheet?: boolean;
+  /**
    * When this returns true, the mobile Sheet does not dismiss on Escape.
    * Callers own overlay selectors — do not hard-code product markup here.
    */
@@ -223,6 +234,8 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
       variant = 'sidebar',
       collapsible = 'offcanvas',
       mobileWidth,
+      sheetSide,
+      forceSheet = false,
       shouldPreventEscapeDismiss,
       className,
       children,
@@ -232,6 +245,8 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
   ) => {
     const { isMobile, state, open, setOpen, openMobile, setOpenMobile } =
       useSidebar();
+    const overlaySide = sheetSide ?? side;
+    const useSheet = Boolean(isMobile || forceSheet);
 
     if (collapsible === 'none') {
       return (
@@ -248,7 +263,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
       );
     }
 
-    if (isMobile) {
+    if (useSheet) {
       return (
         <Sheet
           open={openMobile || open}
@@ -261,6 +276,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
             ref={ref}
             data-sidebar="sidebar"
             data-mobile="true"
+            data-sheet-side={overlaySide}
             className={cn(
               'w-(--sidebar-width) max-w-none sm:max-w-none bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden',
               className,
@@ -272,7 +288,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
               } as React.CSSProperties
             }
             {...props}
-            side={side}
+            side={overlaySide}
             onEscapeKeyDown={(event) => {
               if (shouldPreventEscapeDismiss?.(event)) {
                 event.preventDefault();

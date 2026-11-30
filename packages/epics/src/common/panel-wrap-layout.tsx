@@ -510,6 +510,16 @@ export function PanelWrapLayout({
   // Icon rail + Ask always dock on the left. Below xl the collapsed rail is
   // CSS-hidden (spaces rail / bottom tabs own that band) — do not reserve it.
   const isDesktopChrome = viewportWidth >= DESKTOP_CHROME_BREAKPOINT_PX;
+  /**
+   * Bottom-tab band (phone + iPad): open AI as a right sheet. Keep the shared
+   * Sidebar `side="left"` so the icon rail / hamburger never flip edges.
+   * Only force the sheet while the conversation is open — overlay nav stays left.
+   */
+  const useRightAiSheet =
+    !isOnboarding &&
+    isDesktopChrome === false &&
+    leftOpen &&
+    !leftOverlayVisible;
   // Desktop conversation sits beside the icon rail, so the left track is
   // rail + panel. The hamburger menu still replaces the rail and stays 320px.
   // Below md the sheet stays full width and does not reserve a rail column.
@@ -719,6 +729,8 @@ export function PanelWrapLayout({
         leftPanelOpen={leftOpen}
         leftSidebarWidth={leftExpandedSidebarWidth}
         leftIconRailPx={leftIconRailPx}
+        aiSheetSide={useRightAiSheet ? 'right' : 'left'}
+        forceAiSheet={useRightAiSheet}
         onLeftOpenChange={(open) => {
           if (open === leftExpanded) return;
           if (open) {
@@ -814,6 +826,8 @@ export function PanelWrapLayout({
       >
         <Sidebar
           side="left"
+          sheetSide={useRightAiSheet ? 'right' : 'left'}
+          forceSheet={useRightAiSheet}
           variant="sidebar"
           collapsible={leftCollapsibleMode}
           mobileWidth={leftExpanded || isOnboarding ? '100vw' : undefined}
