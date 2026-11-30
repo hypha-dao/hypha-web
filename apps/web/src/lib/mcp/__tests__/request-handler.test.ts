@@ -421,6 +421,21 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(createSignal).not.toHaveBeenCalled();
   });
 
+  it.each(['hypha_update_signal', 'hypha_vote_signal'])(
+    '%s without the scope gets the same step-up challenge (#2775)',
+    async (name) => {
+      const { handlers } = withWrite();
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      const r = await handlers.mcp(
+        rpc(token, { ...callWrite, params: { name, arguments: {} } }),
+      );
+      expect(r.status).toBe(403);
+      expect(r.headers.get('www-authenticate') ?? '').toContain(
+        'scope="spaces:read signals:write"',
+      );
+    },
+  );
+
   it('the refused write gets its audit line, ids only', async () => {
     const { handlers, logs } = withWrite();
     const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
@@ -467,7 +482,11 @@ describe('the write tool and the step-up (#2744)', () => {
     });
     const client = await connectClient(handlers, token);
     const names = (await client.listTools()).tools.map((t) => t.name);
-    expect(names.at(-1)).toBe('hypha_create_signal');
+    expect(names.slice(-3)).toEqual([
+      'hypha_create_signal',
+      'hypha_update_signal',
+      'hypha_vote_signal',
+    ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',
       arguments: {
@@ -498,6 +517,8 @@ describe('the write tool and the step-up (#2744)', () => {
     const client = await connectClient(handlers, token);
     const names = (await client.listTools()).tools.map((t) => t.name);
     expect(names).not.toContain('hypha_create_signal');
+    expect(names).not.toContain('hypha_update_signal');
+    expect(names).not.toContain('hypha_vote_signal');
     await client.close();
   });
 });

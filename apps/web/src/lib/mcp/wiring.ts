@@ -23,13 +23,22 @@ import {
   listSignals,
   listSpaces,
   mcpClientOrigin,
+  recordSignalUpvoteOnChain,
   resolveCaller,
+  updateSignal,
+  voteSignals,
+  type Failure,
+  type SignalVoteMirrorEvent,
+  type Caller,
   type WriteRateLimiter,
 } from '@hypha-platform/core/server';
 import { createRateSlot } from '../authorize-request';
 import {
   createFirewallWriteRateLimiter,
   signalCreateWindows,
+  signalUpdateWindows,
+  signalVoteWindows,
+  type FirewallWindow,
 } from '../write-rate-limit';
 import { loadMcpConfig, type AuthServerView } from './config';
 import { createMcpRequestHandlers } from './request-handler';
@@ -63,17 +72,59 @@ const slot = createRateSlot({ limit: 120, windowMs: 60_000 });
 // Writes have their own, much tighter budget per person (#2744): firewall rules where configured
 // in production, else in memory per instance. Built on first use, so the environment is read at
 // run time.
-let signalCreateLimiter: WriteRateLimiter | undefined;
-function getSignalCreateLimiter(): WriteRateLimiter {
-  return (signalCreateLimiter ??= createFirewallWriteRateLimiter(
-    signalCreateWindows(process.env),
-    {
+const limiters = new Map<string, WriteRateLimiter>();
+function limiterFor(
+  name: string,
+  windows: (env: Record<string, string | undefined>) => FirewallWindow[],
+): WriteRateLimiter {
+  let limiter = limiters.get(name);
+  if (!limiter) {
+    limiter = createFirewallWriteRateLimiter(windows(process.env), {
       check: checkRateLimit,
       requestHeaders: headers,
       production: process.env.NODE_ENV === 'production',
-    },
-  ));
+    });
+    limiters.set(name, limiter);
+  }
+  return limiter;
 }
+const getSignalCreateLimiter = () =>
+  limiterFor('signals.create', signalCreateWindows);
+const getSignalVoteLimiter = () =>
+  limiterFor('signals.vote', signalVoteWindows);
+const getSignalUpdateLimiter = () =>
+  limiterFor('signals.update', signalUpdateWindows);
+
+/**
+ * The on-chain record of a vote: sent by the server relayer after the response (best effort; the
+ * vote is already stored and the relayer logs and swallows its own errors).
+ */
+function scheduleVoteMirror(event: SignalVoteMirrorEvent) {
+  after(() => recordSignalUpvoteOnChain(event));
+}
+
+const voteDeps = () => ({
+  rateLimiter: getSignalVoteLimiter(),
+  mirror: scheduleVoteMirror,
+});
+
+/**
+ * The edge names the path: an AI client through the authorization server. A write is always
+ * attributed to a client; a token without one is refused, as the features do.
+ */
+function writeContext(caller: Extract<Caller, { kind: 'user' }>) {
+  const clientId = caller.via?.clientId?.trim();
+  if (!clientId) return null;
+  return {
+    actor: caller,
+    origin: mcpClientOrigin({
+      clientId,
+      clientName: caller.via?.clientName ?? null,
+    }),
+  };
+}
+const notAllowed = (): Failure =>
+  failure('forbidden', 'This app was not allowed to write.');
 
 export const mcpHandlers = createMcpRequestHandlers({
   getConfig: getMcpConfig,
@@ -91,21 +142,24 @@ export const mcpHandlers = createMcpRequestHandlers({
     getMyMembership: ({ spaceSlug }, caller) =>
       getMyMembership({ spaceSlug }, { actor: caller }),
     createSignal: async (input, caller) => {
-      // The edge names the path: an AI client through the authorization server. A write is
-      // always attributed to a client; a token without one is refused, as the feature does.
-      const clientId = caller.via?.clientId?.trim();
-      if (!clientId) {
-        return failure('forbidden', 'This app was not allowed to write.');
-      }
-      const origin = mcpClientOrigin({
-        clientId,
-        clientName: caller.via?.clientName ?? null,
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return createSignal(input, ctx, {
+        rateLimiter: getSignalCreateLimiter(),
+        vote: voteDeps(),
       });
-      return createSignal(
-        input,
-        { actor: caller, origin },
-        { rateLimiter: getSignalCreateLimiter() },
-      );
+    },
+    updateSignal: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return updateSignal(input, ctx, {
+        rateLimiter: getSignalUpdateLimiter(),
+      });
+    },
+    voteSignals: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return voteSignals(input, ctx, voteDeps());
     },
   },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
