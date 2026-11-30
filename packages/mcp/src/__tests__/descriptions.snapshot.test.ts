@@ -32,6 +32,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_my_vote',
       'hypha_list_signals',
       'hypha_get_signal',
+      'hypha_get_signal_discussion',
       'hypha_list_quests',
       'hypha_get_quest',
     ]);
@@ -42,12 +43,13 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
     const { client, close } = await connect(deps);
     const names = (await client.listTools()).tools.map((t) => t.name);
     await close();
-    expect(names.slice(-3)).toEqual([
+    expect(names.slice(-4)).toEqual([
       'hypha_create_signal',
       'hypha_update_signal',
       'hypha_vote_signal',
+      'hypha_comment_signal',
     ]);
-    expect(names).toHaveLength(12);
+    expect(names).toHaveLength(14);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -96,9 +98,11 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_my_vote',
       'hypha_list_signals',
       'hypha_get_signal',
+      'hypha_get_signal_discussion',
       'hypha_list_quests',
       'hypha_get_quest',
       'hypha_create_signal',
+      'hypha_comment_signal',
     ]) {
       expect(tools.find((t) => t.name === name)?.description, name).toMatch(
         /never guess a slug/i,

@@ -1,0 +1,159 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+/**
+ * Real-database check of the discussion lookups (#2610 batch 3): the room of a signal of one space,
+ * how many records point at a room, a person's Matrix accounts and the names of accounts. Runs only
+ * when a database URL is set (`BRANCH_DB_URL` or `DEFAULT_DB_URL`); use a throwaway database that
+ * has run the migrations. It creates its own rows (prefixed `mcp-batch3-`) and deletes them after.
+ */
+vi.mock('server-only', () => ({}));
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 400_000 });
+
+const HAS_DB = Boolean(process.env.BRANCH_DB_URL || process.env.DEFAULT_DB_URL);
+const PREFIX = `mcp-batch3-${Date.now()}`;
+
+describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
+  let db: typeof import('@hypha-platform/storage-postgres')['db'];
+  let t: typeof import('@hypha-platform/storage-postgres');
+  let q: typeof import('../signal-discussion-queries');
+  let inArray: typeof import('drizzle-orm')['inArray'];
+  let like: typeof import('drizzle-orm')['like'];
+  let spaceId: number;
+  let otherSpaceId: number;
+  let personId: number;
+
+  const sub = `${PREFIX}-sub`;
+  const room = (name: string) => `!${PREFIX}-${name}:matrix.example`;
+  const mxid = (name: string) => `@${PREFIX}-${name}:matrix.example`;
+  const signal = async (
+    slug: string,
+    roomId: string | null,
+    over: { spaceId?: number; archived?: boolean } = {},
+  ) => {
+    await db.insert(t.coherences).values({
+      spaceId: over.spaceId ?? spaceId,
+      title: 'T',
+      description: 'D',
+      type: 'Need',
+      slug: `${PREFIX}-${slug}`,
+      roomId,
+      archived: over.archived ?? false,
+      originKind: 'app',
+    });
+  };
+
+  beforeAll(async () => {
+    t = await import('@hypha-platform/storage-postgres');
+    db = t.db;
+    q = await import('../signal-discussion-queries');
+    ({ inArray, like } = await import('drizzle-orm'));
+    const spaces = await db
+      .insert(t.spaces)
+      .values([
+        { title: 'A', slug: `${PREFIX}-a` },
+        { title: 'B', slug: `${PREFIX}-b`, chatRoomId: room('space') },
+      ])
+      .returning();
+    spaceId = spaces[0]!.id;
+    otherSpaceId = spaces[1]!.id;
+    const [person] = await db
+      .insert(t.people)
+      .values({
+        sub,
+        name: 'Ana',
+        surname: ' Example ',
+        email: `${PREFIX}@example.invalid`,
+        slug: PREFIX,
+      })
+      .returning();
+    personId = person!.id;
+    await db.insert(t.matrixUserLinks).values([
+      {
+        environment: 'production',
+        privyUserId: sub,
+        matrixUserId: mxid('prod'),
+        encryptedAccessToken: 'x',
+      },
+      {
+        environment: 'preview',
+        privyUserId: sub,
+        matrixUserId: mxid('prev'),
+        encryptedAccessToken: 'y',
+      },
+    ]);
+  });
+
+  afterAll(async () => {
+    if (!db) return;
+    await db
+      .delete(t.matrixUserLinks)
+      .where(like(t.matrixUserLinks.privyUserId, `${PREFIX}%`));
+    await db.delete(t.documents).where(like(t.documents.slug, `${PREFIX}%`));
+    await db.delete(t.coherences).where(like(t.coherences.slug, `${PREFIX}%`));
+    await db
+      .delete(t.spaces)
+      .where(inArray(t.spaces.id, [spaceId, otherSpaceId]));
+    await db.delete(t.people).where(like(t.people.slug, `${PREFIX}%`));
+  });
+
+  it('finds the room of a signal of its own space only', async () => {
+    await signal('one', ` ${room('one')} `);
+    await signal('none', null, { archived: true });
+    expect(
+      await q.findSignalRoom({ spaceId, slug: `${PREFIX}-one` }, { db }),
+    ).toMatchObject({ archived: false, roomId: room('one') });
+    expect(
+      await q.findSignalRoom({ spaceId, slug: `${PREFIX}-none` }, { db }),
+    ).toMatchObject({ archived: true, roomId: null });
+    expect(
+      await q.findSignalRoom(
+        { spaceId: otherSpaceId, slug: `${PREFIX}-one` },
+        { db },
+      ),
+    ).toBeNull();
+  });
+
+  it('counts the records that point at a room', async () => {
+    const count = (name: string) =>
+      q.countRoomBindings({ roomId: room(name) }, { db });
+    expect(await count('nobody')).toBe(0);
+    expect(await count('one')).toBe(1);
+    expect(await count('space')).toBe(1);
+    await signal('points-at-space', room('space'));
+    expect(await count('space')).toBe(2);
+    // An archived signal of another space counts.
+    await signal('two', room('one'), { spaceId: otherSpaceId, archived: true });
+    expect(await count('one')).toBe(2);
+    await signal('with-proposal', room('proposal'));
+    await db.insert(t.documents).values({
+      creatorId: personId,
+      spaceId,
+      slug: `${PREFIX}-doc`,
+      title: 'P',
+      chatRoomId: room('proposal'),
+    });
+    expect(await count('proposal')).toBe(2);
+  });
+
+  it('lists a person’s accounts in every environment, and the names of accounts', async () => {
+    const links = await q.findPersonMatrixLinks({ sub }, { db });
+    expect(links.map((l) => [l.environment, l.matrixUserId]).sort()).toEqual([
+      ['preview', mxid('prev')],
+      ['production', mxid('prod')],
+    ]);
+    expect(await q.findPersonMatrixLinks({ sub: `${sub}x` }, { db })).toEqual(
+      [],
+    );
+    const names = await q.selectMatrixAccountNames(
+      { matrixUserIds: [mxid('prod'), mxid('prev'), mxid('gone')] },
+      { db },
+    );
+    expect([...names.entries()].sort()).toEqual([
+      [mxid('prev'), 'Ana Example'],
+      [mxid('prod'), 'Ana Example'],
+    ]);
+    expect(
+      (await q.selectMatrixAccountNames({ matrixUserIds: [] }, { db })).size,
+    ).toBe(0);
+  });
+});

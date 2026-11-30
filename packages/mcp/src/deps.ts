@@ -23,6 +23,10 @@ import type {
   UpdatedSignal,
   VoteSignalsInput,
   VotedSignals,
+  GetSignalDiscussionInput,
+  SignalDiscussion,
+  CommentSignalInput,
+  CommentedSignal,
 } from '@hypha-platform/core/server';
 
 /**
@@ -67,6 +71,10 @@ export type McpFeatures = {
     input: GetSignalInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: SignalDetail } | Failure>;
+  getSignalDiscussion(
+    input: GetSignalDiscussionInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: SignalDiscussion } | Failure>;
   listQuests(
     input: ListQuestsInput,
     caller: UserCaller,
@@ -92,6 +100,10 @@ export type McpFeatures = {
     input: VoteSignalsInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: VotedSignals } | Failure>;
+  commentSignal(
+    input: CommentSignalInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CommentedSignal } | Failure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -108,7 +120,7 @@ export type ToolCallLog = {
     spaceId?: number;
     signalId?: number;
     duplicate?: boolean;
-    action?: 'create' | 'update' | 'vote';
+    action?: 'create' | 'update' | 'vote' | 'comment';
     vote?: 'up' | 'down' | 'remove';
     fields?: string[];
     changed?: boolean;

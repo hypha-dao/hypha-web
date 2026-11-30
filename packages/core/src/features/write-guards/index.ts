@@ -68,6 +68,19 @@ export const signalUpdateRateKey = (personId: number) =>
   `signals.update:${personId}`;
 
 /**
+ * Comments on signals (#2610 batch 3): at most 10 a minute and 60 an hour per person, across all
+ * AI clients. Each one is a message other people see.
+ */
+export const SIGNAL_COMMENT_LIMITS: readonly RateWindow[] = [
+  { limit: 10, windowMs: 60_000 },
+  { limit: 60, windowMs: 3_600_000 },
+];
+
+/** The key of one person's comment budget. Ids only, never a name. */
+export const signalCommentRateKey = (personId: number) =>
+  `signals.comment:${personId}`;
+
+/**
  * A limiter held in memory with fixed windows; every window must allow the write, and a refused
  * write spends nothing. It is per server instance, so it is a safety net against a runaway client,
  * not an exact quota; a shared store can replace it behind `WriteRateLimiter`.

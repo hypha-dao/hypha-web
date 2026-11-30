@@ -1,0 +1,260 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+const findLinks = vi.fn();
+vi.mock('../signal-discussions', () => ({
+  findPersonMatrixLinks: (_r: unknown, ...a: unknown[]) => findLinks(...a),
+}));
+const decrypt = vi.fn();
+vi.mock('../../common/server/decrypt-matrix-token', () => ({
+  decryptMatrixToken: (...a: unknown[]) => decrypt(...a),
+}));
+const env = vi.hoisted(() => ({
+  homeserver: 'https://matrix.example' as string | null,
+  bot: 'bot-token' as string | null,
+  more: [] as string[],
+}));
+vi.mock('../../matrix/server/matrix-http-client', () => ({
+  getMatrixHomeserverUrl: () => env.homeserver,
+  getMatrixBotAsToken: () => env.bot,
+  getMatrixAdditionalBotAsTokens: () => env.more,
+}));
+
+import {
+  MatrixRequestError,
+  joinPersonToRoom,
+  openBotMatrix,
+  openPersonMatrix,
+} from '../person-matrix';
+import { createRoomSession } from '../../matrix/server/room-session';
+
+const ME = '@me:matrix.example';
+const request = { actor: { kind: 'guest' } } as never;
+const link = (environment: string, matrixUserId = ME) => ({
+  environment,
+  matrixUserId,
+  encryptedAccessToken: `enc-${environment}`,
+});
+const open = (
+  sub: string | null = 'did:privy:me',
+  environment = 'production',
+) => openPersonMatrix(request, { sub, environment });
+
+const http = vi.fn();
+const answer = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.stubGlobal('fetch', http);
+  env.homeserver = 'https://matrix.example';
+  env.bot = 'bot-token';
+  env.more = [];
+  findLinks.mockResolvedValue([link('production')]);
+  decrypt.mockImplementation((value: string) => `token-of-${value}`);
+  http.mockImplementation(async () => answer(200, { user_id: ME }));
+});
+
+describe('openPersonMatrix', () => {
+  it('opens the link of this environment with its own token', async () => {
+    findLinks.mockResolvedValue([
+      link('preview', '@other:matrix.example'),
+      link('production'),
+    ]);
+    const p = await open();
+    expect(findLinks).toHaveBeenCalledWith({ sub: 'did:privy:me' });
+    expect(p.matrixUserIds).toEqual(['@other:matrix.example', ME]);
+    expect(p.session).toMatchObject({ kind: 'ok', matrixUserId: ME });
+    const [url, init] = http.mock.calls[0]!;
+    expect(url).toBe('https://matrix.example/_matrix/client/v3/account/whoami');
+    expect(init.headers.Authorization).toBe('Bearer token-of-enc-production');
+    expect(init.redirect).toBe('error');
+  });
+
+  it('a token that answers as another account is never used', async () => {
+    http.mockImplementation(async () =>
+      answer(200, { user_id: '@someone:matrix.example' }),
+    );
+    expect((await open()).session).toEqual({ kind: 'not_linked' });
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(
+      /token-of|someone/,
+    );
+  });
+
+  it.each([401, 403])(
+    'a token the homeserver refuses (%i) is not linked',
+    async (status) => {
+      http.mockImplementation(async () =>
+        answer(status, { errcode: 'M_UNKNOWN_TOKEN' }),
+      );
+      expect(await open()).toEqual({
+        matrixUserIds: [ME],
+        session: { kind: 'not_linked' },
+      });
+    },
+  );
+
+  it('no account id, no link, no link here, or an unreadable token: not linked, and Matrix is not asked', async () => {
+    expect((await open(null)).session.kind).toBe('not_linked');
+    expect(findLinks).not.toHaveBeenCalled();
+    expect((await open('did:privy:me', 'preview')).session.kind).toBe(
+      'not_linked',
+    );
+    decrypt.mockImplementation(() => {
+      throw new Error('bad');
+    });
+    expect((await open()).session.kind).toBe('not_linked');
+    decrypt.mockImplementation(() => ' ');
+    expect((await open()).session.kind).toBe('not_linked');
+    findLinks.mockResolvedValue([]);
+    expect(await open()).toEqual({
+      matrixUserIds: [],
+      session: { kind: 'not_linked' },
+    });
+    expect(http).not.toHaveBeenCalled();
+  });
+
+  it('Matrix down is an error, not "not linked"', async () => {
+    http.mockImplementation(async () => answer(502, {}));
+    await expect(open()).rejects.toBeInstanceOf(MatrixRequestError);
+    http.mockRejectedValue(new Error('network token-of-enc-production'));
+    await expect(open()).rejects.toMatchObject({
+      status: 0,
+      message: 'Matrix request failed',
+    });
+    env.homeserver = null;
+    await expect(open()).rejects.toBeInstanceOf(MatrixRequestError);
+  });
+});
+
+describe('openBotMatrix and joinPersonToRoom', () => {
+  it('no bot without its token', async () => {
+    env.bot = null;
+    expect(await openBotMatrix()).toBeNull();
+    expect(http).not.toHaveBeenCalled();
+  });
+
+  const bot = () =>
+    createRoomSession({
+      homeserver: 'https://matrix.example',
+      accessToken: 'bot-token',
+    });
+  const calls = () =>
+    http.mock.calls.map(([url, init]) => [
+      init.headers.Authorization,
+      String(url).replace('https://matrix.example/_matrix/client/v3', ''),
+    ]);
+  const join = () =>
+    joinPersonToRoom({ roomId: '!r:x', matrixUserId: ME, bot: bot() });
+
+  it('invites, then joins as the person; an invite that fails does not stop it', async () => {
+    http
+      .mockResolvedValueOnce(answer(403, { errcode: 'M_FORBIDDEN' }))
+      .mockResolvedValueOnce(answer(200, { room_id: '!r:x' }));
+    expect(await join()).toBe(true);
+    expect(calls()).toEqual([
+      ['Bearer bot-token', '/rooms/!r%3Ax/invite'],
+      ['Bearer bot-token', '/join/!r%3Ax?user_id=%40me%3Amatrix.example'],
+    ]);
+  });
+
+  it('tries the other environments’ bots when the account is not in this one’s namespace', async () => {
+    env.more = ['second'];
+    http
+      .mockResolvedValueOnce(answer(200, {}))
+      .mockResolvedValueOnce(answer(403, { errcode: 'M_FORBIDDEN' }))
+      .mockResolvedValueOnce(answer(200, { room_id: '!r:x' }));
+    expect(await join()).toBe(true);
+    expect(calls()[2]![0]).toBe('Bearer second');
+    http.mockReset();
+    http.mockImplementation(async () => answer(403, {}));
+    expect(await join()).toBe(false);
+  });
+
+  it('a join with no answer is an error', async () => {
+    http
+      .mockResolvedValueOnce(answer(200, {}))
+      .mockResolvedValueOnce(answer(500, {}));
+    await expect(join()).rejects.toBeInstanceOf(MatrixRequestError);
+  });
+});
+
+describe('createRoomSession', () => {
+  const s = () =>
+    createRoomSession({
+      homeserver: 'https://matrix.example',
+      accessToken: 't',
+    });
+  const path = () => new URL(String(http.mock.calls.at(-1)![0]));
+
+  it('reads membership: absent is null, anything unknown is an error', async () => {
+    http.mockResolvedValueOnce(answer(200, { membership: 'ban' }));
+    expect(await s().membership('!r:x', ME)).toBe('ban');
+    expect(path().pathname).toBe(
+      '/_matrix/client/v3/rooms/!r%3Ax/state/m.room.member/%40me%3Amatrix.example',
+    );
+    http.mockResolvedValueOnce(answer(404, { errcode: 'M_NOT_FOUND' }));
+    expect(await s().membership('!r:x', ME)).toBeNull();
+    http.mockResolvedValueOnce(answer(200, { membership: 'odd' }));
+    await expect(s().membership('!r:x', ME)).rejects.toBeInstanceOf(
+      MatrixRequestError,
+    );
+    http.mockResolvedValueOnce(answer(403, { errcode: 'M_FORBIDDEN' }));
+    await expect(s().membership('!r:x', ME)).rejects.toMatchObject({
+      status: 403,
+      errcode: 'M_FORBIDDEN',
+    });
+  });
+
+  it('asks for room messages only, newest first', async () => {
+    http.mockResolvedValueOnce(answer(200, { chunk: [1], end: 't2' }));
+    expect(await s().messages('!r:x', { limit: 10, from: 't1' })).toEqual({
+      chunk: [1],
+      end: 't2',
+    });
+    expect(Object.fromEntries(path().searchParams)).toEqual({
+      dir: 'b',
+      limit: '10',
+      from: 't1',
+      filter: '{"types":["m.room.message"]}',
+    });
+    http.mockResolvedValueOnce(answer(200, {}));
+    expect(await s().messages('!r:x', { limit: 10 })).toEqual({
+      chunk: [],
+      end: null,
+    });
+  });
+
+  it('room type, event and send', async () => {
+    http.mockResolvedValueOnce(answer(200, { type: 'io.hypha.room.signal' }));
+    expect(await s().roomType('!r:x')).toBe('io.hypha.room.signal');
+    http.mockResolvedValueOnce(answer(200, {}));
+    expect(await s().roomType('!r:x')).toBeNull();
+    for (const status of [400, 403, 404]) {
+      http.mockResolvedValueOnce(answer(status, {}));
+      expect(await s().event('!r:x', '$e')).toBeNull();
+    }
+    http.mockResolvedValueOnce(answer(200, { event_id: '$e' }));
+    expect(await s().send('!r:x', 'txn', { body: 'x' })).toBe('$e');
+    expect(http.mock.calls.at(-1)![1]).toMatchObject({
+      method: 'PUT',
+      body: '{"body":"x"}',
+      redirect: 'error',
+    });
+    expect(path().pathname).toBe(
+      '/_matrix/client/v3/rooms/!r%3Ax/send/m.room.message/txn',
+    );
+    http.mockResolvedValueOnce(new Response('<html>', { status: 200 }));
+    await expect(s().send('!r:x', 'txn', {})).rejects.toMatchObject({
+      errcode: 'M_NOT_JSON',
+    });
+    http.mockResolvedValueOnce(
+      answer(429, { errcode: 'M_LIMIT_EXCEEDED', retry_after_ms: 900 }),
+    );
+    await expect(s().send('!r:x', 'txn', {})).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: 900,
+    });
+  });
+});

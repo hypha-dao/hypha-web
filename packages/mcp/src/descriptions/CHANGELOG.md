@@ -3,6 +3,13 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.12.0
+
+- New tool `hypha_get_signal_discussion` (batch 3 of #2610): the messages of a signal's discussion, newest first, paged; edits applied, deleted messages left out, replies by `messageId`, attachments counted by kind, authors by profile name, mentions by name or `@member`. It reads as the user when they take part, else as a read-only preview for members and delegates; reading adds nobody to a discussion. No summary is made by Hypha.
+- New write tool `hypha_comment_signal`, offered only while writes are on and with `signals:write`: one message in the user's name, shown to the user and confirmed first, not editable or deletable here, no mentions, optional `replyTo`, `duplicate` within 10 minutes, `joined` when the call added the user to the discussion; not on archived signals or signals without a discussion.
+- Boards: the server instructions and the board texts say that Hypha shows boards as "domains"; the field names stay (`board`, `signalBoards`).
+- `hypha_list_signals` and `hypha_get_signal` point to the discussion tool. The server instructions name the fourth signal write. New error texts (no discussion yet, chat not connected, members only, not reachable, left or removed, comment not confirmed, reply not found, archived, comment rate limit); the write refusal and the step-up text add "comment on".
+
 ## 1.11.0
 
 - New write tools, offered only while writes are on and with `signals:write` (#2775, batch 2 of #2610): `hypha_update_signal` (title, description, tags, type, board, archive; only the given fields change; title, description, tags, type and archive are creator only, the board any member or delegate; an archived signal only unarchived, on its own; legacy task fields not editable; nobody notified) and `hypha_vote_signal` (up, down or remove on up to 20 signals of one space, an optional share of the voting power in token spaces, item-by-item results with `changed`, the totals after the vote and `votingMode`; the text says to propose and wait for the user's confirmation before voting).

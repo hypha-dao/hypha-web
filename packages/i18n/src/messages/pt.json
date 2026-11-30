@@ -6259,7 +6259,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Ler os spaces do Hypha",
-          "detail": "Somente leitura: este app pode ler os espaços que você permitir abaixo: seus detalhes, a sua participação, propostas, os seus votos, sinais e missões. Ele não pode alterar nada. O que ele lê é enviado ao fornecedor do app de IA, que o receberá."
+          "detail": "Somente leitura: este app pode ler os espaços que você permitir abaixo: seus detalhes, a sua participação, propostas, os seus votos, os sinais e as suas conversas, e missões. Ele não pode alterar nada. O que ele lê é enviado ao fornecedor do app de IA, que o receberá."
         },
         "agreementsVote": {
           "title": "Preparar votos para aprovar",
@@ -6267,9 +6267,9 @@
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode pedir-lhe que vote em seu nome. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "signalsWrite": {
-          "title": "Criar, editar e votar em sinais por si",
-          "detail": "Publicar novos sinais (marcados como vindos desta app), editar e arquivar os sinais que criou, mover sinais entre quadros e votar em sinais com o seu poder de voto, em seu nome, nos espaços que escolher abaixo. Não pode eliminar nada. Só fica selecionado se o marcar.",
-          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar, editar e votar em sinais em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+          "title": "Criar, editar, votar e comentar em sinais por si",
+          "detail": "Publicar novos sinais (marcados como vindos desta app), editar e arquivar os sinais que criou, mover sinais entre domínios, votar em sinais com o seu poder de voto e escrever comentários nas suas conversas, em seu nome, nos espaços que escolher abaixo. Não pode eliminar nada. Só fica selecionado se o marcar.",
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar, editar, votar e comentar em sinais em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "offlineAccess": {
           "title": "Manter a ligação",
@@ -6281,7 +6281,7 @@
       },
       "spaces": {
         "title": "Que espaços este app pode ler?",
-        "titleWithWrite": "Em que espaços este app pode ler e criar, editar e votar em sinais?",
+        "titleWithWrite": "Em que espaços este app pode ler e criar, editar, votar e comentar em sinais?",
         "explicit": {
           "title": "Apenas os espaços que eu escolher",
           "detail": "Espaços em que você entrar mais tarde não estão incluídos."

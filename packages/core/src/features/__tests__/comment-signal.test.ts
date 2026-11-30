@@ -1,0 +1,435 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+const findSpace = vi.fn();
+vi.mock('../../data-access/spaces', () => ({
+  findSpaceHostFieldsBySlug: (_r: unknown, ...a: unknown[]) => findSpace(...a),
+}));
+const decide = vi.fn();
+vi.mock('../../access/write-access', () => ({
+  decideSpaceWrite: (...a: unknown[]) => decide(...a),
+}));
+const findRoom = vi.fn();
+const countBindings = vi.fn();
+vi.mock('../../data-access/signal-discussions', () => ({
+  findSignalRoom: (_r: unknown, ...a: unknown[]) => findRoom(...a),
+  countRoomBindings: (_r: unknown, ...a: unknown[]) => countBindings(...a),
+}));
+const openPerson = vi.fn();
+const openBot = vi.fn();
+const join = vi.fn();
+vi.mock('../../data-access/person-matrix', async () => ({
+  MatrixRequestError: (await import('../../matrix/server/room-session'))
+    .MatrixRequestError,
+  openPersonMatrix: (_r: unknown, ...a: unknown[]) => openPerson(...a),
+  openBotMatrix: () => openBot(),
+  joinPersonToRoom: (...a: unknown[]) => join(...a),
+}));
+
+import { commentSignal } from '../comment-signal';
+import { MatrixRequestError } from '../../matrix/server/room-session';
+import { mcpClientOrigin } from '../../origin';
+
+const ROOM = '!room:matrix.example';
+const ME = '@prod_privy_did_privy_me:matrix.example';
+const ANA = '@prod_privy_did_privy_ana:matrix.example';
+const BOT = '@hypha_bot_prod:matrix.hypha.earth';
+const NOW = 1_700_000_000_000;
+
+const caller = (over: Record<string, unknown> = {}) =>
+  ({
+    kind: 'user',
+    person: { id: 7, sub: 'did:privy:me' },
+    address: '0x00000000000000000000000000000000000000aa',
+    via: {
+      clientId: 'https://client.example/meta.json',
+      scopes: ['spaces:read', 'signals:write'],
+      spaceGrants: null,
+      clientName: 'Example AI',
+    },
+    ...over,
+  } as never);
+const origin = mcpClientOrigin({
+  clientId: 'https://client.example/meta.json',
+  clientName: 'Example AI',
+});
+const take = vi.fn();
+const run = (input: Record<string, unknown> = {}, c = caller()) =>
+  commentSignal(
+    {
+      spaceSlug: 'alpha',
+      signalSlug: 'coh-1',
+      text: 'I agree',
+      ...input,
+    } as never,
+    { actor: c, origin },
+    { rateLimiter: { take }, environment: 'production', now: () => NOW },
+  );
+
+const message = (
+  id: string,
+  body: string,
+  sender = ANA,
+  over: Record<string, unknown> = {},
+) => ({
+  type: 'm.room.message',
+  event_id: id,
+  sender,
+  origin_server_ts: NOW - 60_000,
+  content: { msgtype: 'm.text', body },
+  ...over,
+});
+const session = (over: Record<string, unknown> = {}) => ({
+  whoAmI: vi.fn(),
+  membership: vi.fn<[string, string], Promise<string | null>>(
+    async () => 'join',
+  ),
+  roomType: vi.fn(async () => 'io.hypha.room.signal' as string | null),
+  messages: vi.fn(async () => ({
+    chunk: [message('$1', 'first')] as unknown[],
+    end: null as string | null,
+  })),
+  event: vi.fn(async () => null as unknown),
+  send: vi.fn<[string, string, Record<string, unknown>], Promise<string>>(
+    async () => '$sent',
+  ),
+  invite: vi.fn(),
+  joinAs: vi.fn(),
+  ...over,
+});
+let mine: ReturnType<typeof session>;
+let bot: ReturnType<typeof session>;
+const linked = (s = mine) => ({
+  matrixUserIds: [ME],
+  session: { kind: 'ok', matrixUserId: ME, session: s },
+});
+const outside = () => {
+  mine.membership.mockRejectedValue(new MatrixRequestError(403, 'M_FORBIDDEN'));
+};
+const nothingSent = () => {
+  expect(mine.send).not.toHaveBeenCalled();
+  expect(bot.send).not.toHaveBeenCalled();
+  expect(join).not.toHaveBeenCalled();
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  mine = session();
+  bot = session({
+    membership: vi.fn(async (_r: string, id: string) =>
+      id === BOT ? 'join' : null,
+    ),
+  });
+  findSpace.mockResolvedValue({ id: 5, slug: 'alpha', web3SpaceId: 50 });
+  decide.mockResolvedValue({ ok: true });
+  findRoom.mockResolvedValue({
+    id: 1,
+    slug: 'coh-1',
+    archived: false,
+    roomId: ROOM,
+  });
+  countBindings.mockResolvedValue(1);
+  openPerson.mockResolvedValue(linked());
+  openBot.mockResolvedValue({ matrixUserId: BOT, session: bot });
+  join.mockResolvedValue(true);
+  take.mockResolvedValue({ ok: true });
+});
+
+describe('commentSignal', () => {
+  it('sends one plain message as the person, mentioning nobody, with the neutral mark', async () => {
+    const r = await run({ text: `  hello ${ANA}  ` });
+    expect(mine.send).toHaveBeenCalledTimes(1);
+    const [room, txn, content] = mine.send.mock.calls[0]!;
+    expect(room).toBe(ROOM);
+    expect(txn).toMatch(/^hypha\.mcp\.[0-9a-f]{40}$/);
+    expect(content).toEqual({
+      msgtype: 'm.text',
+      body: `hello ${ANA}`,
+      'm.mentions': {},
+      'org.hypha.origin': { kind: 'mcp_client' },
+    });
+    expect(take).toHaveBeenCalledWith('signals.comment:7');
+    expect(join).not.toHaveBeenCalled();
+    expect(openBot).not.toHaveBeenCalled();
+    expect(r).toEqual({
+      ok: true,
+      data: {
+        spaceId: 5,
+        signalId: 1,
+        spaceSlug: 'alpha',
+        signalSlug: 'coh-1',
+        messageId: '$sent',
+        duplicate: false,
+        joined: false,
+      },
+    });
+  });
+
+  it('asks the write rule for signals:write', async () => {
+    await run();
+    expect(decide.mock.calls[0]![2]).toEqual({ scope: 'signals:write' });
+  });
+
+  it('a person who is not in the room is added, then the message is sent as them', async () => {
+    outside();
+    const r = await run();
+    expect(join).toHaveBeenCalledWith({
+      roomId: ROOM,
+      matrixUserId: ME,
+      bot,
+    });
+    expect(join.mock.invocationCallOrder[0]!).toBeLessThan(
+      mine.send.mock.invocationCallOrder[0]!,
+    );
+    expect(bot.send).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ ok: true, data: { joined: true } });
+  });
+
+  it('a join that no bot may make refuses', async () => {
+    outside();
+    join.mockResolvedValue(false);
+    expect(await run()).toMatchObject({ field: 'not_joined' });
+    expect(mine.send).not.toHaveBeenCalled();
+  });
+
+  it.each(['leave', 'ban'])(
+    'a person whose membership is "%s" is not added back',
+    async (membership) => {
+      outside();
+      bot.membership.mockImplementation(async (_r: string, id: string) =>
+        id === BOT ? 'join' : membership,
+      );
+      expect(await run()).toMatchObject({ field: 'removed' });
+      nothingSent();
+    },
+  );
+
+  it('nobody is added to a room that is not marked as a signal room', async () => {
+    outside();
+    bot.roomType.mockResolvedValue(null);
+    expect(await run()).toMatchObject({ field: 'not_joined' });
+    nothingSent();
+  });
+
+  it('a room of another kind is refused even for someone in it', async () => {
+    mine.roomType.mockResolvedValue('io.hypha.room.dm');
+    expect(await run()).toMatchObject({ field: 'room' });
+    nothingSent();
+  });
+
+  it('a room that other records point at is refused', async () => {
+    countBindings.mockResolvedValue(2);
+    expect(await run()).toMatchObject({ field: 'room' });
+    nothingSent();
+  });
+});
+
+describe('commentSignal: refusals', () => {
+  it('no usable Matrix account', async () => {
+    openPerson.mockResolvedValue({
+      matrixUserIds: [],
+      session: { kind: 'not_linked' },
+    });
+    expect(await run()).toMatchObject({
+      code: 'discussion_unavailable',
+      field: 'not_linked',
+    });
+    nothingSent();
+    expect(take).not.toHaveBeenCalled();
+  });
+
+  it('no room, archived, other space', async () => {
+    const row = { id: 1, slug: 'coh-1', archived: false, roomId: null };
+    findRoom.mockResolvedValueOnce(row);
+    expect(await run()).toMatchObject({ field: 'no_room' });
+    findRoom.mockResolvedValueOnce({ ...row, roomId: ROOM, archived: true });
+    expect(await run()).toMatchObject({ code: 'archived' });
+    findRoom.mockResolvedValueOnce(null);
+    expect(await run()).toMatchObject({ code: 'not_found' });
+    findSpace.mockResolvedValueOnce(null);
+    expect(await run()).toMatchObject({ code: 'not_found' });
+    expect(openPerson).not.toHaveBeenCalled();
+    nothingSent();
+  });
+
+  it('the write rule’s refusal is returned as it is, before anything is read', async () => {
+    decide.mockResolvedValue({ ok: false, code: 'forbidden' });
+    expect(await run()).toEqual({ ok: false, code: 'forbidden' });
+    expect(findRoom).not.toHaveBeenCalled();
+    nothingSent();
+  });
+
+  it('a caller without a client, or with another origin, is refused', async () => {
+    expect(await run({}, caller({ via: undefined }))).toMatchObject({
+      code: 'unauthenticated',
+    });
+    const r = await commentSignal(
+      { spaceSlug: 'alpha', signalSlug: 'coh-1', text: 'x' },
+      {
+        actor: caller(),
+        origin: mcpClientOrigin({ clientId: 'other', clientName: null }),
+      },
+      { rateLimiter: { take }, environment: 'production' },
+    );
+    expect(r).toMatchObject({ code: 'forbidden' });
+    expect(findSpace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['text', { text: '   ' }],
+    ['text', { text: 'x'.repeat(4001) }],
+    ['replyTo', { replyTo: '' }],
+  ])('invalid %s', async (field, input) => {
+    expect(await run(input)).toMatchObject({ code: 'invalid_input', field });
+    expect(findSpace).not.toHaveBeenCalled();
+  });
+
+  it('a field that is not listed refuses the call', async () => {
+    expect(await run({ mentions: ['x'] })).toMatchObject({
+      code: 'invalid_input',
+    });
+    nothingSent();
+  });
+
+  it('over the budget: nothing is sent and nobody is added', async () => {
+    outside();
+    take.mockResolvedValue({ ok: false, retryAfterSeconds: 42 });
+    expect(await run()).toMatchObject({
+      code: 'rate_limited',
+      retryAfterSeconds: 42,
+    });
+    nothingSent();
+  });
+});
+
+describe('commentSignal: replies', () => {
+  it('replies to a recent message without the quoted block', async () => {
+    expect((await run({ replyTo: '$1' })).ok).toBe(true);
+    expect(mine.event).not.toHaveBeenCalled();
+    expect(mine.send.mock.calls[0]![2]).toMatchObject({
+      body: 'I agree',
+      'm.relates_to': { 'm.in_reply_to': { event_id: '$1' } },
+    });
+  });
+
+  it('looks an older message up; one that is gone, deleted or not a message is refused', async () => {
+    mine.event.mockResolvedValueOnce(message('$old', 'older'));
+    expect((await run({ replyTo: '$old' })).ok).toBe(true);
+    expect(mine.event).toHaveBeenCalledWith(ROOM, '$old');
+    mine.send.mockClear();
+    for (const event of [
+      null,
+      message('$old', 'x', ANA, { unsigned: { redacted_because: {} } }),
+      { type: 'm.room.member', event_id: '$old', sender: ANA, content: {} },
+      message('$other', 'x'),
+    ]) {
+      mine.event.mockResolvedValueOnce(event);
+      expect(await run({ replyTo: '$old' })).toMatchObject({
+        code: 'invalid_input',
+        field: 'replyTo',
+      });
+    }
+    nothingSent();
+  });
+
+  it('a refused reply adds nobody to the room', async () => {
+    outside();
+    expect(await run({ replyTo: '$nope' })).toMatchObject({ field: 'replyTo' });
+    expect(bot.event).toHaveBeenCalledWith(ROOM, '$nope');
+    nothingSent();
+  });
+});
+
+describe('commentSignal: duplicates', () => {
+  const recent = (...chunk: unknown[]) =>
+    mine.messages.mockResolvedValue({ chunk, end: null });
+
+  it('the same text of the same person within 10 minutes is not sent again', async () => {
+    recent(message('$9', 'x'), message('$8', ' I  AGREE ', ME));
+    expect(await run()).toMatchObject({
+      ok: true,
+      data: { messageId: '$8', duplicate: true, joined: false },
+    });
+    nothingSent();
+  });
+
+  it.each([
+    ['someone else’s', message('$8', 'I agree', ANA)],
+    [
+      'an older',
+      message('$8', 'I agree', ME, { origin_server_ts: NOW - 600_000 }),
+    ],
+    [
+      'a deleted',
+      message('$8', 'I agree', ME, { unsigned: { redacted_because: {} } }),
+    ],
+    [
+      'a reply to another message with the',
+      message('$8', 'x', ME, {
+        content: {
+          msgtype: 'm.text',
+          body: 'I agree',
+          'm.relates_to': { 'm.in_reply_to': { event_id: '$1' } },
+        },
+      }),
+    ],
+  ])('%s same text is not a duplicate', async (_name, event) => {
+    recent(event);
+    expect(await run()).toMatchObject({ data: { duplicate: false } });
+    expect(mine.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('parallel identical sends share a transaction id; another text, reply or room state does not', async () => {
+    const txn = async (input: Record<string, unknown> = {}) => {
+      mine.send.mockClear();
+      await run(input);
+      return mine.send.mock.calls[0]![1];
+    };
+    const first = await txn();
+    expect(await txn()).toBe(first);
+    expect(await txn({ text: 'I agree!' })).not.toBe(first);
+    expect(await txn({ replyTo: '$1' })).not.toBe(first);
+    recent(message('$2', 'newer'), message('$1', 'first'));
+    expect(await txn()).not.toBe(first);
+  });
+});
+
+describe('commentSignal: Matrix failures', () => {
+  const failing = (status: number, retry: number | null = null) =>
+    mine.send.mockRejectedValue(
+      new MatrixRequestError(status, 'M_TEST', retry),
+    );
+
+  it.each([
+    [401, 'not_linked'],
+    [403, 'not_joined'],
+    [0, 'send_unknown'],
+    [502, 'send_unknown'],
+  ])('a send that ends with %i is %s', async (status, field) => {
+    failing(status);
+    expect(await run()).toMatchObject({
+      code: 'discussion_unavailable',
+      field,
+    });
+  });
+
+  it('the homeserver’s own limit becomes a rate limit with its wait', async () => {
+    failing(429, 2500);
+    expect(await run()).toMatchObject({
+      code: 'rate_limited',
+      retryAfterSeconds: 3,
+    });
+  });
+
+  it('Matrix down before the send: unavailable, nothing sent, nothing private in the log', async () => {
+    openPerson.mockRejectedValue(new MatrixRequestError(0, null));
+    expect(await run({ text: 'secret words' })).toMatchObject({
+      code: 'access_check_failed',
+    });
+    nothingSent();
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(
+      /secret words|matrix\.example|privy/,
+    );
+  });
+});
