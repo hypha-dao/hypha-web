@@ -1,9 +1,17 @@
-import { connectionFor, findSpaceBySlug } from '@hypha-platform/core/server';
+import {
+  checkSpaceSlugExists,
+  connectionFor,
+  DEFAULT_BANK_PROVIDER,
+  findBankCustomerBySpaceAndProvider,
+} from '@hypha-platform/core/server';
 import { BuyHyphaToken } from '@hypha-platform/epics';
 import { getTranslations } from 'next-intl/server';
 
-/** Same slugs Fund a Space uses for the Hypha platform org. */
-const HYPHA_PLATFORM_SLUGS = ['hypha', 'hypha-platform'] as const;
+/**
+ * The Hypha platform org already has the Bridge customer Fund a Space uses.
+ * Platform first, then the Hypha space. No new customer is created.
+ */
+const HYPHA_PLATFORM_SLUGS = ['hypha-platform', 'hypha'] as const;
 
 export async function generateMetadata() {
   const t = await getTranslations('BuyHypha');
@@ -19,12 +27,15 @@ export default async function BuyHyphaPage() {
   try {
     const db = connectionFor({ actor: { kind: 'service', name: 'buy-hypha' } });
     for (const slug of HYPHA_PLATFORM_SLUGS) {
-      const space = await findSpaceBySlug({ slug }, { db });
-      const resolved = space?.slug?.trim();
-      if (resolved) {
-        spaceSlug = resolved;
-        break;
-      }
+      const found = await checkSpaceSlugExists({ slug }, { db });
+      if (!found.exists || found.spaceId == null) continue;
+      const customer = await findBankCustomerBySpaceAndProvider(
+        { spaceId: found.spaceId, provider: DEFAULT_BANK_PROVIDER },
+        { db },
+      );
+      if (!customer?.providerCustomerId) continue;
+      spaceSlug = slug;
+      break;
     }
   } catch (error) {
     console.error(

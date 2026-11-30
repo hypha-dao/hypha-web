@@ -184,15 +184,15 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
     enabled: method === 'bank' && Boolean(spaceSlug) && isAuthenticated,
   });
 
-  const bankAccounts = useMemo(
-    () =>
-      accounts.filter(
-        (account) =>
-          account.currency.toLowerCase() === currency &&
-          settlesInUsdc(account.depositInstructions),
-      ),
-    [accounts, currency],
-  );
+  const bankAccounts = useMemo(() => {
+    const forCurrency = accounts.filter(
+      (account) => account.currency.toLowerCase() === currency,
+    );
+    const settlingInUsdc = forCurrency.filter((account) =>
+      settlesInUsdc(account.depositInstructions),
+    );
+    return settlingInUsdc.length > 0 ? settlingInUsdc : forCurrency;
+  }, [accounts, currency]);
 
   const money = useMemo(() => {
     const code = currency === 'eur' ? 'EUR' : 'USD';
