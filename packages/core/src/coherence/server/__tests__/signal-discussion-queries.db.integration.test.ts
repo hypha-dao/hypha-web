@@ -16,6 +16,9 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
   let db: typeof import('@hypha-platform/storage-postgres')['db'];
   let t: typeof import('@hypha-platform/storage-postgres');
   let q: typeof import('../signal-discussion-queries');
+  let writes: typeof import('../signal-write-store');
+  let mcpClientOrigin: typeof import('../../../origin')['mcpClientOrigin'];
+  let eq: typeof import('drizzle-orm')['eq'];
   let inArray: typeof import('drizzle-orm')['inArray'];
   let like: typeof import('drizzle-orm')['like'];
   let spaceId: number;
@@ -30,23 +33,46 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
     roomId: string | null,
     over: { spaceId?: number; archived?: boolean } = {},
   ) => {
-    await db.insert(t.coherences).values({
-      spaceId: over.spaceId ?? spaceId,
-      title: 'T',
-      description: 'D',
-      type: 'Need',
-      slug: `${PREFIX}-${slug}`,
-      roomId,
-      archived: over.archived ?? false,
-      originKind: 'app',
-    });
+    // Created through the data layer (which records the origin), then given its room.
+    const made = await writes.createSignalUnlessDuplicate(
+      {
+        spaceId: over.spaceId ?? spaceId,
+        creatorId: personId,
+        type: 'Need',
+        title: 'T',
+        description: 'D',
+        tags: [],
+      },
+      {
+        fingerprint: `${PREFIX}:${slug}`,
+        windowSeconds: 600,
+        sameContent: () => false,
+      },
+      {
+        db,
+        origin: mcpClientOrigin({
+          clientId: 'https://client.example/meta.json',
+          clientName: 'Example AI',
+        }),
+      },
+    );
+    await db
+      .update(t.coherences)
+      .set({
+        slug: `${PREFIX}-${slug}`,
+        roomId,
+        archived: over.archived ?? false,
+      })
+      .where(eq(t.coherences.id, made.signal.id));
   };
 
   beforeAll(async () => {
     t = await import('@hypha-platform/storage-postgres');
     db = t.db;
     q = await import('../signal-discussion-queries');
-    ({ inArray, like } = await import('drizzle-orm'));
+    writes = await import('../signal-write-store');
+    ({ mcpClientOrigin } = await import('../../../origin'));
+    ({ eq, inArray, like } = await import('drizzle-orm'));
     const spaces = await db
       .insert(t.spaces)
       .values([
