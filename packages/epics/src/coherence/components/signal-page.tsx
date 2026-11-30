@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { getSignalPath } from '../../common/get-path-function';
 import { RecordPager } from '../../common/record-pager';
 import { useTranslations } from 'next-intl';
@@ -485,6 +485,9 @@ export function SignalPage({
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                 <RecordPager
+                  listHref={feedHref}
+                  listLabel={t('signals')}
+                  listTestId="signal-back-to-list"
                   previousHref={signalNeighbors.previousHref}
                   nextHref={signalNeighbors.nextHref}
                   previousLabel={t('signalPrevious')}
@@ -504,15 +507,6 @@ export function SignalPage({
                 )}
               </div>
             </div>
-            <nav aria-label={t('signals')}>
-              <Link
-                href={feedHref}
-                className="inline-flex w-fit items-center gap-1.5 text-1 text-muted-foreground hover:text-foreground"
-              >
-                <ArrowLeft className="craft-icon" aria-hidden />
-                {t('signals')}
-              </Link>
-            </nav>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <SignalDomainControl
                 spaceSlug={spaceSlug}

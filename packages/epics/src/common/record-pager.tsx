@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@hypha-platform/ui-utils';
 
 const controlClass =
@@ -12,6 +12,10 @@ type RecordPagerProps = {
   nextLabel: string;
   previousTestId?: string;
   nextTestId?: string;
+  /** Back to the list / cards. Shown next to previous/next so it is easy to find. */
+  listHref?: string | null;
+  listLabel?: string;
+  listTestId?: string;
 };
 
 function PagerControl({
@@ -55,7 +59,7 @@ function PagerControl({
   );
 }
 
-/** Previous and next, on the detail page, in the same order as the list. */
+/** List back, previous, and next — same order as browsing the list. */
 export function RecordPager({
   previousHref,
   nextHref,
@@ -63,9 +67,22 @@ export function RecordPager({
   nextLabel,
   previousTestId,
   nextTestId,
+  listHref,
+  listLabel,
+  listTestId,
 }: RecordPagerProps) {
   return (
     <div className="flex shrink-0 items-center gap-1">
+      {listHref && listLabel ? (
+        <Link
+          href={listHref}
+          aria-label={listLabel}
+          data-testid={listTestId}
+          className={controlClass}
+        >
+          <ArrowLeft className="size-4" strokeWidth={1.25} aria-hidden />
+        </Link>
+      ) : null}
       <PagerControl
         href={previousHref}
         label={previousLabel}

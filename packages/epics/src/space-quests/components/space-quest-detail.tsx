@@ -46,7 +46,7 @@ import {
   resolveQuestLeadIdentity,
 } from './quest-detail-presentation';
 import { QuestUpdateCard } from './quest-update-card';
-import { ArrowLeft, ArrowUpRight, Pencil, Send } from 'lucide-react';
+import { ArrowUpRight, Pencil, Send } from 'lucide-react';
 import { RecordPager } from '../../common/record-pager';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -1818,6 +1818,9 @@ export function SpaceQuestDetail({
             <QuestStatusBadge quest={quest} />
           </div>
           <RecordPager
+            listHref={listHref}
+            listLabel={t('title')}
+            listTestId="quest-back-to-list"
             previousHref={questNeighbors.previousHref}
             nextHref={questNeighbors.nextHref}
             previousLabel={t('previous')}
@@ -1826,15 +1829,6 @@ export function SpaceQuestDetail({
             nextTestId="quest-next"
           />
         </div>
-        <nav aria-label={t('title')}>
-          <Link
-            href={listHref}
-            className="inline-flex w-fit items-center gap-1.5 text-1 text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden />
-            {t('title')}
-          </Link>
-        </nav>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <QuestDomainControl
             spaceSlug={spaceSlug}
