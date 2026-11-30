@@ -11,10 +11,12 @@ import {
   resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
   sanitizeSpaceNoun,
+  sanitizeSpaceOverviewHiddenMobile,
   sanitizeSpaceScreenHidden,
   sanitizeSpaceScreenHiddenMobile,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
+  setSpaceOverviewHiddenMobile,
   setSpaceOverviewRail,
   setSpaceScreenHidden,
   setSpaceScreenHiddenMobile,
@@ -53,19 +55,13 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
-
 /**
  * Phone silhouette that reads clearly at 16px: tall body, earpiece, home dot.
  * Lucide Smartphone is easy to miss as a generic rounded square.
  */
 function MobilePhoneMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      aria-hidden
-    >
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
       <rect
         x="7"
         y="2.5"
@@ -162,6 +158,7 @@ type SpaceScreenLayoutFieldsProps = {
   overviewOrder?: readonly string[] | null;
   overviewHidden?: readonly string[] | null;
   overviewRail?: readonly string[] | null;
+  overviewHiddenMobile?: readonly string[] | null;
   overviewLabels?: SpaceOverviewLabelMap | null;
   energyEnabled: boolean;
   memoryEnabled: boolean;
@@ -184,6 +181,7 @@ export function SpaceScreenLayoutFields({
   overviewOrder,
   overviewHidden,
   overviewRail,
+  overviewHiddenMobile,
   overviewLabels,
   energyEnabled,
   memoryEnabled,
@@ -218,10 +216,12 @@ export function SpaceScreenLayoutFields({
     order: overviewOrder,
     hidden: overviewHidden,
     rail: overviewRail,
+    hiddenMobile: overviewHiddenMobile,
     labels: overviewLabels,
   });
   const overviewHiddenSet = new Set(savedOverview.hidden);
   const overviewRailSet = new Set(savedOverview.rail);
+  const overviewHiddenMobileSet = new Set(savedOverview.hiddenMobile);
   const savedNoun = sanitizeSpaceNoun(noun);
 
   const labelForOverview = (key: SpaceOverviewSectionKey): string => {
@@ -826,15 +826,28 @@ export function SpaceScreenLayoutFields({
                                     screen: sectionLabel,
                                   })
                             }
-                            onCheckedChange={(next) =>
+                            onCheckedChange={(next) => {
+                              const nextHidden = setSpaceOverviewHidden(
+                                overviewHidden,
+                                sectionKey,
+                                !next,
+                              );
                               commit({
                                 overview: {
                                   ...savedOverview,
-                                  hidden: setSpaceOverviewHidden(
-                                    overviewHidden,
-                                    sectionKey,
-                                    !next,
-                                  ),
+                                  hidden: nextHidden,
+                                  // Web-off clears mobile-only hide and rail.
+                                  hiddenMobile: next
+                                    ? sanitizeSpaceOverviewHiddenMobile(
+                                        savedOverview.hiddenMobile,
+                                        nextHidden,
+                                      )
+                                    : setSpaceOverviewHiddenMobile(
+                                        savedOverview.hiddenMobile,
+                                        nextHidden,
+                                        sectionKey,
+                                        false,
+                                      ),
                                   ...(next
                                     ? {}
                                     : {
@@ -845,8 +858,31 @@ export function SpaceScreenLayoutFields({
                                         ),
                                       }),
                                 },
-                              })
-                            }
+                              });
+                            }}
+                          />
+                          <MobileVisibilityIcon
+                            parentOn={sectionShown}
+                            shown={!overviewHiddenMobileSet.has(sectionKey)}
+                            disabled={disabled}
+                            labelShown={tSpaces('screenMobileShown')}
+                            labelHidden={tSpaces('screenMobileHidden')}
+                            labelUnavailable={tSpaces(
+                              'screenMobileUnavailable',
+                            )}
+                            onShownChange={(next) => {
+                              commit({
+                                overview: {
+                                  ...savedOverview,
+                                  hiddenMobile: setSpaceOverviewHiddenMobile(
+                                    savedOverview.hiddenMobile,
+                                    overviewHidden,
+                                    sectionKey,
+                                    !next,
+                                  ),
+                                },
+                              });
+                            }}
                           />
                         </div>
                       </li>

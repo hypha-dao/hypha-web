@@ -2698,7 +2698,7 @@
     "nounOther": "Annet",
     "nounOtherPlaceholder": "Deres ord",
     "overviewSectionsTitle": "Oversikt",
-    "overviewSectionsDescription": "Velg hvilke deler av oversikten som vises, rekkefølgen, og hvilke som ligger som fliser i høyre panel.",
+    "overviewSectionsDescription": "Velg hvilke deler som vises, rekkefølgen og hvilke som ligger i høyre panel. En seksjon er på siden eller i panelet — aldri begge.",
     "overviewSectionRightPanel": "Høyre panel",
     "overviewSectionRightPanelOn": "Vis {screen} i høyre panel",
     "overviewSectionRightPanelOff": "Behold {screen} i hovedoversikten",

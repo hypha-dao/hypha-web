@@ -2127,7 +2127,7 @@
     "nounOther": "Autre",
     "nounOtherPlaceholder": "Votre mot",
     "overviewSectionsTitle": "Aperçu",
-    "overviewSectionsDescription": "Choisissez les parties de l'aperçu, leur ordre, et celles qui apparaissent en tuiles dans le panneau de droite.",
+    "overviewSectionsDescription": "Choisissez les parties, leur ordre et celles du panneau de droite. Une section est sur la page ou dans le panneau — jamais les deux.",
     "overviewSectionRightPanel": "Panneau droit",
     "overviewSectionRightPanelOn": "Afficher {screen} dans le panneau droit",
     "overviewSectionRightPanelOff": "Garder {screen} dans l'aperçu principal",

@@ -2699,7 +2699,7 @@
     "nounOther": "Andere",
     "nounOtherPlaceholder": "Euer Wort",
     "overviewSectionsTitle": "Übersicht",
-    "overviewSectionsDescription": "Wähle, welche Teile der Übersicht erscheinen, ihre Reihenfolge und welche als Kacheln im rechten Panel sitzen.",
+    "overviewSectionsDescription": "Wählen Sie Teile, Reihenfolge und rechte Kacheln. Ein Abschnitt ist entweder auf der Seite oder im rechten Panel — nie beides.",
     "overviewSectionRightPanel": "Rechtes Panel",
     "overviewSectionRightPanelOn": "{screen} im rechten Panel zeigen",
     "overviewSectionRightPanelOff": "{screen} in der Hauptübersicht belassen",

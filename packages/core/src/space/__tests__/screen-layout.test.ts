@@ -12,6 +12,7 @@ import {
   sanitizeSpaceScreenHiddenMobile,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
+  setSpaceOverviewHiddenMobile,
   setSpaceOverviewRail,
   setSpaceScreenHidden,
   setSpaceScreenHiddenMobile,
@@ -422,6 +423,34 @@ describe('overview sections inside screen layout', () => {
       'calendar',
       'governance',
     ]);
+    expect(normalizeSpaceScreenLayout({}).overview.hiddenMobile).toEqual([]);
+    expect(
+      visibleOverviewMainSections(
+        {
+          overview: {
+            hiddenMobile: ['ask', 'treasury'],
+          },
+        },
+        { mobile: true },
+      ),
+    ).not.toContain('ask');
+    expect(
+      visibleOverviewMainSections({
+        overview: {
+          hiddenMobile: ['ask', 'treasury'],
+        },
+      }),
+    ).toContain('ask');
+    expect(setSpaceOverviewHiddenMobile([], ['needs'], 'ask', true)).toEqual([
+      'ask',
+    ]);
+    expect(
+      setSpaceOverviewHiddenMobile(['ask'], ['needs'], 'ask', false),
+    ).toEqual([]);
+    // Web-hidden keys are dropped from mobile-only list.
+    expect(setSpaceOverviewHiddenMobile(['ask'], ['ask'], 'ask', true)).toEqual(
+      [],
+    );
     const layout = {
       overview: {
         hidden: ['needs', 'signals', 'quarter', 'governance', 'ecosystem'],

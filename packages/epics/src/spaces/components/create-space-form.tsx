@@ -1076,6 +1076,9 @@ export const SpaceForm = ({
               overviewOrder={form.watch('screenLayout')?.overview?.order}
               overviewHidden={form.watch('screenLayout')?.overview?.hidden}
               overviewRail={form.watch('screenLayout')?.overview?.rail}
+              overviewHiddenMobile={
+                form.watch('screenLayout')?.overview?.hiddenMobile
+              }
               overviewLabels={form.watch('screenLayout')?.overview?.labels}
               pipelineEnabled={Boolean(pipelineEnabled)}
               energyEnabled={energyEnabled}

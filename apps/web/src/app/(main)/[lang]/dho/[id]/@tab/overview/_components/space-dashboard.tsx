@@ -487,10 +487,13 @@ function RowsSkeleton() {
 export function SpaceDashboard({
   spaceSlug,
   showBanner = true,
+  mobileLayout = false,
 }: {
   spaceSlug: string;
   /** When false, sticky columns clear only the menu — no secondary chrome. */
   showBanner?: boolean;
+  /** Below `xl` (mobile menu) — honour overview `hiddenMobile`. */
+  mobileLayout?: boolean;
 }) {
   const locale = useLocale();
   const format = useFormatter();
@@ -502,8 +505,15 @@ export function SpaceDashboard({
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
   const noun = useSpaceNoun(space);
-  const mainSections = visibleOverviewMainSections(space?.screenLayout);
-  const railSections = visibleOverviewRailSections(space?.screenLayout);
+  const overviewVisibility = mobileLayout ? { mobile: true } : undefined;
+  const mainSections = visibleOverviewMainSections(
+    space?.screenLayout,
+    overviewVisibility,
+  );
+  const railSections = visibleOverviewRailSections(
+    space?.screenLayout,
+    overviewVisibility,
+  );
   const overviewTitle = (key: SpaceOverviewSectionKey) => {
     const labels = space?.screenLayout?.overview?.labels;
     if (!labels?.[key]) return undefined;

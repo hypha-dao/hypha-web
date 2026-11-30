@@ -53,7 +53,11 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
           className="pointer-events-auto p-1.5"
         />
       </div>
-      <SpaceDashboard spaceSlug={spaceSlug} showBanner={bannerOn} />
+      <SpaceDashboard
+        spaceSlug={spaceSlug}
+        showBanner={bannerOn}
+        mobileLayout={isMobileViewport}
+      />
     </div>
   );
 }

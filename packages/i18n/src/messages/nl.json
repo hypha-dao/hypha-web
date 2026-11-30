@@ -2698,7 +2698,7 @@
     "nounOther": "Anders",
     "nounOtherPlaceholder": "Jullie woord",
     "overviewSectionsTitle": "Overzicht",
-    "overviewSectionsDescription": "Kies welke delen van het overzicht zichtbaar zijn, in welke volgorde, en welke als tegels in het rechterpaneel staan.",
+    "overviewSectionsDescription": "Kies welke onderdelen verschijnen, hun volgorde en welke in het rechterpaneel staan. Een sectie staat op de pagina of in het paneel — nooit beide.",
     "overviewSectionRightPanel": "Rechterpaneel",
     "overviewSectionRightPanelOn": "{screen} in het rechterpaneel tonen",
     "overviewSectionRightPanelOff": "{screen} in het hoofdoverzicht houden",

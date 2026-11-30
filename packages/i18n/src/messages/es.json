@@ -2921,7 +2921,7 @@
     "nounOther": "Otro",
     "nounOtherPlaceholder": "Vuestra palabra",
     "overviewSectionsTitle": "Resumen",
-    "overviewSectionsDescription": "Elige qué partes del resumen aparecen, su orden y cuáles van como tarjetas en el panel derecho.",
+    "overviewSectionsDescription": "Elige qué partes aparecen, su orden y cuáles van en el panel derecho. Una sección está en la página o en el panel — nunca en ambos.",
     "overviewSectionRightPanel": "Panel derecho",
     "overviewSectionRightPanelOn": "Mostrar {screen} en el panel derecho",
     "overviewSectionRightPanelOff": "Mantener {screen} en el resumen principal",

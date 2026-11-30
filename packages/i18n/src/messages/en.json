@@ -2726,7 +2726,7 @@
     "nounOther": "Other",
     "nounOtherPlaceholder": "Your word",
     "overviewSectionsTitle": "Overview",
-    "overviewSectionsDescription": "Choose which parts of the overview appear, their order, and which ones sit as tiles in the right panel. A section is either on the page or in the right panel — never both. By default the page holds people, around, ask, signals, this quarter, governance, structure, treasury, and holdings; needs you, last activity, and calendar sit in the right panel.",
+    "overviewSectionsDescription": "Choose which parts appear, their order, and which sit as tiles in the right panel. A section is either on the page or in the right panel — never both.",
     "overviewSectionsExpand": "Show overview sections",
     "overviewSectionsCollapse": "Hide overview sections",
     "overviewSectionRightPanel": "Right panel",

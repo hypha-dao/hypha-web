@@ -96,6 +96,11 @@ export type SpaceOverviewLayoutInput = {
    * `hidden`) to appear.
    */
   rail?: readonly string[] | null;
+  /**
+   * Overview sections visible on web but omitted below `xl` (mobile menu).
+   * Missing / empty → mobile follows web. Keys already in `hidden` are ignored.
+   */
+  hiddenMobile?: readonly string[] | null;
   /** Custom section titles. Missing locale uses the dashboard title, then any saved language. */
   labels?: SpaceOverviewLabelMap | null;
 };
@@ -153,6 +158,7 @@ export type SpaceScreenLayout = {
     order: SpaceOverviewSectionKey[];
     hidden: SpaceOverviewSectionKey[];
     rail: SpaceOverviewSectionKey[];
+    hiddenMobile: SpaceOverviewSectionKey[];
     labels: SpaceOverviewLabelMap;
   };
   labels: SpaceScreenLabelMap;
@@ -468,6 +474,7 @@ export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
     order: resolveSpaceOverviewOrder(null),
     hidden: [...DEFAULT_OVERVIEW_HIDDEN_SECTIONS],
     rail: [...DEFAULT_OVERVIEW_RAIL_SECTIONS],
+    hiddenMobile: [],
     labels: {},
   };
 }
@@ -478,6 +485,7 @@ export function defaultNewSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
     order: resolveSpaceOverviewOrder(null),
     hidden: [...NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS],
     rail: [...NEW_SPACE_OVERVIEW_RAIL_SECTIONS],
+    hiddenMobile: [],
     labels: {},
   };
 }
@@ -491,6 +499,7 @@ export function isUnsetSpaceOverview(
     overview.order == null &&
     overview.hidden == null &&
     overview.rail == null &&
+    overview.hiddenMobile == null &&
     (overview.labels == null || Object.keys(overview.labels).length === 0)
   );
 }
@@ -579,6 +588,31 @@ export function sanitizeSpaceOverviewHidden(
 }
 
 /** Right-panel tile keys. Unknown / duplicate entries are dropped. */
+/**
+ * Mobile-only overview hides. Drops unknowns, duplicates, and keys already in
+ * `hidden` (web-off). Missing / empty → mobile follows web.
+ */
+export function sanitizeSpaceOverviewHiddenMobile(
+  hiddenMobile?: readonly string[] | null,
+  hidden?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const webHidden = new Set(sanitizeSpaceOverviewHidden(hidden));
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of hiddenMobile ?? []) {
+    if (
+      !isSpaceOverviewSectionKey(key) ||
+      seen.has(key) ||
+      webHidden.has(key)
+    ) {
+      continue;
+    }
+    seen.add(key);
+    result.push(key);
+  }
+  return result;
+}
+
 export function sanitizeSpaceOverviewRail(
   rail?: readonly string[] | null,
 ): SpaceOverviewSectionKey[] {
@@ -637,10 +671,15 @@ export function resolveSpaceOverviewLabel(
 export function normalizeSpaceOverviewLayout(
   overview?: SpaceOverviewLayoutInput | null,
 ): SpaceScreenLayout['overview'] {
+  const hidden = sanitizeSpaceOverviewHidden(overview?.hidden);
   return {
     order: resolveSpaceOverviewOrder(overview?.order),
-    hidden: sanitizeSpaceOverviewHidden(overview?.hidden),
+    hidden,
     rail: sanitizeSpaceOverviewRail(overview?.rail),
+    hiddenMobile: sanitizeSpaceOverviewHiddenMobile(
+      overview?.hiddenMobile,
+      hidden,
+    ),
     labels: sanitizeSpaceOverviewLabels(overview?.labels),
   };
 }
@@ -661,19 +700,28 @@ export function resolveSpaceOverviewLayout(
 
 export function visibleOverviewSections(
   layout?: SpaceScreenLayoutInput | null,
+  options?: { mobile?: boolean },
 ): SpaceOverviewSectionKey[] {
   const overview = resolveSpaceOverviewLayout(layout);
   const hidden = new Set(overview.hidden);
-  return overview.order.filter((key) => !hidden.has(key));
+  const hiddenMobile = options?.mobile ? new Set(overview.hiddenMobile) : null;
+  return overview.order.filter((key) => {
+    if (hidden.has(key)) return false;
+    if (hiddenMobile?.has(key)) return false;
+    return true;
+  });
 }
 
 /** Visible overview sections that stay in the main column (never also on rail). */
 export function visibleOverviewMainSections(
   layout?: SpaceScreenLayoutInput | null,
+  options?: { mobile?: boolean },
 ): SpaceOverviewSectionKey[] {
   const overview = resolveSpaceOverviewLayout(layout);
   const rail = new Set(overview.rail);
-  return visibleOverviewSections(layout).filter((key) => !rail.has(key));
+  return visibleOverviewSections(layout, options).filter(
+    (key) => !rail.has(key),
+  );
 }
 
 /**
@@ -684,10 +732,13 @@ export function visibleOverviewMainSections(
  */
 export function visibleOverviewRailSections(
   layout?: SpaceScreenLayoutInput | null,
+  options?: { mobile?: boolean },
 ): SpaceOverviewSectionKey[] {
   const overview = resolveSpaceOverviewLayout(layout);
   const rail = new Set(overview.rail);
-  return visibleOverviewSections(layout).filter((key) => rail.has(key));
+  return visibleOverviewSections(layout, options).filter((key) =>
+    rail.has(key),
+  );
 }
 
 export function moveVisibleOverviewSection(
@@ -718,6 +769,19 @@ export function setSpaceOverviewHidden(
   if (!hiddenNext) return current.filter((item) => item !== key);
   if (current.includes(key)) return current;
   return [...current, key];
+}
+
+/** Toggle mobile-only hide. When clearing, the section follows web again. */
+export function setSpaceOverviewHiddenMobile(
+  hiddenMobile: readonly string[] | null | undefined,
+  hidden: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  hiddenOnMobile: boolean,
+): SpaceOverviewSectionKey[] {
+  const current = sanitizeSpaceOverviewHiddenMobile(hiddenMobile, hidden);
+  if (!hiddenOnMobile) return current.filter((item) => item !== key);
+  if (current.includes(key)) return current;
+  return sanitizeSpaceOverviewHiddenMobile([...current, key], hidden);
 }
 
 /** Add or remove a section from the overview right panel. */

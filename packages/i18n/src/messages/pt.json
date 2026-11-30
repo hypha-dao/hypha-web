@@ -2907,7 +2907,7 @@
     "nounOther": "Outro",
     "nounOtherPlaceholder": "A vossa palavra",
     "overviewSectionsTitle": "Visão geral",
-    "overviewSectionsDescription": "Escolhe que partes da visão geral aparecem, a ordem e quais ficam como mosaicos no painel direito.",
+    "overviewSectionsDescription": "Escolha as partes, a ordem e quais ficam no painel direito. Uma secção está na página ou no painel — nunca nos dois.",
     "overviewSectionRightPanel": "Painel direito",
     "overviewSectionRightPanelOn": "Mostrar {screen} no painel direito",
     "overviewSectionRightPanelOff": "Manter {screen} na visão geral principal",

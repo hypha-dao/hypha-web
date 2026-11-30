@@ -2678,7 +2678,7 @@
     "nounOther": "Друго",
     "nounOtherPlaceholder": "Вашиот збор",
     "overviewSectionsTitle": "Преглед",
-    "overviewSectionsDescription": "Избери кои делови од прегледот се прикажуваат, по кој редослед, и кои се плочки во десниот панел.",
+    "overviewSectionsDescription": "Изберете кои делови се појавуваат, редоследот и кои се во десниот панел. Дел е на страницата или во панелот — никогаш и двете.",
     "overviewSectionRightPanel": "Десен панел",
     "overviewSectionRightPanelOn": "Прикажи {screen} во десниот панел",
     "overviewSectionRightPanelOff": "Задржи {screen} во главниот преглед",

@@ -74,6 +74,9 @@ export const spaces = pgTable(
         overview?: {
           order?: string[];
           hidden?: string[];
+          rail?: string[];
+          /** Web-on sections omitted below xl (mobile menu). */
+          hiddenMobile?: string[];
           /** Custom section titles: section key, then locale, then the title. */
           labels?: Record<string, Record<string, string>>;
         };
