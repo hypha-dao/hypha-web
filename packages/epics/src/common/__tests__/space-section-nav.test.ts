@@ -12,6 +12,7 @@ const base = {
   pathname: '/en/dho/hypha/overview',
 };
 
+/** Visibility-sheet default web menu for blank / existing spaces. */
 const menuKeys = [
   'overview',
   'context',
@@ -20,7 +21,6 @@ const menuKeys = [
   'agreements',
   'treasury',
   'members',
-  'calendar',
 ] as const;
 
 describe('buildSpaceSectionNavItems', () => {
@@ -52,7 +52,6 @@ describe('buildSpaceSectionNavItems', () => {
       'treasury',
       'members',
       'memory',
-      'calendar',
     ]);
   });
 
@@ -80,7 +79,6 @@ describe('buildSpaceSectionNavItems', () => {
       'pipeline',
       'members',
       'memory',
-      'calendar',
     ]);
   });
 
@@ -102,7 +100,6 @@ describe('buildSpaceSectionNavItems', () => {
       'pipeline',
       'members',
       'memory',
-      'calendar',
     ]);
     expect(items.find((item) => item.key === 'energy')?.href).toBe(
       '/en/dho/hypha/energy',
@@ -114,7 +111,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.find((item) => item.active)?.key).toBe('overview');
   });
 
-  it('keeps wallet, messages, and ecosystem off until a space opts in', () => {
+  it('keeps wallet, messages, ecosystem, and calendar off until a space opts in', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
       pipelineEnabled: true,
@@ -122,9 +119,9 @@ describe('buildSpaceSectionNavItems', () => {
       memoryEnabled: true,
     });
     const keys = items.map((item) => item.key);
-    expect(keys.indexOf('calendar')).toBe(keys.length - 1);
     expect(keys.indexOf('quests')).toBe(keys.indexOf('coherence') + 1);
     expect(keys).toContain('members');
+    expect(keys).not.toContain('calendar');
     expect(keys).not.toContain('wallet');
     expect(keys).not.toContain('messages');
     expect(keys).not.toContain('ecosystem-navigation');
@@ -293,7 +290,6 @@ describe('buildSpaceSectionNavItems', () => {
       'treasury',
       'energy',
       'memory',
-      'calendar',
     ]);
   });
 
@@ -359,20 +355,36 @@ describe('partitionSpaceSectionNavForTabs', () => {
       'treasury',
       'members',
       'memory',
-      'calendar',
     ]);
     expect(more).toEqual([]);
   });
 
   it('keeps the same primary tabs on a dashboard screen', () => {
+    const calendarLayout = {
+      order: [
+        'overview',
+        'context',
+        'coherence',
+        'quests',
+        'agreements',
+        'treasury',
+        'members',
+        'calendar',
+      ],
+      hidden: [] as string[],
+    };
     const onCalendar = partitionSpaceSectionNavForTabs(
       buildSpaceSectionNavItems({
         ...base,
         pathname: '/en/dho/hypha/calendar',
+        screenLayout: calendarLayout,
       }),
     );
     const onOverview = partitionSpaceSectionNavForTabs(
-      buildSpaceSectionNavItems(base),
+      buildSpaceSectionNavItems({
+        ...base,
+        screenLayout: calendarLayout,
+      }),
     );
     expect(onCalendar.primary.map((item) => item.key)).toEqual(
       onOverview.primary.map((item) => item.key),
