@@ -15,7 +15,9 @@ import {
   decideSpaceWrite,
   type WriteAccessDeps,
 } from '../../access/write-access';
-import { COHERENCE_SIGNAL_TYPES } from '../../coherence/coherence-types';
+// The types the app offers when creating a signal (#2811); older types stay valid on existing
+// signals but are not offered for new ones or for a type change.
+import { COHERENCE_OVERVIEW_TYPES } from '../../coherence/coherence-types';
 import type { SignalFieldsPatch } from '../../coherence/server/signal-write-store';
 import {
   requireWriteClient,
@@ -64,7 +66,7 @@ const updateSchema = z
       .array(z.string().trim().min(1).max(CREATE_SIGNAL_TAG_MAX_LENGTH))
       .max(CREATE_SIGNAL_TAGS_MAX)
       .optional(),
-    type: z.enum(COHERENCE_SIGNAL_TYPES).optional(),
+    type: z.enum(COHERENCE_OVERVIEW_TYPES).optional(),
     board: z.string().trim().min(1).max(120).optional(),
     archived: z.boolean().optional(),
   })
@@ -80,7 +82,7 @@ const FIELD_RULES: Record<string, string> = {
   title: 'The title must be 1 to 50 characters.',
   description: 'The description must be 1 to 4000 characters.',
   tags: `At most ${CREATE_SIGNAL_TAGS_MAX} tags, each 1 to ${CREATE_SIGNAL_TAG_MAX_LENGTH} characters.`,
-  type: `The type must be one of: ${COHERENCE_SIGNAL_TYPES.join(', ')}.`,
+  type: `The type must be one of: ${COHERENCE_OVERVIEW_TYPES.join(', ')}.`,
   board: 'The board must be a board slug of the space.',
   archived: 'Archived must be true or false.',
   fields: `Give at least one field to change: ${UPDATE_SIGNAL_FIELDS.join(

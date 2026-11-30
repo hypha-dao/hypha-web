@@ -379,7 +379,7 @@ export const TOOLS = {
     },
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
-      type: 'What kind of signal: `Need`, `Resource`, `Opportunity`, `Insight`, `Tension`, `Risk`, `Action`, `Impact` or `Bug`.',
+      type: 'What kind of signal: `Need`, `Resource`, `Opportunity`, `Risk`, `Tension` or `Insight`.',
       title: 'A short title, 1 to 50 characters.',
       description:
         'What the signal is about, 1 to 4,000 characters. Markdown is shown formatted in Hypha.',
@@ -416,7 +416,7 @@ export const TOOLS = {
       description:
         'A new description, 1 to 4,000 characters; it replaces the whole text. Markdown is shown formatted in Hypha.',
       tags: 'The new list of tags, replacing the current one: at most 10, each up to 40 characters. To add or remove one tag, read the current tags with `hypha_get_signal` and send the whole list.',
-      type: 'A new kind: `Need`, `Resource`, `Opportunity`, `Insight`, `Tension`, `Risk`, `Action`, `Impact` or `Bug`.',
+      type: 'A new kind: `Need`, `Resource`, `Opportunity`, `Risk`, `Tension` or `Insight`. Signals of older kinds keep them unless the kind is changed.',
       board:
         'The board to move the signal to: a `slug` from `hypha_get_space` `signalBoards`.',
       archived:

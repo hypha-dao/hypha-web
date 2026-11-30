@@ -159,6 +159,7 @@ describe('hypha_update_signal', () => {
       { ...base, title: 'x'.repeat(51) },
       { ...base, description: '' },
       { ...base, type: 'Trend' },
+      { ...base, type: 'Bug' },
       { ...base, tags: Array.from({ length: 11 }, (_, i) => `t${i}`) },
       { ...base, board: '../ops' },
       { ...base, archived: 'yes' },

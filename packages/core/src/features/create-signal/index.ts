@@ -14,7 +14,9 @@ import {
   decideSpaceWrite,
   type WriteAccessDeps,
 } from '../../access/write-access';
-import { COHERENCE_SIGNAL_TYPES } from '../../coherence/coherence-types';
+// The types the app offers when creating a signal (#2811); older types stay valid on existing
+// signals but are not offered for new ones or for a type change.
+import { COHERENCE_OVERVIEW_TYPES } from '../../coherence/coherence-types';
 import type { OriginView } from '../../origin';
 import {
   requireWriteClient,
@@ -44,7 +46,7 @@ export const RESERVED_SIGNAL_TAG = 'ai signal';
 /** The app's own limits for a signal's title and description. */
 const createSignalSchema = z.object({
   spaceSlug: z.string().trim().min(1).max(120),
-  type: z.enum(COHERENCE_SIGNAL_TYPES),
+  type: z.enum(COHERENCE_OVERVIEW_TYPES),
   title: z.string().trim().min(1).max(50),
   description: z.string().trim().min(1).max(4000),
   tags: z
@@ -100,7 +102,7 @@ export type CreateSignalDeps = {
 /** Which rule refused the input, without echoing the input itself. */
 const FIELD_RULES: Record<string, string> = {
   spaceSlug: 'The space slug is required.',
-  type: `The type must be one of: ${COHERENCE_SIGNAL_TYPES.join(', ')}.`,
+  type: `The type must be one of: ${COHERENCE_OVERVIEW_TYPES.join(', ')}.`,
   title: 'The title must be 1 to 50 characters.',
   description: 'The description must be 1 to 4000 characters.',
   tags: `At most ${CREATE_SIGNAL_TAGS_MAX} tags, each 1 to ${CREATE_SIGNAL_TAG_MAX_LENGTH} characters.`,

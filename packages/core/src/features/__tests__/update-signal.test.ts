@@ -292,6 +292,7 @@ describe('updateSignal', () => {
     [{ title: '' }],
     [{ title: 'x'.repeat(51) }],
     [{ type: 'Trend' }],
+    [{ type: 'Impact' }],
     [{ tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }],
     [{ status: 'done' }],
     [{ priority: 'high' }],

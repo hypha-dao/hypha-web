@@ -160,6 +160,7 @@ describe('hypha_create_signal', () => {
       { ...args, title: 'x'.repeat(51) },
       { ...args, description: '' },
       { ...args, type: 'Trend' },
+      { ...args, type: 'Action' },
       { ...args, tags: Array.from({ length: 11 }, (_, i) => `t${i}`) },
       { ...args, tags: ['x'.repeat(41)] },
       { ...args, spaceSlug: '../alpha' },

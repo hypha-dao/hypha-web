@@ -223,6 +223,9 @@ describe('createSignal', () => {
     ['a long title', { title: 'x'.repeat(51) }, 'title'],
     ['a long description', { description: 'x'.repeat(4001) }, 'description'],
     ['an unknown type', { type: 'Trend' }, 'type'],
+    // Valid on older signals, no longer offered for new ones (#2811).
+    ['a type no longer offered', { type: 'Action' }, 'type'],
+    ['a type no longer offered', { type: 'Bug' }, 'type'],
     [
       'too many tags',
       { tags: Array.from({ length: 11 }, (_, i) => `t${i}`) },

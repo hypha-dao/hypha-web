@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
-import type { CoherenceSignalType } from '@hypha-platform/core/server';
+import type { CoherenceOverviewType } from '@hypha-platform/core/server';
 import { TOOLS } from '../descriptions';
 import type { McpDeps } from '../deps';
 import { originSchema, presentOrigin } from '../presentation/origin';
@@ -15,23 +15,21 @@ const T = TOOLS.hypha_create_signal;
 const P = T.params;
 
 /**
- * The types a signal can be created with, mirrored here because this package takes `core` only
- * as types. The check below fails to compile if this list and core's ever differ.
+ * The types a signal can be created with or changed to: the ones the app offers when creating a
+ * signal (#2811). Mirrored here because this package takes `core` only as types; the checks below
+ * fail to compile if this list and core's ever differ.
  */
 export const CREATE_SIGNAL_TYPES = [
   'Need',
   'Resource',
   'Opportunity',
-  'Insight',
-  'Tension',
   'Risk',
-  'Action',
-  'Impact',
-  'Bug',
-] as const satisfies readonly CoherenceSignalType[];
+  'Tension',
+  'Insight',
+] as const satisfies readonly CoherenceOverviewType[];
 type Exhaustive<T extends never> = T;
 export type _CreateSignalTypesCoverCore = Exhaustive<
-  Exclude<CoherenceSignalType, (typeof CREATE_SIGNAL_TYPES)[number]>
+  Exclude<CoherenceOverviewType, (typeof CREATE_SIGNAL_TYPES)[number]>
 >;
 
 /** Same limits as the feature function (the app's title and description limits, fewer tags). */
