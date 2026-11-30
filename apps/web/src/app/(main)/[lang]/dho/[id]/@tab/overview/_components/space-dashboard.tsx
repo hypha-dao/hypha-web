@@ -23,6 +23,7 @@ import {
   PersonAvatar,
   getSignalPath,
   sortByMostRecentlyActive,
+  subscribeMainColumnScroll,
   useAiPanel,
   useChainScrollAtEdge,
   useMemberDirectoryConnect,
@@ -72,6 +73,34 @@ const VISIBLE_MEMBERS = 8;
 const PORTRAIT_PX = 40;
 /** A week or more away is enough for a warm welcome back. No judgment. */
 const LONG_ABSENCE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function readMenuTopPx(): number {
+  if (typeof document === 'undefined') return 70;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(
+    '--menu-top-height',
+  );
+  const n = parseFloat(raw);
+  return Number.isFinite(n) && n > 0 ? n : 70;
+}
+
+/**
+ * True once the space cover has settled under the sticky chrome.
+ * While the cover is still open, overview columns must not stick — otherwise
+ * page scroll that reopens the banner slides them under the cover.
+ */
+function readSpaceBannerSettled(): boolean {
+  if (typeof document === 'undefined') return true;
+  const sentinel = document.querySelector<HTMLElement>(
+    '[data-space-banner-bottom]',
+  );
+  if (!sentinel) return true;
+  const bar = document.querySelector<HTMLElement>('[data-space-sticky-bar]');
+  const barHeight = bar?.getBoundingClientRect().height ?? 0;
+  const appearAt =
+    readMenuTopPx() +
+    (Number.isFinite(barHeight) && barHeight > 0 ? barHeight : 0);
+  return sentinel.getBoundingClientRect().bottom <= appearAt + 2;
+}
 
 function visitStorageKey(personSlug: string, spaceSlug: string) {
   return `hypha.space-dashboard-visit:${personSlug}:${spaceSlug}`;
@@ -1025,9 +1054,25 @@ export function SpaceDashboard({
   // column can breathe — same idea as mutually exclusive side panels.
   const showRail = railSections.length > 0 && !aiPanelOpen;
   // Same Messages inbox move: wheel/touch past a column edge scrolls the page
-  // (footer). Tile set does not matter — both columns share one fold height.
+  // — down to the footer, up to reopen the space banner when it is on. Tile
+  // set does not matter; both columns share one fold height.
   const chainMainScroll = useChainScrollAtEdge();
   const chainRailScroll = useChainScrollAtEdge();
+
+  // Stick + fold-lock only after the cover has settled. While the cover is
+  // open (or reopening via upward chain-scroll), columns stay in page flow so
+  // they never slide under the banner. No banner → always fold-locked.
+  const [bannerSettled, setBannerSettled] = useState(true);
+  useEffect(() => {
+    if (!showBanner) {
+      setBannerSettled(true);
+      return;
+    }
+    const sync = () => setBannerSettled(readSpaceBannerSettled());
+    sync();
+    return subscribeMainColumnScroll(sync);
+  }, [showBanner]);
+  const foldLocked = !showBanner || bannerSettled;
 
   // Messages-style at lg+: both columns share one explicit height (not just
   // max-height) so bottoms stay flush regardless of which tiles sit inside.
@@ -1038,17 +1083,17 @@ export function SpaceDashboard({
   const columnFoldHeight = showBanner
     ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-0.75rem-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
-  const columnScrollClass = showBanner
-    ? cn(
-        'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)+0.75rem)]',
-        columnFoldHeight,
-        'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
-      )
-    : cn(
-        'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)]',
-        columnFoldHeight,
-        'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
-      );
+  const columnScrollClass = cn(
+    // Stick only after settle. Fold height + inner scroll stay so upward chain
+    // can reopen the banner and bottoms stay aligned — without sliding under
+    // the cover.
+    foldLocked &&
+      (showBanner
+        ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)+0.75rem)] lg:z-10 lg:bg-page-background'
+        : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:bg-page-background'),
+    columnFoldHeight,
+    'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+  );
 
   return (
     <div
