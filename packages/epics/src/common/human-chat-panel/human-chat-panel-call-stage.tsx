@@ -96,6 +96,10 @@ import {
   resolveCallFeedLiveVideoTrack,
   resolveCallFeedVideoSurfaceClassName,
 } from './call-feed-tile-video';
+import {
+  callMediaElementHasVideoTrack,
+  resolveCallMediaOnVisible,
+} from './call-media-visibility';
 import { registerCallPlaybackElement } from './call-playback-registry';
 import { feedKey } from './call-feed-key';
 import { CallRemoteAudioSinks } from './call-remote-audio-sinks';
@@ -2798,19 +2802,26 @@ const FeedContent = ({
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    /**
+     * #2735: a rebind on every return blanked the tile (avatar scrim, new stream) even
+     * when the video was still playing. Only resume or re-attach what is actually off.
+     */
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return;
-      rebindStream();
       rerenderOnFeed();
       const el = ref.current;
-      if (el && liveVideoTrack) {
-        if (remoteShareLiveKitTrack) {
-          remoteShareLiveKitTrack.attach(el);
-        } else {
-          el.srcObject = createCallFeedVideoStream(liveVideoTrack);
-        }
-        void el.play().catch(() => undefined);
+      if (!el || !liveVideoTrack) return;
+      const action = resolveCallMediaOnVisible({
+        hasSource: el.srcObject != null,
+        sourceIsCurrent: callMediaElementHasVideoTrack(el, liveVideoTrack.id),
+        paused: el.paused,
+      });
+      if (action === 'none') return;
+      if (action === 'play') {
+        void el.play().catch(() => rebindStream());
+        return;
       }
+      rebindStream();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {

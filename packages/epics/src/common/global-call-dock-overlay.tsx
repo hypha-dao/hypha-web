@@ -6,11 +6,11 @@ import { useTranslations } from 'next-intl';
 import {
   AppWindow,
   ArrowUpRight,
-  Expand,
+  Fullscreen,
   Loader2,
   Maximize2,
+  Minimize,
   Minimize2,
-  Shrink,
 } from 'lucide-react';
 import { getEnableCallDocumentPip } from '@hypha-platform/feature-flags/client';
 import {
@@ -72,7 +72,14 @@ import { shouldShowCallScaleWarning } from './human-chat-panel/call-scale-warnin
 import { useCallDocumentKeepalive } from './use-call-document-keepalive';
 import { useSpaceAccentPortalStyles } from '../spaces/components/space-accent-portal-context';
 import { callAccentAlertText } from './human-chat-panel/call-accent-alert-styles';
-import { resolveDockGeometryForModeButton } from './call-dock-mode-geometry';
+import { useCallBrowserFullscreen } from './use-call-browser-fullscreen';
+import {
+  classifyCallPipClose,
+  isSharePickerNeedsClickError,
+  shouldOpenPipOnCallStart,
+} from './call-auto-pip';
+import { useCallAutoPip, useCallAutoPipSupported } from './use-call-auto-pip';
+import { shouldKeepCallBrowserFullscreen } from './call-browser-fullscreen';
 
 type DockGeometry = {
   x: number;
@@ -666,6 +673,8 @@ export function GlobalCallDockOverlay({
   } | null>(null);
   /** Tracks whether the user un-popped Document PiP during the current call — resets per call, not persisted. */
   const pipDismissedRef = React.useRef(false);
+  /** The open PiP was opened by automatic PiP (Chrome closes those on return). */
+  const pipOpenedAutomaticallyRef = React.useRef(false);
   const dockRef = React.useRef<HTMLDivElement | null>(null);
   const lastNonFullscreenModeRef = React.useRef<'thumbnail' | 'expanded'>(
     dockMode === 'fullscreen' ? 'thumbnail' : dockMode,
@@ -699,36 +708,46 @@ export function GlobalCallDockOverlay({
     1,
     roomGroupCallDeviceCount,
   );
-  const documentPipWindowMode: CallDocumentPipWindowMode = isScreensharing
+  /**
+   * #2740 M2: the PiP opened in the share click, before the share runs. It opens in
+   * the share layout (it cannot resize itself later without a click inside it).
+   */
+  const [sharePipStarting, setSharePipStarting] = React.useState(false);
+  const pipShareLayout = isScreensharing || sharePipStarting;
+  const documentPipWindowMode: CallDocumentPipWindowMode = pipShareLayout
     ? 'filmstrip'
     : 'call';
-  const documentPipWindowSize = React.useMemo(
+  /** PiP size for the share layout (also used to open the PiP in the share click). */
+  const filmstripPipWindowSize = React.useMemo(
     () =>
       clampCallDocumentPipWindowSize(
-        isScreensharing
-          ? {
-              width: CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
-              height: resolveScreenshareDockHeight({
-                participantCount: screenshareFilmstripParticipantCount,
-                documentPip: true,
-                showBanner: screenshareTabAudioMissing,
-                compactBanner: true,
-                dockWidth: CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
-                viewportMaxHeight: resolveCallDocumentPipViewportMaxHeight(),
-              }),
-            }
-          : {
+        {
+          width: CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
+          height: resolveScreenshareDockHeight({
+            participantCount: screenshareFilmstripParticipantCount,
+            documentPip: true,
+            showBanner: screenshareTabAudioMissing,
+            compactBanner: true,
+            dockWidth: CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
+            viewportMaxHeight: resolveCallDocumentPipViewportMaxHeight(),
+          }),
+        },
+        'filmstrip',
+      ),
+    [screenshareFilmstripParticipantCount, screenshareTabAudioMissing],
+  );
+  const documentPipWindowSize = React.useMemo(
+    () =>
+      documentPipWindowMode === 'filmstrip'
+        ? filmstripPipWindowSize
+        : clampCallDocumentPipWindowSize(
+            {
               width: CALL_DOCUMENT_PIP_CALL.width,
               height: CALL_DOCUMENT_PIP_CALL.height,
             },
-        documentPipWindowMode,
-      ),
-    [
-      documentPipWindowMode,
-      isScreensharing,
-      screenshareFilmstripParticipantCount,
-      screenshareTabAudioMissing,
-    ],
+            'call',
+          ),
+    [documentPipWindowMode, filmstripPipWindowSize],
   );
   const {
     pipWindow: pipWindowRaw,
@@ -746,6 +765,26 @@ export function GlobalCallDockOverlay({
   const isDocumentPipSupported =
     CALL_DOCUMENT_PIP_ENABLED && isDocumentPipSupportedRaw;
   const isDocumentPipOpen = CALL_DOCUMENT_PIP_ENABLED && isDocumentPipOpenRaw;
+  /** Where "Full screen" was entered from, so leaving it goes back there (#2740). */
+  const fullscreenReturnRef = React.useRef<'docked' | 'maximized'>('docked');
+  const returnFromBrowserFullscreen = React.useCallback(() => {
+    if (fullscreenReturnRef.current !== 'docked') return;
+    setGeometry((prev) => clampDockGeometry(prev));
+    setDockMode(lastNonFullscreenModeRef.current);
+  }, [setDockMode]);
+  /** #2740 M1: real fullscreen on top of the in-page maximized dock. */
+  const {
+    isSupported: browserFullscreenSupported,
+    isActive: browserFullscreenActive,
+    enter: enterBrowserFullscreen,
+    exit: exitBrowserFullscreen,
+  } = useCallBrowserFullscreen({
+    rearmAllowed: dockMode === 'fullscreen' && showFloatingDock && !isMobile,
+    /** E.g. the automatic PiP after a tab switch: armed again once it closes. */
+    rearmPaused: isDocumentPipOpen,
+    /** Esc or the browser's own exit control. */
+    onMemberExit: returnFromBrowserFullscreen,
+  });
   const spaceAccentStyles = useSpaceAccentPortalStyles();
   const callMediaActive =
     callState === 'connected' ||
@@ -753,6 +792,25 @@ export function GlobalCallDockOverlay({
     callState === 'awaiting_media' ||
     callState === 'initializing';
   useCallDocumentKeepalive(callMediaActive, isDocumentPipOpen);
+  /** #2740 M2: Chrome opens the PiP by itself when the member leaves the tab. */
+  const autoPipSupported = useCallAutoPipSupported();
+  useCallAutoPip({
+    enabled:
+      CALL_DOCUMENT_PIP_ENABLED &&
+      autoPipSupported &&
+      !isMobile &&
+      showFloatingDock &&
+      callMediaActive,
+    onEnter: () => {
+      /** "Hide PiP" / "move to docked" are kept until the member opens the PiP again. */
+      if (pipDismissedRef.current) return;
+      pipOpenedAutomaticallyRef.current = true;
+      openPip().catch(() => {
+        // Not allowed now: the call stays docked in the tab.
+        pipOpenedAutomaticallyRef.current = false;
+      });
+    },
+  });
   const currentUserId = client?.getUserId?.() ?? null;
 
   React.useEffect(() => {
@@ -923,12 +981,38 @@ export function GlobalCallDockOverlay({
     showFloatingDock,
   ]);
 
+  /** The call-start PiP is tried once per call (not again after a later close). */
+  const callStartPipTriedRef = React.useRef(false);
+  /** Our own code or button closed the PiP: it already set `pipDismissedRef`. */
+  const pipClosedByUsRef = React.useRef(false);
+  /** The share attempt whose PiP may still be closed; cleared when any PiP closes. */
+  const sharePipAttemptRef = React.useRef<object | null>(null);
+  /** This browser refused a share after the PiP took the click (see below). */
+  const sharePickerNeedsClickRef = React.useRef(false);
+  /** When the main page last became visible (Chrome closes the automatic PiP then). */
+  const pageVisibleSinceRef = React.useRef<number | null>(null);
+
   /** PiP dismissal doesn't persist across calls — "no persisted preference" (decision #1). */
   React.useEffect(() => {
     if (!showFloatingDock) {
       pipDismissedRef.current = false;
+      callStartPipTriedRef.current = false;
+      /** The PiP closed with the call: a pending share cleanup must not touch the next call. */
+      sharePipAttemptRef.current = null;
+      setSharePipStarting(false);
     }
   }, [showFloatingDock]);
+
+  React.useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisibility = () => {
+      pageVisibleSinceRef.current =
+        document.visibilityState === 'visible' ? Date.now() : null;
+    };
+    onVisibility();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   const prevDocumentPipOpenRef = React.useRef(false);
   React.useEffect(() => {
@@ -937,7 +1021,29 @@ export function GlobalCallDockOverlay({
       prevDocumentPipOpenRef.current &&
       !isDocumentPipOpen
     ) {
-      pipDismissedRef.current = true;
+      /** A share attempt's delayed cleanup must not close a later PiP. */
+      sharePipAttemptRef.current = null;
+      /** And the next PiP opens in the normal layout unless a share is running. */
+      setSharePipStarting(false);
+      const openedAutomatically = pipOpenedAutomaticallyRef.current;
+      pipOpenedAutomaticallyRef.current = false;
+      if (pipClosedByUsRef.current) {
+        pipClosedByUsRef.current = false;
+      } else {
+        /**
+         * The browser's own close control is a dismissal; Chrome closing the
+         * automatic PiP because the member came back to the tab is not (#2740 M2).
+         */
+        pipDismissedRef.current =
+          classifyCallPipClose({
+            closedAt: Date.now(),
+            openedAutomatically,
+            pageVisible:
+              typeof document !== 'undefined' &&
+              document.visibilityState === 'visible',
+            pageVisibleSince: pageVisibleSinceRef.current,
+          }) === 'dismissed';
+      }
     }
     prevDocumentPipOpenRef.current = isDocumentPipOpen;
   }, [isDocumentPipOpen, showFloatingDock]);
@@ -955,20 +1061,26 @@ export function GlobalCallDockOverlay({
       !isDocumentPipSupported ||
       isDocumentPipOpen ||
       !showFloatingDock ||
-      pipDismissedRef.current
+      pipDismissedRef.current ||
+      callStartPipTriedRef.current
     ) {
       return;
     }
+    callStartPipTriedRef.current = true;
+    /** #2740 M2: where automatic PiP is available the call starts docked instead. */
+    if (!shouldOpenPipOnCallStart({ autoPipSupported })) return;
     /**
      * Chrome requires transient user activation for `requestWindow()`. Auto-open here
      * runs on call start rather than directly inside a click, so it can be rejected
      * (`NotAllowedError`) — that's expected and falls back to the embedded dock; the
      * explicit pop-out button (always inside a click handler) is the reliable path.
      */
+    pipOpenedAutomaticallyRef.current = false;
     openPip().catch(() => {
       // Falls back to the embedded floating dock — user can still pop out manually.
     });
   }, [
+    autoPipSupported,
     isDocumentPipOpen,
     isDocumentPipSupported,
     isMobile,
@@ -1059,31 +1171,69 @@ export function GlobalCallDockOverlay({
     [dockMode, geometry, isScreensharing],
   );
 
-  const applyDockMode = React.useCallback(
-    (nextMode: 'thumbnail' | 'expanded') => {
-      setGeometry((prev) => {
-        const next = clampDockGeometry(
-          resolveDockGeometryForModeButton(prev, nextMode),
-        );
-        modeGeometryRef.current[nextMode] = next;
-        return next;
-      });
-      setDockMode(nextMode);
-      lastNonFullscreenModeRef.current = nextMode;
-    },
-    [setDockMode],
-  );
-
-  const onToggleFullscreen = React.useCallback(() => {
-    if (dockMode === 'fullscreen') {
-      applyDockMode(lastNonFullscreenModeRef.current ?? 'thumbnail');
-      return;
-    }
+  /** Maximize inside the page: the whole window except the app's nav bar. */
+  const onMaximizeDock = React.useCallback(() => {
     if (dockMode === 'thumbnail' || dockMode === 'expanded') {
       lastNonFullscreenModeRef.current = dockMode;
     }
     setDockMode('fullscreen');
-  }, [applyDockMode, dockMode, setDockMode]);
+  }, [dockMode, setDockMode]);
+
+  /** Back to the floating dock at the size the member left it (no preset sizes). */
+  const onRestoreDock = React.useCallback(() => {
+    exitBrowserFullscreen();
+    setGeometry((prev) => clampDockGeometry(prev));
+    setDockMode(lastNonFullscreenModeRef.current);
+  }, [exitBrowserFullscreen, setDockMode]);
+
+  /** Browser fullscreen (Fullscreen API) from the dock or from the maximized view. */
+  const onEnterScreenFullscreen = React.useCallback(() => {
+    if (dockMode === 'fullscreen') {
+      fullscreenReturnRef.current = 'maximized';
+    } else {
+      fullscreenReturnRef.current = 'docked';
+      lastNonFullscreenModeRef.current = dockMode;
+      setDockMode('fullscreen');
+    }
+    /** Same click: `requestFullscreen` needs the user activation. */
+    void enterBrowserFullscreen().then((entered) => {
+      if (!entered) returnFromBrowserFullscreen();
+    });
+  }, [
+    dockMode,
+    enterBrowserFullscreen,
+    returnFromBrowserFullscreen,
+    setDockMode,
+  ]);
+
+  const onExitScreenFullscreen = React.useCallback(() => {
+    exitBrowserFullscreen();
+    returnFromBrowserFullscreen();
+  }, [exitBrowserFullscreen, returnFromBrowserFullscreen]);
+
+  /** Leaving the maximized view (minimize, share start, PiP, call end) leaves browser fullscreen too. */
+  React.useEffect(() => {
+    if (!browserFullscreenActive) return;
+    if (
+      shouldKeepCallBrowserFullscreen({
+        dockMaximized: dockMode === 'fullscreen',
+        inDocumentPip: isDocumentPipOpen,
+        callVisible: showFloatingDock,
+      })
+    ) {
+      return;
+    }
+    exitBrowserFullscreen();
+    /** Full screen -> PiP: when the PiP closes, show the view full screen started from. */
+    if (isDocumentPipOpen) returnFromBrowserFullscreen();
+  }, [
+    browserFullscreenActive,
+    dockMode,
+    exitBrowserFullscreen,
+    isDocumentPipOpen,
+    returnFromBrowserFullscreen,
+    showFloatingDock,
+  ]);
 
   React.useEffect(() => {
     if (!showFloatingDock) {
@@ -1096,13 +1246,111 @@ export function GlobalCallDockOverlay({
   const onToggleDocumentPip = React.useCallback(() => {
     if (isDocumentPipOpen) {
       pipDismissedRef.current = true;
+      pipClosedByUsRef.current = true;
+      /**
+       * #2740 M3: bring the call tab to the front, like the PiP "Space" button. The
+       * click in the PiP is the user activation `focus()` needs (Chrome 123+).
+       */
+      window.focus();
       closePip();
       return;
     }
+    pipDismissedRef.current = false;
+    pipOpenedAutomaticallyRef.current = false;
     openPip().catch(() => {
       // Ignore open errors (e.g., NotAllowedError from browser)
     });
   }, [closePip, isDocumentPipOpen, openPip]);
+
+  /**
+   * #2740 M2: starting a share opens the PiP in the same click, before the browser's
+   * share picker (the picker usually outlasts the click's activation, and a PiP that
+   * opens while the picker is up dismisses it in Chrome). If no share starts
+   * (cancelled, refused), the PiP opened for it closes again. A browser that needs
+   * the click for the picker refuses the share (`isSharePickerNeedsClickError`):
+   * the PiP then stays open so its own Share button (a fresh click) works, and
+   * later share clicks start the share without opening the PiP first.
+   */
+  const isScreensharingRef = React.useRef(isScreensharing);
+  React.useEffect(() => {
+    isScreensharingRef.current = isScreensharing;
+    if (isScreensharing) {
+      setSharePipStarting(false);
+      sharePipAttemptRef.current = null;
+    }
+  }, [isScreensharing]);
+  const onStartScreenshareWithPip = React.useCallback(() => {
+    const openForShare =
+      CALL_DOCUMENT_PIP_ENABLED &&
+      !isMobile &&
+      isDocumentPipSupported &&
+      !isDocumentPipOpen &&
+      !isScreensharing &&
+      !remoteScreenshareActive &&
+      !sharePickerNeedsClickRef.current;
+    if (!openForShare) {
+      onStartScreenshare();
+      return;
+    }
+    setSharePipStarting(true);
+    pipDismissedRef.current = false;
+    pipOpenedAutomaticallyRef.current = false;
+    const attempt = {};
+    sharePipAttemptRef.current = attempt;
+    /** PiP first: `requestWindow` is reached synchronously, before the picker. */
+    const pipOpened = openPip({
+      mode: 'filmstrip',
+      size: filmstripPipWindowSize,
+    }).catch(() => false);
+    const share = Promise.resolve(
+      setScreensharingEnabled(true, {
+        surfaceMode: 'browser',
+        onStartError: (errorName) => {
+          if (!isSharePickerNeedsClickError(errorName)) return;
+          sharePickerNeedsClickRef.current = true;
+          /** Keep this PiP: the member starts the share from its own button. */
+          if (sharePipAttemptRef.current === attempt) {
+            sharePipAttemptRef.current = null;
+          }
+          setSharePipStarting(false);
+          /** Not a failure the member needs to read; runs after the hook sets it. */
+          window.setTimeout(dismissScreenshareError, 0);
+        },
+      }),
+    ).catch(() => undefined);
+    void Promise.all([pipOpened, share]).then(([opened]) => {
+      if (!opened) {
+        /** Only if this attempt still owns the share layout (not a later call's). */
+        if (sharePipAttemptRef.current === attempt) {
+          sharePipAttemptRef.current = null;
+          setSharePipStarting(false);
+        }
+        return;
+      }
+      /** The share state lands a moment after the call resolves. */
+      window.setTimeout(() => {
+        /** The member closed that PiP meanwhile (maybe opened another): leave it. */
+        if (sharePipAttemptRef.current !== attempt) return;
+        sharePipAttemptRef.current = null;
+        if (isScreensharingRef.current) return;
+        setSharePipStarting(false);
+        pipClosedByUsRef.current = true;
+        closePip();
+      }, 1500);
+    });
+  }, [
+    closePip,
+    dismissScreenshareError,
+    filmstripPipWindowSize,
+    isDocumentPipOpen,
+    isDocumentPipSupported,
+    isMobile,
+    isScreensharing,
+    onStartScreenshare,
+    openPip,
+    remoteScreenshareActive,
+    setScreensharingEnabled,
+  ]);
 
   const locale = React.useMemo(() => getLocaleFromPath(pathname), [pathname]);
   const callSpaceSlug = React.useMemo(
@@ -1201,8 +1449,12 @@ export function GlobalCallDockOverlay({
   const inDocumentPip = Boolean(pipWindow);
   const dockCompact = inDocumentPip;
   const modeIsFullscreen = dockMode === 'fullscreen' && !inDocumentPip;
+  /** The page is in browser fullscreen: the dock covers the whole screen. */
+  const screenIsFullscreen = modeIsFullscreen && browserFullscreenActive;
   const containerStyle: React.CSSProperties = inDocumentPip
     ? { width: '100%', height: '100%' }
+    : screenIsFullscreen
+    ? { left: 0, right: 0, top: 0, bottom: 0 }
     : modeIsFullscreen
     ? {
         left: isMobile ? 8 : 16,
@@ -1366,6 +1618,9 @@ export function GlobalCallDockOverlay({
                 : '',
             ),
         modeIsFullscreen ? 'rounded-lg' : '',
+        screenIsFullscreen
+          ? 'rounded-none border-0 bg-background backdrop-blur-none'
+          : '',
       )}
       style={{ ...spaceAccentStyles, ...containerStyle }}
     >
@@ -1426,7 +1681,8 @@ export function GlobalCallDockOverlay({
             >
               {t('callTitle', { count: roomGroupCallDeviceCount })}
             </p>
-            {!isMobile && callSpaceHref && (
+            {/* The space would open behind the maximized call, out of sight. */}
+            {!isMobile && callSpaceHref && !modeIsFullscreen && (
               <button
                 type="button"
                 data-no-dock-drag
@@ -1463,6 +1719,7 @@ export function GlobalCallDockOverlay({
               <button
                 type="button"
                 data-no-dock-drag
+                data-call-fullscreen-rearm-skip
                 onClick={onToggleDocumentPip}
                 className={cn(
                   'inline-flex shrink-0 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted',
@@ -1477,62 +1734,61 @@ export function GlobalCallDockOverlay({
               </button>
             ) : null}
             {!isMobile && !isScreensharing && !isDocumentPipOpen ? (
-              <div
-                className={cn(
-                  'flex items-center',
-                  dockCompact ? 'gap-0.5' : 'gap-1',
-                )}
-              >
-                {!dockCompact && dockMode !== 'thumbnail' && (
+              <div className="flex items-center gap-1">
+                {modeIsFullscreen ? (
                   <button
                     type="button"
                     data-no-dock-drag
-                    onClick={() => applyDockMode('thumbnail')}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted"
+                    data-call-fullscreen-rearm-skip
+                    onClick={onRestoreDock}
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted"
                     aria-label={t('minimizeLabel')}
                     title={t('minimizeLabel')}
                   >
-                    <Shrink className="h-3.5 w-3.5" />
+                    <Minimize2 className="h-3.5 w-3.5" />
                   </button>
-                )}
-                {!dockCompact &&
-                  !modeIsFullscreen &&
-                  dockMode !== 'expanded' && (
-                    <button
-                      type="button"
-                      data-no-dock-drag
-                      onClick={() => applyDockMode('expanded')}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted"
-                      aria-label={t('expandLabel')}
-                      title={t('expandLabel')}
-                    >
-                      <Expand className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                {!dockCompact && (
+                ) : (
                   <button
                     type="button"
                     data-no-dock-drag
-                    onClick={onToggleFullscreen}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted"
+                    data-call-fullscreen-rearm-skip
+                    onClick={onMaximizeDock}
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted"
+                    aria-label={t('expandLabel')}
+                    title={t('expandLabel')}
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {browserFullscreenSupported ? (
+                  <button
+                    type="button"
+                    data-no-dock-drag
+                    data-call-fullscreen-rearm-skip
+                    onClick={
+                      screenIsFullscreen
+                        ? onExitScreenFullscreen
+                        : onEnterScreenFullscreen
+                    }
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted"
                     aria-label={
-                      modeIsFullscreen
+                      screenIsFullscreen
                         ? t('exitFullscreenLabel')
                         : t('fullscreenLabel')
                     }
                     title={
-                      modeIsFullscreen
+                      screenIsFullscreen
                         ? t('exitFullscreenLabel')
                         : t('fullscreenLabel')
                     }
                   >
-                    {modeIsFullscreen ? (
-                      <Minimize2 className="h-3.5 w-3.5" />
+                    {screenIsFullscreen ? (
+                      <Minimize className="h-3.5 w-3.5" />
                     ) : (
-                      <Maximize2 className="h-3.5 w-3.5" />
+                      <Fullscreen className="h-3.5 w-3.5" />
                     )}
                   </button>
-                )}
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -1700,7 +1956,7 @@ export function GlobalCallDockOverlay({
                   }}
                   onToggleMic={onToggleMic}
                   onToggleCamera={onToggleCamera}
-                  onStartScreenshare={onStartScreenshare}
+                  onStartScreenshare={onStartScreenshareWithPip}
                   onStopScreenshare={onStopScreenshare}
                   voiceProcessingPreset={voiceProcessingPreset}
                   onVoiceProcessingPresetChange={onVoiceProcessingPresetChange}
@@ -1782,7 +2038,7 @@ export function GlobalCallDockOverlay({
                     }}
                     onToggleMic={onToggleMic}
                     onToggleCamera={onToggleCamera}
-                    onStartScreenshare={onStartScreenshare}
+                    onStartScreenshare={onStartScreenshareWithPip}
                     onStopScreenshare={onStopScreenshare}
                     voiceProcessingPreset={voiceProcessingPreset}
                     onVoiceProcessingPresetChange={
@@ -1834,7 +2090,7 @@ export function GlobalCallDockOverlay({
                 remoteScreenshareActive={remoteScreenshareActive}
                 onToggleMic={onToggleMic}
                 onToggleCamera={onToggleCamera}
-                onStartScreenshare={onStartScreenshare}
+                onStartScreenshare={onStartScreenshareWithPip}
                 onStopScreenshare={onStopScreenshare}
                 voiceProcessingPreset={voiceProcessingPreset}
                 onVoiceProcessingPresetChange={onVoiceProcessingPresetChange}
