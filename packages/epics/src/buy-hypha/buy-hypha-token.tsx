@@ -7,12 +7,9 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   Check,
   Copy,
-  CreditCard,
-  Landmark,
   Loader2,
   LogOut,
   Moon,
-  QrCode,
   Sun,
   UserRound,
 } from 'lucide-react';
@@ -492,7 +489,7 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
             selected={method === 'card'}
             title={t('card')}
             detail={t('cardDetail')}
-            icon={CreditCard}
+            logos={<CardLogos />}
             onSelect={() => selectMethod('card')}
           />
           <PayRow
@@ -501,14 +498,14 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
             detail={t('bankDetail', {
               currency: currency === 'eur' ? 'EUR' : 'USD',
             })}
-            icon={Landmark}
+            logos={<BankLogo />}
             onSelect={() => selectMethod('bank')}
           />
           <PayRow
             selected={method === 'crypto'}
             title={t('crypto')}
             detail={t('cryptoDetail')}
-            icon={QrCode}
+            logos={<CryptoLogos />}
             onSelect={() => selectMethod('crypto')}
           />
         </div>
@@ -582,13 +579,13 @@ function PayRow({
   selected,
   title,
   detail,
-  icon: Icon,
+  logos,
   onSelect,
 }: {
   selected: boolean;
   title: string;
   detail: string;
-  icon: typeof CreditCard;
+  logos: React.ReactNode;
   onSelect: () => void;
 }) {
   return (
@@ -598,25 +595,14 @@ function PayRow({
       aria-checked={selected}
       onClick={onSelect}
       className={cn(
-        'flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors duration-200',
+        'flex w-full items-center gap-3 px-3 py-3 text-left transition-colors duration-200',
         selected ? 'bg-neutral-2' : 'bg-transparent hover:bg-neutral-2',
       )}
     >
-      <span className="flex min-w-0 items-center gap-3">
-        <span
-          className={cn(
-            'flex size-9 shrink-0 items-center justify-center border border-border transition-colors duration-200',
-            selected
-              ? 'border-foreground bg-foreground text-background'
-              : 'text-foreground',
-          )}
-        >
-          <Icon className="size-4" strokeWidth={1.5} aria-hidden />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-2 text-foreground">{title}</span>
-          <span className="mt-0.5 block text-1 text-neutral-11">{detail}</span>
-        </span>
+      <span className="flex shrink-0 items-center">{logos}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-2 text-foreground">{title}</span>
+        <span className="mt-0.5 block text-1 text-neutral-11">{detail}</span>
       </span>
       <span
         className={cn(
@@ -626,6 +612,102 @@ function PayRow({
         aria-hidden
       />
     </button>
+  );
+}
+
+function CardLogos() {
+  return (
+    <span className="flex items-center gap-1">
+      <VisaMark />
+      <MastercardMark />
+    </span>
+  );
+}
+
+function CryptoLogos() {
+  return (
+    <span className="flex items-center gap-1">
+      <UsdcMark />
+      <ExchangeMark id="coinbase" />
+      <ExchangeMark id="wirex" />
+      <ExchangeMark id="kraken" />
+    </span>
+  );
+}
+
+function VisaMark() {
+  return (
+    <span className="flex h-6 w-8 shrink-0 overflow-hidden border border-border bg-white">
+      <svg aria-hidden viewBox="0 0 48 32" className="h-full w-full">
+        <rect width="48" height="32" fill="#1A1F71" />
+        <text
+          x="24"
+          y="21"
+          textAnchor="middle"
+          fill="#ffffff"
+          fontSize="13"
+          fontWeight="700"
+          fontStyle="italic"
+          letterSpacing="0.4"
+        >
+          VISA
+        </text>
+      </svg>
+    </span>
+  );
+}
+
+function MastercardMark() {
+  return (
+    <span className="flex h-6 w-8 shrink-0 overflow-hidden border border-border bg-white">
+      <svg aria-hidden viewBox="0 0 48 32" className="h-full w-full">
+        <circle cx="20" cy="16" r="8" fill="#EB001B" />
+        <circle cx="28" cy="16" r="8" fill="#F79E1B" />
+        <path
+          d="M24 9.1c1.7 1.5 2.8 3.7 2.8 6.9s-1.1 5.4-2.8 6.9c-1.7-1.5-2.8-3.7-2.8-6.9s1.1-5.4 2.8-6.9z"
+          fill="#FF5F00"
+        />
+      </svg>
+    </span>
+  );
+}
+
+function BankLogo() {
+  return (
+    <svg aria-hidden viewBox="0 0 32 32" className="size-6">
+      <rect width="32" height="32" fill="#0E2A47" />
+      <path fill="#ffffff" d="M16 6 26 12H6L16 6Z" />
+      <path
+        fill="#ffffff"
+        d="M7 14h3v9H7zm7.5 0h3v9h-3zM22 14h3v9h-3zM6 24h20v2H6z"
+      />
+    </svg>
+  );
+}
+
+function UsdcMark() {
+  return (
+    <svg aria-hidden viewBox="0 0 32 32" className="size-6">
+      <circle cx="16" cy="16" r="16" fill="#2775CA" />
+      <circle
+        cx="16"
+        cy="16"
+        r="11"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="1.2"
+      />
+      <text
+        x="16"
+        y="21"
+        textAnchor="middle"
+        fill="#ffffff"
+        fontSize="14"
+        fontWeight="700"
+      >
+        $
+      </text>
+    </svg>
   );
 }
 
@@ -850,7 +932,7 @@ export function BuyThemeToggle() {
 function ExchangeMark({ id }: { id: (typeof EXCHANGE_LINKS)[number]['id'] }) {
   if (id === 'coinbase') {
     return (
-      <svg aria-hidden viewBox="0 0 20 20" className="size-5">
+      <svg aria-hidden viewBox="0 0 20 20" className="size-6">
         <circle cx="10" cy="10" r="10" fill="#0052FF" />
         <circle cx="10" cy="10" r="4.2" fill="white" />
       </svg>
@@ -859,7 +941,7 @@ function ExchangeMark({ id }: { id: (typeof EXCHANGE_LINKS)[number]['id'] }) {
 
   if (id === 'wirex') {
     return (
-      <svg aria-hidden viewBox="0 0 20 20" className="size-5">
+      <svg aria-hidden viewBox="0 0 20 20" className="size-6">
         <rect width="20" height="20" fill="#1973F6" />
         <path
           d="M4.2 5.4H7.2L10 9.1L12.8 5.4H15.8L11.7 10L15.8 14.6H12.8L10 10.9L7.2 14.6H4.2L8.3 10L4.2 5.4Z"
@@ -870,7 +952,7 @@ function ExchangeMark({ id }: { id: (typeof EXCHANGE_LINKS)[number]['id'] }) {
   }
 
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className="size-5">
+    <svg aria-hidden viewBox="0 0 20 20" className="size-6">
       <rect width="20" height="20" fill="#5741D9" />
       <path
         d="M4 6.2C4 5.3 4.7 4.6 5.6 4.6H14.4C15.3 4.6 16 5.3 16 6.2V9.2C16 10.1 15.3 10.8 14.4 10.8H5.6C4.7 10.8 4 10.1 4 9.2V6.2Z"
