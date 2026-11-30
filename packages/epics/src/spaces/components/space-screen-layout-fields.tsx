@@ -29,7 +29,14 @@ import {
   type SpaceScreenLayout,
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
-import { Button, Checkbox, Input, Switch } from '@hypha-platform/ui';
+import {
+  Button,
+  Input,
+  Switch,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
   ArrowDown,
@@ -40,11 +47,68 @@ import {
   LayoutGrid,
   Network,
   PenLine,
+  Smartphone,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+
+/**
+ * Always-on phone control so rows do not shift when the web toggle flips.
+ * Greyed when the parent switch is off; otherwise active (shown) or muted (hidden).
+ */
+function MobileVisibilityIcon({
+  parentOn,
+  shown,
+  disabled,
+  labelShown,
+  labelHidden,
+  labelUnavailable,
+  onShownChange,
+}: {
+  parentOn: boolean;
+  shown: boolean;
+  disabled?: boolean;
+  labelShown: string;
+  labelHidden: string;
+  labelUnavailable: string;
+  onShownChange: (shown: boolean) => void;
+}) {
+  const interactive = parentOn && !disabled;
+  const tip = !parentOn ? labelUnavailable : shown ? labelShown : labelHidden;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          disabled={!interactive}
+          aria-pressed={parentOn ? shown : undefined}
+          aria-label={tip}
+          title={tip}
+          className={cn(
+            'inline-flex size-8 shrink-0 items-center justify-center rounded-chrome transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            !parentOn && 'cursor-not-allowed text-muted-foreground/40',
+            parentOn &&
+              shown &&
+              'text-foreground hover:bg-muted/50 disabled:opacity-50',
+            parentOn &&
+              !shown &&
+              'text-muted-foreground/55 hover:bg-muted/50 hover:text-muted-foreground disabled:opacity-50',
+          )}
+          onClick={() => {
+            if (!interactive) return;
+            onShownChange(!shown);
+          }}
+        >
+          <Smartphone className="size-4" aria-hidden strokeWidth={1.75} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top">{tip}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 const SPACE_NOUN_ICONS: Record<SpaceNounKind, LucideIcon> = {
   space: LayoutGrid,
@@ -423,19 +487,17 @@ export function SpaceScreenLayoutFields({
             });
           }}
         />
-        {showBanner ? (
-          <label className="flex shrink-0 items-center gap-1.5 text-1 text-neutral-11">
-            <Checkbox
-              checked={showBannerMobile}
-              disabled={disabled}
-              aria-label={tSpaces('screenBannerMobile')}
-              onCheckedChange={(next) => {
-                commit({ showBannerMobile: next === true });
-              }}
-            />
-            <span>{tSpaces('screenMobile')}</span>
-          </label>
-        ) : null}
+        <MobileVisibilityIcon
+          parentOn={showBanner}
+          shown={showBannerMobile}
+          disabled={disabled}
+          labelShown={tSpaces('screenMobileShown')}
+          labelHidden={tSpaces('screenMobileHidden')}
+          labelUnavailable={tSpaces('screenMobileUnavailable')}
+          onShownChange={(next) => {
+            commit({ showBannerMobile: next });
+          }}
+        />
       </div>
       <div className="flex flex-col gap-1">
         <p className="text-2 font-medium">{tSpaces('screensTitle')}</p>
@@ -581,28 +643,24 @@ export function SpaceScreenLayoutFields({
                     });
                   }}
                 />
-                {checked ? (
-                  <label className="flex shrink-0 items-center gap-1.5 text-1 text-neutral-11">
-                    <Checkbox
-                      checked={!hiddenMobileSet.has(key)}
-                      disabled={disabled}
-                      aria-label={tSpaces('screenMobileToggle', {
-                        screen: label,
-                      })}
-                      onCheckedChange={(next) => {
-                        commit({
-                          hiddenMobile: setSpaceScreenHiddenMobile(
-                            hiddenMobile,
-                            hidden,
-                            key,
-                            next !== true,
-                          ),
-                        });
-                      }}
-                    />
-                    <span>{tSpaces('screenMobile')}</span>
-                  </label>
-                ) : null}
+                <MobileVisibilityIcon
+                  parentOn={checked}
+                  shown={!hiddenMobileSet.has(key)}
+                  disabled={disabled}
+                  labelShown={tSpaces('screenMobileShown')}
+                  labelHidden={tSpaces('screenMobileHidden')}
+                  labelUnavailable={tSpaces('screenMobileUnavailable')}
+                  onShownChange={(next) => {
+                    commit({
+                      hiddenMobile: setSpaceScreenHiddenMobile(
+                        hiddenMobile,
+                        hidden,
+                        key,
+                        !next,
+                      ),
+                    });
+                  }}
+                />
               </div>
               {isOverview && overviewOpen ? (
                 <ul
