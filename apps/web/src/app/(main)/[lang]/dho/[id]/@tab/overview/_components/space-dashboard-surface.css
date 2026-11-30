@@ -28,7 +28,12 @@
 .space-dashboard-surface
   [data-overview-rail]
   :is(.craft-card, .craft-card-interactive),
-.space-dashboard-surface [data-overview-rail] .border.border-border {
+/*
+ * Only the rail's tile shells — not every bordered descendant. A broad
+ * `.border.border-border` rule used !important and wiped heat-map cell fills
+ * (and other ink) inside This Space panels such as quarter insights.
+ */
+.space-dashboard-surface [data-overview-rail] > .border.border-border {
   background-color: var(--background) !important;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
