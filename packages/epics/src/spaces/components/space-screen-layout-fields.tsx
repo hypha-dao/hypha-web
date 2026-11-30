@@ -83,6 +83,37 @@ function MobilePhoneMark({ className }: { className?: string }) {
   );
 }
 
+/** Switch with a short hover tip (aria alone does not show on mouseover). */
+function TipSwitch({
+  checked,
+  disabled,
+  labelOn,
+  labelOff,
+  onCheckedChange,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  labelOn: string;
+  labelOff: string;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  const tip = checked ? labelOn : labelOff;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Switch
+          checked={checked}
+          disabled={disabled}
+          aria-label={tip}
+          title={tip}
+          onCheckedChange={onCheckedChange}
+        />
+      </TooltipTrigger>
+      <TooltipContent side="top">{tip}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /**
  * Compact icon toggle that stays in the row even when the parent switch is
  * off (greyed). Active = ink; inactive = muted; unavailable = faint.
@@ -509,14 +540,11 @@ export function SpaceScreenLayoutFields({
             {tSpaces('screenBannerDescription')}
           </span>
         </div>
-        <Switch
+        <TipSwitch
           checked={showBanner}
           disabled={disabled}
-          aria-label={
-            showBanner
-              ? tSpaces('screenHide', { screen: tSpaces('screenBannerTitle') })
-              : tSpaces('screenShow', { screen: tSpaces('screenBannerTitle') })
-          }
+          labelOn={tSpaces('screenToggleShown')}
+          labelOff={tSpaces('screenToggleHidden')}
           onCheckedChange={(next) => {
             // Turning the web banner off resets mobile so the next enable
             // follows web again.
@@ -641,14 +669,11 @@ export function SpaceScreenLayoutFields({
                     <ArrowDown className="size-4" />
                   </Button>
                 </div>
-                <Switch
+                <TipSwitch
                   checked={checked}
                   disabled={disabled}
-                  aria-label={
-                    checked
-                      ? tSpaces('screenHide', { screen: label })
-                      : tSpaces('screenShow', { screen: label })
-                  }
+                  labelOn={tSpaces('screenToggleShown')}
+                  labelOff={tSpaces('screenToggleHidden')}
                   onCheckedChange={(next) => {
                     if (isPipeline) {
                       onPipelineEnabledChange(next);
@@ -795,18 +820,11 @@ export function SpaceScreenLayoutFields({
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center justify-end gap-1 pl-9 sm:gap-2 sm:pl-0">
-                          <Switch
+                          <TipSwitch
                             checked={sectionShown}
                             disabled={disabled}
-                            aria-label={
-                              sectionShown
-                                ? tSpaces('screenHide', {
-                                    screen: sectionLabel,
-                                  })
-                                : tSpaces('screenShow', {
-                                    screen: sectionLabel,
-                                  })
-                            }
+                            labelOn={tSpaces('screenToggleShown')}
+                            labelOff={tSpaces('screenToggleHidden')}
                             onCheckedChange={(next) => {
                               const nextHidden = setSpaceOverviewHidden(
                                 overviewHidden,

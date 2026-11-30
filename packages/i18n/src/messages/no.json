@@ -2716,7 +2716,9 @@
     "overviewSectionEcosystem": "Økosystem",
     "overviewSectionTreasury": "Treasury",
     "overviewSectionTokenHoldings": "Holdings",
-    "overviewSectionRightPanelUnavailable": "Slå på for å velge høyre panel"
+    "overviewSectionRightPanelUnavailable": "Slå på for å velge høyre panel",
+    "screenToggleShown": "Vises",
+    "screenToggleHidden": "Skjult"
   },
   "AgreementFlow": {
     "labels": {

@@ -2745,7 +2745,9 @@
     "overviewSectionTreasury": "Treasury",
     "overviewSectionTokenHoldings": "Holdings",
     "mySpacesSupport": "Create a space or open one you already belong to.",
-    "overviewSectionRightPanelUnavailable": "Turn on to choose the right panel"
+    "overviewSectionRightPanelUnavailable": "Turn on to choose the right panel",
+    "screenToggleShown": "Shown",
+    "screenToggleHidden": "Hidden"
   },
   "AgreementFlow": {
     "labels": {

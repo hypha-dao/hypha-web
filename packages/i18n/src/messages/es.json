@@ -2940,7 +2940,9 @@
     "overviewSectionTreasury": "Tesorería",
     "mySpacesSupport": "Crea un espacio o abre uno al que ya perteneces.",
     "overviewSectionTokenHoldings": "Participaciones",
-    "overviewSectionRightPanelUnavailable": "Activa para elegir el panel derecho"
+    "overviewSectionRightPanelUnavailable": "Activa para elegir el panel derecho",
+    "screenToggleShown": "Visible",
+    "screenToggleHidden": "Oculto"
   },
   "ProposalDetails": {
     "investment": {

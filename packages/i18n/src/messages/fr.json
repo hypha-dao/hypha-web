@@ -2146,7 +2146,9 @@
     "overviewSectionTreasury": "Trésorerie",
     "mySpacesSupport": "Créez un espace ou ouvrez-en un auquel vous appartenez déjà.",
     "overviewSectionTokenHoldings": "Détentions",
-    "overviewSectionRightPanelUnavailable": "Activez pour choisir le panneau droit"
+    "overviewSectionRightPanelUnavailable": "Activez pour choisir le panneau droit",
+    "screenToggleShown": "Affiché",
+    "screenToggleHidden": "Masqué"
   },
   "AgreementFlow": {
     "labels": {

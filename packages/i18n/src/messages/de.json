@@ -2718,7 +2718,9 @@
     "overviewSectionTreasury": "Treasury",
     "mySpacesSupport": "Erstellen Sie einen Space oder öffnen Sie einen, dem Sie angehören.",
     "overviewSectionTokenHoldings": "Bestände",
-    "overviewSectionRightPanelUnavailable": "Einschalten, um das rechte Panel zu wählen"
+    "overviewSectionRightPanelUnavailable": "Einschalten, um das rechte Panel zu wählen",
+    "screenToggleShown": "Sichtbar",
+    "screenToggleHidden": "Versteckt"
   },
   "AgreementFlow": {
     "labels": {

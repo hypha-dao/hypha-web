@@ -2717,7 +2717,9 @@
     "overviewSectionTreasury": "Treasury",
     "mySpacesSupport": "Maak een ruimte of open er een waar je al lid van bent.",
     "overviewSectionTokenHoldings": "Holdings",
-    "overviewSectionRightPanelUnavailable": "Zet aan om het rechterpaneel te kiezen"
+    "overviewSectionRightPanelUnavailable": "Zet aan om het rechterpaneel te kiezen",
+    "screenToggleShown": "Zichtbaar",
+    "screenToggleHidden": "Verborgen"
   },
   "AgreementFlow": {
     "labels": {

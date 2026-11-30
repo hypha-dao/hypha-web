@@ -2697,7 +2697,9 @@
     "overviewSectionTreasury": "Ризница",
     "mySpacesSupport": "Креирај простор или отвори еден во кој веќе членуваш.",
     "overviewSectionTokenHoldings": "Холдинзи",
-    "overviewSectionRightPanelUnavailable": "Вклучете за да го изберете десниот панел"
+    "overviewSectionRightPanelUnavailable": "Вклучете за да го изберете десниот панел",
+    "screenToggleShown": "Прикажано",
+    "screenToggleHidden": "Скриено"
   },
   "AgreementFlow": {
     "labels": {
