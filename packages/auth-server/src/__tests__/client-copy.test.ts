@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeClient } from '../client-copy';
+import { badgeForClient, describeClient } from '../client-copy';
 import { describeScope } from '../scope-copy';
 
 describe('consent copy keys tell a proven domain from a claimed name', () => {
@@ -65,6 +65,37 @@ describe('scope copy keys', () => {
     expect(describeScope('constructor')).toEqual({
       key: 'unknown',
       hasWarning: false,
+    });
+  });
+});
+
+describe('the badge next to the app name says only what Hypha checked', () => {
+  it('registered: "Added by Hypha", with its address when it has one', () => {
+    expect(badgeForClient({ kind: 'registered', host: 'hypha.earth' })).toEqual(
+      { kind: 'registered', host: 'hypha.earth' },
+    );
+    expect(badgeForClient({ kind: 'registered', host: '' })).toEqual({
+      kind: 'registered',
+      host: '',
+    });
+  });
+
+  it('CIMD: the proven address itself is the badge', () => {
+    expect(badgeForClient({ kind: 'cimd', host: 'claude.ai' })).toEqual({
+      kind: 'domain',
+      host: 'claude.ai',
+    });
+  });
+
+  it('DCR: never a badge, whatever host is passed', () => {
+    expect(
+      badgeForClient({ kind: 'dcr', host: 'claimed.example.com' }),
+    ).toEqual({ kind: 'unverified' });
+  });
+
+  it('a CIMD app without a host fails closed to unverified', () => {
+    expect(badgeForClient({ kind: 'cimd', host: '' })).toEqual({
+      kind: 'unverified',
     });
   });
 });

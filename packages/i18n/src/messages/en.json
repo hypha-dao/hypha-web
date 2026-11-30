@@ -6214,9 +6214,25 @@
     }
   },
   "AuthServer": {
+    "theme": {
+      "toDark": "Switch to dark mode",
+      "toLight": "Switch to light mode"
+    },
+    "moreInfo": "More information",
+    "signedInAs": "Signed in as {name}",
+    "identity": {
+      "registered": "Added by Hypha",
+      "unverified": "Unverified name",
+      "info": {
+        "cimd": "Hypha checked that this app runs from {host}. Nothing else about it was checked: its name and details come from that address.",
+        "registered": "Hypha added this app itself.",
+        "registeredWithHost": "Hypha added this app itself. It runs from {host}.",
+        "dcr": "This app registered itself and chose its own name. Hypha cannot check who is behind it."
+      }
+    },
     "login": {
-      "title": "Connect an app to Hypha",
-      "intro": "Sign in with your Hypha account to continue. You will see what the app asks for before anything is shared.",
+      "title": "Sign in to connect an app",
+      "intro": "You choose what to share on the next step.",
       "signIn": "Sign in with Hypha",
       "signingIn": "Signing in...",
       "denied": {
@@ -6240,17 +6256,11 @@
     },
     "apps": {
       "title": "Connected AI apps",
-      "intro": "These apps can use your Hypha account. You can change the spaces each one may use, or disconnect it.",
+      "intro": "These AI apps can use your Hypha account.",
       "signInTitle": "Your connected AI apps",
-      "signInIntro": "Sign in with your Hypha account to see and manage the AI apps connected to it.",
+      "signInIntro": "Sign in to see and manage the AI apps connected to your account.",
       "empty": "No AI apps are connected to your account.",
       "unnamed": "Unnamed app",
-      "kind": {
-        "cimd": "Runs from {host}",
-        "registered": "Added by Hypha",
-        "registeredWithHost": "Added by Hypha, runs from {host}",
-        "dcr": "Registered itself; its name has not been checked"
-      },
       "mayDo": "What it may do",
       "spaces": "Spaces",
       "spacesNone": "No spaces",
@@ -6262,27 +6272,29 @@
       "cancel": "Cancel",
       "saved": "Saved. The app uses the new spaces within 10 minutes.",
       "disconnect": "Disconnect",
-      "confirmDisconnect": "Disconnect {name}? It can no longer use your Hypha account. Access it already has ends within 10 minutes. To use it again, connect it again from the app.",
+      "disconnectTitle": "Disconnect {name}?",
+      "confirmDisconnect": "It can no longer use your Hypha account. Access it already has ends within 10 minutes. To use it again, connect it again from the app.",
       "disconnected": "{name} is disconnected.",
       "failed": "Something went wrong and nothing was changed. Please try again."
     },
     "consent": {
-      "title": "Approve {name}?",
-      "signedInAs": "Signed in as {name}. This app is asking to:",
+      "wantsAccess": "wants to access your Hypha account",
+      "asking": "It is asking to:",
+      "optional": "Optional",
+      "caution": "Acts in your name. Only allow it if you trust this app.",
+      "backTo": "After you approve, you go back to <strong>{place}</strong>.",
+      "onlyYours": "Only approve apps you started yourself.",
       "approve": "Approve",
       "deny": "Deny",
       "failed": "Something went wrong. Please start again from the app.",
       "client": {
-        "cimd": "Hypha has not approved this app. It is run from <strong>{host}</strong>: Hypha read its details from that address, so the address is real. Nothing else about the app has been checked. It calls itself <strong>{name}</strong>. After you approve, you are sent back to <strong>{redirectHost}</strong>. Only approve apps you started yourself.",
-        "dcr": "Hypha has not approved this app. It registered itself and chose its own name, <strong>{name}</strong>, which Hypha has not checked: anyone can register any name, and Hypha cannot tell who is behind this app. After you approve, you are sent back to <strong>{redirectHost}</strong>. Only approve apps you started yourself.",
-        "registered": "Hypha has not verified this app. It calls itself <strong>{name}</strong>. After you approve, you are sent back to <strong>{redirectHost}</strong>. Only approve apps you started yourself.",
-        "registeredWithHost": "Hypha has not verified this app. It calls itself <strong>{name}</strong> and identifies itself from <strong>{host}</strong>. After you approve, you are sent back to <strong>{redirectHost}</strong>. Only approve apps you started yourself.",
         "localRedirect": "an app on this computer (a local connection)"
       },
       "scopes": {
         "spacesRead": {
           "title": "Read Hypha spaces",
-          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
+          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it.",
+          "summary": "Read-only. What it reads is shared with the AI provider."
         },
         "agreementsVote": {
           "title": "Prepare votes for you to approve",

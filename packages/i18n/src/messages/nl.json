@@ -6198,9 +6198,25 @@
     }
   },
   "AuthServer": {
+    "theme": {
+      "toDark": "Schakel over naar de donkere modus",
+      "toLight": "Schakel over naar de lichtmodus"
+    },
+    "moreInfo": "Meer informatie",
+    "signedInAs": "Ingelogd als {name}",
+    "identity": {
+      "registered": "Toegevoegd door Hypha",
+      "unverified": "Naam niet gecontroleerd",
+      "info": {
+        "cimd": "Hypha heeft gecontroleerd dat deze app vanaf {host} draait. Verder is niets gecontroleerd: de naam en gegevens komen van dat adres.",
+        "registered": "Hypha heeft deze app zelf toegevoegd.",
+        "registeredWithHost": "Hypha heeft deze app zelf toegevoegd. Hij draait vanaf {host}.",
+        "dcr": "Deze app heeft zichzelf geregistreerd en zijn eigen naam gekozen. Hypha kan niet controleren wie erachter zit."
+      }
+    },
     "login": {
-      "title": "Een app met Hypha verbinden",
-      "intro": "Log in met je Hypha-account om verder te gaan. Je ziet wat de app vraagt voordat er iets wordt gedeeld.",
+      "title": "Log in om een app te verbinden",
+      "intro": "In de volgende stap kies je wat je deelt.",
       "signIn": "Inloggen met Hypha",
       "signingIn": "Bezig met inloggen...",
       "denied": {
@@ -6224,17 +6240,11 @@
     },
     "apps": {
       "title": "Verbonden AI-apps",
-      "intro": "Deze apps kunnen je Hypha-account gebruiken. Je kunt per app wijzigen welke spaces hij mag gebruiken, of hem loskoppelen.",
+      "intro": "Deze AI-apps kunnen je Hypha-account gebruiken.",
       "signInTitle": "Je verbonden AI-apps",
-      "signInIntro": "Log in met je Hypha-account om de AI-apps die ermee verbonden zijn te zien en te beheren.",
+      "signInIntro": "Log in om de AI-apps die aan je account gekoppeld zijn te bekijken en te beheren.",
       "empty": "Er zijn geen AI-apps met je account verbonden.",
       "unnamed": "Naamloze app",
-      "kind": {
-        "cimd": "Draait vanaf {host}",
-        "registered": "Toegevoegd door Hypha",
-        "registeredWithHost": "Toegevoegd door Hypha, draait vanaf {host}",
-        "dcr": "Heeft zichzelf geregistreerd; de naam is niet gecontroleerd"
-      },
       "mayDo": "Wat hij mag doen",
       "spaces": "Spaces",
       "spacesNone": "Geen spaces",
@@ -6246,27 +6256,29 @@
       "cancel": "Annuleren",
       "saved": "Opgeslagen. De app gebruikt de nieuwe spaces binnen 10 minuten.",
       "disconnect": "Loskoppelen",
-      "confirmDisconnect": "{name} loskoppelen? De app kan je Hypha-account dan niet meer gebruiken. Toegang die hij al heeft, eindigt binnen 10 minuten. Om hem weer te gebruiken, verbind je hem opnieuw vanuit de app.",
+      "disconnectTitle": "{name} loskoppelen?",
+      "confirmDisconnect": "De app kan je Hypha-account dan niet meer gebruiken. Toegang die hij al heeft, eindigt binnen 10 minuten. Om hem weer te gebruiken, verbind je hem opnieuw vanuit de app.",
       "disconnected": "{name} is losgekoppeld.",
       "failed": "Er ging iets mis en er is niets gewijzigd. Probeer het opnieuw."
     },
     "consent": {
-      "title": "{name} goedkeuren?",
-      "signedInAs": "Ingelogd als {name}. Deze app vraagt om:",
+      "wantsAccess": "wil toegang tot je Hypha-account",
+      "asking": "Hij vraagt om:",
+      "optional": "Optioneel",
+      "caution": "Handelt namens jou. Sta het alleen toe als je deze app vertrouwt.",
+      "backTo": "Na goedkeuring ga je terug naar: <strong>{place}</strong>.",
+      "onlyYours": "Keur alleen apps goed die je zelf hebt gestart.",
       "approve": "Goedkeuren",
       "deny": "Weigeren",
       "failed": "Er ging iets mis. Begin opnieuw vanuit de app.",
       "client": {
-        "cimd": "Hypha heeft deze app niet goedgekeurd. Hij draait vanaf <strong>{host}</strong>: Hypha las zijn gegevens van dat adres, dus het adres is echt. Verder is niets over de app gecontroleerd. Hij noemt zichzelf <strong>{name}</strong>. Na je goedkeuring word je teruggestuurd naar <strong>{redirectHost}</strong>. Keur alleen apps goed die je zelf hebt gestart.",
-        "dcr": "Hypha heeft deze app niet goedgekeurd. Hij heeft zichzelf geregistreerd en zelf zijn naam gekozen, <strong>{name}</strong>, die Hypha niet heeft gecontroleerd: iedereen kan elke naam registreren en Hypha kan niet zien wie achter deze app zit. Na je goedkeuring word je teruggestuurd naar <strong>{redirectHost}</strong>. Keur alleen apps goed die je zelf hebt gestart.",
-        "registered": "Hypha heeft deze app niet geverifieerd. Hij noemt zichzelf <strong>{name}</strong>. Na je goedkeuring word je teruggestuurd naar <strong>{redirectHost}</strong>. Keur alleen apps goed die je zelf hebt gestart.",
-        "registeredWithHost": "Hypha heeft deze app niet geverifieerd. Hij noemt zichzelf <strong>{name}</strong> en identificeert zich via <strong>{host}</strong>. Na je goedkeuring word je teruggestuurd naar <strong>{redirectHost}</strong>. Keur alleen apps goed die je zelf hebt gestart.",
         "localRedirect": "een app op deze computer (een lokale verbinding)"
       },
       "scopes": {
         "spacesRead": {
           "title": "Hypha-spaces lezen",
-          "detail": "Alleen lezen: deze app kan de spaces lezen die je hieronder toestaat: hun details, je lidmaatschap, voorstellen, je stemmen, signalen en quests. Ze kan niets wijzigen. Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app, die het ontvangt."
+          "detail": "Alleen lezen: deze app kan de spaces lezen die je hieronder toestaat: hun details, je lidmaatschap, voorstellen, je stemmen, signalen en quests. Ze kan niets wijzigen. Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app, die het ontvangt.",
+          "summary": "Alleen lezen. Wat hij leest, wordt gedeeld met de AI-aanbieder."
         },
         "agreementsVote": {
           "title": "Stemmen voorbereiden die je goedkeurt",

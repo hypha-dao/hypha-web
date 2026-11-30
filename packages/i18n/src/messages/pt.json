@@ -6191,9 +6191,25 @@
     }
   },
   "AuthServer": {
+    "theme": {
+      "toDark": "Mudar para o modo escuro",
+      "toLight": "Mudar para o modo claro"
+    },
+    "moreInfo": "Mais informações",
+    "signedInAs": "Sessão iniciada como {name}",
+    "identity": {
+      "registered": "Adicionada pela Hypha",
+      "unverified": "Nome não verificado",
+      "info": {
+        "cimd": "A Hypha verificou que esta app funciona a partir de {host}. Nada mais foi verificado: o nome e os dados vêm desse endereço.",
+        "registered": "A Hypha adicionou esta app.",
+        "registeredWithHost": "A Hypha adicionou esta app. Funciona a partir de {host}.",
+        "dcr": "Esta app registou-se sozinha e escolheu o próprio nome. A Hypha não consegue verificar quem está por trás dela."
+      }
+    },
     "login": {
-      "title": "Ligar uma app ao Hypha",
-      "intro": "Inicie sessão com a sua conta Hypha para continuar. Verá o que a app pede antes de partilhar o que quer que seja.",
+      "title": "Inicie sessão para ligar uma app",
+      "intro": "No passo seguinte, escolhe o que partilhar.",
       "signIn": "Iniciar sessão com o Hypha",
       "signingIn": "A iniciar sessão...",
       "denied": {
@@ -6217,17 +6233,11 @@
     },
     "apps": {
       "title": "Apps de IA ligadas",
-      "intro": "Estas apps podem usar a sua conta Hypha. Pode alterar os espaços que cada uma pode usar ou desligá-la.",
+      "intro": "Estas apps de IA podem usar a sua conta Hypha.",
       "signInTitle": "As suas apps de IA ligadas",
-      "signInIntro": "Inicie sessão com a sua conta Hypha para ver e gerir as apps de IA ligadas a ela.",
+      "signInIntro": "Inicie sessão para ver e gerir as apps de IA ligadas à sua conta.",
       "empty": "Não há apps de IA ligadas à sua conta.",
       "unnamed": "App sem nome",
-      "kind": {
-        "cimd": "Corre a partir de {host}",
-        "registered": "Adicionada pelo Hypha",
-        "registeredWithHost": "Adicionada pelo Hypha, corre a partir de {host}",
-        "dcr": "Registou-se a si própria; o nome não foi verificado"
-      },
       "mayDo": "O que pode fazer",
       "spaces": "Espaços",
       "spacesNone": "Nenhum espaço",
@@ -6239,27 +6249,29 @@
       "cancel": "Cancelar",
       "saved": "Guardado. A app usará os novos espaços no máximo em 10 minutos.",
       "disconnect": "Desligar",
-      "confirmDisconnect": "Desligar {name}? Deixará de poder usar a sua conta Hypha. O acesso que já tem termina no máximo em 10 minutos. Para a voltar a usar, ligue-a novamente a partir da app.",
+      "disconnectTitle": "Desligar {name}?",
+      "confirmDisconnect": "Deixará de poder usar a sua conta Hypha. O acesso que já tem termina no máximo em 10 minutos. Para a voltar a usar, ligue-a novamente a partir da app.",
       "disconnected": "{name} está desligada.",
       "failed": "Algo correu mal e nada foi alterado. Tente novamente."
     },
     "consent": {
-      "title": "Aprovar {name}?",
-      "signedInAs": "Sessão iniciada como {name}. Esta app pede para:",
+      "wantsAccess": "quer aceder à sua conta Hypha",
+      "asking": "Pede para:",
+      "optional": "Opcional",
+      "caution": "Age em seu nome. Permita apenas se confiar nesta app.",
+      "backTo": "Depois de aprovar, volta a: <strong>{place}</strong>.",
+      "onlyYours": "Aprove apenas apps que tenha iniciado.",
       "approve": "Aprovar",
       "deny": "Recusar",
       "failed": "Algo correu mal. Comece de novo a partir da app.",
       "client": {
-        "cimd": "O Hypha não aprovou esta app. Ela corre a partir de <strong>{host}</strong>: o Hypha leu os seus dados nesse endereço, por isso o endereço é real. Nada mais sobre a app foi verificado. Ela chama-se <strong>{name}</strong>. Depois de aprovar, será reenviado para <strong>{redirectHost}</strong>. Aprove apenas apps que iniciou você mesmo.",
-        "dcr": "O Hypha não aprovou esta app. Registou-se a si própria e escolheu o seu nome, <strong>{name}</strong>, que o Hypha não verificou: qualquer pessoa pode registar qualquer nome e o Hypha não consegue saber quem está por trás desta app. Depois de aprovar, será reenviado para <strong>{redirectHost}</strong>. Aprove apenas apps que iniciou você mesmo.",
-        "registered": "O Hypha não verificou esta app. Ela chama-se <strong>{name}</strong>. Depois de aprovar, será reenviado para <strong>{redirectHost}</strong>. Aprove apenas apps que iniciou você mesmo.",
-        "registeredWithHost": "O Hypha não verificou esta app. Ela chama-se <strong>{name}</strong> e identifica-se a partir de <strong>{host}</strong>. Depois de aprovar, será reenviado para <strong>{redirectHost}</strong>. Aprove apenas apps que iniciou você mesmo.",
         "localRedirect": "uma app neste computador (uma ligação local)"
       },
       "scopes": {
         "spacesRead": {
           "title": "Ler os spaces do Hypha",
-          "detail": "Somente leitura: este app pode ler os espaços que você permitir abaixo: seus detalhes, a sua participação, propostas, os seus votos, sinais e missões. Ele não pode alterar nada. O que ele lê é enviado ao fornecedor do app de IA, que o receberá."
+          "detail": "Somente leitura: este app pode ler os espaços que você permitir abaixo: seus detalhes, a sua participação, propostas, os seus votos, sinais e missões. Ele não pode alterar nada. O que ele lê é enviado ao fornecedor do app de IA, que o receberá.",
+          "summary": "Só leitura. O que lê é partilhado com o fornecedor de IA."
         },
         "agreementsVote": {
           "title": "Preparar votos para aprovar",

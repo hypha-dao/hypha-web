@@ -15,6 +15,7 @@ import {
   loadAuthIntl,
 } from '../_lib/intl';
 import { loadPickerSpaces } from '../consent/own-spaces';
+import { AuthCard, AuthFrame, AuthStatus } from '../_lib/frame';
 import { ConnectedAppsList, type AppView } from './apps-list';
 import { CONNECTED_APPS_PAGE } from './paths';
 
@@ -62,12 +63,17 @@ export default async function ConnectedAppsPage({
   if (!isPersonAllowed(config, personId)) {
     return (
       <AuthIntlProvider intl={intl}>
-        <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-12">
-          <h1 className="text-4 font-medium">{t('apps.title')}</h1>
-          <p role="alert" className="text-2">
-            {t('login.denied.notEnabled')}
-          </p>
-        </main>
+        <AuthFrame>
+          <AuthCard>
+            <AuthStatus
+              icon="denied"
+              tone="warn"
+              title={t('apps.title')}
+              message={t('login.denied.notEnabled')}
+              detail={t('login.denied.help')}
+            />
+          </AuthCard>
+        </AuthFrame>
       </AuthIntlProvider>
     );
   }
