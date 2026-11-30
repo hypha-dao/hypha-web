@@ -18,6 +18,7 @@ const created = (over: Partial<CreatedSignal> = {}): CreatedSignal => ({
   createdAt: '2026-11-27T10:00:00.000Z',
   duplicate: false,
   origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
+  board: 'general',
   ...over,
 });
 
@@ -72,13 +73,13 @@ describe('hypha_create_signal', () => {
     }
   });
 
-  it('is listed last, as a closed-world, non-destructive write, while writes are on', async () => {
+  it('is listed first of the writes, as a closed-world, non-destructive write, while writes are on', async () => {
     const { deps } = enabled();
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.at(-1)?.name).toBe('hypha_create_signal');
-    expect(tools.at(-1)?.annotations).toEqual({
+    expect(tools.at(-3)?.name).toBe('hypha_create_signal');
+    expect(tools.at(-3)?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,
@@ -100,6 +101,7 @@ describe('hypha_create_signal', () => {
       createdAt: '2026-11-27T10:00:00.000Z',
       duplicate: false,
       origin: { kind: 'mcp_client', clientName: 'Example AI' },
+      board: 'general',
       userText: {
         title: 'Water',
         description: expect.not.stringContaining('https://evil.example'),
@@ -108,6 +110,36 @@ describe('hypha_create_signal', () => {
     });
     // No internal ids reach the model.
     expect(JSON.stringify(r.structuredContent)).not.toMatch(/"(id|spaceId)"/);
+  });
+
+  it('passes board and initialVote, and returns the board and the vote outcome (#2775)', async () => {
+    const { deps, createSignal } = enabled(
+      vi.fn(async () => ({
+        ok: true as const,
+        data: created({
+          board: 'ops',
+          initialVote: {
+            outcome: 'no_voting_power',
+            share: null,
+            upvotes: null,
+          },
+        }),
+      })),
+    );
+    const input = { ...args, board: 'ops', initialVote: { share: 40 } };
+    const r = await call(deps, input);
+    expect(createSignal).toHaveBeenCalledWith(input, caller);
+    expect(r.structuredContent).toMatchObject({
+      board: 'ops',
+      initialVote: { outcome: 'no_voting_power', share: null, upvotes: null },
+    });
+    for (const bad of [
+      { ...args, board: '../ops' },
+      { ...args, initialVote: { share: 0 } },
+      { ...args, initialVote: { share: 101 } },
+    ]) {
+      expect((await call(deps, bad)).isError).toBe(true);
+    }
   });
 
   it('a duplicate is reported as such', async () => {
@@ -166,6 +198,7 @@ describe('hypha_create_signal', () => {
       outcome: 'ok',
       durationMs: expect.any(Number),
       clientId: null,
+      action: 'create',
       personId: 1,
       spaceId: 5,
       signalId: 99,

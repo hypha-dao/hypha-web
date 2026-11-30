@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
-import type { CoherenceSignalType, Failure } from '@hypha-platform/core/server';
-import { ERRORS, TOOLS } from '../descriptions';
+import type { CoherenceSignalType } from '@hypha-platform/core/server';
+import { TOOLS } from '../descriptions';
 import type { McpDeps } from '../deps';
 import { originSchema, presentOrigin } from '../presentation/origin';
 import { SIGNAL_TEXT_CAPS } from '../presentation/signals';
 import { userText } from '../presentation/user-text';
 import { sanitiseUserText } from '../sanitiser';
-import { failureText, runTool } from './run-tool';
+import { runTool } from './run-tool';
+import { upvotesSchema } from './vote-signal';
+import { writeFailureText } from './write-errors';
 
 const T = TOOLS.hypha_create_signal;
 const P = T.params;
@@ -48,6 +50,17 @@ export const createSignalInput = z.object({
     .max(10)
     .optional()
     .describe(P.tags),
+  board: z
+    .string()
+    .min(1)
+    .max(120)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)
+    .optional()
+    .describe(P.board),
+  initialVote: z
+    .object({ share: z.number().int().min(1).max(100) })
+    .optional()
+    .describe(P.initialVote),
 });
 
 export const createSignalOutput = z.object({
@@ -59,28 +72,21 @@ export const createSignalOutput = z.object({
   createdAt: z.string(),
   duplicate: z.boolean().describe(T.fields.duplicate),
   origin: originSchema.describe(T.fields.origin),
+  board: z.string().nullable().describe(T.fields.board),
+  initialVote: z
+    .object({
+      outcome: z.string(),
+      share: z.number().nullable().optional(),
+      upvotes: upvotesSchema.nullable().optional(),
+    })
+    .optional()
+    .describe(T.fields.initialVote),
   userText: z.object({
     title: z.string().nullable(),
     description: z.string().nullable(),
     truncated: z.array(z.enum(['title', 'description'])),
   }),
 });
-
-/** A write refusal reads differently from a read's "not found" where that does not leak anything. */
-function writeFailureText(failure: Failure): string {
-  switch (failure.code) {
-    case 'forbidden':
-      return ERRORS.writeNotAllowed;
-    case 'invalid_input':
-      return ERRORS.invalidInput;
-    case 'rate_limited':
-      return failure.retryAfterSeconds
-        ? `${ERRORS.writeRateLimited} Try again in ${failure.retryAfterSeconds} seconds.`
-        : ERRORS.writeRateLimited;
-    default:
-      return failureText(failure);
-  }
-}
 
 export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
   server.registerTool(
@@ -110,6 +116,8 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
               title: args.title,
               description: args.description,
               tags: args.tags,
+              board: args.board,
+              initialVote: args.initialVote,
             },
             caller,
           );
@@ -120,6 +128,7 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
           return {
             ok: true,
             audit: {
+              action: 'create',
               spaceId: s.spaceId,
               signalId: s.id,
               duplicate: s.duplicate,
@@ -135,6 +144,11 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
               createdAt: s.createdAt,
               duplicate: s.duplicate,
               origin: presentOrigin(s.origin),
+              board:
+                s.board === null
+                  ? null
+                  : sanitiseUserText(s.board, SIGNAL_TEXT_CAPS.slugLike).text,
+              ...(s.initialVote ? { initialVote: s.initialVote } : {}),
               userText: userText<'title' | 'description'>({
                 title: { value: s.title, max: SIGNAL_TEXT_CAPS.title },
                 description: {
