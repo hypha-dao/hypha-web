@@ -228,6 +228,11 @@ export {
   popMainColumnOverlayScrollLock,
 } from './main-column-scroll';
 export {
+  useChainScrollAtEdge,
+  clampChainDeltaToBannerFloor,
+  spaceBannerSettleExcessPx,
+} from './chain-scroll-at-edge';
+export {
   HumanChatPanelHeader,
   HumanChatPanelMessageBubble,
   HumanChatPanelChatBar,

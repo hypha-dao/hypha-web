@@ -24,6 +24,65 @@ export function boundaryScrollLeftover(
   return null;
 }
 
+/**
+ * How far the space banner still sits below the sticky chrome settle line.
+ * Positive = cover still open (need to scroll down to settle).
+ * Zero / negative = settled or past settle toward the footer.
+ */
+export function spaceBannerSettleExcessPx(input: {
+  sentinelBottom: number;
+  appearAt: number;
+}): number {
+  if (
+    !Number.isFinite(input.sentinelBottom) ||
+    !Number.isFinite(input.appearAt)
+  ) {
+    return 0;
+  }
+  return input.sentinelBottom - input.appearAt;
+}
+
+/**
+ * Upward chain-scroll must not reopen the space cover or slide column
+ * content under the sticky banner. Downward (footer) is unchanged.
+ * `excess` is {@link spaceBannerSettleExcessPx}.
+ */
+export function clampChainDeltaToBannerFloor(
+  deltaY: number,
+  excess: number,
+): number {
+  if (!Number.isFinite(deltaY) || deltaY >= 0) return deltaY;
+  if (!Number.isFinite(excess) || excess >= -1) return 0;
+  return Math.max(deltaY, excess);
+}
+
+function readMenuTopPx(): number {
+  if (typeof document === 'undefined') return 70;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(
+    '--menu-top-height',
+  );
+  const n = parseFloat(raw);
+  return Number.isFinite(n) && n > 0 ? n : 70;
+}
+
+/** Live banner excess from DOM markers; null when this screen has no banner. */
+function readSpaceBannerSettleExcess(): number | null {
+  if (typeof document === 'undefined') return null;
+  const sentinel = document.querySelector<HTMLElement>(
+    '[data-space-banner-bottom]',
+  );
+  if (!sentinel) return null;
+  const bar = document.querySelector<HTMLElement>('[data-space-sticky-bar]');
+  const menuTop = readMenuTopPx();
+  const barHeight = bar?.getBoundingClientRect().height ?? 0;
+  const appearAt =
+    menuTop + (Number.isFinite(barHeight) && barHeight > 0 ? barHeight : 0);
+  return spaceBannerSettleExcessPx({
+    sentinelBottom: sentinel.getBoundingClientRect().bottom,
+    appearAt,
+  });
+}
+
 function isInnerScrollport(el: HTMLElement): boolean {
   const overflowY = getComputedStyle(el).overflowY;
   return overflowY === 'auto' || overflowY === 'scroll';
@@ -40,7 +99,13 @@ export function attachChainScrollAtEdge(el: HTMLElement): () => void {
       deltaY,
     );
     if (leftover == null) return;
-    scrollMainColumnBy(leftover);
+    const excess = readSpaceBannerSettleExcess();
+    const clamped =
+      excess == null
+        ? leftover
+        : clampChainDeltaToBannerFloor(leftover, excess);
+    if (clamped === 0) return;
+    scrollMainColumnBy(clamped);
   };
 
   const onWheel = (event: WheelEvent) => {
