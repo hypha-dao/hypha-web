@@ -52,7 +52,7 @@ import {
 } from '../common/format-blockchain-error';
 import { useFundWallet } from '../treasury/hooks';
 
-const QUICK_AMOUNTS = [25, 100, 250, 1000] as const;
+const QUICK_AMOUNTS = [15000, 25000, 50000, 100000] as const;
 
 /** Same exchanges as Fund a Space, so a buyer can send USDC from an account they already have. */
 const EXCHANGE_LINKS = [
@@ -119,7 +119,7 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
   const { isAuthenticated, login, user } = useAuthentication();
   const resumeCard = useRef(false);
   const copyTimer = useRef<number | null>(null);
-  const [amount, setAmount] = useState('100');
+  const [amount, setAmount] = useState('15000');
   const [currency, setCurrency] = useState<BuyHyphaCurrency>('eur');
   const [method, setMethod] = useState<PayMethod>('card');
   const [busy, setBusy] = useState<'card' | 'buy' | null>(null);
