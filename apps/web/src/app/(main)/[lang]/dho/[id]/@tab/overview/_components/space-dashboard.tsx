@@ -690,42 +690,50 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
     return t(greetingKey, { name });
   })();
   const greeting = name ? (
-    <>
-      <p className="w-full min-w-0 text-3 font-medium text-foreground [font-family:var(--font-family-heading)]">
-        {greetingLine}
-      </p>
-      {greetingLink ? (
-        <Link
-          href={greetingLink.href}
-          className="group inline-flex w-full min-w-0 max-w-full items-center gap-1 text-1 text-neutral-11 hover:text-[color:var(--space-spot,var(--space-accent))]"
-        >
-          <span className="min-w-0 flex-1 truncate">{greetingLink.title}</span>
-          <ArrowUpRight
-            className="size-4 shrink-0"
-            strokeWidth={1.5}
-            aria-hidden
-          />
-        </Link>
-      ) : null}
-      <p className="w-full min-w-0 text-2 text-neutral-11">{sinceLine}</p>
-      {diagnosis ? (
-        <p className="w-full min-w-0 text-2 text-[color:var(--space-spot,var(--space-accent))]">
-          {diagnosis}
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className="w-full min-w-0 text-3 font-medium leading-snug text-foreground [font-family:var(--font-family-heading)]">
+          {greetingLine}
         </p>
-      ) : null}
+        {greetingLink ? (
+          <Link
+            href={greetingLink.href}
+            className="group inline-flex w-full min-w-0 max-w-full items-center gap-1.5 text-1 text-neutral-11 hover:text-[color:var(--space-spot,var(--space-accent))]"
+          >
+            <span className="min-w-0 flex-1 truncate">
+              {greetingLink.title}
+            </span>
+            <ArrowUpRight
+              className="size-3.5 shrink-0 opacity-70 transition-opacity group-hover:opacity-100"
+              strokeWidth={1.5}
+              aria-hidden
+            />
+          </Link>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5 border-t border-border pt-3">
+        <p className="w-full min-w-0 text-2 text-neutral-11">{sinceLine}</p>
+        {diagnosis ? (
+          <p className="w-full min-w-0 text-2 font-medium text-[color:var(--space-spot,var(--space-accent))]">
+            {diagnosis}
+          </p>
+        ) : null}
+      </div>
       {nextSignal?.slug &&
       greetingLink?.href !==
         `${home}/coherence?signal=${encodeURIComponent(nextSignal.slug)}` ? (
-        <Link
-          href={`${home}/coherence?signal=${encodeURIComponent(
-            nextSignal.slug,
-          )}`}
-          className="w-full min-w-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {t('briefNext', { title: nextSignal.title })}
-        </Link>
+        <div className="border-t border-border pt-3">
+          <Link
+            href={`${home}/coherence?signal=${encodeURIComponent(
+              nextSignal.slug,
+            )}`}
+            className="inline-flex w-full min-w-0 items-baseline gap-1.5 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {t('briefNext', { title: nextSignal.title })}
+          </Link>
+        </div>
       ) : null}
-    </>
+    </div>
   ) : null;
 
   const renderSection = (

@@ -115,7 +115,7 @@ export function SpaceAttention({
       </h2>
       <div className="mt-4 flex min-w-0 flex-col gap-4">
         {intro ? (
-          <div className="flex min-w-0 flex-col gap-2 border border-border bg-transparent p-4">
+          <div className="min-w-0 border border-border bg-transparent px-4 py-4 sm:px-5 sm:py-5">
             {intro}
           </div>
         ) : null}
