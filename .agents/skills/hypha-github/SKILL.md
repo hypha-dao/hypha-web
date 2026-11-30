@@ -1,10 +1,10 @@
 ---
-name: hypha-board
-description: Read or update Hypha's GitHub issues, PRs, and project board (#14 "Hypha Platform — Active Work") via the gh CLI. Use when a technical developer (github.enabled in their config) says "update the board", "sync this to GitHub", "move #X to In Review", "open the PR", "what's assigned to me", or "check GitHub". Also fires as a soft step inside hypha-task-init and hypha-checkpoint. Reads are free; writes ALWAYS confirm first.
+name: hypha-github
+description: Read or update Hypha's GitHub issues, PRs, and project board (#14 "Hypha Platform — Active Work") via the gh CLI. Use when a technical developer (github.enabled in their config) says "update the board", "sync this to GitHub", "move #X to In Review", "open the PR", "what's assigned to me", or "check GitHub". (Formerly hypha-board; "update the board" still triggers it.) Also fires as a soft step inside hypha-task-init and hypha-checkpoint. Reads are free; writes ALWAYS confirm first.
 audience: dev
 ---
 
-# hypha-board — GitHub board & issue sync (satellite skill for hypha-web)
+# hypha-github — GitHub board & issue sync (satellite skill for hypha-web)
 
 **Triggers:** "update the board", "sync this to GitHub", "move #X to In Review", "open the PR",
 "what's assigned to me", "check GitHub", creating/closing a ticket.
@@ -38,25 +38,12 @@ Issue/PR conventions (title format, label taxonomy, board columns, custom fields
 
 **Project board:** [Hypha Platform — Active Work](https://github.com/orgs/hypha-dao/projects/14) (board #14)
 
-**Board columns:** Backlog → Todo → In Progress → Blocked → In Review → Done
+**Board columns:** Backlog → Next → In Progress → Blocked → Done (an issue stays In Progress while its PR is open)
 
 **Issue title convention:** `type(scope): short description` (e.g. `fix(banking): tab count wrong`)
 
-**Label taxonomy (active labels — from issue-guidelines.md):**
-
-| Label | Use for |
-|---|---|
-| `bug` | Something broken |
-| `banking` | All Bridge/fiat banking work |
-| `new feature` | Feature or capability addition |
-| `chore` | Housekeeping, config, infra |
-| `documentation` | Docs, onboarding |
-| `analysis` | Design/research with a decision as output |
-| `blocked` | Blocked on external dependency |
-| `Hotfix` | Needs to ship urgently |
-| `AI-Generated Feature` | AI-generated issues (for transparency) |
-
-> For the complete, authoritative list see `planning/issue-guidelines.md` in hypha-context.
+**Labels:** use the active labels in `planning/issue-guidelines.md` (hypha-context); the list changes
+there, so it is not copied here.
 
 ---
 
@@ -66,6 +53,9 @@ Issue/PR conventions (title format, label taxonomy, board columns, custom fields
   and the work belongs on the board, *offer* to create one with the correct title/labels/board
   placement — then ask for a yes before creating.
 - **Inside `hypha-checkpoint`:** *offer* to reflect the session on GitHub — progress comment,
-  board-column move (e.g. In Progress → In Review when a PR opens), label/field updates. State the
+  board-column move (e.g. Backlog → In Progress; an issue stays In Progress while its PR is open), label/field updates. State the
   proposed write and wait for a yes.
 - **Ad-hoc:** developer says one of the trigger phrases above → run the procedure directly.
+- **Signals:** when an issue comes from a known signal in the Hypha space, add a `Signal: <url>` line
+  to its Context section. Creating a signal alongside an issue is `hypha-coherence` / `hypha-space`, on
+  request only.

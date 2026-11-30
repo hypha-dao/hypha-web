@@ -19,6 +19,10 @@ import type {
   ListQuestsInput,
   CreateSignalInput,
   CreatedSignal,
+  UpdateSignalInput,
+  UpdatedSignal,
+  VoteSignalsInput,
+  VotedSignals,
 } from '@hypha-platform/core/server';
 
 /**
@@ -75,11 +79,19 @@ export type McpFeatures = {
     input: { spaceSlug: string },
     caller: UserCaller,
   ): Promise<{ ok: true; data: MyMembership } | Failure>;
-  /** The one write (#2744); only reached while `writesEnabled` is true. */
+  /** The writes (#2744, #2775); only reached while `writesEnabled` is true. */
   createSignal(
     input: CreateSignalInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: CreatedSignal } | Failure>;
+  updateSignal(
+    input: UpdateSignalInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedSignal } | Failure>;
+  voteSignals(
+    input: VoteSignalsInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: VotedSignals } | Failure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -96,6 +108,10 @@ export type ToolCallLog = {
     spaceId?: number;
     signalId?: number;
     duplicate?: boolean;
+    action?: 'create' | 'update' | 'vote';
+    vote?: 'up' | 'down' | 'remove';
+    fields?: string[];
+    changed?: boolean;
   };
 };
 

@@ -37,13 +37,17 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
     ]);
   });
 
-  it('with writes on, the write tool comes last', async () => {
+  it('with writes on, the write tools come last', async () => {
     const { deps } = makeDeps({ writesEnabled: true });
     const { client, close } = await connect(deps);
     const names = (await client.listTools()).tools.map((t) => t.name);
     await close();
-    expect(names.at(-1)).toBe('hypha_create_signal');
-    expect(names).toHaveLength(10);
+    expect(names.slice(-3)).toEqual([
+      'hypha_create_signal',
+      'hypha_update_signal',
+      'hypha_vote_signal',
+    ]);
+    expect(names).toHaveLength(12);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {

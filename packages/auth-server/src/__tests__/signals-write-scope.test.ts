@@ -168,15 +168,21 @@ describe('consent text of signals:write', () => {
     };
   };
 
-  it('English says what it can and cannot do, and that it is not selected by default', () => {
+  it('English says it creates, edits and votes, cannot delete, and is not selected by default', () => {
     const { title, detail, warning, picker } = read('en');
     expect(title).toMatch(/signals/i);
     expect(detail).toMatch(/spaces you choose/i);
     expect(detail).toMatch(/in your name/i);
-    expect(detail).toMatch(/cannot edit or delete/i);
+    expect(title).toMatch(/create, edit and vote on signals/i);
+    // #2775: the scope also edits (creator's own signals), archives, moves boards and votes.
+    expect(detail).toMatch(/edit and archive the signals you created/i);
+    expect(detail).toMatch(/vote on signals with your voting power/i);
+    expect(detail).toMatch(/cannot delete anything/i);
+    expect(detail).not.toMatch(/cannot edit/i);
     expect(detail).toMatch(/not selected unless you tick it/i);
     expect(warning).toMatch(/has not approved this app/i);
-    expect(picker).toMatch(/post signals/i);
+    expect(warning).toMatch(/post, edit and vote on signals/i);
+    expect(picker).toMatch(/create, edit and vote on signals/i);
   });
 
   it('every locale carries its own title, detail, warning and picker title', () => {
