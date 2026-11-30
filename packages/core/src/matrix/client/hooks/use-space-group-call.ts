@@ -152,6 +152,7 @@ import {
   isLocalScreenshareActiveInRoom,
   isRemoteScreenshareActiveInRoom,
   localPreviewStreamFromRoom,
+  sameLocalPreviewTracks,
   matrixUserIdFromLiveKitParticipant,
   readParticipantsFromLiveKitRoom,
   readParticipantsFromRtcMemberships,
@@ -1510,7 +1511,11 @@ export function useSpaceGroupCall(
       setLocalPreviewStream(null);
       return;
     }
-    setLocalPreviewStream(localPreviewStreamFromRoom(lkRoom));
+    /** #2735: keep the same stream object when the tracks did not change (no tile rebind). */
+    const next = localPreviewStreamFromRoom(lkRoom);
+    setLocalPreviewStream((prev) =>
+      sameLocalPreviewTracks(prev, next) ? prev : next,
+    );
   }, []);
 
   /** #2789: re-reads the cameras without asking for permission (no ids before it is granted). */
