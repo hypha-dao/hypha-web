@@ -1,5 +1,5 @@
 /*
- * Overview cards: hairline only. Mycelium wash is top-level screens only.
+ * Overview cards: hairline only over the Home/Overview mycelium wash.
  * !important beats `.craft-card { @apply bg-background-2 }` source order.
  */
 .space-dashboard-surface {

@@ -4,8 +4,8 @@ import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-
 import { SpaceDashboard } from './space-dashboard';
 
 /**
- * Space overview content. Mycelium wash is top-level only (home / messages /
- * wallet / spaces / network) — not inside a space.
+ * Space overview content. Mycelium wash mounts in the main layout for Home
+ * and this Overview tab only.
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   return (

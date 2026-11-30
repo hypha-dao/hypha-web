@@ -384,7 +384,7 @@ export function MemberHome({
 
   return (
     <div className="@container/home relative isolate -mb-8 -mt-4 flex h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] min-h-0 w-full min-w-0 flex-col overflow-hidden px-3 sm:px-4 md:-mt-5 md:px-6 lg:h-[calc(100svh-var(--menu-top-height,4.5rem))] lg:px-8">
-      {/* Mycelium wash mounts once in the main layout (top-level only). */}
+      {/* Mycelium wash mounts once in the main layout (Home + Space Overview). */}
       <div className="relative z-[1] flex min-h-0 w-full min-w-0 flex-1 flex-row overflow-hidden">
         <div
           className={cn(

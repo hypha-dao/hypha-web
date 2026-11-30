@@ -2,17 +2,14 @@
 
 import { usePathname } from 'next/navigation';
 import { MemberHomeBanner } from './member-home-banner';
-import {
-  isConnectionsPath,
-  isMemberHomePath,
-  isMySpacesPath,
-  isMyWalletPath,
-  isNetworkPath,
-} from '../../common/use-is-space-context';
+import { getActiveTabFromPath } from '../../common/get-active-tab-from-path';
+import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
+import { isMemberHomePath } from '../../common/use-is-space-context';
 
 /**
- * Quiet mycelium field for top-level member screens only:
- * home, messages, wallet, spaces, network — never in-space routes.
+ * Quiet mycelium field for Home and Space Overview only.
+ * Messages, wallet, spaces list, network, and other space tabs use the normal
+ * page background.
  *
  * Sticky + h-0 host keeps the field fixed in the main column while page
  * content scrolls over it, flush under the sticky top menu.
@@ -20,19 +17,20 @@ import {
  * To revert: remove `<TopLevelPageMyceliumWash />` from the main layout
  * (and this file).
  */
+export function isSpaceOverviewMyceliumPath(
+  pathname: string | null | undefined,
+): boolean {
+  if (!pathname || !getDhoSpaceSlugFromPathname(pathname)) return false;
+  return getActiveTabFromPath(pathname) === 'overview';
+}
+
 export function isTopLevelMyceliumPath(
   pathname: string | null | undefined,
 ): boolean {
-  return (
-    isMemberHomePath(pathname) ||
-    isConnectionsPath(pathname) ||
-    isMyWalletPath(pathname) ||
-    isMySpacesPath(pathname) ||
-    isNetworkPath(pathname)
-  );
+  return isMemberHomePath(pathname) || isSpaceOverviewMyceliumPath(pathname);
 }
 
-/** Layout-mounted wash — path-gated so it cannot leak into a space. */
+/** Layout-mounted wash — path-gated to Home and Space Overview. */
 export function TopLevelPageMyceliumWash() {
   const pathname = usePathname();
   if (!isTopLevelMyceliumPath(pathname)) return null;

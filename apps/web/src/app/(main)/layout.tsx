@@ -390,8 +390,8 @@ export default async function RootLayout({
                                 sibling so that gap sits above it, at the fold,
                                 and is not counted as column content. */}
                               <div className="mb-auto max-xl:pb-[var(--mobile-tab-offset,6rem)]">
-                                {/* Sticky mycelium under MenuTop — home / messages /
-                                    wallet / spaces / network only. Content scrolls over it. */}
+                                {/* Sticky mycelium under MenuTop — Home and Space
+                                    Overview only. Other screens keep the normal background. */}
                                 <TopLevelPageMyceliumWash />
                                 <div className="relative z-[1] pb-8">
                                   <MobileContentFrame>

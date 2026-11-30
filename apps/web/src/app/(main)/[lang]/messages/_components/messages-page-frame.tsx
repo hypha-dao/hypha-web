@@ -24,7 +24,7 @@ export async function MessagesPageFrame({
         className={
           // Match One Wallet: xl:gap-9 under the title. Page still scrolls;
           // the conversation list is capped separately so it scrolls too.
-          // Mycelium wash mounts once in the main layout (top-level only).
+          // Mycelium wash is Home + Space Overview only — not this screen.
           'relative z-[1] flex min-w-0 flex-col gap-4 py-3 sm:py-4 lg:py-5 xl:gap-9 xl:pt-3 xl:pb-9'
         }
       >

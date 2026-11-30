@@ -20,7 +20,7 @@ export default function RootLayout({
       />
       {/* Block, not a row. A row flex item sizes to its text first and pins
           the centered heading to the left until the width resolves.
-          Mycelium wash mounts once in the main layout (top-level only). */}
+          Mycelium wash is Home + Space Overview only — not this screen. */}
       <div className="relative isolate h-full w-full min-w-0">
         <div className="relative z-[1] h-full w-full min-w-0">
           {children}

@@ -100,8 +100,8 @@
 }
 
 /*
- * Shared quiet wash (TopLevelPageMyceliumWash): home, messages, wallet,
- * spaces, network only. Soft enough for type. Revert with the layout mount.
+ * Shared quiet wash (TopLevelPageMyceliumWash): Home and Space Overview only.
+ * Soft enough for type. Revert with the layout mount.
  */
 .member-home-banner--subtle .member-home-banner-image {
   opacity: 0.22;
