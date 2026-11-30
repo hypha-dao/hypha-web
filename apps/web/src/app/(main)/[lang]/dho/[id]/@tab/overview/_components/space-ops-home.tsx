@@ -12,9 +12,9 @@ import { SpaceDashboard } from './space-dashboard';
  * column. Equal-height sticky columns, per-column scroll, and chain-to-page
  * at the edge (footer) are owned by SpaceDashboard — tile-agnostic.
  *
- * Top padding tracks the banner: a little more after the hero so overview
- * titles are not flush with the banner footer; a moderate inset when the
- * banner is off so the page does not open with an empty band under the menu.
+ * Top padding stays tight under the sticky chrome so columns meet the banner
+ * hairline. A small inset remains when the banner is off so titles are not
+ * flush against the menu.
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   const { space } = useSpaceBySlug(spaceSlug);
@@ -36,7 +36,7 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
     <div
       className={cn(
         'relative isolate pb-4',
-        bannerOn ? 'pt-6 md:pt-8' : 'pt-4 md:pt-5',
+        bannerOn ? 'pt-2' : 'pt-4 md:pt-5',
       )}
     >
       <SpaceDashboard spaceSlug={spaceSlug} showBanner={bannerOn} />

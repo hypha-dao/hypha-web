@@ -1116,25 +1116,25 @@ export function SpaceDashboard({
   }, [showBanner]);
   const foldLocked = !showBanner || bannerSettled;
 
-  // Messages-style at lg+: both columns share one explicit height (not just
-  // max-height) so bottoms stay flush regardless of which tiles sit inside.
-  // Each scrolls on its own; chain-scroll hands leftover delta to the page.
-  // Rail stays on the right — never reflow under main when AI/chat opens.
-  // Secondary chrome only mounts when the banner is on — without that offset,
-  // overview titles sit flush against the sticky actions hairline.
+  // Messages-style at lg+: once the banner has settled, both columns share one
+  // fold height, stick flush under the chrome, and scroll on their own;
+  // chain-scroll hands leftover delta to the page (footer down, banner reopen
+  // up). While the cover is still open, columns stay in page flow with no
+  // inner scrollport — otherwise wheel over main/rail scrolls the panel and
+  // the banner never collapses (mobile already page-scrolls because these lg:
+  // rules do not apply). Rail stays on the right — never reflow under main
+  // when AI/chat opens. Secondary chrome only mounts when the banner is on.
   const columnFoldHeight = showBanner
-    ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-0.75rem-2rem)]'
+    ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
   const columnScrollClass = cn(
-    // Stick only after settle. Fold height + inner scroll stay so upward chain
-    // can reopen the banner and bottoms stay aligned — without sliding under
-    // the cover.
     foldLocked &&
       (showBanner
-        ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)+0.75rem)] lg:z-10 lg:bg-page-background'
+        ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px))] lg:z-10 lg:bg-page-background'
         : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:bg-page-background'),
-    columnFoldHeight,
-    'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+    foldLocked && columnFoldHeight,
+    foldLocked &&
+      'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
   );
 
   return (
