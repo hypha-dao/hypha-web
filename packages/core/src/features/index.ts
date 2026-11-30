@@ -9,3 +9,5 @@ export * from './list-quests';
 export * from './get-quest';
 export * from './create-signal';
 export * from './write-guards';
+export * from './vote-signals';
+export * from './update-signal';

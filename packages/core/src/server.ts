@@ -26,6 +26,7 @@ export {
 export * from './events/server';
 export * from './transaction/server';
 export * from './coherence/server';
+export { recordSignalUpvoteOnChain } from './coherence/server/web3/record-signal-upvote-onchain';
 export {
   backfillSignalDiscussionCounts,
   recountSignalDiscussionByRoomId,

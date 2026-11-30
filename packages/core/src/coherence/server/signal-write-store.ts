@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { coherences, spaces } from '@hypha-platform/storage-postgres';
 
@@ -39,7 +39,21 @@ export type NewSignal = {
   title: string;
   description: string;
   tags: string[];
+  /**
+   * A board slug the caller chose (already checked by the feature against the space's active
+   * boards). Absent: the space's default board, as in the app. Checked again here, in the same
+   * transaction that reads the workflow, so a board archived meanwhile is never written.
+   */
+  board?: string;
 };
+
+/** Thrown when the chosen board is no longer an active board of the space. */
+export class UnknownBoardError extends Error {
+  constructor() {
+    super('The board is not an active board of this space');
+    this.name = 'UnknownBoardError';
+  }
+}
 
 export type StoredSignal = {
   id: number;
@@ -50,6 +64,7 @@ export type StoredSignal = {
   tags: string[];
   createdAt: Date;
   origin: OriginView;
+  board: string | null;
 };
 
 export type DuplicateRule = {
@@ -72,6 +87,7 @@ const returned = {
   description: coherences.description,
   tags: coherences.tags,
   createdAt: coherences.createdAt,
+  board: coherences.board,
   originKind: coherences.originKind,
   originClientLabel: coherences.originClientLabel,
 };
@@ -84,6 +100,7 @@ type ReturnedRow = {
   description: string;
   tags: string[] | null;
   createdAt: Date;
+  board: string | null;
   originKind: string;
   originClientLabel: string | null;
 };
@@ -98,6 +115,7 @@ function toStored(row: ReturnedRow): StoredSignal {
     description: row.description,
     tags: row.tags ?? [],
     createdAt: row.createdAt,
+    board: row.board,
     origin: originViewFromColumns({
       originKind: row.originKind,
       originClientLabel: row.originClientLabel,
@@ -151,6 +169,12 @@ export async function createSignalUnlessDuplicate(
       .limit(1);
     if (!space) throw new Error('Space not found for the new signal');
     const workflow = normalizeSignalWorkflowConfig(space.signalWorkflow);
+    if (
+      signal.board !== undefined &&
+      !workflow.boards.some((b) => b.slug === signal.board && !b.archived)
+    ) {
+      throw new UnknownBoardError();
+    }
 
     // Values are listed one by one: nothing a caller adds to the input reaches the insert.
     const [row] = await tx
@@ -166,12 +190,159 @@ export async function createSignalUnlessDuplicate(
         archived: false,
         // Legacy task fields, app defaults (see the file comment).
         progressStatus: resolveDefaultProgressStatus(workflow),
-        board: resolveDefaultBoard(workflow),
+        board: signal.board ?? resolveDefaultBoard(workflow),
         assigneeIds: [signal.creatorId],
         ...originColumnValues,
       })
       .returning();
     if (!row) throw new Error('The new signal was not stored');
     return { signal: toStored(row), duplicate: false };
+  });
+}
+
+/** What a write feature needs to know about a signal before it changes it. */
+export type SignalForWrite = {
+  id: number;
+  slug: string;
+  creatorId: number | null;
+  archived: boolean;
+  type: string;
+  title: string;
+  description: string;
+  tags: string[];
+  board: string | null;
+};
+
+/**
+ * The signals with these slugs IN THIS SPACE only: a slug of another space is simply not found,
+ * so a write can never reach a signal outside the space its access was checked for.
+ */
+export async function findSignalsInSpace(
+  { spaceId, slugs }: { spaceId: number; slugs: string[] },
+  { db }: DbConfig,
+): Promise<SignalForWrite[]> {
+  if (slugs.length === 0) return [];
+  const rows = await db
+    .select({
+      id: coherences.id,
+      slug: coherences.slug,
+      creatorId: coherences.creatorId,
+      archived: coherences.archived,
+      type: coherences.type,
+      title: coherences.title,
+      description: coherences.description,
+      tags: coherences.tags,
+      board: coherences.board,
+    })
+    .from(coherences)
+    .where(
+      and(eq(coherences.spaceId, spaceId), inArray(coherences.slug, slugs)),
+    );
+  return rows.map((row) => ({
+    id: row.id,
+    slug: row.slug ?? '',
+    creatorId: row.creatorId,
+    archived: row.archived === true,
+    type: row.type,
+    title: row.title,
+    description: row.description,
+    tags: row.tags ?? [],
+    board: row.board,
+  }));
+}
+
+/** The fields an AI client may change on a signal (#2775). Nothing else is ever written. */
+export type SignalFieldsPatch = {
+  title?: string;
+  description?: string;
+  tags?: string[];
+  type?: CoherenceSignalType;
+  board?: string;
+  archived?: boolean;
+};
+
+const PATCH_KEYS = [
+  'title',
+  'description',
+  'tags',
+  'type',
+  'board',
+  'archived',
+] as const satisfies readonly (keyof SignalFieldsPatch)[];
+
+/**
+ * Change only the given fields of one signal of one space, and set `updated_at` when anything
+ * changed. Unlike the app's full edit, a field that is not given is never touched (no task field
+ * is reset). The row is written only if it is still in the space and still has the archived
+ * state the feature checked (`expectArchived`); otherwise nothing is written and the result is
+ * `conflict`. Fields equal to the stored value are left out; nothing left means no write.
+ */
+export async function updateSignalFields(
+  {
+    signalId,
+    spaceId,
+    expectArchived,
+    patch,
+  }: {
+    signalId: number;
+    spaceId: number;
+    expectArchived: boolean;
+    patch: SignalFieldsPatch;
+  },
+  { db }: DbConfig,
+): Promise<
+  | {
+      outcome: 'updated';
+      changed: (keyof SignalFieldsPatch)[];
+      updatedAt: Date;
+    }
+  | { outcome: 'unchanged' }
+  | { outcome: 'conflict' }
+> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        archived: coherences.archived,
+        title: coherences.title,
+        description: coherences.description,
+        tags: coherences.tags,
+        type: coherences.type,
+        board: coherences.board,
+      })
+      .from(coherences)
+      .where(and(eq(coherences.id, signalId), eq(coherences.spaceId, spaceId)))
+      .for('update');
+    if (!row || (row.archived === true) !== expectArchived) {
+      return { outcome: 'conflict' as const };
+    }
+    const current: Record<keyof SignalFieldsPatch, unknown> = {
+      title: row.title,
+      description: row.description,
+      tags: row.tags ?? [],
+      type: row.type,
+      board: row.board,
+      archived: row.archived === true,
+    };
+    const set: Partial<typeof coherences.$inferInsert> = {};
+    const changed: (keyof SignalFieldsPatch)[] = [];
+    for (const key of PATCH_KEYS) {
+      const next = patch[key];
+      if (next === undefined) continue;
+      if (JSON.stringify(next) === JSON.stringify(current[key])) continue;
+      (set as Record<string, unknown>)[key] = next;
+      changed.push(key);
+    }
+    if (changed.length === 0) return { outcome: 'unchanged' as const };
+    const [updated] = await tx
+      .update(coherences)
+      .set({ ...set, updatedAt: sql`now()` })
+      .where(and(eq(coherences.id, signalId), eq(coherences.spaceId, spaceId)))
+      .returning();
+    if (!updated) return { outcome: 'conflict' as const };
+    return {
+      outcome: 'updated' as const,
+      changed,
+      updatedAt: updated.updatedAt,
+    };
   });
 }

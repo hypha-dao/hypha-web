@@ -3,7 +3,11 @@ import 'server-only';
 import { z } from 'zod';
 
 import type { WriteCtx } from '../../data-access/types';
-import { createSignalUnlessDuplicate } from '../../data-access/signals';
+import {
+  UnknownBoardError,
+  createSignalUnlessDuplicate,
+  readSignalWorkflowConfig,
+} from '../../data-access/signals';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import { failure, type Failure } from '../../access/failure';
 import {
@@ -19,16 +23,22 @@ import {
   signalCreateRateKey,
   type WriteRateLimiter,
 } from '../write-guards';
+import {
+  castVotesInSpace,
+  type SignalVoteItem,
+  type VoteSignalsDeps,
+} from '../vote-signals';
 
-/** The scope a token needs to create signals (#2744). */
-export const SIGNALS_WRITE_SCOPE = 'signals:write';
+import { SIGNALS_WRITE_SCOPE } from './scope';
+
+export { SIGNALS_WRITE_SCOPE };
 
 /** Tags an AI client may set: fewer and shorter than the app allows, since models over-tag. */
 export const CREATE_SIGNAL_TAGS_MAX = 10;
 export const CREATE_SIGNAL_TAG_MAX_LENGTH = 40;
 
 /** Kept out on purpose: attribution is the origin, which the server sets (a tag can be edited away). */
-const RESERVED_TAG = 'ai signal';
+export const RESERVED_SIGNAL_TAG = 'ai signal';
 
 /** The app's own limits for a signal's title and description. */
 const createSignalSchema = z.object({
@@ -40,6 +50,8 @@ const createSignalSchema = z.object({
     .array(z.string().trim().min(1).max(CREATE_SIGNAL_TAG_MAX_LENGTH))
     .max(CREATE_SIGNAL_TAGS_MAX)
     .optional(),
+  board: z.string().trim().min(1).max(120).optional(),
+  initialVote: z.object({ share: z.number().int().min(1).max(100) }).optional(),
 });
 
 export type CreateSignalInput = z.input<typeof createSignalSchema>;
@@ -58,10 +70,24 @@ export type CreatedSignal = {
   /** True when this is the signal an identical earlier call created (nothing new was written). */
   duplicate: boolean;
   origin: OriginView;
+  board: string | null;
+  /**
+   * Absent when none was asked. `skipped_duplicate`: the signal already existed, so no vote was
+   * cast again. Otherwise the vote's own outcome; a failed vote leaves the signal in place.
+   */
+  initialVote?:
+    | { outcome: 'skipped_duplicate' }
+    | {
+        outcome: SignalVoteItem['outcome'] | 'not_attempted';
+        share: number | null;
+        upvotes: SignalVoteItem['upvotes'];
+      };
 };
 
 export type CreateSignalDeps = {
   rateLimiter: WriteRateLimiter;
+  /** For `initialVote`: the vote budget, the on-chain mirror and the voting power read. */
+  vote?: Omit<VoteSignalsDeps, 'readMembership'>;
   /** Test seam for the membership chain read. */
   readMembership?: WriteAccessDeps['readMembership'];
 };
@@ -73,15 +99,17 @@ const FIELD_RULES: Record<string, string> = {
   title: 'The title must be 1 to 50 characters.',
   description: 'The description must be 1 to 4000 characters.',
   tags: `At most ${CREATE_SIGNAL_TAGS_MAX} tags, each 1 to ${CREATE_SIGNAL_TAG_MAX_LENGTH} characters.`,
+  board: 'The board must be a board slug of the space.',
+  initialVote: 'The initial vote share must be a whole number from 1 to 100.',
 };
 
 /** Trimmed, without duplicates (case-insensitive, first spelling kept) and without the reserved tag. */
-function cleanTags(tags: string[] | undefined): string[] {
+export function cleanSignalTags(tags: string[] | undefined): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const tag of tags ?? []) {
     const key = tag.toLowerCase();
-    if (key === RESERVED_TAG || seen.has(key)) continue;
+    if (key === RESERVED_SIGNAL_TAG || seen.has(key)) continue;
     seen.add(key);
     out.push(tag);
   }
@@ -99,7 +127,7 @@ function cleanTags(tags: string[] | undefined): string[] {
 export async function createSignal(
   input: CreateSignalInput,
   ctx: WriteCtx,
-  { rateLimiter, readMembership }: CreateSignalDeps,
+  { rateLimiter, readMembership, vote }: CreateSignalDeps,
 ): Promise<{ ok: true; data: CreatedSignal } | Failure> {
   const caller = ctx.actor;
   if (caller.kind !== 'user' || !caller.via) {
@@ -121,7 +149,7 @@ export async function createSignal(
     return failure('invalid_input', FIELD_RULES[field] ?? 'Invalid input.');
   }
   const { spaceSlug, type, title, description } = parsed.data;
-  const tags = cleanTags(parsed.data.tags);
+  const tags = cleanSignalTags(parsed.data.tags);
 
   const space = await findSpaceHostFieldsBySlug(ctx, { slug: spaceSlug });
   if (!space) return failure('not_found', 'Space not found');
@@ -133,6 +161,21 @@ export async function createSignal(
     { readMembership },
   );
   if (!allowed.ok) return allowed;
+
+  const board = parsed.data.board;
+  if (board !== undefined) {
+    const workflow = await readSignalWorkflowConfig(ctx, { spaceId: space.id });
+    const active = workflow.boards.filter((b) => !b.archived);
+    if (!active.some((b) => b.slug === board)) {
+      return failure(
+        'invalid_input',
+        `The board must be one of this space's boards: ${active
+          .map((b) => b.slug)
+          .join(', ')}.`,
+        { field: 'board' },
+      );
+    }
+  }
 
   // After the access checks, so a refused call spends nothing; a duplicate still counts.
   const slot = await rateLimiter.take(signalCreateRateKey(caller.person.id));
@@ -152,26 +195,80 @@ export async function createSignal(
   const wantedTitle = normaliseForDuplicate(title);
   const wantedDescription = normaliseForDuplicate(description);
 
-  const created = await createSignalUnlessDuplicate(
-    ctx,
-    {
-      spaceId: space.id,
-      creatorId: caller.person.id,
-      type,
-      title,
-      description,
-      tags,
-    },
-    {
-      fingerprint,
-      windowSeconds: DUPLICATE_WINDOW_MS / 1000,
-      sameContent: (row) =>
-        normaliseForDuplicate(row.title) === wantedTitle &&
-        normaliseForDuplicate(row.description) === wantedDescription,
-    },
-  );
+  let created: Awaited<ReturnType<typeof createSignalUnlessDuplicate>>;
+  try {
+    created = await createSignalUnlessDuplicate(
+      ctx,
+      {
+        spaceId: space.id,
+        creatorId: caller.person.id,
+        type,
+        title,
+        description,
+        tags,
+        ...(board !== undefined ? { board } : {}),
+      },
+      {
+        fingerprint,
+        windowSeconds: DUPLICATE_WINDOW_MS / 1000,
+        sameContent: (row) =>
+          normaliseForDuplicate(row.title) === wantedTitle &&
+          normaliseForDuplicate(row.description) === wantedDescription,
+      },
+    );
+  } catch (error) {
+    // The board was archived between the check and the insert.
+    if (error instanceof UnknownBoardError) {
+      return failure('invalid_input', FIELD_RULES.board, { field: 'board' });
+    }
+    throw error;
+  }
 
   const { signal } = created;
+
+  let initialVote: CreatedSignal['initialVote'];
+  const share = parsed.data.initialVote?.share;
+  if (share !== undefined) {
+    if (created.duplicate) {
+      initialVote = { outcome: 'skipped_duplicate' };
+    } else if (
+      !vote ||
+      !caller.address ||
+      typeof space.web3SpaceId !== 'number'
+    ) {
+      initialVote = { outcome: 'not_attempted', share: null, upvotes: null };
+    } else {
+      // The same path as "vote on signals"; the write rule already ran for this space and person.
+      try {
+        const voted = await castVotesInSpace(
+          ctx,
+          {
+            space: {
+              id: space.id,
+              slug: space.slug,
+              web3SpaceId: space.web3SpaceId,
+            },
+            personId: caller.person.id,
+            address: caller.address,
+            votes: [{ signalSlug: signal.slug, vote: 'up', share }],
+          },
+          vote,
+        );
+        const item = 'items' in voted ? voted.items[0] : undefined;
+        initialVote = item
+          ? { outcome: item.outcome, share: item.share, upvotes: item.upvotes }
+          : { outcome: 'failed', share: null, upvotes: null };
+      } catch (error) {
+        console.error('[features] initial signal vote failed', {
+          spaceId: space.id,
+          signalId: signal.id,
+          error: error instanceof Error ? error.name : 'unknown',
+        });
+        initialVote = { outcome: 'failed', share: null, upvotes: null };
+      }
+    }
+  }
+
   return {
     ok: true,
     data: {
@@ -186,6 +283,8 @@ export async function createSignal(
       createdAt: signal.createdAt.toISOString(),
       duplicate: created.duplicate,
       origin: signal.origin,
+      board: signal.board,
+      ...(initialVote ? { initialVote } : {}),
     },
   };
 }
