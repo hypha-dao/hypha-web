@@ -1734,7 +1734,8 @@ export function SpaceTokenHolderDiagrams({
           multiHoldings
             ? // Container width, not viewport — a docked chat/AI panel shrinks
               // the main column and must collapse to one card sooner than md.
-              'grid min-w-0 grid-cols-1 items-start gap-4 @min-[40rem]/holdings:grid-cols-2'
+              // Odd last card (1, 3, 5…) spans the full row.
+              'grid min-w-0 grid-cols-1 items-start gap-4 @min-[40rem]/holdings:grid-cols-2 @min-[40rem]/holdings:[&>:last-child:nth-child(odd)]:col-span-2'
             : 'grid min-w-0 grid-cols-1 items-start gap-4'
         }
       >
