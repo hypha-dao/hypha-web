@@ -47,12 +47,44 @@ import {
   LayoutGrid,
   Network,
   PenLine,
-  Smartphone,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+
+
+/**
+ * Phone silhouette that reads clearly at 16px: tall body, earpiece, home dot.
+ * Lucide Smartphone is easy to miss as a generic rounded square.
+ */
+function MobilePhoneMark({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden
+    >
+      <rect
+        x="7"
+        y="2.5"
+        width="10"
+        height="19"
+        rx="2.25"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M10 5h4"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="18.5" r="1.1" fill="currentColor" />
+    </svg>
+  );
+}
 
 /**
  * Always-on phone control so rows do not shift when the web toggle flips.
@@ -102,7 +134,7 @@ function MobileVisibilityIcon({
             onShownChange(!shown);
           }}
         >
-          <Smartphone className="size-4" aria-hidden strokeWidth={1.75} />
+          <MobilePhoneMark className="size-4" />
         </button>
       </TooltipTrigger>
       <TooltipContent side="top">{tip}</TooltipContent>
