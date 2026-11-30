@@ -1019,7 +1019,10 @@ export function SpaceDashboard({
     return null;
   };
 
-  const showRail = railSections.length > 0;
+  const { open: aiPanelOpen } = useAiPanel();
+  // When AI is open, drop the overview rail (Needs you, etc.) so the center
+  // column can breathe — same idea as mutually exclusive side panels.
+  const showRail = railSections.length > 0 && !aiPanelOpen;
 
   // Messages-style at lg+: page still scrolls; both columns stick under the
   // menu (and banner chrome when present) with the same max-height so their
