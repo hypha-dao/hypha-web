@@ -1078,50 +1078,47 @@ function MembersEvolutionWidget({
           : `${CHART_SECTION_CLASS} h-full min-h-0`
       }
     >
-      <div className="flex flex-col gap-0.5 pb-3">
-        <CardTitle className="text-3 font-medium tracking-tight">
-          {tTokenHoldings('members.title')}
-        </CardTitle>
-        <CardDescription className="text-1 text-muted-foreground">
-          {tTokenHoldings('members.subtitle')}
-        </CardDescription>
-      </div>
-
-      <div className="mb-3 grid grid-cols-2 gap-2">
-        <div className="flex min-w-0 flex-col gap-1 border border-border/70 px-3 py-2">
-          <span className="inline-flex items-center gap-1.5 text-1 text-muted-foreground">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <CardTitle className="text-3 font-medium tracking-tight">
+            {tTokenHoldings('members.title')}
+          </CardTitle>
+          <CardDescription className="text-1 text-muted-foreground">
+            {tTokenHoldings('members.subtitle')}
+          </CardDescription>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-1">
+          <span className="inline-flex items-baseline gap-1.5 tabular-nums">
             <span
-              className="h-0.5 w-3 shrink-0"
+              className="mb-0.5 h-0.5 w-3 shrink-0 self-center"
               style={{ background: MEMBERS_COLOR_RANGE.people }}
               aria-hidden
             />
-            {tTokenHoldings('members.people')}
-          </span>
-          <span className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-4 font-medium tracking-tight text-foreground">
+            <span className="text-muted-foreground">
+              {tTokenHoldings('members.people')}
+            </span>
+            <span className="text-2 font-medium text-foreground">
               {totals.people}
             </span>
-            <span className="text-1 text-muted-foreground">
+            <span className="text-muted-foreground">
               ({formatDelta(totals.deltaPeople)})
             </span>
           </span>
-        </div>
-        <div className="flex min-w-0 flex-col gap-1 border border-border/70 px-3 py-2">
-          <span className="inline-flex items-center gap-1.5 text-1 text-muted-foreground">
+          <span className="inline-flex items-baseline gap-1.5 tabular-nums">
             <span
-              className="h-0.5 w-3 shrink-0 opacity-90"
+              className="mb-0.5 h-0.5 w-3 shrink-0 self-center opacity-90"
               style={{
                 background: `repeating-linear-gradient(90deg, ${MEMBERS_COLOR_RANGE.spaces} 0 2px, transparent 2px 4px)`,
               }}
               aria-hidden
             />
-            {tTokenHoldings('members.spaces')}
-          </span>
-          <span className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-4 font-medium tracking-tight text-foreground">
+            <span className="text-muted-foreground">
+              {tTokenHoldings('members.spaces')}
+            </span>
+            <span className="text-2 font-medium text-foreground">
               {totals.spaces}
             </span>
-            <span className="text-1 text-muted-foreground">
+            <span className="text-muted-foreground">
               ({formatDelta(totals.deltaSpaces)})
             </span>
           </span>
