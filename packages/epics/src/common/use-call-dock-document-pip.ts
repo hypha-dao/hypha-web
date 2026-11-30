@@ -258,6 +258,8 @@ export function useCallDockDocumentPip(
   }, [pipWindow]);
 
   const styleLoadGenerationRef = useRef(0);
+  /** Counts `closePip` calls, so a window that resolves after a close is discarded. */
+  const closeCountRef = useRef(0);
 
   /**
    * `initial` opens the window at another size than the current mode's, e.g. the
@@ -273,6 +275,7 @@ export function useCallDockDocumentPip(
       if (!api?.requestWindow) return false;
       if (pipWindow) return true;
 
+      const closeCountAtRequest = closeCountRef.current;
       const openMode = initial?.mode ?? windowMode;
       const initialSize = clampPipWindowSize(
         initial?.size ?? windowSize,
@@ -283,6 +286,11 @@ export function useCallDockDocumentPip(
         height: initialSize.height,
         preferInitialWindowPlacement: true,
       });
+      if (closeCountRef.current !== closeCountAtRequest) {
+        /** Closed while the window was opening (e.g. the call ended): do not keep it. */
+        if (!win.closed) win.close();
+        return false;
+      }
       setStylesReady(false);
       pendingResizeRef.current = null;
       setPipWindow(win);
@@ -303,6 +311,7 @@ export function useCallDockDocumentPip(
   );
 
   const closePip = useCallback(() => {
+    closeCountRef.current += 1;
     const current = pipWindowRef.current;
     if (current && !current.closed) {
       current.close();

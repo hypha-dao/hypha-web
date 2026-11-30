@@ -67,19 +67,23 @@ export type CallPipCloseReason = 'dismissed' | 'returned-to-tab';
 /**
  * Why a PiP closed when it was not our own code or button: the browser's close
  * control (a dismissal, kept for the rest of the call), or Chrome closing the
- * automatic PiP because the member came back (not a dismissal).
+ * automatic PiP because the member came back (not a dismissal). Chrome only
+ * closes a window that automatic PiP opened, so any other window is a dismissal.
  */
 export function classifyCallPipClose({
   closedAt,
+  openedAutomatically,
   pageVisible,
   pageVisibleSince,
   windowMs = CALL_PIP_RETURN_CLOSE_WINDOW_MS,
 }: {
   closedAt: number;
+  openedAutomatically: boolean;
   pageVisible: boolean;
   pageVisibleSince: number | null;
   windowMs?: number;
 }): CallPipCloseReason {
+  if (!openedAutomatically) return 'dismissed';
   if (!pageVisible || pageVisibleSince == null) return 'dismissed';
   const delta = closedAt - pageVisibleSince;
   return delta >= 0 && delta <= windowMs ? 'returned-to-tab' : 'dismissed';

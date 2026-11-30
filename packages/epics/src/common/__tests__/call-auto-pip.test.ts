@@ -75,6 +75,7 @@ describe('classifyCallPipClose', () => {
   it('a close right after the tab became visible is Chrome closing the automatic PiP', () => {
     expect(
       classifyCallPipClose({
+        openedAutomatically: true,
         closedAt: 10_050,
         pageVisible: true,
         pageVisibleSince: 10_000,
@@ -85,6 +86,7 @@ describe('classifyCallPipClose', () => {
   it('a close while the member is on another tab is a dismissal', () => {
     expect(
       classifyCallPipClose({
+        openedAutomatically: true,
         closedAt: 10_050,
         pageVisible: false,
         pageVisibleSince: null,
@@ -95,7 +97,21 @@ describe('classifyCallPipClose', () => {
   it('a close long after returning (browser close control) is a dismissal', () => {
     expect(
       classifyCallPipClose({
+        openedAutomatically: true,
         closedAt: 10_000 + CALL_PIP_RETURN_CLOSE_WINDOW_MS + 1,
+        pageVisible: true,
+        pageVisibleSince: 10_000,
+      }),
+    ).toBe('dismissed');
+  });
+});
+
+describe('classifyCallPipClose for a PiP the member opened', () => {
+  it('is always a dismissal, even right after returning to the tab', () => {
+    expect(
+      classifyCallPipClose({
+        openedAutomatically: false,
+        closedAt: 10_050,
         pageVisible: true,
         pageVisibleSince: 10_000,
       }),

@@ -3093,10 +3093,11 @@ export function useSpaceGroupCall(
       if (options?.surfaceMode) {
         screenshareSurfaceModeRef.current = options.surfaceMode;
       }
-      if (enabled) {
-        screenshareStartErrorRef.current = options?.onStartError ?? null;
-      }
       const run = async () => {
+        /** Set when this start runs (starts are queued), so it reports only its own failure. */
+        if (enabled) {
+          screenshareStartErrorRef.current = options?.onStartError ?? null;
+        }
         const lkRoom = liveKitRoomRef.current;
         if (!lkRoom) return;
         setScreenshareErrorCode(null);

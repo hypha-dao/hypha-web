@@ -135,6 +135,37 @@ describe('useCallDockDocumentPip resize', () => {
     expect(result.current.isOpen).toBe(false);
   });
 
+  it('closes a window that resolves after closePip (e.g. the call ended)', async () => {
+    const { win } = fakePipWindow();
+    let resolveWindow: (w: typeof win) => void = () => undefined;
+    (
+      window as unknown as { documentPictureInPicture: unknown }
+    ).documentPictureInPicture = {
+      requestWindow: vi.fn(
+        () =>
+          new Promise<typeof win>((resolve) => {
+            resolveWindow = resolve;
+          }),
+      ),
+      window: null,
+    };
+    const dockRef = { current: null };
+    const { result } = renderHook(() =>
+      useCallDockDocumentPip(dockRef, { width: 480, height: 320 }, 'call'),
+    );
+    let opened: Promise<boolean> = Promise.resolve(true);
+    act(() => {
+      opened = result.current.openPip();
+    });
+    act(() => result.current.closePip());
+    await act(async () => {
+      resolveWindow(win);
+      expect(await opened).toBe(false);
+    });
+    expect(win.close).toHaveBeenCalledTimes(1);
+    expect(result.current.isOpen).toBe(false);
+  });
+
   it('opens at the requested initial size (share click)', async () => {
     const { win } = fakePipWindow();
     const requestWindow = vi.fn(async () => win);

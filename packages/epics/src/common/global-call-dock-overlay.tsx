@@ -673,6 +673,8 @@ export function GlobalCallDockOverlay({
   } | null>(null);
   /** Tracks whether the user un-popped Document PiP during the current call — resets per call, not persisted. */
   const pipDismissedRef = React.useRef(false);
+  /** The open PiP was opened by automatic PiP (Chrome closes those on return). */
+  const pipOpenedAutomaticallyRef = React.useRef(false);
   const dockRef = React.useRef<HTMLDivElement | null>(null);
   const lastNonFullscreenModeRef = React.useRef<'thumbnail' | 'expanded'>(
     dockMode === 'fullscreen' ? 'thumbnail' : dockMode,
@@ -802,8 +804,10 @@ export function GlobalCallDockOverlay({
     onEnter: () => {
       /** "Hide PiP" / "move to docked" are kept until the member opens the PiP again. */
       if (pipDismissedRef.current) return;
+      pipOpenedAutomaticallyRef.current = true;
       openPip().catch(() => {
         // Not allowed now: the call stays docked in the tab.
+        pipOpenedAutomaticallyRef.current = false;
       });
     },
   });
@@ -993,6 +997,9 @@ export function GlobalCallDockOverlay({
     if (!showFloatingDock) {
       pipDismissedRef.current = false;
       callStartPipTriedRef.current = false;
+      /** The PiP closed with the call: a pending share cleanup must not touch the next call. */
+      sharePipAttemptRef.current = null;
+      setSharePipStarting(false);
     }
   }, [showFloatingDock]);
 
@@ -1016,6 +1023,10 @@ export function GlobalCallDockOverlay({
     ) {
       /** A share attempt's delayed cleanup must not close a later PiP. */
       sharePipAttemptRef.current = null;
+      /** And the next PiP opens in the normal layout unless a share is running. */
+      setSharePipStarting(false);
+      const openedAutomatically = pipOpenedAutomaticallyRef.current;
+      pipOpenedAutomaticallyRef.current = false;
       if (pipClosedByUsRef.current) {
         pipClosedByUsRef.current = false;
       } else {
@@ -1026,6 +1037,7 @@ export function GlobalCallDockOverlay({
         pipDismissedRef.current =
           classifyCallPipClose({
             closedAt: Date.now(),
+            openedAutomatically,
             pageVisible:
               typeof document !== 'undefined' &&
               document.visibilityState === 'visible',
@@ -1063,6 +1075,7 @@ export function GlobalCallDockOverlay({
      * (`NotAllowedError`) — that's expected and falls back to the embedded dock; the
      * explicit pop-out button (always inside a click handler) is the reliable path.
      */
+    pipOpenedAutomaticallyRef.current = false;
     openPip().catch(() => {
       // Falls back to the embedded floating dock — user can still pop out manually.
     });
@@ -1243,6 +1256,7 @@ export function GlobalCallDockOverlay({
       return;
     }
     pipDismissedRef.current = false;
+    pipOpenedAutomaticallyRef.current = false;
     openPip().catch(() => {
       // Ignore open errors (e.g., NotAllowedError from browser)
     });
@@ -1280,6 +1294,7 @@ export function GlobalCallDockOverlay({
     }
     setSharePipStarting(true);
     pipDismissedRef.current = false;
+    pipOpenedAutomaticallyRef.current = false;
     const attempt = {};
     sharePipAttemptRef.current = attempt;
     /** PiP first: `requestWindow` is reached synchronously, before the picker. */
