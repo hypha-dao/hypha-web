@@ -39,13 +39,25 @@ import type {
  * access policy.
  */
 
+export type QuestOrder = 'recentactivity' | 'newest' | 'targetdate';
+
 export type QuestListingFilter = {
   spaceId: number;
+  /** One quest by its slug (the single read). */
+  slug?: string;
   /** Only quests where this person is the lead or a member. */
   mineOfPersonId?: number;
   /** The stored status. */
   status?: QuestStatus;
   includeArchived?: boolean;
+  /** Only quests whose last activity (own change or update post) is at or after this instant. */
+  updatedSince?: Date;
+  /** Only quests with no activity (own change or update post) at or after this instant. */
+  notUpdatedSince?: Date;
+  /** Only quests with a milestone that is not done and whose due date is before today (UTC). */
+  hasOverdueMilestone?: boolean;
+  /** Default `recentactivity`. */
+  order?: QuestOrder;
   offset: number;
   limit: number;
 };
@@ -150,6 +162,42 @@ function buildHealth(
   };
 }
 
+/** The latest update post of the quest row, or null. */
+const latestUpdateExpr = sql`(select max(${spaceQuestUpdates.createdAt}) from ${spaceQuestUpdates}
+  where ${spaceQuestUpdates.questId} = ${spaceQuests.id})`;
+
+/**
+ * The last activity of a quest: the later of its own `updated_at` and its latest update post.
+ * Both are `timestamp` columns written as UTC.
+ */
+const activityExpr = sql`greatest(${spaceQuests.updatedAt}, coalesce(${latestUpdateExpr}, ${spaceQuests.updatedAt}))`;
+
+/** A stored calendar date that starts `YYYY-MM-DD` (the shape the app writes), else null. */
+const isoDayOf = (column: SQL): SQL =>
+  sql`(case when ${column} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' then left(${column}, 10) end)`;
+
+const todayUtc = sql`to_char(now() at time zone 'utc', 'YYYY-MM-DD')`;
+
+/** An instant as a plain UTC `timestamp`, to compare with the `timestamp` columns. */
+const utcTimestamp = (instant: Date): SQL =>
+  sql`(${instant.toISOString()}::timestamptz at time zone 'utc')`;
+
+function questOrderBy(order: QuestOrder): SQL[] {
+  switch (order) {
+    case 'newest':
+      return [desc(spaceQuests.createdAt), desc(spaceQuests.id)];
+    case 'targetdate':
+      return [
+        sql`${isoDayOf(sql`${spaceQuests.targetDate}`)} asc nulls last`,
+        desc(spaceQuests.id),
+      ];
+    default:
+      // The last activity: the later of the latest update post and the quest's own last
+      // change, the same time the activity filters use.
+      return [sql`${activityExpr} desc`, desc(spaceQuests.id)];
+  }
+}
+
 export async function readQuestsListing(
   { db }: DbConfig,
   filter: QuestListingFilter,
@@ -199,15 +247,43 @@ export async function readQuestsListing(
       Object.values(counts).reduce((sum, n) => sum + n, 0) - counts.archived;
   }
 
+  // Filters the status counts cannot answer: `total` is then counted with the same WHERE.
+  const narrowing: SQL[] = [];
+  if (filter.slug !== undefined) {
+    narrowing.push(eq(spaceQuests.slug, filter.slug));
+  }
+  if (filter.updatedSince) {
+    narrowing.push(
+      sql`${activityExpr} >= ${utcTimestamp(filter.updatedSince)}`,
+    );
+  }
+  if (filter.notUpdatedSince) {
+    narrowing.push(
+      sql`${activityExpr} < ${utcTimestamp(filter.notUpdatedSince)}`,
+    );
+  }
+  if (filter.hasOverdueMilestone) {
+    narrowing.push(
+      sql`exists (select 1 from ${spaceQuestMilestones}
+        where ${spaceQuestMilestones.questId} = ${spaceQuests.id}
+          and ${spaceQuestMilestones.status} <> 'done'
+          and ${isoDayOf(sql`${spaceQuestMilestones.dueDate}`)} < ${todayUtc})`,
+    );
+  }
+  if (narrowing.length > 0) {
+    matching.push(...narrowing);
+    const [counted] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(spaceQuests)
+      .where(and(...matching));
+    total = Number(counted?.n ?? 0);
+  }
+
   const rows = await db
     .select()
     .from(spaceQuests)
     .where(and(...matching))
-    .orderBy(
-      sql`coalesce((select max(${spaceQuestUpdates.createdAt}) from ${spaceQuestUpdates}
-        where ${spaceQuestUpdates.questId} = ${spaceQuests.id}), ${spaceQuests.updatedAt}) desc`,
-      desc(spaceQuests.id),
-    )
+    .orderBy(...questOrderBy(filter.order ?? 'recentactivity'))
     .limit(filter.limit)
     .offset(filter.offset);
   if (rows.length === 0) return { counts, total, items: [] };
@@ -358,4 +434,75 @@ export async function readQuestsListing(
   });
 
   return { counts, total, items };
+}
+
+export type QuestUpdateListingRecord = {
+  id: number;
+  kind: 'post' | 'edit_event' | 'agent_post';
+  /** As stored, without the viewer marker; empty when none. */
+  authorName: string;
+  milestoneOrder: number | null;
+  milestoneLabel: string | null;
+  text: string;
+  links: { label: string; url: string }[];
+  origin: OriginView;
+  createdAt: string;
+};
+
+/**
+ * One page of the update posts of one quest, newest first, and how many there are. The quest id
+ * comes from a quest row of the space the caller already passed the access policy for. The
+ * author's person id and avatar, and the structured change of an edit, are not selected.
+ */
+export async function readQuestUpdatesPage(
+  { db }: DbConfig,
+  args: { questId: number; offset: number; limit: number },
+): Promise<{ total: number; items: QuestUpdateListingRecord[] }> {
+  const [countRow] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(spaceQuestUpdates)
+    .where(eq(spaceQuestUpdates.questId, args.questId));
+  const rows = await db
+    .select({
+      id: spaceQuestUpdates.id,
+      kind: spaceQuestUpdates.kind,
+      authorName: spaceQuestUpdates.authorName,
+      milestoneOrder: spaceQuestUpdates.milestoneOrder,
+      milestoneLabel: spaceQuestUpdates.milestoneLabel,
+      text: spaceQuestUpdates.text,
+      links: spaceQuestUpdates.links,
+      originKind: spaceQuestUpdates.originKind,
+      originClientLabel: spaceQuestUpdates.originClientLabel,
+      createdAt: spaceQuestUpdates.createdAt,
+    })
+    .from(spaceQuestUpdates)
+    .where(eq(spaceQuestUpdates.questId, args.questId))
+    .orderBy(desc(spaceQuestUpdates.createdAt), desc(spaceQuestUpdates.id))
+    .limit(args.limit)
+    .offset(args.offset);
+  return {
+    total: Number(countRow?.n ?? 0),
+    items: rows.map((row) => ({
+      id: row.id,
+      kind:
+        row.kind === 'edit_event' || row.kind === 'agent_post'
+          ? row.kind
+          : 'post',
+      authorName: stripViewerYouMarker(row.authorName ?? '').trim(),
+      milestoneOrder: row.milestoneOrder ?? null,
+      milestoneLabel: row.milestoneLabel ?? null,
+      text: row.text ?? '',
+      links: (Array.isArray(row.links) ? row.links : [])
+        .filter(
+          (link): link is { label: string; url: string; kind?: never } =>
+            !!link && typeof link.url === 'string',
+        )
+        .map((link) => ({
+          label: typeof link.label === 'string' ? link.label : '',
+          url: link.url,
+        })),
+      origin: originViewFromColumns(row),
+      createdAt: toIso(row.createdAt) ?? '',
+    })),
+  };
 }

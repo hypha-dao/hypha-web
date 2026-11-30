@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { SignalItem, SignalsSummary } from '@hypha-platform/core/server';
+import type {
+  SignalDetail,
+  SignalItem,
+  SignalsSummary,
+} from '@hypha-platform/core/server';
 import { TOOLS } from '../descriptions';
 import { sanitiseUserText } from '../sanitiser';
 import { userText } from './user-text';
@@ -22,7 +26,10 @@ export const SIGNAL_PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
 export const SIGNAL_ORDERS = [
   'mostrecent',
   'mostupvoted',
+  'mostvoters',
   'mostmessages',
+  'leastrecentlyupdated',
+  'relevance',
 ] as const;
 export type SignalDescriptionMode = 'none' | 'excerpt' | 'full';
 
@@ -50,13 +57,26 @@ const cleanOrNull = (value: string | null, max: number): string | null =>
 
 const countMap = z.record(z.string(), z.number());
 
+/** A board name is written by the space's admins: user text, in its own group. */
+const boardNameSchema = z.object({
+  name: z.string().nullable(),
+  truncated: z.array(z.literal('name')),
+});
+const boardName = (name: string | null) =>
+  userText<'name'>({ name: { value: name, max: SIGNAL_TEXT_CAPS.name } });
+
+const D = TOOLS.hypha_list_signals.fields;
+
 export const signalItemSchema = z.object({
   slug: z.string(),
   url: z.string(),
   type: z.enum(SIGNAL_TYPES),
-  priority: z.enum(SIGNAL_PRIORITIES),
+  priority: z.enum(SIGNAL_PRIORITIES).describe(D.priority),
   /** Tags as stored, sanitised like any user text. */
   tags: z.array(z.string()),
+  board: z
+    .object({ slug: z.string(), userText: boardNameSchema })
+    .describe(D.board),
   createdAt: z.string(),
   updatedAt: z.string(),
   archived: z.boolean(),
@@ -65,24 +85,32 @@ export const signalItemSchema = z.object({
   indicativePayouts: z.array(
     z.object({ amount: z.string(), tokenSymbol: z.string().nullable() }),
   ),
-  upvotes: z.object({
-    upCount: z.number(),
-    downCount: z.number(),
-    totalVotingPower: z.string(),
-    votingPowerDecimals: z.number(),
-  }),
-  viewer: z.object({
-    isCreator: z.boolean(),
-    vote: z.enum(['up', 'down']).nullable(),
-  }),
-  origin: originSchema.describe(TOOLS.hypha_list_signals.fields.origin),
-  userText: z.object({
-    title: z.string().nullable(),
-    /** Absent when `description` is `none`. */
-    description: z.string().nullable().optional(),
-    creatorName: z.string().nullable(),
-    truncated: z.array(z.enum(['title', 'description', 'creatorName'])),
-  }),
+  upvotes: z
+    .object({
+      upCount: z.number(),
+      downCount: z.number(),
+      netVoterCount: z.number(),
+      totalVotingPower: z.string(),
+      votingPowerDecimals: z.number(),
+    })
+    .describe(D.upvotes),
+  viewer: z
+    .object({
+      isCreator: z.boolean(),
+      vote: z.enum(['up', 'down']).nullable(),
+      votingPower: z.string().nullable(),
+    })
+    .describe(D.viewer),
+  origin: originSchema.describe(D.origin),
+  userText: z
+    .object({
+      title: z.string().nullable(),
+      /** Absent when `description` is `none`. */
+      description: z.string().nullable().optional(),
+      creatorName: z.string().nullable(),
+      truncated: z.array(z.enum(['title', 'description', 'creatorName'])),
+    })
+    .describe(D.userText),
   taskFields: z
     .object({
       status: z.string(),
@@ -92,15 +120,45 @@ export const signalItemSchema = z.object({
       dueAt: z.string().nullable(),
       overdue: z.boolean(),
     })
-    .describe(TOOLS.hypha_list_signals.fields.taskFields),
+    .describe(D.taskFields),
 });
 export type SignalPresented = z.infer<typeof signalItemSchema>;
+
+/**
+ * One signal (`hypha_get_signal`): the list item with the whole description, `board` only at
+ * the top level, and the time of the read.
+ */
+export const signalDetailSchema = signalItemSchema
+  .omit({ priority: true })
+  .extend({
+    taskFields: z
+      .object({
+        priority: z.enum(SIGNAL_PRIORITIES),
+        status: z.string(),
+        statusCategory: z.string().nullable(),
+        assignees: z.array(z.string()),
+        dueAt: z.string().nullable(),
+        overdue: z.boolean(),
+      })
+      .describe(TOOLS.hypha_get_signal.fields.taskFields),
+    asOf: z.string(),
+  });
+export type SignalDetailPresented = z.infer<typeof signalDetailSchema>;
 
 export const signalsSummarySchema = z.object({
   total: z.number(),
   byType: countMap,
-  byPriority: countMap,
+  byPriority: countMap.describe(D.summaryByPriority),
   topTags: z.array(z.object({ tag: z.string(), count: z.number() })),
+  byBoard: z
+    .array(
+      z.object({
+        board: z.string(),
+        count: z.number(),
+        userText: boardNameSchema,
+      }),
+    )
+    .describe(D.summaryByBoard),
   legacy: z
     .object({
       byStatus: z.array(
@@ -121,7 +179,7 @@ export const signalsSummarySchema = z.object({
       overdue: z.number(),
       unassigned: z.number(),
     })
-    .describe(TOOLS.hypha_list_signals.fields.legacySummary),
+    .describe(D.legacySummary),
 });
 
 /**
@@ -139,6 +197,10 @@ export function presentSignal(
     type: item.type,
     priority: item.priority,
     tags: item.tags.map((tag) => clean(tag, SIGNAL_TEXT_CAPS.tag)),
+    board: {
+      slug: clean(item.board.slug, SIGNAL_TEXT_CAPS.slugLike),
+      userText: boardName(item.board.name),
+    },
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
     archived: item.archived,
@@ -181,6 +243,23 @@ export function presentSignal(
   return out;
 }
 
+/** One signal, with its whole description. */
+export function presentSignalDetail(
+  item: SignalDetail,
+  ctx: { url: string },
+): SignalDetailPresented {
+  const full: SignalDescriptionMode = 'full';
+  const base = presentSignal(item, { url: ctx.url, description: full });
+  const { board: _legacyBoard, ...taskFields } = base.taskFields;
+  const { priority, ...rest } = base;
+  void _legacyBoard;
+  return {
+    ...rest,
+    taskFields: { priority, ...taskFields },
+    asOf: item.asOf,
+  };
+}
+
 export function presentSignalsSummary(
   summary: SignalsSummary,
 ): z.infer<typeof signalsSummarySchema> {
@@ -191,6 +270,11 @@ export function presentSignalsSummary(
     topTags: summary.topTags.map((entry) => ({
       tag: clean(entry.tag, SIGNAL_TEXT_CAPS.tag),
       count: entry.count,
+    })),
+    byBoard: summary.byBoard.map((entry) => ({
+      board: clean(entry.board, SIGNAL_TEXT_CAPS.slugLike),
+      count: entry.count,
+      userText: boardName(entry.name),
     })),
     legacy: {
       byStatus: summary.legacy.byStatus.map((entry) => ({

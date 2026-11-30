@@ -366,4 +366,237 @@ describe.skipIf(!HAS_DB)('quests queries (database)', () => {
     expect(found.has(2_000_000_000)).toBe(false);
     expect((await selectQuestProposalDocuments({ db }, [])).size).toBe(0);
   });
+
+  /**
+   * Batch 1 (#2775): one quest by slug, `updatedSince`, `notUpdatedSince`,
+   * `hasOverdueMilestone`, the orders, and the page of update posts. Its own space.
+   */
+  describe('batch 1: filters, orders and updates', () => {
+    let spaceC: number;
+    let withUpdates: number;
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+    const t = (n: number) => new Date(Date.UTC(2026, 0, n));
+    const listC = (over: Record<string, unknown> = {}) =>
+      read.readQuestsListing({ db }, {
+        spaceId: spaceC,
+        offset: 0,
+        limit: 20,
+        ...over,
+      } as never);
+
+    beforeAll(async () => {
+      spaceC = (
+        await db
+          .insert(tables.spaces)
+          .values({ title: `${PREFIX}-c`, slug: `${PREFIX}-c` } as never)
+          .returning({ id: tables.spaces.id })
+      )[0]!.id;
+      const mk = async (slug: string, over: Record<string, unknown>) =>
+        (
+          await db
+            .insert(tables.spaceQuests)
+            .values({
+              spaceId: spaceC,
+              slug: `${PREFIX}-${slug}`,
+              name: `Quest ${slug}`,
+              status: 'active',
+              originKind: 'app',
+              ...over,
+            } as never)
+            .returning({ id: tables.spaceQuests.id })
+        )[0]!.id;
+      const quiet = await mk('quiet', {
+        targetDate: '2026-03-01',
+        createdAt: t(1),
+        updatedAt: ago(30),
+      });
+      const freshRow = await mk('fresh-row', {
+        targetDate: null,
+        createdAt: t(3),
+        updatedAt: ago(2),
+      });
+      // edited after its last update post: the edit is its last activity
+      const editedLate = await mk('edited-late', {
+        targetDate: null,
+        createdAt: t(4),
+        updatedAt: ago(0.5),
+      });
+      withUpdates = await mk('fresh-update', {
+        targetDate: '2025-12-01',
+        createdAt: t(2),
+        updatedAt: ago(40),
+      });
+      await db.insert(tables.spaceQuestMilestones).values([
+        // overdue: not done, due in the past
+        {
+          questId: quiet,
+          order: 1,
+          name: 'Late',
+          status: 'in_progress',
+          dueDate: '2020-01-01',
+        },
+        // done in the past: not overdue
+        {
+          questId: freshRow,
+          order: 1,
+          name: 'Done',
+          status: 'done',
+          dueDate: '2020-01-01',
+        },
+        // a date in the older named format is not matched by the database filter
+        {
+          questId: freshRow,
+          order: 2,
+          name: 'Named',
+          status: 'not_started',
+          dueDate: '1 January 2020',
+        },
+      ] as never);
+      await db.insert(tables.spaceQuestUpdates).values({
+        questId: editedLate,
+        authorName: 'Ada Tester',
+        kind: 'post',
+        text: 'An older post',
+        originKind: 'app',
+        createdAt: ago(10),
+      } as never);
+      await db.insert(tables.spaceQuestUpdates).values([
+        {
+          questId: withUpdates,
+          authorName: 'Grace Tester (you)',
+          authorPersonId: grace,
+          authorAvatarUrl: 'https://example.org/grace.png',
+          kind: 'post',
+          text: 'Dug two beds',
+          links: [
+            {
+              label: 'photos',
+              url: 'https://example.org/photos',
+              kind: 'link',
+            },
+          ],
+          originKind: 'app',
+          createdAt: ago(1),
+        },
+        {
+          questId: withUpdates,
+          authorName: 'Ada Tester',
+          authorPersonId: ada,
+          kind: 'edit_event',
+          text: 'Ada changed the goal',
+          change: {
+            entity: 'quest',
+            field: 'goal',
+            action: 'updated',
+            before: 'old goal',
+            after: 'new goal',
+          },
+          originKind: 'app',
+          createdAt: ago(3),
+        },
+        {
+          questId: withUpdates,
+          authorName: 'Assistant',
+          kind: 'agent_post',
+          milestoneOrder: 1,
+          milestoneLabel: 'Dig',
+          text: 'Weekly summary',
+          originKind: 'hypha_intelligence',
+          createdAt: ago(5),
+        },
+      ] as never);
+    });
+
+    it('finds one quest by slug, only in its own space', async () => {
+      const r = await listC({ slug: `${PREFIX}-quiet` });
+      expect(slugs(r.items)).toEqual(['quiet']);
+      expect(r.total).toBe(1);
+      expect((await list({ slug: `${PREFIX}-quiet` })).items).toEqual([]);
+    });
+
+    it('updatedSince and notUpdatedSince use the last activity: the row or its latest update post', async () => {
+      const since = ago(7);
+      const recent = await listC({ updatedSince: since });
+      // edited-late's last post is 10 days old, but its edit is recent
+      expect(slugs(recent.items).sort()).toEqual([
+        'edited-late',
+        'fresh-row',
+        'fresh-update',
+      ]);
+      expect(recent.total).toBe(3);
+      const quiet = await listC({ notUpdatedSince: since });
+      expect(slugs(quiet.items)).toEqual(['quiet']);
+      expect(quiet.total).toBe(1);
+      // the status counts ignore these filters
+      expect(quiet.counts.active).toBe(4);
+    });
+
+    it('hasOverdueMilestone: a milestone not done and due before today', async () => {
+      const r = await listC({ hasOverdueMilestone: true });
+      expect(slugs(r.items)).toEqual(['quiet']);
+      expect(r.total).toBe(1);
+    });
+
+    it('orders: recent activity (default, an edit after the last post counts), newest, target date with no date last', async () => {
+      expect(slugs((await listC()).items)).toEqual([
+        'edited-late',
+        'fresh-update',
+        'fresh-row',
+        'quiet',
+      ]);
+      expect(slugs((await listC({ order: 'newest' })).items)).toEqual([
+        'edited-late',
+        'fresh-row',
+        'fresh-update',
+        'quiet',
+      ]);
+      // no target date: last, the newer row first
+      expect(slugs((await listC({ order: 'targetdate' })).items)).toEqual([
+        'fresh-update',
+        'quiet',
+        'edited-late',
+        'fresh-row',
+      ]);
+    });
+
+    it('the update page: newest first, paged, counted; no person id, avatar or change', async () => {
+      const first = await read.readQuestUpdatesPage(
+        { db },
+        {
+          questId: withUpdates,
+          offset: 0,
+          limit: 2,
+        },
+      );
+      expect(first.total).toBe(3);
+      expect(first.items.map((u) => u.kind)).toEqual(['post', 'edit_event']);
+      expect(first.items[0]).toMatchObject({
+        authorName: 'Grace Tester',
+        text: 'Dug two beds',
+        links: [{ label: 'photos', url: 'https://example.org/photos' }],
+        origin: { kind: 'app', clientLabel: null },
+      });
+      const text = JSON.stringify(first);
+      // the edit's text says what changed; the structured change itself is never read
+      expect(text).not.toMatch(
+        /authorPersonId|avatar|grace\.png|old goal|"change"/i,
+      );
+      const second = await read.readQuestUpdatesPage(
+        { db },
+        {
+          questId: withUpdates,
+          offset: 2,
+          limit: 2,
+        },
+      );
+      expect(second.items).toEqual([
+        expect.objectContaining({
+          kind: 'agent_post',
+          milestoneOrder: 1,
+          milestoneLabel: 'Dig',
+          origin: { kind: 'hypha_intelligence', clientLabel: null },
+        }),
+      ]);
+    });
+  });
 });

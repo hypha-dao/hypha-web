@@ -65,6 +65,7 @@ export function makeDeps(
             joinMethod: 0,
           },
           counts: { memberCount: 3 },
+          signalBoards: [{ slug: 'general', name: 'General', isDefault: true }],
           asOf: '2026-11-19T00:00:00.000Z',
           asOfBlock: 1,
         },
