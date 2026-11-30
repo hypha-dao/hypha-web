@@ -106,6 +106,7 @@ async function waitForUsdc(address: `0x${string}`, needed: number) {
 
 export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
   const t = useTranslations('BuyHypha');
+  const tNav = useTranslations('Navigation');
   const locale = useLocale();
   const { isAuthenticated, login, user } = useAuthentication();
   const resumeCard = useRef(false);
@@ -367,11 +368,7 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
       : t('payCard');
 
   const primaryLabel = !isAuthenticated
-    ? method === 'bank'
-      ? t('bankAction')
-      : method === 'crypto'
-      ? t('cryptoAction')
-      : payLabel
+    ? tNav('getStarted')
     : busy === 'card'
     ? t('payingCard')
     : busy === 'buy'
@@ -836,15 +833,27 @@ export function BuyAccountButton() {
 
   if (!isAuthenticated) {
     return (
-      <button
-        type="button"
-        className="h-9 px-3 text-[11px] font-semibold tracking-[0.12em] text-foreground uppercase transition-colors duration-200 hover:bg-neutral-2"
-        onClick={() => {
-          void login();
-        }}
-      >
-        {t('signIn')}
-      </button>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          className="h-10 px-4"
+          onClick={() => {
+            void login();
+          }}
+        >
+          {t('signIn')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="hidden h-10 px-4 sm:inline-flex"
+          onClick={() => {
+            void login();
+          }}
+        >
+          {t('getStarted')}
+        </Button>
+      </div>
     );
   }
 

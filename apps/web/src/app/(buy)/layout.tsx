@@ -48,9 +48,9 @@ export default async function BuyLayout({
           >
             <LocalizedIntlProvider locale={locale} messages={messages}>
               <TooltipProvider>
-                <header className="relative flex h-14 shrink-0 items-center justify-center border-b border-border bg-page-background px-4">
+                <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-page-background px-4">
                   <Logo width={96} href={ROOT_URL} />
-                  <div className="absolute inset-y-0 right-2 flex items-center gap-1">
+                  <div className="flex items-center gap-2">
                     <BuyAccountButton />
                     <BuyThemeToggle />
                   </div>
