@@ -2,7 +2,13 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import useSWR from 'swr';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -21,6 +27,7 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import {
   PersonAvatar,
+  getMainColumnScrollRoot,
   getSignalPath,
   sortByMostRecentlyActive,
   useMemberDirectoryConnect,
@@ -38,6 +45,7 @@ import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
 import { useMembers } from '@web/hooks/use-members';
 
 import { ExportTokenHoldersButton } from './export-token-holders-button';
+import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-lazy';
 import { OverviewMonth } from './overview-month';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
 import { SignalHeatMaps } from './signal-heat-map';
@@ -1012,26 +1020,55 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
 
   const showRail = railSections.length > 0;
 
+  // Home-style fixed fold at lg+: lock the parent main-column scroller so main
+  // and rail own independent overflow instead of fighting one page wheel.
+  useLayoutEffect(() => {
+    if (!showRail) return;
+    const root = getMainColumnScrollRoot() ?? document.documentElement;
+    const previousOverflow = root.style.overflowY;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const apply = () => {
+      if (mq.matches) {
+        root.style.overflowY = 'hidden';
+        root.scrollTop = 0;
+      } else {
+        root.style.overflowY = previousOverflow;
+      }
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => {
+      mq.removeEventListener('change', apply);
+      root.style.overflowY = previousOverflow;
+    };
+  }, [showRail]);
+
   return (
     <div
       className={cn(
         'space-dashboard-surface flex flex-col gap-12',
-        // Rail stays on the right at lg+. Never reflow under main when AI/chat
-        // opens — that jump (right → below/left) made scrolling feel broken.
-        showRail && 'lg:flex-row lg:items-start lg:gap-8',
+        // Fixed viewport fold + peer columns at lg+. Rail stays on the right —
+        // never reflow under main when AI/chat opens.
+        showRail &&
+          'lg:h-[calc(100svh-var(--menu-top-height,4.5rem))] lg:min-h-0 lg:flex-row lg:items-stretch lg:gap-8 lg:overflow-hidden',
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-12">
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 flex-col gap-12',
+          showRail &&
+            'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1 narrow-scrollbar',
+        )}
+      >
         {mainSections.map((section) => renderSection(section, 'main'))}
+        <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
       </div>
       {showRail ? (
         <aside
           aria-label={t('overviewRailLabel')}
           className={cn(
             'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
-            // Stick with the page scroll — no nested overflow (that fights the
-            // main column wheel and makes space home scrolling feel broken).
-            'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+1rem)] lg:w-[min(22rem,36%)] lg:shrink-0',
+            'lg:w-[min(22rem,36%)] lg:shrink-0 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pl-1 narrow-scrollbar',
           )}
         >
           {railSections.map((section) => {

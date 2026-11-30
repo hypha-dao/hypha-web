@@ -209,6 +209,7 @@ export {
   HYPHA_SPACE_SWITCH_LINK_ATTR,
   useMainColumnScrollY,
   getMainColumnScrollY,
+  getMainColumnScrollRoot,
   getMainColumnScrollElement,
   scrollMainColumnBy,
   scrollMainColumnTo,
