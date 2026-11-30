@@ -13,9 +13,11 @@ import {
   readableQuestErrorMessage,
   stripViewerYouMarker,
   withoutPlaceholderLeadDuplicates,
+  resolveDefaultBoard,
   useCreateAgreementOrchestrator,
   useJwt,
   useMe,
+  useSignalWorkflow,
   useSpaceBySlug,
   type QuestDraftInput,
   type QuestReward,
@@ -27,6 +29,11 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import Link from 'next/link';
@@ -101,11 +108,20 @@ import {
   type QuestCreateCheckpoint,
   type QuestCreateSession,
 } from '../utils/quest-create-session';
+import {
+  questDomainChoices,
+  questDomainDotClass,
+} from '../utils/quest-board-groups';
 
 const LABEL_CLASS =
   'text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11';
 const DRAFT_SAVE_STATUS_CLASS =
   'inline-flex h-[16.5px] min-w-[11.5rem] items-center gap-1.5 whitespace-nowrap text-left text-[11px] font-medium';
+/** Active guided section — border + wash follow the space accent. */
+const DRAFT_SECTION_ACTIVE_CLASS =
+  'border-[color:var(--space-accent,var(--foreground))] bg-[color:color-mix(in_oklab,var(--space-accent,var(--foreground))_14%,transparent)]';
+const DRAFT_SECTION_IDLE_CLASS =
+  'border-border bg-background hover:border-foreground/40';
 
 function DraftResumeSkeleton() {
   const columns = [
@@ -250,6 +266,17 @@ export function SpaceQuestCreateDraft({
   const [members, setMembers] = useState<EditableQuestMember[]>([]);
   const [helperInlineOpen, setHelperInlineOpen] = useState(true);
   const [targetDate, setTargetDate] = useState<string | null>(null);
+  const [domain, setDomain] = useState<string | null>(null);
+  const { workflow } = useSignalWorkflow(spaceSlug);
+  const domainChoices = useMemo(
+    () => (workflow?.boards?.length ? questDomainChoices(workflow) : []),
+    [workflow],
+  );
+
+  useEffect(() => {
+    if (domain || !workflow?.boards?.length) return;
+    setDomain(resolveDefaultBoard(workflow));
+  }, [domain, workflow]);
 
   const spaceMemberPersons = useMemo(
     () =>
@@ -339,6 +366,7 @@ export function SpaceQuestCreateDraft({
     selectedLeadPersonId: null,
     members: [],
     targetDate: null,
+    domain: null,
     deliverables: [],
   });
 
@@ -370,6 +398,7 @@ export function SpaceQuestCreateDraft({
     selectedLeadPersonId,
     members,
     targetDate,
+    domain,
     deliverables,
   };
   stewardStepIndexRef.current = stewardStepIndex;
@@ -394,6 +423,7 @@ export function SpaceQuestCreateDraft({
       setSelectedLeadPersonId(next.selectedLeadPersonId);
       setMembers(next.members);
       setTargetDate(next.targetDate);
+      setDomain(next.domain ?? null);
       setDeliverables(keptDeliverables);
     },
     [leadName],
@@ -619,6 +649,7 @@ export function SpaceQuestCreateDraft({
     stewardStepIndex,
     draftHydrating,
     submitting,
+    domain,
     successCriteria,
     targetDate,
   ]);
@@ -998,6 +1029,7 @@ export function SpaceQuestCreateDraft({
           (r) => r.amount.trim().length > 0 && r.token.trim().length > 0,
         ),
         targetDate,
+        domain,
         leadPersonId,
         leadName: cleanLeadName,
         milestones: milestones.map((m) => ({
@@ -1063,6 +1095,7 @@ export function SpaceQuestCreateDraft({
           successCriteria: draftPayload.successCriteria,
           rewards: draftPayload.rewards,
           targetDate: draftPayload.targetDate,
+          domain: draftPayload.domain?.trim() ? draftPayload.domain : null,
           leadPersonId: draftPayload.leadPersonId,
           leadName: draftPayload.leadName,
           status: 'proposed',
@@ -1455,7 +1488,7 @@ export function SpaceQuestCreateDraft({
                     data-testid="create-quest-button"
                     className="bg-foreground text-background hover:bg-foreground/90"
                   >
-                    CREATE PROPOSAL
+                    {tDrafts('confirm.submit')}
                   </Button>
                 </div>
                 <button
@@ -1522,6 +1555,57 @@ export function SpaceQuestCreateDraft({
               </div>
             ) : null}
 
+            {!draftHydrating && domainChoices.length > 0 ? (
+              <div
+                className="max-w-sm space-y-1.5"
+                data-testid="quest-domain-field"
+              >
+                <span className={LABEL_CLASS}>{tDrafts('domain')}</span>
+                <Select
+                  value={domain ?? domainChoices[0]?.slug}
+                  onValueChange={setDomain}
+                >
+                  <SelectTrigger
+                    data-testid="quest-domain-select"
+                    aria-label={tDrafts('domain')}
+                    className="h-10 rounded-none bg-background"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          'size-2 shrink-0 rounded-full',
+                          questDomainDotClass(
+                            domainChoices.find(
+                              (choice) =>
+                                choice.slug ===
+                                (domain ?? domainChoices[0]?.slug),
+                            )?.color,
+                          ),
+                        )}
+                        aria-hidden
+                      />
+                      <SelectValue />
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {domainChoices.map((choice) => (
+                      <SelectItem key={choice.slug} value={choice.slug}>
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className={cn(
+                              'size-2 shrink-0 rounded-full',
+                              questDomainDotClass(choice.color),
+                            )}
+                            aria-hidden
+                          />
+                          {choice.name}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
             {/* Two-column draft grid (Figma node 6:2) — NO Priority anywhere */}
             {draftHydrating ? (
               <DraftResumeSkeleton />
@@ -1546,8 +1630,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'name'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1583,8 +1667,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'goal'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1612,8 +1696,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'scope'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1672,8 +1756,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'success'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1689,7 +1773,7 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-2.5 border p-3.5 transition-colors',
                       activeSection === 'rewards'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
+                        ? DRAFT_SECTION_ACTIVE_CLASS
                         : 'border-border bg-background',
                     )}
                   >
@@ -1731,8 +1815,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-2 border p-3.5 text-left transition-colors',
                       activeSection === 'milestones'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">

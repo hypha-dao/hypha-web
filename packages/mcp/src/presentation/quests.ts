@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { QuestItem } from '@hypha-platform/core/server';
+import type { QuestDetail, QuestItem } from '@hypha-platform/core/server';
 import { TOOLS } from '../descriptions';
 import { sanitiseUserText } from '../sanitiser';
 import { originSchema, presentOrigin } from './origin';
@@ -13,6 +13,7 @@ export const QUEST_STATUSES = [
   'archived',
 ] as const;
 export type QuestTextMode = 'none' | 'excerpt' | 'full';
+export const QUEST_ORDERS = ['recentactivity', 'newest', 'targetdate'] as const;
 
 export const QUEST_TEXT_CAPS = {
   name: 200,
@@ -29,7 +30,12 @@ export const QUEST_TEXT_CAPS = {
   amount: 40,
   symbol: 24,
   url: 500,
+  /** An update post; longer posts are cut and flagged. */
+  updateText: 4_000,
+  linkLabel: 200,
 } as const;
+
+const F = TOOLS.hypha_list_quests.fields;
 
 type LongKey = 'goal' | 'scopeIn' | 'scopeOut' | 'successCriteria';
 type QuestTextKey = 'name' | 'lead' | 'healthSummary' | LongKey;
@@ -79,27 +85,29 @@ export const questItemSchema = z.object({
   rewards: z.array(
     z.object({ amount: z.string(), token: z.string().nullable() }),
   ),
-  userText: z.object({
-    name: z.string().nullable(),
-    lead: z.string().nullable(),
-    healthSummary: z.string().nullable(),
-    /** The long texts are absent when `text` is `none`. */
-    goal: z.string().nullable().optional(),
-    scopeIn: z.string().nullable().optional(),
-    scopeOut: z.string().nullable().optional(),
-    successCriteria: z.string().nullable().optional(),
-    truncated: z.array(
-      z.enum([
-        'name',
-        'lead',
-        'healthSummary',
-        'goal',
-        'scopeIn',
-        'scopeOut',
-        'successCriteria',
-      ]),
-    ),
-  }),
+  userText: z
+    .object({
+      name: z.string().nullable(),
+      lead: z.string().nullable(),
+      healthSummary: z.string().nullable(),
+      /** The long texts are absent when `text` is `none`. */
+      goal: z.string().nullable().optional(),
+      scopeIn: z.string().nullable().optional(),
+      scopeOut: z.string().nullable().optional(),
+      successCriteria: z.string().nullable().optional(),
+      truncated: z.array(
+        z.enum([
+          'name',
+          'lead',
+          'healthSummary',
+          'goal',
+          'scopeIn',
+          'scopeOut',
+          'successCriteria',
+        ]),
+      ),
+    })
+    .describe(F.userText),
   members: z.array(
     z.object({
       isLead: z.boolean(),
@@ -144,9 +152,51 @@ export const questItemSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   viewer: z.object({ isLead: z.boolean(), isMember: z.boolean() }),
-  origin: originSchema.describe(TOOLS.hypha_list_quests.fields.origin),
+  origin: originSchema.describe(F.origin),
 });
 export type QuestPresented = z.infer<typeof questItemSchema>;
+
+const G = TOOLS.hypha_get_quest.fields;
+
+const questUpdateSchema = z.object({
+  kind: z.enum(['post', 'edit_event', 'agent_post']),
+  createdAt: z.string(),
+  /** The order of the milestone the update is about, or `null`. */
+  milestoneOrder: z.number().nullable(),
+  links: z.array(
+    z.object({
+      url: z.string(),
+      userText: z.object({
+        label: z.string().nullable(),
+        truncated: z.array(z.literal('label')),
+      }),
+    }),
+  ),
+  origin: originSchema.describe(G.updateOrigin),
+  userText: z
+    .object({
+      text: z.string().nullable(),
+      authorName: z.string().nullable(),
+      milestoneLabel: z.string().nullable(),
+      truncated: z.array(z.enum(['text', 'authorName', 'milestoneLabel'])),
+    })
+    .describe(F.userText),
+});
+
+/** One quest (`hypha_get_quest`): the list item in `full` text mode, plus a page of its updates. */
+export const questDetailSchema = questItemSchema.extend({
+  updates: z
+    .object({
+      items: z.array(questUpdateSchema),
+      hasMore: z.boolean(),
+      nextCursor: z.string().nullable(),
+      showing: z.number(),
+      total: z.number(),
+    })
+    .describe(G.updates),
+  asOf: z.string(),
+});
+export type QuestDetailPresented = z.infer<typeof questDetailSchema>;
 
 export const questCountsSchema = z.object({
   active: z.number(),
@@ -266,5 +316,76 @@ export function presentQuest(
     updatedAt: item.updatedAt,
     viewer: item.viewer,
     origin: presentOrigin(item.origin),
+  };
+}
+
+/** One quest with a page of its updates. Links keep plain web links only. */
+export function presentQuestDetail(
+  item: QuestDetail,
+  ctx: {
+    url: string;
+    proposalUrl(slug: string): string;
+    updates: {
+      offset: number;
+      limit: number;
+      nextCursor(offset: number): string;
+    };
+  },
+): QuestDetailPresented {
+  const base = presentQuest(item, {
+    url: ctx.url,
+    proposalUrl: ctx.proposalUrl,
+    text: 'full',
+  });
+  const items = item.updates.items.map((update) => ({
+    kind: update.kind,
+    createdAt: update.createdAt,
+    milestoneOrder: update.milestone?.order ?? null,
+    links: update.links.flatMap((link) => {
+      const url = safeWebLink(link.url);
+      return url
+        ? [
+            {
+              url,
+              userText: userText<'label'>({
+                label: {
+                  value: link.label === '' ? null : link.label,
+                  max: QUEST_TEXT_CAPS.linkLabel,
+                },
+              }),
+            },
+          ]
+        : [];
+    }),
+    origin: presentOrigin(update.origin),
+    userText: userText<'text' | 'authorName' | 'milestoneLabel'>({
+      text: {
+        value: update.text,
+        max: QUEST_TEXT_CAPS.updateText,
+        atWordBoundary: true,
+      },
+      authorName: {
+        value: update.authorName === '' ? null : update.authorName,
+        max: QUEST_TEXT_CAPS.short,
+      },
+      milestoneLabel: {
+        value: update.milestone?.label ?? null,
+        max: QUEST_TEXT_CAPS.name,
+      },
+    }),
+  }));
+  const hasMore = ctx.updates.offset + ctx.updates.limit < item.updates.total;
+  return {
+    ...base,
+    updates: {
+      items,
+      hasMore,
+      nextCursor: hasMore
+        ? ctx.updates.nextCursor(ctx.updates.offset + ctx.updates.limit)
+        : null,
+      showing: items.length,
+      total: item.updates.total,
+    },
+    asOf: item.asOf,
   };
 }

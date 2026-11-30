@@ -4,10 +4,7 @@ import type { ReadCtx } from '../../data-access/types';
 import {
   countSignals,
   readSignalWorkflowConfig,
-  selectPersonDisplayNames,
-  selectSignalUpvotes,
   selectSignalsPage,
-  selectTokenSymbolsByAddress,
   selectTopSignalTags,
   summariseSignals,
 } from '../../data-access/signals';
@@ -19,16 +16,15 @@ import { COHERENCE_TYPES } from '../../coherence/coherence-types';
 import type {
   SignalFilter,
   SignalOrder,
-  SignalRow,
   SignalWorkflowView,
 } from '../../coherence/server/list-signals-queries';
 import {
-  normalizeAssigneeIds,
   resolveDefaultBoard,
   type SignalWorkflowConfig,
 } from '../../coherence/signal-workflow';
-import { parseCapitalKeys, type CapitalKey } from '../../network/capitals';
-import { originViewFromColumns, type OriginView } from '../../origin';
+import { buildSignalItems, type SignalItem } from './signal-items';
+
+export type { SignalItem } from './signal-items';
 
 export type ListSignalsInput = {
   spaceSlug: string;
@@ -38,12 +34,20 @@ export type ListSignalsInput = {
   priority?: (typeof COHERENCE_PRIORITIES)[number];
   /** A signal matches when it carries any of these tags. */
   tags?: string[];
+  /** The board slug (first-class again since #2764). */
+  board?: string;
   createdByMe?: boolean;
+  /** Only signals the caller has not voted on, in either direction. */
+  notVotedByMe?: boolean;
+  /** Only signals whose up voters minus down voters is at least this. */
+  minVoters?: number;
   includeArchived?: boolean;
-  /** Only signals created or changed at or after this instant. */
+  /** Only signals whose stored `updated_at` is at or after this instant. */
   updatedSince?: Date;
   /** Default `mostrecent` (by creation). */
   order?: SignalOrder;
+  /** For the `relevance` order: how far back the caller's own activity is read for their tags. */
+  relevanceLookbackDays?: number;
   paging: { offset: number; limit: number };
   /** How much description text to read. */
   description?: 'none' | 'excerpt' | 'full';
@@ -52,51 +56,10 @@ export type ListSignalsInput = {
   /** The task-like group (legacy): filters on fields from when signals doubled as tasks. */
   legacy?: {
     status?: string;
+    /** Kept for existing clients; `board` above is the same filter. */
     board?: string;
     assignedToMe?: boolean;
     overdue?: boolean;
-  };
-};
-
-export type SignalItem = {
-  slug: string;
-  title: string;
-  /** As written (a prefix when the mode is `excerpt`), or `null` in mode `none`. */
-  description: string | null;
-  type: (typeof COHERENCE_TYPES)[number];
-  priority: (typeof COHERENCE_PRIORITIES)[number];
-  tags: string[];
-  createdAt: Date;
-  updatedAt: Date;
-  archived: boolean;
-  messageCount: number;
-  capitals: CapitalKey[];
-  /** Amounts that name the ask or resource. They move no funds. */
-  indicativePayouts: { amount: string; tokenSymbol: string | null }[];
-  upvotes: {
-    upCount: number;
-    downCount: number;
-    /** Net raw voting power (up minus down), as stored. */
-    totalVotingPower: string;
-    votingPowerDecimals: number;
-  };
-  viewer: { isCreator: boolean; vote: 'up' | 'down' | null };
-  /** Display name only: never an address or a person id. */
-  creatorName: string | null;
-  /**
-   * Which path created the signal (#2724): the kind and the client's self-declared name, never
-   * the client id. `unknown` for signals written before origin was recorded.
-   */
-  origin: OriginView;
-  /** From when signals doubled as tasks; kept for the migration period. */
-  taskFields: {
-    status: string;
-    statusCategory: string | null;
-    board: string;
-    assignees: string[];
-    dueAt: Date | null;
-    /** `dueAt` is before now (a strict instant). */
-    overdue: boolean;
   };
 };
 
@@ -105,6 +68,8 @@ export type SignalsSummary = {
   byType: Record<string, number>;
   byPriority: Record<string, number>;
   topTags: { tag: string; count: number }[];
+  /** Counts by board, with each board's name in the space's settings. */
+  byBoard: { board: string; name: string | null; count: number }[];
   /** Counts of the task-like fields, kept apart on purpose. */
   legacy: {
     byStatus: {
@@ -130,33 +95,15 @@ export type ListSignalsData = {
 const EXCERPT_READ_CHARS = 1_200;
 const TOP_TAGS = 10;
 
-function workflowView(config: SignalWorkflowConfig): SignalWorkflowView {
+export function signalWorkflowView(
+  config: SignalWorkflowConfig,
+): SignalWorkflowView {
   return {
     boardSlugs: config.boards
       .filter((board) => !board.archived)
       .map((board) => board.slug),
     defaultBoard: resolveDefaultBoard(config),
   };
-}
-
-function asTags(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((tag): tag is string => typeof tag === 'string')
-    .map((tag) => tag.trim())
-    .filter((tag) => tag.length > 0);
-}
-
-function asPayouts(value: unknown): { amount: string; token: string }[] {
-  if (!Array.isArray(value)) return [];
-  const rows: { amount: string; token: string }[] = [];
-  for (const row of value) {
-    if (!row || typeof row !== 'object') continue;
-    const amount = String((row as { amount?: unknown }).amount ?? '').trim();
-    const token = String((row as { token?: unknown }).token ?? '').trim();
-    if (amount && token) rows.push({ amount, token });
-  }
-  return rows;
 }
 
 /**
@@ -186,15 +133,19 @@ export async function listSignals(
 
     const caller = ctx.actor;
     const personId = caller.kind === 'user' ? caller.person.id : null;
+    const order = input.order ?? 'mostrecent';
     if (
-      (input.createdByMe || input.legacy?.assignedToMe) &&
+      (input.createdByMe ||
+        input.notVotedByMe ||
+        input.legacy?.assignedToMe ||
+        order === 'relevance') &&
       personId === null
     ) {
       return failure('unauthenticated', 'This needs a signed-in user.');
     }
 
     const config = await readSignalWorkflowConfig(ctx, { spaceId: host.id });
-    const workflow = workflowView(config);
+    const workflow = signalWorkflowView(config);
     const categoryOf = new Map(
       config.statuses.map((status) => [status.slug, status.category]),
     );
@@ -205,6 +156,7 @@ export async function listSignals(
       config.boards.map((board) => [board.slug, board.name]),
     );
 
+    const board = input.board ?? input.legacy?.board;
     const filter: SignalFilter = {
       spaceId: host.id,
       query: input.query,
@@ -212,18 +164,23 @@ export async function listSignals(
       priority: input.priority,
       tags: input.tags,
       createdByPersonId: input.createdByMe ? personId ?? undefined : undefined,
+      notVotedByPersonId: input.notVotedByMe
+        ? personId ?? undefined
+        : undefined,
+      minVoters: input.minVoters,
       includeArchived: input.includeArchived ?? false,
       updatedSince: input.updatedSince,
-      legacy: input.legacy
-        ? {
-            status: input.legacy.status,
-            board: input.legacy.board,
-            assignedToPersonId: input.legacy.assignedToMe
-              ? personId ?? undefined
-              : undefined,
-            overdue: input.legacy.overdue,
-          }
-        : undefined,
+      legacy:
+        input.legacy || board
+          ? {
+              status: input.legacy?.status,
+              board,
+              assignedToPersonId: input.legacy?.assignedToMe
+                ? personId ?? undefined
+                : undefined,
+              overdue: input.legacy?.overdue,
+            }
+          : undefined,
     };
 
     const mode = input.description ?? 'excerpt';
@@ -235,7 +192,11 @@ export async function listSignals(
       selectSignalsPage(ctx, {
         filter,
         workflow,
-        order: input.order ?? 'mostrecent',
+        order,
+        relevance:
+          order === 'relevance' && personId !== null
+            ? { personId, lookbackDays: input.relevanceLookbackDays }
+            : undefined,
         offset,
         limit,
         descriptionChars:
@@ -250,71 +211,17 @@ export async function listSignals(
     ]);
 
     const total = typeof counts === 'number' ? counts : counts.total;
-    const assigneeIds = new Map<number, number[]>();
-    const payoutsByRow = new Map<number, { amount: string; token: string }[]>();
-    for (const row of rows) {
-      assigneeIds.set(row.id, normalizeAssigneeIds(row.assigneeIds));
-      payoutsByRow.set(row.id, asPayouts(row.indicativePayouts));
-    }
-    const allAssignees = [...new Set([...assigneeIds.values()].flat())];
-    const allTokens = [
-      ...new Set([...payoutsByRow.values()].flat().map((p) => p.token)),
-    ];
-    const [upvotes, names, symbols] = await Promise.all([
-      selectSignalUpvotes(
-        ctx,
-        rows.map((row) => row.id),
-        personId,
-      ),
-      selectPersonDisplayNames(ctx, allAssignees),
-      selectTokenSymbolsByAddress(ctx, allTokens),
-    ]);
-
-    const toItem = (row: SignalRow): SignalItem => {
-      const vote = upvotes.get(row.id);
-      return {
-        slug: row.slug,
-        title: row.title,
-        description: row.description,
-        type: row.type as SignalItem['type'],
-        priority: row.priority as SignalItem['priority'],
-        tags: asTags(row.tags),
-        createdAt: new Date(row.createdAt),
-        updatedAt: new Date(row.updatedAt),
-        archived: row.archived,
-        messageCount: row.messages,
-        capitals: parseCapitalKeys(row.capitals),
-        indicativePayouts: (payoutsByRow.get(row.id) ?? []).map((payout) => ({
-          amount: payout.amount,
-          tokenSymbol: symbols.get(payout.token.toLowerCase()) ?? null,
-        })),
-        upvotes: {
-          upCount: vote?.upCount ?? 0,
-          downCount: vote?.downCount ?? 0,
-          totalVotingPower: vote?.totalVotingPower ?? '0',
-          votingPowerDecimals: vote?.tokenDecimals ?? 0,
-        },
-        viewer: {
-          isCreator: personId !== null && row.creatorId === personId,
-          vote: vote?.myDirection ?? null,
-        },
-        creatorName: row.creatorName,
-        origin: originViewFromColumns(row),
-        taskFields: {
-          status: row.status,
-          statusCategory: categoryOf.get(row.status) ?? null,
-          board: row.board,
-          assignees: (assigneeIds.get(row.id) ?? [])
-            .map((id) => names.get(id))
-            .filter((name): name is string => name !== undefined),
-          dueAt: row.dueAt ? new Date(row.dueAt) : null,
-          overdue: row.overdue,
-        },
-      };
-    };
+    const items = await buildSignalItems(ctx, rows, personId, config);
 
     let summary: SignalsSummary | null = null;
     if (typeof counts !== 'number') {
+      const byBoard = [...counts.byBoard.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([slug, count]) => ({
+          board: slug,
+          name: boardName.get(slug) ?? null,
+          count,
+        }));
       summary = {
         total: counts.total,
         byType: Object.fromEntries(
@@ -327,6 +234,7 @@ export async function listSignals(
           ]),
         ),
         topTags,
+        byBoard,
         legacy: {
           byStatus: [...counts.byStatus.entries()]
             .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -336,13 +244,7 @@ export async function listSignals(
               category: categoryOf.get(status) ?? null,
               count,
             })),
-          byBoard: [...counts.byBoard.entries()]
-            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-            .map(([board, count]) => ({
-              board,
-              name: boardName.get(board) ?? null,
-              count,
-            })),
+          byBoard,
           overdue: counts.overdue,
           unassigned: counts.unassigned,
         },
@@ -352,7 +254,7 @@ export async function listSignals(
     return {
       ok: true,
       data: {
-        items: rows.map(toItem),
+        items,
         total,
         summary,
         asOf: new Date().toISOString(),

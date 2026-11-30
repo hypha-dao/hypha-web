@@ -342,4 +342,217 @@ describe.skipIf(!HAS_DB)('signals queries (database)', () => {
     );
     expect(symbols.size).toBe(1);
   });
+
+  /**
+   * Batch 1 (#2775): one signal by slug, `notVotedByMe`, `minVoters`, the orders
+   * `mostvoters`, `leastrecentlyupdated` and `relevance`, and the viewer's own voting power.
+   * Its own space, so the rows above keep their meaning.
+   */
+  describe('batch 1: filters and orders', () => {
+    let spaceC: number;
+    let linus: number;
+    const c: Record<string, number> = {};
+    const pageC = (
+      filter: Record<string, unknown> = {},
+      over: Record<string, unknown> = {},
+    ) =>
+      q.selectSignalsPage({ db }, {
+        filter: { spaceId: spaceC, ...filter },
+        workflow,
+        order: 'mostrecent',
+        offset: 0,
+        limit: 20,
+        descriptionChars: null,
+        ...over,
+      } as never);
+    const relevanceFor = (personId: number, lookbackDays?: number) =>
+      pageC({}, { order: 'relevance', relevance: { personId, lookbackDays } });
+
+    beforeAll(async () => {
+      spaceC = (
+        await db
+          .insert(tables.spaces)
+          .values({ title: `${PREFIX}-c`, slug: `${PREFIX}-c` } as never)
+          .returning({ id: tables.spaces.id })
+      )[0]!.id;
+      linus = (
+        await db
+          .insert(tables.people)
+          .values({
+            sub: `${PREFIX}-Linus`,
+            slug: `${PREFIX}-Linus`,
+            name: 'Linus',
+            surname: 'T',
+          } as never)
+          .returning({ id: tables.people.id })
+      )[0]!.id;
+      const add = async (key: string, over: Record<string, unknown>) => {
+        c[key] = (
+          await db
+            .insert(tables.coherences)
+            .values({
+              spaceId: spaceC,
+              title: `Signal ${key}`,
+              description: `Description of ${key}`,
+              type: 'Need',
+              priority: 'medium',
+              slug: `${PREFIX}-${key}`,
+              creatorId: ada,
+              originKind: 'app',
+              ...over,
+            } as never)
+            .returning({ id: tables.coherences.id })
+        )[0]!.id;
+      };
+      await add('c1', {
+        tags: ['Garden', 'Soil'],
+        createdAt: day(1),
+        updatedAt: day(20),
+      });
+      await add('c2', {
+        tags: ['garden'],
+        createdAt: day(2),
+        updatedAt: day(2),
+      });
+      await add('c3', { tags: [], createdAt: day(3), updatedAt: day(3) });
+      await add('c4', {
+        tags: ['Soil'],
+        creatorId: grace,
+        createdAt: day(4),
+        updatedAt: day(4),
+      });
+      await add('c5', {
+        tags: ['garden', 'soil'],
+        createdAt: day(5),
+        updatedAt: day(5),
+      });
+      await add('c6', {
+        tags: ['garden'],
+        createdAt: day(6),
+        updatedAt: day(6),
+      });
+      const longAgo = new Date(Date.now() - 200 * 86_400_000);
+      const vote = (
+        coherenceId: number,
+        personId: number,
+        votingPower: string,
+        direction: 'up' | 'down',
+        at?: Date,
+      ) => ({
+        coherenceId,
+        personId,
+        votingPower,
+        maxVotingPower: votingPower,
+        tokenDecimals: 0,
+        direction,
+        ...(at ? { createdAt: at, updatedAt: at } : {}),
+      });
+      await db
+        .insert(tables.coherenceUpvotes)
+        .values([
+          vote(c.c3!, ada, '1000', 'up'),
+          vote(c.c2!, ada, '1', 'up'),
+          vote(c.c2!, linus, '1', 'up', longAgo),
+          vote(c.c5!, grace, '5', 'up'),
+          vote(c.c1!, linus, '1', 'down', longAgo),
+        ] as never);
+    });
+
+    it('finds one signal by slug, only in its own space', async () => {
+      expect(slugs(await pageC({ slug: `${PREFIX}-c1` }))).toEqual(['c1']);
+      expect(await page({ slug: `${PREFIX}-c1` })).toEqual([]);
+    });
+
+    it('notVotedByMe leaves out what the person voted on, in the page, the count and the summary', async () => {
+      const filter = { notVotedByPersonId: grace };
+      expect(slugs(await pageC(filter))).toEqual([
+        'c6',
+        'c4',
+        'c3',
+        'c2',
+        'c1',
+      ]);
+      const f = { spaceId: spaceC, ...filter } as never;
+      expect(await q.countSignals({ db }, f, workflow)).toBe(5);
+      expect((await q.summariseSignals({ db }, f, workflow)).total).toBe(5);
+    });
+
+    it('minVoters counts people (up minus down), not voting power', async () => {
+      const filter = { minVoters: 2 };
+      expect(slugs(await pageC(filter))).toEqual(['c2']);
+      expect(
+        await q.countSignals(
+          { db },
+          { spaceId: spaceC, ...filter } as never,
+          workflow,
+        ),
+      ).toBe(1);
+    });
+
+    it('mostvoters and mostupvoted differ: people versus voting power, ties newest first', async () => {
+      expect(slugs(await pageC({}, { order: 'mostvoters' }))).toEqual([
+        'c2',
+        'c5',
+        'c3',
+        'c6',
+        'c4',
+        'c1',
+      ]);
+      expect(slugs(await pageC({}, { order: 'mostupvoted' }))).toEqual([
+        'c3',
+        'c5',
+        'c2',
+        'c6',
+        'c4',
+        'c1',
+      ]);
+    });
+
+    it('leastrecentlyupdated puts the oldest last update first', async () => {
+      expect(slugs(await pageC({}, { order: 'leastrecentlyupdated' }))).toEqual(
+        ['c2', 'c3', 'c4', 'c5', 'c6', 'c1'],
+      );
+    });
+
+    it('relevance: not gone through first, then my tags, then group support, then newest', async () => {
+      // grace created c4 and voted on c5 (tags garden, soil)
+      expect(slugs(await relevanceFor(grace))).toEqual([
+        'c1',
+        'c2',
+        'c6',
+        'c3',
+        'c5',
+        'c4',
+      ]);
+    });
+
+    it('relevance reads my own activity within the lookback only; the default widens when it is thin', async () => {
+      // linus voted on c1 and c2 200 days ago: outside 90 days, inside 365
+      expect(slugs(await relevanceFor(linus, 90))).toEqual([
+        'c5',
+        'c3',
+        'c6',
+        'c4',
+        'c2',
+        'c1',
+      ]);
+      const wide = ['c5', 'c6', 'c4', 'c3', 'c1', 'c2'];
+      expect(slugs(await relevanceFor(linus, 365))).toEqual(wide);
+      expect(slugs(await relevanceFor(linus))).toEqual(wide);
+    });
+
+    it('the vote read carries the viewer’s own voting power and nobody else’s', async () => {
+      const votes = await q.selectSignalUpvotes({ db }, [c.c5!, c.c2!], grace);
+      expect(votes.get(c.c5!)).toMatchObject({
+        upCount: 1,
+        myDirection: 'up',
+        myVotingPower: '5',
+      });
+      expect(votes.get(c.c2!)).toMatchObject({
+        upCount: 2,
+        myDirection: null,
+        myVotingPower: null,
+      });
+    });
+  });
 });

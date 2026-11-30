@@ -1,6 +1,6 @@
 'use client';
 
-import { FC } from 'react';
+import { FC, useCallback, useEffect, useState } from 'react';
 import { SectionFilter, SectionLoadMore } from '@hypha-platform/ui/server';
 import { Empty } from '../../../common';
 import { useUserAssetsSection } from '../../hooks/use-user-assets-section';
@@ -9,9 +9,17 @@ import { AssetsList } from './assets-list';
 import { AssetCard } from './asset-card';
 import { Button, Checkbox } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
+import { TreasuryFeedLayoutToggle } from './treasury-feed-layout-toggle';
+import {
+  readStoredTreasuryFeedLayout,
+  writeStoredTreasuryFeedLayout,
+  type TreasuryFeedLayout,
+} from '../../utils/treasury-feed-layout';
 
 type UserAssetsSectionProps = {
   personSlug: string;
+  /** Puts this space's tokens ahead of the rest of the wallet. */
+  spaceSlug?: string;
   basePath?: string;
   isMyProfile?: boolean;
   showActionButtons?: boolean;
@@ -19,6 +27,7 @@ type UserAssetsSectionProps = {
 
 export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
   personSlug,
+  spaceSlug,
   basePath,
   isMyProfile,
   showActionButtons = true,
@@ -36,7 +45,19 @@ export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
     setSearchTerm,
     hideSmallBalances,
     setHideSmallBalances,
-  } = useUserAssetsSection({ personSlug });
+  } = useUserAssetsSection({ personSlug, spaceSlug });
+  const [layout, setLayout] = useState<TreasuryFeedLayout>(
+    readStoredTreasuryFeedLayout,
+  );
+
+  useEffect(() => {
+    setLayout(readStoredTreasuryFeedLayout());
+  }, []);
+
+  const handleLayoutChange = useCallback((next: TreasuryFeedLayout) => {
+    setLayout(next);
+    writeStoredTreasuryFeedLayout(next);
+  }, []);
 
   return (
     <div className="flex flex-col w-full justify-center items-center gap-4">
@@ -67,51 +88,64 @@ export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
             </span>
           </label>
         </SectionFilter>
-        {showActionButtons ? (
-          <div className="flex justify-end gap-2">
-            {isMyProfile ? (
-              <Button asChild>
-                <Link
-                  href={`${basePath}/actions/buy-space-tokens`}
-                  scroll={false}
-                >
-                  {tProfile('buySpaceTokens')}
-                </Link>
-              </Button>
-            ) : (
-              <Button disabled>{tProfile('buySpaceTokens')}</Button>
-            )}
-            {isMyProfile ? (
-              <Button asChild>
-                <Link
-                  href={`${basePath}/actions/purchase-hypha-tokens`}
-                  scroll={false}
-                >
-                  {tProfile('buyHypha')}
-                </Link>
-              </Button>
-            ) : (
-              <Button disabled>{tProfile('buyHypha')}</Button>
-            )}
-            {isMyProfile ? (
-              <Button asChild>
-                <Link href={`${basePath}/actions`} scroll={false}>
-                  {tProfile('actions')}
-                </Link>
-              </Button>
-            ) : (
-              <Button disabled>{tProfile('actions')}</Button>
-            )}
-          </div>
-        ) : null}
+        <div className="flex justify-end gap-2">
+          <TreasuryFeedLayoutToggle
+            layout={layout}
+            onChange={handleLayoutChange}
+          />
+          {showActionButtons ? (
+            <>
+              {isMyProfile ? (
+                <Button asChild>
+                  <Link
+                    href={`${basePath}/actions/buy-space-tokens`}
+                    scroll={false}
+                  >
+                    {tProfile('buySpaceTokens')}
+                  </Link>
+                </Button>
+              ) : (
+                <Button disabled>{tProfile('buySpaceTokens')}</Button>
+              )}
+              {isMyProfile ? (
+                <Button asChild>
+                  <Link
+                    href={`${basePath}/actions/purchase-hypha-tokens`}
+                    scroll={false}
+                  >
+                    {tProfile('buyHypha')}
+                  </Link>
+                </Button>
+              ) : (
+                <Button disabled>{tProfile('buyHypha')}</Button>
+              )}
+              {isMyProfile ? (
+                <Button asChild>
+                  <Link href={`${basePath}/actions`} scroll={false}>
+                    {tProfile('actions')}
+                  </Link>
+                </Button>
+              ) : (
+                <Button disabled>{tProfile('actions')}</Button>
+              )}
+            </>
+          ) : null}
+        </div>
       </div>
       {filteredAssets.length === 0 && !isLoading && !searchTerm.trim() ? (
-        <div className="grid w-full grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div
+          className={
+            layout === 'list'
+              ? 'flex w-full flex-col gap-2'
+              : 'grid w-full grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
+          }
+        >
           <AssetCard
             icon="/placeholder/hypha-token-icon.svg"
             name="Hypha"
             symbol="HYPHA"
             value={0}
+            layout={layout === 'list' ? 'list' : 'cards'}
             href={
               basePath
                 ? `${basePath.replace(/\/$/, '')}/actions/purchase-hypha-tokens`
@@ -129,6 +163,7 @@ export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
           activeFilter={activeFilter}
           basePath={basePath}
           isLoading={isLoading}
+          layout={layout}
         />
       )}
       {hasMore && filteredAssets.length >= 9 && !searchTerm.trim() && (

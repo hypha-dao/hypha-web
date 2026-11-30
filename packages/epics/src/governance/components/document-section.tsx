@@ -7,9 +7,12 @@ import { Document } from '@hypha-platform/core/client';
 import { DocumentGridContainer } from './document-grid.container';
 import { DirectionType } from '@hypha-platform/core/client';
 import { Empty } from '../../common';
+import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { useTranslations } from 'next-intl';
 import { Input } from '@hypha-platform/ui';
-import { SearchIcon } from 'lucide-react';
+import { Scale, SearchIcon } from 'lucide-react';
+import { DocumentFeedLayoutToggle } from './document-feed-layout-toggle';
+import type { DocumentFeedLayout } from '../utils/document-feed-layout';
 
 type DocumentSectionProps = {
   basePath: string;
@@ -23,6 +26,8 @@ type DocumentSectionProps = {
   error?: Error | unknown;
   firstPageSize?: number;
   pageSize?: number;
+  layout: DocumentFeedLayout;
+  onLayoutChange: (layout: DocumentFeedLayout) => void;
 };
 
 export const DocumentSection: FC<DocumentSectionProps> = ({
@@ -37,6 +42,8 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
   error,
   firstPageSize = 3,
   pageSize = 3,
+  layout,
+  onLayoutChange,
 }) => {
   const tAgreements = useTranslations('AgreementsTab');
   const tCommon = useTranslations('Common');
@@ -52,6 +59,8 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
     firstPageSize,
     pageSize,
   });
+  const showRecordEmpty =
+    !isLoading && !error && pagination?.totalPages === 0 && !searchTerm?.trim();
 
   return (
     <div className="flex flex-col justify-around items-center gap-4">
@@ -68,7 +77,8 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
         ) : (
           <div className="min-w-0 flex-1" />
         )}
-        {headSectionButton}
+        <DocumentFeedLayoutToggle layout={layout} onChange={onLayoutChange} />
+        {showRecordEmpty ? null : headSectionButton}
       </div>
 
       {isLoading && pagination?.totalPages === 0 ? (
@@ -91,16 +101,26 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
             }}
             documents={[]}
             isLoading
+            layout={layout}
           />
         </div>
       ) : pagination?.totalPages === 0 ? (
-        <Empty>
-          <p>
-            {error
-              ? tAgreements('listFailedToLoad')
-              : tAgreements('listIsEmpty')}
-          </p>
-        </Empty>
+        error ? (
+          <Empty>
+            <p>{tAgreements('listFailedToLoad')}</p>
+          </Empty>
+        ) : searchTerm?.trim() ? (
+          <Empty>
+            <p>{tAgreements('listIsEmpty')}</p>
+          </Empty>
+        ) : (
+          <SpaceEmptyCard
+            icon={Scale}
+            title={tAgreements('emptyCard.title')}
+            description={tAgreements('emptyCard.description')}
+            action={headSectionButton}
+          />
+        )
       ) : (
         <div className="w-full space-y-2">
           {Array.from({ length: pages }).map((_, index) => (
@@ -122,6 +142,7 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
                 ],
               }}
               documents={filteredDocuments}
+              layout={layout}
             />
           ))}
         </div>

@@ -99,6 +99,64 @@
   );
 }
 
+/*
+ * Shared quiet wash (TopLevelPageMyceliumWash): Home and Space Overview only.
+ * Soft enough for type. Revert with the layout mount.
+ */
+.member-home-banner--subtle .member-home-banner-image {
+  opacity: 0.22;
+  filter: grayscale(1) invert(1) contrast(1.02) brightness(1.1);
+}
+
+:is(.dark, .dark-theme, [data-theme='dark'])
+  .member-home-banner--subtle
+  .member-home-banner-image {
+  opacity: 0.18;
+  filter: grayscale(1) contrast(1.1) brightness(0.92);
+}
+
+.member-home-banner--subtle .member-home-banner-veil {
+  background: radial-gradient(
+    ellipse 88% 78% at 50% 42%,
+    oklch(from var(--hypha-paper) l c h / 0.78),
+    oklch(from var(--hypha-paper) l c h / 0.48) 55%,
+    oklch(from var(--hypha-paper) l c h / 0.22)
+  );
+}
+
+:is(.dark, .dark-theme, [data-theme='dark'])
+  .member-home-banner--subtle
+  .member-home-banner-veil {
+  background: radial-gradient(
+    ellipse 88% 78% at 50% 42%,
+    oklch(from var(--hypha-ink) l c h / 0.76),
+    oklch(from var(--hypha-ink) l c h / 0.46) 55%,
+    oklch(from var(--hypha-ink) l c h / 0.2)
+  );
+}
+
+/* Under the space plate: keep the lift, keep the quiet veil. */
+.member-home-banner--under-plate.member-home-banner--subtle
+  .member-home-banner-veil {
+  background: radial-gradient(
+    ellipse 90% 80% at 50% 58%,
+    oklch(from var(--hypha-paper) l c h / 0.72),
+    oklch(from var(--hypha-paper) l c h / 0.42) 58%,
+    oklch(from var(--hypha-paper) l c h / 0.2)
+  );
+}
+
+:is(.dark, .dark-theme, [data-theme='dark'])
+  .member-home-banner--under-plate.member-home-banner--subtle
+  .member-home-banner-veil {
+  background: radial-gradient(
+    ellipse 90% 80% at 50% 58%,
+    oklch(from var(--hypha-ink) l c h / 0.7),
+    oklch(from var(--hypha-ink) l c h / 0.4) 58%,
+    oklch(from var(--hypha-ink) l c h / 0.18)
+  );
+}
+
 /* Side lists sit on paper, thin enough that the threads continue under them. */
 .member-home-pane {
   background: oklch(from var(--hypha-paper) l c h / 0.86);

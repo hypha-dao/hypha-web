@@ -1,0 +1,46 @@
+.hypha-list-detail-slide {
+  overflow-x: clip;
+}
+
+.hypha-list-detail-slide__pane--forward {
+  animation: hypha-list-detail-from-right 320ms cubic-bezier(0.22, 1, 0.36, 1)
+    both;
+}
+
+.hypha-list-detail-slide__pane--back {
+  animation: hypha-list-detail-from-left 320ms cubic-bezier(0.22, 1, 0.36, 1)
+    both;
+}
+
+@keyframes hypha-list-detail-from-right {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hypha-list-detail-from-left {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Below xl the space screen is full-bleed, so it appears in place. */
+@media (max-width: 1279px) {
+  .hypha-list-detail-slide__pane--forward,
+  .hypha-list-detail-slide__pane--back {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hypha-list-detail-slide__pane--forward,
+  .hypha-list-detail-slide__pane--back {
+    animation: none;
+  }
+}

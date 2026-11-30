@@ -3,6 +3,16 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.10.0
+
+- New tools `hypha_get_signal` (one signal with its whole description, its board, the votes and the user's own vote, voters counted and never named; `priority` sits in the legacy `taskFields` group) and `hypha_get_quest` (one quest as the list gives it in full, plus a page of its update posts with kind, author name, milestone, text, plain web links and origin), listed after their list tools (#2775, batch 1 of #2610).
+- `hypha_list_signals`: new inputs `notVotedByMe`, `minVoters` and `relevanceLookbackDays`; new orders `mostvoters` (by number of voters, up minus down, each person once), `leastrecentlyupdated` and `relevance` (not gone through by the user first, then the tags they use, then group support, then newest); `mostupvoted` is now described as by voting power. Each item carries a first-class `board` (with its name), `upvotes.netVoterCount` and `viewer.votingPower`; the summary has a top-level `byBoard`. The board is no longer described as legacy; `priority` is now described as legacy (item field, filter, summary), with votes named as the way to judge what matters; the legacy group keeps status, assignees and due date. `updatedSince` says what counts as an update.
+- `hypha_list_quests`: new inputs `updatedSince`, `notUpdatedSince`, `hasOverdueMilestone` and `order` (`recentactivity`, the default, now by the later of the latest update post and the quest's own last change, so an edit after the last post counts too; `newest`; `targetdate`); the text says what counts as an update and that `counts` ignores those filters.
+- `hypha_get_space`: new `signalBoards` (the boards a space groups its signals into, the default flagged, archived ones left out; no statuses).
+- Slugs: the server instructions and every tool now say to use a slug the user gave directly, and to search with `hypha_list_spaces` `query` only by name (it searches titles and descriptions, not slugs).
+- Links: the server instructions and every `userText` group say that links in user text are replaced with "(link removed)" and that the item's own `url` is always given.
+- The not-found error is one neutral text for every tool: "Not found, or you do not have access to it. Check the slugs."
+
 ## 1.9.0
 
 - New tool `hypha_create_signal` (#2744), the first write: creates a signal in a space where the user is a member or a delegate, offered only while writes are switched on and listed last. The text says to use it only when the user asked, to confirm a drafted title, description or type with the user first, to take links only from the user's request, that Hypha records the app in `origin` and adds no tag and no notification, and what `duplicate: true` means. The server instructions no longer say that everything is read-only; they name the one write tool. A write that runs past the deadline answers that the signal may or may not have been created and how to check, instead of the generic timeout text.

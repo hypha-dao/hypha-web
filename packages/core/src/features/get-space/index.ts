@@ -6,6 +6,11 @@ import {
   findSpaceHostFieldsBySlug,
   findSpaceWithSubspacesBySlug,
 } from '../../data-access/spaces';
+import { readSignalWorkflowConfig } from '../../data-access/signals';
+import {
+  resolveDefaultBoard,
+  type SignalWorkflowConfig,
+} from '../../coherence/signal-workflow';
 import {
   readChainClock,
   readSpaceGovernanceBatch,
@@ -48,6 +53,12 @@ export type SpaceDetail = SpaceFacts & {
   governance?: Omit<SpaceGovernance, 'memberCount'> | null;
   /** `null` = unknown (no on-chain id or the read failed), never a silent 0. */
   counts?: { memberCount: number | null };
+  /**
+   * The boards the space groups its signals into (archived ones left out), in their order;
+   * `isDefault` marks the board a new signal goes to. Statuses are not part of it: a signal is
+   * not a task (#2764).
+   */
+  signalBoards: { slug: string; name: string; isDefault: boolean }[];
   asOf: string;
   asOfBlock: number | null;
 };
@@ -65,6 +76,20 @@ function toFacts(space: Space): SpaceFacts {
   } = space;
   void [_a, _m, _d, _ad, _c, _r, _s];
   return facts;
+}
+
+function signalBoardsOf(
+  config: SignalWorkflowConfig,
+): SpaceDetail['signalBoards'] {
+  const defaultBoard = resolveDefaultBoard(config);
+  return config.boards
+    .filter((board) => !board.archived)
+    .sort((a, b) => a.position - b.position)
+    .map((board) => ({
+      slug: board.slug,
+      name: board.name,
+      isDefault: board.slug === defaultBoard,
+    }));
 }
 
 /** A parent the caller cannot see (or that cannot be read) is reported as no parent. */
@@ -121,7 +146,7 @@ export async function getSpace(
         console.error('[features] optional chain read failed', error);
         return null;
       });
-    const [visibility, governance, clock, siblings, parentSlug] =
+    const [visibility, governance, clock, siblings, parentSlug, workflow] =
       await Promise.all([
         blocks.visibility === true && id !== null
           ? optional(readSpaceVisibilityBatch([id]))
@@ -132,6 +157,8 @@ export async function getSpace(
         readChainClock(),
         filterSpacesForCaller(space.subspaces ?? [], ctx),
         visibleParentSlug(space.parentId, ctx),
+        // A database read on the checked space: if it fails, the call fails.
+        readSignalWorkflowConfig(ctx, { spaceId: host.id }),
       ]);
     // The sub-spaces leave the feature filtered per caller, like any list.
     if (siblings.levelsUnreadable) {
@@ -145,6 +172,7 @@ export async function getSpace(
       ...toFacts(space),
       subspaces: siblings.visible.map(toFacts),
       parentSlug,
+      signalBoards: signalBoardsOf(workflow),
       asOf: clock.asOf,
       asOfBlock: clock.asOfBlock,
     };

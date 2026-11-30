@@ -33,6 +33,18 @@ Every `src/**/*.test.ts(x)` file in a package runs; there are no folder lists to
 - Import the module under test at the top of the file, not inside a test. `vi.mock` is hoisted, so mocks still apply, and a slow import is not charged to the first test's timeout. If the import needs setup first, do it once in `beforeAll`.
 - Timeout is 15 s per test. A test close to that is a smell: split it or speed it up.
 
+### Deterministic tests
+
+A unit test gives the same result on every run, on any machine, in any order. A test that fails on a change that does not touch its code blocks everyone's merges, so these rules apply to every new or edited test:
+
+- **Fix the clock when the result depends on time.** If the code under test reads the current time (`new Date()`, `Date.now()`, an `asOf` or `createdAt` field), set it: `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))` in `beforeEach`, and `vi.useRealTimers()` in `afterEach`. Faking only `Date` leaves `setTimeout` and promises real.
+- **Use sentinel values that cannot occur by chance.** When a test checks that something is absent (an id, a secret, an address), give it a value that nothing else in the output can contain: `987_654_321`, `'secret-sentinel'`, not `99` or `'1'`. Searching serialized output for a short number also matches timestamps, amounts and other ids (#2788).
+- **Check absence on the structure when you can.** Prefer asserting that a field is missing (`expect(item).not.toHaveProperty('personId')`) over searching `JSON.stringify(...)` for a value. Keep the text search as a second net, with a sentinel.
+- **No real randomness, network or order dependence.** Mock `Math.random` or inject ids; mock clients (see above); each test sets up its own state, so it passes alone and in any order.
+- **Test behavior, not source text.** Assert on what the code returns or renders, not on the text of its source file. A check that a source file contains an exact class string (`grid-cols-[1fr_auto_1fr]`) breaks on any refactor without catching a bug. Keep source-text checks for rules that only the source can show, such as a guard that no file imports a forbidden module.
+
+When a test fails on a pull request that does not touch its code, do not re-run until it passes: find what makes it nondeterministic and fix that, in the same pull request or a linked issue.
+
 ### Integration tier
 
 Tests that need a real external service are excluded from `pnpm test` and named by what they need:

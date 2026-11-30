@@ -6,6 +6,7 @@ export * from './button-close';
 export * from './app-navigation-session';
 export * from './modal-sticky-navigation';
 export * from './empty';
+export * from './space-empty-card';
 export * from './link-label';
 export * from './links';
 export * from './select-action';
@@ -208,6 +209,7 @@ export {
   HYPHA_SPACE_SWITCH_LINK_ATTR,
   useMainColumnScrollY,
   getMainColumnScrollY,
+  getMainColumnScrollRoot,
   getMainColumnScrollElement,
   scrollMainColumnBy,
   scrollMainColumnTo,
@@ -225,6 +227,7 @@ export {
   pushMainColumnOverlayScrollLock,
   popMainColumnOverlayScrollLock,
 } from './main-column-scroll';
+export { useChainScrollAtEdge } from './chain-scroll-at-edge';
 export {
   HumanChatPanelHeader,
   HumanChatPanelMessageBubble,
@@ -236,7 +239,11 @@ export {
 } from './human-chat-panel';
 export { HumanRightPanel } from './human-right-panel';
 export {
+  isConnectionsPath,
+  isMemberHomePath,
+  isMyWalletPath,
   isNetworkAiPath,
+  isNetworkPath,
   useIsNetworkContext,
   useIsSpaceContext,
 } from './use-is-space-context';

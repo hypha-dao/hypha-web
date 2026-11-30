@@ -12,6 +12,21 @@ export const COHERENCE_SIGNAL_TYPES = [
 
 export type CoherenceSignalType = (typeof COHERENCE_SIGNAL_TYPES)[number];
 
+/**
+ * Types offered when creating a signal and when filtering the overview.
+ * Proof of Action, Impact Evidence, and Issue stay valid on existing signals.
+ */
+export const COHERENCE_OVERVIEW_TYPES = [
+  'Need',
+  'Resource',
+  'Opportunity',
+  'Risk',
+  'Tension',
+  'Insight',
+] as const satisfies readonly CoherenceSignalType[];
+
+export type CoherenceOverviewType = (typeof COHERENCE_OVERVIEW_TYPES)[number];
+
 export const COHERENCE_TYPES = [
   ...COHERENCE_SIGNAL_TYPES,
   'Trend',
@@ -64,11 +79,11 @@ export const COHERENCE_TYPE_OPTIONS: {
     description: 'Coordination window or positive opening',
   },
   {
-    icon: 'Lightbulb',
-    colorVariant: 'insight',
-    type: 'Insight',
-    title: 'Insight',
-    description: 'Data-driven observation or discovery',
+    icon: 'TriangleAlert',
+    colorVariant: 'error',
+    type: 'Risk',
+    title: 'Risk',
+    description: 'Threat, concern or danger ahead',
   },
   {
     icon: 'Flame',
@@ -78,11 +93,11 @@ export const COHERENCE_TYPE_OPTIONS: {
     description: 'Conflict or disagreement needing resolution',
   },
   {
-    icon: 'TriangleAlert',
-    colorVariant: 'error',
-    type: 'Risk',
-    title: 'Risk',
-    description: 'Threat, concern or danger ahead',
+    icon: 'Lightbulb',
+    colorVariant: 'insight',
+    type: 'Insight',
+    title: 'Insight',
+    description: 'Data-driven observation or discovery',
   },
   {
     icon: 'Receipt',
