@@ -137,7 +137,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ).toEqual([]);
   });
 
-  it('starts a new space with the shared overview main + right panel defaults', () => {
+  it('starts a new space with the lean overview main + right panel defaults', () => {
     const layout = defaultNewSpaceScreenLayout();
     expect(layout.showBanner).toBe(false);
     expect(layout.hidden).toEqual([
@@ -149,67 +149,115 @@ describe('normalizeSpaceScreenLayout', () => {
       'messages',
       'memory',
     ]);
-    expect(layout.overview.hidden).toEqual([]);
-    expect(layout.overview.rail).toEqual(['needs', 'activity', 'calendar']);
-    expect(visibleOverviewSections(layout)).toEqual([
-      ...SPACE_OVERVIEW_SECTION_KEYS,
+    expect(layout.overview.hidden).toEqual([
+      'signals',
+      'quarter',
+      'calendar',
+      'ecosystem',
+      'token-holdings',
+    ]);
+    expect(layout.overview.rail).toEqual([
+      'needs',
+      'activity',
+      'governance',
+      'treasury',
     ]);
     expect(visibleOverviewMainSections(layout)).toEqual([
       'people',
       'around',
       'ask',
-      'signals',
-      'quarter',
-      'governance',
-      'ecosystem',
-      'treasury',
-      'token-holdings',
     ]);
-    // Rail membership from defaults; order follows overview.order.
     expect(visibleOverviewRailSections(layout)).toEqual([
       'needs',
       'activity',
-      'calendar',
+      'governance',
+      'treasury',
     ]);
   });
 
-  it('gives blank and unconfigured spaces the same overview defaults', () => {
+  it('gives blank and unconfigured spaces the flywheel-style overview defaults', () => {
     const blank = normalizeSpaceScreenLayout(undefined);
-    expect(blank.overview.rail).toEqual(['needs', 'activity', 'calendar']);
+    expect(blank.overview.rail).toEqual([
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+    ]);
     expect(blank.overview.hidden).toEqual([]);
     expect(visibleOverviewMainSections(blank)).toEqual([
       'people',
       'around',
       'ask',
-      'signals',
-      'quarter',
-      'governance',
       'ecosystem',
       'treasury',
       'token-holdings',
     ]);
-    // Saved screens but no overview → still the shared dashboard defaults.
+    expect(visibleOverviewRailSections(blank)).toEqual([
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+    ]);
+    // Saved screens but no overview → existing-space dashboard defaults.
     const partial = normalizeSpaceScreenLayout({
       hidden: ['calendar'],
     });
-    expect(partial.overview.rail).toEqual(['needs', 'activity', 'calendar']);
-    // Explicit empty overview keeps an empty rail.
-    expect(normalizeSpaceScreenLayout({ overview: {} }).overview.rail).toEqual(
-      [],
-    );
-    // Dashboard reads raw screenLayout — missing overview must still apply
-    // the shared side-panel default (not an empty rail).
-    expect(visibleOverviewRailSections(undefined)).toEqual([
+    expect(partial.overview.rail).toEqual([
       'needs',
+      'signals',
+      'quarter',
       'activity',
       'calendar',
+      'governance',
+    ]);
+    // Empty overview `{}` is unset → same existing-space defaults.
+    expect(normalizeSpaceScreenLayout({ overview: {} }).overview.rail).toEqual([
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+    ]);
+    // Explicit empty rail stays empty (a saved choice).
+    expect(
+      normalizeSpaceScreenLayout({ overview: { rail: [] } }).overview.rail,
+    ).toEqual([]);
+    // Dashboard reads raw screenLayout — missing overview must still apply
+    // the existing-space side-panel default.
+    expect(visibleOverviewRailSections(undefined)).toEqual([
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
     ]);
     expect(
       visibleOverviewRailSections({
         hidden: ['wallet'],
       }),
-    ).toEqual(['needs', 'activity', 'calendar']);
-    expect(visibleOverviewRailSections({ overview: {} })).toEqual([]);
+    ).toEqual([
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+    ]);
+    expect(visibleOverviewRailSections({ overview: {} })).toEqual([
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+    ]);
+    expect(visibleOverviewRailSections({ overview: { rail: [] } })).toEqual([]);
   });
 
   it('can hide overview, and never stores pipeline as hidden', () => {
@@ -331,8 +379,11 @@ describe('overview sections inside screen layout', () => {
   it('puts visible sections on the right rail and leaves the rest in main', () => {
     expect(normalizeSpaceScreenLayout({}).overview.rail).toEqual([
       'needs',
+      'signals',
+      'quarter',
       'activity',
       'calendar',
+      'governance',
     ]);
     const layout = {
       overview: {

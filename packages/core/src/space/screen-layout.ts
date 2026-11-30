@@ -89,9 +89,11 @@ export type SpaceOverviewLayoutInput = {
   /**
    * Overview sections that render as tiles in the right panel (desktop) /
    * below the main column (mobile). An explicit empty array = no right panel.
-   * Missing `overview` on the space uses the shared defaults (needs, activity,
-   * calendar). Membership only — tile order follows `order` among these keys.
-   * Keys must also be visible (not in `hidden`) to appear.
+   * Missing / empty `overview` uses existing-space defaults (needs, activity,
+   * calendar). New spaces write a leaner rail via
+   * {@link defaultNewSpaceOverviewLayout}. Membership only — tile order
+   * follows `order` among these keys. Keys must also be visible (not in
+   * `hidden`) to appear.
    */
   rail?: readonly string[] | null;
   /** Custom section titles. Missing locale uses the dashboard title, then any saved language. */
@@ -146,12 +148,11 @@ export type SpaceScreenLayout = {
 };
 
 /**
- * Overview parts that stay on by default. Same for new spaces and spaces that
- * never saved an overview. Same defaults for every persona — not orientation-gated.
+ * Overview for existing / unconfigured spaces (flywheel-style full dashboard).
  *
- * Main column: people, around, ask, signals, this quarter, governance,
- * ecosystem (structure), treasury (total + rewards), token holdings.
- * Right panel: needs you, last activity, calendar.
+ * Main: people, around, ask, ecosystem, treasury, token holdings.
+ * Right panel: needs you, signals, this quarter, last activity, calendar,
+ * governance.
  * A section is never on both — rail membership removes it from main.
  */
 export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
@@ -176,14 +177,44 @@ export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[
   );
 
 /**
- * Default right-panel membership (toggle set). Tile order always follows
- * {@link SPACE_OVERVIEW_SECTION_KEYS} / saved `overview.order` — not this array.
- * Compact tiles only — full dashboard blocks stay on the main column.
+ * Existing-space right-panel membership. Tile order follows overview `order`.
  */
 export const DEFAULT_OVERVIEW_RAIL_SECTIONS = [
   'needs',
+  'signals',
+  'quarter',
   'activity',
   'calendar',
+  'governance',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+/**
+ * Lean overview written when a space is first created.
+ *
+ * Main: people, around, ask.
+ * Right panel: needs you, last activity, governance, treasury.
+ */
+export const NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS = [
+  'people',
+  'around',
+  'ask',
+  'needs',
+  'activity',
+  'governance',
+  'treasury',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+export const NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[] =
+  SPACE_OVERVIEW_SECTION_KEYS.filter(
+    (key) =>
+      !(NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS as readonly string[]).includes(key),
+  );
+
+export const NEW_SPACE_OVERVIEW_RAIL_SECTIONS = [
+  'needs',
+  'activity',
+  'governance',
+  'treasury',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**
@@ -250,7 +281,7 @@ export function defaultNewSpaceScreenLayout(): SpaceScreenLayout {
   return normalizeSpaceScreenLayout({
     showBanner: false,
     hidden: [...NEW_SPACE_HIDDEN_SCREENS],
-    overview: defaultSpaceOverviewLayout(),
+    overview: defaultNewSpaceOverviewLayout(),
   });
 }
 
@@ -385,7 +416,10 @@ export function resolveSpaceScreenLabel(
   return fallback;
 }
 
-/** Shared overview defaults (rail + visibility) for new and unconfigured spaces. */
+/**
+ * Overview defaults for existing / unconfigured spaces (flywheel-style).
+ * Used when `screen_layout` is blank or overview was never set.
+ */
 export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
   return {
     order: resolveSpaceOverviewOrder(null),
@@ -393,6 +427,29 @@ export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
     rail: [...DEFAULT_OVERVIEW_RAIL_SECTIONS],
     labels: {},
   };
+}
+
+/** Lean overview for a newly created space. */
+export function defaultNewSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
+  return {
+    order: resolveSpaceOverviewOrder(null),
+    hidden: [...NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS],
+    rail: [...NEW_SPACE_OVERVIEW_RAIL_SECTIONS],
+    labels: {},
+  };
+}
+
+/** True when overview was never configured (missing or empty `{}`). */
+export function isUnsetSpaceOverview(
+  overview?: SpaceOverviewLayoutInput | null,
+): boolean {
+  if (overview == null) return true;
+  return (
+    overview.order == null &&
+    overview.hidden == null &&
+    overview.rail == null &&
+    (overview.labels == null || Object.keys(overview.labels).length === 0)
+  );
 }
 
 export function normalizeSpaceScreenLayout(
@@ -412,12 +469,11 @@ export function normalizeSpaceScreenLayout(
     order: resolveSpaceScreenOrder(layout?.order),
     hidden: resolveHiddenForExistingSpace(layout?.hidden, layout?.order),
     showBanner: spaceScreenShowsBanner(layout),
-    // Missing overview → same dashboard defaults as a new space. An explicit
-    // `overview: {}` (or saved rail/hidden) keeps the space's own choice.
-    overview:
-      layout?.overview == null
-        ? defaultSpaceOverviewLayout()
-        : normalizeSpaceOverviewLayout(layout.overview),
+    // Missing / empty overview → existing-space (flywheel) defaults. An
+    // explicit `rail: []` (or other saved overview fields) keeps that choice.
+    overview: isUnsetSpaceOverview(layout?.overview)
+      ? defaultSpaceOverviewLayout()
+      : normalizeSpaceOverviewLayout(layout.overview),
     labels: sanitizeSpaceScreenLabels(layout?.labels),
     noun: sanitizeSpaceNoun(layout?.noun),
   };
@@ -541,17 +597,17 @@ export function normalizeSpaceOverviewLayout(
 }
 
 /**
- * Overview config for display. Missing overview → shared defaults (including
- * the side panel). Explicit `overview: {}` / empty `rail` stays empty — that is
- * a saved choice. Matches `normalizeSpaceScreenLayout`.
+ * Overview config for display. Unset overview → existing-space (flywheel)
+ * defaults including the side panel. Explicit `rail: []` stays empty.
+ * Matches `normalizeSpaceScreenLayout`.
  */
 export function resolveSpaceOverviewLayout(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceScreenLayout['overview'] {
-  if (layout?.overview == null) {
+  if (isUnsetSpaceOverview(layout?.overview)) {
     return defaultSpaceOverviewLayout();
   }
-  return normalizeSpaceOverviewLayout(layout.overview);
+  return normalizeSpaceOverviewLayout(layout!.overview);
 }
 
 export function visibleOverviewSections(
