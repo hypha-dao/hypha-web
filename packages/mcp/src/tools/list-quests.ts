@@ -4,6 +4,7 @@ import { ERRORS, TOOLS } from '../descriptions';
 import type { McpDeps } from '../deps';
 import {
   presentQuest,
+  QUEST_ORDERS,
   QUEST_STATUSES,
   questCountsSchema,
   questItemSchema,
@@ -31,6 +32,18 @@ export const listQuestsInput = z.object({
     .boolean()
     .optional()
     .describe(P.includeProposalStatus),
+  updatedSince: z
+    .string()
+    .datetime({ offset: true })
+    .optional()
+    .describe(P.updatedSince),
+  notUpdatedSince: z
+    .string()
+    .datetime({ offset: true })
+    .optional()
+    .describe(P.notUpdatedSince),
+  hasOverdueMilestone: z.boolean().optional().describe(P.hasOverdueMilestone),
+  order: z.enum(QUEST_ORDERS).optional().describe(P.order),
   text: z.enum(['none', 'excerpt', 'full']).optional().describe(P.text),
   cursor: z.string().max(200).optional().describe(P.cursor),
   pageSize: z
@@ -85,6 +98,14 @@ export function registerListQuests(server: McpServer, deps: McpDeps): void {
             mine: args.mine ?? false,
             includeArchived: args.includeArchived ?? false,
             includeProposalStatus: args.includeProposalStatus ?? false,
+            updatedSince: args.updatedSince
+              ? new Date(args.updatedSince)
+              : undefined,
+            notUpdatedSince: args.notUpdatedSince
+              ? new Date(args.notUpdatedSince)
+              : undefined,
+            hasOverdueMilestone: args.hasOverdueMilestone ?? false,
+            order: args.order ?? 'recentactivity',
             paging: { offset, limit: pageSize },
           },
           caller,

@@ -36,7 +36,10 @@ export const listSignalsInput = z.object({
     .max(10)
     .optional()
     .describe(P.tags),
+  board: z.string().trim().min(1).max(64).optional().describe(P.board),
   createdByMe: z.boolean().optional().describe(P.createdByMe),
+  notVotedByMe: z.boolean().optional().describe(P.notVotedByMe),
+  minVoters: z.number().int().min(1).max(1000).optional().describe(P.minVoters),
   includeArchived: z.boolean().optional().describe(P.includeArchived),
   updatedSince: z
     .string()
@@ -44,13 +47,19 @@ export const listSignalsInput = z.object({
     .optional()
     .describe(P.updatedSince),
   order: z.enum(SIGNAL_ORDERS).optional().describe(P.order),
+  relevanceLookbackDays: z
+    .number()
+    .int()
+    .min(7)
+    .max(365)
+    .optional()
+    .describe(P.relevanceLookbackDays),
   description: z
     .enum(['none', 'excerpt', 'full'])
     .optional()
     .describe(P.description),
   omitSummary: z.boolean().optional().describe(P.omitSummary),
   status: z.string().trim().min(1).max(64).optional().describe(P.status),
-  board: z.string().trim().min(1).max(64).optional().describe(P.board),
   assignedToMe: z.boolean().optional().describe(P.assignedToMe),
   overdue: z.boolean().optional().describe(P.overdue),
   cursor: z.string().max(200).optional().describe(P.cursor),
@@ -109,18 +118,21 @@ export function registerListSignals(server: McpServer, deps: McpDeps): void {
             type: args.type,
             priority: args.priority,
             tags: args.tags,
+            board: args.board,
             createdByMe: args.createdByMe ?? false,
+            notVotedByMe: args.notVotedByMe ?? false,
+            minVoters: args.minVoters,
             includeArchived: args.includeArchived ?? false,
             updatedSince: args.updatedSince
               ? new Date(args.updatedSince)
               : undefined,
             order: args.order ?? 'mostrecent',
+            relevanceLookbackDays: args.relevanceLookbackDays,
             paging: { offset, limit: pageSize },
             description,
             withSummary: !(args.omitSummary ?? false),
             legacy: {
               status: args.status,
-              board: args.board,
               assignedToMe: args.assignedToMe ?? false,
               overdue: args.overdue ?? false,
             },

@@ -11,6 +11,10 @@ import type {
   GetSpaceInput,
   ListSignalsData,
   ListSignalsInput,
+  GetSignalInput,
+  SignalDetail,
+  GetQuestInput,
+  QuestDetail,
   ListQuestsData,
   ListQuestsInput,
   CreateSignalInput,
@@ -55,10 +59,18 @@ export type McpFeatures = {
     input: ListSignalsInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: ListSignalsData } | Failure>;
+  getSignal(
+    input: GetSignalInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: SignalDetail } | Failure>;
   listQuests(
     input: ListQuestsInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: ListQuestsData } | Failure>;
+  getQuest(
+    input: GetQuestInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: QuestDetail } | Failure>;
   getMyMembership(
     input: { spaceSlug: string },
     caller: UserCaller,

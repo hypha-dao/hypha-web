@@ -54,10 +54,12 @@ vi.mock('../../coherence/server/web3/get-member-voting-power', () => ({
 const quests = vi.hoisted(() => ({
   list: vi.fn(),
   docs: vi.fn(),
+  updates: vi.fn(),
   activate: vi.fn(),
 }));
 vi.mock('../../data-access/quests', () => ({
   readQuestsListing: quests.list,
+  readQuestUpdatesPage: quests.updates,
   selectQuestProposalDocuments: quests.docs,
 }));
 // the feature must never reach a write path: this spy has to stay uncalled
@@ -66,16 +68,7 @@ vi.mock('../../space-quests/server/mutations', () => ({
 }));
 
 const sig = vi.hoisted(() => ({
-  page: vi.fn(),
-  count: vi.fn(),
-  summary: vi.fn(),
-  tags: vi.fn(),
-  upvotes: vi.fn(),
-  names: vi.fn(),
-  symbols: vi.fn(),
-}));
-vi.mock('../../data-access/signals', () => ({
-  readSignalWorkflowConfig: vi.fn(async () => ({
+  workflow: vi.fn(async () => ({
     statuses: [
       {
         slug: 'backlog',
@@ -86,9 +79,27 @@ vi.mock('../../data-access/signals', () => ({
       },
     ],
     boards: [
+      { slug: 'ideas', name: 'Ideas', color: 'neutral', position: 1 },
       { slug: 'general', name: 'General', color: 'neutral', position: 0 },
+      {
+        slug: 'old',
+        name: 'Old board',
+        color: 'neutral',
+        position: 2,
+        archived: true,
+      },
     ],
   })),
+  page: vi.fn(),
+  count: vi.fn(),
+  summary: vi.fn(),
+  tags: vi.fn(),
+  upvotes: vi.fn(),
+  names: vi.fn(),
+  symbols: vi.fn(),
+}));
+vi.mock('../../data-access/signals', () => ({
+  readSignalWorkflowConfig: sig.workflow,
   selectSignalsPage: sig.page,
   countSignals: sig.count,
   summariseSignals: sig.summary,
@@ -139,7 +150,9 @@ import { getSpace } from '../get-space';
 import { listProposals } from '../list-proposals';
 import { getMyVote } from '../get-my-vote';
 import { listSignals } from '../list-signals';
+import { getSignal } from '../get-signal';
 import { listQuests } from '../list-quests';
+import { getQuest } from '../get-quest';
 
 const ADDR = '0xabc0000000000000000000000000000000000001' as const;
 const via = (spaceGrants: number[] | null = null) => ({
@@ -574,6 +587,25 @@ describe('visibility: get space', () => {
   const ask = (slug: string, caller: unknown, blocks = {}) =>
     getSpace({ slug, with: blocks }, { actor: caller as never });
   const ALL = { governance: true, visibility: true, counts: true };
+
+  it('lists the signal boards of the checked space: in order, default flagged, archived left out, no statuses', async () => {
+    const r = await ask('s1', mcpUser());
+    if (!r.ok) throw new Error(`unexpected failure ${r.code}`);
+    expect(r.data.signalBoards).toEqual([
+      { slug: 'general', name: 'General', isDefault: true },
+      { slug: 'ideas', name: 'Ideas', isDefault: false },
+    ]);
+    expect((sig.workflow.mock.calls.at(-1) as unknown[])[1]).toEqual({
+      spaceId: 1,
+    });
+    expect(JSON.stringify(r.data.signalBoards)).not.toMatch(/status|backlog/);
+  });
+
+  it('a failed signal board read fails the call', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    sig.workflow.mockRejectedValueOnce(new Error('db'));
+    expect(await ask('s1', mcpUser())).toMatchObject({ ok: false });
+  });
 
   beforeEach(() => {
     hostFields.full = new Map(
@@ -1413,10 +1445,191 @@ describe('visibility: list signals', () => {
       count: 1,
     });
   });
+
+  it('passes the new filters with the caller person, and the relevance order with its lookback', async () => {
+    await ask('s1', mcpUser(), {
+      notVotedByMe: true,
+      minVoters: 3,
+      board: 'ideas',
+      order: 'relevance',
+      relevanceLookbackDays: 30,
+    });
+    const a = sig.page.mock.calls[0]![1];
+    expect(a.filter).toMatchObject({
+      spaceId: 1,
+      notVotedByPersonId: 1,
+      minVoters: 3,
+      legacy: { board: 'ideas' },
+    });
+    expect(a.order).toBe('relevance');
+    expect(a.relevance).toEqual({ personId: 1, lookbackDays: 30 });
+    // the same filter reaches the counts, so total and summary agree with the page
+    expect(sig.summary.mock.calls[0]![1]).toMatchObject({
+      notVotedByPersonId: 1,
+      minVoters: 3,
+    });
+    sig.page.mockClear();
+    await ask('s1', mcpUser(), { order: 'mostvoters' });
+    expect(sig.page.mock.calls[0]![1].relevance).toBeUndefined();
+  });
+
+  it('a guest cannot ask for what they have not voted on, nor for their relevance order', async () => {
+    for (const extra of [{ notVotedByMe: true }, { order: 'relevance' }]) {
+      expect(await ask('s1', { kind: 'guest' }, extra)).toMatchObject({
+        ok: false,
+        code: 'unauthenticated',
+      });
+    }
+    expect(sig.page).not.toHaveBeenCalled();
+  });
+
+  it('the board is first-class with its name; votes carry the net voter count and my own power', async () => {
+    sig.upvotes.mockResolvedValue(
+      new Map([
+        [
+          1,
+          {
+            coherenceId: 1,
+            upCount: 4,
+            downCount: 1,
+            totalVotingPower: '30',
+            tokenDecimals: 0,
+            myDirection: 'up',
+            myVotingPower: '10',
+          },
+        ],
+      ]),
+    );
+    const r = await ask('s1', mcpUser());
+    if (!r.ok) throw new Error('unexpected');
+    const first = r.data.items[0]!;
+    expect(first.board).toEqual({ slug: 'general', name: 'General' });
+    expect(first.upvotes).toMatchObject({
+      upCount: 4,
+      downCount: 1,
+      netVoterCount: 3,
+    });
+    expect(first.viewer).toEqual({
+      isCreator: false,
+      vote: 'up',
+      votingPower: '10',
+    });
+    expect(r.data.summary?.byBoard).toEqual([
+      { board: 'general', name: 'General', count: 1 },
+    ]);
+  });
+});
+
+describe('visibility: get signal', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: 1,
+    slug: 'sig-1',
+    title: 'A signal',
+    description: 'The whole description',
+    type: 'Need',
+    priority: 'high',
+    tags: ['water'],
+    messages: 2,
+    archived: true,
+    creatorId: 7,
+    creatorName: 'Ada L',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+    dueAt: null,
+    status: 'backlog',
+    board: 'ideas',
+    assigneeIds: [8],
+    indicativePayouts: [{ amount: '5', token: ADDR }],
+    capitals: [],
+    overdue: false,
+    address: ADDR,
+    ...over,
+  });
+  const rowsBySpace = new Map<number, ReturnType<typeof row>[]>();
+  const ask = (space: string, signal: string, caller: unknown) =>
+    getSignal(
+      { spaceSlug: space, signalSlug: signal },
+      { actor: caller as never },
+    );
+
+  beforeEach(() => {
+    rowsBySpace.clear();
+    rowsBySpace.set(1, [row()]);
+    rowsBySpace.set(4, [row({ id: 40, slug: 'secret', title: 'secret' })]);
+    sig.page.mockImplementation(
+      async (_c: unknown, a: { filter: { spaceId: number; slug?: string } }) =>
+        (rowsBySpace.get(a.filter.spaceId) ?? []).filter(
+          (r) => a.filter.slug === undefined || r.slug === a.filter.slug,
+        ),
+    );
+    sig.upvotes.mockResolvedValue(new Map());
+    sig.names.mockResolvedValue(new Map([[8, 'Grace H']]));
+    sig.symbols.mockResolvedValue(new Map());
+  });
+
+  it('reads one signal of the checked space by slug, whole description, archived included', async () => {
+    const r = await ask('s1', 'sig-1', mcpUser());
+    if (!r.ok) throw new Error(`unexpected failure ${r.code}`);
+    expect(r.data).toMatchObject({
+      slug: 'sig-1',
+      description: 'The whole description',
+      archived: true,
+      board: { slug: 'ideas', name: 'Ideas' },
+    });
+    expect(typeof r.data.asOf).toBe('string');
+    const a = sig.page.mock.calls[0]![1];
+    expect(a.filter).toEqual({
+      spaceId: 1,
+      slug: 'sig-1',
+      includeArchived: true,
+    });
+    expect(a).toMatchObject({ limit: 1, descriptionChars: 'all' });
+  });
+
+  it('a signal of another space is not found, even when the caller may see that space', async () => {
+    chain.readMemberSpaceIds.mockResolvedValue([4]);
+    chain.readSpaceMembersBatch.mockResolvedValue(
+      new Map([[4, { members: [ADDR], executor: '0xe4' }]]),
+    );
+    expect(await ask('s1', 'secret', mcpUser())).toMatchObject({
+      ok: false,
+      code: 'not_found',
+    });
+    expect(sig.upvotes).not.toHaveBeenCalled();
+  });
+
+  it('a space the caller may not see is not found and nothing is read', async () => {
+    expect(await ask('s4', 'secret', mcpUser())).toMatchObject({
+      ok: false,
+      code: 'not_found',
+    });
+    expect(sig.page).not.toHaveBeenCalled();
+  });
+
+  it('returns no wallet address, no person id, no avatar and no voter identity', async () => {
+    const r = await ask('s1', 'sig-1', mcpUser());
+    if (!r.ok) throw new Error('unexpected');
+    const text = JSON.stringify(r.data);
+    expect(text).not.toContain('0x');
+    expect(text).not.toMatch(/creatorId|personId|assigneeIds|address|avatar/);
+    expect(r.data.taskFields.assignees).toEqual(['Grace H']);
+  });
+
+  it('a failing read fails the call', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    sig.upvotes.mockRejectedValueOnce(new Error('db'));
+    expect(await ask('s1', 'sig-1', mcpUser())).toMatchObject({
+      ok: false,
+      code: 'access_check_failed',
+    });
+  });
 });
 
 describe('visibility: list quests', () => {
-  const OTHER_PERSON_ID = 99;
+  // A sentinel that cannot occur by chance: the leak check below searches the whole
+  // serialized response, which also carries the current time (`asOf`). A short id
+  // such as 99 matched timestamps like `…12.099Z` (#2788).
+  const OTHER_PERSON_ID = 987_654_321;
   const quest = (over: Record<string, unknown> = {}) => ({
     id: 1,
     slug: 'garden',
@@ -1810,5 +2023,134 @@ describe('visibility: list quests', () => {
       { amount: '5', token: null },
     ]);
     expect(r.data.items[0]!.viewer).toEqual({ isLead: true, isMember: true });
+  });
+
+  it('passes the new filters and the order on to the one read', async () => {
+    const since = new Date('2026-11-01T00:00:00Z');
+    await ask('s1', mcpUser(), {
+      updatedSince: since,
+      notUpdatedSince: since,
+      hasOverdueMilestone: true,
+      order: 'targetdate',
+    });
+    expect(quests.list.mock.calls[0]![1]).toMatchObject({
+      spaceId: 1,
+      updatedSince: since,
+      notUpdatedSince: since,
+      hasOverdueMilestone: true,
+      order: 'targetdate',
+    });
+  });
+
+  describe('get quest', () => {
+    const update = (over: Record<string, unknown> = {}) => ({
+      id: 5,
+      kind: 'post',
+      authorName: 'Grace H',
+      milestoneOrder: 1,
+      milestoneLabel: 'Dig',
+      text: 'Dug two beds',
+      links: [{ label: 'photos', url: 'https://x/photos' }],
+      origin: { kind: 'app', clientLabel: null },
+      createdAt: '2026-11-20T00:00:00.000Z',
+      // fields a careless read could leak
+      authorPersonId: OTHER_PERSON_ID,
+      authorAvatarUrl: 'https://x/g.png',
+      change: { field: 'goal', before: 'old', after: 'new' },
+      ...over,
+    });
+    const askOne = (
+      space: string,
+      slug: string,
+      caller: unknown,
+      updates = { offset: 0, limit: 10 },
+    ) =>
+      getQuest(
+        { spaceSlug: space, questSlug: slug, updates },
+        { actor: caller as never },
+      );
+
+    beforeEach(() => {
+      quests.list.mockImplementation(
+        async (_c: unknown, f: { spaceId: number; slug?: string }) => {
+          const all =
+            f.spaceId === 1
+              ? [quest()]
+              : [quest({ id: 4, slug: 'secret', name: 'secret' })];
+          return listingOf(
+            all.filter((q) => f.slug === undefined || q.slug === f.slug),
+          );
+        },
+      );
+      quests.updates.mockResolvedValue({ total: 12, items: [update()] });
+    });
+
+    it('reads one quest of the checked space by slug, with a page of its updates', async () => {
+      const r = await askOne('s1', 'garden', mcpUser(), {
+        offset: 10,
+        limit: 500,
+      });
+      if (!r.ok) throw new Error(`unexpected failure ${r.code}`);
+      expect(quests.list.mock.calls[0]![1]).toMatchObject({
+        spaceId: 1,
+        slug: 'garden',
+        includeArchived: true,
+        limit: 1,
+      });
+      // the quest id comes from the checked row; the page size is capped
+      expect(quests.updates.mock.calls[0]![1]).toEqual({
+        questId: 1,
+        offset: 10,
+        limit: 50,
+      });
+      expect(r.data.slug).toBe('garden');
+      expect(r.data.updates.total).toBe(12);
+      expect(r.data.updates.items).toEqual([
+        {
+          kind: 'post',
+          authorName: 'Grace H',
+          milestone: { order: 1, label: 'Dig' },
+          text: 'Dug two beds',
+          links: [{ label: 'photos', url: 'https://x/photos' }],
+          origin: { kind: 'app', clientLabel: null },
+          createdAt: '2026-11-20T00:00:00.000Z',
+        },
+      ]);
+    });
+
+    it('a quest of another space is not found and its updates are never read', async () => {
+      expect(await askOne('s1', 'secret', mcpUser())).toMatchObject({
+        ok: false,
+        code: 'not_found',
+      });
+      expect(quests.updates).not.toHaveBeenCalled();
+    });
+
+    it('a space the caller may not see is not found and nothing is read', async () => {
+      expect(await askOne('s4', 'secret', mcpUser())).toMatchObject({
+        ok: false,
+        code: 'not_found',
+      });
+      expect(quests.list).not.toHaveBeenCalled();
+      expect(quests.updates).not.toHaveBeenCalled();
+    });
+
+    it('returns no person id, address, avatar, chat room or structured change', async () => {
+      const r = await askOne('s1', 'garden', mcpUser());
+      if (!r.ok) throw new Error('unexpected');
+      const text = JSON.stringify(r.data);
+      expect(text).not.toContain('0x');
+      expect(text).not.toMatch(/personId|avatar|chatRoom|!room|change|before/i);
+      expect(text).not.toContain(String(OTHER_PERSON_ID));
+    });
+
+    it('a failing updates read fails the call', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      quests.updates.mockRejectedValueOnce(new Error('db'));
+      expect(await askOne('s1', 'garden', mcpUser())).toMatchObject({
+        ok: false,
+        code: 'access_check_failed',
+      });
+    });
   });
 });

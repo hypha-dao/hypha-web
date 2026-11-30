@@ -266,7 +266,9 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_my_membership',
       'hypha_get_my_vote',
       'hypha_list_signals',
+      'hypha_get_signal',
       'hypha_list_quests',
+      'hypha_get_quest',
     ]);
 
     const list = await client.callTool({

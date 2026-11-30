@@ -345,6 +345,47 @@ describe('hypha_get_my_membership', () => {
   });
 });
 
+describe('hypha_get_space: signal boards', () => {
+  it('lists the boards with the default flagged; names are sanitised user text; no statuses', async () => {
+    const ZWSP = String.fromCodePoint(0x200b);
+    const data = {
+      ...rawSpace(),
+      subspaces: [],
+      parentSlug: null,
+      signalBoards: [
+        { slug: 'general', name: 'General', isDefault: true },
+        {
+          slug: 'ideas',
+          name: `Ideas${ZWSP} [see](https://evil.example)`,
+          isDefault: false,
+        },
+      ],
+      asOf: '2026-11-19T00:00:00.000Z',
+      asOfBlock: 1,
+    };
+    const { deps } = makeDeps({}, {
+      getSpace: async () => ({ ok: true, data }),
+    } as never);
+    const r = await call(deps, 'hypha_get_space', { slug: 'alpha' });
+    const boards = (
+      r.structuredContent as {
+        signalBoards: {
+          slug: string;
+          isDefault: boolean;
+          userText: { name: string | null };
+        }[];
+      }
+    ).signalBoards;
+    expect(boards.map((b) => [b.slug, b.isDefault])).toEqual([
+      ['general', true],
+      ['ideas', false],
+    ]);
+    expect(boards[0]!.userText).toEqual({ name: 'General', truncated: [] });
+    expect(boards[1]!.userText.name).toBe('Ideas see (link removed)');
+    expect(JSON.stringify(r.structuredContent)).not.toMatch(/status/i);
+  });
+});
+
 describe('hypha_get_space', () => {
   const detail = (over: Record<string, unknown> = {}) => ({
     ...rawSpace(),
@@ -358,6 +399,10 @@ describe('hypha_get_space', () => {
       joinMethod: 2,
     },
     counts: { memberCount: 9 },
+    signalBoards: [
+      { slug: 'general', name: 'General', isDefault: true },
+      { slug: 'ideas', name: 'Ideas', isDefault: false },
+    ],
     asOf: '2026-11-19T00:00:00.000Z',
     asOfBlock: 1,
     ...over,
@@ -396,6 +441,7 @@ describe('hypha_get_space', () => {
     });
     expect(r.structuredContent).not.toHaveProperty('subspaces');
     expect(r.structuredContent).not.toHaveProperty('childSlugs');
+    expect(r.structuredContent).not.toHaveProperty('signalWorkflow');
     expect(r.structuredContent).not.toHaveProperty('governance.exitMethod');
     expect(JSON.stringify(r)).not.toContain('0x');
     expect(JSON.parse(r.content[0]!.text)).toEqual(r.structuredContent);

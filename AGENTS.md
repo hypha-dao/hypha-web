@@ -79,6 +79,11 @@ pnpm e2e:debug
 Where tests go, naming, the integration tier and what CI runs:
 [`docs/development/testing.md`](docs/development/testing.md).
 
+Every new or edited test follows the **Deterministic tests** rules there: fixed clock when the result
+depends on time, sentinel values that cannot occur by chance for absence checks, absence checked on
+the structure, no real randomness or network, and behavior rather than source text. A test that fails
+on a change that does not touch its code is a bug in the test: fix its cause, do not re-run.
+
 ### Linting & Formatting
 
 ```bash
