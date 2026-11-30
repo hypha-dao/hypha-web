@@ -1092,20 +1092,23 @@ export function SpaceDashboard({
   const chainMainScroll = useChainScrollAtEdge();
   const chainRailScroll = useChainScrollAtEdge();
 
-  // Stick + fold-lock only after the cover has settled. While the cover is
-  // open (or reopening via upward chain-scroll), columns stay in page flow so
-  // they never slide under the banner. No banner → always fold-locked.
-  // Hysteresis avoids flip-flopping sticky/overflow classes around the settle
-  // line — that layout thrash is what made the otherwise-correct scroll feel
-  // choppy in the recording.
-  const [bannerSettled, setBannerSettled] = useState(true);
+  // Stick only after the cover has settled — otherwise page scroll that
+  // reopens the banner slides the panels under it. Fold height stays on the
+  // whole time so locking/unlocking does not collapse document flow (that
+  // height snap was the remaining jump). While unsettled, overflow is hidden
+  // so wheel hits the page and collapses the banner; after settle it becomes
+  // an inner scrollport with chain-scroll to the footer / banner reopen.
+  // Hysteresis avoids flip-flopping sticky around the settle line.
+  // Start unsettled when the cover is on so the first paint does not flash
+  // sticky/overflow before the settle sync runs.
+  const [bannerSettled, setBannerSettled] = useState(() => !showBanner);
   useEffect(() => {
     if (!showBanner) {
       setBannerSettled(true);
       return;
     }
     const SETTLE_IN_PX = 2;
-    const SETTLE_OUT_PX = 28;
+    const SETTLE_OUT_PX = 40;
     const sync = () => {
       const sentinel = document.querySelector<HTMLElement>(
         '[data-space-banner-bottom]',
@@ -1133,14 +1136,11 @@ export function SpaceDashboard({
   }, [showBanner]);
   const foldLocked = !showBanner || bannerSettled;
 
-  // Messages-style at lg+: once the banner has settled, both columns share one
-  // fold height, stick flush under the chrome, and scroll on their own;
-  // chain-scroll hands leftover delta to the page (footer down, banner reopen
-  // up). While the cover is still open, columns stay in page flow with no
-  // inner scrollport — otherwise wheel over main/rail scrolls the panel and
-  // the banner never collapses (mobile already page-scrolls because these lg:
-  // rules do not apply). Rail stays on the right — never reflow under main
-  // when AI/chat opens. Secondary chrome only mounts when the banner is on.
+  // Messages-style at lg+: both columns share one fold height so bottoms stay
+  // aligned whether or not sticky has engaged. Sticky + inner scroll only
+  // after settle (see above). Rail stays on the right — never reflow under
+  // main when AI/chat opens. Secondary chrome only mounts when the banner is
+  // on. Mobile already page-scrolls because these lg: rules do not apply.
   const columnFoldHeight = showBanner
     ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
@@ -1156,9 +1156,14 @@ export function SpaceDashboard({
       (showBanner
         ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px))] lg:z-10 lg:bg-page-background'
         : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:bg-page-background'),
-    foldLocked && columnFoldHeight,
-    foldLocked &&
-      'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+    columnFoldHeight,
+    // Stable gutter so enabling the scrollbar on settle does not nudge width.
+    'lg:min-h-0 lg:[scrollbar-gutter:stable]',
+    // Unsettled: clip to the fold (not a scrollport) so wheel collapses the
+    // banner. Settled: inner scroll + chain-scroll at the edges.
+    foldLocked
+      ? 'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
+      : 'lg:overflow-hidden',
     columnFillLastClass,
   );
 
