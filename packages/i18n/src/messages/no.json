@@ -1175,7 +1175,7 @@
     },
     "signals": {
       "title": "Signaler",
-      "subtitle": "Varmekart etter prioritet og aktualitet (eldre til venstre, nylige til høyre)",
+      "subtitle": "Varmekart etter oppmerksomhet og aktualitet (eldre til venstre, nyere til høyre)",
       "count": "Signaler",
       "peakCell": "Toppcelle",
       "recent": "Nylig",
@@ -1183,7 +1183,11 @@
       "recency": "Aktualitet",
       "lowActivity": "Lav aktivitet",
       "highActivity": "Høy aktivitet",
-      "cellTitle": "{priority} · {count} signaler · {start}% til {end}% aktualitetsvindu"
+      "cellTitle": "{attention} · {count} signaler · {start}% til {end}% aktualitetsvindu",
+      "attentionHot": "Varm",
+      "attentionRising": "Stigende",
+      "attentionQuiet": "Rolig",
+      "attentionCold": "Kald"
     },
     "energy": {
       "title": "Energi",

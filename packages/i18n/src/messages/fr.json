@@ -1177,7 +1177,7 @@
     },
     "signals": {
       "title": "Signaux",
-      "subtitle": "Carte de chaleur par priorité et récence (plus ancien à gauche, récent à droite)",
+      "subtitle": "Carte de chaleur par attention et récence (plus ancien à gauche, récent à droite)",
       "count": "Signaux",
       "peakCell": "Cellule maximale",
       "recent": "Récent",
@@ -1185,7 +1185,11 @@
       "recency": "Récence",
       "lowActivity": "Faible activité",
       "highActivity": "Forte activité",
-      "cellTitle": "{priority} · {count} signaux · fenêtre de récence de {start}% à {end}%"
+      "cellTitle": "{attention} · {count} signaux · fenêtre de récence de {start}% à {end}%",
+      "attentionHot": "Chaud",
+      "attentionRising": "En hausse",
+      "attentionQuiet": "Calme",
+      "attentionCold": "Froid"
     },
     "energy": {
       "title": "Énergie",

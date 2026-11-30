@@ -1957,7 +1957,7 @@
     },
     "signals": {
       "title": "Sinais",
-      "subtitle": "Mapa de calor por prioridade e recência (mais antigo à esquerda, mais recente à direita)",
+      "subtitle": "Mapa de calor por atenção e recência (mais antigo à esquerda, recente à direita)",
       "count": "Sinais",
       "peakCell": "Pico de célula",
       "recent": "Recente",
@@ -1965,7 +1965,11 @@
       "recency": "Recência",
       "lowActivity": "Baixa atividade",
       "highActivity": "Alta atividade",
-      "cellTitle": "{priority} · {count} sinais · janela de recência de {start}% a {end}%"
+      "cellTitle": "{attention} · {count} sinais · janela de recência de {start}% a {end}%",
+      "attentionHot": "Quente",
+      "attentionRising": "Em alta",
+      "attentionQuiet": "Calmo",
+      "attentionCold": "Frio"
     },
     "energy": {
       "title": "Energia",

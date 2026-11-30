@@ -1156,7 +1156,7 @@
     },
     "signals": {
       "title": "Сигнали",
-      "subtitle": "Топлотна мапа по приоритет и скорешност (постари лево, скорешни десно)",
+      "subtitle": "Топлотна карта по внимание и скорешност (постаро лево, поново десно)",
       "count": "Сигнали",
       "peakCell": "Врвна ќелија",
       "recent": "Скорешни",
@@ -1164,7 +1164,11 @@
       "recency": "Скорешност",
       "lowActivity": "Ниска активност",
       "highActivity": "Висока активност",
-      "cellTitle": "{priority} · {count} сигнали · прозорец на скорешност {start}% до {end}%"
+      "cellTitle": "{attention} · {count} сигнали · прозорец на скорешност {start}% до {end}%",
+      "attentionHot": "Топло",
+      "attentionRising": "Расте",
+      "attentionQuiet": "Тивко",
+      "attentionCold": "Ладно"
     },
     "energy": {
       "title": "Енергија",

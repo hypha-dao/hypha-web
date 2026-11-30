@@ -9,7 +9,9 @@ import { COHERENCE_TYPES } from '@hypha-platform/core/client';
 import './signal-heat-map.css';
 
 const BUCKETS = 4;
-const PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
+/** Attention bands — where energy is gathering vs fading (replaces priority). */
+const ATTENTION = ['hot', 'rising', 'quiet', 'cold'] as const;
+type Attention = (typeof ATTENTION)[number];
 const TITLE = 'craft-page-title min-w-0 text-6 font-medium';
 const ARROW =
   'box-border grid h-[36px] w-[36px] min-h-[36px] min-w-[36px] shrink-0 place-items-center border border-border bg-transparent p-0 text-foreground transition-colors hover:bg-foreground/5';
@@ -29,8 +31,12 @@ const TYPE_INK: Record<string, string> = {
 
 type HeatSignal = {
   type: string;
-  priority?: string | null;
   createdAt?: string | Date | null;
+  messages?: number | null;
+  upvotes?: {
+    netVoteCount?: number | null;
+    upvoteCount?: number | null;
+  } | null;
 };
 
 function timeOf(value: string | Date | null | undefined) {
@@ -39,21 +45,39 @@ function timeOf(value: string | Date | null | undefined) {
   return Number.isFinite(time) ? time : null;
 }
 
+/** Upvotes + discussion volume — relative within the type group. */
+function attentionScore(signal: HeatSignal): number {
+  const votes = Math.max(
+    0,
+    signal.upvotes?.netVoteCount ?? signal.upvotes?.upvoteCount ?? 0,
+  );
+  const messages = Math.max(0, signal.messages ?? 0);
+  return votes + messages;
+}
+
+function attentionBand(score: number, peak: number): Attention {
+  if (peak <= 0 || score <= 0) return 'cold';
+  const ratio = score / peak;
+  if (ratio >= 0.75) return 'hot';
+  if (ratio >= 0.4) return 'rising';
+  return 'quiet';
+}
+
 function HeatField({
   signals,
   ink,
-  priorityLabel,
+  attentionLabel,
   recent,
   older,
   cellTitle,
 }: {
   signals: HeatSignal[];
   ink: string;
-  priorityLabel: (priority: (typeof PRIORITIES)[number]) => string;
+  attentionLabel: (attention: Attention) => string;
   recent: string;
   older: string;
   cellTitle: (
-    priority: string,
+    attention: string,
     count: number,
     start: number,
     end: number,
@@ -66,16 +90,17 @@ function HeatField({
     const newest = times.length > 0 ? Math.max(...times) : 0;
     const oldest = times.length > 0 ? Math.min(...times) : 0;
     const span = Math.max(newest - oldest, 1);
+    const peakAttention = Math.max(
+      0,
+      ...signals.map((signal) => attentionScore(signal)),
+    );
     const counts = new Map<string, number>();
     for (const signal of signals) {
       const time = timeOf(signal.createdAt);
       const age = time == null ? 0 : (newest - time) / span;
       const bucket = Math.min(BUCKETS - 1, Math.floor(age * BUCKETS));
-      const raw = (signal.priority ?? 'medium').toLowerCase();
-      const priority = PRIORITIES.includes(raw as (typeof PRIORITIES)[number])
-        ? (raw as (typeof PRIORITIES)[number])
-        : 'medium';
-      const key = `${priority}|${bucket}`;
+      const attention = attentionBand(attentionScore(signal), peakAttention);
+      const key = `${attention}|${bucket}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     const peak = Math.max(1, ...counts.values());
@@ -90,22 +115,27 @@ function HeatField({
           gridTemplateColumns: 'auto repeat(4, minmax(1.125rem, 1fr))',
         }}
       >
-        {PRIORITIES.map((priority) => (
-          <div key={priority} className="contents">
+        {ATTENTION.map((attention) => (
+          <div key={attention} className="contents">
             <span className="min-w-[4.25rem] pr-2 text-right text-1 text-neutral-11">
-              {priorityLabel(priority)}
+              {attentionLabel(attention)}
             </span>
             {Array.from({ length: BUCKETS }, (_, column) => {
               // Older on the left, recent on the right.
               const bucket = BUCKETS - 1 - column;
-              const count = matrix.counts.get(`${priority}|${bucket}`) ?? 0;
+              const count = matrix.counts.get(`${attention}|${bucket}`) ?? 0;
               const start = Math.round((bucket / BUCKETS) * 100);
               const end = Math.round(((bucket + 1) / BUCKETS) * 100);
               const heat = count / matrix.peak;
               return (
                 <span
                   key={bucket}
-                  title={cellTitle(priorityLabel(priority), count, start, end)}
+                  title={cellTitle(
+                    attentionLabel(attention),
+                    count,
+                    start,
+                    end,
+                  )}
                   className={
                     count > 0
                       ? 'signal-heat-cell aspect-square w-full border border-border'
@@ -152,7 +182,7 @@ function HeatSkeleton() {
         <div key={map} className="w-[11.5rem] shrink-0 sm:w-[13rem]">
           <div className="h-3 w-20 bg-muted" />
           <div className="mt-3 grid grid-cols-4 gap-1">
-            {Array.from({ length: PRIORITIES.length * BUCKETS }, (_, cell) => (
+            {Array.from({ length: ATTENTION.length * BUCKETS }, (_, cell) => (
               <span
                 key={cell}
                 className="aspect-square w-full border border-border bg-neutral-4"
@@ -213,6 +243,18 @@ export function SignalHeatMaps({
     strip.scrollBy({ left: direction * distance, behavior: 'smooth' });
   };
 
+  const attentionLabel = (attention: Attention) => {
+    const key =
+      attention === 'hot'
+        ? 'signals.attentionHot'
+        : attention === 'rising'
+        ? 'signals.attentionRising'
+        : attention === 'quiet'
+        ? 'signals.attentionQuiet'
+        : 'signals.attentionCold';
+    return tHeat(key);
+  };
+
   const maps = isLoading ? (
     <HeatSkeleton />
   ) : groups.length === 0 ? (
@@ -245,12 +287,12 @@ export function SignalHeatMaps({
               <HeatField
                 signals={group.items}
                 ink={TYPE_INK[group.type] ?? 'var(--accent-11)'}
-                priorityLabel={(priority) => tSignals(`priorities.${priority}`)}
+                attentionLabel={attentionLabel}
                 recent={tHeat('signals.recent')}
                 older={tHeat('signals.older')}
-                cellTitle={(priority, cellCount, start, end) =>
+                cellTitle={(attention, cellCount, start, end) =>
                   tHeat('signals.cellTitle', {
-                    priority,
+                    attention,
                     count: cellCount,
                     start,
                     end,

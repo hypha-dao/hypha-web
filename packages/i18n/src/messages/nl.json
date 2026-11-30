@@ -1176,7 +1176,7 @@
     },
     "signals": {
       "title": "Signalen",
-      "subtitle": "Hittekaart op prioriteit en recentheid (ouder links, recent rechts)",
+      "subtitle": "Heatmap op aandacht en recentheid (ouder links, recent rechts)",
       "count": "Signalen",
       "peakCell": "Piekcel",
       "recent": "Recent",
@@ -1184,7 +1184,11 @@
       "recency": "Recentheid",
       "lowActivity": "Lage activiteit",
       "highActivity": "Hoge activiteit",
-      "cellTitle": "{priority} · {count} signalen · {start}% tot {end}% recentheidsvenster"
+      "cellTitle": "{attention} · {count} signalen · {start}% tot {end}% recentheidsvenster",
+      "attentionHot": "Heet",
+      "attentionRising": "Stijgend",
+      "attentionQuiet": "Rustig",
+      "attentionCold": "Koud"
     },
     "energy": {
       "title": "Energie",

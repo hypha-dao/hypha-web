@@ -1204,7 +1204,7 @@
     },
     "signals": {
       "title": "Signals",
-      "subtitle": "Heat map by priority and recency (older left, recent right)",
+      "subtitle": "Heat map by attention and recency (older left, recent right)",
       "count": "Signals",
       "peakCell": "Peak cell",
       "recent": "Recent",
@@ -1212,7 +1212,11 @@
       "recency": "Recency",
       "lowActivity": "Low activity",
       "highActivity": "High activity",
-      "cellTitle": "{priority} · {count} signals · {start}% to {end}% recency window"
+      "cellTitle": "{attention} · {count} signals · {start}% to {end}% recency window",
+      "attentionHot": "Hot",
+      "attentionRising": "Rising",
+      "attentionQuiet": "Quiet",
+      "attentionCold": "Cold"
     },
     "energy": {
       "title": "Energy",

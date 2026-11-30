@@ -1177,7 +1177,7 @@
     },
     "signals": {
       "title": "Signale",
-      "subtitle": "Heatmap nach Priorität und Aktualität (älter links, neu rechts)",
+      "subtitle": "Heatmap nach Aufmerksamkeit und Aktualität (älter links, neuer rechts)",
       "count": "Signale",
       "peakCell": "Maximale Zelle",
       "recent": "Neu",
@@ -1185,7 +1185,11 @@
       "recency": "Aktualität",
       "lowActivity": "Niedrige Aktivität",
       "highActivity": "Hohe Aktivität",
-      "cellTitle": "{priority} · {count} Signale · {start}% bis {end}% Aktualitätsfenster"
+      "cellTitle": "{attention} · {count} Signale · {start}% bis {end}% Aktualitätsfenster",
+      "attentionHot": "Heiß",
+      "attentionRising": "Steigend",
+      "attentionQuiet": "Ruhig",
+      "attentionCold": "Kalt"
     },
     "energy": {
       "title": "Energie",

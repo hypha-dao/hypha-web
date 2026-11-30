@@ -57,6 +57,8 @@ type ActivityResponse = {
       type: string;
       tags: string[];
       created_at: string;
+      messages?: number;
+      net_vote_count?: number;
     }>;
   };
   members: {
@@ -1310,6 +1312,26 @@ function MembersEvolutionWidget({
   );
 }
 
+const ATTENTION_BANDS = ['hot', 'rising', 'quiet', 'cold'] as const;
+type AttentionBand = (typeof ATTENTION_BANDS)[number];
+
+function attentionScoreForActivity(signal: {
+  messages?: number;
+  net_vote_count?: number;
+}): number {
+  return (
+    Math.max(0, signal.net_vote_count ?? 0) + Math.max(0, signal.messages ?? 0)
+  );
+}
+
+function attentionBandForScore(score: number, peak: number): AttentionBand {
+  if (peak <= 0 || score <= 0) return 'cold';
+  const ratio = score / peak;
+  if (ratio >= 0.75) return 'hot';
+  if (ratio >= 0.4) return 'rising';
+  return 'quiet';
+}
+
 function SignalsPulseMapWidget({
   signals,
 }: {
@@ -1317,53 +1339,27 @@ function SignalsPulseMapWidget({
 }) {
   const tTokenHoldings = useTranslations('TokenHoldingsDashboard');
   const [selectedTags, setSelectedTags] = React.useState<string[]>([]);
-  const priorityRank = React.useMemo(
-    () =>
-      new Map(
-        ['critical', 'high', 'medium', 'low'].map((key, index) => [key, index]),
-      ),
-    [],
-  );
-  const priorities = React.useMemo(() => {
-    const source = signals.priorities.length
-      ? signals.priorities
-      : ['critical', 'high', 'medium', 'low'];
-    return [...source].sort((a, b) => {
-      const aRank =
-        priorityRank.get(a.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
-      const bRank =
-        priorityRank.get(b.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
-      if (aRank !== bRank) return aRank - bRank;
-      return a.localeCompare(b);
-    });
-  }, [priorityRank, signals.priorities]);
-  const prioritySize = React.useMemo(
-    () => ({
-      critical: 28,
-      high: 24,
-      medium: 20,
-      low: 16,
-      default: 18,
-    }),
-    [],
-  );
+  const attentionRows = ATTENTION_BANDS;
   const filteredSignals = React.useMemo(() => {
     if (!selectedTags.length) return signals.items;
     return signals.items.filter((item) =>
       selectedTags.every((tag) => item.tags.includes(tag)),
     );
   }, [selectedTags, signals.items]);
-  const validSignals = React.useMemo(
-    () =>
-      filteredSignals
-        .map((signal) => ({
-          ...signal,
-          timestamp: new Date(signal.created_at).getTime(),
-          priorityKey: signal.priority.toLowerCase(),
-        }))
-        .filter((signal) => Number.isFinite(signal.timestamp)),
-    [filteredSignals],
-  );
+  const validSignals = React.useMemo(() => {
+    const scored = filteredSignals
+      .map((signal) => ({
+        ...signal,
+        timestamp: new Date(signal.created_at).getTime(),
+        score: attentionScoreForActivity(signal),
+      }))
+      .filter((signal) => Number.isFinite(signal.timestamp));
+    const peak = Math.max(0, ...scored.map((signal) => signal.score));
+    return scored.map((signal) => ({
+      ...signal,
+      attentionKey: attentionBandForScore(signal.score, peak),
+    }));
+  }, [filteredSignals]);
   const bucketCount = 6;
   const width = 760;
   const height = 360;
@@ -1392,19 +1388,19 @@ function SignalsPulseMapWidget({
 
   const matrix = React.useMemo(() => {
     const counts = new Map<string, number>();
-    for (const priority of priorities) {
+    for (const attention of attentionRows) {
       for (let bucketIndex = 0; bucketIndex < bucketCount; bucketIndex += 1) {
-        counts.set(`${priority}|${bucketIndex}`, 0);
+        counts.set(`${attention}|${bucketIndex}`, 0);
       }
     }
 
     for (const signal of validSignals) {
       const bucketIndex = bucketIndexByTimestamp(signal.timestamp);
-      const key = `${signal.priorityKey}|${bucketIndex}`;
+      const key = `${signal.attentionKey}|${bucketIndex}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return counts;
-  }, [bucketCount, bucketIndexByTimestamp, priorities, validSignals]);
+  }, [attentionRows, bucketCount, bucketIndexByTimestamp, validSignals]);
 
   const maxCellCount = React.useMemo(
     () => Math.max(1, ...Array.from(matrix.values())),
@@ -1422,15 +1418,23 @@ function SignalsPulseMapWidget({
     .paddingOuter(0.02);
   const y = d3
     .scalePoint<string>()
-    .domain(priorities)
+    .domain([...attentionRows])
     .range([0, innerHeight])
     .padding(0.5);
   const yBand = d3
     .scaleBand<string>()
-    .domain(priorities)
+    .domain([...attentionRows])
     .range([0, innerHeight])
     .paddingInner(0.18)
     .paddingOuter(0.08);
+
+  const attentionLabel = (attention: AttentionBand) => {
+    if (attention === 'hot') return tTokenHoldings('signals.attentionHot');
+    if (attention === 'rising')
+      return tTokenHoldings('signals.attentionRising');
+    if (attention === 'quiet') return tTokenHoldings('signals.attentionQuiet');
+    return tTokenHoldings('signals.attentionCold');
+  };
 
   return (
     <section className={CHART_SECTION_CLASS}>
@@ -1485,10 +1489,10 @@ function SignalsPulseMapWidget({
             className="h-[320px] min-w-[680px] w-full sm:h-[340px]"
           >
             <g transform={`translate(${margin.left},${margin.top})`}>
-              {priorities.map((priority) => {
-                const rowY = yBand(priority) ?? 0;
+              {attentionRows.map((attention) => {
+                const rowY = yBand(attention) ?? 0;
                 return (
-                  <g key={priority}>
+                  <g key={attention}>
                     <line
                       x1={0}
                       y1={rowY + (yBand.bandwidth() ?? 0)}
@@ -1500,23 +1504,23 @@ function SignalsPulseMapWidget({
                     />
                     <text
                       x={-10}
-                      y={y(priority) ?? rowY}
+                      y={y(attention) ?? rowY}
                       textAnchor="end"
                       dominantBaseline="middle"
                       className="fill-muted-foreground text-[13px] font-medium"
                     >
-                      {capitalizeWords(priority)}
+                      {attentionLabel(attention)}
                     </text>
                   </g>
                 );
               })}
 
-              {priorities.flatMap((priority) =>
+              {attentionRows.flatMap((attention) =>
                 d3.range(bucketCount).map((bucketIndex) => {
-                  const key = `${priority}|${bucketIndex}`;
+                  const key = `${attention}|${bucketIndex}`;
                   const count = matrix.get(key) ?? 0;
                   const cellX = x(bucketIndex) ?? 0;
-                  const cellY = yBand(priority) ?? 0;
+                  const cellY = yBand(attention) ?? 0;
                   const bandwidth = x.bandwidth();
                   const bandheight = yBand.bandwidth();
                   const labelColor =
@@ -1530,7 +1534,7 @@ function SignalsPulseMapWidget({
                     ((bucketIndex + 1) / bucketCount) * 100,
                   );
                   return (
-                    <g key={`${priority}-${bucketIndex}`}>
+                    <g key={`${attention}-${bucketIndex}`}>
                       <rect
                         x={cellX}
                         y={cellY}
@@ -1544,7 +1548,7 @@ function SignalsPulseMapWidget({
                       >
                         <title>
                           {tTokenHoldings('signals.cellTitle', {
-                            priority: capitalizeWords(priority),
+                            attention: attentionLabel(attention),
                             count,
                             start: rangeStartPct,
                             end: rangeEndPct,
