@@ -213,12 +213,12 @@ export function SignalHeatMaps({
     strip.scrollBy({ left: direction * distance, behavior: 'smooth' });
   };
 
-  const body = isLoading ? (
+  const maps = isLoading ? (
     <HeatSkeleton />
   ) : groups.length === 0 ? (
     <p className="text-2 text-neutral-11">{empty}</p>
   ) : (
-    <div className="flex w-full min-w-0 flex-col gap-4 border border-border !bg-transparent p-4">
+    <div className="flex w-full min-w-0 flex-col gap-4">
       <div
         ref={stripRef}
         className="-mx-1 flex w-full min-w-0 gap-6 overflow-x-auto px-1 pb-1"
@@ -271,11 +271,15 @@ export function SignalHeatMaps({
   );
 
   if (!showHeader) {
-    return body;
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-4 border border-border !bg-transparent p-4">
+        {maps}
+      </div>
+    );
   }
 
   return (
-    <section className="flex min-w-0 flex-col gap-4">
+    <section className="flex min-w-0 flex-col gap-4 border border-border !bg-transparent p-4">
       <header className="flex w-full items-center justify-between gap-4">
         <h2 className={TITLE}>{title}</h2>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -311,7 +315,7 @@ export function SignalHeatMaps({
           </Link>
         </div>
       </header>
-      <div className="min-w-0">{body}</div>
+      <div className="min-w-0">{maps}</div>
     </section>
   );
 }
