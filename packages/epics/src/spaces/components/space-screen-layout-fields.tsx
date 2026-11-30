@@ -48,12 +48,13 @@ import {
   ChevronRight,
   LayoutGrid,
   Network,
+  PanelRight,
   PenLine,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 /**
  * Phone silhouette that reads clearly at 16px: tall body, earpiece, home dot.
@@ -83,35 +84,41 @@ function MobilePhoneMark({ className }: { className?: string }) {
 }
 
 /**
- * Always-on phone control so rows do not shift when the web toggle flips.
- * Greyed when the parent switch is off; otherwise active (shown) or muted (hidden).
+ * Compact icon toggle that stays in the row even when the parent switch is
+ * off (greyed). Active = ink; inactive = muted; unavailable = faint.
  */
-function MobileVisibilityIcon({
+function RowOptionIcon({
   parentOn,
-  shown,
+  active,
   disabled,
-  labelShown,
-  labelHidden,
+  labelActive,
+  labelInactive,
   labelUnavailable,
-  onShownChange,
+  onActiveChange,
+  children,
 }: {
   parentOn: boolean;
-  shown: boolean;
+  active: boolean;
   disabled?: boolean;
-  labelShown: string;
-  labelHidden: string;
+  labelActive: string;
+  labelInactive: string;
   labelUnavailable: string;
-  onShownChange: (shown: boolean) => void;
+  onActiveChange: (active: boolean) => void;
+  children: ReactNode;
 }) {
   const interactive = parentOn && !disabled;
-  const tip = !parentOn ? labelUnavailable : shown ? labelShown : labelHidden;
+  const tip = !parentOn
+    ? labelUnavailable
+    : active
+    ? labelActive
+    : labelInactive;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
           disabled={!interactive}
-          aria-pressed={parentOn ? shown : undefined}
+          aria-pressed={parentOn ? active : undefined}
           aria-label={tip}
           title={tip}
           className={cn(
@@ -119,18 +126,18 @@ function MobileVisibilityIcon({
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             !parentOn && 'cursor-not-allowed text-muted-foreground/40',
             parentOn &&
-              shown &&
+              active &&
               'text-foreground hover:bg-muted/50 disabled:opacity-50',
             parentOn &&
-              !shown &&
+              !active &&
               'text-muted-foreground/55 hover:bg-muted/50 hover:text-muted-foreground disabled:opacity-50',
           )}
           onClick={() => {
             if (!interactive) return;
-            onShownChange(!shown);
+            onActiveChange(!active);
           }}
         >
-          <MobilePhoneMark className="size-4" />
+          {children}
         </button>
       </TooltipTrigger>
       <TooltipContent side="top">{tip}</TooltipContent>
@@ -519,17 +526,19 @@ export function SpaceScreenLayoutFields({
             });
           }}
         />
-        <MobileVisibilityIcon
+        <RowOptionIcon
           parentOn={showBanner}
-          shown={showBannerMobile}
+          active={showBannerMobile}
           disabled={disabled}
-          labelShown={tSpaces('screenMobileShown')}
-          labelHidden={tSpaces('screenMobileHidden')}
+          labelActive={tSpaces('screenMobileShown')}
+          labelInactive={tSpaces('screenMobileHidden')}
           labelUnavailable={tSpaces('screenMobileUnavailable')}
-          onShownChange={(next) => {
+          onActiveChange={(next) => {
             commit({ showBannerMobile: next });
           }}
-        />
+        >
+          <MobilePhoneMark className="size-4" />
+        </RowOptionIcon>
       </div>
       <div className="flex flex-col gap-1">
         <p className="text-2 font-medium">{tSpaces('screensTitle')}</p>
@@ -675,14 +684,14 @@ export function SpaceScreenLayoutFields({
                     });
                   }}
                 />
-                <MobileVisibilityIcon
+                <RowOptionIcon
                   parentOn={checked}
-                  shown={!hiddenMobileSet.has(key)}
+                  active={!hiddenMobileSet.has(key)}
                   disabled={disabled}
-                  labelShown={tSpaces('screenMobileShown')}
-                  labelHidden={tSpaces('screenMobileHidden')}
+                  labelActive={tSpaces('screenMobileShown')}
+                  labelInactive={tSpaces('screenMobileHidden')}
                   labelUnavailable={tSpaces('screenMobileUnavailable')}
-                  onShownChange={(next) => {
+                  onActiveChange={(next) => {
                     commit({
                       hiddenMobile: setSpaceScreenHiddenMobile(
                         hiddenMobile,
@@ -692,7 +701,9 @@ export function SpaceScreenLayoutFields({
                       ),
                     });
                   }}
-                />
+                >
+                  <MobilePhoneMark className="size-4" />
+                </RowOptionIcon>
               </div>
               {isOverview && overviewOpen ? (
                 <ul
@@ -783,37 +794,7 @@ export function SpaceScreenLayoutFields({
                             </Button>
                           </div>
                         </div>
-                        <div className="flex shrink-0 items-center justify-end gap-4 pl-9 sm:pl-0">
-                          <label className="flex items-center gap-2 text-1 text-neutral-11">
-                            <span className="whitespace-nowrap">
-                              {tSpaces('overviewSectionRightPanel')}
-                            </span>
-                            <Switch
-                              checked={sectionInRail}
-                              disabled={disabled || !sectionShown}
-                              aria-label={
-                                sectionInRail
-                                  ? tSpaces('overviewSectionRightPanelOff', {
-                                      screen: sectionLabel,
-                                    })
-                                  : tSpaces('overviewSectionRightPanelOn', {
-                                      screen: sectionLabel,
-                                    })
-                              }
-                              onCheckedChange={(next) =>
-                                commit({
-                                  overview: {
-                                    ...savedOverview,
-                                    rail: setSpaceOverviewRail(
-                                      savedOverview.rail,
-                                      sectionKey,
-                                      next,
-                                    ),
-                                  },
-                                })
-                              }
-                            />
-                          </label>
+                        <div className="flex shrink-0 items-center justify-end gap-1 pl-9 sm:gap-2 sm:pl-0">
                           <Switch
                             checked={sectionShown}
                             disabled={disabled}
@@ -861,16 +842,50 @@ export function SpaceScreenLayoutFields({
                               });
                             }}
                           />
-                          <MobileVisibilityIcon
+                          <RowOptionIcon
                             parentOn={sectionShown}
-                            shown={!overviewHiddenMobileSet.has(sectionKey)}
+                            active={sectionInRail}
                             disabled={disabled}
-                            labelShown={tSpaces('screenMobileShown')}
-                            labelHidden={tSpaces('screenMobileHidden')}
+                            labelActive={tSpaces(
+                              'overviewSectionRightPanelOn',
+                              { screen: sectionLabel },
+                            )}
+                            labelInactive={tSpaces(
+                              'overviewSectionRightPanelOff',
+                              { screen: sectionLabel },
+                            )}
+                            labelUnavailable={tSpaces(
+                              'overviewSectionRightPanelUnavailable',
+                            )}
+                            onActiveChange={(next) =>
+                              commit({
+                                overview: {
+                                  ...savedOverview,
+                                  rail: setSpaceOverviewRail(
+                                    savedOverview.rail,
+                                    sectionKey,
+                                    next,
+                                  ),
+                                },
+                              })
+                            }
+                          >
+                            <PanelRight
+                              className="size-4"
+                              strokeWidth={1.75}
+                              aria-hidden
+                            />
+                          </RowOptionIcon>
+                          <RowOptionIcon
+                            parentOn={sectionShown}
+                            active={!overviewHiddenMobileSet.has(sectionKey)}
+                            disabled={disabled}
+                            labelActive={tSpaces('screenMobileShown')}
+                            labelInactive={tSpaces('screenMobileHidden')}
                             labelUnavailable={tSpaces(
                               'screenMobileUnavailable',
                             )}
-                            onShownChange={(next) => {
+                            onActiveChange={(next) => {
                               commit({
                                 overview: {
                                   ...savedOverview,
@@ -883,7 +898,9 @@ export function SpaceScreenLayoutFields({
                                 },
                               });
                             }}
-                          />
+                          >
+                            <MobilePhoneMark className="size-4" />
+                          </RowOptionIcon>
                         </div>
                       </li>
                     );

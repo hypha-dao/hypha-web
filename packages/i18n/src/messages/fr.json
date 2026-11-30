@@ -2145,7 +2145,8 @@
     "overviewSectionEcosystem": "Écosystème",
     "overviewSectionTreasury": "Trésorerie",
     "mySpacesSupport": "Créez un espace ou ouvrez-en un auquel vous appartenez déjà.",
-    "overviewSectionTokenHoldings": "Détentions"
+    "overviewSectionTokenHoldings": "Détentions",
+    "overviewSectionRightPanelUnavailable": "Activez pour choisir le panneau droit"
   },
   "AgreementFlow": {
     "labels": {

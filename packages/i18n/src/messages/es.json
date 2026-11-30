@@ -2939,7 +2939,8 @@
     "overviewSectionEcosystem": "Ecosistema",
     "overviewSectionTreasury": "Tesorería",
     "mySpacesSupport": "Crea un espacio o abre uno al que ya perteneces.",
-    "overviewSectionTokenHoldings": "Participaciones"
+    "overviewSectionTokenHoldings": "Participaciones",
+    "overviewSectionRightPanelUnavailable": "Activa para elegir el panel derecho"
   },
   "ProposalDetails": {
     "investment": {

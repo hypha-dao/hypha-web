@@ -2696,7 +2696,8 @@
     "overviewSectionEcosystem": "Екосистем",
     "overviewSectionTreasury": "Ризница",
     "mySpacesSupport": "Креирај простор или отвори еден во кој веќе членуваш.",
-    "overviewSectionTokenHoldings": "Холдинзи"
+    "overviewSectionTokenHoldings": "Холдинзи",
+    "overviewSectionRightPanelUnavailable": "Вклучете за да го изберете десниот панел"
   },
   "AgreementFlow": {
     "labels": {

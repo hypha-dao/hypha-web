@@ -2716,7 +2716,8 @@
     "overviewSectionEcosystem": "Ecosysteem",
     "overviewSectionTreasury": "Treasury",
     "mySpacesSupport": "Maak een ruimte of open er een waar je al lid van bent.",
-    "overviewSectionTokenHoldings": "Holdings"
+    "overviewSectionTokenHoldings": "Holdings",
+    "overviewSectionRightPanelUnavailable": "Zet aan om het rechterpaneel te kiezen"
   },
   "AgreementFlow": {
     "labels": {

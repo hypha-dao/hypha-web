@@ -2717,7 +2717,8 @@
     "overviewSectionEcosystem": "Ökosystem",
     "overviewSectionTreasury": "Treasury",
     "mySpacesSupport": "Erstellen Sie einen Space oder öffnen Sie einen, dem Sie angehören.",
-    "overviewSectionTokenHoldings": "Bestände"
+    "overviewSectionTokenHoldings": "Bestände",
+    "overviewSectionRightPanelUnavailable": "Einschalten, um das rechte Panel zu wählen"
   },
   "AgreementFlow": {
     "labels": {
