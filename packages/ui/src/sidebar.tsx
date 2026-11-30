@@ -322,7 +322,14 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
 
     return (
       <div
-        className="group peer hidden text-sidebar-foreground md:block"
+        className={cn(
+          'group peer hidden text-sidebar-foreground md:block',
+          // Keep DOM order flexible: AI can mount before the main column but
+          // still dock on the right. Without `order-last` the in-flow gap sits
+          // on the left and leaves an empty band while the fixed panel paints
+          // on the right (bottom-tab / iPad Ask Hypha).
+          side === 'right' && 'order-last',
+        )}
         data-state={state}
         data-collapsible={state === 'collapsed' ? collapsible : ''}
         data-variant={variant}

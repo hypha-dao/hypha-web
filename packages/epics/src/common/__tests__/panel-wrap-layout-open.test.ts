@@ -55,6 +55,33 @@ describe('AI panel below xl', () => {
       /dockAiOnRight[\s\S]*\? RIGHT_SIDEBAR_WIDTH[\s\S]*: dockIconRailBesideAi/,
     );
   });
+
+  it('keeps left inset clear when Ask docks on the right', () => {
+    // Otherwise the main column shifts right and leaves an empty left band
+    // while the fixed Ask panel paints on the right.
+    expect(source).toMatch(
+      /fallbackSidebarLeftPx =[\s\S]*dockAiOnRight[\s\S]*\? '0px'/,
+    );
+    expect(source).toMatch(
+      /fallbackSidebarRightPx =[\s\S]*dockAiOnRight && leftExpanded[\s\S]*\? leftExpandedSidebarWidth/,
+    );
+    expect(source).toMatch(
+      /sideActive: Boolean\(effectiveLeft\) && !dockAiOnRight/,
+    );
+    expect(source).toMatch(
+      /sideActive: Boolean\(effectiveRight\) \|\| dockAiOnRight/,
+    );
+  });
+});
+
+describe('right-docked sidebar gap order', () => {
+  it('puts the in-flow gap after the main column when side is right', () => {
+    const sidebarSource = readFileSync(
+      resolve(__dirname, '../../../../ui/src/sidebar.tsx'),
+      'utf8',
+    );
+    expect(sidebarSource).toMatch(/side === 'right' && 'order-last'/);
+  });
 });
 
 describe('chat panel open from Messages', () => {

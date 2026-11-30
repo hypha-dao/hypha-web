@@ -533,15 +533,21 @@ export function PanelWrapLayout({
   // Phone / below-xl: no left rail footprint. Desktop: reserve icon rail or
   // expanded conversation column.
   const leftFootprintPx =
-    isOnboarding || isMobileViewport || !isDesktopChrome
+    isOnboarding || isMobileViewport || !isDesktopChrome || dockAiOnRight
       ? 0
       : leftExpanded
       ? leftExpandedWidthPx
       : showAiPanel
       ? LEFT_SIDEBAR_ICON_WIDTH_PX
       : 0;
-  const rightFootprintPx =
-    isMobileViewport || !(rightOpen && effectiveRight) ? 0 : 320;
+  // iPad Ask docks on the right — count that width here, not as a left rail.
+  const rightFootprintPx = isMobileViewport
+    ? 0
+    : dockAiOnRight && leftExpanded
+    ? 320
+    : rightOpen && effectiveRight
+    ? 320
+    : 0;
   const forceCompactPanels =
     Boolean(effectiveLeft && effectiveRight) &&
     (viewportWidth < DUAL_PANEL_MIN_VIEWPORT_PX ||
@@ -566,18 +572,23 @@ export function PanelWrapLayout({
     : dockIconRailBesideAi
     ? `${leftExpandedWidthPx}px`
     : LEFT_SIDEBAR_EXPANDED_WIDTH;
+  // When Ask docks on the right, left inset stays 0 — the panel width belongs
+  // on `--sidebar-right-width` or the main column keeps a dead left band.
   const fallbackSidebarLeftPx =
-    !effectiveLeft || isOnboarding || isMobileViewport
+    !effectiveLeft || isOnboarding || isMobileViewport || dockAiOnRight
       ? '0px'
       : leftExpanded
       ? leftExpandedSidebarWidth
       : showAiPanel
       ? LEFT_SIDEBAR_ICON_WIDTH
       : '0px';
-  const fallbackSidebarRightPx =
-    isMobileViewport || !(rightOpen && effectiveRight)
-      ? '0px'
-      : rightSidebarWidth;
+  const fallbackSidebarRightPx = isMobileViewport
+    ? '0px'
+    : dockAiOnRight && leftExpanded
+    ? leftExpandedSidebarWidth
+    : rightOpen && effectiveRight
+    ? rightSidebarWidth
+    : '0px';
   const [sidebarLeftPx, setSidebarLeftPx] = useState(fallbackSidebarLeftPx);
   const [sidebarRightPx, setSidebarRightPx] = useState(fallbackSidebarRightPx);
 
@@ -663,7 +674,8 @@ export function PanelWrapLayout({
       const resolvedLeft = resolveSidebarInsetPx({
         isOnboarding,
         isMobileViewport,
-        sideActive: Boolean(effectiveLeft),
+        // Right-docked Ask must not keep a left inset active.
+        sideActive: Boolean(effectiveLeft) && !dockAiOnRight,
         measuredPx: nextLeft,
         hasGapNodes: hasLeftGap,
         fallbackPx: fallbackSidebarLeftPx,
@@ -671,7 +683,7 @@ export function PanelWrapLayout({
       const resolvedRight = resolveSidebarInsetPx({
         isOnboarding: false,
         isMobileViewport,
-        sideActive: Boolean(effectiveRight),
+        sideActive: Boolean(effectiveRight) || dockAiOnRight,
         measuredPx: nextRight,
         hasGapNodes: hasRightGap,
         fallbackPx: fallbackSidebarRightPx,
@@ -708,6 +720,7 @@ export function PanelWrapLayout({
       window.removeEventListener('resize', readSidebarWidths);
     };
   }, [
+    dockAiOnRight,
     effectiveLeft,
     effectiveRight,
     fallbackSidebarLeftPx,
