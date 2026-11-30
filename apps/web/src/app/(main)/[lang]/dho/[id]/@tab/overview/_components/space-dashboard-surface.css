@@ -1,6 +1,7 @@
 /*
  * Overview cards: hairline only over the Home/Overview mycelium wash.
  * !important beats `.craft-card { @apply bg-background-2 }` source order.
+ * The right rail is home-style solid tiles so content stays readable.
  */
 .space-dashboard-surface {
   --craft-card-rest: transparent;
@@ -21,5 +22,32 @@
     in srgb,
     var(--foreground) 4%,
     transparent
+  ) !important;
+}
+
+.space-dashboard-surface
+  [data-overview-rail]
+  :is(.craft-card, .craft-card-interactive),
+.space-dashboard-surface [data-overview-rail] .border.border-border {
+  background-color: var(--background) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.space-dashboard-surface [data-overview-rail] .craft-card-interactive:hover,
+.space-dashboard-surface
+  [data-overview-rail]
+  :is(a, button):focus-visible
+  > .craft-card-interactive,
+.space-dashboard-surface
+  [data-overview-rail]
+  .craft-card-interactive:focus-visible,
+.space-dashboard-surface
+  [data-overview-rail]
+  .craft-card-interactive:has(:focus-visible) {
+  background-color: color-mix(
+    in srgb,
+    var(--foreground) 4%,
+    var(--background)
   ) !important;
 }
