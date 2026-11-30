@@ -288,7 +288,7 @@ export const TOOLS = {
       'Each quest carries its `status` as stored (`proposed` while the proposal that commits it is being voted on, then `active`, `paused`, `completed` or `archived`), its health, and the `proposal` that commits it. A read never changes anything, so a quest whose proposal has just passed can still say `proposed` for a short while. For quests that are still `proposed`, set `includeProposalStatus` to see how their vote is going; it costs one extra chain read.',
       'To answer which quests the user is part of, pass `mine: true`: it returns the quests where the user is the lead or a member.',
       'To find quests that need attention, use `notUpdatedSince` (quests that have gone quiet) and `hasOverdueMilestone`; `updatedSince` returns those updated recently. A quest counts as updated when it is changed or someone posts an update on it.',
-      'The default order is by recent activity: the latest update post, or else the quest’s own last change, newest first. `order` also sorts by creation date or by target date.',
+      'The default order is by recent activity: the later of the latest update post and the quest’s own last change, newest first. `order` also sorts by creation date or by target date.',
       'The long texts (goal, scope, success criteria and the milestone descriptions) default to a short excerpt of about 500 characters; use `full` only when you need the whole text, which lowers the page size to 5, and `none` when names and structure are enough. Milestones, deliverables and members always come in full. A cut text is flagged in `truncated`. To read one quest with its update posts, use `hypha_get_quest`.',
       '`total` counts the quests the user may see that match the filters, before paging; `counts` gives the stored statuses over all the quests of the space (or all of the user’s own with `mine`), whatever the other filters. Archived quests are left out unless asked for. Drafts that people have not committed yet are never included.',
       SLUG_LINE,
@@ -317,7 +317,7 @@ export const TOOLS = {
       hasOverdueMilestone:
         'Only quests with at least one milestone that is not done and whose due date has passed (before today, UTC). Default false.',
       order:
-        'Sort order. `recentactivity`: the latest update post, or else the quest’s own last change, newest first (the default). `newest`: by creation date, newest first. `targetdate`: the earliest target date first; quests without one come last.',
+        'Sort order. `recentactivity`: the last activity, the later of the latest update post and the quest’s own last change, newest first (the default). `newest`: by creation date, newest first. `targetdate`: the earliest target date first; quests without one come last.',
       text: 'How much of the long texts to return: `none`, `excerpt` (about 500 characters each, the default) or `full` (up to the stored limit, 20,000 characters). `full` lowers the page size to 5.',
       cursor: 'Paging cursor: the `nextCursor` of the previous result.',
       pageSize:

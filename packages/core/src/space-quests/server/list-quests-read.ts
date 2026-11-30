@@ -192,11 +192,9 @@ function questOrderBy(order: QuestOrder): SQL[] {
         desc(spaceQuests.id),
       ];
     default:
-      // The latest update post, else the quest's own last change (the app's quest page order).
-      return [
-        sql`coalesce(${latestUpdateExpr}, ${spaceQuests.updatedAt}) desc`,
-        desc(spaceQuests.id),
-      ];
+      // The last activity: the later of the latest update post and the quest's own last
+      // change, the same time the activity filters use.
+      return [sql`${activityExpr} desc`, desc(spaceQuests.id)];
   }
 }
 

@@ -415,6 +415,12 @@ describe.skipIf(!HAS_DB)('quests queries (database)', () => {
         createdAt: t(3),
         updatedAt: ago(2),
       });
+      // edited after its last update post: the edit is its last activity
+      const editedLate = await mk('edited-late', {
+        targetDate: null,
+        createdAt: t(4),
+        updatedAt: ago(0.5),
+      });
       withUpdates = await mk('fresh-update', {
         targetDate: '2025-12-01',
         createdAt: t(2),
@@ -446,6 +452,14 @@ describe.skipIf(!HAS_DB)('quests queries (database)', () => {
           dueDate: '1 January 2020',
         },
       ] as never);
+      await db.insert(tables.spaceQuestUpdates).values({
+        questId: editedLate,
+        authorName: 'Ada Tester',
+        kind: 'post',
+        text: 'An older post',
+        originKind: 'app',
+        createdAt: ago(10),
+      } as never);
       await db.insert(tables.spaceQuestUpdates).values([
         {
           questId: withUpdates,
@@ -503,13 +517,18 @@ describe.skipIf(!HAS_DB)('quests queries (database)', () => {
     it('updatedSince and notUpdatedSince use the last activity: the row or its latest update post', async () => {
       const since = ago(7);
       const recent = await listC({ updatedSince: since });
-      expect(slugs(recent.items).sort()).toEqual(['fresh-row', 'fresh-update']);
-      expect(recent.total).toBe(2);
+      // edited-late's last post is 10 days old, but its edit is recent
+      expect(slugs(recent.items).sort()).toEqual([
+        'edited-late',
+        'fresh-row',
+        'fresh-update',
+      ]);
+      expect(recent.total).toBe(3);
       const quiet = await listC({ notUpdatedSince: since });
       expect(slugs(quiet.items)).toEqual(['quiet']);
       expect(quiet.total).toBe(1);
       // the status counts ignore these filters
-      expect(quiet.counts.active).toBe(3);
+      expect(quiet.counts.active).toBe(4);
     });
 
     it('hasOverdueMilestone: a milestone not done and due before today', async () => {
@@ -518,20 +537,24 @@ describe.skipIf(!HAS_DB)('quests queries (database)', () => {
       expect(r.total).toBe(1);
     });
 
-    it('orders: recent activity (default), newest, target date with no date last', async () => {
+    it('orders: recent activity (default, an edit after the last post counts), newest, target date with no date last', async () => {
       expect(slugs((await listC()).items)).toEqual([
+        'edited-late',
         'fresh-update',
         'fresh-row',
         'quiet',
       ]);
       expect(slugs((await listC({ order: 'newest' })).items)).toEqual([
+        'edited-late',
         'fresh-row',
         'fresh-update',
         'quiet',
       ]);
+      // no target date: last, the newer row first
       expect(slugs((await listC({ order: 'targetdate' })).items)).toEqual([
         'fresh-update',
         'quiet',
+        'edited-late',
         'fresh-row',
       ]);
     });
