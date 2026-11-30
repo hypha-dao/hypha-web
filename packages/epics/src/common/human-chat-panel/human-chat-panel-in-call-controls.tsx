@@ -985,9 +985,10 @@ export function HumanChatPanelInCallControls({
       onClick={onOpen}
       className={moreMenuItemClass}
     >
-      <span className="inline-flex min-w-0 items-center gap-2">
+      {/* Icon and label keep their size; a long device name is cut instead (#2826). */}
+      <span className="inline-flex shrink-0 items-center gap-2">
         {itemIcon}
-        <span className="shrink-0">{label}</span>
+        <span>{label}</span>
       </span>
       <span
         className={cn(

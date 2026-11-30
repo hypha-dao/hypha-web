@@ -4208,7 +4208,7 @@
     "callCameraNoticeSwitchFailedOff": "Wechsel zu {camera} nicht möglich, und die vorherige Kamera ist nicht zurückgekehrt. Deine Kamera ist aus.",
     "callCameraNoticeDisconnectedSwitched": "Deine Kamera wurde getrennt. Jetzt wird {camera} verwendet.",
     "callCameraNoticeDisconnectedOff": "Deine Kamera wurde getrennt. Deine Kamera ist aus.",
-    "callCameraNoticeSelectedCamera": "die ausgewählte Kamera",
+    "callCameraNoticeSelectedCamera": "der ausgewählten Kamera",
     "callCameraNoticeOtherCamera": "eine andere Kamera",
     "callAudioDeviceSystemDefault": "Systemstandard ({device})",
     "callAudioDeviceSystemDefaultPlain": "Systemstandard",
