@@ -99,8 +99,10 @@ describe.skipIf(!HAS_DB)('signal writes of batch 2 (database)', () => {
     db = tables.db;
     ({ sql, eq, and } = await import('drizzle-orm'));
 
+    // A valid workflow needs at least one status; the app's default statuses are used.
+    const { DEFAULT_SIGNAL_WORKFLOW } = await import('../../signal-workflow');
     const workflow = {
-      statuses: [],
+      statuses: DEFAULT_SIGNAL_WORKFLOW.statuses,
       boards: [
         { slug: 'general', name: 'General', color: 'neutral', position: 0 },
         { slug: 'ops', name: 'Ops', color: 'neutral', position: 1 },
