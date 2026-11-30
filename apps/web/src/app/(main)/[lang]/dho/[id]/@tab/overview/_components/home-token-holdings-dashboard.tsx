@@ -1017,8 +1017,8 @@ function MembersEvolutionWidget({
   }, [chartMonthly]);
 
   const width = 760;
-  const height = 236;
-  const margin = { top: 14, right: 18, bottom: 34, left: 34 };
+  const height = 300;
+  const margin = { top: 16, right: 28, bottom: 36, left: 36 };
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
 
@@ -1026,7 +1026,8 @@ function MembersEvolutionWidget({
     .scalePoint<string>()
     .domain(chartMonthly.map((item) => item.month))
     .range([0, innerWidth])
-    .padding(0.45);
+    // Few months need less padding or the line sits in a narrow middle band.
+    .padding(chartMonthly.length <= 3 ? 0.12 : 0.35);
   // Linear axis — sqrt left a huge empty band under flat mid-size counts.
   const y = d3
     .scaleLinear()
@@ -1127,13 +1128,13 @@ function MembersEvolutionWidget({
         </div>
       </div>
 
-      <div className="relative min-h-0 flex-1">
-        {/* Fixed chart height — avoid meet-stretch floating the plot. */}
-        <div className="w-full overflow-x-auto">
+      <div className="relative min-h-0 w-full flex-1">
+        {/* Width-led SVG — fixed height + meet left empty side bands on wide cards. */}
+        <div className="w-full">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="xMidYMid meet"
-            className="h-[168px] w-full"
+            className="h-auto w-full"
             role="img"
             aria-label={tTokenHoldings('members.subtitle')}
           >
