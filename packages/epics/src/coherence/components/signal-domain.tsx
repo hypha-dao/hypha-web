@@ -4,7 +4,9 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import {
   applyPendingCoherenceTaskPatch,
+  clearPendingCoherenceTaskPatch,
   resolveEffectiveBoard,
+  setPendingCoherenceTaskPatch,
   usePatchCoherenceTask,
   useSignalWorkflow,
   type SignalBoardDefinition,
@@ -285,11 +287,20 @@ export function SignalDomainControl({
   const { workflow } = useSignalWorkflow(spaceSlug);
   const { patchTask } = usePatchCoherenceTask(spaceSlug);
   const [saving, setSaving] = React.useState(false);
+  // Local optimistic board so existing null/legacy rows still show the pick
+  // immediately, without waiting on the list merge (which crashed the Select
+  // when a full refresh remounted the card mid-update).
+  const [optimistic, setOptimistic] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setOptimistic(null);
+  }, [board, signalSlug]);
 
   if (!workflow) return null;
-  const slug = selectedDomainSlug(board, workflow);
+  const shown = optimistic ?? board;
+  const slug = selectedDomainSlug(shown, workflow);
   const selected = workflow.boards.find((item) => item.slug === slug) ?? null;
-  const choices = domainBoardChoices(workflow, board);
+  const choices = domainBoardChoices(workflow, shown);
   if (!selected || choices.length === 0) return null;
 
   const canEdit = editable && Boolean(signalSlug?.trim());
@@ -320,21 +331,33 @@ export function SignalDomainControl({
         onChange={(next) => {
           const signalSlugTrimmed = signalSlug?.trim();
           if (!signalSlugTrimmed || next === selected.slug) return;
+          const previous = shown ?? null;
+          setOptimistic(next);
           setSaving(true);
           applyPendingCoherenceTaskPatch(spaceSlug, signalSlugTrimmed, {
             board: next,
           });
           void patchTask({ slug: signalSlugTrimmed, board: next })
-            .then(async () => {
+            .then(async (updated) => {
+              const confirmedUpdatedAtMs =
+                updated.updatedAt instanceof Date
+                  ? updated.updatedAt.getTime()
+                  : new Date(updated.updatedAt).getTime();
+              setPendingCoherenceTaskPatch(spaceSlug, signalSlugTrimmed, {
+                board: next,
+                confirmedUpdatedAtMs,
+              });
               try {
                 await refresh?.();
               } catch {
-                // The board is already saved. A failed refresh must not restore the previous one.
+                // Board is already saved. A failed refresh must not restore the previous one.
               }
             })
             .catch(() => {
+              setOptimistic(previous);
+              clearPendingCoherenceTaskPatch(spaceSlug, signalSlugTrimmed);
               applyPendingCoherenceTaskPatch(spaceSlug, signalSlugTrimmed, {
-                board: board ?? null,
+                board: previous,
               });
             })
             .finally(() => setSaving(false));
