@@ -315,24 +315,26 @@ function FeaturedSignalCard({
   return (
     <div
       className={cn(
-        'flex flex-col gap-2 p-4',
+        'flex flex-col items-start gap-2 p-4',
         selected && 'relative z-10 bg-foreground/[0.03]',
       )}
     >
       <Link
         href={href}
         aria-current={selected ? 'true' : undefined}
-        className="flex flex-col gap-2 hover:opacity-90"
+        className="flex w-full min-w-0 flex-col items-start gap-2 hover:opacity-90"
       >
         <SignalCategoryTag type={type} withLabel />
         <span className="text-2 text-foreground">{title}</span>
       </Link>
       {body ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-1">
           <p
             className={cn(
               'text-1 text-neutral-11',
-              !expanded && 'line-clamp-2',
+              // Only clamp when there is more to reveal — short bodies should
+              // not look like empty two-line slots.
+              canExpand && !expanded && 'line-clamp-2',
             )}
           >
             {body}
@@ -340,7 +342,7 @@ function FeaturedSignalCard({
           {canExpand ? (
             <button
               type="button"
-              className="inline-flex h-6 w-full items-center justify-center text-neutral-11 transition-colors hover:text-foreground"
+              className="inline-flex size-6 shrink-0 items-center justify-center self-center text-neutral-11 transition-colors hover:text-foreground"
               aria-expanded={expanded}
               aria-label={expanded ? collapseLabel : expandLabel}
               onClick={() => setExpanded((open) => !open)}
