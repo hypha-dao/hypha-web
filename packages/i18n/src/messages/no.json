@@ -353,7 +353,11 @@
     "errors": {
       "nicknameTaken": "En profil med dette kallenavnet finnes allerede. Velg et annet.",
       "emailTaken": "En konto med denne e-posten finnes allerede. Logg inn eller bruk en annen e-post.",
-      "createFailed": "Kunne ikke opprette profilen"
+      "createFailed": "Kunne ikke opprette profilen",
+      "walletNotReady": "Lommeboken din settes fortsatt opp. Prøv igjen om et øyeblikk.",
+      "walletMismatch": "Denne adressen samsvarer ikke med lommeboken som er koblet til kontoen din. Kontakt support.",
+      "walletLookupFailed": "Vi kunne ikke sjekke lommeboken din akkurat nå. Prøv igjen om et øyeblikk.",
+      "walletTaken": "Denne lommeboken er allerede koblet til en annen profil. Kontakt support."
     },
     "step": "Steg {current} av {total}",
     "continue": "Fortsett",

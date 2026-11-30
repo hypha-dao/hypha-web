@@ -353,7 +353,11 @@
     "errors": {
       "nicknameTaken": "Er bestaat al een profiel met deze bijnaam. Kies een andere.",
       "emailTaken": "Er bestaat al een account met dit e-mailadres. Meld je aan of gebruik een ander adres.",
-      "createFailed": "Profiel aanmaken is mislukt"
+      "createFailed": "Profiel aanmaken is mislukt",
+      "walletNotReady": "Je wallet wordt nog ingesteld. Probeer het zo opnieuw.",
+      "walletMismatch": "Dit adres komt niet overeen met de wallet van je account. Neem contact op met support.",
+      "walletLookupFailed": "We konden je wallet nu niet controleren. Probeer het zo opnieuw.",
+      "walletTaken": "Deze wallet is al gekoppeld aan een ander profiel. Neem contact op met support."
     },
     "step": "Stap {current} van {total}",
     "continue": "Verder",

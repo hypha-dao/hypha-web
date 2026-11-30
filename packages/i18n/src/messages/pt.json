@@ -353,7 +353,11 @@
     "errors": {
       "nicknameTaken": "Já existe um perfil com esta alcunha. Escolhe outra.",
       "emailTaken": "Já existe uma conta com este e-mail. Entra ou usa outro e-mail.",
-      "createFailed": "Não foi possível criar o perfil"
+      "createFailed": "Não foi possível criar o perfil",
+      "walletNotReady": "A tua carteira ainda está a ser configurada. Tenta novamente daqui a pouco.",
+      "walletMismatch": "Este endereço não corresponde à carteira associada à tua conta. Contacta o suporte.",
+      "walletLookupFailed": "Não foi possível verificar a tua carteira agora. Tenta novamente daqui a pouco.",
+      "walletTaken": "Esta carteira já está associada a outro perfil. Contacta o suporte."
     },
     "step": "Passo {current} de {total}",
     "continue": "Continuar",
