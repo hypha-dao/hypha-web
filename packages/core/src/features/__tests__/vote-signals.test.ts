@@ -369,6 +369,30 @@ describe('voteSignals', () => {
     ]);
   });
 
+  it('with no totals, a signal this call did not vote on has an unknown vote', async () => {
+    totals.mockRejectedValue(new Error('db down'));
+    take
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: false, retryAfterSeconds: 30 });
+    const r = await run([
+      { signalSlug: 'coh-1', vote: 'up' },
+      { signalSlug: 'coh-2', vote: 'up' },
+    ]);
+    expect(r.ok && r.data.items.map((i) => [i.outcome, i.vote])).toEqual([
+      ['ok', 'up'],
+      ['rate_limited', 'unknown'],
+    ]);
+  });
+
+  it('with totals, a signal this call did not vote on shows the stored vote', async () => {
+    take.mockResolvedValueOnce({ ok: false, retryAfterSeconds: 30 });
+    const r = await run([{ signalSlug: 'coh-1', vote: 'down' }]);
+    expect(r.ok && r.data.items[0]).toMatchObject({
+      outcome: 'rate_limited',
+      vote: 'up',
+    });
+  });
+
   it('a failed voting power read fails the whole call and writes nothing', async () => {
     readVotingPower.mockRejectedValue(new Error('rpc'));
     const r = await run([{ signalSlug: 'coh-1', vote: 'up' }]);

@@ -79,8 +79,11 @@ export type SignalVoteItem = {
   outcome: SignalVoteOutcome;
   /** True when this call changed the stored vote; false when it already was so, or on failure. */
   changed: boolean;
-  /** The person's vote after the call. */
-  vote: SignalVoteDirection | null;
+  /**
+   * The person's vote after the call. `unknown` only when this call did not write the vote and
+   * the totals could not be read, so an earlier vote may or may not exist.
+   */
+  vote: SignalVoteDirection | null | 'unknown';
   /** The share of the voting power used (100 in a one-member-one-vote space); null for remove. */
   share: number | null;
   upvotes: {
@@ -330,6 +333,12 @@ export async function castVotesInSpace(
       spaceId: space.id,
       error: error instanceof Error ? error.name : 'unknown',
     });
+  }
+  if (!totals) {
+    // What this call wrote is known; for any other item an earlier vote may exist.
+    for (const item of items) {
+      if (item.outcome !== 'ok') item.vote = 'unknown';
+    }
   }
   for (const item of totals ? items : []) {
     if (item.signalId === null || !totals) continue;

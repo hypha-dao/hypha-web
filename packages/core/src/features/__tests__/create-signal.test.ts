@@ -378,6 +378,22 @@ describe('createSignal', () => {
       expect(cast).not.toHaveBeenCalled();
     });
 
+    it('a voting power that cannot be read is reported as such, and the signal stays', async () => {
+      readVotingPower.mockRejectedValue(new Error('rpc'));
+      const r = await run(
+        { ...input, initialVote: { share: 100 } },
+        caller(),
+        withVote(),
+      );
+      expect(r.ok).toBe(true);
+      expect(r.ok && r.data.initialVote).toEqual({
+        outcome: 'voting_power_unavailable',
+        share: null,
+        upvotes: null,
+      });
+      expect(cast).not.toHaveBeenCalled();
+    });
+
     it('a duplicate create does not vote again', async () => {
       store.mockImplementation(async (_ctx, signal) => ({
         duplicate: true,

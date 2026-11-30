@@ -59,7 +59,7 @@ export const voteSignalOutput = z.object({
           'failed',
         ]),
         changed: z.boolean().describe(T.fields.changed),
-        vote: z.enum(['up', 'down']).nullable(),
+        vote: z.enum(['up', 'down', 'unknown']).nullable(),
         share: z.number().nullable().describe(T.fields.share),
         upvotes: upvotesSchema.nullable(),
       }),

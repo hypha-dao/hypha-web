@@ -79,7 +79,11 @@ export type CreatedSignal = {
   initialVote?:
     | { outcome: 'skipped_duplicate' }
     | {
-        outcome: SignalVoteItem['outcome'] | 'not_attempted';
+        /** `voting_power_unavailable`: the voting power could not be read; voting later may work. */
+        outcome:
+          | SignalVoteItem['outcome']
+          | 'not_attempted'
+          | 'voting_power_unavailable';
         share: number | null;
         upvotes: SignalVoteItem['upvotes'];
       };
@@ -244,9 +248,23 @@ export async function createSignal(
           vote,
         );
         const item = 'items' in voted ? voted.items[0] : undefined;
-        initialVote = item
-          ? { outcome: item.outcome, share: item.share, upvotes: item.upvotes }
-          : { outcome: 'failed', share: null, upvotes: null };
+        if (item) {
+          initialVote = {
+            outcome: item.outcome,
+            share: item.share,
+            upvotes: item.upvotes,
+          };
+        } else {
+          // The whole vote failed before any item: keep why (the only such case is the chain read).
+          initialVote = {
+            outcome:
+              'code' in voted && voted.code === 'chain_read_failed'
+                ? 'voting_power_unavailable'
+                : 'failed',
+            share: null,
+            upvotes: null,
+          };
+        }
       } catch (error) {
         console.error('[features] initial signal vote failed', {
           spaceId: space.id,

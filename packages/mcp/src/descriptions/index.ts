@@ -375,7 +375,7 @@ export const TOOLS = {
         'True when nothing new was written: the same content was created by this app for the user in this space within the last 10 minutes, and that signal is returned.',
       board: 'The slug of the board the signal is on.',
       initialVote:
-        'Present only when `initialVote` was given. `outcome` is `ok`, `skipped_duplicate` (the signal already existed, so no vote was cast again), `no_voting_power`, `rate_limited`, `not_attempted` or `failed`; the signal exists in every case. `upvotes` are the signal’s totals after the vote.',
+        'Present only when `initialVote` was given. `outcome` is `ok`, `skipped_duplicate` (the signal already existed, so no vote was cast again), `no_voting_power`, `voting_power_unavailable` (the user’s voting power could not be read; voting later with `hypha_vote_signal` may work), `rate_limited`, `not_attempted` or `failed`; the signal exists in every case. `upvotes` are the signal’s totals after the vote.',
     },
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
@@ -438,7 +438,7 @@ export const TOOLS = {
       votingMode:
         '`token`: votes are weighted by the user’s voting power and `share` applies. `one-member-one-vote`: every vote counts as one.',
       items:
-        'One result per requested vote, in the order given. `outcome` is `ok`, `not_found` (no such signal in this space), `archived`, `no_voting_power`, `rate_limited` (not tried; try again later) or `failed`. `vote` is the user’s vote after the call and `upvotes` the signal’s totals after it (null when they could not be read; the vote itself still stands); voters are counted, never named.',
+        'One result per requested vote, in the order given. `outcome` is `ok`, `not_found` (no such signal in this space), `archived`, `no_voting_power`, `rate_limited` (not tried; try again later) or `failed`. `vote` is the user’s vote after the call (`up`, `down` or null for none; `unknown` when this call did not vote on that signal and the totals could not be read) and `upvotes` the signal’s totals after it (null when they could not be read; the vote itself still stands); voters are counted, never named.',
       changed:
         'True when this call changed the user’s vote; false when it already was so, or when the item failed.',
       share:
