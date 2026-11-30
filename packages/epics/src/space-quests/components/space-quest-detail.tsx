@@ -100,6 +100,7 @@ import {
   healthBadgeMeta,
 } from './space-quests-section';
 import { QuestStatusBadge, questStatusTag } from './quest-status-badge';
+import { QuestDomainControl } from './quest-domain';
 import {
   CHAT_COMPOSER_ACTIONS_CLASS,
   CHAT_COMPOSER_FIELD_CLASS,
@@ -1834,6 +1835,15 @@ export function SpaceQuestDetail({
             {t('title')}
           </Link>
         </nav>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <QuestDomainControl
+            spaceSlug={spaceSlug}
+            questSlug={quest.slug}
+            domain={quest.domain}
+            editable={canEdit}
+            refresh={refresh}
+          />
+        </div>
         <QuestDetailSubheading
           lead={resolveQuestLeadIdentity({
             leadName: quest.leadName,
