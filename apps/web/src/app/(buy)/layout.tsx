@@ -4,7 +4,7 @@ import { getLocale, getMessages } from 'next-intl/server';
 import { hyphaFontVariables } from '@web/lib/hypha-fonts';
 import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { AuthProvider } from '@hypha-platform/authentication';
-import { BuyThemeToggle } from '@hypha-platform/epics';
+import { BuyAccountButton, BuyThemeToggle } from '@hypha-platform/epics';
 import { Logo, TooltipProvider } from '@hypha-platform/ui';
 import { ROOT_URL } from '../constants';
 import { LocalizedIntlProvider } from '@web/components/localized-intl-provider';
@@ -50,7 +50,8 @@ export default async function BuyLayout({
               <TooltipProvider>
                 <header className="relative flex h-14 shrink-0 items-center justify-center border-b border-border bg-page-background px-4">
                   <Logo width={96} href={ROOT_URL} />
-                  <div className="absolute inset-y-0 right-2 flex items-center">
+                  <div className="absolute inset-y-0 right-2 flex items-center gap-1">
+                    <BuyAccountButton />
                     <BuyThemeToggle />
                   </div>
                 </header>

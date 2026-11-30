@@ -10,9 +10,11 @@ import {
   CreditCard,
   Landmark,
   Loader2,
+  LogOut,
   Moon,
   QrCode,
   Sun,
+  UserRound,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useAuthentication } from '@hypha-platform/authentication';
@@ -30,7 +32,13 @@ import {
   useInvestInHyphaMutation,
   type BuyHyphaCurrency,
 } from '@hypha-platform/core/client';
-import { Button } from '@hypha-platform/ui';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@hypha-platform/ui';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
 
 import { DepositInstructionsPanel } from '../banking/components/deposit-instructions-fields';
@@ -735,8 +743,81 @@ function CryptoPayment({
   );
 }
 
+export function BuyAccountButton() {
+  const t = useTranslations('Navigation');
+  const { isAuthenticated, isLoading, login, logout, user } =
+    useAuthentication();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted || isLoading) {
+    return <span className="size-9" aria-hidden />;
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <button
+        type="button"
+        className="h-9 px-3 text-[11px] font-semibold tracking-[0.12em] text-foreground uppercase transition-colors duration-200 hover:bg-neutral-2"
+        onClick={() => {
+          void login();
+        }}
+      >
+        {t('signIn')}
+      </button>
+    );
+  }
+
+  const label = user?.email ?? shortWallet(user?.wallet?.address);
+
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={t('openProfileMenu')}
+          aria-haspopup="menu"
+          className="flex h-9 items-center gap-2 px-2 text-foreground transition-colors duration-200 hover:bg-neutral-2"
+        >
+          <UserRound className="size-4" strokeWidth={1.5} aria-hidden />
+          {label ? (
+            <span className="hidden max-w-36 truncate text-1 sm:inline">
+              {label}
+            </span>
+          ) : null}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={6}
+        className="min-w-44 rounded-none"
+      >
+        {label ? (
+          <p className="truncate px-2 py-2 text-1 text-neutral-11">{label}</p>
+        ) : null}
+        <DropdownMenuItem
+          onClick={() => {
+            void logout(false);
+          }}
+        >
+          <LogOut aria-hidden />
+          {t('logout')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function shortWallet(address: string | undefined) {
+  if (!address) return null;
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
 export function BuyThemeToggle() {
-  const t = useTranslations('Common');
+  const t = useTranslations('Navigation');
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
