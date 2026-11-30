@@ -135,7 +135,9 @@ export function mergePendingCoherenceTaskPatches(
     }
 
     changed = true;
-    return { ...item, ...patch };
+    // Never spread overlay metadata onto the list item — only real task fields.
+    const { confirmedUpdatedAtMs: _confirm, ...fields } = patch;
+    return { ...item, ...fields };
   });
 
   return changed ? next : items;
