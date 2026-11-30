@@ -1713,7 +1713,7 @@ export function SpaceTokenHolderDiagrams({
 
   return (
     <section
-      className="flex min-w-0 flex-col gap-4"
+      className="@container/holdings flex min-w-0 flex-col gap-4"
       style={chartStyle}
       aria-labelledby={
         sectionHeader ? 'space-overview-token-holdings-title' : undefined
@@ -1732,7 +1732,9 @@ export function SpaceTokenHolderDiagrams({
         className={
           stacked
             ? 'grid min-w-0 grid-cols-1 items-start gap-4'
-            : 'grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2'
+            : // Container width, not viewport — a docked chat/AI panel shrinks
+              // the main column and must collapse to one card sooner than md.
+              'grid min-w-0 grid-cols-1 items-start gap-4 @min-[40rem]/holdings:grid-cols-2'
         }
       >
         {visibleTokens.map((token) => {

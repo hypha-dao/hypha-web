@@ -37,12 +37,16 @@ describe('holdings and governance stay content-sized', () => {
       join(here, '../home-token-holdings-dashboard.tsx'),
       'utf8',
     );
-    // SpaceTokenHolderDiagrams outer shell
+    // SpaceTokenHolderDiagrams outer shell — content-sized, container-aware.
     expect(holdings).toMatch(
-      /export function SpaceTokenHolderDiagrams[\s\S]*?className="flex min-w-0 flex-col gap-4"/,
+      /export function SpaceTokenHolderDiagrams[\s\S]*?className="@container\/holdings flex min-w-0 flex-col gap-4"/,
     );
     expect(holdings).not.toMatch(
       /export function SpaceTokenHolderDiagrams[\s\S]*?className="flex h-full min-h-0 min-w-0 flex-col gap-4"/,
+    );
+    expect(holdings).toMatch(/@min-\[40rem\]\/holdings:grid-cols-2/);
+    expect(holdings).not.toMatch(
+      /export function SpaceTokenHolderDiagrams[\s\S]*?md:grid-cols-2/,
     );
     // SpaceGovernanceCharts stack — no h-full min-h-0 flex-1 last-child fill
     const governance = holdings.slice(
