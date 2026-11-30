@@ -6108,9 +6108,9 @@
       "drafts": "Mes brouillons",
       "status": "Statut",
       "label": "Filtre",
-      "people": "Par personnes",
+      "people": "Par créateur",
       "allPeople": "Toutes les personnes",
-      "searchPeople": "Rechercher des personnes",
+      "searchPeople": "Rechercher des créateurs",
       "noPeople": "Aucune personne trouvée",
       "domain": "Par domaine",
       "allDomains": "Tous les domaines"

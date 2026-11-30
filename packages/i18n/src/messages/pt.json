@@ -6110,9 +6110,9 @@
       "drafts": "Meus rascunhos",
       "status": "Estado",
       "label": "Filtro",
-      "people": "Por pessoas",
+      "people": "Por criador",
       "allPeople": "Todas as pessoas",
-      "searchPeople": "Pesquisar pessoas",
+      "searchPeople": "Pesquisar criadores",
       "noPeople": "Nenhuma pessoa encontrada",
       "domain": "Por domínio",
       "allDomains": "Todos os domínios"

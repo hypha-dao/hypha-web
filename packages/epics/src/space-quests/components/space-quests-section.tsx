@@ -614,14 +614,13 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         ) {
           return false;
         }
-        if (personIds.length > 0) {
-          const onQuest = personIds.some(
-            (id) =>
-              quest.leadPersonId === id ||
-              quest.creatorPersonId === id ||
-              quest.members.some((member) => member.personId === id),
-          );
-          if (!onQuest) return false;
+        // Match signals: people filter is creator only — not lead or members.
+        if (
+          personIds.length > 0 &&
+          (quest.creatorPersonId == null ||
+            !personIds.includes(quest.creatorPersonId))
+        ) {
+          return false;
         }
         if (domainSlugs.length > 0) {
           const board = resolveEffectiveBoard(quest.domain, workflowConfig);

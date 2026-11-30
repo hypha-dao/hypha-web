@@ -6133,9 +6133,9 @@
       "drafts": "My drafts",
       "status": "Status",
       "label": "Filter",
-      "people": "By people",
+      "people": "By creator",
       "allPeople": "All people",
-      "searchPeople": "Search people",
+      "searchPeople": "Search creators",
       "noPeople": "No people found",
       "domain": "By domain",
       "allDomains": "All domains"

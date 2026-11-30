@@ -6125,9 +6125,9 @@
       "drafts": "Mis borradores",
       "status": "Estado",
       "label": "Filtro",
-      "people": "Por personas",
+      "people": "Por creador",
       "allPeople": "Todas las personas",
-      "searchPeople": "Buscar personas",
+      "searchPeople": "Buscar creadores",
       "noPeople": "Ninguna persona encontrada",
       "domain": "Por dominio",
       "allDomains": "Todos los dominios"

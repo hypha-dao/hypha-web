@@ -6116,9 +6116,9 @@
       "drafts": "Mine utkast",
       "status": "Status",
       "label": "Filter",
-      "people": "Etter personer",
+      "people": "Etter oppretter",
       "allPeople": "Alle personer",
-      "searchPeople": "Søk etter personer",
+      "searchPeople": "Søk etter opprettere",
       "noPeople": "Ingen personer funnet",
       "domain": "Etter domene",
       "allDomains": "Alle domener"

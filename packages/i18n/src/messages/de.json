@@ -6111,9 +6111,9 @@
       "drafts": "Meine Entwürfe",
       "status": "Status",
       "label": "Filter",
-      "people": "Nach Personen",
+      "people": "Nach Ersteller",
       "allPeople": "Alle Personen",
-      "searchPeople": "Personen suchen",
+      "searchPeople": "Ersteller suchen",
       "noPeople": "Keine Personen gefunden",
       "domain": "Nach Domäne",
       "allDomains": "Alle Domänen"
