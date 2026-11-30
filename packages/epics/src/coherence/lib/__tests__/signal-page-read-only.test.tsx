@@ -150,9 +150,7 @@ vi.mock('../../hooks/use-signal-voting-mode', () => ({
   }),
 }));
 vi.mock('../../components/signal-creator-actions', () => ({
-  SignalCreatorActions: ({ children }: { children?: React.ReactNode }) => (
-    <div data-testid="creator-actions">{children}</div>
-  ),
+  SignalCreatorActions: () => <div data-testid="creator-actions" />,
 }));
 vi.mock('../../components/signal-upvote-button', () => ({
   SignalUpvoteButton: () => <div data-testid="upvote" />,
@@ -189,7 +187,6 @@ describe('SignalPage readOnly', () => {
     const { queryByTestId } = render(<SignalPage {...props} />);
     expect(queryByTestId('upvote')).not.toBeNull();
     expect(queryByTestId('creator-actions')).not.toBeNull();
-    expect(queryByTestId('signal-convert')).not.toBeNull();
     expect(queryByTestId('signal-previous')?.getAttribute('href')).toBe(
       '/en/dho/space/coherence/signal/newer',
     );
@@ -203,7 +200,6 @@ describe('SignalPage readOnly', () => {
     const { queryByTestId } = render(<SignalPage {...props} readOnly />);
     expect(queryByTestId('upvote')).toBeNull();
     expect(queryByTestId('creator-actions')).toBeNull();
-    expect(queryByTestId('signal-convert')).toBeNull();
     expect(h.acknowledge).not.toHaveBeenCalled();
   });
 

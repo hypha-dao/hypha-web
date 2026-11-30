@@ -29,13 +29,11 @@ type SignalCreatorActionsProps = {
   creatorId?: number | null;
   archived?: boolean;
   className?: string;
-  /** Sits between Edit and Archive. Still shown when the viewer is not the creator. */
-  children?: React.ReactNode;
 };
 
 /**
- * Edit and Archive for the person who raised the signal. Everyone else sees
- * only `children`. Archiving keeps the signal and removes it from the list.
+ * Edit and Archive for the person who raised the signal.
+ * Archiving keeps the signal and removes it from the list.
  */
 export function SignalCreatorActions({
   lang,
@@ -44,7 +42,6 @@ export function SignalCreatorActions({
   creatorId,
   archived = false,
   className,
-  children,
 }: SignalCreatorActionsProps) {
   const t = useTranslations('CoherenceTab');
   const router = useRouter();
@@ -56,10 +53,7 @@ export function SignalCreatorActions({
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  if (!slug) return null;
-  if (!isCreator) {
-    return children ? <div className={className}>{children}</div> : null;
-  }
+  if (!slug || !isCreator) return null;
 
   const feedHref = `/${lang}/dho/${spaceSlug}/coherence`;
 
@@ -91,7 +85,6 @@ export function SignalCreatorActions({
         <Pencil className="craft-icon" aria-hidden />
         {t('signalEdit')}
       </Button>
-      {children}
       {archived ? null : (
         <Button
           type="button"
