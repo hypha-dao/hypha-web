@@ -74,6 +74,11 @@ export type BuildSpaceSectionNavItemsOptions = {
   memoryEnabled?: boolean;
   /** Saved order and hidden screens. Pipeline visibility follows `pipelineEnabled`. */
   screenLayout?: SpaceScreenLayoutInput | null;
+  /**
+   * When true, also omit screens listed in `screenLayout.hiddenMobile`
+   * (mobile bottom nav). Desktop tabs and the AI rail leave this false.
+   */
+  forMobile?: boolean;
 };
 
 function sectionHref(
@@ -120,6 +125,7 @@ export function buildSpaceSectionNavItems({
   coherenceEnabled = true,
   memoryEnabled = false,
   screenLayout = null,
+  forMobile = false,
 }: BuildSpaceSectionNavItemsOptions): SpaceSectionNavItem[] {
   const rawActiveTab = getActiveTabFromPath(pathname);
   // Banking lives under Treasury. Space-dashboard sections keep Overview selected.
@@ -132,9 +138,11 @@ export function buildSpaceSectionNavItems({
   const isActive = (key: SpaceSectionNavKey) => activeTab === key;
   const layout = normalizeSpaceScreenLayout(screenLayout);
   const hidden = new Set(layout.hidden);
+  const hiddenMobile = new Set(layout.hiddenMobile);
 
   const available = (key: SpaceScreenLayoutKey): boolean => {
     if (hidden.has(key)) return false;
+    if (forMobile && hiddenMobile.has(key)) return false;
     switch (key) {
       case 'energy':
         return energyEnabled;

@@ -311,6 +311,38 @@ describe('buildSpaceSectionNavItems', () => {
       items.map((item) => item.key).indexOf('overview'),
     );
   });
+
+  it('omits hiddenMobile screens only for the mobile bottom nav', () => {
+    const layout = {
+      order: [
+        'overview',
+        'context',
+        'coherence',
+        'quests',
+        'agreements',
+        'treasury',
+        'members',
+        'calendar',
+      ],
+      hidden: [],
+      hiddenMobile: ['calendar', 'agreements'],
+    };
+    const desktop = buildSpaceSectionNavItems({
+      ...base,
+      screenLayout: layout,
+    });
+    expect(desktop.map((item) => item.key)).toEqual(
+      expect.arrayContaining(['calendar', 'agreements']),
+    );
+    const mobile = buildSpaceSectionNavItems({
+      ...base,
+      screenLayout: layout,
+      forMobile: true,
+    });
+    expect(mobile.map((item) => item.key)).not.toContain('calendar');
+    expect(mobile.map((item) => item.key)).not.toContain('agreements');
+    expect(mobile.map((item) => item.key)).toContain('overview');
+  });
 });
 
 describe('partitionSpaceSectionNavForTabs', () => {

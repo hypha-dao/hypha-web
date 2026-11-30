@@ -12,10 +12,12 @@ import {
   resolveSpaceScreenOrder,
   sanitizeSpaceNoun,
   sanitizeSpaceScreenHidden,
+  sanitizeSpaceScreenHiddenMobile,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
   setSpaceOverviewRail,
   setSpaceScreenHidden,
+  setSpaceScreenHiddenMobile,
   SPACE_NOUN_KINDS,
   spaceScreenEditorKeys,
   type SpaceNoun,
@@ -27,7 +29,7 @@ import {
   type SpaceScreenLayout,
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
-import { Button, Input, Switch } from '@hypha-platform/ui';
+import { Button, Checkbox, Input, Switch } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
   ArrowDown,
@@ -55,10 +57,12 @@ const SPACE_NOUN_ICONS: Record<SpaceNounKind, LucideIcon> = {
 type SpaceScreenLayoutFieldsProps = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
+  hiddenMobile?: readonly string[] | null;
   labels?: SpaceScreenLabelMap | null;
   noun?: SpaceNounInput | null;
   pipelineEnabled: boolean;
   showBanner?: boolean;
+  showBannerMobile?: boolean;
   overviewOrder?: readonly string[] | null;
   overviewHidden?: readonly string[] | null;
   overviewRail?: readonly string[] | null;
@@ -75,10 +79,12 @@ type SpaceScreenLayoutFieldsProps = {
 export function SpaceScreenLayoutFields({
   order,
   hidden,
+  hiddenMobile,
   labels,
   noun,
   pipelineEnabled,
   showBanner = false,
+  showBannerMobile = true,
   overviewOrder,
   overviewHidden,
   overviewRail,
@@ -108,6 +114,9 @@ export function SpaceScreenLayoutFields({
 
   const rows = spaceScreenEditorKeys({ order, energyEnabled, memoryEnabled });
   const hiddenSet = new Set(hidden ?? []);
+  const hiddenMobileSet = new Set(
+    sanitizeSpaceScreenHiddenMobile(hiddenMobile, hidden),
+  );
   const overviewRows = resolveSpaceOverviewOrder(overviewOrder);
   const savedOverview = normalizeSpaceOverviewLayout({
     order: overviewOrder,
@@ -153,15 +162,23 @@ export function SpaceScreenLayoutFields({
   const commit = (next: {
     order?: SpaceScreenLayout['order'];
     hidden?: SpaceScreenLayout['hidden'];
+    hiddenMobile?: SpaceScreenLayout['hiddenMobile'];
     showBanner?: boolean;
+    showBannerMobile?: boolean;
     overview?: SpaceScreenLayout['overview'];
     labels?: SpaceScreenLabelMap;
     noun?: SpaceNoun;
   }) => {
+    const nextHidden = next.hidden ?? sanitizeSpaceScreenHidden(hidden);
     onLayoutChange({
       order: next.order ?? resolveSpaceScreenOrder(order),
-      hidden: next.hidden ?? sanitizeSpaceScreenHidden(hidden),
+      hidden: nextHidden,
+      hiddenMobile: sanitizeSpaceScreenHiddenMobile(
+        next.hiddenMobile ?? hiddenMobile,
+        nextHidden,
+      ),
       showBanner: next.showBanner ?? showBanner,
+      showBannerMobile: next.showBannerMobile ?? showBannerMobile,
       overview: next.overview ?? savedOverview,
       labels: next.labels ?? sanitizeSpaceScreenLabels(labels),
       noun: next.noun ?? savedNoun,
@@ -398,9 +415,27 @@ export function SpaceScreenLayoutFields({
               : tSpaces('screenShow', { screen: tSpaces('screenBannerTitle') })
           }
           onCheckedChange={(next) => {
-            commit({ showBanner: next });
+            // Turning the web banner off resets mobile so the next enable
+            // follows web again.
+            commit({
+              showBanner: next,
+              showBannerMobile: next ? showBannerMobile : true,
+            });
           }}
         />
+        {showBanner ? (
+          <label className="flex shrink-0 items-center gap-1.5 text-1 text-neutral-11">
+            <Checkbox
+              checked={showBannerMobile}
+              disabled={disabled}
+              aria-label={tSpaces('screenBannerMobile')}
+              onCheckedChange={(next) => {
+                commit({ showBannerMobile: next === true });
+              }}
+            />
+            <span>{tSpaces('screenMobile')}</span>
+          </label>
+        ) : null}
       </div>
       <div className="flex flex-col gap-1">
         <p className="text-2 font-medium">{tSpaces('screensTitle')}</p>
@@ -514,13 +549,60 @@ export function SpaceScreenLayoutFields({
                   onCheckedChange={(next) => {
                     if (isPipeline) {
                       onPipelineEnabledChange(next);
+                      // Pipeline off → drop mobile-only hide so re-enable
+                      // follows web again.
+                      if (!next) {
+                        commit({
+                          hiddenMobile: setSpaceScreenHiddenMobile(
+                            hiddenMobile,
+                            hidden,
+                            key,
+                            false,
+                          ),
+                        });
+                      }
                       return;
                     }
+                    const nextHidden = setSpaceScreenHidden(hidden, key, !next);
                     commit({
-                      hidden: setSpaceScreenHidden(hidden, key, !next),
+                      hidden: nextHidden,
+                      // Web-off clears mobile-only hide.
+                      hiddenMobile: next
+                        ? sanitizeSpaceScreenHiddenMobile(
+                            hiddenMobile,
+                            nextHidden,
+                          )
+                        : setSpaceScreenHiddenMobile(
+                            hiddenMobile,
+                            nextHidden,
+                            key,
+                            false,
+                          ),
                     });
                   }}
                 />
+                {checked ? (
+                  <label className="flex shrink-0 items-center gap-1.5 text-1 text-neutral-11">
+                    <Checkbox
+                      checked={!hiddenMobileSet.has(key)}
+                      disabled={disabled}
+                      aria-label={tSpaces('screenMobileToggle', {
+                        screen: label,
+                      })}
+                      onCheckedChange={(next) => {
+                        commit({
+                          hiddenMobile: setSpaceScreenHiddenMobile(
+                            hiddenMobile,
+                            hidden,
+                            key,
+                            next !== true,
+                          ),
+                        });
+                      }}
+                    />
+                    <span>{tSpaces('screenMobile')}</span>
+                  </label>
+                ) : null}
               </div>
               {isOverview && overviewOpen ? (
                 <ul

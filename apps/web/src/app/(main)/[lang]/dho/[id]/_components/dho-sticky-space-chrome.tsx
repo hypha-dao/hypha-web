@@ -362,11 +362,25 @@ export function DhoStickySpaceChrome({
 
   const menuTopPx = useMenuTopOffsetPx();
   const { space: liveSpace } = useSpaceBySlug(spaceSlug ?? '');
+  /** Below `xl` matches MobileTabBar — banner can be web-only via showBannerMobile. */
+  const [isMobileViewport, setIsMobileViewport] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1279px)');
+    const apply = () => setIsMobileViewport(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
   /** Live layout wins over the SSR snapshot once SWR has the space. */
-  const bannerOn =
-    liveSpace?.screenLayout !== undefined
-      ? spaceScreenShowsBanner(liveSpace.screenLayout)
-      : showBanner;
+  const bannerOn = (() => {
+    const layout = liveSpace?.screenLayout;
+    if (layout === undefined) {
+      return showBanner;
+    }
+    return spaceScreenShowsBanner(layout, {
+      mobile: isMobileViewport,
+    });
+  })();
   /** Bottom edge of the space cover. Sticky engages when this meets the row's bottom edge. */
   const bannerBottomSentinelRef = React.useRef<HTMLDivElement>(null);
   const stickyBarRef = React.useRef<HTMLDivElement>(null);

@@ -125,7 +125,12 @@ const createSpaceWeb2Props = {
         .array(z.enum(SPACE_SCREEN_LAYOUT_KEYS))
         .max(SPACE_SCREEN_LAYOUT_KEYS.length)
         .optional(),
+      hiddenMobile: z
+        .array(z.enum(SPACE_SCREEN_LAYOUT_KEYS))
+        .max(SPACE_SCREEN_LAYOUT_KEYS.length)
+        .optional(),
       showBanner: z.boolean().optional(),
+      showBannerMobile: z.boolean().optional(),
       overview: z
         .object({
           order: z

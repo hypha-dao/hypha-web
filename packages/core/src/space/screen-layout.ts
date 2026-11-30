@@ -124,8 +124,18 @@ import {
 export type SpaceScreenLayoutInput = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
+  /**
+   * Screens visible on web/desktop but omitted from the mobile bottom nav.
+   * Missing / empty → mobile follows web. Keys already in `hidden` are ignored.
+   */
+  hiddenMobile?: readonly string[] | null;
   /** False hides the space photo and name. Missing keeps the saved default for that space. */
   showBanner?: boolean | null;
+  /**
+   * False hides the banner below the `xl` breakpoint when `showBanner` is on.
+   * Missing → mobile follows web. Ignored when the web banner is off.
+   */
+  showBannerMobile?: boolean | null;
   overview?: SpaceOverviewLayoutInput | null;
   /** Custom names. Missing locale uses the app's translation, then any saved language. */
   labels?: SpaceScreenLabelMap | null;
@@ -136,7 +146,9 @@ export type SpaceScreenLayoutInput = {
 export type SpaceScreenLayout = {
   order: SpaceScreenLayoutKey[];
   hidden: SpaceScreenLayoutKey[];
+  hiddenMobile: SpaceScreenLayoutKey[];
   showBanner: boolean;
+  showBannerMobile: boolean;
   overview: {
     order: SpaceOverviewSectionKey[];
     hidden: SpaceOverviewSectionKey[];
@@ -254,11 +266,18 @@ export const NEW_SPACE_HIDDEN_SCREENS = [
 /**
  * Spaces that never saved a banner flag still show it. New spaces write
  * `showBanner: false` via `defaultNewSpaceScreenLayout`.
+ *
+ * Pass `{ mobile: true }` for the below-`xl` chrome: when the web banner is
+ * on, missing `showBannerMobile` follows web; explicit `false` hides it.
  */
 export function spaceScreenShowsBanner(
   layout?: SpaceScreenLayoutInput | null,
+  options?: { mobile?: boolean },
 ): boolean {
-  return layout?.showBanner !== false;
+  const web = layout?.showBanner !== false;
+  if (!options?.mobile) return web;
+  if (!web) return false;
+  return layout?.showBannerMobile !== false;
 }
 
 /** True when this space has never saved screen layout fields. */
@@ -269,7 +288,9 @@ export function isBlankSpaceScreenLayout(
   return (
     layout.order == null &&
     layout.hidden == null &&
+    layout.hiddenMobile == null &&
     layout.showBanner == null &&
+    layout.showBannerMobile == null &&
     layout.overview == null &&
     layout.labels == null &&
     layout.noun == null
@@ -344,6 +365,28 @@ export function sanitizeSpaceScreenHidden(
       LOCKED_VISIBLE.has(key) ||
       seen.has(key)
     ) {
+      continue;
+    }
+    seen.add(key);
+    result.push(key);
+  }
+  return result;
+}
+
+/**
+ * Mobile-only hides. Drops unknowns, duplicates, and keys already in `hidden`
+ * (web-off). Pipeline may appear here even though it is never web-`hidden`.
+ * Missing / empty → mobile follows web.
+ */
+export function sanitizeSpaceScreenHiddenMobile(
+  hiddenMobile?: readonly string[] | null,
+  hidden?: readonly string[] | null,
+): SpaceScreenLayoutKey[] {
+  const webHidden = new Set(sanitizeSpaceScreenHidden(hidden));
+  const result: SpaceScreenLayoutKey[] = [];
+  const seen = new Set<SpaceScreenLayoutKey>();
+  for (const key of hiddenMobile ?? []) {
+    if (!isSpaceScreenLayoutKey(key) || seen.has(key) || webHidden.has(key)) {
       continue;
     }
     seen.add(key);
@@ -459,16 +502,22 @@ export function normalizeSpaceScreenLayout(
     return {
       order: [...DEFAULT_SPACE_SCREEN_ORDER],
       hidden: [...LEGACY_DEFAULT_HIDDEN_SCREENS],
+      hiddenMobile: [],
       showBanner: true,
+      showBannerMobile: true,
       overview: defaultSpaceOverviewLayout(),
       labels: {},
       noun: sanitizeSpaceNoun(null),
     };
   }
+  const hidden = resolveHiddenForExistingSpace(layout?.hidden, layout?.order);
   return {
     order: resolveSpaceScreenOrder(layout?.order),
-    hidden: resolveHiddenForExistingSpace(layout?.hidden, layout?.order),
+    hidden,
+    hiddenMobile: sanitizeSpaceScreenHiddenMobile(layout?.hiddenMobile, hidden),
     showBanner: spaceScreenShowsBanner(layout),
+    // Preference only — effective mobile visibility still requires showBanner.
+    showBannerMobile: layout?.showBannerMobile !== false,
     // Missing / empty overview → existing-space (flywheel) defaults. An
     // explicit `rail: []` (or other saved overview fields) keeps that choice.
     overview: isUnsetSpaceOverview(layout?.overview)
@@ -731,4 +780,17 @@ export function setSpaceScreenHidden(
   if (!hiddenNext) return current.filter((item) => item !== key);
   if (current.includes(key)) return current;
   return [...current, key];
+}
+
+/** Toggle mobile-only hide. When clearing, the screen follows web again. */
+export function setSpaceScreenHiddenMobile(
+  hiddenMobile: readonly string[] | null | undefined,
+  hidden: readonly string[] | null | undefined,
+  key: SpaceScreenLayoutKey,
+  hiddenOnMobile: boolean,
+): SpaceScreenLayoutKey[] {
+  const current = sanitizeSpaceScreenHiddenMobile(hiddenMobile, hidden);
+  if (!hiddenOnMobile) return current.filter((item) => item !== key);
+  if (current.includes(key)) return current;
+  return sanitizeSpaceScreenHiddenMobile([...current, key], hidden);
 }

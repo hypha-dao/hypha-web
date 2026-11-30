@@ -1066,9 +1066,13 @@ export const SpaceForm = ({
             <SpaceScreenLayoutFields
               order={form.watch('screenLayout')?.order}
               hidden={form.watch('screenLayout')?.hidden}
+              hiddenMobile={form.watch('screenLayout')?.hiddenMobile}
               labels={form.watch('screenLayout')?.labels}
               noun={form.watch('screenLayout')?.noun}
               showBanner={spaceScreenShowsBanner(form.watch('screenLayout'))}
+              showBannerMobile={
+                form.watch('screenLayout')?.showBannerMobile !== false
+              }
               overviewOrder={form.watch('screenLayout')?.overview?.order}
               overviewHidden={form.watch('screenLayout')?.overview?.hidden}
               overviewRail={form.watch('screenLayout')?.overview?.rail}

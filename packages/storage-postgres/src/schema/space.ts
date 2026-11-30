@@ -66,7 +66,11 @@ export const spaces = pgTable(
       .$type<{
         order?: string[];
         hidden?: string[];
+        /** Web-on screens omitted from the mobile bottom nav. */
+        hiddenMobile?: string[];
         showBanner?: boolean;
+        /** False hides the banner below xl when showBanner is on. */
+        showBannerMobile?: boolean;
         overview?: {
           order?: string[];
           hidden?: string[];

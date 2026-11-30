@@ -9,12 +9,15 @@ import {
   resolveSpaceScreenLabel,
   sanitizeSpaceOverviewLabels,
   resolveSpaceScreenOrder,
+  sanitizeSpaceScreenHiddenMobile,
   sanitizeSpaceScreenLabels,
   setSpaceOverviewHidden,
   setSpaceOverviewRail,
   setSpaceScreenHidden,
+  setSpaceScreenHiddenMobile,
   SPACE_OVERVIEW_SECTION_KEYS,
   spaceScreenEditorKeys,
+  spaceScreenShowsBanner,
   visibleOverviewMainSections,
   visibleOverviewRailSections,
   visibleOverviewSections,
@@ -78,6 +81,40 @@ describe('normalizeSpaceScreenLayout', () => {
     expect(normalizeSpaceScreenLayout({ showBanner: false }).showBanner).toBe(
       false,
     );
+  });
+
+  it('keeps mobile banner following web unless showBannerMobile is false', () => {
+    expect(normalizeSpaceScreenLayout(undefined).showBannerMobile).toBe(true);
+    expect(normalizeSpaceScreenLayout({}).hiddenMobile).toEqual([]);
+    expect(
+      spaceScreenShowsBanner(
+        { showBanner: true, showBannerMobile: false },
+        { mobile: true },
+      ),
+    ).toBe(false);
+    expect(
+      spaceScreenShowsBanner(
+        { showBanner: false, showBannerMobile: true },
+        { mobile: true },
+      ),
+    ).toBe(false);
+    expect(
+      sanitizeSpaceScreenHiddenMobile(
+        ['messages', 'calendar', 'nope'],
+        ['calendar'],
+      ),
+    ).toEqual(['messages']);
+    expect(
+      setSpaceScreenHiddenMobile(['messages'], [], 'calendar', true),
+    ).toEqual(['messages', 'calendar']);
+    expect(
+      setSpaceScreenHiddenMobile(
+        ['messages', 'calendar'],
+        ['calendar'],
+        'calendar',
+        false,
+      ),
+    ).toEqual(['messages']);
   });
 
   it('keeps existing spaces on the production menu until they save a layout', () => {

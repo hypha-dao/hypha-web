@@ -217,6 +217,7 @@ export function MobileTabBar({
         coherenceEnabled: true,
         memoryEnabled: spaceMemoryEnabled,
         screenLayout: space?.screenLayout,
+        forMobile: true,
       }).map((item) => {
         const Icon = SPACE_SECTION_NAV_ICONS[item.key];
         return {
