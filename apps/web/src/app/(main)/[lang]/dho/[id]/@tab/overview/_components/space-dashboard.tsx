@@ -1012,13 +1012,18 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
   };
 
   const showRail = railSections.length > 0;
+  // Secondary chrome only mounts when the space banner is on — columns must
+  // stick below that row, not under the menu alone, or overview titles sit
+  // flush against the sticky actions hairline.
+  const showBanner = spaceScreenShowsBanner(space?.screenLayout);
 
   // Messages-style at lg+: page still scrolls; both columns stick under the
-  // menu with the same max-height so their bottoms share one floor above the
-  // footer gap. Rail stays on the right — never reflow under main when AI/chat
-  // opens.
-  const columnScrollClass =
-    'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar';
+  // menu (and banner chrome when present) with the same max-height so their
+  // bottoms share one floor above the footer gap. Rail stays on the right —
+  // never reflow under main when AI/chat opens.
+  const columnScrollClass = showBanner
+    ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)+0.75rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-0.75rem-2rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
+    : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar';
 
   return (
     <div
@@ -1030,7 +1035,9 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
       <div
         className={cn(
           'flex min-w-0 flex-1 flex-col gap-12',
-          showRail && cn(columnScrollClass, 'lg:pr-1'),
+          // Clear the column scrollbar / rail edge so "See more" and avatars
+          // are not flush against the thumb.
+          showRail && cn(columnScrollClass, 'lg:pr-3'),
         )}
       >
         {mainSections.map((section) => renderSection(section, 'main'))}
@@ -1043,7 +1050,7 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
             'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
             'lg:w-[min(22rem,36%)] lg:shrink-0',
             columnScrollClass,
-            'lg:pl-1',
+            'lg:pl-1 lg:pr-3',
           )}
         >
           {railSections.map((section) => {
