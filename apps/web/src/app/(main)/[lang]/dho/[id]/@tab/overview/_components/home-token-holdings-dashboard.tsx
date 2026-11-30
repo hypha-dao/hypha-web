@@ -1019,7 +1019,8 @@ function MembersEvolutionWidget({
   }, [chartMonthly]);
 
   const width = 760;
-  const height = 300;
+  // Slightly taller viewBox so the rail card chart is not a flat strip.
+  const height = 380;
   const margin = { top: 16, right: 28, bottom: 36, left: 36 };
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
