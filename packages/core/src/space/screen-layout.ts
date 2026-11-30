@@ -166,11 +166,13 @@ export type SpaceScreenLayout = {
 };
 
 /**
- * Overview for existing / unconfigured spaces (flywheel-style full dashboard).
+ * Overview for existing / unconfigured spaces (Visibility sheet).
  *
- * Main: people, around, ask, ecosystem, treasury, token holdings.
- * Right panel: needs you, signals, this quarter, last activity, calendar,
- * governance.
+ * Main (web): people, around, ask, ecosystem, token holdings.
+ * Right panel (web): needs you, signals, this quarter, last activity, calendar,
+ * governance, treasury.
+ * Mobile: main people/around/ask stay; side panel + ecosystem + token holdings
+ * hide via {@link DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS}.
  * A section is never on both — rail membership removes it from main.
  */
 export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
@@ -204,13 +206,31 @@ export const DEFAULT_OVERVIEW_RAIL_SECTIONS = [
   'activity',
   'calendar',
   'governance',
+  'treasury',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**
- * Lean overview written when a space is first created.
+ * Overview sections shown on web for existing spaces but omitted below `xl`.
+ */
+export const DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS = [
+  'ecosystem',
+  'treasury',
+  'token-holdings',
+  'needs',
+  'signals',
+  'quarter',
+  'activity',
+  'calendar',
+  'governance',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+/**
+ * Lean overview written when a space is first created (Visibility sheet).
  *
- * Main: people, around, ask.
- * Right panel: needs you, last activity, governance, treasury.
+ * Main (web): people, around, ask.
+ * Right panel (web): needs you, last activity, governance, treasury.
+ * Mobile: only people/around/ask — rail tiles hide via
+ * {@link NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS}.
  */
 export const NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS = [
   'people',
@@ -229,6 +249,14 @@ export const NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKe
   );
 
 export const NEW_SPACE_OVERVIEW_RAIL_SECTIONS = [
+  'needs',
+  'activity',
+  'governance',
+  'treasury',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+/** Overview sections shown on web for new spaces but omitted below `xl`. */
+export const NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS = [
   'needs',
   'activity',
   'governance',
@@ -494,7 +522,7 @@ export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
     order: resolveSpaceOverviewOrder(null),
     hidden: [...DEFAULT_OVERVIEW_HIDDEN_SECTIONS],
     rail: [...DEFAULT_OVERVIEW_RAIL_SECTIONS],
-    hiddenMobile: [],
+    hiddenMobile: [...DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS],
     labels: {},
   };
 }
@@ -505,7 +533,7 @@ export function defaultNewSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
     order: resolveSpaceOverviewOrder(null),
     hidden: [...NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS],
     rail: [...NEW_SPACE_OVERVIEW_RAIL_SECTIONS],
-    hiddenMobile: [],
+    hiddenMobile: [...NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS],
     labels: {},
   };
 }

@@ -204,6 +204,12 @@ describe('normalizeSpaceScreenLayout', () => {
       'governance',
       'treasury',
     ]);
+    expect(layout.overview.hiddenMobile).toEqual([
+      'needs',
+      'activity',
+      'governance',
+      'treasury',
+    ]);
     expect(visibleOverviewMainSections(layout)).toEqual([
       'people',
       'around',
@@ -215,9 +221,15 @@ describe('normalizeSpaceScreenLayout', () => {
       'governance',
       'treasury',
     ]);
+    expect(visibleOverviewMainSections(layout, { mobile: true })).toEqual([
+      'people',
+      'around',
+      'ask',
+    ]);
+    expect(visibleOverviewRailSections(layout, { mobile: true })).toEqual([]);
   });
 
-  it('gives blank and unconfigured spaces the flywheel-style overview defaults', () => {
+  it('gives blank and unconfigured spaces the Visibility-sheet overview defaults', () => {
     const blank = normalizeSpaceScreenLayout(undefined);
     expect(blank.overview.rail).toEqual([
       'needs',
@@ -226,14 +238,25 @@ describe('normalizeSpaceScreenLayout', () => {
       'activity',
       'calendar',
       'governance',
+      'treasury',
     ]);
     expect(blank.overview.hidden).toEqual([]);
+    expect(blank.overview.hiddenMobile).toEqual([
+      'ecosystem',
+      'treasury',
+      'token-holdings',
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+    ]);
     expect(visibleOverviewMainSections(blank)).toEqual([
       'people',
       'around',
       'ask',
       'ecosystem',
-      'treasury',
       'token-holdings',
     ]);
     expect(visibleOverviewRailSections(blank)).toEqual([
@@ -243,7 +266,14 @@ describe('normalizeSpaceScreenLayout', () => {
       'activity',
       'calendar',
       'governance',
+      'treasury',
     ]);
+    expect(visibleOverviewMainSections(blank, { mobile: true })).toEqual([
+      'people',
+      'around',
+      'ask',
+    ]);
+    expect(visibleOverviewRailSections(blank, { mobile: true })).toEqual([]);
     // Saved screens but no overview → existing-space dashboard defaults.
     const partial = normalizeSpaceScreenLayout({
       hidden: ['calendar'],
@@ -255,6 +285,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'activity',
       'calendar',
       'governance',
+      'treasury',
     ]);
     // Empty overview `{}` is unset → same existing-space defaults.
     expect(normalizeSpaceScreenLayout({ overview: {} }).overview.rail).toEqual([
@@ -264,6 +295,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'activity',
       'calendar',
       'governance',
+      'treasury',
     ]);
     // Explicit empty rail stays empty (a saved choice).
     expect(
@@ -278,6 +310,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'activity',
       'calendar',
       'governance',
+      'treasury',
     ]);
     expect(
       visibleOverviewRailSections({
@@ -290,6 +323,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'activity',
       'calendar',
       'governance',
+      'treasury',
     ]);
     expect(visibleOverviewRailSections({ overview: {} })).toEqual([
       'needs',
@@ -298,6 +332,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'activity',
       'calendar',
       'governance',
+      'treasury',
     ]);
     expect(visibleOverviewRailSections({ overview: { rail: [] } })).toEqual([]);
   });
@@ -427,8 +462,19 @@ describe('overview sections inside screen layout', () => {
       'activity',
       'calendar',
       'governance',
+      'treasury',
     ]);
-    expect(normalizeSpaceScreenLayout({}).overview.hiddenMobile).toEqual([]);
+    expect(normalizeSpaceScreenLayout({}).overview.hiddenMobile).toEqual([
+      'ecosystem',
+      'treasury',
+      'token-holdings',
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+    ]);
     expect(
       visibleOverviewMainSections(
         {
