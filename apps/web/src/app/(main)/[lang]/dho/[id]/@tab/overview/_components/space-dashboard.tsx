@@ -49,6 +49,7 @@ import { useMembers } from '@web/hooks/use-members';
 
 import { ExportTokenHoldersButton } from './export-token-holders-button';
 import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-lazy';
+import { OVERVIEW_COLUMN_CHILD_LAYOUT } from './overview-column-layout';
 import { OverviewMonth } from './overview-month';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
 import { SignalHeatMaps } from './signal-heat-map';
@@ -1052,7 +1053,8 @@ export function SpaceDashboard({
         <SpaceTokenHolderDiagrams
           key="token-holdings"
           spaceSlug={spaceSlug}
-          stacked
+          // Main web: two columns. Rail stays single-column (narrow).
+          stacked={placement === 'rail'}
           showExport={false}
           sectionHeader={
             <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
@@ -1144,13 +1146,6 @@ export function SpaceDashboard({
   const columnFoldHeight = showBanner
     ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
-  // Last tile may grow into leftover fold space so main/rail bottoms align.
-  // Earlier tiles must NOT shrink (shrink-0) — min-h-0 + default flex-shrink
-  // was crushing every section into the fold height so charts/titles painted
-  // on top of each other.
-  const columnFillLastClass =
-    foldLocked &&
-    'lg:[&>:not(:last-child)]:shrink-0 lg:[&>:last-child]:flex lg:[&>:last-child]:min-h-0 lg:[&>:last-child]:flex-1 lg:[&>:last-child]:flex-col lg:[&>:last-child]:shrink';
   const columnScrollClass = cn(
     foldLocked &&
       (showBanner
@@ -1164,7 +1159,7 @@ export function SpaceDashboard({
     foldLocked
       ? 'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
       : 'lg:overflow-hidden',
-    columnFillLastClass,
+    OVERVIEW_COLUMN_CHILD_LAYOUT,
   );
 
   return (
@@ -1178,6 +1173,7 @@ export function SpaceDashboard({
     >
       <div
         ref={showRail ? chainMainScroll : undefined}
+        data-overview-column={showRail ? '' : undefined}
         className={cn(
           'flex min-w-0 flex-1 flex-col gap-12',
           // Clear the column scrollbar / rail edge so "See more" and avatars
@@ -1191,6 +1187,7 @@ export function SpaceDashboard({
       {showRail ? (
         <aside
           ref={chainRailScroll}
+          data-overview-column=""
           data-overview-rail=""
           aria-label={t('overviewRailLabel')}
           className={cn(

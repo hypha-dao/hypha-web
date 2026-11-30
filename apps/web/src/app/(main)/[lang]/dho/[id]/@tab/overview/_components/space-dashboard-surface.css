@@ -7,6 +7,19 @@
   --craft-card-rest: transparent;
 }
 
+/*
+ * Fold columns are height-capped flex stacks. Direct children must never
+ * shrink below their content — that is what painted holdings/governance
+ * titles and donuts on top of each other. Prefer scrolling the column.
+ * Specificity beats a stray `min-h-0` utility on those children.
+ */
+@media (min-width: 1024px) {
+  .space-dashboard-surface [data-overview-column] > * {
+    flex-shrink: 0;
+    min-height: min-content;
+  }
+}
+
 .space-dashboard-surface :is(.craft-card, .craft-card-interactive) {
   background-color: transparent !important;
   border-color: var(--border);

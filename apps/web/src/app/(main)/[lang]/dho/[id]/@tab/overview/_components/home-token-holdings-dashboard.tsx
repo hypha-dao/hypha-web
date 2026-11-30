@@ -340,8 +340,8 @@ function TokenDonutChart({
     : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5">
-      <div className="relative flex w-full shrink-0 items-center justify-center">
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="relative flex w-full items-center justify-center">
         <svg
           viewBox="-140 -140 280 280"
           role="img"
@@ -398,7 +398,7 @@ function TokenDonutChart({
         </svg>
       </div>
 
-      <div className="mt-auto grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5">
+      <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-1.5">
         {chartData.map((slice) => (
           <button
             type="button"
@@ -870,8 +870,8 @@ function ProposalsPieWidget({
     <section
       className={
         embedded
-          ? 'flex h-full min-h-0 min-w-0 flex-col'
-          : `${CHART_SECTION_CLASS} h-full`
+          ? 'flex min-w-0 flex-col'
+          : `${CHART_SECTION_CLASS} h-fit self-start`
       }
     >
       <div className="flex flex-col gap-0.5 pb-3">
@@ -882,8 +882,8 @@ function ProposalsPieWidget({
           {tTokenHoldings('proposals.subtitle')}
         </CardDescription>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-5">
-        <div className="relative flex w-full shrink-0 items-center justify-center">
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className="relative flex w-full items-center justify-center">
           <svg
             viewBox="-130 -130 260 260"
             role="img"
@@ -944,7 +944,7 @@ function ProposalsPieWidget({
           </svg>
         </div>
 
-        <div className="mt-auto grid min-w-0 grid-cols-1 gap-1">
+        <div className="grid min-w-0 grid-cols-1 gap-1">
           {pieData.map((item) => {
             const share = total > 0 ? (item.value / total) * 100 : 0;
             const isActive = hoveredKey === item.key;
@@ -1084,8 +1084,8 @@ function MembersEvolutionWidget({
     <section
       className={
         embedded
-          ? 'flex h-full min-h-0 min-w-0 flex-col'
-          : `${CHART_SECTION_CLASS} h-full min-h-0`
+          ? 'flex min-w-0 flex-col'
+          : `${CHART_SECTION_CLASS} h-fit self-start`
       }
     >
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-3">
@@ -1135,7 +1135,7 @@ function MembersEvolutionWidget({
         </div>
       </div>
 
-      <div className="relative min-h-0 w-full flex-1">
+      <div className="relative w-full">
         {/* Width-led SVG — fixed height + meet left empty side bands on wide cards. */}
         <div className="w-full">
           <svg
@@ -1713,7 +1713,7 @@ export function SpaceTokenHolderDiagrams({
 
   return (
     <section
-      className="flex h-full min-h-0 min-w-0 flex-col gap-4"
+      className="flex min-w-0 flex-col gap-4"
       style={chartStyle}
       aria-labelledby={
         sectionHeader ? 'space-overview-token-holdings-title' : undefined
@@ -1731,8 +1731,8 @@ export function SpaceTokenHolderDiagrams({
       <div
         className={
           stacked
-            ? 'grid min-h-0 min-w-0 flex-1 grid-cols-1 items-stretch gap-4'
-            : 'grid min-h-0 min-w-0 flex-1 items-stretch gap-4 md:grid-cols-2'
+            ? 'grid min-w-0 grid-cols-1 items-start gap-4'
+            : 'grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2'
         }
       >
         {visibleTokens.map((token) => {
@@ -1742,7 +1742,7 @@ export function SpaceTokenHolderDiagrams({
           return (
             <section
               key={token.token_address}
-              className={`${CHART_SECTION_CLASS} h-full min-h-0`}
+              className={`${CHART_SECTION_CLASS} h-fit self-start`}
             >
               <div className="flex flex-col gap-2 pb-3">
                 <div className="flex items-start justify-between gap-3">
@@ -1810,7 +1810,7 @@ export function SpaceTokenHolderDiagrams({
                   </Badge>
                 </div>
               </div>
-              <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex min-w-0 flex-col">
                 <TokenDonutChart title={token.symbol} slices={token.holdings} />
               </div>
             </section>
@@ -1870,8 +1870,8 @@ export function SpaceGovernanceCharts({
     <div
       className={
         stacked
-          ? 'flex h-full min-h-0 flex-col items-stretch gap-4 [&>:first-child]:h-auto [&>:first-child]:shrink-0 [&>:last-child]:flex [&>:last-child]:min-h-0 [&>:last-child]:flex-1 [&>:last-child]:flex-col'
-          : 'grid h-full min-h-0 items-stretch gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'
+          ? 'flex min-w-0 flex-col items-stretch gap-4'
+          : 'grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'
       }
       style={chartStyle}
     >
