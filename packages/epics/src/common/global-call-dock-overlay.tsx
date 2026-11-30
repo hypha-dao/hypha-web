@@ -1320,7 +1320,11 @@ export function GlobalCallDockOverlay({
     ).catch(() => undefined);
     void Promise.all([pipOpened, share]).then(([opened]) => {
       if (!opened) {
-        setSharePipStarting(false);
+        /** Only if this attempt still owns the share layout (not a later call's). */
+        if (sharePipAttemptRef.current === attempt) {
+          sharePipAttemptRef.current = null;
+          setSharePipStarting(false);
+        }
         return;
       }
       /** The share state lands a moment after the call resolves. */

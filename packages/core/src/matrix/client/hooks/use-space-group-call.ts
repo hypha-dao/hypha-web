@@ -3094,10 +3094,6 @@ export function useSpaceGroupCall(
         screenshareSurfaceModeRef.current = options.surfaceMode;
       }
       const run = async () => {
-        /** Set when this start runs (starts are queued), so it reports only its own failure. */
-        if (enabled) {
-          screenshareStartErrorRef.current = options?.onStartError ?? null;
-        }
         const lkRoom = liveKitRoomRef.current;
         if (!lkRoom) return;
         setScreenshareErrorCode(null);
@@ -3152,6 +3148,11 @@ export function useSpaceGroupCall(
               ? 'no-remote-owner-detected'
               : 'remote-owner-is-self',
           });
+          /**
+           * Set only for a start that really runs (starts are queued; no-op and takeover
+           * paths return earlier), so it reports only this start's own failure.
+           */
+          screenshareStartErrorRef.current = options?.onStartError ?? null;
           await enableLocalScreenshareDirect(lkRoom);
           return;
         }
