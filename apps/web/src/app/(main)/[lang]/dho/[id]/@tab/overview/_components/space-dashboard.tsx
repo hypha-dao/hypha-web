@@ -434,11 +434,7 @@ function Panel({
   bare?: boolean;
 }) {
   return (
-    <section
-      className={`flex h-full min-h-0 min-w-0 flex-col gap-4 ${
-        className ?? ''
-      }`}
-    >
+    <section className={`flex min-w-0 flex-col gap-4 ${className ?? ''}`}>
       <div className="flex w-full shrink-0 flex-wrap items-end justify-between gap-3">
         <h2 className={SECTION_TITLE}>{title}</h2>
         <Link
@@ -448,7 +444,7 @@ function Panel({
           {openLabel}
         </Link>
       </div>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }
@@ -1148,10 +1144,13 @@ export function SpaceDashboard({
   const columnFoldHeight = showBanner
     ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
-  // Last tile grows to the fold so main/rail card bottoms share one baseline.
+  // Last tile may grow into leftover fold space so main/rail bottoms align.
+  // Earlier tiles must NOT shrink (shrink-0) — min-h-0 + default flex-shrink
+  // was crushing every section into the fold height so charts/titles painted
+  // on top of each other.
   const columnFillLastClass =
     foldLocked &&
-    'lg:[&>:last-child]:flex lg:[&>:last-child]:min-h-0 lg:[&>:last-child]:flex-1 lg:[&>:last-child]:flex-col';
+    'lg:[&>:not(:last-child)]:shrink-0 lg:[&>:last-child]:flex lg:[&>:last-child]:min-h-0 lg:[&>:last-child]:flex-1 lg:[&>:last-child]:flex-col lg:[&>:last-child]:shrink';
   const columnScrollClass = cn(
     foldLocked &&
       (showBanner
@@ -1211,8 +1210,8 @@ export function SpaceDashboard({
                 key={`rail-${section}`}
                 className={
                   bareStrip
-                    ? 'flex min-h-0 min-w-0 flex-col'
-                    : 'flex min-h-0 min-w-0 flex-col border border-border bg-background p-4'
+                    ? 'flex min-w-0 shrink-0 flex-col'
+                    : 'flex min-w-0 shrink-0 flex-col border border-border bg-background p-4'
                 }
               >
                 {node}
