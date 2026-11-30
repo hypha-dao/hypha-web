@@ -1,9 +1,9 @@
 import {
+  connectionFor,
   findSpaceByAddress,
   mapDbSpaceToSpace,
 } from '@hypha-platform/core/server';
 import { BuyHyphaToken } from '@hypha-platform/epics';
-import { db } from '@hypha-platform/storage-postgres';
 import { getTranslations } from 'next-intl/server';
 
 /** Same treasury the existing Hypha purchase pays USDC to. */
@@ -23,7 +23,9 @@ export default async function BuyHyphaPage() {
   try {
     const row = await findSpaceByAddress(
       { address: HYPHA_USDC_RECIPIENT },
-      { db },
+      {
+        db: connectionFor({ actor: { kind: 'service', name: 'buy-hypha' } }),
+      },
     );
     const slug = row ? mapDbSpaceToSpace(row).slug : null;
     spaceSlug = slug?.trim() || null;
