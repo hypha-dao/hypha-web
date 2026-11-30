@@ -124,13 +124,32 @@ export type AgreementQuestProposal = {
   status?: 'accepted' | 'rejected' | 'onVoting';
 };
 
+/**
+ * Prefer a finished vote over an in-progress one when the same quest slug (or
+ * id) appears on more than one agreement. Ranking `onVoting` highest used to
+ * keep rejected/accepted quests stuck in On voting.
+ */
 const AGREEMENT_STATUS_RANK = {
-  rejected: 1,
+  onVoting: 1,
   accepted: 2,
-  onVoting: 3,
+  rejected: 2,
 } as const;
 
 type AgreementProposalStatus = keyof typeof AGREEMENT_STATUS_RANK;
+
+function rememberAgreementStatus<K>(
+  map: Map<K, AgreementProposalStatus>,
+  key: K,
+  status: AgreementProposalStatus,
+) {
+  const previous = map.get(key);
+  if (
+    !previous ||
+    AGREEMENT_STATUS_RANK[status] >= AGREEMENT_STATUS_RANK[previous]
+  ) {
+    map.set(key, status);
+  }
+}
 
 /**
  * Bucket quests with the same lists the agreements tab shows.
@@ -148,23 +167,17 @@ export function stampQuestsFromAgreementDocuments(
   const byId = new Map<number, AgreementProposalStatus>();
   const byWeb3 = new Map<number, AgreementProposalStatus>();
   const bySlug = new Map<string, AgreementProposalStatus>();
-  for (const status of ['rejected', 'accepted', 'onVoting'] as const) {
+  for (const status of ['onVoting', 'accepted', 'rejected'] as const) {
     for (const doc of groups[status]) {
-      byId.set(doc.id, status);
+      rememberAgreementStatus(byId, doc.id, status);
       if (doc.web3ProposalId != null) {
-        byWeb3.set(Number(doc.web3ProposalId), status);
+        rememberAgreementStatus(byWeb3, Number(doc.web3ProposalId), status);
       }
       const slug = parseQuestProposalFromDescription(
         doc.description,
       )?.questSlug;
       if (!slug) continue;
-      const previous = bySlug.get(slug);
-      if (
-        !previous ||
-        AGREEMENT_STATUS_RANK[status] >= AGREEMENT_STATUS_RANK[previous]
-      ) {
-        bySlug.set(slug, status);
-      }
+      rememberAgreementStatus(bySlug, slug, status);
     }
   }
 

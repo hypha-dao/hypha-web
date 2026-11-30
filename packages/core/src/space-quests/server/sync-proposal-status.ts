@@ -127,7 +127,8 @@ export async function syncSpaceQuestProposalStatuses(
           eq(documents.label, QUEST_DOCUMENT_LABEL),
         ),
       );
-    const rank = { rejected: 1, accepted: 2, onVoting: 3 } as const;
+    // Finished votes beat onVoting when several quest proposals share a slug.
+    const rank = { onVoting: 1, accepted: 2, rejected: 2 } as const;
     for (const doc of questDocs) {
       const status = await remember(doc);
       if (

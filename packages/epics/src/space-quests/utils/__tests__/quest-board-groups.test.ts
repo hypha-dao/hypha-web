@@ -262,6 +262,38 @@ describe('quest board groups', () => {
     ]);
   });
 
+  it('prefers a finished agreement over a stale on-voting marker for the same slug', () => {
+    const marker = (slug: string) =>
+      `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
+        JSON.stringify({ name: slug, questSlug: slug }),
+      )}\nhypha-quest-proposal:end -->`;
+    const lost = quest({
+      slug: 'lost',
+      name: 'Lost',
+      status: 'proposed',
+      proposalStatus: 'onVoting',
+    });
+    const passed = quest({
+      slug: 'passed',
+      name: 'Passed',
+      status: 'proposed',
+      proposalStatus: 'onVoting',
+    });
+    const columns = groupQuestsByColumn(
+      stampQuestsFromAgreementDocuments([lost, passed], {
+        onVoting: [
+          { id: 1, description: marker('lost'), web3ProposalId: 4 },
+          { id: 3, description: marker('passed'), web3ProposalId: 6 },
+        ],
+        accepted: [{ id: 4, description: marker('passed'), web3ProposalId: 7 }],
+        rejected: [{ id: 2, description: marker('lost'), web3ProposalId: 5 }],
+      }),
+    );
+    expect(columns.rejected.map((item) => item.slug)).toEqual(['lost']);
+    expect(columns.active.map((item) => item.slug)).toEqual(['passed']);
+    expect(columns.proposed.map((item) => item.slug)).toEqual([]);
+  });
+
   it('maps domain colors to the existing color tokens', () => {
     expect(questDomainDotClass('accent')).toBe('bg-domain-blue');
     expect(questDomainDotClass('warn')).toBe('bg-warning-9');
