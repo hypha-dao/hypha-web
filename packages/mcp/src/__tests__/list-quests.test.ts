@@ -186,6 +186,40 @@ describe('hypha_list_quests', () => {
     expect(JSON.parse(r.content[0]!.text)).toEqual(r.structuredContent);
   });
 
+  it('passes the new filters and the order on, with the dates parsed; rejects a malformed date', async () => {
+    let seen: Record<string, unknown> = {};
+    const { deps } = makeDeps(
+      {},
+      listing([], {}, (input) => (seen = input as Record<string, unknown>)),
+    );
+    await call(deps, {
+      spaceSlug: 'alpha',
+      updatedSince: '2026-11-01T00:00:00Z',
+      notUpdatedSince: '2026-11-15T00:00:00+01:00',
+      hasOverdueMilestone: true,
+      order: 'targetdate',
+    });
+    expect(seen).toMatchObject({
+      hasOverdueMilestone: true,
+      order: 'targetdate',
+    });
+    expect((seen.updatedSince as Date).toISOString()).toBe(
+      '2026-11-01T00:00:00.000Z',
+    );
+    expect((seen.notUpdatedSince as Date).toISOString()).toBe(
+      '2026-11-14T23:00:00.000Z',
+    );
+    for (const args of [
+      { spaceSlug: 'alpha', notUpdatedSince: 'last week' },
+      { spaceSlug: 'alpha', order: 'oldest' },
+    ]) {
+      const r = (await call(deps, args).catch(() => ({ isError: true }))) as {
+        isError?: boolean;
+      };
+      expect(r.isError).toBe(true);
+    }
+  });
+
   it('passes the inputs on with the defaults: 10 per page, no vote read, archived left out', async () => {
     let seen: Record<string, unknown> = {};
     const { deps } = makeDeps(
@@ -199,6 +233,10 @@ describe('hypha_list_quests', () => {
       mine: false,
       includeArchived: false,
       includeProposalStatus: false,
+      updatedSince: undefined,
+      notUpdatedSince: undefined,
+      hasOverdueMilestone: false,
+      order: 'recentactivity',
       paging: { offset: 0, limit: 10 },
     });
     await call(deps, {

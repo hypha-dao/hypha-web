@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import type { ListSpacesData, SpaceDetail } from '@hypha-platform/core/server';
+import { TOOLS } from '../descriptions';
 import { USER_TEXT_CAPS, userText } from './user-text';
+
+/** A board name is written by the space's admins. */
+const BOARD_NAME_CAP = 200;
 
 const VOTING_POWER_SOURCE = { 1: 'token', 2: 'member', 3: 'voice' } as const;
 const JOIN_METHOD = { 0: 'open', 1: 'token_based', 2: 'invite_only' } as const;
@@ -126,6 +130,18 @@ export const spaceDetailSchema = z.object({
   ...detailBase,
   governance: governanceSchema.optional(),
   counts: z.object({ memberCount: z.number().nullable() }).optional(),
+  signalBoards: z
+    .array(
+      z.object({
+        slug: z.string(),
+        isDefault: z.boolean(),
+        userText: z.object({
+          name: z.string().nullable(),
+          truncated: z.array(z.literal('name')),
+        }),
+      }),
+    )
+    .describe(TOOLS.hypha_get_space.fields.signalBoards),
   asOf: z.string(),
 });
 export type SpaceDetailItem = z.infer<typeof spaceDetailSchema>;
@@ -152,6 +168,13 @@ export function presentSpaceDetail(
       ? 'demo'
       : 'live',
     archived: flags.includes('archived'),
+    signalBoards: space.signalBoards.map((board) => ({
+      slug: board.slug,
+      isDefault: board.isDefault,
+      userText: userText<'name'>({
+        name: { value: board.name, max: BOARD_NAME_CAP },
+      }),
+    })),
     asOf: space.asOf,
   };
   if (space.visibility !== undefined) item.visibility = space.visibility;

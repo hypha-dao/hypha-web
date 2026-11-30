@@ -18,7 +18,10 @@ import type {
   QuestMilestoneStatus,
   QuestStatus,
 } from '../../space-quests/constants';
-import type { QuestListingRecord } from '../../space-quests/server/list-quests-read';
+import type {
+  QuestListingRecord,
+  QuestOrder,
+} from '../../space-quests/server/list-quests-read';
 import type { OriginView } from '../../origin';
 
 export type ListQuestsInput = {
@@ -34,6 +37,14 @@ export type ListQuestsInput = {
    * call). Off by default: the call then needs no chain read.
    */
   includeProposalStatus?: boolean;
+  /** Only quests whose last activity (own change or update post) is at or after this instant. */
+  updatedSince?: Date;
+  /** Only quests with no activity (own change or update post) at or after this instant. */
+  notUpdatedSince?: Date;
+  /** Only quests with a milestone that is not done and whose due date has passed. */
+  hasOverdueMilestone?: boolean;
+  /** Default `recentactivity`. */
+  order?: QuestOrder;
   paging: { offset: number; limit: number };
 };
 
@@ -139,127 +150,27 @@ export async function listQuests(
       mineOfPersonId: input.mine ? personId ?? undefined : undefined,
       status: input.status,
       includeArchived: input.includeArchived ?? false,
+      updatedSince: input.updatedSince,
+      notUpdatedSince: input.notUpdatedSince,
+      hasOverdueMilestone: input.hasOverdueMilestone,
+      order: input.order,
       offset,
       limit,
     });
     const page = listing.items;
-    const isLead = (quest: QuestListingRecord) =>
-      personId !== null && quest.leadPersonId === personId;
-    const isMember = (quest: QuestListingRecord) =>
-      personId !== null &&
-      (isLead(quest) ||
-        quest.members.some((member) => member.personId === personId));
     const counts: QuestCounts = {
       ...listing.counts,
       total: Object.values(listing.counts).reduce((sum, n) => sum + n, 0),
     };
 
-    // The linked proposal counts only when its document belongs to this same space.
-    const documentIds = [
-      ...new Set(
-        page
-          .map((quest) => quest.proposalDocumentId)
-          .filter((id): id is number => typeof id === 'number'),
-      ),
-    ];
-    const documents = await selectQuestProposalDocuments(ctx, documentIds);
-
-    const linkedOf = (quest: QuestListingRecord) => {
-      const document =
-        quest.proposalDocumentId !== null
-          ? documents.get(quest.proposalDocumentId)
-          : undefined;
-      return document && document.spaceId === host.id && document.slug
-        ? document
-        : null;
-    };
-
-    let outcomes: Awaited<ReturnType<typeof readProposalOutcomeIds>> | null =
-      null;
-    // The chain is read only for a proposal that will appear in the answer.
-    const wantsVote =
-      input.includeProposalStatus === true &&
-      typeof host.web3SpaceId === 'number' &&
-      page.some(
-        (quest) =>
-          quest.status === 'proposed' &&
-          linkedOf(quest)?.web3ProposalId != null,
-      );
-    if (wantsVote) {
-      try {
-        outcomes = await readProposalOutcomeIds(host.web3SpaceId as number);
-      } catch (error) {
-        console.error('[features] quest proposal outcome read failed', error);
-        return failure(
-          'chain_read_failed',
-          'Proposal status could not be read from the chain.',
-        );
-      }
-    }
-
-    const items = page.map((quest): QuestItem => {
-      const linked = linkedOf(quest);
-      const lead = isLead(quest);
-      return {
-        slug: quest.slug,
-        name: quest.name,
-        status: quest.status,
-        goal: quest.goal,
-        scopeIn: quest.scopeInMarkdown,
-        scopeOut: quest.scopeOutMarkdown,
-        successCriteria: quest.successCriteria,
-        rewards: quest.rewards.map((reward) => ({
-          amount: reward.amount,
-          token: ADDRESS.test(reward.token.trim()) ? null : reward.token,
-        })),
-        targetDate: quest.targetDate,
-        lead: quest.leadName,
-        members: quest.members.map((member) => ({
-          name: member.memberName,
-          role: member.roleLabel,
-          responsibilities: member.responsibilities,
-          isLead: member.isLead === true,
-        })),
-        milestones: quest.milestones.map((milestone) => ({
-          order: milestone.order,
-          name: milestone.name,
-          description: milestone.description,
-          dueDate: milestone.dueDate,
-          ownerName: milestone.ownerName,
-          status: milestone.status,
-        })),
-        deliverables: quest.deliverables.map((deliverable) => ({
-          name: deliverable.name,
-          url: deliverable.url,
-          note: deliverable.note,
-        })),
-        health: {
-          state: quest.health.state,
-          marker: quest.health.marker,
-          summary: quest.health.summary,
-          updatesThisWeek: quest.health.updatesThisWeek,
-          lastUpdateAt: quest.health.lastUpdateAt,
-          daysToTarget: quest.health.daysToTarget,
-        },
-        proposal: linked
-          ? {
-              slug: linked.slug as string,
-              status:
-                outcomes &&
-                quest.status === 'proposed' &&
-                linked.web3ProposalId != null
-                  ? deriveProposalListStatus(linked.web3ProposalId, outcomes) ??
-                    null
-                  : null,
-            }
-          : null,
-        acceptedAt: quest.acceptedAt,
-        createdAt: quest.createdAt,
-        updatedAt: quest.updatedAt,
-        viewer: { isLead: lead, isMember: isMember(quest) },
-        origin: quest.origin,
-      };
+    const built = await buildQuestItems(ctx, {
+      host,
+      page,
+      personId,
+      includeProposalStatus: input.includeProposalStatus === true,
     });
+    if (!built.ok) return built;
+    const items = built.items;
 
     return {
       ok: true,
@@ -277,4 +188,135 @@ export async function listQuests(
       'Quests could not be listed right now.',
     );
   }
+}
+
+/**
+ * Turns quest rows (already read for one checked space) into feature items. The linked proposal
+ * counts only when its document belongs to the same space; the chain is read only when asked
+ * and only for a proposal that will appear in the answer. A failed chain read fails the call.
+ */
+export async function buildQuestItems(
+  ctx: ReadCtx,
+  args: {
+    host: { id: number; web3SpaceId: number | null };
+    page: QuestListingRecord[];
+    personId: number | null;
+    includeProposalStatus: boolean;
+  },
+): Promise<{ ok: true; items: QuestItem[] } | Failure> {
+  const { host, page, personId, includeProposalStatus } = args;
+  const isLead = (quest: QuestListingRecord) =>
+    personId !== null && quest.leadPersonId === personId;
+  const isMember = (quest: QuestListingRecord) =>
+    personId !== null &&
+    (isLead(quest) ||
+      quest.members.some((member) => member.personId === personId));
+
+  // The linked proposal counts only when its document belongs to this same space.
+  const documentIds = [
+    ...new Set(
+      page
+        .map((quest) => quest.proposalDocumentId)
+        .filter((id): id is number => typeof id === 'number'),
+    ),
+  ];
+  const documents = await selectQuestProposalDocuments(ctx, documentIds);
+
+  const linkedOf = (quest: QuestListingRecord) => {
+    const document =
+      quest.proposalDocumentId !== null
+        ? documents.get(quest.proposalDocumentId)
+        : undefined;
+    return document && document.spaceId === host.id && document.slug
+      ? document
+      : null;
+  };
+
+  let outcomes: Awaited<ReturnType<typeof readProposalOutcomeIds>> | null =
+    null;
+  // The chain is read only for a proposal that will appear in the answer.
+  const wantsVote =
+    includeProposalStatus &&
+    typeof host.web3SpaceId === 'number' &&
+    page.some(
+      (quest) =>
+        quest.status === 'proposed' && linkedOf(quest)?.web3ProposalId != null,
+    );
+  if (wantsVote) {
+    try {
+      outcomes = await readProposalOutcomeIds(host.web3SpaceId as number);
+    } catch (error) {
+      console.error('[features] quest proposal outcome read failed', error);
+      return failure(
+        'chain_read_failed',
+        'Proposal status could not be read from the chain.',
+      );
+    }
+  }
+
+  const items = page.map((quest): QuestItem => {
+    const linked = linkedOf(quest);
+    const lead = isLead(quest);
+    return {
+      slug: quest.slug,
+      name: quest.name,
+      status: quest.status,
+      goal: quest.goal,
+      scopeIn: quest.scopeInMarkdown,
+      scopeOut: quest.scopeOutMarkdown,
+      successCriteria: quest.successCriteria,
+      rewards: quest.rewards.map((reward) => ({
+        amount: reward.amount,
+        token: ADDRESS.test(reward.token.trim()) ? null : reward.token,
+      })),
+      targetDate: quest.targetDate,
+      lead: quest.leadName,
+      members: quest.members.map((member) => ({
+        name: member.memberName,
+        role: member.roleLabel,
+        responsibilities: member.responsibilities,
+        isLead: member.isLead === true,
+      })),
+      milestones: quest.milestones.map((milestone) => ({
+        order: milestone.order,
+        name: milestone.name,
+        description: milestone.description,
+        dueDate: milestone.dueDate,
+        ownerName: milestone.ownerName,
+        status: milestone.status,
+      })),
+      deliverables: quest.deliverables.map((deliverable) => ({
+        name: deliverable.name,
+        url: deliverable.url,
+        note: deliverable.note,
+      })),
+      health: {
+        state: quest.health.state,
+        marker: quest.health.marker,
+        summary: quest.health.summary,
+        updatesThisWeek: quest.health.updatesThisWeek,
+        lastUpdateAt: quest.health.lastUpdateAt,
+        daysToTarget: quest.health.daysToTarget,
+      },
+      proposal: linked
+        ? {
+            slug: linked.slug as string,
+            status:
+              outcomes &&
+              quest.status === 'proposed' &&
+              linked.web3ProposalId != null
+                ? deriveProposalListStatus(linked.web3ProposalId, outcomes) ??
+                  null
+                : null,
+          }
+        : null,
+      acceptedAt: quest.acceptedAt,
+      createdAt: quest.createdAt,
+      updatedAt: quest.updatedAt,
+      viewer: { isLead: lead, isMember: isMember(quest) },
+      origin: quest.origin,
+    };
+  });
+
+  return { ok: true, items };
 }

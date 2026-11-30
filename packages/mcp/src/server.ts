@@ -9,6 +9,8 @@ import {
 } from './descriptions';
 import type { McpDeps } from './deps';
 import { registerCreateSignal } from './tools/create-signal';
+import { registerGetQuest } from './tools/get-quest';
+import { registerGetSignal } from './tools/get-signal';
 import { registerGetSpace } from './tools/get-space';
 import { registerGetMyMembership } from './tools/get-my-membership';
 import { registerGetMyVote } from './tools/get-my-vote';
@@ -25,7 +27,9 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_get_my_vote: registerGetMyVote,
     hypha_get_my_membership: registerGetMyMembership,
     hypha_list_signals: registerListSignals,
+    hypha_get_signal: registerGetSignal,
     hypha_list_quests: registerListQuests,
+    hypha_get_quest: registerGetQuest,
     hypha_create_signal: registerCreateSignal,
   };
 
