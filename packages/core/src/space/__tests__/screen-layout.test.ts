@@ -197,6 +197,19 @@ describe('normalizeSpaceScreenLayout', () => {
     expect(normalizeSpaceScreenLayout({ overview: {} }).overview.rail).toEqual(
       [],
     );
+    // Dashboard reads raw screenLayout — missing overview must still apply
+    // the shared side-panel default (not an empty rail).
+    expect(visibleOverviewRailSections(undefined)).toEqual([
+      'needs',
+      'activity',
+      'calendar',
+    ]);
+    expect(
+      visibleOverviewRailSections({
+        hidden: ['wallet'],
+      }),
+    ).toEqual(['needs', 'activity', 'calendar']);
+    expect(visibleOverviewRailSections({ overview: {} })).toEqual([]);
   });
 
   it('can hide overview, and never stores pipeline as hidden', () => {

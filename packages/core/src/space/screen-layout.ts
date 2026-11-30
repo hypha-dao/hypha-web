@@ -88,8 +88,9 @@ export type SpaceOverviewLayoutInput = {
   hidden?: readonly string[] | null;
   /**
    * Overview sections that render as tiles in the right panel (desktop) /
-   * below the main column (mobile). Empty or missing = no right panel.
-   * Membership only — tile order follows `order` among these keys.
+   * below the main column (mobile). An explicit empty array = no right panel.
+   * Missing `overview` on the space uses the shared defaults (needs, activity,
+   * calendar). Membership only — tile order follows `order` among these keys.
    * Keys must also be visible (not in `hidden`) to appear.
    */
   rail?: readonly string[] | null;
@@ -539,10 +540,24 @@ export function normalizeSpaceOverviewLayout(
   };
 }
 
+/**
+ * Overview config for display. Missing overview → shared defaults (including
+ * the side panel). Explicit `overview: {}` / empty `rail` stays empty — that is
+ * a saved choice. Matches `normalizeSpaceScreenLayout`.
+ */
+export function resolveSpaceOverviewLayout(
+  layout?: SpaceScreenLayoutInput | null,
+): SpaceScreenLayout['overview'] {
+  if (layout?.overview == null) {
+    return defaultSpaceOverviewLayout();
+  }
+  return normalizeSpaceOverviewLayout(layout.overview);
+}
+
 export function visibleOverviewSections(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceOverviewSectionKey[] {
-  const overview = normalizeSpaceOverviewLayout(layout?.overview);
+  const overview = resolveSpaceOverviewLayout(layout);
   const hidden = new Set(overview.hidden);
   return overview.order.filter((key) => !hidden.has(key));
 }
@@ -551,7 +566,7 @@ export function visibleOverviewSections(
 export function visibleOverviewMainSections(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceOverviewSectionKey[] {
-  const overview = normalizeSpaceOverviewLayout(layout?.overview);
+  const overview = resolveSpaceOverviewLayout(layout);
   const rail = new Set(overview.rail);
   return visibleOverviewSections(layout).filter((key) => !rail.has(key));
 }
@@ -565,7 +580,7 @@ export function visibleOverviewMainSections(
 export function visibleOverviewRailSections(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceOverviewSectionKey[] {
-  const overview = normalizeSpaceOverviewLayout(layout?.overview);
+  const overview = resolveSpaceOverviewLayout(layout);
   const rail = new Set(overview.rail);
   return visibleOverviewSections(layout).filter((key) => rail.has(key));
 }
