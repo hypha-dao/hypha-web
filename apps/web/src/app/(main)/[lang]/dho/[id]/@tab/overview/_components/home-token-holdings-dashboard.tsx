@@ -1710,6 +1710,7 @@ export function SpaceTokenHolderDiagrams({
   }
   const visibleTokens = (data?.tokens ?? []).filter(tokenHasVisibleHoldings);
   if (visibleTokens.length === 0) return null;
+  const multiHoldings = !stacked && visibleTokens.length > 1;
 
   return (
     <section
@@ -1730,11 +1731,11 @@ export function SpaceTokenHolderDiagrams({
       ) : null}
       <div
         className={
-          stacked
-            ? 'grid min-w-0 grid-cols-1 items-start gap-4'
-            : // Container width, not viewport — a docked chat/AI panel shrinks
+          multiHoldings
+            ? // Container width, not viewport — a docked chat/AI panel shrinks
               // the main column and must collapse to one card sooner than md.
               'grid min-w-0 grid-cols-1 items-start gap-4 @min-[40rem]/holdings:grid-cols-2'
+            : 'grid min-w-0 grid-cols-1 items-start gap-4'
         }
       >
         {visibleTokens.map((token) => {
@@ -1744,7 +1745,9 @@ export function SpaceTokenHolderDiagrams({
           return (
             <section
               key={token.token_address}
-              className={`${CHART_SECTION_CLASS} h-fit self-start`}
+              className={`${CHART_SECTION_CLASS} h-fit w-full ${
+                multiHoldings ? 'self-start' : ''
+              }`}
             >
               <div className="flex flex-col gap-2 pb-3">
                 <div className="flex items-start justify-between gap-3">
