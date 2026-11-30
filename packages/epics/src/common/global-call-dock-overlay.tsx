@@ -44,7 +44,10 @@ import {
   persistCallFullViewPaneSplit,
   resolveCallViewportTier,
 } from './human-chat-panel';
-import { resolveScreenshareDockHeight } from './human-chat-panel/call-screenshare-filmstrip-geometry';
+import {
+  resolveScreenshareDockHeight,
+  SCREENSHARE_FILMSTRIP_DOCK_WIDTH,
+} from './human-chat-panel/call-screenshare-filmstrip-geometry';
 import {
   CALL_DOCUMENT_PIP_CALL,
   CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
@@ -170,13 +173,13 @@ const EXPANDED_GEOMETRY: Pick<DockGeometry, 'width' | 'height'> = {
   width: 640,
   height: 420,
 };
-/** Narrow strip docked to the screen edge while presenting — stays out of capture. */
+/** Narrow strip while presenting: starts at the screen edge, can be moved (#2734). */
 const SCREENSHARE_DOCK_GEOMETRY: Pick<DockGeometry, 'width' | 'height'> = {
-  width: 196,
+  width: SCREENSHARE_FILMSTRIP_DOCK_WIDTH,
   height: 480,
 };
 const SCREENSHARE_DOCK_MIN_WIDTH = 168;
-const SCREENSHARE_DOCK_MAX_WIDTH = 240;
+const SCREENSHARE_DOCK_MAX_WIDTH = SCREENSHARE_FILMSTRIP_DOCK_WIDTH;
 const DEFAULT_PANE_SPLIT: Record<CallFullViewPaneSplit, number> = {
   sideBySide: 0.68,
   filmstrip: 0.72,
@@ -442,7 +445,10 @@ function clampScreenshareDockGeometry(next: DockGeometry): DockGeometry {
   return {
     width,
     height,
-    x: bounds.maxX,
+    x: Math.min(
+      Math.max(Number.isFinite(next.x) ? next.x : bounds.maxX, bounds.minX),
+      bounds.maxX,
+    ),
     y: Math.min(
       Math.max(Number.isFinite(next.y) ? next.y : bounds.maxY, bounds.minY),
       bounds.maxY,
@@ -450,10 +456,14 @@ function clampScreenshareDockGeometry(next: DockGeometry): DockGeometry {
   };
 }
 
-function resolveScreenshareDockGeometry(participantCount = 1): DockGeometry {
+function resolveScreenshareDockGeometry(
+  participantCount = 1,
+  /** Where the member moved the panel in this share; the bottom right corner otherwise. */
+  movedTo: Pick<DockGeometry, 'x' | 'y'> | null = null,
+): DockGeometry {
   return clampScreenshareDockGeometry({
-    x: 0,
-    y: 0,
+    x: movedTo?.x ?? 0,
+    y: movedTo?.y ?? 0,
     width: SCREENSHARE_DOCK_GEOMETRY.width,
     height: resolveScreenshareDockHeight({
       participantCount: Math.max(1, participantCount),
@@ -671,6 +681,11 @@ export function GlobalCallDockOverlay({
     geometry: DockGeometry;
     dockMode: 'thumbnail' | 'expanded' | 'fullscreen';
   } | null>(null);
+  /** Where the member moved the share panel (#2734); forgotten when the share ends. */
+  const shareDockMovedToRef = React.useRef<Pick<
+    DockGeometry,
+    'x' | 'y'
+  > | null>(null);
   /** Tracks whether the user un-popped Document PiP during the current call — resets per call, not persisted. */
   const pipDismissedRef = React.useRef(false);
   /** The open PiP was opened by automatic PiP (Chrome closes those on return). */
@@ -926,6 +941,7 @@ export function GlobalCallDockOverlay({
         if (isDocumentPipOpen) return prev;
         return resolveScreenshareDockGeometry(
           screenshareFilmstripParticipantCount,
+          shareDockMovedToRef.current,
         );
       });
       if (dockMode === 'fullscreen') {
@@ -934,6 +950,7 @@ export function GlobalCallDockOverlay({
       return;
     }
 
+    shareDockMovedToRef.current = null;
     const saved = preScreenshareDockRef.current;
     preScreenshareDockRef.current = null;
     if (saved) {
@@ -1090,12 +1107,16 @@ export function GlobalCallDockOverlay({
 
   React.useEffect(() => {
     if (!isDragging && !isResizing) return;
+    /** The share panel keeps its own size while it is moved (#2734). */
+    const clampGeometry = isScreensharing
+      ? clampScreenshareDockGeometry
+      : clampDockGeometry;
 
     const onMove = (e: PointerEvent) => {
       const drag = dragRef.current;
       if (drag && e.pointerId === drag.pointerId) {
         setGeometry((prev) =>
-          clampDockGeometry({
+          clampGeometry({
             ...prev,
             x: drag.startOffsetX + (e.clientX - drag.startX),
             y: drag.startOffsetY + (e.clientY - drag.startY),
@@ -1121,7 +1142,13 @@ export function GlobalCallDockOverlay({
         resizeRef.current = null;
         setIsResizing(false);
       }
-      setGeometry((prev) => snapDockGeometry(clampDockGeometry(prev)));
+      setGeometry((prev) => {
+        const next = snapDockGeometry(clampGeometry(prev));
+        if (isScreensharing) {
+          shareDockMovedToRef.current = { x: next.x, y: next.y };
+        }
+        return next;
+      });
     };
 
     window.addEventListener('pointermove', onMove);
@@ -1132,11 +1159,11 @@ export function GlobalCallDockOverlay({
       window.removeEventListener('pointerup', onEnd);
       window.removeEventListener('pointercancel', onEnd);
     };
-  }, [isDragging, isResizing]);
+  }, [isDragging, isResizing, isScreensharing]);
 
   const onDragStart = React.useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (dockMode === 'fullscreen' || isScreensharing) return;
+      if (dockMode === 'fullscreen') return;
       const target = e.target as HTMLElement;
       if (target.closest('button,[data-no-dock-drag],[data-resize-handle]')) {
         return;
@@ -1150,7 +1177,7 @@ export function GlobalCallDockOverlay({
       };
       setIsDragging(true);
     },
-    [dockMode, geometry.x, geometry.y, isScreensharing],
+    [dockMode, geometry.x, geometry.y],
   );
 
   const onResizeStart = React.useCallback(

@@ -1,5 +1,8 @@
-/** Narrow vertical dock / Document PiP while the presenter shares their screen. */
-export const SCREENSHARE_FILMSTRIP_DOCK_WIDTH = 196;
+/**
+ * Narrow vertical dock while the presenter shares their screen: fits the four 48px toolbar
+ * buttons with their gaps and padding (#2734). Document PiP has its own width.
+ */
+export const SCREENSHARE_FILMSTRIP_DOCK_WIDTH = 272;
 
 export const SCREENSHARE_FILMSTRIP = {
   tileGapPx: 6,
