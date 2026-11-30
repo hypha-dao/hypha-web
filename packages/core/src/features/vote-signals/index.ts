@@ -71,7 +71,9 @@ export type SignalVoteOutcome =
   | 'archived'
   | 'no_voting_power'
   | 'rate_limited'
-  | 'failed';
+  | 'failed'
+  /** The voting power could not be read, so an up or down vote was not cast; voting later may work. */
+  | 'voting_power_unavailable';
 
 export type SignalVoteItem = {
   signalSlug: string;
@@ -99,7 +101,8 @@ export type VotedSignals = {
   /** For the audit line only; not shown to a client. */
   spaceId: number;
   spaceSlug: string;
-  votingMode: 'one-member-one-vote' | 'token';
+  /** Null when the voting power could not be read (removals still ran). */
+  votingMode: 'one-member-one-vote' | 'token' | null;
   items: SignalVoteItem[];
   counts: { ok: number; unchanged: number; failed: number };
 };
@@ -152,15 +155,16 @@ export async function castVotesInSpace(
     mirror,
     readVotingPower = getMemberVotingPower,
   }: Omit<VoteSignalsDeps, 'readMembership'>,
-): Promise<VotedSignals | Failure> {
+): Promise<VotedSignals> {
   const rows = await findSignalsInSpace(ctx, {
     spaceId: space.id,
     slugs: votes.map((v) => v.signalSlug),
   });
   const bySlug = new Map(rows.map((r) => [r.slug, r]));
 
-  // One space per call, so the voting power is read once (three chain reads).
-  let power: Awaited<ReturnType<typeof getMemberVotingPower>>;
+  // One space per call, so the voting power is read once (three chain reads). A failed read stops
+  // only the up and down votes: a removal does not need the voting power.
+  let power: Awaited<ReturnType<typeof getMemberVotingPower>> | null = null;
   try {
     power = await readVotingPower({
       memberAddress: address,
@@ -171,12 +175,9 @@ export async function castVotesInSpace(
       spaceId: space.id,
       error: error instanceof Error ? error.name : 'unknown',
     });
-    return failure(
-      'chain_read_failed',
-      'Your voting power could not be read from the chain.',
-    );
   }
   const oneMemberOneVote =
+    power !== null &&
     Number(power.votingPowerSource) === ONE_MEMBER_ONE_VOTE_SOURCE;
 
   /**
@@ -215,7 +216,15 @@ export async function castVotesInSpace(
       items.push({ ...base, outcome: 'archived' });
       continue;
     }
-    if (planned.vote !== 'remove' && power.votingPower <= 0n) {
+    if (planned.vote !== 'remove' && power === null) {
+      items.push({ ...base, outcome: 'voting_power_unavailable' });
+      continue;
+    }
+    if (
+      planned.vote !== 'remove' &&
+      power !== null &&
+      power.votingPower <= 0n
+    ) {
       items.push({ ...base, outcome: 'no_voting_power' });
       continue;
     }
@@ -265,6 +274,8 @@ export async function castVotesInSpace(
         continue;
       }
 
+      // Up and down votes reach this point only with a voting power (checked above).
+      if (power === null) throw new Error('voting power missing');
       const share = oneMemberOneVote ? 100 : planned.share ?? 100;
       let votingPower = oneMemberOneVote
         ? power.votingPower
@@ -357,7 +368,12 @@ export async function castVotesInSpace(
   return {
     spaceId: space.id,
     spaceSlug: space.slug,
-    votingMode: oneMemberOneVote ? 'one-member-one-vote' : 'token',
+    votingMode:
+      power === null
+        ? null
+        : oneMemberOneVote
+        ? 'one-member-one-vote'
+        : 'token',
     items,
     counts: {
       ok: ok.filter((i) => i.changed).length,
@@ -421,6 +437,5 @@ export async function voteSignals(
     },
     deps,
   );
-  if ('ok' in voted && voted.ok === false) return voted;
-  return { ok: true, data: voted as VotedSignals };
+  return { ok: true, data: voted };
 }

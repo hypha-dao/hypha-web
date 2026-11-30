@@ -296,11 +296,26 @@ describe('updateSignal', () => {
     [{ tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }],
     [{ status: 'done' }],
     [{ priority: 'high' }],
+    // A valid field with an unsupported one: refused as a whole, not applied in part.
+    [{ title: 'New', priority: 'high' }],
+    [{ board: 'ops', status: 'done' }],
   ])('refuses the input %j (no hidden field can be set)', async (input) => {
     expect(await run(input)).toMatchObject({
       ok: false,
       code: 'invalid_input',
     });
     expect(update).not.toHaveBeenCalled();
+    expect(take).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateSignal unknown fields (#2775 review)', () => {
+  it('names the rule for an unsupported field', async () => {
+    expect(await run({ title: 'New', priority: 'high' })).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'unknown',
+      message: expect.stringMatching(/Only these fields can be changed/),
+    });
   });
 });

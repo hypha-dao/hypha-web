@@ -44,6 +44,7 @@ export const voteSignalOutput = z.object({
   spaceSlug: z.string(),
   votingMode: z
     .enum(['one-member-one-vote', 'token'])
+    .nullable()
     .describe(T.fields.votingMode),
   items: z
     .array(
@@ -57,6 +58,7 @@ export const voteSignalOutput = z.object({
           'no_voting_power',
           'rate_limited',
           'failed',
+          'voting_power_unavailable',
         ]),
         changed: z.boolean().describe(T.fields.changed),
         vote: z.enum(['up', 'down', 'unknown']).nullable(),
@@ -82,8 +84,9 @@ export function registerVoteSignal(server: McpServer, deps: McpDeps): void {
         readOnlyHint: false,
         // A vote can be changed or taken back at any time.
         destructiveHint: false,
-        // The same votes again change nothing (`changed: false`).
-        idempotentHint: true,
+        // Not idempotent: the same share again writes a new amount when the user's voting power
+        // changed. An unchanged vote is still a no-op (`changed: false`).
+        idempotentHint: false,
         openWorldHint: false,
       },
     },

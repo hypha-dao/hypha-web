@@ -15,26 +15,29 @@ const P = T.params;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** Only the fields an AI client may change; the same limits as the feature function. */
-export const updateSignalInput = z.object({
-  spaceSlug: z.string().min(1).max(120).regex(SLUG).describe(P.spaceSlug),
-  signalSlug: z.string().min(1).max(255).regex(SLUG).describe(P.signalSlug),
-  title: z.string().trim().min(1).max(50).optional().describe(P.title),
-  description: z
-    .string()
-    .trim()
-    .min(1)
-    .max(4000)
-    .optional()
-    .describe(P.description),
-  tags: z
-    .array(z.string().trim().min(1).max(40))
-    .max(10)
-    .optional()
-    .describe(P.tags),
-  type: z.enum(CREATE_SIGNAL_TYPES).optional().describe(P.type),
-  board: z.string().min(1).max(120).regex(SLUG).optional().describe(P.board),
-  archived: z.boolean().optional().describe(P.archived),
-});
+export const updateSignalInput = z
+  .object({
+    spaceSlug: z.string().min(1).max(120).regex(SLUG).describe(P.spaceSlug),
+    signalSlug: z.string().min(1).max(255).regex(SLUG).describe(P.signalSlug),
+    title: z.string().trim().min(1).max(50).optional().describe(P.title),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .max(4000)
+      .optional()
+      .describe(P.description),
+    tags: z
+      .array(z.string().trim().min(1).max(40))
+      .max(10)
+      .optional()
+      .describe(P.tags),
+    type: z.enum(CREATE_SIGNAL_TYPES).optional().describe(P.type),
+    board: z.string().min(1).max(120).regex(SLUG).optional().describe(P.board),
+    archived: z.boolean().optional().describe(P.archived),
+  })
+  // Any other field (status, priority, ...) is refused, not silently dropped.
+  .strict();
 
 export const updateSignalOutput = z.object({
   slug: z.string(),

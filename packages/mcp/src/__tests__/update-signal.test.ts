@@ -163,6 +163,9 @@ describe('hypha_update_signal', () => {
       { ...base, tags: Array.from({ length: 11 }, (_, i) => `t${i}`) },
       { ...base, board: '../ops' },
       { ...base, archived: 'yes' },
+      // A listed field with an unsupported one is refused, not applied in part.
+      { ...base, title: 'New', priority: 'high' },
+      { ...base, status: 'done' },
       { ...base, signalSlug: '../x', title: 'A' },
     ]) {
       expect((await call(deps, bad)).isError).toBe(true);

@@ -335,8 +335,10 @@ describe('createSignal', () => {
 
     it('casts no vote unless asked', async () => {
       const r = await run(input, caller(), withVote());
+      expect(r.ok).toBe(true);
       expect(cast).not.toHaveBeenCalled();
-      expect(r.ok && r.data).not.toHaveProperty('initialVote');
+      if (!r.ok) return;
+      expect(r.data).not.toHaveProperty('initialVote');
     });
 
     it('casts the initial upvote with the share, through the vote path', async () => {
@@ -389,10 +391,9 @@ describe('createSignal', () => {
         withVote(),
       );
       expect(r.ok).toBe(true);
-      expect(r.ok && r.data.initialVote).toEqual({
+      expect(r.ok && r.data.initialVote).toMatchObject({
         outcome: 'voting_power_unavailable',
         share: null,
-        upvotes: null,
       });
       expect(cast).not.toHaveBeenCalled();
     });

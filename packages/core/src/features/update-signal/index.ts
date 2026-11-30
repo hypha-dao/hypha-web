@@ -70,6 +70,8 @@ const updateSchema = z
     board: z.string().trim().min(1).max(120).optional(),
     archived: z.boolean().optional(),
   })
+  // Any other field (status, priority, ...) refuses the whole call instead of being dropped.
+  .strict()
   .refine((v) => UPDATE_SIGNAL_FIELDS.some((f) => v[f] !== undefined), {
     path: ['fields'],
   });
@@ -88,6 +90,9 @@ const FIELD_RULES: Record<string, string> = {
   fields: `Give at least one field to change: ${UPDATE_SIGNAL_FIELDS.join(
     ', ',
   )}.`,
+  unknown: `Only these fields can be changed: ${UPDATE_SIGNAL_FIELDS.join(
+    ', ',
+  )}. Nothing was changed.`,
 };
 
 export type UpdatedSignal = {
@@ -132,8 +137,14 @@ export async function updateSignal(
 
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) {
-    const field = String(parsed.error.issues[0]?.path[0] ?? '');
-    return failure('invalid_input', FIELD_RULES[field] ?? 'Invalid input.');
+    const issue = parsed.error.issues[0];
+    const field =
+      issue?.code === 'unrecognized_keys'
+        ? 'unknown'
+        : String(issue?.path[0] ?? '');
+    return failure('invalid_input', FIELD_RULES[field] ?? 'Invalid input.', {
+      field,
+    });
   }
   const { spaceSlug, signalSlug, ...fields } = parsed.data;
   const given = UPDATE_SIGNAL_FIELDS.filter((f) => fields[f] !== undefined);

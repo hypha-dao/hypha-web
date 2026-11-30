@@ -94,7 +94,7 @@ describe('hypha_vote_signal', () => {
     expect(names).not.toContain('hypha_vote_signal');
   });
 
-  it('is listed last, as an idempotent, non-destructive, closed-world write', async () => {
+  it('is listed last, as a non-idempotent, non-destructive, closed-world write', async () => {
     const { deps } = enabled();
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
@@ -103,7 +103,7 @@ describe('hypha_vote_signal', () => {
     expect(tools.at(-1)?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
-      idempotentHint: true,
+      idempotentHint: false,
       openWorldHint: false,
     });
   });

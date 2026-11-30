@@ -393,11 +393,26 @@ describe('voteSignals', () => {
     });
   });
 
-  it('a failed voting power read fails the whole call and writes nothing', async () => {
+  it('a failed voting power read stops up and down votes, but removals still run', async () => {
     readVotingPower.mockRejectedValue(new Error('rpc'));
-    const r = await run([{ signalSlug: 'coh-1', vote: 'up' }]);
-    expect(r).toMatchObject({ ok: false, code: 'chain_read_failed' });
+    remove.mockResolvedValue({ outcome: 'written', previous: 'up' });
+    const r = await run([
+      { signalSlug: 'coh-1', vote: 'up' },
+      { signalSlug: 'coh-2', vote: 'remove' },
+      { signalSlug: 'coh-3', vote: 'down' },
+    ]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.votingMode).toBeNull();
+    expect(r.data.items.map((i) => [i.outcome, i.changed])).toEqual([
+      ['voting_power_unavailable', false],
+      ['ok', true],
+      ['voting_power_unavailable', false],
+    ]);
     expect(cast).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledWith({ signalId: 2, personId: 7 });
+    // Items not tried spend no budget.
+    expect(take).toHaveBeenCalledTimes(1);
   });
 
   it('asks the write rule with the signals:write scope, and its refusal stops everything', async () => {

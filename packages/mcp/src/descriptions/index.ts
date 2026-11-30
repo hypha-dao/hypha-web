@@ -397,7 +397,7 @@ export const TOOLS = {
       'Change only what the user asked for, and give only those fields: a field you leave out stays as it is. If you drafted new text yourself, show it to the user and get their confirmation first.',
       'Only the creator of the signal can change its title, description, tags, type or archived state; any member or delegate of the space can move it to another board. A call with a field the user may not change is refused as a whole, and nothing is changed.',
       'Archiving takes the signal out of the space’s active views and can be undone with `archived: false`. An archived signal cannot be changed or voted on until its creator unarchives it, in a call of its own. Signals cannot be deleted here.',
-      'Status, priority, due date and assignees are legacy task fields and cannot be changed here.',
+      'Status, priority, due date and assignees are legacy task fields and cannot be changed here; a call that names any field not listed is refused.',
       'The user must be a member or a delegate of the space and must have allowed this app to edit signals. Hypha notifies nobody of the change.',
       SLUG_LINE,
       'Share the `url` with the user.',
@@ -436,9 +436,9 @@ export const TOOLS = {
     ].join(' '),
     fields: {
       votingMode:
-        '`token`: votes are weighted by the user’s voting power and `share` applies. `one-member-one-vote`: every vote counts as one.',
+        '`token`: votes are weighted by the user’s voting power and `share` applies. `one-member-one-vote`: every vote counts as one. Null when the voting power could not be read.',
       items:
-        'One result per requested vote, in the order given. `outcome` is `ok`, `not_found` (no such signal in this space), `archived`, `no_voting_power`, `rate_limited` (not tried; try again later) or `failed`. `vote` is the user’s vote after the call (`up`, `down` or null for none; `unknown` when this call did not vote on that signal and the totals could not be read) and `upvotes` the signal’s totals after it (null when they could not be read; the vote itself still stands); voters are counted, never named.',
+        'One result per requested vote, in the order given. `outcome` is `ok`, `not_found` (no such signal in this space), `archived`, `no_voting_power`, `voting_power_unavailable` (the user’s voting power could not be read, so an up or down vote was not cast; a removal still works; try again later), `rate_limited` (not tried; try again later) or `failed`. `vote` is the user’s vote after the call (`up`, `down` or null for none; `unknown` when this call did not vote on that signal and the totals could not be read) and `upvotes` the signal’s totals after it (null when they could not be read; the vote itself still stands); voters are counted, never named.',
       changed:
         'True when this call changed the user’s vote; false when it already was so, or when the item failed.',
       share:
