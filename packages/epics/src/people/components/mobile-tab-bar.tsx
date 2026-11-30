@@ -444,11 +444,11 @@ export function MobileTabBar({
           // `justify-center` on the scrollport — overflowing centered flex clips
           // the first tab and scrollLeft cannot reach it.
           <div
-            className="overflow-x-auto border-b border-border bg-background-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex items-center overflow-x-auto border-b border-border bg-background-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{ height: SUB_NAV_PX }}
             aria-label={t('mySpaces')}
           >
-            <div className="mx-auto flex w-max gap-0.5 px-2">
+            <div className="mx-auto flex h-full w-max items-center gap-0.5 px-2">
               {secondLevel.map((item) => (
                 <Link
                   key={item.key}
@@ -456,7 +456,7 @@ export function MobileTabBar({
                   prefetch={toLinkPrefetch(prefetchNav)}
                   aria-current={item.active ? 'page' : undefined}
                   className={cn(
-                    'flex w-[4.25rem] shrink-0 flex-col items-center justify-end gap-0.5 border-0 bg-transparent px-0.5 pb-1.5 text-muted-foreground',
+                    'flex h-full w-[4.25rem] shrink-0 flex-col items-center justify-center gap-0.5 border-0 bg-transparent px-0.5 text-muted-foreground',
                     item.active && 'text-foreground',
                   )}
                 >
