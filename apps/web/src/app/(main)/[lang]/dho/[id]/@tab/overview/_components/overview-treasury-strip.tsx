@@ -139,11 +139,11 @@ export function OverviewTreasuryStrip({
       </p>
 
       {topTokens.length > 0 ? (
-        <ul className="mt-4 flex flex-col gap-2 border-t border-border pt-3">
+        <ul className="mt-4 flex flex-col gap-3 border-t border-border pt-3">
           {topTokens.map((asset) => (
             <li
               key={asset.address || asset.symbol}
-              className="flex min-w-0 items-baseline justify-between gap-3"
+              className="flex min-w-0 items-baseline justify-between gap-3 py-0.5"
             >
               <span className="min-w-0 truncate text-[13px] font-medium text-foreground">
                 {asset.symbol}
