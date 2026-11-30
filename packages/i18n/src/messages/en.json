@@ -6224,10 +6224,10 @@
       "registered": "Added by Hypha",
       "unverified": "Unverified name",
       "info": {
-        "cimd": "Hypha checked that this app runs from {host}. Nothing else about it was checked: its name and details come from that address.",
-        "registered": "Hypha added this app itself.",
-        "registeredWithHost": "Hypha added this app itself. It runs from {host}.",
-        "dcr": "This app registered itself and chose its own name. Hypha cannot check who is behind it."
+        "cimd": "{host} publishes this app's details: Hypha checked that. Nothing else about the app is checked.",
+        "registered": "Hypha added this app.",
+        "registeredWithHost": "Hypha added this app. It runs from {host}.",
+        "dcr": "This app chose its own name. Hypha cannot check who is behind it."
       }
     },
     "login": {
@@ -6279,9 +6279,9 @@
     },
     "consent": {
       "wantsAccess": "wants to access your Hypha account",
-      "asking": "It is asking to:",
-      "optional": "Optional",
-      "caution": "Acts in your name. Only allow it if you trust this app.",
+      "readOnly": "Read-only",
+      "writeAccess": "Write access",
+      "sharedWithProvider": "What it reads is shared with the AI provider.",
       "backTo": "After you approve, you go back to <strong>{place}</strong>.",
       "onlyYours": "Only approve apps you started yourself.",
       "approve": "Approve",
@@ -6293,8 +6293,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read Hypha spaces",
-          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it.",
-          "summary": "Read-only. What it reads is shared with the AI provider."
+          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
         },
         "agreementsVote": {
           "title": "Prepare votes for you to approve",

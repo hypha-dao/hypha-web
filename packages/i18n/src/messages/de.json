@@ -6202,10 +6202,10 @@
       "registered": "Von Hypha hinzugefügt",
       "unverified": "Name nicht geprüft",
       "info": {
-        "cimd": "Hypha hat geprüft, dass diese App von {host} aus läuft. Sonst wurde nichts an ihr geprüft: Name und Angaben stammen von dieser Adresse.",
-        "registered": "Hypha hat diese App selbst hinzugefügt.",
-        "registeredWithHost": "Hypha hat diese App selbst hinzugefügt. Sie läuft von {host} aus.",
-        "dcr": "Diese App hat sich selbst registriert und ihren Namen selbst gewählt. Hypha kann nicht prüfen, wer dahintersteht."
+        "cimd": "{host} veröffentlicht die Angaben dieser App: Das hat Hypha geprüft. Sonst wird nichts an der App geprüft.",
+        "registered": "Hypha hat diese App hinzugefügt.",
+        "registeredWithHost": "Hypha hat diese App hinzugefügt. Sie läuft von {host} aus.",
+        "dcr": "Diese App hat ihren Namen selbst gewählt. Hypha kann nicht prüfen, wer dahintersteht."
       }
     },
     "login": {
@@ -6257,9 +6257,9 @@
     },
     "consent": {
       "wantsAccess": "möchte auf dein Hypha-Konto zugreifen",
-      "asking": "Sie möchte:",
-      "optional": "Optional",
-      "caution": "Handelt in deinem Namen. Erlaube es nur, wenn du dieser App vertraust.",
+      "readOnly": "Nur lesen",
+      "writeAccess": "Schreibzugriff",
+      "sharedWithProvider": "Was sie liest, wird mit dem KI-Anbieter geteilt.",
       "backTo": "Nach der Zustimmung geht es zurück zu: <strong>{place}</strong>.",
       "onlyYours": "Stimme nur Apps zu, die du selbst gestartet hast.",
       "approve": "Freigeben",
@@ -6271,8 +6271,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Hypha-Spaces lesen",
-          "detail": "Nur Lesen: Diese App kann die Spaces lesen, die du unten erlaubst: ihre Details, deine Mitgliedschaft, Vorschläge, deine Stimmen, Signale und Quests. Sie kann nichts ändern. Was sie liest, wird an den Anbieter der KI-App gesendet, der es erhält.",
-          "summary": "Nur Lesen. Was sie liest, wird mit dem KI-Anbieter geteilt."
+          "detail": "Nur Lesen: Diese App kann die Spaces lesen, die du unten erlaubst: ihre Details, deine Mitgliedschaft, Vorschläge, deine Stimmen, Signale und Quests. Sie kann nichts ändern. Was sie liest, wird an den Anbieter der KI-App gesendet, der es erhält."
         },
         "agreementsVote": {
           "title": "Abstimmungen für deine Freigabe vorbereiten",

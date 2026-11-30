@@ -6201,10 +6201,10 @@
       "registered": "Adicionada pela Hypha",
       "unverified": "Nome não verificado",
       "info": {
-        "cimd": "A Hypha verificou que esta app funciona a partir de {host}. Nada mais foi verificado: o nome e os dados vêm desse endereço.",
+        "cimd": "{host} publica os dados desta app: a Hypha verificou isso. Nada mais sobre a app é verificado.",
         "registered": "A Hypha adicionou esta app.",
         "registeredWithHost": "A Hypha adicionou esta app. Funciona a partir de {host}.",
-        "dcr": "Esta app registou-se sozinha e escolheu o próprio nome. A Hypha não consegue verificar quem está por trás dela."
+        "dcr": "Esta app escolheu o próprio nome. A Hypha não consegue verificar quem está por trás dela."
       }
     },
     "login": {
@@ -6250,15 +6250,15 @@
       "saved": "Guardado. A app usará os novos espaços no máximo em 10 minutos.",
       "disconnect": "Desligar",
       "disconnectTitle": "Desligar {name}?",
-      "confirmDisconnect": "Deixará de poder usar a sua conta Hypha. O acesso que já tem termina no máximo em 10 minutos. Para a voltar a usar, ligue-a novamente a partir da app.",
+      "confirmDisconnect": "A app deixará de poder usar a sua conta Hypha. O acesso que já tem termina no máximo em 10 minutos. Para a voltar a usar, ligue-a novamente a partir da app.",
       "disconnected": "{name} está desligada.",
       "failed": "Algo correu mal e nada foi alterado. Tente novamente."
     },
     "consent": {
       "wantsAccess": "quer aceder à sua conta Hypha",
-      "asking": "Pede para:",
-      "optional": "Opcional",
-      "caution": "Age em seu nome. Permita apenas se confiar nesta app.",
+      "readOnly": "Só leitura",
+      "writeAccess": "Acesso de escrita",
+      "sharedWithProvider": "O que lê é partilhado com o fornecedor de IA.",
       "backTo": "Depois de aprovar, volta a: <strong>{place}</strong>.",
       "onlyYours": "Aprove apenas apps que tenha iniciado.",
       "approve": "Aprovar",
@@ -6270,8 +6270,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Ler os spaces do Hypha",
-          "detail": "Somente leitura: este app pode ler os espaços que você permitir abaixo: seus detalhes, a sua participação, propostas, os seus votos, sinais e missões. Ele não pode alterar nada. O que ele lê é enviado ao fornecedor do app de IA, que o receberá.",
-          "summary": "Só leitura. O que lê é partilhado com o fornecedor de IA."
+          "detail": "Somente leitura: este app pode ler os espaços que você permitir abaixo: seus detalhes, a sua participação, propostas, os seus votos, sinais e missões. Ele não pode alterar nada. O que ele lê é enviado ao fornecedor do app de IA, que o receberá."
         },
         "agreementsVote": {
           "title": "Preparar votos para aprovar",

@@ -45,8 +45,9 @@ export function describeClient(input: {
  * The badge the consent and connected-apps pages show next to the app's name. It says only what
  * Hypha checked, and it never lets a name stand for an app on its own:
  * - `registered`: Hypha added the app itself;
- * - `domain`: the app proved the address it runs from; the badge is that address (the name and
- *   details are whatever that address says);
+ * - `domain`: the app's details are published at its client-id address (Hypha read them from
+ *   there); the badge is that address. It does not say where the app runs, and the name and
+ *   details are whatever that address says;
  * - `unverified`: the app registered itself and chose its name (or a CIMD app without a host,
  *   which cannot happen, fails closed here).
  */

@@ -113,7 +113,7 @@ export function AuthStatus({
 }) {
   const Icon = STATUS_ICONS[icon];
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col items-center gap-4 py-2 text-center">
       <span
         aria-hidden
         className={cn(
@@ -125,14 +125,18 @@ export function AuthStatus({
       >
         <Icon className="size-5" strokeWidth={1.5} />
       </span>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col items-center gap-2">
         <AuthTitle>{title}</AuthTitle>
-        <p role="alert" className="text-3 text-foreground">
+        <p role="alert" className="max-w-sm text-3 text-foreground">
           {message}
         </p>
-        {detail ? <p className="text-2 text-neutral-11">{detail}</p> : null}
+        {detail ? (
+          <p className="max-w-sm text-2 text-neutral-11">{detail}</p>
+        ) : null}
       </div>
-      {children ? <div className="flex flex-col gap-2">{children}</div> : null}
+      {children ? (
+        <div className="flex w-full flex-col gap-2">{children}</div>
+      ) : null}
     </div>
   );
 }

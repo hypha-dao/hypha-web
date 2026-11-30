@@ -6208,10 +6208,10 @@
       "registered": "Toegevoegd door Hypha",
       "unverified": "Naam niet gecontroleerd",
       "info": {
-        "cimd": "Hypha heeft gecontroleerd dat deze app vanaf {host} draait. Verder is niets gecontroleerd: de naam en gegevens komen van dat adres.",
-        "registered": "Hypha heeft deze app zelf toegevoegd.",
-        "registeredWithHost": "Hypha heeft deze app zelf toegevoegd. Hij draait vanaf {host}.",
-        "dcr": "Deze app heeft zichzelf geregistreerd en zijn eigen naam gekozen. Hypha kan niet controleren wie erachter zit."
+        "cimd": "{host} publiceert de gegevens van deze app: dat heeft Hypha gecontroleerd. Verder wordt niets aan de app gecontroleerd.",
+        "registered": "Hypha heeft deze app toegevoegd.",
+        "registeredWithHost": "Hypha heeft deze app toegevoegd. Hij draait vanaf {host}.",
+        "dcr": "Deze app heeft zijn eigen naam gekozen. Hypha kan niet controleren wie erachter zit."
       }
     },
     "login": {
@@ -6263,9 +6263,9 @@
     },
     "consent": {
       "wantsAccess": "wil toegang tot je Hypha-account",
-      "asking": "Hij vraagt om:",
-      "optional": "Optioneel",
-      "caution": "Handelt namens jou. Sta het alleen toe als je deze app vertrouwt.",
+      "readOnly": "Alleen lezen",
+      "writeAccess": "Schrijftoegang",
+      "sharedWithProvider": "Wat hij leest, wordt gedeeld met de AI-aanbieder.",
       "backTo": "Na goedkeuring ga je terug naar: <strong>{place}</strong>.",
       "onlyYours": "Keur alleen apps goed die je zelf hebt gestart.",
       "approve": "Goedkeuren",
@@ -6277,8 +6277,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Hypha-spaces lezen",
-          "detail": "Alleen lezen: deze app kan de spaces lezen die je hieronder toestaat: hun details, je lidmaatschap, voorstellen, je stemmen, signalen en quests. Ze kan niets wijzigen. Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app, die het ontvangt.",
-          "summary": "Alleen lezen. Wat hij leest, wordt gedeeld met de AI-aanbieder."
+          "detail": "Alleen lezen: deze app kan de spaces lezen die je hieronder toestaat: hun details, je lidmaatschap, voorstellen, je stemmen, signalen en quests. Ze kan niets wijzigen. Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app, die het ontvangt."
         },
         "agreementsVote": {
           "title": "Stemmen voorbereiden die je goedkeurt",

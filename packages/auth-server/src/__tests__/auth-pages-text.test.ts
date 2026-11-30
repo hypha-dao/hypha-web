@@ -46,11 +46,11 @@ const NEW_TEXTS = [
   'login.title',
   'login.intro',
   'consent.wantsAccess',
-  'consent.asking',
-  'consent.caution',
+  'consent.readOnly',
+  'consent.writeAccess',
+  'consent.sharedWithProvider',
   'consent.backTo',
   'consent.onlyYours',
-  'consent.scopes.spacesRead.summary',
   'apps.intro',
   'apps.signInIntro',
 ];
@@ -78,15 +78,16 @@ describe('authorization server page texts', () => {
 
   it('English keeps the security facts on the page, short', () => {
     const en = authServer('en');
-    const summary = at(en, 'consent.scopes.spacesRead.summary')!;
-    expect(summary).toMatch(/read-only/i);
-    expect(summary).toMatch(/AI provider/);
+    expect(at(en, 'consent.readOnly')).toMatch(/read-only/i);
+    expect(at(en, 'consent.writeAccess')).toMatch(/write/i);
+    expect(at(en, 'consent.sharedWithProvider')).toMatch(/AI provider/);
     expect(at(en, 'consent.backTo')).toContain('{place}');
-    expect(at(en, 'consent.caution')).toMatch(/your name/);
-    expect(at(en, 'consent.caution')).toMatch(/trust/);
     expect(at(en, 'consent.onlyYours')).toMatch(/started yourself/);
-    // The CIMD explanation names the address and says nothing else was checked.
+    // The CIMD explanation names the address, says only that its details are published there
+    // (not where the app runs), and that nothing else was checked.
     expect(at(en, 'identity.info.cimd')).toContain('{host}');
+    expect(at(en, 'identity.info.cimd')).toMatch(/publishes/);
+    expect(at(en, 'identity.info.cimd')).not.toMatch(/runs/);
     expect(at(en, 'identity.info.cimd')).toMatch(/Nothing else/);
     // A self-registered app's words never carry a host.
     expect(at(en, 'identity.info.dcr')).not.toContain('{host}');

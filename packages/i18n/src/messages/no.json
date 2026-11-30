@@ -6207,10 +6207,10 @@
       "registered": "Lagt til av Hypha",
       "unverified": "Navnet er ikke sjekket",
       "info": {
-        "cimd": "Hypha har sjekket at denne appen kjører fra {host}. Ingenting annet er sjekket: navnet og opplysningene kommer fra den adressen.",
-        "registered": "Hypha har lagt til denne appen selv.",
-        "registeredWithHost": "Hypha har lagt til denne appen selv. Den kjører fra {host}.",
-        "dcr": "Denne appen registrerte seg selv og valgte sitt eget navn. Hypha kan ikke sjekke hvem som står bak."
+        "cimd": "{host} publiserer opplysningene om denne appen: Det har Hypha sjekket. Ingenting annet ved appen sjekkes.",
+        "registered": "Hypha har lagt til denne appen.",
+        "registeredWithHost": "Hypha har lagt til denne appen. Den kjører fra {host}.",
+        "dcr": "Denne appen valgte sitt eget navn. Hypha kan ikke sjekke hvem som står bak."
       }
     },
     "login": {
@@ -6262,9 +6262,9 @@
     },
     "consent": {
       "wantsAccess": "vil ha tilgang til Hypha-kontoen din",
-      "asking": "Den ber om å:",
-      "optional": "Valgfritt",
-      "caution": "Handler i ditt navn. Tillat det bare hvis du stoler på denne appen.",
+      "readOnly": "Kun lesing",
+      "writeAccess": "Skrivetilgang",
+      "sharedWithProvider": "Det den leser, deles med AI-leverandøren.",
       "backTo": "Etter godkjenning går du tilbake til: <strong>{place}</strong>.",
       "onlyYours": "Godkjenn bare apper du har startet selv.",
       "approve": "Godkjenn",
@@ -6276,8 +6276,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lese Hypha-spaces",
-          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, forslag, stemmene dine, signaler og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det.",
-          "summary": "Kun lesing. Det den leser, deles med AI-leverandøren."
+          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, forslag, stemmene dine, signaler og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det."
         },
         "agreementsVote": {
           "title": "Forberede stemmer du kan godkjenne",

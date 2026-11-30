@@ -23,7 +23,7 @@ import {
 } from '@hypha-platform/auth-server/client';
 import { SpacePicker, type PickerSpace } from '../_lib/space-picker';
 import { AuthCard, AuthFrame, AuthTitle } from '../_lib/frame';
-import { ClientIdentity, ClientMark } from '../_lib/client-identity';
+import { ClientHeader } from '../_lib/client-identity';
 
 export type AppView = {
   /** The person's consent record id: the only handle the page sends back. */
@@ -209,6 +209,8 @@ function AppCard({
   const [chosen, setChosen] = React.useState(
     () => new Set(app.initialSpaces.chosen),
   );
+  // The dialog opens from this button (not a dialog trigger): focus returns here when it closes.
+  const disconnectRef = React.useRef<HTMLButtonElement>(null);
 
   const startEditing = () => {
     setMode(app.initialSpaces.mode);
@@ -227,20 +229,18 @@ function AppCard({
       : app.spaces.map((s) => s.title).join(', ');
 
   return (
-    <AuthCard as="li" className="gap-5">
-      <header className="flex items-start gap-4">
-        <ClientMark name={app.name} size="md" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <AuthTitle as="h2" className="break-words">
-            {app.name}
-          </AuthTitle>
-          <ClientIdentity kind={app.kind} host={app.host} />
-        </div>
-      </header>
+    <AuthCard as="li" className="gap-3 p-4 sm:p-5">
+      <ClientHeader
+        name={app.name}
+        kind={app.kind}
+        host={app.host}
+        size="md"
+        as="h2"
+      />
 
-      <dl className="grid gap-4 text-2 sm:grid-cols-[8rem_1fr]">
-        <dt className="text-neutral-11">{t('apps.mayDo')}</dt>
-        <dd className="flex flex-wrap gap-1.5">
+      <div className="flex flex-col gap-2 text-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="sr-only">{t('apps.mayDo')}</span>
           {app.scopes.map((s) => (
             <Badge
               key={s.scope}
@@ -249,23 +249,25 @@ function AppCard({
               colorVariant="neutral"
             >
               {s.copyKey === 'unknown'
-                ? s.scope
+                ? t('consent.scopes.unknown.detail').replace(/\.$/, '')
                 : t(`consent.scopes.${s.copyKey}.title`)}
             </Badge>
           ))}
-        </dd>
-        <dt className="text-neutral-11">{t('apps.spaces')}</dt>
-        <dd className="text-foreground">{spacesText}</dd>
-      </dl>
-      <p className="text-1 text-neutral-11">
-        {t('apps.connectedOn', { date: app.connectedOn })}
-        {app.lastActiveOn
-          ? ` · ${t('apps.lastActive', { date: app.lastActiveOn })}`
-          : ''}
-      </p>
+        </div>
+        <p className="text-foreground">
+          <span className="text-neutral-11">{t('apps.spaces')}: </span>
+          {spacesText}
+        </p>
+        <p className="text-1 text-neutral-11">
+          {t('apps.connectedOn', { date: app.connectedOn })}
+          {app.lastActiveOn
+            ? ` · ${t('apps.lastActive', { date: app.lastActiveOn })}`
+            : ''}
+        </p>
+      </div>
 
       {editing ? (
-        <div className="flex flex-col gap-3 border-t border-border/70 pt-5">
+        <div className="flex flex-col gap-3 border-t border-border/70 pt-3">
           <SpacePicker
             name={`spaces-${app.id}`}
             title={
@@ -280,7 +282,7 @@ function AppCard({
             onChosenChange={setChosen}
             keptUnlisted={app.initialSpaces.keptUnlisted}
           />
-          <p className="text-2 text-neutral-11">{t('apps.whenApplied')}</p>
+          <p className="text-1 text-neutral-11">{t('apps.whenApplied')}</p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="outline"
@@ -308,13 +310,14 @@ function AppCard({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2 border-t border-border/70 pt-5">
+        <div className="flex flex-wrap gap-2">
           {app.reads ? (
             <Button variant="outline" onClick={startEditing}>
               {t('apps.changeSpaces')}
             </Button>
           ) : null}
           <Button
+            ref={disconnectRef}
             variant="ghost"
             className="text-error-11 hover:text-error-11"
             onClick={() => setConfirming(true)}
@@ -330,9 +333,17 @@ function AppCard({
           if (!busy) setConfirming(open);
         }}
       >
-        <AlertDialogContent viewport="full" className="rounded-none">
+        <AlertDialogContent
+          viewport="full"
+          className="rounded-none"
+          onCloseAutoFocus={(event) => {
+            // No dialog trigger to return to: put focus back on this card's Disconnect.
+            event.preventDefault();
+            disconnectRef.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
-            <AlertDialogTitle className="[font-family:var(--font-family-heading)] font-medium tracking-[-0.03em] break-words">
+            <AlertDialogTitle className="break-words [font-family:var(--font-family-heading)] font-medium tracking-[-0.03em]">
               {t('apps.disconnectTitle', { name: app.name })}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-2 leading-relaxed">

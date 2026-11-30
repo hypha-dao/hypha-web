@@ -10,7 +10,7 @@ import {
   describeClient,
   type ClientKind,
 } from '@hypha-platform/auth-server/client';
-import { Info } from './info';
+import { Info, InfoPoints } from './info';
 
 /**
  * The app's mark: its initial. (A logo can replace it later, but only from a source Hypha trusts
@@ -38,20 +38,26 @@ export function ClientMark({
 }
 
 /**
- * Who is asking, as one badge. The badge only says what Hypha checked:
+ * The app's header: its mark, its name and one badge for who is asking, and the (i) in the corner.
+ * The badge only says what Hypha checked (`badgeForClient`):
  * - registered (Hypha added the app): "Added by Hypha", and its address when it has one;
- * - CIMD (the app proved the address it runs from): a check and that address, never a name
- *   without it, since the name and details are whatever that address says;
+ * - CIMD (the app's details are published at its client-id address): a check and that address,
+ *   never a name without it;
  * - DCR (the app registered itself and chose its name): no badge, "Unverified name".
- * The (i) says the same in words.
  */
-export function ClientIdentity({
+export function ClientHeader({
+  name,
   kind,
   host,
+  size = 'lg',
+  as: Title = 'h1',
 }: {
+  name: string;
   kind: ClientKind;
-  /** Proven address for CIMD; the app's own address for a registered app; ignored for DCR. */
+  /** The CIMD client-id address; the app's own address for a registered app; ignored for DCR. */
   host: string;
+  size?: 'lg' | 'md';
+  as?: 'h1' | 'h2';
 }) {
   const t = useTranslations('AuthServer');
   const badge = badgeForClient({ kind, host });
@@ -63,26 +69,49 @@ export function ClientIdentity({
     redirectHost: '',
   });
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      {badge.kind === 'registered' ? (
-        <Badge variant="surface" colorVariant="accent" className="gap-1">
-          <ShieldCheck className="size-3.5" strokeWidth={1.75} aria-hidden />
-          {t('identity.registered')}
-        </Badge>
-      ) : badge.kind === 'domain' ? (
-        <Badge variant="outline" colorVariant="success" className="gap-1">
-          <Check className="size-3.5" strokeWidth={2} aria-hidden />
-          <span className="break-all">{badge.host}</span>
-        </Badge>
-      ) : (
-        <Badge variant="surface" colorVariant="neutral">
-          {t('identity.unverified')}
-        </Badge>
-      )}
-      {badge.kind === 'registered' && badge.host ? (
-        <span className="break-all text-1 text-neutral-11">{badge.host}</span>
-      ) : null}
-      <Info>{t(`identity.info.${copy.key}`, { host: copy.values.host })}</Info>
-    </div>
+    <header className="flex items-center gap-3">
+      <ClientMark name={name} size={size} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <Title
+          className={cn(
+            'break-words [font-family:var(--font-family-heading)] font-medium leading-tight tracking-[-0.03em] text-foreground',
+            size === 'lg' ? 'text-6' : 'text-4',
+          )}
+        >
+          {name}
+        </Title>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          {badge.kind === 'registered' ? (
+            <Badge variant="surface" colorVariant="accent" className="gap-1">
+              <ShieldCheck
+                className="size-3.5"
+                strokeWidth={1.75}
+                aria-hidden
+              />
+              {t('identity.registered')}
+            </Badge>
+          ) : badge.kind === 'domain' ? (
+            <Badge variant="outline" colorVariant="success" className="gap-1">
+              <Check className="size-3.5" strokeWidth={2} aria-hidden />
+              <span className="break-all">{badge.host}</span>
+            </Badge>
+          ) : (
+            <Badge variant="surface" colorVariant="neutral">
+              {t('identity.unverified')}
+            </Badge>
+          )}
+          {badge.kind === 'registered' && badge.host ? (
+            <span className="break-all text-1 text-neutral-11">
+              {badge.host}
+            </span>
+          ) : null}
+        </div>
+      </div>
+      <Info className="-mr-1.5 self-start">
+        <InfoPoints
+          texts={[t(`identity.info.${copy.key}`, { host: copy.values.host })]}
+        />
+      </Info>
+    </header>
   );
 }

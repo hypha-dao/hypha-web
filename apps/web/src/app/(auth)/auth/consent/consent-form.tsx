@@ -2,9 +2,7 @@
 
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
-import { TriangleAlert } from 'lucide-react';
-import { Badge, Button, Checkbox } from '@hypha-platform/ui';
-import { cn } from '@hypha-platform/ui-utils';
+import { Badge, Button } from '@hypha-platform/ui';
 import {
   AUTH_SERVER_API_BASE_PATH,
   SCOPES_REQUIRING_SPACES_READ,
@@ -12,9 +10,10 @@ import {
   type ScopeCopyKey,
 } from '@hypha-platform/auth-server/client';
 import { SpacePicker, type PickerSpace } from '../_lib/space-picker';
-import { AuthCard, AuthFrame, AuthTitle } from '../_lib/frame';
-import { ClientIdentity, ClientMark } from '../_lib/client-identity';
-import { Info } from '../_lib/info';
+import { AuthCard, AuthFrame } from '../_lib/frame';
+import { ClientHeader } from '../_lib/client-identity';
+import { ChoiceTile } from '../_lib/choice';
+import { Info, InfoPoints } from '../_lib/info';
 
 type Scope = {
   scope: string;
@@ -27,8 +26,11 @@ type Scope = {
 const needsSpacesRead = (scope: string) =>
   (SCOPES_REQUIRING_SPACES_READ as readonly string[]).includes(scope);
 
-/** Scopes that start unticked are a separate choice: shown as optional. */
-const isOptional = (s: Scope) => !s.defaultGranted;
+/** Permissions that act in the person's name: marked "Write access" on the page. */
+const WRITE_COPY_KEYS = new Set<ScopeCopyKey>([
+  'signalsWrite',
+  'agreementsVote',
+]);
 
 export function ConsentForm({
   oauthQuery,
@@ -147,97 +149,73 @@ export function ConsentForm({
 
   return (
     <AuthFrame>
-      <AuthCard>
-        {/* Who is asking: the name, what Hypha checked about it, and who is signed in. */}
-        <header className="flex items-start gap-4">
-          <ClientMark name={client.name} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <AuthTitle className="break-words">{client.name}</AuthTitle>
-            <ClientIdentity kind={client.kind} host={client.host} />
+      <AuthCard className="gap-5">
+        <div className="flex flex-col gap-3">
+          <ClientHeader
+            name={client.name}
+            kind={client.kind}
+            host={client.host}
+          />
+          <div className="flex flex-col">
+            <p className="text-3 text-foreground">{t('consent.wantsAccess')}</p>
+            <p className="text-2 text-neutral-11">
+              {t('signedInAs', { name: personName })}
+            </p>
           </div>
-        </header>
-        <div className="flex flex-col gap-1">
-          <p className="text-3 text-foreground">{t('consent.wantsAccess')}</p>
-          <p className="text-2 text-neutral-11">
-            {t('signedInAs', { name: personName })}
-          </p>
         </div>
 
-        {/* What it may do: one line each; the long text is behind the (i). */}
-        <section className="flex flex-col">
-          <h2 className="pb-1 text-2 text-neutral-11">{t('consent.asking')}</h2>
-          <ul className="flex flex-col divide-y divide-border/70">
-            {scopes.map((s) => {
-              const id = `scope-${s.scope}`;
-              const disabled =
-                needsSpacesRead(s.scope) && !granted.has('spaces:read');
-              return (
-                <li
-                  key={s.scope}
-                  className={cn(
-                    'flex items-start gap-3 py-3',
-                    disabled && 'opacity-60',
-                  )}
-                >
-                  <Checkbox
-                    id={id}
-                    className="mt-0.5"
-                    checked={granted.has(s.scope)}
-                    disabled={disabled}
-                    onCheckedChange={(v) => toggle(s.scope, v === true)}
-                  />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label
-                        htmlFor={id}
-                        className="text-3 font-medium text-foreground"
-                      >
-                        {s.copyKey === 'unknown'
-                          ? s.scope
-                          : t(`consent.scopes.${s.copyKey}.title`)}
-                      </label>
-                      {isOptional(s) ? (
-                        <Badge
-                          size={0}
-                          variant="outline"
-                          colorVariant="neutral"
-                        >
-                          {t('consent.optional')}
-                        </Badge>
-                      ) : null}
-                    </div>
-                    {s.copyKey === 'spacesRead' ? (
-                      <p className="text-2 text-neutral-11">
-                        {t('consent.scopes.spacesRead.summary')}
-                      </p>
-                    ) : null}
-                    {s.warn ? (
-                      <p
-                        role="note"
-                        className="flex items-start gap-1.5 text-2 text-warning-11"
-                      >
-                        <TriangleAlert
-                          className="mt-0.5 size-3.5 shrink-0"
-                          strokeWidth={1.75}
-                          aria-hidden
-                        />
-                        {t('consent.caution')}
-                      </p>
-                    ) : null}
-                  </div>
-                  <Info>
-                    <p>{t(`consent.scopes.${s.copyKey}.detail`)}</p>
-                    {s.warn ? (
-                      <p className="mt-2 text-warning-11">
-                        {t(`consent.scopes.${s.copyKey}.warning`)}
-                      </p>
-                    ) : null}
-                  </Info>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        {/* What it may do: a title and at most one short badge; the rest is behind the (i). */}
+        <div className="flex flex-col gap-1.5">
+          {scopes.map((s) => {
+            const disabled =
+              needsSpacesRead(s.scope) && !granted.has('spaces:read');
+            const write = WRITE_COPY_KEYS.has(s.copyKey);
+            return (
+              <ChoiceTile
+                key={s.scope}
+                checked={granted.has(s.scope)}
+                disabled={disabled}
+                onCheckedChange={(on) => toggle(s.scope, on)}
+                aside={
+                  s.copyKey === 'unknown' ? null : (
+                    <Info>
+                      <InfoPoints
+                        texts={[
+                          t(`consent.scopes.${s.copyKey}.detail`),
+                          ...(s.warn
+                            ? [t(`consent.scopes.${s.copyKey}.warning`)]
+                            : []),
+                        ]}
+                        tone={(i) => (i === 1 ? 'warn' : undefined)}
+                      />
+                    </Info>
+                  )
+                }
+              >
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-3 font-medium text-foreground">
+                    {s.copyKey === 'unknown'
+                      ? t('consent.scopes.unknown.detail').replace(/\.$/, '')
+                      : t(`consent.scopes.${s.copyKey}.title`)}
+                  </span>
+                  {s.copyKey === 'spacesRead' ? (
+                    <Badge size={0} variant="outline" colorVariant="neutral">
+                      {t('consent.readOnly')}
+                    </Badge>
+                  ) : write ? (
+                    <Badge
+                      size={0}
+                      variant="outline"
+                      colorVariant={s.warn ? 'warn' : 'neutral'}
+                    >
+                      {t('consent.writeAccess')}
+                    </Badge>
+                  ) : null}
+                </span>
+              </ChoiceTile>
+            );
+          })}
+        </div>
 
         {showPicker ? (
           <SpacePicker
@@ -256,8 +234,8 @@ export function ConsentForm({
           />
         ) : null}
 
-        {/* Where the person goes next, and the decision. */}
-        <footer className="flex flex-col gap-4 border-t border-border/70 pt-5">
+        {/* Where the person goes next, what is shared, and the decision. */}
+        <footer className="flex flex-col gap-3 border-t border-border/70 pt-4">
           <div className="flex flex-col gap-1 text-2 text-neutral-11">
             <p className="break-words">
               {t.rich('consent.backTo', {
@@ -269,7 +247,9 @@ export function ConsentForm({
                 ),
               })}
             </p>
-            <p>{t('consent.onlyYours')}</p>
+            <p>
+              {t('consent.sharedWithProvider')} {t('consent.onlyYours')}
+            </p>
           </div>
           {error ? (
             <p role="alert" className="text-2 text-error-11">
