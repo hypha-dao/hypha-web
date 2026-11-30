@@ -14,7 +14,11 @@ type AiPanelSuggestionsProps = {
   items: readonly AiPanelSuggestionItem[];
   onSelect: (prompt: string) => void;
   variant?: 'cards' | 'tags';
-  /** Home page: chips wrap above the composer. The panel keeps a single scrolling row. */
+  /**
+   * Page embed: denser chips above the composer. On md+ they stay one row
+   * (scroll sideways if needed); below md they wrap. The side panel is always
+   * a single scrolling row.
+   */
   wrap?: boolean;
 };
 
@@ -38,7 +42,7 @@ export function AiPanelSuggestions({
         <div
           className={cn(
             wrap
-              ? 'flex flex-wrap gap-2'
+              ? 'narrow-scrollbar flex flex-wrap gap-2 md:flex-nowrap md:overflow-x-auto'
               : 'narrow-scrollbar flex gap-1.5 overflow-x-auto',
           )}
         >
