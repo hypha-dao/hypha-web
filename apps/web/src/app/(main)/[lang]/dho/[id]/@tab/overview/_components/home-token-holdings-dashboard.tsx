@@ -162,6 +162,13 @@ function toNumericValue(raw: string): number {
   return parsed;
 }
 
+/** True when the donut would show at least one slice — skip empty boxes. */
+function tokenHasVisibleHoldings(
+  token: TokenHoldingResponse['tokens'][number],
+): boolean {
+  return token.holdings.some((slice) => toNumericValue(slice.balance) > 0);
+}
+
 function formatAmount(raw: string, locale: string): string {
   const parsed = Number.parseFloat(raw);
   if (!Number.isFinite(parsed)) return raw;
@@ -1621,10 +1628,16 @@ export function SpaceTokenHolderDiagrams({
   stacked = true,
   /** When false, the parent section owns Export in its header. */
   showExport = true,
+  /**
+   * Optional chrome (title / export / open) rendered only when there is at
+   * least one token tile — keeps the overview free of empty section shells.
+   */
+  sectionHeader = null,
 }: {
   spaceSlug: string;
   stacked?: boolean;
   showExport?: boolean;
+  sectionHeader?: React.ReactNode;
 }) {
   const { getAccessToken, isAuthenticated, isAuthLoading, accessTokenReady } =
     useAccessTokenReady();
@@ -1671,26 +1684,42 @@ export function SpaceTokenHolderDiagrams({
   if (holdingsLoading) return null;
   if (error) {
     return (
-      <section className={`${CHART_SECTION_CLASS} gap-1`}>
-        <CardTitle>
-          {error instanceof TokenHoldingsFetchError &&
-          (error.code === 'access_denied' || error.status === 401)
-            ? tTokenHoldings('error.accessDeniedTitle')
-            : tTokenHoldings('error.title')}
-        </CardTitle>
-        <CardDescription>
-          {error instanceof TokenHoldingsFetchError &&
-          (error.code === 'access_denied' || error.status === 401)
-            ? tTokenHoldings('error.accessDeniedDescription')
-            : tTokenHoldings('error.description')}
-        </CardDescription>
+      <section
+        className="flex min-w-0 flex-col gap-4"
+        aria-labelledby={
+          sectionHeader ? 'space-overview-token-holdings-title' : undefined
+        }
+      >
+        {sectionHeader}
+        <div className={`${CHART_SECTION_CLASS} gap-1`}>
+          <CardTitle>
+            {error instanceof TokenHoldingsFetchError &&
+            (error.code === 'access_denied' || error.status === 401)
+              ? tTokenHoldings('error.accessDeniedTitle')
+              : tTokenHoldings('error.title')}
+          </CardTitle>
+          <CardDescription>
+            {error instanceof TokenHoldingsFetchError &&
+            (error.code === 'access_denied' || error.status === 401)
+              ? tTokenHoldings('error.accessDeniedDescription')
+              : tTokenHoldings('error.description')}
+          </CardDescription>
+        </div>
       </section>
     );
   }
-  if (!data || data.tokens.length === 0) return null;
+  const visibleTokens = (data?.tokens ?? []).filter(tokenHasVisibleHoldings);
+  if (visibleTokens.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-4" style={chartStyle}>
+    <section
+      className="flex min-w-0 flex-col gap-4"
+      style={chartStyle}
+      aria-labelledby={
+        sectionHeader ? 'space-overview-token-holdings-title' : undefined
+      }
+    >
+      {sectionHeader}
       {showExport ? (
         <div className="flex justify-end">
           <ExportTokenHoldersButton
@@ -1706,7 +1735,7 @@ export function SpaceTokenHolderDiagrams({
             : 'grid min-w-0 items-stretch gap-4 md:grid-cols-2'
         }
       >
-        {data.tokens.map((token) => {
+        {visibleTokens.map((token) => {
           const showSymbolSubtitle =
             token.symbol.trim().toLowerCase() !==
             token.name.trim().toLowerCase();
@@ -1788,7 +1817,7 @@ export function SpaceTokenHolderDiagrams({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
 
