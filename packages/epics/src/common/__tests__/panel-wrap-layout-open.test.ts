@@ -36,6 +36,14 @@ describe('AI panel below xl', () => {
     expect(source).toMatch(/<Sidebar[\s\S]*?side="left"[\s\S]*?sheetSide=/);
     expect(source).not.toMatch(/side=\{useRightAiSheet \? 'right' : 'left'\}/);
   });
+
+  it('sizes the iPad AI right sheet like the messages panel, not full width', () => {
+    expect(source).toContain('RIGHT_SIDEBAR_WIDTH');
+    // Phone keeps 100vw; iPad forceSheet uses the messages right width.
+    expect(source).toMatch(
+      /useRightAiSheet[\s\S]*?isMobileViewport[\s\S]*\? '100vw'[\s\S]*?: RIGHT_SIDEBAR_WIDTH/,
+    );
+  });
 });
 
 describe('chat panel open from Messages', () => {

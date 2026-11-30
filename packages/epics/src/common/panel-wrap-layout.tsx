@@ -830,7 +830,19 @@ export function PanelWrapLayout({
           forceSheet={useRightAiSheet}
           variant="sidebar"
           collapsible={leftCollapsibleMode}
-          mobileWidth={leftExpanded || isOnboarding ? '100vw' : undefined}
+          // Phone: full-bleed sheet. iPad (forceSheet below xl): same 320px
+          // as the messages right panel — not 100vw.
+          mobileWidth={
+            isOnboarding
+              ? '100vw'
+              : useRightAiSheet
+              ? isMobileViewport
+                ? '100vw'
+                : RIGHT_SIDEBAR_WIDTH
+              : leftExpanded
+              ? '100vw'
+              : undefined
+          }
           className="z-[50] overflow-visible"
         >
           {effectiveLeft.content}
