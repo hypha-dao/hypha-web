@@ -6142,7 +6142,7 @@
   },
   "BuyHypha": {
     "title": "Buy HYPHA",
-    "description": "One page. Pay in euros, dollars, or crypto. HYPHA is sent to your account.",
+    "description": "Pay by card, bank transfer, or crypto. A card or crypto payment sends HYPHA to your account.",
     "price": "1 HYPHA = {price}",
     "youPay": "You pay",
     "youReceive": "You receive",
@@ -6183,6 +6183,7 @@
     "sendUsdc": "Send {amount} USDC",
     "payAmount": "Pay {amount}",
     "bankAction": "Bank details",
-    "cryptoAction": "My address"
+    "cryptoAction": "My address",
+    "bankNote": "This transfer does not send HYPHA by itself."
   }
 }

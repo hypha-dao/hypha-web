@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBuyAmount, quoteHyphaBuy } from '../quote';
+import { parseBuyAmount, quoteHyphaBuy, sanitizeBuyAmount } from '../quote';
 
 describe('parseBuyAmount', () => {
   it('accepts a positive amount with up to 2 decimals', () => {
@@ -15,6 +15,21 @@ describe('parseBuyAmount', () => {
     expect(parseBuyAmount('0.00')).toBeNull();
     expect(parseBuyAmount('1.234')).toBeNull();
     expect(parseBuyAmount('abc')).toBeNull();
+  });
+});
+
+describe('sanitizeBuyAmount', () => {
+  it('keeps a comma decimal and reads grouped thousands', () => {
+    expect(sanitizeBuyAmount('10,50')).toBe('10.50');
+    expect(sanitizeBuyAmount('10,5')).toBe('10.5');
+    expect(sanitizeBuyAmount('1,000')).toBe('1000');
+    expect(sanitizeBuyAmount('1,000.50')).toBe('1000.50');
+    expect(sanitizeBuyAmount('1.000,50')).toBe('1000.50');
+  });
+
+  it('keeps a trailing decimal while the buyer is still typing', () => {
+    expect(sanitizeBuyAmount('10,')).toBe('10.');
+    expect(sanitizeBuyAmount('10.')).toBe('10.');
   });
 });
 

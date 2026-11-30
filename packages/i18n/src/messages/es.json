@@ -6134,7 +6134,7 @@
   },
   "BuyHypha": {
     "title": "Comprar HYPHA",
-    "description": "Una sola página. Paga en euros, dólares o cripto. El HYPHA llega a tu cuenta.",
+    "description": "Paga con tarjeta, transferencia o cripto. La tarjeta y el cripto envían HYPHA a tu cuenta.",
     "price": "1 HYPHA = {price}",
     "youPay": "Pagas",
     "youReceive": "Recibes",
@@ -6175,6 +6175,7 @@
     "sendUsdc": "Envía {amount} USDC",
     "payAmount": "Pagar {amount}",
     "bankAction": "Datos bancarios",
-    "cryptoAction": "Mi dirección"
+    "cryptoAction": "Mi dirección",
+    "bankNote": "Esta transferencia no envía HYPHA por sí sola."
   }
 }

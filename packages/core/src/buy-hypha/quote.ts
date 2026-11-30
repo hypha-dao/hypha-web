@@ -10,6 +10,39 @@ export type HyphaBuyQuote = {
 };
 
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/;
+const THOUSANDS_GROUPS = /^\d{1,3}(,\d{3})+$/;
+
+/**
+ * Normalizes a typed or pasted amount to a dot-decimal string with at most
+ * two decimal places. A comma is a decimal mark (`10,50`) unless the value is
+ * grouped thousands (`1,000` or `1,000.50`).
+ */
+export function sanitizeBuyAmount(value: string): string {
+  const raw = value.replace(/\s/g, '');
+  if (!raw) return '';
+
+  const hasComma = raw.includes(',');
+  const hasDot = raw.includes('.');
+  let normalized = raw;
+
+  if (hasComma && hasDot) {
+    const decimalIsComma = raw.lastIndexOf(',') > raw.lastIndexOf('.');
+    normalized = decimalIsComma
+      ? raw.replaceAll('.', '').replace(',', '.')
+      : raw.replaceAll(',', '');
+  } else if (THOUSANDS_GROUPS.test(raw)) {
+    normalized = raw.replaceAll(',', '');
+  } else {
+    normalized = raw.replace(',', '.');
+  }
+
+  const cleaned = normalized.replace(/[^\d.]/g, '');
+  const [whole, ...fraction] = cleaned.split('.');
+  if (fraction.length === 0) return whole ?? '';
+  const digits = fraction.join('').slice(0, 2);
+  if (!digits && /[.,]$/.test(raw)) return `${whole}.`;
+  return digits ? `${whole}.${digits}` : whole ?? '';
+}
 
 /** Accepts `10`, `10.5`, and `10,50`. Rejects empty, zero, and extra decimals. */
 export function parseBuyAmount(raw: string): number | null {

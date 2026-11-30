@@ -15,6 +15,7 @@ import {
   parseFeedRate,
   publicClient,
   quoteHyphaBuy,
+  sanitizeBuyAmount,
   TOKENS,
   useInvestInHyphaMutation,
   type BuyHyphaCurrency,
@@ -67,13 +68,6 @@ const chainlinkPriceFeedAbi = [
 ] as const;
 
 type PayMethod = 'card' | 'bank' | 'crypto';
-
-function sanitizeAmount(value: string) {
-  const cleaned = value.replace(',', '.').replace(/[^\d.]/g, '');
-  const [whole, ...fraction] = cleaned.split('.');
-  if (fraction.length === 0) return whole ?? '';
-  return `${whole}.${fraction.join('').slice(0, 2)}`;
-}
 
 async function readUsdcBalance(address: `0x${string}`) {
   if (!USDC?.address) return 0;
@@ -140,12 +134,13 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
 
   const quote = useMemo(() => {
     if (fiatAmount == null) return null;
+    if (currency === 'eur' && eurRateError) return null;
     return quoteHyphaBuy({
       fiatAmount,
       currency,
       eurUsdRate,
     });
-  }, [currency, eurUsdRate, fiatAmount]);
+  }, [currency, eurRateError, eurUsdRate, fiatAmount]);
 
   const { fundWallet } = useFundWallet({
     address,
@@ -259,6 +254,7 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
         setStatus(t('cardPending'));
         return;
       }
+      setAwaitingUsdc(true);
       await investInHypha({ usdcAmount: quote.usdcAmount });
       setPurchasedHypha(quote.hyphaAmount);
       setAwaitingUsdc(false);
@@ -309,7 +305,7 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
   }
 
   function selectAmount(value: string) {
-    setAmount(sanitizeAmount(value));
+    setAmount(sanitizeBuyAmount(value));
     setStatus(null);
     setAwaitingUsdc(false);
   }
@@ -613,6 +609,7 @@ function BankPayment({
           {t('bankToAccount', { amount: amountLabel })}
         </p>
       ) : null}
+      <p className="text-2 text-neutral-11">{t('bankNote')}</p>
       {accounts.map((account) => (
         <DepositInstructionsPanel key={account.id} account={account} />
       ))}

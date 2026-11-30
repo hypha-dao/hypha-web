@@ -6126,7 +6126,7 @@
   },
   "BuyHypha": {
     "title": "HYPHA kopen",
-    "description": "Eén pagina. Betaal in euro, dollar of crypto. HYPHA gaat naar je rekening.",
+    "description": "Betaal met kaart, overboeking of crypto. Kaart en crypto sturen HYPHA naar je rekening.",
     "price": "1 HYPHA = {price}",
     "youPay": "Je betaalt",
     "youReceive": "Je ontvangt",
@@ -6167,6 +6167,7 @@
     "sendUsdc": "Stuur {amount} USDC",
     "payAmount": "Betaal {amount}",
     "bankAction": "Bankgegevens",
-    "cryptoAction": "Mijn adres"
+    "cryptoAction": "Mijn adres",
+    "bankNote": "Deze overboeking stuurt HYPHA niet vanzelf."
   }
 }

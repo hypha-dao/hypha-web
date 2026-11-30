@@ -39,6 +39,7 @@ export {
 export {
   parseBuyAmount,
   quoteHyphaBuy,
+  sanitizeBuyAmount,
   type BuyHyphaCurrency,
   type HyphaBuyQuote,
 } from './buy-hypha/quote';
