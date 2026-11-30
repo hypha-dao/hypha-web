@@ -4,7 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import useSWR from 'swr';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, Loader2 } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  CreditCard,
+  Landmark,
+  Loader2,
+  Moon,
+  QrCode,
+  Sun,
+} from 'lucide-react';
+import { useTheme } from 'next-themes';
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
   CURRENCY_FEEDS,
@@ -474,6 +484,7 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
             selected={method === 'card'}
             title={t('card')}
             detail={t('cardDetail')}
+            icon={CreditCard}
             onSelect={() => selectMethod('card')}
           />
           <PayRow
@@ -482,12 +493,14 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
             detail={t('bankDetail', {
               currency: currency === 'eur' ? 'EUR' : 'USD',
             })}
+            icon={Landmark}
             onSelect={() => selectMethod('bank')}
           />
           <PayRow
             selected={method === 'crypto'}
             title={t('crypto')}
             detail={t('cryptoDetail')}
+            icon={QrCode}
             onSelect={() => selectMethod('crypto')}
           />
         </div>
@@ -561,11 +574,13 @@ function PayRow({
   selected,
   title,
   detail,
+  icon: Icon,
   onSelect,
 }: {
   selected: boolean;
   title: string;
   detail: string;
+  icon: typeof CreditCard;
   onSelect: () => void;
 }) {
   return (
@@ -579,9 +594,21 @@ function PayRow({
         selected ? 'bg-neutral-2' : 'bg-transparent hover:bg-neutral-2',
       )}
     >
-      <span>
-        <span className="block text-2 text-foreground">{title}</span>
-        <span className="mt-0.5 block text-1 text-neutral-11">{detail}</span>
+      <span className="flex min-w-0 items-center gap-3">
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center border border-border transition-colors duration-200',
+            selected
+              ? 'border-foreground bg-foreground text-background'
+              : 'text-foreground',
+          )}
+        >
+          <Icon className="size-4" strokeWidth={1.5} aria-hidden />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-2 text-foreground">{title}</span>
+          <span className="mt-0.5 block text-1 text-neutral-11">{detail}</span>
+        </span>
       </span>
       <span
         className={cn(
@@ -697,13 +724,80 @@ function CryptoPayment({
             href={link.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-12 items-center justify-center border-r border-border text-2 text-foreground underline decoration-neutral-7 underline-offset-4 transition-colors duration-200 last:border-r-0 hover:bg-neutral-2"
+            className="flex h-16 flex-col items-center justify-center gap-1.5 border-r border-border text-foreground transition-colors duration-200 last:border-r-0 hover:bg-neutral-2"
           >
-            {link.label}
+            <ExchangeMark id={link.id} />
+            <span className="text-1">{link.label}</span>
           </a>
         ))}
       </div>
     </div>
+  );
+}
+
+export function BuyThemeToggle() {
+  const t = useTranslations('Common');
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const dark = resolvedTheme === 'dark';
+
+  return (
+    <button
+      type="button"
+      aria-label={dark ? t('switchToLightMode') : t('switchToDarkMode')}
+      className="flex size-9 items-center justify-center text-neutral-11 transition-colors duration-200 hover:bg-neutral-2 hover:text-foreground"
+      onClick={() => setTheme(dark ? 'light' : 'dark')}
+    >
+      {mounted ? (
+        dark ? (
+          <Sun className="size-4" strokeWidth={1.5} aria-hidden />
+        ) : (
+          <Moon className="size-4" strokeWidth={1.5} aria-hidden />
+        )
+      ) : (
+        <span className="size-4" aria-hidden />
+      )}
+    </button>
+  );
+}
+
+function ExchangeMark({ id }: { id: (typeof EXCHANGE_LINKS)[number]['id'] }) {
+  if (id === 'coinbase') {
+    return (
+      <svg aria-hidden viewBox="0 0 20 20" className="size-5">
+        <circle cx="10" cy="10" r="10" fill="#0052FF" />
+        <circle cx="10" cy="10" r="4.2" fill="white" />
+      </svg>
+    );
+  }
+
+  if (id === 'wirex') {
+    return (
+      <svg aria-hidden viewBox="0 0 20 20" className="size-5">
+        <rect width="20" height="20" fill="#1973F6" />
+        <path
+          d="M4.2 5.4H7.2L10 9.1L12.8 5.4H15.8L11.7 10L15.8 14.6H12.8L10 10.9L7.2 14.6H4.2L8.3 10L4.2 5.4Z"
+          fill="white"
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-5">
+      <rect width="20" height="20" fill="#5741D9" />
+      <path
+        d="M4 6.2C4 5.3 4.7 4.6 5.6 4.6H14.4C15.3 4.6 16 5.3 16 6.2V9.2C16 10.1 15.3 10.8 14.4 10.8H5.6C4.7 10.8 4 10.1 4 9.2V6.2Z"
+        fill="white"
+      />
+      <circle cx="7.2" cy="14.4" r="1.6" fill="white" />
+      <circle cx="12.8" cy="14.4" r="1.6" fill="white" />
+    </svg>
   );
 }
 

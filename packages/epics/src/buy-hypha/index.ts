@@ -1,1 +1,1 @@
-export { BuyHyphaToken } from './buy-hypha-token';
+export { BuyHyphaToken, BuyThemeToggle } from './buy-hypha-token';
