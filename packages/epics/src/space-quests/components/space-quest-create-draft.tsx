@@ -117,6 +117,11 @@ const LABEL_CLASS =
   'text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11';
 const DRAFT_SAVE_STATUS_CLASS =
   'inline-flex h-[16.5px] min-w-[11.5rem] items-center gap-1.5 whitespace-nowrap text-left text-[11px] font-medium';
+/** Active guided section — border + wash follow the space accent. */
+const DRAFT_SECTION_ACTIVE_CLASS =
+  'border-[color:var(--space-accent,var(--foreground))] bg-[color:color-mix(in_oklab,var(--space-accent,var(--foreground))_14%,transparent)]';
+const DRAFT_SECTION_IDLE_CLASS =
+  'border-border bg-background hover:border-foreground/40';
 
 function DraftResumeSkeleton() {
   const columns = [
@@ -1625,8 +1630,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'name'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1662,8 +1667,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'goal'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1691,8 +1696,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'scope'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1751,8 +1756,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'success'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1768,7 +1773,7 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-2.5 border p-3.5 transition-colors',
                       activeSection === 'rewards'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
+                        ? DRAFT_SECTION_ACTIVE_CLASS
                         : 'border-border bg-background',
                     )}
                   >
@@ -1810,8 +1815,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-2 border p-3.5 text-left transition-colors',
                       activeSection === 'milestones'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
