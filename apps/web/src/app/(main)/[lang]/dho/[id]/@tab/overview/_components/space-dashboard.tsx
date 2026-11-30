@@ -948,11 +948,6 @@ export function SpaceDashboard({ spaceSlug }: { spaceSlug: string }) {
           href={`${home}/ecosystem-navigation`}
           openLabel={t('open')}
         >
-          {spaces.length > 0 ? (
-            <p className="mb-3 text-2 text-neutral-11">
-              {t('ecosystemNote', { count: spaces.length })}
-            </p>
-          ) : null}
           <EcosystemDiagram spaceSlug={spaceSlug} stacked />
         </Panel>
       );
