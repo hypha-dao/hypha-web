@@ -1482,11 +1482,13 @@ export function DhoStickySpaceChrome({
       const header = column.querySelector(HEADER_ACTIONS_SELECTOR);
       if (!(header instanceof HTMLElement)) return;
       ro.observe(header);
-      const md = window.matchMedia('(min-width: 768px)').matches;
       // Header keeps the only painted cluster until the sticky row has taken
       // its place. Sticky nodes stay mounted (so widths match) but do not paint.
+      // Mobile must own the cluster when stuck too — otherwise Settings vanishes
+      // once the cover scrolls away (and overview with the mobile menu has no
+      // other chrome path to the gear).
       const stickyOwns =
-        stuck && md && sticky != null && sticky.childElementCount > 0;
+        stuck && sticky != null && sticky.childElementCount > 0;
       setHeaderActionsShowing(header, !stickyOwns);
       if (!sticky) return;
       sticky.style.visibility = stickyOwns ? 'visible' : 'hidden';
