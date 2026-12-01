@@ -201,6 +201,23 @@ describe('predictedClosedProposalStatus', () => {
       ),
     ).toBeNull();
   });
+
+  it('does not reject a zero-power snapshot when governance is unknown', () => {
+    const tally = buildProposalTally(
+      { ...open, totalVotingPowerAtSnapshot: 0n },
+      null,
+      201,
+    );
+    expect(tally.quorum.reached).toBeNull();
+    expect(tally.unity.reached).toBeNull();
+    expect(predictedClosedProposalStatus(tally)).toBeNull();
+  });
+
+  it('rejects a positive snapshot with no votes when governance is unknown', () => {
+    expect(
+      predictedClosedProposalStatus(buildProposalTally(open, null, 201)),
+    ).toBe('rejected');
+  });
 });
 
 describe('decideCanVote', () => {

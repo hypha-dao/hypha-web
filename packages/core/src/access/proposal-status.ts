@@ -163,6 +163,11 @@ export function predictedClosedProposalStatus(
   if (tally.quorum.reached === false || tally.unity.reached === false) {
     return 'rejected';
   }
+  // Zero snapshot: the contract treats quorum and unity as reached. Do not
+  // use the 0/0 progress fallback (it also fires when governance is missing).
+  if (tally.totalVotingPowerAtSnapshot === '0') {
+    return null;
+  }
   if (tally.quorum.progressPercent === 0 && tally.unity.progressPercent === 0) {
     return 'rejected';
   }

@@ -96,7 +96,9 @@ export function applyPredictedClosedProposalStatuses(
     ) {
       return { ...quest, proposalStatus: 'rejected' };
     }
-    if (bySlug?.has(quest.slug)) {
+    // Slug is only for unlinked quests. A linked open proposal must not
+    // inherit another proposal's prediction for the same slug.
+    if (quest.proposalWeb3Id == null && bySlug?.has(quest.slug)) {
       return { ...quest, proposalStatus: 'rejected' };
     }
     return quest;

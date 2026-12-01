@@ -215,8 +215,15 @@ describe('rejected quest list status', () => {
       proposalWeb3Id: 45,
       proposalStatus: 'onVoting',
     });
+    const linkedOpenSameSlug = quest({
+      id: 12,
+      slug: 'pilot-meter',
+      status: 'proposed',
+      proposalWeb3Id: 45,
+      proposalStatus: 'onVoting',
+    });
     const next = applyPredictedClosedProposalStatuses(
-      [linked, unlinked, stillOpen],
+      [linked, unlinked, stillOpen, linkedOpenSameSlug],
       {
         byWeb3Id: new Map([[44, 'rejected']]),
         bySlug: new Map([['pilot-meter', 'rejected']]),
@@ -225,8 +232,10 @@ describe('rejected quest list status', () => {
     expect(next[0]?.proposalStatus).toBe('rejected');
     expect(next[1]?.proposalStatus).toBe('rejected');
     expect(next[2]?.proposalStatus).toBe('onVoting');
+    expect(next[3]?.proposalStatus).toBe('onVoting');
     expect(questListBucket(next[0]!)).toBe('rejected');
     expect(questListBucket(next[1]!)).toBe('rejected');
     expect(questListBucket(next[2]!)).toBe('proposed');
+    expect(questListBucket(next[3]!)).toBe('proposed');
   });
 });

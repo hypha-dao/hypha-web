@@ -26,7 +26,7 @@
  *
  * Requires BRANCH_DB_URL or DEFAULT_DB_URL (same as the app DB).
  */
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 
 import { db } from '../src/db';
 import { documents, spaces, spaceQuests } from '../src/schema';
@@ -63,18 +63,25 @@ function questSlugFromDescription(description: string | null): string | null {
   }
 }
 
-async function main() {
-  const [space] = await db
-    .select({ id: spaces.id, slug: spaces.slug, title: spaces.title })
-    .from(spaces)
-    .where(eq(spaces.slug, spaceSlug))
-    .limit(1);
+type QueryClient = Pick<typeof db, 'select'>;
 
-  if (!space) {
-    throw new Error(`Space not found for slug: ${spaceSlug}`);
-  }
+type UnpublishedProposed = {
+  id: number;
+  slug: string;
+  name: string;
+  status: string;
+  proposalDocumentId: number | null;
+  createdAt: Date | null;
+};
 
-  const proposed = await db
+async function listUnpublishedProposed(
+  client: QueryClient,
+  spaceId: number,
+): Promise<{
+  matches: UnpublishedProposed[];
+  publishedByQuestSlug: Set<string>;
+}> {
+  const proposed = await client
     .select({
       id: spaceQuests.id,
       slug: spaceQuests.slug,
@@ -85,13 +92,10 @@ async function main() {
     })
     .from(spaceQuests)
     .where(
-      and(
-        eq(spaceQuests.spaceId, space.id),
-        eq(spaceQuests.status, 'proposed'),
-      ),
+      and(eq(spaceQuests.spaceId, spaceId), eq(spaceQuests.status, 'proposed')),
     );
 
-  const questDocs = await db
+  const questDocs = await client
     .select({
       id: documents.id,
       slug: documents.slug,
@@ -100,7 +104,7 @@ async function main() {
       web3ProposalId: documents.web3ProposalId,
     })
     .from(documents)
-    .where(eq(documents.spaceId, space.id));
+    .where(eq(documents.spaceId, spaceId));
 
   const publishedByDocumentId = new Set(
     questDocs.filter((doc) => doc.web3ProposalId != null).map((doc) => doc.id),
@@ -128,6 +132,22 @@ async function main() {
     return true;
   });
 
+  return { matches, publishedByQuestSlug };
+}
+
+async function main() {
+  const [space] = await db
+    .select({ id: spaces.id, slug: spaces.slug, title: spaces.title })
+    .from(spaces)
+    .where(eq(spaces.slug, spaceSlug))
+    .limit(1);
+
+  if (!space) {
+    throw new Error(`Space not found for slug: ${spaceSlug}`);
+  }
+
+  const { matches } = await listUnpublishedProposed(db, space.id);
+
   console.log(
     JSON.stringify(
       {
@@ -153,15 +173,38 @@ async function main() {
     return;
   }
 
-  const ids = matches.map((quest) => quest.id);
-  const deleted = await db
-    .delete(spaceQuests)
-    .where(inArray(spaceQuests.id, ids))
-    .returning({
-      id: spaceQuests.id,
-      slug: spaceQuests.slug,
-      name: spaceQuests.name,
-    });
+  const deleted = await db.transaction(async (tx) => {
+    const { matches: still, publishedByQuestSlug } =
+      await listUnpublishedProposed(tx, space.id);
+    const ids = still.map((quest) => quest.id);
+    if (ids.length === 0) {
+      return [];
+    }
+    const predicates = [
+      inArray(spaceQuests.id, ids),
+      eq(spaceQuests.spaceId, space.id),
+      eq(spaceQuests.status, 'proposed'),
+      sql`(
+        ${spaceQuests.proposalDocumentId} IS NULL
+        OR NOT EXISTS (
+          SELECT 1 FROM ${documents}
+          WHERE ${documents.id} = ${spaceQuests.proposalDocumentId}
+            AND ${documents.web3ProposalId} IS NOT NULL
+        )
+      )`,
+    ];
+    if (publishedByQuestSlug.size > 0) {
+      predicates.push(notInArray(spaceQuests.slug, [...publishedByQuestSlug]));
+    }
+    return tx
+      .delete(spaceQuests)
+      .where(and(...predicates))
+      .returning({
+        id: spaceQuests.id,
+        slug: spaceQuests.slug,
+        name: spaceQuests.name,
+      });
+  });
 
   console.log('\nDeleted:', JSON.stringify(deleted, null, 2));
 }
