@@ -37,6 +37,10 @@ function Demo() {
           </DialogDescription>
           <div data-testid="quest-edit-dialog-body">
             <label>
+              BEFORE
+              <input data-testid="quest-preceding-field" />
+            </label>
+            <label>
               PERSON
               <Combobox
                 options={OPTIONS}

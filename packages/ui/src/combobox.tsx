@@ -48,6 +48,78 @@ type ComboboxProps = {
 export const COMBOBOX_TITLE = '===';
 export const COMBOBOX_DELIMITER = '---';
 
+function isDisabledFormControl(element: HTMLElement): boolean {
+  return (
+    'disabled' in element && Boolean((element as HTMLButtonElement).disabled)
+  );
+}
+
+function getTabbableElements(container: ParentNode): HTMLElement[] {
+  const nodes: HTMLElement[] = [];
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT, {
+    acceptNode: (node) => {
+      const element = node as HTMLElement;
+      if (
+        element.hasAttribute('data-hypha-combobox-content') ||
+        element.closest('[data-hypha-combobox-content]')
+      ) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      if (element.hasAttribute('data-radix-focus-guard')) {
+        return NodeFilter.FILTER_SKIP;
+      }
+      if (element.inert || element.closest('[inert]')) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      const hiddenInput =
+        element.tagName === 'INPUT' &&
+        (element as HTMLInputElement).type === 'hidden';
+      if (hiddenInput || element.getAttribute('aria-hidden') === 'true') {
+        return NodeFilter.FILTER_REJECT;
+      }
+      if (element.hidden || isDisabledFormControl(element)) {
+        return NodeFilter.FILTER_SKIP;
+      }
+      return element.tabIndex >= 0
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP;
+    },
+  });
+  while (walker.nextNode()) {
+    const element = walker.currentNode as HTMLElement;
+    const style = window.getComputedStyle(element);
+    if (style.visibility === 'hidden' || style.display === 'none') continue;
+    nodes.push(element);
+  }
+  return nodes;
+}
+
+function focusRelativeToTrigger(trigger: HTMLElement, direction: -1 | 1): void {
+  const scope = trigger.closest('[role="dialog"]') ?? document;
+  const tabbables = getTabbableElements(scope);
+  const index = tabbables.indexOf(trigger);
+  if (index === -1) {
+    if (direction === -1) trigger.focus();
+    return;
+  }
+  const nextIndex = index + direction;
+  if (nextIndex >= 0 && nextIndex < tabbables.length) {
+    tabbables[nextIndex].focus();
+    return;
+  }
+  if (direction === -1) {
+    trigger.focus();
+    return;
+  }
+  if (
+    scope instanceof HTMLElement &&
+    scope.getAttribute('role') === 'dialog' &&
+    tabbables.length > 0
+  ) {
+    tabbables[0].focus();
+  }
+}
+
 export function Combobox({
   options,
   placeholder = '',
@@ -69,6 +141,7 @@ export function Combobox({
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const restoreTriggerFocusRef = React.useRef(false);
+  const pendingTabDirectionRef = React.useRef<-1 | 1 | null>(null);
   const [dialogContainer, setDialogContainer] =
     React.useState<HTMLElement | null>(null);
   const nestedInDialog = dialogContainer != null;
@@ -94,11 +167,23 @@ export function Combobox({
     });
   }, [options, searchTerm]);
 
-  const closeMenu = React.useCallback(() => {
-    restoreTriggerFocusRef.current = true;
+  const dismissMenu = React.useCallback(() => {
     setOpen(false);
     setSearchTerm('');
   }, []);
+
+  const closeMenu = React.useCallback(() => {
+    restoreTriggerFocusRef.current = true;
+    dismissMenu();
+  }, [dismissMenu]);
+
+  const tabOutOfMenu = React.useCallback(
+    (shiftKey: boolean) => {
+      pendingTabDirectionRef.current = shiftKey ? -1 : 1;
+      dismissMenu();
+    },
+    [dismissMenu],
+  );
 
   const handleSelect = (currentValue: string) => {
     if (disabled) return;
@@ -114,17 +199,40 @@ export function Combobox({
   // A modal popover inside a modal dialog shares one body pointer-events
   // lock. Escape that dismisses both in the same key leaves that lock on.
   // Close only the menu here, before the dialog's document listener runs.
+  // Tab is handled on capture too: Popover's FocusScope always loops
+  // (`loop: true`) even when non-modal, so a single tabbable search field
+  // traps Tab. React's delegated onKeyDown would run too late.
   React.useEffect(() => {
     if (!open || disabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeMenu();
+        return;
+      }
+      if (
+        event.key !== 'Tab' ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      ) {
+        return;
+      }
+      const target = event.target;
+      const searchRoot = searchInputRef.current?.closest(
+        '[data-hypha-combobox-content]',
+      );
+      if (!(target instanceof Node) || !searchRoot?.contains(target)) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
-      closeMenu();
+      tabOutOfMenu(event.shiftKey);
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [closeMenu, disabled, open]);
+  }, [closeMenu, disabled, open, tabOutOfMenu]);
 
   return (
     <Popover
@@ -181,9 +289,17 @@ export function Combobox({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (!restoreTriggerFocusRef.current) return;
-          restoreTriggerFocusRef.current = false;
-          triggerRef.current?.focus();
+          if (restoreTriggerFocusRef.current) {
+            restoreTriggerFocusRef.current = false;
+            pendingTabDirectionRef.current = null;
+            triggerRef.current?.focus();
+            return;
+          }
+          const direction = pendingTabDirectionRef.current;
+          pendingTabDirectionRef.current = null;
+          if (direction != null && triggerRef.current) {
+            focusRelativeToTrigger(triggerRef.current, direction);
+          }
         }}
         onPointerDown={(event) => event.stopPropagation()}
       >
@@ -202,6 +318,12 @@ export function Combobox({
               spellCheck={false}
               aria-label={searchPlaceholder}
               onKeyDown={(event) => {
+                if (event.key === 'Tab') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  tabOutOfMenu(event.shiftKey);
+                  return;
+                }
                 if (
                   event.key === 'Escape' ||
                   event.key === 'ArrowDown' ||

@@ -192,4 +192,80 @@ describe('quest participant combobox in a dialog', () => {
     expect(trigger?.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(other);
   });
+
+  it('Tab closes the picker and moves focus to the next field after the trigger', async () => {
+    installDomStubs();
+    render(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Edit participants</DialogTitle>
+          <DialogDescription>
+            Who is on this quest, and what concrete outcomes each person owns
+          </DialogDescription>
+          <Combobox
+            options={OPTIONS}
+            placeholder="Choose or search a participant…"
+            searchPlaceholder="Search participants…"
+            emptyListMessage="No participants found."
+            allowEmptyChoice={false}
+          />
+          <input data-testid="other-field" />
+        </DialogContent>
+      </Dialog>,
+    );
+
+    const trigger = document.querySelector('[role="combobox"]');
+    expect(trigger).not.toBeNull();
+    fireEvent.pointerDown(trigger as HTMLElement, { button: 0, pointerId: 1 });
+    fireEvent.click(trigger as HTMLElement);
+    await waitMs(50);
+    const input = searchInput();
+    expect(input).not.toBeNull();
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.keyDown(input as HTMLInputElement, { key: 'Tab' });
+    await waitMs(50);
+    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(screen.getByTestId('other-field'));
+  });
+
+  it('Shift+Tab closes the picker and leaves focus on the previous field', async () => {
+    installDomStubs();
+    render(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Edit participants</DialogTitle>
+          <DialogDescription>
+            Who is on this quest, and what concrete outcomes each person owns
+          </DialogDescription>
+          <input data-testid="preceding-field" />
+          <Combobox
+            options={OPTIONS}
+            placeholder="Choose or search a participant…"
+            searchPlaceholder="Search participants…"
+            emptyListMessage="No participants found."
+            allowEmptyChoice={false}
+          />
+          <input data-testid="other-field" />
+        </DialogContent>
+      </Dialog>,
+    );
+
+    const trigger = document.querySelector('[role="combobox"]');
+    expect(trigger).not.toBeNull();
+    fireEvent.pointerDown(trigger as HTMLElement, { button: 0, pointerId: 1 });
+    fireEvent.click(trigger as HTMLElement);
+    await waitMs(50);
+    const input = searchInput();
+    expect(input).not.toBeNull();
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.keyDown(input as HTMLInputElement, {
+      key: 'Tab',
+      shiftKey: true,
+    });
+    await waitMs(50);
+    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(screen.getByTestId('preceding-field'));
+  });
 });
