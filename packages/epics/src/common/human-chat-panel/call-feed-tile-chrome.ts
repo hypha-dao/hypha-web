@@ -150,6 +150,25 @@ export type CallFeedVideoParticipantLabelLayout = {
 };
 
 /**
+ * Inline place of the label chip: the edge distance plus the chrome offsets of the tile wrapper
+ * (CSS variables, no re-render to move). Its width is bounded by what is left of the tile after
+ * the start offset and the edge inset on both sides, so a long name never runs out of the tile.
+ */
+export function callTileLabelChipStyle(edgePx: number): {
+  bottom: string;
+  insetInlineStart: string;
+  maxWidth: string;
+} {
+  return {
+    bottom: `calc(var(--call-tile-chrome-bottom, 0px) + ${edgePx}px)`,
+    insetInlineStart: `calc(var(--call-tile-chrome-start, 0px) + ${edgePx}px)`,
+    maxWidth: `calc(100% - var(--call-tile-chrome-start, 0px) - ${
+      edgePx * 2
+    }px)`,
+  };
+}
+
+/**
  * The one label chip of a tile, bottom start: mic state, then the name (not a full-width bar).
  */
 export function resolveCallFeedVideoParticipantLabelLayout(input: {
@@ -163,7 +182,8 @@ export function resolveCallFeedVideoParticipantLabelLayout(input: {
 
   return {
     barClass: cn(
-      'absolute z-10 flex w-max max-w-[calc(100%-0.5rem)] items-center gap-1',
+      /** Max width comes from `callTileLabelChipStyle` (it follows the start offset). */
+      'absolute z-10 flex w-max items-center gap-1',
       CALL_FEED_VIDEO_LABEL_CHIP_TONE_CLASS,
       'transition-[bottom,inset-inline-start] duration-200 ease-out motion-reduce:transition-none',
       panelMobileChrome

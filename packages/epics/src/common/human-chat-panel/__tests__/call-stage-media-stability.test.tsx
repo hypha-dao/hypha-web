@@ -280,6 +280,20 @@ describe('call stage keeps media nodes and bindings', () => {
     expect(media.total(sink!)).toBe(1);
   });
 
+  it('a camera unpublish then a tab return does not rebind the audio (same mic track)', () => {
+    const { ana, bumpFeeds } = setup();
+    const sink = audios()[0]!;
+    const count = media.total(sink);
+    act(() => {
+      ana.unpublish(Track.Source.Camera);
+    });
+    bumpFeeds();
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(media.total(sink)).toBe(count);
+  });
+
   it('keeps the audio sinks when the stage is hidden', () => {
     const { update } = setup();
     const sink = audios()[0];
@@ -367,7 +381,7 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
   });
 
   it('a join and a leave keep the other participants’ video nodes', () => {
-    const { room, bumpFeeds } = setup({ extraRemotes: 1 });
+    const { room, update, bumpFeeds } = setup({ extraRemotes: 1 });
     const before = snapshot();
     act(() => {
       addRemote(room, 7);
@@ -382,11 +396,12 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     expect(before.videos.map((el) => media.total(el))).toEqual(
       before.videoAssignments,
     );
-    // Ana leaves (not in the roster: her slot goes at once)
+    // Ana leaves and the roster no longer lists her: her slot goes at once
     const anaVideo = before.videos[0]!;
     act(() => {
       room.remoteParticipants.delete('PA_ana');
     });
+    update({ inCallUserIds: [ME, '@p0:hypha.test', '@p7:hypha.test'] });
     bumpFeeds();
     const left = snapshot();
     expect(left.videos.includes(anaVideo)).toBe(false);
@@ -429,6 +444,24 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     expect(
       after.videos.filter((v) => v !== benVideo).map((el) => media.total(el)),
     ).toEqual(before.videoAssignments);
+  });
+
+  it('a media stall on a small placeholder keeps a visible mark and the accessible status', () => {
+    setup({
+      props: { inCallUserIds: [ME, ANA, BEN], remoteMediaStall: true },
+    });
+    act(() => {
+      media.resizeStage(300, 200);
+    });
+    const placeholder = document.querySelector<HTMLElement>(
+      '[data-call-tile="placeholder"]',
+    )!;
+    expect(parseFloat(placeholder.style.width)).toBeLessThan(220);
+    const status = placeholder.querySelector('[role="status"]')!;
+    expect(status.getAttribute('aria-label')).toContain(
+      'callRemoteParticipantMediaStalled',
+    );
+    expect(status.querySelector('[data-call-stall-indicator]')).not.toBeNull();
   });
 
   it('tiles are mounted but hidden until the stage is measured, then shown without a remount', () => {
@@ -481,6 +514,49 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     update({ layoutSelectionNonce: 1 });
     expect(visibleTiles()).toHaveLength(4);
     expectMediaUntouched(before);
+  });
+
+  it('each visible tile has a named focus action for the keyboard; Enter on it focuses, again shows all', () => {
+    setup({ extraRemotes: 2, props: { layout: 'fullView' } });
+    const before = snapshot();
+    const actions = () =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+          '[data-call-tile-focus-action]',
+        ),
+      );
+    expect(actions()).toHaveLength(4);
+    for (const action of actions()) {
+      expect(action.tagName).toBe('BUTTON');
+      expect(action.getAttribute('aria-label')).toBe('callLayoutFocusOn');
+    }
+    const target = tileWrappers()[1]!;
+    const action = target.querySelector<HTMLButtonElement>(
+      '[data-call-tile-focus-action]',
+    )!;
+    act(() => {
+      action.focus();
+    });
+    expect(document.activeElement).toBe(action);
+    /** What a browser does for Enter on a focused button: keydown, then a click. */
+    fireEvent.keyDown(action, { key: 'Enter' });
+    fireEvent.click(action);
+    expect(visibleTiles()).toEqual([target]);
+    expect(action.getAttribute('aria-label')).toBe('callLayoutShowAll');
+    expect(action.getAttribute('aria-pressed')).toBe('true');
+    /** Same node, still focused: the keyboard user can go back from where they are. */
+    expect(document.activeElement).toBe(action);
+    fireEvent.keyDown(action, { key: 'Enter' });
+    fireEvent.click(action);
+    expect(visibleTiles()).toHaveLength(4);
+    expectMediaUntouched(before);
+  });
+
+  it('the dock has no tile focus action', () => {
+    setup({ extraRemotes: 1 });
+    expect(
+      document.querySelectorAll('[data-call-tile-focus-action]'),
+    ).toHaveLength(0);
   });
 
   it('a click on a control inside a tile (quality badge) does not focus the tile', () => {
@@ -561,5 +637,99 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
       0,
     );
     expect(visibleTiles()).toHaveLength(2);
+  });
+});
+
+/** Track ids bound to a media element (the fake streams expose their tracks). */
+function boundTrackIds(el: HTMLMediaElement): string[] {
+  const stream = el.srcObject as MediaStream | null;
+  return stream ? stream.getTracks().map((track) => track.id) : [];
+}
+
+describe('a participant who drops keeps their tile and audio for the grace (#2597)', () => {
+  const FAKE = {
+    toFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'Date',
+    ] as const,
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function dropAna(room: FakeRoom, bumpFeeds: () => void) {
+    act(() => {
+      room.removeRemote('PA_ana');
+    });
+    bumpFeeds();
+  }
+
+  it('shows Ana reconnecting in the same <video> and <audio>, then binds her new tracks to them', () => {
+    vi.useFakeTimers({ toFake: [...FAKE.toFake] });
+    const { room, bumpFeeds } = setup();
+    const before = snapshot();
+    const anaVideo = before.videos[0]!;
+    const anaAudio = before.audios[0]!;
+    expect(boundTrackIds(anaVideo)).toEqual(['ana-cam']);
+    expect(boundTrackIds(anaAudio)).toEqual(['ana-cam', 'ana-mic']);
+
+    dropAna(room, bumpFeeds);
+    const anaTile = anaVideo.closest('[data-call-tile]')!;
+    expect(anaTile.getAttribute('data-call-tile')).toBe('camera');
+    expect(
+      anaTile.querySelector('[data-call-tile-reconnecting]')?.textContent,
+    ).toContain('callParticipantReconnecting');
+    expectSameNodes(videos(), before.videos);
+    expectSameNodes(audios(), before.audios);
+    // the audio waits without a source
+    expect(anaAudio.srcObject).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    act(() => {
+      const again = room.addRemote(ANA_IDENTITY, 'PA_ana_2');
+      again.publish(Track.Source.Camera, 'ana-cam-2');
+      again.publish(Track.Source.Microphone, 'ana-mic-2');
+    });
+    bumpFeeds();
+    expectSameNodes(videos(), before.videos);
+    expectSameNodes(audios(), before.audios);
+    expect(boundTrackIds(anaVideo)).toEqual(['ana-cam-2']);
+    expect(boundTrackIds(anaAudio)).toEqual(['ana-cam-2', 'ana-mic-2']);
+    expect(document.querySelector('[data-call-tile-reconnecting]')).toBeNull();
+  });
+
+  it('drops the tile and the audio once the grace ends without a return', () => {
+    vi.useFakeTimers({ toFake: [...FAKE.toFake] });
+    const { room, bumpFeeds } = setup();
+    const before = snapshot();
+    dropAna(room, bumpFeeds);
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expectSameNodes(audios(), before.audios);
+    expect(
+      document.querySelector('[data-call-tile-reconnecting]'),
+    ).not.toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(5_200);
+    });
+    expect(document.querySelector('[data-call-tile-reconnecting]')).toBeNull();
+    expect(videos()).toHaveLength(1);
+    expect(videos()[0]).toBe(before.videos[1]);
+    expect(audios()).toHaveLength(0);
+  });
+
+  it('a call end drops a waiting audio sink at once', () => {
+    vi.useFakeTimers({ toFake: [...FAKE.toFake] });
+    const { room, bumpFeeds, update } = setup();
+    dropAna(room, bumpFeeds);
+    expect(audios()).toHaveLength(1);
+    update({ callState: 'idle' });
+    expect(audios()).toHaveLength(0);
   });
 });

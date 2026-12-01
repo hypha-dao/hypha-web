@@ -24,7 +24,7 @@ const ben = (tab = 't1', hasFeed = true): SlotParticipant => ({
 function step(
   prev: TileSlotsState,
   participants: SlotParticipant[],
-  roster: string[],
+  roster: string[] | null,
   now: number,
 ) {
   return reduceTileSlots(prev, { participants, rosterUserIds: roster, now });
@@ -171,5 +171,66 @@ describe('reduceTileSlots', () => {
     const snapshot = JSON.stringify(first);
     step(first, [ben('t2')], ROSTER, T0 + 100);
     expect(JSON.stringify(first)).toBe(snapshot);
+  });
+
+  it('an unknown roster keeps a vacant slot for the grace, an empty roster drops it at once', () => {
+    const first = step(INITIAL_TILE_SLOTS, [ana(), ben()], null, T0);
+    const anaKey = first.slots[0]!.key;
+    const unknown = step(first, [ben()], null, T0 + 1000);
+    expect(unknown.slots.map((slot) => slot.key)).toContain(anaKey);
+    expect(unknown.slots.find((slot) => slot.key === anaKey)?.vacantSince).toBe(
+      T0 + 1000,
+    );
+    // ana returns within the grace with a new identity: same slot
+    const back = step(unknown, [ben(), ana('t2')], null, T0 + 5000);
+    expect(back.slots[0]?.key).toBe(anaKey);
+    // ...and after the grace without a return the slot is gone
+    const late = step(
+      unknown,
+      [ben()],
+      null,
+      T0 + 1000 + TILE_SLOT_GRACE_MS + 1,
+    );
+    expect(late.slots.map((slot) => slot.key)).not.toContain(anaKey);
+    // a known, empty roster drops it at once
+    const empty = step(first, [ben()], [], T0 + 1000);
+    expect(empty.slots.map((slot) => slot.key)).not.toContain(anaKey);
+  });
+
+  it('an unknown roster makes no placeholder and keeps no stale one', () => {
+    const known = step(INITIAL_TILE_SLOTS, [ana()], ROSTER, T0);
+    expect(known.slots.some((slot) => slot.identity === null)).toBe(true);
+    const unknown = step(known, [ana()], null, T0 + 10);
+    expect(unknown.slots).toHaveLength(1);
+    expect(unknown.slots[0]?.identity).toBe(ana().identity);
+    const fresh = step(INITIAL_TILE_SLOTS, [ana()], null, T0);
+    expect(fresh.slots).toHaveLength(1);
+  });
+
+  it('checks the deadline before matching: the same identity back after the grace gets a fresh slot', () => {
+    const first = step(INITIAL_TILE_SLOTS, [ana('t1'), ben()], ROSTER, T0);
+    const anaKey = first.slots[0]!.key;
+    const gone = step(first, [ben()], ROSTER, T0 + 1000);
+    // inside the grace the exact identity keeps its slot
+    const inside = step(
+      gone,
+      [ben(), ana('t1')],
+      ROSTER,
+      T0 + 1000 + TILE_SLOT_GRACE_MS,
+    );
+    expect(inside.slots[0]?.key).toBe(anaKey);
+    // the reducer did not run at the deadline: the late return still gets a new slot
+    const late = step(
+      gone,
+      [ben(), ana('t1')],
+      ROSTER,
+      T0 + 1000 + TILE_SLOT_GRACE_MS + 1,
+    );
+    const anaSlot = late.slots.find(
+      (slot) => slot.identity === ana('t1').identity,
+    );
+    expect(anaSlot).toBeDefined();
+    expect(anaSlot!.key).not.toBe(anaKey);
+    expect(late.slots.map((slot) => slot.key)).not.toContain(anaKey);
   });
 });

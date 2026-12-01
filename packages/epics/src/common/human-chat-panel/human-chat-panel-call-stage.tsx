@@ -20,7 +20,14 @@ import {
 } from 'matrix-js-sdk/lib/webrtc/callFeed';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
-import { Loader2, Maximize2, MicOff, User } from 'lucide-react';
+import {
+  AlertTriangle,
+  Loader2,
+  Maximize2,
+  MicOff,
+  Minimize2,
+  User,
+} from 'lucide-react';
 import {
   shouldMirrorCallFeedVideoForDisplay,
   usePersonBySub,
@@ -37,11 +44,13 @@ import {
 import {
   CALL_FEED_VIDEO_LABEL_NAME_CLASS,
   CALL_TILE_QUIET_GROUND_CLASS,
+  callTileLabelChipStyle,
   resolveCallFeedAudioScrimLayout,
   resolveCallFeedVideoParticipantLabelLayout,
 } from './call-feed-tile-chrome';
 import {
   NO_CALL_TILE_CHROME_OFFSETS,
+  resolveCallPagerTop,
   resolveCallStripChromeClearance,
   resolveCallTileChromeOffsets,
   type CallRect,
@@ -84,7 +93,10 @@ import {
 } from './call-media-visibility';
 import { registerCallPlaybackElement } from './call-playback-registry';
 import { feedIdentity, feedKey } from './call-feed-key';
-import { CallRemoteAudioSinks } from './call-remote-audio-sinks';
+import {
+  CallRemoteAudioSinks,
+  useRetainedCallAudioSinkEntries,
+} from './call-remote-audio-sinks';
 import { callAccentAlertOnDarkText } from './call-accent-alert-styles';
 import { CallFloatingReactionOverlay } from './call-floating-reaction-overlay';
 import { CallRaiseHandBadge } from './call-raise-hand-badge';
@@ -308,9 +320,15 @@ export function HumanChatPanelCallStage(props: HumanChatPanelCallStageProps) {
     [model, props.currentUserId],
   );
 
+  /** A participant who left keeps their `<audio>` (no source) for the slot grace. */
+  const retainedSinkEntries = useRetainedCallAudioSinkEntries(
+    sinkEntries,
+    model !== null,
+  );
+
   return (
     <>
-      <CallRemoteAudioSinks entries={sinkEntries} />
+      <CallRemoteAudioSinks entries={retainedSinkEntries} />
       {model && props.layout !== 'hidden' ? (
         <HumanChatPanelCallStageMain {...props} model={model} />
       ) : null}
@@ -321,7 +339,16 @@ export function HumanChatPanelCallStage(props: HumanChatPanelCallStageProps) {
 /** One tile of the flat stage list; `key` is the React key and the solver item id. */
 type StageTile =
   | { key: string; kind: 'share'; feed: CallFeed }
-  | { key: string; kind: 'camera'; feed: CallFeed }
+  | {
+      key: string;
+      kind: 'camera';
+      feed: CallFeed;
+      /**
+       * The participant left within the slot grace: the tile keeps their last feed (the same
+       * `<video>`) with a reconnecting state until they are back or the grace ends.
+       */
+      reconnecting?: boolean;
+    }
   | { key: string; kind: 'placeholder'; userId: string };
 
 /**
@@ -331,24 +358,28 @@ type StageTile =
  */
 function useTileSlots(
   participants: readonly SlotParticipant[],
-  rosterUserIds: readonly string[],
+  rosterUserIds: readonly string[] | null,
 ): TileSlot[] {
-  const stateRef = useRef(INITIAL_TILE_SLOTS);
+  /** The last committed state; render only reads it (a discarded render changes nothing). */
+  const committedRef = useRef(INITIAL_TILE_SLOTS);
   /** Re-runs the reducer when a vacant slot's grace ends without any other change. */
   const [graceTick, bumpGraceTick] = useReducer((n: number) => n + 1, 0);
   const signature = `${participants
     .map((p) => `${p.identity}|${p.userId}|${p.hasFeed ? 1 : 0}`)
-    .join(',')}#${rosterUserIds.join(',')}`;
-  const state = useMemo(() => {
-    /** Idempotent for the same input, so a StrictMode double run changes nothing. */
-    stateRef.current = reduceTileSlots(stateRef.current, {
-      participants,
-      rosterUserIds,
-      now: Date.now(),
-    });
-    return stateRef.current;
+    .join(',')}#${rosterUserIds === null ? '?' : rosterUserIds.join(',')}`;
+  const state = useMemo(
+    () =>
+      reduceTileSlots(committedRef.current, {
+        participants,
+        rosterUserIds,
+        now: Date.now(),
+      }),
     // `signature` and `graceTick` stand for the inputs (the arrays are rebuilt every render).
-  }, [signature, graceTick]);
+    [signature, graceTick],
+  );
+  useLayoutEffect(() => {
+    committedRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     const vacantSince = state.slots
@@ -544,14 +575,19 @@ function HumanChatPanelCallStageMain({
       })),
     [localUserMedia, remoteUserMedia],
   );
+  /** `null` = roster unknown (not loaded): slots then wait the grace, no placeholders. */
   const rosterUserIds = useMemo(
     () =>
-      (inCallUserIds ?? []).filter(
-        (id): id is string => Boolean(id) && id !== currentUserId,
-      ),
+      inCallUserIds == null
+        ? null
+        : inCallUserIds.filter(
+            (id): id is string => Boolean(id) && id !== currentUserId,
+          ),
     [currentUserId, inCallUserIds],
   );
   const slots = useTileSlots(slotParticipants, rosterUserIds);
+  /** Last live feed per slot (committed), shown while the slot waits for its participant. */
+  const lastFeedsRef = useRef(new Map<string, CallFeed>());
 
   /**
    * ONE flat list, in an order that never changes for a tile already there (shares first, then
@@ -566,14 +602,40 @@ function HumanChatPanelCallStageMain({
     }));
     for (const slot of slots) {
       const feed = slot.identity ? byIdentity.get(slot.identity) : undefined;
+      const lastFeed =
+        !feed && slot.vacantSince !== null
+          ? lastFeedsRef.current.get(slot.key)
+          : undefined;
       out.push(
         feed
           ? { key: slot.key, kind: 'camera', feed }
+          : lastFeed
+          ? {
+              key: slot.key,
+              kind: 'camera',
+              feed: lastFeed,
+              reconnecting: true,
+            }
           : { key: slot.key, kind: 'placeholder', userId: slot.userId },
       );
     }
     return out;
   }, [shareFeeds, slots, userMediaFeeds]);
+
+  useLayoutEffect(() => {
+    const last = lastFeedsRef.current;
+    const live = new Set<string>();
+    for (const tile of tiles) {
+      if (tile.kind === 'share') continue;
+      live.add(tile.key);
+      if (tile.kind === 'camera' && !tile.reconnecting) {
+        last.set(tile.key, tile.feed);
+      }
+    }
+    for (const key of [...last.keys()]) {
+      if (!live.has(key)) last.delete(key);
+    }
+  }, [tiles]);
 
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -699,6 +761,19 @@ function HumanChatPanelCallStageMain({
   const animate = size !== null && !resizing && !splitDragging;
   const allowVideoSuspend = tiles.length >= HIDDEN_VIDEO_SUSPEND_MIN_TILES;
 
+  /** Name of what a tile shows, for its keyboard focus action. */
+  const tileName = (tile: StageTile): string => {
+    if (tile.kind === 'placeholder') {
+      return resolveMemberLabel(tile.userId) || t('callRemoteParticipant');
+    }
+    const person = tile.feed.isLocal()
+      ? t('callYou')
+      : resolveMemberLabel(tile.feed.userId) || t('callRemoteParticipant');
+    return tile.kind === 'share'
+      ? formatCallShareTileLabel(person, t('callScreenShare'))
+      : person;
+  };
+
   const reactionPropsFor = (userId: string | undefined) => ({
     floatingReactions: getFloatingReactions?.(userId) ?? [],
     handRaised: isHandRaised?.(userId) ?? false,
@@ -760,6 +835,7 @@ function HumanChatPanelCallStageMain({
         isDocumentPipOpen={isDocumentPipOpen}
         offscreen={offscreen}
         allowVideoSuspend={allowVideoSuspend}
+        reconnecting={tile.kind === 'camera' && tile.reconnecting === true}
         {...(isShare ? {} : reactionPropsFor(tile.feed.userId))}
         t={t}
       />
@@ -802,20 +878,15 @@ function HumanChatPanelCallStageMain({
     const left = Math.min(...box.map((r) => r.x));
     const right = Math.max(...box.map((r) => r.x + r.w));
     const top = Math.min(...box.map((r) => r.y));
-    const band = { x: (left + right) / 2 - 80, y: top, w: 160, h: 32 };
-    let y = top;
-    for (const o of chromeObstacles) {
-      const hit =
-        o.x < band.x + band.w &&
-        band.x < o.x + o.w &&
-        o.y < y + band.h &&
-        band.y < o.y + o.h;
-      if (hit) y = Math.max(y, o.y + o.h);
-    }
+    const bottom = Math.max(...box.map((r) => r.y + r.h));
     return {
       left,
       width: right - left,
-      top: Math.max(0, Math.min(y + 4, size.h - 32)),
+      top: resolveCallPagerTop({
+        box: { left, right, top, bottom },
+        obstacles: chromeObstacles,
+        canvasHeight: size.h,
+      }),
     };
   })();
 
@@ -920,7 +991,7 @@ function HumanChatPanelCallStageMain({
                   : undefined
               }
               className={cn(
-                'flex min-h-0 min-w-0 flex-col overflow-hidden',
+                'group/tile flex min-h-0 min-w-0 flex-col overflow-hidden',
                 isFull && 'cursor-pointer',
                 animate &&
                   'transition-[left,top,width,height] duration-[240ms] ease-out motion-reduce:transition-none',
@@ -935,6 +1006,41 @@ function HumanChatPanelCallStageMain({
               }}
             >
               {renderTile(tile, rect)}
+              {isFull ? (
+                /**
+                 * The keyboard path to "show only this tile" (the tile click stays): a named
+                 * button, shown on hover and on keyboard focus.
+                 */
+                <button
+                  type="button"
+                  data-call-interactive=""
+                  data-call-tile-focus-action=""
+                  aria-label={
+                    focusKey === tile.key
+                      ? t('callLayoutShowAll')
+                      : t('callLayoutFocusOn', { name: tileName(tile) })
+                  }
+                  title={
+                    focusKey === tile.key
+                      ? t('callLayoutShowAll')
+                      : t('callLayoutFocusOn', { name: tileName(tile) })
+                  }
+                  aria-pressed={focusKey === tile.key}
+                  onClick={() =>
+                    setFocusKey((prev) => (prev === tile.key ? null : tile.key))
+                  }
+                  className="absolute inset-x-0 z-20 mx-auto inline-flex h-[28px] w-[28px] items-center justify-center border border-white/12 bg-black/55 text-white opacity-0 transition-opacity hover:bg-black/70 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 group-hover/tile:opacity-100 motion-reduce:transition-none"
+                  style={{
+                    top: 'calc(var(--call-tile-chrome-top, 0px) + 8px)',
+                  }}
+                >
+                  {focusKey === tile.key ? (
+                    <Minimize2 className="h-3.5 w-3.5" aria-hidden />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+                  )}
+                </button>
+              ) : null}
             </div>
           );
         })}
@@ -1178,6 +1284,23 @@ function CallParticipantPlaceholderTile({
             aria-hidden
           />
         )}
+        {remoteMediaStall && useMobilePlaceholderChrome ? (
+          /**
+           * Small tile: the status line is screen-reader only, so a stall keeps a visible mark
+           * (the tile's `aria-label` carries the text).
+           */
+          <div
+            data-call-stall-indicator=""
+            className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55"
+            title={statusLine}
+          >
+            <AlertTriangle
+              className={cn('h-3.5 w-3.5', callAccentAlertOnDarkText)}
+              strokeWidth={2.25}
+              aria-hidden
+            />
+          </div>
+        ) : null}
         {!remoteMediaStall ? (
           <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40">
             <Loader2
@@ -1205,10 +1328,7 @@ function CallParticipantPlaceholderTile({
       </p>
       <div
         className={labelLayout.barClass}
-        style={{
-          bottom: `calc(var(--call-tile-chrome-bottom, 0px) + ${edge}px)`,
-          insetInlineStart: `calc(var(--call-tile-chrome-start, 0px) + ${edge}px)`,
-        }}
+        style={callTileLabelChipStyle(edge)}
       >
         <span
           className={cn(
@@ -1377,12 +1497,15 @@ const CallFeedTile = ({
   offscreen = false,
   allowVideoSuspend = false,
   smallTile = false,
+  reconnecting = false,
   t,
 }: {
   client: MatrixClient | null;
   roomId: string | null;
   currentUserProfileAvatarUrl?: string | null;
   feed: CallFeed;
+  /** The participant left within the slot grace: last feed plus a reconnecting state. */
+  reconnecting?: boolean;
   panelMobileLayout?: boolean;
   /** A small tile (strip, dense grid): compact chrome. */
   smallTile?: boolean;
@@ -1436,6 +1559,7 @@ const CallFeedTile = ({
       offscreen={offscreen}
       allowVideoSuspend={allowVideoSuspend}
       smallTile={smallTile}
+      reconnecting={reconnecting}
       t={t}
     />
   );
@@ -1466,6 +1590,7 @@ const FeedContent = ({
   offscreen = false,
   allowVideoSuspend = false,
   smallTile = false,
+  reconnecting = false,
   t,
 }: {
   client: MatrixClient | null;
@@ -1492,6 +1617,7 @@ const FeedContent = ({
   offscreen?: boolean;
   allowVideoSuspend?: boolean;
   smallTile?: boolean;
+  reconnecting?: boolean;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) => {
   const compactTileLayout = isPip || isDocumentPipOpen || smallTile;
@@ -1678,6 +1804,11 @@ const FeedContent = ({
   ]);
 
   const showVideoElement = hasVideo && !warmingVideoTrack;
+  /**
+   * While reconnecting the `<video>` stays mounted even when the last track is gone, so the
+   * returning track binds to the same node (the scrim covers it until it paints).
+   */
+  const mountVideoElement = showVideoElement || reconnecting;
   const remoteShareChoice = useRemoteShareQualityChoice({
     getPublication: () => remotePublicationFromCallFeed(feed),
     shareKey: remotePublicationFromCallFeed(feed)?.trackSid,
@@ -1838,10 +1969,7 @@ const FeedContent = ({
     'ring-2 ring-inset ring-[color:var(--space-accent,var(--color-accent-9))]';
   const chipEdge = videoLabelLayout.edgePx;
   /** The chrome offsets come from the tile wrapper (CSS variables): no re-render to move. */
-  const labelStyle: CSSProperties = {
-    bottom: `calc(var(--call-tile-chrome-bottom, 0px) + ${chipEdge}px)`,
-    insetInlineStart: `calc(var(--call-tile-chrome-start, 0px) + ${chipEdge}px)`,
-  };
+  const labelStyle: CSSProperties = callTileLabelChipStyle(chipEdge);
   const badgeRowStyle: CSSProperties = {
     top: `calc(var(--call-tile-chrome-top, 0px) + ${chipEdge}px)`,
     insetInlineStart: `calc(var(--call-tile-chrome-badge-start, 0px) + ${chipEdge}px)`,
@@ -1911,7 +2039,7 @@ const FeedContent = ({
           />
         </div>
         <CallFloatingReactionOverlay reactions={floatingReactions} />
-        {showVideoElement ? (
+        {mountVideoElement ? (
           <video
             ref={ref}
             data-hypha-call-feed-video=""
@@ -1924,6 +2052,8 @@ const FeedContent = ({
                 isShare,
                 panelFlush,
                 panelVideoFit,
+                isLocalFeed: feed.isLocal(),
+                isDocumentPipOpen,
               }),
               !videoSurfaceReady && 'opacity-0',
             )}
@@ -1966,6 +2096,31 @@ const FeedContent = ({
                 className={audioScrimLayout.waveClass}
               />
             </div>
+          </div>
+        ) : null}
+        {reconnecting ? (
+          <div
+            data-call-tile-reconnecting=""
+            role="status"
+            className="pointer-events-none absolute inset-0 z-[7] flex items-center justify-center bg-black/45"
+          >
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 border border-white/12 bg-black/60 px-2 py-1 text-zinc-100',
+                compactBadges ? 'text-[10px]' : 'text-xs',
+              )}
+            >
+              <Loader2
+                className={cn(
+                  'animate-spin motion-reduce:animate-none',
+                  compactBadges ? 'h-3 w-3' : 'h-3.5 w-3.5',
+                )}
+                aria-hidden
+              />
+              <span className={cn(compactBadges && smallTile && 'sr-only')}>
+                {t('callParticipantReconnecting')}
+              </span>
+            </span>
           </div>
         ) : null}
         {isActiveSpeaker ? (

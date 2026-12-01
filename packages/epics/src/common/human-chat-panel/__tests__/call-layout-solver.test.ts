@@ -195,6 +195,46 @@ describe('solveCallLayout invariants (n = 1..30, 224x180 to 2560x1440)', () => {
     ).toEqual([]);
   });
 
+  it('tiny inner heights and widths: a split always draws both panes, else the share takes the box', () => {
+    const failures: string[] = [];
+    for (const layout of CALL_SHARE_LAYOUT_IDS) {
+      for (const ratio of [undefined, 0.12, 0.9]) {
+        for (let inner = 1; inner <= 60; inner += 1) {
+          for (const [w, h] of [
+            [640, inner],
+            [inner, 480],
+          ] as const) {
+            for (const n of [1, 3, 8]) {
+              const inp = input(w, h, withShare(n), layout, {
+                splitRatio: ratio,
+                compact: true,
+                gap: 4,
+              });
+              const res = solveCallLayout(inp);
+              const tag = `${layout} r=${ratio} ${w}x${h} n=${n}`;
+              const problem = violations(inp, res);
+              /** Whole-pixel rounding of 1-2 px tiles is not what this checks. */
+              if (problem && !problem.includes('aspect')) {
+                failures.push(`${tag}: ${problem}`);
+              }
+              const share = res.rects['share-0']!;
+              const people = Object.entries(res.rects).filter(
+                ([id, r]) => id !== 'share-0' && r.visible,
+              );
+              if (res.split && (!share.visible || people.length === 0)) {
+                failures.push(`${tag}: split with an empty pane`);
+              }
+              if (!res.split && layout !== 'focus' && people.length > 0) {
+                failures.push(`${tag}: people visible without a split`);
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(failures.slice(0, 5)).toEqual([]);
+  });
+
   it('respects insets', () => {
     const failures = sweep(cameras, ['grid', 'speaker', 'sidebar'], {
       insets: { top: 12, right: 40, bottom: 20, left: 6 },

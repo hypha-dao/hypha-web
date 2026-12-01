@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CALL_FEED_VIDEO_LABEL_CHIP_TONE_CLASS,
   CALL_FEED_VIDEO_LABEL_MIN_HEIGHT_CLASS,
+  callTileLabelChipStyle,
   resolveCallFeedAudioScrimLayout,
   resolveCallFeedVideoParticipantLabelLayout,
 } from '../call-feed-tile-chrome';
@@ -108,5 +109,26 @@ describe('resolveCallFeedVideoParticipantLabelLayout', () => {
     });
     expect(dock.barClass).toContain('transition-[bottom,inset-inline-start]');
     expect(dock.barClass).toContain('motion-reduce:transition-none');
+  });
+});
+
+describe('callTileLabelChipStyle', () => {
+  it('bounds a long label by the start offset and the edge inset on both sides', () => {
+    const style = callTileLabelChipStyle(6);
+    expect(style.insetInlineStart).toBe(
+      'calc(var(--call-tile-chrome-start, 0px) + 6px)',
+    );
+    expect(style.bottom).toBe(
+      'calc(var(--call-tile-chrome-bottom, 0px) + 6px)',
+    );
+    expect(style.maxWidth).toBe(
+      'calc(100% - var(--call-tile-chrome-start, 0px) - 12px)',
+    );
+    /** The class no longer carries a width bound that ignores the offset. */
+    const layout = resolveCallFeedVideoParticipantLabelLayout({
+      isFullView: true,
+      compactTileLayout: false,
+    });
+    expect(layout.barClass).not.toMatch(/max-w-\[calc/);
   });
 });

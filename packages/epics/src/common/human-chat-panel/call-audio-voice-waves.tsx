@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -97,7 +104,10 @@ export function CallAudioVoiceWaves({
    */
   const audioSignature = callAudioStreamSignature(mediaStream);
   const mediaStreamRef = useRef(mediaStream);
-  mediaStreamRef.current = mediaStream;
+  /** Committed before the analysis effect below reads it; render stays pure. */
+  useLayoutEffect(() => {
+    mediaStreamRef.current = mediaStream;
+  }, [mediaStream]);
   const analysisRef = useRef<AnalysisHandle | null>(null);
   const rafRef = useRef<number | null>(null);
   const freqBufRef = useRef<Uint8Array | null>(null);

@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -32,6 +33,7 @@ import {
   SlidersHorizontal,
   Square,
   Ellipsis,
+  Heart,
   Video,
   VideoOff,
 } from 'lucide-react';
@@ -495,11 +497,16 @@ export function HumanChatPanelInCallControls({
       Boolean(cameraDevice || microphoneDevice || speakerDevice)) &&
     !leaveOnly;
   /** What the floating bar moves into More to fit its room (Leave never moves). */
-  const { overflow: barOverflow, tight: barTight } = (() => {
+  const {
+    overflow: barOverflow,
+    tight: barTight,
+    wrap: barWrap,
+  } = (() => {
     if (!isFull || leaveOnly) {
       return {
         overflow: new Set<CallControlsOverflowId>(),
         tight: false,
+        wrap: false,
       };
     }
     const present = new Set<CallControlsOverflowId>();
@@ -551,6 +558,31 @@ export function HumanChatPanelInCallControls({
       ? !showAdvancedCallControls || barOverflow.has('background')
       : true);
   const moreShowsRaiseHand = isFull && barOverflow.has('react');
+
+  /**
+   * A button that moves into More takes its open menu with it: close the standalone menu (and
+   * with it an inline PiP stop confirmation) so it does not come back open when room returns.
+   * A resize that keeps the button in the bar changes nothing.
+   */
+  const recordInMore = barOverflow.has('record');
+  const settingsInMore = barOverflow.has('settings');
+  const backgroundInMore = barOverflow.has('background');
+  const reactInMore = barOverflow.has('react');
+  useEffect(() => {
+    if (!recordInMore) return;
+    setIsCaptureMenuOpen(false);
+    if (isPipDensity) setStopConfirmStep('none');
+  }, [recordInMore, isPipDensity]);
+  useEffect(() => {
+    if (settingsInMore) setIsAudioMenuOpen(false);
+  }, [settingsInMore]);
+  useEffect(() => {
+    if (backgroundInMore) setIsEffectsMenuOpen(false);
+  }, [backgroundInMore]);
+  /** The bar's react menu does not jump to More's picker when the button moves there. */
+  useEffect(() => {
+    if (reactInMore) setIsReactMenuOpen(false);
+  }, [reactInMore]);
   const moreShowsLeave = !isFull && screenshareEssentialToolbar;
 
   const closeOtherToolbarMenus = useCallback(
@@ -594,8 +626,22 @@ export function HumanChatPanelInCallControls({
     iconStrokeWidth: lucideStroke,
   };
 
+  /**
+   * The document the toolbar lives in: the page, or the Document PiP window once the dock host
+   * moved there (events of that window never reach the opener's `window`).
+   */
+  const toolbarRootRef = useRef<HTMLDivElement | null>(null);
+  const [toolbarDocument, setToolbarDocument] = useState<Document | null>(null);
+  useLayoutEffect(() => {
+    const doc = toolbarRootRef.current?.ownerDocument ?? null;
+    setToolbarDocument((prev) => (prev === doc ? prev : doc));
+  });
+  const toolbarEventTarget: Document | Window | null =
+    toolbarDocument?.defaultView ?? toolbarDocument;
+
   useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
+    if (!toolbarEventTarget) return;
+    const onPointerDown = (event: Event) => {
       const target = event.target as Node | null;
       if (!target) return;
       if (!audioMenuRef.current?.contains(target)) {
@@ -617,21 +663,23 @@ export function HumanChatPanelInCallControls({
         setIsReactMenuOpen(false);
       }
     };
-    window.addEventListener('pointerdown', onPointerDown);
-    return () => window.removeEventListener('pointerdown', onPointerDown);
-  }, []);
+    toolbarEventTarget.addEventListener('pointerdown', onPointerDown);
+    return () =>
+      toolbarEventTarget.removeEventListener('pointerdown', onPointerDown);
+  }, [toolbarEventTarget]);
 
   useEffect(() => {
     if (
-      !isAudioMenuOpen &&
-      !isCaptureMenuOpen &&
-      !isReactMenuOpen &&
-      !isMoreMenuOpen &&
-      !isEffectsMenuOpen
+      !toolbarEventTarget ||
+      (!isAudioMenuOpen &&
+        !isCaptureMenuOpen &&
+        !isReactMenuOpen &&
+        !isMoreMenuOpen &&
+        !isEffectsMenuOpen)
     )
       return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+    const onKeyDown = (event: Event) => {
+      if ((event as KeyboardEvent).key === 'Escape') {
         setIsMoreMenuOpen(false);
         setIsEffectsMenuOpen(false);
         setIsAudioMenuOpen(false);
@@ -639,9 +687,10 @@ export function HumanChatPanelInCallControls({
         setIsReactMenuOpen(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    toolbarEventTarget.addEventListener('keydown', onKeyDown);
+    return () => toolbarEventTarget.removeEventListener('keydown', onKeyDown);
   }, [
+    toolbarEventTarget,
     isAudioMenuOpen,
     isCaptureMenuOpen,
     isReactMenuOpen,
@@ -1423,6 +1472,24 @@ export function HumanChatPanelInCallControls({
                   type="button"
                   role="menuitem"
                   disabled={controlsDisabled}
+                  data-call-more-reactions=""
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    handleReactMenuOpenChange(true);
+                  }}
+                  className={moreMenuItemClass}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Heart className="h-4 w-4" aria-hidden />
+                    {t('callReactButton')}
+                  </span>
+                </button>
+              ) : null}
+              {moreShowsRaiseHand ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={controlsDisabled}
                   onClick={() => {
                     setIsMoreMenuOpen(false);
                     void onToggleRaiseHand?.();
@@ -1550,6 +1617,14 @@ export function HumanChatPanelInCallControls({
             renderAudioMenuBody(moreMenuBackButton)
           )}
         </div>
+      ) : null}
+      {/* Reactions moved into More: the full picker opens from More's "Reactions" item. */}
+      {moreShowsRaiseHand && callReactionsToolbarVisible ? (
+        <HumanChatPanelCallReactPopover
+          {...callReactPopoverProps}
+          disabled={controlsDisabled}
+          hideTrigger
+        />
       ) : null}
     </div>
   );
@@ -1835,6 +1910,7 @@ export function HumanChatPanelInCallControls({
         </AlertDialogContent>
       </AlertDialog>
       <div
+        ref={toolbarRootRef}
         role="group"
         aria-label={t('callToolbarLabel')}
         className={cn(
@@ -1859,12 +1935,32 @@ export function HumanChatPanelInCallControls({
           <div
             data-call-controls-bar={floating.orientation}
             data-call-controls-tight={barTight ? '' : undefined}
+            data-call-controls-wrap={barWrap ? '' : undefined}
+            /** Even the tightest row does not fit (tiny PiP): wrap, Leave stays in view. */
+            style={
+              barWrap
+                ? isVertical
+                  ? { maxHeight: floating.availablePx }
+                  : { maxWidth: floating.availablePx }
+                : undefined
+            }
             className={cn(
-              'pointer-events-auto relative flex items-center border border-white/12 bg-black/45 p-[4px] text-white shadow-[0_8px_28px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md backdrop-saturate-150',
+              /**
+               * No filter on the bar itself: `backdrop-filter` would make it the containing
+               * block of its `position: fixed` PiP menus. The glass is a layer behind the content
+               * (`isolate` keeps it inside the bar); the transparent border keeps the size.
+               */
+              'pointer-events-auto relative isolate flex items-center border border-transparent p-[4px] text-white',
               isVertical ? 'flex-col' : 'flex-row',
               barTight ? 'gap-[4px]' : 'gap-[6px]',
+              barWrap && 'flex-wrap justify-center',
             )}
           >
+            <span
+              aria-hidden
+              data-call-controls-glass=""
+              className="pointer-events-none absolute -inset-px -z-10 border border-white/12 bg-black/45 shadow-[0_8px_28px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md backdrop-saturate-150"
+            />
             {floating.gripSlot}
             {floatingGroups.map((group, index) => (
               <Fragment key={group.id}>

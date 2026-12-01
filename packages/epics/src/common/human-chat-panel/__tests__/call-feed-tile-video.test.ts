@@ -181,4 +181,37 @@ describe('resolveCallFeedVideoSurfaceClassName', () => {
     expect(className).toContain('-scale-x-100');
     expect(className).not.toMatch(/\bscale-\d+/);
   });
+
+  it('keeps the own camera uncropped in the Document PiP, other cameras may fill', () => {
+    const base = {
+      mirrorLocalPreview: false,
+      showVideoSurface: true,
+      isFullView: false,
+      isPip: false,
+      isShare: false,
+      panelFlush: true,
+      panelVideoFit: 'cover' as const,
+    };
+    expect(
+      resolveCallFeedVideoSurfaceClassName({
+        ...base,
+        isLocalFeed: true,
+        isDocumentPipOpen: true,
+      }),
+    ).toContain('object-contain');
+    expect(
+      resolveCallFeedVideoSurfaceClassName({
+        ...base,
+        isLocalFeed: false,
+        isDocumentPipOpen: true,
+      }),
+    ).toContain('object-cover');
+    expect(
+      resolveCallFeedVideoSurfaceClassName({
+        ...base,
+        isLocalFeed: true,
+        isDocumentPipOpen: false,
+      }),
+    ).toContain('object-cover');
+  });
 });

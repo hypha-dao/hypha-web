@@ -10,6 +10,7 @@ import {
   persistCallControlsPlacement,
   readCallControlsPlacement,
   resolveCallControlsOverflow,
+  resolveCallPagerTop,
   resolveCallStripChromeClearance,
   resolveCallTileChromeOffsets,
   snapCallControlsPlacement,
@@ -204,7 +205,38 @@ describe('overflow into More', () => {
     ]);
   });
 
-  it('never moves Leave: the bar keeps mic, camera, share, More and Leave at 224 px', () => {
+  it('own share at 224 px: the forced moves go to More, Leave stays in the bar', () => {
+    const present = new Set<CallControlsOverflowId>([
+      'background',
+      'record',
+      'settings',
+      'react',
+    ]);
+    const r = resolveCallControlsOverflow({
+      availablePx: 224 - 8,
+      buttonPx: 36,
+      grip: false,
+      groups: { media: 3, share: 2, tools: 2, leave: 1 },
+      present,
+      forced: new Set<CallControlsOverflowId>([
+        'background',
+        'record',
+        'settings',
+      ]),
+    });
+    expect(r.overflow.has('background')).toBe(true);
+    expect(r.overflow.has('record')).toBe(true);
+    expect(r.overflow.has('settings')).toBe(true);
+    const length = callControlsBarLength({
+      groups: [3 - 1, 2 - (r.overflow.has('react') ? 1 : 0), 2 - 2 + 1, 1],
+      buttonPx: 36,
+      grip: false,
+      tight: r.tight,
+    });
+    expect(length).toBeLessThanOrEqual(224 - 8);
+  });
+
+  it('tight spacing keeps reactions: mic, camera, share, react and Leave at 224 px', () => {
     const r = resolveCallControlsOverflow({
       availablePx: 224 - 8,
       buttonPx: 36,
@@ -212,20 +244,50 @@ describe('overflow into More', () => {
       groups: { media: 2, share: 2, tools: 0, leave: 1 },
       present: new Set<CallControlsOverflowId>(['react']),
     });
+    expect(r.overflow.has('react')).toBe(false);
+    /** Very narrow: the hairlines go before anything else moves. */
+    expect(r.tight).toBe(true);
     const length = callControlsBarLength({
-      groups: [
-        2,
-        2 - (r.overflow.has('react') ? 1 : 0),
-        r.overflow.size > 0 ? 1 : 0,
-        1,
-      ],
+      groups: [2, 2, 0, 1],
       buttonPx: 36,
       grip: false,
       tight: r.tight,
     });
     expect(length).toBeLessThanOrEqual(224 - 8);
-    /** Very narrow: the hairlines go before anything else moves. */
-    expect(r.tight).toBe(true);
+  });
+
+  it('wraps only when even the tightest row does not fit (144 px PiP)', () => {
+    const at = (availablePx: number) =>
+      resolveCallControlsOverflow({
+        availablePx,
+        buttonPx: 32,
+        grip: false,
+        groups: { media: 3, share: 2, tools: 2, leave: 1 },
+        present: new Set<CallControlsOverflowId>([
+          'background',
+          'record',
+          'settings',
+          'react',
+        ]),
+      });
+    const tiny = at(144);
+    expect(tiny.wrap).toBe(true);
+    expect([...tiny.overflow].sort()).toEqual([
+      'background',
+      'react',
+      'record',
+      'settings',
+    ]);
+    expect(at(2000).wrap).toBe(false);
+    /** The row that just fits does not wrap. */
+    const fits = callControlsBarLength({
+      groups: [2, 1, 1, 1],
+      buttonPx: 32,
+      grip: false,
+      tight: true,
+    });
+    expect(at(fits).wrap).toBe(false);
+    expect(at(fits - 1).wrap).toBe(true);
   });
 
   it('applies the forced moves of the own-share toolbar whatever the room', () => {
@@ -339,6 +401,21 @@ describe('tile labels move out of the chrome', () => {
     });
   });
 
+  it('re-checks a lifted label against every obstacle (a banner above the bar)', () => {
+    const bar = { x: 100, y: 652, w: 500, h: 48 };
+    const banner = { x: 0, y: 600, w: 400, h: 30 };
+    /** Lifted by the bar to 616..652 it would sit under the banner: it goes above it. */
+    expect(resolveCallTileChromeOffsets(tile, [bar, banner]).bottom).toBe(100);
+    /** Order of the obstacles does not matter. */
+    expect(resolveCallTileChromeOffsets(tile, [banner, bar]).bottom).toBe(100);
+  });
+
+  it('keeps the label where it was when no clear place exists within half the tile', () => {
+    const bar = { x: 100, y: 652, w: 500, h: 48 };
+    const tall = { x: 0, y: 420, w: 400, h: 220 };
+    expect(resolveCallTileChromeOffsets(tile, [bar, tall]).bottom).toBe(0);
+  });
+
   it('never moves chrome by more than half the tile', () => {
     const small = { x: 0, y: 0, w: 120, h: 80 };
     const big = { x: 0, y: 10, w: 400, h: 200 };
@@ -396,5 +473,59 @@ describe('strips stay clear of the floating chrome', () => {
         320,
       ),
     ).toEqual({ top: 0, bottom: 0 });
+  });
+});
+
+describe('the page pill stays clear of the chrome', () => {
+  const box = { left: 0, right: 800, top: 0, bottom: 400 };
+
+  it('sits under the top of what it pages when nothing covers it', () => {
+    expect(resolveCallPagerTop({ box, obstacles: [], canvasHeight: 600 })).toBe(
+      4,
+    );
+  });
+
+  it('moves past every obstacle it meets, until it rests clear', () => {
+    const header = { x: 0, y: 0, w: 800, h: 36 };
+    const banner = { x: 300, y: 36, w: 200, h: 40 };
+    /** Under the header it would sit on the banner: it goes below both. */
+    expect(
+      resolveCallPagerTop({
+        box,
+        obstacles: [banner, header],
+        canvasHeight: 600,
+      }),
+    ).toBe(80);
+  });
+
+  it('takes the other free side when the clamp would put it under chrome', () => {
+    const tall = { x: 0, y: 0, w: 800, h: 200 };
+    const bottomBar = { x: 0, y: 560, w: 800, h: 40 };
+    expect(
+      resolveCallPagerTop({
+        box: { left: 0, right: 800, top: 0, bottom: 300 },
+        obstacles: [tall, bottomBar],
+        canvasHeight: 600,
+      }),
+    ).toBe(204);
+    /**
+     * Pushed past the canvas and clamped back under the chrome: searching up from the bottom of
+     * the box finds the free place above it.
+     */
+    expect(
+      resolveCallPagerTop({
+        box: { left: 0, right: 800, top: 300, bottom: 520 },
+        obstacles: [{ x: 0, y: 300, w: 800, h: 300 }],
+        canvasHeight: 600,
+      }),
+    ).toBe(264);
+    /** No free place at all: the clamped position is kept. */
+    expect(
+      resolveCallPagerTop({
+        box: { left: 0, right: 800, top: 0, bottom: 520 },
+        obstacles: [{ x: 0, y: 0, w: 800, h: 600 }],
+        canvasHeight: 600,
+      }),
+    ).toBe(568);
   });
 });

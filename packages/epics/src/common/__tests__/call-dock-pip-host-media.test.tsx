@@ -168,6 +168,11 @@ describe('call dock host and the Document PiP', () => {
     mount();
     const host = hostNode!;
     const before = mediaNodes();
+    const beforeVideoCounts = assignments(before.videos);
+    const beforeAudioCounts = assignments(before.audios);
+    // each element was bound exactly once before the PiP opens
+    expect(beforeVideoCounts).toEqual(before.videos.map(() => 1));
+    expect(beforeAudioCounts).toEqual(before.audios.map(() => 1));
     await act(async () => {
       await controls.openPip();
     });
@@ -182,12 +187,9 @@ describe('call dock host and the Document PiP', () => {
     // the audio never left the main document body
     expect(after.audios[0]!.ownerDocument).toBe(document);
     expect(after.audios[0]!.parentNode).toBe(document.body);
-    expect(
-      [...assignments(after.videos), ...assignments(after.audios)].every(
-        (n) => n >= 1,
-      ),
-    ).toBe(true);
-    expect(assignments(after.audios)).toEqual(assignments(before.audios));
+    // moving the host to the PiP never re-assigns a media source
+    expect(assignments(after.videos)).toEqual(beforeVideoCounts);
+    expect(assignments(after.audios)).toEqual(beforeAudioCounts);
   });
 
   it('keeps the dock in the page until the PiP styles are ready', async () => {

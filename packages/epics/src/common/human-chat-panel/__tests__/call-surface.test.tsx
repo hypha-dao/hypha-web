@@ -143,6 +143,15 @@ const surface = () => document.querySelector('[data-call-surface]')!;
 const videos = () =>
   Array.from(document.querySelectorAll<HTMLVideoElement>('video'));
 
+/** Baseline of every stability test: both camera tiles really bound before anything changes. */
+function boundVideosBaseline() {
+  const before = videos();
+  expect(before).toHaveLength(2);
+  before.forEach((el) => expect(el.srcObject).not.toBeNull());
+  const counts = before.map((el) => media.total(el));
+  return { before, counts };
+}
+
 function expectSameVideos(before: HTMLVideoElement[], counts: number[]) {
   const after = videos();
   expect(after).toHaveLength(before.length);
@@ -331,9 +340,7 @@ describe('call surface chrome never remounts media', () => {
   it('moving the bar, fading it and bringing it back keep every video node and binding', () => {
     vi.useFakeTimers();
     const { update } = setup({ mode: 'max' });
-    const before = videos();
-    const counts = before.map((el) => media.total(el));
-    expect(before.length).toBe(2);
+    const { before, counts } = boundVideosBaseline();
     for (const placement of ['top', 'left', 'right', 'bottom'] as const) {
       update({ placement });
       expectSameVideos(before, counts);
@@ -350,8 +357,7 @@ describe('call surface chrome never remounts media', () => {
 
   it('dock -> maximized -> full screen -> PiP -> phone keep every video node and binding', () => {
     const { update } = setup({ mode: 'dock' });
-    const before = videos();
-    const counts = before.map((el) => media.total(el));
+    const { before, counts } = boundVideosBaseline();
     for (const mode of ['max', 'fullscreen', 'pip', 'phone', 'dock'] as const) {
       update({ mode, coarsePointer: mode === 'phone' });
       expectSameVideos(before, counts);
@@ -360,13 +366,191 @@ describe('call surface chrome never remounts media', () => {
 
   it('notices appearing over the stage and a reserved side panel keep every video node', () => {
     const { update } = setup({ mode: 'max' });
-    const before = videos();
-    const counts = before.map((el) => media.total(el));
+    const { before, counts } = boundVideosBaseline();
     update({ banners: <div role="status">notice</div> });
     expectSameVideos(before, counts);
     update({ reservedRight: 320, reservedContent: <div>panel</div> });
     expectSameVideos(before, counts);
     update({ banners: undefined, reservedRight: 0 });
     expectSameVideos(before, counts);
+  });
+});
+
+/** A pointer event with the fields the grip reads (jsdom has no `PointerEvent`). */
+function pointer(
+  el: Element,
+  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+  init: { id: number; x: number; y: number },
+) {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    clientX: init.x,
+    clientY: init.y,
+  });
+  Object.defineProperty(event, 'pointerId', { value: init.id });
+  fireEvent(el, event);
+}
+
+describe('call surface: hidden chrome, grip keyboard and drag, menus inside the call', () => {
+  const grip = () =>
+    screen.getByRole('button', { name: 'callControlsMoveLabel' });
+
+  it('hidden chrome takes no clicks anywhere inside it, focus still wakes it', () => {
+    vi.useFakeTimers();
+    setup({ mode: 'max' });
+    const wrap = document.querySelector<HTMLElement>(
+      '[data-call-controls-placement]',
+    )!;
+    expect(wrap.className).not.toContain('[&_*]:pointer-events-none');
+    act(() => vi.advanceTimersByTime(3_100));
+    expect(surface().hasAttribute('data-call-chrome-hidden')).toBe(true);
+    /** The bar itself is `pointer-events-auto`: the descendants are forced off too. */
+    expect(wrap.className).toContain('[&_*]:pointer-events-none');
+    act(() => {
+      fireEvent.keyDown(document, { key: 'Tab' });
+      screen.getByRole('button', { name: 'callLeave' }).focus();
+    });
+    expect(surface().hasAttribute('data-call-chrome-hidden')).toBe(false);
+    expect(wrap.className).not.toContain('[&_*]:pointer-events-none');
+  });
+
+  it('grip menu from the keyboard: Enter opens on the selected edge, arrows move, Escape returns to the grip, Tab closes', () => {
+    setup({ mode: 'max' });
+    act(() => grip().focus());
+    fireEvent.keyDown(grip(), { key: 'Enter' });
+    const items = screen.getAllByRole('menuitemradio');
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitemradio', {
+        name: 'callControlsPlacementBottom',
+      }),
+    );
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(grip());
+    fireEvent.keyDown(grip(), { key: ' ' });
+    expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('a cancelled drag of the grip saves nothing and does not swallow the next click', () => {
+    const { onPlacementChange } = setup({ mode: 'max' });
+    const g = grip();
+    pointer(g, 'pointerdown', { id: 7, x: 600, y: 700 });
+    pointer(g, 'pointermove', { id: 7, x: 10, y: 300 });
+    pointer(g, 'pointercancel', { id: 7, x: 10, y: 300 });
+    expect(onPlacementChange).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-call-controls-drop-edge]')).toBeNull();
+    fireEvent.click(g);
+    expect(screen.getByRole('menu')).toBeTruthy();
+  });
+
+  it('a successful drag still saves the edge on pointer up', () => {
+    const { onPlacementChange } = setup({ mode: 'max' });
+    const g = grip();
+    pointer(g, 'pointerdown', { id: 3, x: 600, y: 700 });
+    pointer(g, 'pointermove', { id: 3, x: 10, y: 300 });
+    pointer(g, 'pointerup', { id: 3, x: 10, y: 300 });
+    expect(onPlacementChange).toHaveBeenCalledTimes(1);
+    /** The click that ends a drag does not open the menu. */
+    fireEvent.click(g);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('a bar menu cut by a narrow surface moves sideways back inside it; one that fits keeps its place', async () => {
+    const original = Element.prototype.getBoundingClientRect;
+    let menuLeft = -40;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.getAttribute('role') === 'menu') {
+        const current =
+          Number.parseFloat((this as HTMLElement).style.marginLeft) || 0;
+        const left = menuLeft + current;
+        return {
+          left,
+          right: left + 200,
+          top: 300,
+          bottom: 400,
+          width: 200,
+          height: 100,
+          x: left,
+          y: 300,
+          toJSON() {},
+        } as DOMRect;
+      }
+      return {
+        left: 0,
+        right: 320,
+        top: 0,
+        bottom: 640,
+        width: 320,
+        height: 640,
+        x: 0,
+        y: 0,
+        toJSON() {},
+      } as DOMRect;
+    };
+    try {
+      setup({ mode: 'dock' });
+      /** The clamp runs from a MutationObserver (a microtask). */
+      const flush = () => act(async () => {});
+      fireEvent.click(grip());
+      await flush();
+      expect(screen.getByRole('menu').style.marginLeft).toBe('48px');
+      fireEvent.click(grip());
+      menuLeft = 40;
+      fireEvent.click(grip());
+      await flush();
+      expect(screen.getByRole('menu').style.marginLeft).toBe('');
+    } finally {
+      Element.prototype.getBoundingClientRect = original;
+    }
+  });
+
+  it('a bar that goes away frees its band; a faded one keeps it', () => {
+    const proto = HTMLElement.prototype;
+    const width = Object.getOwnPropertyDescriptor(proto, 'offsetWidth')!;
+    const height = Object.getOwnPropertyDescriptor(proto, 'offsetHeight')!;
+    const barPx = (el: HTMLElement, px: number) =>
+      el.hasAttribute('data-call-controls-bar') ? px : 0;
+    Object.defineProperty(proto, 'offsetWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return barPx(this, 400);
+      },
+    });
+    Object.defineProperty(proto, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return barPx(this, 48);
+      },
+    });
+    const tops = () =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>('[data-call-tile]'),
+      ).map((el) => el.style.top);
+    try {
+      setup({ mode: 'max', controls: null });
+      const withoutBar = tops();
+      cleanup();
+      vi.useFakeTimers();
+      const { update } = setup({ mode: 'max' });
+      const withBar = tops();
+      expect(withBar).not.toEqual(withoutBar);
+      act(() => vi.advanceTimersByTime(3_100));
+      expect(surface().hasAttribute('data-call-chrome-hidden')).toBe(true);
+      expect(tops()).toEqual(withBar);
+      update({ controls: null });
+      expect(tops()).toEqual(withoutBar);
+    } finally {
+      Object.defineProperty(proto, 'offsetWidth', width);
+      Object.defineProperty(proto, 'offsetHeight', height);
+    }
   });
 });

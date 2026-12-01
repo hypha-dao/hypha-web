@@ -40,8 +40,12 @@ export type TileSlotsState = {
 export type TileSlotsInput = {
   /** Ordered participants of the call (the order of the stage). */
   participants: readonly SlotParticipant[];
-  /** Matrix user ids listed as in the call by the room state. */
-  rosterUserIds: readonly string[];
+  /**
+   * Matrix user ids listed as in the call by the room state. `null` when the roster is unknown
+   * (not loaded): vacant slots then wait the full grace and no placeholder is made; an empty
+   * list is a known, empty roster (vacant slots go at once).
+   */
+  rosterUserIds: readonly string[] | null;
   now: number;
 };
 
@@ -56,10 +60,28 @@ export function reduceTileSlots(
   input: TileSlotsInput,
 ): TileSlotsState {
   const { participants, rosterUserIds, now } = input;
-  const roster = new Set(rosterUserIds.filter(Boolean));
+  const rosterKnown = rosterUserIds !== null;
+  const roster = new Set((rosterUserIds ?? []).filter(Boolean));
+  /** Unknown roster: nobody counts as dropped from it (the grace decides). */
+  const rosterKeeps = (userId: string) => !rosterKnown || roster.has(userId);
   const byIdentity = new Map(participants.map((p) => [p.identity, p]));
   let nextId = prev.nextId;
-  let slots: TileSlot[] = prev.slots.map((slot) => ({ ...slot }));
+  const suppressed = new Set(prev.suppressed);
+  const expired = (slot: TileSlot) =>
+    slot.vacantSince !== null && now - slot.vacantSince > TILE_SLOT_GRACE_MS;
+
+  /**
+   * 0. A slot whose grace ended is gone before anything is matched, so a return after the
+   * deadline always gets a fresh slot (same identity or not), whenever the reducer runs.
+   */
+  let slots: TileSlot[] = [];
+  for (const slot of prev.slots) {
+    if (expired(slot)) {
+      if (rosterKeeps(slot.userId)) suppressed.add(slot.userId);
+      continue;
+    }
+    slots.push({ ...slot });
+  }
 
   /** 1. Same identity keeps its slot. */
   const matched = new Set<string>();
@@ -89,9 +111,7 @@ export function reduceTileSlots(
             (slot) =>
               !takenSlots.has(slot.key) &&
               slot.userId === p.userId &&
-              (slot.identity === null ||
-                (slot.vacantSince !== null &&
-                  now - slot.vacantSince <= TILE_SLOT_GRACE_MS)),
+              (slot.identity === null || slot.vacantSince !== null),
           );
     if (!inheritor) {
       stillUnmatched.push(p);
@@ -115,13 +135,15 @@ export function reduceTileSlots(
     nextId += 1;
   }
 
-  /** 4. Vacant slots: gone at once when the roster dropped the user, else after the grace. */
-  const suppressed = new Set(prev.suppressed);
+  /**
+   * 4. Vacant slots: gone at once when the roster dropped the user, else after the grace (an
+   * unknown roster drops nobody). Placeholders live only while a known roster lists the user.
+   */
   slots = slots.filter((slot) => {
-    if (slot.identity === null) return roster.has(slot.userId);
+    if (slot.identity === null) return rosterKnown && roster.has(slot.userId);
     if (slot.vacantSince === null) return true;
-    if (!roster.has(slot.userId)) return false;
-    if (now - slot.vacantSince > TILE_SLOT_GRACE_MS) {
+    if (!rosterKeeps(slot.userId)) return false;
+    if (expired(slot)) {
       suppressed.add(slot.userId);
       return false;
     }
@@ -130,7 +152,7 @@ export function reduceTileSlots(
 
   /** 5. Roster-only users get a placeholder slot (in roster order, after the existing slots). */
   const presentUserIds = new Set(slots.map((slot) => slot.userId));
-  for (const userId of rosterUserIds) {
+  for (const userId of rosterUserIds ?? []) {
     if (!userId || presentUserIds.has(userId) || suppressed.has(userId)) {
       continue;
     }
@@ -148,7 +170,7 @@ export function reduceTileSlots(
   /** A suppression ends once the roster drops the user or a participant is back. */
   const liveUserIds = new Set(participants.map((p) => p.userId));
   const nextSuppressed = [...suppressed].filter(
-    (userId) => roster.has(userId) && !liveUserIds.has(userId),
+    (userId) => rosterKeeps(userId) && !liveUserIds.has(userId),
   );
 
   return { slots, nextId, suppressed: nextSuppressed };

@@ -370,4 +370,140 @@ describe('floating call bar', () => {
     expect(screen.getAllByRole('menu')).toHaveLength(1);
     expect(screen.getByTestId('call-react-popover-content')).toBeTruthy();
   });
+
+  it('reactions overflow last; More then offers the full reaction picker and raise hand', () => {
+    const onSendReaction = vi.fn();
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          onSendReaction,
+          floating: floating({ buttonPx: 36, availablePx: 230 }),
+        })}
+      />,
+    );
+    expect(screen.queryByTestId('call-react-trigger')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'callControlsMore' }));
+    expect(
+      screen.getByRole('menuitem', { name: /callRaiseHand/ }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'callReactButton' }));
+    /** More closes; the picker opens with emoji, feedback and raise hand. */
+    const panel = screen.getByTestId('call-react-popover-content');
+    expect(screen.getAllByRole('menu')).toEqual([panel]);
+    expect(panel.textContent).toContain('callReactFeedbackSection');
+    expect(screen.getByTestId('call-raise-hand-button')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('call-be-right-back-button'));
+    expect(onSendReaction).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
+  });
+
+  it('a capture menu whose button moves into More is closed, and does not come back open', () => {
+    const props = baseProps({ floating: floating({ availablePx: 1200 }) });
+    const view = render(<HumanChatPanelInCallControls {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /^callCaptureLabel/ }));
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    /** A resize that keeps the button in the bar keeps the menu open. */
+    view.rerender(
+      <HumanChatPanelInCallControls
+        {...props}
+        floating={floating({ availablePx: 1100 })}
+      />,
+    );
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    /** Record moves into More: its menu closes... */
+    view.rerender(
+      <HumanChatPanelInCallControls
+        {...props}
+        floating={floating({ availablePx: 300, buttonPx: 32 })}
+      />,
+    );
+    expect(
+      barButtonLabels().some((l) => l.startsWith('callCaptureLabel')),
+    ).toBe(false);
+    /** ...and stays closed when the room comes back. */
+    view.rerender(
+      <HumanChatPanelInCallControls
+        {...props}
+        floating={floating({ availablePx: 1200 })}
+      />,
+    );
+    expect(
+      barButtonLabels().some((l) => l.startsWith('callCaptureLabel')),
+    ).toBe(true);
+    expect(screen.queryAllByRole('menu')).toHaveLength(0);
+  });
+
+  it('a 144 px PiP wraps the bar onto two rows and keeps Leave', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          floating: floating({ buttonPx: 32, availablePx: 144, pip: true }),
+        })}
+      />,
+    );
+    expect(bar().hasAttribute('data-call-controls-wrap')).toBe(true);
+    expect(bar().className).toContain('flex-wrap');
+    expect((bar() as HTMLElement).style.maxWidth).toBe('144px');
+    expect(barButtonLabels().at(-1)).toBe('callLeave');
+    cleanup();
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({ floating: floating({ availablePx: 1200 }) })}
+      />,
+    );
+    expect(bar().hasAttribute('data-call-controls-wrap')).toBe(false);
+    expect(bar().className).not.toContain('flex-wrap');
+  });
+
+  it('no filter on the bar or above a PiP menu (fixed menus anchor to the PiP window)', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          floating: floating({ buttonPx: 32, availablePx: 312, pip: true }),
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'callControlsMore' }));
+    const menu = screen.getByRole('menu');
+    for (let el = menu.parentElement; el; el = el.parentElement) {
+      expect(el.className).not.toMatch(/backdrop-|(^|\s)blur-|filter/);
+    }
+    /** The glass is a layer inside the bar, behind the buttons. */
+    const glass = bar().querySelector('[data-call-controls-glass]')!;
+    expect(glass.className).toContain('backdrop-blur-md');
+    expect(glass.contains(menu)).toBe(false);
+  });
+
+  it('closes its menus on a pointer down or Escape in the window it lives in (Document PiP)', () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const pipDoc = frame.contentDocument!;
+    const host = pipDoc.createElement('div');
+    pipDoc.body.appendChild(host);
+    try {
+      render(
+        <HumanChatPanelInCallControls
+          {...baseProps({
+            floating: floating({ buttonPx: 32, availablePx: 600, pip: true }),
+          })}
+        />,
+        { container: host },
+      );
+      const settings = () =>
+        host.querySelector<HTMLButtonElement>(
+          'button[aria-label="callSettingsLabel"]',
+        )!;
+      fireEvent.click(settings());
+      expect(host.querySelectorAll('[role="menu"]')).toHaveLength(1);
+      fireEvent.pointerDown(pipDoc.body);
+      expect(host.querySelectorAll('[role="menu"]')).toHaveLength(0);
+      fireEvent.click(settings());
+      expect(host.querySelectorAll('[role="menu"]')).toHaveLength(1);
+      fireEvent.keyDown(pipDoc.body, { key: 'Escape' });
+      expect(host.querySelectorAll('[role="menu"]')).toHaveLength(0);
+    } finally {
+      cleanup();
+      frame.remove();
+    }
+  });
 });

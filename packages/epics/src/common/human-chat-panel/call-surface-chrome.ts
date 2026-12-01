@@ -178,13 +178,18 @@ export type CallControlsOverflow = {
   overflow: Set<CallControlsOverflowId>;
   /** Groups without hairlines, to keep Leave and the essentials on a very narrow bar. */
   tight: boolean;
+  /**
+   * Even the tightest row (everything movable in More, no hairlines) is longer than the room
+   * (a tiny PiP): the bar wraps onto a second row so Leave stays in view.
+   */
+  wrap: boolean;
 };
 
 /**
  * What goes into More so the bar fits `availablePx`: background, then record, then settings;
- * then the hairlines go; then reactions (More keeps raise hand). Leave and the call essentials
- * never move: Leave is never cut off. A More button joins the third group as soon as anything
- * overflows.
+ * then the hairlines go; then reactions, last (More then offers the reaction picker and raise
+ * hand). Leave and the call essentials never move: Leave is never cut off. A More button joins
+ * the third group as soon as anything overflows. When even that row does not fit, `wrap`.
  */
 export function resolveCallControlsOverflow(input: {
   availablePx: number;
@@ -238,7 +243,7 @@ export function resolveCallControlsOverflow(input: {
     if (step === 'tight') tight = true;
     else if (input.present.has(step)) overflow.add(step);
   }
-  return { overflow, tight };
+  return { overflow, tight, wrap: length() > input.availablePx };
 }
 
 /** Hide rule of the floating chrome; it only ever hides in the large views on a fine pointer. */
@@ -301,6 +306,11 @@ function overlaps(a: CallRect, b: CallRect): boolean {
  * Offsets for one tile so its label and badges are not under the floating chrome. Labels move up
  * by the overlap (or sideways when a side bar covers them and that is shorter); badges move down.
  * Never more than half the tile, so they stay inside it. Whole pixels.
+ *
+ * The lifted label is checked again against every obstacle (a banner above the bar), lifting
+ * further until it is clear. When no clear place exists within half the tile, the label stays
+ * where it was (bottom 0): a label pushed halfway up under other chrome reads worse than one in
+ * its usual corner.
  */
 export function resolveCallTileChromeOffsets(
   tile: CallRect,
@@ -326,12 +336,32 @@ export function resolveCallTileChromeOffsets(
   let drop = 0;
   let badgeStart = 0;
   let badgeEnd = 0;
-  for (const o of obstacles) {
-    if (o.w <= 0 || o.h <= 0) continue;
+  const solid = obstacles.filter((o) => o.w > 0 && o.h > 0);
+  for (const o of solid) {
     if (overlaps(label, o)) {
       lift = Math.max(lift, tile.y + tile.h - o.y);
       shift = Math.max(shift, o.x + o.w - tile.x);
     }
+  }
+  /** The first overlap decides up or sideways (a side bar covers the whole label column). */
+  const firstLift = lift;
+  /** Re-check the lifted label against all obstacles until it rests clear (or cannot). */
+  if (lift > 0) {
+    for (let pass = 0; pass <= solid.length; pass += 1) {
+      const placed = { ...label, y: label.y - lift };
+      let next = lift;
+      for (const o of solid) {
+        if (overlaps(placed, o)) next = Math.max(next, tile.y + tile.h - o.y);
+      }
+      if (next === lift) break;
+      lift = next;
+    }
+    const placed = { ...label, y: label.y - lift };
+    const clear =
+      lift <= Math.floor(tile.h / 2) && !solid.some((o) => overlaps(placed, o));
+    if (!clear) lift = 0;
+  }
+  for (const o of solid) {
     if (overlaps(badges, o)) {
       if (o.y + o.h <= tile.y + tile.h / 2) {
         /** A header or a top bar: the badges go below it. */
@@ -348,7 +378,7 @@ export function resolveCallTileChromeOffsets(
     Math.max(0, Math.min(Math.round(value), Math.floor(size / 2)));
   /** Sideways only when it is the shorter way and the chip still fits. */
   const sideways =
-    shift > 0 && shift < lift && shift + LABEL_BAND.width / 2 <= tile.w;
+    shift > 0 && shift < firstLift && shift + LABEL_BAND.width / 2 <= tile.w;
   return {
     bottom: sideways ? 0 : cap(lift, tile.h),
     start: sideways ? cap(shift, tile.w) : 0,
@@ -356,6 +386,60 @@ export function resolveCallTileChromeOffsets(
     badgeStart: cap(badgeStart, tile.w),
     badgeEnd: cap(badgeEnd, tile.w),
   };
+}
+
+/**
+ * Top of the page pill (`pillW` x `pillH`, centred over `box`) in canvas px: just under the top of
+ * what it pages, pushed below every obstacle it meets until it rests clear. If the canvas clamp
+ * puts it back under an obstacle, the bottom of the box is tried (moving up past obstacles); if
+ * neither side is clear, the clamped top position is kept.
+ */
+export function resolveCallPagerTop(input: {
+  box: { left: number; right: number; top: number; bottom: number };
+  obstacles: readonly CallRect[];
+  canvasHeight: number;
+  pillW?: number;
+  pillH?: number;
+  /** Distance from the box edge. */
+  inset?: number;
+}): number {
+  const { box, canvasHeight } = input;
+  const pillW = input.pillW ?? 160;
+  const pillH = input.pillH ?? 32;
+  const inset = input.inset ?? 4;
+  const solid = input.obstacles.filter((o) => o.w > 0 && o.h > 0);
+  const x = (box.left + box.right) / 2 - pillW / 2;
+  const at = (y: number): CallRect => ({ x, y, w: pillW, h: pillH });
+  const blocked = (y: number) => solid.some((o) => overlaps(at(y), o));
+  const maxTop = Math.max(0, canvasHeight - pillH);
+  const clamp = (y: number) => Math.max(0, Math.min(Math.round(y), maxTop));
+
+  /** From the top of the box, down past whatever covers it. */
+  let y = box.top + inset;
+  for (let pass = 0; pass <= solid.length; pass += 1) {
+    let next = y;
+    for (const o of solid) {
+      if (overlaps(at(next), o)) next = Math.max(next, o.y + o.h + inset);
+    }
+    if (next === y) break;
+    y = next;
+  }
+  const fromTop = clamp(y);
+  if (!blocked(fromTop)) return fromTop;
+
+  /** The other free side: the bottom of the box, up past whatever covers it. */
+  let b = box.bottom - pillH - inset;
+  for (let pass = 0; pass <= solid.length; pass += 1) {
+    let next = b;
+    for (const o of solid) {
+      if (overlaps(at(next), o)) next = Math.min(next, o.y - pillH - inset);
+    }
+    if (next === b) break;
+    b = next;
+  }
+  const fromBottom = clamp(b);
+  if (!blocked(fromBottom)) return fromBottom;
+  return fromTop;
 }
 
 /**

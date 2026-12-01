@@ -516,10 +516,23 @@ function solveShare(
 
   const resolvedLayout = layout === 'auto' ? 'shareSide' : layout;
   const portrait = isPortrait(box);
+  /**
+   * A pane that cannot draw a tile (0 px, or no tile fits) must not leave a visible split and a
+   * splitter: the share takes the whole box and the people are hidden (as `shareSide` does).
+   */
+  const unsplit = (
+    resolved: CallLayoutResult['resolved'],
+  ): Solved & { split: null } => {
+    for (const item of others) delete rects[item.id];
+    rects[share.id] = mainRect(box);
+    return { paged: SINGLE_PAGE, resolved, split: null };
+  };
+  const drawable = (pane: Box) => pane.w >= 1 && pane.h >= 1;
 
   if (resolvedLayout === 'shareSpeaker') {
     const ratio = splitRatio(input, 'speakerOnTop');
     const [band, rest] = cut(box, 'y', (box.h - gap) * ratio, gap);
+    if (!drawable(band) || !drawable(rest)) return unsplit('shareSpeaker');
     rects[share.id] = mainRect(rest);
     const speaker = resolveActive(
       others.filter((item) => item.kind === 'camera').length > 0
@@ -527,7 +540,8 @@ function solveShare(
         : others,
       input.activeId,
     )!;
-    packStrip([speaker.id], band, gap, 'row', 0, rects);
+    const placed = packStrip([speaker.id], band, gap, 'row', 0, rects);
+    if (placed.visibleIds.length === 0) return unsplit('shareSpeaker');
     return {
       paged: SINGLE_PAGE,
       resolved: 'shareSpeaker',
@@ -538,6 +552,7 @@ function solveShare(
   if (resolvedLayout === 'shareStrip') {
     const ratio = splitRatio(input, 'filmstrip');
     const [top, strip] = cut(box, 'y', (box.h - gap) * ratio, gap);
+    if (!drawable(top) || !drawable(strip)) return unsplit('shareStrip');
     rects[share.id] = mainRect(top);
     const paged = packStrip(
       others.map((item) => item.id),
@@ -547,6 +562,7 @@ function solveShare(
       input.page,
       rects,
     );
+    if (paged.visibleIds.length === 0) return unsplit('shareStrip');
     return {
       paged,
       resolved: 'shareStrip',
@@ -559,6 +575,7 @@ function solveShare(
   const axis = portrait ? 'y' : 'x';
   const span = axis === 'x' ? box.w : box.h;
   const [shareBox, pane] = cut(box, axis, (span - gap) * ratio, gap);
+  if (!drawable(shareBox) || !drawable(pane)) return unsplit('shareSide');
   rects[share.id] = mainRect(shareBox);
   const ids = others.map((item) => item.id);
   const capacity = gridCapacity(
@@ -570,12 +587,7 @@ function solveShare(
   const paged = pageOf(ids, capacity, input.page);
   if (!packGrid(paged.visibleIds, pane, gap, rects)) {
     /** A pane too small for any tile: the share takes the box. */
-    rects[share.id] = mainRect(box);
-    return {
-      paged: { visibleIds: [], page: 0, pageCount: 1 },
-      resolved: 'shareSide',
-      split: null,
-    };
+    return unsplit('shareSide');
   }
   return {
     paged,

@@ -117,6 +117,48 @@ export function buildRemoteCallAudioSinkEntries<
   return out;
 }
 
+/** A sink entry that may be waiting for its participant: `feed` null = source cleared. */
+export type RetainedCallAudioSinkEntry<F> = {
+  key: string;
+  feed: F | null;
+  isShare: boolean;
+  /** When the feed went away (ms); null while it is there. */
+  goneSince: number | null;
+};
+
+/**
+ * Keeps the sink of a participant who left (same `identity:purpose`) for `graceMs` with its
+ * source cleared, so a return within the grace binds to the same `<audio>`. Order is stable:
+ * known keys keep their place, new ones are appended. Pure, clock injected.
+ */
+export function retainRemoteCallAudioSinkEntries<F>(
+  prev: readonly RetainedCallAudioSinkEntry<F>[],
+  current: readonly RemoteCallAudioSinkEntry<F>[],
+  now: number,
+  graceMs: number,
+): RetainedCallAudioSinkEntry<F>[] {
+  const byKey = new Map(current.map((entry) => [entry.key, entry]));
+  const out: RetainedCallAudioSinkEntry<F>[] = [];
+  const placed = new Set<string>();
+  for (const old of prev) {
+    const live = byKey.get(old.key);
+    if (live) {
+      out.push({ ...live, goneSince: null });
+      placed.add(old.key);
+      continue;
+    }
+    const goneSince = old.goneSince ?? now;
+    if (now - goneSince > graceMs) continue;
+    out.push({ key: old.key, feed: null, isShare: old.isShare, goneSince });
+    placed.add(old.key);
+  }
+  for (const entry of current) {
+    if (placed.has(entry.key)) continue;
+    out.push({ ...entry, goneSince: null });
+  }
+  return out;
+}
+
 /**
  * Sinks and voice waves rebind on the identity of the audio tracks, not of the stream object
  * (a feed may carry a new `MediaStream` around the same tracks).

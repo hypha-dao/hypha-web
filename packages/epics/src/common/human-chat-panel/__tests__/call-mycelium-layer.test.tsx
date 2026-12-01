@@ -154,9 +154,11 @@ describe('CallMyceliumLayer', () => {
       />,
     );
     expect(threadPaths(view.container)).toEqual(before);
-    expect([
+    const after = [
       ...view.container.querySelectorAll('path.hypha-call-mycelium-thread'),
-    ]).toEqual(nodes);
+    ];
+    expect(after).toHaveLength(nodes.length);
+    after.forEach((node, i) => expect(node).toBe(nodes[i]));
     expect(
       view.container.querySelectorAll('[data-mycelium-pulse]').length,
     ).toBeGreaterThan(0);

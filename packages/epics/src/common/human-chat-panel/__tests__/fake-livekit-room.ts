@@ -165,6 +165,18 @@ export class FakeRoom {
     this.remoteParticipants.set(sid, participant);
     return participant;
   }
+  /**
+   * The participant drops out (network loss, tab closed): LiveKit removes it from the room and
+   * its remote tracks end. Returns the removed participant.
+   */
+  removeRemote(sid: string): FakeParticipant | undefined {
+    const participant = this.remoteParticipants.get(sid);
+    this.remoteParticipants.delete(sid);
+    for (const pub of participant?.trackPublications.values() ?? []) {
+      pub.track?.mediaStreamTrack.stop();
+    }
+    return participant;
+  }
   /** Full reconnect: LiveKit drops the remote participants and recreates them with new sids. */
   recreateRemote(oldSid: string, newSid: string): FakeParticipant {
     const old = this.remoteParticipants.get(oldSid);

@@ -65,6 +65,11 @@ type HumanChatPanelCallReactPopoverProps = {
   onOpenChange?: (open: boolean) => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   menuContentRef?: RefObject<HTMLDivElement | null>;
+  /**
+   * No trigger of its own: opened from elsewhere (More's "Reactions" item when the react button
+   * overflowed); the menu is placed against the nearest positioned ancestor (the More button).
+   */
+  hideTrigger?: boolean;
 };
 
 type EmojiPickerPanel = null | 'effects' | 'reactions';
@@ -215,6 +220,7 @@ export function HumanChatPanelCallReactPopover({
   onOpenChange: onOpenChangeProp,
   triggerRef,
   menuContentRef,
+  hideTrigger = false,
 }: HumanChatPanelCallReactPopoverProps) {
   const t = useTranslations('HumanChatPanel');
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -349,43 +355,48 @@ export function HumanChatPanelCallReactPopover({
   );
 
   return (
-    <div className="relative" data-call-interactive>
-      <button
-        ref={triggerRef}
-        type="button"
-        disabled={disabled}
-        data-testid="call-react-trigger"
-        data-call-interactive
-        className={triggerClassName}
-        title={t('callReactButton')}
-        aria-label={t('callReactButtonAria')}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => {
-          const next = !open;
-          setOpen(next);
-          if (!next) setEmojiPicker(null);
-        }}
-      >
-        <Heart
-          className={cn(
-            'h-4 w-4',
-            reactTriggerActive ? callAccentToolbarHeartActive : 'fill-none',
-            isFull && !reactTriggerActive && 'text-white',
-          )}
-          strokeWidth={strokeWidth}
-          aria-hidden
-        />
-        <Chevron
-          className={cn(
-            isFull ? 'h-3 w-3 text-white' : 'h-3.5 w-3.5',
-            'shrink-0 opacity-70 transition-transform duration-200',
-            open && 'rotate-180',
-          )}
-          strokeWidth={strokeWidth}
-          aria-hidden
-        />
-      </button>
+    <div
+      className={hideTrigger ? 'contents' : 'relative'}
+      data-call-interactive
+    >
+      {hideTrigger ? null : (
+        <button
+          ref={triggerRef}
+          type="button"
+          disabled={disabled}
+          data-testid="call-react-trigger"
+          data-call-interactive
+          className={triggerClassName}
+          title={t('callReactButton')}
+          aria-label={t('callReactButtonAria')}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => {
+            const next = !open;
+            setOpen(next);
+            if (!next) setEmojiPicker(null);
+          }}
+        >
+          <Heart
+            className={cn(
+              'h-4 w-4',
+              reactTriggerActive ? callAccentToolbarHeartActive : 'fill-none',
+              isFull && !reactTriggerActive && 'text-white',
+            )}
+            strokeWidth={strokeWidth}
+            aria-hidden
+          />
+          <Chevron
+            className={cn(
+              isFull ? 'h-3 w-3 text-white' : 'h-3.5 w-3.5',
+              'shrink-0 opacity-70 transition-transform duration-200',
+              open && 'rotate-180',
+            )}
+            strokeWidth={strokeWidth}
+            aria-hidden
+          />
+        </button>
+      )}
       {open ? (
         <div
           ref={(node) => {

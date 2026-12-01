@@ -8,6 +8,7 @@ import {
   useState,
   type ComponentProps,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
@@ -146,6 +147,7 @@ function CallControlsGrip({
   pip,
   onDragTo,
   onPreview,
+  onCancel,
   onChoose,
 }: {
   vertical: boolean;
@@ -157,11 +159,38 @@ function CallControlsGrip({
   onDragTo: (clientX: number, clientY: number) => void;
   /** While dragging: the edge it would snap to (null when the drag ends). */
   onPreview: (clientX: number, clientY: number) => void;
+  /** The drag was cancelled (pointercancel): clear the preview, change nothing. */
+  onCancel: () => void;
   onChoose: (placement: CallControlsPlacement) => void;
 }) {
   const t = useTranslations('HumanChatPanel');
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  /** Opened from the keyboard: focus moves into the menu (menu-button pattern). */
+  const focusMenuOnOpenRef = useRef(false);
+
+  const menuItems = (): HTMLButtonElement[] =>
+    Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitemradio"]',
+      ) ?? [],
+    );
+  const closeAndFocusTrigger = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open || !focusMenuOnOpenRef.current) return;
+    focusMenuOnOpenRef.current = false;
+    const items = menuItems();
+    const checked = items.find(
+      (item) => item.getAttribute('aria-checked') === 'true',
+    );
+    (checked ?? items[0])?.focus();
+  }, [open]);
   const dragRef = useRef<{
     id: number;
     x: number;
@@ -179,7 +208,7 @@ function CallControlsGrip({
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') closeAndFocusTrigger();
     };
     doc.addEventListener('pointerdown', onDown);
     doc.addEventListener('keydown', onKey);
@@ -211,7 +240,7 @@ function CallControlsGrip({
     drag.moved = true;
     onPreview(event.clientX, event.clientY);
   };
-  const onPointerEnd = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const onPointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.id !== event.pointerId) return;
     dragRef.current = null;
@@ -220,11 +249,46 @@ function CallControlsGrip({
       onDragTo(event.clientX, event.clientY);
     }
   };
+  /** A cancelled gesture (scroll takeover, lost capture) is not a drop and no click follows. */
+  const onPointerCancel = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    dragRef.current = null;
+    if (drag.moved) onCancel();
+  };
+  const onTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    focusMenuOnOpenRef.current = true;
+    setOpen(true);
+  };
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Tab') {
+      setOpen(false);
+      return;
+    }
+    const items = menuItems();
+    if (items.length === 0) return;
+    const index = items.findIndex(
+      (item) => item === item.ownerDocument.activeElement,
+    );
+    let next: number | undefined;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+      next = (index + 1) % items.length;
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+      next = (index - 1 + items.length) % items.length;
+    } else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    if (next === undefined) return;
+    event.preventDefault();
+    items[next]?.focus();
+  };
 
   const Icon = vertical ? GripHorizontal : GripVertical;
   return (
     <div ref={rootRef} className="relative flex shrink-0">
       <button
+        ref={triggerRef}
         type="button"
         data-call-controls-grip=""
         data-no-dock-drag
@@ -234,8 +298,9 @@ function CallControlsGrip({
         title={t('callControlsMoveLabel')}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onKeyDown={onTriggerKeyDown}
         onClick={() => {
           if (suppressClickRef.current) {
             suppressClickRef.current = false;
@@ -252,8 +317,10 @@ function CallControlsGrip({
       </button>
       {open ? (
         <div
+          ref={menuRef}
           role="menu"
           aria-label={t('callControlsMoveLabel')}
+          onKeyDown={onMenuKeyDown}
           className={cn(
             'z-[70] min-w-40 border border-zinc-700 bg-zinc-900 px-1 py-1 text-white shadow-xl',
             callToolbarPopoverPositionClass({
@@ -273,7 +340,7 @@ function CallControlsGrip({
               role="menuitemradio"
               aria-checked={edge === placement}
               onClick={() => {
-                setOpen(false);
+                closeAndFocusTrigger();
                 onChoose(edge);
               }}
               className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-sm transition-colors hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none"
@@ -392,11 +459,13 @@ export function CallSurface({
       return;
     }
     const bar = barWrapRef.current?.querySelector('[data-call-controls-bar]');
-    if (bar) {
-      const w = Math.round((bar as HTMLElement).offsetWidth);
-      const h = Math.round((bar as HTMLElement).offsetHeight);
-      setBarSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
-    }
+    /**
+     * A faded bar is still in the DOM (its size and band are kept, nothing jumps); a bar that is
+     * gone (no controls) frees its band.
+     */
+    const w = bar ? Math.round((bar as HTMLElement).offsetWidth) : 0;
+    const h = bar ? Math.round((bar as HTMLElement).offsetHeight) : 0;
+    setBarSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
     const next = [
       headerRect,
       rectIn(bannersRef.current, base),
@@ -429,8 +498,12 @@ export function CallSurface({
     // `inPip`: the host changed window, the old window's observer is dead.
   }, [measure, placement, mode, inPip, hasHeader, hasBanners, hasControls]);
 
-  /** Side bar: a menu centred on its button is moved back inside the call when it would be cut. */
-  const clampMenus = vertical && !pipMenus;
+  /**
+   * A bar menu that would be cut by the call is moved back inside it, along the bar: down/up
+   * beside a side bar, sideways above or below a horizontal one (a narrow phone surface). A menu
+   * that fits keeps its alignment. The PiP fixes its menus to the window instead.
+   */
+  const clampMenus = !pipMenus;
   useLayoutEffect(() => {
     const wrap = barWrapRef.current;
     const view = wrap?.ownerDocument.defaultView as
@@ -438,18 +511,23 @@ export function CallSurface({
       | null
       | undefined;
     if (!clampMenus || !wrap || !view?.MutationObserver) return;
+    const margin = vertical ? 'marginTop' : 'marginLeft';
     const clamp = () => {
       const bounds = areaRef.current?.getBoundingClientRect();
       if (!bounds) return;
-      const top = bounds.top + headerHeight;
       for (const menu of wrap.querySelectorAll<HTMLElement>('[role="menu"]')) {
         const rect = menu.getBoundingClientRect();
-        const current = Number.parseFloat(menu.style.marginTop) || 0;
-        const shift = callToolbarPopoverShift(
-          { top: rect.top - current, bottom: rect.bottom - current },
-          { top, bottom: bounds.bottom },
-        );
-        if (shift !== current) menu.style.marginTop = `${shift}px`;
+        const current = Number.parseFloat(menu.style[margin]) || 0;
+        const shift = vertical
+          ? callToolbarPopoverShift(
+              { top: rect.top - current, bottom: rect.bottom - current },
+              { top: bounds.top + headerHeight, bottom: bounds.bottom },
+            )
+          : callToolbarPopoverShift(
+              { top: rect.left - current, bottom: rect.right - current },
+              { top: bounds.left, bottom: bounds.right - reservedRight },
+            );
+        if (shift !== current) menu.style[margin] = shift ? `${shift}px` : '';
       }
     };
     clamp();
@@ -458,10 +536,10 @@ export function CallSurface({
     return () => {
       observer.disconnect();
       for (const menu of wrap.querySelectorAll<HTMLElement>('[role="menu"]')) {
-        menu.style.marginTop = '';
+        menu.style[margin] = '';
       }
     };
-  }, [clampMenus, hasControls, headerHeight, area]);
+  }, [clampMenus, vertical, hasControls, headerHeight, area, reservedRight]);
 
   /** Hidden chrome covers nothing: the labels go back down. */
   const shownObstacles = chromeVisible ? obstacles : [];
@@ -572,6 +650,7 @@ export function CallSurface({
         popoverSide={popoverSide}
         pip={pipMenus}
         onPreview={(x, y) => setDropEdge(edgeFromClient(x, y))}
+        onCancel={() => setDropEdge(null)}
         onDragTo={(x, y) => choosePlacement(edgeFromClient(x, y))}
         onChoose={choosePlacement}
       />
@@ -587,9 +666,13 @@ export function CallSurface({
   ) : null;
 
   const hidden = !chromeVisible;
+  /**
+   * Hidden chrome takes no clicks: its descendants carry `pointer-events-auto` (bar, header), so
+   * they are forced off too. Keyboard focus still reaches them and wakes the chrome.
+   */
   const chromeFade = cn(
     'transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
-    hidden && 'pointer-events-none opacity-0',
+    hidden && 'pointer-events-none opacity-0 [&_*]:pointer-events-none',
   );
   const onChromePointerEnter = (event: ReactPointerEvent<HTMLElement>) => {
     pointerOnChromeRef.current = event.currentTarget;
@@ -747,7 +830,7 @@ export function CallSurface({
                 ),
             )}
             style={
-              clampMenus
+              clampMenus && vertical
                 ? ({
                     ...barStyle,
                     '--hypha-call-dock-popover-max-h': `${Math.max(
@@ -788,7 +871,7 @@ export function CallSurface({
         <div
           ref={barWrapRef}
           data-call-controls-placement="inline"
-          className="relative z-40 flex shrink-0 justify-center border-t border-white/12 bg-black/45 px-[4px] py-[4px] [&_[data-call-controls-bar]]:border-0 [&_[data-call-controls-bar]]:bg-transparent [&_[data-call-controls-bar]]:shadow-none [&_[data-call-controls-bar]]:backdrop-blur-none"
+          className="relative z-40 flex shrink-0 justify-center border-t border-white/12 bg-black/45 px-[4px] py-[4px] [&_[data-call-controls-bar]]:border-0 [&_[data-call-controls-glass]]:hidden"
         >
           {controlsNode}
         </div>
