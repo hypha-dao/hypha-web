@@ -77,7 +77,8 @@ function getTabbableElements(container: ParentNode): HTMLElement[] {
       if (hiddenInput || element.getAttribute('aria-hidden') === 'true') {
         return NodeFilter.FILTER_REJECT;
       }
-      if (element.hidden || isDisabledFormControl(element)) {
+      if (element.hidden) return NodeFilter.FILTER_REJECT;
+      if (isDisabledFormControl(element)) {
         return NodeFilter.FILTER_SKIP;
       }
       return element.tabIndex >= 0
@@ -87,8 +88,12 @@ function getTabbableElements(container: ParentNode): HTMLElement[] {
   });
   while (walker.nextNode()) {
     const element = walker.currentNode as HTMLElement;
-    const style = window.getComputedStyle(element);
-    if (style.visibility === 'hidden' || style.display === 'none') continue;
+    if (
+      typeof element.checkVisibility === 'function' &&
+      element.checkVisibility({ visibilityProperty: true }) === false
+    ) {
+      continue;
+    }
     nodes.push(element);
   }
   return nodes;
@@ -299,6 +304,10 @@ export function Combobox({
           pendingTabDirectionRef.current = null;
           if (direction != null && triggerRef.current) {
             focusRelativeToTrigger(triggerRef.current, direction);
+            return;
+          }
+          if (!nestedInDialog) {
+            triggerRef.current?.focus();
           }
         }}
         onPointerDown={(event) => event.stopPropagation()}
