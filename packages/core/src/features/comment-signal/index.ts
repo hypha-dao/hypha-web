@@ -116,12 +116,16 @@ function transactionId(parts: {
   return `hypha.mcp.${digest.slice(0, 40)}`;
 }
 
-/** Room messages, newest first, back to the start of the duplicate window. */
+/**
+ * Room messages, newest first, back to the start of the duplicate window. The homeserver does not
+ * order by time, so only a whole page older than the window ends the read. `complete` is false when
+ * the message limit ended it first.
+ */
 async function readRecent(
   session: RoomSession,
   roomId: string,
   since: number,
-): Promise<unknown[]> {
+): Promise<{ events: unknown[]; complete: boolean }> {
   const events: unknown[] = [];
   let from: string | undefined;
   for (let page = 0; page < RECENT_PAGES_MAX; page += 1) {
@@ -130,12 +134,17 @@ async function readRecent(
       ...(from !== undefined ? { from } : {}),
     });
     events.push(...batch.chunk);
-    const oldest = readRoomMessage(batch.chunk[batch.chunk.length - 1]);
-    if (!batch.end || batch.end === from) break;
-    if (oldest !== null && oldest.ts < since) break;
+    if (!batch.end) return { events, complete: true };
+    const messages = batch.chunk
+      .map(readRoomMessage)
+      .filter((m): m is NonNullable<typeof m> => m !== null);
+    if (messages.length > 0 && messages.every((m) => m.ts < since)) {
+      return { events, complete: true };
+    }
+    if (batch.end === from) break;
     from = batch.end;
   }
-  return events;
+  return { events, complete: false };
 }
 
 /** The message to reply to; null when it is not one of this discussion any more. */
@@ -263,11 +272,17 @@ export async function commentSignal(
     // Before the join the person cannot read the room; the bot looks for them.
     const reader = bot ?? me.session;
 
-    const recent = await readRecent(
+    const { events: recent, complete } = await readRecent(
       reader,
       roomId,
       now() - DUPLICATE_WINDOW_MS,
     );
+    if (!complete) {
+      // So many messages in so short a time that a duplicate could not be ruled out.
+      return failure('rate_limited', 'This discussion is too busy now.', {
+        retryAfterSeconds: 60,
+      });
+    }
     let quoted: { sender: string; body: string } | null = null;
     if (replyTo !== null) {
       quoted = await findReplyTarget(reader, roomId, recent, replyTo);

@@ -415,15 +415,58 @@ describe('commentSignal: duplicates', () => {
           message('$past', 'x', ANA, { origin_server_ts: NOW - 700_000 }),
         ],
         end: 't2',
+      })
+      .mockResolvedValueOnce({ chunk: page(0, NOW - 700_000), end: 't3' });
+    expect(await run()).toMatchObject({
+      data: { duplicate: true, messageId: '$mine' },
+    });
+    expect(mine.messages).toHaveBeenCalledTimes(3);
+    expect(mine.messages).toHaveBeenLastCalledWith(ROOM, {
+      limit: 100,
+      from: 't2',
+    });
+  });
+
+  it('a page that ends with an older message does not end the search', async () => {
+    mine.messages
+      .mockResolvedValueOnce({
+        chunk: [
+          message('$new', 'x', ANA, { origin_server_ts: NOW - 1_000 }),
+          message('$late', 'x', ANA, { origin_server_ts: NOW - 900_000 }),
+        ],
+        end: 't1',
+      })
+      .mockResolvedValueOnce({
+        chunk: [message('$mine', 'I agree', ME)],
+        end: null,
       });
     expect(await run()).toMatchObject({
       data: { duplicate: true, messageId: '$mine' },
     });
-    expect(mine.messages).toHaveBeenCalledTimes(2);
-    expect(mine.messages).toHaveBeenLastCalledWith(ROOM, {
-      limit: 100,
-      from: 't1',
+  });
+
+  it('a long but quiet discussion is not refused', async () => {
+    mine.messages.mockResolvedValue({
+      chunk: [message('$old', 'x', ANA, { origin_server_ts: NOW - 900_000 })],
+      end: 'more',
     });
+    expect(await run()).toMatchObject({ data: { duplicate: false } });
+    expect(mine.messages).toHaveBeenCalledTimes(1);
+  });
+
+  it('when the limit ends the search inside the window, nothing is sent and it can be retried', async () => {
+    let n = 0;
+    mine.messages.mockImplementation(async () => {
+      n += 1;
+      return { chunk: [message(`$${n}`, 'noise')], end: `t${n}` };
+    });
+    expect(await run()).toMatchObject({
+      code: 'rate_limited',
+      retryAfterSeconds: 60,
+    });
+    expect(n).toBe(5);
+    expect(take).not.toHaveBeenCalled();
+    nothingSent();
   });
 
   it('parallel identical sends share a transaction id; another text, reply or room state does not', async () => {
