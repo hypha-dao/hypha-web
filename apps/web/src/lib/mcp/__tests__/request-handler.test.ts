@@ -88,6 +88,7 @@ function setup(
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
+    personUrl: (slug) => `https://app.example/en/profile/${slug}`,
     keys: issuer.keys as never,
     log: (e) => logs.push(e),
     ...over,
@@ -264,6 +265,7 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_space',
       'hypha_list_proposals',
       'hypha_get_my_membership',
+      'hypha_list_members',
       'hypha_get_my_vote',
       'hypha_list_signals',
       'hypha_get_signal',
@@ -368,6 +370,8 @@ describe('the write tool and the step-up (#2744)', () => {
       createdAt: '2026-11-27T10:00:00.000Z',
       duplicate: false,
       origin: { kind: 'mcp_client' as const, clientLabel: 'Example AI' },
+      discussion: 'ready' as const,
+      discussionStarted: true,
     },
   }));
   /** A resolver that keeps what the token said, as the real one does. */

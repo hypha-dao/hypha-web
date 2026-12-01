@@ -11,8 +11,11 @@ vi.mock('../../access/write-access', () => ({
 }));
 const findRoom = vi.fn();
 const bindings = vi.fn();
+const creatorAccount = vi.fn();
 vi.mock('../../data-access/signal-discussions', () => ({
   findSignalRoom: (_r: unknown, ...a: unknown[]) => findRoom(...a),
+  findPersonMatrixAccount: (_r: unknown, ...a: unknown[]) =>
+    creatorAccount(...a),
   findRoomBindings: (_r: unknown, ...a: unknown[]) => bindings(...a),
 }));
 const openPerson = vi.fn();
@@ -24,6 +27,10 @@ vi.mock('../../data-access/person-matrix', async () => ({
   openPersonMatrix: (_r: unknown, ...a: unknown[]) => openPerson(...a),
   openBotMatrix: () => openBot(),
   joinPersonToRoom: (...a: unknown[]) => join(...a),
+}));
+const ensure = vi.fn();
+vi.mock('../signal-discussion/ensure-room', () => ({
+  ensureSignalRoom: (_r: unknown, ...a: unknown[]) => ensure(...a),
 }));
 
 import { commentSignal } from '../comment-signal';
@@ -166,8 +173,10 @@ describe('commentSignal', () => {
         messageId: '$sent',
         duplicate: false,
         joined: false,
+        started: false,
       },
     });
+    expect(ensure).not.toHaveBeenCalled();
   });
 
   it('asks the write rule for signals:write', async () => {
@@ -243,10 +252,8 @@ describe('commentSignal: refusals', () => {
     expect(take).not.toHaveBeenCalled();
   });
 
-  it('no room, archived, other space', async () => {
+  it('archived, other space', async () => {
     const row = { id: 1, slug: 'coh-1', archived: false, roomId: null };
-    findRoom.mockResolvedValueOnce(row);
-    expect(await run()).toMatchObject({ field: 'no_room' });
     findRoom.mockResolvedValueOnce({ ...row, roomId: ROOM, archived: true });
     expect(await run()).toMatchObject({ code: 'archived' });
     findRoom.mockResolvedValueOnce(null);
@@ -505,5 +512,159 @@ describe('commentSignal: Matrix failures', () => {
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(
       /secret words|matrix\.example|privy/,
     );
+  });
+});
+
+describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => {
+  const NEW_ROOM = '!new:matrix.example';
+  const noRoom = (over: Record<string, unknown> = {}) =>
+    findRoom.mockResolvedValue({
+      id: 1,
+      slug: 'coh-1',
+      title: 'Water',
+      creatorId: 99,
+      archived: false,
+      roomId: null,
+      ...over,
+    });
+  beforeEach(() => {
+    noRoom();
+    ensure.mockResolvedValue({
+      kind: 'ready',
+      roomId: NEW_ROOM,
+      bot,
+    });
+    // The new room: the bot is in it, the person is not yet.
+    mine.membership.mockRejectedValue(
+      new MatrixRequestError(403, 'M_FORBIDDEN'),
+    );
+    bot.messages.mockResolvedValue({ chunk: [], end: null });
+  });
+
+  it('the first comment starts the discussion, adds the person and sends', async () => {
+    noRoom({ creatorId: null });
+    const r = await run();
+    expect(ensure).toHaveBeenCalledWith({
+      signal: { id: 1, title: 'Water' },
+      spaceId: 5,
+      admin: null,
+    });
+    expect(creatorAccount).not.toHaveBeenCalled();
+    expect(bindings).toHaveBeenCalledWith({ roomId: NEW_ROOM });
+    expect(join).toHaveBeenCalledWith(
+      expect.objectContaining({ roomId: NEW_ROOM, matrixUserId: ME }),
+    );
+    expect(mine.send.mock.calls[0]![0]).toBe(NEW_ROOM);
+    expect(take).toHaveBeenCalledTimes(1);
+    // The new room holds nobody and no message: the person is opened once, nothing is read.
+    expect(openPerson).toHaveBeenCalledTimes(1);
+    expect(openBot).not.toHaveBeenCalled();
+    expect(bot.messages).not.toHaveBeenCalled();
+    expect(mine.messages).not.toHaveBeenCalled();
+    expect(r).toMatchObject({
+      ok: true,
+      data: { started: true, joined: true, duplicate: false },
+    });
+  });
+
+  it('the signal’s creator gets full rights in the room they start', async () => {
+    noRoom({ creatorId: 7 });
+    await run();
+    expect(ensure.mock.calls[0]![0]).toMatchObject({ admin: ME });
+    expect(creatorAccount).not.toHaveBeenCalled();
+  });
+
+  it('the signal’s creator gets full rights when someone else starts the discussion', async () => {
+    creatorAccount.mockResolvedValue(ANA);
+    await run();
+    expect(creatorAccount).toHaveBeenCalledWith({
+      personId: 99,
+      environment: 'production',
+    });
+    await expect(ensure.mock.calls[0]![0].admin).resolves.toBe(ANA);
+  });
+
+  it('a room linked by someone else meanwhile is used, not started here', async () => {
+    ensure.mockResolvedValue({
+      kind: 'ready',
+      roomId: NEW_ROOM,
+      bot: null,
+    });
+    const r = await run();
+    expect(mine.send.mock.calls[0]![0]).toBe(NEW_ROOM);
+    // Someone else's room: the usual room checks and reads run.
+    expect(openBot).toHaveBeenCalledTimes(1);
+    expect(bot.messages).toHaveBeenCalled();
+    expect(r).toMatchObject({ ok: true, data: { started: false } });
+  });
+
+  it('a discussion that cannot be started: nothing sent, the slot is spent', async () => {
+    ensure.mockResolvedValue({ kind: 'not_ready' });
+    expect(await run()).toMatchObject({
+      code: 'discussion_unavailable',
+      field: 'not_started',
+    });
+    nothingSent();
+    expect(take).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refused comment starts nothing', async () => {
+    take.mockResolvedValueOnce({ ok: false, retryAfterSeconds: 5 });
+    expect(await run()).toMatchObject({ code: 'rate_limited' });
+    openPerson.mockResolvedValueOnce({
+      matrixUserIds: [],
+      session: { kind: 'not_linked' },
+    });
+    expect(await run()).toMatchObject({ field: 'not_linked' });
+    decide.mockResolvedValueOnce({ ok: false, code: 'forbidden' });
+    expect(await run()).toMatchObject({ code: 'forbidden' });
+    noRoom({ archived: true });
+    expect(await run()).toMatchObject({ code: 'archived' });
+    expect(ensure).not.toHaveBeenCalled();
+    nothingSent();
+  });
+
+  it('a reply on a signal without a discussion is refused before anything else', async () => {
+    expect(await run({ replyTo: '$1' })).toMatchObject({
+      code: 'invalid_input',
+      field: 'replyTo',
+    });
+    expect(openPerson).not.toHaveBeenCalled();
+    expect(take).not.toHaveBeenCalled();
+    expect(ensure).not.toHaveBeenCalled();
+  });
+
+  it('the started room still passes the room checks', async () => {
+    bindings.mockResolvedValue({ signalIds: [1, 2], elsewhere: false });
+    expect(await run()).toMatchObject({ field: 'room' });
+    nothingSent();
+  });
+
+  it('a failure after the room was started names it for the audit line', async () => {
+    const startedDiscussion = { spaceId: 5, signalId: 1 };
+    join.mockResolvedValueOnce(false);
+    expect(await run()).toMatchObject({
+      field: 'not_joined',
+      startedDiscussion,
+    });
+    join.mockRejectedValueOnce(new MatrixRequestError(500, 'M_UNKNOWN'));
+    expect(await run()).toMatchObject({
+      code: 'access_check_failed',
+      startedDiscussion,
+    });
+  });
+
+  it('a failure that started nothing names no discussion', async () => {
+    join.mockResolvedValueOnce(false);
+    ensure.mockResolvedValueOnce({
+      kind: 'ready',
+      roomId: NEW_ROOM,
+      bot: null,
+    });
+    const r = await run();
+    expect(r).toMatchObject({ ok: false });
+    expect(r).not.toHaveProperty('startedDiscussion');
+    ensure.mockResolvedValueOnce({ kind: 'not_ready' });
+    expect(await run()).not.toHaveProperty('startedDiscussion');
   });
 });

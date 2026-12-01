@@ -51,6 +51,8 @@ export type WriteAudit = {
   fields?: string[];
   /** Whether the write changed anything. */
   changed?: boolean;
+  /** True when the write started the signal's discussion (created its room). */
+  discussionStarted?: boolean;
 };
 
 /** One audit line per item of a list write, each with the item's own outcome. */
@@ -75,7 +77,13 @@ export async function runTool(
         /** A list write: one `mcp.write` line per item instead of one for the call. */
         itemAudits?: ItemAudit[];
       }
-    | { ok: false; text: string; outcome: string }
+    | {
+        ok: false;
+        text: string;
+        outcome: string;
+        /** What a failed write still did. */
+        audit?: WriteAudit;
+      }
   >,
   options: {
     write?: boolean;
@@ -124,7 +132,7 @@ export async function runTool(
       }),
     ]);
     if (!out.ok) {
-      finish(out.outcome);
+      finish(out.outcome, undefined, out.audit);
       return toolError(out.text);
     }
     if (out.itemAudits && options.write) {
@@ -144,7 +152,9 @@ export async function runTool(
       // the platform from freezing the function first). The model is told the outcome is unknown.
       const late = work.then(
         (out) => {
-          if (!out.ok) return finish(`late_${out.outcome}`);
+          if (!out.ok) {
+            return finish(`late_${out.outcome}`, undefined, out.audit);
+          }
           if (out.itemAudits) {
             for (const item of out.itemAudits) {
               finish(`late_${item.outcome}`, out.itemCount, item.audit);

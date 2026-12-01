@@ -32,7 +32,7 @@ export type RoomAccess =
 
 /** Why a discussion cannot be reached: fixed words, each with its own text at the edge. */
 export type DiscussionBlock =
-  | 'no_room'
+  | 'not_started'
   | 'not_linked'
   | 'members_only'
   | 'not_joined'

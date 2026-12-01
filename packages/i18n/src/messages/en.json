@@ -6293,7 +6293,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read Hypha spaces",
-          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and their discussions, and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
+          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, space members, proposals, your votes, signals and their discussions, and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
         },
         "agreementsVote": {
           "title": "Prepare votes for you to approve",
