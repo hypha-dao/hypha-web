@@ -6192,9 +6192,25 @@
     }
   },
   "AuthServer": {
+    "theme": {
+      "toDark": "Zum dunklen Modus wechseln",
+      "toLight": "Zum hellen Modus wechseln"
+    },
+    "moreInfo": "Mehr Informationen",
+    "signedInAs": "Angemeldet als {name}",
+    "identity": {
+      "registered": "Von Hypha hinzugefügt",
+      "unverified": "Name nicht geprüft",
+      "info": {
+        "cimd": "{host} veröffentlicht die Angaben dieser App: Das hat Hypha geprüft. Sonst wird nichts an der App geprüft.",
+        "registered": "Hypha hat diese App hinzugefügt.",
+        "registeredWithHost": "Hypha hat diese App hinzugefügt. Sie läuft von {host} aus.",
+        "dcr": "Diese App hat ihren Namen selbst gewählt. Hypha kann nicht prüfen, wer dahintersteht."
+      }
+    },
     "login": {
-      "title": "Eine App mit Hypha verbinden",
-      "intro": "Melde dich mit deinem Hypha-Konto an, um fortzufahren. Du siehst, was die App verlangt, bevor etwas geteilt wird.",
+      "title": "Melde dich an, um eine App zu verbinden",
+      "intro": "Im nächsten Schritt wählst du, was geteilt wird.",
       "signIn": "Mit Hypha anmelden",
       "signingIn": "Anmeldung läuft ...",
       "denied": {
@@ -6218,17 +6234,11 @@
     },
     "apps": {
       "title": "Verbundene KI-Apps",
-      "intro": "Diese Apps können dein Hypha-Konto nutzen. Du kannst ändern, welche Spaces jede App nutzen darf, oder sie trennen.",
+      "intro": "Diese KI-Apps können dein Hypha-Konto nutzen.",
       "signInTitle": "Deine verbundenen KI-Apps",
-      "signInIntro": "Melde dich mit deinem Hypha-Konto an, um die damit verbundenen KI-Apps zu sehen und zu verwalten.",
+      "signInIntro": "Melde dich an, um die mit deinem Konto verbundenen KI-Apps zu sehen und zu verwalten.",
       "empty": "Mit deinem Konto ist keine KI-App verbunden.",
       "unnamed": "Unbenannte App",
-      "kind": {
-        "cimd": "Läuft auf {host}",
-        "registered": "Von Hypha hinzugefügt",
-        "registeredWithHost": "Von Hypha hinzugefügt, läuft auf {host}",
-        "dcr": "Hat sich selbst registriert; ihr Name wurde nicht geprüft"
-      },
       "mayDo": "Was sie darf",
       "spaces": "Spaces",
       "spacesNone": "Keine Spaces",
@@ -6240,21 +6250,22 @@
       "cancel": "Abbrechen",
       "saved": "Gespeichert. Die App nutzt die neuen Spaces innerhalb von 10 Minuten.",
       "disconnect": "Trennen",
-      "confirmDisconnect": "{name} trennen? Die App kann dein Hypha-Konto dann nicht mehr nutzen. Bereits erteilter Zugriff endet innerhalb von 10 Minuten. Um sie wieder zu nutzen, verbinde sie erneut aus der App.",
+      "disconnectTitle": "{name} trennen?",
+      "confirmDisconnect": "Die App kann dein Hypha-Konto dann nicht mehr nutzen. Bereits erteilter Zugriff endet innerhalb von 10 Minuten. Um sie wieder zu nutzen, verbinde sie erneut aus der App.",
       "disconnected": "{name} ist getrennt.",
       "failed": "Etwas ist schiefgelaufen, es wurde nichts geändert. Bitte versuche es erneut."
     },
     "consent": {
-      "title": "{name} freigeben?",
-      "signedInAs": "Angemeldet als {name}. Diese App möchte:",
+      "wantsAccess": "möchte auf dein Hypha-Konto zugreifen",
+      "readOnly": "Nur lesen",
+      "writeAccess": "Schreibzugriff",
+      "sharedWithProvider": "Was sie liest, wird mit dem KI-Anbieter geteilt.",
+      "backTo": "Nach der Zustimmung geht es zurück zu: <strong>{place}</strong>.",
+      "onlyYours": "Stimme nur Apps zu, die du selbst gestartet hast.",
       "approve": "Freigeben",
       "deny": "Ablehnen",
       "failed": "Etwas ist schiefgelaufen. Bitte starte in der App neu.",
       "client": {
-        "cimd": "Hypha hat diese App nicht freigegeben. Sie läuft auf <strong>{host}</strong>: Hypha hat ihre Angaben von dieser Adresse gelesen, die Adresse ist also echt. Sonst wurde nichts über die App geprüft. Sie nennt sich <strong>{name}</strong>. Nach deiner Freigabe wirst du zu <strong>{redirectHost}</strong> zurückgeleitet. Gib nur Apps frei, die du selbst gestartet hast.",
-        "dcr": "Hypha hat diese App nicht freigegeben. Sie hat sich selbst registriert und ihren Namen selbst gewählt, <strong>{name}</strong>. Hypha hat ihn nicht geprüft: Jeder kann jeden Namen registrieren, und Hypha kann nicht erkennen, wer hinter dieser App steht. Nach deiner Freigabe wirst du zu <strong>{redirectHost}</strong> zurückgeleitet. Gib nur Apps frei, die du selbst gestartet hast.",
-        "registered": "Hypha hat diese App nicht verifiziert. Sie nennt sich <strong>{name}</strong>. Nach deiner Freigabe wirst du zu <strong>{redirectHost}</strong> zurückgeleitet. Gib nur Apps frei, die du selbst gestartet hast.",
-        "registeredWithHost": "Hypha hat diese App nicht verifiziert. Sie nennt sich <strong>{name}</strong> und weist sich über <strong>{host}</strong> aus. Nach deiner Freigabe wirst du zu <strong>{redirectHost}</strong> zurückgeleitet. Gib nur Apps frei, die du selbst gestartet hast.",
         "localRedirect": "einer App auf diesem Computer (einer lokalen Verbindung)"
       },
       "scopes": {

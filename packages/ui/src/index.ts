@@ -43,6 +43,7 @@ export * from './select';
 export * from './separator';
 export * from './skeleton';
 export * from './wave';
+export * from './member-home-banner';
 export * from './slider';
 export * from './status-badge';
 export * from './switch';
