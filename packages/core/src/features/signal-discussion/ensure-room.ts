@@ -65,6 +65,7 @@ export async function ensureSignalRoom(
     deadlineMs?: number;
   },
 ): Promise<EnsuredRoom> {
+  // The signal's room once it is known, whoever linked it: the answer at the deadline.
   const state: { linked: EnsuredRoom | null } = { linked: null };
 
   const link = async (roomId: string) => {
@@ -90,6 +91,11 @@ export async function ensureSignalRoom(
     if (!result.linked && result.roomId !== roomId) {
       // Another call linked its room first, or the signal is gone: the room made
       // here is not used, and the bot (alone in it) leaves it.
+      const winner: EnsuredRoom = result.roomId
+        ? { kind: 'ready', roomId: result.roomId, bot: null }
+        : { kind: 'not_ready' };
+      // Known before the clean-up, so a slow leave never hides the discussion.
+      if (winner.kind === 'ready') state.linked = winner;
       try {
         await bot.leave(roomId);
       } catch (error) {
@@ -97,9 +103,7 @@ export async function ensureSignalRoom(
           status: statusOf(error),
         });
       }
-      return result.roomId
-        ? { kind: 'ready', roomId: result.roomId, bot: null }
-        : { kind: 'not_ready' };
+      return winner;
     }
     const ready: EnsuredRoom = { kind: 'ready', roomId, bot };
     state.linked = ready;

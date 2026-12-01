@@ -173,6 +173,23 @@ describe('ensureSignalRoom', () => {
     expect(await pending).toEqual({ kind: 'ready', roomId: NEW, bot });
   });
 
+  it('past the deadline while leaving an unused room: the room that won, if any', async () => {
+    vi.useFakeTimers();
+    bot.leave.mockReturnValue(never());
+    link.mockResolvedValue({ linked: false, roomId: OTHER });
+    const keepAlive = vi.fn();
+    const pending = run({ deadlineMs: 50, keepAlive });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(await pending).toEqual({ kind: 'ready', roomId: OTHER, bot: null });
+    // The leave goes on after the response.
+    expect(keepAlive).toHaveBeenCalledTimes(1);
+
+    link.mockResolvedValue({ linked: false, roomId: null });
+    const gone = run({ deadlineMs: 50 });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(await gone).toEqual({ kind: 'not_ready' });
+  });
+
   it('logs no room id, title or account', async () => {
     createRoom.mockRejectedValueOnce(new MatrixRequestError(500, 'M_X'));
     await run();
