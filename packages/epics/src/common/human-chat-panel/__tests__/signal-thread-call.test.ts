@@ -3,13 +3,14 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { HYPHA_ROOM_TYPES } from '../../../../../core/src/matrix/room-types';
 import {
+  assertEnsuredSignalCallRoom,
   assertSignalCallRoom,
   planSignalThreadCall as planSignalThreadCallWithType,
   runSignalThreadCallPlan,
   showSignalCallToolbar,
   signalCallChromeAllowed,
   SignalThreadCallAborted,
-  takeCoherenceRoomCreate,
+  shareSignalRoomRequest,
   type SignalThreadCallPlan,
 } from '../signal-thread-call';
 
@@ -48,17 +49,19 @@ describe('planSignalThreadCall', () => {
     ).toEqual({ action: 'refuse', reason: 'not-signal' });
   });
 
-  it('does not refuse an empty discussion; it ensures the signal room', () => {
-    expect(
-      planSignalThreadCall({
-        isSignalThread: true,
-        signalSlug: 'need-water',
-        coherenceRoomId: null,
-      }),
-    ).toEqual({ action: 'ensure-then-start' });
+  it('asks the server for the room when the signal has none', () => {
+    for (const coherenceRoomId of [null, '', '   ']) {
+      expect(
+        planSignalThreadCall({
+          isSignalThread: true,
+          signalSlug: 'need-water',
+          coherenceRoomId,
+        }),
+      ).toEqual({ action: 'ensure-then-start' });
+    }
   });
 
-  it('starts the persisted signal room even when another room is live', () => {
+  it('starts in the stored signal room even when another room is live', () => {
     expect(
       planSignalThreadCall({
         isSignalThread: true,
@@ -66,37 +69,11 @@ describe('planSignalThreadCall', () => {
         coherenceRoomId: '!signal:hs',
         coherenceRoomType: HYPHA_ROOM_TYPES.signal,
         spaceRoomId: '!space:hs',
-        directRoomId: '!dm:hs',
       }),
     ).toEqual({ action: 'start', roomId: '!signal:hs' });
   });
 
-  it('ensures again when the stored room is the space room, a DM, or another Hypha type', () => {
-    expect(
-      planSignalThreadCall({
-        isSignalThread: true,
-        signalSlug: 'need-water',
-        coherenceRoomId: '!space:hs',
-        spaceRoomId: '!space:hs',
-      }).action,
-    ).toBe('ensure-then-start');
-    expect(
-      planSignalThreadCall({
-        isSignalThread: true,
-        signalSlug: 'need-water',
-        coherenceRoomId: '!dm:hs',
-        directRoomId: '!dm:hs',
-        coherenceRoomType: HYPHA_ROOM_TYPES.dm,
-      }).action,
-    ).toBe('ensure-then-start');
-    expect(
-      planSignalThreadCall({
-        isSignalThread: true,
-        signalSlug: 'need-water',
-        coherenceRoomId: '!proposal:hs',
-        coherenceRoomType: HYPHA_ROOM_TYPES.proposal,
-      }).action,
-    ).toBe('ensure-then-start');
+  it('starts in a stored room from before rooms had a type', () => {
     expect(
       planSignalThreadCall({
         isSignalThread: true,
@@ -107,92 +84,174 @@ describe('planSignalThreadCall', () => {
       }),
     ).toEqual({ action: 'start', roomId: '!legacy:hs' });
   });
+
+  it('never replaces a stored room that is another chat: it refuses', () => {
+    expect(
+      planSignalThreadCall({
+        isSignalThread: true,
+        signalSlug: 'need-water',
+        coherenceRoomId: '!space:hs',
+        spaceRoomId: '!space:hs',
+      }),
+    ).toEqual({ action: 'refuse', reason: 'other-room' });
+    for (const type of [
+      HYPHA_ROOM_TYPES.dm,
+      HYPHA_ROOM_TYPES.proposal,
+      HYPHA_ROOM_TYPES.quest,
+      HYPHA_ROOM_TYPES.space,
+    ]) {
+      expect(
+        planSignalThreadCall({
+          isSignalThread: true,
+          signalSlug: 'need-water',
+          coherenceRoomId: '!other:hs',
+          coherenceRoomType: type,
+        }),
+      ).toEqual({ action: 'refuse', reason: 'other-room' });
+    }
+  });
 });
 
 describe('assertSignalCallRoom', () => {
-  it('rejects a space room, a DM, another signal room, and an empty id', () => {
+  it('rejects the space room and an empty id', () => {
     expect(() =>
       assertSignalCallRoom({
         roomId: '!space:hs',
         spaceRoomId: '!space:hs',
       }),
     ).toThrow(/space room/);
-    expect(() =>
-      assertSignalCallRoom({
-        roomId: '!dm:hs',
-        directRoomId: '!dm:hs',
-      }),
-    ).toThrow(/direct room/);
-    expect(() =>
-      assertSignalCallRoom({
-        roomId: '!other:hs',
-        otherSignalRoomIds: ['!other:hs'],
-      }),
-    ).toThrow(/another signal/);
     expect(() => assertSignalCallRoom({ roomId: '  ' })).toThrow(/requires/);
+  });
+
+  it('returns the trimmed signal room', () => {
     expect(
       assertSignalCallRoom({
         roomId: ' !signal:hs ',
         spaceRoomId: '!space:hs',
-        directRoomId: '!dm:hs',
-        otherSignalRoomIds: ['!other:hs'],
       }),
     ).toBe('!signal:hs');
   });
 });
 
-describe('takeCoherenceRoomCreate', () => {
-  it('creates once for simultaneous callers and caches the room', async () => {
-    const cache = new Map<string, string>();
-    const inFlight = new Map<string, Promise<{ roomId: string }>>();
-    let creates = 0;
-    const create = () => {
-      creates += 1;
-      return Promise.resolve({ roomId: '!signal:hs' });
+describe('assertEnsuredSignalCallRoom', () => {
+  const ensured = (room: { type: string | null } | null, roomId = '!r:hs') =>
+    assertEnsuredSignalCallRoom({
+      roomId,
+      spaceRoomId: '!space:hs',
+      ownedRoomType: HYPHA_ROOM_TYPES.signal,
+      readRoom: () => room,
+    });
+
+  it('accepts a signal room, or one from before rooms had a type', () => {
+    expect(ensured({ type: HYPHA_ROOM_TYPES.signal })).toBe('!r:hs');
+    expect(ensured({ type: null })).toBe('!r:hs');
+  });
+
+  it('refuses another chat, the space room, and a room this client does not have yet', () => {
+    expect(() => ensured({ type: HYPHA_ROOM_TYPES.proposal })).toThrow(
+      /another chat/,
+    );
+    expect(() => ensured({ type: null }, '!space:hs')).toThrow(/space room/);
+    expect(() => ensured(null)).toThrow(/not available yet/);
+  });
+});
+
+describe('shareSignalRoomRequest', () => {
+  it('sends one request for simultaneous callers of the same signal', async () => {
+    const inFlight = new Map<string, Promise<string>>();
+    let requests = 0;
+    const request = () => {
+      requests += 1;
+      return Promise.resolve('!signal:hs');
     };
     const [first, second] = await Promise.all([
-      takeCoherenceRoomCreate(cache, inFlight, 'need-water', create),
-      takeCoherenceRoomCreate(cache, inFlight, 'need-water', create),
+      shareSignalRoomRequest(inFlight, 'need-water', request, 1_000),
+      shareSignalRoomRequest(inFlight, 'need-water', request, 1_000),
     ]);
-    expect(creates).toBe(1);
-    expect(first.roomId).toBe('!signal:hs');
-    expect(second.roomId).toBe('!signal:hs');
+    expect(requests).toBe(1);
+    expect(first).toBe('!signal:hs');
+    expect(second).toBe('!signal:hs');
     expect(inFlight.size).toBe(0);
-    await takeCoherenceRoomCreate(cache, inFlight, 'need-water', create);
-    expect(creates).toBe(1);
   });
 
-  it('does not cache a failed create, so a later attempt can retry', async () => {
-    const cache = new Map<string, string>();
-    const inFlight = new Map<string, Promise<{ roomId: string }>>();
+  it('keeps nothing after a request settles, so a later call asks the server again', async () => {
+    const inFlight = new Map<string, Promise<string>>();
+    const answers = ['!first:hs', '!stored:hs'];
+    const request = vi.fn(() => Promise.resolve(answers.shift()!));
+    expect(
+      await shareSignalRoomRequest(inFlight, 'need-water', request, 1_000),
+    ).toBe('!first:hs');
+    expect(
+      await shareSignalRoomRequest(inFlight, 'need-water', request, 1_000),
+    ).toBe('!stored:hs');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears a failed request, so a later attempt can retry', async () => {
+    const inFlight = new Map<string, Promise<string>>();
     await expect(
-      takeCoherenceRoomCreate(cache, inFlight, 'need-water', () =>
-        Promise.reject(new Error('matrix down')),
+      shareSignalRoomRequest(
+        inFlight,
+        'need-water',
+        () => Promise.reject(new Error('matrix down')),
+        1_000,
       ),
     ).rejects.toThrow(/matrix down/);
-    expect(cache.size).toBe(0);
     expect(inFlight.size).toBe(0);
-    const created = await takeCoherenceRoomCreate(
-      cache,
-      inFlight,
-      'need-water',
-      () => Promise.resolve({ roomId: '!signal:hs' }),
-    );
-    expect(created.roomId).toBe('!signal:hs');
+    expect(
+      await shareSignalRoomRequest(
+        inFlight,
+        'need-water',
+        () => Promise.resolve('!signal:hs'),
+        1_000,
+      ),
+    ).toBe('!signal:hs');
   });
 
-  it('keeps two signals on two creates', async () => {
-    const cache = new Map<string, string>();
-    const inFlight = new Map<string, Promise<{ roomId: string }>>();
+  it('keeps two signals on two requests', async () => {
+    const inFlight = new Map<string, Promise<string>>();
     const rooms = await Promise.all([
-      takeCoherenceRoomCreate(cache, inFlight, 'need-water', () =>
-        Promise.resolve({ roomId: '!water:hs' }),
+      shareSignalRoomRequest(
+        inFlight,
+        'need-water',
+        () => Promise.resolve('!water:hs'),
+        1_000,
       ),
-      takeCoherenceRoomCreate(cache, inFlight, 'need-soil', () =>
-        Promise.resolve({ roomId: '!soil:hs' }),
+      shareSignalRoomRequest(
+        inFlight,
+        'need-soil',
+        () => Promise.resolve('!soil:hs'),
+        1_000,
       ),
     ]);
-    expect(rooms.map((room) => room.roomId)).toEqual(['!water:hs', '!soil:hs']);
+    expect(rooms).toEqual(['!water:hs', '!soil:hs']);
+  });
+
+  it('frees the slot when a request hangs, so the next attempt is a new request', async () => {
+    vi.useFakeTimers();
+    try {
+      const inFlight = new Map<string, Promise<string>>();
+      const hung = shareSignalRoomRequest(
+        inFlight,
+        'need-water',
+        () => new Promise<string>(() => undefined),
+        1_000,
+      );
+      const failed = expect(hung).rejects.toThrow(/timed out/);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await failed;
+      expect(inFlight.size).toBe(0);
+      expect(
+        await shareSignalRoomRequest(
+          inFlight,
+          'need-water',
+          () => Promise.resolve('!signal:hs'),
+          1_000,
+        ),
+      ).toBe('!signal:hs');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -396,6 +455,5 @@ describe('signal call wiring', () => {
     expect(panelSource).not.toContain(
       'showSidebarCallChrome && !isSignalThread',
     );
-    expect(panelSource).toContain('roomType: HYPHA_ROOM_TYPES.signal');
   });
 });
