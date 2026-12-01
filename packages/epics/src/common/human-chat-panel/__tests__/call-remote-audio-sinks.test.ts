@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CallFeed } from 'matrix-js-sdk/lib/webrtc/callFeed';
 import {
@@ -11,7 +9,8 @@ import { feedKey } from '../call-feed-key';
 
 type TestFeed = {
   userId: string;
-  deviceId: string;
+  /** LiveKit identity: `matrixUserId:tabId`. */
+  identity: string;
   purpose: 'user-media' | 'screenshare';
   isLocal: () => boolean;
   stream: MediaStream | undefined;
@@ -29,7 +28,7 @@ function feed(
 ): CallFeed {
   return {
     userId,
-    deviceId: opts.deviceId ?? 'd',
+    identity: opts.identity ?? `${userId}:t1`,
     purpose: opts.purpose ?? 'user-media',
     isLocal: opts.isLocal ?? (() => false),
     stream: opts.stream ?? stream(opts.audio ?? ['a-' + userId]),
@@ -37,15 +36,15 @@ function feed(
 }
 
 describe('buildRemoteCallAudioSinkEntries', () => {
-  it('returns one sink per remote participant keyed by userId:deviceId:purpose', () => {
+  it('returns one sink per remote participant keyed by identity:purpose', () => {
     const entries = buildRemoteCallAudioSinkEntries(
       [feed('@a:x'), feed('@b:x')],
       [],
       '@me:x',
     );
     expect(entries.map((e) => e.key)).toEqual([
-      '@a:x:d:user-media',
-      '@b:x:d:user-media',
+      '@a:x:t1:user-media',
+      '@b:x:t1:user-media',
     ]);
   });
 
@@ -55,7 +54,7 @@ describe('buildRemoteCallAudioSinkEntries', () => {
       [],
       '@me:x',
     );
-    expect(entries.map((e) => e.key)).toEqual(['@a:x:d:user-media']);
+    expect(entries.map((e) => e.key)).toEqual(['@a:x:t1:user-media']);
   });
 
   it('mounts screenshare audio only when the share has an audio track', () => {
@@ -69,7 +68,7 @@ describe('buildRemoteCallAudioSinkEntries', () => {
       [share(['s'])],
       '@me:x',
     );
-    expect(entries.map((e) => e.key)).toEqual(['@a:x:d:screenshare']);
+    expect(entries.map((e) => e.key)).toEqual(['@a:x:t1:screenshare']);
   });
 
   it('keeps camera and share audio of one user as separate stable sinks', () => {
@@ -79,14 +78,17 @@ describe('buildRemoteCallAudioSinkEntries', () => {
       '@me:x',
     );
     expect(entries.map((e) => e.key)).toEqual([
-      '@a:x:d:user-media',
-      '@a:x:d:screenshare',
+      '@a:x:t1:user-media',
+      '@a:x:t1:screenshare',
     ]);
   });
 
   it('keeps a separate sink per session of one user', () => {
     const entries = buildRemoteCallAudioSinkEntries(
-      [feed('@a:x', { deviceId: 'old' }), feed('@a:x', { deviceId: 'new' })],
+      [
+        feed('@a:x', { identity: '@a:x:old' }),
+        feed('@a:x', { identity: '@a:x:new' }),
+      ],
       [],
       '@me:x',
     );
@@ -125,24 +127,27 @@ describe('callAudioStreamSignature', () => {
   });
 });
 
-const stageSource = readFileSync(
-  resolve(__dirname, '../human-chat-panel-call-stage.tsx'),
-  'utf8',
-);
-
-describe('call stage tile keys and audio sinks (#2708)', () => {
-  it('does not put the reactions version (or speaker) in a tile key', () => {
-    expect(stageSource).not.toMatch(/key={[^}]*floatingReactionsVersion/);
-    expect(stageSource).not.toMatch(/key=\{`[^`]*activeSpeaker/);
+describe('call stage tile keys (#2708)', () => {
+  it('feedKey is identity + purpose: no index, and it survives a new sid', () => {
+    const f = {
+      userId: '@a:x',
+      identity: '@a:x:t1',
+      purpose: 'user-media',
+    } as never;
+    expect(feedKey(f)).toBe('@a:x:t1:user-media');
+    // a full reconnect changes the LiveKit sid (`deviceId`) but not the identity: same key
+    const afterReconnect = {
+      userId: '@a:x',
+      identity: '@a:x:t1',
+      deviceId: 'PA_new_sid',
+      purpose: 'user-media',
+    } as never;
+    expect(feedKey(afterReconnect)).toBe(feedKey(f));
   });
 
-  it('feedKey is stable for the same participant and index', () => {
-    const f = { userId: '@a:x', deviceId: 'd', purpose: 'user-media' } as never;
-    expect(feedKey(f, 2)).toBe('@a:x:d:user-media:2');
-  });
-
-  it('mounts no <audio> inside tiles; sinks live in the root list only', () => {
-    expect(stageSource).not.toContain('<audio');
-    expect(stageSource).toContain('<CallRemoteAudioSinks');
+  it('keeps sink keys of one identity equal across a sid change', () => {
+    const before = feed('@a:x');
+    const after = { ...(before as object), deviceId: 'PA_new_sid' } as CallFeed;
+    expect(remoteCallAudioSinkKey(after)).toBe(remoteCallAudioSinkKey(before));
   });
 });

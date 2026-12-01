@@ -45,6 +45,7 @@ export function CallShareQualityOverlay({
   receivedWidth,
   receivedHeight,
   compact,
+  inline = false,
   t,
   reason,
 }: {
@@ -53,6 +54,8 @@ export function CallShareQualityOverlay({
   receivedHeight: number;
   /** Small windows (Document PiP, dock thumbnail): resolution only, smaller, no reason text. */
   compact?: boolean;
+  /** In the tile's badge row (it places it) instead of its own top-end corner. */
+  inline?: boolean;
   /** Short reason next to the resolution (#2742); omitted = resolution only, as in slice 1. */
   reason?: {
     /** Label of the viewer's cap ("720p"); undefined = Auto. */
@@ -97,7 +100,14 @@ export function CallShareQualityOverlay({
       : null;
 
   return (
-    <div className="pointer-events-none absolute right-2 top-2 z-[9] flex max-w-[calc(100%-1rem)] flex-col items-end gap-1">
+    <div
+      className={cn(
+        'pointer-events-none flex flex-col gap-1',
+        inline
+          ? 'relative items-start'
+          : 'absolute right-2 top-2 z-[9] max-w-[calc(100%-1rem)] items-end',
+      )}
+    >
       {resolution ? (
         hidden ? (
           <button

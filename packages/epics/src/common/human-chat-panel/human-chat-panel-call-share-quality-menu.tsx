@@ -12,6 +12,10 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 
 import { useShareQualityPicker } from './call-share-quality-store';
+import {
+  callToolbarPopoverPositionClass,
+  type CallToolbarPopoverSide,
+} from './call-toolbar-popover';
 
 /**
  * Receive-quality picker for a remote screenshare (#2742), in the call toolbar so it can be used in
@@ -24,14 +28,17 @@ export function HumanChatPanelCallShareQualityMenu({
   iconStrokeWidth,
   pip = false,
   dark = false,
+  side = 'top',
 }: {
   triggerClassName?: string;
   iconClassName?: string;
   iconStrokeWidth?: number;
   /** Document PiP density: the popover is fixed above the toolbar. */
   pip?: boolean;
-  /** Full view (dark toolbar). */
+  /** Floating bar (dark toolbar). */
   dark?: boolean;
+  /** Side the menu opens on (into the call). */
+  side?: CallToolbarPopoverSide;
 }) {
   const t = useTranslations('HumanChatPanel');
   const picker = useShareQualityPicker();
@@ -134,9 +141,8 @@ export function HumanChatPanelCallShareQualityMenu({
           onPointerDown={(event) => event.stopPropagation()}
           className={cn(
             'z-[70] rounded-xl border bg-popover px-2 py-2 text-popover-foreground shadow-xl',
-            pip
-              ? 'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-52 -translate-x-1/2'
-              : 'absolute bottom-full left-1/2 mb-2 min-w-48 -translate-x-1/2',
+            callToolbarPopoverPositionClass({ side, align: 'center', pip }),
+            pip ? 'w-[calc(100dvw-1rem)] max-w-52' : 'min-w-48',
             dark && 'border-zinc-700 bg-zinc-900 text-white',
           )}
         >

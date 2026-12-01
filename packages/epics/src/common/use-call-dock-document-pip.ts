@@ -196,7 +196,16 @@ export function useCallDockDocumentPip(
   dockRef: RefObject<HTMLElement | null>,
   windowSize: CallDockPipWindowSize,
   windowMode: CallDocumentPipWindowMode = 'call',
+  options?: {
+    /**
+     * Runs synchronously inside `closePip`, before the window is closed: the stable dock host
+     * must be back in the page by then, or the call media goes down with the window.
+     */
+    onBeforeClose?: () => void;
+  },
 ) {
+  const onBeforeCloseRef = useRef(options?.onBeforeClose);
+  onBeforeCloseRef.current = options?.onBeforeClose;
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
   /** Latest window, so a `closePip` kept from an earlier render still closes it. */
   const pipWindowRef = useRef<Window | null>(null);
@@ -313,6 +322,7 @@ export function useCallDockDocumentPip(
   const closePip = useCallback(() => {
     closeCountRef.current += 1;
     const current = pipWindowRef.current;
+    onBeforeCloseRef.current?.();
     if (current && !current.closed) {
       current.close();
     }

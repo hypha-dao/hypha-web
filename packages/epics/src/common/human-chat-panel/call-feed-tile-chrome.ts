@@ -1,18 +1,25 @@
 import { cn } from '@hypha-platform/ui-utils';
 
-/** WCUX-LAYOUT-5 — participant label bar minimum height on video tiles. */
+/** WCUX-LAYOUT-5 — participant label chip minimum height on large tiles. */
 export const CALL_FEED_VIDEO_LABEL_MIN_HEIGHT_CLASS = 'min-h-[1.75rem]';
 
 /**
- * Video tile name chips sit on dark translucent glass — always light glyphs so
- * light-mode `text-foreground` on ancestors cannot turn labels black-on-dark.
+ * Tile chips sit on quiet dark glass — always light glyphs so light-mode `text-foreground` on
+ * ancestors cannot turn labels black-on-dark. Square, like the rest of Hypha.
  */
 export const CALL_FEED_VIDEO_LABEL_CHIP_TONE_CLASS =
-  'bg-black/85 text-zinc-50 shadow-sm backdrop-blur-[2px]';
+  'bg-black/55 text-zinc-50 backdrop-blur-sm';
 
 /** Name line inside the chip — beats light-theme `text-foreground` inheritance. */
 export const CALL_FEED_VIDEO_LABEL_NAME_CLASS =
   'font-medium leading-snug !text-zinc-50';
+
+/**
+ * Ground of a tile without a picture (camera off, joining): a quiet lift of the ink canvas, the
+ * same in both themes.
+ */
+export const CALL_TILE_QUIET_GROUND_CLASS =
+  'bg-[color:color-mix(in_srgb,white_5%,var(--hypha-ink,#040404))]';
 
 export type CallFeedAudioScrimLayout = {
   panelDockTile: boolean;
@@ -27,8 +34,9 @@ export type CallFeedAudioScrimLayout = {
 };
 
 /**
- * Audio-only / camera-off scrim: avatar, name, and voice waves stay centered in the tile.
- * Panel dock strips use compact sizing so content fits inside 16:9 cells.
+ * Camera-off tile: the avatar and the voice waves centred on a quiet ground (the name and the
+ * mic state are in the label chip). Panel dock tiles use compact sizing so content fits inside
+ * 16:9 cells.
  */
 export function resolveCallFeedAudioScrimLayout(input: {
   isPip: boolean;
@@ -40,9 +48,10 @@ export function resolveCallFeedAudioScrimLayout(input: {
     !input.isFullView && !input.isPip && !input.isDocumentPipOpen;
   const panelMobileTile = panelDockTile && Boolean(input.panelMobileLayout);
 
+  /** A size container: the avatar never takes more than about a third of the tile. */
   const scrimClass = cn(
-    'relative z-[2] flex h-full min-h-0 w-full flex-col items-center justify-center overflow-hidden text-center',
-    'bg-gradient-to-b from-zinc-900/95 to-black text-zinc-50',
+    'relative z-[2] flex h-full min-h-0 w-full flex-col items-center justify-center overflow-hidden text-center text-zinc-50 [container-type:size]',
+    CALL_TILE_QUIET_GROUND_CLASS,
     input.isPip
       ? 'gap-1.5 p-2'
       : input.isFullView
@@ -51,12 +60,12 @@ export function resolveCallFeedAudioScrimLayout(input: {
   );
 
   const contentClass = cn(
-    'flex min-h-0 w-full max-w-full flex-col items-center justify-center',
-    panelMobileTile && 'gap-1.5',
+    'relative flex min-h-0 w-full max-w-full flex-col items-center justify-center',
+    panelMobileTile ? 'gap-1.5' : 'gap-2',
   );
 
   const avatarClass = cn(
-    'relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 text-zinc-200 ring-1 ring-white/20',
+    'relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/8 text-zinc-300 ring-1 ring-white/15 max-h-[34cqmin] max-w-[34cqmin]',
     input.isPip
       ? 'h-8 w-8'
       : input.isFullView
@@ -69,6 +78,7 @@ export function resolveCallFeedAudioScrimLayout(input: {
   );
 
   const avatarIconClass = cn(
+    'max-h-[55%] max-w-[55%]',
     input.isPip
       ? 'h-4 w-4'
       : input.isFullView
@@ -131,13 +141,16 @@ export function resolveCallFeedAudioScrimLayout(input: {
 }
 
 export type CallFeedVideoParticipantLabelLayout = {
+  /** The chip: tone and size. Its place comes from `edgePx` and the chrome offsets (inline style). */
   barClass: string;
+  /** Distance from the tile's bottom and start edges, before the chrome offsets. */
+  edgePx: number;
   /** Hide mute word on narrow tiles — icon stays visible; label remains for SR. */
   muteTextSrOnly: boolean;
 };
 
 /**
- * Zoom-style floating label on live video tiles (bottom-start chip, not full-width bar).
+ * The one label chip of a tile, bottom start: mic state, then the name (not a full-width bar).
  */
 export function resolveCallFeedVideoParticipantLabelLayout(input: {
   isFullView: boolean;
@@ -150,20 +163,22 @@ export function resolveCallFeedVideoParticipantLabelLayout(input: {
 
   return {
     barClass: cn(
-      'absolute z-10 flex w-max max-w-[calc(100%-0.5rem)] items-center gap-0.5',
+      'absolute z-10 flex w-max max-w-[calc(100%-0.5rem)] items-center gap-1',
       CALL_FEED_VIDEO_LABEL_CHIP_TONE_CLASS,
+      'transition-[bottom,inset-inline-start] duration-200 ease-out motion-reduce:transition-none',
       panelMobileChrome
-        ? 'start-1 bottom-1 min-h-0 rounded px-1 py-px text-[9px] font-medium leading-3'
-        : cn(
+        ? 'min-h-0 px-1 py-px text-[9px] font-medium leading-3'
+        : compactChrome
+        ? 'min-h-[18px] px-1.5 py-0.5 text-[10px] leading-4'
+        : input.isFullView
+        ? cn(
             CALL_FEED_VIDEO_LABEL_MIN_HEIGHT_CLASS,
-            compactChrome
-              ? 'start-1 bottom-1 rounded-md px-1.5 py-0.5 text-[10px] leading-4'
-              : input.isFullView
-              ? 'start-2 bottom-2 rounded-md px-2 py-0.5 text-xs leading-snug'
-              : 'start-1.5 bottom-1.5 rounded-md px-1.5 py-0.5 text-[10px] leading-4 sm:text-xs sm:leading-snug',
-          ),
+            'px-2 py-0.5 text-xs leading-snug',
+          )
+        : 'min-h-[22px] px-1.5 py-0.5 text-[11px] leading-4',
     ),
-    /** Icon-only mute on dock/PiP chips; full-view shows the word when space allows. */
+    edgePx: input.isFullView ? 8 : compactChrome || panelMobileChrome ? 4 : 6,
+    /** Icon-only mute on dock/PiP chips; the large view shows the word as well. */
     muteTextSrOnly: !input.isFullView,
   };
 }

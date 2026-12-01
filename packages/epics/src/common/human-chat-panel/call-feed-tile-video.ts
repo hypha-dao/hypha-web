@@ -117,13 +117,12 @@ export function resolveCallFeedVideoSurfaceClassName(options: {
   panelFlush: boolean;
   panelVideoFit: 'cover' | 'contain';
 }): string {
+  /** `isFullView` and `panelFlush` no longer change the fit (#2597); kept for callers. */
   const {
     mirrorLocalPreview,
     showVideoSurface,
-    isFullView,
     isPip,
     isShare,
-    panelFlush,
     panelVideoFit,
   } = options;
   const classes = [
@@ -132,13 +131,8 @@ export function resolveCallFeedVideoSurfaceClassName(options: {
     !showVideoSurface ? 'opacity-0' : '',
     'object-contain',
   ];
-  if (
-    !isShare &&
-    !isFullView &&
-    panelFlush &&
-    !isPip &&
-    panelVideoFit === 'cover'
-  ) {
+  /** A camera may fill its tile in every view (#2597); a share and the PiP self view never crop. */
+  if (!isShare && !isPip && panelVideoFit === 'cover') {
     classes[classes.length - 1] = 'object-cover';
   }
   return classes.filter(Boolean).join(' ');

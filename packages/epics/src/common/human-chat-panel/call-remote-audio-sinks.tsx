@@ -12,14 +12,7 @@ import {
 import { registerCallPlaybackElement } from './call-playback-registry';
 import { resolveCallMediaOnVisible } from './call-media-visibility';
 
-function CallRemoteAudioSink({
-  feed,
-  inMainDocument,
-}: {
-  feed: CallFeed;
-  /** Document PiP open: dock chrome lives in the PiP window, audio stays on the main page. */
-  inMainDocument: boolean;
-}) {
+function CallRemoteAudioSink({ feed }: { feed: CallFeed }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [, rebind] = useReducer((n: number) => n + 1, 0);
   const stream = feed.stream ?? null;
@@ -66,47 +59,40 @@ function CallRemoteAudioSink({
       releasePlayback();
       el.srcObject = null;
     };
-  }, [signature, inMainDocument]);
+  }, [signature]);
 
+  /**
+   * Always in the main document body, never inside the dock: the sink must not move or remount
+   * when the dock moves to the PiP, changes layout or unmounts its stage.
+   */
   const audioSink = (
     <audio
       ref={audioRef}
       autoPlay
       playsInline
       aria-hidden
-      className={
-        inMainDocument
-          ? 'pointer-events-none fixed size-0 overflow-hidden opacity-0'
-          : undefined
-      }
+      className="pointer-events-none fixed size-0 overflow-hidden opacity-0"
     />
   );
-  if (inMainDocument && typeof document !== 'undefined') {
-    return createPortal(audioSink, resolveCallAudioPortalTarget(document));
-  }
-  return audioSink;
+  if (typeof document === 'undefined') return null;
+  return createPortal(audioSink, resolveCallAudioPortalTarget(document));
 }
 
 /**
- * Flat list of remote audio sinks, one per remote feed, keyed by `userId:deviceId:purpose`.
- * Rendered once at the stage root so layout or active-speaker changes never
- * unmount or re-parent an `<audio>` element (#2708).
+ * Flat list of remote audio sinks, one per remote feed, keyed by `identity:purpose`.
+ * Rendered above the stage (so it outlives every stage state) and portaled to the main
+ * document body: layout, active-speaker, share and PiP changes never unmount or re-parent an
+ * `<audio>` element (#2708).
  */
 export function CallRemoteAudioSinks({
   entries,
-  isDocumentPipOpen,
 }: {
   entries: RemoteCallAudioSinkEntry<CallFeed>[];
-  isDocumentPipOpen: boolean;
 }) {
   return (
     <>
       {entries.map((entry) => (
-        <CallRemoteAudioSink
-          key={entry.key}
-          feed={entry.feed}
-          inMainDocument={isDocumentPipOpen}
-        />
+        <CallRemoteAudioSink key={entry.key} feed={entry.feed} />
       ))}
     </>
   );

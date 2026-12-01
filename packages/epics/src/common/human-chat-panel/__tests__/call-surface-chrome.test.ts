@@ -1,0 +1,400 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  CALL_CONTROLS_PLACEMENT_KEY,
+  allowedCallControlsPlacements,
+  callControlsBarLength,
+  callControlsButtonPx,
+  callControlsPopoverSide,
+  canAutoHideCallChrome,
+  effectiveCallControlsPlacement,
+  persistCallControlsPlacement,
+  readCallControlsPlacement,
+  resolveCallControlsOverflow,
+  resolveCallStripChromeClearance,
+  resolveCallTileChromeOffsets,
+  snapCallControlsPlacement,
+  type CallControlsOverflowId,
+  type CallSurfaceMode,
+} from '../call-surface-chrome';
+import { callToolbarPopoverShift } from '../call-toolbar-popover';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('bar placement with site storage blocked', () => {
+  it('reads the default and does not throw when the property itself throws', () => {
+    const blocked = {};
+    Object.defineProperty(blocked, 'localStorage', {
+      get() {
+        throw new Error('SecurityError');
+      },
+    });
+    vi.stubGlobal('window', blocked);
+    expect(readCallControlsPlacement()).toBe('bottom');
+    expect(() => persistCallControlsPlacement('left')).not.toThrow();
+  });
+});
+
+describe('side menus stay inside the call', () => {
+  const bounds = { top: 40, bottom: 600 };
+  it('does not move a menu that fits', () => {
+    expect(callToolbarPopoverShift({ top: 100, bottom: 400 }, bounds)).toBe(0);
+  });
+  it('moves a cut menu back in', () => {
+    expect(callToolbarPopoverShift({ top: 350, bottom: 700 }, bounds)).toBe(
+      -108,
+    );
+    expect(callToolbarPopoverShift({ top: 0, bottom: 300 }, bounds)).toBe(48);
+  });
+  it('keeps the top of a menu that is too tall', () => {
+    expect(callToolbarPopoverShift({ top: 0, bottom: 900 }, bounds)).toBe(48);
+  });
+});
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      data.set(key, value);
+    },
+    data,
+  };
+}
+
+describe('controls placement storage', () => {
+  it('reads the stored edge and falls back to the bottom', () => {
+    expect(readCallControlsPlacement(memoryStorage())).toBe('bottom');
+    expect(
+      readCallControlsPlacement(
+        memoryStorage({ [CALL_CONTROLS_PLACEMENT_KEY]: 'left' }),
+      ),
+    ).toBe('left');
+    expect(
+      readCallControlsPlacement(
+        memoryStorage({ [CALL_CONTROLS_PLACEMENT_KEY]: 'sideways' }),
+      ),
+    ).toBe('bottom');
+  });
+
+  it('persists under hypha.call.controlsPlacement', () => {
+    const storage = memoryStorage();
+    persistCallControlsPlacement('top', storage);
+    expect(storage.data.get('hypha.call.controlsPlacement')).toBe('top');
+  });
+
+  it('survives a storage that throws', () => {
+    const throwing = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(readCallControlsPlacement(throwing)).toBe('bottom');
+    expect(() => persistCallControlsPlacement('top', throwing)).not.toThrow();
+  });
+});
+
+describe('placement per mode', () => {
+  it('allows any edge in the large views, top or bottom docked and in the PiP, bottom on a phone', () => {
+    expect(allowedCallControlsPlacements('max')).toEqual([
+      'bottom',
+      'top',
+      'left',
+      'right',
+    ]);
+    expect(allowedCallControlsPlacements('fullscreen')).toHaveLength(4);
+    expect(allowedCallControlsPlacements('dock')).toEqual(['bottom', 'top']);
+    expect(allowedCallControlsPlacements('pip')).toEqual(['bottom', 'top']);
+    expect(allowedCallControlsPlacements('phone')).toEqual(['bottom']);
+    expect(allowedCallControlsPlacements('sharePanel')).toEqual(['bottom']);
+  });
+
+  it('keeps a side edge for the large views and uses the bottom elsewhere', () => {
+    expect(effectiveCallControlsPlacement('left', 'max')).toBe('left');
+    expect(effectiveCallControlsPlacement('left', 'dock')).toBe('bottom');
+    expect(effectiveCallControlsPlacement('top', 'pip')).toBe('top');
+    expect(effectiveCallControlsPlacement('top', 'phone')).toBe('bottom');
+  });
+
+  it('opens menus into the call, away from the edge', () => {
+    expect(callControlsPopoverSide('bottom')).toBe('top');
+    expect(callControlsPopoverSide('top')).toBe('bottom');
+    expect(callControlsPopoverSide('left')).toBe('right');
+    expect(callControlsPopoverSide('right')).toBe('left');
+  });
+
+  it('snaps a drop to the nearest allowed edge', () => {
+    const box = { width: 1000, height: 600 };
+    const all = allowedCallControlsPlacements('max');
+    expect(snapCallControlsPlacement({ x: 500, y: 590 }, box, all)).toBe(
+      'bottom',
+    );
+    expect(snapCallControlsPlacement({ x: 20, y: 300 }, box, all)).toBe('left');
+    expect(snapCallControlsPlacement({ x: 980, y: 300 }, box, all)).toBe(
+      'right',
+    );
+    /** Docked: a drop near the left edge goes to whichever of top/bottom is nearer. */
+    expect(
+      snapCallControlsPlacement(
+        { x: 5, y: 100 },
+        box,
+        allowedCallControlsPlacements('dock'),
+      ),
+    ).toBe('top');
+  });
+});
+
+describe('button sizes', () => {
+  it('uses 40 in the large views, 36 docked, 32 in the PiP and 44 for touch', () => {
+    const px = (mode: CallSurfaceMode, coarsePointer = false, inPip = false) =>
+      callControlsButtonPx({ mode, coarsePointer, inPip });
+    expect(px('max')).toBe(40);
+    expect(px('fullscreen')).toBe(40);
+    expect(px('dock')).toBe(36);
+    expect(px('sharePanel')).toBe(36);
+    expect(px('pip')).toBe(32);
+    expect(px('sharePanel', false, true)).toBe(32);
+    expect(px('phone')).toBe(44);
+    expect(px('max', true)).toBe(44);
+  });
+});
+
+describe('overflow into More', () => {
+  const full = (availablePx: number, buttonPx = 36) =>
+    resolveCallControlsOverflow({
+      availablePx,
+      buttonPx,
+      grip: false,
+      groups: { media: 3, share: 2, tools: 2, leave: 1 },
+      present: new Set<CallControlsOverflowId>([
+        'background',
+        'record',
+        'settings',
+        'react',
+      ]),
+    });
+
+  it('keeps everything when it fits', () => {
+    const result = full(2000);
+    expect([...result.overflow]).toEqual([]);
+    expect(result.tight).toBe(false);
+  });
+
+  it('moves background, then record, then settings, then drops the hairlines, then reactions', () => {
+    const lengths: Array<[number, string[], boolean]> = [];
+    for (let px = 500; px >= 150; px -= 1) {
+      const r = full(px, 32);
+      lengths.push([px, [...r.overflow], r.tight]);
+    }
+    const orders = lengths.map(([, ids, tight]) =>
+      [...ids, tight ? 'tight' : ''].filter(Boolean).join(','),
+    );
+    const distinct = orders.filter((o, i) => i === 0 || o !== orders[i - 1]);
+    /** Moving a single button gains nothing (More takes its place): background goes with record. */
+    expect(distinct).toEqual([
+      '',
+      'background,record',
+      'background,record,settings',
+      'background,record,settings,tight',
+      'background,record,settings,react,tight',
+    ]);
+  });
+
+  it('never moves Leave: the bar keeps mic, camera, share, More and Leave at 224 px', () => {
+    const r = resolveCallControlsOverflow({
+      availablePx: 224 - 8,
+      buttonPx: 36,
+      grip: false,
+      groups: { media: 2, share: 2, tools: 0, leave: 1 },
+      present: new Set<CallControlsOverflowId>(['react']),
+    });
+    const length = callControlsBarLength({
+      groups: [
+        2,
+        2 - (r.overflow.has('react') ? 1 : 0),
+        r.overflow.size > 0 ? 1 : 0,
+        1,
+      ],
+      buttonPx: 36,
+      grip: false,
+      tight: r.tight,
+    });
+    expect(length).toBeLessThanOrEqual(224 - 8);
+    /** Very narrow: the hairlines go before anything else moves. */
+    expect(r.tight).toBe(true);
+  });
+
+  it('applies the forced moves of the own-share toolbar whatever the room', () => {
+    const r = resolveCallControlsOverflow({
+      availablePx: 5000,
+      buttonPx: 40,
+      grip: false,
+      groups: { media: 3, share: 2, tools: 2, leave: 1 },
+      present: new Set<CallControlsOverflowId>(['background', 'record']),
+      forced: new Set<CallControlsOverflowId>([
+        'background',
+        'record',
+        'settings',
+      ]),
+    });
+    /** Only what exists moves. */
+    expect([...r.overflow].sort()).toEqual(['background', 'record']);
+  });
+
+  it('measures groups, hairlines, the grip and the padding', () => {
+    expect(
+      callControlsBarLength({ groups: [2, 1], buttonPx: 40, grip: false }),
+    ).toBe(3 * 40 + 4 + 13 + 8);
+    expect(
+      callControlsBarLength({ groups: [2, 0, 1], buttonPx: 40, grip: true }),
+    ).toBe(3 * 40 + 4 + 13 + 20 + 8);
+    expect(
+      callControlsBarLength({
+        groups: [2, 1],
+        buttonPx: 40,
+        grip: false,
+        tight: true,
+      }),
+    ).toBe(3 * 40 + 4 + 4 + 8);
+  });
+});
+
+describe('auto-hide', () => {
+  const base = {
+    mode: 'max' as CallSurfaceMode,
+    coarsePointer: false,
+    menuOpen: false,
+    focusInside: false,
+    pointerInside: false,
+    holdVisible: false,
+  };
+
+  it('hides only in the large views on a fine pointer', () => {
+    expect(canAutoHideCallChrome(base)).toBe(true);
+    expect(canAutoHideCallChrome({ ...base, mode: 'fullscreen' })).toBe(true);
+    for (const mode of ['dock', 'pip', 'phone', 'sharePanel'] as const) {
+      expect(canAutoHideCallChrome({ ...base, mode })).toBe(false);
+    }
+    expect(canAutoHideCallChrome({ ...base, coarsePointer: true })).toBe(false);
+  });
+
+  it('never hides with a menu open, focus or the pointer inside, or something to answer', () => {
+    expect(canAutoHideCallChrome({ ...base, menuOpen: true })).toBe(false);
+    expect(canAutoHideCallChrome({ ...base, focusInside: true })).toBe(false);
+    expect(canAutoHideCallChrome({ ...base, pointerInside: true })).toBe(false);
+    expect(canAutoHideCallChrome({ ...base, holdVisible: true })).toBe(false);
+  });
+});
+
+describe('tile labels move out of the chrome', () => {
+  const tile = { x: 8, y: 400, w: 600, h: 300 };
+
+  it('does nothing without chrome', () => {
+    expect(resolveCallTileChromeOffsets(tile, [])).toEqual({
+      bottom: 0,
+      start: 0,
+      top: 0,
+      badgeStart: 0,
+      badgeEnd: 0,
+    });
+  });
+
+  it('lifts the label by the overlap of a bottom bar', () => {
+    const bar = { x: 100, y: 652, w: 500, h: 48 };
+    expect(resolveCallTileChromeOffsets(tile, [bar])).toMatchObject({
+      bottom: 48,
+      start: 0,
+      top: 0,
+    });
+  });
+
+  it('ignores a bar that does not reach the label', () => {
+    const bar = { x: 400, y: 652, w: 200, h: 48 };
+    expect(resolveCallTileChromeOffsets(tile, [bar]).bottom).toBe(0);
+  });
+
+  it('moves the badges down under a header', () => {
+    const top = { x: 8, y: 0, w: 600, h: 300 };
+    const header = { x: 0, y: 0, w: 1280, h: 36 };
+    expect(resolveCallTileChromeOffsets(top, [header]).top).toBe(36);
+  });
+
+  it('moves the label and the badges sideways beside a side bar (not down by its height)', () => {
+    const sideBar = { x: 8, y: 150, w: 52, h: 560 };
+    expect(resolveCallTileChromeOffsets(tile, [sideBar])).toEqual({
+      bottom: 0,
+      start: 52,
+      top: 0,
+      badgeStart: 52,
+      badgeEnd: 0,
+    });
+    const rightBar = { x: 556, y: 150, w: 52, h: 560 };
+    expect(resolveCallTileChromeOffsets(tile, [rightBar])).toMatchObject({
+      top: 0,
+      badgeEnd: 52,
+    });
+  });
+
+  it('never moves chrome by more than half the tile', () => {
+    const small = { x: 0, y: 0, w: 120, h: 80 };
+    const big = { x: 0, y: 10, w: 400, h: 200 };
+    const r = resolveCallTileChromeOffsets(small, [big]);
+    expect(r.bottom).toBeLessThanOrEqual(40);
+    expect(r.top).toBeLessThanOrEqual(40);
+  });
+});
+
+describe('strips stay clear of the floating chrome', () => {
+  const strip = (y: number) => ({
+    x: 10,
+    y,
+    w: 100,
+    h: 60,
+    visible: true,
+    role: 'strip',
+  });
+
+  it('asks for room under a bottom bar and over a top bar', () => {
+    const bar = { x: 0, y: 260, w: 480, h: 52 };
+    expect(
+      resolveCallStripChromeClearance({ a: strip(250) }, [bar], 320),
+    ).toEqual({ top: 0, bottom: 60 });
+    const top = { x: 0, y: 0, w: 480, h: 40 };
+    expect(
+      resolveCallStripChromeClearance({ a: strip(20) }, [top], 320),
+    ).toEqual({ top: 40, bottom: 0 });
+  });
+
+  it('counts the people beside a main tile (share side) as the strip', () => {
+    const bar = { x: 0, y: 260, w: 480, h: 52 };
+    expect(
+      resolveCallStripChromeClearance(
+        {
+          share: { x: 4, y: 4, w: 300, h: 300, visible: true, role: 'main' },
+          p: { ...strip(250), x: 320, role: 'grid' },
+        },
+        [bar],
+        320,
+      ),
+    ).toEqual({ top: 0, bottom: 60 });
+  });
+
+  it('ignores grids, hidden tiles and chrome that does not touch the strip', () => {
+    const bar = { x: 0, y: 260, w: 480, h: 52 };
+    expect(
+      resolveCallStripChromeClearance(
+        {
+          g: { ...strip(250), role: 'grid' },
+          h: { ...strip(250), visible: false },
+          s: strip(100),
+        },
+        [bar],
+        320,
+      ),
+    ).toEqual({ top: 0, bottom: 0 });
+  });
+});

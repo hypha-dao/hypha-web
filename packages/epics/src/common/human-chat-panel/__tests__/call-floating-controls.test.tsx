@@ -1,0 +1,373 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps, ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  HumanChatPanelInCallControls,
+  type CallFloatingControlsLayout,
+} from '../human-chat-panel-in-call-controls';
+
+/**
+ * #2597 Step C: the floating bar of the call surface, rendered. Replaces the source-text checks of
+ * the old docked toolbar (`call-regression-manual-gates.test.ts`): groups, own-share essentials,
+ * PiP menus and button footprints are asserted on what renders.
+ */
+
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+}));
+
+const viewport = { mobile: false, coarse: false };
+vi.mock('@hypha-platform/ui', () => ({
+  useIsMobile: () => viewport.mobile,
+  usePrefersCoarsePointer: () => viewport.coarse,
+  Button: (props: ComponentProps<'button'>) => <button {...props} />,
+  AlertDialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
+    open ? <div role="alertdialog">{children}</div> : null,
+  AlertDialogCancel: ({ children }: { children: ReactNode }) => (
+    <button type="button">{children}</button>
+  ),
+  AlertDialogContent: ({ children }: { children: ReactNode }) => (
+    <div>{children}</div>
+  ),
+  AlertDialogDescription: ({ children }: { children: ReactNode }) => (
+    <p>{children}</p>
+  ),
+  AlertDialogFooter: ({ children }: { children: ReactNode }) => (
+    <div>{children}</div>
+  ),
+  AlertDialogHeader: ({ children }: { children: ReactNode }) => (
+    <div>{children}</div>
+  ),
+  AlertDialogTitle: ({ children }: { children: ReactNode }) => (
+    <h2>{children}</h2>
+  ),
+}));
+
+beforeEach(() => {
+  viewport.mobile = false;
+  viewport.coarse = false;
+});
+afterEach(() => cleanup());
+
+type Props = ComponentProps<typeof HumanChatPanelInCallControls>;
+
+function baseProps(patch: Partial<Props> = {}): Props {
+  return {
+    callState: 'connected',
+    isMicrophoneMuted: false,
+    isLocalVideoMuted: false,
+    isScreensharing: false,
+    remoteScreenshareActive: false,
+    onToggleMic: vi.fn(),
+    onToggleCamera: vi.fn(),
+    onStartScreenshare: vi.fn(),
+    onStopScreenshare: vi.fn(),
+    voiceProcessingPreset: 'standard',
+    onVoiceProcessingPresetChange: vi.fn(),
+    backgroundEffect: {
+      effect: { kind: 'none' },
+      status: 'idle',
+      slow: false,
+      supported: true,
+      onChange: vi.fn(),
+      onMenuOpen: vi.fn(),
+      spaceImageSrc: null,
+      spaceLogoSrc: null,
+      uploads: null,
+    },
+    cameraDevice: {
+      devices: [],
+      selectedDeviceId: null,
+      switching: false,
+      onSelect: vi.fn(),
+      onMenuOpen: vi.fn(),
+    },
+    captureMode: 'none',
+    capturePreference: 'transcript_only',
+    capturePreferenceSelected: false,
+    onCapturePreferenceChange: vi.fn(),
+    onStartCapture: vi.fn(),
+    onPauseCapture: vi.fn(),
+    onResumeCapture: vi.fn(),
+    onStopCapture: vi.fn(),
+    recordingStatus: 'idle',
+    recordingError: null,
+    onLeave: vi.fn(),
+    canSendCallReactions: true,
+    localHandRaised: false,
+    onSendReaction: vi.fn(),
+    onToggleRaiseHand: vi.fn(),
+    variant: 'floating',
+    ...patch,
+  };
+}
+
+function floating(
+  patch: Partial<CallFloatingControlsLayout> = {},
+): CallFloatingControlsLayout {
+  return {
+    orientation: 'horizontal',
+    buttonPx: 40,
+    popoverSide: 'top',
+    availablePx: 1200,
+    ...patch,
+  };
+}
+
+const bar = () => document.querySelector('[data-call-controls-bar]')!;
+const groupIds = () =>
+  Array.from(document.querySelectorAll('[data-call-controls-group]')).map((g) =>
+    g.getAttribute('data-call-controls-group'),
+  );
+const barButtonLabels = () =>
+  Array.from(bar().querySelectorAll('button')).map(
+    (b) => b.getAttribute('aria-label') ?? '',
+  );
+
+describe('floating call bar', () => {
+  it('groups by purpose, with a hairline between groups, Leave last', () => {
+    render(
+      <HumanChatPanelInCallControls {...baseProps({ floating: floating() })} />,
+    );
+    expect(groupIds()).toEqual(['media', 'share', 'tools', 'leave']);
+    expect(
+      document.querySelectorAll('[data-call-controls-hairline]'),
+    ).toHaveLength(3);
+    const labels = barButtonLabels();
+    expect(labels[0]).toBe('callControlsMicrophoneUnmutedAria');
+    expect(labels[1]).toBe('callControlsCameraOnAria');
+    expect(labels).toContain('callBackgroundEffectLabel');
+    expect(labels).toContain('callControlsScreenshareInactiveAria');
+    expect(labels).toContain('callReactButtonAria');
+    expect(labels.at(-1)).toBe('callLeave');
+    /** The react trigger comes before Leave (WCUX-REACT). */
+    expect(labels.indexOf('callReactButtonAria')).toBeLessThan(
+      labels.indexOf('callLeave'),
+    );
+    /** Nothing overflowed: no More button. */
+    expect(labels).not.toContain('callControlsMore');
+  });
+
+  it('puts the layout picker in the share group and the grip first', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          floating: floating({
+            layoutSlot: <button type="button" aria-label="layout-slot" />,
+            gripSlot: <button type="button" aria-label="grip-slot" />,
+          }),
+        })}
+      />,
+    );
+    const share = document.querySelector('[data-call-controls-group="share"]')!;
+    expect(share.querySelector('[aria-label="layout-slot"]')).not.toBeNull();
+    expect(barButtonLabels()[0]).toBe('grip-slot');
+  });
+
+  it('uses explicit round 40/36/32/44 px buttons (the spacing tokens are remapped)', () => {
+    for (const px of [40, 36, 32, 44] as const) {
+      render(
+        <HumanChatPanelInCallControls
+          {...baseProps({ floating: floating({ buttonPx: px }) })}
+        />,
+      );
+      const mic = screen.getByRole('button', {
+        name: 'callControlsMicrophoneUnmutedAria',
+      });
+      expect(mic.className).toContain(`h-[${px}px]`);
+      expect(mic.className).toContain(`w-[${px}px]`);
+      expect(mic.className).toContain('rounded-full');
+      const leave = screen.getByRole('button', { name: 'callLeave' });
+      expect(leave.className).toContain(`h-[${px}px]`);
+      /** Menu triggers (capture, settings, reactions) share the round footprint. */
+      for (const trigger of [
+        screen.getByRole('button', { name: /^callCaptureLabel/ }),
+        screen.getByRole('button', { name: 'callSettingsLabel' }),
+        screen.getByTestId('call-react-trigger'),
+      ]) {
+        expect(trigger.className).toContain(`h-[${px}px]`);
+        expect(trigger.className).toContain('rounded-full');
+      }
+      cleanup();
+    }
+  });
+
+  it('a narrow window keeps the button that stops the own share', () => {
+    viewport.mobile = true;
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({ isScreensharing: true, floating: floating() })}
+      />,
+    );
+    expect(barButtonLabels()).toContain('callControlsScreenshareActiveAria');
+  });
+
+  it('own share: mic, camera, share, More and Leave; record, settings and background in More (#2707)', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          isScreensharing: true,
+          controlsMode: 'screenshare_essential',
+          floating: floating({ buttonPx: 36, availablePx: 224 - 8 }),
+        })}
+      />,
+    );
+    const labels = barButtonLabels();
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'callControlsMicrophoneUnmutedAria',
+        'callControlsCameraOnAria',
+        'callControlsScreenshareActiveAria',
+        'callControlsMore',
+        'callLeave',
+      ]),
+    );
+    expect(labels.some((l) => l.startsWith('callCaptureLabel'))).toBe(false);
+    expect(labels).not.toContain('callSettingsLabel');
+    expect(labels).not.toContain('callBackgroundEffectLabel');
+    /** Leave is never cut off: it is a button of the bar, not a More item. */
+    expect(labels.at(-1)).toBe('callLeave');
+    /** 224 px: the hairlines give way first. */
+    expect(bar().hasAttribute('data-call-controls-tight')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'callControlsMore' }));
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).toContain('callCaptureLabel');
+    expect(menu.textContent).toContain('callVoiceProcessingLabel');
+    expect(menu.textContent).toContain('callBackgroundEffectLabel');
+    expect(menu.textContent).not.toContain('callLeave');
+  });
+
+  it('a narrow PiP moves background and record into More, keeps settings and Leave', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          floating: floating({ buttonPx: 32, availablePx: 312, pip: true }),
+        })}
+      />,
+    );
+    /** The same groups as the docked bar. */
+    expect(groupIds()).toEqual(['media', 'share', 'tools', 'leave']);
+    const labels = barButtonLabels();
+    expect(labels).not.toContain('callBackgroundEffectLabel');
+    expect(labels.some((l) => l.startsWith('callCaptureLabel'))).toBe(false);
+    expect(labels).toContain('callSettingsLabel');
+    expect(labels).toContain('callControlsMore');
+    expect(labels.at(-1)).toBe('callLeave');
+    fireEvent.click(screen.getByRole('button', { name: 'callControlsMore' }));
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).toContain('callCaptureLabel');
+    expect(menu.textContent).toContain('callBackgroundEffectLabel');
+    /** PiP menus are fixed to the window and clamp to its width. */
+    expect(menu.className).toContain('fixed');
+    expect(menu.className).toContain('-translate-x-1/2');
+    expect(menu.className).toContain('w-[calc(100dvw-1rem)]');
+  });
+
+  it('the react menu in the PiP is fixed to the window and clamped to its width', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          floating: floating({ buttonPx: 32, availablePx: 448, pip: true }),
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('call-react-trigger'));
+    const panel = screen.getByTestId('call-react-popover-content');
+    expect(panel.className).toContain('fixed');
+    expect(panel.className).toContain('-translate-x-1/2');
+    expect(panel.className).toContain('calc(100dvw-1rem)');
+  });
+
+  it('when even reactions do not fit, More keeps raise hand', () => {
+    const onToggleRaiseHand = vi.fn();
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          onToggleRaiseHand,
+          floating: floating({ buttonPx: 36, availablePx: 230 }),
+        })}
+      />,
+    );
+    expect(barButtonLabels()).not.toContain('callReactButtonAria');
+    fireEvent.click(screen.getByRole('button', { name: 'callControlsMore' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /callRaiseHand/ }));
+    expect(onToggleRaiseHand).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens menus into the call: above a bottom bar, below a top bar, beside a side bar', () => {
+    const cases: Array<[CallFloatingControlsLayout['popoverSide'], string]> = [
+      ['top', 'bottom-full'],
+      ['bottom', 'top-full'],
+      ['right', 'left-full'],
+      ['left', 'right-full'],
+    ];
+    for (const [side, expected] of cases) {
+      render(
+        <HumanChatPanelInCallControls
+          {...baseProps({
+            floating: floating({
+              popoverSide: side,
+              orientation:
+                side === 'left' || side === 'right' ? 'vertical' : 'horizontal',
+            }),
+          })}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'callSettingsLabel' }),
+      );
+      expect(screen.getByRole('menu').className).toContain(expected);
+      fireEvent.click(screen.getByTestId('call-react-trigger'));
+      expect(
+        screen.getByTestId('call-react-popover-content').className,
+      ).toContain(expected);
+      cleanup();
+    }
+  });
+
+  it('a side bar stacks its groups vertically', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          floating: floating({ orientation: 'vertical', popoverSide: 'right' }),
+        })}
+      />,
+    );
+    expect(bar().className).toContain('flex-col');
+    expect(bar().getAttribute('data-call-controls-bar')).toBe('vertical');
+  });
+
+  it('phone: mic, camera, reactions, More (devices, background) and Leave; no share', () => {
+    viewport.mobile = true;
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          floating: floating({ buttonPx: 44, availablePx: 374 }),
+        })}
+      />,
+    );
+    const labels = barButtonLabels();
+    expect(labels).not.toContain('callControlsScreenshareInactiveAria');
+    expect(labels).toContain('callReactButtonAria');
+    expect(labels).toContain('callControlsMore');
+    expect(labels.at(-1)).toBe('callLeave');
+    fireEvent.click(screen.getByRole('button', { name: 'callControlsMore' }));
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).toContain('callCameraLabel');
+    expect(menu.textContent).toContain('callBackgroundEffectLabel');
+    expect(menu.textContent).not.toContain('callCaptureLabel');
+  });
+
+  it('closes the other menus when one opens', () => {
+    render(
+      <HumanChatPanelInCallControls {...baseProps({ floating: floating() })} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'callSettingsLabel' }));
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('call-react-trigger'));
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    expect(screen.getByTestId('call-react-popover-content')).toBeTruthy();
+  });
+});

@@ -5,7 +5,6 @@ import {
   formatCallShareTileLabel,
   isLocalCallFeedForTile,
   resolveCallAudioPortalTarget,
-  resolveCallDockPortalTarget,
   shouldMountRemoteCallAudioSink,
   shouldShowCallFeedMutedBadge,
 } from '../call-feed-tile-audio';
@@ -168,21 +167,9 @@ describe('formatCallShareTileLabel', () => {
   });
 });
 
-describe('PiP portal targets', () => {
+describe('remote audio portal target', () => {
   it('keeps remote audio on the main document', () => {
     const mainBody = { tagName: 'BODY' } as HTMLBodyElement;
     expect(resolveCallAudioPortalTarget({ body: mainBody })).toBe(mainBody);
-  });
-
-  it('allows dock chrome to portal into the PiP window', () => {
-    const mainBody = { tagName: 'BODY' } as HTMLBodyElement;
-    const pipBody = { tagName: 'BODY' } as HTMLBodyElement;
-    const pipWindow = { document: { body: pipBody } } as unknown as Window;
-    expect(resolveCallDockPortalTarget(pipWindow, { body: mainBody })).toBe(
-      pipBody,
-    );
-    expect(resolveCallDockPortalTarget(null, { body: mainBody })).toBe(
-      mainBody,
-    );
   });
 });

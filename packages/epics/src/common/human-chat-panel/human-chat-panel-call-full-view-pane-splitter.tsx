@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useId,
   useRef,
   type RefObject,
@@ -18,6 +19,8 @@ type CallFullViewPaneSplitterProps = {
   ratio: number;
   onRatioChange: (next: number) => void;
   containerRef: RefObject<HTMLElement | null>;
+  /** True while the divider is dragged (a stable callback). */
+  onDragChange?: (dragging: boolean) => void;
   className?: string;
   lineClassName?: string;
   'aria-label': string;
@@ -34,12 +37,15 @@ export function CallFullViewPaneSplitter({
   ratio,
   onRatioChange,
   containerRef,
+  onDragChange,
   className,
   lineClassName,
   'aria-label': ariaLabel,
 }: CallFullViewPaneSplitterProps) {
   const id = useId();
   const dragRef = useRef(false);
+  /** Unmounted mid-drag (the share ended): the drag is over. */
+  useEffect(() => () => onDragChange?.(false), [onDragChange]);
   const clamped = Math.min(0.99, Math.max(0.01, ratio));
 
   const applyFromClient = useCallback(
@@ -61,6 +67,7 @@ export function CallFullViewPaneSplitter({
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = true;
+    onDragChange?.(true);
     applyFromClient(e.clientX, e.clientY);
   };
 
@@ -74,6 +81,7 @@ export function CallFullViewPaneSplitter({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     dragRef.current = false;
+    onDragChange?.(false);
   };
 
   const hitOffset = HIT_PX / 2;
@@ -81,6 +89,8 @@ export function CallFullViewPaneSplitter({
   return (
     <div
       role="separator"
+      /** Stays usable where the dock turns pointer events off for the stage. */
+      data-call-interactive=""
       tabIndex={0}
       id={id}
       aria-label={ariaLabel}

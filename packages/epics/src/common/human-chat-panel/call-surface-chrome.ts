@@ -1,0 +1,400 @@
+/**
+ * Floating call chrome (#2597 Step C): where the controls bar sits, how big its buttons are,
+ * what overflows into More, when it hides, and how far tile labels move out of its way.
+ * Pure functions only; `call-surface.tsx` measures and renders.
+ */
+
+/** The window the call is shown in. `sharePanel` is the narrow panel of an own screen share. */
+export type CallSurfaceMode =
+  | 'dock'
+  | 'max'
+  | 'fullscreen'
+  | 'pip'
+  | 'phone'
+  | 'sharePanel';
+
+export type CallControlsPlacement = 'bottom' | 'top' | 'left' | 'right';
+
+export const CALL_CONTROLS_PLACEMENTS: readonly CallControlsPlacement[] = [
+  'bottom',
+  'top',
+  'left',
+  'right',
+];
+
+export const CALL_CONTROLS_PLACEMENT_KEY = 'hypha.call.controlsPlacement';
+
+/** No pointer or key for this long in a large view: the chrome fades out. */
+export const CALL_CHROME_AUTO_HIDE_MS = 3_000;
+
+function isPlacement(value: unknown): value is CallControlsPlacement {
+  return (
+    typeof value === 'string' &&
+    (CALL_CONTROLS_PLACEMENTS as readonly string[]).includes(value)
+  );
+}
+
+/** Call it inside a `try`: with site data blocked, reading the property itself throws. */
+function browserStorage(): Storage | null {
+  return typeof window === 'undefined' ? null : window.localStorage;
+}
+
+export function readCallControlsPlacement(
+  storage?: Pick<Storage, 'getItem'> | null,
+): CallControlsPlacement {
+  try {
+    const source = storage === undefined ? browserStorage() : storage;
+    const raw = source?.getItem(CALL_CONTROLS_PLACEMENT_KEY);
+    return isPlacement(raw) ? raw : 'bottom';
+  } catch {
+    return 'bottom';
+  }
+}
+
+export function persistCallControlsPlacement(
+  placement: CallControlsPlacement,
+  storage?: Pick<Storage, 'setItem'> | null,
+): void {
+  try {
+    const target = storage === undefined ? browserStorage() : storage;
+    target?.setItem(CALL_CONTROLS_PLACEMENT_KEY, placement);
+  } catch {
+    // Private mode: the choice lasts for this page only.
+  }
+}
+
+/** Edges the bar may use in a mode: any edge in the large views, top or bottom in the dock and the PiP, bottom on a phone. */
+export function allowedCallControlsPlacements(
+  mode: CallSurfaceMode,
+): readonly CallControlsPlacement[] {
+  if (mode === 'max' || mode === 'fullscreen') return CALL_CONTROLS_PLACEMENTS;
+  if (mode === 'dock' || mode === 'pip') return ['bottom', 'top'];
+  return ['bottom'];
+}
+
+/** The stored choice where the mode allows it; otherwise the bottom edge (the choice is kept). */
+export function effectiveCallControlsPlacement(
+  stored: CallControlsPlacement,
+  mode: CallSurfaceMode,
+): CallControlsPlacement {
+  return allowedCallControlsPlacements(mode).includes(stored)
+    ? stored
+    : 'bottom';
+}
+
+/**
+ * Button size in px, explicit because the spacing tokens are remapped here (`--spacing-8` is
+ * 48 px): 44 for touch, 40 in the large views, 36 docked, 32 in the PiP.
+ */
+export function callControlsButtonPx(input: {
+  mode: CallSurfaceMode;
+  coarsePointer: boolean;
+  inPip?: boolean;
+}): number {
+  if (input.mode === 'pip' || input.inPip) return 32;
+  if (input.coarsePointer || input.mode === 'phone') return 44;
+  if (input.mode === 'max' || input.mode === 'fullscreen') return 40;
+  return 36;
+}
+
+/** Side the menus of the bar open towards: always into the call, away from the edge. */
+export function callControlsPopoverSide(
+  placement: CallControlsPlacement,
+): CallControlsPlacement {
+  switch (placement) {
+    case 'top':
+      return 'bottom';
+    case 'left':
+      return 'right';
+    case 'right':
+      return 'left';
+    default:
+      return 'top';
+  }
+}
+
+/** The edge nearest to a point dropped in the surface, among the allowed ones. */
+export function snapCallControlsPlacement(
+  point: { x: number; y: number },
+  box: { width: number; height: number },
+  allowed: readonly CallControlsPlacement[],
+): CallControlsPlacement {
+  const distance: Record<CallControlsPlacement, number> = {
+    top: point.y,
+    bottom: box.height - point.y,
+    left: point.x,
+    right: box.width - point.x,
+  };
+  let best: CallControlsPlacement = allowed[0] ?? 'bottom';
+  for (const edge of allowed) {
+    if (distance[edge] < distance[best]) best = edge;
+  }
+  return best;
+}
+
+/** Bar buttons that may move into More when the bar does not fit. */
+export type CallControlsOverflowId =
+  | 'background'
+  | 'record'
+  | 'settings'
+  | 'react';
+
+/** Gap between buttons of a group, hairline and group gap, bar padding: px. */
+export const CALL_CONTROLS_BAR_METRICS = {
+  buttonGap: 4,
+  groupGap: 6,
+  hairline: 1,
+  padding: 4,
+  grip: 14,
+} as const;
+
+/**
+ * Length of the bar along its axis, for groups of button counts. `tight`: no hairlines between
+ * the groups, only the button gap (very narrow panels).
+ */
+export function callControlsBarLength(input: {
+  groups: readonly number[];
+  buttonPx: number;
+  grip: boolean;
+  tight?: boolean;
+}): number {
+  const m = CALL_CONTROLS_BAR_METRICS;
+  const groups = input.groups.filter((count) => count > 0);
+  const buttons = groups.reduce((sum, count) => sum + count, 0);
+  const innerGaps = groups.reduce(
+    (sum, count) => sum + Math.max(0, count - 1) * m.buttonGap,
+    0,
+  );
+  const separators =
+    Math.max(0, groups.length - 1) *
+    (input.tight ? m.buttonGap : m.hairline + 2 * m.groupGap);
+  const grip = input.grip ? m.grip + m.groupGap : 0;
+  return (
+    buttons * input.buttonPx + innerGaps + separators + grip + 2 * m.padding
+  );
+}
+
+export type CallControlsOverflow = {
+  overflow: Set<CallControlsOverflowId>;
+  /** Groups without hairlines, to keep Leave and the essentials on a very narrow bar. */
+  tight: boolean;
+};
+
+/**
+ * What goes into More so the bar fits `availablePx`: background, then record, then settings;
+ * then the hairlines go; then reactions (More keeps raise hand). Leave and the call essentials
+ * never move: Leave is never cut off. A More button joins the third group as soon as anything
+ * overflows.
+ */
+export function resolveCallControlsOverflow(input: {
+  availablePx: number;
+  buttonPx: number;
+  grip: boolean;
+  /** Buttons per group: [mic camera background] [share quality react layout] [record settings more] [leave]. */
+  groups: {
+    media: number;
+    share: number;
+    tools: number;
+    leave: number;
+  };
+  /** Which overflowable buttons exist (and are counted in their group above). */
+  present: ReadonlySet<CallControlsOverflowId>;
+  /** Moved to More whatever the room (the own-share toolbar keeps only the essentials). */
+  forced?: ReadonlySet<CallControlsOverflowId>;
+  /** A More button is shown even when nothing overflows (e.g. devices on a phone). */
+  moreAlways?: boolean;
+}): CallControlsOverflow {
+  const overflow = new Set<CallControlsOverflowId>(
+    [...(input.forced ?? [])].filter((id) => input.present.has(id)),
+  );
+  let tight = false;
+  const length = () => {
+    const movedMedia = overflow.has('background') ? 1 : 0;
+    const movedShare = overflow.has('react') ? 1 : 0;
+    const movedTools =
+      (overflow.has('record') ? 1 : 0) + (overflow.has('settings') ? 1 : 0);
+    const more = input.moreAlways || overflow.size > 0 ? 1 : 0;
+    return callControlsBarLength({
+      groups: [
+        input.groups.media - movedMedia,
+        input.groups.share - movedShare,
+        input.groups.tools - movedTools + more,
+        input.groups.leave,
+      ],
+      buttonPx: input.buttonPx,
+      grip: input.grip,
+      tight,
+    });
+  };
+  const steps: ReadonlyArray<CallControlsOverflowId | 'tight'> = [
+    'background',
+    'record',
+    'settings',
+    'tight',
+    'react',
+  ];
+  for (const step of steps) {
+    if (length() <= input.availablePx) break;
+    if (step === 'tight') tight = true;
+    else if (input.present.has(step)) overflow.add(step);
+  }
+  return { overflow, tight };
+}
+
+/** Hide rule of the floating chrome; it only ever hides in the large views on a fine pointer. */
+export function canAutoHideCallChrome(input: {
+  mode: CallSurfaceMode;
+  coarsePointer: boolean;
+  /** A menu of the bar or the header is open. */
+  menuOpen: boolean;
+  /** Keyboard focus is inside the chrome. */
+  focusInside: boolean;
+  /** The pointer rests on the chrome. */
+  pointerInside: boolean;
+  /** Something needs an answer (capture consent, a banner). */
+  holdVisible: boolean;
+}): boolean {
+  if (input.mode !== 'max' && input.mode !== 'fullscreen') return false;
+  if (input.coarsePointer) return false;
+  return (
+    !input.menuOpen &&
+    !input.focusInside &&
+    !input.pointerInside &&
+    !input.holdVisible
+  );
+}
+
+export type CallRect = { x: number; y: number; w: number; h: number };
+
+/** How far a tile's chrome moves away from the floating bar and header. */
+export type CallTileChromeOffsets = {
+  /** Label chip (bottom start) moves up. */
+  bottom: number;
+  /** Label chip moves towards the end instead, when that is the shorter way. */
+  start: number;
+  /** Badge row (top) moves down, under a header or a top bar. */
+  top: number;
+  /** Badge row moves in from the start / end edge, beside a side bar. */
+  badgeStart: number;
+  badgeEnd: number;
+};
+
+export const NO_CALL_TILE_CHROME_OFFSETS: CallTileChromeOffsets = {
+  bottom: 0,
+  start: 0,
+  top: 0,
+  badgeStart: 0,
+  badgeEnd: 0,
+};
+
+/** Room the label chip and the badge row take inside a tile (px from the tile edge). */
+const LABEL_BAND = { width: 220, height: 36 };
+const BADGE_BAND_HEIGHT = 36;
+
+function overlaps(a: CallRect, b: CallRect): boolean {
+  return (
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  );
+}
+
+/**
+ * Offsets for one tile so its label and badges are not under the floating chrome. Labels move up
+ * by the overlap (or sideways when a side bar covers them and that is shorter); badges move down.
+ * Never more than half the tile, so they stay inside it. Whole pixels.
+ */
+export function resolveCallTileChromeOffsets(
+  tile: CallRect,
+  obstacles: readonly CallRect[],
+): CallTileChromeOffsets {
+  if (obstacles.length === 0 || tile.w <= 0 || tile.h <= 0) {
+    return NO_CALL_TILE_CHROME_OFFSETS;
+  }
+  const label: CallRect = {
+    x: tile.x,
+    y: tile.y + tile.h - LABEL_BAND.height,
+    w: Math.min(tile.w, LABEL_BAND.width),
+    h: LABEL_BAND.height,
+  };
+  const badges: CallRect = {
+    x: tile.x,
+    y: tile.y,
+    w: tile.w,
+    h: BADGE_BAND_HEIGHT,
+  };
+  let lift = 0;
+  let shift = 0;
+  let drop = 0;
+  let badgeStart = 0;
+  let badgeEnd = 0;
+  for (const o of obstacles) {
+    if (o.w <= 0 || o.h <= 0) continue;
+    if (overlaps(label, o)) {
+      lift = Math.max(lift, tile.y + tile.h - o.y);
+      shift = Math.max(shift, o.x + o.w - tile.x);
+    }
+    if (overlaps(badges, o)) {
+      if (o.y + o.h <= tile.y + tile.h / 2) {
+        /** A header or a top bar: the badges go below it. */
+        drop = Math.max(drop, o.y + o.h - tile.y);
+      } else if (o.x <= tile.x + 8) {
+        /** A side bar at the start edge: the badges move in beside it. */
+        badgeStart = Math.max(badgeStart, o.x + o.w - tile.x);
+      } else if (o.x + o.w >= tile.x + tile.w - 8) {
+        badgeEnd = Math.max(badgeEnd, tile.x + tile.w - o.x);
+      }
+    }
+  }
+  const cap = (value: number, size: number) =>
+    Math.max(0, Math.min(Math.round(value), Math.floor(size / 2)));
+  /** Sideways only when it is the shorter way and the chip still fits. */
+  const sideways =
+    shift > 0 && shift < lift && shift + LABEL_BAND.width / 2 <= tile.w;
+  return {
+    bottom: sideways ? 0 : cap(lift, tile.h),
+    start: sideways ? cap(shift, tile.w) : 0,
+    top: cap(drop, tile.h),
+    badgeStart: cap(badgeStart, tile.w),
+    badgeEnd: cap(badgeEnd, tile.w),
+  };
+}
+
+/**
+ * Extra room a strip needs so none of its tiles sits under the floating chrome (docked, PiP):
+ * a strip tile is too small to share with the bar. Grids keep the overlay (their labels move).
+ */
+export function resolveCallStripChromeClearance(
+  rects: Readonly<
+    Record<
+      string,
+      {
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+        visible: boolean;
+        role: string;
+      }
+    >
+  >,
+  obstacles: readonly CallRect[],
+  canvasHeight: number,
+): { top: number; bottom: number } {
+  let top = 0;
+  let bottom = 0;
+  const all = Object.values(rects);
+  /** Beside a main tile (a share, the speaker) the other tiles are its strip, whatever their role. */
+  const hasMain = all.some((r) => r.visible && r.role === 'main');
+  for (const r of all) {
+    const stripTile = r.role === 'strip' || (hasMain && r.role === 'grid');
+    if (!r.visible || !stripTile) continue;
+    for (const o of obstacles) {
+      if (!overlaps(r, o)) continue;
+      if (o.y + o.h / 2 >= canvasHeight / 2) {
+        bottom = Math.max(bottom, canvasHeight - o.y);
+      } else {
+        top = Math.max(top, o.y + o.h);
+      }
+    }
+  }
+  return { top: Math.round(top), bottom: Math.round(bottom) };
+}
