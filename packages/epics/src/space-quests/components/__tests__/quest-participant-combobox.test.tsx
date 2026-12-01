@@ -97,6 +97,7 @@ describe('quest participant combobox in a dialog', () => {
     expect(trigger?.getAttribute('aria-expanded')).toBe('true');
     const input = searchInput();
     expect(input).not.toBeNull();
+    expect(document.activeElement).toBe(input);
     const parentDialog = (trigger as HTMLElement).closest('[role="dialog"]');
     expect(parentDialog?.contains(input)).toBe(true);
     expect(focusSpy.mock.instances).toContain(input);
