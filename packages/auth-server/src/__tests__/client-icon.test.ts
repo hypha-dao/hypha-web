@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthDbPool } from '../db';
 import {
   CIMD_ICON_HOSTS,
@@ -400,15 +400,66 @@ describe('fetchClientIcon: refusals', () => {
     expect(await fetchClientIcon(ICON_URL, serve(bytes))).toBeNull();
   });
 
-  it('gives up after the time limit, body included', async () => {
-    const slow = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(png(8, 8).subarray(0, 10)); // then nothing
-      },
+  describe('time limit (controlled clock)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
     });
-    const started = Date.now();
-    expect(await fetchClientIcon(ICON_URL, serve(slow), 50)).toBeNull();
-    expect(Date.now() - started).toBeLessThan(2000);
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('gives up at the deadline while the body is still arriving', async () => {
+      const slow = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(png(8, 8).subarray(0, 10)); // then nothing
+        },
+      });
+      const result = fetchClientIcon(ICON_URL, serve(slow), 50);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await result).toBeNull();
+    });
+
+    it('gives up at the deadline while the transport has not answered (address lookup)', async () => {
+      const result = fetchClientIcon(
+        ICON_URL,
+        () => new Promise<Response>(() => undefined), // never settles, ignores the signal
+        50,
+      );
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await result).toBeNull();
+    });
+
+    it('drops an answer that arrives after the deadline, unread', async () => {
+      let answer: (response: Response) => void = () => undefined;
+      let cancelled = false;
+      const late = new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(png(8, 8));
+            controller.close();
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+      );
+      const result = fetchClientIcon(
+        ICON_URL,
+        () => new Promise<Response>((resolve) => (answer = resolve)),
+        50,
+      );
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await result).toBeNull();
+      answer(late);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(cancelled).toBe(true);
+    });
+
+    it('an answer within the deadline is served', async () => {
+      const result = fetchClientIcon(ICON_URL, serve(png(8, 8)), 50);
+      await vi.advanceTimersByTimeAsync(0);
+      expect((await result)?.type).toBe('image/png');
+    });
   });
 
   it('a transport error is a refusal', async () => {

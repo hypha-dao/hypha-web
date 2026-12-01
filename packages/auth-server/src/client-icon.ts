@@ -227,34 +227,84 @@ export type FetchedIcon = { bytes: Uint8Array; type: IconType };
 async function readLimited(
   response: Response,
   max: number,
+  signal: AbortSignal,
 ): Promise<Uint8Array | null> {
   const reader = response.body?.getReader();
   if (!reader) return null;
-  const parts: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(() => undefined);
-      return null;
+  // At the deadline the pending read is cancelled, so nothing keeps reading after it.
+  const stop = () => void reader.cancel().catch(() => undefined);
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    const parts: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (signal.aborted) return null;
+      if (done) break;
+      total += value.byteLength;
+      if (total > max) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      parts.push(value);
     }
-    parts.push(value);
+    const bytes = new Uint8Array(total);
+    let at = 0;
+    for (const part of parts) {
+      bytes.set(part, at);
+      at += part.byteLength;
+    }
+    return bytes;
+  } finally {
+    signal.removeEventListener('abort', stop);
   }
-  const bytes = new Uint8Array(total);
-  let at = 0;
-  for (const part of parts) {
-    bytes.set(part, at);
-    at += part.byteLength;
+}
+
+const dropBody = (response: Response) =>
+  void response.body?.cancel().catch(() => undefined);
+
+async function fetchAndCheck(
+  icon: string,
+  fetchResource: IconResourceFetch,
+  signal: AbortSignal,
+): Promise<FetchedIcon | null> {
+  let response: Response;
+  try {
+    response = await fetchResource(icon, {
+      method: 'GET',
+      headers: { Accept: 'image/png, image/jpeg, image/webp' },
+      redirect: 'error',
+      signal,
+    });
+  } catch {
+    return null;
   }
-  return bytes;
+  // An answer that arrives after the deadline is dropped unread.
+  if (signal.aborted || response.status !== 200 || response.redirected) {
+    dropBody(response);
+    return null;
+  }
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > CLIENT_ICON_MAX_BYTES) {
+    dropBody(response);
+    return null;
+  }
+  let bytes: Uint8Array | null;
+  try {
+    bytes = await readLimited(response, CLIENT_ICON_MAX_BYTES, signal);
+  } catch {
+    return null;
+  }
+  if (!bytes) return null;
+  const checked = checkIconBytes(bytes);
+  return checked ? { bytes, type: checked.type } : null;
 }
 
 /**
  * Fetches an icon and checks it. Null on any failure: a refused or failed connection, a redirect
  * or any status but 200, a body over `CLIENT_ICON_MAX_BYTES`, the time limit, or bytes that are
- * not an accepted image.
+ * not an accepted image. The time limit covers the whole fetch, the address lookup included (the
+ * transport looks up the host before it watches the abort signal), and the body.
  */
 export async function fetchClientIcon(
   icon: string,
@@ -262,38 +312,18 @@ export async function fetchClientIcon(
   timeoutMs = CLIENT_ICON_TIMEOUT_MS,
 ): Promise<FetchedIcon | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(null);
+    }, timeoutMs);
+  });
   try {
-    const response = await fetchResource(icon, {
-      method: 'GET',
-      headers: { Accept: 'image/png, image/jpeg, image/webp' },
-      redirect: 'error',
-      signal: controller.signal,
-    });
-    if (response.status !== 200 || response.redirected) {
-      await response.body?.cancel().catch(() => undefined);
-      return null;
-    }
-    const declared = Number(response.headers.get('content-length'));
-    if (Number.isFinite(declared) && declared > CLIENT_ICON_MAX_BYTES) {
-      await response.body?.cancel().catch(() => undefined);
-      return null;
-    }
-    const bytes = await Promise.race([
-      readLimited(response, CLIENT_ICON_MAX_BYTES),
-      new Promise<null>((resolve) => {
-        if (controller.signal.aborted) resolve(null);
-        controller.signal.addEventListener('abort', () => resolve(null));
-      }),
+    return await Promise.race([
+      fetchAndCheck(icon, fetchResource, controller.signal),
+      deadline,
     ]);
-    if (!bytes) {
-      await response.body?.cancel().catch(() => undefined);
-      return null;
-    }
-    const checked = checkIconBytes(bytes);
-    return checked ? { bytes, type: checked.type } : null;
-  } catch {
-    return null;
   } finally {
     clearTimeout(timer);
   }

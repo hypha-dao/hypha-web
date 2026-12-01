@@ -49,26 +49,46 @@ describe('authPagesCsp: the policy of the authorization server pages', () => {
     );
   });
 
-  it('next.config sends it on /auth/* and keeps the API error pages as they were', () => {
-    const config = read('next.config.ts');
-    const auth = config.slice(config.indexOf("source: '/auth/:path*'"));
-    expect(auth.slice(0, 200)).toContain('authPagesCsp()');
-    const api = config.slice(config.indexOf("source: '/api/auth/:path*'"));
-    expect(api.slice(0, 200)).toContain(`value: "frame-ancestors 'none'"`);
+  type HeaderRule = {
+    source: string;
+    headers: { key: string; value: string }[];
+  };
+  const headerRules = async (): Promise<HeaderRule[]> => {
+    const config = (await import('../../../next.config')).default as {
+      headers: () => Promise<HeaderRule[]>;
+    };
+    return config.headers();
+  };
+  const cspOf = (rule: HeaderRule | undefined) =>
+    rule?.headers.find((h) => h.key === 'Content-Security-Policy')?.value;
+
+  it('next.config sends it on /auth/* and keeps the API error pages as they were', async () => {
+    const rules = await headerRules();
+    expect(cspOf(rules.find((r) => r.source === '/auth/:path*'))).toBe(
+      authPagesCsp(),
+    );
+    expect(cspOf(rules.find((r) => r.source === '/api/auth/:path*'))).toBe(
+      "frame-ancestors 'none'",
+    );
   });
 
-  it('the icon route keeps its own strict policy: a later rule, the same value the route sends', () => {
-    const config = read('next.config.ts');
-    const pages = config.indexOf("source: '/auth/:path*'");
-    const icon = config.indexOf("source: '/auth/client-icon/:path*'");
-    expect(pages).toBeGreaterThan(0);
+  it('the icon route keeps its own strict policy: a later rule, the same value the route sends', async () => {
+    const rules = await headerRules();
+    const pages = rules.findIndex((r) => r.source === '/auth/:path*');
+    const icon = rules.findIndex(
+      (r) => r.source === '/auth/client-icon/:path*',
+    );
+    expect(pages).toBeGreaterThanOrEqual(0);
+    // For the same header the last matching rule wins.
     expect(icon).toBeGreaterThan(pages);
-    expect(config.slice(icon, icon + 200)).toContain('CLIENT_ICON_CSP');
+    expect(cspOf(rules[icon])).toBe(CLIENT_ICON_CSP);
     expect(
       clientIconResponse(null).headers.get('Content-Security-Policy'),
     ).toBe(CLIENT_ICON_CSP);
   });
 
+  // Read as text: the middleware cannot be loaded under vitest (next-intl's middleware does not
+  // resolve `next/server` there), so its header is not reachable from a test.
   it('the main app takes its image hosts from the same list', () => {
     const middleware = read('src/middleware.ts');
     expect(middleware).toContain('cspImageSrcSources({');
