@@ -496,7 +496,7 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
     expect(await ensure.mock.calls[0]![0].admin).toBeNull();
   });
 
-  it('a slow or failing chat lookup never holds back the room or the create', async () => {
+  it('a slow or failing chat lookup never fails the create', async () => {
     creatorAccount.mockReturnValue(new Promise(() => undefined));
     expect(await run(input, me(), withRoom())).toMatchObject({
       ok: true,
@@ -505,12 +505,12 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
     // The real room step handles the rejection (see ensure-room.test.ts).
     ensure.mockImplementation(async ({ admin }) => {
       await Promise.resolve(admin).catch(() => null);
-      return { kind: 'ready', roomId: '!r:x', bot: {} };
+      return { kind: 'not_ready' };
     });
     creatorAccount.mockRejectedValue(new Error('matrix down'));
     expect(await run(input, me(), withRoom())).toMatchObject({
       ok: true,
-      data: { discussion: 'ready' },
+      data: { discussion: 'not_ready' },
     });
   });
 

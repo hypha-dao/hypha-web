@@ -175,6 +175,26 @@ describe('listMembers', () => {
     expect(filterSpaces).not.toHaveBeenCalled();
   });
 
+  it('a space title that carries an address is dropped; the slug stays', async () => {
+    findSpaces.mockResolvedValue([
+      {
+        id: 30,
+        address: A(3),
+        slug: 'beta',
+        title: `Treasury ${A(3)}`,
+        web3SpaceId: 31,
+        archived: false,
+      },
+    ]);
+    const r = await run();
+    if (!r.ok) throw new Error('expected ok');
+    expect(r.data.items.find((i) => i.kind === 'space')).toMatchObject({
+      slug: 'beta',
+      title: null,
+    });
+    expect(JSON.stringify(r.data)).not.toContain(A(3));
+  });
+
   it('a person wins over a space for the same address', async () => {
     findSpaces.mockResolvedValue([
       { id: 31, address: A(2), slug: 'gamma', title: 'Gamma', web3SpaceId: 2 },

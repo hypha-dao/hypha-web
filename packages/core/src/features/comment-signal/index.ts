@@ -312,7 +312,7 @@ async function postComment(
       const limited = await takeSlot();
       if (limited) return limited;
       // Full rights for the signal's creator, whoever starts the discussion, as in the app
-      // (#2837). Looked up while the room is made; awaited only once it is linked.
+      // (#2837). A lookup that fails starts no room.
       const creatorId = signal.creatorId;
       const admin =
         creatorId === who.personId

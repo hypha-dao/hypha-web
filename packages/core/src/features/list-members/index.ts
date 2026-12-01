@@ -42,7 +42,8 @@ export type MemberItem =
   | {
       kind: 'space';
       slug: string;
-      title: string;
+      /** Null when it looks like an id. */
+      title: string | null;
       isMember: boolean;
       isDelegate: boolean;
     };
@@ -224,7 +225,7 @@ export async function listMembers(
           all.push({
             kind: 'space',
             slug: memberSpace.slug,
-            title: memberSpace.title,
+            title: clean(memberSpace.title),
             isMember,
             isDelegate,
           });

@@ -311,8 +311,8 @@ export async function createSignal(
     if (!discussion) return { state: 'not_ready', started: false };
     // The creator gets full rights and joins, as in the app, when their Hypha chat account is
     // linked; otherwise they join on their first comment. The stored link is enough: a session
-    // that fails right now must not cost them their rights. Read next to the room's creation,
-    // inside the same deadline. Lookup by the account id until #2809.
+    // that fails right now must not cost them their rights. Inside the room step's deadline; a
+    // lookup that fails starts no room. Lookup by the account id until #2809.
     const creator = findPersonMatrixAccount(ctx, {
       personId,
       environment: discussion.environment,

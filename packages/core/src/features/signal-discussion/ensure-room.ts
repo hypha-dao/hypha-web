@@ -54,8 +54,9 @@ export async function ensureSignalRoom(
     signal: { id: number; title: string };
     spaceId: number;
     /**
-     * Matrix account given full rights in a room this call creates (the signal's creator). A
-     * promise is awaited only after the room is linked; a rejected one counts as null.
+     * Matrix account given full rights in a room this call creates (the signal's creator); null
+     * when they have none. When a promise rejects, no room is created: a linked room stays, so a
+     * later call must be able to give the rights (as in the app, #2837).
      */
     admin: string | null | Promise<string | null>;
     /** Also add that account to the room, as the app's create does (best effort). */
@@ -64,8 +65,6 @@ export async function ensureSignalRoom(
     deadlineMs?: number;
   },
 ): Promise<EnsuredRoom> {
-  // Handled from the start, so a lookup that fails early is never an unhandled rejection.
-  const adminAccount = Promise.resolve(admin).catch(() => null);
   const state: { linked: EnsuredRoom | null } = { linked: null };
 
   const link = async (roomId: string) => {
@@ -79,6 +78,7 @@ export async function ensureSignalRoom(
   };
 
   const work = async (): Promise<EnsuredRoom> => {
+    const account = await admin;
     const created = await createBotRoom({
       title: signal.title,
       type: HYPHA_ROOM_TYPES.signal,
@@ -104,7 +104,6 @@ export async function ensureSignalRoom(
     const ready: EnsuredRoom = { kind: 'ready', roomId, bot };
     state.linked = ready;
 
-    const account = await adminAccount;
     if (joinAdmin && account) {
       let joined = false;
       let status: number | null = null;

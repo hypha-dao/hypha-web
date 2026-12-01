@@ -45,8 +45,16 @@ beforeEach(() => {
 
 describe('ensureSignalRoom', () => {
   it('creates a signal room, links it, then joins the creator and sets the rights', async () => {
-    const r = await run({ joinAdmin: true });
-    expect(r).toEqual({ kind: 'ready', roomId: NEW, bot });
+    let linked!: (value: { linked: boolean; roomId: string }) => void;
+    link.mockReturnValue(new Promise((resolve) => (linked = resolve)));
+    const pending = run({ joinAdmin: true });
+    // Nobody, not even another bot, is added to a room before it is the signal's.
+    await vi.waitFor(() => expect(link).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(join).not.toHaveBeenCalled();
+    expect(finish).not.toHaveBeenCalled();
+    linked({ linked: true, roomId: NEW });
+    expect(await pending).toEqual({ kind: 'ready', roomId: NEW, bot });
     expect(createRoom).toHaveBeenCalledWith({
       title: 'Water',
       type: 'io.hypha.room.signal',
@@ -58,10 +66,6 @@ describe('ensureSignalRoom', () => {
       bot,
     });
     expect(finish).toHaveBeenCalledWith({ roomId: NEW, bot, admin: CREATOR });
-    // Nobody, not even another bot, is added to a room before it is the signal's.
-    const linkedAt = link.mock.invocationCallOrder[0]!;
-    expect(linkedAt).toBeLessThan(join.mock.invocationCallOrder[0]!);
-    expect(linkedAt).toBeLessThan(finish.mock.invocationCallOrder[0]!);
     expect(bot.leave).not.toHaveBeenCalled();
   });
 
@@ -78,11 +82,18 @@ describe('ensureSignalRoom', () => {
     expect(keepAlive).toHaveBeenCalledTimes(1);
   });
 
-  it('a creator lookup that fails leaves the room ready, without them', async () => {
+  it('a creator lookup that fails starts no room, so a retry can give the rights', async () => {
     const r = await run({
-      admin: Promise.reject(new Error('matrix down')),
+      admin: Promise.reject(new Error('db down')),
       joinAdmin: true,
     });
+    expect(r).toEqual({ kind: 'not_ready' });
+    expect(createRoom).not.toHaveBeenCalled();
+    expect(link).not.toHaveBeenCalled();
+  });
+
+  it('a creator without an account: the room is started, without them', async () => {
+    const r = await run({ admin: Promise.resolve(null), joinAdmin: true });
     expect(r).toMatchObject({ kind: 'ready', roomId: NEW });
     expect(join).not.toHaveBeenCalled();
     expect(finish).toHaveBeenCalledWith({ roomId: NEW, bot, admin: null });
@@ -156,7 +167,8 @@ describe('ensureSignalRoom', () => {
 
   it('past the deadline after the link: ready, whatever is still running', async () => {
     vi.useFakeTimers();
-    const pending = run({ deadlineMs: 50, admin: never(), joinAdmin: true });
+    join.mockReturnValue(never());
+    const pending = run({ deadlineMs: 50, joinAdmin: true });
     await vi.advanceTimersByTimeAsync(60);
     expect(await pending).toEqual({ kind: 'ready', roomId: NEW, bot });
   });
