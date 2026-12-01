@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Check } from 'lucide-react';
+import { Check, Search } from 'lucide-react';
 import { ChevronDownIcon } from '@radix-ui/themes';
 import { cn } from '@hypha-platform/ui-utils';
 import { Button } from './button';
@@ -9,7 +9,6 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
   CommandSeparator,
@@ -36,7 +35,11 @@ type ComboboxProps = {
   className?: string;
   disabled?: boolean;
   emptyListMessage?: string;
-  /** Set false when the combobox is rendered inside a modal dialog. */
+  /**
+   * Keep true (the default) when the combobox is inside a modal dialog.
+   * A modal popover owns focus so the portaled search input can be typed in;
+   * `false` leaves the dialog FocusScope active, which steals focus back.
+   */
   popoverModal?: boolean;
   triggerVariant?: React.ComponentProps<typeof Button>['variant'];
 };
@@ -62,6 +65,7 @@ export function Combobox({
   const [open, setOpen] = React.useState(false);
   const [value, setValue] = React.useState(initialValue);
   const [searchTerm, setSearchTerm] = React.useState('');
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     setValue(initialValue);
@@ -78,6 +82,11 @@ export function Combobox({
     });
   }, [options, searchTerm]);
 
+  const closeMenu = React.useCallback(() => {
+    setOpen(false);
+    setSearchTerm('');
+  }, []);
+
   const handleSelect = (currentValue: string) => {
     if (disabled) return;
     const isSameSelection = currentValue === value;
@@ -86,15 +95,33 @@ export function Combobox({
       setValue(newValue);
       onChange?.(newValue);
     }
-    setOpen(false);
-    setSearchTerm('');
+    closeMenu();
   };
+
+  // A modal popover inside a modal dialog shares one body pointer-events
+  // lock. Escape that dismisses both in the same key leaves that lock on.
+  // Close only the menu here, before the dialog's document listener runs.
+  React.useEffect(() => {
+    if (!open || disabled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [closeMenu, disabled, open]);
 
   return (
     <Popover
       modal={popoverModal}
       open={open && !disabled}
-      onOpenChange={(isOpen) => !disabled && setOpen(isOpen)}
+      onOpenChange={(isOpen) => {
+        if (disabled) return;
+        setOpen(isOpen);
+        if (!isOpen) setSearchTerm('');
+      }}
     >
       <PopoverTrigger asChild>
         <Button
@@ -121,15 +148,49 @@ export function Combobox({
         data-hypha-combobox-content=""
         className="pointer-events-auto z-[200] w-full p-0 md:w-72"
         align="end"
+        onOpenAutoFocus={(event) => {
+          // cmdk's Command root is tabbable, so Radix would focus that
+          // instead of the search field. Focus the native input from the
+          // already-mounted popover content.
+          event.preventDefault();
+          const root = event.currentTarget as HTMLElement;
+          const input =
+            searchInputRef.current ??
+            root.querySelector<HTMLInputElement>('input');
+          input?.focus();
+        }}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onPointerDown={(event) => event.stopPropagation()}
       >
         <Command shouldFilter={false}>
-          <CommandInput
-            placeholder={searchPlaceholder}
-            className="h-9"
-            value={searchTerm}
-            onValueChange={setSearchTerm}
-            disabled={disabled}
-          />
+          <div className="flex items-center border-b px-3 h-11">
+            <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+            <input
+              ref={searchInputRef}
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder={searchPlaceholder}
+              className="flex h-9 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={disabled}
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label={searchPlaceholder}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Escape' ||
+                  event.key === 'ArrowDown' ||
+                  event.key === 'ArrowUp' ||
+                  event.key === 'Enter' ||
+                  event.key === 'Home' ||
+                  event.key === 'End'
+                ) {
+                  return;
+                }
+                event.stopPropagation();
+              }}
+            />
+          </div>
           <CommandList className="rounded-lg">
             {filteredOptions.length === 0 ? (
               <CommandEmpty>{emptyListMessage}</CommandEmpty>

@@ -21,6 +21,7 @@ import {
   DatePicker,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogTitle,
   Image,
   Input,
@@ -135,7 +136,6 @@ function QuestRosterCombobox({
       searchPlaceholder="Search participants…"
       emptyListMessage="No participants found."
       allowEmptyChoice={false}
-      popoverModal={false}
       className="h-10 w-full justify-between rounded-none px-3 text-left font-normal normal-case tracking-normal md:w-full"
       onChange={(next) => {
         if (!next || next === UNASSIGNED_MEMBER) {
@@ -393,7 +393,11 @@ function ModalHeader({
           <X className="size-4" />
         </button>
       </div>
-      {subtitle ? <p className="text-xs text-neutral-11">{subtitle}</p> : null}
+      <DialogDescription
+        className={subtitle ? 'text-xs text-neutral-11' : 'sr-only'}
+      >
+        {subtitle ?? title}
+      </DialogDescription>
     </div>
   );
 }
