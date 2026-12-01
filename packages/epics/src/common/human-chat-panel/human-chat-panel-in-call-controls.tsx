@@ -9,9 +9,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AudioLines,
-  Check,
   Camera,
   ChevronDown,
   ChevronLeft,
@@ -84,6 +84,15 @@ import {
 } from './call-accent-alert-styles';
 import { useShareQualityPicker } from './call-share-quality-store';
 import {
+  announceCallMenuOpen,
+  onOtherCallMenuOpen,
+} from './call-menu-exclusive';
+import { callMenuRowClass } from './call-menu-row';
+import {
+  persistCallSettingsDrawerOpen,
+  readCallSettingsDrawerOpen,
+} from './call-settings-drawer';
+import {
   resolveCallControlsOverflow,
   type CallControlsOverflowId,
 } from './call-surface-chrome';
@@ -99,11 +108,18 @@ export type CallFloatingControlsLayout = {
   buttonPx: 32 | 36 | 40 | 44;
   /** Side the menus open on (into the call). */
   popoverSide: CallToolbarPopoverSide;
-  /** Room along the bar's axis; what does not fit goes into More. */
+  /** Room along the bar's axis (below it the bar wraps; Leave is never cut off). */
   availablePx: number;
+  /** Small window (dock, PiP, phone): tile-sized corners of 6 px instead of 8 px. */
+  compact?: boolean;
+  /**
+   * Where the settings drawer is drawn (the right edge of the surface). Without it the controls
+   * keep every button in the bar, with More (own-share panel, no drawer room).
+   */
+  drawerHost?: HTMLElement | null;
   /** In the Document PiP window: menus are fixed to the window. */
   pip?: boolean;
-  /** The layout picker (large views), in the share group. */
+  /** The layout picker, in the settings drawer. */
   layoutSlot?: ReactNode;
   /** The grip that moves the bar to another edge (first in the bar). */
   gripSlot?: ReactNode;
@@ -128,6 +144,19 @@ const FLOATING_ICON_SIZE: Record<
   40: 'h-[18px] w-[18px]',
   44: 'h-[19px] w-[19px]',
 };
+
+/**
+ * State colours of the bar's glyphs (the buttons keep no coloured fill, only Leave is red): the
+ * colour says "this is on"; the glyph changes too, so colour is never the only signal.
+ */
+const FLOATING_ICON_TONE = {
+  red: 'text-rose-400 stroke-rose-400',
+  green: 'text-emerald-400 stroke-emerald-400',
+  yellow: 'text-yellow-300 stroke-yellow-300',
+  orange: 'text-orange-400 stroke-orange-400',
+  accent:
+    'text-[color:color-mix(in_srgb,var(--space-accent,var(--color-accent-9,#4a65d8))_65%,white)] stroke-[color:color-mix(in_srgb,var(--space-accent,var(--color-accent-9,#4a65d8))_65%,white)]',
+} as const;
 
 const DEFAULT_FLOATING_LAYOUT: CallFloatingControlsLayout = {
   orientation: 'horizontal',
@@ -264,9 +293,12 @@ export function HumanChatPanelInCallControls({
   const popoverSide: CallToolbarPopoverSide = isFull
     ? floating.popoverSide
     : 'top';
-  const menuPosition = (align: 'start' | 'center' | 'end' = 'end') =>
+  const menuPosition = (
+    align: 'start' | 'center' | 'end' = 'end',
+    side: CallToolbarPopoverSide = popoverSide,
+  ) =>
     callToolbarPopoverPositionClass({
-      side: popoverSide,
+      side,
       align,
       pip: isPipDensity,
     });
@@ -353,16 +385,13 @@ export function HumanChatPanelInCallControls({
   );
   /** Off states read as off at a glance: a filled muted red on the bar, a tinted one in the banner. */
   const micMutedBtn = isFull
-    ? cn(baseBtn, 'border-rose-300/25 bg-rose-600/80 hover:bg-rose-600/95')
+    ? baseBtn
     : cn(
         'inline-flex shrink-0 items-center justify-center rounded-full border border-destructive/30 bg-destructive/12 text-destructive shadow-sm hover:bg-destructive/20',
         bannerCircleSize,
       );
   const shareActiveBtn = isFull
-    ? cn(
-        baseBtn,
-        'border-emerald-300/30 bg-emerald-600/90 hover:bg-emerald-500/90',
-      )
+    ? baseBtn
     : cn(
         'inline-flex shrink-0 items-center justify-center rounded-full border border-emerald-500/55 bg-emerald-600/90 text-white shadow-sm ring-2 ring-emerald-500/25 transition-colors hover:bg-emerald-500/90',
         bannerCircleSize,
@@ -371,6 +400,11 @@ export function HumanChatPanelInCallControls({
   const shareIdleBtn = neutralBtn;
   const camOffBtn = micMutedBtn;
   const icon = isFull ? fullViewIcon : 'h-4 w-4';
+  /** A glyph in a state colour on the bar; the banner keeps its filled buttons and plain glyphs. */
+  const toneIcon = (tone: keyof typeof FLOATING_ICON_TONE) =>
+    isFull
+      ? cn(FLOATING_ICON_SIZE[floating.buttonPx], FLOATING_ICON_TONE[tone])
+      : icon;
   /** Production in-banner toolbar uses lighter Lucide strokes than full-view chrome. */
   const lucideStroke = isFull ? 2 : 1.75;
   const menuChevronClass = (menuOpen: boolean) =>
@@ -396,12 +430,20 @@ export function HumanChatPanelInCallControls({
         isTouchToolbar ? 'h-11 w-11 px-0' : 'h-8 w-8 px-0',
       );
   const audioSettingsBtn = toolbarMenuTriggerBtn;
-  const menuCheckIcon = isFull
-    ? 'h-4 w-4 text-white'
-    : 'h-4 w-4 text-foreground';
   /** Own share: mic, camera, share and Leave stay; record, settings and background go to More (#2707). */
   const screenshareEssentialToolbar = controlsMode === 'screenshare_essential';
   const leaveOnly = controlsMode === 'leave_only';
+  /**
+   * The bar of the call surface: mic, camera, Leave, share and reactions, always the same; the
+   * set-up controls (background, recording, settings, layout, receive quality) live in the
+   * settings drawer on the right edge. Without a drawer host (own-share panel) the old bar with
+   * More stays.
+   */
+  const drawerHost = floating.drawerHost ?? null;
+  const drawerMode =
+    isFull && !leaveOnly && !screenshareEssentialToolbar && drawerHost !== null;
+  /** Menus of the drawer open to the left, into the call; the bar's menus away from its edge. */
+  const toolsSide: CallToolbarPopoverSide = drawerMode ? 'left' : popoverSide;
   const toolbarButtonGap = 'gap-1.5 sm:gap-2';
   const captureActive = captureMode !== 'none' && recordingStatus !== 'error';
   const capturePending =
@@ -440,10 +482,7 @@ export function HumanChatPanelInCallControls({
   const reactionsSendReady = canSendCallReactions;
   const captureSettingsBtn = cn(
     audioSettingsBtn,
-    captureLive &&
-      (isFull
-        ? 'border-rose-300/30 bg-rose-950/70 text-white'
-        : 'border-rose-500/45 bg-rose-500/10 text-rose-600'),
+    captureLive && !isFull && 'border-rose-500/45 bg-rose-500/10 text-rose-600',
   );
   const renderCaptureOnAirIcon = (
     <span
@@ -457,7 +496,7 @@ export function HumanChatPanelInCallControls({
         <span
           className={cn(
             'absolute rounded-full animate-ping opacity-70 motion-reduce:animate-none',
-            isFull ? 'h-2.5 w-2.5 bg-rose-400' : 'h-2 w-2 bg-rose-600',
+            isFull ? 'h-2.5 w-2.5 bg-orange-400' : 'h-2 w-2 bg-rose-600',
           )}
         />
       ) : null}
@@ -465,14 +504,14 @@ export function HumanChatPanelInCallControls({
         className={cn(
           'fill-none',
           isFull
-            ? 'h-[18px] w-[18px] stroke-rose-400 text-rose-400'
+            ? 'h-[18px] w-[18px] stroke-orange-400 text-orange-400'
             : 'h-4 w-4 stroke-rose-600 text-rose-600',
         )}
       />
       <span
         className={cn(
           'absolute rounded-full',
-          isFull ? 'h-2.5 w-2.5 bg-rose-400' : 'h-2 w-2 bg-rose-600',
+          isFull ? 'h-2.5 w-2.5 bg-orange-400' : 'h-2 w-2 bg-rose-600',
           capturePulsing && 'animate-pulse motion-reduce:animate-none',
         )}
       />
@@ -486,12 +525,13 @@ export function HumanChatPanelInCallControls({
   );
   const backgroundEffectAvailable = Boolean(backgroundEffect?.supported);
   const showBackgroundEffectControl =
-    showAdvancedCallControls && backgroundEffectAvailable;
+    (showAdvancedCallControls || drawerMode) && backgroundEffectAvailable;
   /** A running own share can always be stopped, also from a narrow window. */
   const showShareButtons =
     showAdvancedCallControls || screenshareEssentialToolbar || isScreensharing;
   /** Phone: a More menu holds the devices and the background (no Leave, it has a button). */
   const showCompactMoreMenu =
+    !drawerMode &&
     !showAdvancedCallControls &&
     (backgroundEffectAvailable ||
       Boolean(cameraDevice || microphoneDevice || speakerDevice)) &&
@@ -508,6 +548,24 @@ export function HumanChatPanelInCallControls({
         tight: false,
         wrap: false,
       };
+    }
+    if (drawerMode) {
+      /** Nothing moves into More: the bar only tightens and, in a tiny window, wraps. */
+      return resolveCallControlsOverflow({
+        availablePx: floating.availablePx,
+        buttonPx: floating.buttonPx,
+        grip: Boolean(floating.gripSlot),
+        groups: {
+          media: 2,
+          share: Math.max(
+            2,
+            (showShareButtons ? 1 : 0) + (callReactionsToolbarVisible ? 1 : 0),
+          ),
+          tools: 0,
+          leave: 1,
+        },
+        present: new Set<CallControlsOverflowId>(),
+      });
     }
     const present = new Set<CallControlsOverflowId>();
     if (showBackgroundEffectControl) present.add('background');
@@ -639,6 +697,49 @@ export function HumanChatPanelInCallControls({
   const toolbarEventTarget: Document | Window | null =
     toolbarDocument?.defaultView ?? toolbarDocument;
 
+  /** Settings drawer: starts open in the large views, closed in small windows; remembered. */
+  const drawerCompact = Boolean(floating.compact);
+  const [drawerOpen, setDrawerOpen] = useState(() =>
+    readCallSettingsDrawerOpen(drawerCompact),
+  );
+  useEffect(() => {
+    setDrawerOpen(readCallSettingsDrawerOpen(drawerCompact));
+  }, [drawerCompact]);
+  const toggleDrawer = () => {
+    const next = !drawerOpen;
+    persistCallSettingsDrawerOpen(drawerCompact, next);
+    setDrawerOpen(next);
+  };
+  /** A drawer that slides away takes its open menus with it. */
+  useEffect(() => {
+    if (drawerOpen || !drawerMode) return;
+    setIsAudioMenuOpen(false);
+    setIsCaptureMenuOpen(false);
+    setIsEffectsMenuOpen(false);
+  }, [drawerOpen, drawerMode]);
+
+  /**
+   * One menu at a time: the bar's menus close each other through `closeOtherToolbarMenus`; the
+   * layout picker and the receive-quality picker are separate components, so they and the bar
+   * tell each other through the document (see `call-menu-exclusive.ts`).
+   */
+  const anyBarMenuOpen =
+    isAudioMenuOpen ||
+    isCaptureMenuOpen ||
+    isReactMenuOpen ||
+    isMoreMenuOpen ||
+    isEffectsMenuOpen;
+  useEffect(() => {
+    if (anyBarMenuOpen) announceCallMenuOpen(toolbarDocument, 'controls');
+  }, [anyBarMenuOpen, toolbarDocument]);
+  useEffect(
+    () =>
+      onOtherCallMenuOpen(toolbarDocument, 'controls', () =>
+        closeOtherToolbarMenus(),
+      ),
+    [toolbarDocument, closeOtherToolbarMenus],
+  );
+
   useEffect(() => {
     if (!toolbarEventTarget) return;
     const onPointerDown = (event: Event) => {
@@ -663,9 +764,17 @@ export function HumanChatPanelInCallControls({
         setIsReactMenuOpen(false);
       }
     };
-    toolbarEventTarget.addEventListener('pointerdown', onPointerDown);
+    /**
+     * Capture phase: the bar stops `pointerdown` from bubbling, so a press on the layout picker
+     * or another separate menu would never reach this listener.
+     */
+    toolbarEventTarget.addEventListener('pointerdown', onPointerDown, true);
     return () =>
-      toolbarEventTarget.removeEventListener('pointerdown', onPointerDown);
+      toolbarEventTarget.removeEventListener(
+        'pointerdown',
+        onPointerDown,
+        true,
+      );
   }, [toolbarEventTarget]);
 
   useEffect(() => {
@@ -822,8 +931,10 @@ export function HumanChatPanelInCallControls({
     ? t('callCaptureModeTranscriptOnly')
     : t('callCaptureModeRecordingWithTranscript');
 
-  const moreMenuItemClass =
-    'flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80 disabled:cursor-not-allowed disabled:opacity-50';
+  const moreMenuItemClass = callMenuRowClass({
+    dark: isFull,
+    className: 'disabled:opacity-50',
+  });
   /** Overflow menu sub-views show their back arrow inline with the section heading. */
   const moreMenuBackButton =
     isMoreMenuOpen && moreMenuView !== 'root' ? (
@@ -869,15 +980,15 @@ export function HumanChatPanelInCallControls({
         role="menuitemradio"
         aria-checked={voiceProcessingPreset === 'standard'}
         onClick={() => selectVoicePreset('standard')}
-        className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80"
+        className={callMenuRowClass({
+          selected: voiceProcessingPreset === 'standard',
+          dark: isFull,
+        })}
       >
         <span className="inline-flex items-center gap-2">
           <AudioLines className="h-4 w-4" />
           {t('callVoiceProcessingStandard')}
         </span>
-        {voiceProcessingPreset === 'standard' ? (
-          <Check className={menuCheckIcon} />
-        ) : null}
       </button>
       <button
         type="button"
@@ -885,16 +996,18 @@ export function HumanChatPanelInCallControls({
         aria-checked={voiceProcessingPreset === 'voice_isolation'}
         disabled={isVoiceIsolationUnsupported}
         onClick={() => selectVoicePreset('voice_isolation')}
-        className="flex w-full flex-col items-stretch gap-0.5 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+        className={callMenuRowClass({
+          selected: voiceProcessingPreset === 'voice_isolation',
+          dark: isFull,
+          className:
+            'flex-col items-stretch justify-start gap-0.5 disabled:opacity-50 disabled:hover:bg-transparent',
+        })}
       >
         <span className="flex w-full items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2">
             <MicVocal className="h-4 w-4" />
             {t('callVoiceProcessingIsolation')}
           </span>
-          {voiceProcessingPreset === 'voice_isolation' ? (
-            <Check className={menuCheckIcon} />
-          ) : null}
         </span>
         {isVoiceIsolationUnsupported ? (
           <span
@@ -913,16 +1026,18 @@ export function HumanChatPanelInCallControls({
         aria-checked={voiceProcessingPreset === 'music'}
         disabled={isMusicPresetUnsupported}
         onClick={() => selectVoicePreset('music')}
-        className="flex w-full flex-col items-stretch gap-0.5 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+        className={callMenuRowClass({
+          selected: voiceProcessingPreset === 'music',
+          dark: isFull,
+          className:
+            'flex-col items-stretch justify-start gap-0.5 disabled:opacity-50 disabled:hover:bg-transparent',
+        })}
       >
         <span className="flex w-full items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2">
             <Music2 className="h-4 w-4" />
             {t('callVoiceProcessingMusic')}
           </span>
-          {voiceProcessingPreset === 'music' ? (
-            <Check className={menuCheckIcon} />
-          ) : null}
         </span>
         {isMusicPresetUnsupported ? (
           <span
@@ -1010,7 +1125,7 @@ export function HumanChatPanelInCallControls({
               setIsCaptureMenuOpen(false);
               setIsMoreMenuOpen(false);
             }}
-            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80 disabled:cursor-not-allowed disabled:opacity-50"
+            className={moreMenuItemClass}
           >
             <span className="inline-flex items-center gap-2">
               {recordingStatus === 'paused' ? (
@@ -1028,7 +1143,7 @@ export function HumanChatPanelInCallControls({
             role="menuitem"
             disabled={!captureStopReady}
             onClick={requestStopCapture}
-            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80 disabled:cursor-not-allowed disabled:opacity-50"
+            className={moreMenuItemClass}
           >
             <span className="inline-flex items-center gap-2 text-rose-500">
               <Square className="h-4 w-4 fill-current" />
@@ -1046,16 +1161,17 @@ export function HumanChatPanelInCallControls({
               capturePreference === 'transcript_only'
             }
             onClick={() => selectCapturePreference('transcript_only')}
-            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80"
+            className={callMenuRowClass({
+              selected:
+                capturePreferenceSelected &&
+                capturePreference === 'transcript_only',
+              dark: isFull,
+            })}
           >
             <span className="inline-flex items-center gap-2">
               <FileText className="h-4 w-4" />
               {t('callCaptureModeTranscriptOnly')}
             </span>
-            {capturePreferenceSelected &&
-            capturePreference === 'transcript_only' ? (
-              <Check className={menuCheckIcon} />
-            ) : null}
           </button>
           <button
             type="button"
@@ -1069,16 +1185,17 @@ export function HumanChatPanelInCallControls({
               event.preventDefault();
             }}
             onClick={() => selectCapturePreference('recording_with_transcript')}
-            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80"
+            className={callMenuRowClass({
+              selected:
+                capturePreferenceSelected &&
+                capturePreference === 'recording_with_transcript',
+              dark: isFull,
+            })}
           >
             <span className="inline-flex items-center gap-2">
               <Disc className="h-4 w-4 text-rose-600 fill-rose-600 stroke-rose-600" />
               {t('callCaptureModeRecordingWithTranscript')}
             </span>
-            {capturePreferenceSelected &&
-            capturePreference === 'recording_with_transcript' ? (
-              <Check className={menuCheckIcon} />
-            ) : null}
           </button>
         </>
       )}
@@ -1224,12 +1341,14 @@ export function HumanChatPanelInCallControls({
             () => setSettingsMenuView('speaker'),
           )
         : null}
-      {renderSubmenuItem(
-        <SlidersHorizontal className="h-4 w-4" />,
-        t('callVoiceProcessingLabel'),
-        voicePresetLabel,
-        () => setSettingsMenuView('audio'),
-      )}
+      {showAdvancedCallControls
+        ? renderSubmenuItem(
+            <SlidersHorizontal className="h-4 w-4" />,
+            t('callVoiceProcessingLabel'),
+            voicePresetLabel,
+            () => setSettingsMenuView('audio'),
+          )
+        : null}
     </>
   );
   const settingsMenuLabel = hasDeviceSettings
@@ -1254,10 +1373,12 @@ export function HumanChatPanelInCallControls({
         ) : (
           <SlidersHorizontal className={icon} strokeWidth={lucideStroke} />
         )}
-        <MenuChevron
-          className={menuChevronClass(isAudioMenuOpen)}
-          aria-hidden
-        />
+        {isFull ? null : (
+          <MenuChevron
+            className={menuChevronClass(isAudioMenuOpen)}
+            aria-hidden
+          />
+        )}
       </button>
       {isAudioMenuOpen ? (
         <div
@@ -1271,7 +1392,7 @@ export function HumanChatPanelInCallControls({
              * toolbar, so trigger-relative centering can still clip an
              * edge of the PiP window).
              */
-            menuPosition('end'),
+            menuPosition('end', toolsSide),
             isPipDensity ? 'w-[calc(100dvw-1rem)] max-w-72' : 'min-w-52',
             isFull && 'border-zinc-700 bg-zinc-900 text-white',
           )}
@@ -1301,10 +1422,11 @@ export function HumanChatPanelInCallControls({
         {captureLive ? (
           capturePaused ? (
             <Pause
-              className={cn(
-                captureIconClass,
-                isFull ? 'text-rose-400' : 'text-rose-600 dark:text-rose-400',
-              )}
+              className={
+                isFull
+                  ? toneIcon('orange')
+                  : cn(captureIconClass, 'text-rose-600 dark:text-rose-400')
+              }
               strokeWidth={lucideStroke}
               aria-hidden
             />
@@ -1314,10 +1436,12 @@ export function HumanChatPanelInCallControls({
         ) : (
           <Disc className={captureIdleIconClass} />
         )}
-        <MenuChevron
-          className={menuChevronClass(isCaptureMenuOpen)}
-          aria-hidden
-        />
+        {isFull ? null : (
+          <MenuChevron
+            className={menuChevronClass(isCaptureMenuOpen)}
+            aria-hidden
+          />
+        )}
       </button>
       {isCaptureMenuOpen ? (
         <div
@@ -1325,7 +1449,7 @@ export function HumanChatPanelInCallControls({
           onPointerDown={(event) => event.stopPropagation()}
           className={cn(
             'z-[70] max-h-[min(70vh,calc(100dvh-8rem),var(--hypha-call-dock-popover-max-h,9999px))] overflow-y-auto rounded-xl border bg-popover px-2 py-2 text-popover-foreground shadow-xl',
-            menuPosition('end'),
+            menuPosition('end', toolsSide),
             isPipDensity ? 'w-[calc(100dvw-1rem)] max-w-52' : 'min-w-52',
             isFull && 'border-zinc-700 bg-zinc-900 text-white',
           )}
@@ -1379,13 +1503,19 @@ export function HumanChatPanelInCallControls({
         >
           <CallBackgroundEffectTriggerIcon
             control={backgroundEffect}
-            iconClassName={icon}
+            iconClassName={
+              backgroundEffect.effect.kind !== 'none'
+                ? toneIcon('accent')
+                : icon
+            }
             strokeWidth={lucideStroke}
           />
-          <MenuChevron
-            className={menuChevronClass(isEffectsMenuOpen)}
-            aria-hidden
-          />
+          {isFull ? null : (
+            <MenuChevron
+              className={menuChevronClass(isEffectsMenuOpen)}
+              aria-hidden
+            />
+          )}
         </button>
         {isEffectsMenuOpen ? (
           <div
@@ -1393,7 +1523,7 @@ export function HumanChatPanelInCallControls({
             onPointerDown={(event) => event.stopPropagation()}
             className={cn(
               'z-[60] max-h-[min(70vh,calc(100dvh-8rem),var(--hypha-call-dock-popover-max-h,9999px))] overflow-y-auto rounded-xl border bg-popover px-2 py-2 text-popover-foreground shadow-xl',
-              menuPosition(align),
+              menuPosition(align, toolsSide),
               isPipDensity
                 ? 'w-[calc(100dvw-1rem)] max-w-52'
                 : 'min-w-56 max-w-72',
@@ -1431,10 +1561,11 @@ export function HumanChatPanelInCallControls({
         {captureLive ? (
           capturePaused ? (
             <Pause
-              className={cn(
-                captureIconClass,
-                isFull ? 'text-rose-400' : 'text-rose-600 dark:text-rose-400',
-              )}
+              className={
+                isFull
+                  ? toneIcon('orange')
+                  : cn(captureIconClass, 'text-rose-600 dark:text-rose-400')
+              }
               strokeWidth={lucideStroke}
               aria-hidden
             />
@@ -1444,7 +1575,12 @@ export function HumanChatPanelInCallControls({
         ) : isFull ? (
           <Ellipsis className={icon} strokeWidth={lucideStroke} aria-hidden />
         ) : null}
-        <MenuChevron className={menuChevronClass(isMoreMenuOpen)} aria-hidden />
+        {isFull ? null : (
+          <MenuChevron
+            className={menuChevronClass(isMoreMenuOpen)}
+            aria-hidden
+          />
+        )}
       </button>
       {isMoreMenuOpen ? (
         <div
@@ -1647,7 +1783,7 @@ export function HumanChatPanelInCallControls({
       }
     >
       {isMicrophoneMuted ? (
-        <MicOff className={icon} strokeWidth={lucideStroke} />
+        <MicOff className={toneIcon('red')} strokeWidth={lucideStroke} />
       ) : (
         <Mic className={icon} strokeWidth={lucideStroke} />
       )}
@@ -1672,11 +1808,25 @@ export function HumanChatPanelInCallControls({
       }
     >
       {isLocalVideoMuted ? (
-        <VideoOff className={icon} strokeWidth={lucideStroke} />
+        <VideoOff className={toneIcon('red')} strokeWidth={lucideStroke} />
       ) : (
         <Video className={icon} strokeWidth={lucideStroke} />
       )}
     </button>
+  );
+  /** The receive-quality picker (someone else's share): in the drawer, or in the bar without one. */
+  const shareQualityMenu = (
+    <HumanChatPanelCallShareQualityMenu
+      triggerClassName={cn(
+        shareIdleBtn,
+        'inline-flex items-center justify-center',
+      )}
+      iconClassName={icon}
+      iconStrokeWidth={lucideStroke}
+      pip={isPipDensity}
+      dark={isFull}
+      side={toolsSide}
+    />
   );
   const shareButtons = (
     <>
@@ -1693,20 +1843,10 @@ export function HumanChatPanelInCallControls({
           controlsDisabled && 'opacity-50',
         )}
         activeTriggerClassName="inline-flex items-center justify-center"
-        iconClassName={icon}
+        iconClassName={isScreensharing ? toneIcon('green') : icon}
         iconStrokeWidth={lucideStroke}
       />
-      <HumanChatPanelCallShareQualityMenu
-        triggerClassName={cn(
-          shareIdleBtn,
-          'inline-flex items-center justify-center',
-        )}
-        iconClassName={icon}
-        iconStrokeWidth={lucideStroke}
-        pip={isPipDensity}
-        dark={isFull}
-        side={popoverSide}
-      />
+      {drawerMode ? null : shareQualityMenu}
     </>
   );
   const reactButton = (
@@ -1735,63 +1875,103 @@ export function HumanChatPanelInCallControls({
    * Floating bar, one group per purpose: [mic camera background] [share quality react layout]
    * [record settings more] [leave]. What does not fit moves into More; Leave always stays.
    */
+  const barButtonSize = FLOATING_BUTTON_SIZE[floating.buttonPx];
+  const drawerBarGroups: Array<{
+    id: string;
+    items: ReactNode;
+    count: number;
+  }> = (() => {
+    const shareItems =
+      (showShareButtons ? 1 : 0) + (callReactionsToolbarVisible ? 1 : 0);
+    return [
+      {
+        id: 'media',
+        items: (
+          <>
+            {micButton}
+            {cameraButton}
+          </>
+        ),
+        count: 1,
+      },
+      { id: 'leave', items: leaveButton, count: 1 },
+      {
+        id: 'share',
+        items: (
+          <>
+            {showShareButtons ? shareButtons : null}
+            {callReactionsToolbarVisible ? reactButton : null}
+            {/* Keeps Leave in the middle when only one of the two exists (a phone). */}
+            {shareItems === 1 ? (
+              <span aria-hidden className={cn('shrink-0', barButtonSize)} />
+            ) : null}
+          </>
+        ),
+        count: shareItems > 0 ? 1 : 0,
+      },
+    ];
+  })();
   const floatingGroupList: Array<{
     id: string;
     items: ReactNode;
     count: number;
-  }> = [
-    {
-      id: 'media',
-      items: leaveOnly ? null : (
-        <>
-          {micButton}
-          {cameraButton}
-          {barOverflow.has('background') ? null : renderEffectsMenu('start')}
-        </>
-      ),
-      count: leaveOnly ? 0 : 1,
-    },
-    {
-      id: 'share',
-      items: (
-        <>
-          {!leaveOnly && showShareButtons ? shareButtons : null}
-          {callReactionsToolbarVisible && !barOverflow.has('react')
-            ? reactButton
-            : null}
-          {leaveOnly ? null : floating.layoutSlot}
-        </>
-      ),
-      count:
-        (!leaveOnly && showShareButtons) ||
-        (callReactionsToolbarVisible && !barOverflow.has('react')) ||
-        (!leaveOnly && floating.layoutSlot)
-          ? 1
-          : 0,
-    },
-    {
-      id: 'tools',
-      items: leaveOnly ? null : (
-        <>
-          {showAdvancedCallControls && !barOverflow.has('record')
-            ? renderCaptureMenu
-            : null}
-          {showAdvancedCallControls && !barOverflow.has('settings')
-            ? renderAudioSettingsMenu
-            : null}
-          {showMoreMenu ? renderMoreMenu : null}
-        </>
-      ),
-      count:
-        !leaveOnly &&
-        ((showAdvancedCallControls &&
-          (!barOverflow.has('record') || !barOverflow.has('settings'))) ||
-          showMoreMenu)
-          ? 1
-          : 0,
-    },
-    { id: 'leave', items: leaveButton, count: 1 },
-  ];
+  }> = drawerMode
+    ? drawerBarGroups
+    : [
+        {
+          id: 'media',
+          items: leaveOnly ? null : (
+            <>
+              {micButton}
+              {cameraButton}
+              {barOverflow.has('background')
+                ? null
+                : renderEffectsMenu('start')}
+            </>
+          ),
+          count: leaveOnly ? 0 : 1,
+        },
+        {
+          id: 'share',
+          items: (
+            <>
+              {!leaveOnly && showShareButtons ? shareButtons : null}
+              {callReactionsToolbarVisible && !barOverflow.has('react')
+                ? reactButton
+                : null}
+              {leaveOnly ? null : floating.layoutSlot}
+            </>
+          ),
+          count:
+            (!leaveOnly && showShareButtons) ||
+            (callReactionsToolbarVisible && !barOverflow.has('react')) ||
+            (!leaveOnly && floating.layoutSlot)
+              ? 1
+              : 0,
+        },
+        {
+          id: 'tools',
+          items: leaveOnly ? null : (
+            <>
+              {showAdvancedCallControls && !barOverflow.has('record')
+                ? renderCaptureMenu
+                : null}
+              {showAdvancedCallControls && !barOverflow.has('settings')
+                ? renderAudioSettingsMenu
+                : null}
+              {showMoreMenu ? renderMoreMenu : null}
+            </>
+          ),
+          count:
+            !leaveOnly &&
+            ((showAdvancedCallControls &&
+              (!barOverflow.has('record') || !barOverflow.has('settings'))) ||
+              showMoreMenu)
+              ? 1
+              : 0,
+        },
+        { id: 'leave', items: leaveButton, count: 1 },
+      ];
   const floatingGroups = floatingGroupList.filter((group) => group.count > 0);
   /** Recording upload, limit warnings and errors: a line next to the toolbar. */
   const captureStatusNote =
@@ -1843,8 +2023,97 @@ export function HumanChatPanelInCallControls({
         ) : null}
       </div>
     ) : null;
+  /** Tile-sized corners: 8 px in the large views, 6 px in small windows. */
+  const glassRadius = floating.compact ? 'rounded-[6px]' : 'rounded-[8px]';
+  const drawerItems: Array<{ id: string; node: ReactNode }> = drawerMode
+    ? (
+        [
+          showBackgroundEffectControl && backgroundEffect
+            ? { id: 'background', node: renderEffectsMenu('end') }
+            : null,
+          showAdvancedCallControls
+            ? { id: 'record', node: renderCaptureMenu }
+            : null,
+          showAdvancedCallControls || hasDeviceSettings
+            ? { id: 'settings', node: renderAudioSettingsMenu }
+            : null,
+          floating.layoutSlot
+            ? { id: 'layout', node: floating.layoutSlot }
+            : null,
+          shareQualityVisible
+            ? { id: 'quality', node: shareQualityMenu }
+            : null,
+        ] as Array<{ id: string; node: ReactNode } | null>
+      ).filter((item) => item !== null)
+    : [];
+  /** The collapsed tab keeps the height of the open bar. */
+  const drawerTabHeight =
+    drawerItems.length * floating.buttonPx +
+    Math.max(0, drawerItems.length - 1) * 4 +
+    10;
+  const drawerNode =
+    drawerMode && drawerHost && drawerItems.length > 0
+      ? createPortal(
+          <div
+            data-call-settings-drawer={drawerOpen ? 'open' : 'closed'}
+            className="pointer-events-none flex items-center text-white"
+          >
+            {drawerOpen ? (
+              <div
+                role="group"
+                aria-label={t('callSettingsDrawerLabel')}
+                data-call-settings-panel=""
+                onPointerDown={(event) => event.stopPropagation()}
+                className="pointer-events-auto relative isolate mr-[4px] flex flex-col items-center gap-[4px] border border-transparent p-[4px]"
+              >
+                <span
+                  aria-hidden
+                  data-call-settings-glass=""
+                  className={cn(
+                    'pointer-events-none absolute -inset-px -z-10 border border-white/12 bg-black/45 shadow-[0_8px_28px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md backdrop-saturate-150',
+                    glassRadius,
+                  )}
+                />
+                {drawerItems.map((item) => (
+                  <Fragment key={item.id}>{item.node}</Fragment>
+                ))}
+              </div>
+            ) : null}
+            <button
+              type="button"
+              data-call-settings-drawer-toggle=""
+              aria-expanded={drawerOpen}
+              aria-label={
+                drawerOpen
+                  ? t('callSettingsDrawerHide')
+                  : t('callSettingsDrawerShow')
+              }
+              title={
+                drawerOpen
+                  ? t('callSettingsDrawerHide')
+                  : t('callSettingsDrawerShow')
+              }
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={toggleDrawer}
+              style={{ height: drawerTabHeight }}
+              className={cn(
+                'pointer-events-auto inline-flex w-[16px] shrink-0 items-center justify-center border border-r-0 border-white/12 bg-black/45 text-white/75 backdrop-blur-md backdrop-saturate-150 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 motion-reduce:transition-none',
+                floating.compact ? 'rounded-l-[6px]' : 'rounded-l-[8px]',
+              )}
+            >
+              {drawerOpen ? (
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+              ) : (
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+              )}
+            </button>
+          </div>,
+          drawerHost,
+        )
+      : null;
   return (
     <>
+      {drawerNode}
       <AlertDialog
         open={!isPipDensity && stopConfirmStep === 'recording'}
         onOpenChange={(open) => {
@@ -1959,7 +2228,10 @@ export function HumanChatPanelInCallControls({
             <span
               aria-hidden
               data-call-controls-glass=""
-              className="pointer-events-none absolute -inset-px -z-10 border border-white/12 bg-black/45 shadow-[0_8px_28px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md backdrop-saturate-150"
+              className={cn(
+                'pointer-events-none absolute -inset-px -z-10 border border-white/12 bg-black/45 shadow-[0_8px_28px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md backdrop-saturate-150',
+                glassRadius,
+              )}
             />
             {floating.gripSlot}
             {floatingGroups.map((group, index) => (

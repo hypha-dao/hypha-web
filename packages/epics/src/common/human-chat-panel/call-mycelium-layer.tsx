@@ -8,21 +8,41 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
+  type RefObject,
 } from 'react';
 import {
   buildMyceliumNetwork,
-  myceliumTextHash,
   type MyceliumPoint,
   type MyceliumThread,
   type MyceliumTileRect,
 } from './call-layout-mycelium';
 import {
+  CALL_MYCELIUM_GLOW_INSET,
+  CALL_MYCELIUM_MOTE_MAX,
+  callMyceliumHasSoftEdge,
+} from './call-mycelium-edge';
+import {
+  CALL_MYCELIUM_EXCITE_PROPERTY,
+  CALL_MYCELIUM_FEATHER_PROPERTY,
   CALL_MYCELIUM_LEVEL_PROPERTY,
+  CALL_MYCELIUM_RADIUS_PROPERTY,
   createCallMyceliumEngine,
   type CallMyceliumEngine,
+  type CallMyceliumEngineThread,
   type CallMyceliumEngineTile,
 } from './call-mycelium-engine';
+import {
+  callMyceliumIntroReplayRequested,
+  callMyceliumIntroSparkPoints,
+  callMyceliumIntroSessionFor,
+  createCallMyceliumIntroGate,
+  createCallMyceliumIntroSession,
+  takeCallMyceliumIntro,
+  type CallMyceliumIntroGate,
+  type CallMyceliumIntroSession,
+} from './call-mycelium-intro';
 import {
   callMyceliumDemoLevelsRequested,
   callMyceliumIdentities,
@@ -32,30 +52,49 @@ import {
   type CallMyceliumTileLike,
 } from './call-mycelium-levels';
 import { useCallMyceliumLoop } from './call-mycelium-loop';
+import {
+  CALL_MYCELIUM_SIGNAL_POOL,
+  callMyceliumThreadRoute,
+} from './call-mycelium-signals';
 
 /**
  * Drawing for the mycelium layout (#2597 Step E): the threads that join the people of the call,
- * in the language of `MemberHomeMark` (straight hairlines, square nodes), and the living edge of
- * every tile.
+ * in the language of `MemberHomeMark` (straight hairlines, square nodes), and the soft, living
+ * edge of every tile.
  *
  * Threads, in one `<svg>` BEHIND the tiles:
  * - Resting: quiet paper-white hairlines on the ink canvas (the canvas is ink in both themes).
  * - Someone speaks: their threads take the space accent and a pulse travels out along each one,
  *   to the neighbours, at the speed of the voice.
+ * - Someone TALKS (anybody, several at once, by the voice level and not only the one active
+ *   speaker): their threads take a stronger, brighter accent with a soft halo, the more the louder
+ *   the voice, and signals leave their tile along every thread into the neighbours, more and
+ *   faster with the voice; a soft ripple runs down each thread when a voice starts. It all eases
+ *   back with the voice (`call-mycelium-signals.ts`).
  * - Someone joins: threads are keyed by the tiles they join, so only the new ones grow in.
  *
- * Edges, in a second `<svg>` OVER the tiles (below their badges and labels): an organic outline
- * cut a few pixels into the border of the picture and feathered into the ink, a soft glow in the
- * space accent, and sparks that travel the outline, fade away and come back. All of it follows
- * the voice of the person in the tile: quiet is slow, faint and calm; talking is faster and
- * brighter and the outline changes shape faster. The `<video>` is never clipped, transformed or
- * filtered: the outline is ink painted on top of its border (see `call-mycelium-edge.ts`).
+ * Edges, OVER the tiles (below their badges and labels). A tile has no border and no outline:
+ * - its picture fades into the ink over a soft rounded rim (ink painted on top of the rim, with a
+ *   blurred shadow: the `<video>` and its ancestors are never clipped, masked, transformed or
+ *   filtered, so Safari paints it as always);
+ * - a soft glow in the space accent swells around it with the voice;
+ * - waves of light leave it into the background: a calm breath every few seconds when quiet,
+ *   quick and stronger with the voice, each stopping short of the nearest neighbour;
+ * - light motes travel a smooth path around it: one slow faint wanderer when quiet, more of
+ *   them, faster and brighter, with the voice.
  *
- * Both are siblings of the tiles: no `transform`, no pointer events, hidden from assistive tech.
- * React renders the elements (keyed by tile, so the nodes survive a speaker change or a join);
- * everything that moves is written to the DOM by `call-mycelium-engine.ts` from ONE animation
- * loop, which stops in a hidden tab. With `prefers-reduced-motion` the threads and the edges are
- * static and no pulse or spark is rendered; the voice still changes how strongly an edge glows.
+ * The entrance (`call-mycelium-intro.ts`), once per entry into a large view: a wave of light runs
+ * from the centre of the stage to its corners (a thin ring of light drawn over the rims, so no
+ * rim cuts it), the threads light up where it passes, glints flash at the junctions and every edge
+ * swells as it arrives, then settles to the real voice. Its elements are not displayed unless it
+ * plays, and are not rendered at all with `prefers-reduced-motion`.
+ *
+ * All of it is siblings of the tiles: no pointer events, hidden from assistive tech, and only
+ * motes and waves (leaves) carry a `transform`. React renders the elements (keyed by tile, so the
+ * nodes survive a speaker change or a join); everything that moves is written to the DOM by
+ * `call-mycelium-engine.ts` from ONE animation loop, which stops in a hidden tab. With
+ * `prefers-reduced-motion` the threads and the rims are static and no pulse, signal, mote or wave
+ * is rendered; the voice still changes how strongly a tile glows and its threads are coloured.
  */
 export type CallMyceliumLayerProps = {
   rects: Record<string, MyceliumTileRect>;
@@ -73,19 +112,43 @@ export type CallMyceliumLayerProps = {
   levels?: CallMyceliumLevelSource | null;
   /** `false` while the tiles take their rectangles at once (window resize): the edges do too. */
   animate?: boolean;
+  /**
+   * The entrance: the stage opens the gate when it enters a large view or full screen and bumps
+   * `introEntry`; the layer takes it (once) when the network is drawn. Without a gate there is
+   * no entrance.
+   */
+  introGate?: CallMyceliumIntroGate | null;
+  introEntry?: number;
+  /** What this call has shown of the entrance so far (full once per joined call). */
+  introSession?: CallMyceliumIntroSession | null;
 };
 
 const ACCENT = 'var(--space-accent, var(--color-accent-9))';
 const INK = 'var(--hypha-ink, #040404)';
 const LEVEL = `var(${CALL_MYCELIUM_LEVEL_PROPERTY}, 0)`;
+const EXCITE = `var(${CALL_MYCELIUM_EXCITE_PROPERTY}, 0)`;
+const FEATHER = `var(${CALL_MYCELIUM_FEATHER_PROPERTY}, 16px)`;
+const RADIUS = `var(${CALL_MYCELIUM_RADIUS_PROPERTY}, 30px)`;
 /** Over the picture and the speaker line (z 8), under the badges (z 9, later in the DOM). */
 const EDGE_Z_INDEX = 9;
-/** Smaller tiles keep a plain border: an edge of a few pixels would cost too much face. */
-const EDGE_MIN_W = 96;
-const EDGE_MIN_H = 54;
-/** Widest first: see the `data-reach` rules of the stylesheet. */
-const GLOW_REACHES = [5, 4, 3, 2, 1] as const;
+/** Waves one tile can have on their way at the same time. */
+const WAVES_PER_TILE = 3;
+const MOTE_INDEXES = Array.from(
+  { length: CALL_MYCELIUM_MOTE_MAX },
+  (_, i) => i,
+);
+const WAVE_INDEXES = Array.from({ length: WAVES_PER_TILE }, (_, i) => i);
+const SIGNAL_INDEXES = Array.from(
+  { length: CALL_MYCELIUM_SIGNAL_POOL },
+  (_, i) => i,
+);
 
+/**
+ * The rim: ink over the outer `--mycelium-feather` pixels of the tile, blurred (an inset shadow),
+ * so the picture fades out instead of ending; the ring shadow fills the corners outside the soft
+ * radius and is cut at the tile's rectangle by `-rim`. The glow: two blurred shadows in the
+ * accent, a near one that also tints the fading rim and a wide faint halo.
+ */
 const LAYER_CSS = `
 @keyframes hypha-call-mycelium-grow { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @keyframes hypha-call-mycelium-node { from { opacity: 0; } to { opacity: 1; } }
@@ -94,23 +157,38 @@ const LAYER_CSS = `
 .hypha-call-mycelium-thread[data-live] { stroke: ${ACCENT}; stroke-width: 1.5; }
 .hypha-call-mycelium-node { fill: rgba(255, 255, 255, 0.5); transition: fill 320ms ease-out; animation: hypha-call-mycelium-node 240ms ease-out 420ms both; }
 .hypha-call-mycelium-node[data-live] { fill: ${ACCENT}; }
-.hypha-call-mycelium-pulse { fill: none; stroke: #fff; stroke: color-mix(in srgb, ${ACCENT} 45%, #fff); stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; stroke-dasharray: 18 200; stroke-dashoffset: 18; }
-.hypha-call-mycelium-edge-veil { fill: ${INK}; fill-rule: evenodd; stroke: none; }
-.hypha-call-mycelium-edge-feather { fill: none; stroke: ${INK}; stroke-width: 5; stroke-linejoin: round; opacity: 0.5; }
-.hypha-call-mycelium-edge-glow { fill: none; stroke: ${ACCENT}; stroke-linejoin: round; }
-.hypha-call-mycelium-edge-glow[data-reach="5"] { stroke-width: 36; opacity: calc(${LEVEL} * 0.04); }
-.hypha-call-mycelium-edge-glow[data-reach="4"] { stroke-width: 27; opacity: calc(${LEVEL} * 0.05); }
-.hypha-call-mycelium-edge-glow[data-reach="3"] { stroke-width: 19; opacity: calc(0.015 + ${LEVEL} * 0.07); }
-.hypha-call-mycelium-edge-glow[data-reach="2"] { stroke-width: 12; opacity: calc(0.03 + ${LEVEL} * 0.1); }
-.hypha-call-mycelium-edge-glow[data-reach="1"] { stroke-width: 6; opacity: calc(0.06 + ${LEVEL} * 0.2); }
-.hypha-call-mycelium-edge-line { fill: none; stroke: rgba(255, 255, 255, 0.3); stroke-width: 1; stroke-linejoin: miter; }
-.hypha-call-mycelium-edge-line[data-voice] { stroke: ${ACCENT}; stroke-width: 1.5; opacity: calc(${LEVEL} * 1.5); }
-.hypha-call-mycelium-spark { opacity: 0; }
-.hypha-call-mycelium-spark-tail { fill: none; stroke: #fff; stroke: color-mix(in srgb, ${ACCENT} 55%, #fff); stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; stroke-dasharray: 30 970; }
-.hypha-call-mycelium-spark-node { fill: #fff; fill: color-mix(in srgb, ${ACCENT} 35%, #fff); }
+.hypha-call-mycelium-pulse { fill: none; stroke: #fff; stroke: color-mix(in srgb, ${ACCENT} 45%, #fff); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 18 200; stroke-dashoffset: 18; }
+.hypha-call-mycelium-excite { display: none; }
+.hypha-call-mycelium-excite[data-on] { display: inline; }
+.hypha-call-mycelium-excite path { fill: none; stroke: ${ACCENT}; stroke-linejoin: round; }
+.hypha-call-mycelium-excite-halo { stroke-width: calc(4px + ${EXCITE} * 5px); stroke-linecap: round; opacity: calc(${EXCITE} * 0.17); }
+.hypha-call-mycelium-excite path.hypha-call-mycelium-excite-core { stroke: color-mix(in srgb, ${ACCENT} 72%, #fff); stroke-width: calc(1.5px + ${EXCITE} * 1px); stroke-linecap: square; stroke-linejoin: miter; opacity: calc(${EXCITE} * 1.7); }
+.hypha-call-mycelium-signal { opacity: 0; }
+.hypha-call-mycelium-signal path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.hypha-call-mycelium-signal-glow { stroke: ${ACCENT}; stroke-width: 7; opacity: 0.36; }
+.hypha-call-mycelium-signal-core { stroke: #fff; stroke: color-mix(in srgb, ${ACCENT} 38%, #fff); stroke-width: 2.5; }
+.hypha-call-mycelium-signal[data-kind="ripple"] .hypha-call-mycelium-signal-glow { stroke-width: 10; opacity: 0.34; }
+.hypha-call-mycelium-signal[data-kind="ripple"] .hypha-call-mycelium-signal-core { stroke: ${ACCENT}; stroke: color-mix(in srgb, ${ACCENT} 70%, #fff); stroke-width: 3; opacity: 0.75; }
+.hypha-call-mycelium-edge { position: absolute; pointer-events: none; }
+.hypha-call-mycelium-rim { position: absolute; overflow: hidden; pointer-events: none; }
+.hypha-call-mycelium-feather { position: absolute; inset: 0; border-radius: ${RADIUS}; box-shadow: 0 0 0 ${RADIUS} ${INK}, inset 0 0 calc(${FEATHER} * 0.6) calc(${FEATHER} * 0.5) ${INK}, inset 0 0 2px 1px ${INK}; }
+.hypha-call-mycelium-aura { position: absolute; inset: calc(${FEATHER} * ${CALL_MYCELIUM_GLOW_INSET}); border-radius: calc(${RADIUS} - ${FEATHER} * ${CALL_MYCELIUM_GLOW_INSET}); }
+.hypha-call-mycelium-aura[data-reach="near"] { box-shadow: 0 0 calc(${FEATHER} * 0.9) 0 ${ACCENT}, inset 0 0 calc(${FEATHER} * 0.8) 0 ${ACCENT}; opacity: calc(${LEVEL} * 0.62); }
+.hypha-call-mycelium-aura[data-reach="far"] { box-shadow: 0 0 calc(${FEATHER} * 2.6) calc(${FEATHER} * 0.35) ${ACCENT}; opacity: calc(${LEVEL} * 0.3); }
+.hypha-call-mycelium-mote { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.4) 16%, rgba(255, 255, 255, 0.12) 42%, rgba(255, 255, 255, 0) 100%); background: radial-gradient(closest-side, color-mix(in srgb, ${ACCENT} 25%, #fff) 0%, color-mix(in srgb, ${ACCENT} 70%, rgba(255, 255, 255, 0.5)) 14%, color-mix(in srgb, ${ACCENT} 34%, transparent) 40%, color-mix(in srgb, ${ACCENT} 9%, transparent) 70%, transparent 100%); will-change: transform, opacity; }
+.hypha-call-mycelium-wave { position: absolute; inset: calc(${FEATHER} * ${CALL_MYCELIUM_GLOW_INSET}); border-radius: calc(${RADIUS} - ${FEATHER} * ${CALL_MYCELIUM_GLOW_INSET}); opacity: 0; box-shadow: 0 0 calc(${FEATHER} * 2.2) 0 ${ACCENT}, inset 0 0 calc(${FEATHER} * 2.2) 0 ${ACCENT}; will-change: transform, opacity; }
+.hypha-call-mycelium-intro { position: absolute; left: 0; top: 0; overflow: hidden; pointer-events: none; display: none; }
+.hypha-call-mycelium-intro[data-mycelium-intro] { display: block; }
+.hypha-call-mycelium-intro-ring { position: absolute; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.03) 84%, rgba(255, 255, 255, 0.12) 93%, rgba(255, 255, 255, 0.5) 97%, rgba(255, 255, 255, 0) 100%); background: radial-gradient(closest-side, transparent 0%, transparent 62%, color-mix(in srgb, ${ACCENT} 6%, transparent) 84%, color-mix(in srgb, ${ACCENT} 24%, transparent) 93%, color-mix(in srgb, ${ACCENT} 55%, rgba(255, 255, 255, 0.5)) 97%, transparent 100%); will-change: transform, opacity; }
+.hypha-call-mycelium-intro-bloom { position: absolute; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.07) 40%, rgba(255, 255, 255, 0) 100%); background: radial-gradient(closest-side, color-mix(in srgb, ${ACCENT} 34%, rgba(255, 255, 255, 0.2)) 0%, color-mix(in srgb, ${ACCENT} 16%, transparent) 38%, color-mix(in srgb, ${ACCENT} 5%, transparent) 68%, transparent 100%); will-change: opacity; }
+.hypha-call-mycelium-intro-spark { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; opacity: 0; background: radial-gradient(closest-side, #fff 0%, rgba(255, 255, 255, 0.55) 7%, rgba(255, 255, 255, 0.12) 22%, rgba(255, 255, 255, 0) 48%), linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.95) 50%, rgba(255, 255, 255, 0) 100%) center / 100% 1px no-repeat, linear-gradient(0deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.95) 50%, rgba(255, 255, 255, 0) 100%) center / 1px 100% no-repeat; background: radial-gradient(closest-side, #fff 0%, color-mix(in srgb, ${ACCENT} 40%, rgba(255, 255, 255, 0.7)) 7%, color-mix(in srgb, ${ACCENT} 26%, transparent) 22%, transparent 48%), linear-gradient(90deg, transparent 0%, color-mix(in srgb, ${ACCENT} 25%, #fff) 50%, transparent 100%) center / 100% 1px no-repeat, linear-gradient(0deg, transparent 0%, color-mix(in srgb, ${ACCENT} 25%, #fff) 50%, transparent 100%) center / 1px 100% no-repeat; will-change: transform, opacity; }
+.hypha-call-mycelium-intro-threads { display: none; opacity: 0; }
+.hypha-call-mycelium-intro-threads[data-mycelium-intro] { display: inline; }
+.hypha-call-mycelium-intro-threads path { fill: none; stroke-width: 1.75; stroke-linecap: square; stroke-linejoin: miter; }
 @media (prefers-reduced-motion: reduce) {
   .hypha-call-mycelium-thread, .hypha-call-mycelium-node { animation: none; transition: none; }
-  .hypha-call-mycelium-pulse, .hypha-call-mycelium-spark { display: none; animation: none; }
+  .hypha-call-mycelium-pulse, .hypha-call-mycelium-signal, .hypha-call-mycelium-mote, .hypha-call-mycelium-wave { display: none; animation: none; }
+  .hypha-call-mycelium-intro, .hypha-call-mycelium-intro-threads, .hypha-call-mycelium-intro[data-mycelium-intro], .hypha-call-mycelium-intro-threads[data-mycelium-intro] { display: none; }
 }
 `;
 
@@ -155,18 +233,20 @@ function Node({
 
 function Thread({
   thread,
+  route,
   activeId,
   pulse,
 }: {
   thread: MyceliumThread;
+  /** The part of the thread outside the tiles, on the drawn line (`from` first). */
+  route: readonly MyceliumPoint[];
   activeId: string | null;
   pulse: boolean;
 }) {
   const live =
     activeId != null && (thread.from === activeId || thread.to === activeId);
   /** The pulse leaves the speaker: reversed when the speaker is the far end. */
-  const outward =
-    live && thread.to === activeId ? [...thread.span].reverse() : thread.span;
+  const outward = live && thread.to === activeId ? [...route].reverse() : route;
   return (
     <g data-mycelium-thread={thread.kind} data-live={live ? '' : undefined}>
       <path
@@ -186,6 +266,20 @@ function Thread({
           <Node at={thread.sprout} size={2} live={false} />
         </>
       ) : null}
+      {/* Lit by the engine while somebody at either end talks (`--mycelium-excite`). */}
+      <g
+        data-mycelium-excite={thread.key}
+        className="hypha-call-mycelium-excite"
+      >
+        <path
+          d={line(thread.path)}
+          className="hypha-call-mycelium-excite-halo"
+        />
+        <path
+          d={line(thread.path)}
+          className="hypha-call-mycelium-excite-core"
+        />
+      </g>
       <Node at={thread.path[1]} size={live ? 4 : 3} live={live} />
       {live && pulse ? (
         /** Its offset and opacity are written by the engine (speed of the voice). */
@@ -201,67 +295,70 @@ function Thread({
 }
 
 /**
- * The elements of one tile's edge. No geometry here: the engine writes `d`, the level and the
- * sparks. One unstyled shape, used by every stroke, so a frame rewrites one path per tile (and
- * the veil, which is the tile's rectangle with that shape as a hole).
+ * The rim of one tile: ink that fades in towards the border. All rims come before all glows, so
+ * the ink of one tile never cuts the light of its neighbour.
  */
-function Edge({
-  tileKey,
-  shapeId,
-  sparks,
-}: {
-  tileKey: string;
-  shapeId: string;
-  sparks: boolean;
-}) {
-  const href = `#${shapeId}`;
+function Rim({ tileKey }: { tileKey: string }) {
   return (
-    <g data-mycelium-edge={tileKey}>
-      <defs>
-        <path id={shapeId} data-mycelium-edge-shape="" pathLength={1000} />
-      </defs>
-      <path
-        data-mycelium-edge-veil=""
-        className="hypha-call-mycelium-edge-veil"
-      />
-      <use href={href} className="hypha-call-mycelium-edge-feather" />
-      {/* The glow: wide faint strokes under narrow stronger ones (a feather without a filter). */}
-      {GLOW_REACHES.map((reach) => (
-        <use
-          key={reach}
-          href={href}
-          className="hypha-call-mycelium-edge-glow"
-          data-reach={reach}
-        />
-      ))}
-      <use href={href} className="hypha-call-mycelium-edge-line" />
-      <use
-        href={href}
-        className="hypha-call-mycelium-edge-line"
-        data-voice=""
-      />
-      {sparks
-        ? [0, 1].map((i) => (
-            <g
+    <div data-mycelium-rim={tileKey} className="hypha-call-mycelium-rim">
+      <div className="hypha-call-mycelium-feather" />
+    </div>
+  );
+}
+
+/**
+ * The light of one tile's soft edge (glow, waves, motes). The engine keeps the box on the tile (it glides with it),
+ * and writes the level, the waves and the motes.
+ */
+function Edge({ tileKey, moving }: { tileKey: string; moving: boolean }) {
+  return (
+    <div data-mycelium-edge={tileKey} className="hypha-call-mycelium-edge">
+      {moving
+        ? WAVE_INDEXES.map((i) => (
+            <div
               key={i}
-              data-mycelium-spark=""
-              className="hypha-call-mycelium-spark"
-            >
-              <use
-                href={href}
-                data-mycelium-spark-tail=""
-                className="hypha-call-mycelium-spark-tail"
-              />
-              <rect
-                data-mycelium-spark-node=""
-                className="hypha-call-mycelium-spark-node"
-                width={3}
-                height={3}
-              />
-            </g>
+              data-mycelium-wave=""
+              className="hypha-call-mycelium-wave"
+            />
           ))
         : null}
-    </g>
+      <div className="hypha-call-mycelium-aura" data-reach="far" />
+      <div className="hypha-call-mycelium-aura" data-reach="near" />
+      {moving
+        ? MOTE_INDEXES.map((i) => (
+            <div
+              key={i}
+              data-mycelium-mote=""
+              className="hypha-call-mycelium-mote"
+            />
+          ))
+        : null}
+    </div>
+  );
+}
+
+/** The wave of light of the entrance: a ring around the centre, as wide as the stage's diagonal. */
+function IntroRing({
+  width,
+  height,
+  gain,
+}: {
+  width: number;
+  height: number;
+  gain: number;
+}) {
+  const radius = Math.ceil(Math.hypot(width, height) / 2);
+  return (
+    <div
+      data-mycelium-intro-ring={gain}
+      className="hypha-call-mycelium-intro-ring"
+      style={{
+        left: width / 2 - radius,
+        top: height / 2 - radius,
+        width: radius * 2,
+        height: radius * 2,
+      }}
+    />
   );
 }
 
@@ -282,7 +379,7 @@ function edgeTilesOf(
     return [];
   }
   return visible
-    .filter(({ rect }) => rect.w >= EDGE_MIN_W && rect.h >= EDGE_MIN_H)
+    .filter(({ rect }) => callMyceliumHasSoftEdge(rect))
     .map(({ key, rect }) => ({
       key,
       rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h },
@@ -298,13 +395,18 @@ function CallMyceliumLayerImpl({
   tiles = null,
   levels = null,
   animate = true,
+  introGate = null,
+  introEntry = 0,
+  introSession = null,
 }: CallMyceliumLayerProps) {
+  /** Dev replay without a stage around it. */
+  const [ownSession] = useState(createCallMyceliumIntroSession);
+  const gradientId = `mycelium-intro-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     readReducedMotion,
     () => false,
   );
-  const idBase = useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
   /** The stage hands a new `rects` object on every render: the network follows its content. */
   const signature = Object.keys(rects)
@@ -327,6 +429,23 @@ function CallMyceliumLayerImpl({
     [signature],
   );
 
+  /** For the engine: who each thread joins and the part of it a signal travels. */
+  const engineThreads = useMemo<CallMyceliumEngineThread[]>(
+    () =>
+      network.threads.map(({ key, from, to, path }) => ({
+        key,
+        from,
+        to,
+        span: callMyceliumThreadRoute(
+          path,
+          rects[from],
+          to != null ? rects[to] : null,
+        ),
+      })),
+    /** `network` follows `signature`, which stands for `rects`. */
+    [network],
+  );
+
   /** The stage hands a new `tiles` array on every render too: only who is who matters. */
   const identitySignature = [...callMyceliumIdentities(tiles)]
     .map(([key, identity]) => `${key}=${identity}`)
@@ -342,8 +461,20 @@ function CallMyceliumLayerImpl({
   );
   const demo = useMemo(() => callMyceliumDemoLevelsRequested(), []);
 
+  const sparks = useMemo(
+    () =>
+      callMyceliumIntroSparkPoints(
+        network.threads.map((thread) => thread.path[1]),
+        width,
+        height,
+      ),
+    [network, width, height],
+  );
+  const replay = useMemo(() => callMyceliumIntroReplayRequested(), []);
+  const replayed = useRef(false);
+
   const threadsRef = useRef<SVGSVGElement | null>(null);
-  const edgesRef = useRef<SVGSVGElement | null>(null);
+  const edgesRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<CallMyceliumEngine | null>(null);
   if (engineRef.current === null) {
     engineRef.current = createCallMyceliumEngine();
@@ -363,7 +494,10 @@ function CallMyceliumLayerImpl({
     engine.sync({
       edges: edgesRef.current,
       threads: threadsRef.current,
+      width,
+      height,
       tiles: hasEdges ? edgeTiles : [],
+      network: drawn ? engineThreads : null,
       activeId,
       source,
       demo,
@@ -373,60 +507,226 @@ function CallMyceliumLayerImpl({
   });
   useEffect(() => () => engine.dispose(), [engine]);
 
+  /**
+   * The entrance, once per entry into a large view (the gate), when the network is really drawn.
+   * Dev replay (`?intro=1`): every time the layer mounts.
+   */
+  useLayoutEffect(() => {
+    if (!hasEdges) return;
+    const entered = introGate?.take() === true;
+    const again = replay !== null && !replayed.current;
+    replayed.current = true;
+    if (!entered && !again) return;
+    /** Maximize, then full screen a moment later: one entrance, not two. */
+    if (engine.introPlaying()) return;
+    engine.startIntro(
+      takeCallMyceliumIntro({
+        session: introSession ?? ownSession,
+        reducedMotion,
+        replay,
+      }),
+    );
+  }, [
+    engine,
+    hasEdges,
+    introEntry,
+    introGate,
+    introSession,
+    ownSession,
+    reducedMotion,
+    replay,
+  ]);
+
   const frame = useCallback((nowMs: number) => engine.frame(nowMs), [engine]);
   /** Reduced motion without edges has nothing to write: no loop at all. */
   useCallMyceliumLoop(threadsRef, frame, drawn && (hasEdges || !reducedMotion));
 
   if (!drawn) return null;
 
-  const svgProps = {
-    'aria-hidden': true,
-    focusable: 'false',
-    width,
-    height,
-    viewBox: `0 0 ${width} ${height}`,
-    className: 'pointer-events-none absolute left-0 top-0 block select-none',
-  } as const;
+  const layerClass =
+    'pointer-events-none absolute left-0 top-0 block select-none';
+
+  const intro = hasEdges && !reducedMotion;
+  const bloom = Math.min(width, height) * 1.1;
 
   return (
     <>
       <svg
-        {...svgProps}
+        aria-hidden
+        focusable="false"
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        className={layerClass}
         ref={threadsRef}
         data-call-mycelium-layer=""
         data-reduced-motion={reducedMotion ? '' : undefined}
         style={{ pointerEvents: 'none' }}
       >
         <style>{LAYER_CSS}</style>
-        {network.threads.map((thread) => (
+        {intro ? (
+          <defs>
+            {/* Its radius is the wave of the entrance (written by the engine). */}
+            <radialGradient
+              id={gradientId}
+              data-mycelium-intro-gradient=""
+              gradientUnits="userSpaceOnUse"
+              cx={width / 2}
+              cy={height / 2}
+              r={1}
+            >
+              <stop
+                offset="0"
+                stopOpacity={0.45}
+                style={{ stopColor: ACCENT }}
+              />
+              <stop
+                offset="0.7"
+                stopOpacity={0.7}
+                style={{ stopColor: ACCENT }}
+              />
+              <stop offset="0.94" stopOpacity={1} stopColor="#fff" />
+              <stop offset="1" stopOpacity={0} stopColor="#fff" />
+            </radialGradient>
+          </defs>
+        ) : null}
+        {network.threads.map((thread, i) => (
           <Thread
             key={thread.key}
             thread={thread}
+            route={engineThreads[i]!.span}
             activeId={activeId}
             pulse={!reducedMotion}
           />
         ))}
+        {!reducedMotion && network.threads.length > 0 ? (
+          /** A fixed pool: the engine gives each signal its thread, place and light. */
+          <g data-mycelium-signals="">
+            {SIGNAL_INDEXES.map((i) => (
+              <g
+                key={i}
+                className="hypha-call-mycelium-signal"
+                data-mycelium-signal=""
+              >
+                <path
+                  pathLength={100}
+                  className="hypha-call-mycelium-signal-glow"
+                />
+                <path
+                  pathLength={100}
+                  className="hypha-call-mycelium-signal-core"
+                />
+              </g>
+            ))}
+          </g>
+        ) : null}
+        {intro ? (
+          <g
+            data-mycelium-intro-root=""
+            data-mycelium-intro-threads=""
+            className="hypha-call-mycelium-intro-threads"
+            stroke={`url(#${gradientId})`}
+          >
+            {network.threads.map((thread) => (
+              <path key={thread.key} d={line(thread.path)} />
+            ))}
+          </g>
+        ) : null}
       </svg>
       {hasEdges ? (
-        <svg
-          {...svgProps}
+        <div
+          aria-hidden
           ref={edgesRef}
           data-call-mycelium-edges=""
           data-reduced-motion={reducedMotion ? '' : undefined}
-          style={{ pointerEvents: 'none', zIndex: EDGE_Z_INDEX }}
+          className={layerClass}
+          style={{ pointerEvents: 'none', zIndex: EDGE_Z_INDEX, width, height }}
         >
           {edgeTiles.map((tile) => (
-            <Edge
-              key={tile.key}
-              tileKey={tile.key}
-              shapeId={`${idBase}-${myceliumTextHash(tile.key).toString(36)}`}
-              sparks={!reducedMotion}
-            />
+            <Rim key={tile.key} tileKey={tile.key} />
           ))}
-        </svg>
+          {edgeTiles.map((tile) => (
+            <Edge key={tile.key} tileKey={tile.key} moving={!reducedMotion} />
+          ))}
+          {intro ? (
+            /**
+             * After every rim, like all light here: the ink of a rim would cut it at the tiles'
+             * corners. A thin front, so a face is only brushed by it.
+             */
+            <div
+              data-mycelium-intro-root=""
+              className="hypha-call-mycelium-intro"
+              style={{ width, height }}
+            >
+              <div
+                data-mycelium-intro-bloom=""
+                className="hypha-call-mycelium-intro-bloom"
+                style={{
+                  left: (width - bloom) / 2,
+                  top: (height - bloom) / 2,
+                  width: bloom,
+                  height: bloom,
+                }}
+              />
+              <IntroRing width={width} height={height} gain={1} />
+              {sparks.map((spark, i) => (
+                <div
+                  key={i}
+                  data-mycelium-intro-spark=""
+                  data-reach={spark.reach.toFixed(4)}
+                  data-jitter={spark.jitter.toFixed(4)}
+                  className="hypha-call-mycelium-intro-spark"
+                  style={{ left: spark.x, top: spark.y }}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
       ) : null}
     </>
   );
 }
 
 export const CallMyceliumLayer = memo(CallMyceliumLayerImpl);
+
+/**
+ * For the stage: opens the gate of the entrance each time the stage enters a large view
+ * (`large` turns true, or it mounts large) and each time its document goes full screen, and
+ * keeps the session of the joined call (`call`: the LiveKit room; a new join is a new session).
+ * Pass the three values on to `CallMyceliumLayer`. Leaving the large view closes the gate again.
+ */
+export function useCallMyceliumIntroEntry(
+  anchor: RefObject<Element | null>,
+  large: boolean,
+  call: object | null | undefined,
+): {
+  gate: CallMyceliumIntroGate;
+  entry: number;
+  session: CallMyceliumIntroSession;
+} {
+  const [gate] = useState(createCallMyceliumIntroGate);
+  const [ownSession] = useState(createCallMyceliumIntroSession);
+  const [entry, setEntry] = useState(0);
+  useEffect(() => {
+    if (!large) return;
+    const enter = () => {
+      gate.enter();
+      setEntry((n) => n + 1);
+    };
+    enter();
+    const doc = anchor.current?.ownerDocument;
+    const onFullscreen = () => {
+      if (doc?.fullscreenElement) enter();
+    };
+    doc?.addEventListener('fullscreenchange', onFullscreen);
+    return () => {
+      doc?.removeEventListener('fullscreenchange', onFullscreen);
+      gate.leave();
+    };
+  }, [anchor, gate, large]);
+  return {
+    gate,
+    entry,
+    session: callMyceliumIntroSessionFor(call, ownSession),
+  };
+}

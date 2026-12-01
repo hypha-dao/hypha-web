@@ -133,7 +133,11 @@ import {
   type SlotParticipant,
   type TileSlot,
 } from './call-tile-slots';
-import { CallMyceliumLayer } from './call-mycelium-layer';
+import { callMyceliumChromeInset } from './call-mycelium-edge';
+import {
+  CallMyceliumLayer,
+  useCallMyceliumIntroEntry,
+} from './call-mycelium-layer';
 
 export type HumanChatPanelCallStageLayout = 'panel' | 'fullView' | 'hidden';
 
@@ -640,6 +644,12 @@ function HumanChatPanelCallStageMain({
   }, [tiles]);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  /** The mycelium's entrance: per entry into a large view or full screen, full once per call. */
+  const myceliumIntro = useCallMyceliumIntroEntry(
+    canvasRef,
+    isFull,
+    liveKitRoom,
+  );
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [page, setPage] = useState(0);
 
@@ -957,6 +967,9 @@ function HumanChatPanelCallStageMain({
             room={liveKitRoom}
             tiles={tiles}
             animate={animate}
+            introGate={myceliumIntro.gate}
+            introEntry={myceliumIntro.entry}
+            introSession={myceliumIntro.session}
             rects={result.rects}
             width={size.w}
             height={size.h}
@@ -968,6 +981,11 @@ function HumanChatPanelCallStageMain({
             size && rect && rect.visible
               ? resolveCallTileChromeOffsets(rect, chromeObstacles)
               : NO_CALL_TILE_CHROME_OFFSETS;
+          /** Mycelium: the rim of the picture fades out, so labels and badges move in. */
+          const rim =
+            result.resolved === 'mycelium' && size && rect?.visible
+              ? callMyceliumChromeInset(rect)
+              : 0;
           return (
             <div
               key={tile.key}
@@ -1008,12 +1026,20 @@ function HumanChatPanelCallStageMain({
                 borderRadius: tileRadius || undefined,
                 ['--call-tile-radius' as string]: `${tileRadius}px`,
                 ['--call-tile-chip-radius' as string]:
-                  tileRadius > 0 ? '4px' : undefined,
-                ['--call-tile-chrome-bottom' as string]: `${offsets.bottom}px`,
-                ['--call-tile-chrome-start' as string]: `${offsets.start}px`,
-                ['--call-tile-chrome-top' as string]: `${offsets.top}px`,
-                ['--call-tile-chrome-badge-start' as string]: `${offsets.badgeStart}px`,
-                ['--call-tile-chrome-badge-end' as string]: `${offsets.badgeEnd}px`,
+                  tileRadius > 0 || rim > 0 ? '4px' : undefined,
+                ['--call-tile-chrome-bottom' as string]: `${
+                  offsets.bottom + rim
+                }px`,
+                ['--call-tile-chrome-start' as string]: `${
+                  offsets.start + rim
+                }px`,
+                ['--call-tile-chrome-top' as string]: `${offsets.top + rim}px`,
+                ['--call-tile-chrome-badge-start' as string]: `${
+                  offsets.badgeStart + rim
+                }px`,
+                ['--call-tile-chrome-badge-end' as string]: `${
+                  offsets.badgeEnd + rim
+                }px`,
               }}
             >
               {renderTile(tile, rect)}

@@ -32,11 +32,11 @@ export type CallLayoutId = CallCameraLayoutId | CallShareLayoutId;
 
 export const CALL_CAMERA_LAYOUT_IDS: readonly CallCameraLayoutId[] = [
   'auto',
+  'mycelium',
   'grid',
   'speaker',
   'sidebar',
   'focus',
-  'mycelium',
 ];
 
 export const CALL_SHARE_LAYOUT_IDS: readonly CallShareLayoutId[] = [
@@ -673,6 +673,21 @@ function isShareLayout(id: CallLayoutId): id is CallShareLayoutId {
   return (CALL_SHARE_LAYOUT_IDS as readonly string[]).includes(id);
 }
 
+/**
+ * Automatic, in the large views (maximized, full screen), with cameras only: two or more people
+ * are shown as the mycelium network. One person alone keeps the full tile; the compact windows
+ * (dock, PiP, phone) and a call with a share keep their own automatic layouts.
+ */
+export function autoIsMycelium(
+  input: Pick<CallLayoutInput, 'compact' | 'items'>,
+): boolean {
+  return (
+    !input.compact &&
+    input.items.length >= 2 &&
+    input.items.every((item) => item.kind === 'camera')
+  );
+}
+
 /** Grid only (the mycelium stub and other callers reuse it). */
 export function solveCallGridLayout(input: CallLayoutInput): CallLayoutResult {
   return solveCallLayout({ ...input, layout: 'grid' });
@@ -714,6 +729,18 @@ export function solveCallLayout(input: CallLayoutInput): CallLayoutResult {
       );
     } else {
       const layout = isCameraLayout(input.layout) ? input.layout : 'auto';
+      if (layout === 'auto' && autoIsMycelium(input)) {
+        /**
+         * Only when the network really fits: a box too small for it keeps the automatic layout
+         * by count (below), never a grid that calls itself a network.
+         */
+        let fits = true;
+        const network = solveMyceliumLayout(input, (fallback) => {
+          fits = false;
+          return solveCallGridLayout(fallback);
+        });
+        if (fits) return finish(input, box, network);
+      }
       solved = solveCameras(ctx, layout);
     }
   }

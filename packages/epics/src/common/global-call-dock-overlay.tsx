@@ -1978,7 +1978,14 @@ export function GlobalCallDockOverlay({
         />
       ) : null}
       {showTouchDockCallStatusBanner ? (
-        <div className="border-b border-border/50 bg-background px-2 py-1.5">
+        /**
+         * Floating glass like the rest of the chrome, not an opaque page-coloured band
+         * over the video (`dark` forces the light text tokens on the dark glass).
+         */
+        <div
+          data-call-status-glass=""
+          className="dark mx-2 mt-1 rounded-lg border border-white/10 bg-black/55 px-2 py-1 text-white backdrop-blur-md"
+        >
           <HumanChatPanelCallBanner participantRowOnly {...callBannerProps} />
         </div>
       ) : null}

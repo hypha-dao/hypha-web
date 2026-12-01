@@ -17,6 +17,11 @@ import {
 import { GripHorizontal, GripVertical } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
+import {
+  announceCallMenuOpen,
+  onOtherCallMenuOpen,
+} from './call-menu-exclusive';
+import { callMenuRowStateClass } from './call-menu-row';
 import { HumanChatPanelCallStage } from './human-chat-panel-call-stage';
 import {
   HumanChatPanelInCallControls,
@@ -217,12 +222,18 @@ function CallControlsGrip({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeAndFocusTrigger();
     };
-    doc.addEventListener('pointerdown', onDown);
+    /** Capture: the bar stops `pointerdown` from bubbling (see the layout picker). */
+    doc.addEventListener('pointerdown', onDown, true);
     doc.addEventListener('keydown', onKey);
     return () => {
-      doc.removeEventListener('pointerdown', onDown);
+      doc.removeEventListener('pointerdown', onDown, true);
       doc.removeEventListener('keydown', onKey);
     };
+  }, [open]);
+  useEffect(() => {
+    const doc = rootRef.current?.ownerDocument;
+    if (open) announceCallMenuOpen(doc, 'placement');
+    return onOtherCallMenuOpen(doc, 'placement', () => setOpen(false));
   }, [open]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -329,7 +340,7 @@ function CallControlsGrip({
           aria-label={t('callControlsMoveLabel')}
           onKeyDown={onMenuKeyDown}
           className={cn(
-            'z-[70] min-w-40 border border-zinc-700 bg-zinc-900 px-1 py-1 text-white shadow-xl',
+            'z-[70] min-w-40 rounded-xl border border-zinc-700 bg-zinc-900 px-1 py-1 text-white shadow-xl',
             callToolbarPopoverPositionClass({
               side: popoverSide,
               align: 'start',
@@ -350,15 +361,15 @@ function CallControlsGrip({
                 closeAndFocusTrigger();
                 onChoose(edge);
               }}
-              className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-sm transition-colors hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none"
+              className={cn(
+                'flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none',
+                callMenuRowStateClass({
+                  selected: edge === placement,
+                  dark: true,
+                }),
+              )}
             >
               {t(EDGE_LABEL[edge])}
-              {edge === placement ? (
-                <span
-                  aria-hidden
-                  className="h-1.5 w-1.5 bg-[color:var(--space-accent,var(--color-accent-9))]"
-                />
-              ) : null}
             </button>
           ))}
         </div>
@@ -421,6 +432,13 @@ export function CallSurface({
   const headerRef = useRef<HTMLDivElement | null>(null);
   const bannersRef = useRef<HTMLDivElement | null>(null);
   const barWrapRef = useRef<HTMLDivElement | null>(null);
+  /** The settings drawer's room on the right edge: the controls draw the drawer into it. */
+  const drawerHostRef = useRef<HTMLDivElement | null>(null);
+  const [drawerHost, setDrawerHost] = useState<HTMLDivElement | null>(null);
+  const setDrawerHostNode = useCallback((node: HTMLDivElement | null) => {
+    drawerHostRef.current = node;
+    setDrawerHost(node);
+  }, []);
 
   const [area, setArea] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -511,6 +529,11 @@ export function CallSurface({
         : []),
       rectIn(bannersRef.current, base),
       rectIn(bar ?? null, base),
+      rectIn(
+        drawerHostRef.current?.querySelector('[data-call-settings-drawer]') ??
+          null,
+        base,
+      ),
     ].filter((rect): rect is CallRect => rect !== null);
     setObstacles((prev) => (sameRects(prev, next) ? prev : next));
   }, [inFlowChrome, onChromeHeightChange]);
@@ -531,6 +554,7 @@ export function CallSurface({
       bannersRef.current,
       barWrapRef.current,
       barWrapRef.current?.querySelector('[data-call-controls-bar]') ?? null,
+      drawerHostRef.current,
       ...Array.from(
         headerRef.current?.querySelectorAll('[data-call-surface-glass]') ?? [],
       ),
@@ -540,7 +564,16 @@ export function CallSurface({
     return () => observer.disconnect();
     // The chrome nodes come and go with these; their content is watched by the observer.
     // `inPip`: the host changed window, the old window's observer is dead.
-  }, [measure, placement, mode, inPip, hasHeader, hasBanners, hasControls]);
+  }, [
+    measure,
+    placement,
+    mode,
+    inPip,
+    hasHeader,
+    hasBanners,
+    hasControls,
+    drawerHost,
+  ]);
 
   /**
    * A bar menu that would be cut by the call is moved back inside it, along the bar: down/up
@@ -550,40 +583,59 @@ export function CallSurface({
   const clampMenus = !pipMenus;
   useLayoutEffect(() => {
     const wrap = barWrapRef.current;
-    const view = wrap?.ownerDocument.defaultView as
+    const drawer = drawerHost;
+    const view = (wrap ?? drawer)?.ownerDocument.defaultView as
       | (Window & typeof globalThis)
       | null
       | undefined;
-    if (!clampMenus || !wrap || !view?.MutationObserver) return;
-    const margin = vertical ? 'marginTop' : 'marginLeft';
+    if (!clampMenus || !view?.MutationObserver) return;
+    const targets = [
+      ...(wrap ? [{ el: wrap, vertical }] : []),
+      ...(drawer ? [{ el: drawer, vertical: true }] : []),
+    ];
     const clamp = () => {
       const bounds = areaRef.current?.getBoundingClientRect();
       if (!bounds) return;
-      for (const menu of wrap.querySelectorAll<HTMLElement>('[role="menu"]')) {
-        const rect = menu.getBoundingClientRect();
-        const current = Number.parseFloat(menu.style[margin]) || 0;
-        const shift = vertical
-          ? callToolbarPopoverShift(
-              { top: rect.top - current, bottom: rect.bottom - current },
-              { top: bounds.top + headerHeight, bottom: bounds.bottom },
-            )
-          : callToolbarPopoverShift(
-              { top: rect.left - current, bottom: rect.right - current },
-              { top: bounds.left, bottom: bounds.right - reservedRight },
-            );
-        if (shift !== current) menu.style[margin] = shift ? `${shift}px` : '';
+      for (const { el, vertical: alongY } of targets) {
+        const margin = alongY ? 'marginTop' : 'marginLeft';
+        for (const menu of el.querySelectorAll<HTMLElement>('[role="menu"]')) {
+          const rect = menu.getBoundingClientRect();
+          const current = Number.parseFloat(menu.style[margin]) || 0;
+          const shift = alongY
+            ? callToolbarPopoverShift(
+                { top: rect.top - current, bottom: rect.bottom - current },
+                { top: bounds.top + headerHeight, bottom: bounds.bottom },
+              )
+            : callToolbarPopoverShift(
+                { top: rect.left - current, bottom: rect.right - current },
+                { top: bounds.left, bottom: bounds.right - reservedRight },
+              );
+          if (shift !== current) menu.style[margin] = shift ? `${shift}px` : '';
+        }
       }
     };
     clamp();
     const observer = new view.MutationObserver(clamp);
-    observer.observe(wrap, { childList: true, subtree: true });
+    for (const { el } of targets) {
+      observer.observe(el, { childList: true, subtree: true });
+    }
     return () => {
       observer.disconnect();
-      for (const menu of wrap.querySelectorAll<HTMLElement>('[role="menu"]')) {
-        menu.style[margin] = '';
+      for (const { el, vertical: alongY } of targets) {
+        for (const menu of el.querySelectorAll<HTMLElement>('[role="menu"]')) {
+          menu.style[alongY ? 'marginTop' : 'marginLeft'] = '';
+        }
       }
     };
-  }, [clampMenus, vertical, hasControls, headerHeight, area, reservedRight]);
+  }, [
+    clampMenus,
+    vertical,
+    hasControls,
+    headerHeight,
+    area,
+    reservedRight,
+    drawerHost,
+  ]);
 
   /** Hidden chrome covers nothing: the labels go back down. */
   const shownObstacles = chromeVisible ? obstacles : [];
@@ -599,7 +651,8 @@ export function CallSurface({
     return Boolean(
       headerRef.current?.contains(node) ||
         bannersRef.current?.contains(node) ||
-        barWrapRef.current?.contains(node),
+        barWrapRef.current?.contains(node) ||
+        drawerHostRef.current?.contains(node),
     );
   }, []);
   const scheduleHide = useCallback(() => {
@@ -609,6 +662,10 @@ export function CallSurface({
       const doc = rootRef.current?.ownerDocument;
       const menuOpen = Boolean(
         barWrapRef.current?.querySelector('[aria-expanded="true"]') ||
+          /** The drawer's own toggle is expanded while open: only its menus count. */
+          drawerHostRef.current?.querySelector(
+            '[aria-haspopup][aria-expanded="true"]',
+          ) ||
           headerRef.current?.querySelector('[aria-expanded="true"]'),
       );
       const hide = canAutoHideCallChrome({
@@ -686,9 +743,12 @@ export function CallSurface({
     popoverSide,
     availablePx,
     pip: pipMenus,
+    compact: !isLarge,
+    drawerHost: inFlowChrome || !controls ? null : drawerHost,
+    /** The picker sits in the drawer on the right edge: its menu opens to the left. */
     layoutSlot: layoutControl?.({
       triggerClassName: callFloatingButtonClass(buttonPx),
-      side: popoverSide,
+      side: inFlowChrome || !controls ? popoverSide : 'left',
       pip: pipMenus,
     }),
     gripSlot: showGrip ? (
@@ -929,6 +989,26 @@ export function CallSurface({
           >
             {controlsNode}
           </div>
+        ) : null}
+        {!inFlowChrome && controlsNode ? (
+          <div
+            ref={setDrawerHostNode}
+            data-call-settings-drawer-host=""
+            className={cn(
+              'pointer-events-none absolute z-40 flex items-center justify-end',
+              chromeFade,
+              hidden &&
+                'translate-x-2 motion-reduce:translate-x-0 motion-reduce:translate-y-0',
+            )}
+            style={{
+              right: reservedRight,
+              top: topChromeBottom,
+              bottom:
+                placement === 'bottom' && barSize.h > 0 ? barSize.h + 16 : 0,
+            }}
+            onPointerEnter={onChromePointerEnter}
+            onPointerLeave={onChromePointerLeave}
+          />
         ) : null}
         {dropEdge && dropEdge !== placement ? (
           <div

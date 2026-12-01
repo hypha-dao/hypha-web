@@ -3,8 +3,18 @@ import { cleanup, render } from '@testing-library/react';
 import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { solveCallLayout } from '../call-layout-solver';
-import { CALL_MYCELIUM_EDGE_MAX_WOBBLE } from '../call-mycelium-edge';
-import { CALL_MYCELIUM_LEVEL_PROPERTY } from '../call-mycelium-engine';
+import {
+  CALL_MYCELIUM_FEATHER_MAX,
+  CALL_MYCELIUM_FEATHER_MIN,
+  CALL_MYCELIUM_MOTE_MAX,
+  callMyceliumFeather,
+  callMyceliumNearestGap,
+} from '../call-mycelium-edge';
+import {
+  CALL_MYCELIUM_FEATHER_PROPERTY,
+  CALL_MYCELIUM_LEVEL_PROPERTY,
+  CALL_MYCELIUM_RADIUS_PROPERTY,
+} from '../call-mycelium-engine';
 import { CallMyceliumLayer } from '../call-mycelium-layer';
 import {
   installManualFrames,
@@ -14,8 +24,9 @@ import {
 } from './call-mycelium-test-kit';
 
 /**
- * #2597 Step E: the living edges of the mycelium tiles (organic outline, glow, sparks), driven by
- * the voice from one animation loop. Frames and tab visibility are under the test's control.
+ * #2597 Step E: the soft, living edges of the mycelium tiles (a rim that fades into the ink, a
+ * glow, light motes and waves), driven by the voice from one animation loop. Frames and tab
+ * visibility are under the test's control.
  */
 
 const W = 1280;
@@ -51,29 +62,53 @@ function setReducedMotion(reduced: boolean) {
   );
 }
 
-function edgeGroup(container: HTMLElement, key: string): SVGGElement {
-  const group = container.querySelector<SVGGElement>(
+function edgeBox(container: HTMLElement, key: string): HTMLElement {
+  const box = container.querySelector<HTMLElement>(
     `[data-mycelium-edge="${key}"]`,
   );
-  expect(group).not.toBeNull();
-  return group!;
+  expect(box).not.toBeNull();
+  return box!;
 }
 
-function shapeOf(group: Element): string {
-  return (
-    group.querySelector('[data-mycelium-edge-shape]')!.getAttribute('d') ?? ''
+function levelOf(box: HTMLElement): number {
+  return Number(box.style.getPropertyValue(CALL_MYCELIUM_LEVEL_PROPERTY));
+}
+
+function placeOf(box: HTMLElement) {
+  return {
+    x: parseFloat(box.style.left),
+    y: parseFloat(box.style.top),
+    w: parseFloat(box.style.width),
+    h: parseFloat(box.style.height),
+  };
+}
+
+function motesOf(box: Element): HTMLElement[] {
+  return [...box.querySelectorAll<HTMLElement>('[data-mycelium-mote]')];
+}
+
+function wavesOf(box: Element): HTMLElement[] {
+  return [...box.querySelectorAll<HTMLElement>('[data-mycelium-wave]')];
+}
+
+function shown(el: HTMLElement): boolean {
+  return Number(el.style.opacity) > 0;
+}
+
+/** Where a mote is, in the coordinates of its tile's box. */
+function moteAt(mote: HTMLElement): [number, number] {
+  const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(
+    mote.style.transform,
   );
+  expect(m).not.toBeNull();
+  return [Number(m![1]), Number(m![2])];
 }
 
-function levelOf(group: SVGGElement): number {
-  return Number(group.style.getPropertyValue(CALL_MYCELIUM_LEVEL_PROPERTY));
-}
-
-function pointsOf(d: string): Array<[number, number]> {
-  return [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => [
-    Number(m[1]),
-    Number(m[2]),
-  ]);
+/** How much a wave has grown, per axis. */
+function waveScale(wave: HTMLElement): [number, number] {
+  const m = /scale\((-?[\d.]+), (-?[\d.]+)\)/.exec(wave.style.transform);
+  expect(m).not.toBeNull();
+  return [Number(m![1]), Number(m![2])];
 }
 
 let frames: ManualFrames;
@@ -101,8 +136,8 @@ afterEach(() => {
   frames.restore();
 });
 
-describe('CallMyceliumLayer living edges', () => {
-  it('every visible tile has an edge inside its own border, never deeper than the wobble', () => {
+describe('CallMyceliumLayer soft edges', () => {
+  it('every visible tile gets a rim and a light box on its own rectangle, with a feather that fits it', () => {
     setReducedMotion(false);
     for (const n of [1, 2, 7, 12, 19]) {
       const rects = rectsFor(n);
@@ -112,38 +147,106 @@ describe('CallMyceliumLayer living edges', () => {
       expect(container.querySelectorAll('[data-mycelium-edge]')).toHaveLength(
         n,
       );
+      expect(container.querySelectorAll('[data-mycelium-rim]')).toHaveLength(n);
       for (const [key, rect] of Object.entries(rects)) {
-        const group = edgeGroup(container, key);
-        const points = pointsOf(shapeOf(group));
-        expect(points.length).toBeGreaterThanOrEqual(8);
-        for (const [x, y] of points) {
-          expect(x).toBeGreaterThanOrEqual(rect.x);
-          expect(x).toBeLessThanOrEqual(rect.x + rect.w);
-          expect(y).toBeGreaterThanOrEqual(rect.y);
-          expect(y).toBeLessThanOrEqual(rect.y + rect.h);
-          const depth = Math.min(
-            x - rect.x,
-            rect.x + rect.w - x,
-            y - rect.y,
-            rect.y + rect.h - y,
+        const box = edgeBox(container, key);
+        const rim = container.querySelector<HTMLElement>(
+          `[data-mycelium-rim="${key}"]`,
+        )!;
+        for (const el of [box, rim]) {
+          expect(placeOf(el)).toEqual({
+            x: rect.x,
+            y: rect.y,
+            w: rect.w,
+            h: rect.h,
+          });
+          const feather = parseFloat(
+            el.style.getPropertyValue(CALL_MYCELIUM_FEATHER_PROPERTY),
           );
-          expect(depth).toBeLessThanOrEqual(
-            CALL_MYCELIUM_EDGE_MAX_WOBBLE + 0.05,
+          const radius = parseFloat(
+            el.style.getPropertyValue(CALL_MYCELIUM_RADIUS_PROPERTY),
           );
+          expect({ feather, radius }).toEqual(callMyceliumFeather(rect));
+          expect(feather).toBeGreaterThanOrEqual(CALL_MYCELIUM_FEATHER_MIN);
+          expect(feather).toBeLessThanOrEqual(CALL_MYCELIUM_FEATHER_MAX);
+          /** The rim never comes near the middle of the picture. */
+          expect(feather).toBeLessThan(Math.min(rect.w, rect.h) / 4);
         }
-        /** The ink veil is the tile (1 px bleed over the canvas) with that edge as its hole. */
-        const veil = group
-          .querySelector('[data-mycelium-edge-veil]')!
-          .getAttribute('d')!;
-        expect(
-          veil.startsWith(
-            `M${rect.x - 1} ${rect.y - 1}L${rect.x + rect.w + 1} ${rect.y - 1}`,
-          ),
-        ).toBe(true);
-        expect(veil.endsWith(shapeOf(group))).toBe(true);
+        expect(motesOf(box)).toHaveLength(CALL_MYCELIUM_MOTE_MAX);
+        expect(wavesOf(box)).toHaveLength(3);
       }
       cleanup();
     }
+  });
+
+  it('there is no outline: nothing drawn over the tiles is a line, a polygon or a border', () => {
+    setReducedMotion(false);
+    const { container } = render(
+      <CallMyceliumLayer rects={rectsFor(7)} width={W} height={H} />,
+    );
+    const edges = container.querySelector('[data-call-mycelium-edges]')!;
+    expect(edges.tagName.toLowerCase()).toBe('div');
+    expect(
+      edges.querySelectorAll('svg, path, polygon, polyline, line, rect'),
+    ).toHaveLength(0);
+    const css = container.querySelector('style')!.textContent!;
+    const edgeRules = css
+      .split('\n')
+      .filter((rule) =>
+        /^\.hypha-call-mycelium-(edge|rim|feather|aura|mote|wave)/.test(rule),
+      );
+    expect(edgeRules.length).toBeGreaterThanOrEqual(6);
+    for (const rule of edgeRules) {
+      expect(rule).not.toMatch(/border(-(top|right|bottom|left|width))?:/);
+      expect(rule).not.toMatch(/outline|stroke/);
+    }
+    /** All rims come before all lights: the ink of one tile never cuts a neighbour's glow. */
+    const order = [...edges.children].map((el) =>
+      el.hasAttribute('data-mycelium-rim')
+        ? 'rim'
+        : el.hasAttribute('data-mycelium-edge')
+        ? 'light'
+        : 'intro',
+    );
+    /** The entrance's own light is drawn last, over both. */
+    expect(order).toEqual([
+      ...Array(7).fill('rim'),
+      ...Array(7).fill('light'),
+      'intro',
+    ]);
+  });
+
+  it('only motes and waves carry a transform (leaves), and nothing carries a filter, a mask or a clip', () => {
+    setReducedMotion(false);
+    const { container } = render(
+      <CallMyceliumLayer
+        rects={rectsFor(7)}
+        width={W}
+        height={H}
+        levels={() => 0.9}
+      />,
+    );
+    run(0, 200);
+    let transformed = 0;
+    for (const el of container.querySelectorAll<HTMLElement>('*')) {
+      expect(el.style?.filter ?? '').toBe('');
+      expect(el.style?.clipPath ?? '').toBe('');
+      expect(el.hasAttribute('filter')).toBe(false);
+      expect(el.hasAttribute('clip-path')).toBe(false);
+      expect(el.hasAttribute('mask')).toBe(false);
+      if ((el.style?.transform ?? '') === '') continue;
+      transformed += 1;
+      expect(el.childElementCount).toBe(0);
+      expect(
+        el.hasAttribute('data-mycelium-mote') ||
+          el.hasAttribute('data-mycelium-wave'),
+      ).toBe(true);
+    }
+    expect(transformed).toBeGreaterThan(7);
+    expect(container.querySelector('style')!.textContent).not.toMatch(
+      /filter:|clip-path|mask/,
+    );
+    expect(container.querySelector('video')).toBeNull();
   });
 
   it('the grid used for compact windows keeps plain tiles: threads only, no edge layer', () => {
@@ -162,7 +265,7 @@ describe('CallMyceliumLayer living edges', () => {
     expect(container.querySelectorAll('[data-mycelium-edge]')).toHaveLength(0);
   });
 
-  it('a voice raises the level of that tile only, moves its sparks and shape, and React never re-renders', () => {
+  it('a voice raises the level of that tile only and moves its motes, and React never re-renders', () => {
     setReducedMotion(false);
     const voice: Record<string, number> = { 'cam-2': 0.9 };
     let commits = 0;
@@ -178,28 +281,23 @@ describe('CallMyceliumLayer living edges', () => {
     );
     const commitsAfterMount = commits;
     expect(commitsAfterMount).toBeGreaterThan(0);
-    const loud = edgeGroup(container, 'cam-2');
-    const quiet = edgeGroup(container, 'cam-5');
+    const loud = edgeBox(container, 'cam-2');
+    const quiet = edgeBox(container, 'cam-5');
     const nodesBefore = [...container.querySelectorAll('*')];
-    const loudShape = shapeOf(loud);
-    const quietShape = shapeOf(quiet);
-    const sparkNode = loud.querySelector('[data-mycelium-spark-node]')!;
-    const sparkPlace = () =>
-      `${sparkNode.getAttribute('x')},${sparkNode.getAttribute('y')}`;
-    const sparkAt = sparkPlace();
+    const place = placeOf(loud);
     expect(levelOf(loud)).toBe(0);
 
     let now = run(1000, 30);
     expect(levelOf(loud)).toBeGreaterThan(0.8);
     expect(levelOf(quiet)).toBe(0);
-    expect(shapeOf(loud)).not.toBe(loudShape);
-    expect(sparkPlace()).not.toBe(sparkAt);
-    /** Quiet is calm: in half a second its edge has moved less than a pixel anywhere. */
-    const before = pointsOf(quietShape);
-    pointsOf(shapeOf(quiet)).forEach(([x, y], i) => {
-      expect(Math.abs(x - before[i]![0])).toBeLessThan(1);
-      expect(Math.abs(y - before[i]![1])).toBeLessThan(1);
-    });
+    /** The tile itself never moves with the voice. */
+    expect(placeOf(loud)).toEqual(place);
+    const transforms = () => motesOf(loud).map((mote) => mote.style.transform);
+    const before = transforms();
+    now = run(now, 30);
+    expect(transforms()).not.toEqual(before);
+    /** The quiet tile shows one mote at most. */
+    expect(motesOf(quiet).filter(shown).length).toBeLessThanOrEqual(1);
 
     /** The voice stops: the level falls slowly (release), then reaches silence. */
     voice['cam-2'] = 0;
@@ -215,7 +313,7 @@ describe('CallMyceliumLayer living edges', () => {
     nodesAfter.forEach((node, i) => expect(node).toBe(nodesBefore[i]));
   });
 
-  it('talking is faster than quiet: the spark travels further and the edge changes more', () => {
+  it('motes multiply and hurry with the voice: one slow wanderer when quiet, several fast ones when talking', () => {
     setReducedMotion(false);
     const rects = rectsFor(2);
     const measure = (level: number) => {
@@ -227,39 +325,137 @@ describe('CallMyceliumLayer living edges', () => {
           levels={() => level}
         />,
       );
-      const group = edgeGroup(container, 'cam-1');
-      const tail = group.querySelector<SVGElement>(
-        '[data-mycelium-spark-tail]',
-      )!;
-      /** Where the head is, in path units (1000 a lap): the dash starts a tail behind it. */
-      const head = () =>
-        -Number(tail.style.strokeDashoffset) +
-        Number(tail.style.strokeDasharray.split(' ')[0]);
-      /** Let the level settle, then measure one second. */
+      const motes = motesOf(edgeBox(container, 'cam-1'));
+      /** Let the level settle, then watch a minute. */
       let now = run(0, 60);
-      const shape = pointsOf(shapeOf(group));
-      let moved = 0;
-      let last = head();
-      for (let i = 0; i < 60; i += 1) {
+      let most = 0;
+      let travelled = 0;
+      let steps = 0;
+      let last: [number, number] | null = null;
+      let jump = 0;
+      for (let i = 0; i < 3750; i += 1) {
         now = run(now, 1);
-        const at = head();
-        moved += (((at - last) % 1000) + 1000) % 1000;
-        last = at;
+        most = Math.max(most, motes.filter(shown).length);
+        if (shown(motes[0]!)) {
+          const at = moteAt(motes[0]!);
+          if (last) {
+            const step = Math.hypot(at[0] - last[0], at[1] - last[1]);
+            travelled += step;
+            steps += 1;
+            jump = Math.max(jump, step);
+          }
+          last = at;
+        } else {
+          last = null;
+        }
       }
-      const after = pointsOf(shapeOf(group));
-      const change = Math.max(
-        ...after.map(([x, y], i) =>
-          Math.max(Math.abs(x - shape[i]![0]), Math.abs(y - shape[i]![1])),
-        ),
-      );
       cleanup();
-      return { moved, change };
+      return { most, pace: travelled / Math.max(1, steps), jump };
     };
     const quiet = measure(0);
     const talking = measure(0.9);
-    expect(quiet.moved).toBeGreaterThan(0);
-    expect(talking.moved).toBeGreaterThan(quiet.moved * 8);
-    expect(talking.change).toBeGreaterThan(quiet.change);
+    expect(quiet.most).toBe(1);
+    expect(talking.most).toBeGreaterThanOrEqual(4);
+    expect(quiet.pace).toBeGreaterThan(0);
+    expect(talking.pace).toBeGreaterThan(quiet.pace * 5);
+    /** Smooth: a mote never jumps, even at full speed (well under 10 px a frame). */
+    expect(talking.jump).toBeLessThan(10);
+  });
+
+  it('a mote stays on the smooth path around its tile, just outside the picture', () => {
+    setReducedMotion(false);
+    const rects = rectsFor(4);
+    const { container } = render(
+      <CallMyceliumLayer
+        rects={rects}
+        width={W}
+        height={H}
+        levels={() => 0.7}
+      />,
+    );
+    const rect = rects['cam-1']!;
+    const { feather } = callMyceliumFeather(rect);
+    const motes = motesOf(edgeBox(container, 'cam-1'));
+    let now = 0;
+    let seen = 0;
+    for (let i = 0; i < 1500; i += 1) {
+      now = run(now, 1);
+      for (const mote of motes.filter(shown)) {
+        const [x, y] = moteAt(mote);
+        /** Signed distance to the tile's rectangle: negative inside. */
+        const dx = Math.max(-x, x - rect.w);
+        const dy = Math.max(-y, y - rect.h);
+        const outside = Math.hypot(Math.max(dx, 0), Math.max(dy, 0));
+        const depth = outside > 0 ? outside : Math.max(dx, dy);
+        /** Never over the clear picture, never far out in the background. */
+        expect(depth).toBeGreaterThan(-feather * 0.8);
+        expect(depth).toBeLessThan(10);
+        seen += 1;
+      }
+    }
+    expect(seen).toBeGreaterThan(1500);
+  });
+
+  it('waves: a calm breath when quiet, quick strong pulses when talking, never as far as the neighbour', () => {
+    setReducedMotion(false);
+    const rects = rectsFor(7);
+    const others = Object.values(rects);
+    const measure = (level: number) => {
+      const { container } = render(
+        <CallMyceliumLayer
+          rects={rects}
+          width={W}
+          height={H}
+          levels={() => level}
+        />,
+      );
+      let births = 0;
+      let peak = 0;
+      let furthest = 0;
+      const rect = rects['cam-3']!;
+      const inset = callMyceliumFeather(rect).feather * 0.4;
+      const gap = callMyceliumNearestGap(rect, others);
+      const waves = wavesOf(edgeBox(container, 'cam-3'));
+      const was = waves.map(() => false);
+      let now = run(0, 60);
+      /** Twenty seconds. */
+      for (let i = 0; i < 1250; i += 1) {
+        now = run(now, 1);
+        waves.forEach((wave, j) => {
+          const on = shown(wave);
+          if (on && !was[j]) births += 1;
+          was[j] = on;
+          if (!on) return;
+          peak = Math.max(peak, Number(wave.style.opacity));
+          const [sx, sy] = waveScale(wave);
+          expect(sx).toBeGreaterThanOrEqual(1);
+          expect(sy).toBeGreaterThanOrEqual(1);
+          const out = ((sx - 1) * (rect.w - inset * 2)) / 2 - inset;
+          furthest = Math.max(furthest, out);
+          /** The same distance on both axes: the ring stays parallel to the tile. */
+          expect(((sy - 1) * (rect.h - inset * 2)) / 2 - inset).toBeCloseTo(
+            out,
+            0,
+          );
+        });
+      }
+      cleanup();
+      return { births, peak, furthest, gap };
+    };
+    const quiet = measure(0);
+    const talking = measure(0.9);
+    expect(quiet.births).toBeGreaterThanOrEqual(2);
+    expect(quiet.births).toBeLessThanOrEqual(5);
+    expect(talking.births).toBeGreaterThan(quiet.births * 4);
+    expect(quiet.peak).toBeGreaterThan(0.05);
+    expect(quiet.peak).toBeLessThan(0.2);
+    expect(talking.peak).toBeGreaterThan(quiet.peak * 3);
+    /** Out of the tile, into the background... */
+    expect(quiet.furthest).toBeGreaterThan(4);
+    expect(talking.furthest).toBeGreaterThanOrEqual(quiet.furthest);
+    /** ...and never onto the nearest neighbour. */
+    expect(Number.isFinite(talking.gap)).toBe(true);
+    expect(talking.furthest).toBeLessThanOrEqual(talking.gap - 2 + 0.1);
   });
 
   it('without a level source the active speaker counts as talking', () => {
@@ -273,8 +469,8 @@ describe('CallMyceliumLayer living edges', () => {
       />,
     );
     run(0, 40);
-    expect(levelOf(edgeGroup(container, 'cam-1'))).toBeGreaterThan(0.5);
-    expect(levelOf(edgeGroup(container, 'cam-0'))).toBe(0);
+    expect(levelOf(edgeBox(container, 'cam-1'))).toBeGreaterThan(0.5);
+    expect(levelOf(edgeBox(container, 'cam-0'))).toBe(0);
   });
 
   it('reads the LiveKit room through the stage tiles (identity of the feed)', () => {
@@ -301,8 +497,8 @@ describe('CallMyceliumLayer living edges', () => {
       />,
     );
     const now = run(0, 40);
-    expect(levelOf(edgeGroup(view.container, 'cam-1'))).toBeCloseTo(0.8, 1);
-    expect(levelOf(edgeGroup(view.container, 'cam-0'))).toBe(0);
+    expect(levelOf(edgeBox(view.container, 'cam-1'))).toBeCloseTo(0.8, 1);
+    expect(levelOf(edgeBox(view.container, 'cam-0'))).toBe(0);
 
     /** The stage re-renders with new objects for the same people: the level carries on. */
     view.rerender(
@@ -315,25 +511,37 @@ describe('CallMyceliumLayer living edges', () => {
         activeId="cam-1"
       />,
     );
-    expect(levelOf(edgeGroup(view.container, 'cam-1'))).toBeCloseTo(0.8, 1);
+    expect(levelOf(edgeBox(view.container, 'cam-1'))).toBeCloseTo(0.8, 1);
     ana.audioLevel = 0;
     run(now, 400);
-    expect(levelOf(edgeGroup(view.container, 'cam-1'))).toBe(0);
+    expect(levelOf(edgeBox(view.container, 'cam-1'))).toBe(0);
   });
 
-  it('a speaker change and a join keep the edge elements of the people already there', () => {
+  it('a speaker change and a join keep the edge elements of the people already there, and their waves on their way', () => {
     setReducedMotion(false);
     const rects = rectsFor(3);
     const view = render(
       <CallMyceliumLayer rects={rects} width={W} height={H} activeId="cam-0" />,
     );
-    run(0, 10);
+    run(0, 60);
     const keys = ['cam-0', 'cam-1', 'cam-2'];
     const elementsOf = (key: string) => {
-      const group = edgeGroup(view.container, key);
-      return [group, ...group.querySelectorAll('*')];
+      const box = edgeBox(view.container, key);
+      const rim = view.container.querySelector(`[data-mycelium-rim="${key}"]`)!;
+      return [
+        rim,
+        ...rim.querySelectorAll('*'),
+        box,
+        ...box.querySelectorAll('*'),
+      ];
     };
     const before = keys.map(elementsOf);
+    const waveStyles = () =>
+      wavesOf(edgeBox(view.container, 'cam-0')).map(
+        (wave) => `${wave.style.opacity}|${wave.style.transform}`,
+      );
+    const waves = waveStyles();
+    expect(waves.some((style) => !style.startsWith('|'))).toBe(true);
 
     view.rerender(
       <CallMyceliumLayer
@@ -348,6 +556,8 @@ describe('CallMyceliumLayer living edges', () => {
       expect(after).toHaveLength(before[i]!.length);
       after.forEach((node, j) => expect(node).toBe(before[i]![j]));
     });
+    /** Nothing restarts on a speaker change. */
+    expect(waveStyles()).toEqual(waves);
 
     view.rerender(
       <CallMyceliumLayer
@@ -374,30 +584,36 @@ describe('CallMyceliumLayer living edges', () => {
     const view = render(
       <CallMyceliumLayer rects={from} width={W} height={H} />,
     );
-    const veilStart = () =>
-      pointsOf(
-        edgeGroup(view.container, 'a')
-          .querySelector('[data-mycelium-edge-veil]')!
-          .getAttribute('d')!,
-      )[0]!;
+    const at = () => {
+      const place = placeOf(edgeBox(view.container, 'a'));
+      /** The rim is always exactly where the light is. */
+      expect(
+        placeOf(
+          view.container.querySelector<HTMLElement>('[data-mycelium-rim="a"]')!,
+        ),
+      ).toEqual(place);
+      return [place.x, place.y];
+    };
     let now = run(0, 5);
-    expect(veilStart()).toEqual([99, 99]);
+    expect(at()).toEqual([100, 100]);
 
     view.rerender(<CallMyceliumLayer rects={to} width={W} height={H} />);
     /** Not there yet: the tile itself is still on its way. */
-    expect(veilStart()).toEqual([99, 99]);
+    expect(at()).toEqual([100, 100]);
     now = run(now, 5);
-    const [midX, midY] = veilStart();
-    expect(midX).toBeGreaterThan(99);
-    expect(midX).toBeLessThan(499);
-    expect(midY).toBeGreaterThan(99);
-    expect(midY).toBeLessThan(299);
+    const [midX, midY] = at();
+    expect(midX).toBeGreaterThan(100);
+    expect(midX).toBeLessThan(500);
+    expect(midY).toBeGreaterThan(100);
+    expect(midY).toBeLessThan(300);
+    /** Whole pixels: no blurry half-pixel rim on the way. */
+    expect(Number.isInteger(midX!)).toBe(true);
     now = run(now, 20);
-    expect(veilStart()).toEqual([499, 299]);
+    expect(at()).toEqual([500, 300]);
 
     /** The canvas changes size (window resize): no glide, the tiles do not glide either. */
     view.rerender(<CallMyceliumLayer rects={from} width={W - 40} height={H} />);
-    expect(veilStart()).toEqual([99, 99]);
+    expect(at()).toEqual([100, 100]);
     /** And when the stage says so. */
     view.rerender(
       <CallMyceliumLayer
@@ -407,16 +623,17 @@ describe('CallMyceliumLayer living edges', () => {
         animate={false}
       />,
     );
-    expect(veilStart()).toEqual([499, 299]);
+    expect(at()).toEqual([500, 300]);
     run(now, 2);
-    expect(veilStart()).toEqual([499, 299]);
+    expect(at()).toEqual([500, 300]);
   });
 
-  it('reduced motion: a calm static edge, no sparks, no shape animation; the voice still sets the glow', () => {
+  it('reduced motion: the static soft rim, no motes, no waves; the voice still sets the glow', () => {
     setReducedMotion(true);
+    const rects = rectsFor(7);
     const { container } = render(
       <CallMyceliumLayer
-        rects={rectsFor(7)}
+        rects={rects}
         width={W}
         height={H}
         activeId="cam-2"
@@ -426,22 +643,25 @@ describe('CallMyceliumLayer living edges', () => {
     const edges = container.querySelector('[data-call-mycelium-edges]')!;
     expect(edges.hasAttribute('data-reduced-motion')).toBe(true);
     expect(container.querySelectorAll('[data-mycelium-edge]')).toHaveLength(7);
-    expect(container.querySelectorAll('[data-mycelium-spark]')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-mycelium-rim]')).toHaveLength(7);
+    expect(container.querySelectorAll('[data-mycelium-mote]')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-mycelium-wave]')).toHaveLength(0);
     expect(container.querySelectorAll('[data-mycelium-pulse]')).toHaveLength(0);
 
-    const shapes = () =>
-      [...container.querySelectorAll('[data-mycelium-edge]')].map(shapeOf);
-    const before = shapes();
-    for (const d of before) {
-      expect(pointsOf(d).length).toBeGreaterThanOrEqual(8);
-    }
+    const places = () =>
+      Object.keys(rects).map((key) => placeOf(edgeBox(container, key)));
+    const before = places();
     run(0, 120);
-    expect(shapes()).toEqual(before);
-    expect(levelOf(edgeGroup(container, 'cam-2'))).toBeGreaterThan(0.8);
-    expect(levelOf(edgeGroup(container, 'cam-5'))).toBe(0);
-    /** The stylesheet hides sparks for the same preference, whatever the script does. */
+    expect(places()).toEqual(before);
+    /** Nothing anywhere is moved. */
+    for (const el of container.querySelectorAll<HTMLElement>('*')) {
+      expect(el.style?.transform ?? '').toBe('');
+    }
+    expect(levelOf(edgeBox(container, 'cam-2'))).toBeGreaterThan(0.8);
+    expect(levelOf(edgeBox(container, 'cam-5'))).toBe(0);
+    /** The stylesheet hides motes and waves for the same preference, whatever the script does. */
     expect(container.querySelector('style')!.textContent).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)[^@]*\.hypha-call-mycelium-spark \{ display: none/,
+      /@media \(prefers-reduced-motion: reduce\)[^@]*\.hypha-call-mycelium-mote, \.hypha-call-mycelium-wave \{ display: none/,
     );
   });
 

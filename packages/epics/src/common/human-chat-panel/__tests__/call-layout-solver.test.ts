@@ -280,17 +280,67 @@ describe('solveCallLayout automatic layout', () => {
     });
   });
 
-  it('2 people side by side when wide, stacked when portrait', () => {
-    const wide = solveCallLayout(input(1280, 720, cameras(2), 'auto'));
-    expect(wide.rects['cam-0']!.y).toBe(wide.rects['cam-1']!.y);
+  it('large views, cameras only: 2 or more people are the mycelium network', () => {
+    for (const [w, h] of [
+      [1280, 720],
+      [1920, 1080],
+      [880, 640],
+    ] as const) {
+      for (const n of [2, 3, 6, 9, 10, 14, 30]) {
+        const auto = solveCallLayout(input(w, h, cameras(n), 'auto'));
+        expect(auto.resolved, `${w}x${h} n=${n}`).toBe('mycelium');
+        /** The same rectangles as the layout picked by hand: one network, not two. */
+        expect(auto).toEqual(
+          solveCallLayout(input(w, h, cameras(n), 'mycelium')),
+        );
+        expect(
+          Object.values(auto.rects)
+            .filter((r) => r.visible)
+            .every((r) => r.role === 'main'),
+        ).toBe(true);
+      }
+    }
+    /** An id that is not a layout reads as automatic. */
+    expect(
+      solveCallLayout(
+        input(1280, 720, cameras(4), 'not-a-layout' as CallLayoutId),
+      ).resolved,
+    ).toBe('mycelium');
+  });
+
+  it('large views: 1 person alone is never a network', () => {
+    expect(
+      solveCallLayout(input(1920, 1080, cameras(1), 'auto')).resolved,
+    ).toBe('full');
+  });
+
+  it('a layout picked by hand is kept as it is: never the network', () => {
+    for (const layout of ['grid', 'speaker', 'sidebar', 'focus'] as const) {
+      for (const n of [2, 6, 14]) {
+        expect(
+          solveCallLayout(input(1280, 720, cameras(n), layout)).resolved,
+          `${layout} n=${n}`,
+        ).toBe(layout);
+      }
+    }
+  });
+
+  it('a large view too small for the network keeps the layout by count', () => {
     const tall = solveCallLayout(input(390, 844, cameras(2), 'auto'));
+    expect(tall.resolved).toBe('duo');
     expect(tall.rects['cam-0']!.x).toBe(tall.rects['cam-1']!.x);
+    const small = solveCallLayout(input(470, 290, cameras(5), 'auto'));
+    expect(small.resolved).toBe('grid');
+    expect(Object.values(small.rects).every((r) => r.role === 'grid')).toBe(
+      true,
+    );
   });
 
   it('2 people in a compact window: the other person is main, self is small', () => {
     const res = solveCallLayout(
       input(480, 320, cameras(2), 'auto', { compact: true, gap: 4 }),
     );
+    expect(res.resolved).toBe('duoCompact');
     // cam-1 is the local one
     expect(res.rects['cam-0']!.role).toBe('main');
     expect(res.rects['cam-1']!.role).toBe('strip');
@@ -300,23 +350,34 @@ describe('solveCallLayout automatic layout', () => {
     );
   });
 
-  it('3 to 9 people: one grid page', () => {
-    for (let n = 3; n <= 9; n += 1) {
-      const res = solveCallLayout(input(1280, 720, cameras(n), 'auto'));
-      expect(res.pageCount).toBe(1);
-      expect(Object.values(res.rects).every((r) => r.role === 'grid')).toBe(
-        true,
-      );
+  it('compact windows, 3 to 9 people: one grid page (never the network, at any size)', () => {
+    for (const [w, h] of [
+      [480, 320],
+      [1280, 720],
+    ] as const) {
+      for (let n = 3; n <= 9; n += 1) {
+        const res = solveCallLayout(
+          input(w, h, cameras(n), 'auto', { compact: true, gap: 4 }),
+        );
+        expect(res.resolved).toBe('grid');
+        expect(res.pageCount).toBe(1);
+        expect(Object.values(res.rects).every((r) => r.role === 'grid')).toBe(
+          true,
+        );
+      }
     }
   });
 
-  it('10+ people: speaker with a paged strip in landscape, grid pages of 9 in portrait', () => {
-    const wide = solveCallLayout(input(1280, 720, cameras(14), 'auto'));
+  it('compact windows, 10+ people: speaker with a paged strip in landscape, grid pages of 9 in portrait', () => {
+    const compact = { compact: true, gap: 4 };
+    const wide = solveCallLayout(
+      input(1280, 720, cameras(14), 'auto', compact),
+    );
     expect(wide.resolved).toBe('speaker');
     expect(
       Object.values(wide.rects).filter((r) => r.role === 'main'),
     ).toHaveLength(1);
-    const tall = solveCallLayout(input(390, 844, cameras(14), 'auto'));
+    const tall = solveCallLayout(input(390, 844, cameras(14), 'auto', compact));
     expect(tall.resolved).toBe('grid');
     expect(tall.pageCount).toBe(2);
     expect(Object.values(tall.rects).filter((r) => r.visible)).toHaveLength(

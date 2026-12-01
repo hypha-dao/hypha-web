@@ -598,6 +598,51 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     expectMediaUntouched(before);
   });
 
+  it('automatic in a large view is the mycelium for 2+ cameras (with its entrance layer); a picked layout, one person, a share and the dock are not', () => {
+    const { update } = setup({ extraRemotes: 2 });
+    const before = snapshot();
+    const resolved = () =>
+      document
+        .querySelector('[data-call-stage-canvas]')!
+        .getAttribute('data-call-layout');
+    const network = () =>
+      document.querySelector('[data-call-mycelium-layer]') !== null;
+    const entrance = () =>
+      document.querySelectorAll('[data-mycelium-intro-root]').length;
+    expect(resolved()).toBe('grid');
+    expect(network()).toBe(false);
+    /** Entering the large view: the network, and nothing about the media changes. */
+    update({ layout: 'fullView', panelFlush: false });
+    expect(resolved()).toBe('mycelium');
+    expect(network()).toBe(true);
+    expect(entrance()).toBe(2);
+    expectMediaUntouched(before);
+    /** A layout picked by hand stays sober: no network, no entrance. */
+    for (const camera of ['grid', 'speaker', 'sidebar', 'focus'] as const) {
+      update({ layoutChoice: { camera, share: 'auto' } });
+      expect(resolved()).toBe(camera);
+      expect(network()).toBe(false);
+      expect(entrance()).toBe(0);
+    }
+    update({ layoutChoice: { camera: 'auto', share: 'auto' } });
+    expect(resolved()).toBe('mycelium');
+    /** Back in the dock: its own automatic layout. */
+    update({ layout: 'panel', panelFlush: true });
+    expect(resolved()).toBe('grid');
+    expect(entrance()).toBe(0);
+    expectMediaUntouched(before);
+  });
+
+  it('automatic in a large view with a share keeps the share layout', () => {
+    setup({ share: true, extraRemotes: 2, props: { layout: 'fullView' } });
+    expect(
+      document
+        .querySelector('[data-call-stage-canvas]')!
+        .getAttribute('data-call-layout'),
+    ).toBe('shareSide');
+    expect(document.querySelector('[data-mycelium-intro-root]')).toBeNull();
+  });
+
   it('a share in the dock: shareStrip applies, shareSide (large only) is automatic', () => {
     const { update } = setup({ share: true, extraRemotes: 2 });
     const resolved = () =>
@@ -617,7 +662,11 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
       expect(tile.style.transform).toBe('');
       expect(tile.querySelector('[data-call-tile-hairline]')).not.toBeNull();
     }
-    update({ layout: 'fullView', panelFlush: false });
+    update({
+      layout: 'fullView',
+      panelFlush: false,
+      layoutChoice: { camera: 'grid', share: 'auto' },
+    });
     expect(tileWrappers()[0]!.style.borderRadius).toBe('8px');
     update({ layoutChoice: { camera: 'mycelium', share: 'auto' } });
     expect(tileWrappers()[0]!.style.borderRadius).toBe('');

@@ -15,11 +15,15 @@ export type CallSurfaceMode =
 
 export type CallControlsPlacement = 'bottom' | 'top' | 'left' | 'right';
 
+/**
+ * `right` stays a type (a menu side: menus of a left bar open to the right), but the bar itself
+ * is never placed there: that edge belongs to the settings drawer. A stored `right` reads as
+ * the bottom edge.
+ */
 export const CALL_CONTROLS_PLACEMENTS: readonly CallControlsPlacement[] = [
   'bottom',
   'top',
   'left',
-  'right',
 ];
 
 export const CALL_CONTROLS_PLACEMENT_KEY = 'hypha.call.controlsPlacement';
@@ -63,7 +67,7 @@ export function persistCallControlsPlacement(
   }
 }
 
-/** Edges the bar may use in a mode: any edge in the large views, top or bottom in the dock and the PiP, bottom on a phone. */
+/** Edges the bar may use in a mode: bottom, top or left in the large views, top or bottom in the dock and the PiP, bottom on a phone. */
 export function allowedCallControlsPlacements(
   mode: CallSurfaceMode,
 ): readonly CallControlsPlacement[] {

@@ -78,6 +78,14 @@ describe('controls placement storage', () => {
     ).toBe('bottom');
   });
 
+  it('reads a stored right edge (the drawer) as the bottom', () => {
+    expect(
+      readCallControlsPlacement(
+        memoryStorage({ [CALL_CONTROLS_PLACEMENT_KEY]: 'right' }),
+      ),
+    ).toBe('bottom');
+  });
+
   it('persists under hypha.call.controlsPlacement', () => {
     const storage = memoryStorage();
     persistCallControlsPlacement('top', storage);
@@ -99,14 +107,14 @@ describe('controls placement storage', () => {
 });
 
 describe('placement per mode', () => {
-  it('allows any edge in the large views, top or bottom docked and in the PiP, bottom on a phone', () => {
+  it('allows bottom, top and left in the large views, top or bottom docked and in the PiP, bottom on a phone', () => {
+    /** The right edge belongs to the settings drawer. */
     expect(allowedCallControlsPlacements('max')).toEqual([
       'bottom',
       'top',
       'left',
-      'right',
     ]);
-    expect(allowedCallControlsPlacements('fullscreen')).toHaveLength(4);
+    expect(allowedCallControlsPlacements('fullscreen')).toHaveLength(3);
     expect(allowedCallControlsPlacements('dock')).toEqual(['bottom', 'top']);
     expect(allowedCallControlsPlacements('pip')).toEqual(['bottom', 'top']);
     expect(allowedCallControlsPlacements('phone')).toEqual(['bottom']);
@@ -134,8 +142,9 @@ describe('placement per mode', () => {
       'bottom',
     );
     expect(snapCallControlsPlacement({ x: 20, y: 300 }, box, all)).toBe('left');
+    /** Near the right edge: the nearest allowed edge, the right one is the drawer's. */
     expect(snapCallControlsPlacement({ x: 980, y: 300 }, box, all)).toBe(
-      'right',
+      'bottom',
     );
     /** Docked: a drop near the left edge goes to whichever of top/bottom is nearer. */
     expect(

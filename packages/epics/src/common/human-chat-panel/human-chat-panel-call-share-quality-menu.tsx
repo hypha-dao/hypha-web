@@ -6,11 +6,16 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { Check, Gauge, Info } from 'lucide-react';
+import { Gauge, Info } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { cn } from '@hypha-platform/ui-utils';
 
+import {
+  announceCallMenuOpen,
+  onOtherCallMenuOpen,
+} from './call-menu-exclusive';
+import { callMenuRowClass } from './call-menu-row';
 import { useShareQualityPicker } from './call-share-quality-store';
 import {
   callToolbarPopoverPositionClass,
@@ -79,12 +84,20 @@ export function HumanChatPanelCallShareQualityMenu({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeAndFocusTrigger();
     };
-    doc.addEventListener('pointerdown', onPointerDown);
+    /** Capture: the bar stops `pointerdown` from bubbling (see the layout picker). */
+    doc.addEventListener('pointerdown', onPointerDown, true);
     doc.addEventListener('keydown', onKeyDown);
     return () => {
-      doc.removeEventListener('pointerdown', onPointerDown);
+      doc.removeEventListener('pointerdown', onPointerDown, true);
       doc.removeEventListener('keydown', onKeyDown);
     };
+  }, [open]);
+
+  /** One menu at a time (see `call-menu-exclusive.ts`). */
+  useEffect(() => {
+    const doc = rootRef.current?.ownerDocument;
+    if (open) announceCallMenuOpen(doc, 'quality');
+    return onOtherCallMenuOpen(doc, 'quality', () => setOpen(false));
   }, [open]);
 
   const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -169,10 +182,9 @@ export function HumanChatPanelCallShareQualityMenu({
                   closeAndFocusTrigger();
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-1 transition-colors',
-                  unavailable
-                    ? 'cursor-not-allowed opacity-50'
-                    : 'hover:bg-muted/80',
+                  callMenuRowClass({ selected: isSelected, dark }),
+                  unavailable &&
+                    'cursor-not-allowed opacity-50 hover:bg-transparent',
                 )}
               >
                 <span className="flex items-center gap-1.5">
@@ -188,7 +200,6 @@ export function HumanChatPanelCallShareQualityMenu({
                     </span>
                   ) : null}
                 </span>
-                {isSelected ? <Check className="h-4 w-4" aria-hidden /> : null}
               </button>
             );
           })}

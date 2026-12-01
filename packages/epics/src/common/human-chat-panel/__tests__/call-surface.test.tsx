@@ -194,18 +194,27 @@ describe('call surface chrome', () => {
     expect(onPlacementChange).toHaveBeenCalledWith('top');
   });
 
-  it('offers every edge in the large views and lays the bar out vertically on a side', () => {
+  it('offers bottom, top and left in the large views (the right edge is the settings drawer) and lays the bar out vertically on a side', () => {
     const { update } = setup({ mode: 'max' });
     fireEvent.click(
       screen.getByRole('button', { name: 'callControlsMoveLabel' }),
     );
-    expect(screen.getAllByRole('menuitemradio')).toHaveLength(4);
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(3);
     update({ placement: 'left' });
     expect(
       document
         .querySelector('[data-call-controls-bar]')!
         .getAttribute('data-call-controls-bar'),
     ).toBe('vertical');
+  });
+
+  it('a stored right edge (the drawer) falls back to the bottom, also in the large views', () => {
+    setup({ mode: 'max', placement: 'right' });
+    expect(
+      document
+        .querySelector('[data-call-controls-placement]')!
+        .getAttribute('data-call-controls-placement'),
+    ).toBe('bottom');
   });
 
   it('a stored side edge falls back to the bottom docked; phone and own-share panel have no grip', () => {
@@ -358,7 +367,7 @@ describe('call surface chrome never remounts media', () => {
     vi.useFakeTimers();
     const { update } = setup({ mode: 'max' });
     const { before, counts } = boundVideosBaseline();
-    for (const placement of ['top', 'left', 'right', 'bottom'] as const) {
+    for (const placement of ['top', 'left', 'bottom'] as const) {
       update({ placement });
       expectSameVideos(before, counts);
     }
@@ -690,5 +699,66 @@ describe('call surface floating header', () => {
       Object.defineProperty(proto, 'offsetHeight', height);
       Element.prototype.getBoundingClientRect = rect;
     }
+  });
+});
+
+describe('call surface settings drawer', () => {
+  const drawerState = () =>
+    document
+      .querySelector('[data-call-settings-drawer]')
+      ?.getAttribute('data-call-settings-drawer');
+
+  beforeEach(() => window.localStorage.clear());
+
+  it('draws the drawer on the right edge: open in the large views, a closed tab in the dock', () => {
+    setup({ mode: 'max' });
+    expect(drawerState()).toBe('open');
+    expect(
+      surface().querySelector('[data-call-settings-drawer-host]'),
+    ).not.toBeNull();
+    cleanup();
+    setup({ mode: 'dock' });
+    expect(drawerState()).toBe('closed');
+  });
+
+  it("opens the layout picker towards the drawer's inside (left)", () => {
+    const layoutControl = vi.fn(() => <span data-testid="layout" />);
+    setup({ mode: 'max', layoutControl });
+    expect(layoutControl).toHaveBeenCalled();
+    expect(layoutControl.mock.calls.at(-1)).toEqual([
+      expect.objectContaining({ side: 'left' }),
+    ]);
+  });
+
+  it('the own-share panel has no drawer; its bar keeps More', () => {
+    setup({ mode: 'sharePanel' });
+    expect(document.querySelector('[data-call-settings-drawer]')).toBeNull();
+  });
+
+  it('opening and closing the drawer keeps every video node and binding', () => {
+    setup({ mode: 'max' });
+    const { before, counts } = boundVideosBaseline();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'callSettingsDrawerHide' }),
+    );
+    expect(drawerState()).toBe('closed');
+    expectSameVideos(before, counts);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'callSettingsDrawerShow' }),
+    );
+    expect(drawerState()).toBe('open');
+    expectSameVideos(before, counts);
+  });
+
+  it('fades with the rest of the chrome and the open drawer toggle does not hold it up', () => {
+    vi.useFakeTimers();
+    setup({ mode: 'max' });
+    act(() => vi.advanceTimersByTime(3_100));
+    expect(surface().hasAttribute('data-call-chrome-hidden')).toBe(true);
+    expect(
+      surface()
+        .querySelector('[data-call-settings-drawer-host]')!
+        .className.includes('opacity-0'),
+    ).toBe(true);
   });
 });

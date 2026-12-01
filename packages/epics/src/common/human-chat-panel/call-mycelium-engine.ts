@@ -2,30 +2,72 @@
  * What moves in the mycelium layer (#2597 Step E), outside React.
  *
  * React renders the elements once per tile (keyed by the tile, so a speaker change or a join
- * keeps the same nodes); this engine writes their geometry and the voice level straight to the
- * DOM, from the one loop of `useCallMyceliumLoop`. No layout is ever read: every number comes
- * from the rectangles of the solver.
+ * keeps the same nodes); this engine writes their place and the voice level straight to the DOM,
+ * from the one loop of `useCallMyceliumLoop`. No layout is ever read: every number comes from
+ * the rectangles of the solver.
  *
  * Per tile and frame:
  * - the level envelope follows the voice (`call-mycelium-levels.ts`) and lands in the custom
- *   property `--mycelium-level` (the stylesheet turns it into glow and colour);
- * - the edge changes shape (`call-mycelium-edge.ts`), slowly when quiet, faster with the voice,
- *   and is only rewritten when it has really moved;
- * - sparks travel the edge, faster and brighter with the voice, and fade out and back;
+ *   property `--mycelium-level` (the stylesheet turns it into the glow around the tile);
+ * - light motes travel the smooth orbit around the tile (`call-mycelium-edge.ts`): one slow faint
+ *   wanderer when quiet, more of them, faster and brighter with the voice, each fading out and
+ *   back on its own rhythm;
+ * - waves of light leave the tile into the background: a calm breath every few seconds when
+ *   quiet, quick and stronger with the voice;
  * - the pulses on the speaker's threads run out to the neighbours at the speed of the voice.
  *
- * Reduced motion: the calm edge is drawn once, nothing travels and nothing changes shape; only
- * the level (glow intensity) is still written.
+ * Per thread and frame (`call-mycelium-signals.ts`): the threads of everybody who is talking take
+ * a stronger accent with the voice (`--mycelium-excite`), and signals travel out of the speaker's
+ * tile along them, more and faster the louder the voice. The real voice counts here, never the
+ * lift of the entrance.
+ *
+ * Only motes and waves (leaves, never an ancestor of a `<video>`) are moved with a `transform`.
+ *
+ * The entrance (`startIntro`, see `call-mycelium-intro.ts`) runs in the same loop: for a couple
+ * of seconds a wave of light, lit threads and glints are written too, and every tile's level is
+ * lifted as the wave reaches it. When it is over its elements are hidden and nothing more of it
+ * is computed.
+ *
+ * Reduced motion: the soft rim is static, nothing travels and nothing pulses; only the level
+ * (glow intensity) and the excitation of the threads (colour) are still written.
  */
 import { myceliumTextHash, myceliumUnit } from './call-layout-mycelium';
 import {
-  buildCallMyceliumEdgePoints,
-  callMyceliumEdgePath,
-  callMyceliumPointAt,
-  callMyceliumSparkFade,
-  callMyceliumVeilPath,
+  CALL_MYCELIUM_GLOW_INSET,
+  callMyceliumFeather,
+  callMyceliumMoteCapacity,
+  callMyceliumMoteFade,
+  callMyceliumMotePresence,
+  callMyceliumMoteSpeed,
+  callMyceliumNearestGap,
+  callMyceliumOrbit,
+  callMyceliumOrbitLength,
+  callMyceliumOrbitPointAt,
+  callMyceliumWaveLife,
+  callMyceliumWaveRate,
+  callMyceliumWaveReach,
+  callMyceliumWaveShape,
+  callMyceliumWaveStrength,
   type CallMyceliumEdgeRect,
+  type CallMyceliumOrbit,
 } from './call-mycelium-edge';
+import {
+  callMyceliumIntroArrivalMs,
+  callMyceliumIntroDone,
+  callMyceliumIntroFront,
+  callMyceliumIntroGlare,
+  callMyceliumIntroLevel,
+  callMyceliumIntroReach,
+  callMyceliumIntroSpark,
+  callMyceliumIntroThreads,
+} from './call-mycelium-intro';
+import {
+  callMyceliumSignalAlpha,
+  callMyceliumSignalDashPx,
+  callMyceliumSpanLength,
+  createCallMyceliumSignalField,
+  type CallMyceliumSignalKind,
+} from './call-mycelium-signals';
 import {
   CALL_MYCELIUM_SPEAKER_FALLBACK_LEVEL,
   callMyceliumDemoLevel,
@@ -34,26 +76,46 @@ import {
 } from './call-mycelium-levels';
 
 export const CALL_MYCELIUM_LEVEL_PROPERTY = '--mycelium-level';
+/** On a thread's `[data-mycelium-excite]`: how excited it is by the voices at its ends, 0..1. */
+export const CALL_MYCELIUM_EXCITE_PROPERTY = '--mycelium-excite';
+/** A ripple is a wide soft band: it is never as bright as a signal. */
+const RIPPLE_OPACITY = 0.5;
 /** Same time and curve as the tiles' own `left/top/width/height` transition. */
 const MOVE_MS = 240;
 /** The longest step one frame may stand for (after a pause, a slow frame). */
 const MAX_FRAME_MS = 100;
 /** Reduced motion: the level is written this often, at most. */
 const REDUCED_INTERVAL_MS = 120;
-const SPARK_NODE = 3;
-const PATH_UNITS = 1000;
+export const CALL_MYCELIUM_FEATHER_PROPERTY = '--mycelium-feather';
+export const CALL_MYCELIUM_RADIUS_PROPERTY = '--mycelium-radius';
+/** The motes travel this far outside the tile's rectangle (the rim has faded out by then). */
+const MOTE_OUTSET = 1;
 
 export type CallMyceliumEngineTile = {
   key: string;
   rect: CallMyceliumEdgeRect;
 };
 
+/** A thread, as far as the engine cares: who it joins and the part a signal travels. */
+export type CallMyceliumEngineThread = {
+  key: string;
+  from: string;
+  to: string | null;
+  span: readonly (readonly [number, number])[];
+};
+
 export type CallMyceliumEngineSync = {
-  /** The svg that holds the edges (`g[data-mycelium-edge]`), or null when none are drawn. */
+  /** Holds the soft edges (`[data-mycelium-edge]`), or null when none are drawn. */
   edges: Element | null;
   /** The svg that holds the threads (pulses are looked up in it). */
   threads: Element | null;
   tiles: readonly CallMyceliumEngineTile[];
+  /**
+   * The threads of the network (keep the same array while the network is the same). Their
+   * `[data-mycelium-excite]` and the pool of `[data-mycelium-signal]` are looked up in `threads`.
+   * `span` is the part of the thread a signal travels, from the `from` tile outwards.
+   */
+  network?: readonly CallMyceliumEngineThread[] | null;
   activeId: string | null;
   source: CallMyceliumLevelSource | null;
   /** Invented levels (local preview). */
@@ -61,33 +123,48 @@ export type CallMyceliumEngineSync = {
   reducedMotion: boolean;
   /** Take new rectangles at once (the window is being resized: the tiles do not glide either). */
   snap: boolean;
+  /** Stage size: the entrance runs from its centre to its far corner. */
+  width?: number;
+  height?: number;
 };
 
-type Spark = {
-  group: SVGElement;
-  tail: SVGElement;
-  node: SVGElement;
-  /** 0..1 of the way around the edge. */
+/** Set on the roots of the entrance while it plays; they are not displayed without it. */
+export const CALL_MYCELIUM_INTRO_ATTRIBUTE = 'data-mycelium-intro';
+
+type Mote = {
+  el: HTMLElement;
+  /** 0..1 of the way around the orbit. */
   at: number;
   direction: 1 | -1;
   pace: number;
   seedA: number;
   seedB: number;
-  /** Shown only while there is a voice (the second spark of a tile). */
-  needsVoice: boolean;
   shown: boolean;
+};
+
+type Wave = {
+  el: HTMLElement;
+  alive: boolean;
+  /** Seconds since it was born. */
+  age: number;
+  life: number;
+  strength: number;
+  reach: number;
 };
 
 type TileState = {
   key: string;
   order: number;
   seed: number;
+  /** What is shown: the voice, or the entrance while it lifts the tile above it. */
   level: number;
+  /** The envelope of the real voice. */
+  voice: number;
+  /** 0..1 from the centre of the stage to its far corner: when the entrance reaches the tile. */
+  reach: number;
+  introWaved: boolean;
   writtenLevel: number;
-  phase: number;
-  drawnPhase: number;
-  drawnLevel: number;
-  /** Own clock of the sparks' fading. */
+  /** Own clock of the motes' fading and wandering. */
   flicker: number;
   from: CallMyceliumEdgeRect;
   to: CallMyceliumEdgeRect;
@@ -95,12 +172,21 @@ type TileState = {
   moveStart: number | null;
   moving: boolean;
   dirty: boolean;
-  points: number[];
-  perimeter: number;
-  group: SVGElement | null;
-  shape: SVGElement | null;
-  veil: SVGElement | null;
-  sparks: Spark[];
+  /** The motes' path, in the coordinates of the tile's own box. */
+  orbit: CallMyceliumOrbit;
+  orbitLength: number;
+  box: HTMLElement | null;
+  rim: HTMLElement | null;
+  /** Where the waves start: this far inside the tile's border. */
+  glowInset: number;
+  motes: Mote[];
+  waves: Wave[];
+  /** Fills up at the rate of the voice; a wave is born each time it is full. */
+  waveCharge: number;
+  waveFull: number;
+  waveCount: number;
+  /** Free space to the nearest other tile: a wave stops short of it. */
+  gap: number;
 };
 
 /** CSS `ease-out`: cubic-bezier(0, 0, 0.58, 1). */
@@ -127,23 +213,12 @@ function mix(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function perimeterOf(points: readonly number[]): number {
-  const n = points.length / 2;
-  let total = 0;
-  for (let i = 0; i < n; i += 1) {
-    const j = (i + 1) % n;
-    total += Math.hypot(
-      points[j * 2]! - points[i * 2]!,
-      points[j * 2 + 1]! - points[i * 2 + 1]!,
-    );
-  }
-  return total;
+function px(n: number): string {
+  return `${Math.round(n)}px`;
 }
 
-function smooth(edge0: number, edge1: number, x: number): number {
-  const u = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
-  return u * u * (3 - 2 * u);
-}
+const EMPTY_ORBIT: CallMyceliumOrbit = { x: 0, y: 0, w: 0, h: 0, r: 0 };
+const NO_THREADS: readonly CallMyceliumEngineThread[] = [];
 
 export type CallMyceliumEngine = {
   /** After every React commit: the elements and what they stand for. Draws what changed. */
@@ -152,6 +227,16 @@ export type CallMyceliumEngine = {
   frame(nowMs: number): void;
   /** Smoothed level of a tile, 0..1 (tests, debugging). */
   levelOf(key: string): number;
+  /** How excited a thread is by the voices at its ends, 0..1 (tests, debugging). */
+  excitationOf(threadKey: string): number;
+  /** Signals and ripples on their way (tests, debugging). */
+  signalCount(): number;
+  /**
+   * Play the entrance once, from the next frame on (`strength` 1 full, small quiet, 0 none).
+   * Nothing happens with reduced motion.
+   */
+  startIntro(strength: number): void;
+  introPlaying(): boolean;
   dispose(): void;
 };
 
@@ -159,7 +244,10 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
   const states = new Map<string, TileState>();
   let pulses: SVGElement[] = [];
   let pulsePhase = 0;
-  let config: Omit<CallMyceliumEngineSync, 'edges' | 'threads' | 'tiles'> = {
+  let config: Pick<
+    CallMyceliumEngineSync,
+    'activeId' | 'source' | 'demo' | 'reducedMotion' | 'snap'
+  > = {
     activeId: null,
     source: null,
     demo: false,
@@ -168,18 +256,190 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
   };
   let lastFrame: number | null = null;
   let lastReducedWrite = -Infinity;
+  /** The entrance: `start` is the time of the first frame that draws it. */
+  let intro: { strength: number; start: number | null } | null = null;
+  let introRoots: Element[] = [];
+  let introRings: { el: HTMLElement; gain: number }[] = [];
+  let introBlooms: HTMLElement[] = [];
+  let introSparks: { el: HTMLElement; reach: number; jitter: number }[] = [];
+  let introGradient: Element | null = null;
+  let introThreads: SVGElement | null = null;
+  let stage = { width: 0, height: 0 };
+  /** The threads of whoever talks: excitation and signals. */
+  const field = createCallMyceliumSignalField();
+  let network: readonly CallMyceliumEngineThread[] | null = null;
+  /** Per thread: the path a signal travels from each end, and its length. */
+  let routes = new Map<
+    string,
+    { forward: string; backward: string; length: number }
+  >();
+  let excites: { key: string; el: SVGElement; written: number }[] = [];
+  let signalNodes: {
+    el: SVGElement;
+    /** Its glow and its core: the same dash on the same path. */
+    paths: SVGElement[];
+    shown: boolean;
+    thread: string;
+    forward: boolean;
+    kind: CallMyceliumSignalKind | null;
+    dash: number;
+  }[] = [];
+  /** Voices of tiles that end a thread but have no living edge (too small for one). */
+  const loose = new Map<string, { order: number; voice: number }>();
 
-  function target(state: TileState, nowMs: number): number {
-    if (config.demo) return callMyceliumDemoLevel(state.order, nowMs);
-    const measured = config.source ? config.source(state.key, nowMs) : null;
+  function voiceOf(key: string): number {
+    return states.get(key)?.voice ?? loose.get(key)?.voice ?? 0;
+  }
+
+  function drawExcitation(): void {
+    for (const excite of excites) {
+      const value = field.excitation(excite.key);
+      const silenced = value === 0 && excite.written !== 0;
+      if (!silenced && Math.abs(value - excite.written) < 0.015) continue;
+      excite.written = value;
+      if (value === 0) {
+        excite.el.removeAttribute('data-on');
+        excite.el.style.removeProperty(CALL_MYCELIUM_EXCITE_PROPERTY);
+        continue;
+      }
+      excite.el.setAttribute('data-on', '');
+      excite.el.style.setProperty(
+        CALL_MYCELIUM_EXCITE_PROPERTY,
+        value.toFixed(3),
+      );
+    }
+  }
+
+  function drawSignals(): void {
+    signalNodes.forEach((node, slot) => {
+      const signal = field.signals[slot];
+      const route = signal?.alive ? routes.get(signal.thread) : undefined;
+      if (!signal || !route) {
+        if (node.shown) {
+          node.shown = false;
+          node.kind = null;
+          node.el.style.opacity = '0';
+        }
+        return;
+      }
+      if (
+        node.kind !== signal.kind ||
+        node.thread !== signal.thread ||
+        node.forward !== signal.forward
+      ) {
+        /** A new signal in this slot: its thread, from the tile it leaves. */
+        node.thread = signal.thread;
+        node.forward = signal.forward;
+        node.kind = signal.kind;
+        node.dash =
+          route.length > 0
+            ? (callMyceliumSignalDashPx(
+                route.length,
+                signal.strength,
+                signal.kind,
+              ) /
+                route.length) *
+              100
+            : 0;
+        for (const path of node.paths) {
+          path.setAttribute(
+            'd',
+            signal.forward ? route.forward : route.backward,
+          );
+        }
+        node.el.setAttribute('data-kind', signal.kind);
+        node.el.style.strokeDasharray = `${node.dash.toFixed(1)} 400`;
+      }
+      node.shown = true;
+      /** On a path of 100: from just before its start to just past its end. */
+      node.el.style.strokeDashoffset = (
+        node.dash -
+        signal.at * (100 + node.dash)
+      ).toFixed(1);
+      node.el.style.opacity = (
+        callMyceliumSignalAlpha(signal.at, signal.kind) *
+        signal.strength *
+        (signal.kind === 'ripple' ? RIPPLE_OPACITY : 1)
+      ).toFixed(3);
+    });
+  }
+
+  function stepLoose(nowMs: number, dt: number): void {
+    for (const [key, entry] of loose) {
+      entry.voice = stepCallMyceliumEnvelope(
+        entry.voice,
+        target(key, entry.order, nowMs),
+        dt,
+      );
+    }
+  }
+
+  function showIntro(on: boolean): void {
+    for (const root of introRoots) {
+      if (on) root.setAttribute(CALL_MYCELIUM_INTRO_ATTRIBUTE, 'playing');
+      else root.removeAttribute(CALL_MYCELIUM_INTRO_ATTRIBUTE);
+    }
+    if (on) return;
+    for (const { el } of introRings) el.style.opacity = '0';
+    for (const el of introBlooms) el.style.opacity = '0';
+    for (const { el } of introSparks) el.style.opacity = '0';
+    if (introThreads) introThreads.style.opacity = '0';
+  }
+
+  function endIntro(): void {
+    if (!intro) return;
+    intro = null;
+    showIntro(false);
+  }
+
+  /** The wave, the lit threads and the glints at `tMs` of the entrance. */
+  function drawIntro(tMs: number, strength: number): void {
+    const glare = callMyceliumIntroGlare(tMs, strength);
+    const scale = `scale(${glare.scale.toFixed(4)})`;
+    for (const ring of introRings) {
+      ring.el.style.opacity = (glare.opacity * ring.gain).toFixed(3);
+      ring.el.style.transform = scale;
+    }
+    for (const el of introBlooms) el.style.opacity = glare.bloom.toFixed(3);
+    if (introThreads) {
+      introThreads.style.opacity = callMyceliumIntroThreads(
+        tMs,
+        strength,
+      ).toFixed(3);
+    }
+    if (introGradient) {
+      const radius = Math.hypot(stage.width, stage.height) / 2;
+      introGradient.setAttribute(
+        'r',
+        Math.max(1, radius * callMyceliumIntroFront(tMs)).toFixed(1),
+      );
+    }
+    for (const spark of introSparks) {
+      const { scale: size, opacity } = callMyceliumIntroSpark(
+        tMs,
+        spark.reach,
+        spark.jitter,
+        strength,
+      );
+      spark.el.style.opacity = opacity.toFixed(3);
+      if (opacity > 0) {
+        spark.el.style.transform = `scale(${size.toFixed(3)}) rotate(${(
+          spark.jitter * 30 +
+          size * 20
+        ).toFixed(1)}deg)`;
+      }
+    }
+  }
+
+  function target(key: string, order: number, nowMs: number): number {
+    if (config.demo) return callMyceliumDemoLevel(order, nowMs);
+    const measured = config.source ? config.source(key, nowMs) : null;
     if (measured != null) return measured;
-    return state.key === config.activeId
-      ? CALL_MYCELIUM_SPEAKER_FALLBACK_LEVEL
-      : 0;
+    return key === config.activeId ? CALL_MYCELIUM_SPEAKER_FALLBACK_LEVEL : 0;
   }
 
   function writeLevel(state: TileState, force = false): void {
-    if (!state.group) return;
+    if (!state.box) return;
     /** Small changes are not worth a style pass; silence itself is always written. */
     const silenced = state.level === 0 && state.writtenLevel !== 0;
     if (
@@ -190,76 +450,137 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       return;
     }
     state.writtenLevel = state.level;
-    state.group.style.setProperty(
+    state.box.style.setProperty(
       CALL_MYCELIUM_LEVEL_PROPERTY,
       state.level.toFixed(3),
     );
   }
 
-  function drawShape(state: TileState): void {
-    const calm = config.reducedMotion;
-    state.points = buildCallMyceliumEdgePoints(
-      state.current,
-      state.seed,
-      calm ? 0 : state.phase,
-      calm ? 0 : state.level,
-    );
-    state.perimeter = perimeterOf(state.points);
-    state.drawnPhase = state.phase;
-    state.drawnLevel = state.level;
+  /** The tile's box, in whole pixels: the soft rim and the orbit follow it. */
+  function drawBox(state: TileState): void {
     state.dirty = false;
-    state.shape?.setAttribute('d', callMyceliumEdgePath(state.points));
-    state.veil?.setAttribute(
-      'd',
-      callMyceliumVeilPath(state.current, state.points),
+    const rect = {
+      x: Math.round(state.current.x),
+      y: Math.round(state.current.y),
+      w: Math.round(state.current.w),
+      h: Math.round(state.current.h),
+    };
+    const { feather, radius } = callMyceliumFeather(rect);
+    state.orbit = callMyceliumOrbit(
+      { x: 0, y: 0, w: rect.w, h: rect.h },
+      radius,
+      -MOTE_OUTSET,
     );
+    state.orbitLength = callMyceliumOrbitLength(state.orbit);
+    state.glowInset = feather * CALL_MYCELIUM_GLOW_INSET;
+    for (const box of [state.rim, state.box]) {
+      if (!box) continue;
+      box.style.left = px(rect.x);
+      box.style.top = px(rect.y);
+      box.style.width = px(rect.w);
+      box.style.height = px(rect.h);
+      box.style.setProperty(CALL_MYCELIUM_FEATHER_PROPERTY, px(feather));
+      box.style.setProperty(CALL_MYCELIUM_RADIUS_PROPERTY, px(radius));
+    }
   }
 
-  function hideSpark(spark: Spark): void {
-    if (!spark.shown) return;
-    spark.shown = false;
-    spark.group.style.opacity = '0';
+  function hideMote(mote: Mote): void {
+    if (!mote.shown) return;
+    mote.shown = false;
+    mote.el.style.opacity = '0';
   }
 
-  function drawSparks(state: TileState, dtS: number): void {
-    if (state.sparks.length === 0 || !(state.perimeter > 0)) return;
+  function drawMotes(state: TileState, dtS: number): void {
+    if (state.motes.length === 0 || !(state.orbitLength > 0)) return;
     const level = state.level;
-    /** Pixels a second: a slow walk when quiet, a run with a loud voice. */
-    const speed = 20 + 540 * Math.pow(level, 1.2);
-    const tailPx = 26 + 96 * level;
-    const tail = Math.min(
-      PATH_UNITS / 3,
-      (tailPx / state.perimeter) * PATH_UNITS,
-    );
-    const presence = 0.3 + 0.7 * Math.min(1, level * 1.5);
-    for (const spark of state.sparks) {
-      spark.at =
-        (((spark.at +
-          (spark.direction * spark.pace * speed * dtS) / state.perimeter) %
+    const speed = callMyceliumMoteSpeed(level);
+    const capacity = callMyceliumMoteCapacity(state.orbitLength);
+    /** A quiet wanderer is faint; a voice brings the motes out. */
+    const brightness = 0.34 + 0.66 * Math.min(1, level * 1.6);
+    state.motes.forEach((mote, i) => {
+      /** Never quite even: each mote hurries and lingers on its own slow rhythm. */
+      const gait =
+        1 + 0.3 * Math.sin(state.flicker * (0.7 + mote.seedA) + mote.seedB * 9);
+      mote.at =
+        (((mote.at +
+          (mote.direction * mote.pace * gait * speed * dtS) /
+            state.orbitLength) %
           1) +
           1) %
         1;
       const alpha =
-        callMyceliumSparkFade(state.flicker, spark.seedA, spark.seedB) *
-        presence *
-        (spark.needsVoice ? smooth(0.08, 0.3, level) : 1);
+        i >= capacity
+          ? 0
+          : callMyceliumMoteFade(state.flicker, mote.seedA, mote.seedB) *
+            callMyceliumMotePresence(i, level) *
+            brightness;
       if (alpha < 0.02) {
-        hideSpark(spark);
+        hideMote(mote);
+        return;
+      }
+      mote.shown = true;
+      const at = callMyceliumOrbitPointAt(state.orbit, mote.at);
+      /** It drifts a little off the path, mostly away from the tile. */
+      const drift =
+        1.5 +
+        3 * Math.sin(state.flicker * (0.9 + mote.seedB) + mote.seedA * 9) +
+        2 * level;
+      const x = at.x + at.nx * drift;
+      const y = at.y + at.ny * drift;
+      const deg = (at.angle * 180) / Math.PI;
+      /** Longer along its way the faster it goes, and a little bigger with the voice. */
+      const long = 1 + 1.5 * level;
+      const wide = 0.8 + 0.35 * level;
+      mote.el.style.opacity = alpha.toFixed(3);
+      mote.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(
+        1,
+      )}px) rotate(${deg.toFixed(1)}deg) scale(${long.toFixed(
+        2,
+      )}, ${wide.toFixed(2)})`;
+    });
+  }
+
+  function drawWave(state: TileState, wave: Wave): void {
+    const { grow, alpha } = callMyceliumWaveShape(wave.age / wave.life);
+    /** From where the picture fades, out past the tile's border by its reach. */
+    const out = (state.glowInset + wave.reach) * grow;
+    const w = Math.max(1, state.current.w - state.glowInset * 2);
+    const h = Math.max(1, state.current.h - state.glowInset * 2);
+    wave.el.style.opacity = (alpha * wave.strength).toFixed(3);
+    wave.el.style.transform = `scale(${((w + out * 2) / w).toFixed(4)}, ${(
+      (h + out * 2) /
+      h
+    ).toFixed(4)})`;
+  }
+
+  function drawWaves(state: TileState, dtS: number): void {
+    if (state.waves.length === 0) return;
+    for (const wave of state.waves) {
+      if (!wave.alive) continue;
+      wave.age += dtS;
+      if (wave.age >= wave.life) {
+        wave.alive = false;
+        wave.el.style.opacity = '0';
         continue;
       }
-      spark.shown = true;
-      spark.group.style.opacity = alpha.toFixed(3);
-      const head = spark.at * PATH_UNITS;
-      /** The tail trails behind the head, whichever way it runs. */
-      const start = spark.direction === 1 ? head - tail : head;
-      spark.tail.style.strokeDasharray = `${tail.toFixed(1)} ${(
-        PATH_UNITS - tail
-      ).toFixed(1)}`;
-      spark.tail.style.strokeDashoffset = (-start).toFixed(1);
-      const [px, py] = callMyceliumPointAt(state.points, spark.at);
-      spark.node.setAttribute('x', (px - SPARK_NODE / 2).toFixed(1));
-      spark.node.setAttribute('y', (py - SPARK_NODE / 2).toFixed(1));
+      drawWave(state, wave);
     }
+    state.waveCharge += dtS * callMyceliumWaveRate(state.level);
+    if (state.waveCharge < state.waveFull) return;
+    const free = state.waves.find((wave) => !wave.alive);
+    /** Every wave is still on its way: the next one waits. */
+    if (!free) return;
+    state.waveCharge = 0;
+    state.waveCount += 1;
+    /** Slightly irregular: no two breaths are quite the same length apart. */
+    state.waveFull =
+      0.75 + 0.5 * myceliumUnit(state.seed, 60 + state.waveCount);
+    free.alive = true;
+    free.age = 0;
+    free.life = callMyceliumWaveLife(state.level);
+    free.strength = callMyceliumWaveStrength(state.level);
+    free.reach = callMyceliumWaveReach(state.current, free.strength, state.gap);
+    drawWave(state, free);
   }
 
   function drawPulses(dtS: number): void {
@@ -288,27 +609,62 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       /** No motion: only how strongly each edge glows, a few times a second. */
       const write = nowMs - lastReducedWrite >= REDUCED_INTERVAL_MS;
       if (write) lastReducedWrite = nowMs;
+      endIntro();
       for (const state of states.values()) {
-        state.level = stepCallMyceliumEnvelope(
-          state.level,
-          target(state, nowMs),
+        state.voice = stepCallMyceliumEnvelope(
+          state.voice,
+          target(state.key, state.order, nowMs),
           dt,
         );
-        if (state.dirty) drawShape(state);
+        state.level = state.voice;
+        if (state.dirty) drawBox(state);
         if (write) writeLevel(state);
       }
+      /** Colour only: the threads of whoever talks, nothing travelling. */
+      stepLoose(nowMs, dt);
+      field.step(dtS, voiceOf, false);
+      if (write) drawExcitation();
       return;
     }
 
+    let introMs: number | null = null;
+    let introStrength = 0;
+    if (intro) {
+      if (intro.start === null) {
+        intro.start = nowMs;
+        showIntro(true);
+      }
+      introMs = nowMs - intro.start;
+      introStrength = intro.strength;
+      if (callMyceliumIntroDone(introMs)) {
+        endIntro();
+        introMs = null;
+      }
+    }
+
     for (const state of states.values()) {
-      state.level = stepCallMyceliumEnvelope(
-        state.level,
-        target(state, nowMs),
+      state.voice = stepCallMyceliumEnvelope(
+        state.voice,
+        target(state.key, state.order, nowMs),
         dt,
       );
+      state.level = state.voice;
+      if (introMs !== null) {
+        /** The wave is here: the edge swells, sends a wave of its own, and settles to the voice. */
+        state.level = Math.max(
+          state.voice,
+          callMyceliumIntroLevel(introMs, state.reach, introStrength),
+        );
+        if (
+          !state.introWaved &&
+          introMs >= callMyceliumIntroArrivalMs(state.reach)
+        ) {
+          state.introWaved = true;
+          state.waveCharge = state.waveFull;
+        }
+      }
       writeLevel(state);
-      /** Calm breathing when quiet, quick with the voice. */
-      state.phase += dtS * (0.32 + 3.4 * state.level);
+      /** Calm when quiet, quick with the voice. */
       state.flicker += dtS * (0.3 + 1.6 * state.level);
 
       if (state.moving) {
@@ -326,16 +682,17 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
         }
         state.dirty = true;
       }
-      if (
-        state.dirty ||
-        Math.abs(state.phase - state.drawnPhase) > 0.045 ||
-        Math.abs(state.level - state.drawnLevel) > 0.04
-      ) {
-        drawShape(state);
-      }
-      drawSparks(state, dtS);
+      if (state.dirty) drawBox(state);
+      drawMotes(state, dtS);
+      drawWaves(state, dtS);
     }
     drawPulses(dtS);
+    /** The real voices: the entrance lifts the edges, it does not make anybody talk. */
+    stepLoose(nowMs, dt);
+    field.step(dtS, voiceOf, true);
+    drawExcitation();
+    drawSignals();
+    if (introMs !== null) drawIntro(introMs, introStrength);
   }
 
   function sync(next: CallMyceliumEngineSync): void {
@@ -348,14 +705,52 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       snap: next.snap,
     };
 
-    const groups = new Map<string, SVGElement>();
-    for (const group of next.edges?.querySelectorAll<SVGElement>(
-      '[data-mycelium-edge]',
-    ) ?? []) {
-      groups.set(group.getAttribute('data-mycelium-edge') ?? '', group);
+    const byKey = (root: Element | null, attribute: string) => {
+      const out = new Map<string, HTMLElement>();
+      for (const el of root?.querySelectorAll<HTMLElement>(`[${attribute}]`) ??
+        []) {
+        out.set(el.getAttribute(attribute) ?? '', el);
+      }
+      return out;
+    };
+    stage = { width: next.width ?? 0, height: next.height ?? 0 };
+    /** The elements of the entrance: lit threads behind the tiles, the light over them. */
+    const all = <T extends Element>(selector: string): T[] => [
+      ...(next.threads?.querySelectorAll<T>(selector) ?? []),
+      ...(next.edges?.querySelectorAll<T>(selector) ?? []),
+    ];
+    const previousRoots = introRoots;
+    introRoots = all<Element>('[data-mycelium-intro-root]');
+    for (const root of previousRoots) {
+      if (!introRoots.includes(root)) {
+        root.removeAttribute(CALL_MYCELIUM_INTRO_ATTRIBUTE);
+      }
     }
+    introRings = all<HTMLElement>('[data-mycelium-intro-ring]').map((el) => ({
+      el,
+      gain: Number(el.getAttribute('data-mycelium-intro-ring')) || 1,
+    }));
+    introBlooms = all<HTMLElement>('[data-mycelium-intro-bloom]');
+    introSparks = all<HTMLElement>('[data-mycelium-intro-spark]').map((el) => ({
+      el,
+      reach: Number(el.getAttribute('data-reach')) || 0,
+      jitter: Number(el.getAttribute('data-jitter')) || 0,
+    }));
+    introGradient =
+      next.threads?.querySelector('[data-mycelium-intro-gradient]') ?? null;
+    introThreads =
+      next.threads?.querySelector<SVGElement>(
+        '[data-mycelium-intro-threads]',
+      ) ?? null;
+    if (intro && next.reducedMotion) endIntro();
+    /** New elements while it plays (somebody joined): they are part of it at once. */
+    if (intro && intro.start !== null) showIntro(true);
+
+    const boxes = byKey(next.edges, 'data-mycelium-edge');
+    const rims = byKey(next.edges, 'data-mycelium-rim');
 
     const seen = new Set<string>();
+    const rectangles = next.tiles.map((tile) => tile.rect);
     next.tiles.forEach((tile, order) => {
       seen.add(tile.key);
       let state = states.get(tile.key);
@@ -366,10 +761,10 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
           order,
           seed,
           level: 0,
+          voice: 0,
+          reach: 0,
+          introWaved: false,
           writtenLevel: -1,
-          phase: myceliumUnit(seed, 21) * 40,
-          drawnPhase: 0,
-          drawnLevel: 0,
           flicker: myceliumUnit(seed, 22) * 40,
           from: tile.rect,
           to: tile.rect,
@@ -377,17 +772,30 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
           moveStart: null,
           moving: false,
           dirty: true,
-          points: [],
-          perimeter: 0,
-          group: null,
-          shape: null,
-          veil: null,
-          sparks: [],
+          orbit: EMPTY_ORBIT,
+          orbitLength: 0,
+          box: null,
+          rim: null,
+          glowInset: 0,
+          motes: [],
+          waves: [],
+          /** Not everybody breathes at once. */
+          waveCharge: myceliumUnit(seed, 23) * 0.9,
+          waveFull: 1,
+          waveCount: 0,
+          gap: Infinity,
         };
         states.set(tile.key, state);
       }
       state.order = order;
-      const sparkSeed = state.seed;
+      state.reach = callMyceliumIntroReach(
+        tile.rect.x + tile.rect.w / 2,
+        tile.rect.y + tile.rect.h / 2,
+        stage.width,
+        stage.height,
+      );
+      state.gap = callMyceliumNearestGap(tile.rect, rectangles);
+      const moteSeed = state.seed;
 
       if (!sameRect(state.to, tile.rect)) {
         const glide =
@@ -405,50 +813,123 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       }
       if (wasReduced !== config.reducedMotion) state.dirty = true;
 
-      const group = groups.get(tile.key) ?? null;
-      const sparkNodes = group
-        ? [...group.querySelectorAll<SVGElement>('[data-mycelium-spark]')]
+      const box = boxes.get(tile.key) ?? null;
+      const moteNodes = box
+        ? [...box.querySelectorAll<HTMLElement>('[data-mycelium-mote]')]
         : [];
-      if (group !== state.group || sparkNodes.length !== state.sparks.length) {
-        state.group = group;
-        state.shape =
-          group?.querySelector<SVGElement>('[data-mycelium-edge-shape]') ??
-          null;
-        state.veil =
-          group?.querySelector<SVGElement>('[data-mycelium-edge-veil]') ?? null;
-        const previous = state.sparks;
-        state.sparks = sparkNodes.flatMap((node, i) => {
-          const tail = node.querySelector<SVGElement>(
-            '[data-mycelium-spark-tail]',
-          );
-          const head = node.querySelector<SVGElement>(
-            '[data-mycelium-spark-node]',
-          );
-          if (!tail || !head) return [];
-          const spark: Spark = {
-            group: node,
-            tail,
-            node: head,
-            at: previous[i]?.at ?? myceliumUnit(sparkSeed, 30 + i),
-            direction: i % 2 === 0 ? 1 : -1,
-            pace: i === 0 ? 1 : 0.62,
-            seedA: myceliumUnit(sparkSeed, 40 + i),
-            seedB: myceliumUnit(sparkSeed, 50 + i),
-            needsVoice: i > 0,
-            shown: true,
-          };
-          return [spark];
-        });
+      if (box !== state.box || moteNodes.length !== state.motes.length) {
+        const previous = state.motes;
+        state.box = box;
+        state.motes = moteNodes.map((el, i) => ({
+          el,
+          at: previous[i]?.at ?? myceliumUnit(moteSeed, 30 + i),
+          direction: i % 2 === 0 ? 1 : -1,
+          pace: 1 - 0.13 * i,
+          seedA: myceliumUnit(moteSeed, 40 + i),
+          seedB: myceliumUnit(moteSeed, 50 + i),
+          shown: true,
+        }));
         state.dirty = true;
         state.writtenLevel = -1;
       }
-      if (state.dirty) drawShape(state);
+      const rim = rims.get(tile.key) ?? null;
+      if (rim !== state.rim) {
+        state.rim = rim;
+        state.dirty = true;
+      }
+      const waveNodes = box
+        ? [...box.querySelectorAll<HTMLElement>('[data-mycelium-wave]')]
+        : [];
+      if (
+        waveNodes.length !== state.waves.length ||
+        waveNodes.some((el, i) => el !== state.waves[i]!.el)
+      ) {
+        const previous = state.waves;
+        state.waves = waveNodes.map((el, i) =>
+          previous[i]?.el === el
+            ? previous[i]!
+            : { el, alive: false, age: 0, life: 1, strength: 0, reach: 0 },
+        );
+        state.dirty = true;
+      }
+      if (state.dirty) drawBox(state);
       writeLevel(state);
     });
 
     for (const key of [...states.keys()]) {
       if (!seen.has(key)) states.delete(key);
     }
+
+    const threads = next.network ?? NO_THREADS;
+    if (threads !== network) {
+      network = threads;
+      routes = new Map();
+      const line = (points: readonly (readonly [number, number])[]) =>
+        points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join(' ');
+      for (const thread of threads) {
+        routes.set(thread.key, {
+          forward: line(thread.span),
+          backward: line([...thread.span].reverse()),
+          length: callMyceliumSpanLength(thread.span),
+        });
+      }
+      field.setThreads(
+        threads.map((thread) => ({
+          key: thread.key,
+          from: thread.from,
+          to: thread.to,
+          length: routes.get(thread.key)!.length,
+        })),
+      );
+      /** Signals on their way are drawn again on the new paths. */
+      for (const node of signalNodes) node.kind = null;
+    }
+    /** Ends of threads without a living edge keep an envelope of their own. */
+    const ends = new Set<string>();
+    for (const thread of threads) {
+      ends.add(thread.from);
+      if (thread.to != null) ends.add(thread.to);
+    }
+    for (const key of [...loose.keys()]) {
+      if (!ends.has(key) || states.has(key)) loose.delete(key);
+    }
+    [...ends].sort().forEach((key, order) => {
+      if (states.has(key)) return;
+      const entry = loose.get(key);
+      if (entry) entry.order = order;
+      else loose.set(key, { order, voice: 0 });
+    });
+
+    const previousExcites = new Map(excites.map((e) => [e.el, e.written]));
+    excites = [
+      ...(next.threads?.querySelectorAll<SVGElement>(
+        '[data-mycelium-excite]',
+      ) ?? []),
+    ].map((el) => ({
+      key: el.getAttribute('data-mycelium-excite') ?? '',
+      el,
+      written: previousExcites.get(el) ?? 0,
+    }));
+    const previousNodes = new Map(signalNodes.map((node) => [node.el, node]));
+    signalNodes = config.reducedMotion
+      ? []
+      : [
+          ...(next.threads?.querySelectorAll<SVGElement>(
+            '[data-mycelium-signal]',
+          ) ?? []),
+        ].map(
+          (el) =>
+            previousNodes.get(el) ?? {
+              el,
+              paths: [...el.querySelectorAll<SVGElement>('path')],
+              shown: false,
+              thread: '',
+              forward: true,
+              kind: null,
+              dash: 0,
+            },
+        );
+    drawExcitation();
 
     pulses = config.reducedMotion
       ? []
@@ -457,9 +938,9 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
             '[data-mycelium-pulse]',
           ) ?? []),
         ];
-    /** Pulses and sparks have a place before the first frame comes. */
+    /** Pulses and motes have a place before the first frame comes. */
     if (!config.reducedMotion) {
-      for (const state of states.values()) drawSparks(state, 0);
+      for (const state of states.values()) drawMotes(state, 0);
       drawPulses(0);
     }
   }
@@ -468,8 +949,22 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
     sync,
     frame,
     levelOf: (key) => states.get(key)?.level ?? 0,
+    excitationOf: (threadKey) => field.excitation(threadKey),
+    signalCount: () => field.aliveCount(),
+    startIntro(strength) {
+      endIntro();
+      if (!(strength > 0) || config.reducedMotion) return;
+      intro = { strength: Math.min(1, strength), start: null };
+      for (const state of states.values()) state.introWaved = false;
+    },
+    introPlaying: () => intro !== null,
     dispose() {
       states.clear();
+      loose.clear();
+      field.setThreads([]);
+      network = null;
+      excites = [];
+      signalNodes = [];
       pulses = [];
       lastFrame = null;
     },

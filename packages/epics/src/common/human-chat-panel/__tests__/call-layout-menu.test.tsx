@@ -31,11 +31,11 @@ describe('call layout picker', () => {
     fireEvent.click(screen.getByRole('button'));
     expect(options()).toEqual([
       'auto',
+      'mycelium',
       'grid',
       'speaker',
       'sidebar',
       'focus',
-      'mycelium',
     ]);
     unmount();
     render(

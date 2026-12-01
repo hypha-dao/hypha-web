@@ -277,6 +277,17 @@ const barLabels = () =>
     (b) => b.getAttribute('aria-label') ?? '',
   );
 
+/** The layout picker lives in the settings drawer, which starts closed in a dock. */
+function layoutPicker() {
+  const toggle = document.querySelector<HTMLButtonElement>(
+    '[data-call-settings-drawer-toggle]',
+  );
+  if (!document.querySelector('[data-call-layout-picker]') && toggle) {
+    fireEvent.click(toggle);
+  }
+  return document.querySelector<HTMLButtonElement>('[data-call-layout-picker]');
+}
+
 function renderDock() {
   return render(<GlobalCallDockOverlay useMembers={vi.fn() as never} />);
 }
@@ -288,9 +299,7 @@ describe('dock overlay renders the call surface', () => {
     expect(surfaceMode()).toBe('dock');
     expect(barLabels()).toContain('callLeave');
     expect(screen.getByRole('button', { name: 'expandLabel' })).toBeTruthy();
-    const picker = document.querySelector<HTMLButtonElement>(
-      '[data-call-controls-bar] [data-call-layout-picker]',
-    );
+    const picker = layoutPicker();
     expect(picker).not.toBeNull();
     fireEvent.click(picker!);
     expect(
@@ -303,11 +312,7 @@ describe('dock overlay renders the call surface', () => {
   it('a dock layout choice is stored apart from the maximized one', () => {
     makeDock();
     renderDock();
-    fireEvent.click(
-      document.querySelector(
-        '[data-call-controls-bar] [data-call-layout-picker]',
-      )!,
-    );
+    fireEvent.click(layoutPicker()!);
     fireEvent.click(
       document.querySelector('[data-call-layout-option="speaker"]')!,
     );
@@ -322,9 +327,7 @@ describe('dock overlay renders the call surface', () => {
     renderDock();
     expect(surfaceMode()).toBe('max');
     expect(barLabels()).toContain('callLeave');
-    expect(
-      barLabels().some((label) => label.startsWith('callLayoutPickerLabel')),
-    ).toBe(true);
+    expect(layoutPicker()).not.toBeNull();
   });
 
   it('phone: the surface goes edge to edge with the touch bar', () => {

@@ -1,247 +1,371 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CALL_MYCELIUM_EDGE_MAX_WOBBLE,
-  buildCallMyceliumEdgePoints,
-  callMyceliumEdgePath,
-  callMyceliumEdgeWobble,
-  callMyceliumPointAt,
-  callMyceliumSparkFade,
-  callMyceliumVeilPath,
-  type CallMyceliumEdgeRect,
+  CALL_MYCELIUM_FEATHER_MAX,
+  CALL_MYCELIUM_FEATHER_MIN,
+  CALL_MYCELIUM_MOTE_MAX,
+  callMyceliumChromeInset,
+  callMyceliumFeather,
+  callMyceliumHasSoftEdge,
+  callMyceliumMoteCapacity,
+  callMyceliumMoteCount,
+  callMyceliumMoteFade,
+  callMyceliumMotePresence,
+  callMyceliumMoteSpeed,
+  callMyceliumNearestGap,
+  callMyceliumOrbit,
+  callMyceliumOrbitLength,
+  callMyceliumOrbitPointAt,
+  callMyceliumWaveLife,
+  callMyceliumWaveRate,
+  callMyceliumWaveReach,
+  callMyceliumWaveShape,
+  callMyceliumWaveStrength,
+  type CallMyceliumOrbit,
 } from '../call-mycelium-edge';
 
-/** #2597 Step E: the organic outline of a mycelium tile (pure geometry). */
+/** #2597 Step E: the soft edge of a mycelium tile, as pure geometry and curves. */
 
-const RECTS: CallMyceliumEdgeRect[] = [
-  { x: 8, y: 8, w: 160, h: 90 },
-  { x: 120, y: 64, w: 372, h: 209 },
-  { x: 0, y: 0, w: 96, h: 54 },
-  { x: 300, y: 20, w: 240, h: 320 },
-  { x: 16, y: 16, w: 1248, h: 702 },
+const SIZES = [
+  { w: 96, h: 54 },
+  { w: 180, h: 110 },
+  { w: 320, h: 180 },
+  { w: 640, h: 360 },
+  { w: 1264, h: 704 },
+  { w: 300, h: 420 },
 ];
-const SEEDS = [0, 1, 77, 2166136261, 4294967295];
-const PHASES = [0, 0.4, 3.1, 17.25, 400.5];
-const ENERGIES = [0, 0.3, 1];
 
-function pairs(points: readonly number[]): Array<[number, number]> {
-  const out: Array<[number, number]> = [];
-  for (let i = 0; i < points.length; i += 2) {
-    out.push([points[i]!, points[i + 1]!]);
-  }
-  return out;
+const LEVELS = Array.from({ length: 21 }, (_, i) => i / 20);
+
+/** Signed distance from a point to a rounded rectangle: 0 on it, positive outside. */
+function signedDistance(orbit: CallMyceliumOrbit, px: number, py: number) {
+  const cx = orbit.x + orbit.w / 2;
+  const cy = orbit.y + orbit.h / 2;
+  const qx = Math.abs(px - cx) - (orbit.w / 2 - orbit.r);
+  const qy = Math.abs(py - cy) - (orbit.h / 2 - orbit.r);
+  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
+  const inside = Math.min(Math.max(qx, qy), 0);
+  return outside + inside - orbit.r;
 }
 
-describe('buildCallMyceliumEdgePoints', () => {
-  it('is deterministic: the same inputs always give the same polygon', () => {
-    for (const rect of RECTS) {
-      const a = buildCallMyceliumEdgePoints(rect, 77, 3.1, 0.6);
-      const b = buildCallMyceliumEdgePoints({ ...rect }, 77, 3.1, 0.6);
-      expect(a).toEqual(b);
-      expect(a.length).toBeGreaterThanOrEqual(16);
+describe('callMyceliumFeather', () => {
+  it('the fading rim stays within its limits and grows with the tile', () => {
+    let last = 0;
+    for (const short of [60, 120, 180, 240, 400, 700]) {
+      const { feather, radius } = callMyceliumFeather({
+        w: short * 1.6,
+        h: short,
+      });
+      expect(feather).toBeGreaterThanOrEqual(CALL_MYCELIUM_FEATHER_MIN);
+      expect(feather).toBeLessThanOrEqual(CALL_MYCELIUM_FEATHER_MAX);
+      expect(feather).toBeGreaterThanOrEqual(last);
+      /** The corner is rounder than the rim is wide, and always fits the tile. */
+      expect(radius).toBeGreaterThan(feather);
+      expect(radius).toBeLessThanOrEqual(short / 2);
+      last = feather;
+    }
+    expect(callMyceliumFeather({ w: 700, h: 700 }).feather).toBe(
+      CALL_MYCELIUM_FEATHER_MAX,
+    );
+  });
+
+  it('only the rim fades: most of the picture is untouched, whatever the size', () => {
+    for (const rect of SIZES) {
+      const { feather } = callMyceliumFeather(rect);
+      const clear = (rect.w - 2 * feather) * (rect.h - 2 * feather);
+      expect(clear / (rect.w * rect.h)).toBeGreaterThan(0.5);
+      /** A face in the middle half of the tile is never near the rim. */
+      expect(feather).toBeLessThan(Math.min(rect.w, rect.h) / 4);
     }
   });
 
-  it('every vertex is on the border or inside it, never deeper than the wobble', () => {
-    for (const rect of RECTS) {
-      for (const seed of SEEDS) {
-        for (const phase of PHASES) {
-          for (const energy of ENERGIES) {
-            const wobble = callMyceliumEdgeWobble(rect, energy);
-            expect(wobble).toBeGreaterThan(0);
-            expect(wobble).toBeLessThanOrEqual(CALL_MYCELIUM_EDGE_MAX_WOBBLE);
-            const points = pairs(
-              buildCallMyceliumEdgePoints(rect, seed, phase, energy),
-            );
-            for (const [px, py] of points) {
-              /** Inside the tile (the picture is never pushed outwards)... */
-              expect(px).toBeGreaterThanOrEqual(rect.x);
-              expect(px).toBeLessThanOrEqual(rect.x + rect.w);
-              expect(py).toBeGreaterThanOrEqual(rect.y);
-              expect(py).toBeLessThanOrEqual(rect.y + rect.h);
-              /** ...and within the wobble of the nearest side (0.05: coordinates have 0.1 px). */
-              const depth = Math.min(
-                px - rect.x,
-                rect.x + rect.w - px,
-                py - rect.y,
-                rect.y + rect.h - py,
-              );
-              expect(depth).toBeLessThanOrEqual(wobble + 0.05);
-            }
-          }
-        }
-      }
-    }
-  });
-
-  it('covers only a thin strip of the picture: the inner area stays free', () => {
-    for (const rect of RECTS) {
-      for (const phase of PHASES) {
-        const points = pairs(buildCallMyceliumEdgePoints(rect, 77, phase, 1));
-        /** Shoelace area of the polygon against the area of the tile. */
-        let twice = 0;
-        points.forEach(([ax, ay], i) => {
-          const [bx, by] = points[(i + 1) % points.length]!;
-          twice += ax * by - bx * ay;
-        });
-        const area = Math.abs(twice) / 2;
-        const inner =
-          (rect.w - 2 * CALL_MYCELIUM_EDGE_MAX_WOBBLE) *
-          (rect.h - 2 * CALL_MYCELIUM_EDGE_MAX_WOBBLE);
-        expect(area).toBeGreaterThanOrEqual(inner);
-        expect(area).toBeLessThanOrEqual(rect.w * rect.h);
-      }
-    }
-  });
-
-  it('goes clockwise from the top-left corner with one vertex near each corner', () => {
-    const rect = RECTS[1]!;
-    const points = pairs(buildCallMyceliumEdgePoints(rect, 5, 1.2, 0));
-    const near = (cx: number, cy: number) =>
-      points.filter(
-        ([px, py]) =>
-          Math.abs(px - cx) <= CALL_MYCELIUM_EDGE_MAX_WOBBLE &&
-          Math.abs(py - cy) <= CALL_MYCELIUM_EDGE_MAX_WOBBLE,
-      ).length;
-    expect(near(rect.x, rect.y)).toBe(1);
-    expect(near(rect.x + rect.w, rect.y)).toBe(1);
-    expect(near(rect.x + rect.w, rect.y + rect.h)).toBe(1);
-    expect(near(rect.x, rect.y + rect.h)).toBe(1);
-    let twice = 0;
-    points.forEach(([ax, ay], i) => {
-      const [bx, by] = points[(i + 1) % points.length]!;
-      twice += ax * by - bx * ay;
+  it('a tiny tile keeps most of its picture, and nothing breaks at zero', () => {
+    expect(callMyceliumFeather({ w: 48, h: 30 }).feather).toBe(5);
+    expect(callMyceliumFeather({ w: 0, h: 0 })).toEqual({
+      feather: 0,
+      radius: 0,
     });
-    /** Positive in screen coordinates (y down) is clockwise. */
-    expect(twice).toBeGreaterThan(0);
   });
 
-  it('is not a plain rectangle, changes with the phase and keeps its vertex count', () => {
-    const rect = RECTS[1]!;
-    const a = buildCallMyceliumEdgePoints(rect, 5, 0, 0);
-    const b = buildCallMyceliumEdgePoints(rect, 5, 1.5, 0);
-    expect(a).not.toEqual(b);
-    expect(a).toHaveLength(b.length);
-    const depths = pairs(a).map(([px, py]) =>
-      Math.min(
-        px - rect.x,
-        rect.x + rect.w - px,
-        py - rect.y,
-        rect.y + rect.h - py,
-      ),
-    );
-    expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(1);
-    /** Another tile (seed) has another outline. */
-    expect(buildCallMyceliumEdgePoints(rect, 6, 0, 0)).not.toEqual(a);
+  it('small tiles stay plain, and labels move in by less than the rim', () => {
+    expect(callMyceliumHasSoftEdge({ w: 95, h: 200 })).toBe(false);
+    expect(callMyceliumHasSoftEdge({ w: 200, h: 53 })).toBe(false);
+    expect(callMyceliumHasSoftEdge({ w: 96, h: 54 })).toBe(true);
+    expect(callMyceliumChromeInset({ w: 80, h: 50 })).toBe(0);
+    expect(callMyceliumChromeInset(null)).toBe(0);
+    for (const rect of SIZES) {
+      const inset = callMyceliumChromeInset(rect);
+      expect(inset).toBeGreaterThan(0);
+      expect(inset).toBeLessThan(callMyceliumFeather(rect).feather);
+    }
+  });
+});
+
+describe('the orbit (a smooth rounded path around the tile)', () => {
+  const orbits = SIZES.map((size, i) => {
+    const rect = { x: 40 + i * 7, y: 30 + i * 3, ...size };
+    return {
+      rect,
+      orbit: callMyceliumOrbit(rect, callMyceliumFeather(rect).radius, -1),
+    };
   });
 
-  it('a small step of the phase moves every vertex only a little (no jumps)', () => {
-    const rect = RECTS[1]!;
-    for (const phase of PHASES) {
-      const a = buildCallMyceliumEdgePoints(rect, 77, phase, 0.5);
-      const b = buildCallMyceliumEdgePoints(rect, 77, phase + 0.045, 0.5);
-      a.forEach((value, i) =>
-        expect(Math.abs(value - b[i]!)).toBeLessThan(0.75),
-      );
+  it('runs parallel to the tile, outside it when the inset is negative', () => {
+    const rect = { x: 100, y: 50, w: 320, h: 180 };
+    expect(callMyceliumOrbit(rect, 30, -4)).toEqual({
+      x: 96,
+      y: 46,
+      w: 328,
+      h: 188,
+      r: 34,
+    });
+    expect(callMyceliumOrbit(rect, 30, 10)).toEqual({
+      x: 110,
+      y: 60,
+      w: 300,
+      h: 160,
+      r: 20,
+    });
+    /** The radius never outgrows the shape. */
+    expect(callMyceliumOrbit({ x: 0, y: 0, w: 40, h: 20 }, 50).r).toBe(10);
+  });
+
+  it('every point lies on the rounded rectangle', () => {
+    for (const { orbit } of orbits) {
+      for (let i = 0; i < 400; i += 1) {
+        const at = callMyceliumOrbitPointAt(orbit, i / 400);
+        expect(Math.abs(signedDistance(orbit, at.x, at.y))).toBeLessThan(1e-6);
+      }
     }
   });
 
-  it('a louder voice cuts a little deeper, within the limit', () => {
-    const rect = RECTS[1]!;
-    expect(callMyceliumEdgeWobble(rect, 1)).toBeGreaterThan(
-      callMyceliumEdgeWobble(rect, 0),
-    );
-    expect(callMyceliumEdgeWobble(RECTS[4]!, 1)).toBe(
-      CALL_MYCELIUM_EDGE_MAX_WOBBLE,
-    );
-    expect(callMyceliumEdgeWobble(rect, Number.NaN)).toBe(
-      callMyceliumEdgeWobble(rect, 0),
-    );
+  it('is travelled at an even pace: equal steps are equally long, and they add up to the length', () => {
+    for (const { orbit } of orbits) {
+      const length = callMyceliumOrbitLength(orbit);
+      const n = 2000;
+      let total = 0;
+      let previous = callMyceliumOrbitPointAt(orbit, 0);
+      for (let i = 1; i <= n; i += 1) {
+        const at = callMyceliumOrbitPointAt(orbit, i / n);
+        const step = Math.hypot(at.x - previous.x, at.y - previous.y);
+        expect(step).toBeLessThanOrEqual(length / n + 1e-6);
+        expect(step).toBeGreaterThan((length / n) * 0.99);
+        total += step;
+        previous = at;
+      }
+      expect(total).toBeGreaterThan(length * 0.999);
+      expect(total).toBeLessThanOrEqual(length + 1e-6);
+    }
   });
 
-  it('gives nothing for an empty rectangle', () => {
+  it('has no corner: the direction turns a little at a time and never jumps', () => {
+    for (const { orbit } of orbits) {
+      const n = 1440;
+      const length = callMyceliumOrbitLength(orbit);
+      /** The tightest turn is on the quarter circles: step / radius. */
+      const most = length / n / orbit.r + 1e-6;
+      let previous = callMyceliumOrbitPointAt(orbit, 0).angle;
+      let turned = 0;
+      for (let i = 1; i <= n; i += 1) {
+        const { angle } = callMyceliumOrbitPointAt(orbit, i / n);
+        let delta = angle - previous;
+        if (delta < -Math.PI) delta += Math.PI * 2;
+        expect(delta).toBeGreaterThanOrEqual(-1e-9);
+        expect(delta).toBeLessThanOrEqual(most);
+        turned += delta;
+        previous = angle;
+      }
+      /** One full clockwise turn. */
+      expect(turned).toBeCloseTo(Math.PI * 2, 6);
+    }
+  });
+
+  it('the normal is a unit vector, square to the way, pointing away from the tile', () => {
+    for (const { orbit } of orbits) {
+      for (let i = 0; i < 200; i += 1) {
+        const at = callMyceliumOrbitPointAt(orbit, i / 200);
+        expect(Math.hypot(at.nx, at.ny)).toBeCloseTo(1, 9);
+        expect(
+          at.nx * Math.cos(at.angle) + at.ny * Math.sin(at.angle),
+        ).toBeCloseTo(0, 9);
+        /** A step along the normal leaves the shape by that much. */
+        expect(
+          signedDistance(orbit, at.x + at.nx * 2, at.y + at.ny * 2),
+        ).toBeCloseTo(2, 6);
+        expect(
+          signedDistance(orbit, at.x - at.nx * 2, at.y - at.ny * 2),
+        ).toBeCloseTo(-2, 6);
+      }
+    }
+  });
+
+  it('starts on the top side, wraps around, and survives nonsense', () => {
+    const orbit = { x: 10, y: 20, w: 200, h: 100, r: 20 };
+    const start = callMyceliumOrbitPointAt(orbit, 0);
+    expect(start.x).toBeCloseTo(30, 9);
+    expect(start.y).toBeCloseTo(20, 9);
+    expect(start.angle).toBe(0);
+    const a = callMyceliumOrbitPointAt(orbit, 0.3);
+    for (const s of [1.3, -0.7, 7.3]) {
+      const b = callMyceliumOrbitPointAt(orbit, s);
+      expect(b.x).toBeCloseTo(a.x, 6);
+      expect(b.y).toBeCloseTo(a.y, 6);
+    }
+    expect(callMyceliumOrbitPointAt(orbit, Number.NaN)).toEqual(start);
     expect(
-      buildCallMyceliumEdgePoints({ x: 0, y: 0, w: 0, h: 90 }, 1, 0),
-    ).toEqual([]);
-    expect(callMyceliumEdgePath([])).toBe('');
-    expect(callMyceliumVeilPath({ x: 0, y: 0, w: 0, h: 0 }, [])).toBe('');
+      callMyceliumOrbitPointAt({ x: 5, y: 6, w: 0, h: 0, r: 0 }, 0.4),
+    ).toMatchObject({ x: 5, y: 6 });
   });
 });
 
-describe('paths', () => {
-  it('the edge is one closed path of straight segments', () => {
-    const points = buildCallMyceliumEdgePoints(RECTS[0]!, 3, 0.5, 0);
-    const d = callMyceliumEdgePath(points);
-    expect(d).toMatch(/^M-?[\d.]+ -?[\d.]+(L-?[\d.]+ -?[\d.]+)+Z$/);
-    expect(d.match(/L/g)).toHaveLength(points.length / 2 - 1);
+describe('motes', () => {
+  it('one faint wanderer when quiet, more with the voice, never fewer when louder', () => {
+    expect(callMyceliumMoteCount(0)).toBe(1);
+    expect(callMyceliumMoteCount(1)).toBe(CALL_MYCELIUM_MOTE_MAX);
+    let last = 0;
+    for (const level of LEVELS) {
+      const count = callMyceliumMoteCount(level);
+      expect(count).toBeGreaterThanOrEqual(last);
+      last = count;
+    }
+    expect(callMyceliumMoteCount(0.2)).toBe(2);
+    expect(callMyceliumMoteCount(0.5)).toBe(4);
+    /** A small tile is not crowded. */
+    expect(callMyceliumMoteCount(1, 2)).toBe(2);
+    expect(callMyceliumMoteCount(Number.NaN)).toBe(1);
   });
 
-  it('the veil is the tile rectangle (plus the bleed) with the edge as a hole', () => {
-    const rect = RECTS[0]!;
-    const points = buildCallMyceliumEdgePoints(rect, 3, 0.5, 0);
-    const d = callMyceliumVeilPath(rect, points);
-    expect(d).toBe(`M7 7L169 7L169 99L7 99Z${callMyceliumEdgePath(points)}`);
-    expect(callMyceliumVeilPath(rect, points, 0)).toContain(
-      'M8 8L168 8L168 98L8 98Z',
+  it('each mote fades in with the level (no pop), and none exists past the last', () => {
+    for (let index = 0; index < CALL_MYCELIUM_MOTE_MAX; index += 1) {
+      let last = 0;
+      for (let i = 0; i <= 200; i += 1) {
+        const presence = callMyceliumMotePresence(index, i / 200);
+        expect(presence).toBeGreaterThanOrEqual(last);
+        expect(presence).toBeLessThanOrEqual(1);
+        expect(presence - last).toBeLessThan(index === 0 ? 1.01 : 0.06);
+        last = presence;
+      }
+      expect(last).toBe(1);
+    }
+    expect(callMyceliumMotePresence(CALL_MYCELIUM_MOTE_MAX, 1)).toBe(0);
+    expect(callMyceliumMotePresence(-1, 1)).toBe(0);
+  });
+
+  it('the room for motes follows the length of the path', () => {
+    expect(callMyceliumMoteCapacity(0)).toBe(2);
+    expect(callMyceliumMoteCapacity(300)).toBe(2);
+    expect(callMyceliumMoteCapacity(700)).toBe(3);
+    expect(callMyceliumMoteCapacity(5000)).toBe(CALL_MYCELIUM_MOTE_MAX);
+  });
+
+  it('they drift when quiet and hurry with the voice', () => {
+    let last = 0;
+    for (const level of LEVELS) {
+      const speed = callMyceliumMoteSpeed(level);
+      expect(speed).toBeGreaterThan(last);
+      last = speed;
+    }
+    expect(callMyceliumMoteSpeed(0)).toBeLessThan(30);
+    expect(callMyceliumMoteSpeed(1)).toBeGreaterThan(
+      callMyceliumMoteSpeed(0) * 8,
     );
   });
-});
 
-describe('callMyceliumPointAt', () => {
-  const square = [0, 0, 100, 0, 100, 100, 0, 100];
-
-  it('walks the perimeter by length and wraps around', () => {
-    expect(callMyceliumPointAt(square, 0)).toEqual([0, 0]);
-    expect(callMyceliumPointAt(square, 0.125)).toEqual([50, 0]);
-    expect(callMyceliumPointAt(square, 0.5)).toEqual([100, 100]);
-    expect(callMyceliumPointAt(square, 0.875)).toEqual([0, 50]);
-    expect(callMyceliumPointAt(square, 1.125)).toEqual([50, 0]);
-    expect(callMyceliumPointAt(square, -0.125)).toEqual([0, 50]);
-    expect(callMyceliumPointAt(square, Number.NaN)).toEqual([0, 0]);
-  });
-
-  it('always lands on the edge of a real outline', () => {
-    const rect = RECTS[1]!;
-    const points = buildCallMyceliumEdgePoints(rect, 9, 2, 1);
-    for (let s = 0; s < 1; s += 0.013) {
-      const [px, py] = callMyceliumPointAt(points, s);
-      expect(px).toBeGreaterThanOrEqual(rect.x);
-      expect(px).toBeLessThanOrEqual(rect.x + rect.w);
-      expect(py).toBeGreaterThanOrEqual(rect.y);
-      expect(py).toBeLessThanOrEqual(rect.y + rect.h);
-      const depth = Math.min(
-        px - rect.x,
-        rect.x + rect.w - px,
-        py - rect.y,
-        rect.y + rect.h - py,
-      );
-      expect(depth).toBeLessThanOrEqual(CALL_MYCELIUM_EDGE_MAX_WOBBLE + 0.05);
-    }
-  });
-});
-
-describe('callMyceliumSparkFade', () => {
-  it('stays in 0..1, and a spark is sometimes gone and sometimes fully there', () => {
-    let gone = 0;
-    let full = 0;
-    for (let t = 0; t < 120; t += 0.05) {
-      const fade = callMyceliumSparkFade(t, 0.3, 0.8);
+  it('a mote is sometimes gone and sometimes fully there, and never flashes', () => {
+    let min = 1;
+    let max = 0;
+    let last = callMyceliumMoteFade(0, 0.3, 0.7);
+    for (let i = 1; i <= 6000; i += 1) {
+      const fade = callMyceliumMoteFade(i / 100, 0.3, 0.7);
       expect(fade).toBeGreaterThanOrEqual(0);
       expect(fade).toBeLessThanOrEqual(1);
-      if (fade === 0) gone += 1;
-      if (fade === 1) full += 1;
+      expect(Math.abs(fade - last)).toBeLessThan(0.06);
+      min = Math.min(min, fade);
+      max = Math.max(max, fade);
+      last = fade;
     }
-    expect(gone).toBeGreaterThan(50);
-    expect(full).toBeGreaterThan(50);
+    expect(min).toBe(0);
+    expect(max).toBe(1);
+  });
+});
+
+describe('waves', () => {
+  it('a calm breath every few seconds when quiet; quicker, stronger and shorter with the voice', () => {
+    expect(1 / callMyceliumWaveRate(0)).toBeGreaterThan(4);
+    expect(1 / callMyceliumWaveRate(0)).toBeLessThan(8);
+    expect(callMyceliumWaveRate(1)).toBeGreaterThan(1.2);
+    let last = { rate: 0, strength: 0, life: Infinity };
+    for (const level of LEVELS) {
+      const now = {
+        rate: callMyceliumWaveRate(level),
+        strength: callMyceliumWaveStrength(level),
+        life: callMyceliumWaveLife(level),
+      };
+      expect(now.rate).toBeGreaterThan(last.rate);
+      expect(now.strength).toBeGreaterThan(last.strength);
+      expect(now.strength).toBeLessThanOrEqual(1);
+      expect(now.life).toBeLessThan(last.life);
+      expect(now.life).toBeGreaterThan(1);
+      last = now;
+    }
   });
 
-  it('fades smoothly: no flash between two frames', () => {
-    for (let t = 0; t < 60; t += 0.016) {
-      expect(
-        Math.abs(
-          callMyceliumSparkFade(t + 0.016, 0.3, 0.8) -
-            callMyceliumSparkFade(t, 0.3, 0.8),
-        ),
-      ).toBeLessThan(0.12);
+  it('a wave grows fast then eases to a stop, swells in and thins out to nothing', () => {
+    expect(callMyceliumWaveShape(0)).toEqual({ grow: 0, alpha: 0 });
+    expect(callMyceliumWaveShape(1)).toEqual({ grow: 1, alpha: 0 });
+    let last = callMyceliumWaveShape(0);
+    let peak = 0;
+    let firstStep = 0;
+    let lastStep = 0;
+    for (let i = 1; i <= 200; i += 1) {
+      const now = callMyceliumWaveShape(i / 200);
+      expect(now.grow).toBeGreaterThanOrEqual(last.grow);
+      expect(now.alpha).toBeGreaterThanOrEqual(0);
+      expect(now.alpha).toBeLessThanOrEqual(1);
+      /** No flash in or out. */
+      expect(Math.abs(now.alpha - last.alpha)).toBeLessThan(0.08);
+      if (i === 1) firstStep = now.grow - last.grow;
+      if (i === 200) lastStep = now.grow - last.grow;
+      peak = Math.max(peak, now.alpha);
+      last = now;
     }
+    expect(peak).toBeGreaterThan(0.6);
+    expect(firstStep).toBeGreaterThan(lastStep * 20);
+    expect(callMyceliumWaveShape(Number.NaN)).toEqual({ grow: 0, alpha: 0 });
+    expect(callMyceliumWaveShape(4)).toEqual({ grow: 1, alpha: 0 });
+  });
+
+  it('reaches further with a stronger voice and a bigger tile, never as far as the neighbour', () => {
+    const rect = { w: 320, h: 180 };
+    expect(callMyceliumWaveReach(rect, 0.8)).toBeGreaterThan(
+      callMyceliumWaveReach(rect, 0.2),
+    );
+    expect(callMyceliumWaveReach({ w: 640, h: 360 }, 0.5)).toBeGreaterThan(
+      callMyceliumWaveReach({ w: 160, h: 90 }, 0.5),
+    );
+    for (const gap of [0, 1, 8, 24, 40]) {
+      const reach = callMyceliumWaveReach(rect, 1, gap);
+      expect(reach).toBeGreaterThanOrEqual(0);
+      expect(reach).toBeLessThanOrEqual(Math.max(0, gap - 2));
+    }
+    expect(callMyceliumWaveReach(rect, 1, 1000)).toBe(
+      callMyceliumWaveReach(rect, 1),
+    );
+  });
+
+  it('the gap is the free space to the nearest other tile', () => {
+    const rect = { x: 100, y: 100, w: 200, h: 100 };
+    const right = { x: 330, y: 120, w: 200, h: 100 };
+    const below = { x: 100, y: 212, w: 200, h: 100 };
+    const diagonal = { x: 303, y: 204, w: 50, h: 50 };
+    expect(callMyceliumNearestGap(rect, [rect])).toBe(Infinity);
+    expect(callMyceliumNearestGap(rect, [rect, right])).toBe(30);
+    expect(callMyceliumNearestGap(rect, [rect, right, below])).toBe(12);
+    expect(callMyceliumNearestGap(rect, [rect, right, below, diagonal])).toBe(
+      5,
+    );
+    /** Overlapping tiles: no room at all. */
+    expect(
+      callMyceliumNearestGap(rect, [{ x: 150, y: 150, w: 10, h: 10 }]),
+    ).toBe(0);
   });
 });

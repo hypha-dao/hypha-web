@@ -44,6 +44,14 @@ const FLOATING_TRIGGER_SIZE: Record<32 | 36 | 40 | 44, string> = {
   44: 'h-[44px] w-[44px] min-h-[44px] min-w-[44px]',
 };
 
+/** The heart on the bar: the same glyph sizes as the other bar buttons. */
+const FLOATING_HEART_SIZE: Record<32 | 36 | 40 | 44, string> = {
+  32: 'h-[15px] w-[15px]',
+  36: 'h-[16px] w-[16px]',
+  40: 'h-[18px] w-[18px]',
+  44: 'h-[19px] w-[19px]',
+};
+
 type HumanChatPanelCallReactPopoverProps = {
   disabled?: boolean;
   /** Emoji reactions need the Matrix session anchor; raise hand does not. */
@@ -379,22 +387,29 @@ export function HumanChatPanelCallReactPopover({
         >
           <Heart
             className={cn(
-              'h-4 w-4',
-              reactTriggerActive ? callAccentToolbarHeartActive : 'fill-none',
-              isFull && !reactTriggerActive && 'text-white',
+              isFull ? FLOATING_HEART_SIZE[buttonPx] : 'h-4 w-4',
+              isFull
+                ? /** Bar glyph: yellow and filled while the hand is raised, white otherwise. */
+                  localHandRaised
+                  ? 'fill-yellow-300/40 stroke-yellow-300 text-yellow-300'
+                  : 'fill-none stroke-white text-white'
+                : reactTriggerActive
+                ? callAccentToolbarHeartActive
+                : 'fill-none',
             )}
             strokeWidth={strokeWidth}
             aria-hidden
           />
-          <Chevron
-            className={cn(
-              isFull ? 'h-3 w-3 text-white' : 'h-3.5 w-3.5',
-              'shrink-0 opacity-70 transition-transform duration-200',
-              open && 'rotate-180',
-            )}
-            strokeWidth={strokeWidth}
-            aria-hidden
-          />
+          {isFull ? null : (
+            <Chevron
+              className={cn(
+                'h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200',
+                open && 'rotate-180',
+              )}
+              strokeWidth={strokeWidth}
+              aria-hidden
+            />
+          )}
         </button>
       )}
       {open ? (

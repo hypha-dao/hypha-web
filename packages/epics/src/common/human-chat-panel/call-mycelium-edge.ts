@@ -1,16 +1,16 @@
 /**
- * The living edge of a mycelium tile (#2597 Step E): pure geometry, no DOM, no clock.
+ * The soft edge of a mycelium tile (#2597 Step E): pure geometry and curves, no DOM, no clock.
  *
- * The edge is a closed polygon of straight segments (the language of `MemberHomeMark`) that
- * follows the tile's border from the INSIDE: every vertex sits on the border or up to a few
- * pixels inwards, never outside the tile. Drawn over the tile, the strip between the border and
- * the polygon is painted ink, so the picture takes an organic, hand-cut outline without a
- * `clip-path`, a `transform` or a `filter` anywhere near the `<video>`.
+ * A tile has no drawn border. Its picture fades into the ink canvas over a soft rim (the
+ * feather), and what lives around it moves on smooth curves:
+ * - the ORBIT is a rounded rectangle (four sides joined by quarter circles, no corner anywhere)
+ *   that the light motes travel, just outside the feathered rim;
+ * - the motes come and go with the voice (`callMyceliumMotePresence`, `callMyceliumMoteFade`);
+ * - WAVES of light leave the tile into the background, slow and faint when quiet, quick and
+ *   stronger with the voice (`callMyceliumWave*`).
  *
- * `phase` moves the vertices in and out (each on its own two slow sines); `energy` (the voice
- * level, 0..1) makes the cut a little deeper. The same inputs always give the same polygon.
+ * The same inputs always give the same numbers.
  */
-import { myceliumUnit } from './call-layout-mycelium';
 
 export type CallMyceliumEdgeRect = {
   x: number;
@@ -19,181 +19,242 @@ export type CallMyceliumEdgeRect = {
   h: number;
 };
 
-/** The edge never reaches further into the tile than this, whatever the size or the voice. */
-export const CALL_MYCELIUM_EDGE_MAX_WOBBLE = 7;
-const WOBBLE_MIN = 2.5;
-const WOBBLE_REST_MAX = 5;
-const WOBBLE_RATIO = 0.03;
-/** How much deeper a loud voice cuts. */
-const ENERGY_GAIN = 0.4;
-/** Distance between two vertices along a side. */
-const VERTEX_SPACING = 54;
-const MIN_PER_SIDE = 2;
-const MAX_PER_SIDE = 12;
-/** Share of the spacing a vertex is moved along its side (fixed per vertex). */
-const ALONG_JITTER = 0.2;
-
-function round1(n: number): number {
-  return Math.round(n * 10) / 10;
-}
-
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
-/** Deepest cut for this tile and voice level, in pixels. */
-export function callMyceliumEdgeWobble(
-  rect: CallMyceliumEdgeRect,
-  energy = 0,
+function clamp01(n: number): number {
+  return Number.isFinite(n) ? clamp(n, 0, 1) : 0;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const u = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return u * u * (3 - 2 * u);
+}
+
+/** The rim that fades into the ink is never narrower or wider than this, in pixels. */
+export const CALL_MYCELIUM_FEATHER_MIN = 10;
+export const CALL_MYCELIUM_FEATHER_MAX = 24;
+const FEATHER_RATIO = 0.085;
+/** The soft corner, as a multiple of the feather. */
+const RADIUS_PER_FEATHER = 1.9;
+
+/**
+ * Where the glow and the waves start, as a share of the feather inwards from the tile's border:
+ * about where the picture has half faded.
+ */
+export const CALL_MYCELIUM_GLOW_INSET = 0.4;
+
+/** Smaller tiles stay plain: a fading rim would cost too much face. */
+export const CALL_MYCELIUM_SOFT_EDGE_MIN_W = 96;
+export const CALL_MYCELIUM_SOFT_EDGE_MIN_H = 54;
+
+export function callMyceliumHasSoftEdge(
+  rect: Pick<CallMyceliumEdgeRect, 'w' | 'h'>,
+): boolean {
+  return (
+    rect.w >= CALL_MYCELIUM_SOFT_EDGE_MIN_W &&
+    rect.h >= CALL_MYCELIUM_SOFT_EDGE_MIN_H
+  );
+}
+
+export type CallMyceliumFeather = {
+  /** Width of the rim that fades out, in pixels (the picture is untouched further in). */
+  feather: number;
+  /** Radius of the soft corner. */
+  radius: number;
+};
+
+/** How wide the fading rim of a tile is: it grows with the tile, within the limits. */
+export function callMyceliumFeather(
+  rect: Pick<CallMyceliumEdgeRect, 'w' | 'h'>,
+): CallMyceliumFeather {
+  const short = Math.max(0, Math.min(rect.w, rect.h));
+  const feather = Math.round(
+    Math.min(
+      clamp(
+        short * FEATHER_RATIO,
+        CALL_MYCELIUM_FEATHER_MIN,
+        CALL_MYCELIUM_FEATHER_MAX,
+      ),
+      /** A tiny tile keeps most of its picture. */
+      short / 6,
+    ),
+  );
+  return {
+    feather,
+    radius: Math.round(Math.min(feather * RADIUS_PER_FEATHER, short / 2)),
+  };
+}
+
+/**
+ * How far the labels and badges of a mycelium tile move in from its border, so they sit on the
+ * picture and not on the rim that fades out.
+ */
+export function callMyceliumChromeInset(
+  rect: Pick<CallMyceliumEdgeRect, 'w' | 'h'> | null | undefined,
 ): number {
-  const rest = clamp(
-    Math.min(rect.w, rect.h) * WOBBLE_RATIO,
-    WOBBLE_MIN,
-    WOBBLE_REST_MAX,
-  );
-  const e = clamp(Number.isFinite(energy) ? energy : 0, 0, 1);
-  return Math.min(
-    CALL_MYCELIUM_EDGE_MAX_WOBBLE,
-    rest * (1 + ENERGY_GAIN * e),
-    /** A tiny tile keeps most of its picture. */
-    Math.max(0, Math.min(rect.w, rect.h) / 8),
-  );
+  if (!rect || !callMyceliumHasSoftEdge(rect)) return 0;
+  return Math.round(callMyceliumFeather(rect).feather * 0.7);
 }
 
-/** 0..1, two sines with a fixed rhythm and offset per vertex. */
-function depthUnit(seed: number, index: number, phase: number): number {
-  const f1 = 0.7 + myceliumUnit(seed + index, 11) * 0.6;
-  const f2 = 1.6 + myceliumUnit(seed + index, 12) * 1.0;
-  const p1 = myceliumUnit(seed + index, 13) * Math.PI * 2;
-  const p2 = myceliumUnit(seed + index, 14) * Math.PI * 2;
-  const wave =
-    0.62 * Math.sin(phase * f1 + p1) + 0.38 * Math.sin(phase * f2 + p2);
-  return clamp(0.5 + 0.5 * wave, 0, 1);
-}
-
-/**
- * Vertices of the edge, clockwise from the top-left corner, flat: `[x0, y0, x1, y1, ...]`.
- * The number of vertices depends only on the size of the tile.
- */
-export function buildCallMyceliumEdgePoints(
+/** Free space between a tile and the nearest other tile, in pixels (0 when they touch). */
+export function callMyceliumNearestGap(
   rect: CallMyceliumEdgeRect,
-  seed: number,
-  phase: number,
-  energy = 0,
-): number[] {
-  const { x, y, w, h } = rect;
-  if (!(w > 0) || !(h > 0)) return [];
-  const amp = callMyceliumEdgeWobble(rect, energy);
-  const out: number[] = [];
-  let index = 0;
-  /** Side by side: start corner, direction along the side, inward normal. */
-  const sides: Array<[number, number, number, number, number, number, number]> =
-    [
-      [x, y, 1, 0, 0, 1, w],
-      [x + w, y, 0, 1, -1, 0, h],
-      [x + w, y + h, -1, 0, 0, -1, w],
-      [x, y + h, 0, -1, 1, 0, h],
-    ];
-  for (const [sx, sy, dx, dy, nx, ny, length] of sides) {
-    const count = clamp(
-      Math.round(length / VERTEX_SPACING),
-      MIN_PER_SIDE,
-      MAX_PER_SIDE,
+  others: readonly CallMyceliumEdgeRect[],
+): number {
+  let nearest = Infinity;
+  for (const other of others) {
+    if (other === rect) continue;
+    const dx = Math.max(
+      other.x - (rect.x + rect.w),
+      rect.x - (other.x + other.w),
+      0,
     );
-    const step = length / count;
-    for (let i = 0; i < count; i += 1) {
-      if (i === 0) {
-        /** A corner moves inwards on both axes: the corner is cut, never pushed out. */
-        const a = depthUnit(seed, index, phase) * amp;
-        const b = depthUnit(seed, index + 977, phase) * amp;
-        out.push(
-          round1(sx + (nx + dx) * (nx !== 0 ? a : b)),
-          round1(sy + (ny + dy) * (ny !== 0 ? a : b)),
-        );
-      } else {
-        const along =
-          (i + (myceliumUnit(seed + index, 15) - 0.5) * 2 * ALONG_JITTER) *
-          step;
-        const depth = depthUnit(seed, index, phase) * amp;
-        out.push(
-          round1(sx + dx * along + nx * depth),
-          round1(sy + dy * along + ny * depth),
-        );
-      }
-      index += 1;
-    }
+    const dy = Math.max(
+      other.y - (rect.y + rect.h),
+      rect.y - (other.y + other.h),
+      0,
+    );
+    nearest = Math.min(nearest, Math.hypot(dx, dy));
   }
-  return out;
+  return nearest;
 }
 
-/** `M x y L x y ... Z` for the edge. */
-export function callMyceliumEdgePath(points: readonly number[]): string {
-  if (points.length < 6) return '';
-  let d = `M${points[0]} ${points[1]}`;
-  for (let i = 2; i < points.length; i += 2) {
-    d += `L${points[i]} ${points[i + 1]}`;
-  }
-  return `${d}Z`;
-}
+/** A rounded rectangle: the smooth closed curve things travel around a tile. */
+export type CallMyceliumOrbit = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r: number;
+};
 
 /**
- * The ink strip between the tile's border and the edge: the tile rectangle with the edge as a
- * hole (`fill-rule: evenodd`). `bleed` grows the rectangle outwards over the ink canvas, which
- * hides the seam between the tile and the drawing.
+ * The orbit of a tile: its rectangle moved `inset` pixels inwards (negative: outwards), with the
+ * corner radius following so the curve stays parallel to the tile's own soft corner.
  */
-export function callMyceliumVeilPath(
+export function callMyceliumOrbit(
   rect: CallMyceliumEdgeRect,
-  points: readonly number[],
-  bleed = 1,
-): string {
-  const edge = callMyceliumEdgePath(points);
-  if (!edge) return '';
-  const x0 = round1(rect.x - bleed);
-  const y0 = round1(rect.y - bleed);
-  const x1 = round1(rect.x + rect.w + bleed);
-  const y1 = round1(rect.y + rect.h + bleed);
-  return `M${x0} ${y0}L${x1} ${y0}L${x1} ${y1}L${x0} ${y1}Z${edge}`;
+  radius: number,
+  inset = 0,
+): CallMyceliumOrbit {
+  const w = Math.max(0, rect.w - inset * 2);
+  const h = Math.max(0, rect.h - inset * 2);
+  return {
+    x: rect.x + (rect.w - w) / 2,
+    y: rect.y + (rect.h - h) / 2,
+    w,
+    h,
+    r: clamp(radius - inset, 0, Math.min(w, h) / 2),
+  };
 }
 
-/** The point at `s` (0..1, wraps) of the way around the edge. */
-export function callMyceliumPointAt(
-  points: readonly number[],
+/** Length of the orbit, in pixels. */
+export function callMyceliumOrbitLength(orbit: CallMyceliumOrbit): number {
+  return (
+    2 * (orbit.w - 2 * orbit.r) +
+    2 * (orbit.h - 2 * orbit.r) +
+    2 * Math.PI * orbit.r
+  );
+}
+
+export type CallMyceliumOrbitPoint = {
+  x: number;
+  y: number;
+  /** Direction of travel (clockwise on screen), radians. */
+  angle: number;
+  /** Unit normal pointing away from the tile. */
+  nx: number;
+  ny: number;
+};
+
+/**
+ * The point at `s` (0..1, wraps) of the way around the orbit, by length, clockwise from the start
+ * of the top side. The direction turns only on the quarter circles and never jumps.
+ */
+export function callMyceliumOrbitPointAt(
+  orbit: CallMyceliumOrbit,
   s: number,
-): [number, number] {
-  const n = points.length / 2;
-  if (n < 2) return [points[0] ?? 0, points[1] ?? 0];
-  let total = 0;
-  for (let i = 0; i < n; i += 1) {
-    const j = (i + 1) % n;
-    total += Math.hypot(
-      points[j * 2]! - points[i * 2]!,
-      points[j * 2 + 1]! - points[i * 2 + 1]!,
-    );
-  }
-  if (!(total > 0)) return [points[0]!, points[1]!];
+): CallMyceliumOrbitPoint {
+  const { x, y, w, h, r } = orbit;
+  const total = callMyceliumOrbitLength(orbit);
+  if (!(total > 0)) return { x, y, angle: 0, nx: 0, ny: -1 };
   const wrapped = (((Number.isFinite(s) ? s : 0) % 1) + 1) % 1;
   let left = wrapped * total;
-  for (let i = 0; i < n; i += 1) {
-    const j = (i + 1) % n;
-    const ax = points[i * 2]!;
-    const ay = points[i * 2 + 1]!;
-    const bx = points[j * 2]!;
-    const by = points[j * 2 + 1]!;
-    const length = Math.hypot(bx - ax, by - ay);
-    if (left <= length && length > 0) {
-      const t = left / length;
-      return [ax + (bx - ax) * t, ay + (by - ay) * t];
+  const arc = (Math.PI / 2) * r;
+  /** Per side: where it starts, which way it runs, and its length. */
+  const sides: Array<[number, number, number, number]> = [
+    [x + r, y, 0, w - 2 * r],
+    [x + w, y + r, Math.PI / 2, h - 2 * r],
+    [x + w - r, y + h, Math.PI, w - 2 * r],
+    [x, y + h - r, (Math.PI * 3) / 2, h - 2 * r],
+  ];
+  for (const [sx, sy, angle, length] of sides) {
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    if (left <= length) {
+      return { x: sx + dx * left, y: sy + dy * left, angle, nx: dy, ny: -dx };
     }
     left -= length;
+    if (left <= arc) {
+      const turned = angle + (r > 0 ? left / r : 0);
+      /** Centre of the quarter circle: `r` to the inside of the end of the side. */
+      const cx = sx + dx * length - dy * r;
+      const cy = sy + dy * length + dx * r;
+      const nx = Math.sin(turned);
+      const ny = -Math.cos(turned);
+      return { x: cx + nx * r, y: cy + ny * r, angle: turned, nx, ny };
+    }
+    left -= arc;
   }
-  return [points[0]!, points[1]!];
+  return { x: x + r, y, angle: 0, nx: 0, ny: -1 };
+}
+
+/** The most motes one tile ever shows. */
+export const CALL_MYCELIUM_MOTE_MAX = 5;
+/** Voice level from which mote number `index` starts to appear. */
+const MOTE_THRESHOLDS = [0, 0.1, 0.26, 0.44, 0.62] as const;
+const MOTE_FADE_IN = 0.14;
+
+/**
+ * How present mote `index` is at this voice level, 0..1. The first one is always around (a slow,
+ * faint wanderer when nobody speaks); each further one fades in as the voice gets louder.
+ */
+export function callMyceliumMotePresence(index: number, level: number): number {
+  const threshold = MOTE_THRESHOLDS[index];
+  if (threshold === undefined) return 0;
+  if (threshold === 0) return 1;
+  return smoothstep(threshold, threshold + MOTE_FADE_IN, clamp01(level));
+}
+
+/** How many motes are around at this voice level (present at all), 1..`max`. */
+export function callMyceliumMoteCount(
+  level: number,
+  max: number = CALL_MYCELIUM_MOTE_MAX,
+): number {
+  let count = 0;
+  for (let i = 0; i < Math.min(max, MOTE_THRESHOLDS.length); i += 1) {
+    if (callMyceliumMotePresence(i, level) > 0) count += 1;
+  }
+  return count;
+}
+
+/** How many motes fit a tile: a small tile is not crowded. */
+export function callMyceliumMoteCapacity(orbitLength: number): number {
+  return clamp(Math.floor(orbitLength / 210), 2, CALL_MYCELIUM_MOTE_MAX);
+}
+
+/** Pixels a second along the orbit: a slow drift when quiet, lively with a loud voice. */
+export function callMyceliumMoteSpeed(level: number): number {
+  return 16 + 250 * Math.pow(clamp01(level), 1.25);
 }
 
 /**
- * How visible a spark is at time `t` (seconds of its own clock), 0..1: it glows for a while,
+ * How visible a mote is at time `t` (seconds of its own clock), 0..1: it glows for a while,
  * fades away completely, and comes back.
  */
-export function callMyceliumSparkFade(
+export function callMyceliumMoteFade(
   t: number,
   seedA: number,
   seedB: number,
@@ -202,6 +263,50 @@ export function callMyceliumSparkFade(
     0.5 +
     0.5 * Math.sin(t * 0.9 + seedA * Math.PI * 2) +
     0.35 * Math.sin(t * 2.3 + seedB * Math.PI * 2);
-  const u = clamp((wave - 0.15) / 0.45, 0, 1);
-  return u * u * (3 - 2 * u);
+  return smoothstep(0.15, 0.6, wave);
+}
+
+/** Waves a second: one calm breath every few seconds when quiet, quick with the voice. */
+export function callMyceliumWaveRate(level: number): number {
+  return 0.17 + 1.5 * Math.pow(clamp01(level), 1.1);
+}
+
+/** How bright a wave born at this level is at its brightest, 0..1. */
+export function callMyceliumWaveStrength(level: number): number {
+  return 0.16 + 0.6 * clamp01(level);
+}
+
+/** Seconds a wave born at this level lives: a quiet breath is long, a spoken one short. */
+export function callMyceliumWaveLife(level: number): number {
+  return 3.4 - 1.9 * clamp01(level);
+}
+
+/**
+ * How far a wave travels out of a tile, in pixels: further with a stronger voice, and never as
+ * far as the nearest neighbour (`gap`), whose picture it must not reach.
+ */
+export function callMyceliumWaveReach(
+  rect: Pick<CallMyceliumEdgeRect, 'w' | 'h'>,
+  strength: number,
+  gap = Infinity,
+): number {
+  const base = clamp(Math.min(rect.w, rect.h) * 0.26, 18, 60);
+  return Math.max(
+    0,
+    Math.min(base * (0.65 + 0.6 * clamp01(strength)), gap - 2),
+  );
+}
+
+/**
+ * A wave at `progress` (0..1 of its life): how far out it is (`grow`, 0..1, fast at first and
+ * easing to a stop) and how visible (`alpha`, 0..1: it swells in, then thins out to nothing).
+ */
+export function callMyceliumWaveShape(progress: number): {
+  grow: number;
+  alpha: number;
+} {
+  const p = clamp01(progress);
+  const grow = 1 - Math.pow(1 - p, 1.8);
+  const alpha = smoothstep(0, 0.16, p) * Math.pow(1 - p, 2.2);
+  return { grow, alpha };
 }

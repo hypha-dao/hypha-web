@@ -17,6 +17,11 @@ import {
   callShareLayoutIds,
   type CallLayoutScope,
 } from './call-layout-choice';
+import {
+  announceCallMenuOpen,
+  onOtherCallMenuOpen,
+} from './call-menu-exclusive';
+import { callMenuRowStateClass } from './call-menu-row';
 import { callToolbarPopoverPositionClass } from './call-toolbar-popover';
 
 type GlyphId = CallCameraLayoutId | CallShareLayoutId;
@@ -249,12 +254,23 @@ export function HumanChatPanelCallLayoutMenu(
       event.stopPropagation();
       closeAndFocusTrigger();
     };
-    doc.addEventListener('pointerdown', onDown);
+    /**
+     * Capture phase: the bar stops `pointerdown` from bubbling, so a press on another bar button
+     * never reached this listener and the picker stayed open beside the other menu.
+     */
+    doc.addEventListener('pointerdown', onDown, true);
     doc.addEventListener('keydown', onKey);
     return () => {
-      doc.removeEventListener('pointerdown', onDown);
+      doc.removeEventListener('pointerdown', onDown, true);
       doc.removeEventListener('keydown', onKey);
     };
+  }, [open]);
+
+  /** One menu at a time: another menu opening (also from the keyboard) closes this one. */
+  useEffect(() => {
+    const doc = rootRef.current?.ownerDocument;
+    if (open) announceCallMenuOpen(doc, 'layout');
+    return onOtherCallMenuOpen(doc, 'layout', () => setOpen(false));
   }, [open]);
 
   const onTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -320,7 +336,7 @@ export function HumanChatPanelCallLayoutMenu(
           aria-label={t('callLayoutPickerLabel')}
           onKeyDown={onMenuKeyDown}
           className={cn(
-            'z-[70] overflow-y-auto border border-zinc-700 bg-zinc-900 px-1 py-1 text-white shadow-xl',
+            'z-[70] overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 px-1 py-1 text-white shadow-xl',
             compactMenu ? 'min-w-[11rem]' : 'min-w-[14rem]',
             /** Never taller than the call (PiP: the window). */
             props.pip
@@ -354,7 +370,11 @@ export function HumanChatPanelCallLayoutMenu(
                 select(id);
               }}
               className={cn(
-                'flex w-full items-center justify-between gap-2 px-2 text-left transition-colors hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none motion-reduce:transition-none',
+                'flex w-full items-center justify-between gap-2 rounded-lg px-2 text-left transition-colors focus-visible:outline-none motion-reduce:transition-none',
+                callMenuRowStateClass({
+                  selected: id === props.value,
+                  dark: true,
+                }),
                 compactMenu ? 'py-1 text-xs' : 'py-1.5 text-sm',
               )}
             >
@@ -362,12 +382,6 @@ export function HumanChatPanelCallLayoutMenu(
                 <CallLayoutGlyph id={id} className="h-3.5 w-5 shrink-0" />
                 {t(LABEL[id])}
               </span>
-              {id === props.value ? (
-                <span
-                  aria-hidden
-                  className="h-1.5 w-1.5 shrink-0 bg-[color:var(--space-accent,var(--color-accent-9))]"
-                />
-              ) : null}
             </button>
           ))}
         </div>
