@@ -48,6 +48,34 @@ export function cspMediaSrcSources({
   ];
 }
 
+/** Google profile pictures (Google sign-in avatars). */
+export const GOOGLE_IMAGE_SOURCES = [
+  'https://*.googleusercontent.com',
+  'https://*.ggpht.com',
+] as const;
+
+/**
+ * Source expressions for `img-src`, shared by the main app's policy (middleware) and the
+ * authorization server pages (`/auth/*`, next.config), so both allow the same image hosts.
+ */
+export function cspImageSrcSources({
+  imageHosts,
+  matrixOrigin,
+}: {
+  imageHosts: readonly string[];
+  matrixOrigin: string;
+}): string[] {
+  return [
+    "'self'",
+    'data:',
+    'blob:',
+    ...UPLOADTHING_MEDIA_SOURCES,
+    ...(matrixOrigin ? [matrixOrigin] : []),
+    ...GOOGLE_IMAGE_SOURCES,
+    ...imageHosts.map((host) => `https://${host}`),
+  ];
+}
+
 function defaultPort(protocol: string): string {
   return protocol === 'https:' ? '443' : protocol === 'http:' ? '80' : '';
 }

@@ -11,3 +11,4 @@ export * from './consent';
 export * from './redirect-display';
 export * from './onboarding-log';
 export * from './grants';
+export * from './client-icon';

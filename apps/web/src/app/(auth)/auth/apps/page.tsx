@@ -107,6 +107,7 @@ export default async function ConnectedAppsPage({
           : app.kind === 'registered'
           ? hostOf(app.uri)
           : '',
+      iconPath: app.iconPath,
       scopes: app.scopes.map((scope) => ({
         scope,
         copyKey: describeScope(scope).key,

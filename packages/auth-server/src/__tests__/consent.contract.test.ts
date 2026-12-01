@@ -8,6 +8,7 @@ import {
   separatePageLang,
 } from '../consent';
 import { resetRegistrationLimiter } from '../registration';
+import { iconVersion } from '../client-icon';
 
 const run = h.TEST_DB_URL ? describe : describe.skip;
 // Not the hosted MCP resource (that one accepts reads only, E52): these tests cover the generic
@@ -137,6 +138,30 @@ run(
       );
       expect(request).not.toBeNull();
       expect((await separatePageLang(signed, s.config.secret)).lang).toBeNull();
+    });
+
+    it('icon: a link to our own route for a registered app with an icon; none for a CIMD app without a logo', async () => {
+      const cimd = await view(
+        await toConsent(h.CLIENT_ID, h.REDIRECT_URI, ALL, h.RESOURCE),
+      );
+      expect(cimd.client.iconPath).toBeNull();
+
+      const icon = 'https://cdn.tier-a.example.net/icon.png';
+      await s.pool.query(
+        `update as_oauth_client set icon = $1 where id = 'ta1'`,
+        [icon],
+      );
+      try {
+        const v = await view(await toConsent(TIER_A, TIER_A_CB));
+        expect(v.client.iconPath).toBe(
+          `/auth/client-icon/ta1?v=${iconVersion(icon)}`,
+        );
+        expect(JSON.stringify(v)).not.toContain(icon);
+      } finally {
+        await s.pool.query(
+          `update as_oauth_client set icon = null where id = 'ta1'`,
+        );
+      }
     });
 
     it('pre-registered: every requested scope starts ticked, no warning', async () => {
@@ -321,6 +346,8 @@ run(
       expect(v.client.kind).toBe('dcr');
       expect(v.client.name).toBe('Claimed Name');
       expect(v.client.host).toBe('');
+      // A self-registered app never gets an icon, even one on its own claimed domain.
+      expect(v.client.iconPath).toBeNull();
       const wire = JSON.stringify(v);
       expect(wire).not.toContain('logo');
       expect(wire).not.toContain('/tos');
