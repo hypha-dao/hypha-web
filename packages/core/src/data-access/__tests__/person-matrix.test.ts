@@ -22,6 +22,7 @@ vi.mock('../../matrix/server/matrix-http-client', () => ({
 
 import {
   MatrixRequestError,
+  createBotSignalRoom,
   joinPersonToRoom,
   openBotMatrix,
   openPersonMatrix,
@@ -281,6 +282,136 @@ describe('createRoomSession', () => {
     await expect(s().send('!r:x', 'txn', {})).rejects.toMatchObject({
       status: 429,
       retryAfterMs: 900,
+    });
+  });
+});
+
+describe('createBotSignalRoom (#2610 batch 4a)', () => {
+  const BOT = '@hypha_bot:matrix.example';
+  const OTHER_BOT = '@other_bot:matrix.example';
+  const ROOM = '!new:matrix.example';
+  type Call = { url: string; method: string; body: unknown; auth: string };
+  const calls: Call[] = [];
+  const route = (fail: Partial<Record<string, number>> = {}) =>
+    http.mockImplementation(async (url: string, init: RequestInit) => {
+      const auth = String(
+        (init.headers as Record<string, string>).Authorization,
+      );
+      const method = init.method ?? 'GET';
+      calls.push({
+        url,
+        method,
+        body: init.body ? JSON.parse(String(init.body)) : null,
+        auth,
+      });
+      const path = new URL(url).pathname;
+      for (const [key, status] of Object.entries(fail)) {
+        if (`${method} ${path}`.includes(key)) {
+          return answer(status!, { errcode: 'M_FORBIDDEN' });
+        }
+      }
+      if (path.endsWith('/account/whoami')) {
+        return answer(200, {
+          user_id: auth.includes('other-token') ? OTHER_BOT : BOT,
+        });
+      }
+      if (path.endsWith('/createRoom')) return answer(200, { room_id: ROOM });
+      if (path.includes('m.room.power_levels') && method === 'GET') {
+        return answer(200, {
+          users: { [BOT]: 100 },
+          events: { 'm.room.name': 50 },
+          state_default: 50,
+        });
+      }
+      return answer(200, {});
+    });
+
+  beforeEach(() => {
+    calls.length = 0;
+    route();
+  });
+
+  it('creates a private signal room as the bot, opens calls, and makes the admin and other bots full admins', async () => {
+    env.more = ['other-token'];
+    const r = await createBotSignalRoom({
+      title: '  Water  ',
+      type: 'io.hypha.room.signal',
+      admin: ME,
+    });
+    expect(r?.roomId).toBe(ROOM);
+    const create = calls.find((c) => c.url.endsWith('/createRoom'))!;
+    expect(create.auth).toBe('Bearer bot-token');
+    expect(create.body).toEqual({
+      name: 'Water',
+      preset: 'private_chat',
+      visibility: 'private',
+      creation_content: { type: 'io.hypha.room.signal' },
+    });
+    // Nobody but the bots is invited: people join by opening or commenting.
+    const invites = calls.filter((c) => c.url.endsWith('/invite'));
+    expect(invites.map((c) => c.body)).toEqual([{ user_id: OTHER_BOT }]);
+    const otherJoin = calls.find(
+      (c) => c.url.includes('/join/') && c.auth === 'Bearer other-token',
+    );
+    expect(otherJoin).toBeDefined();
+    const put = calls.find(
+      (c) => c.method === 'PUT' && c.url.includes('m.room.power_levels'),
+    )!;
+    expect(put.body).toMatchObject({
+      users: { [BOT]: 100, [ME]: 100, [OTHER_BOT]: 100 },
+      events: {
+        'm.room.name': 50,
+        'org.matrix.msc3401.call': 0,
+        'org.matrix.msc3401.call.member': 0,
+        'm.call.member': 0,
+      },
+      state_default: 50,
+    });
+  });
+
+  it('without an admin, only the bots get full rights', async () => {
+    await createBotSignalRoom({
+      title: 'Water',
+      type: 'io.hypha.room.signal',
+      admin: null,
+    });
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect((put.body as { users: object }).users).toEqual({ [BOT]: 100 });
+  });
+
+  it('only the creation must succeed: rights and other bots are best effort', async () => {
+    env.more = ['other-token'];
+    route({ '/invite': 403, 'PUT ': 500 });
+    const r = await createBotSignalRoom({
+      title: 'Water',
+      type: 'io.hypha.room.signal',
+      admin: ME,
+    });
+    expect(r?.roomId).toBe(ROOM);
+  });
+
+  it('a refused creation throws; no bot configured gives null', async () => {
+    route({ '/createRoom': 403 });
+    await expect(
+      createBotSignalRoom({ title: 'W', type: 't', admin: null }),
+    ).rejects.toBeInstanceOf(MatrixRequestError);
+    env.bot = null;
+    expect(
+      await createBotSignalRoom({ title: 'W', type: 't', admin: null }),
+    ).toBeNull();
+  });
+
+  it('the room session leaves a room as its own account', async () => {
+    const session = createRoomSession({
+      homeserver: 'https://matrix.example',
+      accessToken: 'bot-token',
+    });
+    await session.leave(ROOM);
+    expect(calls.at(-1)).toMatchObject({
+      method: 'POST',
+      url: `https://matrix.example/_matrix/client/v3/rooms/${encodeURIComponent(
+        ROOM,
+      )}/leave`,
     });
   });
 });

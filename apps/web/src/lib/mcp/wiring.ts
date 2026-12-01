@@ -23,6 +23,7 @@ import {
   getSpaceDhoPath,
   listProposals,
   listQuests,
+  listMembers,
   listSignals,
   listSpaces,
   mcpClientOrigin,
@@ -162,12 +163,14 @@ export const mcpHandlers = createMcpRequestHandlers({
       getMyVote({ spaceSlug, documentSlug }, { actor: caller }),
     getMyMembership: ({ spaceSlug }, caller) =>
       getMyMembership({ spaceSlug }, { actor: caller }),
+    listMembers: (input, caller) => listMembers(input, { actor: caller }),
     createSignal: async (input, caller) => {
       const ctx = writeContext(caller);
       if (!ctx) return notAllowed();
       return createSignal(input, ctx, {
         rateLimiter: getSignalCreateLimiter(),
         vote: voteDeps(),
+        discussion: { environment: matrixEnvironment() },
       });
     },
     updateSignal: async (input, caller) => {
@@ -205,6 +208,8 @@ export const mcpHandlers = createMcpRequestHandlers({
         signalSlug,
       )}`,
     ),
+  personUrl: (personSlug) =>
+    getAbsoluteAppUrl(`/en/profile/${encodeURIComponent(personSlug)}`),
   questUrl: (spaceSlug, questSlug) =>
     getAbsoluteAppUrl(
       getSpaceDhoPath(spaceSlug, `quests/${encodeURIComponent(questSlug)}`),

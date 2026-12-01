@@ -4,6 +4,7 @@ import {
   findPersonMatrixLinks as findPersonMatrixLinksQuery,
   findRoomBindings as findRoomBindingsQuery,
   findSignalRoom as findSignalRoomQuery,
+  linkSignalRoomIfNone as linkSignalRoomIfNoneQuery,
   selectMatrixAccountNames as selectMatrixAccountNamesQuery,
 } from '../coherence/server/signal-discussion-queries';
 import { connectionFor } from './connection';
@@ -15,6 +16,14 @@ export function findSignalRoom(
   input: Parameters<typeof findSignalRoomQuery>[0],
 ) {
   return findSignalRoomQuery(input, { db: connectionFor(request) });
+}
+
+/** Link a discussion room to a signal of a checked space, only if it has none (#2610 batch 4a). */
+export function linkSignalRoomIfNone(
+  request: DataRequest,
+  input: Parameters<typeof linkSignalRoomIfNoneQuery>[0],
+) {
+  return linkSignalRoomIfNoneQuery(input, { db: connectionFor(request) });
 }
 
 /** Which records point at a room; a signal's own room has that signal and nothing else. */

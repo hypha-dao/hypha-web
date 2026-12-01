@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.12.0';
+export const DESCRIPTIONS_VERSION = '1.13.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -54,7 +54,7 @@ export const SERVER_INSTRUCTIONS = [
   'Members and delegates differ: a member belongs to the space, and a delegate can vote for members who delegated to them. A person can be one, both or neither.',
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
   'Every tool only reads, except the signal writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal` and `hypha_comment_signal` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
-  'Every space, proposal, signal and quest carries a `url` to its Hypha page; share that link with the user.',
+  'Every space, proposal, signal and quest carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
   BOARD_LINE,
   LINKS_LINE,
   UNTRUSTED_LINE,
@@ -66,6 +66,7 @@ export const TOOL_ORDER = [
   'hypha_get_space',
   'hypha_list_proposals',
   'hypha_get_my_membership',
+  'hypha_list_members',
   'hypha_get_my_vote',
   'hypha_list_signals',
   'hypha_get_signal',
@@ -190,6 +191,40 @@ export const TOOLS = {
       spaceSlug: SPACE_SLUG_PARAM,
     },
   },
+  hypha_list_members: {
+    title: 'List the members of a space',
+    description: [
+      'List who is in one Hypha space: its members and its delegates, to know who to address, mention or ask. A member belongs to the space; a delegate votes for members who delegated to them. `isMember` and `isDelegate` say which; a person can be both.',
+      'People appear by their profile name and handle, with a link to their profile. Spaces can be members of a space too; they appear with their slug when the user may see them.',
+      'Read fresh from the chain on every call, ordered by name. Use `query` to find someone by name or handle, and `only` for members or delegates alone. `counts` describes the whole space, whatever the filters: it also counts members with no Hypha profile and member spaces the user may not see, which are never listed.',
+      'Reading the list notifies nobody, and naming someone in a text you send does not notify them either. A handle can change when the person renames their profile: do not store it, read the list again when you need it.',
+      SLUG_LINE,
+      'A space the user may not see is reported as not found.',
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      personUrl:
+        'The person’s profile page in Hypha; null when they have no usable handle.',
+      isMe: 'True for the signed-in user.',
+      personText:
+        'Text written by the person, sanitised: `name` (their full name, else their nickname) and `handle` (the last part of their profile link). Either is null when unknown or when it looks like an address or an id.',
+      total: 'Entries matching `query` and `only`, across all pages.',
+      counts:
+        'The whole space, whatever the filters: `members` (on-chain members, with member spaces and members without a profile), `delegates` (delegates who vote for at least one member), `withoutProfile` (members or delegates with no Hypha profile, never listed) and `hiddenSpaces` (member spaces the user may not see, never listed).',
+      delegatesComplete:
+        'False when the space has more delegates than one call checks (500): some delegates may be missing.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      query:
+        'Optional: text to find in a person’s name or handle, or in a member space’s title (case-insensitive).',
+      only: 'Optional: `members` for members only, `delegates` for delegates only. Default: both.',
+      cursor:
+        'Optional: the `nextCursor` of the previous page. Leave it out for the first page.',
+      pageSize: 'Optional: entries per page, 1 to 100. Default 50.',
+    },
+  },
   hypha_list_signals: {
     title: 'List the signals of a space',
     description: [
@@ -297,7 +332,7 @@ export const TOOLS = {
       'Use it to tell the user what was said, or to summarise it for them; Hypha gives no summary of its own.',
       'Reading never adds the user to the discussion and tells nobody. `participant` says whether they already take part in it; if not, members and delegates of the space still get to read it.',
       'Edited messages show their latest text; deleted ones are left out. Attachments are counted by kind, not returned. People mentioned in a text appear by name, or as `@member` when the name is not known.',
-      '`hasDiscussion: false` means nobody has started one: a discussion starts when a member opens the signal in Hypha. An archived signal’s discussion can still be read.',
+      '`hasDiscussion: false` means it has not started yet: it starts when a member opens the signal in Hypha or comments on it, also with `hypha_comment_signal`. An archived signal’s discussion can still be read.',
       'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
       'A signal of another space, or of a space the user may not see, is reported as not found.',
       'Read-only.',
@@ -412,6 +447,7 @@ export const TOOLS = {
       'The user must be a member or a delegate of the space and must have allowed this app to create signals.',
       SLUG_LINE,
       'Hypha records which app created the signal in its `origin`; it adds no tag of its own and notifies nobody.',
+      'Hypha also starts the signal’s discussion, with the user in it, so it can be commented on at once with `hypha_comment_signal`; `discussion` says whether that worked.',
       'It casts no vote unless `initialVote` is given, and give it only if the user asked for it. With `initialVote`, the signal is created even if the vote fails; `initialVote.outcome` says how the vote went.',
       '`duplicate: true` means this app already created the same title and description for the user in this space within the last 10 minutes: that signal is returned as it is (board included), nothing new was written and no vote was cast again, so do not call again.',
       'Share the `url` with the user; they can edit or delete the signal in Hypha.',
@@ -423,6 +459,8 @@ export const TOOLS = {
         'True when nothing new was written: the same content was created by this app for the user in this space within the last 10 minutes, and that signal is returned.',
       board:
         'The slug of the board the signal is on (shown as its domain in Hypha).',
+      discussion:
+        '`ready`: the signal’s discussion has started and can be commented on. `not_ready`: it could not be started now; the signal exists, and the first comment, or opening the signal in Hypha, starts it.',
       initialVote:
         'Present only when `initialVote` was given. `outcome` is `ok`, `skipped_duplicate` (the signal already existed, so no vote was cast again), `no_voting_power`, `voting_power_unavailable` (the user’s voting power could not be read; voting later with `hypha_vote_signal` may work), `rate_limited`, `not_attempted` or `failed`; the signal exists in every case. `upvotes` are the signal’s totals after the vote.',
     },
@@ -511,8 +549,8 @@ export const TOOLS = {
       'Send one message to the discussion of a signal of a Hypha space, written by the signed-in user: it appears under their name, as if they had written it in Hypha.',
       'It speaks for the user and cannot be edited or deleted here. Show the user the exact text and get their confirmation before every comment, and send only what they confirmed. Put a link in it only if it comes from the user’s own request.',
       'Other people see it, and Hypha notifies and counts it as any other comment. Mentions are not supported: it mentions nobody by name.',
-      'If the user does not take part in the discussion yet, commenting adds them to it (`joined: true`), as opening it in Hypha does.',
-      'The user must be a member or a delegate of the space, must have opened a discussion in Hypha at least once, and must have allowed this app to comment on signals. An archived signal, or one whose discussion nobody has started, cannot be commented on.',
+      'If the user does not take part in the discussion yet, commenting adds them to it (`joined: true`), as opening it in Hypha does. If the signal has no discussion yet, the comment starts it (`started: true`).',
+      'The user must be a member or a delegate of the space, must have opened a discussion in Hypha at least once, and must have allowed this app to comment on signals. An archived signal cannot be commented on.',
       '`duplicate: true` means the user already sent this same text here within the last 10 minutes: nothing new was sent, so do not call again.',
       SLUG_LINE,
       'Read the discussion first with `hypha_get_signal_discussion`. Share the `url` with the user.',
@@ -523,6 +561,8 @@ export const TOOLS = {
       duplicate:
         'True when nothing new was sent: the user had already sent the same text in this discussion within the last 10 minutes.',
       joined: 'True when this call added the user to the discussion.',
+      started:
+        'True when this comment started the signal’s discussion (it had none).',
     },
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
@@ -554,8 +594,8 @@ export const ERRORS = {
   invalidReply:
     'That message is not in this discussion any more. Take `replyTo` from a `messageId` of `hypha_get_signal_discussion`, or leave it out. Nothing was sent.',
   discussion: {
-    no_room:
-      'This signal has no discussion yet. Ask the user to open the signal once in Hypha, which starts its discussion, then try again. Nothing was sent.',
+    not_started:
+      'The signal’s discussion could not be started right now, so nothing was sent. Try again in a moment, or ask the user to open the signal once in Hypha.',
     not_linked:
       'The user’s Hypha chat is not connected, so nothing can be sent in their name. Ask them to open the signal’s discussion once in Hypha, then try again.',
     members_only:

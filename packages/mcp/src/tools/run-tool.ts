@@ -51,6 +51,8 @@ export type WriteAudit = {
   fields?: string[];
   /** Whether the write changed anything. */
   changed?: boolean;
+  /** True when the write started the signal's discussion (created its room). */
+  discussionStarted?: boolean;
 };
 
 /** One audit line per item of a list write, each with the item's own outcome. */

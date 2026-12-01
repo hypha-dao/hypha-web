@@ -27,6 +27,7 @@ export const commentSignalOutput = z.object({
   messageId: z.string().describe(T.fields.messageId),
   duplicate: z.boolean().describe(T.fields.duplicate),
   joined: z.boolean().describe(T.fields.joined),
+  started: z.boolean().describe(T.fields.started),
 });
 
 export function registerCommentSignal(server: McpServer, deps: McpDeps): void {
@@ -75,6 +76,7 @@ export function registerCommentSignal(server: McpServer, deps: McpDeps): void {
               spaceId: c.spaceId,
               signalId: c.signalId,
               duplicate: c.duplicate,
+              discussionStarted: c.started,
             },
             result: {
               spaceSlug: c.spaceSlug,
@@ -83,6 +85,7 @@ export function registerCommentSignal(server: McpServer, deps: McpDeps): void {
               messageId: c.messageId,
               duplicate: c.duplicate,
               joined: c.joined,
+              started: c.started,
             },
           };
         },

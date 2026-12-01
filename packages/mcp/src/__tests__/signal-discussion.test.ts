@@ -173,6 +173,7 @@ describe('hypha_comment_signal', () => {
     messageId: '$sent',
     duplicate: false,
     joined: true,
+    started: false,
     ...over,
   });
   const withComment = (
@@ -230,6 +231,7 @@ describe('hypha_comment_signal', () => {
       messageId: '$sent',
       duplicate: false,
       joined: true,
+      started: false,
     });
     const line = buildToolLogLine(logs[0]!);
     expect(line).toMatchObject({
@@ -254,8 +256,8 @@ describe('hypha_comment_signal', () => {
       `${ERRORS.commentRateLimited} Try again in 9 seconds.`,
     ],
     [
-      { code: 'discussion_unavailable', field: 'no_room' },
-      ERRORS.discussion.no_room,
+      { code: 'discussion_unavailable', field: 'not_started' },
+      ERRORS.discussion.not_started,
     ],
     [
       { code: 'discussion_unavailable', field: 'not_linked' },

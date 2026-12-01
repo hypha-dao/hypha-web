@@ -20,6 +20,7 @@ const WRITE_ALLOWED = [
   'signalId',
   'duplicate',
   'changed',
+  'discussionStarted',
 ] as const;
 
 /** Fixed words a write line may carry; anything else is dropped. */

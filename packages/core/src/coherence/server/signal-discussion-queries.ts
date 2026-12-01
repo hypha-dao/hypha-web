@@ -17,8 +17,11 @@ import type { DbConfig } from '../../server';
 export type SignalRoom = {
   id: number;
   slug: string;
+  /** The name a new discussion room gets, as in the app. */
+  title: string;
+  creatorId: number | null;
   archived: boolean;
-  /** The Matrix room of the discussion; null until someone opens it in the app. */
+  /** The Matrix room of the discussion; null until one is created. */
   roomId: string | null;
 };
 
@@ -31,6 +34,8 @@ export async function findSignalRoom(
     .select({
       id: coherences.id,
       slug: coherences.slug,
+      title: coherences.title,
+      creatorId: coherences.creatorId,
       archived: coherences.archived,
       roomId: coherences.roomId,
     })
@@ -41,9 +46,46 @@ export async function findSignalRoom(
   return {
     id: row.id,
     slug: row.slug ?? '',
+    title: row.title,
+    creatorId: row.creatorId,
     archived: row.archived === true,
     roomId: row.roomId?.trim() || null,
   };
+}
+
+/**
+ * Link a discussion room to a signal only if it has none (#2610 batch 4a): one conditional update,
+ * so of two requests at once exactly one links its room and the other finds it. An archived
+ * signal gets none. `updated_at` is left alone: a room is no edit of the signal. Returns whether
+ * this call linked `roomId`, and the room the signal has now (null when it still has none).
+ */
+export async function linkSignalRoomIfNone(
+  {
+    signalId,
+    spaceId,
+    roomId,
+  }: { signalId: number; spaceId: number; roomId: string },
+  { db }: DbConfig,
+): Promise<{ linked: boolean; roomId: string | null }> {
+  const [row] = await db
+    .update(coherences)
+    .set({ roomId })
+    .where(
+      and(
+        eq(coherences.id, signalId),
+        eq(coherences.spaceId, spaceId),
+        sql`coalesce(${coherences.archived}, false) = false`,
+        sql`(${coherences.roomId} is null or btrim(${coherences.roomId}) = '')`,
+      ),
+    )
+    .returning();
+  if (row) return { linked: true, roomId };
+  const [current] = await db
+    .select({ roomId: coherences.roomId })
+    .from(coherences)
+    .where(and(eq(coherences.id, signalId), eq(coherences.spaceId, spaceId)))
+    .limit(1);
+  return { linked: false, roomId: current?.roomId?.trim() || null };
 }
 
 /** The records that point at a room. */

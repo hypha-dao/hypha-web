@@ -9,6 +9,8 @@ import {
   readSignalWorkflowConfig,
 } from '../../data-access/signals';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
+import { openPersonMatrix } from '../../data-access/person-matrix';
+import { findSignalRoom } from '../../data-access/signal-discussions';
 import { failure, type Failure } from '../../access/failure';
 import {
   decideSpaceWrite,
@@ -31,6 +33,7 @@ import {
   type SignalVoteItem,
   type VoteSignalsDeps,
 } from '../vote-signals';
+import { ensureSignalRoom } from '../signal-discussion/ensure-room';
 
 import { SIGNALS_WRITE_SCOPE } from './scope';
 
@@ -75,6 +78,11 @@ export type CreatedSignal = {
   origin: OriginView;
   board: string | null;
   /**
+   * `ready`: the signal has a discussion, so it can be commented on at once. `not_ready`: its
+   * discussion could not be started now; the first comment (or opening it in Hypha) starts it.
+   */
+  discussion: 'ready' | 'not_ready';
+  /**
    * Absent when none was asked. `skipped_duplicate`: the signal already existed, so no vote was
    * cast again. Otherwise the vote's own outcome; a failed vote leaves the signal in place.
    */
@@ -94,6 +102,11 @@ export type CreateSignalDeps = {
   vote?: Omit<VoteSignalsDeps, 'readMembership'>;
   /** Test seam for the membership chain read. */
   readMembership?: WriteAccessDeps['readMembership'];
+  /**
+   * For the discussion room (#2610 batch 4a): the Matrix environment of this deployment
+   * (`matrix_user_links.environment`). Absent: no room is created.
+   */
+  discussion?: { environment: string | null };
 };
 
 /** Which rule refused the input, without echoing the input itself. */
@@ -131,7 +144,7 @@ export function cleanSignalTags(tags: string[] | undefined): string[] {
 export async function createSignal(
   input: CreateSignalInput,
   ctx: WriteCtx,
-  { rateLimiter, readMembership, vote }: CreateSignalDeps,
+  { rateLimiter, readMembership, vote, discussion }: CreateSignalDeps,
 ): Promise<{ ok: true; data: CreatedSignal } | Failure> {
   // The same first check as every AI write: a verified person, a token naming its client, and an
   // origin the edge built for that client.
@@ -222,44 +235,95 @@ export async function createSignal(
 
   const { signal } = created;
 
-  let initialVote: CreatedSignal['initialVote'];
-  const share = parsed.data.initialVote?.share;
-  if (share !== undefined) {
-    if (created.duplicate) {
-      initialVote = { outcome: 'skipped_duplicate' };
-    } else if (!vote || !who.address || typeof space.web3SpaceId !== 'number') {
-      initialVote = { outcome: 'not_attempted', share: null, upvotes: null };
-    } else {
-      // The same path as "vote on signals"; the write rule already ran for this space and person.
-      try {
-        const voted = await castVotesInSpace(
-          ctx,
-          {
-            space: {
-              id: space.id,
-              slug: space.slug,
-              web3SpaceId: space.web3SpaceId,
+  const castInitialVote = async (): Promise<CreatedSignal['initialVote']> => {
+    let initialVote: CreatedSignal['initialVote'];
+    const share = parsed.data.initialVote?.share;
+    if (share !== undefined) {
+      if (created.duplicate) {
+        initialVote = { outcome: 'skipped_duplicate' };
+      } else if (
+        !vote ||
+        !who.address ||
+        typeof space.web3SpaceId !== 'number'
+      ) {
+        initialVote = { outcome: 'not_attempted', share: null, upvotes: null };
+      } else {
+        // The same path as "vote on signals"; the write rule already ran for this space and person.
+        try {
+          const voted = await castVotesInSpace(
+            ctx,
+            {
+              space: {
+                id: space.id,
+                slug: space.slug,
+                web3SpaceId: space.web3SpaceId,
+              },
+              personId: personId,
+              address: who.address,
+              votes: [{ signalSlug: signal.slug, vote: 'up', share }],
             },
-            personId: personId,
-            address: who.address,
-            votes: [{ signalSlug: signal.slug, vote: 'up', share }],
-          },
-          vote,
-        );
-        const item = voted.items[0];
-        initialVote = item
-          ? { outcome: item.outcome, share: item.share, upvotes: item.upvotes }
-          : { outcome: 'failed', share: null, upvotes: null };
-      } catch (error) {
-        console.error('[features] initial signal vote failed', {
-          spaceId: space.id,
-          signalId: signal.id,
-          error: error instanceof Error ? error.name : 'unknown',
-        });
-        initialVote = { outcome: 'failed', share: null, upvotes: null };
+            vote,
+          );
+          const item = voted.items[0];
+          initialVote = item
+            ? {
+                outcome: item.outcome,
+                share: item.share,
+                upvotes: item.upvotes,
+              }
+            : { outcome: 'failed', share: null, upvotes: null };
+        } catch (error) {
+          console.error('[features] initial signal vote failed', {
+            spaceId: space.id,
+            signalId: signal.id,
+            error: error instanceof Error ? error.name : 'unknown',
+          });
+          initialVote = { outcome: 'failed', share: null, upvotes: null };
+        }
       }
     }
-  }
+
+    return initialVote;
+  };
+
+  const openDiscussion = async (): Promise<CreatedSignal['discussion']> => {
+    if (created.duplicate) {
+      // The earlier signal is returned as it is: no room is created for it here.
+      const existing = await findSignalRoom(ctx, {
+        spaceId: space.id,
+        slug: signal.slug,
+      });
+      return existing?.roomId ? 'ready' : 'not_ready';
+    }
+    if (!discussion) return 'not_ready';
+    // The creator gets full rights and joins, as in the app, when their Hypha chat is connected;
+    // otherwise they join on their first comment. Lookup by the account id until #2809.
+    let creator: string | null = null;
+    try {
+      const person = await openPersonMatrix(ctx, {
+        sub: ctx.actor.kind === 'user' ? ctx.actor.person.sub : null,
+        environment: discussion.environment,
+      });
+      if (person.session.kind === 'ok') creator = person.session.matrixUserId;
+    } catch (error) {
+      console.error('[features] creator chat account not read', {
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+    }
+    const room = await ensureSignalRoom(ctx, {
+      signal: { id: signal.id, title: signal.title },
+      spaceId: space.id,
+      admin: creator,
+      joinAfterCreate: creator,
+    });
+    return room.kind;
+  };
+
+  // The room and the vote are independent; neither can fail the create.
+  const [initialVote, discussionState] = await Promise.all([
+    castInitialVote(),
+    openDiscussion().catch((): CreatedSignal['discussion'] => 'not_ready'),
+  ]);
 
   return {
     ok: true,
@@ -276,6 +340,7 @@ export async function createSignal(
       duplicate: created.duplicate,
       origin: signal.origin,
       board: signal.board,
+      discussion: discussionState,
       ...(initialVote ? { initialVote } : {}),
     },
   };

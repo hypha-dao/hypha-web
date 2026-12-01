@@ -40,6 +40,7 @@ import {
   discussionUnavailable,
   personRoomAccess,
 } from '../signal-discussion/room-access';
+import { ensureSignalRoom } from '../signal-discussion/ensure-room';
 
 export const COMMENT_MAX_LENGTH = 4000;
 /** Recent messages read for the reply target and the state of the room. */
@@ -81,6 +82,8 @@ export type CommentedSignal = {
   duplicate: boolean;
   /** True when this call added the person to the discussion. */
   joined: boolean;
+  /** True when this call started the discussion (the signal had none). */
+  started: boolean;
 };
 
 export type CommentSignalDeps = {
@@ -221,9 +224,12 @@ export async function commentSignal(
   if (signal.archived) {
     return failure('archived', 'This signal is archived.');
   }
-  if (!signal.roomId) return discussionUnavailable('no_room');
-  const roomId = signal.roomId;
+  // A signal without a discussion yet gets one below; there is nothing to reply to in it.
+  if (!signal.roomId && replyTo !== null) {
+    return failure('invalid_input', FIELD_RULES.replyTo, { field: 'replyTo' });
+  }
 
+  let started = false;
   const done = (
     messageId: string,
     flags: { duplicate: boolean; joined: boolean },
@@ -236,11 +242,50 @@ export async function commentSignal(
       signalSlug: signal.slug,
       messageId,
       ...flags,
+      started,
     },
   });
 
   let sending = false;
+  let slotTaken = false;
+  const takeSlot = async (): Promise<Failure | null> => {
+    if (slotTaken) return null;
+    const slot = await rateLimiter.take(signalCommentRateKey(who.personId));
+    if (!slot.ok) {
+      return failure('rate_limited', 'Too many comments.', {
+        retryAfterSeconds: slot.retryAfterSeconds,
+      });
+    }
+    slotTaken = true;
+    return null;
+  };
   try {
+    let roomId = signal.roomId;
+    if (!roomId) {
+      // The first comment starts the discussion (#2610 batch 4a), after every check and the
+      // rate limit, so a refused comment starts nothing. The person must be able to send.
+      // Lookup by the account id until #2809.
+      const first = await openPersonMatrix(ctx, {
+        sub: caller.person.sub,
+        environment,
+      });
+      if (first.session.kind !== 'ok') {
+        return discussionUnavailable('not_linked');
+      }
+      const limited = await takeSlot();
+      if (limited) return limited;
+      const room = await ensureSignalRoom(ctx, {
+        signal: { id: signal.id, title: signal.title },
+        spaceId: space.id,
+        // Full rights only for the signal's creator, as in the app.
+        admin:
+          signal.creatorId === who.personId ? first.session.matrixUserId : null,
+      });
+      if (room.kind !== 'ready') return discussionUnavailable('not_started');
+      roomId = room.roomId;
+      started = room.created;
+    }
+
     const bound = await checkRoomBinding(ctx, {
       roomId,
       signalId: signal.id,
@@ -285,13 +330,10 @@ export async function commentSignal(
     }
 
     // After the checks above, so a call they refuse spends nothing. From here a slot is spent, also
-    // for a duplicate and when the join or the send fails.
-    const slot = await rateLimiter.take(signalCommentRateKey(who.personId));
-    if (!slot.ok) {
-      return failure('rate_limited', 'Too many comments.', {
-        retryAfterSeconds: slot.retryAfterSeconds,
-      });
-    }
+    // for a duplicate and when the join or the send fails. A call that started the discussion
+    // already took its slot.
+    const limited = await takeSlot();
+    if (limited) return limited;
 
     const { order } = projectDiscussion(recent);
     const { messages } = projectDiscussion([...recent, ...ownMessages]);

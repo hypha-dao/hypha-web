@@ -46,6 +46,21 @@ export type RoomSession = {
   invite(roomId: string, matrixUserId: string): Promise<void>;
   /** Join as an account of the application service's namespace (bot tokens only). */
   joinAs(roomId: string, matrixUserId: string): Promise<void>;
+  /**
+   * A private, invite-only room of the given type (`m.room.create` `type`), created by the
+   * session's own account, which becomes its admin (#2610 batch 4a). Nobody else is invited.
+   */
+  createRoom(options: { name: string; type: string }): Promise<string>;
+  /** Join a room as the session's own account (it must be invited, or the room open). */
+  join(roomId: string): Promise<void>;
+  /** Leave a room as the session's own account. */
+  leave(roomId: string): Promise<void>;
+  /** Content of `m.room.power_levels`. */
+  powerLevels(roomId: string): Promise<Record<string, unknown>>;
+  setPowerLevels(
+    roomId: string,
+    content: Record<string, unknown>,
+  ): Promise<void>;
 };
 
 const MEMBERSHIPS = new Set(['join', 'invite', 'leave', 'ban', 'knock']);
@@ -219,6 +234,45 @@ export function createRoomSession({
       await request('POST', `/join/${encodeURIComponent(roomId)}`, {
         query: new URLSearchParams({ user_id: matrixUserId }),
         body: {},
+      });
+    },
+
+    async createRoom({ name, type }) {
+      // The same room the app's bot creates (`matrixCreateRoom`): private, invite-only, typed.
+      const data = await request<{ room_id?: unknown }>('POST', '/createRoom', {
+        body: {
+          name: name.trim().slice(0, 120) || 'Conversation',
+          preset: 'private_chat',
+          visibility: 'private',
+          creation_content: { type },
+        },
+      });
+      if (typeof data.room_id !== 'string' || !data.room_id.trim()) {
+        throw new MatrixRequestError(200, 'M_NO_ROOM');
+      }
+      return data.room_id.trim();
+    },
+
+    async join(roomId) {
+      await request('POST', `/join/${encodeURIComponent(roomId)}`, {
+        body: {},
+      });
+    },
+
+    async leave(roomId) {
+      await request('POST', `${room(roomId)}/leave`, { body: {} });
+    },
+
+    async powerLevels(roomId) {
+      return request<Record<string, unknown>>(
+        'GET',
+        `${room(roomId)}/state/m.room.power_levels/`,
+      );
+    },
+
+    async setPowerLevels(roomId, content) {
+      await request('PUT', `${room(roomId)}/state/m.room.power_levels/`, {
+        body: content,
       });
     },
   };
