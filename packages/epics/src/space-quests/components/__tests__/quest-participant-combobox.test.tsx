@@ -97,9 +97,8 @@ describe('quest participant combobox in a dialog', () => {
     expect(trigger?.getAttribute('aria-expanded')).toBe('true');
     const input = searchInput();
     expect(input).not.toBeNull();
-    // jsdom's dialog FocusScope reclaims document.activeElement after open,
-    // so assert the search input was focused rather than that it stayed
-    // the active element.
+    const parentDialog = (trigger as HTMLElement).closest('[role="dialog"]');
+    expect(parentDialog?.contains(input)).toBe(true);
     expect(focusSpy.mock.instances).toContain(input);
 
     fireEvent.change(input as HTMLInputElement, { target: { value: 'ada' } });

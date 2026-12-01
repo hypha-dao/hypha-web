@@ -36,9 +36,10 @@ type ComboboxProps = {
   disabled?: boolean;
   emptyListMessage?: string;
   /**
-   * Keep true (the default) when the combobox is inside a modal dialog.
-   * A modal popover owns focus so the portaled search input can be typed in;
-   * `false` leaves the dialog FocusScope active, which steals focus back.
+   * Modal popover (body pointer-events lock) when the combobox is NOT inside
+   * a dialog. Inside a `[role=dialog]`, Combobox always uses a non-modal
+   * popover and portals into the dialog so the search field stays in the
+   * dialog FocusScope.
    */
   popoverModal?: boolean;
   triggerVariant?: React.ComponentProps<typeof Button>['variant'];
@@ -67,6 +68,15 @@ export function Combobox({
   const [searchTerm, setSearchTerm] = React.useState('');
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const [dialogContainer, setDialogContainer] =
+    React.useState<HTMLElement | null>(null);
+  const nestedInDialog = dialogContainer != null;
+
+  const setTriggerNode = React.useCallback((node: HTMLButtonElement | null) => {
+    triggerRef.current = node;
+    const dialog = node?.closest('[role="dialog"]');
+    setDialogContainer(dialog instanceof HTMLElement ? dialog : null);
+  }, []);
 
   React.useEffect(() => {
     setValue(initialValue);
@@ -116,7 +126,12 @@ export function Combobox({
 
   return (
     <Popover
-      modal={popoverModal}
+      // Nested modal popovers aria-hide the dialog while the trigger still
+      // has focus (Chrome: "Blocked aria-hidden... descendant retained
+      // focus"). Dialog and Popover also resolve different FocusScope
+      // copies in this monorepo, so a nested trap never pauses the dialog.
+      // Portal into the dialog instead and let its trap include the search.
+      modal={nestedInDialog ? false : popoverModal}
       open={open && !disabled}
       onOpenChange={(isOpen) => {
         if (disabled) return;
@@ -126,7 +141,7 @@ export function Combobox({
     >
       <PopoverTrigger asChild>
         <Button
-          ref={triggerRef}
+          ref={setTriggerNode}
           variant={triggerVariant}
           colorVariant="neutral"
           role="combobox"
@@ -148,6 +163,7 @@ export function Combobox({
       </PopoverTrigger>
       <PopoverContent
         data-hypha-combobox-content=""
+        container={dialogContainer ?? undefined}
         className="pointer-events-auto z-[200] w-full p-0 md:w-72"
         align="end"
         onOpenAutoFocus={(event) => {
