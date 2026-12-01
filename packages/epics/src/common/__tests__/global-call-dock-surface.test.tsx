@@ -282,15 +282,39 @@ function renderDock() {
 }
 
 describe('dock overlay renders the call surface', () => {
-  it('docked: the floating bar with Leave, the window actions in the header, no layout picker', () => {
+  it('docked: the floating bar with Leave, the window actions in the header, the short layout list', () => {
     makeDock();
     renderDock();
     expect(surfaceMode()).toBe('dock');
     expect(barLabels()).toContain('callLeave');
     expect(screen.getByRole('button', { name: 'expandLabel' })).toBeTruthy();
+    const picker = document.querySelector<HTMLButtonElement>(
+      '[data-call-controls-bar] [data-call-layout-picker]',
+    );
+    expect(picker).not.toBeNull();
+    fireEvent.click(picker!);
     expect(
-      barLabels().some((label) => label.startsWith('callLayoutPickerLabel')),
-    ).toBe(false);
+      Array.from(document.querySelectorAll('[data-call-layout-option]')).map(
+        (el) => el.getAttribute('data-call-layout-option'),
+      ),
+    ).toEqual(['auto', 'grid', 'speaker', 'focus']);
+  });
+
+  it('a dock layout choice is stored apart from the maximized one', () => {
+    makeDock();
+    renderDock();
+    fireEvent.click(
+      document.querySelector(
+        '[data-call-controls-bar] [data-call-layout-picker]',
+      )!,
+    );
+    fireEvent.click(
+      document.querySelector('[data-call-layout-option="speaker"]')!,
+    );
+    expect(
+      window.localStorage.getItem('hypha.call.layout.compact.camera'),
+    ).toBe('speaker');
+    expect(window.localStorage.getItem('hypha.call.layout.camera')).toBeNull();
   });
 
   it('maximized: the same floating bar (one toolbar chrome in every window), with the layout picker', () => {

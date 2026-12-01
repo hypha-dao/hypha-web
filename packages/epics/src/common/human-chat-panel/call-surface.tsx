@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -63,16 +65,21 @@ export type CallSurfaceProps = {
   stage: CallSurfaceStageProps;
   /** Replaces the stage (e.g. the recording is being saved after the call). */
   stageOverride?: ReactNode;
-  /** The dock: clicks on tiles do nothing, except the tile controls. */
+  /**
+   * The dock: clicks on the stage do nothing, except the tile controls and the tile itself (a
+   * click focuses it). The dock moves by its header zone, not by the stage.
+   */
   lockStagePointer?: boolean;
   header?: ReactNode;
   /** Alerts and notices, under the header. */
   banners?: ReactNode;
   controls: CallSurfaceControlsProps | null;
-  /** The layout picker (large views), shown in the bar's share group. */
+  /** The layout picker (every window but the own-share panel), shown in the bar's share group. */
   layoutControl?: (input: {
     triggerClassName: string;
     side: CallControlsPlacement;
+    /** PiP: menus are fixed to the window. */
+    pip: boolean;
   }) => ReactNode;
   /** The member's stored edge; the mode may not allow it (then the bottom edge). */
   placement: CallControlsPlacement;
@@ -368,8 +375,11 @@ function CallControlsGrip({
  * - The bar sits on one edge (`placement`): any edge in the large views, top or bottom in the
  *   dock and the PiP, bottom on a phone. Its grip drags it to an edge; the grip's menu does the
  *   same from the keyboard.
- * - In the large views on a fine pointer the chrome fades after 3 s without pointer or keys,
- *   never while a menu is open, focus or the pointer is inside it, or something needs an answer.
+ * - The chrome reserves no room: tiles use the whole canvas, the header (a title chip and a
+ *   window-tools group) and the bar float over them on glass.
+ * - On a fine pointer (large views, dock, PiP) the chrome fades after 3 s without pointer or
+ *   keys, never while a menu is open, focus or the pointer is inside it, or something needs an
+ *   answer. Phones and touch screens never hide it.
  * - Tile labels under the chrome move out of its way (the stage gets the chrome's rects).
  * - The own-share panel (`sharePanel`) keeps its header and bar in flow, measured.
  */
@@ -414,6 +424,11 @@ export function CallSurface({
 
   const [area, setArea] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [headerHeight, setHeaderHeight] = useState(0);
+  /** Horizontal extent of the floating header pieces: title (start) and window tools (end). */
+  const [headerSpan, setHeaderSpan] = useState<{
+    startRight: number;
+    endLeft: number | null;
+  }>({ startRight: 0, endLeft: null });
   const [obstacles, setObstacles] = useState<CallRect[]>([]);
   /** The floating bar's own size (kept while it is faded out). */
   const [barSize, setBarSize] = useState<{ w: number; h: number }>({
@@ -459,15 +474,41 @@ export function CallSurface({
       return;
     }
     const bar = barWrapRef.current?.querySelector('[data-call-controls-bar]');
-    /**
-     * A faded bar is still in the DOM (its size and band are kept, nothing jumps); a bar that is
-     * gone (no controls) frees its band.
-     */
+    /** A faded bar is still in the DOM (its size is kept, nothing jumps). */
     const w = bar ? Math.round((bar as HTMLElement).offsetWidth) : 0;
     const h = bar ? Math.round((bar as HTMLElement).offsetHeight) : 0;
     setBarSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    /**
+     * The header floats as separate glass pieces: only they cover the tiles (not the empty zone
+     * between them), so only they are obstacles.
+     */
+    const pieces = Array.from(
+      headerRef.current?.querySelectorAll('[data-call-surface-glass]') ?? [],
+    ).flatMap((el) => {
+      const rect = rectIn(el, base);
+      return rect
+        ? [{ role: el.getAttribute('data-call-surface-glass'), rect }]
+        : [];
+    });
+    const startRight = Math.max(
+      0,
+      ...pieces
+        .filter((piece) => piece.role !== 'tools')
+        .map((piece) => piece.rect.x + piece.rect.w),
+    );
+    const tools = pieces.find((piece) => piece.role === 'tools');
+    const endLeft = tools ? tools.rect.x : null;
+    setHeaderSpan((prev) =>
+      prev.startRight === startRight && prev.endLeft === endLeft
+        ? prev
+        : { startRight, endLeft },
+    );
     const next = [
-      headerRect,
+      ...(pieces.length > 0
+        ? pieces.map((piece) => piece.rect)
+        : headerRect
+        ? [headerRect]
+        : []),
       rectIn(bannersRef.current, base),
       rectIn(bar ?? null, base),
     ].filter((rect): rect is CallRect => rect !== null);
@@ -490,6 +531,9 @@ export function CallSurface({
       bannersRef.current,
       barWrapRef.current,
       barWrapRef.current?.querySelector('[data-call-controls-bar]') ?? null,
+      ...Array.from(
+        headerRef.current?.querySelectorAll('[data-call-surface-glass]') ?? [],
+      ),
     ]) {
       if (el) observer.observe(el);
     }
@@ -544,8 +588,12 @@ export function CallSurface({
   /** Hidden chrome covers nothing: the labels go back down. */
   const shownObstacles = chromeVisible ? obstacles : [];
 
-  /** Auto-hide, large views only (see `canAutoHideCallChrome`). */
-  const autoHideActive = isLarge && !coarsePointer;
+  /**
+   * Auto-hide on a fine pointer in the large views, the dock and the PiP (faces stay visible in a
+   * small window); never on a phone or a touch screen (see `canAutoHideCallChrome`).
+   */
+  const autoHideActive =
+    (isLarge || mode === 'dock' || mode === 'pip') && !coarsePointer;
   const chromeContains = useCallback((node: Node | null) => {
     if (!node) return false;
     return Boolean(
@@ -641,6 +689,7 @@ export function CallSurface({
     layoutSlot: layoutControl?.({
       triggerClassName: callFloatingButtonClass(buttonPx),
       side: popoverSide,
+      pip: pipMenus,
     }),
     gripSlot: showGrip ? (
       <CallControlsGrip
@@ -683,12 +732,37 @@ export function CallSurface({
     }
   };
 
-  /** Floating bar position: centred on its edge, under the header, beside the reserved panel. */
+  /**
+   * A top bar shares the top row with the header pieces when it fits between them, centred;
+   * otherwise the bar keeps the top centre and the header pieces (title, window tools) move down
+   * below it, to the same corners (#2597 review: the bar stays centred, nothing overlaps).
+   */
+  const usableW = Math.max(0, area.w - reservedRight);
+  const topBarFitsBesideHeader =
+    barSize.w === 0 ||
+    ((usableW - barSize.w) / 2 >= headerSpan.startRight + 8 &&
+      (headerSpan.endLeft === null ||
+        (usableW + barSize.w) / 2 <= headerSpan.endLeft - 8));
+  const headerBelowBar =
+    !inFlowChrome &&
+    placement === 'top' &&
+    hasControls &&
+    barSize.h > 0 &&
+    !topBarFitsBesideHeader;
+  /** The header's top: under a top bar that does not fit beside it. */
+  const headerTop = headerBelowBar ? barSize.h + 4 : 0;
+  /** Bottom of everything floating at the top (notices go under it). */
+  const topChromeBottom = Math.max(
+    headerTop + headerHeight,
+    placement === 'top' && hasControls && barSize.h > 0 ? barSize.h + 8 : 0,
+  );
+
+  /** Floating bar position: centred on its edge, beside the reserved panel; side bars under the header. */
   const barStyle: CSSProperties =
     placement === 'bottom'
       ? { left: 0, right: reservedRight, bottom: 0 }
       : placement === 'top'
-      ? { left: 0, right: reservedRight, top: headerHeight }
+      ? { left: 0, right: reservedRight, top: 0 }
       : placement === 'left'
       ? { left: 0, top: headerHeight, bottom: 0 }
       : { right: reservedRight, top: headerHeight, bottom: 0 };
@@ -702,27 +776,21 @@ export function CallSurface({
       : 'translate-x-2';
 
   /**
-   * Every window but the phone keeps the bar's band free (tiles never sit under it, the strip
-   * layouts included; the band stays while the bar fades, so nothing jumps). In the dock and the
-   * PiP, floating over the tiles cut faces and hid whole rows, and the reserved height lets the
-   * solver pick a wider grid instead. Phone: the bar floats over the tiles and labels move up.
+   * The chrome reserves nothing (#2597 review): in every window the tiles use the whole canvas
+   * and the header pieces and the bar float on their glass over the picture; tile labels, badges
+   * and the pager move out of their way (`chromeObstacles`). Only a side panel keeps its room.
    */
-  /** The own-share panel's chrome is in flow already: nothing to reserve there. */
-  const reserveChrome = mode !== 'phone' && !inFlowChrome;
-  const barBand = reserveChrome
-    ? (vertical ? barSize.w : barSize.h) + (barSize.w > 0 ? 8 : 0)
-    : 0;
-  /** The header's band is kept free too (no tile is cut under it). */
-  const headerBand = reserveChrome ? headerHeight : 0;
   const reservedInsets =
-    reservedRight > 0 || barBand > 0 || headerBand > 0
-      ? {
-          top: headerBand + (placement === 'top' ? barBand : 0),
-          right: reservedRight + (placement === 'right' ? barBand : 0),
-          bottom: placement === 'bottom' ? barBand : 0,
-          left: placement === 'left' ? barBand : 0,
-        }
+    reservedRight > 0
+      ? { top: 0, right: reservedRight, bottom: 0, left: 0 }
       : undefined;
+  /** Bar menus never grow past the call (the dock is short). */
+  const menuMaxH = Math.max(
+    96,
+    vertical
+      ? area.h - headerHeight - 16
+      : area.h - (barSize.h || buttonPx) - 24,
+  );
 
   const stageNode = stageOverride ?? (
     <HumanChatPanelCallStage
@@ -757,7 +825,9 @@ export function CallSurface({
     >
       {inFlowChrome && header ? (
         <div ref={headerRef} className="relative z-30 shrink-0">
-          {header}
+          <CallSurfaceHeaderContext.Provider value={STRIP_HEADER}>
+            {header}
+          </CallSurfaceHeaderContext.Provider>
         </div>
       ) : null}
       {inFlowChrome && banners ? (
@@ -788,22 +858,31 @@ export function CallSurface({
         {!inFlowChrome && header ? (
           <div
             ref={headerRef}
+            data-call-surface-header-below-bar={headerBelowBar ? '' : undefined}
+            /** Transparent: only its glass pieces (and the dock's drag zone) take the pointer. */
             className={cn(
-              'absolute inset-x-0 top-0 z-30',
+              'pointer-events-none absolute left-0 z-30',
               chromeFade,
               hidden && '-translate-y-1 motion-reduce:translate-y-0',
             )}
-            onPointerEnter={onChromePointerEnter}
-            onPointerLeave={onChromePointerLeave}
+            style={{ top: headerTop, right: reservedRight }}
           >
-            {header}
+            <CallSurfaceHeaderContext.Provider
+              value={{
+                floating: true,
+                onPointerEnter: onChromePointerEnter,
+                onPointerLeave: onChromePointerLeave,
+              }}
+            >
+              {header}
+            </CallSurfaceHeaderContext.Provider>
           </div>
         ) : null}
         {!inFlowChrome && banners ? (
           <div
             ref={bannersRef}
             className={cn('absolute inset-x-0 z-30', chromeFade)}
-            style={{ top: headerHeight }}
+            style={{ top: topChromeBottom }}
             onPointerEnter={onChromePointerEnter}
             onPointerLeave={onChromePointerLeave}
           >
@@ -830,13 +909,18 @@ export function CallSurface({
                 ),
             )}
             style={
-              clampMenus && vertical
+              clampMenus
                 ? ({
                     ...barStyle,
-                    '--hypha-call-dock-popover-max-h': `${Math.max(
-                      0,
-                      area.h - headerHeight - 16,
-                    )}px`,
+                    '--hypha-call-menu-max-h': `${menuMaxH}px`,
+                    ...(vertical
+                      ? {
+                          '--hypha-call-dock-popover-max-h': `${Math.max(
+                            0,
+                            area.h - headerHeight - 16,
+                          )}px`,
+                        }
+                      : {}),
                   } as CSSProperties)
                 : barStyle
             }
@@ -859,7 +943,7 @@ export function CallSurface({
             )}
             style={
               dropEdge === 'top'
-                ? { top: headerHeight }
+                ? { top: 0 }
                 : dropEdge === 'right'
                 ? { right: reservedRight }
                 : undefined
@@ -880,7 +964,31 @@ export function CallSurface({
   );
 }
 
-/** Header strip of the surface: the call title, then the window actions. */
+type CallSurfaceHeaderContextValue = {
+  /** Floating glass pieces (every window but the own-share panel, whose header stays a strip). */
+  floating: boolean;
+  onPointerEnter?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onPointerLeave?: (event: ReactPointerEvent<HTMLElement>) => void;
+};
+
+const STRIP_HEADER: CallSurfaceHeaderContextValue = { floating: false };
+
+const CallSurfaceHeaderContext =
+  createContext<CallSurfaceHeaderContextValue>(STRIP_HEADER);
+
+/** The glass of the floating chrome (as the controls bar): translucent, blur, 1 px hairline. */
+const CALL_SURFACE_GLASS_CLASS =
+  'border border-white/12 bg-black/45 text-white shadow-[0_8px_28px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md backdrop-saturate-150';
+
+/**
+ * Header of the surface: the call title and the window actions.
+ *
+ * Floating (every window but the own-share panel, #2597 review): no full-width strip. The title
+ * is a small glass chip at the top start, the window tools one compact glass group at the top
+ * end; the picture shows between and around them. In the dock the transparent top zone stays the
+ * drag handle (the chip and the empty zone start a drag; buttons do not). In the own-share panel
+ * (in flow) it is the strip, as before.
+ */
 export function CallSurfaceHeader({
   title,
   compact = false,
@@ -890,7 +998,7 @@ export function CallSurfaceHeader({
   safeAreaTop = false,
 }: {
   title: ReactNode;
-  /** PiP: a 24 px strip. */
+  /** PiP: smaller pieces (a 24 px strip in flow). */
   compact?: boolean;
   /** The dock moves by its header. */
   draggable?: boolean;
@@ -899,6 +1007,55 @@ export function CallSurfaceHeader({
   /** Phone: clear the status bar. */
   safeAreaTop?: boolean;
 }) {
+  const { floating, onPointerEnter, onPointerLeave } = useContext(
+    CallSurfaceHeaderContext,
+  );
+  if (floating) {
+    return (
+      <div
+        data-call-surface-header="floating"
+        className={cn(
+          'flex items-start justify-between touch-manipulation',
+          compact ? 'gap-[4px] p-[4px]' : 'gap-[8px] p-[8px]',
+          safeAreaTop && 'pt-[max(8px,env(safe-area-inset-top))]',
+          /** The dock: the whole top zone drags it (transparent, over the picture). */
+          draggable
+            ? 'pointer-events-auto cursor-grab active:cursor-grabbing'
+            : 'pointer-events-none',
+        )}
+        onPointerDown={onDragStart}
+      >
+        <p
+          data-call-surface-glass="title"
+          className={cn(
+            'pointer-events-auto min-w-0 truncate font-medium text-white/90',
+            CALL_SURFACE_GLASS_CLASS,
+            compact
+              ? 'h-[22px] max-w-[45%] px-[6px] text-[10px] leading-[20px]'
+              : 'h-[28px] max-w-[min(18rem,45%)] px-[8px] text-xs leading-[26px]',
+          )}
+          onPointerEnter={onPointerEnter}
+          onPointerLeave={onPointerLeave}
+        >
+          {title}
+        </p>
+        {actions ? (
+          <div
+            data-call-surface-glass="tools"
+            className={cn(
+              'pointer-events-auto flex shrink-0 items-center',
+              CALL_SURFACE_GLASS_CLASS,
+              compact ? 'h-[22px] gap-px px-px' : 'h-[28px] gap-[2px] px-[2px]',
+            )}
+            onPointerEnter={onPointerEnter}
+            onPointerLeave={onPointerLeave}
+          >
+            {actions}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div
       data-call-surface-header=""
@@ -925,10 +1082,11 @@ export function CallSurfaceHeader({
 
 /** A square header action: an icon, optionally a short label. */
 export function callSurfaceHeaderButtonClass(compact = false): string {
+  /** Borderless: the glass group (or the strip) carries the hairline. */
   return cn(
-    'inline-flex shrink-0 items-center justify-center gap-1 border border-white/12 text-white/85 transition-colors hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 motion-reduce:transition-none',
+    'inline-flex shrink-0 items-center justify-center gap-1 border border-transparent text-white/85 transition-colors hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 motion-reduce:transition-none',
     compact
       ? 'h-[18px] min-w-[18px] px-[3px] text-[9px]'
-      : 'h-[26px] min-w-[26px] px-[6px] text-[11px]',
+      : 'h-[22px] min-w-[24px] px-[5px] text-[11px]',
   );
 }

@@ -114,7 +114,7 @@ export function CallShareQualityOverlay({
             type="button"
             data-call-badge-control
             onClick={() => updateHidden(false)}
-            className="pointer-events-auto rounded-full bg-black/45 p-1 text-white/80 hover:bg-black/65 hover:text-white"
+            className="pointer-events-auto rounded-[var(--call-tile-chip-radius,9999px)] bg-black/45 p-1 text-white/80 hover:bg-black/65 hover:text-white"
             aria-label={t('callShareQualityShow')}
             title={t('callShareQualityShow')}
           >
@@ -123,7 +123,7 @@ export function CallShareQualityOverlay({
         ) : (
           <div
             className={cn(
-              'pointer-events-auto flex items-center gap-1 rounded-full bg-black/55 py-0.5 pr-1 text-white/90',
+              'pointer-events-auto flex items-center gap-1 rounded-[var(--call-tile-chip-radius,9999px)] bg-black/55 py-0.5 pr-1 text-white/90',
               compact ? 'pl-1.5 text-[10px] leading-4' : 'pl-2.5 text-xs',
             )}
           >
@@ -147,7 +147,7 @@ export function CallShareQualityOverlay({
       {improving ? (
         <div
           role="status"
-          className="flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-xs text-white"
+          className="flex items-center gap-1.5 rounded-[var(--call-tile-chip-radius,9999px)] bg-black/65 px-2.5 py-1 text-xs text-white"
         >
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
           <span>{t('callShareQualityImproving')}</span>

@@ -552,11 +552,84 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     expectMediaUntouched(before);
   });
 
-  it('the dock has no tile focus action', () => {
-    setup({ extraRemotes: 1 });
-    expect(
-      document.querySelectorAll('[data-call-tile-focus-action]'),
-    ).toHaveLength(0);
+  it('the dock and the PiP focus a tile too: click or its focus action, Esc goes back', () => {
+    for (const pip of [false, true]) {
+      const { view } = setup({
+        extraRemotes: 2,
+        props: { isDocumentPipOpen: pip },
+      });
+      const before = snapshot();
+      expect(
+        document.querySelectorAll('[data-call-tile-focus-action]'),
+      ).toHaveLength(4);
+      const target = tileWrappers()[2]!;
+      fireEvent.click(target);
+      expect(visibleTiles()).toEqual([target]);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(visibleTiles()).toHaveLength(4);
+      fireEvent.click(
+        target.querySelector<HTMLButtonElement>(
+          '[data-call-tile-focus-action]',
+        )!,
+      );
+      expect(visibleTiles()).toEqual([target]);
+      expectMediaUntouched(before);
+      view.unmount();
+    }
+  });
+
+  it('the dock follows its own short list: offered layouts apply, the others are automatic', () => {
+    const { update } = setup({ extraRemotes: 4 });
+    const before = snapshot();
+    const resolved = () =>
+      document
+        .querySelector('[data-call-stage-canvas]')!
+        .getAttribute('data-call-layout');
+    expect(resolved()).toBe('grid');
+    update({ layoutChoice: { camera: 'speaker', share: 'auto' } });
+    expect(resolved()).toBe('speaker');
+    update({ layoutChoice: { camera: 'focus', share: 'auto' } });
+    expect(resolved()).toBe('focus');
+    /** Not in the compact list: automatic (6 people -> grid). */
+    update({ layoutChoice: { camera: 'sidebar', share: 'auto' } });
+    expect(resolved()).toBe('grid');
+    update({ layoutChoice: { camera: 'mycelium', share: 'auto' } });
+    expect(resolved()).toBe('grid');
+    expectMediaUntouched(before);
+  });
+
+  it('a share in the dock: shareStrip applies, shareSide (large only) is automatic', () => {
+    const { update } = setup({ share: true, extraRemotes: 2 });
+    const resolved = () =>
+      document
+        .querySelector('[data-call-stage-canvas]')!
+        .getAttribute('data-call-layout');
+    update({ layoutChoice: { camera: 'auto', share: 'shareStrip' } });
+    expect(resolved()).toBe('shareStrip');
+    update({ layoutChoice: { camera: 'auto', share: 'shareSpeaker' } });
+    expect(resolved()).toBe('shareSide');
+  });
+
+  it('soft tiles: a radius on the wrapper (no transform), a hairline, none in mycelium', () => {
+    const { update } = setup({ extraRemotes: 2 });
+    for (const tile of tileWrappers()) {
+      expect(tile.style.borderRadius).toBe('6px');
+      expect(tile.style.transform).toBe('');
+      expect(tile.querySelector('[data-call-tile-hairline]')).not.toBeNull();
+    }
+    update({ layout: 'fullView', panelFlush: false });
+    expect(tileWrappers()[0]!.style.borderRadius).toBe('8px');
+    update({ layoutChoice: { camera: 'mycelium', share: 'auto' } });
+    expect(tileWrappers()[0]!.style.borderRadius).toBe('');
+    expect(document.querySelector('[data-call-tile-hairline]')).toBeNull();
+    /** No ancestor of a video carries a transform (Safari does not paint it). */
+    for (const video of videos()) {
+      let el: HTMLElement | null = video.parentElement;
+      while (el) {
+        expect(el.style.transform).toBe('');
+        el = el.parentElement;
+      }
+    }
   });
 
   it('a click on a control inside a tile (quality badge) does not focus the tile', () => {

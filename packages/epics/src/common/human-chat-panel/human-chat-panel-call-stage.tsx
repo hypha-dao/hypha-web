@@ -51,7 +51,6 @@ import {
 import {
   NO_CALL_TILE_CHROME_OFFSETS,
   resolveCallPagerTop,
-  resolveCallStripChromeClearance,
   resolveCallTileChromeOffsets,
   type CallRect,
 } from './call-surface-chrome';
@@ -124,6 +123,7 @@ import {
 } from './call-layout-solver';
 import {
   DEFAULT_CALL_LAYOUT_CHOICES,
+  sanitizeCallLayoutChoices,
   type CallLayoutChoices,
 } from './call-layout-choice';
 import {
@@ -189,8 +189,9 @@ type HumanChatPanelCallStageProps = HumanChatPanelCallStageBaseProps & {
   /** `ref` for the expand trigger (return focus on dialog close; Radix handles this if this ref is the trigger). */
   fullViewTriggerRef?: RefObject<HTMLButtonElement | null>;
   /**
-   * The member's stored layouts (#2597): `camera` without a share, `share` with one. Used in the
-   * large view only; the panel (dock, PiP, sidebar, phone) is always automatic.
+   * The member's stored layouts (#2597): `camera` without a share, `share` with one. The caller
+   * passes the choices of the window (large, or compact for the dock, the PiP and the phone);
+   * a layout the window does not offer falls back to automatic.
    */
   layoutChoice?: CallLayoutChoices;
   /** Bumps on every picker selection (even the same id): leaves a tile focus. */
@@ -217,8 +218,8 @@ type HumanChatPanelCallStageProps = HumanChatPanelCallStageBaseProps & {
    */
   chromeObstacles?: readonly CallRect[];
   /**
-   * Room kept free inside the canvas, per edge: the controls bar's band in the large views, a
-   * future side panel on the right.
+   * Room kept free inside the canvas, per edge: a future side panel on the right. The floating
+   * chrome (header, bar) takes no room: tiles run under it and their labels move.
    */
   reservedInsets?: {
     top?: number;
@@ -637,21 +638,30 @@ function HumanChatPanelCallStageMain({
     }
   }, [tiles]);
 
+  const canvasRef = useRef<HTMLDivElement | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [page, setPage] = useState(0);
 
-  /** A picker selection (even of the same id) or leaving the large view ends a tile focus. */
+  /**
+   * Focus by a tile click (or its focus button) in every window that fills its parent: dock, PiP,
+   * phone and the large views (not the old sidebar stage).
+   */
+  const canFocusTiles = fillParent;
+
+  /** A picker selection (even of the same id) or a window change ends a tile focus. */
   useEffect(() => {
     setFocusKey(null);
   }, [layoutSelectionNonce, isFull]);
 
   useEffect(() => {
     if (!focusKey) return;
+    /** The window the stage is in (the page, or the Document PiP window). */
+    const view = canvasRef.current?.ownerDocument.defaultView ?? window;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setFocusKey(null);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    view.addEventListener('keydown', onKey);
+    return () => view.removeEventListener('keydown', onKey);
   }, [focusKey]);
 
   /** The focused tile left: a later return (share keys are reused) must not take over the stage. */
@@ -662,17 +672,19 @@ function HumanChatPanelCallStageMain({
   }, [focusGone]);
 
   const hasShareTile = tiles.some((tile) => tile.kind === 'share');
-  const chosenLayout: CallLayoutId = !isFull
-    ? presenterShareOnly
+  /** The window's own list: the dock, the PiP and the phone offer the short one. */
+  const windowChoice = sanitizeCallLayoutChoices(
+    layoutChoice,
+    isFull ? 'large' : 'compact',
+  );
+  const chosenLayout: CallLayoutId =
+    focusKey && tiles.some((tile) => tile.key === focusKey)
+      ? 'focus'
+      : hasShareTile
+      ? windowChoice.share
+      : presenterShareOnly
       ? 'grid'
-      : 'auto'
-    : focusKey && tiles.some((tile) => tile.key === focusKey)
-    ? 'focus'
-    : hasShareTile
-    ? layoutChoice.share
-    : presenterShareOnly
-    ? 'grid'
-    : layoutChoice.camera;
+      : windowChoice.camera;
 
   useEffect(() => {
     setPage(0);
@@ -688,7 +700,6 @@ function HumanChatPanelCallStageMain({
     return tile?.key ?? null;
   }, [activeSpeakerKey, tiles]);
 
-  const canvasRef = useRef<HTMLDivElement | null>(null);
   const { size, resizing } = useStageSize(canvasRef, isDocumentPipOpen);
   const [splitDragging, setSplitDragging] = useState(false);
 
@@ -696,7 +707,7 @@ function HumanChatPanelCallStageMain({
   const gap = isFull ? 8 : 4;
   const inset = gap;
   const splitKind = splitKindForLayout(chosenLayout);
-  const firstInput: CallLayoutInput = {
+  const layoutInput: CallLayoutInput = {
     width: size?.w ?? 0,
     height: size?.h ?? 0,
     gap,
@@ -720,28 +731,14 @@ function HumanChatPanelCallStageMain({
     compact: !isFull,
     splitRatio: isFull ? fullViewPaneSplit[splitKind] : undefined,
   };
-  const firstResult = solveCallLayout(firstInput);
-  /** A strip under the floating bar (docked, PiP): solve again with the strip clear of it. */
-  const stripClearance = resolveCallStripChromeClearance(
-    firstResult.rects,
-    chromeObstacles,
-    size?.h ?? 0,
-  );
-  const needsClearance = stripClearance.top > 0 || stripClearance.bottom > 0;
-  const layoutInput: CallLayoutInput = needsClearance
-    ? {
-        ...firstInput,
-        insets: {
-          ...firstInput.insets,
-          top: Math.max(firstInput.insets.top, stripClearance.top + gap),
-          bottom: Math.max(
-            firstInput.insets.bottom,
-            stripClearance.bottom + gap,
-          ),
-        },
-      }
-    : firstInput;
-  const result = needsClearance ? solveCallLayout(layoutInput) : firstResult;
+  /**
+   * The floating chrome reserves nothing (#2597 review): the tiles use the whole canvas and the
+   * header and bar float on top; labels, badges and the pager move out of their way.
+   */
+  const result = solveCallLayout(layoutInput);
+  /** Soft tiles (8 px large, 6 px compact), not in the mycelium layout (its own look). */
+  const tileRadius =
+    result.resolved === 'mycelium' ? 0 : isFull && !isDocumentPipOpen ? 8 : 6;
 
   const room: MatrixRoom | null =
     roomId && client ? client.getRoom(roomId) ?? null : null;
@@ -970,11 +967,11 @@ function HumanChatPanelCallStageMain({
               key={tile.key}
               data-call-tile={tile.kind}
               data-call-tile-role={size && rect ? rect.role : 'unmeasured'}
-              /** Large view: a click shows only this tile (local); Esc or the picker leaves it. */
-              data-call-interactive={isFull ? '' : undefined}
-              title={isFull ? t('callLayoutFocusThisTile') : undefined}
+              /** A click shows only this tile (local); Esc or the picker leaves it. */
+              data-call-interactive={canFocusTiles ? '' : undefined}
+              title={canFocusTiles ? t('callLayoutFocusThisTile') : undefined}
               onClick={
-                isFull
+                canFocusTiles
                   ? (event) => {
                       /** A control inside the tile (quality badge) is not a focus click. */
                       if (
@@ -990,14 +987,22 @@ function HumanChatPanelCallStageMain({
                     }
                   : undefined
               }
+              /**
+               * Rounded with `overflow: hidden` on this wrapper, never a transform or a filter (a
+               * `<video>` under one does not paint in Safari).
+               */
               className={cn(
                 'group/tile flex min-h-0 min-w-0 flex-col overflow-hidden',
-                isFull && 'cursor-pointer',
+                canFocusTiles && 'cursor-pointer',
                 animate &&
                   'transition-[left,top,width,height] duration-[240ms] ease-out motion-reduce:transition-none',
               )}
               style={{
                 ...tileStyle(rect),
+                borderRadius: tileRadius || undefined,
+                ['--call-tile-radius' as string]: `${tileRadius}px`,
+                ['--call-tile-chip-radius' as string]:
+                  tileRadius > 0 ? '4px' : undefined,
                 ['--call-tile-chrome-bottom' as string]: `${offsets.bottom}px`,
                 ['--call-tile-chrome-start' as string]: `${offsets.start}px`,
                 ['--call-tile-chrome-top' as string]: `${offsets.top}px`,
@@ -1006,7 +1011,15 @@ function HumanChatPanelCallStageMain({
               }}
             >
               {renderTile(tile, rect)}
-              {isFull ? (
+              {tileRadius > 0 ? (
+                /** 1 px inner hairline, drawn over the picture (an inset shadow takes no room). */
+                <span
+                  aria-hidden
+                  data-call-tile-hairline=""
+                  className="pointer-events-none absolute inset-0 z-[8] rounded-[inherit] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+                />
+              ) : null}
+              {canFocusTiles ? (
                 /**
                  * The keyboard path to "show only this tile" (the tile click stays): a named
                  * button, shown on hover and on keyboard focus.
@@ -1029,7 +1042,7 @@ function HumanChatPanelCallStageMain({
                   onClick={() =>
                     setFocusKey((prev) => (prev === tile.key ? null : tile.key))
                   }
-                  className="absolute inset-x-0 z-20 mx-auto inline-flex h-[28px] w-[28px] items-center justify-center border border-white/12 bg-black/55 text-white opacity-0 transition-opacity hover:bg-black/70 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 group-hover/tile:opacity-100 motion-reduce:transition-none"
+                  className="absolute inset-x-0 z-20 mx-auto inline-flex h-[28px] w-[28px] items-center justify-center rounded-[var(--call-tile-chip-radius,0px)] border border-white/12 bg-black/55 text-white opacity-0 transition-opacity hover:bg-black/70 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 group-hover/tile:opacity-100 motion-reduce:transition-none"
                   style={{
                     top: 'calc(var(--call-tile-chrome-top, 0px) + 8px)',
                   }}
@@ -1963,7 +1976,8 @@ const FeedContent = ({
     tileAvatarSizePx,
   ]);
 
-  const tileCornerClass = 'rounded-none';
+  /** Follows the tile wrapper's radius (#2597: soft tiles; 0 in the mycelium layout). */
+  const tileCornerClass = 'rounded-[var(--call-tile-radius,0px)]';
   /** 2 px inset line in the space accent, plus a short thread from one corner. */
   const activeSpeakerRingClass =
     'ring-2 ring-inset ring-[color:var(--space-accent,var(--color-accent-9))]';
@@ -2106,7 +2120,7 @@ const FeedContent = ({
           >
             <span
               className={cn(
-                'inline-flex items-center gap-1.5 border border-white/12 bg-black/60 px-2 py-1 text-zinc-100',
+                'inline-flex items-center gap-1.5 rounded-[var(--call-tile-chip-radius,0px)] border border-white/12 bg-black/60 px-2 py-1 text-zinc-100',
                 compactBadges ? 'text-[10px]' : 'text-xs',
               )}
             >

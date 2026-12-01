@@ -24,7 +24,7 @@ export const CALL_CONTROLS_PLACEMENTS: readonly CallControlsPlacement[] = [
 
 export const CALL_CONTROLS_PLACEMENT_KEY = 'hypha.call.controlsPlacement';
 
-/** No pointer or key for this long in a large view: the chrome fades out. */
+/** No pointer or key for this long (fine pointer, not a phone): the chrome fades out. */
 export const CALL_CHROME_AUTO_HIDE_MS = 3_000;
 
 function isPlacement(value: unknown): value is CallControlsPlacement {
@@ -246,7 +246,10 @@ export function resolveCallControlsOverflow(input: {
   return { overflow, tight, wrap: length() > input.availablePx };
 }
 
-/** Hide rule of the floating chrome; it only ever hides in the large views on a fine pointer. */
+/**
+ * Hide rule of the floating chrome: on a fine pointer in the large views, the dock and the PiP
+ * (the chrome floats over the faces there too); never on a phone or the own-share panel.
+ */
 export function canAutoHideCallChrome(input: {
   mode: CallSurfaceMode;
   coarsePointer: boolean;
@@ -259,7 +262,7 @@ export function canAutoHideCallChrome(input: {
   /** Something needs an answer (capture consent, a banner). */
   holdVisible: boolean;
 }): boolean {
-  if (input.mode !== 'max' && input.mode !== 'fullscreen') return false;
+  if (input.mode === 'phone' || input.mode === 'sharePanel') return false;
   if (input.coarsePointer) return false;
   return (
     !input.menuOpen &&
@@ -440,45 +443,4 @@ export function resolveCallPagerTop(input: {
   const fromBottom = clamp(b);
   if (!blocked(fromBottom)) return fromBottom;
   return fromTop;
-}
-
-/**
- * Extra room a strip needs so none of its tiles sits under the floating chrome (docked, PiP):
- * a strip tile is too small to share with the bar. Grids keep the overlay (their labels move).
- */
-export function resolveCallStripChromeClearance(
-  rects: Readonly<
-    Record<
-      string,
-      {
-        x: number;
-        y: number;
-        w: number;
-        h: number;
-        visible: boolean;
-        role: string;
-      }
-    >
-  >,
-  obstacles: readonly CallRect[],
-  canvasHeight: number,
-): { top: number; bottom: number } {
-  let top = 0;
-  let bottom = 0;
-  const all = Object.values(rects);
-  /** Beside a main tile (a share, the speaker) the other tiles are its strip, whatever their role. */
-  const hasMain = all.some((r) => r.visible && r.role === 'main');
-  for (const r of all) {
-    const stripTile = r.role === 'strip' || (hasMain && r.role === 'grid');
-    if (!r.visible || !stripTile) continue;
-    for (const o of obstacles) {
-      if (!overlaps(r, o)) continue;
-      if (o.y + o.h / 2 >= canvasHeight / 2) {
-        bottom = Math.max(bottom, canvasHeight - o.y);
-      } else {
-        top = Math.max(top, o.y + o.h);
-      }
-    }
-  }
-  return { top: Math.round(top), bottom: Math.round(bottom) };
 }

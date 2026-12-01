@@ -183,7 +183,7 @@ export function resolveCallFeedVideoParticipantLabelLayout(input: {
   return {
     barClass: cn(
       /** Max width comes from `callTileLabelChipStyle` (it follows the start offset). */
-      'absolute z-10 flex w-max items-center gap-1',
+      'absolute z-10 flex w-max items-center gap-1 rounded-[var(--call-tile-chip-radius,0px)]',
       CALL_FEED_VIDEO_LABEL_CHIP_TONE_CLASS,
       'transition-[bottom,inset-inline-start] duration-200 ease-out motion-reduce:transition-none',
       panelMobileChrome

@@ -1,21 +1,23 @@
 'use client';
 
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@hypha-platform/ui';
-import {
-  CALL_CAMERA_LAYOUT_IDS,
-  CALL_SHARE_LAYOUT_IDS,
-  type CallCameraLayoutId,
-  type CallShareLayoutId,
+import type {
+  CallCameraLayoutId,
+  CallShareLayoutId,
 } from './call-layout-solver';
+import {
+  callCameraLayoutIds,
+  callShareLayoutIds,
+  type CallLayoutScope,
+} from './call-layout-choice';
+import { callToolbarPopoverPositionClass } from './call-toolbar-popover';
 
 type GlyphId = CallCameraLayoutId | CallShareLayoutId;
 
@@ -146,101 +148,230 @@ export function CallLayoutGlyph({
   );
 }
 
-type HumanChatPanelCallLayoutMenuProps =
+type MenuSide = 'top' | 'bottom' | 'left' | 'right';
+
+type HumanChatPanelCallLayoutMenuProps = (
   | {
       mode: 'camera';
       value: CallCameraLayoutId;
       onValueChange: (id: CallCameraLayoutId) => void;
-      className?: string;
-      triggerClassName?: string;
-      side?: 'top' | 'bottom' | 'left' | 'right';
     }
   | {
       mode: 'share';
       value: CallShareLayoutId;
       onValueChange: (id: CallShareLayoutId) => void;
-      className?: string;
-      /** The call bar's button look (round glyph on dark glass). */
-      triggerClassName?: string;
-      /** Side the menu opens on: into the call, away from the bar's edge. */
-      side?: 'top' | 'bottom' | 'left' | 'right';
-    };
+    }
+) & {
+  /** `compact` (dock, PiP, phone): the short list; `large` (default): every layout. */
+  scope?: CallLayoutScope;
+  className?: string;
+  /** The call bar's button look (round glyph on dark glass). */
+  triggerClassName?: string;
+  /** Side the menu opens on: into the call, away from the bar's edge. */
+  side?: MenuSide;
+  /** In the Document PiP window: the menu is fixed to the window (it never passes its edge). */
+  pip?: boolean;
+};
+
+const FALLBACK_TRIGGER_CLASS =
+  'inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center border border-white/12 bg-black/45 text-white hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70';
 
 /**
- * Layout picker of the large call views (#2597), for every member: the camera layouts without a
- * screen share, the share layouts with one.
+ * Layout picker of the call (#2597), for every member, in every window but the own-share panel:
+ * the camera layouts without a screen share, the share layouts with one; the short list in the
+ * dock, the PiP and on a phone (`scope="compact"`).
+ *
+ * Its own menu (not a portalled Radix menu): it renders inside the bar, so it lives in the window
+ * the call is in (the dock host moves into the PiP window; a portal would open in the page), the
+ * surface clamps it into the call like the other bar menus, and in the PiP it is fixed to the
+ * window.
  */
 export function HumanChatPanelCallLayoutMenu(
   props: HumanChatPanelCallLayoutMenuProps,
 ) {
   const t = useTranslations('HumanChatPanel');
+  const scope = props.scope ?? 'large';
   const ids: readonly GlyphId[] =
-    props.mode === 'camera' ? CALL_CAMERA_LAYOUT_IDS : CALL_SHARE_LAYOUT_IDS;
-  const select = (raw: string) => {
+    props.mode === 'camera'
+      ? callCameraLayoutIds(scope)
+      : callShareLayoutIds(scope);
+  const select = (raw: GlyphId) => {
     if (props.mode === 'camera') {
-      const id = CALL_CAMERA_LAYOUT_IDS.find((entry) => entry === raw);
+      const id = callCameraLayoutIds(scope).find((entry) => entry === raw);
       if (id) props.onValueChange(id);
     } else {
-      const id = CALL_SHARE_LAYOUT_IDS.find((entry) => entry === raw);
+      const id = callShareLayoutIds(scope).find((entry) => entry === raw);
       if (id) props.onValueChange(id);
     }
   };
   const label = t(LABEL[props.value]);
+  const side = props.side ?? 'top';
 
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  /** Opened from the keyboard: focus moves into the menu (menu-button pattern). */
+  const focusMenuOnOpenRef = useRef(false);
+
+  const menuItems = (): HTMLButtonElement[] =>
+    Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitemradio"]',
+      ) ?? [],
+    );
+  const closeAndFocusTrigger = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open || !focusMenuOnOpenRef.current) return;
+    focusMenuOnOpenRef.current = false;
+    const items = menuItems();
+    const checked = items.find(
+      (item) => item.getAttribute('aria-checked') === 'true',
+    );
+    (checked ?? items[0])?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    /** The document the bar is in (the page, or the PiP window). */
+    const doc = rootRef.current?.ownerDocument;
+    if (!doc) return;
+    const onDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      /** Esc closes the menu only: it must not also leave a tile focus (the stage's window listener). */
+      event.stopPropagation();
+      closeAndFocusTrigger();
+    };
+    doc.addEventListener('pointerdown', onDown);
+    doc.addEventListener('keydown', onKey);
+    return () => {
+      doc.removeEventListener('pointerdown', onDown);
+      doc.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const onTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (
+      event.key !== 'Enter' &&
+      event.key !== ' ' &&
+      event.key !== 'ArrowDown'
+    ) {
+      return;
+    }
+    event.preventDefault();
+    focusMenuOnOpenRef.current = true;
+    setOpen(true);
+  };
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Tab') {
+      setOpen(false);
+      return;
+    }
+    const items = menuItems();
+    if (items.length === 0) return;
+    const index = items.findIndex(
+      (item) => item === item.ownerDocument.activeElement,
+    );
+    let next: number | undefined;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+      next = (index + 1) % items.length;
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+      next = (index - 1 + items.length) % items.length;
+    } else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    if (next === undefined) return;
+    event.preventDefault();
+    items[next]?.focus();
+  };
+
+  const compactMenu = scope === 'compact';
   return (
-    <div className={props.className}>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          {props.triggerClassName ? (
-            <button
-              type="button"
-              data-no-dock-drag
-              className={props.triggerClassName}
-              title={t('callLayoutPickerLabel')}
-              aria-label={`${t('callLayoutPickerLabel')}: ${label}`}
-            >
-              <CallLayoutGlyph id={props.value} className="h-3.5 w-5" />
-            </button>
-          ) : (
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              data-no-dock-drag
-              className="h-7 w-7 shrink-0 border-border/60 bg-background hover:bg-muted"
-              title={t('callLayoutPickerLabel')}
-              aria-label={`${t('callLayoutPickerLabel')}: ${label}`}
-            >
-              <CallLayoutGlyph id={props.value} className="h-3.5 w-5" />
-            </Button>
+    <div
+      ref={rootRef}
+      className={cn('relative flex shrink-0', props.className)}
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        data-no-dock-drag
+        data-call-layout-picker=""
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={props.triggerClassName ?? FALLBACK_TRIGGER_CLASS}
+        title={t('callLayoutPickerLabel')}
+        aria-label={`${t('callLayoutPickerLabel')}: ${label}`}
+        onKeyDown={onTriggerKeyDown}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <CallLayoutGlyph id={props.value} className="h-3.5 w-5" />
+      </button>
+      {open ? (
+        <div
+          ref={menuRef}
+          role="menu"
+          data-call-layout-menu=""
+          aria-label={t('callLayoutPickerLabel')}
+          onKeyDown={onMenuKeyDown}
+          className={cn(
+            'z-[70] overflow-y-auto border border-zinc-700 bg-zinc-900 px-1 py-1 text-white shadow-xl',
+            compactMenu ? 'min-w-[11rem]' : 'min-w-[14rem]',
+            /** Never taller than the call (PiP: the window). */
+            props.pip
+              ? 'max-h-[calc(100vh-72px)]'
+              : 'max-h-[var(--hypha-call-menu-max-h,70vh)]',
+            callToolbarPopoverPositionClass({
+              side,
+              align: 'end',
+              pip: props.pip,
+            }),
           )}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          side={props.side ?? 'bottom'}
-          align={
-            props.side === 'left' || props.side === 'right' ? 'center' : 'end'
-          }
-          sideOffset={8}
-          className={cn('z-[200] min-w-[14rem]')}
         >
-          {/* `onSelect` (not the group's `onValueChange`): picking the current layout again
-              still counts, it leaves a tile focus. */}
-          <DropdownMenuRadioGroup value={props.value}>
-            {ids.map((id) => (
-              <DropdownMenuRadioItem
-                key={id}
-                value={id}
-                onSelect={() => select(id)}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <CallLayoutGlyph id={id} className="h-3.5 w-5 shrink-0" />
-                  {t(LABEL[id])}
-                </span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <p
+            className={cn(
+              'px-2 font-semibold text-white/80',
+              compactMenu ? 'py-1 text-[11px]' : 'py-1.5 text-xs',
+            )}
+          >
+            {t('callLayoutPickerLabel')}
+          </p>
+          {ids.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={id === props.value}
+              data-call-layout-option={id}
+              onClick={() => {
+                /** Picking the current layout again still counts: it leaves a tile focus. */
+                closeAndFocusTrigger();
+                select(id);
+              }}
+              className={cn(
+                'flex w-full items-center justify-between gap-2 px-2 text-left transition-colors hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none motion-reduce:transition-none',
+                compactMenu ? 'py-1 text-xs' : 'py-1.5 text-sm',
+              )}
+            >
+              <span className="inline-flex items-center gap-2">
+                <CallLayoutGlyph id={id} className="h-3.5 w-5 shrink-0" />
+                {t(LABEL[id])}
+              </span>
+              {id === props.value ? (
+                <span
+                  aria-hidden
+                  className="h-1.5 w-1.5 shrink-0 bg-[color:var(--space-accent,var(--color-accent-9))]"
+                />
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

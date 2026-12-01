@@ -27,6 +27,7 @@ export {
   persistCallLayoutChoice,
   DEFAULT_CALL_LAYOUT_CHOICES,
   type CallLayoutChoices,
+  type CallLayoutScope,
 } from './call-layout-choice';
 export {
   type CallFullViewPaneSplit,

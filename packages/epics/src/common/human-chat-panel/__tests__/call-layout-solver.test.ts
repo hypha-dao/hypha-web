@@ -414,3 +414,76 @@ describe('solveCallLayout stability', () => {
     expect(b.rects).toEqual(a.rects);
   });
 });
+
+describe('solveCallLayout compact windows (dock, PiP, phone)', () => {
+  const compact = { compact: true, gap: 4 };
+
+  it('speaker on a portrait phone: the strip shows three people across, not one', () => {
+    const items = cameras(6);
+    const res = solveCallLayout(
+      input(390, 700, items, 'speaker', { ...compact, activeId: 'cam-0' }),
+    );
+    const strip = Object.values(res.rects).filter(
+      (r) => r.visible && r.role === 'strip',
+    );
+    expect(strip).toHaveLength(3);
+    expect(res.rects['cam-0']!.role).toBe('main');
+    expect(res.rects['cam-0']!.h).toBeGreaterThan(500);
+  });
+
+  it('shareStrip on a portrait phone: the share on top, the people in a grid under it', () => {
+    const res = solveCallLayout(
+      input(390, 700, withShare(6), 'shareStrip', compact),
+    );
+    const share = res.rects['share-0']!;
+    expect(share.role).toBe('main');
+    expect(share.y).toBe(0);
+    expect(share.h).toBeLessThanOrEqual(420);
+    const people = Object.entries(res.rects).filter(
+      ([id, r]) => id !== 'share-0' && r.visible,
+    );
+    expect(people).toHaveLength(6);
+    for (const [, r] of people) expect(r.y).toBeGreaterThan(share.y + share.h);
+    expect(res.split?.orientation).toBe('horizontal');
+  });
+
+  it('shareStrip in a landscape dock keeps the strip under the share', () => {
+    const res = solveCallLayout(
+      input(480, 320, withShare(4), 'shareStrip', compact),
+    );
+    const strip = Object.values(res.rects).filter(
+      (r) => r.visible && r.role === 'strip',
+    );
+    expect(strip.length).toBeGreaterThanOrEqual(2);
+    expect(res.rects['share-0']!.w).toBe(480);
+  });
+
+  it('paging reaches every item in compact windows (speaker, share strip)', () => {
+    const cases: Array<[CallLayoutId, (n: number) => CallLayoutItem[]]> = [
+      ['speaker', cameras],
+      ['grid', cameras],
+      ['shareStrip', withShare],
+    ];
+    for (const [w, h] of [
+      [224, 180],
+      [480, 320],
+      [390, 700],
+      [272, 480],
+    ] as const) {
+      for (const [layout, make] of cases) {
+        const items = make(14);
+        const first = solveCallLayout(input(w, h, items, layout, compact));
+        const seen = new Set<string>();
+        for (let page = 0; page < first.pageCount; page += 1) {
+          const res = solveCallLayout(
+            input(w, h, items, layout, { ...compact, page }),
+          );
+          for (const [id, r] of Object.entries(res.rects)) {
+            if (r.visible) seen.add(id);
+          }
+        }
+        expect(seen.size, `${w}x${h} ${layout}`).toBe(items.length);
+      }
+    }
+  });
+});

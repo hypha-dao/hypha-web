@@ -38,6 +38,7 @@ import {
   readCallLayoutChoices,
   type CallCameraLayoutId,
   type CallLayoutChoices,
+  type CallLayoutScope,
   type CallShareLayoutId,
   type CallFullViewPaneSplit,
   readCallFullViewPaneSplit,
@@ -684,10 +685,16 @@ export function GlobalCallDockOverlay({
     toggleScreensharing,
   });
 
-  /** #2597: one stored layout without a share, one with; a share start never writes either. */
+  /**
+   * #2597: one stored layout without a share, one with; a share start never writes either. The
+   * large views (maximized, full screen) and the compact windows (dock, PiP, phone) keep their own
+   * pair (see `call-layout-choice.ts`), so a dock choice never changes the maximized one.
+   */
   const [layoutChoice, setLayoutChoice] = React.useState<CallLayoutChoices>(
     DEFAULT_CALL_LAYOUT_CHOICES,
   );
+  const [compactLayoutChoice, setCompactLayoutChoice] =
+    React.useState<CallLayoutChoices>(DEFAULT_CALL_LAYOUT_CHOICES);
   /** Every picker selection, even of the current layout (leaves a tile focus in the stage). */
   const [layoutSelectionNonce, bumpLayoutSelectionNonce] = React.useReducer(
     (n: number) => n + 1,
@@ -879,19 +886,30 @@ export function GlobalCallDockOverlay({
   React.useEffect(() => {
     /** Also migrates the pre-#2597 full-view share layout key, once. */
     setLayoutChoice(readCallLayoutChoices());
+    setCompactLayoutChoice(readCallLayoutChoices(undefined, 'compact'));
   }, []);
 
-  const onCameraLayoutChange = React.useCallback((id: CallCameraLayoutId) => {
-    persistCallLayoutChoice('camera', id);
-    setLayoutChoice((prev) => ({ ...prev, camera: id }));
-    bumpLayoutSelectionNonce();
-  }, []);
+  const onCameraLayoutChange = React.useCallback(
+    (scope: CallLayoutScope, id: CallCameraLayoutId) => {
+      persistCallLayoutChoice('camera', id, undefined, scope);
+      (scope === 'compact' ? setCompactLayoutChoice : setLayoutChoice)(
+        (prev) => ({ ...prev, camera: id }),
+      );
+      bumpLayoutSelectionNonce();
+    },
+    [],
+  );
 
-  const onShareLayoutChange = React.useCallback((id: CallShareLayoutId) => {
-    persistCallLayoutChoice('share', id);
-    setLayoutChoice((prev) => ({ ...prev, share: id }));
-    bumpLayoutSelectionNonce();
-  }, []);
+  const onShareLayoutChange = React.useCallback(
+    (scope: CallLayoutScope, id: CallShareLayoutId) => {
+      persistCallLayoutChoice('share', id, undefined, scope);
+      (scope === 'compact' ? setCompactLayoutChoice : setLayoutChoice)(
+        (prev) => ({ ...prev, share: id }),
+      );
+      bumpLayoutSelectionNonce();
+    },
+    [],
+  );
 
   React.useEffect(() => {
     setPaneSplit({
@@ -1701,6 +1719,10 @@ export function GlobalCallDockOverlay({
       ? 'max'
       : 'dock';
   const surfaceIsLarge = surfaceMode === 'max' || surfaceMode === 'fullscreen';
+  const layoutScope: CallLayoutScope = surfaceIsLarge ? 'large' : 'compact';
+  const windowLayoutChoice = surfaceIsLarge
+    ? layoutChoice
+    : compactLayoutChoice;
   const lockStagePointerEvents =
     !isScreensharing && !inDocumentPip && !isTouchDock;
 
@@ -2045,23 +2067,30 @@ export function GlobalCallDockOverlay({
         holdChromeVisible={showConsentBanner || showDockBanner}
         onChromeHeightChange={onSharePanelChromeHeight}
         layoutControl={
-          !isMobile && surfaceIsLarge
-            ? ({ triggerClassName, side }) =>
+          /** Every window but the own-share panel (its stage shows the participants only). */
+          surfaceMode !== 'sharePanel'
+            ? ({ triggerClassName, side, pip }) =>
                 layoutPickerMode === 'share' ? (
                   <HumanChatPanelCallLayoutMenu
                     mode="share"
-                    value={layoutChoice.share}
-                    onValueChange={onShareLayoutChange}
+                    scope={layoutScope}
+                    value={windowLayoutChoice.share}
+                    onValueChange={(id) => onShareLayoutChange(layoutScope, id)}
                     triggerClassName={triggerClassName}
                     side={side}
+                    pip={pip}
                   />
                 ) : (
                   <HumanChatPanelCallLayoutMenu
                     mode="camera"
-                    value={layoutChoice.camera}
-                    onValueChange={onCameraLayoutChange}
+                    scope={layoutScope}
+                    value={windowLayoutChoice.camera}
+                    onValueChange={(id) =>
+                      onCameraLayoutChange(layoutScope, id)
+                    }
                     triggerClassName={triggerClassName}
                     side={side}
+                    pip={pip}
                   />
                 )
             : undefined
@@ -2093,7 +2122,7 @@ export function GlobalCallDockOverlay({
           currentUserProfileAvatarUrl: me?.avatarUrl ?? null,
           resolveMemberLabel,
           panelMobileLayout: isTouchDock,
-          layoutChoice,
+          layoutChoice: windowLayoutChoice,
           layoutSelectionNonce,
           fullViewPaneSplit: paneSplit,
           onFullViewPaneSplitChange: onPaneSplitChange,

@@ -259,6 +259,7 @@ function packStrip(
   page: number,
   out: Record<string, CallLayoutRect>,
   role: CallLayoutRole = 'strip',
+  aspect: number = STRIP_ASPECT,
 ): Paged {
   if (ids.length === 0 || box.w < 1 || box.h < 1) {
     return { visibleIds: [], page: 0, pageCount: 1 };
@@ -267,12 +268,12 @@ function packStrip(
   let th: number;
   if (direction === 'row') {
     th = box.h;
-    tw = Math.min(box.w, int(th * STRIP_ASPECT));
-    if (tw < th * STRIP_ASPECT) th = Math.max(1, int(tw / STRIP_ASPECT));
+    tw = Math.min(box.w, int(th * aspect));
+    if (tw < th * aspect) th = Math.max(1, int(tw / aspect));
   } else {
     tw = box.w;
-    th = Math.min(box.h, int(tw / STRIP_ASPECT));
-    if (th < tw / STRIP_ASPECT) tw = Math.max(1, int(th * STRIP_ASPECT));
+    th = Math.min(box.h, int(tw / aspect));
+    if (th < tw / aspect) tw = Math.max(1, int(th * aspect));
   }
   tw = Math.max(1, tw);
   th = Math.max(1, th);
@@ -358,6 +359,30 @@ function resolveActive(
   );
 }
 
+/** Strip tiles per page aimed for in a compact portrait box (a phone, a tall PiP). */
+const COMPACT_PORTRAIT_STRIP_TILES = 3;
+const COMPACT_PORTRAIT_STRIP_ASPECT = 4 / 3;
+
+/**
+ * A bottom strip in a compact portrait box: 16:9 tiles as tall as the usual strip fit one per
+ * row (a 390 px phone showed one person per page). There the strip is cut for three 4:3 tiles
+ * across, never thicker than the usual strip.
+ */
+function compactPortraitStrip(
+  box: Box,
+  gap: number,
+  count: number,
+  usual: number,
+): { thickness: number; aspect: number } {
+  const k = Math.max(1, Math.min(count, COMPACT_PORTRAIT_STRIP_TILES));
+  const tw = (box.w - (k - 1) * gap) / k;
+  const th = int(tw / COMPACT_PORTRAIT_STRIP_ASPECT);
+  return {
+    thickness: Math.max(1, Math.min(usual, th)),
+    aspect: COMPACT_PORTRAIT_STRIP_ASPECT,
+  };
+}
+
 /** Main + paged strip (bottom, or right for the sidebar in a landscape box). */
 function speakerWith(
   ctx: Ctx,
@@ -372,8 +397,21 @@ function speakerWith(
     return { visibleIds: [], page: 0, pageCount: 1 };
   }
   const axis = side === 'bottom' ? 'y' : 'x';
-  const thickness =
-    thicknessOverride ?? stripThickness(box, input.compact, axis);
+  let thickness = thicknessOverride ?? stripThickness(box, input.compact, axis);
+  let aspect = STRIP_ASPECT;
+  if (
+    thicknessOverride === undefined &&
+    input.compact &&
+    side === 'bottom' &&
+    isPortrait(box)
+  ) {
+    ({ thickness, aspect } = compactPortraitStrip(
+      box,
+      gap,
+      others.length,
+      thickness,
+    ));
+  }
   const span = axis === 'y' ? box.h : box.w;
   const [mainBox, stripBox] = cut(box, axis, span - thickness - gap, gap);
   rects[main.id] = mainRect(mainBox);
@@ -384,6 +422,8 @@ function speakerWith(
     side === 'bottom' ? 'row' : 'col',
     input.page,
     rects,
+    'strip',
+    aspect,
   );
 }
 
@@ -546,6 +586,32 @@ function solveShare(
       paged: SINGLE_PAGE,
       resolved: 'shareSpeaker',
       split: { kind: 'speakerOnTop', orientation: 'horizontal' },
+    };
+  }
+
+  if (resolvedLayout === 'shareStrip' && input.compact && portrait) {
+    /**
+     * Compact portrait (a phone, a tall PiP): the share on top at about its own 16:9 height, the
+     * people under it in a paged grid. A strip of 16:9 tiles there held one person per page.
+     */
+    const shareH = Math.min(
+      int(box.h * 0.6),
+      Math.max(int(box.w * (9 / 16)), int(box.h * 0.4)),
+    );
+    const [shareBox, pane] = cut(box, 'y', shareH, gap);
+    if (!drawable(shareBox) || !drawable(pane)) return unsplit('shareStrip');
+    rects[share.id] = mainRect(shareBox);
+    const ids = others.map((item) => item.id);
+    const capacity = gridCapacity(pane, gap, true, GRID_PAGE_CAP_COMPACT);
+    const paged = pageOf(ids, capacity, input.page);
+    if (!packGrid(paged.visibleIds, pane, gap, rects)) {
+      return unsplit('shareStrip');
+    }
+    /** A split (the panes are drawn); the compact windows show no splitter. */
+    return {
+      paged,
+      resolved: 'shareStrip',
+      split: { kind: 'filmstrip', orientation: 'horizontal' },
     };
   }
 

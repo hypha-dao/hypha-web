@@ -10,7 +10,7 @@ import type { Room } from 'livekit-client';
 import { Track } from 'livekit-client';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CallSurface } from '../call-surface';
+import { CallSurface, CallSurfaceHeader } from '../call-surface';
 import {
   FakeRoom,
   installFakeMediaEnvironment,
@@ -249,9 +249,26 @@ describe('call surface auto-hide', () => {
     expect(hidden()).toBe(false);
   });
 
-  it('never hides docked, on a touch screen, or while something needs an answer', () => {
+  it('hides docked and in the PiP too on a fine pointer; never on a phone', () => {
     vi.useFakeTimers();
     const { update } = setup({ mode: 'dock' });
+    act(() => vi.advanceTimersByTime(3_100));
+    expect(hidden()).toBe(true);
+    act(() => {
+      fireEvent.pointerMove(surface());
+    });
+    expect(hidden()).toBe(false);
+    update({ mode: 'pip' });
+    act(() => vi.advanceTimersByTime(3_100));
+    expect(hidden()).toBe(true);
+    update({ mode: 'phone', coarsePointer: true });
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(hidden()).toBe(false);
+  });
+
+  it('never hides on a touch screen, or while something needs an answer', () => {
+    vi.useFakeTimers();
+    const { update } = setup({ mode: 'dock', coarsePointer: true });
     act(() => vi.advanceTimersByTime(10_000));
     expect(hidden()).toBe(false);
     update({ mode: 'fullscreen', coarsePointer: true });
@@ -513,7 +530,7 @@ describe('call surface: hidden chrome, grip keyboard and drag, menus inside the 
     }
   });
 
-  it('a bar that goes away frees its band; a faded one keeps it', () => {
+  it('the chrome reserves no band: tiles keep the whole canvas with or without the bar, in every window', () => {
     const proto = HTMLElement.prototype;
     const width = Object.getOwnPropertyDescriptor(proto, 'offsetWidth')!;
     const height = Object.getOwnPropertyDescriptor(proto, 'offsetHeight')!;
@@ -531,26 +548,147 @@ describe('call surface: hidden chrome, grip keyboard and drag, menus inside the 
         return barPx(this, 48);
       },
     });
-    const tops = () =>
+    const boxes = () =>
       Array.from(
         document.querySelectorAll<HTMLElement>('[data-call-tile]'),
-      ).map((el) => el.style.top);
+      ).map((el) => [el.style.top, el.style.height].join(' '));
     try {
-      setup({ mode: 'max', controls: null });
-      const withoutBar = tops();
-      cleanup();
-      vi.useFakeTimers();
-      const { update } = setup({ mode: 'max' });
-      const withBar = tops();
-      expect(withBar).not.toEqual(withoutBar);
-      act(() => vi.advanceTimersByTime(3_100));
-      expect(surface().hasAttribute('data-call-chrome-hidden')).toBe(true);
-      expect(tops()).toEqual(withBar);
-      update({ controls: null });
-      expect(tops()).toEqual(withoutBar);
+      for (const mode of ['max', 'fullscreen', 'dock', 'pip'] as const) {
+        setup({ mode, controls: null });
+        const withoutBar = boxes();
+        cleanup();
+        const { update } = setup({ mode, placement: 'top' });
+        expect(boxes()).toEqual(withoutBar);
+        update({ placement: 'bottom' });
+        expect(boxes()).toEqual(withoutBar);
+        cleanup();
+      }
     } finally {
       Object.defineProperty(proto, 'offsetWidth', width);
       Object.defineProperty(proto, 'offsetHeight', height);
+    }
+  });
+});
+
+describe('call surface floating header', () => {
+  const header = (draggable = false, onDragStart = vi.fn()) => (
+    <CallSurfaceHeader
+      title="Call 3"
+      draggable={draggable}
+      onDragStart={onDragStart}
+      actions={
+        <button type="button" data-no-dock-drag aria-label="expandLabel">
+          x
+        </button>
+      }
+    />
+  );
+
+  it('floats as a title chip and a window-tools group, no full-width strip', () => {
+    setup({ mode: 'max', header: header() });
+    const root = document.querySelector('[data-call-surface-header]')!;
+    expect(root.getAttribute('data-call-surface-header')).toBe('floating');
+    expect(root.className).toContain('pointer-events-none');
+    expect(root.className).not.toContain('bg-black');
+    const title = document.querySelector('[data-call-surface-glass="title"]')!;
+    const tools = document.querySelector('[data-call-surface-glass="tools"]')!;
+    expect(title.textContent).toBe('Call 3');
+    expect(tools.querySelector('[aria-label="expandLabel"]')).not.toBeNull();
+    for (const piece of [title, tools]) {
+      expect(piece.className).toContain('bg-black/45');
+      expect(piece.className).toContain('backdrop-blur-md');
+      expect(piece.className).toContain('border-white/12');
+    }
+  });
+
+  it('the dock drags by its top zone and the title chip', () => {
+    const onDragStart = vi.fn();
+    setup({ mode: 'dock', header: header(true, onDragStart) });
+    const root = document.querySelector<HTMLElement>(
+      '[data-call-surface-header]',
+    )!;
+    expect(root.className).toContain('pointer-events-auto');
+    fireEvent.pointerDown(root);
+    fireEvent.pointerDown(
+      document.querySelector('[data-call-surface-glass="title"]')!,
+    );
+    expect(onDragStart).toHaveBeenCalledTimes(2);
+  });
+
+  it('the own-share panel keeps the header strip in flow', () => {
+    setup({ mode: 'sharePanel', header: header() });
+    expect(
+      document
+        .querySelector('[data-call-surface-header]')!
+        .getAttribute('data-call-surface-header'),
+    ).toBe('');
+    expect(document.querySelector('[data-call-surface-glass]')).toBeNull();
+  });
+
+  it('a top bar that does not fit between the header pieces keeps the centre; the header moves under it', () => {
+    const proto = HTMLElement.prototype;
+    const width = Object.getOwnPropertyDescriptor(proto, 'offsetWidth')!;
+    const height = Object.getOwnPropertyDescriptor(proto, 'offsetHeight')!;
+    const rect = Element.prototype.getBoundingClientRect;
+    let barW = 200;
+    Object.defineProperty(proto, 'offsetWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.hasAttribute('data-call-controls-bar') ? barW : 0;
+      },
+    });
+    Object.defineProperty(proto, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.hasAttribute('data-call-controls-bar') ? 40 : 0;
+      },
+    });
+    /** A 640 px wide surface: title chip 8..128, tools 552..632. */
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const glass = this.getAttribute('data-call-surface-glass');
+      const box =
+        glass === 'title'
+          ? { x: 8, y: 8, w: 120, h: 28 }
+          : glass === 'tools'
+          ? { x: 552, y: 8, w: 80, h: 28 }
+          : { x: 0, y: 0, w: 640, h: 360 };
+      return {
+        x: box.x,
+        y: box.y,
+        left: box.x,
+        top: box.y,
+        width: box.w,
+        height: box.h,
+        right: box.x + box.w,
+        bottom: box.y + box.h,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+    const headerWrap = () =>
+      document.querySelector<HTMLElement>('[data-call-surface-header]')!
+        .parentElement!;
+    try {
+      const { update } = setup({
+        mode: 'max',
+        placement: 'top',
+        header: header(),
+      });
+      /** 200 px bar centred: 220..420, clear of both pieces. */
+      expect(headerWrap().style.top).toBe('0px');
+      barW = 480;
+      update({ placement: 'bottom' });
+      update({ placement: 'top' });
+      /** 480 px bar centred: 80..560 overlaps both: the header goes under the bar. */
+      expect(
+        headerWrap().hasAttribute('data-call-surface-header-below-bar'),
+      ).toBe(true);
+      expect(headerWrap().style.top).toBe('44px');
+      update({ placement: 'bottom' });
+      expect(headerWrap().style.top).toBe('0px');
+    } finally {
+      Object.defineProperty(proto, 'offsetWidth', width);
+      Object.defineProperty(proto, 'offsetHeight', height);
+      Element.prototype.getBoundingClientRect = rect;
     }
   });
 });

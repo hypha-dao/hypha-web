@@ -11,7 +11,6 @@ import {
   readCallControlsPlacement,
   resolveCallControlsOverflow,
   resolveCallPagerTop,
-  resolveCallStripChromeClearance,
   resolveCallTileChromeOffsets,
   snapCallControlsPlacement,
   type CallControlsOverflowId,
@@ -335,13 +334,16 @@ describe('auto-hide', () => {
     holdVisible: false,
   };
 
-  it('hides only in the large views on a fine pointer', () => {
-    expect(canAutoHideCallChrome(base)).toBe(true);
-    expect(canAutoHideCallChrome({ ...base, mode: 'fullscreen' })).toBe(true);
-    for (const mode of ['dock', 'pip', 'phone', 'sharePanel'] as const) {
+  it('hides on a fine pointer in the large views, the dock and the PiP; never on a phone', () => {
+    for (const mode of ['max', 'fullscreen', 'dock', 'pip'] as const) {
+      expect(canAutoHideCallChrome({ ...base, mode })).toBe(true);
+      expect(
+        canAutoHideCallChrome({ ...base, mode, coarsePointer: true }),
+      ).toBe(false);
+    }
+    for (const mode of ['phone', 'sharePanel'] as const) {
       expect(canAutoHideCallChrome({ ...base, mode })).toBe(false);
     }
-    expect(canAutoHideCallChrome({ ...base, coarsePointer: true })).toBe(false);
   });
 
   it('never hides with a menu open, focus or the pointer inside, or something to answer', () => {
@@ -422,57 +424,6 @@ describe('tile labels move out of the chrome', () => {
     const r = resolveCallTileChromeOffsets(small, [big]);
     expect(r.bottom).toBeLessThanOrEqual(40);
     expect(r.top).toBeLessThanOrEqual(40);
-  });
-});
-
-describe('strips stay clear of the floating chrome', () => {
-  const strip = (y: number) => ({
-    x: 10,
-    y,
-    w: 100,
-    h: 60,
-    visible: true,
-    role: 'strip',
-  });
-
-  it('asks for room under a bottom bar and over a top bar', () => {
-    const bar = { x: 0, y: 260, w: 480, h: 52 };
-    expect(
-      resolveCallStripChromeClearance({ a: strip(250) }, [bar], 320),
-    ).toEqual({ top: 0, bottom: 60 });
-    const top = { x: 0, y: 0, w: 480, h: 40 };
-    expect(
-      resolveCallStripChromeClearance({ a: strip(20) }, [top], 320),
-    ).toEqual({ top: 40, bottom: 0 });
-  });
-
-  it('counts the people beside a main tile (share side) as the strip', () => {
-    const bar = { x: 0, y: 260, w: 480, h: 52 };
-    expect(
-      resolveCallStripChromeClearance(
-        {
-          share: { x: 4, y: 4, w: 300, h: 300, visible: true, role: 'main' },
-          p: { ...strip(250), x: 320, role: 'grid' },
-        },
-        [bar],
-        320,
-      ),
-    ).toEqual({ top: 0, bottom: 60 });
-  });
-
-  it('ignores grids, hidden tiles and chrome that does not touch the strip', () => {
-    const bar = { x: 0, y: 260, w: 480, h: 52 };
-    expect(
-      resolveCallStripChromeClearance(
-        {
-          g: { ...strip(250), role: 'grid' },
-          h: { ...strip(250), visible: false },
-          s: strip(100),
-        },
-        [bar],
-        320,
-      ),
-    ).toEqual({ top: 0, bottom: 0 });
   });
 });
 
