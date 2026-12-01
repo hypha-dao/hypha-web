@@ -5,9 +5,9 @@ import {
   findPersonMatrixLinks as findPersonMatrixLinksQuery,
   findRoomBindings as findRoomBindingsQuery,
   findSignalRoom as findSignalRoomQuery,
-  linkSignalRoomIfNone as linkSignalRoomIfNoneQuery,
   selectMatrixAccountNames as selectMatrixAccountNamesQuery,
 } from '../coherence/server/signal-discussion-queries';
+import { linkSignalRoomIfNone as linkSignalRoomIfNoneQuery } from '../coherence/server/link-signal-room';
 import { connectionFor } from './connection';
 import type { DataRequest } from './types';
 

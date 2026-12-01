@@ -53,41 +53,6 @@ export async function findSignalRoom(
   };
 }
 
-/**
- * Link a discussion room to a signal only if it has none (#2610 batch 4a): one conditional update,
- * so of two requests at once exactly one links its room and the other finds it. An archived
- * signal gets none. `updated_at` is left alone: a room is no edit of the signal. Returns whether
- * this call linked `roomId`, and the room the signal has now (null when it still has none).
- */
-export async function linkSignalRoomIfNone(
-  {
-    signalId,
-    spaceId,
-    roomId,
-  }: { signalId: number; spaceId: number; roomId: string },
-  { db }: DbConfig,
-): Promise<{ linked: boolean; roomId: string | null }> {
-  const [row] = await db
-    .update(coherences)
-    .set({ roomId })
-    .where(
-      and(
-        eq(coherences.id, signalId),
-        eq(coherences.spaceId, spaceId),
-        sql`coalesce(${coherences.archived}, false) = false`,
-        sql`(${coherences.roomId} is null or btrim(${coherences.roomId}) = '')`,
-      ),
-    )
-    .returning();
-  if (row) return { linked: true, roomId };
-  const [current] = await db
-    .select({ roomId: coherences.roomId })
-    .from(coherences)
-    .where(and(eq(coherences.id, signalId), eq(coherences.spaceId, spaceId)))
-    .limit(1);
-  return { linked: false, roomId: current?.roomId?.trim() || null };
-}
-
 /** The records that point at a room. */
 export type RoomBindings = {
   /** Signals, archived ones included (at most two are listed). */

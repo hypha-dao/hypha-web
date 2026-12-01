@@ -107,7 +107,7 @@ describe('ensureSignalRoom', () => {
     expect(finish).not.toHaveBeenCalled();
   });
 
-  it('when the signal was archived meanwhile: not ready, the room is left', async () => {
+  it('when the signal is gone meanwhile: not ready, the room is left', async () => {
     link.mockResolvedValue({ linked: false, roomId: null });
     expect(await run()).toEqual({ kind: 'not_ready' });
     expect(bot.leave).toHaveBeenCalledWith(NEW);

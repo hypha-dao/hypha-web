@@ -33,7 +33,7 @@ const statusOf = (error: unknown) =>
  * Give a signal its discussion room when it has none (#2610 batch 4a). The bot creates a room
  * with nobody else in it, then one conditional write links it only if the signal still has none:
  * of two calls at once, exactly one links its room and the other uses that one, and the bot
- * leaves the room it made. An archived signal gets no room. Only a linked room gets its other
+ * leaves the room it made. Only a linked room gets its other
  * bots, rights and people; the rights may be set after the response (`keepAlive`).
  *
  * Never throws: a failure or the deadline is `not_ready`, and the caller carries on without a
@@ -88,7 +88,7 @@ export async function ensureSignalRoom(
 
     const result = await link(roomId);
     if (!result.linked && result.roomId !== roomId) {
-      // Another call linked its room first, or the signal was archived meanwhile: the room made
+      // Another call linked its room first, or the signal is gone: the room made
       // here is not used, and the bot (alone in it) leaves it.
       try {
         await bot.leave(roomId);
