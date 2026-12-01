@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthDbPool } from '../db';
+
+// The production transport looks the host up with `node:dns/promises`; the tests answer instead
+// (`@better-auth/cimd` is inlined in vitest.config.ts so this mock reaches it).
+const dns = vi.hoisted(() => ({ lookup: vi.fn() }));
+vi.mock('node:dns/promises', () => ({
+  lookup: dns.lookup,
+  default: { lookup: dns.lookup },
+}));
 import {
   CIMD_ICON_HOSTS,
   CLIENT_ICON_CACHE,
@@ -472,30 +480,46 @@ describe('fetchClientIcon: refusals', () => {
 });
 
 describe('fetchIconResource (the production transport): no private hosts, no http', () => {
-  // These are refused before any connection: the addresses are checked first.
-  it.each([
-    'https://127.0.0.1/logo.png',
-    'https://localhost/logo.png',
-    'https://10.0.0.1/logo.png',
-    'https://192.168.1.1/logo.png',
-    'https://169.254.169.254/latest/meta-data',
-    'http://app.example.com/logo.png',
-  ])('refuses %s', async (url) => {
-    // The transport's own refusal (not a failed connection).
-    await expect(
-      fetchIconResource(url, { method: 'GET', redirect: 'error' }),
-    ).rejects.toThrow(/public-routable|requires an HTTPS URL/);
-    expect(await fetchClientIcon(url, fetchIconResource, 3000)).toBeNull();
+  // The real transport with a fake address lookup (no network): it must refuse a host whose
+  // answers include any address that is not public, before connecting.
+  const HOST_URL = 'https://icons.example.test/logo.png';
+  const answers = (...list: [string, 4 | 6][]) =>
+    list.map(([address, family]) => ({ address, family }));
+
+  beforeEach(() => {
+    dns.lookup.mockReset();
   });
 
-  it('refuses an IPv6 loopback address', async () => {
-    // The transport looks up the bracketed host as written: depending on the system the lookup
-    // fails (Linux) or answers ::1, which is refused as not public. Either way nothing connects.
-    const url = 'https://[::1]/logo.png';
+  it.each([
+    ['IPv4 loopback', answers(['127.0.0.1', 4])],
+    ['IPv6 loopback', answers(['::1', 6])],
+    ['a private address', answers(['10.0.0.1', 4])],
+    ['a home network address', answers(['192.168.1.1', 4])],
+    ['the cloud metadata address', answers(['169.254.169.254', 4])],
+    ['IPv6 link-local', answers(['fe80::1', 6])],
+    [
+      'a public and a private answer together',
+      answers(['93.184.215.14', 4], ['10.0.0.1', 4]),
+    ],
+  ])('refuses a host that resolves to %s', async (_name, resolved) => {
+    dns.lookup.mockResolvedValue(resolved);
+    await expect(
+      fetchIconResource(HOST_URL, { method: 'GET', redirect: 'error' }),
+    ).rejects.toThrow(/public-routable/);
+    expect(dns.lookup).toHaveBeenCalledWith('icons.example.test', {
+      all: true,
+      verbatim: true,
+    });
+    expect(await fetchClientIcon(HOST_URL, fetchIconResource, 3000)).toBeNull();
+  });
+
+  it('refuses http before any lookup', async () => {
+    const url = 'http://icons.example.test/logo.png';
     await expect(
       fetchIconResource(url, { method: 'GET', redirect: 'error' }),
-    ).rejects.toThrow(/public-routable|ENOTFOUND|EAI_AGAIN/);
+    ).rejects.toThrow(/requires an HTTPS URL/);
     expect(await fetchClientIcon(url, fetchIconResource, 3000)).toBeNull();
+    expect(dns.lookup).not.toHaveBeenCalled();
   });
 });
 
