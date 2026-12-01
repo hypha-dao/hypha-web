@@ -153,7 +153,7 @@ export async function syncSpaceQuestProposalStatuses(
       const slug = parseQuestProposalFromDescription(
         doc.description,
       )?.questSlug;
-      if (!slug) continue;
+      if (!slug || doc.web3ProposalId == null) continue;
       const previous = slugStatus.get(slug);
       if (!previous || rank[status] >= rank[previous]) {
         slugStatus.set(slug, status);
@@ -173,6 +173,8 @@ export async function syncSpaceQuestProposalStatuses(
         return quest;
       }
       const status = slugStatus.get(quest.slug);
+      // A stamp without an on-chain id is unpublished. Do not copy web3
+      // from a Quest-labelled row; only Agreements overlay does that.
       if (status === 'accepted') {
         return { ...quest, status: 'active' as const, proposalStatus: status };
       }

@@ -165,46 +165,79 @@ export function stampQuestsFromAgreementDocuments(
   },
 ): QuestRecord[] {
   const byId = new Map<number, AgreementProposalStatus>();
+  const byIdWeb3 = new Map<number, number>();
   const byWeb3 = new Map<number, AgreementProposalStatus>();
-  const bySlug = new Map<string, AgreementProposalStatus>();
+  const bySlug = new Map<
+    string,
+    { status: AgreementProposalStatus; web3Id: number | null }
+  >();
   for (const status of ['onVoting', 'accepted', 'rejected'] as const) {
     for (const doc of groups[status]) {
       rememberAgreementStatus(byId, doc.id, status);
       if (doc.web3ProposalId != null) {
         rememberAgreementStatus(byWeb3, Number(doc.web3ProposalId), status);
+        byIdWeb3.set(doc.id, Number(doc.web3ProposalId));
       }
       const slug = parseQuestProposalFromDescription(
         doc.description,
       )?.questSlug;
       if (!slug) continue;
-      rememberAgreementStatus(bySlug, slug, status);
+      const previous = bySlug.get(slug);
+      if (
+        !previous ||
+        AGREEMENT_STATUS_RANK[status] >= AGREEMENT_STATUS_RANK[previous.status]
+      ) {
+        bySlug.set(slug, {
+          status,
+          web3Id: doc.web3ProposalId ?? previous?.web3Id ?? null,
+        });
+      }
     }
   }
 
   return quests.map((quest) => {
-    if (quest.status !== 'proposed' || quest.proposalStatus === 'rejected') {
+    if (quest.status !== 'proposed') {
       return quest;
     }
     let status: AgreementProposalStatus | undefined;
+    let matchedWeb3: number | null | undefined;
     if (quest.proposalDocumentId != null) {
       status = byId.get(quest.proposalDocumentId);
+      matchedWeb3 = byIdWeb3.get(quest.proposalDocumentId);
       if (!status && quest.proposalWeb3Id != null) {
         status = byWeb3.get(Number(quest.proposalWeb3Id));
       }
     } else if (quest.proposalWeb3Id != null) {
-      status =
-        byWeb3.get(Number(quest.proposalWeb3Id)) ?? bySlug.get(quest.slug);
+      status = byWeb3.get(Number(quest.proposalWeb3Id));
+      if (!status) {
+        const slugMatch = bySlug.get(quest.slug);
+        status = slugMatch?.status;
+        matchedWeb3 = slugMatch?.web3Id;
+      }
     } else {
-      status = bySlug.get(quest.slug);
+      const slugMatch = bySlug.get(quest.slug);
+      status = slugMatch?.status;
+      matchedWeb3 = slugMatch?.web3Id;
+    }
+    const proposalWeb3Id = quest.proposalWeb3Id ?? matchedWeb3 ?? null;
+    if (quest.proposalStatus === 'rejected') {
+      return proposalWeb3Id === quest.proposalWeb3Id
+        ? quest
+        : { ...quest, proposalWeb3Id };
     }
     if (status === 'rejected') {
-      return { ...quest, proposalStatus: 'rejected' };
+      return { ...quest, proposalStatus: 'rejected', proposalWeb3Id };
     }
     if (status === 'accepted') {
-      return { ...quest, status: 'active', proposalStatus: 'accepted' };
+      return {
+        ...quest,
+        status: 'active',
+        proposalStatus: 'accepted',
+        proposalWeb3Id,
+      };
     }
     if (status === 'onVoting') {
-      return { ...quest, proposalStatus: 'onVoting' };
+      return { ...quest, proposalStatus: 'onVoting', proposalWeb3Id };
     }
     return quest;
   });

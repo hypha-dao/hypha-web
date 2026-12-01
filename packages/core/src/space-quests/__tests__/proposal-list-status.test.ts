@@ -117,9 +117,40 @@ describe('rejected quest list status', () => {
       id: 7,
       status: 'proposed',
       proposalDocumentId: 20,
+      proposalWeb3Id: 8,
       proposalStatus: 'accepted',
     });
     expect(questListBucket(accepted)).toBe('active');
+  });
+
+  it('hides a rejected stamp that has no on-chain proposal', () => {
+    const orphan = quest({
+      id: 13,
+      slug: 'brand-groundwork-brand-key-voice-and-canvas',
+      status: 'proposed',
+      proposalDocumentId: null,
+      proposalWeb3Id: null,
+      proposalStatus: 'rejected',
+    });
+    const confirmed = quest({
+      id: 14,
+      slug: 'iac-terraform-hypha-energy-azure',
+      status: 'proposed',
+      proposalWeb3Id: 7,
+      proposalStatus: 'rejected',
+    });
+    expect(hasPublishedQuestProposal(orphan)).toBe(false);
+    expect(questListBucket(orphan)).toBe('unpublished');
+    expect(questListBucket(confirmed)).toBe('rejected');
+    expect(questOverviewCounts([orphan, confirmed])).toEqual({
+      active: 0,
+      proposed: 0,
+      paused: 0,
+      completed: 0,
+      rejected: 1,
+      archived: 0,
+      total: 1,
+    });
   });
 
   it('moves a proposed quest to Rejected when the proposal status is rejected', () => {
@@ -127,6 +158,7 @@ describe('rejected quest list status', () => {
       id: 3,
       status: 'proposed',
       proposalDocumentId: 11,
+      proposalWeb3Id: 6,
       proposalStatus: 'rejected',
     });
     expect(isRejectedProposedQuest(rejected)).toBe(true);
@@ -196,7 +228,7 @@ describe('rejected quest list status', () => {
     });
   });
 
-  it('moves a closed unconfirmed vote to Rejected, including an unlinked slug match', () => {
+  it('rejects a closed unconfirmed vote only when the quest has an on-chain id', () => {
     const linked = quest({
       id: 9,
       status: 'proposed',
@@ -231,10 +263,11 @@ describe('rejected quest list status', () => {
     );
     expect(next[0]?.proposalStatus).toBe('rejected');
     expect(next[1]?.proposalStatus).toBe('rejected');
+    expect(next[1]?.proposalWeb3Id).toBeNull();
     expect(next[2]?.proposalStatus).toBe('onVoting');
     expect(next[3]?.proposalStatus).toBe('onVoting');
     expect(questListBucket(next[0]!)).toBe('rejected');
-    expect(questListBucket(next[1]!)).toBe('rejected');
+    expect(questListBucket(next[1]!)).toBe('unpublished');
     expect(questListBucket(next[2]!)).toBe('proposed');
     expect(questListBucket(next[3]!)).toBe('proposed');
   });

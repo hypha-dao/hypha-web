@@ -92,6 +92,7 @@ describe('quest board groups', () => {
         name: 'Down',
         status: 'proposed',
         proposalStatus: 'rejected',
+        proposalWeb3Id: 5,
       }),
       quest({ slug: 'gone', name: 'Gone', status: 'archived' }),
     ]);
@@ -105,6 +106,12 @@ describe('quest board groups', () => {
     const columns = groupQuestsByColumn([
       quest({ slug: 'orphan', name: 'Orphan', status: 'proposed' }),
       quest({
+        slug: 'brand-groundwork-brand-key-voice-and-canvas',
+        name: 'Brand groundwork',
+        status: 'proposed',
+        proposalStatus: 'rejected',
+      }),
+      quest({
         slug: 'voting',
         name: 'Voting',
         status: 'proposed',
@@ -114,6 +121,9 @@ describe('quest board groups', () => {
     ]);
     expect(columns.proposed.map((item) => item.slug)).toEqual(['voting']);
     expect(columns.rejected).toEqual([]);
+    expect(columns.active).toEqual([]);
+    expect(columns.paused).toEqual([]);
+    expect(columns.completed).toEqual([]);
   });
 
   it('moves a proposed quest to Rejected when the chain vote was not accepted', () => {
@@ -245,6 +255,38 @@ describe('quest board groups', () => {
     expect(lanes.some((lane) => lane.columns.active.length > 0)).toBe(true);
   });
 
+  it('keeps a rejected stamp unpublished unless an agreement supplies an on-chain id', () => {
+    const marker = (slug: string) =>
+      `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
+        JSON.stringify({ name: slug, questSlug: slug }),
+      )}\nhypha-quest-proposal:end -->`;
+    const orphan = quest({
+      slug: 'brand-groundwork-brand-key-voice-and-canvas',
+      name: 'Brand groundwork',
+      status: 'proposed',
+      proposalStatus: 'rejected',
+    });
+    const lost = quest({
+      slug: 'lost',
+      name: 'Lost',
+      status: 'proposed',
+      proposalStatus: 'rejected',
+    });
+    const stamped = stampQuestsFromAgreementDocuments([orphan, lost], {
+      onVoting: [],
+      accepted: [],
+      rejected: [{ id: 2, description: marker('lost'), web3ProposalId: 9 }],
+    });
+    const columns = groupQuestsByColumn(stamped);
+    expect(columns.rejected.map((item) => item.slug)).toEqual(['lost']);
+    expect(
+      stamped.find((item) => item.slug === orphan.slug)?.proposalWeb3Id,
+    ).toBeNull();
+    expect(stamped.find((item) => item.slug === 'lost')?.proposalWeb3Id).toBe(
+      9,
+    );
+  });
+
   it('moves an unlinked quest to Rejected when its agreement was rejected', () => {
     const voting = quest({
       slug: 'voting',
@@ -268,21 +310,26 @@ describe('quest board groups', () => {
       `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
         JSON.stringify({ name: slug, questSlug: slug }),
       )}\nhypha-quest-proposal:end -->`;
-    const columns = groupQuestsByColumn(
-      stampQuestsFromAgreementDocuments([voting, lost, linked], {
-        onVoting: [{ id: 1, description: marker('voting'), web3ProposalId: 4 }],
-        accepted: [],
-        rejected: [
-          { id: 2, description: marker('lost'), web3ProposalId: 9 },
-          { id: 8, web3ProposalId: 10 },
-        ],
-      }),
-    );
+    const stamped = stampQuestsFromAgreementDocuments([voting, lost, linked], {
+      onVoting: [{ id: 1, description: marker('voting'), web3ProposalId: 4 }],
+      accepted: [],
+      rejected: [
+        { id: 2, description: marker('lost'), web3ProposalId: 9 },
+        { id: 8, web3ProposalId: 10 },
+      ],
+    });
+    const columns = groupQuestsByColumn(stamped);
     expect(columns.proposed.map((item) => item.slug)).toEqual(['voting']);
     expect(columns.rejected.map((item) => item.slug)).toEqual([
       'lost',
       'linked-lost',
     ]);
+    expect(stamped.find((item) => item.slug === 'lost')?.proposalWeb3Id).toBe(
+      9,
+    );
+    expect(
+      stamped.find((item) => item.slug === 'linked-lost')?.proposalWeb3Id,
+    ).toBe(10);
   });
 
   it('prefers a finished agreement over a stale on-voting marker for the same slug', () => {

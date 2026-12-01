@@ -20,14 +20,12 @@ export function isRejectedProposedQuest(
 }
 
 /**
- * A real published proposal: on-chain id, or a vote status already stamped
- * from Agreements. A `proposed` row with neither is an unpublished create
- * (orphan rollback or a draft that became a quest row) and is not On voting.
+ * A real published proposal is an on-chain id. A stamped vote status without
+ * that id is not enough: create writes `proposed` before persist, and a GET
+ * sync can stamp `rejected` onto those orphans. They are not On voting and
+ * not Rejected.
  */
 export function hasPublishedQuestProposal(quest: QuestListFields): boolean {
-  if (quest.proposalStatus === 'onVoting') return true;
-  if (quest.proposalStatus === 'accepted') return true;
-  if (quest.proposalStatus === 'rejected') return true;
   return quest.proposalWeb3Id != null;
 }
 
@@ -35,15 +33,16 @@ export function hasPublishedQuestProposal(quest: QuestListFields): boolean {
 export function questListBucket(
   quest: QuestListFields,
 ): QuestListFilter | 'archived' | 'unpublished' {
+  if (quest.status === 'archived') return 'archived';
+  // No on-chain proposal: hide even if a stamp says rejected/onVoting.
+  if (quest.status === 'proposed' && !hasPublishedQuestProposal(quest)) {
+    return 'unpublished';
+  }
   if (isRejectedProposedQuest(quest)) return 'rejected';
   // The vote passed. Activation writes `active`; until that lands, the list
   // still follows the proposal so the quest leaves On voting.
   if (quest.status === 'proposed' && quest.proposalStatus === 'accepted') {
     return 'active';
-  }
-  if (quest.status === 'archived') return 'archived';
-  if (quest.status === 'proposed' && !hasPublishedQuestProposal(quest)) {
-    return 'unpublished';
   }
   return quest.status;
 }
@@ -96,8 +95,9 @@ export function applyPredictedClosedProposalStatuses(
     ) {
       return { ...quest, proposalStatus: 'rejected' };
     }
-    // Slug is only for unlinked quests. A linked open proposal must not
-    // inherit another proposal's prediction for the same slug.
+    // Slug is only for unlinked quests. Do not copy an on-chain id here:
+    // a Quest-labelled row is not the same as an Agreements proposal, and
+    // a stamp without that id stays unpublished.
     if (quest.proposalWeb3Id == null && bySlug?.has(quest.slug)) {
       return { ...quest, proposalStatus: 'rejected' };
     }
