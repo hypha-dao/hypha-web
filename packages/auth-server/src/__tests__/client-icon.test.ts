@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { AuthDbPool } from '../db';
 import {
   CIMD_ICON_HOSTS,
   CLIENT_ICON_CACHE,
@@ -427,13 +428,22 @@ describe('fetchIconResource (the production transport): no private hosts, no htt
     'https://10.0.0.1/logo.png',
     'https://192.168.1.1/logo.png',
     'https://169.254.169.254/latest/meta-data',
-    'https://[::1]/logo.png',
     'http://app.example.com/logo.png',
   ])('refuses %s', async (url) => {
     // The transport's own refusal (not a failed connection).
     await expect(
       fetchIconResource(url, { method: 'GET', redirect: 'error' }),
     ).rejects.toThrow(/public-routable|requires an HTTPS URL/);
+    expect(await fetchClientIcon(url, fetchIconResource, 3000)).toBeNull();
+  });
+
+  it('refuses an IPv6 loopback address', async () => {
+    // The transport looks up the bracketed host as written: depending on the system the lookup
+    // fails (Linux) or answers ::1, which is refused as not public. Either way nothing connects.
+    const url = 'https://[::1]/logo.png';
+    await expect(
+      fetchIconResource(url, { method: 'GET', redirect: 'error' }),
+    ).rejects.toThrow(/public-routable|ENOTFOUND|EAI_AGAIN/);
     expect(await fetchClientIcon(url, fetchIconResource, 3000)).toBeNull();
   });
 });
@@ -447,12 +457,13 @@ type Row = {
   clientDiscoveryId: string | null;
   registration: string | null;
 };
-const fakePool = (rows: Record<string, Row>) => ({
-  query: async (_sql: string, params?: unknown[]) => {
-    const row = rows[String(params?.[0])];
-    return { rows: row ? [row] : [] };
-  },
-});
+const fakePool = (rows: Record<string, Row>) =>
+  ({
+    query: async (_sql: string, params?: unknown[]) => {
+      const row = rows[String(params?.[0])];
+      return { rows: row ? [row] : [] };
+    },
+  } as unknown as Pick<AuthDbPool, 'query'>);
 
 const CIMD_ROW: Row = {
   clientId: 'https://app.example.com/client.json',
@@ -603,7 +614,7 @@ describe('handleClientIconRequest', () => {
           query: async () => {
             throw new Error('down');
           },
-        },
+        } as unknown as Pick<AuthDbPool, 'query'>,
         fetchResource: serve(png(8, 8)),
       },
     );
