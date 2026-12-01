@@ -310,7 +310,6 @@ export function Combobox({
             triggerRef.current?.focus();
           }
         }}
-        onPointerDown={(event) => event.stopPropagation()}
       >
         <Command shouldFilter={false}>
           <div className="flex items-center border-b px-3 h-11">
