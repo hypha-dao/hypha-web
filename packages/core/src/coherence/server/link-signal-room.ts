@@ -8,8 +8,8 @@ import type { DatabaseInstance } from '../../server';
 /**
  * Link a discussion room to a signal only if it has none (#2837): one conditional update, so of
  * two requests at once exactly one links its room and the other is told which room won. A stored
- * room is never replaced. Null and blank count as none. Archived signals may get a room, as in
- * the app. `updated_at` is left alone: a room is not an edit of the signal.
+ * room is never replaced. Null and blank (only whitespace) count as none. Archived signals may
+ * get a room, as in the app. `updated_at` is left alone: a room is not an edit of the signal.
  *
  * Returns whether this call linked `roomId`, and the room the signal has now (null when the
  * signal is not found).
@@ -34,7 +34,7 @@ export async function linkSignalRoomIfNone(
     .where(
       and(
         signal,
-        sql`(${coherences.roomId} is null or btrim(${coherences.roomId}) = '')`,
+        sql`(${coherences.roomId} is null or ${coherences.roomId} !~ '[^[:space:]]')`,
       ),
     )
     .returning();

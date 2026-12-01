@@ -21,8 +21,8 @@ vi.mock('../../../matrix/server/actions', () => ({
   createBotOwnedRoomAction: vi.fn(),
   ensureMemberJoinedRoomAction: vi.fn(async () => ({ joined: true })),
 }));
-vi.mock('../../../matrix/server/queries', () => ({
-  findMatrixUserIdsByPersonIds: vi.fn(async () => []),
+vi.mock('../../../matrix/server/person-matrix-user-id', () => ({
+  resolvePersonMatrixUserId: vi.fn(async () => null),
 }));
 vi.mock('../../../space/server', () => ({
   checkSpaceAccessForSpace: vi.fn(async () => ({ hasAccess: true })),
@@ -41,7 +41,7 @@ import {
   ensureMemberJoinedRoomAction,
 } from '../../../matrix/server/actions';
 import { matrixSendTextMessage } from '../../../matrix/server/matrix-http-client';
-import { findMatrixUserIdsByPersonIds } from '../../../matrix/server/queries';
+import { resolvePersonMatrixUserId } from '../../../matrix/server/person-matrix-user-id';
 import { sendHumanChatMessageForSpace } from '../send-human-chat-message';
 import type { DatabaseInstance } from '../../../server';
 
@@ -49,7 +49,7 @@ const findSignal = vi.mocked(findCoherenceBySlug);
 const ensure = vi.mocked(ensureSignalRoom);
 const send = vi.mocked(matrixSendTextMessage);
 const join = vi.mocked(ensureMemberJoinedRoomAction);
-const findAccounts = vi.mocked(findMatrixUserIdsByPersonIds);
+const findAccount = vi.mocked(resolvePersonMatrixUserId);
 const CREATOR_ID = 5_772_156;
 const db = {} as DatabaseInstance;
 
@@ -130,13 +130,15 @@ describe('assistant send to a signal discussion (#2837)', () => {
       created: true,
     });
     await toSignal();
-    expect(findAccounts).not.toHaveBeenCalled();
-    findAccounts.mockResolvedValueOnce([
-      { personId: CREATOR_ID, matrixUserId: '@creator:hs' },
-    ]);
+    expect(findAccount).not.toHaveBeenCalled();
+    findAccount.mockResolvedValueOnce('@creator:hs');
     const { resolveAdmin } = ensure.mock.calls[0]![0];
     expect(await resolveAdmin!({ creatorId: CREATOR_ID })).toBe('@creator:hs');
-    expect(findAccounts.mock.calls[0]![0].personIds).toEqual([CREATOR_ID]);
+    expect(findAccount.mock.calls).toEqual([
+      [{ personId: CREATOR_ID }, { db }],
+    ]);
+    expect(await resolveAdmin!({ creatorId: null })).toBeNull();
+    expect(findAccount).toHaveBeenCalledTimes(1);
   });
 
   it('sends nothing when the room step fails', async () => {

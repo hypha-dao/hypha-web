@@ -13,10 +13,11 @@ vi.mock('../../../matrix/server/actions', () => {
   let n = 0;
   return {
     createBotOwnedRoomAction: vi.fn(async () => {
-      n += 1;
+      // Taken before the pause, so concurrent calls get different rooms.
+      const made = ++n;
       // A short pause so concurrent calls all reach the link step together.
       await new Promise((resolve) => setTimeout(resolve, 20));
-      return { roomId: `!room-once-made-${n}:matrix.example` };
+      return { roomId: `!room-once-made-${made}:matrix.example` };
     }),
   };
 });
@@ -129,14 +130,16 @@ describe.skipIf(!HAS_DB)('link a signal room once (database)', () => {
     expect((await stored(s.id)).roomId).toBe(room('kept'));
   });
 
-  it('treats a blank room as none', async () => {
-    const s = await signal({ roomId: '   ' });
+  it.each([
+    ['spaces', '   '],
+    ['a tab', '\t'],
+    ['mixed whitespace', ' \r\n\t '],
+  ])('treats a blank room (%s) as none', async (name, blank) => {
+    const s = await signal({ roomId: blank });
+    const roomId = room(`blank-${name.replace(/ /g, '-')}`);
     expect(
-      await linkSignalRoomIfNone(
-        { signalId: s.id, spaceId, roomId: room('blank') },
-        { db },
-      ),
-    ).toEqual({ linked: true, roomId: room('blank') });
+      await linkSignalRoomIfNone({ signalId: s.id, spaceId, roomId }, { db }),
+    ).toEqual({ linked: true, roomId });
   });
 
   it('links a room to an archived signal, as the app does', async () => {

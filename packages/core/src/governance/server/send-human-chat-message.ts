@@ -2,7 +2,6 @@ import 'server-only';
 
 import { findCoherenceBySlug } from '../../coherence/server';
 import { ensureSignalRoom } from '../../coherence/server/ensure-signal-room';
-import { determineEnvironment } from '../../coherence/lib/determine-environment';
 import {
   getMatrixHomeserverUrl,
   matrixSendTextMessage,
@@ -13,32 +12,13 @@ import {
   ensureMemberJoinedRoomAction,
 } from '../../matrix/server/actions';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
-import { findMatrixUserIdsByPersonIds } from '../../matrix/server/queries';
+import { resolvePersonMatrixUserId } from '../../matrix/server/person-matrix-user-id';
 import {
   checkSpaceAccessForSpace,
   findSpaceBySlug,
   updateSpaceBySlug,
 } from '../../space/server';
 import type { DatabaseInstance } from '../../server';
-
-/** Resolve a signal's DB `creatorId` (a person id) to their Matrix user id, so PL100 on a
- * lazily-created signal room goes to the actual signal owner — not whoever's session happened to
- * trigger creation (#2428 review: any space member could otherwise self-elevate to room-admin of
- * someone else's signal by being first to open/message it). `undefined` if unresolvable. */
-async function resolveSignalCreatorMatrixUserId(
-  creatorId: number | null,
-  requestUrlForEnvironment: string | undefined,
-  db: DatabaseInstance,
-): Promise<string | undefined> {
-  if (creatorId == null) return undefined;
-  const environment = determineEnvironment(requestUrlForEnvironment ?? '');
-  if (!environment) return undefined;
-  const rows = await findMatrixUserIdsByPersonIds(
-    { personIds: [creatorId], environment },
-    { db },
-  );
-  return rows[0]?.matrixUserId;
-}
 
 export type HumanChatMessageTarget = 'space_chat' | 'signal_chat';
 
@@ -182,12 +162,11 @@ export async function sendHumanChatMessageForSpace(
         room = await ensureSignalRoom(
           {
             slug: signalSlug,
-            resolveAdmin: ({ creatorId }) =>
-              resolveSignalCreatorMatrixUserId(
-                creatorId,
-                input.requestUrlForSessionMatrix,
-                db,
-              ),
+            // Full rights go to the signal's creator, never to whoever sends first (#2428).
+            resolveAdmin: async ({ creatorId }) =>
+              creatorId == null
+                ? null
+                : resolvePersonMatrixUserId({ personId: creatorId }, { db }),
           },
           { db },
         );
