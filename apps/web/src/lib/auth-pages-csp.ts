@@ -1,12 +1,20 @@
 // Imported by next.config.ts, so only relative imports (no path aliases).
 import {
-  cspImageSrcSources,
-  matrixHomeserverOrigin,
+  UPLOADTHING_MEDIA_SOURCES,
   parseCspImageHosts,
 } from '../../../../packages/core/src/common/csp-media-src';
 
 /**
- * Images the sign-in window (Privy) shows, found by opening it locally with this policy on:
+ * The sign-in provider (Privy): its own domain and our custom domain for it. The sign-in window
+ * runs in a frame from one of them and the page calls them.
+ */
+export const SIGN_IN_PROVIDER_ORIGINS = [
+  'https://auth.privy.io',
+  'https://privy.hypha.earth',
+] as const;
+
+/**
+ * Images the sign-in window shows, found by opening it locally with this policy on:
  * the Hypha logo set in the Privy dashboard (on hypha.earth) and the wallet logos (WalletConnect).
  */
 export const SIGN_IN_IMAGE_SOURCES = [
@@ -15,33 +23,112 @@ export const SIGN_IN_IMAGE_SOURCES = [
 ] as const;
 
 /**
- * The Content-Security-Policy of the authorization server's pages (`/auth/*`: sign-in, consent,
- * connected apps, the app icon). The middleware skips these paths, so next.config sends this.
- * - `img-src`: the same image hosts as the main app (space logos in the consent picker, the
- *   sign-in window's images, `SIGN_IN_IMAGE_SOURCES`); the app's icon comes from our own host (`/auth/client-icon/...`);
- * - `object-src 'none'`, `base-uri 'self'`: no plugins, no `<base>` pointing elsewhere;
- * - `frame-ancestors 'none'`: no page may frame them.
- * Scripts, connections, frames and form targets are not limited here yet: the sign-in provider
- * and the redirect back to the app need them tested first.
+ * Servers the sign-in window's page side talks to, beyond the provider itself. Measured with the
+ * policy enforced (wallet sign-in, WalletConnect, Coinbase), plus the hosts Privy documents for its
+ * own RPC, the other WalletConnect relay and Coinbase Wallet's mobile link.
+ * https://docs.privy.io/security/implementation-guide/content-security-policy
  */
-export function authPagesCsp(
-  env: Record<string, string | undefined> = process.env,
-): string {
-  const imageSrc = cspImageSrcSources({
-    imageHosts: parseCspImageHosts(env.NEXT_PUBLIC_IMAGE_HOSTS),
-    matrixOrigin: matrixHomeserverOrigin(env.NEXT_PUBLIC_MATRIX_HOMESERVER_URL),
-  });
-  return [
-    `img-src ${[...imageSrc, ...SIGN_IN_IMAGE_SOURCES].join(' ')}`,
-    "object-src 'none'",
-    "base-uri 'self'",
-    "frame-ancestors 'none'",
-  ].join('; ');
+export const SIGN_IN_CONNECT_SOURCES = [
+  'https://*.rpc.privy.systems',
+  'https://mainnet.base.org',
+  'https://explorer-api.walletconnect.com',
+  'https://api.web3modal.org',
+  'https://pulse.walletconnect.org',
+  'wss://relay.walletconnect.com',
+  'wss://relay.walletconnect.org',
+  'wss://www.walletlink.org',
+] as const;
+
+/** Frames: the sign-in window, WalletConnect's domain check, the captcha (when turned on in Privy). */
+export const SIGN_IN_FRAME_SOURCES = [
+  ...SIGN_IN_PROVIDER_ORIGINS,
+  'https://verify.walletconnect.com',
+  'https://verify.walletconnect.org',
+  'https://challenges.cloudflare.com',
+] as const;
+
+/** The captcha script Privy loads when captcha is turned on (Cloudflare Turnstile). */
+const CAPTCHA_SCRIPT_SOURCE = 'https://challenges.cloudflare.com';
+
+export type AuthPagesCspOptions = {
+  /** A fresh value per response; only scripts carrying it run inline. */
+  nonce: string;
+  env?: Record<string, string | undefined>;
+};
+
+/**
+ * The Content-Security-Policy of the authorization server's pages (`/auth/*`: sign-in, consent,
+ * connected apps), sent by the middleware with a nonce per response (src/lib/auth-pages-middleware.ts).
+ * The app icon route keeps its own, `CLIENT_ICON_CSP`.
+ * - scripts: our own host and the nonce, no inline handlers, no `eval` (the dev server needs `eval`);
+ * - styles: inline allowed, the sign-in window and WalletConnect insert styles at run time;
+ * - images: space logos (UploadThing, the configured image hosts) and the sign-in window's images;
+ * - connections and frames: the sign-in provider and the wallets it offers;
+ * - `form-action 'none'`: the pages post with `fetch` and navigate with `location.assign`, which
+ *   this does not limit. A real form post (a redirect back to the app after it) would be blocked;
+ * - never framed, no plugins, no `<base>`, no media.
+ */
+export function authPagesCsp({
+  nonce,
+  env = process.env,
+}: AuthPagesCspOptions): string {
+  const dev = env.NODE_ENV === 'development';
+  const imageSrc = [
+    "'self'",
+    // The sign-in window's own icons.
+    'data:',
+    // Space logos: uploads (older ones on utfs.io) and the configured image hosts.
+    ...UPLOADTHING_MEDIA_SOURCES,
+    ...parseCspImageHosts(env.NEXT_PUBLIC_IMAGE_HOSTS).map(
+      (host) => `https://${host}`,
+    ),
+    ...SIGN_IN_IMAGE_SOURCES,
+  ];
+  const directives: [string, ...string[]][] = [
+    ['default-src', "'self'"],
+    [
+      'script-src',
+      "'self'",
+      `'nonce-${nonce}'`,
+      CAPTCHA_SCRIPT_SOURCE,
+      // The dev server (React's debugging, fast refresh) evaluates code.
+      ...(dev ? ["'unsafe-eval'"] : []),
+    ],
+    // WalletConnect's window imports a Google font; blocked, it uses a fallback font.
+    ['style-src', "'self'", "'unsafe-inline'"],
+    ['font-src', "'self'"],
+    ['img-src', ...imageSrc],
+    [
+      'connect-src',
+      "'self'",
+      ...SIGN_IN_PROVIDER_ORIGINS,
+      ...SIGN_IN_CONNECT_SOURCES,
+    ],
+    ['frame-src', ...SIGN_IN_FRAME_SOURCES],
+    // None measured: no workers, no manifest, no audio or video.
+    ['worker-src', "'none'"],
+    ['manifest-src', "'none'"],
+    ['media-src', "'none'"],
+    ['object-src', "'none'"],
+    ['base-uri', "'none'"],
+    ['form-action', "'none'"],
+    ['frame-ancestors', "'none'"],
+  ];
+  return directives.map((d) => d.join(' ')).join('; ');
 }
+
+/** Request header the auth layout reads the nonce from (for the theme script). */
+export const NONCE_HEADER = 'x-nonce';
+
+/** Sent with the policy on every page response. */
+export const AUTH_PAGES_HEADERS = [
+  ['X-Frame-Options', 'DENY'],
+  ['X-Content-Type-Options', 'nosniff'],
+  ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+] as const;
 
 /**
  * The app icon route (`/auth/client-icon/...`) serves only an image: nothing in it may load or run
- * anything. The route sets the same value itself; next.config must send it too, because a
- * next.config header replaces the route's own one of the same name.
+ * anything. The route sets the same value itself, and next.config sends it as well.
  */
 export const CLIENT_ICON_CSP = "default-src 'none'; frame-ancestors 'none'";

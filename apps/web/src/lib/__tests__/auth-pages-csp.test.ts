@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CLIENT_ICON_CSP, authPagesCsp } from '../auth-pages-csp';
+import {
+  AUTH_PAGES_HEADERS,
+  CLIENT_ICON_CSP,
+  authPagesCsp,
+} from '../auth-pages-csp';
 import { clientIconResponse } from '@hypha-platform/auth-server/server';
 
 const WEB = resolve(__dirname, '../../..');
@@ -11,44 +15,111 @@ const directive = (csp: string, name: string) =>
   csp
     .split(';')
     .map((d) => d.trim())
-    .find((d) => d.startsWith(`${name} `)) ?? '';
+    .find((d) => d === name || d.startsWith(`${name} `)) ?? '';
+
+const NONCE = 'bm9uY2Utb2YtdGhpcy10ZXN0';
+const ENV = {
+  NODE_ENV: 'production',
+  NEXT_PUBLIC_IMAGE_HOSTS: 'images.example.org, cdn.example.net',
+  NEXT_PUBLIC_MATRIX_HOMESERVER_URL: 'https://matrix.example.org',
+  NEXT_PUBLIC_RPC_URL: 'https://rpc.example.org/key',
+  NEXT_PUBLIC_CONNECT_SOURCES: 'https://connect.example.org',
+};
 
 describe('authPagesCsp: the policy of the authorization server pages', () => {
-  const csp = authPagesCsp({
-    NEXT_PUBLIC_IMAGE_HOSTS: 'images.example.org, cdn.example.net',
-    NEXT_PUBLIC_MATRIX_HOMESERVER_URL: 'https://matrix.example.org',
+  const csp = authPagesCsp({ nonce: NONCE, env: ENV });
+
+  it('scripts: our own host, the nonce and the captcha; nothing inline, no eval', () => {
+    expect(directive(csp, 'script-src')).toBe(
+      `script-src 'self' 'nonce-${NONCE}' https://challenges.cloudflare.com`,
+    );
   });
 
-  it('images: our own host and the main app image hosts, nothing open-ended', () => {
+  it('the dev server alone may evaluate code', () => {
+    const dev = authPagesCsp({
+      nonce: NONCE,
+      env: { ...ENV, NODE_ENV: 'development' },
+    });
+    expect(directive(dev, 'script-src')).toBe(
+      `script-src 'self' 'nonce-${NONCE}' https://challenges.cloudflare.com 'unsafe-eval'`,
+    );
+    expect(dev.replace(" 'unsafe-eval'", '')).toBe(csp);
+  });
+
+  it('the same policy on previews as in production (no preview-only hosts)', () => {
+    expect(
+      authPagesCsp({ nonce: NONCE, env: { ...ENV, VERCEL_ENV: 'preview' } }),
+    ).toBe(
+      authPagesCsp({ nonce: NONCE, env: { ...ENV, VERCEL_ENV: 'production' } }),
+    );
+    expect(csp).not.toContain('vercel.live');
+  });
+
+  it('styles: inline allowed (inserted at run time), no outside stylesheets or fonts', () => {
+    expect(directive(csp, 'style-src')).toBe(
+      "style-src 'self' 'unsafe-inline'",
+    );
+    expect(directive(csp, 'font-src')).toBe("font-src 'self'");
+  });
+
+  it('images: space logos and the sign-in window only, not the main app list', () => {
     expect(directive(csp, 'img-src')).toBe(
-      "img-src 'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io https://matrix.example.org https://*.googleusercontent.com https://*.ggpht.com https://images.example.org https://cdn.example.net https://hypha.earth https://explorer-api.walletconnect.com",
+      "img-src 'self' data: https://*.ufs.sh https://utfs.io https://*.utfs.io https://images.example.org https://cdn.example.net https://hypha.earth https://explorer-api.walletconnect.com",
     );
-    expect(directive(csp, 'img-src')).not.toMatch(/\shttps:(\s|$)|\s\*(\s|$)/);
+    expect(csp).not.toContain('matrix.example.org');
+    expect(csp).not.toContain('googleusercontent');
+    expect(directive(authPagesCsp({ nonce: NONCE, env: {} }), 'img-src')).toBe(
+      "img-src 'self' data: https://*.ufs.sh https://utfs.io https://*.utfs.io https://hypha.earth https://explorer-api.walletconnect.com",
+    );
   });
 
-  it('no plugins, no foreign base, never framed', () => {
-    expect(directive(csp, 'object-src')).toBe("object-src 'none'");
-    expect(directive(csp, 'base-uri')).toBe("base-uri 'self'");
+  it('connections: the sign-in provider and its wallets, none of the main app servers', () => {
+    expect(directive(csp, 'connect-src')).toBe(
+      "connect-src 'self' https://auth.privy.io https://privy.hypha.earth https://*.rpc.privy.systems https://mainnet.base.org https://explorer-api.walletconnect.com https://api.web3modal.org https://pulse.walletconnect.org wss://relay.walletconnect.com wss://relay.walletconnect.org wss://www.walletlink.org",
+    );
+    expect(csp).not.toContain('rpc.example.org');
+    expect(csp).not.toContain('connect.example.org');
+  });
+
+  it('frames: the sign-in window, the wallet check and the captcha', () => {
+    expect(directive(csp, 'frame-src')).toBe(
+      'frame-src https://auth.privy.io https://privy.hypha.earth https://verify.walletconnect.com https://verify.walletconnect.org https://challenges.cloudflare.com',
+    );
+    expect(directive(csp, 'child-src')).toBe('');
+  });
+
+  it('no form target, never framed, nothing else loads', () => {
+    // The pages post with fetch and navigate with location.assign, which form-action does not limit.
+    expect(directive(csp, 'form-action')).toBe("form-action 'none'");
     expect(directive(csp, 'frame-ancestors')).toBe("frame-ancestors 'none'");
-  });
-
-  it('leaves scripts, connections, frames and form targets to a later change', () => {
+    expect(directive(csp, 'default-src')).toBe("default-src 'self'");
     for (const name of [
-      'default-src',
-      'script-src',
-      'connect-src',
-      'frame-src',
-      'form-action',
+      'worker-src',
+      'manifest-src',
+      'media-src',
+      'object-src',
+      'base-uri',
     ])
-      expect(directive(csp, name)).toBe('');
+      expect(directive(csp, name)).toBe(`${name} 'none'`);
   });
 
-  it('works with no image hosts configured', () => {
-    expect(directive(authPagesCsp({}), 'img-src')).toBe(
-      "img-src 'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io https://*.googleusercontent.com https://*.ggpht.com https://hypha.earth https://explorer-api.walletconnect.com",
-    );
+  it('no open-ended source anywhere', () => {
+    expect(csp).not.toMatch(/\s(https?:|wss?:|\*)(\s|;|$)/);
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(csp).not.toContain("'strict-dynamic'");
+    expect(directive(csp, 'script-src')).not.toContain("'unsafe-inline'");
   });
 
+  it('the other headers sent with it', () => {
+    expect(Object.fromEntries(AUTH_PAGES_HEADERS)).toEqual({
+      'X-Frame-Options': 'DENY',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    });
+  });
+});
+
+describe('next.config and the auth pages', () => {
   type HeaderRule = {
     source: string;
     headers: { key: string; value: string }[];
@@ -62,34 +133,34 @@ describe('authPagesCsp: the policy of the authorization server pages', () => {
   const cspOf = (rule: HeaderRule | undefined) =>
     rule?.headers.find((h) => h.key === 'Content-Security-Policy')?.value;
 
-  it('next.config sends it on /auth/* and keeps the API error pages as they were', async () => {
+  it('sends no policy for the pages (the middleware does) and keeps the API error pages as they were', async () => {
     const rules = await headerRules();
-    expect(cspOf(rules.find((r) => r.source === '/auth/:path*'))).toBe(
-      authPagesCsp(),
-    );
+    expect(rules.find((r) => r.source === '/auth/:path*')).toBeUndefined();
     expect(cspOf(rules.find((r) => r.source === '/api/auth/:path*'))).toBe(
       "frame-ancestors 'none'",
     );
   });
 
-  it('the icon route keeps its own strict policy: a later rule, the same value the route sends', async () => {
+  it('the icon route keeps its own strict policy, the same value the route sends', async () => {
     const rules = await headerRules();
-    const pages = rules.findIndex((r) => r.source === '/auth/:path*');
-    const icon = rules.findIndex(
-      (r) => r.source === '/auth/client-icon/:path*',
-    );
-    expect(pages).toBeGreaterThanOrEqual(0);
-    // For the same header the last matching rule wins.
-    expect(icon).toBeGreaterThan(pages);
-    expect(cspOf(rules[icon])).toBe(CLIENT_ICON_CSP);
+    const icon = rules.find((r) => r.source === '/auth/client-icon/:path*');
+    expect(cspOf(icon)).toBe(CLIENT_ICON_CSP);
     expect(
       clientIconResponse(null).headers.get('Content-Security-Policy'),
     ).toBe(CLIENT_ICON_CSP);
   });
 
-  // Read as text: the middleware cannot be loaded under vitest (next-intl's middleware does not
-  // resolve `next/server` there), so its header is not reachable from a test.
-  it('the main app takes its image hosts from the same list', () => {
+  it('the icon route keeps the static X-Frame-Options rule', async () => {
+    const rules = await headerRules();
+    const deny = rules.find((r) =>
+      r.headers.some((h) => h.key === 'X-Frame-Options'),
+    );
+    expect(deny?.source).toContain('auth/client-icon/');
+    expect(deny?.source).not.toMatch(/\(\?:(?:[^)]*\|)?auth\/\|/);
+  });
+
+  // Read as text: the policy is built in the middleware, which this test does not render.
+  it('the main app takes its image hosts from the shared list', () => {
     const middleware = read('src/middleware.ts');
     expect(middleware).toContain('cspImageSrcSources({');
     expect(middleware).toContain(

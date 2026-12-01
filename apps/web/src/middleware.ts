@@ -7,6 +7,7 @@ import {
   parseCspImageHosts,
 } from '@hypha-platform/core/csp';
 import { matrixTurnConnectSourcesFromEnv } from './lib/matrix-connect-src';
+import { authPagesResponse, isAuthPagePath } from './lib/auth-pages-middleware';
 import {
   API_PREFIX,
   DENY_FRAMING,
@@ -195,6 +196,8 @@ function applyFramingHeaders(
 
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  // Authorization server pages: their own policy, before any locale or white-label handling.
+  if (isAuthPagePath(pathname)) return authPagesResponse(request);
   const isApi =
     pathname === `/${API_PREFIX}` || pathname.startsWith(`/${API_PREFIX}/`);
   const host = request.headers.get('host');
@@ -339,7 +342,9 @@ export const config = {
     // lib/white-label); on the main host the middleware returns `next()` for it.
     // `_matrix` — inbound Matrix Application Service transaction pushes (#2483).
     // Rewritten in next.config to /api/matrix/appservice; must skip i18n + CSP here.
-    // `auth/` — authorization server login and consent pages (#2608): own layout, no locale prefix.
+    // `auth/client-icon/` — the app icon route (#2610): it sends its own policy. The other
+    // authorization server pages (`/auth/*`) run the middleware for their policy and nonce only
+    // (src/lib/auth-pages-middleware.ts): own layout, no locale prefix.
     // `api/auth/` — authorization server protocol endpoints (#2608): the handler answers 404 on any host
     // but its own, and the white-label host check must not 404 them on the AS host.
     // `mcp` — hosted MCP server (#2610): own host, no locale prefix, no CSP; the route answers 404
@@ -348,6 +353,6 @@ export const config = {
     // with no function run; without this they are redirected to /<locale>/... and end in a 404.
     // `vendor/` — self-hosted third-party assets in public/ (#2563: MediaPipe WASM and model).
     // `call-backgrounds/` — built-in call background images in public/ (#2563).
-    '/((?!_matrix|auth/|api/auth/|mcp|placeholder|icon|brand|onesignal|.well-known|geo|vendor/|call-backgrounds/|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt).*)',
+    '/((?!_matrix|auth/client-icon/|api/auth/|mcp|placeholder|icon|brand|onesignal|.well-known|geo|vendor/|call-backgrounds/|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt).*)',
   ],
 };
