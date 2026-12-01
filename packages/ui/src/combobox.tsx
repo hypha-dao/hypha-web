@@ -66,6 +66,7 @@ export function Combobox({
   const [value, setValue] = React.useState(initialValue);
   const [searchTerm, setSearchTerm] = React.useState('');
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
     setValue(initialValue);
@@ -125,6 +126,7 @@ export function Combobox({
     >
       <PopoverTrigger asChild>
         <Button
+          ref={triggerRef}
           variant={triggerVariant}
           colorVariant="neutral"
           role="combobox"
@@ -159,7 +161,12 @@ export function Combobox({
             root.querySelector<HTMLInputElement>('input');
           input?.focus();
         }}
-        onCloseAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => {
+          // Keep Radix from focusing an element outside the dialog, then
+          // put keyboard users back on the trigger.
+          event.preventDefault();
+          triggerRef.current?.focus();
+        }}
         onPointerDown={(event) => event.stopPropagation()}
       >
         <Command shouldFilter={false}>

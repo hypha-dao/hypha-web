@@ -63,6 +63,7 @@ function searchInput() {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 describe('quest participant combobox in a dialog', () => {
@@ -96,8 +97,10 @@ describe('quest participant combobox in a dialog', () => {
     expect(trigger?.getAttribute('aria-expanded')).toBe('true');
     const input = searchInput();
     expect(input).not.toBeNull();
-    expect(focusSpy).toHaveBeenCalled();
-    focusSpy.mockRestore();
+    // jsdom's dialog FocusScope reclaims document.activeElement after open,
+    // so assert the search input was focused rather than that it stayed
+    // the active element.
+    expect(focusSpy.mock.instances).toContain(input);
 
     fireEvent.change(input as HTMLInputElement, { target: { value: 'ada' } });
     const filteredLabels = Array.from(
@@ -116,6 +119,17 @@ describe('quest participant combobox in a dialog', () => {
     expect(
       document.querySelector('[data-hypha-combobox-content]')?.textContent,
     ).toContain('No participants found.');
+
+    fireEvent.change(input as HTMLInputElement, { target: { value: 'ada' } });
+    const adaOption = Array.from(
+      document.querySelectorAll('[data-hypha-combobox-content] [cmdk-item]'),
+    ).find((node) => node.textContent?.includes('Ada Lovelace'));
+    expect(adaOption).toBeTruthy();
+    fireEvent.pointerDown(adaOption as HTMLElement);
+    fireEvent.click(adaOption as HTMLElement);
+    await waitMs(50);
+    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('wires the edit-participants copy as the dialog description', () => {
