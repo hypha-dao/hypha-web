@@ -57,6 +57,23 @@ export function resolveScreenshareFilmstripTilesPerPage(input: {
   );
 }
 
+/** Pages to reach every tile, counted with the room the page buttons leave. */
+export function resolveScreenshareFilmstripPageCount(input: {
+  tileCount: number;
+  stageHeight: number;
+  contentWidth: number;
+}): number {
+  const { tileCount, stageHeight, contentWidth } = input;
+  const perPage = (needsPagination: boolean) =>
+    resolveScreenshareFilmstripTilesPerPage({
+      stageHeight,
+      contentWidth,
+      needsPagination,
+    });
+  if (tileCount <= perPage(false)) return 1;
+  return Math.ceil(tileCount / perPage(true));
+}
+
 export function resolveScreenshareDockHeight(input: {
   participantCount: number;
   showBanner?: boolean;

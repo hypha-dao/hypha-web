@@ -8,6 +8,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import {
   computeScreenshareFilmstripTileHeight,
   resolveScreenshareFilmstripContentWidth,
+  resolveScreenshareFilmstripPageCount,
   resolveScreenshareFilmstripTilesPerPage,
   SCREENSHARE_FILMSTRIP,
 } from './call-screenshare-filmstrip-geometry';
@@ -80,12 +81,11 @@ export function CallPresenterParticipantFilmstrip({
   const pageCount = useMemo(() => {
     if (useStackLayout) return 1;
     if (stageHeight <= 0) return 1;
-    const tentativePageSize = resolveScreenshareFilmstripTilesPerPage({
+    return resolveScreenshareFilmstripPageCount({
+      tileCount: tiles.length,
       stageHeight,
       contentWidth,
-      needsPagination: false,
     });
-    return Math.max(1, Math.ceil(tiles.length / tentativePageSize));
   }, [contentWidth, stageHeight, tiles.length, useStackLayout]);
 
   const tilesPerPage = useMemo(() => {

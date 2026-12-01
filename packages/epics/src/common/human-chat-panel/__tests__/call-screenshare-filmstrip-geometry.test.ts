@@ -4,6 +4,7 @@ import {
   computeScreenshareFilmstripTileHeight,
   resolveScreenshareDockHeight,
   resolveScreenshareFilmstripContentWidth,
+  resolveScreenshareFilmstripPageCount,
   resolveScreenshareFilmstripTilesPerPage,
   SCREENSHARE_FILMSTRIP,
   SCREENSHARE_FILMSTRIP_DOCK_WIDTH,
@@ -51,6 +52,17 @@ describe('call-screenshare-filmstrip-geometry', () => {
         needsPagination: false,
       }),
     ).toBe(3);
+  });
+
+  it('counts enough pages to reach every tile when the page buttons take room', () => {
+    // 3 tiles fit without page buttons, 2 with them: six tiles need three pages.
+    const stage = { stageHeight: 450, contentWidth: 260 };
+    const perPage = (needsPagination: boolean) =>
+      resolveScreenshareFilmstripTilesPerPage({ ...stage, needsPagination });
+    expect([perPage(false), perPage(true)]).toEqual([3, 2]);
+    const pages = (tileCount: number) =>
+      resolveScreenshareFilmstripPageCount({ ...stage, tileCount });
+    expect([0, 3, 4, 5, 6].map(pages)).toEqual([1, 1, 2, 3, 3]);
   });
 
   it('reserves compact PiP chrome for title row and footer toolbar', () => {
