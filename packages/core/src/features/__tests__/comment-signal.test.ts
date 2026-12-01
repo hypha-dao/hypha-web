@@ -11,8 +11,11 @@ vi.mock('../../access/write-access', () => ({
 }));
 const findRoom = vi.fn();
 const bindings = vi.fn();
+const creatorAccount = vi.fn();
 vi.mock('../../data-access/signal-discussions', () => ({
   findSignalRoom: (_r: unknown, ...a: unknown[]) => findRoom(...a),
+  findPersonMatrixAccount: (_r: unknown, ...a: unknown[]) =>
+    creatorAccount(...a),
   findRoomBindings: (_r: unknown, ...a: unknown[]) => bindings(...a),
 }));
 const openPerson = vi.fn();
@@ -539,12 +542,14 @@ describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => 
   });
 
   it('the first comment starts the discussion, adds the person and sends', async () => {
+    noRoom({ creatorId: null });
     const r = await run();
     expect(ensure).toHaveBeenCalledWith({
       signal: { id: 1, title: 'Water' },
       spaceId: 5,
       admin: null,
     });
+    expect(creatorAccount).not.toHaveBeenCalled();
     expect(bindings).toHaveBeenCalledWith({ roomId: NEW_ROOM });
     expect(join).toHaveBeenCalledWith(
       expect.objectContaining({ roomId: NEW_ROOM, matrixUserId: ME }),
@@ -566,6 +571,17 @@ describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => 
     noRoom({ creatorId: 7 });
     await run();
     expect(ensure.mock.calls[0]![0]).toMatchObject({ admin: ME });
+    expect(creatorAccount).not.toHaveBeenCalled();
+  });
+
+  it('the signal’s creator gets full rights when someone else starts the discussion', async () => {
+    creatorAccount.mockResolvedValue(ANA);
+    await run();
+    expect(creatorAccount).toHaveBeenCalledWith({
+      personId: 99,
+      environment: 'production',
+    });
+    await expect(ensure.mock.calls[0]![0].admin).resolves.toBe(ANA);
   });
 
   it('a room linked by someone else meanwhile is used, not started here', async () => {

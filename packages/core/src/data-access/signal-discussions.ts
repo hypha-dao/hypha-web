@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {
+  findPersonMatrixAccount as findPersonMatrixAccountQuery,
   findPersonMatrixLinks as findPersonMatrixLinksQuery,
   findRoomBindings as findRoomBindingsQuery,
   findSignalRoom as findSignalRoomQuery,
@@ -40,6 +41,14 @@ export function findPersonMatrixLinks(
   input: Parameters<typeof findPersonMatrixLinksQuery>[0],
 ) {
   return findPersonMatrixLinksQuery(input, { db: connectionFor(request) });
+}
+
+/** One person's Matrix account in one environment, or null. Lookup by the account id until #2809. */
+export function findPersonMatrixAccount(
+  request: DataRequest,
+  input: Parameters<typeof findPersonMatrixAccountQuery>[0],
+) {
+  return findPersonMatrixAccountQuery(input, { db: connectionFor(request) });
 }
 
 /** Profile names of Matrix accounts. Lookup by the account id until #2809. */

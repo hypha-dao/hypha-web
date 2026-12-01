@@ -191,4 +191,15 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
       (await q.selectMatrixAccountNames({ matrixUserIds: [] }, { db })).size,
     ).toBe(0);
   });
+
+  it('finds one person’s account in one environment', async () => {
+    const find = (personId: number, environment: string | null) =>
+      q.findPersonMatrixAccount({ personId, environment }, { db });
+    expect(await find(personId, 'production')).toBe(mxid('prod'));
+    expect(await find(personId, 'preview')).toBe(mxid('prev'));
+    expect(await find(personId, 'development')).toBeNull();
+    expect(await find(personId, 'unknown')).toBeNull();
+    expect(await find(personId, null)).toBeNull();
+    expect(await find(personId + 1_000_000, 'production')).toBeNull();
+  });
 });

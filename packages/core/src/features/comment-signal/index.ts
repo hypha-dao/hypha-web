@@ -11,7 +11,10 @@ import {
   type PersonMatrix,
   type RoomSession,
 } from '../../data-access/person-matrix';
-import { findSignalRoom } from '../../data-access/signal-discussions';
+import {
+  findPersonMatrixAccount,
+  findSignalRoom,
+} from '../../data-access/signal-discussions';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import { failure, type Failure } from '../../access/failure';
 import {
@@ -284,14 +287,22 @@ export async function commentSignal(
       }
       const limited = await takeSlot();
       if (limited) return limited;
+      // Full rights for the signal's creator, whoever starts the discussion, as in the app
+      // (#2837). Looked up while the room is made; awaited only once it is linked.
+      const creatorId = signal.creatorId;
+      const admin =
+        creatorId === who.personId
+          ? person.session.matrixUserId
+          : creatorId === null
+          ? null
+          : findPersonMatrixAccount(ctx, {
+              personId: creatorId,
+              environment,
+            });
       const room = await ensureSignalRoom(ctx, {
         signal: { id: signal.id, title: signal.title },
         spaceId: space.id,
-        // Full rights only for the signal's creator, as when the app opens a thread.
-        admin:
-          signal.creatorId === who.personId
-            ? person.session.matrixUserId
-            : null,
+        admin,
         ...(keepAlive ? { keepAlive } : {}),
       });
       if (room.kind !== 'ready') return discussionUnavailable('not_started');
