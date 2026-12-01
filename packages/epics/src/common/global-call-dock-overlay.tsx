@@ -173,13 +173,14 @@ const EXPANDED_GEOMETRY: Pick<DockGeometry, 'width' | 'height'> = {
   width: 640,
   height: 420,
 };
-/** Narrow strip while presenting: starts at the screen edge, can be moved (#2734). */
+/** Narrow strip while presenting: starts at the screen edge, can be moved and resized (#2734). */
 const SCREENSHARE_DOCK_GEOMETRY: Pick<DockGeometry, 'width' | 'height'> = {
   width: SCREENSHARE_FILMSTRIP_DOCK_WIDTH,
   height: 480,
 };
-const SCREENSHARE_DOCK_MIN_WIDTH = 168;
-const SCREENSHARE_DOCK_MAX_WIDTH = SCREENSHARE_FILMSTRIP_DOCK_WIDTH;
+/** The toolbar buttons do not fit in less. */
+const SCREENSHARE_DOCK_MIN_WIDTH = SCREENSHARE_FILMSTRIP_DOCK_WIDTH;
+const SCREENSHARE_DOCK_MAX_WIDTH = 480;
 const DEFAULT_PANE_SPLIT: Record<CallFullViewPaneSplit, number> = {
   sideBySide: 0.68,
   filmstrip: 0.72,
@@ -217,8 +218,9 @@ function applyDockResize(
   start: DockGeometry,
   dx: number,
   dy: number,
+  clamp: (next: DockGeometry) => DockGeometry,
 ): DockGeometry {
-  let { x, y, width, height } = start;
+  let { width, height } = start;
 
   switch (handle) {
     case 'top-left':
@@ -228,36 +230,38 @@ function applyDockResize(
     case 'top-right':
       width = start.width + dx;
       height = start.height - dy;
-      x = start.x + dx;
       break;
     case 'bottom-left':
       width = start.width - dx;
       height = start.height + dy;
-      y = start.y + dy;
       break;
     case 'bottom-right':
       width = start.width + dx;
       height = start.height + dy;
-      x = start.x + dx;
-      y = start.y + dy;
       break;
     case 'top':
       height = start.height - dy;
       break;
     case 'bottom':
       height = start.height + dy;
-      y = start.y + dy;
       break;
     case 'left':
       width = start.width - dx;
       break;
     case 'right':
       width = start.width + dx;
-      x = start.x + dx;
       break;
   }
 
-  return clampDockGeometry({ x, y, width, height });
+  /** Move by the size that was really applied, so the dock does not drift at its limits. */
+  const sized = clamp({ ...start, width, height });
+  return clamp({
+    ...sized,
+    x: handle.includes('right') ? start.x + sized.width - start.width : start.x,
+    y: handle.includes('bottom')
+      ? start.y + sized.height - start.height
+      : start.y,
+  });
 }
 
 function DockCornerGrip({ corner }: { corner: ResizeHandle }) {
@@ -456,18 +460,25 @@ function clampScreenshareDockGeometry(next: DockGeometry): DockGeometry {
   };
 }
 
+/** The share panel's place; `size` once resized (else it follows the participants). */
+type ShareDockChoice = Pick<DockGeometry, 'x' | 'y'> & {
+  size: Pick<DockGeometry, 'width' | 'height'> | null;
+};
+
 function resolveScreenshareDockGeometry(
   participantCount = 1,
-  /** Where the member moved the panel in this share; the bottom right corner otherwise. */
-  movedTo: Pick<DockGeometry, 'x' | 'y'> | null = null,
+  /** The member's choice in this share; the bottom right corner otherwise. */
+  chosen: ShareDockChoice | null = null,
 ): DockGeometry {
   return clampScreenshareDockGeometry({
-    x: movedTo?.x ?? 0,
-    y: movedTo?.y ?? 0,
-    width: SCREENSHARE_DOCK_GEOMETRY.width,
-    height: resolveScreenshareDockHeight({
-      participantCount: Math.max(1, participantCount),
-    }),
+    x: chosen?.x ?? 0,
+    y: chosen?.y ?? 0,
+    width: chosen?.size?.width ?? SCREENSHARE_DOCK_GEOMETRY.width,
+    height:
+      chosen?.size?.height ??
+      resolveScreenshareDockHeight({
+        participantCount: Math.max(1, participantCount),
+      }),
   });
 }
 
@@ -681,11 +692,8 @@ export function GlobalCallDockOverlay({
     geometry: DockGeometry;
     dockMode: 'thumbnail' | 'expanded' | 'fullscreen';
   } | null>(null);
-  /** Where the member moved the share panel (#2734); forgotten when the share ends. */
-  const shareDockMovedToRef = React.useRef<Pick<
-    DockGeometry,
-    'x' | 'y'
-  > | null>(null);
+  /** The share panel's place and size chosen by the member (#2734); forgotten when the share ends. */
+  const shareDockChoiceRef = React.useRef<ShareDockChoice | null>(null);
   /** Tracks whether the user un-popped Document PiP during the current call — resets per call, not persisted. */
   const pipDismissedRef = React.useRef(false);
   /** The open PiP was opened by automatic PiP (Chrome closes those on return). */
@@ -941,7 +949,7 @@ export function GlobalCallDockOverlay({
         if (isDocumentPipOpen) return prev;
         return resolveScreenshareDockGeometry(
           screenshareFilmstripParticipantCount,
-          shareDockMovedToRef.current,
+          shareDockChoiceRef.current,
         );
       });
       if (dockMode === 'fullscreen') {
@@ -950,7 +958,7 @@ export function GlobalCallDockOverlay({
       return;
     }
 
-    shareDockMovedToRef.current = null;
+    shareDockChoiceRef.current = null;
     const saved = preScreenshareDockRef.current;
     preScreenshareDockRef.current = null;
     if (saved) {
@@ -981,14 +989,11 @@ export function GlobalCallDockOverlay({
     ) {
       return;
     }
-    setGeometry((prev) =>
-      clampScreenshareDockGeometry({
-        ...prev,
-        width: SCREENSHARE_DOCK_GEOMETRY.width,
-        height: resolveScreenshareDockHeight({
-          participantCount: screenshareFilmstripParticipantCount,
-        }),
-      }),
+    setGeometry(
+      resolveScreenshareDockGeometry(
+        screenshareFilmstripParticipantCount,
+        shareDockChoiceRef.current,
+      ),
     );
   }, [
     isDocumentPipOpen,
@@ -1107,7 +1112,7 @@ export function GlobalCallDockOverlay({
 
   React.useEffect(() => {
     if (!isDragging && !isResizing) return;
-    /** The share panel keeps its own size while it is moved (#2734). */
+    /** The share panel has its own size limits (#2734). */
     const clampGeometry = isScreensharing
       ? clampScreenshareDockGeometry
       : clampDockGeometry;
@@ -1128,7 +1133,15 @@ export function GlobalCallDockOverlay({
       if (!resize || e.pointerId !== resize.pointerId) return;
       const dx = e.clientX - resize.startX;
       const dy = e.clientY - resize.startY;
-      setGeometry(applyDockResize(resize.handle, resize.startGeometry, dx, dy));
+      setGeometry(
+        applyDockResize(
+          resize.handle,
+          resize.startGeometry,
+          dx,
+          dy,
+          clampGeometry,
+        ),
+      );
     };
 
     const onEnd = (e: PointerEvent) => {
@@ -1138,14 +1151,21 @@ export function GlobalCallDockOverlay({
         setIsDragging(false);
       }
       const resize = resizeRef.current;
-      if (resize && e.pointerId === resize.pointerId) {
+      const resized = resize != null && e.pointerId === resize.pointerId;
+      if (resized) {
         resizeRef.current = null;
         setIsResizing(false);
       }
       setGeometry((prev) => {
         const next = snapDockGeometry(clampGeometry(prev));
         if (isScreensharing) {
-          shareDockMovedToRef.current = { x: next.x, y: next.y };
+          shareDockChoiceRef.current = {
+            x: next.x,
+            y: next.y,
+            size: resized
+              ? { width: next.width, height: next.height }
+              : shareDockChoiceRef.current?.size ?? null,
+          };
         }
         return next;
       });
@@ -1182,7 +1202,7 @@ export function GlobalCallDockOverlay({
 
   const onResizeStart = React.useCallback(
     (handle: ResizeHandle) => (e: React.PointerEvent<HTMLDivElement>) => {
-      if (dockMode === 'fullscreen' || isScreensharing) return;
+      if (dockMode === 'fullscreen') return;
       e.preventDefault();
       e.stopPropagation();
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -1195,7 +1215,7 @@ export function GlobalCallDockOverlay({
       };
       setIsResizing(true);
     },
-    [dockMode, geometry, isScreensharing],
+    [dockMode, geometry],
   );
 
   /** Maximize inside the page: the whole window except the app's nav bar. */
@@ -2160,48 +2180,45 @@ export function GlobalCallDockOverlay({
         </div>
       </div>
 
-      {!modeIsFullscreen &&
-        !inDocumentPip &&
-        !isTouchDock &&
-        !isScreensharing && (
-          <>
-            <DockResizeHandle
-              handle="top-left"
-              ariaLabel={t('resizeTopLeftLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="top"
-              ariaLabel={t('resizeTopLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="top-right"
-              ariaLabel={t('resizeTopRightLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="right"
-              ariaLabel={t('resizeRightLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="bottom-left"
-              ariaLabel={t('resizeBottomLeftLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="bottom-right"
-              ariaLabel={t('resizeBottomRightLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="left"
-              ariaLabel={t('resizeLeftLabel')}
-              onResizeStart={onResizeStart}
-            />
-          </>
-        )}
+      {!modeIsFullscreen && !inDocumentPip && !isTouchDock && (
+        <>
+          <DockResizeHandle
+            handle="top-left"
+            ariaLabel={t('resizeTopLeftLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="top"
+            ariaLabel={t('resizeTopLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="top-right"
+            ariaLabel={t('resizeTopRightLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="right"
+            ariaLabel={t('resizeRightLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="bottom-left"
+            ariaLabel={t('resizeBottomLeftLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="bottom-right"
+            ariaLabel={t('resizeBottomRightLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="left"
+            ariaLabel={t('resizeLeftLabel')}
+            onResizeStart={onResizeStart}
+          />
+        </>
+      )}
     </div>
   );
 
