@@ -68,6 +68,7 @@ export function Combobox({
   const [searchTerm, setSearchTerm] = React.useState('');
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const restoreTriggerFocusRef = React.useRef(false);
   const [dialogContainer, setDialogContainer] =
     React.useState<HTMLElement | null>(null);
   const nestedInDialog = dialogContainer != null;
@@ -94,6 +95,7 @@ export function Combobox({
   }, [options, searchTerm]);
 
   const closeMenu = React.useCallback(() => {
+    restoreTriggerFocusRef.current = true;
     setOpen(false);
     setSearchTerm('');
   }, []);
@@ -178,9 +180,9 @@ export function Combobox({
           input?.focus();
         }}
         onCloseAutoFocus={(event) => {
-          // Keep Radix from focusing an element outside the dialog, then
-          // put keyboard users back on the trigger.
           event.preventDefault();
+          if (!restoreTriggerFocusRef.current) return;
+          restoreTriggerFocusRef.current = false;
           triggerRef.current?.focus();
         }}
         onPointerDown={(event) => event.stopPropagation()}

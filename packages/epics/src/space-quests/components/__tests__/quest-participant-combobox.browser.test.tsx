@@ -89,7 +89,11 @@ describe('quest participant combobox in Chromium', () => {
           await page.getByTestId('quest-new-participant-role').inputValue(),
         ).toBe('');
 
-        await page.getByTestId('quest-new-participant-role').click();
+        const role = page.getByTestId('quest-new-participant-role');
+        await role.click();
+        expect(
+          await role.evaluate((node) => node === document.activeElement),
+        ).toBe(true);
         await trigger.click();
         await search.click();
         expect(
@@ -99,6 +103,22 @@ describe('quest participant combobox in Chromium', () => {
         expect(await search.inputValue()).toBe('grace');
         expect(await page.getByText('Grace Hopper').count()).toBe(1);
         expect(await page.getByText('Ada Lovelace').count()).toBe(0);
+
+        await page.getByText('Grace Hopper').click();
+        expect(await trigger.getAttribute('aria-expanded')).toBe('false');
+        expect(
+          await trigger.evaluate((node) => node === document.activeElement),
+        ).toBe(true);
+
+        await trigger.click();
+        expect(
+          await search.evaluate((node) => node === document.activeElement),
+        ).toBe(true);
+        await page.keyboard.press('Escape');
+        expect(await trigger.getAttribute('aria-expanded')).toBe('false');
+        expect(
+          await trigger.evaluate((node) => node === document.activeElement),
+        ).toBe(true);
         expect(ariaHiddenWarnings).toEqual([]);
       } finally {
         await browser.close();
