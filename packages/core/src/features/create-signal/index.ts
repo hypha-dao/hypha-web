@@ -9,8 +9,10 @@ import {
   readSignalWorkflowConfig,
 } from '../../data-access/signals';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
-import { openPersonMatrix } from '../../data-access/person-matrix';
-import { findSignalRoom } from '../../data-access/signal-discussions';
+import {
+  findPersonMatrixAccount,
+  findSignalRoom,
+} from '../../data-access/signal-discussions';
 import { failure, type Failure } from '../../access/failure';
 import {
   decideSpaceWrite,
@@ -307,15 +309,14 @@ export async function createSignal(
       };
     }
     if (!discussion) return { state: 'not_ready', started: false };
-    // The creator gets full rights and joins, as in the app, when their Hypha chat is connected;
-    // otherwise they join on their first comment. Read next to the room's creation, inside the
-    // same deadline. Lookup by the account id until #2809.
-    const creator = openPersonMatrix(ctx, {
-      sub: ctx.actor.kind === 'user' ? ctx.actor.person.sub : null,
+    // The creator gets full rights and joins, as in the app, when their Hypha chat account is
+    // linked; otherwise they join on their first comment. The stored link is enough: a session
+    // that fails right now must not cost them their rights. Read next to the room's creation,
+    // inside the same deadline. Lookup by the account id until #2809.
+    const creator = findPersonMatrixAccount(ctx, {
+      personId,
       environment: discussion.environment,
-    }).then((person) =>
-      person.session.kind === 'ok' ? person.session.matrixUserId : null,
-    );
+    });
     const room = await ensureSignalRoom(ctx, {
       signal: { id: signal.id, title: signal.title },
       spaceId: space.id,

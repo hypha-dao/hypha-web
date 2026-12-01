@@ -93,6 +93,12 @@ export type CommentedSignal = {
   started: boolean;
 };
 
+/** A refused or failed comment; a discussion it already started is named for the audit line. */
+export type CommentFailure = Failure & {
+  /** For the audit line only; not shown to a client. */
+  startedDiscussion?: { spaceId: number; signalId: number };
+};
+
 export type CommentSignalDeps = {
   rateLimiter: WriteRateLimiter;
   /** The Matrix environment of this deployment (`matrix_user_links.environment`). */
@@ -189,6 +195,23 @@ async function findReplyTarget(
 export async function commentSignal(
   input: CommentSignalInput,
   ctx: WriteCtx,
+  deps: CommentSignalDeps,
+): Promise<{ ok: true; data: CommentedSignal } | CommentFailure> {
+  const progress: CommentProgress = { started: null };
+  const result = await postComment(input, ctx, deps, progress);
+  return result.ok || !progress.started
+    ? result
+    : { ...result, startedDiscussion: progress.started };
+}
+
+/** What a call did so far that outlives its failure. */
+type CommentProgress = {
+  started: { spaceId: number; signalId: number } | null;
+};
+
+async function postComment(
+  input: CommentSignalInput,
+  ctx: WriteCtx,
   {
     rateLimiter,
     environment,
@@ -196,6 +219,7 @@ export async function commentSignal(
     readMembership,
     now = Date.now,
   }: CommentSignalDeps,
+  progress: CommentProgress,
 ): Promise<{ ok: true; data: CommentedSignal } | Failure> {
   const who = requireWriteClient(ctx);
   if (!who.ok) return who;
@@ -309,6 +333,9 @@ export async function commentSignal(
       roomId = room.roomId;
       newRoomBot = room.bot;
       started = newRoomBot !== null;
+      if (started) {
+        progress.started = { spaceId: space.id, signalId: signal.id };
+      }
     }
 
     const bound = await checkRoomBinding(ctx, {

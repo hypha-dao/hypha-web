@@ -26,6 +26,7 @@ import type {
   GetSignalDiscussionInput,
   SignalDiscussion,
   CommentSignalInput,
+  CommentFailure,
   CommentedSignal,
   ListMembersInput,
   ListMembersData,
@@ -109,7 +110,7 @@ export type McpFeatures = {
   commentSignal(
     input: CommentSignalInput,
     caller: UserCaller,
-  ): Promise<{ ok: true; data: CommentedSignal } | Failure>;
+  ): Promise<{ ok: true; data: CommentedSignal } | CommentFailure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */

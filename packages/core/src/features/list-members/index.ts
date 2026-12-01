@@ -60,7 +60,7 @@ export type ListMembersData = {
     delegates: number;
     /** Addresses with no Hypha profile and no space: counted, never listed. */
     withoutProfile: number;
-    /** Member spaces that are archived or that the caller may not see: counted, never listed. */
+    /** Member or delegate spaces that are archived or hidden from the caller: only counted. */
     hiddenSpaces: number;
   };
   /** False when the space has more delegates than are checked; some may be missing. */

@@ -211,7 +211,7 @@ export const TOOLS = {
         'Text written by the person, sanitised: `name` (their full name, else their nickname) and `handle` (the last part of their profile link). Either is null when unknown or when it looks like an address or an id.',
       total: 'Entries matching `query` and `only`, across all pages.',
       counts:
-        'The whole space, whatever the filters: `members` (on-chain members, with member spaces and members without a profile), `delegates` (delegates who vote for at least one member), `withoutProfile` (members or delegates with no Hypha profile, never listed) and `hiddenSpaces` (member spaces that are archived or that the user may not see, never listed).',
+        'The whole space, whatever the filters: `members` (on-chain members, with member spaces and members without a profile), `delegates` (delegates who vote for at least one member), `withoutProfile` (members or delegates with no Hypha profile, never listed) and `hiddenSpaces` (member or delegate spaces that are archived or that the user may not see, never listed).',
       delegatesComplete:
         'False when the space has more delegates than one call checks (500): some delegates may be missing.',
     },

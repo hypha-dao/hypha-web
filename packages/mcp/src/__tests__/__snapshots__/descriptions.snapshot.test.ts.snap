@@ -990,7 +990,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
           },
           "counts": {
             "additionalProperties": false,
-            "description": "The whole space, whatever the filters: \`members\` (on-chain members, with member spaces and members without a profile), \`delegates\` (delegates who vote for at least one member), \`withoutProfile\` (members or delegates with no Hypha profile, never listed) and \`hiddenSpaces\` (member spaces that are archived or that the user may not see, never listed).",
+            "description": "The whole space, whatever the filters: \`members\` (on-chain members, with member spaces and members without a profile), \`delegates\` (delegates who vote for at least one member), \`withoutProfile\` (members or delegates with no Hypha profile, never listed) and \`hiddenSpaces\` (member or delegate spaces that are archived or that the user may not see, never listed).",
             "properties": {
               "delegates": {
                 "type": "number",

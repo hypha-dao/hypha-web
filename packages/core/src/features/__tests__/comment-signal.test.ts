@@ -639,4 +639,32 @@ describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => 
     expect(await run()).toMatchObject({ field: 'room' });
     nothingSent();
   });
+
+  it('a failure after the room was started names it for the audit line', async () => {
+    const startedDiscussion = { spaceId: 5, signalId: 1 };
+    join.mockResolvedValueOnce(false);
+    expect(await run()).toMatchObject({
+      field: 'not_joined',
+      startedDiscussion,
+    });
+    join.mockRejectedValueOnce(new MatrixRequestError(500, 'M_UNKNOWN'));
+    expect(await run()).toMatchObject({
+      code: 'access_check_failed',
+      startedDiscussion,
+    });
+  });
+
+  it('a failure that started nothing names no discussion', async () => {
+    join.mockResolvedValueOnce(false);
+    ensure.mockResolvedValueOnce({
+      kind: 'ready',
+      roomId: NEW_ROOM,
+      bot: null,
+    });
+    const r = await run();
+    expect(r).toMatchObject({ ok: false });
+    expect(r).not.toHaveProperty('startedDiscussion');
+    ensure.mockResolvedValueOnce({ kind: 'not_ready' });
+    expect(await run()).not.toHaveProperty('startedDiscussion');
+  });
 });

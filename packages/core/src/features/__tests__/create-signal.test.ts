@@ -29,12 +29,11 @@ vi.mock('../../coherence/server/web3/get-member-voting-power', () => ({
   getMemberVotingPower: vi.fn(),
 }));
 const findRoom = vi.fn();
+const creatorAccount = vi.fn();
 vi.mock('../../data-access/signal-discussions', () => ({
   findSignalRoom: (_r: unknown, ...a: unknown[]) => findRoom(...a),
-}));
-const openPerson = vi.fn();
-vi.mock('../../data-access/person-matrix', () => ({
-  openPersonMatrix: (_r: unknown, ...a: unknown[]) => openPerson(...a),
+  findPersonMatrixAccount: (_r: unknown, ...a: unknown[]) =>
+    creatorAccount(...a),
 }));
 const ensure = vi.fn();
 vi.mock('../signal-discussion/ensure-room', () => ({
@@ -462,10 +461,7 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
   const me = (over: Record<string, unknown> = {}) =>
     caller({ person: { id: 7, sub: 'did:privy:me' }, ...over });
   beforeEach(() => {
-    openPerson.mockResolvedValue({
-      matrixUserIds: [ME],
-      session: { kind: 'ok', matrixUserId: ME, session: {} },
-    });
+    creatorAccount.mockResolvedValue(ME);
     ensure.mockResolvedValue({
       kind: 'ready',
       roomId: '!r:x',
@@ -475,8 +471,9 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
 
   it('starts the discussion with the creator as admin and member', async () => {
     const r = await run(input, me(), withRoom());
-    expect(openPerson).toHaveBeenCalledWith({
-      sub: 'did:privy:me',
+    // The stored link decides, not whether a session works right now.
+    expect(creatorAccount).toHaveBeenCalledWith({
+      personId: 7,
       environment: 'production',
     });
     expect(ensure).toHaveBeenCalledWith({
@@ -494,16 +491,13 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
   });
 
   it('a creator without a connected chat: the room is still started, without them', async () => {
-    openPerson.mockResolvedValue({
-      matrixUserIds: [],
-      session: { kind: 'not_linked' },
-    });
+    creatorAccount.mockResolvedValue(null);
     await run(input, me(), withRoom());
     expect(await ensure.mock.calls[0]![0].admin).toBeNull();
   });
 
   it('a slow or failing chat lookup never holds back the room or the create', async () => {
-    openPerson.mockReturnValue(new Promise(() => undefined));
+    creatorAccount.mockReturnValue(new Promise(() => undefined));
     expect(await run(input, me(), withRoom())).toMatchObject({
       ok: true,
       data: { discussion: 'ready' },
@@ -513,7 +507,7 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
       await Promise.resolve(admin).catch(() => null);
       return { kind: 'ready', roomId: '!r:x', bot: {} };
     });
-    openPerson.mockRejectedValue(new Error('matrix down'));
+    creatorAccount.mockRejectedValue(new Error('matrix down'));
     expect(await run(input, me(), withRoom())).toMatchObject({
       ok: true,
       data: { discussion: 'ready' },
@@ -565,7 +559,7 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
       data: { duplicate: true, discussion: 'not_ready' },
     });
     expect(ensure).not.toHaveBeenCalled();
-    expect(openPerson).not.toHaveBeenCalled();
+    expect(creatorAccount).not.toHaveBeenCalled();
   });
 
   it('a refused create starts nothing', async () => {
@@ -574,6 +568,6 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
     take.mockReturnValueOnce({ ok: false, retryAfterSeconds: 3 });
     await run(input, me(), withRoom());
     expect(ensure).not.toHaveBeenCalled();
-    expect(openPerson).not.toHaveBeenCalled();
+    expect(creatorAccount).not.toHaveBeenCalled();
   });
 });
