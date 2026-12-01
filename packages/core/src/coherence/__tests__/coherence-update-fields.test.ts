@@ -29,10 +29,15 @@ describe('pickCoherenceUpdateFields', () => {
       }),
     ).toEqual({
       archived: true,
-      roomId: '!room:example.org',
       messages: 3,
       views: 8,
     });
+  });
+
+  it('never takes a discussion room: it is linked once, elsewhere (#2837)', () => {
+    expect(pickCoherenceUpdateFields({ roomId: '!room:example.org' })).toEqual(
+      {},
+    );
   });
 
   it('omits fields the caller did not send', () => {

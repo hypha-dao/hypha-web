@@ -5,6 +5,7 @@ import {
   acknowledgeCoherenceAssignmentAction,
   createCoherenceAction,
   deleteCoherenceBySlugAction,
+  ensureSignalRoomAction,
   mergeCoherenceTagsAction,
   updateCoherenceSignalBySlugAction,
   updateCoherenceBySlugAction,
@@ -91,6 +92,13 @@ export const useCoherenceMutationsWeb2Rsc = (authToken?: string | null) => {
       authToken
         ? mergeCoherenceTagsAction(arg, { authToken })
         : Promise.reject(new Error('Authentication required to merge tags')),
+    /** The signal's discussion room: the stored one, or one linked now (#2837). */
+    ensureSignalRoom: (arg: { slug: string }) =>
+      authToken
+        ? ensureSignalRoomAction(arg, { authToken })
+        : Promise.reject(
+            new Error('Authentication required to open a signal discussion'),
+          ),
     acknowledgeCoherenceAssignment: (arg: { slug: string }) =>
       authToken
         ? acknowledgeCoherenceAssignmentAction(arg, { authToken })
