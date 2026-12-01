@@ -9,13 +9,16 @@ import {
   type AuthServerDisabled,
 } from '@hypha-platform/auth-server/server';
 import {
+  commentSignal,
   createSignal,
+  determineEnvironment,
   failure,
   getAbsoluteAppUrl,
   getMyMembership,
   getMyVote,
   getQuest,
   getSignal,
+  getSignalDiscussion,
   getSpace,
   getSpaceDhoPath,
   listProposals,
@@ -35,6 +38,7 @@ import {
 import { createRateSlot } from '../authorize-request';
 import {
   createFirewallWriteRateLimiter,
+  signalCommentWindows,
   signalCreateWindows,
   signalUpdateWindows,
   signalVoteWindows,
@@ -94,6 +98,17 @@ const getSignalVoteLimiter = () =>
   limiterFor('signals.vote', signalVoteWindows);
 const getSignalUpdateLimiter = () =>
   limiterFor('signals.update', signalUpdateWindows);
+const getSignalCommentLimiter = () =>
+  limiterFor('signals.comment', signalCommentWindows);
+
+/**
+ * The Matrix environment of the person's account link: that of the configured MCP host, never of
+ * the request. Null when the host is not a known one (then nobody has a link here).
+ */
+function matrixEnvironment() {
+  const audience = getMcpConfig().active?.audience;
+  return (audience && determineEnvironment(audience)) || null;
+}
 
 /**
  * The on-chain record of a vote: sent by the server relayer after the response (best effort; the
@@ -135,6 +150,12 @@ export const mcpHandlers = createMcpRequestHandlers({
     listProposals: (input, caller) => listProposals(input, { actor: caller }),
     listSignals: (input, caller) => listSignals(input, { actor: caller }),
     getSignal: (input, caller) => getSignal(input, { actor: caller }),
+    getSignalDiscussion: (input, caller) =>
+      getSignalDiscussion(
+        input,
+        { actor: caller },
+        { environment: matrixEnvironment() },
+      ),
     listQuests: (input, caller) => listQuests(input, { actor: caller }),
     getQuest: (input, caller) => getQuest(input, { actor: caller }),
     getMyVote: ({ spaceSlug, documentSlug }, caller) =>
@@ -160,6 +181,14 @@ export const mcpHandlers = createMcpRequestHandlers({
       const ctx = writeContext(caller);
       if (!ctx) return notAllowed();
       return voteSignals(input, ctx, voteDeps());
+    },
+    commentSignal: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return commentSignal(input, ctx, {
+        rateLimiter: getSignalCommentLimiter(),
+        environment: matrixEnvironment(),
+      });
     },
   },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),

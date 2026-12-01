@@ -6271,7 +6271,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Hypha-Spaces lesen",
-          "detail": "Nur Lesen: Diese App kann die Spaces lesen, die du unten erlaubst: ihre Details, deine Mitgliedschaft, Vorschläge, deine Stimmen, Signale und Quests. Sie kann nichts ändern. Was sie liest, wird an den Anbieter der KI-App gesendet, der es erhält."
+          "detail": "Nur Lesen: Diese App kann die Spaces lesen, die du unten erlaubst: ihre Details, deine Mitgliedschaft, Vorschläge, deine Stimmen, Signale mit ihren Diskussionen sowie Quests. Sie kann nichts ändern. Was sie liest, wird an den Anbieter der KI-App gesendet, der es erhält."
         },
         "agreementsVote": {
           "title": "Abstimmungen für deine Freigabe vorbereiten",
@@ -6279,9 +6279,9 @@
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie dich in deinem Namen zum Abstimmen auffordern. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "signalsWrite": {
-          "title": "Signale für dich erstellen, bearbeiten und darüber abstimmen",
-          "detail": "Neue Signale veröffentlichen (als von dieser App stammend gekennzeichnet), von dir erstellte Signale bearbeiten und archivieren, Signale zwischen Boards verschieben und mit deiner Stimmkraft über Signale abstimmen, in deinem Namen, in den Spaces, die du unten auswählst. Sie kann nichts löschen. Nur ausgewählt, wenn du es ankreuzt.",
-          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Signale veröffentlichen, bearbeiten und darüber abstimmen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+          "title": "Signale für dich erstellen, bearbeiten, kommentieren und darüber abstimmen",
+          "detail": "Neue Signale veröffentlichen (als von dieser App stammend gekennzeichnet), von dir erstellte Signale bearbeiten und archivieren, Signale zwischen Domänen verschieben, mit deiner Stimmkraft über Signale abstimmen und Kommentare in ihren Diskussionen schreiben, in deinem Namen, in den Spaces, die du unten auswählst. Sie kann nichts löschen. Nur ausgewählt, wenn du es ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Signale veröffentlichen, bearbeiten, kommentieren und darüber abstimmen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
           "title": "Verbunden bleiben",
@@ -6293,7 +6293,7 @@
       },
       "spaces": {
         "title": "Welche Spaces darf diese App lesen?",
-        "titleWithWrite": "In welchen Spaces darf diese App lesen sowie Signale erstellen, bearbeiten und darüber abstimmen?",
+        "titleWithWrite": "In welchen Spaces darf diese App lesen sowie Signale erstellen, bearbeiten, kommentieren und darüber abstimmen?",
         "explicit": {
           "title": "Nur die Spaces, die ich auswähle",
           "detail": "Spaces, denen du später beitrittst, sind nicht enthalten."

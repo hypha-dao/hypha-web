@@ -44,5 +44,7 @@ export function toV2Failure(f: Failure): V2Failure {
       return base(409, 'The item is archived');
     case 'conflict':
       return base(409, 'The item changed meanwhile');
+    case 'discussion_unavailable':
+      return base(409, 'The discussion is not available');
   }
 }
