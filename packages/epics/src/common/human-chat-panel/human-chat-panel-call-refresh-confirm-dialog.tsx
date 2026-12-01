@@ -28,7 +28,7 @@ export function HumanChatPanelCallRefreshConfirmDialog({
 
   return (
     <AlertDialog open={open}>
-      <AlertDialogContent>
+      <AlertDialogContent viewport="full">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('callRefreshConfirmTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
