@@ -297,6 +297,38 @@ describe('quest participant combobox in a dialog', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('leaves focus on a clicked field when popoverModal is false', async () => {
+    installDomStubs();
+    render(
+      <>
+        <Combobox
+          popoverModal={false}
+          options={OPTIONS}
+          placeholder="Choose or search a participant…"
+          searchPlaceholder="Search participants…"
+          emptyListMessage="No participants found."
+          allowEmptyChoice={false}
+        />
+        <input data-testid="page-field" />
+      </>,
+    );
+
+    const trigger = document.querySelector('[role="combobox"]');
+    expect(trigger).not.toBeNull();
+    fireEvent.pointerDown(trigger as HTMLElement, { button: 0, pointerId: 1 });
+    fireEvent.click(trigger as HTMLElement);
+    await waitMs(50);
+    expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+
+    const pageField = screen.getByTestId('page-field');
+    fireEvent.pointerDown(pageField);
+    pageField.focus();
+    fireEvent.click(pageField);
+    await waitMs(50);
+    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(pageField);
+  });
+
   it('Shift+Tab closes the picker and leaves focus on the previous field', async () => {
     installDomStubs();
     render(

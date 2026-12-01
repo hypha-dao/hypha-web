@@ -306,7 +306,7 @@ export function Combobox({
             focusRelativeToTrigger(triggerRef.current, direction);
             return;
           }
-          if (!nestedInDialog) {
+          if (!nestedInDialog && popoverModal) {
             triggerRef.current?.focus();
           }
         }}
