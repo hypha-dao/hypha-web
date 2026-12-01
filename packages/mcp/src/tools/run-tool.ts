@@ -44,7 +44,7 @@ export type WriteAudit = {
   signalId?: number;
   duplicate?: boolean;
   /** Which write: a fixed word. */
-  action?: 'create' | 'update' | 'vote';
+  action?: 'create' | 'update' | 'vote' | 'comment';
   /** The vote asked for (fixed words). */
   vote?: 'up' | 'down' | 'remove';
   /** Names of the fields an update changed (fixed names, never their values). */

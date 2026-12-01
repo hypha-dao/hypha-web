@@ -8,6 +8,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import {
   computeScreenshareFilmstripTileHeight,
   resolveScreenshareFilmstripContentWidth,
+  resolveScreenshareFilmstripPageCount,
   resolveScreenshareFilmstripTilesPerPage,
   SCREENSHARE_FILMSTRIP,
 } from './call-screenshare-filmstrip-geometry';
@@ -50,9 +51,12 @@ export function CallPresenterParticipantFilmstrip({
 }: CallPresenterParticipantFilmstripProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [stageHeight, setStageHeight] = useState(0);
+  const [stageWidth, setStageWidth] = useState(0);
   const [galleryPage, setGalleryPage] = useState(0);
+  /** Docked: the share panel can be resized (#2734), so tiles follow its real width. */
   const contentWidth =
-    contentWidthProp ?? resolveScreenshareFilmstripContentWidth();
+    contentWidthProp ??
+    resolveScreenshareFilmstripContentWidth(stageWidth || undefined);
   const tileHeight = computeScreenshareFilmstripTileHeight(contentWidth);
   const useStackLayout = stackAllTiles && tiles.length > 0 && tiles.length <= 3;
 
@@ -66,6 +70,7 @@ export function CallPresenterParticipantFilmstrip({
     if (!element) return;
     const update = () => {
       setStageHeight(element.clientHeight);
+      setStageWidth(element.clientWidth);
     };
     update();
     const observer = new ResizeObserver(update);
@@ -76,12 +81,11 @@ export function CallPresenterParticipantFilmstrip({
   const pageCount = useMemo(() => {
     if (useStackLayout) return 1;
     if (stageHeight <= 0) return 1;
-    const tentativePageSize = resolveScreenshareFilmstripTilesPerPage({
+    return resolveScreenshareFilmstripPageCount({
+      tileCount: tiles.length,
       stageHeight,
       contentWidth,
-      needsPagination: false,
     });
-    return Math.max(1, Math.ceil(tiles.length / tentativePageSize));
   }, [contentWidth, stageHeight, tiles.length, useStackLayout]);
 
   const tilesPerPage = useMemo(() => {

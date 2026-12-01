@@ -24,7 +24,7 @@ const WRITE_ALLOWED = [
 
 /** Fixed words a write line may carry; anything else is dropped. */
 const WRITE_WORDS = {
-  action: new Set(['create', 'update', 'vote']),
+  action: new Set(['create', 'update', 'vote', 'comment']),
   vote: new Set(['up', 'down', 'remove']),
 } as const;
 

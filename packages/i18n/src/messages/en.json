@@ -6293,7 +6293,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read Hypha spaces",
-          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
+          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and their discussions, and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
         },
         "agreementsVote": {
           "title": "Prepare votes for you to approve",
@@ -6301,9 +6301,9 @@
           "warning": "Hypha has not approved this app. If you allow this, it can ask you to vote in your name. Allow it only if you trust this app and started this yourself."
         },
         "signalsWrite": {
-          "title": "Create, edit and vote on signals for you",
-          "detail": "Post new signals (marked as coming from this app), edit and archive the signals you created, move signals between boards and vote on signals with your voting power, in your name, in the spaces you choose below. It cannot delete anything. Not selected unless you tick it.",
-          "warning": "Hypha has not approved this app. If you allow this, it can post, edit and vote on signals in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+          "title": "Create, edit, vote on and comment on signals for you",
+          "detail": "Post new signals (marked as coming from this app), edit and archive the signals you created, move signals between domains, vote on signals with your voting power and write comments in their discussions, in your name, in the spaces you choose below. It cannot delete anything. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can post, edit, vote on and comment on signals in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",
@@ -6315,7 +6315,7 @@
       },
       "spaces": {
         "title": "Which spaces can this app read?",
-        "titleWithWrite": "In which spaces can this app read, and create, edit and vote on signals?",
+        "titleWithWrite": "In which spaces can this app read, and create, edit, vote on and comment on signals?",
         "explicit": {
           "title": "Only the spaces I choose",
           "detail": "Spaces you join later are not included."

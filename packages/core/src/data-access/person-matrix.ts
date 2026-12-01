@@ -1,0 +1,153 @@
+import 'server-only';
+
+import { decryptMatrixToken } from '../common/server/decrypt-matrix-token';
+import {
+  getMatrixAdditionalBotAsTokens,
+  getMatrixBotAsToken,
+  getMatrixHomeserverUrl,
+} from '../matrix/server/matrix-http-client';
+import {
+  MatrixRequestError,
+  createRoomSession,
+  type RoomSession,
+} from '../matrix/server/room-session';
+import { findPersonMatrixLinks } from './signal-discussions';
+import type { DataRequest } from './types';
+
+export { MatrixRequestError };
+export type { RoomSession };
+
+/**
+ * The seam through which a feature reaches Matrix (#2610 batch 3): as the person, with their own
+ * stored token, or as Hypha's bot for a read-only preview and for the join before a comment. A
+ * feature decides access before it uses either; nothing here checks a space.
+ */
+export type PersonMatrix = {
+  /** Every Matrix account linked to the person, in all environments. */
+  matrixUserIds: string[];
+  /**
+   * The person's own session, when the link of this environment has a token the homeserver accepts
+   * for exactly that account. `not_linked`: no usable link (never opened a chat, or the stored
+   * token is no longer valid). The token is never renewed here: the app does that.
+   */
+  session:
+    | { kind: 'ok'; matrixUserId: string; session: RoomSession }
+    | { kind: 'not_linked' };
+};
+
+/**
+ * Open the person's Matrix identity. Lookup by the account id until #2809: `matrix_user_links` is
+ * keyed by `people.sub`. Throws when Matrix or the database cannot answer.
+ */
+export async function openPersonMatrix(
+  request: DataRequest,
+  {
+    sub,
+    environment,
+  }: { sub: string | null | undefined; environment: string | null },
+): Promise<PersonMatrix> {
+  const notLinked = (matrixUserIds: string[]): PersonMatrix => ({
+    matrixUserIds,
+    session: { kind: 'not_linked' },
+  });
+  const key = sub?.trim();
+  if (!key) return notLinked([]);
+
+  const links = await findPersonMatrixLinks(request, { sub: key });
+  const matrixUserIds = [...new Set(links.map((l) => l.matrixUserId))];
+  const link = links.find((l) => l.environment === environment);
+  if (!link) return notLinked(matrixUserIds);
+  const homeserver = getMatrixHomeserverUrl();
+  if (!homeserver) throw new MatrixRequestError(0, null);
+
+  let accessToken: string;
+  try {
+    accessToken = decryptMatrixToken(link.encryptedAccessToken).trim();
+  } catch {
+    return notLinked(matrixUserIds);
+  }
+  if (!accessToken) return notLinked(matrixUserIds);
+
+  const session = createRoomSession({ homeserver, accessToken });
+  try {
+    // The token must belong to the linked account; any other answer is not this person.
+    if ((await session.whoAmI()) !== link.matrixUserId) {
+      console.error('[person-matrix] token and link name different accounts');
+      return notLinked(matrixUserIds);
+    }
+  } catch (error) {
+    if (
+      error instanceof MatrixRequestError &&
+      (error.status === 401 || error.status === 403)
+    ) {
+      return notLinked(matrixUserIds);
+    }
+    throw error;
+  }
+  return {
+    matrixUserIds,
+    session: { kind: 'ok', matrixUserId: link.matrixUserId, session },
+  };
+}
+
+/** Hypha's bot, for previews and joins; null when it is not configured. */
+export async function openBotMatrix(): Promise<{
+  matrixUserId: string;
+  session: RoomSession;
+} | null> {
+  const homeserver = getMatrixHomeserverUrl();
+  const accessToken = getMatrixBotAsToken();
+  if (!homeserver || !accessToken) return null;
+  const session = createRoomSession({ homeserver, accessToken });
+  return { matrixUserId: await session.whoAmI(), session };
+}
+
+/**
+ * Add a person to a room the bot is in, as opening the discussion in the app does: the bot invites
+ * them and the application service accepts for them. Returns false when no bot may act for that
+ * account. The caller has checked the person and the room.
+ */
+export async function joinPersonToRoom({
+  roomId,
+  matrixUserId,
+  bot,
+}: {
+  roomId: string;
+  matrixUserId: string;
+  bot: RoomSession;
+}): Promise<boolean> {
+  const homeserver = getMatrixHomeserverUrl();
+  if (!homeserver) return false;
+  try {
+    await bot.invite(roomId, matrixUserId);
+  } catch (error) {
+    // A refusal is usually "already invited": the join decides. Anything else (no answer, a rate
+    // limit, a server error) says nothing about the person and is passed on.
+    if (
+      !(error instanceof MatrixRequestError) ||
+      error.status === 0 ||
+      error.status === 429 ||
+      error.status >= 500
+    ) {
+      throw error;
+    }
+  }
+  const candidates = [
+    bot,
+    // The account's namespace may belong to another environment's bot (as in the app's own join).
+    ...getMatrixAdditionalBotAsTokens().map((accessToken) =>
+      createRoomSession({ homeserver, accessToken }),
+    ),
+  ];
+  for (const candidate of candidates) {
+    try {
+      await candidate.joinAs(roomId, matrixUserId);
+      return true;
+    } catch (error) {
+      if (!(error instanceof MatrixRequestError) || error.status !== 403) {
+        throw error;
+      }
+    }
+  }
+  return false;
+}

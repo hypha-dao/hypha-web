@@ -6277,7 +6277,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Hypha-spaces lezen",
-          "detail": "Alleen lezen: deze app kan de spaces lezen die je hieronder toestaat: hun details, je lidmaatschap, voorstellen, je stemmen, signalen en quests. Ze kan niets wijzigen. Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app, die het ontvangt."
+          "detail": "Alleen lezen: deze app kan de spaces lezen die je hieronder toestaat: hun details, je lidmaatschap, voorstellen, je stemmen, signalen en hun discussies, en quests. Ze kan niets wijzigen. Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app, die het ontvangt."
         },
         "agreementsVote": {
           "title": "Stemmen voorbereiden die je goedkeurt",
@@ -6285,9 +6285,9 @@
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij je vragen namens jou te stemmen. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "signalsWrite": {
-          "title": "Signalen voor je aanmaken, bewerken en erop stemmen",
-          "detail": "Nieuwe signalen plaatsen (gemarkeerd als afkomstig van deze app), signalen die jij hebt aangemaakt bewerken en archiveren, signalen tussen borden verplaatsen en op signalen stemmen met je stemkracht, namens jou, in de spaces die je hieronder kiest. Hij kan niets verwijderen. Alleen geselecteerd als je het aanvinkt.",
-          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou signalen plaatsen, bewerken en erop stemmen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+          "title": "Signalen voor je aanmaken, bewerken, erop stemmen en erop reageren",
+          "detail": "Nieuwe signalen plaatsen (gemarkeerd als afkomstig van deze app), signalen die jij hebt aangemaakt bewerken en archiveren, signalen tussen domeinen verplaatsen, op signalen stemmen met je stemkracht en reacties schrijven in hun discussies, namens jou, in de spaces die je hieronder kiest. Hij kan niets verwijderen. Alleen geselecteerd als je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou signalen plaatsen, bewerken, erop stemmen en erop reageren in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "offlineAccess": {
           "title": "Verbonden blijven",
@@ -6299,7 +6299,7 @@
       },
       "spaces": {
         "title": "Welke spaces mag deze app lezen?",
-        "titleWithWrite": "In welke spaces mag deze app lezen en signalen aanmaken, bewerken en erop stemmen?",
+        "titleWithWrite": "In welke spaces mag deze app lezen en signalen aanmaken, bewerken, erop stemmen en erop reageren?",
         "explicit": {
           "title": "Alleen de spaces die ik kies",
           "detail": "Spaces waar je later lid van wordt, zijn niet inbegrepen."
