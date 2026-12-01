@@ -10,6 +10,7 @@ import {
   type RemoteCallAudioSinkEntry,
 } from './call-feed-tile-audio';
 import { registerCallPlaybackElement } from './call-playback-registry';
+import { resolveCallMediaOnVisible } from './call-media-visibility';
 
 function CallRemoteAudioSink({
   feed,
@@ -47,9 +48,16 @@ function CallRemoteAudioSink({
       }
     });
     const releasePlayback = registerCallPlaybackElement(el);
+    /** #2735: re-assigning the same stream restarts playback (an audio gap); only fix what is off. */
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return;
-      el.srcObject = streamRef.current;
+      const action = resolveCallMediaOnVisible({
+        hasSource: el.srcObject != null,
+        sourceIsCurrent: el.srcObject === streamRef.current,
+        paused: el.paused,
+      });
+      if (action === 'none') return;
+      if (action === 'rebind') el.srcObject = streamRef.current;
       void el.play().catch(() => undefined);
     };
     document.addEventListener('visibilitychange', onVisibility);
