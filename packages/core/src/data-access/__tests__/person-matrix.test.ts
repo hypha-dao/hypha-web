@@ -240,6 +240,12 @@ describe('createRoomSession', () => {
       filter: '{"types":["m.room.message"]}',
     });
     http.mockResolvedValueOnce(answer(200, {}));
+    await s().messages('!r:x', { limit: 10, senders: [ME] });
+    expect(JSON.parse(path().searchParams.get('filter') ?? '')).toEqual({
+      types: ['m.room.message'],
+      senders: [ME],
+    });
+    http.mockResolvedValueOnce(answer(200, {}));
     expect(await s().messages('!r:x', { limit: 10 })).toEqual({
       chunk: [],
       end: null,

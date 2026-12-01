@@ -42,9 +42,10 @@ import {
 } from '../signal-discussion/room-access';
 
 export const COMMENT_MAX_LENGTH = 4000;
-/** The duplicate check reads back over its whole window, within this many messages. */
-const RECENT_PAGE = 100;
-const RECENT_PAGES_MAX = 5;
+/** Recent messages read for the reply target and the state of the room. */
+const RECENT_MESSAGES = 100;
+/** How far back the person's own messages are looked for, for the duplicate check. */
+const OWN_MESSAGES = 500;
 
 /** Neutral mark on the event that it came through an AI client; the app shows nothing for it. */
 export const COMMENT_ORIGIN_FIELD = 'org.hypha.origin';
@@ -114,37 +115,6 @@ function transactionId(parts: {
     )
     .digest('hex');
   return `hypha.mcp.${digest.slice(0, 40)}`;
-}
-
-/**
- * Room messages, newest first, back to the start of the duplicate window. The homeserver does not
- * order by time, so only a whole page older than the window ends the read. `complete` is false when
- * the message limit ended it first.
- */
-async function readRecent(
-  session: RoomSession,
-  roomId: string,
-  since: number,
-): Promise<{ events: unknown[]; complete: boolean }> {
-  const events: unknown[] = [];
-  let from: string | undefined;
-  for (let page = 0; page < RECENT_PAGES_MAX; page += 1) {
-    const batch = await session.messages(roomId, {
-      limit: RECENT_PAGE,
-      ...(from !== undefined ? { from } : {}),
-    });
-    events.push(...batch.chunk);
-    if (!batch.end) return { events, complete: true };
-    const messages = batch.chunk
-      .map(readRoomMessage)
-      .filter((m): m is NonNullable<typeof m> => m !== null);
-    if (messages.length > 0 && messages.every((m) => m.ts < since)) {
-      return { events, complete: true };
-    }
-    if (batch.end === from) break;
-    from = batch.end;
-  }
-  return { events, complete: false };
 }
 
 /** The message to reply to; null when it is not one of this discussion any more. */
@@ -272,17 +242,15 @@ export async function commentSignal(
     // Before the join the person cannot read the room; the bot looks for them.
     const reader = bot ?? me.session;
 
-    const { events: recent, complete } = await readRecent(
-      reader,
-      roomId,
-      now() - DUPLICATE_WINDOW_MS,
-    );
-    if (!complete) {
-      // So many messages in so short a time that a duplicate could not be ruled out.
-      return failure('rate_limited', 'This discussion is too busy now.', {
-        retryAfterSeconds: 60,
-      });
-    }
+    // The person's own messages come from a filtered read, so a busy discussion does not hide them.
+    // If the homeserver ignored the filter, the sender check below still holds.
+    const [{ chunk: recent }, { chunk: ownMessages }] = await Promise.all([
+      reader.messages(roomId, { limit: RECENT_MESSAGES }),
+      reader.messages(roomId, {
+        limit: OWN_MESSAGES,
+        senders: [me.matrixUserId],
+      }),
+    ]);
     let quoted: { sender: string; body: string } | null = null;
     if (replyTo !== null) {
       quoted = await findReplyTarget(reader, roomId, recent, replyTo);
@@ -302,7 +270,8 @@ export async function commentSignal(
       });
     }
 
-    const { messages, order } = projectDiscussion(recent);
+    const { order } = projectDiscussion(recent);
+    const { messages } = projectDiscussion([...recent, ...ownMessages]);
     const wanted = normaliseForDuplicate(text);
     const earlier = messages.find(
       (m) =>

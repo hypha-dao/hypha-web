@@ -87,7 +87,7 @@ const session = (over: Record<string, unknown> = {}) => ({
   ),
   roomType: vi.fn(async () => 'io.hypha.room.signal' as string | null),
   messages: vi.fn<
-    [string, { limit: number; from?: string }],
+    [string, { limit: number; from?: string; senders?: string[] }],
     Promise<{ chunk: unknown[]; end: string | null }>
   >(async () => ({
     chunk: [message('$1', 'first')] as unknown[],
@@ -402,71 +402,30 @@ describe('commentSignal: duplicates', () => {
     expect(mine.send).toHaveBeenCalledTimes(1);
   });
 
-  it('reads back over the whole window in a busy room, and no further', async () => {
-    const page = (from: number, ts: number) =>
-      Array.from({ length: 100 }, (_, i) =>
-        message(`$${from + i}`, 'noise', ANA, { origin_server_ts: ts }),
-      );
-    mine.messages
-      .mockResolvedValueOnce({ chunk: page(1000, NOW - 1_000), end: 't1' })
-      .mockResolvedValueOnce({
-        chunk: [
-          message('$mine', 'I agree', ME, { origin_server_ts: NOW - 300_000 }),
-          message('$past', 'x', ANA, { origin_server_ts: NOW - 700_000 }),
-        ],
-        end: 't2',
-      })
-      .mockResolvedValueOnce({ chunk: page(0, NOW - 700_000), end: 't3' });
+  it('finds the person’s own message behind any number of others', async () => {
+    mine.messages.mockImplementation(async (_room, { senders }) => ({
+      chunk: senders
+        ? [message('$mine', 'I agree', ME)]
+        : Array.from({ length: 100 }, (_, n) => message(`$n${n}`, 'noise')),
+      end: 'more',
+    }));
     expect(await run()).toMatchObject({
       data: { duplicate: true, messageId: '$mine' },
     });
-    expect(mine.messages).toHaveBeenCalledTimes(3);
-    expect(mine.messages).toHaveBeenLastCalledWith(ROOM, {
-      limit: 100,
-      from: 't2',
-    });
+    expect(mine.messages.mock.calls.map((c) => c[1])).toEqual([
+      { limit: 100 },
+      { limit: 500, senders: [ME] },
+    ]);
+    nothingSent();
   });
 
-  it('a page that ends with an older message does not end the search', async () => {
-    mine.messages
-      .mockResolvedValueOnce({
-        chunk: [
-          message('$new', 'x', ANA, { origin_server_ts: NOW - 1_000 }),
-          message('$late', 'x', ANA, { origin_server_ts: NOW - 900_000 }),
-        ],
-        end: 't1',
-      })
-      .mockResolvedValueOnce({
-        chunk: [message('$mine', 'I agree', ME)],
-        end: null,
-      });
-    expect(await run()).toMatchObject({
-      data: { duplicate: true, messageId: '$mine' },
-    });
-  });
-
-  it('a long but quiet discussion is not refused', async () => {
+  it('an ignored filter neither invents a duplicate nor refuses the comment', async () => {
     mine.messages.mockResolvedValue({
-      chunk: [message('$old', 'x', ANA, { origin_server_ts: NOW - 900_000 })],
+      chunk: [message('$a', 'I agree', ANA)],
       end: 'more',
     });
     expect(await run()).toMatchObject({ data: { duplicate: false } });
-    expect(mine.messages).toHaveBeenCalledTimes(1);
-  });
-
-  it('when the limit ends the search inside the window, nothing is sent and it can be retried', async () => {
-    let n = 0;
-    mine.messages.mockImplementation(async () => {
-      n += 1;
-      return { chunk: [message(`$${n}`, 'noise')], end: `t${n}` };
-    });
-    expect(await run()).toMatchObject({
-      code: 'rate_limited',
-      retryAfterSeconds: 60,
-    });
-    expect(n).toBe(5);
-    expect(take).not.toHaveBeenCalled();
-    nothingSent();
+    expect(mine.send).toHaveBeenCalledTimes(1);
   });
 
   it('parallel identical sends share a transaction id; another text, reply or room state does not', async () => {

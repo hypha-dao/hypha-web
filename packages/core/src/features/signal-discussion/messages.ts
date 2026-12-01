@@ -126,8 +126,8 @@ export function isVisibleMessage(m: RoomMessage): boolean {
 }
 
 /**
- * `events` as the homeserver returned them, newest first. The result keeps that order, and
- * `order` lists every message id in it (deleted ones included), so a cursor still finds its place
+ * `events` as the homeserver returned them, newest first. The result is ordered by the time the
+ * messages were sent, newest first, and `order` lists every message id in it (deleted ones included), so a cursor still finds its place
  * after its message was deleted.
  */
 export function projectDiscussion(events: readonly unknown[]): {
@@ -142,6 +142,9 @@ export function projectDiscussion(events: readonly unknown[]): {
     seen.add(m.id);
     all.push(m);
   }
+  // By the time they were sent: what "chronological" means is up to each homeserver. At the same
+  // time, the homeserver's order stays (the sort is stable).
+  all.sort((a, b) => b.ts - a.ts);
 
   const edits = new Map<string, RoomMessage[]>();
   for (const m of all) {

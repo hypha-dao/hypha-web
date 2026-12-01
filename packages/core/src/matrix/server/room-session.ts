@@ -31,10 +31,10 @@ export type RoomSession = {
   ): Promise<MatrixMembership | null>;
   /** `type` of `m.room.create`; null for a room created without one. */
   roomType(roomId: string): Promise<string | null>;
-  /** One page of room messages, newest first. */
+  /** One page of room messages, newest first; only those of `senders` when given. */
   messages(
     roomId: string,
-    options: { limit: number; from?: string },
+    options: { limit: number; from?: string; senders?: string[] },
   ): Promise<{ chunk: unknown[]; end: string | null }>;
   /** One event; null when it does not exist or is not visible. */
   event(roomId: string, eventId: string): Promise<unknown | null>;
@@ -161,11 +161,14 @@ export function createRoomSession({
         : null;
     },
 
-    async messages(roomId, { limit, from }) {
+    async messages(roomId, { limit, from, senders }) {
       const query = new URLSearchParams({
         dir: 'b',
         limit: String(limit),
-        filter: JSON.stringify({ types: ['m.room.message'] }),
+        filter: JSON.stringify({
+          types: ['m.room.message'],
+          ...(senders ? { senders } : {}),
+        }),
       });
       if (from) query.set('from', from);
       const data = await request<{ chunk?: unknown; end?: unknown }>(

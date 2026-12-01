@@ -59,6 +59,19 @@ describe('projectDiscussion', () => {
     ]);
   });
 
+  it('orders by the time sent, whatever order the homeserver used', () => {
+    const at = (id: string, ts: number) =>
+      message(id, { body: id }, { origin_server_ts: ts });
+    const { messages, order } = projectDiscussion([
+      at('$b', 2_000),
+      at('$d', 4_000),
+      at('$a', 1_000),
+      at('$c', 3_000),
+    ]);
+    expect(messages.map((m) => m.id)).toEqual(['$d', '$c', '$b', '$a']);
+    expect(order).toEqual(['$d', '$c', '$b', '$a']);
+  });
+
   it('applies the latest edit of the author, and only the author', () => {
     const { messages } = projectDiscussion([
       edit('$e3', '$1', 'planted by someone else', {
@@ -94,7 +107,7 @@ describe('projectDiscussion', () => {
         type: 'm.room.message',
         event_id: '$2',
         sender: ANA,
-        origin_server_ts: 1,
+        origin_server_ts: 1_000,
         content: {},
       },
       message('$1', { body: 'kept' }),
