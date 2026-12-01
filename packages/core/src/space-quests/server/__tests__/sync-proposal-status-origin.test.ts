@@ -2,6 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
+vi.mock('../../../access/chain-reads', () => ({
+  readChainClock: vi.fn(async () => ({
+    nowSeconds: 0,
+    asOf: '1970-01-01T00:00:00.000Z',
+    asOfBlock: null,
+  })),
+  readProposalCoreBatch: vi.fn(async () => new Map()),
+  readSpaceGovernanceBatch: vi.fn(async () => new Map()),
+}));
+
 vi.mock('../queries', () => ({
   listSpaceQuests: vi.fn(async () => ({
     spaceSlug: 'alpha',

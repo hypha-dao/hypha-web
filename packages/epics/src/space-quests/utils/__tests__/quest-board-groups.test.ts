@@ -80,7 +80,13 @@ const workflow: SignalWorkflowConfig = {
 describe('quest board groups', () => {
   it('puts a rejected proposal in the rejected column', () => {
     const columns = groupQuestsByColumn([
-      quest({ slug: 'voting', name: 'Voting', status: 'proposed' }),
+      quest({
+        slug: 'voting',
+        name: 'Voting',
+        status: 'proposed',
+        proposalStatus: 'onVoting',
+        proposalWeb3Id: 4,
+      }),
       quest({
         slug: 'down',
         name: 'Down',
@@ -93,6 +99,21 @@ describe('quest board groups', () => {
     expect(columns.proposed.map((item) => item.slug)).toEqual(['voting']);
     expect(columns.rejected.map((item) => item.slug)).toEqual(['down']);
     expect(columns.active).toEqual([]);
+  });
+
+  it('hides a proposed quest that never got a published proposal', () => {
+    const columns = groupQuestsByColumn([
+      quest({ slug: 'orphan', name: 'Orphan', status: 'proposed' }),
+      quest({
+        slug: 'voting',
+        name: 'Voting',
+        status: 'proposed',
+        proposalStatus: 'onVoting',
+        proposalWeb3Id: 4,
+      }),
+    ]);
+    expect(columns.proposed.map((item) => item.slug)).toEqual(['voting']);
+    expect(columns.rejected).toEqual([]);
   });
 
   it('moves a proposed quest to Rejected when the chain vote was not accepted', () => {
@@ -229,11 +250,13 @@ describe('quest board groups', () => {
       slug: 'voting',
       name: 'Voting',
       status: 'proposed',
+      proposalStatus: 'onVoting',
     });
     const lost = quest({
       slug: 'lost',
       name: 'Lost',
       status: 'proposed',
+      proposalStatus: 'onVoting',
     });
     const linked = quest({
       slug: 'linked-lost',

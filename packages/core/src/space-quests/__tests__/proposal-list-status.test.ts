@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { QUEST_LIST_FILTERS } from '../constants';
 import {
+  applyPredictedClosedProposalStatuses,
   applyProposalStatusesToOverview,
+  hasPublishedQuestProposal,
   isRejectedProposedQuest,
   questListBucket,
   questOverviewCounts,
@@ -76,15 +78,38 @@ describe('rejected quest list status', () => {
       id: 1,
       status: 'proposed',
       proposalStatus: 'onVoting',
+      proposalWeb3Id: 4,
     });
     const unknown = quest({ id: 2, status: 'proposed', proposalStatus: null });
     expect(isRejectedProposedQuest(voting)).toBe(false);
     expect(isRejectedProposedQuest(unknown)).toBe(false);
+    expect(hasPublishedQuestProposal(voting)).toBe(true);
+    expect(hasPublishedQuestProposal(unknown)).toBe(false);
     expect(questListBucket(voting)).toBe('proposed');
-    expect(questListBucket(unknown)).toBe('proposed');
+    expect(questListBucket(unknown)).toBe('unpublished');
     expect(
       isRejectedProposedQuest({ status: 'active', proposalStatus: 'rejected' }),
     ).toBe(false);
+  });
+
+  it('does not count an unpublished proposed quest as On voting', () => {
+    const orphan = quest({
+      id: 8,
+      status: 'proposed',
+      proposalDocumentId: null,
+      proposalWeb3Id: null,
+      proposalStatus: null,
+    });
+    expect(questListBucket(orphan)).toBe('unpublished');
+    expect(questOverviewCounts([orphan])).toEqual({
+      active: 0,
+      proposed: 0,
+      paused: 0,
+      completed: 0,
+      rejected: 0,
+      archived: 0,
+      total: 0,
+    });
   });
 
   it('moves a proposed quest to Active when its proposal was accepted', () => {
@@ -119,8 +144,18 @@ describe('rejected quest list status', () => {
       spaceSlug: 'sandbox',
       spaceTitle: 'Sandbox',
       quests: [
-        quest({ id: 1, status: 'proposed', proposalDocumentId: 10 }),
-        quest({ id: 2, status: 'proposed', proposalDocumentId: 11 }),
+        quest({
+          id: 1,
+          status: 'proposed',
+          proposalDocumentId: 10,
+          proposalWeb3Id: 4,
+        }),
+        quest({
+          id: 2,
+          status: 'proposed',
+          proposalDocumentId: 11,
+          proposalWeb3Id: 5,
+        }),
         quest({ id: 3, status: 'proposed', proposalDocumentId: 13 }),
         quest({ id: 4, status: 'active', proposalDocumentId: 12 }),
         quest({ id: 5, status: 'completed' }),
@@ -149,15 +184,49 @@ describe('rejected quest list status', () => {
     );
     expect(questListBucket(next.quests[0]!)).toBe('proposed');
     expect(questListBucket(next.quests[1]!)).toBe('rejected');
-    expect(questListBucket(next.quests[2]!)).toBe('proposed');
+    expect(questListBucket(next.quests[2]!)).toBe('unpublished');
     expect(next.counts).toEqual({
       active: 1,
-      proposed: 2,
+      proposed: 1,
       paused: 0,
       completed: 1,
       rejected: 1,
       archived: 1,
-      total: 5,
+      total: 4,
     });
+  });
+
+  it('moves a closed unconfirmed vote to Rejected, including an unlinked slug match', () => {
+    const linked = quest({
+      id: 9,
+      status: 'proposed',
+      proposalWeb3Id: 44,
+      proposalStatus: 'onVoting',
+    });
+    const unlinked = quest({
+      id: 10,
+      slug: 'pilot-meter',
+      status: 'proposed',
+      proposalStatus: 'onVoting',
+    });
+    const stillOpen = quest({
+      id: 11,
+      status: 'proposed',
+      proposalWeb3Id: 45,
+      proposalStatus: 'onVoting',
+    });
+    const next = applyPredictedClosedProposalStatuses(
+      [linked, unlinked, stillOpen],
+      {
+        byWeb3Id: new Map([[44, 'rejected']]),
+        bySlug: new Map([['pilot-meter', 'rejected']]),
+      },
+    );
+    expect(next[0]?.proposalStatus).toBe('rejected');
+    expect(next[1]?.proposalStatus).toBe('rejected');
+    expect(next[2]?.proposalStatus).toBe('onVoting');
+    expect(questListBucket(next[0]!)).toBe('rejected');
+    expect(questListBucket(next[1]!)).toBe('rejected');
+    expect(questListBucket(next[2]!)).toBe('proposed');
   });
 });

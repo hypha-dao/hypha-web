@@ -9,6 +9,7 @@ import {
   buildProposalTally,
   decideCanVote,
   deriveProposalListStatus,
+  predictedClosedProposalStatus,
 } from '../proposal-status';
 
 describe('parseInclude', () => {
@@ -141,6 +142,64 @@ describe('buildProposalTally', () => {
     expect(t.quorum.requiredPercent).toBeNull();
     expect(t.quorum.reached).toBeNull();
     expect(t.unity.reached).toBeNull();
+  });
+});
+
+describe('predictedClosedProposalStatus', () => {
+  const open = {
+    startTime: 100n,
+    endTime: 200n,
+    executed: false,
+    expired: false,
+    yesVotes: 0n,
+    noVotes: 0n,
+    totalVotingPowerAtSnapshot: 20n,
+  };
+  const space = { quorum: 30n, unity: 80n };
+
+  it('rejects a closed vote with no participation, matching the expire banner', () => {
+    const tally = buildProposalTally(open, space, 201);
+    expect(tally.awaitingDecision).toBe(true);
+    expect(predictedClosedProposalStatus(tally)).toBe('rejected');
+  });
+
+  it('does not predict while the vote is still open', () => {
+    expect(
+      predictedClosedProposalStatus(buildProposalTally(open, space, 150)),
+    ).toBeNull();
+  });
+
+  it('does not predict an approval; activation waits for execution', () => {
+    const passed = {
+      ...open,
+      yesVotes: 12n,
+      noVotes: 0n,
+      totalVotingPowerAtSnapshot: 20n,
+    };
+    const tally = buildProposalTally(passed, space, 201);
+    expect(tally.quorum.reached).toBe(true);
+    expect(tally.unity.reached).toBe(true);
+    expect(predictedClosedProposalStatus(tally)).toBeNull();
+  });
+
+  it('rejects when quorum was missed', () => {
+    const missed = {
+      ...open,
+      yesVotes: 2n,
+      noVotes: 0n,
+      totalVotingPowerAtSnapshot: 20n,
+    };
+    expect(
+      predictedClosedProposalStatus(buildProposalTally(missed, space, 201)),
+    ).toBe('rejected');
+  });
+
+  it('does not predict after the chain has recorded expired', () => {
+    expect(
+      predictedClosedProposalStatus(
+        buildProposalTally({ ...open, expired: true }, space, 201),
+      ),
+    ).toBeNull();
   });
 });
 

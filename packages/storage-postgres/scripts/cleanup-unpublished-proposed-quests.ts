@@ -1,0 +1,174 @@
+/**
+ * Remove proposed quest rows that never got a published proposal.
+ *
+ * These rows are created by the draft→create path (`status: 'proposed'`
+ * before the on-chain persist). If persist fails and the user leaves, the
+ * quest stays in `space_quests` with no `web3_proposal_id` and is not a
+ * private draft. The list no longer shows them as On voting; this script
+ * deletes the leftover rows (milestones, members, deliverables, and updates
+ * cascade).
+ *
+ * Do not run against production from this agent. Dry run is the default.
+ *
+ * A proposed quest is kept when it has a real published proposal:
+ *   - linked `proposal_document_id` whose document has `web3_proposal_id`, or
+ *   - an unlinked Quest-labelled document in the same space whose embedded
+ *     payload `questSlug` matches and that document has `web3_proposal_id`.
+ *
+ * Usage (dry run — lists rows only):
+ *   SPACE_SLUG=hypha-energy pnpm exec tsx scripts/cleanup-unpublished-proposed-quests.ts
+ *
+ * Optional QUEST_SLUGS (comma-separated) limits the match set:
+ *   SPACE_SLUG=hypha-energy QUEST_SLUGS=brand-groundwork-brand-key-voice-and-canvas,email-calendar-office-and-cloud,e-invoicing-and-self-billing pnpm exec tsx scripts/cleanup-unpublished-proposed-quests.ts
+ *
+ * Usage (delete):
+ *   SPACE_SLUG=hypha-energy pnpm exec tsx scripts/cleanup-unpublished-proposed-quests.ts --confirm
+ *
+ * Requires BRANCH_DB_URL or DEFAULT_DB_URL (same as the app DB).
+ */
+import { and, eq, inArray } from 'drizzle-orm';
+
+import { db } from '../src/db';
+import { documents, spaces, spaceQuests } from '../src/schema';
+
+const QUEST_DOCUMENT_LABEL = 'Quest';
+const MARKER_START = '<!-- hypha-quest-proposal:start';
+const MARKER_END = 'hypha-quest-proposal:end -->';
+
+const spaceSlug = process.env.SPACE_SLUG?.trim() || 'hypha-energy';
+const slugFilter = new Set(
+  (process.env.QUEST_SLUGS ?? '')
+    .split(',')
+    .map((slug) => slug.trim())
+    .filter(Boolean),
+);
+const confirm = process.argv.includes('--confirm');
+
+function questSlugFromDescription(description: string | null): string | null {
+  if (!description) return null;
+  const start = description.indexOf(MARKER_START);
+  if (start === -1) return null;
+  const bodyStart = start + MARKER_START.length;
+  const end = description.indexOf(MARKER_END, bodyStart);
+  if (end === -1) return null;
+  const raw = description.slice(bodyStart, end).trim();
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(decodeURIComponent(raw)) as {
+      questSlug?: unknown;
+    };
+    return typeof parsed.questSlug === 'string' ? parsed.questSlug : null;
+  } catch {
+    return null;
+  }
+}
+
+async function main() {
+  const [space] = await db
+    .select({ id: spaces.id, slug: spaces.slug, title: spaces.title })
+    .from(spaces)
+    .where(eq(spaces.slug, spaceSlug))
+    .limit(1);
+
+  if (!space) {
+    throw new Error(`Space not found for slug: ${spaceSlug}`);
+  }
+
+  const proposed = await db
+    .select({
+      id: spaceQuests.id,
+      slug: spaceQuests.slug,
+      name: spaceQuests.name,
+      status: spaceQuests.status,
+      proposalDocumentId: spaceQuests.proposalDocumentId,
+      createdAt: spaceQuests.createdAt,
+    })
+    .from(spaceQuests)
+    .where(
+      and(
+        eq(spaceQuests.spaceId, space.id),
+        eq(spaceQuests.status, 'proposed'),
+      ),
+    );
+
+  const questDocs = await db
+    .select({
+      id: documents.id,
+      slug: documents.slug,
+      label: documents.label,
+      description: documents.description,
+      web3ProposalId: documents.web3ProposalId,
+    })
+    .from(documents)
+    .where(eq(documents.spaceId, space.id));
+
+  const publishedByDocumentId = new Set(
+    questDocs.filter((doc) => doc.web3ProposalId != null).map((doc) => doc.id),
+  );
+  const publishedByQuestSlug = new Set(
+    questDocs.flatMap((doc) => {
+      if (doc.web3ProposalId == null || doc.label !== QUEST_DOCUMENT_LABEL) {
+        return [];
+      }
+      const slug = questSlugFromDescription(doc.description);
+      return slug ? [slug] : [];
+    }),
+  );
+
+  const matches = proposed.filter((quest) => {
+    if (quest.status !== 'proposed') return false;
+    if (slugFilter.size > 0 && !slugFilter.has(quest.slug)) return false;
+    if (
+      quest.proposalDocumentId != null &&
+      publishedByDocumentId.has(quest.proposalDocumentId)
+    ) {
+      return false;
+    }
+    if (publishedByQuestSlug.has(quest.slug)) return false;
+    return true;
+  });
+
+  console.log(
+    JSON.stringify(
+      {
+        space: { id: space.id, slug: space.slug, title: space.title },
+        questSlugFilter: slugFilter.size > 0 ? [...slugFilter] : null,
+        matchCount: matches.length,
+        matches,
+        confirm,
+      },
+      null,
+      2,
+    ),
+  );
+
+  if (matches.length === 0) {
+    return;
+  }
+
+  if (!confirm) {
+    console.log(
+      '\nDry run only. Re-run with --confirm to delete these unpublished proposed quest rows (child rows cascade).',
+    );
+    return;
+  }
+
+  const ids = matches.map((quest) => quest.id);
+  const deleted = await db
+    .delete(spaceQuests)
+    .where(inArray(spaceQuests.id, ids))
+    .returning({
+      id: spaceQuests.id,
+      slug: spaceQuests.slug,
+      name: spaceQuests.name,
+    });
+
+  console.log('\nDeleted:', JSON.stringify(deleted, null, 2));
+}
+
+main()
+  .then(() => process.exit(0))
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
