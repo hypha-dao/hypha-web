@@ -131,7 +131,7 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
               spaceId: s.spaceId,
               signalId: s.id,
               duplicate: s.duplicate,
-              discussionStarted: !s.duplicate && s.discussion === 'ready',
+              discussionStarted: s.discussionStarted,
             },
             result: {
               slug: s.slug,

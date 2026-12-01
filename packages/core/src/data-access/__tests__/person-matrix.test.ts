@@ -22,7 +22,8 @@ vi.mock('../../matrix/server/matrix-http-client', () => ({
 
 import {
   MatrixRequestError,
-  createBotSignalRoom,
+  createBotRoom,
+  finishBotRoom,
   joinPersonToRoom,
   openBotMatrix,
   openPersonMatrix,
@@ -286,7 +287,7 @@ describe('createRoomSession', () => {
   });
 });
 
-describe('createBotSignalRoom (#2610 batch 4a)', () => {
+describe('createBotRoom and finishBotRoom (#2610 batch 4a)', () => {
   const BOT = '@hypha_bot:matrix.example';
   const OTHER_BOT = '@other_bot:matrix.example';
   const ROOM = '!new:matrix.example';
@@ -331,12 +332,16 @@ describe('createBotSignalRoom (#2610 batch 4a)', () => {
     route();
   });
 
-  it('creates a private signal room as the bot, opens calls, and makes the admin and other bots full admins', async () => {
+  const finished = async (admin: string | null) => {
+    const bot = await openBotMatrix();
+    await finishBotRoom({ roomId: ROOM, bot: bot!.session, admin });
+  };
+
+  it('creates a private room of the type as the bot, with nobody else in it', async () => {
     env.more = ['other-token'];
-    const r = await createBotSignalRoom({
+    const r = await createBotRoom({
       title: '  Water  ',
       type: 'io.hypha.room.signal',
-      admin: ME,
     });
     expect(r?.roomId).toBe(ROOM);
     const create = calls.find((c) => c.url.endsWith('/createRoom'))!;
@@ -347,17 +352,22 @@ describe('createBotSignalRoom (#2610 batch 4a)', () => {
       visibility: 'private',
       creation_content: { type: 'io.hypha.room.signal' },
     });
+    expect(calls.some((c) => /invite|\/join\//.test(c.url))).toBe(false);
+  });
+
+  it('finishing adds the other bots, opens calls, and gives the admin and bots full rights', async () => {
+    env.more = ['other-token'];
+    await finished(ME);
     // Nobody but the bots is invited: people join by opening or commenting.
     const invites = calls.filter((c) => c.url.endsWith('/invite'));
     expect(invites.map((c) => c.body)).toEqual([{ user_id: OTHER_BOT }]);
-    const otherJoin = calls.find(
-      (c) => c.url.includes('/join/') && c.auth === 'Bearer other-token',
-    );
-    expect(otherJoin).toBeDefined();
-    const put = calls.find(
-      (c) => c.method === 'PUT' && c.url.includes('m.room.power_levels'),
-    )!;
-    expect(put.body).toMatchObject({
+    expect(
+      calls.some(
+        (c) => c.url.includes('/join/') && c.auth === 'Bearer other-token',
+      ),
+    ).toBe(true);
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect(put.body).toEqual({
       users: { [BOT]: 100, [ME]: 100, [OTHER_BOT]: 100 },
       events: {
         'm.room.name': 50,
@@ -370,35 +380,29 @@ describe('createBotSignalRoom (#2610 batch 4a)', () => {
   });
 
   it('without an admin, only the bots get full rights', async () => {
-    await createBotSignalRoom({
-      title: 'Water',
-      type: 'io.hypha.room.signal',
-      admin: null,
-    });
+    await finished(null);
     const put = calls.find((c) => c.method === 'PUT')!;
     expect((put.body as { users: object }).users).toEqual({ [BOT]: 100 });
   });
 
-  it('only the creation must succeed: rights and other bots are best effort', async () => {
+  it('finishing is best effort: refused invites and rights never throw', async () => {
     env.more = ['other-token'];
     route({ '/invite': 403, 'PUT ': 500 });
-    const r = await createBotSignalRoom({
-      title: 'Water',
-      type: 'io.hypha.room.signal',
-      admin: ME,
+    await expect(finished(ME)).resolves.toBeUndefined();
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect((put.body as { users: object }).users).toEqual({
+      [BOT]: 100,
+      [ME]: 100,
     });
-    expect(r?.roomId).toBe(ROOM);
   });
 
   it('a refused creation throws; no bot configured gives null', async () => {
     route({ '/createRoom': 403 });
     await expect(
-      createBotSignalRoom({ title: 'W', type: 't', admin: null }),
+      createBotRoom({ title: 'W', type: 't' }),
     ).rejects.toBeInstanceOf(MatrixRequestError);
     env.bot = null;
-    expect(
-      await createBotSignalRoom({ title: 'W', type: 't', admin: null }),
-    ).toBeNull();
+    expect(await createBotRoom({ title: 'W', type: 't' })).toBeNull();
   });
 
   it('the room session leaves a room as its own account', async () => {

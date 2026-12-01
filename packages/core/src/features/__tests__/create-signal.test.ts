@@ -152,6 +152,7 @@ describe('createSignal', () => {
         board: 'general',
         // No room deps given: no discussion is started.
         discussion: 'not_ready',
+        discussionStarted: false,
       },
     });
     expect(ensure).not.toHaveBeenCalled();
@@ -468,8 +469,7 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
     ensure.mockResolvedValue({
       kind: 'ready',
       roomId: '!r:x',
-      created: true,
-      bot: null,
+      bot: {},
     });
   });
 
@@ -482,10 +482,14 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
     expect(ensure).toHaveBeenCalledWith({
       signal: { id: 99, title: 'Water' },
       spaceId: 5,
-      admin: ME,
-      joinAfterCreate: ME,
+      admin: expect.any(Promise),
+      joinAdmin: true,
     });
-    expect(r).toMatchObject({ ok: true, data: { discussion: 'ready' } });
+    expect(await ensure.mock.calls[0]![0].admin).toBe(ME);
+    expect(r).toMatchObject({
+      ok: true,
+      data: { discussion: 'ready', discussionStarted: true },
+    });
     expect(JSON.stringify(r)).not.toMatch(/matrix\.example|!r:x/);
   });
 
@@ -495,14 +499,32 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
       session: { kind: 'not_linked' },
     });
     await run(input, me(), withRoom());
-    expect(ensure.mock.calls[0]![0]).toMatchObject({
-      admin: null,
-      joinAfterCreate: null,
+    expect(await ensure.mock.calls[0]![0].admin).toBeNull();
+  });
+
+  it('a slow or failing chat lookup never holds back the room or the create', async () => {
+    openPerson.mockReturnValue(new Promise(() => undefined));
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      ok: true,
+      data: { discussion: 'ready' },
+    });
+    // The real room step handles the rejection (see ensure-room.test.ts).
+    ensure.mockImplementation(async ({ admin }) => {
+      await Promise.resolve(admin).catch(() => null);
+      return { kind: 'ready', roomId: '!r:x', bot: {} };
     });
     openPerson.mockRejectedValue(new Error('matrix down'));
-    const r = await run(input, me(), withRoom());
-    expect(r).toMatchObject({ ok: true });
-    expect(ensure.mock.calls[1]![0]).toMatchObject({ admin: null });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      ok: true,
+      data: { discussion: 'ready' },
+    });
+  });
+
+  it('a room someone else linked meanwhile is ready, but not started by this call', async () => {
+    ensure.mockResolvedValue({ kind: 'ready', roomId: '!r:x', bot: null });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      data: { discussion: 'ready', discussionStarted: false },
+    });
   });
 
   it('a discussion that cannot be started never fails the create', async () => {

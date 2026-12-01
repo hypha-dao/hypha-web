@@ -33,7 +33,10 @@ import {
   type SignalVoteItem,
   type VoteSignalsDeps,
 } from '../vote-signals';
-import { ensureSignalRoom } from '../signal-discussion/ensure-room';
+import {
+  ensureSignalRoom,
+  type KeepAlive,
+} from '../signal-discussion/ensure-room';
 
 import { SIGNALS_WRITE_SCOPE } from './scope';
 
@@ -82,6 +85,8 @@ export type CreatedSignal = {
    * discussion could not be started now; the first comment (or opening it in Hypha) starts it.
    */
   discussion: 'ready' | 'not_ready';
+  /** For the audit line only: this call created and linked the discussion room. */
+  discussionStarted: boolean;
   /**
    * Absent when none was asked. `skipped_duplicate`: the signal already existed, so no vote was
    * cast again. Otherwise the vote's own outcome; a failed vote leaves the signal in place.
@@ -106,7 +111,7 @@ export type CreateSignalDeps = {
    * For the discussion room (#2610 batch 4a): the Matrix environment of this deployment
    * (`matrix_user_links.environment`). Absent: no room is created.
    */
-  discussion?: { environment: string | null };
+  discussion?: { environment: string | null; keepAlive?: KeepAlive };
 };
 
 /** Which rule refused the input, without echoing the input itself. */
@@ -286,43 +291,51 @@ export async function createSignal(
     return initialVote;
   };
 
-  const openDiscussion = async (): Promise<CreatedSignal['discussion']> => {
+  const openDiscussion = async (): Promise<{
+    state: CreatedSignal['discussion'];
+    started: boolean;
+  }> => {
     if (created.duplicate) {
       // The earlier signal is returned as it is: no room is created for it here.
       const existing = await findSignalRoom(ctx, {
         spaceId: space.id,
         slug: signal.slug,
       });
-      return existing?.roomId ? 'ready' : 'not_ready';
+      return {
+        state: existing?.roomId ? 'ready' : 'not_ready',
+        started: false,
+      };
     }
-    if (!discussion) return 'not_ready';
+    if (!discussion) return { state: 'not_ready', started: false };
     // The creator gets full rights and joins, as in the app, when their Hypha chat is connected;
-    // otherwise they join on their first comment. Lookup by the account id until #2809.
-    let creator: string | null = null;
-    try {
-      const person = await openPersonMatrix(ctx, {
-        sub: ctx.actor.kind === 'user' ? ctx.actor.person.sub : null,
-        environment: discussion.environment,
-      });
-      if (person.session.kind === 'ok') creator = person.session.matrixUserId;
-    } catch (error) {
-      console.error('[features] creator chat account not read', {
-        error: error instanceof Error ? error.name : 'unknown',
-      });
-    }
+    // otherwise they join on their first comment. Read next to the room's creation, inside the
+    // same deadline. Lookup by the account id until #2809.
+    const creator = openPersonMatrix(ctx, {
+      sub: ctx.actor.kind === 'user' ? ctx.actor.person.sub : null,
+      environment: discussion.environment,
+    }).then((person) =>
+      person.session.kind === 'ok' ? person.session.matrixUserId : null,
+    );
     const room = await ensureSignalRoom(ctx, {
       signal: { id: signal.id, title: signal.title },
       spaceId: space.id,
       admin: creator,
-      joinAfterCreate: creator,
+      joinAdmin: true,
+      ...(discussion.keepAlive ? { keepAlive: discussion.keepAlive } : {}),
     });
-    return room.kind;
+    return {
+      state: room.kind,
+      started: room.kind === 'ready' && room.bot !== null,
+    };
   };
 
   // The room and the vote are independent; neither can fail the create.
-  const [initialVote, discussionState] = await Promise.all([
+  const [initialVote, room] = await Promise.all([
     castInitialVote(),
-    openDiscussion().catch((): CreatedSignal['discussion'] => 'not_ready'),
+    openDiscussion().catch(() => ({
+      state: 'not_ready' as const,
+      started: false,
+    })),
   ]);
 
   return {
@@ -340,7 +353,8 @@ export async function createSignal(
       duplicate: created.duplicate,
       origin: signal.origin,
       board: signal.board,
-      discussion: discussionState,
+      discussion: room.state,
+      discussionStarted: room.started,
       ...(initialVote ? { initialVote } : {}),
     },
   };

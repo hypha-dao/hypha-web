@@ -8,6 +8,7 @@ import {
   MatrixRequestError,
   joinPersonToRoom,
   openPersonMatrix,
+  type PersonMatrix,
   type RoomSession,
 } from '../../data-access/person-matrix';
 import { findSignalRoom } from '../../data-access/signal-discussions';
@@ -40,7 +41,10 @@ import {
   discussionUnavailable,
   personRoomAccess,
 } from '../signal-discussion/room-access';
-import { ensureSignalRoom } from '../signal-discussion/ensure-room';
+import {
+  ensureSignalRoom,
+  type KeepAlive,
+} from '../signal-discussion/ensure-room';
 
 export const COMMENT_MAX_LENGTH = 4000;
 /** Recent messages read for the reply target and the state of the room. */
@@ -90,6 +94,8 @@ export type CommentSignalDeps = {
   rateLimiter: WriteRateLimiter;
   /** The Matrix environment of this deployment (`matrix_user_links.environment`). */
   environment: string | null;
+  /** Lets the rights of a room this comment starts be set after the response. */
+  keepAlive?: KeepAlive;
   /** Test seam for the membership chain read. */
   readMembership?: WriteAccessDeps['readMembership'];
   now?: () => number;
@@ -183,6 +189,7 @@ export async function commentSignal(
   {
     rateLimiter,
     environment,
+    keepAlive,
     readMembership,
     now = Date.now,
   }: CommentSignalDeps,
@@ -261,15 +268,18 @@ export async function commentSignal(
   };
   try {
     let roomId = signal.roomId;
+    // Set when this call starts the discussion: the bot of the new, still empty room.
+    let newRoomBot: RoomSession | null = null;
+    let person: PersonMatrix | null = null;
     if (!roomId) {
       // The first comment starts the discussion (#2610 batch 4a), after every check and the
       // rate limit, so a refused comment starts nothing. The person must be able to send.
       // Lookup by the account id until #2809.
-      const first = await openPersonMatrix(ctx, {
+      person = await openPersonMatrix(ctx, {
         sub: caller.person.sub,
         environment,
       });
-      if (first.session.kind !== 'ok') {
+      if (person.session.kind !== 'ok') {
         return discussionUnavailable('not_linked');
       }
       const limited = await takeSlot();
@@ -277,13 +287,17 @@ export async function commentSignal(
       const room = await ensureSignalRoom(ctx, {
         signal: { id: signal.id, title: signal.title },
         spaceId: space.id,
-        // Full rights only for the signal's creator, as in the app.
+        // Full rights only for the signal's creator, as when the app opens a thread.
         admin:
-          signal.creatorId === who.personId ? first.session.matrixUserId : null,
+          signal.creatorId === who.personId
+            ? person.session.matrixUserId
+            : null,
+        ...(keepAlive ? { keepAlive } : {}),
       });
       if (room.kind !== 'ready') return discussionUnavailable('not_started');
       roomId = room.roomId;
-      started = room.created;
+      newRoomBot = room.bot;
+      started = newRoomBot !== null;
     }
 
     const bound = await checkRoomBinding(ctx, {
@@ -293,7 +307,7 @@ export async function commentSignal(
     if (!bound.ok) return bound;
 
     // Lookup by the account id until #2809.
-    const person = await openPersonMatrix(ctx, {
+    person ??= await openPersonMatrix(ctx, {
       sub: caller.person.sub,
       environment,
     });
@@ -302,26 +316,38 @@ export async function commentSignal(
     }
     const me = person.session;
 
-    const own = await personRoomAccess(person, roomId);
-    if (own && 'ok' in own) return own;
-    let bot: RoomSession | null = null;
-    if (!own) {
-      const access = await botRoomAccess(person, roomId);
-      if ('ok' in access) return access;
-      bot = access.session;
-    }
-    // Before the join the person cannot read the room; the bot looks for them.
-    const reader = bot ?? me.session;
+    // A room this call created holds nobody and no message: nothing to check or read in it.
+    let bot: RoomSession | null = newRoomBot;
+    let recent: unknown[] = [];
+    let ownMessages: unknown[] = [];
+    if (!newRoomBot) {
+      const own = await personRoomAccess(person, roomId);
+      if (own && 'ok' in own) return own;
+      if (!own) {
+        const access = await botRoomAccess(person, roomId);
+        if ('ok' in access) return access;
+        bot = access.session;
+      }
+      // Before the join the person cannot read the room; the bot looks for them.
+      const reader = bot ?? me.session;
 
-    // The person's own messages come from a filtered read, so a busy discussion does not hide them.
-    // If the homeserver ignored the filter, the sender check below still holds.
-    const [{ chunk: recent }, ownMessages] = await Promise.all([
-      reader.messages(roomId, { limit: RECENT_MESSAGES }),
-      readOwnMessages(reader, roomId, me.matrixUserId),
-    ]);
+      // The person's own messages come from a filtered read, so a busy discussion does not hide
+      // them. If the homeserver ignored the filter, the sender check below still holds.
+      const [page, mine] = await Promise.all([
+        reader.messages(roomId, { limit: RECENT_MESSAGES }),
+        readOwnMessages(reader, roomId, me.matrixUserId),
+      ]);
+      recent = page.chunk;
+      ownMessages = mine;
+    }
     let quoted: { sender: string; body: string } | null = null;
     if (replyTo !== null) {
-      quoted = await findReplyTarget(reader, roomId, recent, replyTo);
+      quoted = await findReplyTarget(
+        bot ?? me.session,
+        roomId,
+        recent,
+        replyTo,
+      );
       if (!quoted) {
         return failure('invalid_input', FIELD_RULES.replyTo, {
           field: 'replyTo',

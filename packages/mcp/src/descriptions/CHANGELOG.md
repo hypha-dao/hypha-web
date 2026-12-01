@@ -6,7 +6,7 @@ update and a line here (K31).
 ## 1.13.0
 
 - New tool `hypha_list_members` (batch 4a of #2610), listed after `hypha_get_my_membership`: who is in a space, members and delegates (delegates who vote for at least one member), with `isMember`, `isDelegate` and `isMe`; people by profile name and handle with a link to their profile, member spaces by slug when the user may see them; `query`, `only` and paging (up to 100, default 50), ordered by name; `counts` for the whole space, including members without a profile and hidden member spaces, which are never listed. The text says that listing and naming notify nobody, and not to store a handle.
-- `hypha_create_signal` also starts the signal's discussion, with the user in it, and returns `discussion` (`ready` or `not_ready`).
+- `hypha_create_signal` also starts the signal's discussion, adds the user to it when their Hypha chat is connected, and returns `discussion` (`ready` or `not_ready`).
 - `hypha_comment_signal`: a comment on a signal without a discussion starts it (`started: true`) instead of being refused; a `replyTo` there is refused. The error "no discussion yet" is replaced by "could not be started right now".
 - `hypha_get_signal_discussion`: a discussion also starts with a comment from an AI app. The server instructions say that a person carries a link to their profile page.
 

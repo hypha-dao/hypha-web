@@ -170,7 +170,10 @@ export const mcpHandlers = createMcpRequestHandlers({
       return createSignal(input, ctx, {
         rateLimiter: getSignalCreateLimiter(),
         vote: voteDeps(),
-        discussion: { environment: matrixEnvironment() },
+        discussion: {
+          environment: matrixEnvironment(),
+          keepAlive: (work) => after(work),
+        },
       });
     },
     updateSignal: async (input, caller) => {
@@ -191,6 +194,7 @@ export const mcpHandlers = createMcpRequestHandlers({
       return commentSignal(input, ctx, {
         rateLimiter: getSignalCommentLimiter(),
         environment: matrixEnvironment(),
+        keepAlive: (work) => after(work),
       });
     },
   },

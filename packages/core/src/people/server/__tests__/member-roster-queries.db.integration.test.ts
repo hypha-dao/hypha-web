@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
  * Real-database check of who an on-chain address is in Hypha, for a space's member list (#2610
- * batch 4a): matching ignores case and spaces, space actors are not people, archived spaces are
- * left out, and only the listed columns come back (never the email or the account id). Runs only
+ * batch 4a): matching ignores case and spaces, space actors are not people, archived spaces come
+ * last and marked, and only the listed columns come back (never the email or the account id). Runs only
  * when a database URL is set (`BRANCH_DB_URL` or `DEFAULT_DB_URL`); use a throwaway database. It
  * creates its own rows (prefixed `mcp-batch4a-roster-`) and deletes them after.
  */
@@ -90,7 +90,7 @@ describe.skipIf(!HAS_DB)('member roster lookups (database)', () => {
     expect(JSON.stringify(rows)).not.toMatch(/example\.invalid|-sub|space:/);
   });
 
-  it('finds spaces by lowercase address, archived ones left out', async () => {
+  it('finds spaces by lowercase address, archived ones marked and last', async () => {
     const rows = await q.findSpacesByAddresses(
       { addresses: [ADDR(3), ADDR(4)] },
       { db },
@@ -101,7 +101,9 @@ describe.skipIf(!HAS_DB)('member roster lookups (database)', () => {
         slug: `${PREFIX}-beta`,
         title: 'Beta',
         web3SpaceId: null,
+        archived: false,
       }),
+      expect.objectContaining({ address: ADDR(4), archived: true }),
     ]);
   });
 

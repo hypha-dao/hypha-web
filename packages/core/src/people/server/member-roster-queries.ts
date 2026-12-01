@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, asc, eq, isNull, notLike, or, sql } from 'drizzle-orm';
+import { and, asc, isNull, notLike, or, sql } from 'drizzle-orm';
 import { people, spaces } from '@hypha-platform/storage-postgres';
 
 import type { DbConfig } from '../../server';
@@ -75,9 +75,10 @@ export type RosterSpaceRow = {
   slug: string;
   title: string;
   web3SpaceId: number | null;
+  archived: boolean;
 };
 
-/** Spaces (not archived) whose address is one of `addresses` (lowercase); oldest first. */
+/** Spaces whose address is one of `addresses` (lowercase); active ones first, then oldest. */
 export async function findSpacesByAddresses(
   { addresses }: { addresses: string[] },
   { db }: DbConfig,
@@ -90,20 +91,17 @@ export async function findSpacesByAddresses(
       slug: spaces.slug,
       title: spaces.title,
       web3SpaceId: spaces.web3SpaceId,
+      archived: spaces.isArchived,
     })
     .from(spaces)
-    .where(
-      and(
-        sql`lower(btrim(${spaces.address})) in (${addressList(addresses)})`,
-        eq(spaces.isArchived, false),
-      ),
-    )
-    .orderBy(asc(spaces.id));
+    .where(sql`lower(btrim(${spaces.address})) in (${addressList(addresses)})`)
+    .orderBy(asc(spaces.isArchived), asc(spaces.id));
   return rows.map((row) => ({
     id: row.id,
     address: (row.address ?? '').trim().toLowerCase(),
     slug: row.slug,
     title: row.title,
     web3SpaceId: row.web3SpaceId,
+    archived: row.archived,
   }));
 }

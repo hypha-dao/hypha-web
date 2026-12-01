@@ -140,12 +140,39 @@ describe('listMembers', () => {
     filterSpaces.mockResolvedValue({
       visible: [],
       levels: new Map(),
-      levelsUnreadable: true,
+      levelsUnreadable: false,
     });
     const r = await run();
     if (!r.ok) throw new Error('expected ok');
     expect(r.data.items.some((i) => i.kind === 'space')).toBe(false);
     expect(r.data.counts.hiddenSpaces).toBe(1);
+  });
+
+  it('levels nobody could read are a failed check, never hidden spaces', async () => {
+    filterSpaces.mockResolvedValue({
+      visible: [],
+      levels: new Map(),
+      levelsUnreadable: true,
+    });
+    expect(await run()).toMatchObject({ code: 'access_check_failed' });
+  });
+
+  it('an archived member space is counted as not shown, not as a missing profile', async () => {
+    findSpaces.mockResolvedValue([
+      {
+        id: 30,
+        address: A(3),
+        slug: 'beta',
+        title: 'Beta',
+        web3SpaceId: 31,
+        archived: true,
+      },
+    ]);
+    const r = await run();
+    if (!r.ok) throw new Error('expected ok');
+    expect(r.data.items.some((i) => i.kind === 'space')).toBe(false);
+    expect(r.data.counts).toMatchObject({ hiddenSpaces: 1, withoutProfile: 1 });
+    expect(filterSpaces).not.toHaveBeenCalled();
   });
 
   it('a person wins over a space for the same address', async () => {

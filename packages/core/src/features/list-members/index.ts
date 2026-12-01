@@ -60,7 +60,7 @@ export type ListMembersData = {
     delegates: number;
     /** Addresses with no Hypha profile and no space: counted, never listed. */
     withoutProfile: number;
-    /** Member spaces the caller may not see: counted, never listed. */
+    /** Member spaces that are archived or that the caller may not see: counted, never listed. */
     hiddenSpaces: number;
   };
   /** False when the space has more delegates than are checked; some may be missing. */
@@ -182,15 +182,23 @@ export async function listMembers(
       }
     }
 
-    // Member spaces are listed only where the caller may see them (grants and visibility).
-    const candidateSpaces = [...spaceByAddress.values()];
-    const visibleSpaceIds = new Set(
-      candidateSpaces.length === 0
-        ? []
-        : (await filterSpacesForCaller(candidateSpaces, ctx)).visible.map(
-            (s) => s.id,
-          ),
+    // Member spaces are listed only where the caller may see them (grants and visibility);
+    // archived ones are only counted.
+    const candidateSpaces = [...spaceByAddress.values()].filter(
+      (row) => !row.archived,
     );
+    const visibleSpaceIds = new Set<number>();
+    if (candidateSpaces.length > 0) {
+      const filteredSpaces = await filterSpacesForCaller(candidateSpaces, ctx);
+      if (filteredSpaces.levelsUnreadable) {
+        // Not "hidden": nobody could check.
+        return failure(
+          'access_check_failed',
+          'The members could not be read right now.',
+        );
+      }
+      for (const row of filteredSpaces.visible) visibleSpaceIds.add(row.id);
+    }
 
     const all: MemberItem[] = [];
     let withoutProfile = 0;

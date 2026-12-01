@@ -196,7 +196,7 @@ export const TOOLS = {
     description: [
       'List who is in one Hypha space: its members and its delegates, to know who to address, mention or ask. A member belongs to the space; a delegate votes for members who delegated to them. `isMember` and `isDelegate` say which; a person can be both.',
       'People appear by their profile name and handle, with a link to their profile. Spaces can be members of a space too; they appear with their slug when the user may see them.',
-      'Read fresh from the chain on every call, ordered by name. Use `query` to find someone by name or handle, and `only` for members or delegates alone. `counts` describes the whole space, whatever the filters: it also counts members with no Hypha profile and member spaces the user may not see, which are never listed.',
+      'Read fresh from the chain on every call, ordered by name. Use `query` to find someone by name or handle, and `only` for members or delegates alone. `counts` describes the whole space, whatever the filters: it also counts members with no Hypha profile and member spaces that are archived or that the user may not see, which are never listed.',
       'Reading the list notifies nobody, and naming someone in a text you send does not notify them either. A handle can change when the person renames their profile: do not store it, read the list again when you need it.',
       SLUG_LINE,
       'A space the user may not see is reported as not found.',
@@ -211,7 +211,7 @@ export const TOOLS = {
         'Text written by the person, sanitised: `name` (their full name, else their nickname) and `handle` (the last part of their profile link). Either is null when unknown or when it looks like an address or an id.',
       total: 'Entries matching `query` and `only`, across all pages.',
       counts:
-        'The whole space, whatever the filters: `members` (on-chain members, with member spaces and members without a profile), `delegates` (delegates who vote for at least one member), `withoutProfile` (members or delegates with no Hypha profile, never listed) and `hiddenSpaces` (member spaces the user may not see, never listed).',
+        'The whole space, whatever the filters: `members` (on-chain members, with member spaces and members without a profile), `delegates` (delegates who vote for at least one member), `withoutProfile` (members or delegates with no Hypha profile, never listed) and `hiddenSpaces` (member spaces that are archived or that the user may not see, never listed).',
       delegatesComplete:
         'False when the space has more delegates than one call checks (500): some delegates may be missing.',
     },
@@ -447,7 +447,7 @@ export const TOOLS = {
       'The user must be a member or a delegate of the space and must have allowed this app to create signals.',
       SLUG_LINE,
       'Hypha records which app created the signal in its `origin`; it adds no tag of its own and notifies nobody.',
-      'Hypha also starts the signal’s discussion, with the user in it, so it can be commented on at once with `hypha_comment_signal`; `discussion` says whether that worked.',
+      'Hypha also starts the signal’s discussion, and adds the user to it if their Hypha chat is connected, so it can be commented on with `hypha_comment_signal`; `discussion` says whether it started.',
       'It casts no vote unless `initialVote` is given, and give it only if the user asked for it. With `initialVote`, the signal is created even if the vote fails; `initialVote.outcome` says how the vote went.',
       '`duplicate: true` means this app already created the same title and description for the user in this space within the last 10 minutes: that signal is returned as it is (board included), nothing new was written and no vote was cast again, so do not call again.',
       'Share the `url` with the user; they can edit or delete the signal in Hypha.',
@@ -460,7 +460,7 @@ export const TOOLS = {
       board:
         'The slug of the board the signal is on (shown as its domain in Hypha).',
       discussion:
-        '`ready`: the signal’s discussion has started and can be commented on. `not_ready`: it could not be started now; the signal exists, and the first comment, or opening the signal in Hypha, starts it.',
+        '`ready`: the signal’s discussion has started. `not_ready`: it could not be started now; the signal exists, and the first comment, or opening the signal in Hypha, starts it.',
       initialVote:
         'Present only when `initialVote` was given. `outcome` is `ok`, `skipped_duplicate` (the signal already existed, so no vote was cast again), `no_voting_power`, `voting_power_unavailable` (the user’s voting power could not be read; voting later with `hypha_vote_signal` may work), `rate_limited`, `not_attempted` or `failed`; the signal exists in every case. `upvotes` are the signal’s totals after the vote.',
     },

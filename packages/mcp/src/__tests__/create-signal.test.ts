@@ -20,6 +20,7 @@ const created = (over: Partial<CreatedSignal> = {}): CreatedSignal => ({
   origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
   board: 'general',
   discussion: 'ready',
+  discussionStarted: true,
   ...over,
 });
 

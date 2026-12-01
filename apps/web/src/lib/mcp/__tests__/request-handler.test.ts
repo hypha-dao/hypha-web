@@ -371,6 +371,7 @@ describe('the write tool and the step-up (#2744)', () => {
       duplicate: false,
       origin: { kind: 'mcp_client' as const, clientLabel: 'Example AI' },
       discussion: 'ready' as const,
+      discussionStarted: true,
     },
   }));
   /** A resolver that keeps what the token said, as the real one does. */

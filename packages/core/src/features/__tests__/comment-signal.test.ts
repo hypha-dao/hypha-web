@@ -529,8 +529,7 @@ describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => 
     ensure.mockResolvedValue({
       kind: 'ready',
       roomId: NEW_ROOM,
-      created: true,
-      bot: null,
+      bot,
     });
     // The new room: the bot is in it, the person is not yet.
     mine.membership.mockRejectedValue(
@@ -552,6 +551,11 @@ describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => 
     );
     expect(mine.send.mock.calls[0]![0]).toBe(NEW_ROOM);
     expect(take).toHaveBeenCalledTimes(1);
+    // The new room holds nobody and no message: the person is opened once, nothing is read.
+    expect(openPerson).toHaveBeenCalledTimes(1);
+    expect(openBot).not.toHaveBeenCalled();
+    expect(bot.messages).not.toHaveBeenCalled();
+    expect(mine.messages).not.toHaveBeenCalled();
     expect(r).toMatchObject({
       ok: true,
       data: { started: true, joined: true, duplicate: false },
@@ -568,11 +572,13 @@ describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => 
     ensure.mockResolvedValue({
       kind: 'ready',
       roomId: NEW_ROOM,
-      created: false,
       bot: null,
     });
     const r = await run();
     expect(mine.send.mock.calls[0]![0]).toBe(NEW_ROOM);
+    // Someone else's room: the usual room checks and reads run.
+    expect(openBot).toHaveBeenCalledTimes(1);
+    expect(bot.messages).toHaveBeenCalled();
     expect(r).toMatchObject({ ok: true, data: { started: false } });
   });
 
