@@ -133,6 +133,8 @@ export type QuestRecord = {
   proposalSlug: string | null;
   proposalWeb3Id: number | null;
   proposalStatus: 'accepted' | 'rejected' | 'onVoting' | null;
+  /** Creator withdrew the on-chain proposal. Hidden like Agreements. */
+  proposalWithdrawn?: boolean;
   acceptedAt: string | null;
   chatRoomId: string | null;
   health: QuestHealthSummary;

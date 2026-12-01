@@ -158,10 +158,44 @@ describe('quest board groups', () => {
     ).toEqual(['open']);
 
     const kept = withChainRejectedProposals([withdrawn], [9n], [9n]);
-    expect(groupQuestsByColumn(kept).proposed.map((item) => item.slug)).toEqual(
-      ['pulled'],
-    );
+    expect(groupQuestsByColumn(kept).proposed).toEqual([]);
     expect(groupQuestsByColumn(kept).rejected).toEqual([]);
+    expect(kept[0]?.proposalWithdrawn).toBe(true);
+    expect(kept[0]?.proposalStatus).toBeNull();
+  });
+
+  it('hides Energy withdrawn proposals that already carry a rejected stamp', () => {
+    const brand = quest({
+      id: 21,
+      slug: 'brand-groundwork-brand-key-voice-and-canvas',
+      name: 'Brand groundwork',
+      status: 'proposed',
+      proposalDocumentId: 5997,
+      proposalWeb3Id: 6235,
+      proposalStatus: 'rejected',
+    });
+    const iac = quest({
+      id: 28,
+      slug: 'iac-terraform-hypha-energy-azure',
+      name: 'IAC Terraform',
+      status: 'proposed',
+      proposalDocumentId: 6014,
+      proposalWeb3Id: 6252,
+      proposalStatus: 'rejected',
+    });
+    const stamped = withChainRejectedProposals(
+      [brand, iac],
+      [6252],
+      [6235, 6228, 6222],
+    );
+    const columns = groupQuestsByColumn(stamped);
+    expect(columns.rejected.map((item) => item.slug)).toEqual([
+      'iac-terraform-hypha-energy-azure',
+    ]);
+    expect(columns.proposed).toEqual([]);
+    expect(stamped[0]?.proposalWithdrawn).toBe(true);
+    expect(stamped[0]?.proposalStatus).toBeNull();
+    expect(stamped[0]?.proposalWeb3Id).toBe(6235);
   });
 
   it('moves a proposed quest to Active when the chain vote was accepted', () => {

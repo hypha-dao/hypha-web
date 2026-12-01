@@ -21,6 +21,7 @@ import { parseQuestProposalFromDescription } from '../markdown';
 import {
   applyPredictedClosedProposalStatuses,
   applyProposalStatusesToOverview,
+  applyWithdrawnQuestProposals,
   questOverviewCounts,
 } from '../proposal-list-status';
 import type { SpaceQuestsOverview } from '../types';
@@ -188,8 +189,13 @@ export async function syncSpaceQuestProposalStatuses(
   const predicted = await loadPredictedRejectedQuestProposals(
     space?.web3SpaceId ?? null,
     questDocs.length > 0 ? questDocs : docs,
+    outcomes?.withdrawn,
   );
-  quests = applyPredictedClosedProposalStatuses(quests, predicted);
+  quests = applyPredictedClosedProposalStatuses(quests, {
+    ...predicted,
+    withdrawnIds: outcomes?.withdrawn,
+  });
+  quests = applyWithdrawnQuestProposals(quests, outcomes?.withdrawn);
 
   return { ...stamped, quests, counts: questOverviewCounts(quests) };
 }
@@ -203,6 +209,7 @@ type QuestDocForPrediction = {
 async function loadPredictedRejectedQuestProposals(
   web3SpaceId: number | null,
   docs: readonly QuestDocForPrediction[],
+  withdrawnIds?: ReadonlySet<number> | null,
 ): Promise<{
   byWeb3Id: Map<number, 'rejected'>;
   bySlug: Map<string, 'rejected'>;
@@ -237,6 +244,7 @@ async function loadPredictedRejectedQuestProposals(
         buildProposalTally(core, tallySpace, clock.nowSeconds),
       );
       if (predicted === 'rejected') {
+        if (withdrawnIds?.has(web3Id)) continue;
         byWeb3Id.set(web3Id, 'rejected');
         rejectedWeb3.add(web3Id);
       }

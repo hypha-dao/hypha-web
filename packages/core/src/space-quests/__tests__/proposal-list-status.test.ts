@@ -3,6 +3,7 @@ import { QUEST_LIST_FILTERS } from '../constants';
 import {
   applyPredictedClosedProposalStatuses,
   applyProposalStatusesToOverview,
+  applyWithdrawnQuestProposals,
   hasPublishedQuestProposal,
   isRejectedProposedQuest,
   questListBucket,
@@ -270,5 +271,104 @@ describe('rejected quest list status', () => {
     expect(questListBucket(next[1]!)).toBe('unpublished');
     expect(questListBucket(next[2]!)).toBe('proposed');
     expect(questListBucket(next[3]!)).toBe('proposed');
+  });
+
+  it('hides Energy withdrawn proposals instead of counting predicted reject', () => {
+    // Real hypha-energy rows (space 453, web3 658). SELECT + chain, not GET.
+    const brand = quest({
+      id: 21,
+      slug: 'brand-groundwork-brand-key-voice-and-canvas',
+      status: 'proposed',
+      proposalDocumentId: 5997,
+      proposalWeb3Id: 6235,
+      proposalStatus: 'onVoting',
+    });
+    const email = quest({
+      id: 14,
+      slug: 'email-calendar-office-and-cloud',
+      status: 'proposed',
+      proposalDocumentId: 5990,
+      proposalWeb3Id: 6228,
+      proposalStatus: 'onVoting',
+    });
+    const invoice = quest({
+      id: 8,
+      slug: 'e-invoicing-and-self-billing',
+      status: 'proposed',
+      proposalDocumentId: 5984,
+      proposalWeb3Id: 6222,
+      proposalStatus: 'onVoting',
+    });
+    const iac = quest({
+      id: 28,
+      slug: 'iac-terraform-hypha-energy-azure',
+      status: 'proposed',
+      proposalDocumentId: 6014,
+      proposalWeb3Id: 6252,
+      proposalStatus: 'rejected',
+    });
+    const competitive = quest({
+      id: 30,
+      slug: 'competitive-analysis-market-position-m-36',
+      status: 'proposed',
+      proposalDocumentId: 6039,
+      proposalWeb3Id: 6274,
+      proposalStatus: 'onVoting',
+    });
+    const pilot = quest({
+      id: 31,
+      slug: 'pilot-meter-data-p4-via-energyid-and-a-p1-do',
+      status: 'proposed',
+      proposalDocumentId: 6040,
+      proposalWeb3Id: 6275,
+      proposalStatus: 'onVoting',
+    });
+    const withdrawn = new Set([6235, 6228, 6222]);
+    const next = applyWithdrawnQuestProposals(
+      applyPredictedClosedProposalStatuses(
+        [brand, email, invoice, iac, competitive, pilot],
+        {
+          byWeb3Id: new Map([
+            [6235, 'rejected'],
+            [6228, 'rejected'],
+            [6222, 'rejected'],
+            [6274, 'rejected'],
+            [6275, 'rejected'],
+          ]),
+          withdrawnIds: withdrawn,
+        },
+      ),
+      withdrawn,
+    );
+
+    expect(questListBucket(next[0]!)).toBe('unpublished');
+    expect(questListBucket(next[1]!)).toBe('unpublished');
+    expect(questListBucket(next[2]!)).toBe('unpublished');
+    expect(questListBucket(next[3]!)).toBe('rejected');
+    expect(questListBucket(next[4]!)).toBe('rejected');
+    expect(questListBucket(next[5]!)).toBe('rejected');
+    expect(next[0]?.proposalWeb3Id).toBe(6235);
+    expect(next[0]?.proposalDocumentId).toBe(5997);
+    expect(next[0]?.proposalWithdrawn).toBe(true);
+    expect(next[0]?.proposalStatus).toBeNull();
+    expect(questOverviewCounts(next)).toEqual({
+      active: 0,
+      proposed: 0,
+      paused: 0,
+      completed: 0,
+      rejected: 3,
+      archived: 0,
+      total: 3,
+    });
+
+    const neighbors = next.filter((item) => {
+      const bucket = questListBucket(item);
+      return bucket !== 'archived' && bucket !== 'unpublished';
+    });
+    expect(neighbors.map((item) => item.slug)).toEqual([
+      'iac-terraform-hypha-energy-azure',
+      'competitive-analysis-market-position-m-36',
+      'pilot-meter-data-p4-via-energyid-and-a-p1-do',
+    ]);
   });
 });

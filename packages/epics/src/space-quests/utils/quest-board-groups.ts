@@ -85,8 +85,9 @@ function emptyColumns(): QuestBoardColumns {
 
 /**
  * Move a proposed quest with the same chain lists the agreements board uses.
- * Accepted becomes Active. Rejected becomes Rejected. A withdrawal stays
- * Proposed. While those lists are still loading, the quests stay as stored.
+ * Accepted becomes Active. Rejected becomes Rejected. A withdrawal is hidden,
+ * even if a closed-vote stamp already said rejected. While those lists are
+ * still loading, the quests stay as stored.
  */
 export function withChainRejectedProposals(
   quests: readonly QuestRecord[],
@@ -94,19 +95,22 @@ export function withChainRejectedProposals(
   withdrawnIds: readonly (bigint | number)[] | null | undefined,
   acceptedIds?: readonly (bigint | number)[] | null,
 ): QuestRecord[] {
-  if (rejectedIds == null && acceptedIds == null) return [...quests];
+  if (withdrawnIds == null && rejectedIds == null && acceptedIds == null) {
+    return [...quests];
+  }
   if (withdrawnIds == null) return [...quests];
   const rejected = new Set((rejectedIds ?? []).map((id) => Number(id)));
   const accepted = new Set((acceptedIds ?? []).map((id) => Number(id)));
   const withdrawn = new Set((withdrawnIds ?? []).map((id) => Number(id)));
   return quests.map((quest) => {
-    if (quest.status !== 'proposed' || quest.proposalStatus === 'rejected') {
-      return quest;
-    }
+    if (quest.status !== 'proposed') return quest;
     const proposalId = quest.proposalWeb3Id;
     if (proposalId == null) return quest;
     const id = Number(proposalId);
-    if (withdrawn.has(id)) return quest;
+    if (withdrawn.has(id)) {
+      return { ...quest, proposalWithdrawn: true, proposalStatus: null };
+    }
+    if (quest.proposalStatus === 'rejected') return quest;
     if (accepted.has(id)) {
       return { ...quest, status: 'active', proposalStatus: 'accepted' };
     }

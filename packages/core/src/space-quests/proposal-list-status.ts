@@ -3,15 +3,15 @@ import type { QuestRecord, SpaceQuestsOverview } from './types';
 
 type QuestListFields = Pick<
   QuestRecord,
-  'status' | 'proposalStatus' | 'proposalWeb3Id'
+  'status' | 'proposalStatus' | 'proposalWeb3Id' | 'proposalWithdrawn'
 >;
 
 /**
  * A proposed quest whose governing proposal is in the on-chain rejected set.
  * That set is `getSpaceProposals`'s second list: the vote failed, or the
- * proposal expired without execution. Creator withdrawals are not in this
- * set as rejected; `attachProposalStatusToDocument` leaves them without a
- * status, so they stay Proposed. Accepted proposals are activated separately.
+ * proposal expired without execution. Creator withdrawals are not treated as
+ * rejected; Agreements omit them, and the quest list hides them the same way.
+ * Accepted proposals are activated separately.
  */
 export function isRejectedProposedQuest(
   quest: Pick<QuestRecord, 'status' | 'proposalStatus'>,
@@ -20,13 +20,14 @@ export function isRejectedProposedQuest(
 }
 
 /**
- * A real published proposal is an on-chain id. A stamped vote status without
+ * A real published proposal is an on-chain id that was not withdrawn.
+ * Agreements omit withdrawn rows; the quest list must too. A stamp without
  * that id is not enough: create writes `proposed` before persist, and a GET
- * sync can stamp `rejected` onto those orphans. They are not On voting and
- * not Rejected.
+ * sync can stamp `rejected` onto leftovers. They are not On voting and not
+ * Rejected.
  */
 export function hasPublishedQuestProposal(quest: QuestListFields): boolean {
-  return quest.proposalWeb3Id != null;
+  return quest.proposalWeb3Id != null && quest.proposalWithdrawn !== true;
 }
 
 /** List chip a quest belongs to. Archived and unpublished are not chips. */
@@ -69,24 +70,52 @@ export function questOverviewCounts(
 }
 
 /**
+ * Agreements omit withdrawn proposals. Mark them so the quest list hides
+ * them instead of counting a closed vote as Rejected or On voting.
+ */
+export function applyWithdrawnQuestProposals(
+  quests: readonly QuestRecord[],
+  withdrawnIds: ReadonlySet<number> | null | undefined,
+): QuestRecord[] {
+  if (!withdrawnIds || withdrawnIds.size === 0) return [...quests];
+  return quests.map((quest) => {
+    if (quest.status !== 'proposed' || quest.proposalWeb3Id == null) {
+      return quest;
+    }
+    if (!withdrawnIds.has(Number(quest.proposalWeb3Id))) return quest;
+    if (quest.proposalWithdrawn && quest.proposalStatus == null) return quest;
+    return { ...quest, proposalWithdrawn: true, proposalStatus: null };
+  });
+}
+
+/**
  * Stamp a closed vote the proposal page already treats as rejected
  * (`awaitingDecision` and will-be-rejected), including unlinked quests
- * matched by slug. Does not invent a new status.
+ * matched by slug. Does not invent a new status. Skips withdrawn ids.
  */
 export function applyPredictedClosedProposalStatuses(
   quests: readonly QuestRecord[],
   predicted: {
     byWeb3Id?: ReadonlyMap<number, 'rejected'>;
     bySlug?: ReadonlyMap<string, 'rejected'>;
+    withdrawnIds?: ReadonlySet<number>;
   },
 ): QuestRecord[] {
   const byWeb3Id = predicted.byWeb3Id;
   const bySlug = predicted.bySlug;
+  const withdrawnIds = predicted.withdrawnIds;
   if ((!byWeb3Id || byWeb3Id.size === 0) && (!bySlug || bySlug.size === 0)) {
     return [...quests];
   }
   return quests.map((quest) => {
     if (quest.status !== 'proposed' || quest.proposalStatus === 'rejected') {
+      return quest;
+    }
+    if (quest.proposalWithdrawn) return quest;
+    if (
+      quest.proposalWeb3Id != null &&
+      withdrawnIds?.has(Number(quest.proposalWeb3Id))
+    ) {
       return quest;
     }
     if (
