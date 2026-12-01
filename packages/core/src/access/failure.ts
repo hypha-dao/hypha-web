@@ -27,7 +27,9 @@ export type FailureCode =
   /** The item is archived and the change needs it unarchived first. */
   | 'archived'
   /** The item changed between the check and the write; nothing was written. */
-  | 'conflict';
+  | 'conflict'
+  /** A signal's discussion cannot be reached; `field` is the reason (a fixed word). */
+  | 'discussion_unavailable';
 
 export type Failure = {
   ok: false;

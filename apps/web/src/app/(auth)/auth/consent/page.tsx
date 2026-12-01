@@ -10,6 +10,7 @@ import {
 import { requireAuthServerHost } from '../_lib/host-gate';
 import { getAuthServer } from '../_lib/server';
 import { AuthIntlProvider, authTranslator, loadAuthIntl } from '../_lib/intl';
+import { AuthCard, AuthFrame, AuthStatus } from '../_lib/frame';
 import { ConsentForm } from './consent-form';
 import { loadPickerSpaces } from './own-spaces';
 
@@ -62,6 +63,7 @@ export default async function AuthServerConsentPage({
     return (
       <AuthIntlProvider intl={intl}>
         <RestartMessage
+          icon={entry === 'expired' ? 'expired' : 'invalid'}
           title={
             entry === 'expired'
               ? t('approval.expiredTitle')
@@ -80,6 +82,7 @@ export default async function AuthServerConsentPage({
     return (
       <AuthIntlProvider intl={intl}>
         <RestartMessage
+          icon="invalid"
           title={t('approval.invalidTitle')}
           message={t('approval.invalid')}
         />
@@ -123,18 +126,19 @@ export default async function AuthServerConsentPage({
 }
 
 function RestartMessage({
+  icon,
   title,
   message,
 }: {
+  icon: 'expired' | 'invalid';
   title: string;
   message: string;
 }) {
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-12">
-      <h1 className="text-4 font-medium">{title}</h1>
-      <p role="alert" className="text-2">
-        {message}
-      </p>
-    </main>
+    <AuthFrame>
+      <AuthCard>
+        <AuthStatus icon={icon} title={title} message={message} />
+      </AuthCard>
+    </AuthFrame>
   );
 }

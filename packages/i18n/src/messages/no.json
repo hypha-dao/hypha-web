@@ -6197,9 +6197,25 @@
     }
   },
   "AuthServer": {
+    "theme": {
+      "toDark": "Bytt til mørkt modus",
+      "toLight": "Bytt til lyst modus"
+    },
+    "moreInfo": "Mer informasjon",
+    "signedInAs": "Innlogget som {name}",
+    "identity": {
+      "registered": "Lagt til av Hypha",
+      "unverified": "Navnet er ikke sjekket",
+      "info": {
+        "cimd": "{host} publiserer opplysningene om denne appen: Det har Hypha sjekket. Ingenting annet ved appen sjekkes.",
+        "registered": "Hypha har lagt til denne appen.",
+        "registeredWithHost": "Hypha har lagt til denne appen. Den kjører fra {host}.",
+        "dcr": "Denne appen valgte sitt eget navn. Hypha kan ikke sjekke hvem som står bak."
+      }
+    },
     "login": {
-      "title": "Koble en app til Hypha",
-      "intro": "Logg inn med Hypha-kontoen din for å fortsette. Du ser hva appen ber om før noe deles.",
+      "title": "Logg inn for å koble til en app",
+      "intro": "I neste steg velger du hva som deles.",
       "signIn": "Logg inn med Hypha",
       "signingIn": "Logger inn...",
       "denied": {
@@ -6223,17 +6239,11 @@
     },
     "apps": {
       "title": "Tilkoblede KI-apper",
-      "intro": "Disse appene kan bruke Hypha-kontoen din. Du kan endre hvilke områder hver app kan bruke, eller koble den fra.",
+      "intro": "Disse AI-appene kan bruke Hypha-kontoen din.",
       "signInTitle": "Dine tilkoblede KI-apper",
-      "signInIntro": "Logg inn med Hypha-kontoen din for å se og administrere KI-appene som er koblet til den.",
+      "signInIntro": "Logg inn for å se og administrere AI-appene som er koblet til kontoen din.",
       "empty": "Ingen KI-apper er koblet til kontoen din.",
       "unnamed": "App uten navn",
-      "kind": {
-        "cimd": "Kjøres fra {host}",
-        "registered": "Lagt til av Hypha",
-        "registeredWithHost": "Lagt til av Hypha, kjøres fra {host}",
-        "dcr": "Registrerte seg selv; navnet er ikke kontrollert"
-      },
       "mayDo": "Hva den kan gjøre",
       "spaces": "Områder",
       "spacesNone": "Ingen områder",
@@ -6245,27 +6255,28 @@
       "cancel": "Avbryt",
       "saved": "Lagret. Appen bruker de nye områdene innen 10 minutter.",
       "disconnect": "Koble fra",
-      "confirmDisconnect": "Koble fra {name}? Den kan ikke lenger bruke Hypha-kontoen din. Tilgang den allerede har, slutter innen 10 minutter. For å bruke den igjen, koble den til på nytt fra appen.",
+      "disconnectTitle": "Koble fra {name}?",
+      "confirmDisconnect": "Den kan ikke lenger bruke Hypha-kontoen din. Tilgang den allerede har, slutter innen 10 minutter. For å bruke den igjen, koble den til på nytt fra appen.",
       "disconnected": "{name} er koblet fra.",
       "failed": "Noe gikk galt, og ingenting ble endret. Prøv igjen."
     },
     "consent": {
-      "title": "Godkjenn {name}?",
-      "signedInAs": "Innlogget som {name}. Denne appen ber om å:",
+      "wantsAccess": "vil ha tilgang til Hypha-kontoen din",
+      "readOnly": "Kun lesing",
+      "writeAccess": "Skrivetilgang",
+      "sharedWithProvider": "Det den leser, deles med AI-leverandøren.",
+      "backTo": "Etter godkjenning går du tilbake til: <strong>{place}</strong>.",
+      "onlyYours": "Godkjenn bare apper du har startet selv.",
       "approve": "Godkjenn",
       "deny": "Avslå",
       "failed": "Noe gikk galt. Start på nytt fra appen.",
       "client": {
-        "cimd": "Hypha har ikke godkjent denne appen. Den kjøres fra <strong>{host}</strong>: Hypha leste opplysningene fra den adressen, så adressen er ekte. Ingenting annet om appen er kontrollert. Den kaller seg <strong>{name}</strong>. Etter at du har godkjent, sendes du tilbake til <strong>{redirectHost}</strong>. Godkjenn bare apper du har startet selv.",
-        "dcr": "Hypha har ikke godkjent denne appen. Den har registrert seg selv og valgt sitt eget navn, <strong>{name}</strong>, som Hypha ikke har kontrollert: hvem som helst kan registrere et hvilket som helst navn, og Hypha kan ikke se hvem som står bak appen. Etter at du har godkjent, sendes du tilbake til <strong>{redirectHost}</strong>. Godkjenn bare apper du har startet selv.",
-        "registered": "Hypha har ikke verifisert denne appen. Den kaller seg <strong>{name}</strong>. Etter at du har godkjent, sendes du tilbake til <strong>{redirectHost}</strong>. Godkjenn bare apper du har startet selv.",
-        "registeredWithHost": "Hypha har ikke verifisert denne appen. Den kaller seg <strong>{name}</strong> og identifiserer seg fra <strong>{host}</strong>. Etter at du har godkjent, sendes du tilbake til <strong>{redirectHost}</strong>. Godkjenn bare apper du har startet selv.",
         "localRedirect": "en app på denne datamaskinen (en lokal tilkobling)"
       },
       "scopes": {
         "spacesRead": {
           "title": "Lese Hypha-spaces",
-          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, forslag, stemmene dine, signaler og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det."
+          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, forslag, stemmene dine, signaler og diskusjonene deres, og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det."
         },
         "agreementsVote": {
           "title": "Forberede stemmer du kan godkjenne",
@@ -6273,9 +6284,9 @@
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den be deg stemme i ditt navn. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "signalsWrite": {
-          "title": "Opprette, redigere og stemme på signaler for deg",
-          "detail": "Publisere nye signaler (merket som kommet fra denne appen), redigere og arkivere signaler du har opprettet, flytte signaler mellom brett og stemme på signaler med stemmevekten din, i ditt navn, i områdene du velger nedenfor. Den kan ikke slette noe. Ikke valgt med mindre du krysser av.",
-          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere, redigere og stemme på signaler i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+          "title": "Opprette, redigere, stemme på og kommentere signaler for deg",
+          "detail": "Publisere nye signaler (merket som kommet fra denne appen), redigere og arkivere signaler du har opprettet, flytte signaler mellom domener, stemme på signaler med stemmevekten din og skrive kommentarer i diskusjonene deres, i ditt navn, i områdene du velger nedenfor. Den kan ikke slette noe. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere, redigere, stemme på og kommentere signaler i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
@@ -6287,7 +6298,7 @@
       },
       "spaces": {
         "title": "Hvilke områder kan denne appen lese?",
-        "titleWithWrite": "Hvilke områder kan denne appen lese i, og opprette, redigere og stemme på signaler i?",
+        "titleWithWrite": "Hvilke områder kan denne appen lese i, og opprette, redigere, stemme på og kommentere signaler i?",
         "explicit": {
           "title": "Bare områdene jeg velger",
           "detail": "Områder du blir med i senere, er ikke inkludert."

@@ -1,5 +1,8 @@
-/** Narrow vertical dock / Document PiP while the presenter shares their screen. */
-export const SCREENSHARE_FILMSTRIP_DOCK_WIDTH = 196;
+/**
+ * Narrow vertical dock while the presenter shares their screen: fits the four 48px toolbar
+ * buttons with their gaps and padding (#2734). Document PiP has its own width.
+ */
+export const SCREENSHARE_FILMSTRIP_DOCK_WIDTH = 272;
 
 export const SCREENSHARE_FILMSTRIP = {
   tileGapPx: 6,
@@ -52,6 +55,23 @@ export function resolveScreenshareFilmstripTilesPerPage(input: {
     1,
     Math.floor((available + SCREENSHARE_FILMSTRIP.tileGapPx) / tileBlock),
   );
+}
+
+/** Pages to reach every tile, counted with the room the page buttons leave. */
+export function resolveScreenshareFilmstripPageCount(input: {
+  tileCount: number;
+  stageHeight: number;
+  contentWidth: number;
+}): number {
+  const { tileCount, stageHeight, contentWidth } = input;
+  const perPage = (needsPagination: boolean) =>
+    resolveScreenshareFilmstripTilesPerPage({
+      stageHeight,
+      contentWidth,
+      needsPagination,
+    });
+  if (tileCount <= perPage(false)) return 1;
+  return Math.ceil(tileCount / perPage(true));
 }
 
 export function resolveScreenshareDockHeight(input: {

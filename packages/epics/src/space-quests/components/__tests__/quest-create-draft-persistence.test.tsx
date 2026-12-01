@@ -242,6 +242,9 @@ function seedSession(draftId: number | null = 4) {
 }
 
 beforeEach(() => {
+  // The date picker opens on the current month; keep it on the one the tests use.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-15T12:00:00Z'));
   window.sessionStorage.clear();
   harness.createAgreement.mockReset();
   harness.updateAgreementBySlug.mockReset();
@@ -294,6 +297,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   window.sessionStorage.clear();
   vi.unstubAllGlobals();
 });

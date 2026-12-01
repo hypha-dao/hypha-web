@@ -19,6 +19,8 @@ export function writeFailureText(
     case 'invalid_input':
       return failure.field === 'board'
         ? ERRORS.invalidBoard
+        : failure.field === 'replyTo'
+        ? ERRORS.invalidReply
         : ERRORS.invalidInput;
     case 'creator_only': {
       const field = failure.field as keyof typeof ERRORS.creatorOnly;
@@ -28,6 +30,12 @@ export function writeFailureText(
     }
     case 'archived':
       return ERRORS.signalArchived;
+    case 'discussion_unavailable': {
+      const reason = failure.field as keyof typeof ERRORS.discussion;
+      return Object.hasOwn(ERRORS.discussion, reason)
+        ? ERRORS.discussion[reason]
+        : ERRORS.discussion.room;
+    }
     case 'conflict':
       return ERRORS.signalConflict;
     case 'rate_limited':
@@ -38,3 +46,9 @@ export function writeFailureText(
       return failureText(failure);
   }
 }
+
+/** The text of a refusal of the discussion tools (#2610 batch 3), read and comment alike. */
+export const discussionFailureText = (failure: Failure): string =>
+  failure.code === 'archived'
+    ? ERRORS.commentArchived
+    : writeFailureText(failure, ERRORS.commentRateLimited);

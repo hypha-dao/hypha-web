@@ -6206,9 +6206,25 @@
     }
   },
   "AuthServer": {
+    "theme": {
+      "toDark": "Cambiar al modo oscuro",
+      "toLight": "Cambiar al modo claro"
+    },
+    "moreInfo": "Más información",
+    "signedInAs": "Sesión iniciada como {name}",
+    "identity": {
+      "registered": "Añadida por Hypha",
+      "unverified": "Nombre sin verificar",
+      "info": {
+        "cimd": "{host} publica los datos de esta app: Hypha lo comprobó. No se comprueba nada más de la app.",
+        "registered": "Hypha añadió esta app.",
+        "registeredWithHost": "Hypha añadió esta app. Funciona desde {host}.",
+        "dcr": "Esta app eligió su propio nombre. Hypha no puede comprobar quién está detrás."
+      }
+    },
     "login": {
-      "title": "Conectar una app a Hypha",
-      "intro": "Inicia sesión con tu cuenta de Hypha para continuar. Verás lo que la app pide antes de que se comparta nada.",
+      "title": "Inicia sesión para conectar una app",
+      "intro": "En el siguiente paso eliges qué compartir.",
       "signIn": "Iniciar sesión con Hypha",
       "signingIn": "Iniciando sesión...",
       "denied": {
@@ -6232,17 +6248,11 @@
     },
     "apps": {
       "title": "Apps de IA conectadas",
-      "intro": "Estas apps pueden usar tu cuenta de Hypha. Puedes cambiar los espacios que puede usar cada una o desconectarla.",
+      "intro": "Estas apps de IA pueden usar tu cuenta de Hypha.",
       "signInTitle": "Tus apps de IA conectadas",
-      "signInIntro": "Inicia sesión con tu cuenta de Hypha para ver y gestionar las apps de IA conectadas a ella.",
+      "signInIntro": "Inicia sesión para ver y gestionar las apps de IA conectadas a tu cuenta.",
       "empty": "No hay apps de IA conectadas a tu cuenta.",
       "unnamed": "App sin nombre",
-      "kind": {
-        "cimd": "Se ejecuta desde {host}",
-        "registered": "Añadida por Hypha",
-        "registeredWithHost": "Añadida por Hypha, se ejecuta desde {host}",
-        "dcr": "Se registró a sí misma; su nombre no se ha comprobado"
-      },
       "mayDo": "Qué puede hacer",
       "spaces": "Espacios",
       "spacesNone": "Ningún espacio",
@@ -6254,27 +6264,28 @@
       "cancel": "Cancelar",
       "saved": "Guardado. La app usará los nuevos espacios en un máximo de 10 minutos.",
       "disconnect": "Desconectar",
-      "confirmDisconnect": "¿Desconectar {name}? Ya no podrá usar tu cuenta de Hypha. El acceso que ya tiene termina en un máximo de 10 minutos. Para volver a usarla, conéctala de nuevo desde la app.",
+      "disconnectTitle": "¿Desconectar {name}?",
+      "confirmDisconnect": "Ya no podrá usar tu cuenta de Hypha. El acceso que ya tiene termina en un máximo de 10 minutos. Para volver a usarla, conéctala de nuevo desde la app.",
       "disconnected": "{name} está desconectada.",
       "failed": "Algo salió mal y no se cambió nada. Inténtalo de nuevo."
     },
     "consent": {
-      "title": "¿Aprobar {name}?",
-      "signedInAs": "Sesión iniciada como {name}. Esta app solicita:",
+      "wantsAccess": "quiere acceder a tu cuenta de Hypha",
+      "readOnly": "Solo lectura",
+      "writeAccess": "Acceso de escritura",
+      "sharedWithProvider": "Lo que lee se comparte con el proveedor de IA.",
+      "backTo": "Después de aprobar, vuelves a: <strong>{place}</strong>.",
+      "onlyYours": "Aprueba solo apps que hayas iniciado tú.",
       "approve": "Aprobar",
       "deny": "Rechazar",
       "failed": "Algo salió mal. Empieza de nuevo desde la app.",
       "client": {
-        "cimd": "Hypha no ha aprobado esta app. Se ejecuta desde <strong>{host}</strong>: Hypha leyó sus datos en esa dirección, así que la dirección es real. No se ha comprobado nada más de la app. Se hace llamar <strong>{name}</strong>. Tras aprobar, volverás a <strong>{redirectHost}</strong>. Aprueba solo apps que hayas iniciado tú.",
-        "dcr": "Hypha no ha aprobado esta app. Se registró sola y eligió su propio nombre, <strong>{name}</strong>, que Hypha no ha comprobado: cualquiera puede registrar cualquier nombre y Hypha no puede saber quién está detrás de esta app. Tras aprobar, volverás a <strong>{redirectHost}</strong>. Aprueba solo apps que hayas iniciado tú.",
-        "registered": "Hypha no ha verificado esta app. Se hace llamar <strong>{name}</strong>. Tras aprobar, volverás a <strong>{redirectHost}</strong>. Aprueba solo apps que hayas iniciado tú.",
-        "registeredWithHost": "Hypha no ha verificado esta app. Se hace llamar <strong>{name}</strong> y se identifica desde <strong>{host}</strong>. Tras aprobar, volverás a <strong>{redirectHost}</strong>. Aprueba solo apps que hayas iniciado tú.",
         "localRedirect": "una app en este ordenador (una conexión local)"
       },
       "scopes": {
         "spacesRead": {
           "title": "Leer los spaces de Hypha",
-          "detail": "Solo lectura: esta app puede leer los espacios que permitas abajo: sus detalles, tu membresía, propuestas, tus votos, señales y misiones. No puede cambiar nada. Lo que lee se envía al proveedor de la app de IA, que lo recibirá."
+          "detail": "Solo lectura: esta app puede leer los espacios que permitas abajo: sus detalles, tu membresía, propuestas, tus votos, las señales y sus conversaciones, y misiones. No puede cambiar nada. Lo que lee se envía al proveedor de la app de IA, que lo recibirá."
         },
         "agreementsVote": {
           "title": "Preparar votos para que los apruebes",
@@ -6282,9 +6293,9 @@
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede pedirte que votes en tu nombre. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "signalsWrite": {
-          "title": "Crear, editar y votar señales por ti",
-          "detail": "Publicar nuevas señales (marcadas como procedentes de esta app), editar y archivar las señales que creaste, mover señales entre tableros y votar señales con tu poder de voto, en tu nombre, en los espacios que elijas abajo. No puede eliminar nada. Solo se selecciona si lo marcas.",
-          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar, editar y votar señales en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
+          "title": "Crear, editar, votar y comentar señales por ti",
+          "detail": "Publicar nuevas señales (marcadas como procedentes de esta app), editar y archivar las señales que creaste, mover señales entre dominios, votar señales con tu poder de voto y escribir comentarios en sus conversaciones, en tu nombre, en los espacios que elijas abajo. No puede eliminar nada. Solo se selecciona si lo marcas.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar, editar, votar y comentar señales en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "offlineAccess": {
           "title": "Mantener la conexión",
@@ -6296,7 +6307,7 @@
       },
       "spaces": {
         "title": "¿Qué espacios puede leer esta app?",
-        "titleWithWrite": "¿En qué espacios puede esta app leer y crear, editar y votar señales?",
+        "titleWithWrite": "¿En qué espacios puede esta app leer y crear, editar, votar y comentar señales?",
         "explicit": {
           "title": "Solo los espacios que elija",
           "detail": "Los espacios a los que te unas más adelante no se incluyen."

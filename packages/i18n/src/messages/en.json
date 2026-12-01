@@ -6214,9 +6214,25 @@
     }
   },
   "AuthServer": {
+    "theme": {
+      "toDark": "Switch to dark mode",
+      "toLight": "Switch to light mode"
+    },
+    "moreInfo": "More information",
+    "signedInAs": "Signed in as {name}",
+    "identity": {
+      "registered": "Added by Hypha",
+      "unverified": "Unverified name",
+      "info": {
+        "cimd": "{host} publishes this app's details: Hypha checked that. Nothing else about the app is checked.",
+        "registered": "Hypha added this app.",
+        "registeredWithHost": "Hypha added this app. It runs from {host}.",
+        "dcr": "This app chose its own name. Hypha cannot check who is behind it."
+      }
+    },
     "login": {
-      "title": "Connect an app to Hypha",
-      "intro": "Sign in with your Hypha account to continue. You will see what the app asks for before anything is shared.",
+      "title": "Sign in to connect an app",
+      "intro": "You choose what to share on the next step.",
       "signIn": "Sign in with Hypha",
       "signingIn": "Signing in...",
       "denied": {
@@ -6240,17 +6256,11 @@
     },
     "apps": {
       "title": "Connected AI apps",
-      "intro": "These apps can use your Hypha account. You can change the spaces each one may use, or disconnect it.",
+      "intro": "These AI apps can use your Hypha account.",
       "signInTitle": "Your connected AI apps",
-      "signInIntro": "Sign in with your Hypha account to see and manage the AI apps connected to it.",
+      "signInIntro": "Sign in to see and manage the AI apps connected to your account.",
       "empty": "No AI apps are connected to your account.",
       "unnamed": "Unnamed app",
-      "kind": {
-        "cimd": "Runs from {host}",
-        "registered": "Added by Hypha",
-        "registeredWithHost": "Added by Hypha, runs from {host}",
-        "dcr": "Registered itself; its name has not been checked"
-      },
       "mayDo": "What it may do",
       "spaces": "Spaces",
       "spacesNone": "No spaces",
@@ -6262,27 +6272,28 @@
       "cancel": "Cancel",
       "saved": "Saved. The app uses the new spaces within 10 minutes.",
       "disconnect": "Disconnect",
-      "confirmDisconnect": "Disconnect {name}? It can no longer use your Hypha account. Access it already has ends within 10 minutes. To use it again, connect it again from the app.",
+      "disconnectTitle": "Disconnect {name}?",
+      "confirmDisconnect": "It can no longer use your Hypha account. Access it already has ends within 10 minutes. To use it again, connect it again from the app.",
       "disconnected": "{name} is disconnected.",
       "failed": "Something went wrong and nothing was changed. Please try again."
     },
     "consent": {
-      "title": "Approve {name}?",
-      "signedInAs": "Signed in as {name}. This app is asking to:",
+      "wantsAccess": "wants to access your Hypha account",
+      "readOnly": "Read-only",
+      "writeAccess": "Write access",
+      "sharedWithProvider": "What it reads is shared with the AI provider.",
+      "backTo": "After you approve, you go back to <strong>{place}</strong>.",
+      "onlyYours": "Only approve apps you started yourself.",
       "approve": "Approve",
       "deny": "Deny",
       "failed": "Something went wrong. Please start again from the app.",
       "client": {
-        "cimd": "Hypha has not approved this app. It is run from <strong>{host}</strong>: Hypha read its details from that address, so the address is real. Nothing else about the app has been checked. It calls itself <strong>{name}</strong>. After you approve, you are sent back to <strong>{redirectHost}</strong>. Only approve apps you started yourself.",
-        "dcr": "Hypha has not approved this app. It registered itself and chose its own name, <strong>{name}</strong>, which Hypha has not checked: anyone can register any name, and Hypha cannot tell who is behind this app. After you approve, you are sent back to <strong>{redirectHost}</strong>. Only approve apps you started yourself.",
-        "registered": "Hypha has not verified this app. It calls itself <strong>{name}</strong>. After you approve, you are sent back to <strong>{redirectHost}</strong>. Only approve apps you started yourself.",
-        "registeredWithHost": "Hypha has not verified this app. It calls itself <strong>{name}</strong> and identifies itself from <strong>{host}</strong>. After you approve, you are sent back to <strong>{redirectHost}</strong>. Only approve apps you started yourself.",
         "localRedirect": "an app on this computer (a local connection)"
       },
       "scopes": {
         "spacesRead": {
           "title": "Read Hypha spaces",
-          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
+          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and their discussions, and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
         },
         "agreementsVote": {
           "title": "Prepare votes for you to approve",
@@ -6290,9 +6301,9 @@
           "warning": "Hypha has not approved this app. If you allow this, it can ask you to vote in your name. Allow it only if you trust this app and started this yourself."
         },
         "signalsWrite": {
-          "title": "Create, edit and vote on signals for you",
-          "detail": "Post new signals (marked as coming from this app), edit and archive the signals you created, move signals between boards and vote on signals with your voting power, in your name, in the spaces you choose below. It cannot delete anything. Not selected unless you tick it.",
-          "warning": "Hypha has not approved this app. If you allow this, it can post, edit and vote on signals in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+          "title": "Create, edit, vote on and comment on signals for you",
+          "detail": "Post new signals (marked as coming from this app), edit and archive the signals you created, move signals between domains, vote on signals with your voting power and write comments in their discussions, in your name, in the spaces you choose below. It cannot delete anything. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can post, edit, vote on and comment on signals in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",
@@ -6304,7 +6315,7 @@
       },
       "spaces": {
         "title": "Which spaces can this app read?",
-        "titleWithWrite": "In which spaces can this app read, and create, edit and vote on signals?",
+        "titleWithWrite": "In which spaces can this app read, and create, edit, vote on and comment on signals?",
         "explicit": {
           "title": "Only the spaces I choose",
           "detail": "Spaces you join later are not included."

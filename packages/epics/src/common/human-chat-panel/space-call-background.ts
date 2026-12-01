@@ -18,8 +18,11 @@ import { SPACE_ACCENT_FALLBACK } from '../../spaces/utils/extract-space-accent';
 export const SPACE_CALL_BACKGROUND_WIDTH = 1920;
 export const SPACE_CALL_BACKGROUND_HEIGHT = 1080;
 
-/** Same-origin assets: the mycelium threads and the white Hypha wordmark. */
-const MYCELIUM_TEXTURE_SRC = '/call-backgrounds/mycelium-dark.jpg';
+/**
+ * Same-origin assets: the mycelium threads (without the mark the built-in images carry, else it
+ * would show twice here) and the white Hypha wordmark.
+ */
+const MYCELIUM_TEXTURE_SRC = '/call-backgrounds/mycelium-threads.jpg';
 const HYPHA_MARK_SRC = '/brand/hypha-logo-white.png';
 
 export type SpaceAccentStops = { deep: string; mid: string; luminous: string };
@@ -123,10 +126,10 @@ export function drawSpaceCallBackground(
   ctx.fillRect(0, 0, width, height);
   ctx.globalAlpha = 1;
 
-  // Mycelium threads, screened in faintly (dark parts add nothing).
+  // Mycelium threads, screened in softly (dark parts add nothing).
   if (texture) {
     ctx.globalCompositeOperation = 'screen';
-    ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = 0.5;
     drawCover(ctx, texture, width, height);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -153,21 +156,17 @@ export function drawSpaceCallBackground(
     mark ? mark.width / mark.height : null,
   );
   if (logo && layout.logo) {
-    const radius = Math.min(layout.logo.width, layout.logo.height) * 0.22;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.28)';
-    ctx.shadowBlur = 28;
-    ctx.shadowOffsetY = 6;
-    roundedRectPath(ctx, layout.logo, radius);
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    roundedRectPath(ctx, layout.logo, radius);
-    ctx.clip();
-    ctx.translate(layout.logo.x, layout.logo.y);
-    drawCover(ctx, logo, layout.logo.width, layout.logo.height);
-    ctx.restore();
+    const tile = roundedLogoTile(logo, layout.logo.width, layout.logo.height);
+    if (tile) {
+      // No fill behind it (#2791): a transparent logo sits on the gradient, and the shadow
+      // follows the logo's own shape.
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.28)';
+      ctx.shadowBlur = 28;
+      ctx.shadowOffsetY = 6;
+      ctx.drawImage(tile, layout.logo.x, layout.logo.y);
+      ctx.restore();
+    }
   }
   if (mark && layout.mark) {
     ctx.globalAlpha = 0.5;
@@ -180,6 +179,27 @@ export function drawSpaceCallBackground(
     );
     ctx.globalAlpha = 1;
   }
+}
+
+/** The logo cropped to a rounded tile on its own canvas, keeping its transparency. */
+function roundedLogoTile(
+  logo: DrawableImage,
+  width: number,
+  height: number,
+): HTMLCanvasElement | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  roundedRectPath(
+    ctx,
+    { x: 0, y: 0, width, height },
+    Math.min(width, height) * 0.22,
+  );
+  ctx.clip();
+  drawCover(ctx, logo, width, height);
+  return canvas;
 }
 
 function drawCover(
