@@ -57,7 +57,6 @@ export interface CreateCoherenceInput {
 
 export interface UpdateCoherenceInput {
   archived?: boolean;
-  roomId?: string;
   messages?: number;
   views?: number;
 }

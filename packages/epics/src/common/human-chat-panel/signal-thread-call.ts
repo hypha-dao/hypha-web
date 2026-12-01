@@ -1,5 +1,5 @@
 export type SignalThreadCallPlan =
-  | { action: 'refuse'; reason: 'not-signal' }
+  | { action: 'refuse'; reason: 'not-signal' | 'other-room' }
   | { action: 'start'; roomId: string }
   | { action: 'ensure-then-start' };
 
@@ -23,9 +23,10 @@ export function signalCallRoomIsOwned(
 }
 
 /**
- * Each signal calls in its own room. An empty discussion does not refuse:
- * the caller ensures that room, persists it, then starts. A live room id that
- * belongs to another chat is ignored when this signal already has its own id.
+ * Each signal calls in its own room. A signal with no room yet does not refuse: the caller asks
+ * the server for the signal's room (the stored one, or one linked now) and starts there. A stored
+ * room is never replaced (#2837): when it is known to be another chat (the space room, or a room
+ * of another Hypha type), the call refuses.
  */
 export function planSignalThreadCall({
   isSignalThread,
@@ -34,7 +35,6 @@ export function planSignalThreadCall({
   coherenceRoomType,
   ownedRoomType,
   spaceRoomId,
-  directRoomId,
 }: {
   isSignalThread: boolean;
   signalSlug?: string | null;
@@ -43,85 +43,95 @@ export function planSignalThreadCall({
   /** Matrix `m.room.create` type of a signal discussion room. */
   ownedRoomType: string;
   spaceRoomId?: string | null;
-  directRoomId?: string | null;
 }): SignalThreadCallPlan {
   const slug = signalSlug?.trim() ?? '';
   if (!isSignalThread || !slug) {
     return { action: 'refuse', reason: 'not-signal' };
   }
   const coherence = coherenceRoomId?.trim() || '';
-  const forbidden = new Set(
-    [spaceRoomId?.trim() || '', directRoomId?.trim() || ''].filter(Boolean),
-  );
+  if (!coherence) return { action: 'ensure-then-start' };
+  const space = spaceRoomId?.trim() || '';
   if (
-    coherence &&
-    !forbidden.has(coherence) &&
-    signalCallRoomIsOwned(coherenceRoomType, ownedRoomType)
+    (space && coherence === space) ||
+    !signalCallRoomIsOwned(coherenceRoomType, ownedRoomType)
   ) {
-    return { action: 'start', roomId: coherence };
+    return { action: 'refuse', reason: 'other-room' };
   }
-  return { action: 'ensure-then-start' };
+  return { action: 'start', roomId: coherence };
 }
 
 /**
- * The room a signal call may start in. Throws for a space room, a DM, or a
- * room already created for a different signal. Never returns a forbidden id.
+ * The room a signal call may start in. Throws for an empty id or the space room. Never returns a
+ * forbidden id.
  */
 export function assertSignalCallRoom({
   roomId,
   spaceRoomId,
-  directRoomId,
-  otherSignalRoomIds,
 }: {
   roomId: string;
   spaceRoomId?: string | null;
-  directRoomId?: string | null;
-  otherSignalRoomIds?: readonly string[];
 }): string {
   const id = roomId.trim();
   if (!id) throw new Error('Signal call requires a Matrix room');
   const space = spaceRoomId?.trim() || '';
-  const direct = directRoomId?.trim() || '';
   if (space && id === space) {
     throw new Error('Signal call must not use the space room');
-  }
-  if (direct && id === direct) {
-    throw new Error('Signal call must not use a direct room');
-  }
-  const others = new Set(
-    (otherSignalRoomIds ?? []).map((room) => room.trim()).filter(Boolean),
-  );
-  if (others.has(id)) {
-    throw new Error('Signal call must not use another signal room');
   }
   return id;
 }
 
 /**
- * One in-flight create per signal slug, plus a cache of rooms already created
- * in this session. A failed create clears the in-flight slot and does not cache.
+ * The room the server gave for a call on a signal that had none here (#2837). Throws, so the call
+ * does not start, for an empty id, the space room, a room this client does not have yet (its kind
+ * is not known), or a room of another kind.
  */
-export function takeCoherenceRoomCreate<T extends { roomId: string }>(
-  cache: Map<string, string>,
+export function assertEnsuredSignalCallRoom({
+  roomId,
+  spaceRoomId,
+  ownedRoomType,
+  readRoom,
+}: {
+  roomId: string;
+  spaceRoomId?: string | null;
+  ownedRoomType: string;
+  readRoom: (roomId: string) => { type: string | null } | null;
+}): string {
+  const id = assertSignalCallRoom({ roomId, spaceRoomId });
+  const room = readRoom(id);
+  if (!room) throw new Error('Signal call room is not available yet');
+  if (!signalCallRoomIsOwned(room.type, ownedRoomType)) {
+    throw new Error('Signal call must not use another chat');
+  }
+  return id;
+}
+
+/**
+ * One in-flight request per signal slug: simultaneous callers share it. Nothing is kept after it
+ * settles or times out, so a later call asks again and gets the room the server has now (#2837).
+ */
+export function shareSignalRoomRequest<T>(
   inFlight: Map<string, Promise<T>>,
   slug: string,
-  create: () => Promise<T>,
+  request: () => Promise<T>,
+  timeoutMs: number,
 ): Promise<T> {
-  const cached = cache.get(slug);
-  if (cached) return Promise.resolve({ roomId: cached } as T);
   const pending = inFlight.get(slug);
   if (pending) return pending;
-  const created = create().then((result) => {
-    const roomId = result.roomId?.trim();
-    if (roomId) cache.set(slug, roomId);
-    return result;
+  const started = new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('Signal room open timed out')),
+      timeoutMs,
+    );
+    request()
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
   });
-  inFlight.set(slug, created);
+  inFlight.set(slug, started);
   const clear = () => {
-    if (inFlight.get(slug) === created) inFlight.delete(slug);
+    if (inFlight.get(slug) === started) inFlight.delete(slug);
   };
-  created.then(clear, clear);
-  return created;
+  started.then(clear, clear);
+  return started;
 }
 
 /**

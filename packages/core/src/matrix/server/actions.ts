@@ -26,6 +26,10 @@ import {
 } from './queries';
 import { getLinkByMatrixUserId } from './web3/get-link-by-matrix-user-id';
 import { getLinkByPrivyUserId } from './web3/get-link-by-privy-user-id';
+import {
+  matrixEnvironmentFallbackOrder,
+  preferredMatrixEnvironment,
+} from './matrix-environment';
 import { distinctPublicRoomId } from '../public-room-id';
 import {
   actionForRequiredRoomTypeLookup,
@@ -46,9 +50,7 @@ import {
   countHumanMatrixMembers,
   isHyphaBotMatrixIdentity,
 } from '../matrix-member-display';
-import { determineEnvironment } from '../../coherence/lib/determine-environment';
 import { Environment } from '../../coherence/types';
-import { getAppBaseUrl } from '../../common/server/get-app-url';
 import { verifyPrivyAuthToken } from '../../common/server/verify-privy-auth-token';
 import {
   ECOSYSTEM_ROOM_ALIAS_PREFIX,
@@ -117,20 +119,6 @@ export async function getAdminUserNameAction(
     throw new Error('authToken is required to get admin user name');
   }
   return await findAdminUserName(data, { db });
-}
-
-/**
- * Prod/preview/local share one Dendrite; `matrix_user_links` rows are still
- * keyed by environment. Prefer the caller's env, then fall through so a
- * Vercel preview or localhost can resolve `@prod_privy_…` members.
- */
-function matrixEnvironmentFallbackOrder(preferred: Environment): Environment[] {
-  return [
-    preferred,
-    Environment.PRODUCTION,
-    Environment.PREVIEW,
-    Environment.DEVELOPMENT,
-  ].filter((environment, index, all) => all.indexOf(environment) === index);
 }
 
 /** Batch map Privy subs → Matrix MXIDs for the mention picker (space roster merge). */
@@ -934,15 +922,6 @@ export async function getLinkByMatrixUserIdAction(
     }
   }
   return null;
-}
-
-function preferredMatrixEnvironment(): Environment {
-  const fromUrl = determineEnvironment(getAppBaseUrl());
-  if (fromUrl) return fromUrl;
-  const vercel = process.env.VERCEL_ENV;
-  if (vercel === 'production') return Environment.PRODUCTION;
-  if (vercel === 'preview') return Environment.PREVIEW;
-  return Environment.DEVELOPMENT;
 }
 
 async function resolveCallerMatrixUserId(
