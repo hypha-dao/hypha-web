@@ -273,6 +273,8 @@ export type MyceliumTileRect = {
   w: number;
   h: number;
   visible?: boolean;
+  /** Solver role, when the rectangles come from it: the lattice makes every tile a `main`. */
+  role?: string;
 };
 
 export type MyceliumThread = {
@@ -534,3 +536,6 @@ export function buildMyceliumNetwork(
 
   return { threads };
 }
+
+/** The same deterministic numbers for the living edges (`call-mycelium-edge.ts`). */
+export { unit as myceliumUnit, textHash as myceliumTextHash };

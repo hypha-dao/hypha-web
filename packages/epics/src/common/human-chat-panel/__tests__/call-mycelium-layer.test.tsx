@@ -71,23 +71,38 @@ describe('CallMyceliumLayer', () => {
     expect(unsized.container.firstChild).toBeNull();
   });
 
-  it('is one decorative svg behind the tiles: hidden from assistive tech, no pointer events, no transform', () => {
+  it('is two decorative svgs, threads behind the tiles and edges over them: hidden from assistive tech, no pointer events, no transform, no filter', () => {
     setReducedMotion(false);
     const { container } = render(
       <CallMyceliumLayer rects={rectsFor(7)} width={W} height={H} />,
     );
-    expect(container.children).toHaveLength(1);
-    const svg = container.querySelector('svg')!;
-    expect(svg.getAttribute('aria-hidden')).toBe('true');
-    expect(svg.getAttribute('focusable')).toBe('false');
-    expect(svg.style.pointerEvents).toBe('none');
-    expect(svg.getAttribute('width')).toBe(String(W));
-    expect(svg.getAttribute('height')).toBe(String(H));
-    expect(threadPaths(container).length).toBeGreaterThan(7);
-    for (const node of [svg, ...svg.querySelectorAll('*')]) {
-      expect(node.hasAttribute('transform')).toBe(false);
-      expect((node as SVGElement).style?.transform ?? '').toBe('');
+    expect(container.children).toHaveLength(2);
+    const [threads, edges] = [...container.children] as SVGSVGElement[];
+    expect(threads!.hasAttribute('data-call-mycelium-layer')).toBe(true);
+    expect(edges!.hasAttribute('data-call-mycelium-edges')).toBe(true);
+    /** The threads keep the tiles' own stacking level (they come first in the DOM)... */
+    expect(threads!.style.zIndex).toBe('');
+    /** ...the edges sit over the picture, under the badges (z 9, later in the DOM). */
+    expect(edges!.style.zIndex).toBe('9');
+    for (const svg of [threads!, edges!]) {
+      expect(svg.tagName.toLowerCase()).toBe('svg');
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+      expect(svg.getAttribute('focusable')).toBe('false');
+      expect(svg.style.pointerEvents).toBe('none');
+      expect(svg.getAttribute('width')).toBe(String(W));
+      expect(svg.getAttribute('height')).toBe(String(H));
+      for (const node of [svg, ...svg.querySelectorAll('*')]) {
+        expect(node.hasAttribute('transform')).toBe(false);
+        expect(node.hasAttribute('filter')).toBe(false);
+        expect(node.hasAttribute('clip-path')).toBe(false);
+        expect((node as SVGElement).style?.transform ?? '').toBe('');
+        expect((node as SVGElement).style?.filter ?? '').toBe('');
+      }
     }
+    expect(threadPaths(container).length).toBeGreaterThan(7);
+    expect(container.querySelector('style')!.textContent).not.toMatch(
+      /transform|filter:|clip-path/,
+    );
     expect(container.querySelector('video')).toBeNull();
   });
 

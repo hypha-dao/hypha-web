@@ -529,6 +529,7 @@ function HumanChatPanelCallStageMain({
   feedVersion,
   activeSpeakerKey,
   currentUserId,
+  liveKitRoom,
   resolveMemberLabel,
   currentUserProfileAvatarUrl = null,
   inCallUserIds = null,
@@ -814,6 +815,8 @@ function HumanChatPanelCallStageMain({
         /** The person speaks, not their screen: a share tile never gets the speaker line. */
         isActiveSpeaker={
           !isShare &&
+          /** Mycelium marks the speaker with its living edge instead. */
+          result.resolved !== 'mycelium' &&
           activeSpeakerKey != null &&
           activeSpeakerKey === feedKeyForActive(tile.feed)
         }
@@ -951,6 +954,9 @@ function HumanChatPanelCallStageMain({
         {result.resolved === 'mycelium' && size ? (
           <CallMyceliumLayer
             activeId={activeId}
+            room={liveKitRoom}
+            tiles={tiles}
+            animate={animate}
             rects={result.rects}
             width={size.w}
             height={size.h}
