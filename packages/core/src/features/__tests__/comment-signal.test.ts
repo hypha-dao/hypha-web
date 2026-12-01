@@ -10,10 +10,10 @@ vi.mock('../../access/write-access', () => ({
   decideSpaceWrite: (...a: unknown[]) => decide(...a),
 }));
 const findRoom = vi.fn();
-const countBindings = vi.fn();
+const bindings = vi.fn();
 vi.mock('../../data-access/signal-discussions', () => ({
   findSignalRoom: (_r: unknown, ...a: unknown[]) => findRoom(...a),
-  countRoomBindings: (_r: unknown, ...a: unknown[]) => countBindings(...a),
+  findRoomBindings: (_r: unknown, ...a: unknown[]) => bindings(...a),
 }));
 const openPerson = vi.fn();
 const openBot = vi.fn();
@@ -28,6 +28,7 @@ vi.mock('../../data-access/person-matrix', async () => ({
 
 import { commentSignal } from '../comment-signal';
 import { MatrixRequestError } from '../../matrix/server/room-session';
+import { stripMatrixReplyFallback } from '../../matrix/rich-reply';
 import { mcpClientOrigin } from '../../origin';
 
 const ROOM = '!room:matrix.example';
@@ -85,7 +86,10 @@ const session = (over: Record<string, unknown> = {}) => ({
     async () => 'join',
   ),
   roomType: vi.fn(async () => 'io.hypha.room.signal' as string | null),
-  messages: vi.fn(async () => ({
+  messages: vi.fn<
+    [string, { limit: number; from?: string }],
+    Promise<{ chunk: unknown[]; end: string | null }>
+  >(async () => ({
     chunk: [message('$1', 'first')] as unknown[],
     end: null as string | null,
   })),
@@ -129,7 +133,7 @@ beforeEach(() => {
     archived: false,
     roomId: ROOM,
   });
-  countBindings.mockResolvedValue(1);
+  bindings.mockResolvedValue({ signalIds: [1], elsewhere: false });
   openPerson.mockResolvedValue(linked());
   openBot.mockResolvedValue({ matrixUserId: BOT, session: bot });
   join.mockResolvedValue(true);
@@ -218,8 +222,8 @@ describe('commentSignal', () => {
     nothingSent();
   });
 
-  it('a room that other records point at is refused', async () => {
-    countBindings.mockResolvedValue(2);
+  it('a room that is another signal’s is refused', async () => {
+    bindings.mockResolvedValue({ signalIds: [2], elsewhere: false });
     expect(await run()).toMatchObject({ field: 'room' });
     nothingSent();
   });
@@ -304,13 +308,31 @@ describe('commentSignal: refusals', () => {
 });
 
 describe('commentSignal: replies', () => {
-  it('replies to a recent message without the quoted block', async () => {
+  it('replies with the quote the app’s own replies carry', async () => {
     expect((await run({ replyTo: '$1' })).ok).toBe(true);
     expect(mine.event).not.toHaveBeenCalled();
     expect(mine.send.mock.calls[0]![2]).toMatchObject({
-      body: 'I agree',
+      body: `> <${ANA}> first\n\nI agree`,
+      'm.mentions': {},
       'm.relates_to': { 'm.in_reply_to': { event_id: '$1' } },
     });
+    expect(mine.send.mock.calls[0]![2]).not.toHaveProperty('formatted_body');
+  });
+
+  it('a quote the person wrote survives, is shown as sent, and is found as a duplicate', async () => {
+    const text = '> Cost estimate\n\nI agree';
+    await run({ text, replyTo: '$1' });
+    const content = mine.send.mock.calls[0]![2];
+    expect(stripMatrixReplyFallback(String(content.body))).toBe(text);
+    mine.send.mockClear();
+    mine.messages.mockResolvedValue({
+      chunk: [message('$8', '', ME, { content }), message('$1', 'first')],
+      end: null,
+    });
+    expect(await run({ text, replyTo: '$1' })).toMatchObject({
+      data: { duplicate: true, messageId: '$8' },
+    });
+    expect(mine.send).not.toHaveBeenCalled();
   });
 
   it('looks an older message up; one that is gone, deleted or not a message is refused', async () => {
@@ -380,6 +402,30 @@ describe('commentSignal: duplicates', () => {
     expect(mine.send).toHaveBeenCalledTimes(1);
   });
 
+  it('reads back over the whole window in a busy room, and no further', async () => {
+    const page = (from: number, ts: number) =>
+      Array.from({ length: 100 }, (_, i) =>
+        message(`$${from + i}`, 'noise', ANA, { origin_server_ts: ts }),
+      );
+    mine.messages
+      .mockResolvedValueOnce({ chunk: page(1000, NOW - 1_000), end: 't1' })
+      .mockResolvedValueOnce({
+        chunk: [
+          message('$mine', 'I agree', ME, { origin_server_ts: NOW - 300_000 }),
+          message('$past', 'x', ANA, { origin_server_ts: NOW - 700_000 }),
+        ],
+        end: 't2',
+      });
+    expect(await run()).toMatchObject({
+      data: { duplicate: true, messageId: '$mine' },
+    });
+    expect(mine.messages).toHaveBeenCalledTimes(2);
+    expect(mine.messages).toHaveBeenLastCalledWith(ROOM, {
+      limit: 100,
+      from: 't1',
+    });
+  });
+
   it('parallel identical sends share a transaction id; another text, reply or room state does not', async () => {
     const txn = async (input: Record<string, unknown> = {}) => {
       mine.send.mockClear();
@@ -403,7 +449,7 @@ describe('commentSignal: Matrix failures', () => {
 
   it.each([
     [401, 'not_linked'],
-    [403, 'not_joined'],
+    [403, 'send_refused'],
     [0, 'send_unknown'],
     [502, 'send_unknown'],
   ])('a send that ends with %i is %s', async (status, field) => {

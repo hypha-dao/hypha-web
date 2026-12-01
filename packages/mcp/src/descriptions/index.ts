@@ -565,8 +565,10 @@ export const ERRORS = {
     removed:
       'The user left this discussion or was removed from it. They can check it in Hypha.',
     room: 'This discussion cannot be reached from here. The user can open it in Hypha.',
+    send_refused:
+      'Hypha did not accept the comment, so nothing was sent. The user may have been added to the discussion.',
     send_unknown:
-      'Hypha did not confirm the comment, so it may or may not have been sent. Check with `hypha_get_signal_discussion` (`isMine`) before trying again; the same text within 10 minutes is not sent twice.',
+      'Hypha did not confirm the comment, so it may or may not have been sent. Check with `hypha_get_signal_discussion` (`isMine`) before trying again; the same text within 10 minutes is normally not sent twice.',
   },
   noWallet:
     'Hypha could not find a wallet linked to your profile, so it cannot check your membership or voting power. Link a wallet in Hypha first.',

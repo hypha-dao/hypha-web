@@ -76,35 +76,44 @@ const editTarget = (m: RoomMessage): string | null =>
 const replyTarget = (m: RoomMessage): string | null =>
   str(record(m.relates?.['m.in_reply_to'])?.event_id) || null;
 
-const ATTACHMENT_KIND: Record<string, keyof AttachmentCounts | undefined> = {
-  'm.image': 'image',
-  'm.video': 'video',
-  'm.audio': 'audio',
-  'm.file': 'file',
-};
+const ATTACHMENT_KINDS = new Map<string, keyof AttachmentCounts>([
+  ['m.image', 'image'],
+  ['m.video', 'video'],
+  ['m.audio', 'audio'],
+  ['m.file', 'file'],
+]);
+const attachmentKind = (msgtype: unknown) => ATTACHMENT_KINDS.get(str(msgtype));
 
 function attachmentsOf(content: Content): AttachmentCounts {
   const counts: AttachmentCounts = { image: 0, video: 0, audio: 0, file: 0 };
-  const kind = ATTACHMENT_KIND[str(content.msgtype)];
+  const kind = attachmentKind(content.msgtype);
   if (!kind) return counts;
   counts[kind] += 1;
   const bundle = content[HYPHA_MEDIA_BUNDLE_FIELD];
   if (Array.isArray(bundle)) {
     for (const item of bundle) {
-      counts[ATTACHMENT_KIND[str(record(item)?.msgtype)] ?? 'file'] += 1;
+      counts[attachmentKind(record(item)?.msgtype) ?? 'file'] += 1;
     }
   }
   return counts;
 }
 
+/**
+ * The quote Matrix clients put before a reply names the quoted account on its first line. A quote
+ * the author wrote does not, and is kept.
+ */
+const REPLY_QUOTE = /^>\s?(?:\*\s)?<@[^>\s]+>/;
+
 /** The written text: an attachment's file name is not text, its caption is. */
 function textOf(content: Content, isReply: boolean): string {
   const body = typeof content.body === 'string' ? content.body : '';
-  if (ATTACHMENT_KIND[str(content.msgtype)]) {
+  if (attachmentKind(content.msgtype)) {
     const filename = str(content.filename);
     if (!filename || filename === body.trim()) return '';
   }
-  return (isReply ? stripMatrixReplyFallback(body) : body).trim();
+  return (
+    isReply && REPLY_QUOTE.test(body) ? stripMatrixReplyFallback(body) : body
+  ).trim();
 }
 
 /** A message a person could see and reply to: not deleted, not an edit, not hidden by the app. */
@@ -146,12 +155,19 @@ export function projectDiscussion(events: readonly unknown[]): {
   const messages: DiscussionMessage[] = [];
   for (const m of all) {
     if (!isVisibleMessage(m)) continue;
-    // Only the author's own edit counts; newest first, so a tie keeps the later event.
+    // Only the author's own edit counts.
     let edit: RoomMessage | null = null;
     for (const e of edits.get(m.id) ?? []) {
       if (e.sender !== m.sender || !record(e.content['m.new_content']))
         continue;
-      if (edit === null || e.ts > edit.ts) edit = e;
+      // The newest wins; at the same time, the larger event id (as Matrix decides).
+      if (
+        edit === null ||
+        e.ts > edit.ts ||
+        (e.ts === edit.ts && e.id > edit.id)
+      ) {
+        edit = e;
+      }
     }
     const content =
       (edit && record(edit.content['m.new_content'])) ?? m.content;

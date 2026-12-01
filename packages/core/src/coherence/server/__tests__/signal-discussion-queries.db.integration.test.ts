@@ -64,6 +64,7 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
         archived: over.archived ?? false,
       })
       .where(eq(t.coherences.id, made.signal.id));
+    return made.signal.id;
   };
 
   beforeAll(async () => {
@@ -139,17 +140,25 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
     ).toBeNull();
   });
 
-  it('counts the records that point at a room', async () => {
-    const count = (name: string) =>
-      q.countRoomBindings({ roomId: room(name) }, { db });
-    expect(await count('nobody')).toBe(0);
-    expect(await count('one')).toBe(1);
-    expect(await count('space')).toBe(1);
+  it('says which records point at a room', async () => {
+    const of = async (name: string) => {
+      const found = await q.findRoomBindings({ roomId: room(name) }, { db });
+      return [found.signalIds.length, found.elsewhere];
+    };
+    expect(await of('nobody')).toEqual([0, false]);
+    const own = await signal('bound', room('bound'));
+    expect(await q.findRoomBindings({ roomId: room('bound') }, { db })).toEqual(
+      { signalIds: [own], elsewhere: false },
+    );
+    expect(await of('space')).toEqual([0, true]);
     await signal('points-at-space', room('space'));
-    expect(await count('space')).toBe(2);
+    expect(await of('space')).toEqual([1, true]);
     // An archived signal of another space counts.
-    await signal('two', room('one'), { spaceId: otherSpaceId, archived: true });
-    expect(await count('one')).toBe(2);
+    await signal('bound-too', room('bound'), {
+      spaceId: otherSpaceId,
+      archived: true,
+    });
+    expect(await of('bound')).toEqual([2, false]);
     await signal('with-proposal', room('proposal'));
     await db.insert(t.documents).values({
       creatorId: personId,
@@ -158,7 +167,7 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
       title: 'P',
       chatRoomId: room('proposal'),
     });
-    expect(await count('proposal')).toBe(2);
+    expect(await of('proposal')).toEqual([1, true]);
   });
 
   it('lists a person’s accounts in every environment, and the names of accounts', async () => {

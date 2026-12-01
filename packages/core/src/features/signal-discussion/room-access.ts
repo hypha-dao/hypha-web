@@ -7,7 +7,7 @@ import {
   type PersonMatrix,
   type RoomSession,
 } from '../../data-access/person-matrix';
-import { countRoomBindings } from '../../data-access/signal-discussions';
+import { findRoomBindings } from '../../data-access/signal-discussions';
 import { failure, type Failure } from '../../access/failure';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 
@@ -38,6 +38,7 @@ export type DiscussionBlock =
   | 'not_joined'
   | 'removed'
   | 'room'
+  | 'send_refused'
   | 'send_unknown';
 
 export const discussionUnavailable = (field: DiscussionBlock): Failure =>
@@ -53,10 +54,12 @@ const isNoView = (error: unknown) =>
 /** Rule 1: the room belongs to this signal and to nothing else. */
 export async function checkRoomBinding(
   request: DataRequest,
-  roomId: string,
+  { roomId, signalId }: { roomId: string; signalId: number },
 ): Promise<{ ok: true } | Failure> {
-  const bindings = await countRoomBindings(request, { roomId });
-  return bindings === 1 ? { ok: true } : discussionUnavailable('room');
+  const { signalIds, elsewhere } = await findRoomBindings(request, { roomId });
+  return !elsewhere && signalIds.length === 1 && signalIds[0] === signalId
+    ? { ok: true }
+    : discussionUnavailable('room');
 }
 
 /** Rule 2: the person's own access; null when they are not in the room or have no session. */

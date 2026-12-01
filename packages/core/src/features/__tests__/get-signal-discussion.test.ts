@@ -11,11 +11,11 @@ vi.mock('../../access/policy', () => ({
 }));
 vi.mock('../../access/chain-reads', () => ({ readMemberAndDelegate: vi.fn() }));
 const findRoom = vi.fn();
-const countBindings = vi.fn();
+const bindings = vi.fn();
 const names = vi.fn();
 vi.mock('../../data-access/signal-discussions', () => ({
   findSignalRoom: (_r: unknown, ...a: unknown[]) => findRoom(...a),
-  countRoomBindings: (_r: unknown, ...a: unknown[]) => countBindings(...a),
+  findRoomBindings: (_r: unknown, ...a: unknown[]) => bindings(...a),
   selectMatrixAccountNames: (_r: unknown, ...a: unknown[]) => names(...a),
 }));
 const openPerson = vi.fn();
@@ -100,7 +100,10 @@ const outside = () =>
       throw new MatrixRequestError(403, 'M_FORBIDDEN');
     }),
   });
+/** The person's session in the preview tests: they are not in the room. */
+let away: ReturnType<typeof session>;
 const noMessagesRead = () => {
+  expect(away.messages).not.toHaveBeenCalled();
   expect(mine.messages).not.toHaveBeenCalled();
   expect(bot.messages).not.toHaveBeenCalled();
 };
@@ -109,6 +112,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mine = session();
+  away = outside();
   // The bot sees itself joined and the person absent.
   bot = session({
     membership: vi.fn(async (_room: string, id: string) =>
@@ -123,7 +127,7 @@ beforeEach(() => {
     archived: false,
     roomId: ROOM,
   });
-  countBindings.mockResolvedValue(1);
+  bindings.mockResolvedValue({ signalIds: [1], elsewhere: false });
   openPerson.mockResolvedValue(linked());
   openBot.mockResolvedValue({ matrixUserId: BOT, session: bot });
   readMembership.mockResolvedValue({ isMember: true, isDelegate: false });
@@ -225,7 +229,7 @@ describe('getSignalDiscussion: as the person', () => {
 
 describe('getSignalDiscussion: preview', () => {
   beforeEach(() => {
-    openPerson.mockResolvedValue(linked(outside()));
+    openPerson.mockResolvedValue(linked(away));
   });
 
   it('a member who is not in the room reads through the bot, and nobody is added', async () => {
@@ -330,10 +334,15 @@ describe('getSignalDiscussion: preview', () => {
 });
 
 describe('getSignalDiscussion: refusals', () => {
-  it.each([0, 2, 3])(
-    'a room that %i records point at is refused, whoever asks',
-    async (n) => {
-      countBindings.mockResolvedValue(n);
+  it.each([
+    ['nothing points at', [], false],
+    ['another signal alone points at', [2], false],
+    ['another signal points at too', [1, 2], false],
+    ['a space, proposal, section or quest points at too', [1], true],
+  ])(
+    'a room that %s is refused, whoever asks',
+    async (_n, signalIds, elsewhere) => {
+      bindings.mockResolvedValue({ signalIds, elsewhere });
       expect(await run()).toMatchObject({
         code: 'discussion_unavailable',
         field: 'room',
@@ -354,7 +363,7 @@ describe('getSignalDiscussion: refusals', () => {
     findRoom.mockResolvedValueOnce(null);
     expect(await run()).toMatchObject({ code: 'not_found' });
     expect(findRoom).toHaveBeenCalledWith({ spaceId: 5, slug: 'coh-1' });
-    expect(countBindings).not.toHaveBeenCalled();
+    expect(bindings).not.toHaveBeenCalled();
     noMessagesRead();
   });
 
@@ -424,6 +433,14 @@ describe('getSignalDiscussion: pages', () => {
     expect(await run({ after: '$nope' })).toMatchObject({
       code: 'invalid_input',
       field: 'cursor',
+    });
+  });
+
+  it('a cursor that moved beyond the read limit gives an empty page, marked truncated', async () => {
+    mine.messages.mockResolvedValue({ chunk: room(1), end: 'same' });
+    expect(await run({ after: '$old' })).toMatchObject({
+      ok: true,
+      data: { items: [], nextAfter: null, truncated: true },
     });
   });
 

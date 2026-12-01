@@ -121,8 +121,16 @@ export async function joinPersonToRoom({
   try {
     await bot.invite(roomId, matrixUserId);
   } catch (error) {
-    // Usually "already invited"; the join itself decides.
-    if (!(error instanceof MatrixRequestError)) throw error;
+    // A refusal is usually "already invited": the join decides. Anything else (no answer, a rate
+    // limit, a server error) says nothing about the person and is passed on.
+    if (
+      !(error instanceof MatrixRequestError) ||
+      error.status === 0 ||
+      error.status === 429 ||
+      error.status >= 500
+    ) {
+      throw error;
+    }
   }
   const candidates = [
     bot,

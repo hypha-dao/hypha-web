@@ -8,7 +8,7 @@ update and a line here (K31).
 - New tool `hypha_get_signal_discussion` (batch 3 of #2610): the messages of a signal's discussion, newest first, paged; edits applied, deleted messages left out, replies by `messageId`, attachments counted by kind, authors by profile name, mentions by name or `@member`. It reads as the user when they take part, else as a read-only preview for members and delegates; reading adds nobody to a discussion. No summary is made by Hypha.
 - New write tool `hypha_comment_signal`, offered only while writes are on and with `signals:write`: one message in the user's name, shown to the user and confirmed first, not editable or deletable here, no mentions, optional `replyTo`, `duplicate` within 10 minutes, `joined` when the call added the user to the discussion; not on archived signals or signals without a discussion.
 - Boards: the server instructions and the board texts say that Hypha shows boards as "domains"; the field names stay (`board`, `signalBoards`).
-- `hypha_list_signals` and `hypha_get_signal` point to the discussion tool. The server instructions name the fourth signal write. New error texts (no discussion yet, chat not connected, members only, not reachable, left or removed, comment not confirmed, reply not found, archived, comment rate limit); the write refusal and the step-up text add "comment on".
+- `hypha_list_signals` and `hypha_get_signal` point to the discussion tool. The server instructions name the fourth signal write. New error texts (no discussion yet, chat not connected, members only, not reachable, left or removed, comment not accepted, comment not confirmed, reply not found, archived, comment rate limit); the write refusal and the step-up text add "comment on".
 
 ## 1.11.0
 

@@ -24,6 +24,10 @@ import {
   signalCommentRateKey,
   type WriteRateLimiter,
 } from '../write-guards';
+import {
+  buildRichReplyPlainBody,
+  truncateForPreview,
+} from '../../matrix/rich-reply';
 import { SIGNALS_WRITE_SCOPE } from '../create-signal/scope';
 import {
   isVisibleMessage,
@@ -38,8 +42,9 @@ import {
 } from '../signal-discussion/room-access';
 
 export const COMMENT_MAX_LENGTH = 4000;
-/** How many recent room messages the duplicate check looks at. */
-const RECENT_MESSAGES = 100;
+/** The duplicate check reads back over its whole window, within this many messages. */
+const RECENT_PAGE = 100;
+const RECENT_PAGES_MAX = 5;
 
 /** Neutral mark on the event that it came through an AI client; the app shows nothing for it. */
 export const COMMENT_ORIGIN_FIELD = 'org.hypha.origin';
@@ -111,19 +116,47 @@ function transactionId(parts: {
   return `hypha.mcp.${digest.slice(0, 40)}`;
 }
 
-async function isReplyable(
+/** Room messages, newest first, back to the start of the duplicate window. */
+async function readRecent(
+  session: RoomSession,
+  roomId: string,
+  since: number,
+): Promise<unknown[]> {
+  const events: unknown[] = [];
+  let from: string | undefined;
+  for (let page = 0; page < RECENT_PAGES_MAX; page += 1) {
+    const batch = await session.messages(roomId, {
+      limit: RECENT_PAGE,
+      ...(from !== undefined ? { from } : {}),
+    });
+    events.push(...batch.chunk);
+    const oldest = readRoomMessage(batch.chunk[batch.chunk.length - 1]);
+    if (!batch.end || batch.end === from) break;
+    if (oldest !== null && oldest.ts < since) break;
+    from = batch.end;
+  }
+  return events;
+}
+
+/** The message to reply to; null when it is not one of this discussion any more. */
+async function findReplyTarget(
   session: RoomSession,
   roomId: string,
   recent: readonly unknown[],
   eventId: string,
-): Promise<boolean> {
+): Promise<{ sender: string; body: string } | null> {
   const event =
     recent.find((e) => readRoomMessage(e)?.id === eventId) ??
     (await session.event(roomId, eventId));
   const message = readRoomMessage(event);
-  return (
-    message !== null && message.id === eventId && isVisibleMessage(message)
+  if (!message || message.id !== eventId || !isVisibleMessage(message)) {
+    return null;
+  }
+  // With its edits, when they are among the recent messages.
+  const shown = projectDiscussion([...recent, event]).messages.find(
+    (m) => m.id === eventId,
   );
+  return { sender: message.sender, body: shown?.body ?? '' };
 }
 
 /**
@@ -132,7 +165,8 @@ async function isReplyable(
  * order: the client and origin, the input, the space, the write rule, the signal in that space (not
  * archived, with a discussion), the room, the reply target, one comment from the person's budget,
  * the duplicate check, then the join when the person is not in the discussion yet, and the send.
- * A refused call adds nobody to a room and sends nothing. The message carries no mentions, and
+ * A call refused before the join adds nobody to a room; one the homeserver refuses after it leaves
+ * the person in the discussion with nothing sent (`send_refused`). The message carries no mentions, and
  * Hypha counts and notifies it as it does a comment made in the app.
  */
 export async function commentSignal(
@@ -202,7 +236,10 @@ export async function commentSignal(
 
   let sending = false;
   try {
-    const bound = await checkRoomBinding(ctx, roomId);
+    const bound = await checkRoomBinding(ctx, {
+      roomId,
+      signalId: signal.id,
+    });
     if (!bound.ok) return bound;
 
     // Lookup by the account id until #2809.
@@ -226,17 +263,23 @@ export async function commentSignal(
     // Before the join the person cannot read the room; the bot looks for them.
     const reader = bot ?? me.session;
 
-    const recent = await reader.messages(roomId, { limit: RECENT_MESSAGES });
-    if (
-      replyTo !== null &&
-      !(await isReplyable(reader, roomId, recent.chunk, replyTo))
-    ) {
-      return failure('invalid_input', FIELD_RULES.replyTo, {
-        field: 'replyTo',
-      });
+    const recent = await readRecent(
+      reader,
+      roomId,
+      now() - DUPLICATE_WINDOW_MS,
+    );
+    let quoted: { sender: string; body: string } | null = null;
+    if (replyTo !== null) {
+      quoted = await findReplyTarget(reader, roomId, recent, replyTo);
+      if (!quoted) {
+        return failure('invalid_input', FIELD_RULES.replyTo, {
+          field: 'replyTo',
+        });
+      }
     }
 
-    // After the access checks, so a refused call spends nothing; a duplicate still counts.
+    // After the checks above, so a call they refuse spends nothing. From here a slot is spent, also
+    // for a duplicate and when the join or the send fails.
     const slot = await rateLimiter.take(signalCommentRateKey(who.personId));
     if (!slot.ok) {
       return failure('rate_limited', 'Too many comments.', {
@@ -244,7 +287,7 @@ export async function commentSignal(
       });
     }
 
-    const { messages, order } = projectDiscussion(recent.chunk);
+    const { messages, order } = projectDiscussion(recent);
     const wanted = normaliseForDuplicate(text);
     const earlier = messages.find(
       (m) =>
@@ -276,7 +319,15 @@ export async function commentSignal(
       }),
       {
         msgtype: 'm.text',
-        body: text,
+        // A reply carries the quote the app's own replies carry: the app drops that block and shows
+        // the rest, so a quote the person wrote stays.
+        body: quoted
+          ? buildRichReplyPlainBody(
+              quoted.sender,
+              truncateForPreview(quoted.body),
+              text,
+            )
+          : text,
         // Says that the message mentions nobody, whatever the text contains.
         'm.mentions': {},
         ...(replyTo !== null
@@ -310,7 +361,7 @@ export async function commentSignal(
     }
     if (sending) {
       if (status === 401) return discussionUnavailable('not_linked');
-      if (status === 403) return discussionUnavailable('not_joined');
+      if (status === 403) return discussionUnavailable('send_refused');
       // No clear refusal: the homeserver may have stored the message.
       return discussionUnavailable('send_unknown');
     }

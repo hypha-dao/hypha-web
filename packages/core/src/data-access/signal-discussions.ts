@@ -1,8 +1,8 @@
 import 'server-only';
 
 import {
-  countRoomBindings as countRoomBindingsQuery,
   findPersonMatrixLinks as findPersonMatrixLinksQuery,
+  findRoomBindings as findRoomBindingsQuery,
   findSignalRoom as findSignalRoomQuery,
   selectMatrixAccountNames as selectMatrixAccountNamesQuery,
 } from '../coherence/server/signal-discussion-queries';
@@ -17,12 +17,12 @@ export function findSignalRoom(
   return findSignalRoomQuery(input, { db: connectionFor(request) });
 }
 
-/** How many records point at a room; a signal's own room has exactly one. */
-export function countRoomBindings(
+/** Which records point at a room; a signal's own room has that signal and nothing else. */
+export function findRoomBindings(
   request: DataRequest,
-  input: Parameters<typeof countRoomBindingsQuery>[0],
+  input: Parameters<typeof findRoomBindingsQuery>[0],
 ) {
-  return countRoomBindingsQuery(input, { db: connectionFor(request) });
+  return findRoomBindingsQuery(input, { db: connectionFor(request) });
 }
 
 /** The person's Matrix accounts. Lookup by the account id until #2809. */

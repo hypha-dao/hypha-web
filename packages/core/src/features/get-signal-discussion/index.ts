@@ -165,7 +165,10 @@ export async function getSignalDiscussion(
       };
     }
 
-    const bound = await checkRoomBinding(ctx, roomId);
+    const bound = await checkRoomBinding(ctx, {
+      roomId,
+      signalId: signal.id,
+    });
     if (!bound.ok) return bound;
 
     // Lookup by the account id until #2809.
@@ -200,10 +203,12 @@ export async function getSignalDiscussion(
     let start = 0;
     if (input.after !== undefined) {
       const at = order.indexOf(input.after);
-      if (at === -1) {
+      if (at === -1 && !truncated) {
         return failure('invalid_input', 'Unknown cursor.', { field: 'cursor' });
       }
-      const older = new Set(order.slice(at + 1));
+      // In a truncated read, a message that moved beyond what is read has only messages beyond it
+      // after it: the page is empty and `truncated` says why.
+      const older = new Set(at === -1 ? [] : order.slice(at + 1));
       start = messages.findIndex((m) => older.has(m.id));
       if (start === -1) start = messages.length;
     }

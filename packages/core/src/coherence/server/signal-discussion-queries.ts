@@ -46,14 +46,19 @@ export async function findSignalRoom(
   };
 }
 
-/**
- * How many records point at a room: signals (archived ones included), spaces, proposals, context
- * sections and quests. A signal's own room has exactly one.
- */
-export async function countRoomBindings(
+/** The records that point at a room. */
+export type RoomBindings = {
+  /** Signals, archived ones included (at most two are listed). */
+  signalIds: number[];
+  /** Whether a space, a proposal, a context section or a quest points at it. */
+  elsewhere: boolean;
+};
+
+/** Which records point at a room. A signal's own room has that signal and nothing else. */
+export async function findRoomBindings(
   { roomId }: { roomId: string },
   { db }: DbConfig,
-): Promise<number> {
+): Promise<RoomBindings> {
   const [signalRows, spaceRows, proposalRows, sectionRows, questRows] =
     await Promise.all([
       db
@@ -82,13 +87,15 @@ export async function countRoomBindings(
         .where(sql`btrim(${spaceQuests.chatRoomId}) = ${roomId}`)
         .limit(1),
     ]);
-  return (
-    signalRows.length +
-    spaceRows.length +
-    proposalRows.length +
-    sectionRows.length +
-    questRows.length
-  );
+  return {
+    signalIds: signalRows.map((row) => row.id),
+    elsewhere:
+      spaceRows.length +
+        proposalRows.length +
+        sectionRows.length +
+        questRows.length >
+      0,
+  };
 }
 
 export type PersonMatrixLink = {

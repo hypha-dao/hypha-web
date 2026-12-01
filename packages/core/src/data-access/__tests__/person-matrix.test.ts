@@ -46,6 +46,8 @@ const answer = (status: number, body: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Also drops queued answers, so no test sees another's.
+  http.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.stubGlobal('fetch', http);
   env.homeserver = 'https://matrix.example';
@@ -170,6 +172,24 @@ describe('openBotMatrix and joinPersonToRoom', () => {
     http.mockReset();
     http.mockImplementation(async () => answer(403, {}));
     expect(await join()).toBe(false);
+  });
+
+  it.each([429, 500])(
+    'an invite that ends with %i is passed on, not read as a refusal',
+    async (status) => {
+      http.mockResolvedValueOnce(answer(status, { retry_after_ms: 1500 }));
+      await expect(join()).rejects.toMatchObject({
+        status,
+        retryAfterMs: 1500,
+      });
+      expect(http).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('an invite with no answer is passed on', async () => {
+    http.mockRejectedValueOnce(new Error('network'));
+    await expect(join()).rejects.toMatchObject({ status: 0 });
+    expect(http).toHaveBeenCalledTimes(1);
   });
 
   it('a join with no answer is an error', async () => {

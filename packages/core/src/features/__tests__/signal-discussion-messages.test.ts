@@ -119,6 +119,39 @@ describe('projectDiscussion', () => {
     expect(messages[0]).toMatchObject({ body: 'I agree', replyTo: '$1' });
   });
 
+  it('keeps a quote the author wrote in a reply', () => {
+    const { messages } = projectDiscussion([
+      message('$2', {
+        body: '> Cost estimate\n\nI agree',
+        'm.relates_to': { 'm.in_reply_to': { event_id: '$1' } },
+      }),
+    ]);
+    expect(messages[0]?.body).toBe('> Cost estimate\n\nI agree');
+  });
+
+  it('two edits at the same moment: the larger event id wins, in either order', () => {
+    const a = edit('$a', '$1', 'a');
+    const b = edit('$b', '$1', 'b');
+    const original = message('$1', { body: 'x' });
+    expect(bodies([a, b, original])).toEqual([['$1', 'b']]);
+    expect(bodies([b, a, original])).toEqual([['$1', 'b']]);
+  });
+
+  it('a message type that names an inherited property is not an attachment', () => {
+    const { messages } = projectDiscussion([
+      message('$2', {
+        msgtype: 'm.image',
+        body: 'a.png',
+        'org.hypha.media_bundle': [{ msgtype: 'toString' }],
+      }),
+      message('$1', { msgtype: 'constructor', body: 'text' }),
+    ]);
+    expect(messages.map((m) => [m.body, m.attachments])).toEqual([
+      ['', { image: 1, video: 0, audio: 0, file: 1 }],
+      ['text', { image: 0, video: 0, audio: 0, file: 0 }],
+    ]);
+  });
+
   it('counts attachments by kind; a file name is not text, a caption is', () => {
     const { messages } = projectDiscussion([
       message('$3', {

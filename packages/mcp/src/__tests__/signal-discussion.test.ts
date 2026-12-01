@@ -271,6 +271,10 @@ describe('hypha_comment_signal', () => {
     ],
     [{ code: 'discussion_unavailable', field: 'room' }, ERRORS.discussion.room],
     [
+      { code: 'discussion_unavailable', field: 'send_refused' },
+      ERRORS.discussion.send_refused,
+    ],
+    [
       { code: 'discussion_unavailable', field: 'send_unknown' },
       ERRORS.discussion.send_unknown,
     ],
