@@ -1,9 +1,7 @@
 import 'server-only';
 
-import {
-  findCoherenceBySlug,
-  updateCoherenceBySlug,
-} from '../../coherence/server';
+import { findCoherenceBySlug } from '../../coherence/server';
+import { ensureSignalRoom } from '../../coherence/server/ensure-signal-room';
 import { determineEnvironment } from '../../coherence/lib/determine-environment';
 import {
   getMatrixHomeserverUrl,
@@ -177,40 +175,40 @@ export async function sendHumanChatMessageForSpace(
         };
       }
       signalTitle = signal.title?.trim() || signalSlug;
-      targetRoomId = signal.roomId?.trim() || targetRoomId;
-      if (!targetRoomId) {
-        const creatorMatrixUserId = await resolveSignalCreatorMatrixUserId(
-          signal.creatorId,
-          input.requestUrlForSessionMatrix,
-          db,
+      // A named signal posts in its own room, never in a room the caller names (#2837): the
+      // stored room, or one linked now only if the signal still has none.
+      let room: Awaited<ReturnType<typeof ensureSignalRoom>>;
+      try {
+        room = await ensureSignalRoom(
+          {
+            slug: signalSlug,
+            resolveAdmin: ({ creatorId }) =>
+              resolveSignalCreatorMatrixUserId(
+                creatorId,
+                input.requestUrlForSessionMatrix,
+                db,
+              ),
+          },
+          { db },
         );
-        const created = await createBotOwnedRoomAction({
-          title: signalTitle,
-          grantPl100ToMatrixUserId: creatorMatrixUserId,
-          roomType: HYPHA_ROOM_TYPES.signal,
+      } catch (error) {
+        console.warn('[signal-room] assistant send: room step failed', {
+          error: error instanceof Error ? error.name : 'unknown',
         });
-        if (!created) {
-          return {
-            ok: false,
-            error: 'Failed to create signal chat room.',
-          };
-        }
-        targetRoomId = created.roomId;
-        try {
-          await updateCoherenceBySlug(
-            { slug: signalSlug, roomId: targetRoomId },
-            { db },
-          );
-        } catch (error) {
-          return {
-            ok: false,
-            error:
-              error instanceof Error
-                ? error.message
-                : 'Failed to link the signal chat room.',
-          };
-        }
+        room = { ok: false, reason: 'not_found' };
       }
+      if (!room.ok) {
+        return {
+          ok: false,
+          error:
+            room.reason === 'create_failed'
+              ? 'Failed to create signal chat room.'
+              : room.reason === 'link_failed'
+              ? 'Failed to link the signal chat room.'
+              : 'Failed to open the signal chat room.',
+        };
+      }
+      targetRoomId = room.roomId;
     }
   } else {
     targetRoomId = host.chatRoomId?.trim() || targetRoomId;

@@ -1,0 +1,167 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { SPACE_ID } = vi.hoisted(() => ({ SPACE_ID: 9_182_736 }));
+
+vi.mock('server-only', () => ({}));
+vi.mock('../../../coherence/server', () => ({
+  findCoherenceBySlug: vi.fn(),
+}));
+vi.mock('../../../coherence/server/ensure-signal-room', () => ({
+  ensureSignalRoom: vi.fn(),
+}));
+vi.mock('../../../matrix/server/matrix-http-client', () => ({
+  getMatrixHomeserverUrl: vi.fn(() => 'https://matrix.example'),
+  matrixSendTextMessage: vi.fn(async () => '$event'),
+  resolveUserMatrixIdentityForSend: vi.fn(async () => ({
+    accessToken: 'person-token',
+    matrixUserId: '@sender:hs',
+  })),
+}));
+vi.mock('../../../matrix/server/actions', () => ({
+  createBotOwnedRoomAction: vi.fn(),
+  ensureMemberJoinedRoomAction: vi.fn(async () => ({ joined: true })),
+}));
+vi.mock('../../../matrix/server/queries', () => ({
+  findMatrixUserIdsByPersonIds: vi.fn(async () => []),
+}));
+vi.mock('../../../space/server', () => ({
+  checkSpaceAccessForSpace: vi.fn(async () => ({ hasAccess: true })),
+  findSpaceBySlug: vi.fn(async () => ({
+    id: SPACE_ID,
+    slug: 'roofers',
+    chatRoomId: '!space:hs',
+  })),
+  updateSpaceBySlug: vi.fn(),
+}));
+
+import { findCoherenceBySlug } from '../../../coherence/server';
+import { ensureSignalRoom } from '../../../coherence/server/ensure-signal-room';
+import {
+  createBotOwnedRoomAction,
+  ensureMemberJoinedRoomAction,
+} from '../../../matrix/server/actions';
+import { matrixSendTextMessage } from '../../../matrix/server/matrix-http-client';
+import { findMatrixUserIdsByPersonIds } from '../../../matrix/server/queries';
+import { sendHumanChatMessageForSpace } from '../send-human-chat-message';
+import type { DatabaseInstance } from '../../../server';
+
+const findSignal = vi.mocked(findCoherenceBySlug);
+const ensure = vi.mocked(ensureSignalRoom);
+const send = vi.mocked(matrixSendTextMessage);
+const join = vi.mocked(ensureMemberJoinedRoomAction);
+const findAccounts = vi.mocked(findMatrixUserIdsByPersonIds);
+const CREATOR_ID = 5_772_156;
+const db = {} as DatabaseInstance;
+
+const signalRow = (roomId: string | null) =>
+  ({
+    id: 1,
+    slug: 'fix-the-roof',
+    title: 'Fix the roof',
+    spaceId: SPACE_ID,
+    creatorId: CREATOR_ID,
+    roomId,
+  } as unknown as Awaited<ReturnType<typeof findCoherenceBySlug>>);
+
+const toSignal = (roomId?: string) =>
+  sendHumanChatMessageForSpace(
+    {
+      spaceSlug: 'roofers',
+      message: 'hello',
+      target: 'signal_chat',
+      signalSlug: 'fix-the-roof',
+      ...(roomId ? { roomId } : {}),
+      authToken: 't',
+      requestUrlForSessionMatrix: 'https://app.hypha.earth/api/chat',
+    },
+    { db },
+  );
+
+describe('assistant send to a signal discussion (#2837)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('sends in the room the server step returns, also when another request linked it first', async () => {
+    findSignal.mockResolvedValueOnce(signalRow(null));
+    ensure.mockResolvedValueOnce({
+      ok: true,
+      roomId: '!winner:hs',
+      created: false,
+    });
+    const result = await toSignal();
+    expect(result).toMatchObject({ ok: true, room_id: '!winner:hs' });
+    expect(join).toHaveBeenCalledWith({
+      roomId: '!winner:hs',
+      matrixUserId: '@sender:hs',
+    });
+    expect(send.mock.calls[0]![0]).toBe('!winner:hs');
+    expect(createBotOwnedRoomAction).not.toHaveBeenCalled();
+  });
+
+  it('never posts in a room the caller names for a signal', async () => {
+    findSignal.mockResolvedValueOnce(signalRow(null));
+    ensure.mockResolvedValueOnce({
+      ok: true,
+      roomId: '!signal:hs',
+      created: true,
+    });
+    const result = await toSignal('!elsewhere:hs');
+    expect(result).toMatchObject({ ok: true, room_id: '!signal:hs' });
+    expect(send.mock.calls[0]![0]).toBe('!signal:hs');
+  });
+
+  it('uses the stored room of a signal', async () => {
+    findSignal.mockResolvedValueOnce(signalRow('!stored:hs'));
+    ensure.mockResolvedValueOnce({
+      ok: true,
+      roomId: '!stored:hs',
+      created: false,
+    });
+    await toSignal('!elsewhere:hs');
+    expect(send.mock.calls[0]![0]).toBe('!stored:hs');
+  });
+
+  it('names the signal creator for full rights, not the sender, and only on demand', async () => {
+    findSignal.mockResolvedValueOnce(signalRow(null));
+    ensure.mockResolvedValueOnce({
+      ok: true,
+      roomId: '!new:hs',
+      created: true,
+    });
+    await toSignal();
+    expect(findAccounts).not.toHaveBeenCalled();
+    findAccounts.mockResolvedValueOnce([
+      { personId: CREATOR_ID, matrixUserId: '@creator:hs' },
+    ]);
+    const { resolveAdmin } = ensure.mock.calls[0]![0];
+    expect(await resolveAdmin!({ creatorId: CREATOR_ID })).toBe('@creator:hs');
+    expect(findAccounts.mock.calls[0]![0].personIds).toEqual([CREATOR_ID]);
+  });
+
+  it('sends nothing when the room step fails', async () => {
+    findSignal.mockResolvedValueOnce(signalRow(null));
+    ensure.mockResolvedValueOnce({ ok: false, reason: 'create_failed' });
+    expect(await toSignal()).toEqual({
+      ok: false,
+      error: 'Failed to create signal chat room.',
+    });
+    for (const [reason, error] of [
+      ['link_failed', 'Failed to link the signal chat room.'],
+      ['admin_lookup_failed', 'Failed to open the signal chat room.'],
+    ] as const) {
+      findSignal.mockResolvedValueOnce(signalRow(null));
+      ensure.mockResolvedValueOnce({ ok: false, reason });
+      expect(await toSignal()).toEqual({ ok: false, error });
+    }
+    findSignal.mockResolvedValueOnce(signalRow(null));
+    ensure.mockRejectedValueOnce(new Error('database down'));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(await toSignal()).toEqual({
+      ok: false,
+      error: 'Failed to open the signal chat room.',
+    });
+    expect(join).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+});
