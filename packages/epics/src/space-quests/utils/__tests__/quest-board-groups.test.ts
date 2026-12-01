@@ -321,6 +321,64 @@ describe('quest board groups', () => {
     );
   });
 
+  it('does not reject an open linked proposal from an older slug match', () => {
+    const marker = (slug: string) =>
+      `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
+        JSON.stringify({ name: slug, questSlug: slug }),
+      )}\nhypha-quest-proposal:end -->`;
+    const open = quest({
+      slug: 'pilot-meter',
+      name: 'Pilot',
+      status: 'proposed',
+      proposalWeb3Id: 45,
+      proposalStatus: 'onVoting',
+    });
+    const stamped = stampQuestsFromAgreementDocuments([open], {
+      onVoting: [],
+      accepted: [],
+      rejected: [
+        {
+          id: 2,
+          description: marker('pilot-meter'),
+          web3ProposalId: 44,
+        },
+      ],
+    });
+    expect(stamped[0]?.proposalStatus).toBe('onVoting');
+    expect(stamped[0]?.proposalWeb3Id).toBe(45);
+    expect(groupQuestsByColumn(stamped).rejected).toEqual([]);
+    expect(
+      groupQuestsByColumn(stamped).proposed.map((item) => item.slug),
+    ).toEqual(['pilot-meter']);
+  });
+
+  it('does not copy an open agreement id onto a predicted rejection', () => {
+    const marker = (slug: string) =>
+      `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
+        JSON.stringify({ name: slug, questSlug: slug }),
+      )}\nhypha-quest-proposal:end -->`;
+    const predicted = quest({
+      slug: 'pilot-meter',
+      name: 'Pilot',
+      status: 'proposed',
+      proposalStatus: 'rejected',
+    });
+    const stamped = stampQuestsFromAgreementDocuments([predicted], {
+      onVoting: [
+        {
+          id: 3,
+          description: marker('pilot-meter'),
+          web3ProposalId: 45,
+        },
+      ],
+      accepted: [],
+      rejected: [],
+    });
+    expect(stamped[0]?.proposalStatus).toBe('rejected');
+    expect(stamped[0]?.proposalWeb3Id).toBeNull();
+    expect(groupQuestsByColumn(stamped).rejected).toEqual([]);
+  });
+
   it('moves an unlinked quest to Rejected when its agreement was rejected', () => {
     const voting = quest({
       slug: 'voting',

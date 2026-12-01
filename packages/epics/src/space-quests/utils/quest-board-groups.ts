@@ -213,11 +213,6 @@ export function stampQuestsFromAgreementDocuments(
       }
     } else if (quest.proposalWeb3Id != null) {
       status = byWeb3.get(Number(quest.proposalWeb3Id));
-      if (!status) {
-        const slugMatch = bySlug.get(quest.slug);
-        status = slugMatch?.status;
-        matchedWeb3 = slugMatch?.web3Id;
-      }
     } else {
       const slugMatch = bySlug.get(quest.slug);
       status = slugMatch?.status;
@@ -225,9 +220,11 @@ export function stampQuestsFromAgreementDocuments(
     }
     const proposalWeb3Id = quest.proposalWeb3Id ?? matchedWeb3 ?? null;
     if (quest.proposalStatus === 'rejected') {
-      return proposalWeb3Id === quest.proposalWeb3Id
-        ? quest
-        : { ...quest, proposalWeb3Id };
+      if (proposalWeb3Id === quest.proposalWeb3Id) return quest;
+      // A predicted reject has no source id. Copy one only from a rejected
+      // agreement so an open proposal for the same slug cannot inherit it.
+      if (status !== 'rejected') return quest;
+      return { ...quest, proposalWeb3Id };
     }
     if (status === 'rejected') {
       return { ...quest, proposalStatus: 'rejected', proposalWeb3Id };

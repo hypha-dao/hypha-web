@@ -9,6 +9,9 @@
  * cascade).
  *
  * Do not run against production from this agent. Dry run is the default.
+ * Do not run --confirm while a quest create/persist is still in flight:
+ * rows newer than UNPUBLISHED_MIN_AGE_MS are skipped so a pending create
+ * cannot be deleted.
  *
  * A proposed quest is kept when it has a real published proposal:
  *   - linked `proposal_document_id` whose document has `web3_proposal_id`, or
@@ -26,7 +29,7 @@
  *
  * Requires BRANCH_DB_URL or DEFAULT_DB_URL (same as the app DB).
  */
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 
 import { db } from '../src/db';
 import { documents, spaces, spaceQuests } from '../src/schema';
@@ -34,6 +37,8 @@ import { documents, spaces, spaceQuests } from '../src/schema';
 const QUEST_DOCUMENT_LABEL = 'Quest';
 const MARKER_START = '<!-- hypha-quest-proposal:start';
 const MARKER_END = 'hypha-quest-proposal:end -->';
+/** Create writes `proposed` before persist. Skip rows that young. */
+const UNPUBLISHED_MIN_AGE_MS = 60 * 60 * 1000;
 
 const spaceSlug = process.env.SPACE_SLUG?.trim() || 'hypha-energy';
 const slugFilter = new Set(
@@ -119,9 +124,11 @@ async function listUnpublishedProposed(
     }),
   );
 
+  const cutoff = Date.now() - UNPUBLISHED_MIN_AGE_MS;
   const matches = proposed.filter((quest) => {
     if (quest.status !== 'proposed') return false;
     if (slugFilter.size > 0 && !slugFilter.has(quest.slug)) return false;
+    if (!quest.createdAt || quest.createdAt.getTime() > cutoff) return false;
     if (
       quest.proposalDocumentId != null &&
       publishedByDocumentId.has(quest.proposalDocumentId)
@@ -184,6 +191,7 @@ async function main() {
       inArray(spaceQuests.id, ids),
       eq(spaceQuests.spaceId, space.id),
       eq(spaceQuests.status, 'proposed'),
+      lt(spaceQuests.createdAt, new Date(Date.now() - UNPUBLISHED_MIN_AGE_MS)),
       sql`(
         ${spaceQuests.proposalDocumentId} IS NULL
         OR NOT EXISTS (
