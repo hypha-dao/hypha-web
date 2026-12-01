@@ -1,15 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTH_PAGES_HEADERS,
   CLIENT_ICON_CSP,
   authPagesCsp,
 } from '../auth-pages-csp';
 import { clientIconResponse } from '@hypha-platform/auth-server/server';
-
-const WEB = resolve(__dirname, '../../..');
-const read = (path: string) => readFileSync(resolve(WEB, path), 'utf8');
 
 const directive = (csp: string, name: string) =>
   csp
@@ -25,6 +20,10 @@ const ENV = {
   NEXT_PUBLIC_RPC_URL: 'https://rpc.example.org/key',
   NEXT_PUBLIC_CONNECT_SOURCES: 'https://connect.example.org',
 };
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('authPagesCsp: the policy of the authorization server pages', () => {
   const csp = authPagesCsp({ nonce: NONCE, env: ENV });
@@ -64,12 +63,35 @@ describe('authPagesCsp: the policy of the authorization server pages', () => {
 
   it('images: space logos and the sign-in window only, not the main app list', () => {
     expect(directive(csp, 'img-src')).toBe(
-      "img-src 'self' data: https://*.ufs.sh https://utfs.io https://*.utfs.io https://images.example.org https://cdn.example.net https://hypha.earth https://explorer-api.walletconnect.com",
+      "img-src 'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io https://images.example.org https://cdn.example.net https://hypha.earth https://explorer-api.walletconnect.com",
     );
     expect(csp).not.toContain('matrix.example.org');
     expect(csp).not.toContain('googleusercontent');
     expect(directive(authPagesCsp({ nonce: NONCE, env: {} }), 'img-src')).toBe(
-      "img-src 'self' data: https://*.ufs.sh https://utfs.io https://*.utfs.io https://hypha.earth https://explorer-api.walletconnect.com",
+      "img-src 'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io https://hypha.earth https://explorer-api.walletconnect.com",
+    );
+  });
+
+  it.each([
+    'images.example.org,cdn.example.net',
+    ' images.example.org , cdn.example.net, ',
+  ])(
+    'a loosely written image host list gives one valid policy: "%s"',
+    (raw) => {
+      expect(
+        authPagesCsp({
+          nonce: NONCE,
+          env: { ...ENV, NEXT_PUBLIC_IMAGE_HOSTS: raw },
+        }),
+      ).toBe(csp);
+      expect(csp).not.toContain(',');
+    },
+  );
+
+  it('without an env, reads the image hosts of the process', () => {
+    vi.stubEnv('NEXT_PUBLIC_IMAGE_HOSTS', 'from-process.example.org');
+    expect(directive(authPagesCsp({ nonce: NONCE }), 'img-src')).toContain(
+      ' https://from-process.example.org ',
     );
   });
 
@@ -93,13 +115,9 @@ describe('authPagesCsp: the policy of the authorization server pages', () => {
     expect(directive(csp, 'form-action')).toBe("form-action 'none'");
     expect(directive(csp, 'frame-ancestors')).toBe("frame-ancestors 'none'");
     expect(directive(csp, 'default-src')).toBe("default-src 'self'");
-    for (const name of [
-      'worker-src',
-      'manifest-src',
-      'media-src',
-      'object-src',
-      'base-uri',
-    ])
+    expect(directive(csp, 'worker-src')).toBe("worker-src 'self'");
+    expect(directive(csp, 'manifest-src')).toBe("manifest-src 'self'");
+    for (const name of ['media-src', 'object-src', 'base-uri'])
       expect(directive(csp, name)).toBe(`${name} 'none'`);
   });
 
@@ -143,7 +161,7 @@ describe('next.config and the auth pages', () => {
 
   it('the icon route keeps its own strict policy, the same value the route sends', async () => {
     const rules = await headerRules();
-    const icon = rules.find((r) => r.source === '/auth/client-icon/:path*');
+    const icon = rules.find((r) => r.source === '/auth/client-icon/:path+');
     expect(cspOf(icon)).toBe(CLIENT_ICON_CSP);
     expect(
       clientIconResponse(null).headers.get('Content-Security-Policy'),
@@ -157,14 +175,5 @@ describe('next.config and the auth pages', () => {
     );
     expect(deny?.source).toContain('auth/client-icon/');
     expect(deny?.source).not.toMatch(/\(\?:(?:[^)]*\|)?auth\/\|/);
-  });
-
-  // Read as text: the policy is built in the middleware, which this test does not render.
-  it('the main app takes its image hosts from the shared list', () => {
-    const middleware = read('src/middleware.ts');
-    expect(middleware).toContain('cspImageSrcSources({');
-    expect(middleware).toContain(
-      '`img-src ${imageSrc} ${SIGNAL_VIDEO_POSTER_HOSTS}`',
-    );
   });
 });

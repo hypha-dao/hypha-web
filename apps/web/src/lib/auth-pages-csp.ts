@@ -1,8 +1,5 @@
 // Imported by next.config.ts, so only relative imports (no path aliases).
-import {
-  UPLOADTHING_MEDIA_SOURCES,
-  parseCspImageHosts,
-} from '../../../../packages/core/src/common/csp-media-src';
+import { UPLOADTHING_MEDIA_SOURCES } from '../../../../packages/core/src/common/csp-media-src';
 
 /**
  * The sign-in provider (Privy): its own domain and our custom domain for it. The sign-in window
@@ -50,6 +47,23 @@ export const SIGN_IN_FRAME_SOURCES = [
 /** The captcha script Privy loads when captcha is turned on (Cloudflare Turnstile). */
 const CAPTCHA_SCRIPT_SOURCE = 'https://challenges.cloudflare.com';
 
+/** Read one by one: the build inlines each of these, it cannot inline `process.env` as a whole. */
+function buildEnv(): Record<string, string | undefined> {
+  return {
+    NODE_ENV: process.env.NODE_ENV,
+    NEXT_PUBLIC_IMAGE_HOSTS: process.env.NEXT_PUBLIC_IMAGE_HOSTS,
+  };
+}
+
+/** Trimmed on purpose: a comma left in a host would split the header into two policies. */
+function imageHostSources(raw: string | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((host) => host.trim())
+    .filter(Boolean)
+    .map((host) => `https://${host}`);
+}
+
 export type AuthPagesCspOptions = {
   /** A fresh value per response; only scripts carrying it run inline. */
   nonce: string;
@@ -70,18 +84,17 @@ export type AuthPagesCspOptions = {
  */
 export function authPagesCsp({
   nonce,
-  env = process.env,
+  env = buildEnv(),
 }: AuthPagesCspOptions): string {
   const dev = env.NODE_ENV === 'development';
   const imageSrc = [
     "'self'",
-    // The sign-in window's own icons.
+    // The sign-in window's own icons; WalletConnect's window shows its logos as blobs.
     'data:',
+    'blob:',
     // Space logos: uploads (older ones on utfs.io) and the configured image hosts.
     ...UPLOADTHING_MEDIA_SOURCES,
-    ...parseCspImageHosts(env.NEXT_PUBLIC_IMAGE_HOSTS).map(
-      (host) => `https://${host}`,
-    ),
+    ...imageHostSources(env.NEXT_PUBLIC_IMAGE_HOSTS),
     ...SIGN_IN_IMAGE_SOURCES,
   ];
   const directives: [string, ...string[]][] = [
@@ -105,9 +118,9 @@ export function authPagesCsp({
       ...SIGN_IN_CONNECT_SOURCES,
     ],
     ['frame-src', ...SIGN_IN_FRAME_SOURCES],
-    // None measured: no workers, no manifest, no audio or video.
-    ['worker-src', "'none'"],
-    ['manifest-src', "'none'"],
+    // As Privy documents them.
+    ['worker-src', "'self'"],
+    ['manifest-src', "'self'"],
     ['media-src', "'none'"],
     ['object-src', "'none'"],
     ['base-uri', "'none'"],

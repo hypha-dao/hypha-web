@@ -152,7 +152,7 @@ const nextConfig: NextConfig = {
       // sends it. The app icon route serves only an image; the route sends the same value, but a
       // next.config header would replace it, so this rule keeps them equal.
       {
-        source: '/auth/client-icon/:path*',
+        source: '/auth/client-icon/:path+',
         headers: [{ key: 'Content-Security-Policy', value: CLIENT_ICON_CSP }],
       },
       {
