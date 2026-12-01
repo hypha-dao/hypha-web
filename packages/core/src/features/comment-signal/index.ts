@@ -44,8 +44,9 @@ import {
 export const COMMENT_MAX_LENGTH = 4000;
 /** Recent messages read for the reply target and the state of the room. */
 const RECENT_MESSAGES = 100;
-/** How far back the person's own messages are looked for, for the duplicate check. */
+/** The person's own messages, for the duplicate check: page size asked for, and requests at most. */
 const OWN_MESSAGES = 500;
+const OWN_PAGES_MAX = 3;
 
 /** Neutral mark on the event that it came through an AI client; the app shows nothing for it. */
 export const COMMENT_ORIGIN_FIELD = 'org.hypha.origin';
@@ -115,6 +116,31 @@ function transactionId(parts: {
     )
     .digest('hex');
   return `hypha.mcp.${digest.slice(0, 40)}`;
+}
+
+/**
+ * The person's own recent messages. The homeserver may give fewer than asked for, even none, with
+ * more to follow, so `end` is followed within a fixed number of requests. What lies beyond them is
+ * not looked at and never refuses a comment.
+ */
+async function readOwnMessages(
+  session: RoomSession,
+  roomId: string,
+  sender: string,
+): Promise<unknown[]> {
+  const events: unknown[] = [];
+  let from: string | undefined;
+  for (let page = 0; page < OWN_PAGES_MAX; page += 1) {
+    const batch = await session.messages(roomId, {
+      limit: OWN_MESSAGES,
+      senders: [sender],
+      ...(from !== undefined ? { from } : {}),
+    });
+    events.push(...batch.chunk);
+    if (!batch.end || batch.end === from) break;
+    from = batch.end;
+  }
+  return events;
 }
 
 /** The message to reply to; null when it is not one of this discussion any more. */
@@ -244,12 +270,9 @@ export async function commentSignal(
 
     // The person's own messages come from a filtered read, so a busy discussion does not hide them.
     // If the homeserver ignored the filter, the sender check below still holds.
-    const [{ chunk: recent }, { chunk: ownMessages }] = await Promise.all([
+    const [{ chunk: recent }, ownMessages] = await Promise.all([
       reader.messages(roomId, { limit: RECENT_MESSAGES }),
-      reader.messages(roomId, {
-        limit: OWN_MESSAGES,
-        senders: [me.matrixUserId],
-      }),
+      readOwnMessages(reader, roomId, me.matrixUserId),
     ]);
     let quoted: { sender: string; body: string } | null = null;
     if (replyTo !== null) {

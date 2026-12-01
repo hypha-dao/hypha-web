@@ -407,7 +407,7 @@ describe('commentSignal: duplicates', () => {
       chunk: senders
         ? [message('$mine', 'I agree', ME)]
         : Array.from({ length: 100 }, (_, n) => message(`$n${n}`, 'noise')),
-      end: 'more',
+      end: senders ? null : 'more',
     }));
     expect(await run()).toMatchObject({
       data: { duplicate: true, messageId: '$mine' },
@@ -417,6 +417,32 @@ describe('commentSignal: duplicates', () => {
       { limit: 500, senders: [ME] },
     ]);
     nothingSent();
+  });
+
+  it('follows an empty page with more to come', async () => {
+    mine.messages.mockImplementation(async (_room, { senders, from }) => ({
+      chunk: senders && from ? [message('$mine', 'I agree', ME)] : [],
+      end: senders && !from ? 't1' : null,
+    }));
+    expect(await run()).toMatchObject({
+      data: { duplicate: true, messageId: '$mine' },
+    });
+    expect(mine.messages.mock.calls.map((c) => c[1])).toEqual([
+      { limit: 100 },
+      { limit: 500, senders: [ME] },
+      { limit: 500, senders: [ME], from: 't1' },
+    ]);
+  });
+
+  it('asks a fixed number of times, then sends', async () => {
+    let n = 0;
+    mine.messages.mockImplementation(async (_room, { senders }) => {
+      if (senders) n += 1;
+      return { chunk: [], end: `t${n}` };
+    });
+    expect(await run()).toMatchObject({ data: { duplicate: false } });
+    expect(n).toBe(3);
+    expect(mine.send).toHaveBeenCalledTimes(1);
   });
 
   it('an ignored filter neither invents a duplicate nor refuses the comment', async () => {
