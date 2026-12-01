@@ -3,8 +3,10 @@
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
+import { TriangleAlert } from 'lucide-react';
 import { Button } from '@hypha-platform/ui';
 import { AUTH_SERVER_API_BASE_PATH } from '@hypha-platform/auth-server/client';
+import { AuthCard, AuthFrame, AuthTitle } from '../_lib/frame';
 
 type Phase =
   | 'idle'
@@ -121,59 +123,67 @@ export function LoginClient({
     await logout(false);
   };
 
+  const title = next ? t('apps.signInTitle') : t('login.title');
+  const intro = next ? t('apps.signInIntro') : t('login.intro');
+  const notice = (text: string, help?: string) => (
+    <div
+      role="alert"
+      className="flex items-start gap-3 border border-warning-7 bg-warning-2 p-3 text-2 text-warning-11"
+    >
+      <TriangleAlert
+        className="mt-0.5 size-4 shrink-0"
+        strokeWidth={1.75}
+        aria-hidden
+      />
+      <div className="flex flex-col gap-1">
+        <p>{text}</p>
+        {help ? <p className="text-neutral-11">{help}</p> : null}
+      </div>
+    </div>
+  );
+
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-12">
-      <h1 className="text-4 font-medium">
-        {next ? t('apps.signInTitle') : t('login.title')}
-      </h1>
-      <p className="text-2 text-neutral-11">
-        {next ? t('apps.signInIntro') : t('login.intro')}
-      </p>
-      {phase === 'denied' ? (
-        <>
-          <p role="alert" className="text-2">
-            {t(`login.denied.${deniedKey}`)}
-          </p>
-          <p className="text-2 text-neutral-11">{t('login.denied.help')}</p>
-          <Button variant="outline" onClick={switchAccount}>
-            {t('login.useDifferentAccount')}
+    <AuthFrame>
+      <AuthCard>
+        <div className="flex flex-col gap-2">
+          <AuthTitle>{title}</AuthTitle>
+          <p className="text-3 text-neutral-11">{intro}</p>
+        </div>
+        {phase === 'denied' ? (
+          <>
+            {notice(t(`login.denied.${deniedKey}`), t('login.denied.help'))}
+            <Button variant="outline" onClick={switchAccount}>
+              {t('login.useDifferentAccount')}
+            </Button>
+          </>
+        ) : phase === 'approval-expired' ? (
+          notice(t('approval.expired'))
+        ) : phase === 'expired' ? (
+          <>
+            {notice(t('login.expired'))}
+            <Button onClick={switchAccount}>{t('login.signInAgain')}</Button>
+          </>
+        ) : phase === 'unavailable' ? (
+          <>
+            {notice(t('login.unavailable'))}
+            <Button variant="outline" onClick={() => void signIn()}>
+              {t('login.tryAgain')}
+            </Button>
+          </>
+        ) : phase === 'failed' ? (
+          <>
+            {notice(t('login.failed'))}
+            <Button onClick={() => void signIn()}>{t('login.tryAgain')}</Button>
+          </>
+        ) : (
+          <Button
+            onClick={() => (isAuthenticated ? void signIn() : openLoginModal())}
+            disabled={isLoading || phase === 'signing-in'}
+          >
+            {phase === 'signing-in' ? t('login.signingIn') : t('login.signIn')}
           </Button>
-        </>
-      ) : phase === 'approval-expired' ? (
-        <p role="alert" className="text-2">
-          {t('approval.expired')}
-        </p>
-      ) : phase === 'expired' ? (
-        <>
-          <p role="alert" className="text-2">
-            {t('login.expired')}
-          </p>
-          <Button onClick={switchAccount}>{t('login.signInAgain')}</Button>
-        </>
-      ) : phase === 'unavailable' ? (
-        <>
-          <p role="alert" className="text-2">
-            {t('login.unavailable')}
-          </p>
-          <Button variant="outline" onClick={() => void signIn()}>
-            {t('login.tryAgain')}
-          </Button>
-        </>
-      ) : phase === 'failed' ? (
-        <>
-          <p role="alert" className="text-2">
-            {t('login.failed')}
-          </p>
-          <Button onClick={() => void signIn()}>{t('login.tryAgain')}</Button>
-        </>
-      ) : (
-        <Button
-          onClick={() => (isAuthenticated ? void signIn() : openLoginModal())}
-          disabled={isLoading || phase === 'signing-in'}
-        >
-          {phase === 'signing-in' ? t('login.signingIn') : t('login.signIn')}
-        </Button>
-      )}
-    </main>
+        )}
+      </AuthCard>
+    </AuthFrame>
   );
 }
