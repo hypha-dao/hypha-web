@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  SIGNAL_COMMENT_LIMITS,
   SIGNAL_CREATE_LIMITS,
   SIGNAL_UPDATE_LIMITS,
   SIGNAL_VOTE_LIMITS,
@@ -94,6 +95,25 @@ export function signalUpdateWindows(
     {
       name: 'signals-update-hour',
       ruleId: env.WRITE_RATE_RULE_SIGNALS_UPDATE_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of signal comments (#2610), with their rule ids read from the environment. */
+export function signalCommentWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = SIGNAL_COMMENT_LIMITS;
+  return [
+    {
+      name: 'signals-comment-minute',
+      ruleId: env.WRITE_RATE_RULE_SIGNALS_COMMENT_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'signals-comment-hour',
+      ruleId: env.WRITE_RATE_RULE_SIGNALS_COMMENT_HOUR,
       window: hour!,
     },
   ];

@@ -168,21 +168,48 @@ describe('consent text of signals:write', () => {
     };
   };
 
-  it('English says it creates, edits and votes, cannot delete, and is not selected by default', () => {
+  it('English says it creates, edits, votes and comments, cannot delete, and is not selected by default', () => {
     const { title, detail, warning, picker } = read('en');
     expect(title).toMatch(/signals/i);
     expect(detail).toMatch(/spaces you choose/i);
     expect(detail).toMatch(/in your name/i);
-    expect(title).toMatch(/create, edit and vote on signals/i);
+    expect(title).toMatch(/create, edit, vote on and comment on signals/i);
     // #2775: the scope also edits (creator's own signals), archives, moves boards and votes.
     expect(detail).toMatch(/edit and archive the signals you created/i);
     expect(detail).toMatch(/vote on signals with your voting power/i);
+    // #2610 batch 3: it also writes comments; boards are called domains in the app.
+    expect(detail).toMatch(/write comments in their discussions/i);
+    expect(detail).toMatch(/between domains/i);
     expect(detail).toMatch(/cannot delete anything/i);
     expect(detail).not.toMatch(/cannot edit/i);
     expect(detail).toMatch(/not selected unless you tick it/i);
     expect(warning).toMatch(/has not approved this app/i);
-    expect(warning).toMatch(/post, edit and vote on signals/i);
-    expect(picker).toMatch(/create, edit and vote on signals/i);
+    expect(warning).toMatch(/post, edit, vote on and comment on signals/i);
+    expect(picker).toMatch(/create, edit, vote on and comment on signals/i);
+  });
+
+  it('spaces:read names the discussions, and stays a permission that changes nothing', () => {
+    const detail = (locale: string) =>
+      JSON.parse(
+        readFileSync(
+          new URL(`../../../i18n/src/messages/${locale}.json`, import.meta.url),
+          'utf8',
+        ),
+      ).AuthServer.consent.scopes.spacesRead.detail as string;
+    expect(detail('en')).toMatch(/signals and their discussions/i);
+    expect(detail('en')).toMatch(/cannot change anything/i);
+    const discussions: Record<string, RegExp> = {
+      de: /diskussionen/i,
+      es: /conversaciones/i,
+      fr: /discussions/i,
+      mk: /дискусии/i,
+      nl: /discussies/i,
+      no: /diskusjonene/i,
+      pt: /conversas/i,
+    };
+    for (const [locale, word] of Object.entries(discussions)) {
+      expect(detail(locale), locale).toMatch(word);
+    }
   });
 
   it('every locale carries its own title, detail, warning and picker title', () => {
