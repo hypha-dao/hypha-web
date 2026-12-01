@@ -116,6 +116,7 @@ export default async function AuthServerConsentPage({
             request.client.redirectKind === 'local'
               ? t('consent.client.localRedirect')
               : request.client.redirectHost,
+          iconPath: request.client.iconPath,
         }}
         scopes={request.scopes}
         pickerSpaces={pickerSpaces}

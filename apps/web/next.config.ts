@@ -15,6 +15,7 @@ import {
   buildNoindexHeaderRule,
   buildStaleAliasRedirectRule,
 } from './src/lib/non-canonical-hosts';
+import { CLIENT_ICON_CSP, authPagesCsp } from './src/lib/auth-pages-csp';
 
 const IMAGE_HOSTS = parseConfiguredImageHosts(
   process.env.NEXT_PUBLIC_IMAGE_HOSTS,
@@ -147,13 +148,18 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'X-Frame-Options', value: 'DENY' }],
       },
       // Sign-in and approval pages of the authorization server (hardening): no page may frame
-      // them. Only `frame-ancestors` is set, so frames the pages themselves open (the sign-in
-      // provider) are not affected. Keep with the `auth/` and `api/auth/` prefixes above.
+      // them, images only from our own host and the main app's image hosts (src/lib/auth-pages-csp).
+      // Frames, scripts and connections the pages open (the sign-in provider) are not limited
+      // here. Keep with the `auth/` and `api/auth/` prefixes above.
       {
         source: '/auth/:path*',
-        headers: [
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-        ],
+        headers: [{ key: 'Content-Security-Policy', value: authPagesCsp() }],
+      },
+      // The app icon route serves only an image. After the `/auth/*` rule on purpose: for the same
+      // header the last matching rule wins, and a next.config header replaces the route's own.
+      {
+        source: '/auth/client-icon/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: CLIENT_ICON_CSP }],
       },
       {
         source: '/api/auth/:path*',

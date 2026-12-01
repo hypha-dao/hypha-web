@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { middleware as i18nMiddleware, routing } from '@hypha-platform/i18n';
 import {
+  cspImageSrcSources,
   cspMediaSrcSources,
   matrixHomeserverOrigin,
   parseCspImageHosts,
@@ -100,17 +101,10 @@ function applyCsp(
   }
 
   const matrixImg = matrixHomeserverImgSrc();
-  const imageSrc = [
-    'data:',
-    'blob:',
-    UPLOADTHING_UFS_HOST,
-    'https://utfs.io',
-    'https://*.utfs.io',
-    ...(matrixImg ? [matrixImg] : []),
-    'https://*.googleusercontent.com',
-    'https://*.ggpht.com',
-    ...IMAGE_HOSTS.map((host) => `https://${host}`),
-  ].join(' ');
+  const imageSrc = cspImageSrcSources({
+    imageHosts: IMAGE_HOSTS,
+    matrixOrigin: matrixImg,
+  }).join(' ');
   /**
    * `<video>` / `<audio>` use `media-src`; if unset, `default-src` blocks
    * cross-origin Matrix clips. The signal composer checks video links against
@@ -154,7 +148,7 @@ function applyCsp(
       "default-src 'self'",
       `script-src 'self' ${enableUnsafeScripts} https://challenges.cloudflare.com https://cdn.onesignal.com https://api.onesignal.com https://vercel.live https://apis.google.com https://accounts.google.com`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://onesignal.com",
-      `img-src 'self' ${imageSrc} ${SIGNAL_VIDEO_POSTER_HOSTS}`,
+      `img-src ${imageSrc} ${SIGNAL_VIDEO_POSTER_HOSTS}`,
       `media-src ${mediaSrc}`,
       "font-src 'self' https://fonts.gstatic.com https://vercel.live",
       // Allow PDF previews for Space Memory (UploadThing URLs); 'none' blocks <object> and triggers console CSP noise.
