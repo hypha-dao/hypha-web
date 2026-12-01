@@ -104,7 +104,7 @@ function focusRelativeToTrigger(trigger: HTMLElement, direction: -1 | 1): void {
   }
   const nextIndex = index + direction;
   if (nextIndex >= 0 && nextIndex < tabbables.length) {
-    tabbables[nextIndex].focus();
+    tabbables[nextIndex]?.focus();
     return;
   }
   if (direction === -1) {
@@ -116,7 +116,7 @@ function focusRelativeToTrigger(trigger: HTMLElement, direction: -1 | 1): void {
     scope.getAttribute('role') === 'dialog' &&
     tabbables.length > 0
   ) {
-    tabbables[0].focus();
+    tabbables[0]?.focus();
   }
 }
 
