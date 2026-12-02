@@ -25,6 +25,18 @@ const decodeCursor = (link: string) => {
   );
 };
 
+/** How each locale names signals in the brackets (the app's own word for them). */
+const SIGNALS_WORD: Record<string, string> = {
+  de: 'Signale',
+  en: 'signals',
+  es: 'señales',
+  fr: 'signaux',
+  mk: 'сигнали',
+  nl: 'signalen',
+  no: 'signaler',
+  pt: 'sinais',
+};
+
 describe('connect-agent builders', () => {
   it('builds the Claude Code commands with the server name hypha', () => {
     expect(claudeCodeAddCommand(MCP)).toBe(
@@ -124,7 +136,8 @@ describe('connect-agent builders', () => {
       );
       const question: string = ConnectAgent.tryQuestion;
       // The word for "signals" sits in brackets, so the example teaches the concept.
-      expect(question).toMatch(/([^)]+)/);
+      const inBrackets = /\(([^()]+)\)/.exec(question)?.[1];
+      expect(inBrackets).toBe(SIGNALS_WORD[locale]);
       expect(question).not.toMatch(/vote|proposal/i);
     }
     expect(
