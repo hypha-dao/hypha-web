@@ -6438,7 +6438,7 @@
         "body": "Spør appen din:"
       }
     },
-    "tryQuestion": "Hvilke områder kan jeg se på Hypha?",
+    "tryQuestion": "Hvilke temaer (signaler) er tatt opp i Hypha-områdene mine som jeg ikke har sagt min mening om ennå? Vis meg de tre øverste.",
     "appHints": {
       "claude": "Nett og skrivebord",
       "chatgpt": "Nett",

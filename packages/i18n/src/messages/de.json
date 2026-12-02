@@ -6433,7 +6433,7 @@
         "body": "Frag deine App:"
       }
     },
-    "tryQuestion": "Welche Spaces kann ich auf Hypha sehen?",
+    "tryQuestion": "Welche Themen (Signale) wurden in meinen Hypha-Spaces angesprochen, bei denen ich mich noch nicht eingebracht habe? Zeig mir die drei wichtigsten.",
     "appHints": {
       "claude": "Web und Desktop",
       "chatgpt": "Web",
