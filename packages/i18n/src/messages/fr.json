@@ -6283,13 +6283,13 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Lire les spaces",
-          "covers": "Détails du space, membres, propositions, vos votes, signaux et discussions, quêtes.",
+          "title": "Lire les espaces",
+          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes.",
           "help": "Ce qu’elle lit est envoyé au fournisseur de l’application d’IA."
         },
         "agreementsVote": {
           "title": "Préparer des votes",
-          "covers": "Préparer des votes sur les propositions de vos spaces, à approuver par vous.",
+          "covers": "Préparer des votes sur les propositions de vos espaces, à approuver par vous.",
           "help": "Rien n’est émis tant que vous n’avez pas approuvé chaque vote sur Hypha et signé avec votre wallet.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra vous demander de voter en votre nom. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },

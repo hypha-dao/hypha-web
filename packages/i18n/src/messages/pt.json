@@ -6285,13 +6285,13 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Ler spaces",
-          "covers": "Detalhes do space, membros, propostas, os seus votos, sinais e conversas, quests.",
+          "title": "Ler espaços",
+          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests.",
           "help": "O que lê é enviado ao fornecedor da app de IA."
         },
         "agreementsVote": {
           "title": "Preparar votos",
-          "covers": "Preparar votos sobre propostas dos seus spaces, para aprovar.",
+          "covers": "Preparar votos sobre propostas dos seus espaços, para aprovar.",
           "help": "Nada é emitido até aprovar cada voto no Hypha e o assinar com a sua wallet.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode pedir-lhe que vote em seu nome. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },

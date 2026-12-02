@@ -6291,7 +6291,7 @@
           "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
-          "title": "Abstimmungen vorbereiten",
+          "title": "Stimmen vorbereiten",
           "covers": "Abstimmungen über Vorschläge in deinen Spaces vorbereiten, die du freigibst.",
           "help": "Nichts wird abgegeben, bis du jede Stimme auf Hypha freigibst und mit deiner Wallet signierst.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie dich in deinem Namen zum Abstimmen auffordern. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
