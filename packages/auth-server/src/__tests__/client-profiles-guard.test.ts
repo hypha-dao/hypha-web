@@ -24,9 +24,9 @@ const WRITERS = new Set<string>([
 /** Raw SQL writes, and Drizzle writes through the `clientProfiles` table object. */
 const WRITE = new RegExp(
   [
-    String.raw`\binsert\s+into\s+"?client_profiles"?`,
-    String.raw`\bupdate\s+"?client_profiles"?`,
-    String.raw`\bdelete\s+from\s+"?client_profiles"?`,
+    String.raw`\binsert\s+into\s+(?:"?\w+"?\.)?"?client_profiles"?`,
+    String.raw`\bupdate\s+(?:"?\w+"?\.)?"?client_profiles"?`,
+    String.raw`\bdelete\s+from\s+(?:"?\w+"?\.)?"?client_profiles"?`,
     String.raw`\btruncate\s+(?:table\s+)?[^;]*"?client_profiles"?`,
     String.raw`\.(?:insert|update|delete)\(\s*(?:\w+\.)?clientProfiles\b`,
   ].join('|'),
@@ -76,6 +76,13 @@ describe('client_profiles writers guard', () => {
     expect(WRITE.test('update client_profiles set status')).toBe(true);
     expect(WRITE.test('db.insert(clientProfiles).values(x)')).toBe(true);
     expect(WRITE.test('tx.update(schema.clientProfiles)')).toBe(true);
+    expect(WRITE.test('INSERT INTO public.client_profiles (client_id)')).toBe(
+      true,
+    );
+    expect(WRITE.test('update "public"."client_profiles" set status')).toBe(
+      true,
+    );
+    expect(WRITE.test('delete from public.client_profiles')).toBe(true);
     expect(WRITE.test('select * from client_profiles')).toBe(false);
     expect(WRITE.test('.from(clientProfiles)')).toBe(false);
   });
