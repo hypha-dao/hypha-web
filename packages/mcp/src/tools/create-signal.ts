@@ -72,6 +72,7 @@ export const createSignalOutput = z.object({
   origin: originSchema.describe(T.fields.origin),
   board: z.string().nullable().describe(T.fields.board),
   discussion: z.enum(['ready', 'not_ready']).describe(T.fields.discussion),
+  participant: z.boolean().describe(T.fields.participant),
   initialVote: z
     .object({
       outcome: z.string(),
@@ -149,6 +150,7 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
                   ? null
                   : sanitiseUserText(s.board, SIGNAL_TEXT_CAPS.slugLike).text,
               discussion: s.discussion,
+              participant: s.participant,
               ...(s.initialVote ? { initialVote: s.initialVote } : {}),
               userText: userText<'title' | 'description'>({
                 title: { value: s.title, max: SIGNAL_TEXT_CAPS.title },

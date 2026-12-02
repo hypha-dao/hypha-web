@@ -176,14 +176,14 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
   });
 
   it('lists a person’s accounts in every environment, and the names of accounts', async () => {
-    const links = await q.findPersonMatrixLinks({ sub }, { db });
+    const links = await q.findPersonMatrixLinks({ personId }, { db });
     expect(links.map((l) => [l.environment, l.matrixUserId]).sort()).toEqual([
       ['preview', mxid('prev')],
       ['production', mxid('prod')],
     ]);
-    expect(await q.findPersonMatrixLinks({ sub: `${sub}x` }, { db })).toEqual(
-      [],
-    );
+    expect(
+      await q.findPersonMatrixLinks({ personId: personId + 1_000_000 }, { db }),
+    ).toEqual([]);
     const names = await q.selectMatrixAccountNames(
       { matrixUserIds: [mxid('prod'), mxid('prev'), mxid('gone')] },
       { db },

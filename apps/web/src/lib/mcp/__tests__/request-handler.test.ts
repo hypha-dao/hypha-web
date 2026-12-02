@@ -373,6 +373,7 @@ describe('the write tool and the step-up (#2744)', () => {
       duplicate: false,
       origin: { kind: 'mcp_client' as const, clientLabel: 'Example AI' },
       discussion: 'ready' as const,
+      participant: true,
       discussionStarted: true,
     },
   }));

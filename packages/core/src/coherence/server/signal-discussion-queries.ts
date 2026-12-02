@@ -112,11 +112,12 @@ export type PersonMatrixLink = {
 };
 
 /**
- * Every Matrix account linked to one person, in all environments.
- * Lookup by the account id until #2809 (`matrix_user_links` is keyed by `people.sub`).
+ * Every Matrix account linked to one person, in all environments. By person id: the link table is
+ * keyed by `people.sub`, which the domain `Person` never carries (`mapToDomainPerson` sets it to
+ * undefined on purpose), so the join happens here and the account id stays inside the data layer.
  */
 export async function findPersonMatrixLinks(
-  { sub }: { sub: string },
+  { personId }: { personId: number },
   { db }: DbConfig,
 ): Promise<PersonMatrixLink[]> {
   return db
@@ -125,8 +126,9 @@ export async function findPersonMatrixLinks(
       matrixUserId: matrixUserLinks.matrixUserId,
       encryptedAccessToken: matrixUserLinks.encryptedAccessToken,
     })
-    .from(matrixUserLinks)
-    .where(eq(matrixUserLinks.privyUserId, sub));
+    .from(people)
+    .innerJoin(matrixUserLinks, eq(matrixUserLinks.privyUserId, people.sub))
+    .where(eq(people.id, personId));
 }
 
 /**

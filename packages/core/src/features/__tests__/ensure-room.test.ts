@@ -54,7 +54,12 @@ describe('ensureSignalRoom', () => {
     expect(join).not.toHaveBeenCalled();
     expect(finish).not.toHaveBeenCalled();
     linked({ linked: true, roomId: NEW });
-    expect(await pending).toEqual({ kind: 'ready', roomId: NEW, bot });
+    expect(await pending).toEqual({
+      kind: 'ready',
+      roomId: NEW,
+      bot,
+      joinedAdmin: true,
+    });
     expect(createRoom).toHaveBeenCalledWith({
       title: 'Water',
       type: 'io.hypha.room.signal',
@@ -134,7 +139,12 @@ describe('ensureSignalRoom', () => {
     link
       .mockRejectedValueOnce(new Error('connection lost'))
       .mockResolvedValueOnce({ linked: false, roomId: NEW });
-    expect(await run()).toEqual({ kind: 'ready', roomId: NEW, bot });
+    expect(await run()).toEqual({
+      kind: 'ready',
+      roomId: NEW,
+      bot,
+      joinedAdmin: false,
+    });
     expect(bot.leave).not.toHaveBeenCalled();
     expect(finish).toHaveBeenCalledTimes(1);
   });
@@ -170,7 +180,7 @@ describe('ensureSignalRoom', () => {
     join.mockReturnValue(never());
     const pending = run({ deadlineMs: 50, joinAdmin: true });
     await vi.advanceTimersByTimeAsync(60);
-    expect(await pending).toEqual({ kind: 'ready', roomId: NEW, bot });
+    expect(await pending).toMatchObject({ kind: 'ready', roomId: NEW, bot });
   });
 
   it('past the deadline while leaving an unused room: the room that won, if any', async () => {

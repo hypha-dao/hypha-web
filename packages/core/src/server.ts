@@ -97,3 +97,5 @@ export {
 } from './categories/infer-category-groups';
 export { SPACE_ORDERS, type SpaceOrder } from './categories/types';
 export * from './origin';
+
+export type { DiscussionReason } from './access/failure';

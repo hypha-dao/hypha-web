@@ -3,6 +3,11 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.15.0
+
+- `hypha_comment_signal`: the error for a chat that is not connected now follows the cause. No chat account yet and an ended chat session say to open the signal's discussion in Hypha (its `url`), as does a chat missing in this environment; an unreadable or mismatched stored token, or a host Hypha cannot place, say that opening it will not help and that it is a problem on Hypha's side for the Hypha team to look at (#2860). The description says the user needs a connected Hypha chat (created when they first open a chat or a discussion in Hypha). The mismatch that made every comment fail with "chat is not connected" is fixed in the server, not in the text.
+- `hypha_create_signal`: new result field `participant` (true when this call added the user to the discussion; false means this call did not add them, so for a duplicate they may already be in it); the description says what a false value means.
+
 ## 1.14.0
 
 - New write tools (batch 4b of #2610), offered only while writes are on and with `quests:write`, listed after `hypha_comment_signal`: `hypha_create_quest_draft` writes a private quest draft for the user (title and goal required; scope, success criteria, milestones, rewards, target date and board optional; no people), returns its `id` and the `url` of the draft in Hypha's quest form, `duplicate` within 10 minutes for exactly the same fields, at most 25 drafts per space; the text says a draft is not a submission and the user submits it in Hypha. `hypha_post_quest_update` posts one update in the user's name on a quest they lead or belong to (active or paused), optionally about one milestone and with links; confirmed first, not editable or removable.

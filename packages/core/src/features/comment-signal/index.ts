@@ -301,13 +301,12 @@ async function postComment(
     if (!roomId) {
       // The first comment starts the discussion (#2610 batch 4a), after every check and the
       // rate limit, so a refused comment starts nothing. The person must be able to send.
-      // Lookup by the account id until #2809.
       person = await openPersonMatrix(ctx, {
-        sub: caller.person.sub,
+        personId: who.personId,
         environment,
       });
       if (person.session.kind !== 'ok') {
-        return discussionUnavailable('not_linked');
+        return discussionUnavailable('not_linked', person.session.why);
       }
       const limited = await takeSlot();
       if (limited) return limited;
@@ -329,7 +328,9 @@ async function postComment(
         admin,
         ...(keepAlive ? { keepAlive } : {}),
       });
-      if (room.kind !== 'ready') return discussionUnavailable('not_started');
+      if (room.kind !== 'ready') {
+        return discussionUnavailable('not_started', 'not_started');
+      }
       roomId = room.roomId;
       newRoomBot = room.bot;
       started = newRoomBot !== null;
@@ -344,13 +345,12 @@ async function postComment(
     });
     if (!bound.ok) return bound;
 
-    // Lookup by the account id until #2809.
     person ??= await openPersonMatrix(ctx, {
-      sub: caller.person.sub,
+      personId: who.personId,
       environment,
     });
     if (person.session.kind !== 'ok') {
-      return discussionUnavailable('not_linked');
+      return discussionUnavailable('not_linked', person.session.why);
     }
     const me = person.session;
 
@@ -417,7 +417,7 @@ async function postComment(
         matrixUserId: me.matrixUserId,
         bot,
       });
-      if (!joined) return discussionUnavailable('not_joined');
+      if (!joined) return discussionUnavailable('not_joined', 'join_failed');
     }
 
     sending = true;
@@ -473,10 +473,14 @@ async function postComment(
       });
     }
     if (sending) {
-      if (status === 401) return discussionUnavailable('not_linked');
-      if (status === 403) return discussionUnavailable('send_refused');
+      if (status === 401) {
+        return discussionUnavailable('not_linked', 'session_failed');
+      }
+      if (status === 403) {
+        return discussionUnavailable('send_refused', 'send_refused');
+      }
       // No clear refusal: the homeserver may have stored the message.
-      return discussionUnavailable('send_unknown');
+      return discussionUnavailable('send_unknown', 'send_unknown');
     }
     return failure(
       'access_check_failed',

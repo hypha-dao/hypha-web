@@ -151,6 +151,7 @@ describe('createSignal', () => {
         board: 'general',
         // No room deps given: no discussion is started.
         discussion: 'not_ready',
+        participant: false,
         discussionStarted: false,
       },
     });
@@ -459,7 +460,7 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
     discussion: { environment: 'production' },
   });
   const me = (over: Record<string, unknown> = {}) =>
-    caller({ person: { id: 7, sub: 'did:privy:me' }, ...over });
+    caller({ person: { id: 7 }, ...over });
   beforeEach(() => {
     creatorAccount.mockResolvedValue(ME);
     ensure.mockResolvedValue({
@@ -488,6 +489,56 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
       data: { discussion: 'ready', discussionStarted: true },
     });
     expect(JSON.stringify(r)).not.toMatch(/matrix\.example|!r:x/);
+  });
+
+  it('says whether the creator was added to the discussion', async () => {
+    // The room step reports the join: a creator without a connected chat is not in it.
+    ensure.mockResolvedValue({
+      kind: 'ready',
+      roomId: '!r:x',
+      bot: {},
+      joinedAdmin: true,
+    });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      data: { discussion: 'ready', participant: true },
+    });
+    ensure.mockResolvedValue({
+      kind: 'ready',
+      roomId: '!r:x',
+      bot: {},
+      joinedAdmin: false,
+    });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      data: { discussion: 'ready', participant: false },
+    });
+  });
+
+  it('a join that ends after the room step returned still counts, when the response is built', async () => {
+    // The room step returns at its deadline with the join running; the vote keeps the call open.
+    const room = { kind: 'ready', roomId: '!r:x', bot: {}, joinedAdmin: false };
+    ensure.mockResolvedValue(room);
+    setTimeout(() => {
+      room.joinedAdmin = true;
+    }, 1);
+    cast.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve({ outcome: 'written', previous: null }), 20),
+        ),
+    );
+    const r = await run({ ...input, initialVote: { share: 100 } }, me(), {
+      ...withRoom(),
+      vote: {
+        rateLimiter: { take },
+        mirror: vi.fn(),
+        readVotingPower: vi.fn().mockResolvedValue({
+          votingPower: 100n,
+          votingPowerSource: 1,
+          tokenDecimals: 18,
+        }),
+      },
+    });
+    expect(r).toMatchObject({ ok: true, data: { participant: true } });
   });
 
   it('a creator without a connected chat: the room is still started, without them', async () => {

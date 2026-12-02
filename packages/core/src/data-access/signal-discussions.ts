@@ -35,7 +35,7 @@ export function findRoomBindings(
   return findRoomBindingsQuery(input, { db: connectionFor(request) });
 }
 
-/** The person's Matrix accounts. Lookup by the account id until #2809. */
+/** The person's Matrix accounts, by person id (the account id never leaves the data layer). */
 export function findPersonMatrixLinks(
   request: DataRequest,
   input: Parameters<typeof findPersonMatrixLinksQuery>[0],

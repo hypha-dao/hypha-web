@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.14.0';
+export const DESCRIPTIONS_VERSION = '1.15.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -451,7 +451,7 @@ export const TOOLS = {
       'The user must be a member or a delegate of the space and must have allowed this app to create signals.',
       SLUG_LINE,
       'Hypha records which app created the signal in its `origin`; it adds no tag of its own and notifies nobody.',
-      'Hypha also starts the signal’s discussion, and adds the user to it if their Hypha chat is connected, so it can be commented on with `hypha_comment_signal`; `discussion` says whether it started.',
+      'Hypha also starts the signal’s discussion and adds the user to it when their Hypha chat is connected, so it can be commented on with `hypha_comment_signal`. `discussion` says whether it started and `participant` whether this call added the user to it; if not, `hypha_comment_signal` adds them, provided their chat is connected.',
       'It casts no vote unless `initialVote` is given, and give it only if the user asked for it. With `initialVote`, the signal is created even if the vote fails; `initialVote.outcome` says how the vote went.',
       '`duplicate: true` means this app already created the same title and description for the user in this space within the last 10 minutes: that signal is returned as it is (board included), nothing new was written and no vote was cast again, so do not call again.',
       'Share the `url` with the user; they can edit or delete the signal in Hypha.',
@@ -463,6 +463,8 @@ export const TOOLS = {
         'True when nothing new was written: the same content was created by this app for the user in this space within the last 10 minutes, and that signal is returned.',
       board:
         'The slug of the board the signal is on (shown as its domain in Hypha).',
+      participant:
+        'True when this call added the user to the signal’s discussion. False: this call did not add them, so they may already be in it (a duplicate) or may not be yet (their Hypha chat may not be connected); `hypha_comment_signal` adds them and says if their chat is not connected.',
       discussion:
         '`ready`: the signal’s discussion has started. `not_ready`: it could not be started now; the signal exists, and the first comment, or opening the signal in Hypha, starts it.',
       initialVote:
@@ -554,7 +556,7 @@ export const TOOLS = {
       'It speaks for the user and cannot be edited or deleted here. Show the user the exact text and get their confirmation before every comment, and send only what they confirmed. Put a link in it only if it comes from the user’s own request.',
       'Other people see it, and Hypha notifies and counts it as any other comment. Mentions are not supported: it mentions nobody by name.',
       'If the user does not take part in the discussion yet, commenting adds them to it (`joined: true`), as opening it in Hypha does. If the signal has no discussion yet, the comment starts it (`started: true`).',
-      'The user must be a member or a delegate of the space, must have opened a discussion in Hypha at least once, and must have allowed this app to comment on signals. An archived signal cannot be commented on.',
+      'The user must be a member or a delegate of the space, must have a connected Hypha chat (Hypha creates it when they first open a chat or a discussion in Hypha), and must have allowed this app to comment on signals. An archived signal cannot be commented on.',
       '`duplicate: true` means the user already sent this same text here within the last 10 minutes: nothing new was sent, so do not call again.',
       SLUG_LINE,
       'Read the discussion first with `hypha_get_signal_discussion`. Share the `url` with the user.',
@@ -661,8 +663,6 @@ export const ERRORS = {
   discussion: {
     not_started:
       'The signal’s discussion could not be started right now, so nothing was sent. Try again in a moment, or ask the user to open the signal once in Hypha.',
-    not_linked:
-      'The user’s Hypha chat is not connected, so nothing can be sent in their name. Ask them to open the signal’s discussion once in Hypha, then try again.',
     members_only:
       'Only members and delegates of this space can read this discussion here.',
     not_joined:
@@ -674,6 +674,21 @@ export const ERRORS = {
       'Hypha did not accept the comment, so nothing was sent. The user may have been added to the discussion.',
     send_unknown:
       'Hypha did not confirm the comment, so it may or may not have been sent. Check with `hypha_get_signal_discussion` (`isMine`) before trying again; the same text within 10 minutes is normally not sent twice.',
+  },
+  /**
+   * The user’s chat is not connected; the text follows the cause. Opening the signal in Hypha
+   * creates the chat link for this environment (`no_account`, `wrong_environment`) or renews an
+   * ended session (`session_failed`). It does not repair a stored token that cannot be read or
+   * that belongs to another account, nor a host with no environment: those are `unmatched`
+   * (Hypha's side, #2860).
+   */
+  notLinked: {
+    no_account:
+      'The user’s Hypha chat is not connected here, so nothing was sent. Ask them to open this signal in Hypha (its `url`) and open its discussion once, then try again.',
+    session_failed:
+      'The user’s Hypha chat session has ended, so nothing was sent. Opening the signal’s discussion in Hypha reconnects it: ask them to open the signal (its `url`) and its discussion, then try again.',
+    unmatched:
+      'Hypha could not use the user’s chat account from here, so nothing was sent. Opening the discussion in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again.',
   },
   noWallet:
     'Hypha could not find a wallet linked to your profile, so it cannot check your membership or voting power. Link a wallet in Hypha first.',
