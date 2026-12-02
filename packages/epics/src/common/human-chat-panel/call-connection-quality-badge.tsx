@@ -46,7 +46,7 @@ export function CallConnectionQualityBadge({
       data-call-connection-quality={level}
       className={cn(
         positionClass,
-        'inline-flex items-center justify-center rounded-full bg-black/70',
+        'inline-flex items-center justify-center rounded-[var(--call-tile-chip-radius,9999px)] bg-black/70',
         compact ? 'p-0.5' : 'p-1',
         level === 'lost' ? 'text-rose-400' : 'text-amber-300',
         className,

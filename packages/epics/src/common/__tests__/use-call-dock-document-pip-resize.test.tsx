@@ -84,6 +84,42 @@ describe('useCallDockDocumentPip resize', () => {
     expect(win.resizeTo).not.toHaveBeenCalled();
   });
 
+  it('does not snap a window the user resized back to the refused size', async () => {
+    const { win, press } = fakePipWindow();
+    (
+      window as unknown as { documentPictureInPicture: unknown }
+    ).documentPictureInPicture = {
+      requestWindow: vi.fn(async () => win),
+      window: null,
+    };
+    const dockRef = { current: null };
+    const { result, rerender } = renderHook(
+      ({ size, mode }) => useCallDockDocumentPip(dockRef, size, mode),
+      {
+        initialProps: {
+          size: { width: 480, height: 320 },
+          mode: 'call' as 'call' | 'filmstrip',
+        },
+      },
+    );
+    await act(async () => {
+      await result.current.openPip();
+    });
+    win.resizeTo.mockClear();
+    rerender({ size: { width: 224, height: 600 }, mode: 'filmstrip' });
+    /** The rerender tried the resize, and the browser refused it (no activation). */
+    expect(win.resizeTo).toHaveBeenCalled();
+    expect(win.innerWidth).toBe(480);
+    expect(win.innerHeight).toBe(320);
+    // The user drags the window edge before clicking anything.
+    win.innerWidth = 700;
+    win.innerHeight = 500;
+    win.resizeTo.mockClear();
+    act(() => press());
+    expect(win.resizeTo).not.toHaveBeenCalled();
+    expect(win.innerWidth).toBe(700);
+  });
+
   it.each(['click', 'keydown'] as const)(
     'also applies it on %s (touch, pen, keyboard)',
     async (type) => {

@@ -1,4 +1,5 @@
 import type { CallFeed } from 'matrix-js-sdk/lib/webrtc/callFeed';
+import { feedIdentity } from './call-feed-key';
 
 export type CallFeedMutedBadgeInput = {
   isLocal: boolean;
@@ -68,14 +69,7 @@ export function formatCallShareTileLabel(
   return `${name} · ${screenShareLabel}`;
 }
 
-/** Dock chrome may portal to PiP; remote audio sinks stay on the main document. */
-export function resolveCallDockPortalTarget(
-  pipWindow: Window | null | undefined,
-  mainDocument: Pick<Document, 'body'>,
-): Element {
-  return pipWindow?.document.body ?? mainDocument.body;
-}
-
+/** Remote audio sinks always live in the main document body, whatever the dock does. */
 export function resolveCallAudioPortalTarget(
   mainDocument: Pick<Document, 'body'>,
 ): Element {
@@ -83,7 +77,7 @@ export function resolveCallAudioPortalTarget(
 }
 
 export type RemoteCallAudioSinkEntry<F> = {
-  /** Stable across layout and active-speaker changes: `userId:deviceId:purpose`. */
+  /** Stable across layout, active-speaker changes and a reconnect: `identity:purpose`. */
   key: string;
   feed: F;
   isShare: boolean;
@@ -91,9 +85,9 @@ export type RemoteCallAudioSinkEntry<F> = {
 
 /** Identity of one remote audio sink; never includes layout, index or reactions. */
 export function remoteCallAudioSinkKey(
-  feed: Pick<CallFeed, 'userId' | 'deviceId' | 'purpose'>,
+  feed: Pick<CallFeed, 'userId' | 'purpose'> & { identity?: string },
 ): string {
-  return `${feed.userId}:${String(feed.deviceId)}:${String(feed.purpose)}`;
+  return `${feedIdentity(feed)}:${String(feed.purpose)}`;
 }
 
 /**
@@ -101,10 +95,9 @@ export function remoteCallAudioSinkKey(
  * which tile (if any) currently shows the participant.
  */
 export function buildRemoteCallAudioSinkEntries<
-  F extends Pick<
-    CallFeed,
-    'isLocal' | 'stream' | 'userId' | 'deviceId' | 'purpose'
-  >,
+  F extends Pick<CallFeed, 'isLocal' | 'stream' | 'userId' | 'purpose'> & {
+    identity?: string;
+  },
 >(
   userMediaFeeds: readonly F[],
   shareFeeds: readonly F[],
@@ -124,9 +117,51 @@ export function buildRemoteCallAudioSinkEntries<
   return out;
 }
 
+/** A sink entry that may be waiting for its participant: `feed` null = source cleared. */
+export type RetainedCallAudioSinkEntry<F> = {
+  key: string;
+  feed: F | null;
+  isShare: boolean;
+  /** When the feed went away (ms); null while it is there. */
+  goneSince: number | null;
+};
+
 /**
- * Feeds are rebuilt (new `MediaStream`) on every stage render, so sinks rebind on the
- * identity of the audio tracks, not of the stream object.
+ * Keeps the sink of a participant who left (same `identity:purpose`) for `graceMs` with its
+ * source cleared, so a return within the grace binds to the same `<audio>`. Order is stable:
+ * known keys keep their place, new ones are appended. Pure, clock injected.
+ */
+export function retainRemoteCallAudioSinkEntries<F>(
+  prev: readonly RetainedCallAudioSinkEntry<F>[],
+  current: readonly RemoteCallAudioSinkEntry<F>[],
+  now: number,
+  graceMs: number,
+): RetainedCallAudioSinkEntry<F>[] {
+  const byKey = new Map(current.map((entry) => [entry.key, entry]));
+  const out: RetainedCallAudioSinkEntry<F>[] = [];
+  const placed = new Set<string>();
+  for (const old of prev) {
+    const live = byKey.get(old.key);
+    if (live) {
+      out.push({ ...live, goneSince: null });
+      placed.add(old.key);
+      continue;
+    }
+    const goneSince = old.goneSince ?? now;
+    if (now - goneSince > graceMs) continue;
+    out.push({ key: old.key, feed: null, isShare: old.isShare, goneSince });
+    placed.add(old.key);
+  }
+  for (const entry of current) {
+    if (placed.has(entry.key)) continue;
+    out.push({ ...entry, goneSince: null });
+  }
+  return out;
+}
+
+/**
+ * Sinks and voice waves rebind on the identity of the audio tracks, not of the stream object
+ * (a feed may carry a new `MediaStream` around the same tracks).
  */
 export function callAudioStreamSignature(
   stream: Pick<MediaStream, 'getAudioTracks'> | null | undefined,
