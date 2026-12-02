@@ -20,14 +20,19 @@ const ACTIVITY_SCAN = 40;
  */
 const PRESENCE_READ_PAUSE_MS = 2 * 60 * 1000;
 let presenceReadsPausedUntil = 0;
+let presenceReadsPausedClient: object | null = null;
 
-export function matrixPresenceReadsPaused(now = Date.now()): boolean {
-  return now < presenceReadsPausedUntil;
+export function matrixPresenceReadsPaused(
+  client: object,
+  now = Date.now(),
+): boolean {
+  return presenceReadsPausedClient === client && now < presenceReadsPausedUntil;
 }
 
 /** Test-only. Production pause state must not leak across cases. */
 export function resetPresenceReadPauseForTests(): void {
   presenceReadsPausedUntil = 0;
+  presenceReadsPausedClient = null;
 }
 
 function presenceHttpStatus(error: unknown): number | null {
@@ -39,9 +44,14 @@ function presenceHttpStatus(error: unknown): number | null {
   return typeof fallback === 'number' ? fallback : null;
 }
 
-function notePresenceReadFailure(error: unknown, now: number): void {
+function notePresenceReadFailure(
+  client: object,
+  error: unknown,
+  now: number,
+): void {
   const status = presenceHttpStatus(error);
   if (status !== 401 && status !== 403) return;
+  presenceReadsPausedClient = client;
   presenceReadsPausedUntil = now + PRESENCE_READ_PAUSE_MS;
 }
 
@@ -262,11 +272,11 @@ export async function readMemberPresenceDetail(
     currently_active?: boolean | null;
     last_active_ago?: number | null;
   } | null = null;
-  if (!matrixPresenceReadsPaused(now)) {
+  if (!matrixPresenceReadsPaused(client, now)) {
     try {
       liveStatus = await client.getPresence(matrixUserId);
     } catch (error) {
-      notePresenceReadFailure(error, now);
+      notePresenceReadFailure(client, error, now);
       liveStatus = null;
     }
   }

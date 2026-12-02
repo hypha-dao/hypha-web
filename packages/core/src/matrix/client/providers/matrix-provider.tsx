@@ -342,15 +342,38 @@ function isMatrixHttpUnauthorized(err: unknown): boolean {
   return status === 401;
 }
 
-/** One rejected presence read must not fan out into a request per room member. */
-const ROOM_MEMBER_PRESENCE_PAUSE_MS = 2 * 60 * 1000;
-let roomMemberPresencePausedUntil = 0;
-
-function roomMemberPresenceReadsPaused(now = Date.now()): boolean {
-  return now < roomMemberPresencePausedUntil;
+/** Presence reads stop on 401 and 403. Sync recovery stays 401-only. */
+function isMatrixPresenceReadRejected(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const record = err as { httpStatus?: unknown; statusCode?: unknown };
+  const status =
+    typeof record.httpStatus === 'number'
+      ? record.httpStatus
+      : record.statusCode;
+  return status === 401 || status === 403;
 }
 
-function pauseRoomMemberPresenceReads(now = Date.now()): void {
+/**
+ * One rejected presence read must not fan out into a request per room member.
+ * The pause belongs to the client that was rejected, so a replacement session
+ * can read presence immediately.
+ */
+const ROOM_MEMBER_PRESENCE_PAUSE_MS = 2 * 60 * 1000;
+let roomMemberPresencePausedUntil = 0;
+let roomMemberPresencePausedClient: object | null = null;
+
+function roomMemberPresenceReadsPaused(
+  client: object,
+  now = Date.now(),
+): boolean {
+  return (
+    roomMemberPresencePausedClient === client &&
+    now < roomMemberPresencePausedUntil
+  );
+}
+
+function pauseRoomMemberPresenceReads(client: object, now = Date.now()): void {
+  roomMemberPresencePausedClient = client;
   roomMemberPresencePausedUntil = now + ROOM_MEMBER_PRESENCE_PAUSE_MS;
 }
 
@@ -1102,6 +1125,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
           } catch {
             // A rejected token must not keep syncing.
           }
+          setConnectionStatus('disconnected');
           return;
         }
         lastSessionRecoveryAtRef.current = now;
@@ -2289,7 +2313,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
       const room = client.getRoom(roomId);
       const members = room ? room.getJoinedMembers() : null;
       if (!members?.length) return [];
-      if (roomMemberPresenceReadsPaused()) {
+      if (roomMemberPresenceReadsPaused(client)) {
         return members.map((member) => ({
           userId: member.userId,
           presence: false,
@@ -2306,7 +2330,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
             status.presence === 'online' || Boolean(status.currently_active);
           return { userId: member.userId, presence: online };
         } catch (error) {
-          if (isMatrixHttpUnauthorized(error)) {
+          if (isMatrixPresenceReadRejected(error)) {
             throw error;
           }
           return { userId: member.userId, presence: false };
@@ -2321,7 +2345,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
         headMember = await readMember(head);
       } catch {
         presenceUnauthorized = true;
-        pauseRoomMemberPresenceReads();
+        pauseRoomMemberPresenceReads(client);
         headMember = { userId: head.userId, presence: false };
       }
       if (presenceUnauthorized) {
@@ -2338,7 +2362,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
           try {
             return await readMember(member);
           } catch {
-            pauseRoomMemberPresenceReads();
+            pauseRoomMemberPresenceReads(client);
             return { userId: member.userId, presence: false };
           }
         }),

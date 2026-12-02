@@ -135,6 +135,49 @@ describe('readMemberPresence', () => {
     expect(calls).toBe(1);
   });
 
+  it('lets a replacement client read presence after a rejected session', async () => {
+    const rejected = {
+      getPresence: async () => {
+        const error = new Error('Unauthorized') as Error & {
+          httpStatus: number;
+        };
+        error.httpStatus = 401;
+        throw error;
+      },
+    };
+    await readMemberPresence(rejected, '@ada:hypha', now);
+
+    let calls = 0;
+    const replacement = {
+      getPresence: async () => {
+        calls += 1;
+        return { presence: 'online', currently_active: true };
+      },
+    };
+    const level = await readMemberPresence(replacement, '@ada:hypha', now);
+
+    expect(level).toBe('active');
+    expect(calls).toBe(1);
+    await readMemberPresence(rejected, '@bob:hypha', now);
+  });
+
+  it('skips later presence reads after the homeserver returns 403', async () => {
+    let calls = 0;
+    const client = {
+      getPresence: async () => {
+        calls += 1;
+        const error = new Error('Forbidden') as Error & { httpStatus: number };
+        error.httpStatus = 403;
+        throw error;
+      },
+    };
+
+    await readMemberPresence(client, '@ada:hypha', now);
+    await readMemberPresence(client, '@bob:hypha', now);
+
+    expect(calls).toBe(1);
+  });
+
   it('hides the DM last-seen line when presence probes fail', async () => {
     const detail = await readMemberPresenceDetail(
       {
