@@ -103,6 +103,11 @@ export function rememberLocalSignalThreadTarget(
   }
 }
 
+const inflightSignalLookups = new Map<
+  string,
+  Promise<ResolvedSignalThreadTarget | null>
+>();
+
 /**
  * Resolve a Matrix room id to a signal thread (local cache first, then API).
  *
@@ -120,6 +125,24 @@ export async function resolveSignalThreadByMatrixRoom(
   const cached = readLocalSignalThreadTargetFromStorage(trimmed);
   if (cached) return cached;
 
+  const existing = inflightSignalLookups.get(trimmed);
+  if (existing) return existing;
+
+  const lookup = fetchSignalThread(trimmed, getAccessToken);
+  inflightSignalLookups.set(trimmed, lookup);
+  try {
+    return await lookup;
+  } finally {
+    if (inflightSignalLookups.get(trimmed) === lookup) {
+      inflightSignalLookups.delete(trimmed);
+    }
+  }
+}
+
+async function fetchSignalThread(
+  trimmed: string,
+  getAccessToken?: () => Promise<string | null | undefined>,
+): Promise<ResolvedSignalThreadTarget | null> {
   const headers: HeadersInit = {};
   try {
     const token = getAccessToken ? await getAccessToken() : null;

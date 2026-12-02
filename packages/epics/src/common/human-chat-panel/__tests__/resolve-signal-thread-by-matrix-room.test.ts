@@ -93,6 +93,31 @@ describe('resolveSignalThreadByMatrixRoom', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('shares one request when the same room is resolved twice at once', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(fetch).mockImplementation(async () => {
+      await gate;
+      return Response.json({
+        signalSlug: 'fix-video-audio-calls',
+        signalTitle: 'Fix video/audio calls',
+        spaceSlug: 'demo-space',
+        roomId: '!signal:matrix.org',
+      });
+    });
+
+    const first = resolveSignalThreadByMatrixRoom('!signal:matrix.org');
+    const second = resolveSignalThreadByMatrixRoom('!signal:matrix.org');
+    release();
+    const [a, b] = await Promise.all([first, second]);
+
+    expect(a?.signalSlug).toBe('fix-video-audio-calls');
+    expect(b?.signalSlug).toBe('fix-video-audio-calls');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('persists a successful API lookup for later opens', async () => {
     await resolveSignalThreadByMatrixRoom('!signal:matrix.org');
 

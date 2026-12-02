@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   latestMessageTs,
@@ -9,6 +9,7 @@ import {
   presenceRank,
   readMemberPresence,
   readMemberPresenceDetail,
+  resetPresenceReadPauseForTests,
   resolveRegisteredPresence,
   sortByMostRecentlyActive,
   sortByPresenceThenShared,
@@ -60,6 +61,10 @@ describe('presenceFromMatrixStatus', () => {
 describe('readMemberPresence', () => {
   const now = 1_700_000_000_000;
 
+  afterEach(() => {
+    resetPresenceReadPauseForTests();
+  });
+
   it('does not let an empty live status hide a synced online user', async () => {
     const level = await readMemberPresence(
       {
@@ -109,6 +114,25 @@ describe('readMemberPresence', () => {
       kind: 'lastSeenAt',
       at: now - ago,
     });
+  });
+
+  it('skips later presence reads after the homeserver returns 401', async () => {
+    let calls = 0;
+    const client = {
+      getPresence: async () => {
+        calls += 1;
+        const error = new Error('Unauthorized') as Error & {
+          httpStatus: number;
+        };
+        error.httpStatus = 401;
+        throw error;
+      },
+    };
+
+    await readMemberPresence(client, '@ada:hypha', now);
+    await readMemberPresence(client, '@bob:hypha', now);
+
+    expect(calls).toBe(1);
   });
 
   it('hides the DM last-seen line when presence probes fail', async () => {
