@@ -6285,27 +6285,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Ler os spaces do Hypha",
-          "detail": "Somente leitura: este app pode ler os espaços que você permitir abaixo: seus detalhes, a sua participação, os membros dos espaços, propostas, os seus votos, os sinais e as suas conversas, e missões. Ele não pode alterar nada. O que ele lê é enviado ao fornecedor do app de IA, que o receberá."
+          "title": "Ler spaces",
+          "covers": "Detalhes do space, membros, propostas, os seus votos, sinais e conversas, quests.",
+          "help": "O que lê é enviado ao fornecedor da app de IA."
         },
         "agreementsVote": {
-          "title": "Preparar votos para aprovar",
-          "detail": "Pedir-lhe que vote em propostas nos seus spaces. Nada é emitido até aprovar cada voto no Hypha e o assinar com a sua wallet.",
+          "title": "Preparar votos",
+          "covers": "Preparar votos sobre propostas dos seus spaces, para aprovar.",
+          "help": "Nada é emitido até aprovar cada voto no Hypha e o assinar com a sua wallet.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode pedir-lhe que vote em seu nome. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "signalsWrite": {
-          "title": "Criar, editar, votar e comentar em sinais por si",
-          "detail": "Publicar novos sinais (marcados como vindos desta app), editar e arquivar os sinais que criou, mover sinais entre domínios, votar em sinais com o seu poder de voto e escrever comentários nas suas conversas, em seu nome, nos espaços que escolher abaixo. Não pode eliminar nada. Só fica selecionado se o marcar.",
+          "title": "Escrever sinais",
+          "covers": "Criar, editar, votar e comentar sinais; arquivar os seus.",
+          "help": "Nada é eliminado. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar, editar, votar e comentar em sinais em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "questsWrite": {
-          "title": "Criar rascunhos de quests e publicar atualizações de quests por você",
-          "detail": "Escrever rascunhos de quests para você mesmo revisar e enviar, e publicar atualizações nas quests que você lidera ou das quais faz parte, em seu nome, nos espaços que escolher abaixo. As atualizações não podem ser editadas nem removidas. Não selecionado a menos que você marque.",
+          "title": "Escrever quests",
+          "covers": "Criar rascunhos de quests, publicar atualizações de quests.",
+          "help": "As atualizações não podem ser editadas nem removidas. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode escrever rascunhos de quests e publicar atualizações de quests em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "offlineAccess": {
           "title": "Manter a ligação",
-          "detail": "Manter esta app ligada sem lhe pedir que inicie sessão novamente, até a desligar."
+          "covers": "Manter a app com sessão iniciada sem voltar a pedir.",
+          "help": "Fica ligada até a desligar."
         },
         "unknown": {
           "detail": "Uma permissão desconhecida."
@@ -6330,7 +6335,10 @@
         "none": "Você ainda não é membro de nenhum espaço. Escolha “Todos os meus espaços” ou entre primeiro num espaço.",
         "unavailable": "Não foi possível carregar os seus espaços agora. Você ainda pode escolher “Todos os meus espaços”.",
         "unavailableKept": "Não foi possível carregar os seus espaços agora, por isso os espaços que escolheu antes mantêm-se. Também pode escolher “Todos os meus espaços”."
-      }
+      },
+      "details": "Detalhes",
+      "detailsFor": "Detalhes: {permission}",
+      "detailsWarned": "Detalhes e aviso: {permission}"
     }
   },
   "ConnectAgent": {

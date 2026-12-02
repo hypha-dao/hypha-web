@@ -6286,27 +6286,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Hypha-Spaces lesen",
-          "detail": "Nur Lesen: Diese App kann die Spaces lesen, die du unten erlaubst: ihre Details, deine Mitgliedschaft, die Mitglieder der Spaces, Vorschläge, deine Stimmen, Signale mit ihren Diskussionen sowie Quests. Sie kann nichts ändern. Was sie liest, wird an den Anbieter der KI-App gesendet, der es erhält."
+          "title": "Spaces lesen",
+          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests.",
+          "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
-          "title": "Abstimmungen für deine Freigabe vorbereiten",
-          "detail": "Dich bitten, in deinen Spaces über Vorschläge abzustimmen. Nichts wird abgegeben, bis du jede Stimme auf Hypha freigibst und mit deiner Wallet signierst.",
+          "title": "Abstimmungen vorbereiten",
+          "covers": "Abstimmungen über Vorschläge in deinen Spaces vorbereiten, die du freigibst.",
+          "help": "Nichts wird abgegeben, bis du jede Stimme auf Hypha freigibst und mit deiner Wallet signierst.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie dich in deinem Namen zum Abstimmen auffordern. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "signalsWrite": {
-          "title": "Signale für dich erstellen, bearbeiten, kommentieren und darüber abstimmen",
-          "detail": "Neue Signale veröffentlichen (als von dieser App stammend gekennzeichnet), von dir erstellte Signale bearbeiten und archivieren, Signale zwischen Domänen verschieben, mit deiner Stimmkraft über Signale abstimmen und Kommentare in ihren Diskussionen schreiben, in deinem Namen, in den Spaces, die du unten auswählst. Sie kann nichts löschen. Nur ausgewählt, wenn du es ankreuzt.",
+          "title": "Signale schreiben",
+          "covers": "Signale erstellen, bearbeiten, darüber abstimmen und sie kommentieren; eigene archivieren.",
+          "help": "Nichts wird gelöscht. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Signale veröffentlichen, bearbeiten, kommentieren und darüber abstimmen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "questsWrite": {
-          "title": "Quest-Entwürfe erstellen und Quest-Updates für dich posten",
-          "detail": "Quest-Entwürfe schreiben, die du selbst prüfst und einreichst, und Updates zu Quests posten, die du leitest oder bei denen du mitmachst, in deinem Namen, in den Spaces, die du unten auswählst. Updates können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "title": "Quests schreiben",
+          "covers": "Quest-Entwürfe erstellen, Quest-Updates posten.",
+          "help": "Updates können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Quest-Entwürfe schreiben und Quest-Updates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
           "title": "Verbunden bleiben",
-          "detail": "Diese App verbunden halten, ohne dass du dich erneut anmelden musst, bis du sie trennst."
+          "covers": "Die App angemeldet halten, ohne dich erneut zu fragen.",
+          "help": "Sie bleibt verbunden, bis du sie trennst."
         },
         "unknown": {
           "detail": "Eine unbekannte Berechtigung."
@@ -6331,7 +6336,10 @@
         "none": "Du bist noch in keinem Space Mitglied. Wähle stattdessen „Alle meine Spaces“ oder tritt zuerst einem Space bei.",
         "unavailable": "Deine Spaces konnten gerade nicht geladen werden. Du kannst trotzdem „Alle meine Spaces“ wählen.",
         "unavailableKept": "Deine Spaces konnten gerade nicht geladen werden. Die Spaces, die du vorher gewählt hast, bleiben unverändert. Du kannst auch „Alle meine Spaces“ wählen."
-      }
+      },
+      "details": "Details",
+      "detailsFor": "Details: {permission}",
+      "detailsWarned": "Details und Warnung: {permission}"
     }
   },
   "ConnectAgent": {

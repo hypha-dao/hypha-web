@@ -9,34 +9,91 @@ const read = (locale: string) =>
       new URL(`../../../i18n/src/messages/${locale}.json`, import.meta.url),
       'utf8',
     ),
-  ).AuthServer.consent.scopes.spacesRead as { title: string; detail: string };
+  ).AuthServer.consent.scopes.spacesRead as {
+    title: string;
+    covers: string;
+    help: string;
+  };
 
 describe('consent text of spaces:read', () => {
-  it('English says what release 1 gives: the spaces the person allows, read-only, shared with the AI provider', () => {
-    const { detail } = read('en');
-    expect(detail).toMatch(/read-only/i);
-    expect(detail).toMatch(/spaces you allow/i);
-    for (const word of ['membership', 'proposals', 'votes'])
-      expect(detail).toContain(word);
-    expect(detail).toMatch(/provider of the AI app/i);
-    expect(detail).toMatch(/cannot change anything/i);
+  it('English names what release 1 gives and says it is shared with the AI provider', () => {
+    const { title, covers, help } = read('en');
+    expect(title).toBe('Read spaces');
+    for (const word of ['members', 'proposals', 'votes', 'quests'])
+      expect(covers).toContain(word);
+    expect(covers).toMatch(/signals and discussions/i);
+    expect(help).toMatch(/provider of the AI app/i);
+    // The row already carries the read-only tag, so the small text does not repeat it.
+    expect(covers).not.toMatch(/read-only/i);
     // The old, understated wording is gone.
-    expect(detail).not.toMatch(/public activity/i);
+    expect(covers + help).not.toMatch(/public activity/i);
   });
 
   it('keeps the signal and quest distinction out of the consent text', () => {
-    const { detail } = read('en');
-    expect(detail).not.toMatch(/commit/i);
+    const { covers } = read('en');
+    expect(covers).not.toMatch(/commit/i);
   });
 
   it('every locale carries a full text of its own (no empty value, no leftover English, no old text)', () => {
-    const english = read('en').detail;
+    const english = read('en');
     for (const locale of LOCALES) {
-      const { title, detail } = read(locale);
-      expect(title.length).toBeGreaterThan(0);
-      expect(detail.length).toBeGreaterThan(80);
-      if (locale !== 'en') expect(detail).not.toBe(english);
-      expect(detail).not.toMatch(/public activity|öffentliche Aktivität/i);
+      const copy = read(locale);
+      for (const key of ['title', 'covers', 'help'] as const) {
+        expect(copy[key].length, `${locale}.${key}`).toBeGreaterThan(0);
+        if (locale !== 'en')
+          expect(copy[key], `${locale}.${key}`).not.toBe(english[key]);
+      }
+      expect(copy.covers).not.toMatch(/public activity|öffentliche Aktivität/i);
+    }
+  });
+});
+
+describe('consent permission lines: every scope has the same shape', () => {
+  const consent = (locale: string) =>
+    JSON.parse(
+      readFileSync(
+        new URL(`../../../i18n/src/messages/${locale}.json`, import.meta.url),
+        'utf8',
+      ),
+    ).AuthServer.consent;
+  const KEYS = [
+    'spacesRead',
+    'agreementsVote',
+    'signalsWrite',
+    'questsWrite',
+    'offlineAccess',
+  ] as const;
+
+  it('title, covers and help for all five scopes in all 8 languages; the old detail is gone', () => {
+    for (const locale of LOCALES) {
+      const { scopes } = consent(locale);
+      for (const key of KEYS) {
+        for (const field of ['title', 'covers', 'help'] as const)
+          expect(
+            scopes[key][field]?.length,
+            `${locale}.${key}.${field}`,
+          ).toBeGreaterThan(0);
+        expect(scopes[key].detail, `${locale}.${key}`).toBeUndefined();
+        // The title is a short line: it has to fit on one line of a phone.
+        expect(
+          scopes[key].title.length,
+          `${locale}.${key}`,
+        ).toBeLessThanOrEqual(26);
+      }
+    }
+  });
+
+  it('the Details link has a visible word and accessible names that name the permission', () => {
+    for (const locale of LOCALES) {
+      const c = consent(locale);
+      expect(c.details.length, locale).toBeGreaterThan(0);
+      expect(c.detailsFor, locale).toContain('{permission}');
+      expect(c.detailsWarned, locale).toContain('{permission}');
+      // The accessible name starts with the visible word.
+      expect(c.detailsFor.startsWith(c.details), locale).toBe(true);
+      expect(c.detailsWarned.startsWith(c.details.slice(0, 3)), locale).toBe(
+        true,
+      );
     }
   });
 });

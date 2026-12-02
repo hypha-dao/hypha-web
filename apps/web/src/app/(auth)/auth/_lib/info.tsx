@@ -2,20 +2,27 @@
 
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
-import { Info as InfoIcon } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 /**
- * The (i) next to an item: the longer explanation opens on click or tap (a popover, so it works on
- * a phone too). Always placed outside the control it explains, so opening it never selects anything.
+ * The "Details" link next to an item: the longer explanation opens on click or tap (a popover, so it
+ * works on a phone too). It is a small muted text link on purpose, not a round icon, so it is never
+ * mistaken for the round tick of a choice. Always placed outside the control it explains, so opening
+ * it never selects anything. `subject` names what it explains (for the accessible name); `warn`
+ * adds a warning mark when the explanation carries a warning.
  */
 export function Info({
   children,
   className,
+  subject,
+  warn = false,
 }: {
   children: React.ReactNode;
   className?: string;
+  subject: string;
+  warn?: boolean;
 }) {
   const t = useTranslations('AuthServer');
   return (
@@ -24,13 +31,24 @@ export function Info({
         <button
           type="button"
           data-auth-info=""
-          aria-label={t('moreInfo')}
+          aria-label={t(warn ? 'consent.detailsWarned' : 'consent.detailsFor', {
+            permission: subject,
+          })}
           className={cn(
-            'inline-flex size-7 shrink-0 items-center justify-center text-neutral-10 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 px-1.5 text-1 text-neutral-10 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             className,
           )}
         >
-          <InfoIcon className="size-4" strokeWidth={1.5} aria-hidden />
+          {warn ? (
+            <TriangleAlert
+              className="size-3.5 shrink-0 text-warning-11"
+              strokeWidth={2}
+              aria-hidden
+            />
+          ) : null}
+          <span className="underline decoration-dotted underline-offset-[3px]">
+            {t('consent.details')}
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent

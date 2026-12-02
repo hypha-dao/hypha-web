@@ -73,7 +73,7 @@ export function SpacePicker({
         <h2 id={titleId} className="text-3 font-medium text-foreground">
           {title}
         </h2>
-        <Info className="-mr-1.5">
+        <Info className="-mr-1.5" subject={title}>
           <InfoPoints
             texts={[
               `${t('consent.spaces.all.title')}: ${t(
