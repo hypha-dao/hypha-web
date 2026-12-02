@@ -292,6 +292,23 @@ describe('hypha_comment_signal', () => {
       },
       ERRORS.notLinked.unmatched,
     ],
+    // Opening Hypha does not repair these two (#2860): the text must not say it does.
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'token_unreadable',
+      },
+      ERRORS.notLinked.unmatched,
+    ],
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'identity_mismatch',
+      },
+      ERRORS.notLinked.unmatched,
+    ],
     [
       { code: 'discussion_unavailable', field: 'not_linked' },
       ERRORS.notLinked.no_account,
@@ -321,6 +338,11 @@ describe('hypha_comment_signal', () => {
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toBe(text);
     expect(logs[0]).toMatchObject({ outcome: f.code, write: { personId: 1 } });
+  });
+
+  it('the text for a cause Hypha cannot repair does not send the user to Hypha', () => {
+    expect(ERRORS.notLinked.unmatched).not.toMatch(/open (this|the)/i);
+    expect(ERRORS.notLinked.unmatched).toMatch(/Hypha team/);
   });
 
   it('a refused comment says why in its audit line: a fixed word, never an id', async () => {

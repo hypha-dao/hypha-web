@@ -513,6 +513,34 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
     });
   });
 
+  it('a join that ends after the room step returned still counts, when the response is built', async () => {
+    // The room step returns at its deadline with the join running; the vote keeps the call open.
+    const room = { kind: 'ready', roomId: '!r:x', bot: {}, joinedAdmin: false };
+    ensure.mockResolvedValue(room);
+    setTimeout(() => {
+      room.joinedAdmin = true;
+    }, 1);
+    cast.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve({ outcome: 'written', previous: null }), 20),
+        ),
+    );
+    const r = await run({ ...input, initialVote: { share: 100 } }, me(), {
+      ...withRoom(),
+      vote: {
+        rateLimiter: { take },
+        mirror: vi.fn(),
+        readVotingPower: vi.fn().mockResolvedValue({
+          votingPower: 100n,
+          votingPowerSource: 1,
+          tokenDecimals: 18,
+        }),
+      },
+    });
+    expect(r).toMatchObject({ ok: true, data: { participant: true } });
+  });
+
   it('a creator without a connected chat: the room is still started, without them', async () => {
     creatorAccount.mockResolvedValue(null);
     await run(input, me(), withRoom());

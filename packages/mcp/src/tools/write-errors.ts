@@ -33,7 +33,10 @@ export function writeFailureText(
     case 'discussion_unavailable': {
       // A chat that is not connected reads differently by cause: only some are fixed by the person.
       if (failure.field === 'not_linked') {
-        return failure.reason === 'environment_unknown'
+        // Opening Hypha repairs a missing link and an ended session; not the causes below (#2860).
+        return failure.reason === 'environment_unknown' ||
+          failure.reason === 'token_unreadable' ||
+          failure.reason === 'identity_mismatch'
           ? ERRORS.notLinked.unmatched
           : failure.reason === 'session_failed'
           ? ERRORS.notLinked.session_failed

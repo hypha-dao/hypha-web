@@ -4053,7 +4053,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "type": "object",
           },
           "participant": {
-            "description": "True when this call added the user to the signal’s discussion. False: they are not in it yet (their Hypha chat may not be connected); \`hypha_comment_signal\` adds them and says if their chat is not connected.",
+            "description": "True when this call added the user to the signal’s discussion. False: this call did not add them, so they may already be in it (a duplicate) or may not be yet (their Hypha chat may not be connected); \`hypha_comment_signal\` adds them and says if their chat is not connected.",
             "type": "boolean",
           },
           "slug": {

@@ -302,7 +302,8 @@ export async function createSignal(
   const openDiscussion = async (): Promise<{
     state: CreatedSignal['discussion'];
     started: boolean;
-    participant: boolean;
+    /** Read when the response is built: a join that ends before then still counts. */
+    participant: () => boolean;
   }> => {
     if (created.duplicate) {
       // The earlier signal is returned as it is: no room is created for it here.
@@ -313,11 +314,11 @@ export async function createSignal(
       return {
         state: existing?.roomId ? 'ready' : 'not_ready',
         started: false,
-        participant: false,
+        participant: () => false,
       };
     }
     if (!discussion) {
-      return { state: 'not_ready', started: false, participant: false };
+      return { state: 'not_ready', started: false, participant: () => false };
     }
     // The creator gets full rights and joins, as in the app, when their Hypha chat account is
     // linked; otherwise they join on their first comment. The stored link is enough: a session
@@ -337,7 +338,8 @@ export async function createSignal(
     return {
       state: room.kind,
       started: room.kind === 'ready' && room.bot !== null,
-      participant: room.kind === 'ready' && room.joinedAdmin === true,
+      // The room object is updated when the join ends, which may be after the room step's deadline.
+      participant: () => room.kind === 'ready' && room.joinedAdmin === true,
     };
   };
 
@@ -347,7 +349,7 @@ export async function createSignal(
     openDiscussion().catch(() => ({
       state: 'not_ready' as const,
       started: false,
-      participant: false,
+      participant: () => false,
     })),
   ]);
 
@@ -367,7 +369,7 @@ export async function createSignal(
       origin: signal.origin,
       board: signal.board,
       discussion: room.state,
-      participant: room.participant,
+      participant: room.participant(),
       discussionStarted: room.started,
       ...(initialVote ? { initialVote } : {}),
     },

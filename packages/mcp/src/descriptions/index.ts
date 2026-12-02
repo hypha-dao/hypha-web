@@ -464,7 +464,7 @@ export const TOOLS = {
       board:
         'The slug of the board the signal is on (shown as its domain in Hypha).',
       participant:
-        'True when this call added the user to the signal’s discussion. False: they are not in it yet (their Hypha chat may not be connected); `hypha_comment_signal` adds them and says if their chat is not connected.',
+        'True when this call added the user to the signal’s discussion. False: this call did not add them, so they may already be in it (a duplicate) or may not be yet (their Hypha chat may not be connected); `hypha_comment_signal` adds them and says if their chat is not connected.',
       discussion:
         '`ready`: the signal’s discussion has started. `not_ready`: it could not be started now; the signal exists, and the first comment, or opening the signal in Hypha, starts it.',
       initialVote:
@@ -677,8 +677,10 @@ export const ERRORS = {
   },
   /**
    * The user’s chat is not connected; the text follows the cause. Opening the signal in Hypha
-   * (re)creates the chat link and its token for the environment the app runs in, so it fixes
-   * every cause but `environment_unknown`, which is Hypha's side.
+   * creates the chat link for this environment (`no_account`, `wrong_environment`) or renews an
+   * ended session (`session_failed`). It does not repair a stored token that cannot be read or
+   * that belongs to another account, nor a host with no environment: those are `unmatched`
+   * (Hypha's side, #2860).
    */
   notLinked: {
     no_account:
@@ -686,7 +688,7 @@ export const ERRORS = {
     session_failed:
       'The user’s Hypha chat session has ended, so nothing was sent. Opening the signal’s discussion in Hypha reconnects it: ask them to open the signal (its `url`) and its discussion, then try again.',
     unmatched:
-      'Hypha could not use the user’s chat account from here, so nothing was sent. Opening the discussion in Hypha will not fix this; it is a problem on Hypha’s side, so tell the user.',
+      'Hypha could not use the user’s chat account from here, so nothing was sent. Opening the discussion in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again.',
   },
   noWallet:
     'Hypha could not find a wallet linked to your profile, so it cannot check your membership or voting power. Link a wallet in Hypha first.',
