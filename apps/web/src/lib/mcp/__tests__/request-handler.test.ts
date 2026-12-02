@@ -51,7 +51,7 @@ function setup(
       allowedPersonIds: new Set([TEST_PERSON]),
       scopesForResource: () =>
         env.MCP_WRITES_ENABLED === 'true'
-          ? ['spaces:read', 'signals:write', 'offline_access']
+          ? ['spaces:read', 'signals:write', 'quests:write', 'offline_access']
           : ['spaces:read', 'offline_access'],
       // The switch is the authorization server's; tests pass it through this env name.
       writesEnabled: env.MCP_WRITES_ENABLED === 'true',
@@ -88,6 +88,8 @@ function setup(
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
+    questDraftUrl: (space, id) =>
+      `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,
     keys: issuer.keys as never,
     log: (e) => logs.push(e),
@@ -442,6 +444,50 @@ describe('the write tool and the step-up (#2744)', () => {
     },
   );
 
+  it.each(['hypha_create_quest_draft', 'hypha_post_quest_update'])(
+    '%s without quests:write gets a step-up for quests:write, with the quest text (#2610 batch 4b)',
+    async (name) => {
+      const { handlers } = withWrite();
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      const r = await handlers.mcp(
+        rpc(token, { ...callWrite, params: { name, arguments: {} } }),
+      );
+      expect(r.status).toBe(403);
+      expect(r.headers.get('www-authenticate') ?? '').toContain(
+        'scope="spaces:read quests:write"',
+      );
+      const body = (await r.json()) as { message: string };
+      expect(body.message).toContain('quest drafts');
+      expect(body.message).not.toContain('signals');
+    },
+  );
+
+  it('the step-up keeps the scopes the token already has, so the app does not lose them', async () => {
+    const { handlers } = withWrite();
+    const signalsToken = await issuer.sign(AUDIENCE, {
+      scope: 'spaces:read signals:write offline_access',
+    });
+    const quest = await handlers.mcp(
+      rpc(signalsToken, {
+        ...callWrite,
+        params: { name: 'hypha_create_quest_draft', arguments: {} },
+      }),
+    );
+    expect(quest.status).toBe(403);
+    expect(quest.headers.get('www-authenticate') ?? '').toContain(
+      'scope="spaces:read signals:write quests:write offline_access"',
+    );
+
+    const questsToken = await issuer.sign(AUDIENCE, {
+      scope: 'spaces:read quests:write',
+    });
+    const signal = await handlers.mcp(rpc(questsToken, callWrite));
+    expect(signal.status).toBe(403);
+    expect(signal.headers.get('www-authenticate') ?? '').toContain(
+      'scope="spaces:read signals:write quests:write"',
+    );
+  });
+
   it('the refused write gets its audit line, ids only', async () => {
     const { handlers, logs } = withWrite();
     const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
@@ -488,11 +534,13 @@ describe('the write tool and the step-up (#2744)', () => {
     });
     const client = await connectClient(handlers, token);
     const names = (await client.listTools()).tools.map((t) => t.name);
-    expect(names.slice(-4)).toEqual([
+    expect(names.slice(-6)).toEqual([
       'hypha_create_signal',
       'hypha_update_signal',
       'hypha_vote_signal',
       'hypha_comment_signal',
+      'hypha_create_quest_draft',
+      'hypha_post_quest_update',
     ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',
@@ -527,6 +575,8 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(names).not.toContain('hypha_update_signal');
     expect(names).not.toContain('hypha_vote_signal');
     expect(names).not.toContain('hypha_comment_signal');
+    expect(names).not.toContain('hypha_create_quest_draft');
+    expect(names).not.toContain('hypha_post_quest_update');
     await client.close();
   });
 });

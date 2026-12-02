@@ -204,13 +204,13 @@ describe('hypha_comment_signal', () => {
     expect(names).not.toContain('hypha_comment_signal');
   });
 
-  it('is listed last, as a non-idempotent, non-destructive, closed-world write', async () => {
+  it('is listed last of the signal writes, as a non-idempotent, non-destructive, closed-world write', async () => {
     const { deps } = withComment();
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.at(-1)?.name).toBe('hypha_comment_signal');
-    expect(tools.at(-1)?.annotations).toEqual({
+    expect(tools.at(-3)?.name).toBe('hypha_comment_signal');
+    expect(tools.at(-3)?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,

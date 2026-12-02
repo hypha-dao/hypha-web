@@ -9,20 +9,23 @@ export const AUTH_SERVER_SCOPES = [
   'spaces:read',
   'agreements:vote',
   'signals:write',
+  'quests:write',
   'offline_access',
 ] as const;
 export type AuthServerScope = (typeof AUTH_SERVER_SCOPES)[number];
 /**
- * Scopes that let an app act (prepare votes, create signals), as opposed to read. For clients
- * that are not pre-approved the consent page shows them unticked, with a stronger warning.
+ * Scopes that let an app act (prepare votes, create signals, write quest drafts and updates), as
+ * opposed to read. For clients that are not pre-approved the consent page shows them unticked,
+ * with a stronger warning.
  */
 export const AUTH_SERVER_WRITE_SCOPES: readonly AuthServerScope[] = [
   'agreements:vote',
   'signals:write',
+  'quests:write',
 ];
 /**
  * Scopes a dynamically registered client may carry: the vocabulary as it was before
- * `signals:write`. Dynamic registration is unchanged by MCP writes (and off in production). The
+ * `signals:write` (and `quests:write`). Dynamic registration is unchanged by MCP writes (and off in production). The
  * registration guard drops anything else and narrows the stored row to it (`registration.ts`).
  */
 export const DCR_ALLOWED_SCOPES: readonly AuthServerScope[] = [
@@ -39,6 +42,7 @@ export const CIMD_ALLOWED_SCOPES: readonly AuthServerScope[] = [
   'spaces:read',
   'agreements:vote',
   'signals:write',
+  'quests:write',
   'offline_access',
 ];
 /**
@@ -67,6 +71,7 @@ export function scopesForClientKind(
  */
 export const ALWAYS_UNTICKED_SCOPES: readonly AuthServerScope[] = [
   'signals:write',
+  'quests:write',
 ];
 /**
  * Scopes that act in the spaces chosen under `spaces:read` (the same per-space grant), so an
@@ -74,6 +79,7 @@ export const ALWAYS_UNTICKED_SCOPES: readonly AuthServerScope[] = [
  */
 export const SCOPES_REQUIRING_SPACES_READ: readonly AuthServerScope[] = [
   'signals:write',
+  'quests:write',
 ];
 
 /**
@@ -90,8 +96,11 @@ export const MCP_READ_SCOPES: readonly AuthServerScope[] = [
   'offline_access',
 ];
 /** Scopes the hosted MCP resource accepts only while MCP writes are switched on. */
-export const MCP_WRITE_SCOPES: readonly AuthServerScope[] = ['signals:write'];
-/** Scopes the API resource accepts: what it accepted before `signals:write` existed. */
+export const MCP_WRITE_SCOPES: readonly AuthServerScope[] = [
+  'signals:write',
+  'quests:write',
+];
+/** Scopes the API resource accepts: what it accepted before the MCP write scopes existed. */
 export const API_RESOURCE_SCOPES: readonly AuthServerScope[] = [
   'spaces:read',
   'agreements:vote',
@@ -202,10 +211,10 @@ export type AuthServerConfig = {
    */
   dcrEnabled: boolean;
   /**
-   * MCP writes (`signals:write` on the `/mcp` resource). Off in code: only the exact string "true"
+   * MCP writes (`signals:write` and `quests:write` on the `/mcp` resource). Off in code: only the exact string "true"
    * in MCP_WRITES_ENABLED turns it on. Separate from MCP_SERVER_ENABLED (reads) and from the MCP
-   * kill switch. Off means the MCP resource does not accept the scope, so it is neither offered
-   * on the consent page nor issued, and the next refresh of a token that has it drops it.
+   * kill switch. Off means the MCP resource does not accept the write scopes, so they are neither
+   * offered on the consent page nor issued, and the next refresh of a token that has one drops it.
    */
   mcpWritesEnabled: boolean;
 };

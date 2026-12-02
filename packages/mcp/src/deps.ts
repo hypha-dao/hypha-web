@@ -30,6 +30,10 @@ import type {
   CommentedSignal,
   ListMembersInput,
   ListMembersData,
+  CreateQuestDraftInput,
+  CreatedQuestDraft,
+  PostQuestUpdateInput,
+  PostedQuestUpdate,
 } from '@hypha-platform/core/server';
 
 /**
@@ -111,6 +115,15 @@ export type McpFeatures = {
     input: CommentSignalInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: CommentedSignal } | CommentFailure>;
+  /** The quest writes (#2610 batch 4b); only reached while `writesEnabled` is true. */
+  createQuestDraft(
+    input: CreateQuestDraftInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CreatedQuestDraft } | Failure>;
+  postQuestUpdate(
+    input: PostQuestUpdateInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: PostedQuestUpdate } | Failure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -126,8 +139,10 @@ export type ToolCallLog = {
     personId?: number;
     spaceId?: number;
     signalId?: number;
+    questId?: number;
+    draftId?: number;
     duplicate?: boolean;
-    action?: 'create' | 'update' | 'vote' | 'comment';
+    action?: 'create' | 'update' | 'vote' | 'comment' | 'draft' | 'post';
     vote?: 'up' | 'down' | 'remove';
     fields?: string[];
     changed?: boolean;
@@ -151,6 +166,11 @@ export type McpDeps = {
   personUrl(personSlug: string): string;
   /** Link to a quest page, built from the two slugs and the app base URL, never from content. */
   questUrl(spaceSlug: string, questSlug: string): string;
+  /**
+   * Link to a quest draft: the app's create-quest form opened on the draft, built from the space
+   * slug, the draft id and the app base URL, never from content.
+   */
+  questDraftUrl(spaceSlug: string, draftId: number): string;
   log(entry: ToolCallLog): void;
   /**
    * Keep the function alive until `work` settles after the response was sent (the platform's

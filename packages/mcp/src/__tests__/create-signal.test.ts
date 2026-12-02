@@ -81,8 +81,8 @@ describe('hypha_create_signal', () => {
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.at(-4)?.name).toBe('hypha_create_signal');
-    expect(tools.at(-4)?.annotations).toEqual({
+    expect(tools.at(-6)?.name).toBe('hypha_create_signal');
+    expect(tools.at(-6)?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,

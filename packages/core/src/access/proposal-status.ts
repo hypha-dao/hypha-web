@@ -145,6 +145,35 @@ export function buildProposalTally(
   };
 }
 
+/**
+ * Outcome the proposal-detail expire banner already describes for a closed
+ * vote that is not yet in the on-chain accepted/rejected lists. Confirmed
+ * approvals stay `null` here so activation still waits for execution.
+ * Duration-0 spaces with both quorum and unity keep voting (the banner is
+ * hidden). Zero participation, or an explicit missed quorum/unity, is
+ * rejected — the same copy as "this proposal will be rejected".
+ */
+export function predictedClosedProposalStatus(
+  tally: ProposalTally,
+): 'rejected' | null {
+  if (!tally.awaitingDecision) return null;
+  if (tally.quorum.reached === true && tally.unity.reached === true) {
+    return null;
+  }
+  if (tally.quorum.reached === false || tally.unity.reached === false) {
+    return 'rejected';
+  }
+  // Zero snapshot: the contract treats quorum and unity as reached. Do not
+  // use the 0/0 progress fallback (it also fires when governance is missing).
+  if (tally.totalVotingPowerAtSnapshot === '0') {
+    return null;
+  }
+  if (tally.quorum.progressPercent === 0 && tally.unity.progressPercent === 0) {
+    return 'rejected';
+  }
+  return null;
+}
+
 export type CanVoteReason =
   | 'eligible'
   | 'proposal_withdrawn'

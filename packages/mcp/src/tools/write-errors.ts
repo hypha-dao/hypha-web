@@ -55,6 +55,39 @@ export function writeFailureText(
   }
 }
 
+/**
+ * The text of a refusal of the quest writes (#2610 batch 4b). Quest-specific codes first; the rest
+ * as for any write, with the quest wording for "not a member or delegate" and the rate limit.
+ */
+export function questWriteFailureText(
+  failure: Failure,
+  kind: 'draft' | 'update',
+): string {
+  switch (failure.code) {
+    case 'forbidden':
+      return failure.field === 'quest'
+        ? ERRORS.questMemberOnly
+        : ERRORS.questWriteNotAllowed;
+    case 'archived':
+      return ERRORS.questArchived;
+    case 'not_active':
+      return ERRORS.questNotActive;
+    case 'limit_reached':
+      return ERRORS.questDraftLimit;
+    case 'invalid_input':
+      return failure.field === 'milestone'
+        ? ERRORS.invalidMilestone
+        : writeFailureText(failure);
+    default:
+      return writeFailureText(
+        failure,
+        kind === 'draft'
+          ? ERRORS.questDraftRateLimited
+          : ERRORS.questUpdateRateLimited,
+      );
+  }
+}
+
 /** The text of a refusal of the discussion tools (#2610 batch 3), read and comment alike. */
 export const discussionFailureText = (failure: Failure): string =>
   failure.code === 'archived'

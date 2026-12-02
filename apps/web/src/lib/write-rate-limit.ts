@@ -1,5 +1,7 @@
 import 'server-only';
 import {
+  QUEST_DRAFT_LIMITS,
+  QUEST_UPDATE_LIMITS,
   SIGNAL_COMMENT_LIMITS,
   SIGNAL_CREATE_LIMITS,
   SIGNAL_UPDATE_LIMITS,
@@ -114,6 +116,44 @@ export function signalCommentWindows(
     {
       name: 'signals-comment-hour',
       ruleId: env.WRITE_RATE_RULE_SIGNALS_COMMENT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of quest drafts (#2610 batch 4b), with their rule ids read from the environment. */
+export function questDraftWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = QUEST_DRAFT_LIMITS;
+  return [
+    {
+      name: 'quests-draft-minute',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_DRAFT_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'quests-draft-hour',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_DRAFT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of quest updates (#2610 batch 4b), with their rule ids read from the environment. */
+export function questUpdateWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = QUEST_UPDATE_LIMITS;
+  return [
+    {
+      name: 'quests-update-minute',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_UPDATE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'quests-update-hour',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_UPDATE_HOUR,
       window: hour!,
     },
   ];

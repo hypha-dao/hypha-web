@@ -19,6 +19,8 @@ const WRITE_ALLOWED = [
   'personId',
   'spaceId',
   'signalId',
+  'questId',
+  'draftId',
   'duplicate',
   'changed',
   'discussionStarted',
@@ -48,7 +50,7 @@ const DISCUSSION_REASONS: Record<DiscussionReason, true> = {
 
 /** Fixed words a write line may carry; anything else is dropped. */
 const WRITE_WORDS = {
-  action: new Set(['create', 'update', 'vote', 'comment']),
+  action: new Set(['create', 'update', 'vote', 'comment', 'draft', 'post']),
   // Why a discussion write was refused (the `DiscussionReason` list of core).
   reason: new Set(Object.keys(DISCUSSION_REASONS)),
   vote: new Set(['up', 'down', 'remove']),

@@ -42,9 +42,13 @@ class DeadlineError extends Error {}
 export type WriteAudit = {
   spaceId?: number;
   signalId?: number;
+  /** The quest an update was posted on (#2610 batch 4b). */
+  questId?: number;
+  /** The quest draft written (#2610 batch 4b). */
+  draftId?: number;
   duplicate?: boolean;
   /** Which write: a fixed word. */
-  action?: 'create' | 'update' | 'vote' | 'comment';
+  action?: 'create' | 'update' | 'vote' | 'comment' | 'draft' | 'post';
   /** The vote asked for (fixed words). */
   vote?: 'up' | 'down' | 'remove';
   /** Names of the fields an update changed (fixed names, never their values). */

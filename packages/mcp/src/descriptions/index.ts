@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.14.0';
+export const DESCRIPTIONS_VERSION = '1.15.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -53,7 +53,8 @@ export const SERVER_INSTRUCTIONS = [
   'Never guess a slug. When the user gives a slug (for example `climate-lab`, or the part of a Hypha link after `/dho/`), use it directly. When they give a name, find the slug with `hypha_list_spaces` and its `query`, which searches titles and descriptions, not slugs.',
   'Members and delegates differ: a member belongs to the space, and a delegate can vote for members who delegated to them. A person can be one, both or neither.',
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
-  'Every tool only reads, except the signal writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal` and `hypha_comment_signal` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
+  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft` and `hypha_post_quest_update` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
+  'A quest draft is not a quest: the user reviews it in Hypha and submits it for the space to vote on.',
   'Every space, proposal, signal and quest carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
   BOARD_LINE,
   LINKS_LINE,
@@ -77,6 +78,8 @@ export const TOOL_ORDER = [
   'hypha_update_signal',
   'hypha_vote_signal',
   'hypha_comment_signal',
+  'hypha_create_quest_draft',
+  'hypha_post_quest_update',
 ] as const;
 export type ToolName = (typeof TOOL_ORDER)[number];
 
@@ -419,6 +422,7 @@ export const TOOLS = {
       'Never guess a slug: use the one the user gave (in a Hypha quest link, the part after `/quests/`), or find the quest with `hypha_list_quests`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
       'Results depend on the user’s permissions: a quest of another space, or of a space the user may not see, is reported as not found. Drafts are never returned.',
       'Set `includeProposalStatus` to see how the vote on a still `proposed` quest is going; it costs one extra chain read.',
+      '`viewer.isLead` and `viewer.isMember` say whether the user leads or belongs to the quest: only then can they post an update on it with `hypha_post_quest_update`, where it is offered.',
       ORIGIN_LINE,
       'Read-only.',
       UNTRUSTED_LINE,
@@ -575,6 +579,67 @@ export const TOOLS = {
         'Optional: the `messageId` of the message it answers, from `hypha_get_signal_discussion`.',
     },
   },
+  hypha_create_quest_draft: {
+    title: 'Write a quest draft for the user to submit',
+    description: [
+      'Write a draft of a new quest in one Hypha space for the signed-in user, for example from what a group agreed in a session. A draft is not a quest and not a proposal: it is private to the user, who opens it in Hypha, reviews and completes it, and submits it for the space to vote on. Nothing is submitted here, and nobody is notified.',
+      'Use it only when the user asked for it. Show them the title, the goal and the other fields you drafted, and get their confirmation first. Put a link in a text only if it comes from the user’s own request.',
+      'A draft names no people: the user chooses the lead, the members and the milestone owners in Hypha. A reward in the draft is only a proposal; nothing is paid.',
+      'The user must be a member or a delegate of the space and must have allowed this app to write quest drafts. A user can hold at most 25 drafts in a space.',
+      SLUG_LINE,
+      '`duplicate: true` means the user already has a draft with exactly the same fields in this space from the last 10 minutes: that draft is returned and nothing new was written, so do not call again. A call that changes any field writes a new draft; the earlier one stays in Hypha.',
+      'Share the `url` with the user: it opens the draft in Hypha’s quest form, where they submit it. Hypha submits a quest only with a title and a goal and with at most 32,000 characters of text in all, so keep the texts to what the user needs.',
+    ].join(' '),
+    fields: {
+      id: 'The draft’s id; it is part of the `url`.',
+      url: 'The draft in Hypha: the quest form, filled in with this draft. Only the user can open it.',
+      duplicate:
+        'True when nothing new was written: the user already had a draft with exactly the same fields in this space from the last 10 minutes, and that draft is returned.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      title: 'The quest’s title, 1 to 200 characters.',
+      goal: 'What the quest achieves and why, 1 to 20,000 characters. Markdown is shown formatted in Hypha.',
+      scopeIn:
+        'Optional: what the quest includes, at most 50 items, each up to 1,000 characters and about 20,000 characters in all.',
+      scopeOut:
+        'Optional: what the quest leaves out, at most 50 items, each up to 1,000 characters and about 20,000 characters in all.',
+      successCriteria:
+        'Optional: how the space will know the quest succeeded, up to 20,000 characters.',
+      milestones:
+        'Optional: the milestones in order, at most 30, each with a `name` (1 to 160 characters), an optional `description` (up to 10,000 characters) and an optional `dueDate` (YYYY-MM-DD).',
+      rewards:
+        'Optional: the reward proposed for the work, at most 12, each an `amount` as a plain number (for example `500` or `12.5`) and a `token` symbol (for example `HYPHA`). Nothing is paid by a draft.',
+      targetDate: 'Optional: when the quest should be done, as YYYY-MM-DD.',
+      board:
+        'Optional: the board (domain in Hypha) of the quest, a `slug` from `hypha_get_space` `signalBoards`.',
+    },
+  },
+  hypha_post_quest_update: {
+    title: 'Post an update on a quest',
+    description: [
+      'Post one progress update on a quest of a Hypha space, written by the signed-in user: it appears in the quest’s updates under their name, and the quest counts as updated.',
+      'It speaks for the user and cannot be edited or removed, here or in Hypha. Show the user the exact text and links and get their confirmation before every update, and post only what they confirmed. Put a link in it only if it comes from the user’s own request.',
+      'Only the quest’s lead and its members can post, and only while the quest is `active` or `paused`; `viewer.isLead` and `viewer.isMember` in `hypha_get_quest` say whether the user can. The user must also be a member or a delegate of the space and must have allowed this app to post quest updates.',
+      'An update can be about one milestone (`milestone`, its `order` from `hypha_get_quest`); it does not change the milestone’s status. Hypha records which app posted it in the update’s `origin`, and notifies nobody.',
+      'Read the quest first with `hypha_get_quest`. Never guess a slug: use the ones the user gave, or find the quest with `hypha_list_quests`.',
+      'Share the `url` with the user.',
+    ].join(' '),
+    fields: {
+      url: 'The quest page in Hypha, where the update is shown.',
+      milestone: 'The `order` of the milestone the update is about, or `null`.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      questSlug:
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+      text: 'The update, 1 to 2,000 characters, exactly as the user confirmed it.',
+      milestone:
+        'Optional: the `order` of the milestone the update is about, from the quest’s `milestones` in `hypha_get_quest`.',
+      links:
+        'Optional: at most 8 links, each a `label` (1 to 120 characters) and a `url` (an http or https address), exactly as the user confirmed them.',
+    },
+  },
 } as const;
 
 /** Text of the tool errors the server returns (isError results). Static on purpose. */
@@ -643,6 +708,23 @@ export const ERRORS = {
     'That board (domain) is not one of this space. Use a `slug` from `hypha_get_space` `signalBoards`.',
   invalidInput:
     'The input was not accepted. Check the limits in the tool description.',
+  questWriteNotAllowed:
+    'You can write quest drafts and post quest updates only in spaces where you are a member or a delegate.',
+  questMemberOnly:
+    'Only the quest’s lead and its members can post updates on it. Nothing was posted.',
+  questArchived: 'This quest is archived, so no update can be posted on it.',
+  questNotActive:
+    'Updates can be posted only on an `active` or `paused` quest; a quest still being voted on, or completed, takes none. Nothing was posted.',
+  invalidMilestone:
+    'That milestone is not one of this quest. Use a milestone `order` from `hypha_get_quest`, or leave it out. Nothing was posted.',
+  questDraftLimit:
+    'The user already has 25 quest drafts in this space. Ask them to submit or delete some in Hypha first. Nothing was written.',
+  questDraftRateLimited: 'Too many quest drafts written in a short time.',
+  questUpdateRateLimited: 'Too many quest updates posted in a short time.',
+  questDraftTimeout:
+    'The request took too long, so the draft may or may not have been written. Calling again with exactly the same fields within 10 minutes returns the existing draft instead of a new one.',
+  questUpdateTimeout:
+    'The request took too long, so the update may or may not have been posted. Check the quest’s updates with `hypha_get_quest` before trying again: an update cannot be removed.',
   writeTimeout:
     'The request took too long, so the signal may or may not have been created. Check with `hypha_list_signals` (`createdByMe`) before trying again; the same title and description within 10 minutes return the existing signal instead of a new one.',
   updateTimeout:
@@ -651,6 +733,19 @@ export const ERRORS = {
     'The request took too long, so some of the votes may have been recorded. Check `viewer.vote` with `hypha_get_signal` or `hypha_list_signals` before voting again; voting the same way again changes nothing.',
 } as const;
 
-/** The step-up answer when a token lacks the write scope (an HTTP 403, not a tool error). */
+/** The step-up answer when a token lacks the signal write scope (an HTTP 403, not a tool error). */
 export const WRITE_SCOPE_MESSAGE =
   'This app may not create, edit, vote on or comment on signals yet. Reconnect it to Hypha and allow it to create, edit, vote on and comment on signals.';
+
+/** The step-up answer per missing write scope; a scope without its own text gets the signal one. */
+export const WRITE_SCOPE_MESSAGES: Readonly<Record<string, string>> = {
+  'signals:write': WRITE_SCOPE_MESSAGE,
+  'quests:write':
+    'This app may not write quest drafts or post quest updates yet. Reconnect it to Hypha and allow it to create quest drafts and post quest updates.',
+};
+
+export function writeScopeMessage(scope: string): string {
+  return Object.hasOwn(WRITE_SCOPE_MESSAGES, scope)
+    ? WRITE_SCOPE_MESSAGES[scope]!
+    : WRITE_SCOPE_MESSAGE;
+}
