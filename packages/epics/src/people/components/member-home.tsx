@@ -38,6 +38,11 @@ import {
   getSignalPath,
 } from '../../common/get-path-function';
 import { getMainColumnScrollRoot } from '../../common/main-column-scroll';
+import {
+  INITIAL_HOME_FRAME_STATE,
+  memberHomeMobileFrameHeight,
+  type HomeFrameState,
+} from './member-home-frame-height';
 import type { SignupOrientation } from './signup-flow';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
 
@@ -159,6 +164,29 @@ function readHomeQueueSnapshot() {
   } satisfies HomeQueueSnapshot);
 }
 
+function composerIsFocused() {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement)) return false;
+  return (
+    el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.isContentEditable
+  );
+}
+
+function readCssPx(name: string, fallback: number) {
+  const raw = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
+  if (!raw) return fallback;
+  const probe = document.createElement('div');
+  probe.style.position = 'absolute';
+  probe.style.visibility = 'hidden';
+  probe.style.height = raw;
+  document.body.appendChild(probe);
+  const height = probe.getBoundingClientRect().height;
+  probe.remove();
+  return Number.isFinite(height) && height > 0 ? height : fallback;
+}
+
 function sameHomeQueueMemory(
   current: HomeQueueMemory | null,
   next: HomeQueueMemory,
@@ -184,13 +212,80 @@ export function MemberHome({
   onChooseOrientation,
 }: MemberHomeProps) {
   const t = useTranslations('MemberHome');
+  const frameRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = getMainColumnScrollRoot() ?? document.documentElement;
     const previousOverflow = root.style.overflowY;
     root.style.overflowY = 'hidden';
     root.scrollTop = 0;
+
+    const frame = frameRef.current;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    let state: HomeFrameState = INITIAL_HOME_FRAME_STATE;
+    let applied: number | null = null;
+    let frameId = 0;
+
+    const apply = () => {
+      if (!frame) return;
+      if (desktop.matches) {
+        frame.style.height = '';
+        applied = null;
+        state = INITIAL_HOME_FRAME_STATE;
+        return;
+      }
+      const focused = composerIsFocused();
+      if (!focused) {
+        if (root.scrollTop !== 0) root.scrollTop = 0;
+        if (window.scrollY !== 0) window.scrollTo(0, 0);
+      }
+      const vv = window.visualViewport;
+      const next = memberHomeMobileFrameHeight(
+        {
+          visualHeight: vv?.height ?? window.innerHeight,
+          visualOffsetTop: vv?.offsetTop ?? 0,
+          layoutInnerHeight: window.innerHeight,
+          frameTop: frame.getBoundingClientRect().top,
+          tabOffset: readCssPx('--mobile-tab-offset', 96),
+          composerFocused: focused,
+        },
+        state,
+      );
+      state = next.state;
+      if (next.height == null) return;
+      if (applied != null && Math.abs(applied - next.height) < 2) return;
+      applied = next.height;
+      frame.style.height = `${next.height}px`;
+    };
+
+    const schedule = () => {
+      if (frameId) return;
+      frameId = window.requestAnimationFrame(() => {
+        frameId = 0;
+        apply();
+      });
+    };
+
+    apply();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', schedule);
+    vv?.addEventListener('scroll', schedule);
+    window.addEventListener('resize', schedule);
+    window.addEventListener('orientationchange', schedule);
+    desktop.addEventListener('change', schedule);
+    document.addEventListener('focusin', schedule);
+    document.addEventListener('focusout', schedule);
+
     return () => {
+      if (frameId) window.cancelAnimationFrame(frameId);
       root.style.overflowY = previousOverflow;
+      frame?.style.removeProperty('height');
+      vv?.removeEventListener('resize', schedule);
+      vv?.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('orientationchange', schedule);
+      desktop.removeEventListener('change', schedule);
+      document.removeEventListener('focusin', schedule);
+      document.removeEventListener('focusout', schedule);
     };
   }, []);
   const openChatRef = useRef<MemberHomeOpenChat>(async () => false);
@@ -385,7 +480,10 @@ export function MemberHome({
   );
 
   return (
-    <div className="@container/home relative isolate -mb-8 -mt-4 flex h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] min-h-0 w-full min-w-0 flex-col overflow-hidden px-3 sm:px-4 md:-mt-5 md:px-6 lg:h-[calc(100svh-var(--menu-top-height,4.5rem))] lg:px-8">
+    <div
+      ref={frameRef}
+      className="@container/home relative isolate -mb-8 -mt-4 flex h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--mobile-tab-offset,6rem))] min-h-0 w-full min-w-0 flex-col overflow-hidden px-3 sm:px-4 md:-mt-5 md:px-6 lg:h-[calc(100svh-var(--menu-top-height,4.5rem))] lg:px-8"
+    >
       {/* Mycelium wash mounts once in the main layout (Home + Space Overview). */}
       <div className="relative z-[1] flex min-h-0 w-full min-w-0 flex-1 flex-row overflow-hidden">
         <div
