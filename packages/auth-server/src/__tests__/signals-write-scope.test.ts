@@ -24,8 +24,12 @@ describe('signals:write in the scope vocabulary', () => {
   it('is issued by the server, is a write scope, and starts unticked for every client', () => {
     expect(AUTH_SERVER_SCOPES).toContain('signals:write');
     expect(AUTH_SERVER_WRITE_SCOPES).toContain('signals:write');
-    expect(ALWAYS_UNTICKED_SCOPES).toEqual(['signals:write']);
-    expect(SCOPES_REQUIRING_SPACES_READ).toEqual(['signals:write']);
+    // #2610 batch 4b: quests:write follows the same two rules.
+    expect(ALWAYS_UNTICKED_SCOPES).toEqual(['signals:write', 'quests:write']);
+    expect(SCOPES_REQUIRING_SPACES_READ).toEqual([
+      'signals:write',
+      'quests:write',
+    ]);
   });
 
   it('dynamic registration keeps its previous scope list (no signals:write)', () => {
@@ -59,11 +63,12 @@ describe('allowed scopes per channel', () => {
     ]);
   });
 
-  it('MCP accepts signals:write only while MCP writes are on', () => {
+  it('MCP accepts the write scopes only while MCP writes are on', () => {
     expect(allowedScopesForResource(MCP, on)).toEqual([
       'spaces:read',
       'offline_access',
       'signals:write',
+      'quests:write',
     ]);
   });
 
@@ -79,7 +84,9 @@ describe('allowed scopes per channel', () => {
       );
     }
     expect([...API_RESOURCE_SCOPES].sort()).toEqual(
-      AUTH_SERVER_SCOPES.filter((s) => s !== 'signals:write').sort(),
+      AUTH_SERVER_SCOPES.filter(
+        (s) => s !== 'signals:write' && s !== 'quests:write',
+      ).sort(),
     );
   });
 
@@ -187,7 +194,8 @@ describe('consent text of signals:write', () => {
     expect(detail).toMatch(/not selected unless you tick it/i);
     expect(warning).toMatch(/has not approved this app/i);
     expect(warning).toMatch(/post, edit, vote on and comment on signals/i);
-    expect(picker).toMatch(/create, edit, vote on and comment on signals/i);
+    // #2610 batch 4b: the picker title covers every write scope, so it names none.
+    expect(picker).toBe('In which spaces can this app read and act for you?');
   });
 
   it('spaces:read names the discussions, and stays a permission that changes nothing', () => {

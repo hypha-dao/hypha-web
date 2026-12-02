@@ -5,8 +5,10 @@ import {
   readQuestsListing as readQuestsListingQuery,
   readQuestUpdatesPage as readQuestUpdatesPageQuery,
 } from '../space-quests/server/list-quests-read';
+import { createQuestDraftUnlessDuplicate as createQuestDraftUnlessDuplicateQuery } from '../space-quests/server/draft-write-store';
+import { postSpaceQuestUpdate as postSpaceQuestUpdateQuery } from '../space-quests/server/mutations';
 import { connectionFor } from './connection';
-import type { DataRequest } from './types';
+import type { DataRequest, WriteCtx } from './types';
 
 export function readQuestsListing(
   request: DataRequest,
@@ -30,4 +32,29 @@ export function selectQuestProposalDocuments(
     { db: connectionFor(request) },
     documentIds,
   );
+}
+
+/** A quest draft of an AI client (#2610 batch 4b): one per content within the window, capped. */
+export function createQuestDraftUnlessDuplicate(
+  ctx: WriteCtx,
+  draft: Parameters<typeof createQuestDraftUnlessDuplicateQuery>[0],
+  rule: Parameters<typeof createQuestDraftUnlessDuplicateQuery>[1],
+) {
+  return createQuestDraftUnlessDuplicateQuery(draft, rule, {
+    db: connectionFor(ctx),
+  });
+}
+
+/**
+ * The app's own update post, unchanged (it checks status and quest membership itself). The origin
+ * comes from the write context the edge built, never from the input.
+ */
+export function storeQuestUpdate(
+  ctx: WriteCtx,
+  args: Parameters<typeof postSpaceQuestUpdateQuery>[0],
+) {
+  return postSpaceQuestUpdateQuery(args, {
+    db: connectionFor(ctx),
+    origin: ctx.origin,
+  });
 }

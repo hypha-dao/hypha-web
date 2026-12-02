@@ -3,6 +3,12 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.14.0
+
+- New write tools (batch 4b of #2610), offered only while writes are on and with `quests:write`, listed after `hypha_comment_signal`: `hypha_create_quest_draft` writes a private quest draft for the user (title and goal required; scope, success criteria, milestones, rewards, target date and board optional; no people), returns its `id` and the `url` of the draft in Hypha's quest form, `duplicate` within 10 minutes for exactly the same fields, at most 25 drafts per space; the text says a draft is not a submission and the user submits it in Hypha. `hypha_post_quest_update` posts one update in the user's name on a quest they lead or belong to (active or paused), optionally about one milestone and with links; confirmed first, not editable or removable.
+- The server instructions name the two quest writes and say a draft is not a quest. `hypha_get_quest` says that `viewer.isLead` and `viewer.isMember` decide who can post an update.
+- New error texts (not a member or delegate for quests, lead and members only, archived quest, quest not active, unknown milestone, draft limit, draft and update rate limits, draft and update timeouts) and a step-up text for `quests:write`.
+
 ## 1.13.0
 
 - New tool `hypha_list_members` (batch 4a of #2610), listed after `hypha_get_my_membership`: who is in a space, members and delegates (delegates who vote for at least one member), with `isMember`, `isDelegate` and `isMe`; people by profile name and handle with a link to their profile, member spaces by slug when the user may see them; `query`, `only` and paging (up to 100, default 50), ordered by name; `counts` for the whole space, including members without a profile and hidden member spaces, which are never listed. The text says that listing and naming notify nobody, and not to store a handle.

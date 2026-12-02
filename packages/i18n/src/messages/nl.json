@@ -6289,6 +6289,11 @@
           "detail": "Nieuwe signalen plaatsen (gemarkeerd als afkomstig van deze app), signalen die jij hebt aangemaakt bewerken en archiveren, signalen tussen domeinen verplaatsen, op signalen stemmen met je stemkracht en reacties schrijven in hun discussies, namens jou, in de spaces die je hieronder kiest. Hij kan niets verwijderen. Alleen geselecteerd als je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou signalen plaatsen, bewerken, erop stemmen en erop reageren in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
+        "questsWrite": {
+          "title": "Quest-concepten maken en quest-updates plaatsen voor jou",
+          "detail": "Quest-concepten schrijven die je zelf nakijkt en indient, en updates plaatsen bij quests die je leidt of waar je bij hoort, namens jou, in de spaces die je hieronder kiest. Updates kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou quest-concepten schrijven en quest-updates plaatsen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
         "offlineAccess": {
           "title": "Verbonden blijven",
           "detail": "Deze app verbonden houden zonder dat je opnieuw hoeft in te loggen, tot je hem loskoppelt."
@@ -6299,7 +6304,7 @@
       },
       "spaces": {
         "title": "Welke spaces mag deze app lezen?",
-        "titleWithWrite": "In welke spaces mag deze app lezen en signalen aanmaken, bewerken, erop stemmen en erop reageren?",
+        "titleWithWrite": "In welke spaces mag deze app lezen en voor jou handelen?",
         "explicit": {
           "title": "Alleen de spaces die ik kies",
           "detail": "Spaces waar je later lid van wordt, zijn niet inbegrepen."

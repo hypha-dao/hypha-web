@@ -46,5 +46,9 @@ export function toV2Failure(f: Failure): V2Failure {
       return base(409, 'The item changed meanwhile');
     case 'discussion_unavailable':
       return base(409, 'The discussion is not available');
+    case 'limit_reached':
+      return base(409, 'Limit reached');
+    case 'not_active':
+      return base(409, 'The item is not active');
   }
 }

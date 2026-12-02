@@ -6297,6 +6297,11 @@
           "detail": "Publicar nuevas señales (marcadas como procedentes de esta app), editar y archivar las señales que creaste, mover señales entre dominios, votar señales con tu poder de voto y escribir comentarios en sus conversaciones, en tu nombre, en los espacios que elijas abajo. No puede eliminar nada. Solo se selecciona si lo marcas.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar, editar, votar y comentar señales en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
+        "questsWrite": {
+          "title": "Crear borradores de quests y publicar actualizaciones de quests por ti",
+          "detail": "Escribir borradores de quests para que tú los revises y los envíes, y publicar actualizaciones en las quests que lideras o de las que formas parte, en tu nombre, en los espacios que elijas abajo. Las actualizaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede escribir borradores de quests y publicar actualizaciones de quests en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
+        },
         "offlineAccess": {
           "title": "Mantener la conexión",
           "detail": "Mantener esta app conectada sin pedirte que inicies sesión de nuevo, hasta que la desconectes."
@@ -6307,7 +6312,7 @@
       },
       "spaces": {
         "title": "¿Qué espacios puede leer esta app?",
-        "titleWithWrite": "¿En qué espacios puede esta app leer y crear, editar, votar y comentar señales?",
+        "titleWithWrite": "¿En qué espacios puede esta app leer y actuar por ti?",
         "explicit": {
           "title": "Solo los espacios que elija",
           "detail": "Los espacios a los que te unas más adelante no se incluyen."

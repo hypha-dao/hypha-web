@@ -6280,6 +6280,11 @@
           "detail": "Publier de nouveaux signaux (marqués comme provenant de cette application), modifier et archiver les signaux que vous avez créés, déplacer des signaux entre domaines, voter sur des signaux avec votre pouvoir de vote et écrire des commentaires dans leurs discussions, en votre nom, dans les espaces que vous choisissez ci-dessous. Elle ne peut rien supprimer. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra publier, modifier et commenter des signaux, et voter sur des signaux, en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
+        "questsWrite": {
+          "title": "Créer des brouillons de quêtes et publier des mises à jour de quêtes pour vous",
+          "detail": "Rédiger des brouillons de quêtes que vous relisez et soumettez vous-même, et publier des mises à jour sur les quêtes que vous menez ou dont vous faites partie, en votre nom, dans les espaces que vous choisissez ci-dessous. Les mises à jour ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous le cochez.",
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra rédiger des brouillons de quêtes et publier des mises à jour de quêtes en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+        },
         "offlineAccess": {
           "title": "Rester connecté",
           "detail": "Garder cette application connectée sans vous redemander de vous connecter, jusqu’à ce que vous la déconnectiez."
@@ -6290,7 +6295,7 @@
       },
       "spaces": {
         "title": "Quels espaces cette application peut-elle lire ?",
-        "titleWithWrite": "Dans quels espaces cette application peut-elle lire, créer, modifier et commenter des signaux, et voter ?",
+        "titleWithWrite": "Dans quels espaces cette application peut-elle lire et agir pour vous ?",
         "explicit": {
           "title": "Seulement les espaces que je choisis",
           "detail": "Les espaces que vous rejoindrez plus tard ne sont pas inclus."
