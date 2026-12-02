@@ -21,6 +21,7 @@ import {
   DatePicker,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogTitle,
   Image,
   Input,
@@ -135,7 +136,6 @@ function QuestRosterCombobox({
       searchPlaceholder="Search participants…"
       emptyListMessage="No participants found."
       allowEmptyChoice={false}
-      popoverModal={false}
       className="h-10 w-full justify-between rounded-none px-3 text-left font-normal normal-case tracking-normal md:w-full"
       onChange={(next) => {
         if (!next || next === UNASSIGNED_MEMBER) {
@@ -364,7 +364,7 @@ const LABEL_CLASS =
  * is the 40px labeled control.
  */
 const QUEST_EDIT_DIALOG_CLASS =
-  'flex min-h-0 flex-col gap-0 overflow-hidden p-0';
+  'flex min-h-0 flex-col gap-0 overflow-visible p-0';
 
 const EDITOR_FRAME =
   'min-w-0 max-w-full overflow-hidden border border-border bg-background [&_.ProseMirror]:max-w-full [&_.ProseMirror]:whitespace-pre-wrap [&_.ProseMirror]:[overflow-wrap:anywhere] [&_.tiptap]:max-w-full [&_.tiptap]:whitespace-pre-wrap [&_.tiptap]:[overflow-wrap:anywhere]';
@@ -393,7 +393,11 @@ function ModalHeader({
           <X className="size-4" />
         </button>
       </div>
-      {subtitle ? <p className="text-xs text-neutral-11">{subtitle}</p> : null}
+      <DialogDescription
+        className={subtitle ? 'text-xs text-neutral-11' : 'sr-only'}
+      >
+        {subtitle ?? title}
+      </DialogDescription>
     </div>
   );
 }
@@ -490,7 +494,14 @@ function QuestEditDialogFrame({
         }
       }}
     >
-      <style>{`
+      {/*
+        Clip the header/body/footer, not the dialog root. Combobox portals
+        into `[role=dialog]`; overflow-hidden on the root would clip it, and
+        a body portal sits outside the dialog FocusScope so search cannot
+        be typed.
+      */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <style>{`
         [data-quest-edit-dialog] .ProseMirror,
         [data-quest-edit-dialog] .tiptap {
           max-width: 100%;
@@ -499,22 +510,23 @@ function QuestEditDialogFrame({
           word-break: break-word;
         }
       `}</style>
-      <div className="shrink-0 px-5 pb-3 pt-5">
-        <ModalHeader title={title} subtitle={subtitle} onClose={onClose} />
-      </div>
-      <div
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-3 [overflow-wrap:anywhere]"
-        data-testid="quest-edit-dialog-body"
-        style={{ overflowWrap: 'anywhere' }}
-      >
-        {children}
-      </div>
-      <div className="shrink-0 border-t border-border bg-background px-5 py-3">
-        <ModalFooter
-          onCancel={onCancel}
-          onSave={onSave}
-          disabled={saveDisabled}
-        />
+        <div className="shrink-0 px-5 pb-3 pt-5">
+          <ModalHeader title={title} subtitle={subtitle} onClose={onClose} />
+        </div>
+        <div
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-3 [overflow-wrap:anywhere]"
+          data-testid="quest-edit-dialog-body"
+          style={{ overflowWrap: 'anywhere' }}
+        >
+          {children}
+        </div>
+        <div className="shrink-0 border-t border-border bg-background px-5 py-3">
+          <ModalFooter
+            onCancel={onCancel}
+            onSave={onSave}
+            disabled={saveDisabled}
+          />
+        </div>
       </div>
     </DialogContent>
   );
