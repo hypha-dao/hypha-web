@@ -6450,7 +6450,7 @@
         "body": "Ask your app:"
       }
     },
-    "tryQuestion": "Which spaces can I see on Hypha?",
+    "tryQuestion": "What topics (signals) have been raised in my Hypha spaces that I haven't weighed in on yet? Show me the top three.",
     "appHints": {
       "claude": "Web and desktop",
       "chatgpt": "Web",

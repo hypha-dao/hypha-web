@@ -6442,7 +6442,7 @@
         "body": "Pregunta a tu app:"
       }
     },
-    "tryQuestion": "¿Qué espacios puedo ver en Hypha?",
+    "tryQuestion": "¿Qué temas (señales) se han planteado en mis espacios de Hypha en los que aún no he participado? Muéstrame los tres principales.",
     "appHints": {
       "claude": "Web y escritorio",
       "chatgpt": "Web",
