@@ -362,18 +362,25 @@ export async function narrowRegisteredClient(
   );
 }
 
-/** Deletes registered clients nobody consented to within the TTL. Tokens cascade; there are none. */
+/**
+ * Deletes registered clients nobody consented to within the TTL, and their profiles in the same
+ * statement. Tokens cascade; there are none.
+ */
 export async function purgeUnusedRegisteredClients(pool: AuthDbPool) {
   await pool.query(
     `delete from as_registration_slot where "createdAt" < now() - interval '1 hour'`,
   );
   await pool.query(
-    `delete from as_oauth_client c
-      where c.metadata->>'registration' = 'dcr'
-        and c."createdAt" < now() - make_interval(days => $1)
-        and not exists (select 1 from as_oauth_consent x where x."clientId" = c."clientId")
-        and not exists (select 1 from as_oauth_access_token t where t."clientId" = c."clientId")
-        and not exists (select 1 from as_oauth_refresh_token r where r."clientId" = c."clientId")`,
+    `with gone as (
+       delete from as_oauth_client c
+        where c.metadata->>'registration' = 'dcr'
+          and c."createdAt" < now() - make_interval(days => $1)
+          and not exists (select 1 from as_oauth_consent x where x."clientId" = c."clientId")
+          and not exists (select 1 from as_oauth_access_token t where t."clientId" = c."clientId")
+          and not exists (select 1 from as_oauth_refresh_token r where r."clientId" = c."clientId")
+       returning c."clientId"
+     )
+     delete from client_profiles p using gone where p.client_id = gone."clientId"`,
     [REGISTRATION_UNUSED_TTL_DAYS],
   );
 }
