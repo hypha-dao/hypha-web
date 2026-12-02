@@ -134,6 +134,7 @@ run(
         'spaces:read',
         'offline_access',
         'signals:write',
+        'quests:write',
       ]);
       expect(await resourceRow(on.pool, h.RESOURCE)).toEqual([
         'spaces:read',

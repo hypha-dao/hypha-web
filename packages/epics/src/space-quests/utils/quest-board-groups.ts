@@ -85,8 +85,9 @@ function emptyColumns(): QuestBoardColumns {
 
 /**
  * Move a proposed quest with the same chain lists the agreements board uses.
- * Accepted becomes Active. Rejected becomes Rejected. A withdrawal stays
- * Proposed. While those lists are still loading, the quests stay as stored.
+ * Accepted becomes Active. Rejected becomes Rejected. A withdrawal is hidden,
+ * even if a closed-vote stamp already said rejected. While those lists are
+ * still loading, the quests stay as stored.
  */
 export function withChainRejectedProposals(
   quests: readonly QuestRecord[],
@@ -94,19 +95,22 @@ export function withChainRejectedProposals(
   withdrawnIds: readonly (bigint | number)[] | null | undefined,
   acceptedIds?: readonly (bigint | number)[] | null,
 ): QuestRecord[] {
-  if (rejectedIds == null && acceptedIds == null) return [...quests];
+  if (withdrawnIds == null && rejectedIds == null && acceptedIds == null) {
+    return [...quests];
+  }
   if (withdrawnIds == null) return [...quests];
   const rejected = new Set((rejectedIds ?? []).map((id) => Number(id)));
   const accepted = new Set((acceptedIds ?? []).map((id) => Number(id)));
   const withdrawn = new Set((withdrawnIds ?? []).map((id) => Number(id)));
   return quests.map((quest) => {
-    if (quest.status !== 'proposed' || quest.proposalStatus === 'rejected') {
-      return quest;
-    }
+    if (quest.status !== 'proposed') return quest;
     const proposalId = quest.proposalWeb3Id;
     if (proposalId == null) return quest;
     const id = Number(proposalId);
-    if (withdrawn.has(id)) return quest;
+    if (withdrawn.has(id)) {
+      return { ...quest, proposalWithdrawn: true, proposalStatus: null };
+    }
+    if (quest.proposalStatus === 'rejected') return quest;
     if (accepted.has(id)) {
       return { ...quest, status: 'active', proposalStatus: 'accepted' };
     }
@@ -165,46 +169,76 @@ export function stampQuestsFromAgreementDocuments(
   },
 ): QuestRecord[] {
   const byId = new Map<number, AgreementProposalStatus>();
+  const byIdWeb3 = new Map<number, number>();
   const byWeb3 = new Map<number, AgreementProposalStatus>();
-  const bySlug = new Map<string, AgreementProposalStatus>();
+  const bySlug = new Map<
+    string,
+    { status: AgreementProposalStatus; web3Id: number | null }
+  >();
   for (const status of ['onVoting', 'accepted', 'rejected'] as const) {
     for (const doc of groups[status]) {
       rememberAgreementStatus(byId, doc.id, status);
       if (doc.web3ProposalId != null) {
         rememberAgreementStatus(byWeb3, Number(doc.web3ProposalId), status);
+        byIdWeb3.set(doc.id, Number(doc.web3ProposalId));
       }
       const slug = parseQuestProposalFromDescription(
         doc.description,
       )?.questSlug;
       if (!slug) continue;
-      rememberAgreementStatus(bySlug, slug, status);
+      const previous = bySlug.get(slug);
+      if (
+        !previous ||
+        AGREEMENT_STATUS_RANK[status] >= AGREEMENT_STATUS_RANK[previous.status]
+      ) {
+        bySlug.set(slug, {
+          status,
+          web3Id: doc.web3ProposalId ?? previous?.web3Id ?? null,
+        });
+      }
     }
   }
 
   return quests.map((quest) => {
-    if (quest.status !== 'proposed' || quest.proposalStatus === 'rejected') {
+    if (quest.status !== 'proposed') {
       return quest;
     }
     let status: AgreementProposalStatus | undefined;
+    let matchedWeb3: number | null | undefined;
     if (quest.proposalDocumentId != null) {
       status = byId.get(quest.proposalDocumentId);
+      matchedWeb3 = byIdWeb3.get(quest.proposalDocumentId);
       if (!status && quest.proposalWeb3Id != null) {
         status = byWeb3.get(Number(quest.proposalWeb3Id));
       }
     } else if (quest.proposalWeb3Id != null) {
-      status =
-        byWeb3.get(Number(quest.proposalWeb3Id)) ?? bySlug.get(quest.slug);
+      status = byWeb3.get(Number(quest.proposalWeb3Id));
     } else {
-      status = bySlug.get(quest.slug);
+      const slugMatch = bySlug.get(quest.slug);
+      status = slugMatch?.status;
+      matchedWeb3 = slugMatch?.web3Id;
+    }
+    const proposalWeb3Id = quest.proposalWeb3Id ?? matchedWeb3 ?? null;
+    if (quest.proposalStatus === 'rejected') {
+      if (proposalWeb3Id === quest.proposalWeb3Id) return quest;
+      // A predicted reject has no source id. Copy one only from a rejected
+      // agreement so an open proposal for the same slug cannot inherit it.
+      if (status !== 'rejected') return quest;
+      return { ...quest, proposalWeb3Id };
     }
     if (status === 'rejected') {
-      return { ...quest, proposalStatus: 'rejected' };
+      return { ...quest, proposalStatus: 'rejected', proposalWeb3Id };
     }
     if (status === 'accepted') {
-      return { ...quest, status: 'active', proposalStatus: 'accepted' };
+      return {
+        ...quest,
+        status: 'active',
+        proposalStatus: 'accepted',
+        proposalWeb3Id,
+      };
     }
     if (status === 'onVoting') {
-      return { ...quest, proposalStatus: 'onVoting' };
+      return { ...quest, proposalStatus: 'onVoting', proposalWeb3Id };
     }
     return quest;
   });

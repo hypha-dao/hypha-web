@@ -80,12 +80,19 @@ const workflow: SignalWorkflowConfig = {
 describe('quest board groups', () => {
   it('puts a rejected proposal in the rejected column', () => {
     const columns = groupQuestsByColumn([
-      quest({ slug: 'voting', name: 'Voting', status: 'proposed' }),
+      quest({
+        slug: 'voting',
+        name: 'Voting',
+        status: 'proposed',
+        proposalStatus: 'onVoting',
+        proposalWeb3Id: 4,
+      }),
       quest({
         slug: 'down',
         name: 'Down',
         status: 'proposed',
         proposalStatus: 'rejected',
+        proposalWeb3Id: 5,
       }),
       quest({ slug: 'gone', name: 'Gone', status: 'archived' }),
     ]);
@@ -93,6 +100,30 @@ describe('quest board groups', () => {
     expect(columns.proposed.map((item) => item.slug)).toEqual(['voting']);
     expect(columns.rejected.map((item) => item.slug)).toEqual(['down']);
     expect(columns.active).toEqual([]);
+  });
+
+  it('hides a proposed quest that never got a published proposal', () => {
+    const columns = groupQuestsByColumn([
+      quest({ slug: 'orphan', name: 'Orphan', status: 'proposed' }),
+      quest({
+        slug: 'brand-groundwork-brand-key-voice-and-canvas',
+        name: 'Brand groundwork',
+        status: 'proposed',
+        proposalStatus: 'rejected',
+      }),
+      quest({
+        slug: 'voting',
+        name: 'Voting',
+        status: 'proposed',
+        proposalStatus: 'onVoting',
+        proposalWeb3Id: 4,
+      }),
+    ]);
+    expect(columns.proposed.map((item) => item.slug)).toEqual(['voting']);
+    expect(columns.rejected).toEqual([]);
+    expect(columns.active).toEqual([]);
+    expect(columns.paused).toEqual([]);
+    expect(columns.completed).toEqual([]);
   });
 
   it('moves a proposed quest to Rejected when the chain vote was not accepted', () => {
@@ -127,10 +158,44 @@ describe('quest board groups', () => {
     ).toEqual(['open']);
 
     const kept = withChainRejectedProposals([withdrawn], [9n], [9n]);
-    expect(groupQuestsByColumn(kept).proposed.map((item) => item.slug)).toEqual(
-      ['pulled'],
-    );
+    expect(groupQuestsByColumn(kept).proposed).toEqual([]);
     expect(groupQuestsByColumn(kept).rejected).toEqual([]);
+    expect(kept[0]?.proposalWithdrawn).toBe(true);
+    expect(kept[0]?.proposalStatus).toBeNull();
+  });
+
+  it('hides Energy withdrawn proposals that already carry a rejected stamp', () => {
+    const brand = quest({
+      id: 21,
+      slug: 'brand-groundwork-brand-key-voice-and-canvas',
+      name: 'Brand groundwork',
+      status: 'proposed',
+      proposalDocumentId: 5997,
+      proposalWeb3Id: 6235,
+      proposalStatus: 'rejected',
+    });
+    const iac = quest({
+      id: 28,
+      slug: 'iac-terraform-hypha-energy-azure',
+      name: 'IAC Terraform',
+      status: 'proposed',
+      proposalDocumentId: 6014,
+      proposalWeb3Id: 6252,
+      proposalStatus: 'rejected',
+    });
+    const stamped = withChainRejectedProposals(
+      [brand, iac],
+      [6252],
+      [6235, 6228, 6222],
+    );
+    const columns = groupQuestsByColumn(stamped);
+    expect(columns.rejected.map((item) => item.slug)).toEqual([
+      'iac-terraform-hypha-energy-azure',
+    ]);
+    expect(columns.proposed).toEqual([]);
+    expect(stamped[0]?.proposalWithdrawn).toBe(true);
+    expect(stamped[0]?.proposalStatus).toBeNull();
+    expect(stamped[0]?.proposalWeb3Id).toBe(6235);
   });
 
   it('moves a proposed quest to Active when the chain vote was accepted', () => {
@@ -224,16 +289,108 @@ describe('quest board groups', () => {
     expect(lanes.some((lane) => lane.columns.active.length > 0)).toBe(true);
   });
 
-  it('moves an unlinked quest to Rejected when its agreement was rejected', () => {
-    const voting = quest({
-      slug: 'voting',
-      name: 'Voting',
+  it('keeps a rejected stamp unpublished unless an agreement supplies an on-chain id', () => {
+    const marker = (slug: string) =>
+      `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
+        JSON.stringify({ name: slug, questSlug: slug }),
+      )}\nhypha-quest-proposal:end -->`;
+    const orphan = quest({
+      slug: 'brand-groundwork-brand-key-voice-and-canvas',
+      name: 'Brand groundwork',
       status: 'proposed',
+      proposalStatus: 'rejected',
     });
     const lost = quest({
       slug: 'lost',
       name: 'Lost',
       status: 'proposed',
+      proposalStatus: 'rejected',
+    });
+    const stamped = stampQuestsFromAgreementDocuments([orphan, lost], {
+      onVoting: [],
+      accepted: [],
+      rejected: [{ id: 2, description: marker('lost'), web3ProposalId: 9 }],
+    });
+    const columns = groupQuestsByColumn(stamped);
+    expect(columns.rejected.map((item) => item.slug)).toEqual(['lost']);
+    expect(
+      stamped.find((item) => item.slug === orphan.slug)?.proposalWeb3Id,
+    ).toBeNull();
+    expect(stamped.find((item) => item.slug === 'lost')?.proposalWeb3Id).toBe(
+      9,
+    );
+  });
+
+  it('does not reject an open linked proposal from an older slug match', () => {
+    const marker = (slug: string) =>
+      `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
+        JSON.stringify({ name: slug, questSlug: slug }),
+      )}\nhypha-quest-proposal:end -->`;
+    const open = quest({
+      slug: 'pilot-meter',
+      name: 'Pilot',
+      status: 'proposed',
+      proposalWeb3Id: 45,
+      proposalStatus: 'onVoting',
+    });
+    const stamped = stampQuestsFromAgreementDocuments([open], {
+      onVoting: [],
+      accepted: [],
+      rejected: [
+        {
+          id: 2,
+          description: marker('pilot-meter'),
+          web3ProposalId: 44,
+        },
+      ],
+    });
+    expect(stamped[0]?.proposalStatus).toBe('onVoting');
+    expect(stamped[0]?.proposalWeb3Id).toBe(45);
+    expect(groupQuestsByColumn(stamped).rejected).toEqual([]);
+    expect(
+      groupQuestsByColumn(stamped).proposed.map((item) => item.slug),
+    ).toEqual(['pilot-meter']);
+  });
+
+  it('does not copy an open agreement id onto a predicted rejection', () => {
+    const marker = (slug: string) =>
+      `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
+        JSON.stringify({ name: slug, questSlug: slug }),
+      )}\nhypha-quest-proposal:end -->`;
+    const predicted = quest({
+      slug: 'pilot-meter',
+      name: 'Pilot',
+      status: 'proposed',
+      proposalStatus: 'rejected',
+    });
+    const stamped = stampQuestsFromAgreementDocuments([predicted], {
+      onVoting: [
+        {
+          id: 3,
+          description: marker('pilot-meter'),
+          web3ProposalId: 45,
+        },
+      ],
+      accepted: [],
+      rejected: [],
+    });
+    expect(stamped[0]?.proposalStatus).toBe('rejected');
+    expect(stamped[0]?.proposalWeb3Id).toBeNull();
+    expect(groupQuestsByColumn(stamped).rejected).toEqual([]);
+  });
+
+  it('moves an unlinked quest to Rejected when its agreement was rejected', () => {
+    const voting = quest({
+      slug: 'voting',
+      name: 'Voting',
+      status: 'proposed',
+      proposalStatus: 'onVoting',
+    });
+    const lost = quest({
+      slug: 'lost',
+      name: 'Lost',
+      status: 'proposed',
+      proposalStatus: 'onVoting',
     });
     const linked = quest({
       slug: 'linked-lost',
@@ -245,21 +402,26 @@ describe('quest board groups', () => {
       `<!-- hypha-quest-proposal:start\n${encodeURIComponent(
         JSON.stringify({ name: slug, questSlug: slug }),
       )}\nhypha-quest-proposal:end -->`;
-    const columns = groupQuestsByColumn(
-      stampQuestsFromAgreementDocuments([voting, lost, linked], {
-        onVoting: [{ id: 1, description: marker('voting'), web3ProposalId: 4 }],
-        accepted: [],
-        rejected: [
-          { id: 2, description: marker('lost'), web3ProposalId: 9 },
-          { id: 8, web3ProposalId: 10 },
-        ],
-      }),
-    );
+    const stamped = stampQuestsFromAgreementDocuments([voting, lost, linked], {
+      onVoting: [{ id: 1, description: marker('voting'), web3ProposalId: 4 }],
+      accepted: [],
+      rejected: [
+        { id: 2, description: marker('lost'), web3ProposalId: 9 },
+        { id: 8, web3ProposalId: 10 },
+      ],
+    });
+    const columns = groupQuestsByColumn(stamped);
     expect(columns.proposed.map((item) => item.slug)).toEqual(['voting']);
     expect(columns.rejected.map((item) => item.slug)).toEqual([
       'lost',
       'linked-lost',
     ]);
+    expect(stamped.find((item) => item.slug === 'lost')?.proposalWeb3Id).toBe(
+      9,
+    );
+    expect(
+      stamped.find((item) => item.slug === 'linked-lost')?.proposalWeb3Id,
+    ).toBe(10);
   });
 
   it('prefers a finished agreement over a stale on-voting marker for the same slug', () => {

@@ -84,7 +84,7 @@ export function isInitialAuthorizeRequest(
 /**
  * The scopes of the app's first authorize request with the implied ones added: `offline_access`
  * always (see `hypha-offline-access`), and `spaces:read` next to a scope that acts in the spaces
- * chosen under it (`signals:write`), so the page can show the space picker for it. The person can
+ * chosen under it (`signals:write`, `quests:write`), so the page can show the space picker for it. The person can
  * still untick them; an approval with the write scope but without `spaces:read` is refused.
  */
 export function withImpliedScopes(scopes: readonly string[]): string[] {

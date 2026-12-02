@@ -6299,6 +6299,11 @@
           "detail": "Neue Signale veröffentlichen (als von dieser App stammend gekennzeichnet), von dir erstellte Signale bearbeiten und archivieren, Signale zwischen Domänen verschieben, mit deiner Stimmkraft über Signale abstimmen und Kommentare in ihren Diskussionen schreiben, in deinem Namen, in den Spaces, die du unten auswählst. Sie kann nichts löschen. Nur ausgewählt, wenn du es ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Signale veröffentlichen, bearbeiten, kommentieren und darüber abstimmen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
+        "questsWrite": {
+          "title": "Quest-Entwürfe erstellen und Quest-Updates für dich posten",
+          "detail": "Quest-Entwürfe schreiben, die du selbst prüfst und einreichst, und Updates zu Quests posten, die du leitest oder bei denen du mitmachst, in deinem Namen, in den Spaces, die du unten auswählst. Updates können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Quest-Entwürfe schreiben und Quest-Updates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
         "offlineAccess": {
           "title": "Verbunden bleiben",
           "detail": "Diese App verbunden halten, ohne dass du dich erneut anmelden musst, bis du sie trennst."
@@ -6309,7 +6314,7 @@
       },
       "spaces": {
         "title": "Welche Spaces darf diese App lesen?",
-        "titleWithWrite": "In welchen Spaces darf diese App lesen sowie Signale erstellen, bearbeiten, kommentieren und darüber abstimmen?",
+        "titleWithWrite": "In welchen Spaces darf diese App lesen und für dich handeln?",
         "explicit": {
           "title": "Nur die Spaces, die ich auswähle",
           "detail": "Spaces, denen du später beitrittst, sind nicht enthalten."

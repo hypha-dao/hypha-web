@@ -6321,6 +6321,11 @@
           "detail": "Post new signals (marked as coming from this app), edit and archive the signals you created, move signals between domains, vote on signals with your voting power and write comments in their discussions, in your name, in the spaces you choose below. It cannot delete anything. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can post, edit, vote on and comment on signals in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
+        "questsWrite": {
+          "title": "Create quest drafts and post quest updates for you",
+          "detail": "Write quest drafts for you to review and submit yourself, and post updates on quests you lead or belong to, in your name, in the spaces you choose below. Updates cannot be edited or removed. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can write quest drafts and post quest updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
         "offlineAccess": {
           "title": "Stay connected",
           "detail": "Keep this app connected without asking you to sign in again, until you disconnect it."
@@ -6331,7 +6336,7 @@
       },
       "spaces": {
         "title": "Which spaces can this app read?",
-        "titleWithWrite": "In which spaces can this app read, and create, edit, vote on and comment on signals?",
+        "titleWithWrite": "In which spaces can this app read and act for you?",
         "explicit": {
           "title": "Only the spaces I choose",
           "detail": "Spaces you join later are not included."

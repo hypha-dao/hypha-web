@@ -54,7 +54,7 @@ export type ConsentRequest = {
     copyKey: ScopeCopyKey;
     /**
      * Ticked when the page opens. Write scopes start unticked for clients that are not
-     * pre-approved; `signals:write` starts unticked for every client.
+     * pre-approved; `signals:write` and `quests:write` start unticked for every client.
      */
     defaultGranted: boolean;
     /** Show the stronger warning of that entry: a write scope of a client that is not pre-approved. */

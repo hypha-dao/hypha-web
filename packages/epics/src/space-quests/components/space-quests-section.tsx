@@ -591,7 +591,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
     };
     for (const quest of quests) {
       const bucket = questListBucket(quest);
-      if (bucket === 'archived') continue;
+      if (bucket === 'archived' || bucket === 'unpublished') continue;
       next[bucket] += 1;
     }
     return next;
@@ -875,7 +875,10 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         </div>
       ) : null}
 
-      {quests.every((quest) => questListBucket(quest) === 'archived') &&
+      {quests.every((quest) => {
+        const bucket = questListBucket(quest);
+        return bucket === 'archived' || bucket === 'unpublished';
+      }) &&
       !search.trim() &&
       personIds.length === 0 &&
       domainSlugs.length === 0 ? (
