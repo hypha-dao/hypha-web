@@ -102,6 +102,45 @@ describe.skipIf(!HAS_DB)('quest draft write store (database)', () => {
     });
   });
 
+  it('a repeated call matches the draft as stored in jsonb (key order not kept)', async () => {
+    const feature = await import('../../../features/create-quest-draft');
+    const built = feature.buildQuestDraftPayload({
+      spaceSlug: `${PREFIX}-space`,
+      title: 'Stored twice',
+      goal: 'Every home has clean water.',
+      scopeIn: ['Wells'],
+      successCriteria: 'Water flows',
+      milestones: [
+        { name: 'Survey', description: 'Map', dueDate: '2027-01-15' },
+      ],
+      rewards: [{ amount: '500', token: 'HYPHA' }],
+      targetDate: '2027-03-01',
+    } as never);
+    if (!built.ok) throw new Error('payload not built');
+    const call = () =>
+      store.createQuestDraftUnlessDuplicate(
+        {
+          spaceId,
+          authorPersonId: person,
+          name: 'Stored twice',
+          payload: built.payload,
+        },
+        {
+          windowSeconds: 600,
+          maxDrafts: 25,
+          sameContent: feature.sameDraftContent(built.payload.draft),
+        },
+        { db },
+      );
+    const first = await call();
+    const again = await call();
+    expect(first.kind).toBe('created');
+    expect(again).toEqual({
+      kind: 'duplicate',
+      id: (first as { id: number }).id,
+    });
+  });
+
   it('two identical calls at once make one draft', async () => {
     const [a, b] = await Promise.all([
       store.createQuestDraftUnlessDuplicate(draft('Twin'), rule('Twin'), {

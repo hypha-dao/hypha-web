@@ -176,6 +176,25 @@ describe('createQuestDraft', () => {
     expect(sameContent({ name: 'x', payload: null })).toBe(false);
   });
 
+  it('the duplicate rule ignores key order, as jsonb stores it', async () => {
+    await run();
+    const stored = store.mock.calls[0]![1].payload;
+    const { sameContent } = store.mock.calls[0]![2];
+    const reversed = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map(reversed)
+        : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>)
+              .reverse()
+              .map(([k, v]) => [k, reversed(v)]),
+          )
+        : value;
+    expect(sameContent({ name: 'x', payload: reversed(stored) as never })).toBe(
+      true,
+    );
+  });
+
   it('cuts the list name by character, never inside a surrogate pair', async () => {
     const title = `${'x'.repeat(159)}\u{1F30A}tail`;
     expect(Array.from(draftListName(title))).toHaveLength(160);

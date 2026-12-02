@@ -205,20 +205,36 @@ export function buildQuestDraftPayload(
   return parsed.success ? { ok: true, payload: parsed.data } : { ok: false };
 }
 
+/** The value with object keys sorted at every level (arrays keep their order). */
+function sortedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortedKeys);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value as Record<string, unknown>)
+        .sort()
+        .map((k) => [k, sortedKeys((value as Record<string, unknown>)[k])]),
+    );
+  }
+  return value;
+}
+
 /**
  * What makes two drafts the same for the duplicate rule: every field of the draft, with the title
  * and the goal compared normalised. A call that changes anything (a milestone added, a reward
- * corrected) is a new draft, never the old one returned without the change.
+ * corrected) is a new draft, never the old one returned without the change. Keys are compared
+ * sorted: the stored payload is `jsonb`, which does not keep the order they were written in.
  */
-function sameDraftContent(
+export function sameDraftContent(
   draft: z.infer<typeof schemaQuestCreateDraftPayload>['draft'],
 ) {
   const key = (d: { name?: unknown; goal?: unknown }) =>
-    JSON.stringify({
-      ...d,
-      name: normaliseForDuplicate(String(d.name ?? '')),
-      goal: normaliseForDuplicate(String(d.goal ?? '')),
-    });
+    JSON.stringify(
+      sortedKeys({
+        ...d,
+        name: normaliseForDuplicate(String(d.name ?? '')),
+        goal: normaliseForDuplicate(String(d.goal ?? '')),
+      }),
+    );
   const wanted = key(draft);
   return (row: { name: string; payload: unknown }) => {
     const stored = (row.payload as { draft?: unknown } | null)?.draft;

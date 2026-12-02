@@ -49,12 +49,15 @@ export function createQuestDraftUnlessDuplicate(
  * The app's own update post, unchanged (it checks status and quest membership itself). The origin
  * comes from the write context the edge built, never from the input.
  */
+/**
+ * The app's update function in one transaction: its insert, the quest's timestamp update and the
+ * reload commit together, so a failure after the insert leaves no post behind for a retry to repeat.
+ */
 export function storeQuestUpdate(
   ctx: WriteCtx,
   args: Parameters<typeof postSpaceQuestUpdateQuery>[0],
 ) {
-  return postSpaceQuestUpdateQuery(args, {
-    db: connectionFor(ctx),
-    origin: ctx.origin,
-  });
+  return connectionFor(ctx).transaction((tx) =>
+    postSpaceQuestUpdateQuery(args, { db: tx, origin: ctx.origin }),
+  );
 }
