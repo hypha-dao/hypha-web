@@ -6448,7 +6448,7 @@
         "body": "Vraag je app:"
       }
     },
-    "tryQuestion": "Welke spaces kan ik zien op Hypha?",
+    "tryQuestion": "Welke onderwerpen (signalen) zijn in mijn Hypha-spaces aangekaart waar ik nog niets over heb gezegd? Laat me de top drie zien.",
     "appHints": {
       "claude": "Web en desktop",
       "chatgpt": "Web",

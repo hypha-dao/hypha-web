@@ -12,10 +12,22 @@ import {
   type RoomSession,
 } from '../matrix/server/room-session';
 import { findPersonMatrixLinks } from './signal-discussions';
+import type { DiscussionReason } from '../access/failure';
 import type { DataRequest } from './types';
 
 export { MatrixRequestError };
 export type { RoomSession };
+
+/** Why no session of the person's own can be opened: the fixed words of the audit line. */
+export type NotLinkedWhy = Extract<
+  DiscussionReason,
+  | 'no_account'
+  | 'wrong_environment'
+  | 'environment_unknown'
+  | 'token_unreadable'
+  | 'session_failed'
+  | 'identity_mismatch'
+>;
 
 /**
  * The seam through which a feature reaches Matrix (#2610 batch 3): as the person, with their own
@@ -27,36 +39,39 @@ export type PersonMatrix = {
   matrixUserIds: string[];
   /**
    * The person's own session, when the link of this environment has a token the homeserver accepts
-   * for exactly that account. `not_linked`: no usable link (never opened a chat, or the stored
-   * token is no longer valid). The token is never renewed here: the app does that.
+   * for exactly that account. `not_linked`: no usable link, and `why` says which of the fixed
+   * causes (never an id). The token is never renewed here: the app does that.
    */
   session:
     | { kind: 'ok'; matrixUserId: string; session: RoomSession }
-    | { kind: 'not_linked' };
+    | { kind: 'not_linked'; why: NotLinkedWhy };
 };
 
 /**
- * Open the person's Matrix identity. Lookup by the account id until #2809: `matrix_user_links` is
- * keyed by `people.sub`. Throws when Matrix or the database cannot answer.
+ * Open the person's Matrix identity. The lookup is by person id: `matrix_user_links` is keyed by
+ * `people.sub`, which the domain `Person` never carries, so a caller must not pass it (#2809).
+ * Throws when Matrix or the database cannot answer.
  */
 export async function openPersonMatrix(
   request: DataRequest,
-  {
-    sub,
-    environment,
-  }: { sub: string | null | undefined; environment: string | null },
+  { personId, environment }: { personId: number; environment: string | null },
 ): Promise<PersonMatrix> {
-  const notLinked = (matrixUserIds: string[]): PersonMatrix => ({
+  const notLinked = (
+    matrixUserIds: string[],
+    why: NotLinkedWhy,
+  ): PersonMatrix => ({
     matrixUserIds,
-    session: { kind: 'not_linked' },
+    session: { kind: 'not_linked', why },
   });
-  const key = sub?.trim();
-  if (!key) return notLinked([]);
 
-  const links = await findPersonMatrixLinks(request, { sub: key });
+  const links = await findPersonMatrixLinks(request, { personId });
   const matrixUserIds = [...new Set(links.map((l) => l.matrixUserId))];
+  // No known environment (the host maps to none): no link can ever match.
+  if (environment === null)
+    return notLinked(matrixUserIds, 'environment_unknown');
+  if (links.length === 0) return notLinked(matrixUserIds, 'no_account');
   const link = links.find((l) => l.environment === environment);
-  if (!link) return notLinked(matrixUserIds);
+  if (!link) return notLinked(matrixUserIds, 'wrong_environment');
   const homeserver = getMatrixHomeserverUrl();
   if (!homeserver) throw new MatrixRequestError(0, null);
 
@@ -64,23 +79,23 @@ export async function openPersonMatrix(
   try {
     accessToken = decryptMatrixToken(link.encryptedAccessToken).trim();
   } catch {
-    return notLinked(matrixUserIds);
+    return notLinked(matrixUserIds, 'token_unreadable');
   }
-  if (!accessToken) return notLinked(matrixUserIds);
+  if (!accessToken) return notLinked(matrixUserIds, 'token_unreadable');
 
   const session = createRoomSession({ homeserver, accessToken });
   try {
     // The token must belong to the linked account; any other answer is not this person.
     if ((await session.whoAmI()) !== link.matrixUserId) {
       console.error('[person-matrix] token and link name different accounts');
-      return notLinked(matrixUserIds);
+      return notLinked(matrixUserIds, 'identity_mismatch');
     }
   } catch (error) {
     if (
       error instanceof MatrixRequestError &&
       (error.status === 401 || error.status === 403)
     ) {
-      return notLinked(matrixUserIds);
+      return notLinked(matrixUserIds, 'session_failed');
     }
     throw error;
   }

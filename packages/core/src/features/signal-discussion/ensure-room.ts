@@ -20,6 +20,8 @@ export type EnsuredRoom =
       roomId: string;
       /** The bot that created the room when this call created and linked it; else null. */
       bot: RoomSession | null;
+      /** True when this call also added the `admin` account to the room it created. */
+      joinedAdmin?: boolean;
     }
   | { kind: 'not_ready' };
 
@@ -105,7 +107,12 @@ export async function ensureSignalRoom(
       }
       return winner;
     }
-    const ready: EnsuredRoom = { kind: 'ready', roomId, bot };
+    const ready: Extract<EnsuredRoom, { kind: 'ready' }> = {
+      kind: 'ready',
+      roomId,
+      bot,
+      joinedAdmin: false,
+    };
     state.linked = ready;
 
     if (joinAdmin && account) {
@@ -116,6 +123,7 @@ export async function ensureSignalRoom(
       } catch (error) {
         status = statusOf(error);
       }
+      ready.joinedAdmin = joined;
       if (!joined) {
         console.error('[features] creator not added to the new room', {
           signalId: signal.id,

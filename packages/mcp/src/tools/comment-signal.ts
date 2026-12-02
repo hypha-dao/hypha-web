@@ -66,17 +66,19 @@ export function registerCommentSignal(server: McpServer, deps: McpDeps): void {
               ok: false,
               text: discussionFailureText(r),
               outcome: r.code,
-              // The comment failed, but the discussion it started is there.
-              ...(r.startedDiscussion
-                ? {
-                    audit: {
-                      action: 'comment' as const,
+              // The audit line says why (a fixed word) and, when the comment failed after it
+              // started the discussion, that the discussion is there.
+              audit: {
+                action: 'comment' as const,
+                ...(r.reason ? { reason: r.reason } : {}),
+                ...(r.startedDiscussion
+                  ? {
                       spaceId: r.startedDiscussion.spaceId,
                       signalId: r.startedDiscussion.signalId,
                       discussionStarted: true,
-                    },
-                  }
-                : {}),
+                    }
+                  : {}),
+              },
             };
           }
           const c = r.data;
