@@ -64,8 +64,17 @@ export function ConnectAgentPanel({
   );
   const heading = React.useRef<HTMLHeadingElement>(null);
   const viewKey = view.kind === 'pick' ? 'pick' : `${view.app}-${view.index}`;
-
-  React.useEffect(() => () => clearTimeout(timer.current), []);
+  // A copy can finish after the person moved on or closed the panel; it must then change nothing.
+  const mounted = React.useRef(true);
+  const currentKey = React.useRef(viewKey);
+  currentKey.current = viewKey;
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(timer.current);
+    };
+  }, []);
   React.useEffect(() => {
     setFeedback(null);
     // After a card slides in, a screen reader starts reading at its title.
@@ -91,7 +100,9 @@ export function ConnectAgentPanel({
   };
 
   const doCopy = async (key: string, value: string) => {
+    const startedOn = viewKey;
     const ok = await copyText(value);
+    if (!mounted.current || currentKey.current !== startedOn) return;
     setFeedback({ key, state: ok ? 'copied' : 'failed' });
     if (ok) advance();
   };
@@ -180,6 +191,9 @@ export function ConnectAgentPanel({
   const actionKey = (kind: string) => `${viewKey}-${kind}`;
   const fb = (key: string) => (feedback?.key === key ? feedback.state : null);
 
+  const copyValue = (action: Extract<StepAction, { kind: 'copy' }>) =>
+    action.valueKey ? t(action.valueKey) : action.value;
+
   const renderAction = (action: StepAction) => {
     if (action.kind === 'next') {
       return (
@@ -222,7 +236,7 @@ export function ConnectAgentPanel({
     const key = actionKey('copy');
     const state = fb(key);
     return (
-      <Button type="button" onClick={() => void doCopy(key, action.value)}>
+      <Button type="button" onClick={() => void doCopy(key, copyValue(action))}>
         {state === 'copied' ? (
           <>
             <Check className="size-3.5" strokeWidth={2} aria-hidden />
@@ -238,8 +252,8 @@ export function ConnectAgentPanel({
   const shown =
     step.action.kind === 'copy'
       ? step.action.display === 'text'
-        ? { value: step.action.value, mono: false }
-        : { value: step.action.value, mono: true }
+        ? { value: copyValue(step.action), mono: false }
+        : { value: copyValue(step.action), mono: true }
       : null;
 
   return (
@@ -301,9 +315,19 @@ export function ConnectAgentPanel({
         ) : null}
         {fb(actionKey('copy')) === 'failed' ||
         fb(actionKey('alt')) === 'failed' ? (
-          <p role="alert" className="text-1 text-warning-11">
-            {t('copyFailed')}
-          </p>
+          <>
+            <p role="alert" className="text-1 text-warning-11">
+              {t('copyFailed')}
+            </p>
+            {step.alternative && fb(actionKey('alt')) === 'failed' ? (
+              <pre
+                tabIndex={0}
+                className="max-h-32 overflow-auto whitespace-pre-wrap break-words border border-border bg-background-2 p-2.5 text-1 leading-snug text-foreground [font-family:var(--font-family-code)]"
+              >
+                {step.alternative.value}
+              </pre>
+            ) : null}
+          </>
         ) : null}
       </div>
       {last ? (

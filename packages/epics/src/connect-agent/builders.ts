@@ -99,7 +99,14 @@ export const manageAppsLink = (authUrl: string, lang?: string) => {
 };
 
 export type StepAction =
-  | { kind: 'copy'; value: string; labelKey: string; display?: 'code' | 'text' }
+  | {
+      kind: 'copy';
+      value: string;
+      /** When set, the shown and copied text is this translation, and `value` is the English fallback. */
+      valueKey?: string;
+      labelKey: string;
+      display?: 'code' | 'text';
+    }
   | { kind: 'link'; href: string; labelKey: string }
   /** Nothing to do here; the person confirms they did it. */
   | { kind: 'next'; labelKey: string };
@@ -118,6 +125,7 @@ const tryIt = (): Step => ({
   action: {
     kind: 'copy',
     value: TRY_QUESTION,
+    valueKey: 'tryQuestion',
     labelKey: 'actions.copyQuestion',
     display: 'text',
   },
@@ -164,6 +172,11 @@ export function stepsFor(app: ConnectAgentAppId, mcpUrl: string): Step[] {
             href: CHATGPT_PLUGINS_URL,
             labelKey: 'actions.openChatgpt',
           },
+        },
+        {
+          titleKey: 'steps.chatgpt.use.title',
+          bodyKey: 'steps.chatgpt.use.body',
+          action: { kind: 'next', labelKey: 'actions.doneNext' },
         },
         tryIt(),
       ];

@@ -188,6 +188,56 @@ describe('ConnectAgentPanel', () => {
   });
 });
 
+describe('ConnectAgentPanel: late and failed copies', () => {
+  it('does not move on when the person left the card before the copy finished', async () => {
+    let finish: () => void = () => undefined;
+    clipboard(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Claude Code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy command' }));
+    // Back to the list, then another app, before the clipboard answers.
+    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'VS Code' }));
+    await act(async () => {
+      finish();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.getByText('Step 1 of 3')).toBeTruthy();
+    expect(screen.queryByText('Copied')).toBeNull();
+  });
+
+  it('shows the settings to select by hand when copying them fails', async () => {
+    clipboard(async () => {
+      throw new Error('denied');
+    });
+    (document as unknown as { execCommand: () => boolean }).execCommand = () =>
+      false;
+    render(<Harness initial={{ kind: 'step', app: 'cursor', index: 0 }} />);
+    expect(screen.queryByText(/"mcpServers"/)).toBeNull();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Copy settings instead' }),
+      );
+    });
+    expect(screen.getByRole('alert').textContent).toContain('Could not copy');
+    expect(screen.getByText(/"mcpServers"/)).toBeTruthy();
+  });
+
+  it('has a card to install the ChatGPT plugin and pick it with @', () => {
+    expect(stepsFor('chatgpt', MCP)).toHaveLength(4);
+    render(<Harness initial={{ kind: 'step', app: 'chatgpt', index: 2 }} />);
+    expect(screen.getByText('Step 3 of 4')).toBeTruthy();
+    expect(screen.getByText(/type @ and select it/)).toBeTruthy();
+  });
+});
+
 describe('ConnectAgentButton', () => {
   it('renders nothing for anyone who may not use it (no teaser)', async () => {
     const { ConnectAgentButton } = await import('../connect-agent-button');

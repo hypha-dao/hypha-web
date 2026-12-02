@@ -6318,7 +6318,7 @@
     "buttonAria": "Deinen KI-Agenten mit Hypha verbinden",
     "title": "Agent verbinden",
     "subtitle": "Startet nur lesend. Schreiben ist beim Freigeben eine eigene Entscheidung.",
-    "info": "Deine KI-App liest, was du in Hypha siehst, erst nach deiner Freigabe. Du wählst die Spaces und kannst sie jederzeit unter Verbundene Apps verwalten trennen.",
+    "info": "Deine KI-App liest, was du in Hypha siehst, erst nach deiner Freigabe. Du wählst die Spaces. Schreiben ist eine separate Entscheidung bei der Freigabe; erlaubst du es, kann die App schreiben, ohne erneut zu fragen. Du kannst die Verbindung jederzeit unter Verbundene Apps verwalten trennen.",
     "moreInfo": "Mehr Informationen",
     "chooseApp": "Wähle deine KI-App",
     "apps": {
@@ -6361,6 +6361,10 @@
         "add": {
           "title": "In ChatGPT hinzufügen",
           "body": "Im Web: auf + tippen, dann Add custom MCP server. Adresse einfügen, OAuth wählen, den Hinweis bestätigen, Create as a plugin tippen und bei Hypha anmelden. Erfordert einen Pro-, Business- oder Enterprise/Edu-Tarif."
+        },
+        "use": {
+          "title": "Installieren und im Chat auswählen",
+          "body": "Öffne dein neues Plugin in ChatGPT und installiere es. Tippe dann in einem Chat @ und wähle es aus."
         }
       },
       "claudeCode": {
@@ -6407,6 +6411,7 @@
         "title": "Ausprobieren",
         "body": "Frag deine App:"
       }
-    }
+    },
+    "tryQuestion": "Welche Spaces kann ich auf Hypha sehen?"
   }
 }

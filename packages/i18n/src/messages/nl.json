@@ -6324,7 +6324,7 @@
     "buttonAria": "Verbind je AI-agent met Hypha",
     "title": "Verbind je agent",
     "subtitle": "Begint alleen-lezen. Schrijven is een aparte keuze bij het goedkeuren.",
-    "info": "Je AI-app leest wat jij in Hypha ziet, pas nadat je hem goedkeurt. Jij kiest de spaces en je kunt de app altijd loskoppelen via Verbonden apps beheren.",
+    "info": "Je AI-app leest wat jij in Hypha ziet, pas nadat je hem goedkeurt. Jij kiest de spaces. Schrijven is een aparte keuze bij het goedkeuren; als je het toestaat, kan de app schrijven zonder opnieuw te vragen. Je kunt de app altijd loskoppelen via Verbonden apps beheren.",
     "moreInfo": "Meer informatie",
     "chooseApp": "Kies je AI-app",
     "apps": {
@@ -6367,6 +6367,10 @@
         "add": {
           "title": "Voeg het toe in ChatGPT",
           "body": "Op het web: kies +, dan Add custom MCP server. Plak het adres, kies OAuth, accepteer de waarschuwing, kies Create as a plugin en log in bij Hypha. Vereist een Pro-, Business- of Enterprise/Edu-abonnement."
+        },
+        "use": {
+          "title": "Installeer hem en kies hem in een chat",
+          "body": "Open je nieuwe plugin in ChatGPT en installeer hem. Typ daarna in een chat @ en kies hem."
         }
       },
       "claudeCode": {
@@ -6413,6 +6417,7 @@
         "title": "Probeer het",
         "body": "Vraag je app:"
       }
-    }
+    },
+    "tryQuestion": "Welke spaces kan ik zien op Hypha?"
   }
 }

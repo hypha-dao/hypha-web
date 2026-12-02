@@ -6323,7 +6323,7 @@
     "buttonAria": "Koble AI-agenten din til Hypha",
     "title": "Koble til agenten din",
     "subtitle": "Starter skrivebeskyttet. Skriving er et eget valg når du godkjenner.",
-    "info": "AI-appen din leser det du ser i Hypha, først etter at du har godkjent den. Du velger områdene (spaces), og du kan koble den fra når som helst under Administrer tilkoblede apper.",
+    "info": "AI-appen din leser det du ser i Hypha, først etter at du har godkjent den. Du velger områdene (spaces). Skriving er et eget valg når du godkjenner; hvis du tillater det, kan appen skrive uten å spørre igjen. Du kan koble den fra når som helst under Administrer tilkoblede apper.",
     "moreInfo": "Mer informasjon",
     "chooseApp": "Velg AI-appen din",
     "apps": {
@@ -6366,6 +6366,10 @@
         "add": {
           "title": "Legg den til i ChatGPT",
           "body": "På nett: trykk +, deretter Add custom MCP server. Lim inn adressen, velg OAuth, godta advarselen, trykk Create as a plugin og logg inn i Hypha. Krever Pro-, Business- eller Enterprise/Edu-abonnement."
+        },
+        "use": {
+          "title": "Installer den og velg den i en samtale",
+          "body": "Åpne den nye plugin-en i ChatGPT og installer den. Skriv deretter @ i en samtale og velg den."
         }
       },
       "claudeCode": {
@@ -6412,6 +6416,7 @@
         "title": "Prøv det",
         "body": "Spør appen din:"
       }
-    }
+    },
+    "tryQuestion": "Hvilke områder kan jeg se på Hypha?"
   }
 }

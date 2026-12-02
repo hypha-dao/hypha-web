@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@hypha-platform/core/client', () => ({ useJwt: () => ({}) }));
+vi.mock('@hypha-platform/authentication', () => ({
+  useAuthentication: () => ({}),
+}));
 
 import { parseAvailability } from '../use-connect-agent-availability';
 
@@ -17,6 +20,15 @@ describe('parseAvailability', () => {
       mcpUrl: 'https://mcp.example.test/mcp',
       authUrl: 'https://auth.example.test',
     });
+  });
+
+  it('accepts http only on localhost, like the server', () => {
+    const ok = (mcpUrl: string, authUrl: string) =>
+      parseAvailability({ available: true, mcpUrl, authUrl }).available;
+    expect(ok('http://localhost:3000/mcp', 'http://localhost:3000')).toBe(true);
+    expect(ok('http://a.localhost/mcp', 'http://b.localhost')).toBe(true);
+    expect(ok('http://evil.test/mcp', 'http://localhost:3000')).toBe(false);
+    expect(ok('http://localhost.evil.test/mcp', 'https://b.test')).toBe(false);
   });
 
   it('treats anything else as unavailable', () => {

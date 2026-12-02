@@ -6340,7 +6340,7 @@
     "buttonAria": "Connect your AI agent to Hypha",
     "title": "Connect your agent",
     "subtitle": "Starts read-only. Writing is a separate choice when you approve.",
-    "info": "Your AI app reads what you can see in Hypha, only after you approve it. You choose the spaces, and you can disconnect it any time under Manage connected apps.",
+    "info": "Your AI app reads what you can see in Hypha, only after you approve it. You choose the spaces. Writing is a separate choice when you approve; if you allow it, the app can write without asking again. You can disconnect it any time under Manage connected apps.",
     "moreInfo": "More information",
     "chooseApp": "Choose your AI app",
     "apps": {
@@ -6383,6 +6383,10 @@
         "add": {
           "title": "Add it in ChatGPT",
           "body": "On the web: press +, then Add custom MCP server. Paste the address, choose OAuth, accept the warning, press Create as a plugin and sign in to Hypha. Needs a Pro, Business or Enterprise/Edu plan."
+        },
+        "use": {
+          "title": "Install it and pick it in a chat",
+          "body": "Open your new plugin in ChatGPT and install it. Then, in a chat, type @ and select it."
         }
       },
       "claudeCode": {
@@ -6429,6 +6433,7 @@
         "title": "Try it",
         "body": "Ask your app:"
       }
-    }
+    },
+    "tryQuestion": "Which spaces can I see on Hypha?"
   }
 }

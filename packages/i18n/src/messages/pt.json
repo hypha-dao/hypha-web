@@ -6317,7 +6317,7 @@
     "buttonAria": "Conecte seu agente de IA ao Hypha",
     "title": "Conecte seu agente",
     "subtitle": "Começa somente leitura. Escrever é uma escolha separada ao aprovar.",
-    "info": "Seu app de IA lê o que você vê no Hypha, só depois que você o aprova. Você escolhe os espaços e pode desconectá-lo quando quiser em Gerenciar apps conectados.",
+    "info": "Seu app de IA lê o que você vê no Hypha, só depois que você o aprova. Você escolhe os espaços. Escrever é uma escolha à parte ao aprovar; se você permitir, o app pode escrever sem perguntar de novo. Você pode desconectá-lo quando quiser em Gerenciar apps conectados.",
     "moreInfo": "Mais informações",
     "chooseApp": "Escolha seu app de IA",
     "apps": {
@@ -6360,6 +6360,10 @@
         "add": {
           "title": "Adicione no ChatGPT",
           "body": "Na web: toque em +, depois em Add custom MCP server. Cole o endereço, escolha OAuth, aceite o aviso, toque em Create as a plugin e entre no Hypha. Requer plano Pro, Business ou Enterprise/Edu."
+        },
+        "use": {
+          "title": "Instale e escolha em uma conversa",
+          "body": "Abra seu novo plugin no ChatGPT e instale-o. Depois, em uma conversa, digite @ e selecione-o."
         }
       },
       "claudeCode": {
@@ -6406,6 +6410,7 @@
         "title": "Experimente",
         "body": "Pergunte ao seu app:"
       }
-    }
+    },
+    "tryQuestion": "Quais espaços posso ver no Hypha?"
   }
 }

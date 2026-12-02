@@ -1,6 +1,7 @@
 'use client';
 
 import useSWR from 'swr';
+import { useAuthentication } from '@hypha-platform/authentication';
 import { useJwt } from '@hypha-platform/core/client';
 
 /**
@@ -15,10 +16,17 @@ export type ConnectAgentAvailability =
 const ENDPOINT = '/api/v1/people/me/connect-agent';
 const UNAVAILABLE: ConnectAgentAvailability = { available: false };
 
+/** Same rule as the server: https, or http on localhost for local development. */
+const LOCAL_HOSTNAME = /(^|.)localhost$/;
+
 const isAddress = (value: unknown): value is string => {
   if (typeof value !== 'string') return false;
   try {
-    return new URL(value).protocol === 'https:';
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' ||
+      (url.protocol === 'http:' && LOCAL_HOSTNAME.test(url.hostname))
+    );
   } catch {
     return false;
   }
@@ -34,13 +42,16 @@ export function parseAvailability(body: unknown): ConnectAgentAvailability {
 }
 
 export function useConnectAgentAvailability(): ConnectAgentAvailability {
+  const { isAuthenticated, user } = useAuthentication();
   const { jwt } = useJwt();
+  // `useJwt` keeps the last token after sign-out, so the answer is tied to the signed-in person.
+  const personId = isAuthenticated ? user?.id : undefined;
   const { data } = useSWR<ConnectAgentAvailability>(
-    jwt ? [ENDPOINT, jwt] : null,
-    async ([endpoint, token]: [string, string]) => {
+    personId && jwt ? [ENDPOINT, personId] : null,
+    async ([endpoint]: [string, string]) => {
       try {
         const res = await fetch(endpoint, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${jwt}` },
           cache: 'no-store',
         });
         return res.ok ? parseAvailability(await res.json()) : UNAVAILABLE;
@@ -49,11 +60,11 @@ export function useConnectAgentAvailability(): ConnectAgentAvailability {
       }
     },
     {
-      // A token refresh changes the key: keep the last answer so the button does not blink.
-      keepPreviousData: true,
+      // Never keep another person's answer while this one loads.
+      keepPreviousData: false,
       revalidateOnFocus: false,
       dedupingInterval: 5 * 60 * 1000,
     },
   );
-  return jwt && data ? data : UNAVAILABLE;
+  return personId && jwt && data ? data : UNAVAILABLE;
 }
