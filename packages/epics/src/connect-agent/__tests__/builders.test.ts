@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   CONNECT_AGENT_APPS,
@@ -8,6 +9,7 @@ import {
   cursorConfigJson,
   cursorInstallLink,
   manageAppsLink,
+  TRY_QUESTION,
   stepsFor,
   vscodeConfigJson,
   vscodeInstallLink,
@@ -21,6 +23,18 @@ const decodeCursor = (link: string) => {
   return JSON.parse(
     Buffer.from(url.searchParams.get('config')!, 'base64').toString('utf8'),
   );
+};
+
+/** How each locale names signals in the brackets (the app's own word for them). */
+const SIGNALS_WORD: Record<string, string> = {
+  de: 'Signale',
+  en: 'signals',
+  es: 'señales',
+  fr: 'signaux',
+  mk: 'сигнали',
+  nl: 'signalen',
+  no: 'signaler',
+  pt: 'sinais',
 };
 
 describe('connect-agent builders', () => {
@@ -103,5 +117,36 @@ describe('connect-agent builders', () => {
         app === 'cursor' || app === 'vscode',
       );
     }
+  });
+
+  it('asks the "Try it" question that introduces signals, in every language', () => {
+    expect(TRY_QUESTION).toBe(
+      "What topics (signals) have been raised in my Hypha spaces that I haven't weighed in on yet? Show me the top three.",
+    );
+    expect(TRY_QUESTION).not.toMatch(/vote|proposal/i);
+    for (const locale of ['de', 'en', 'es', 'fr', 'mk', 'nl', 'no', 'pt']) {
+      const { ConnectAgent } = JSON.parse(
+        readFileSync(
+          new URL(
+            `../../../../i18n/src/messages/${locale}.json`,
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      );
+      const question: string = ConnectAgent.tryQuestion;
+      // The word for "signals" sits in brackets, so the example teaches the concept.
+      const inBrackets = /\(([^()]+)\)/.exec(question)?.[1];
+      expect(inBrackets).toBe(SIGNALS_WORD[locale]);
+      expect(question).not.toMatch(/vote|proposal/i);
+    }
+    expect(
+      JSON.parse(
+        readFileSync(
+          new URL('../../../../i18n/src/messages/en.json', import.meta.url),
+          'utf8',
+        ),
+      ).ConnectAgent.tryQuestion,
+    ).toBe(TRY_QUESTION);
   });
 });
