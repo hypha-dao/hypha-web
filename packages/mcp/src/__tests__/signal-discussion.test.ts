@@ -282,11 +282,19 @@ describe('hypha_comment_signal', () => {
         field: 'not_linked',
         reason: 'wrong_environment',
       },
+      ERRORS.notLinked.no_account,
+    ],
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'environment_unknown',
+      },
       ERRORS.notLinked.unmatched,
     ],
     [
       { code: 'discussion_unavailable', field: 'not_linked' },
-      ERRORS.notLinked.unmatched,
+      ERRORS.notLinked.no_account,
     ],
     [
       { code: 'discussion_unavailable', field: 'not_joined' },

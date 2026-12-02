@@ -5,8 +5,8 @@ update and a line here (K31).
 
 ## 1.14.0
 
-- `hypha_comment_signal`: the error for a chat that is not connected now follows the cause. No chat account yet and an ended chat session say to open the signal's discussion in Hypha (its `url`); any other cause says that opening it will not help and that it is a problem on Hypha's side. The description says the user needs a connected Hypha chat (created when they first open a chat or a discussion in Hypha). The mismatch that made every comment fail with "chat is not connected" is fixed in the server, not in the text.
-- `hypha_create_signal`: new result field `participant` (true when the call also added the user to the discussion); the description says what a false value means.
+- `hypha_comment_signal`: the error for a chat that is not connected now follows the cause. No chat account yet and an ended chat session say to open the signal's discussion in Hypha (its `url`), as do the other causes Hypha's reopening repairs (no chat in this environment, an unreadable or mismatched token); only a host Hypha cannot place says that opening it will not help and that it is a problem on Hypha's side. The description says the user needs a connected Hypha chat (created when they first open a chat or a discussion in Hypha). The mismatch that made every comment fail with "chat is not connected" is fixed in the server, not in the text.
+- `hypha_create_signal`: new result field `participant` (true when this call added the user to the discussion; false for a duplicate or when the join had not finished); the description says what a false value means.
 
 ## 1.13.0
 

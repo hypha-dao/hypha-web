@@ -447,7 +447,7 @@ export const TOOLS = {
       'The user must be a member or a delegate of the space and must have allowed this app to create signals.',
       SLUG_LINE,
       'Hypha records which app created the signal in its `origin`; it adds no tag of its own and notifies nobody.',
-      'Hypha also starts the signal’s discussion and adds the user to it when their Hypha chat is connected, so it can be commented on with `hypha_comment_signal`. `discussion` says whether it started and `participant` whether the user is in it; if not, `hypha_comment_signal` adds them, provided their chat is connected.',
+      'Hypha also starts the signal’s discussion and adds the user to it when their Hypha chat is connected, so it can be commented on with `hypha_comment_signal`. `discussion` says whether it started and `participant` whether this call added the user to it; if not, `hypha_comment_signal` adds them, provided their chat is connected.',
       'It casts no vote unless `initialVote` is given, and give it only if the user asked for it. With `initialVote`, the signal is created even if the vote fails; `initialVote.outcome` says how the vote went.',
       '`duplicate: true` means this app already created the same title and description for the user in this space within the last 10 minutes: that signal is returned as it is (board included), nothing new was written and no vote was cast again, so do not call again.',
       'Share the `url` with the user; they can edit or delete the signal in Hypha.',
@@ -598,7 +598,6 @@ export const ERRORS = {
   discussion: {
     not_started:
       'The signal’s discussion could not be started right now, so nothing was sent. Try again in a moment, or ask the user to open the signal once in Hypha.',
-    not_linked: 'The user’s Hypha chat is not connected, so nothing was sent.',
     members_only:
       'Only members and delegates of this space can read this discussion here.',
     not_joined:
@@ -611,10 +610,14 @@ export const ERRORS = {
     send_unknown:
       'Hypha did not confirm the comment, so it may or may not have been sent. Check with `hypha_get_signal_discussion` (`isMine`) before trying again; the same text within 10 minutes is normally not sent twice.',
   },
-  /** The user’s chat is not connected; the text follows the cause, as only some are theirs to fix. */
+  /**
+   * The user’s chat is not connected; the text follows the cause. Opening the signal in Hypha
+   * (re)creates the chat link and its token for the environment the app runs in, so it fixes
+   * every cause but `environment_unknown`, which is Hypha's side.
+   */
   notLinked: {
     no_account:
-      'The user has no Hypha chat account yet, so nothing was sent. Ask them to open this signal in Hypha (its `url`) and open its discussion once, then try again.',
+      'The user’s Hypha chat is not connected here, so nothing was sent. Ask them to open this signal in Hypha (its `url`) and open its discussion once, then try again.',
     session_failed:
       'The user’s Hypha chat session has ended, so nothing was sent. Opening the signal’s discussion in Hypha reconnects it: ask them to open the signal (its `url`) and its discussion, then try again.',
     unmatched:
