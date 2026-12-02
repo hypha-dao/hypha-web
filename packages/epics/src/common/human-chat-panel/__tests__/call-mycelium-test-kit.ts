@@ -36,9 +36,18 @@ export function installManualFrames(): ManualFrames {
     pending: () => queue.size,
     requested: () => requested,
     step(nowMs) {
-      const callbacks = [...queue.values()];
-      queue.clear();
-      for (const callback of callbacks) callback(nowMs);
+      /**
+       * As the browser does: snapshot the handles, then take each callback just before it runs, so
+       * one cancelled by an earlier callback of this frame is skipped and one requested during
+       * the frame waits for the next step.
+       */
+      const handles = [...queue.keys()];
+      for (const handle of handles) {
+        const callback = queue.get(handle);
+        if (!callback) continue;
+        queue.delete(handle);
+        callback(nowMs);
+      }
     },
     restore() {
       queue.clear();

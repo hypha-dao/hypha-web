@@ -25,4 +25,14 @@ describe('call menu row look', () => {
     expect(row).toContain('rounded-lg');
     expect(row).toContain('py-1');
   });
+
+  it('shows keyboard focus on every row, selected or not, dark or light', () => {
+    for (const dark of [true, false]) {
+      for (const selected of [true, false]) {
+        expect(callMenuRowStateClass({ selected, dark })).toMatch(
+          /focus-visible:ring-/,
+        );
+      }
+    }
+  });
 });

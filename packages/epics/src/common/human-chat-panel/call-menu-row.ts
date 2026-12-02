@@ -11,6 +11,20 @@ export function callMenuRowStateClass(input: {
   selected?: boolean;
   dark: boolean;
 }): string {
+  return cn(callMenuRowFocusClass(input.dark), callMenuRowFill(input));
+}
+
+/**
+ * Keyboard focus, the same on every row and independent of the selection: an inset ring, so a
+ * focused row reads as focused even next to (or on) the selected one.
+ */
+export function callMenuRowFocusClass(dark: boolean): string {
+  return dark
+    ? 'focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/70'
+    : 'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+}
+
+function callMenuRowFill(input: { selected?: boolean; dark: boolean }): string {
   if (input.selected) {
     return input.dark
       ? 'bg-white/15 font-medium hover:bg-white/20 focus-visible:bg-white/20'

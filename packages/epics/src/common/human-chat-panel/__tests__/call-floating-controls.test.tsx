@@ -397,6 +397,54 @@ describe('floating call bar', () => {
     expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
   });
 
+  it('Reactions from More moves focus into the picker, and Escape returns it to More', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          floating: floating({ buttonPx: 36, availablePx: 230 }),
+        })}
+      />,
+    );
+    const more = screen.getByRole('button', { name: 'callControlsMore' });
+    fireEvent.click(more);
+    const item = screen.getByRole('menuitem', { name: 'callReactButton' });
+    item.focus();
+    fireEvent.click(item);
+    const panel = screen.getByTestId('call-react-popover-content');
+    expect(panel.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
+    expect(document.activeElement).toBe(more);
+  });
+
+  it('an open More that a resize removes is closed, and does not come back open', () => {
+    const props = baseProps({
+      floating: floating({ buttonPx: 36, availablePx: 230 }),
+    });
+    const view = render(<HumanChatPanelInCallControls {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'callControlsMore' }));
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    view.rerender(
+      <HumanChatPanelInCallControls
+        {...props}
+        floating={floating({ availablePx: 1200 })}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'callControlsMore' }),
+    ).toBeNull();
+    view.rerender(
+      <HumanChatPanelInCallControls
+        {...props}
+        floating={floating({ buttonPx: 36, availablePx: 230 })}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'callControlsMore' }),
+    ).toBeTruthy();
+    expect(screen.queryAllByRole('menu')).toHaveLength(0);
+  });
+
   it('a capture menu whose button moves into More is closed, and does not come back open', () => {
     const props = baseProps({ floating: floating({ availablePx: 1200 }) });
     const view = render(<HumanChatPanelInCallControls {...props} />);

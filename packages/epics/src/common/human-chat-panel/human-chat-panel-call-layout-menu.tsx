@@ -225,6 +225,14 @@ export function HumanChatPanelCallLayoutMenu(
         '[role="menuitemradio"]',
       ) ?? [],
     );
+  /** Focus the chosen layout's row, or the first row. */
+  const focusChosenItem = () => {
+    const items = menuItems();
+    const checked = items.find(
+      (item) => item.getAttribute('aria-checked') === 'true',
+    );
+    (checked ?? items[0])?.focus();
+  };
   const closeAndFocusTrigger = () => {
     setOpen(false);
     triggerRef.current?.focus();
@@ -233,11 +241,7 @@ export function HumanChatPanelCallLayoutMenu(
   useEffect(() => {
     if (!open || !focusMenuOnOpenRef.current) return;
     focusMenuOnOpenRef.current = false;
-    const items = menuItems();
-    const checked = items.find(
-      (item) => item.getAttribute('aria-checked') === 'true',
-    );
-    (checked ?? items[0])?.focus();
+    focusChosenItem();
   }, [open]);
 
   useEffect(() => {
@@ -281,6 +285,11 @@ export function HumanChatPanelCallLayoutMenu(
       return;
     }
     event.preventDefault();
+    /** Already open (a click left focus on the trigger): `open` does not change, focus now. */
+    if (open) {
+      focusChosenItem();
+      return;
+    }
     focusMenuOnOpenRef.current = true;
     setOpen(true);
   };

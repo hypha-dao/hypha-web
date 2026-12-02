@@ -479,6 +479,20 @@ describe('the page pill stays clear of the chrome', () => {
         canvasHeight: 600,
       }),
     ).toBe(264);
+    /**
+     * Both sides end under chrome, but a gap between two obstacles fits the pill: it goes there
+     * instead of overlapping.
+     */
+    expect(
+      resolveCallPagerTop({
+        box: { left: 0, right: 800, top: 100, bottom: 120 },
+        obstacles: [
+          { x: 0, y: 0, w: 800, h: 90 },
+          { x: 0, y: 130, w: 800, h: 170 },
+        ],
+        canvasHeight: 300,
+      }),
+    ).toBe(94);
     /** No free place at all: the clamped position is kept. */
     expect(
       resolveCallPagerTop({

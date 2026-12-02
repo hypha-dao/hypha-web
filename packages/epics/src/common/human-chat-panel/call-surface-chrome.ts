@@ -446,5 +446,23 @@ export function resolveCallPagerTop(input: {
   }
   const fromBottom = clamp(b);
   if (!blocked(fromBottom)) return fromBottom;
-  return fromTop;
+
+  /**
+   * Both searches ran past the chrome: any gap between obstacles that fits the pill, the one
+   * nearest the top of the box. Free places always start just past an obstacle (or at an edge).
+   */
+  const wanted = box.top + inset;
+  const candidates = [
+    0,
+    maxTop,
+    ...solid.flatMap((o) => [o.y + o.h + inset, o.y - pillH - inset]),
+  ].map(clamp);
+  let best: number | null = null;
+  for (const c of candidates) {
+    if (blocked(c)) continue;
+    if (best === null || Math.abs(c - wanted) < Math.abs(best - wanted)) {
+      best = c;
+    }
+  }
+  return best ?? fromTop;
 }

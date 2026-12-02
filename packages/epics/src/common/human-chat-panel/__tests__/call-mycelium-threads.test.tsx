@@ -13,6 +13,7 @@ import {
   CALL_MYCELIUM_SIGNAL_POOL,
   CALL_MYCELIUM_SIGNALS_PER_SPEAKER,
   callMyceliumThreadExcitation,
+  callMyceliumThreadRoute,
 } from '../call-mycelium-signals';
 import {
   installManualFrames,
@@ -243,6 +244,20 @@ describe('CallMyceliumLayer: the threads of whoever talks', () => {
     const mine = THREADS.filter(
       (thread) => thread.from === 'cam-3' || thread.to === 'cam-3',
     );
+    /** The whole route of each of the speaker's threads, from the speaker outwards. */
+    const outward = new Set(
+      mine.map((thread) => {
+        const route = callMyceliumThreadRoute(
+          thread.path,
+          RECTS[thread.from],
+          thread.to != null ? RECTS[thread.to] : null,
+        );
+        const points = thread.from === 'cam-3' ? route : [...route].reverse();
+        return points
+          .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`)
+          .join(' ');
+      }),
+    );
     let most = 0;
     let seen = 0;
     run(0, 300, () => {
@@ -252,15 +267,9 @@ describe('CallMyceliumLayer: the threads of whoever talks', () => {
         seen += 1;
         const start = startOf(signal);
         expect(onBorderOf('cam-3', start)).toBe(true);
-        /** Its path ends at the junction-and-far-end of one of the speaker's threads. */
+        /** Its whole path (tile, junction, far end) is one of the speaker's threads, outwards. */
         const d = signal.querySelector('path')!.getAttribute('d')!;
-        const junction = d.split(' L')[1]!;
-        expect(
-          mine.some(
-            (thread) =>
-              `${thread.path[1][0]} ${thread.path[1][1]}` === junction,
-          ),
-        ).toBe(true);
+        expect(outward.has(d), d).toBe(true);
         expect(['signal', 'ripple']).toContain(signal.dataset.kind);
         /** The glow and the core are the same dash. */
         const paths = [...signal.querySelectorAll('path')];
@@ -286,6 +295,10 @@ describe('CallMyceliumLayer: the threads of whoever talks', () => {
     const d = signal.querySelector('path')!.getAttribute('d');
     let last = Number(signal.style.strokeDashoffset);
     let travelled = 0;
+    /** The largest move in one frame, the tolerance for "it reached the end". */
+    let stride = 0;
+    let fadedNearEnd = false;
+    let lastOpacity = Number(signal.style.opacity);
     let steps = 0;
     /** Until this one is gone (its slot hidden or taken by another thread). */
     for (; steps < 200; steps += 1) {
@@ -300,12 +313,22 @@ describe('CallMyceliumLayer: the threads of whoever talks', () => {
       /** The offset only falls: the dash only moves away from the speaker. */
       expect(at).toBeLessThan(last);
       travelled += last - at;
+      stride = Math.max(stride, last - at);
+      const opacity = Number(signal.style.opacity);
+      if (at < -80 && opacity < lastOpacity) fadedNearEnd = true;
+      lastOpacity = opacity;
       last = at;
     }
     expect(steps).toBeLessThan(200);
     expect(travelled).toBeGreaterThan(30);
-    /** Never past the end of the thread. */
+    /**
+     * It got to the far end before it went, and never past it. Within two frames of travel: its
+     * opacity is written to three decimals, so the very last sliver of the fade already reads 0.
+     */
+    expect(last).toBeLessThanOrEqual(-100 + 2 * stride + 0.5);
     expect(last).toBeGreaterThan(-101);
+    /** And it faded on its last stretch, not only vanished. */
+    expect(fadedNearEnd).toBe(true);
   });
 
   it('louder: more signals on their way', () => {
@@ -400,6 +423,27 @@ describe('CallMyceliumLayer: the threads of whoever talks', () => {
     expect(container.querySelector('style')!.textContent).toMatch(
       /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.hypha-call-mycelium-signal,[^{}]*\{ display: none/,
     );
+  });
+
+  it('reduced motion with threads but no soft edges (tiles too small): the speaker threads still colour', () => {
+    setReducedMotion(true);
+    const small = {
+      'cam-a': { x: 100, y: 100, w: 80, h: 50 },
+      'cam-b': { x: 260, y: 100, w: 80, h: 50 },
+    };
+    const links = buildMyceliumNetwork(small, W, H).threads.filter(
+      (thread) => thread.kind === 'link',
+    );
+    expect(links.length).toBeGreaterThan(0);
+    const { container } = render(
+      layer((key) => (key === 'cam-a' ? 0.9 : 0), { rects: small }),
+    );
+    expect(container.querySelectorAll('[data-mycelium-edge]')).toHaveLength(0);
+    run(0, 120);
+    const values = excitation(container);
+    for (const link of links) {
+      expect(values.get(link.key)).toBeGreaterThan(0.5);
+    }
   });
 
   it('a new speaker or a new render keeps every thread and signal node, and no ancestor is transformed', () => {

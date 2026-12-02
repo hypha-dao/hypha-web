@@ -140,7 +140,8 @@ describe('mycelium entrance in the layer', () => {
   it('plays once from the first frame: hidden before, a wave, lit threads and glints during, nothing left after', () => {
     const session = createCallMyceliumIntroSession();
     const { container } = render(<Layer gate={entered()} session={session} />);
-    expect(session.count).toBe(1);
+    /** Counted when its first frame is drawn, not when it is queued. */
+    expect(session.count).toBe(0);
     /** Rendered, not displayed, until the loop starts it. */
     expect(
       container.querySelectorAll('[data-mycelium-intro-root]'),
@@ -151,6 +152,7 @@ describe('mycelium entrance in the layer', () => {
 
     frames.step(START);
     expect(playing(container)).toBe(2);
+    expect(session.count).toBe(1);
     let now = runTo(START, START + 250);
     const ring = rings(container)[0]!;
     expect(Number(ring.style.opacity)).toBeGreaterThan(0.4);
@@ -320,6 +322,27 @@ describe('mycelium entrance in the layer', () => {
     expect(third.glints).toBeGreaterThan(0);
     expect(rejoined.count).toBe(1);
     expect(call.count).toBe(2);
+  });
+
+  it('an entrance that never drew a frame (hidden tab, then the network left) is not counted: the next one is full', () => {
+    const gate = createCallMyceliumIntroGate();
+    const call = createCallMyceliumIntroSession();
+    gate.enter();
+    const view = render(<Layer gate={gate} entry={1} session={call} />);
+    /** No frame runs (the tab is hidden), and a share removes the network. */
+    view.unmount();
+    expect(call.count).toBe(0);
+    gate.enter();
+    const again = render(<Layer gate={gate} entry={2} session={call} />);
+    frames.step(START);
+    let peak = 0;
+    let now = START;
+    while (now < START + CALL_MYCELIUM_INTRO_MS) {
+      now = runTo(now, now + 16);
+      peak = Math.max(peak, ...levels(again.container));
+    }
+    expect(call.count).toBe(1);
+    expect(peak).toBeGreaterThan(0.9);
   });
 
   it('two entries in a row (maximize, then full screen a moment later) are one entrance, not a restart', () => {

@@ -262,21 +262,41 @@ export function callMyceliumIntroStrength(input: {
 }
 
 /**
- * Decide the strength of this entrance and count it in the call's session. Nothing is counted
- * when nothing is shown (reduced motion), nor for a dev replay.
+ * Decide the strength of this entrance; `count()` records it in the call's session, once, when it
+ * really starts playing (its first drawn frame). An entrance that never plays (the tab was hidden
+ * and a share removed the network meanwhile) leaves the next one full. Nothing is counted when
+ * nothing is shown (reduced motion), nor for a dev replay.
  */
-export function takeCallMyceliumIntro(input: {
+export function planCallMyceliumIntro(input: {
   session: CallMyceliumIntroSession;
   reducedMotion: boolean;
   replay?: CallMyceliumIntroReplay | null;
-}): number {
+}): { strength: number; count: () => void } {
   const strength = callMyceliumIntroStrength({
     seenCount: input.session.count,
     reducedMotion: input.reducedMotion,
     replay: input.replay,
   });
-  if (strength > 0 && !input.replay) input.session.count += 1;
-  return strength;
+  let counted = false;
+  return {
+    strength,
+    count() {
+      if (counted || !(strength > 0) || input.replay) return;
+      counted = true;
+      input.session.count += 1;
+    },
+  };
+}
+
+/** Decide the strength of this entrance and count it at once (see `planCallMyceliumIntro`). */
+export function takeCallMyceliumIntro(input: {
+  session: CallMyceliumIntroSession;
+  reducedMotion: boolean;
+  replay?: CallMyceliumIntroReplay | null;
+}): number {
+  const plan = planCallMyceliumIntro(input);
+  plan.count();
+  return plan.strength;
 }
 
 /**

@@ -94,4 +94,23 @@ describe('call layout picker', () => {
     expect(onWindowKey).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(trigger);
   });
+
+  it('ArrowDown on the trigger of a menu opened by a click moves focus into it', () => {
+    render(
+      <HumanChatPanelCallLayoutMenu
+        mode="camera"
+        scope="compact"
+        value="speaker"
+        onValueChange={vi.fn()}
+      />,
+    );
+    const trigger = screen.getByRole('button');
+    fireEvent.click(trigger);
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitemradio', { name: /callLayoutSpeaker/ }),
+    );
+  });
 });

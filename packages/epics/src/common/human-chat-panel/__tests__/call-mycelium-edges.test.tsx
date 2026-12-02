@@ -517,6 +517,41 @@ describe('CallMyceliumLayer soft edges', () => {
     expect(levelOf(edgeBox(view.container, 'cam-1'))).toBe(0);
   });
 
+  it('a live wave keeps clear of a neighbour that came closer after it started', () => {
+    setReducedMotion(false);
+    const tile = { x: 100, y: 100, w: 320, h: 180 };
+    const far = {
+      'cam-0': tile,
+      'cam-1': { x: 900, y: 100, w: 320, h: 180 },
+    };
+    const view = render(
+      <CallMyceliumLayer rects={far} width={W} height={H} levels={() => 1} />,
+    );
+    const inset = callMyceliumFeather(tile).feather * 0.4;
+    const waves = wavesOf(edgeBox(view.container, 'cam-0'));
+    let now = run(0, 30);
+    /** Waves are on their way, born with the far neighbour's clearance. */
+    expect(waves.some(shown)).toBe(true);
+    const near = { ...far, 'cam-1': { x: 430, y: 100, w: 320, h: 180 } };
+    const gap = callMyceliumNearestGap(tile, Object.values(near));
+    expect(gap).toBe(10);
+    view.rerender(
+      <CallMyceliumLayer rects={near} width={W} height={H} levels={() => 1} />,
+    );
+    let checked = 0;
+    for (let i = 0; i < 60; i += 1) {
+      now = run(now, 1);
+      for (const wave of waves) {
+        if (!shown(wave)) continue;
+        const [sx] = waveScale(wave);
+        const out = ((sx - 1) * (tile.w - inset * 2)) / 2 - inset;
+        expect(out).toBeLessThanOrEqual(gap - 2 + 0.1);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it('a speaker change and a join keep the edge elements of the people already there, and their waves on their way', () => {
     setReducedMotion(false);
     const rects = rectsFor(3);
@@ -712,19 +747,20 @@ describe('CallMyceliumLayer soft edges', () => {
     expect(frames.requested()).toBe(11);
   });
 
-  it('nothing to animate, no loop: reduced motion on a stage without edges', () => {
+  it('reduced motion on a stage without edges: no loop while nothing is drawn; threads keep one for their colour', () => {
     setReducedMotion(true);
-    render(
-      <CallMyceliumLayer
-        rects={{
-          a: { x: 4, y: 4, w: 200, h: 120, visible: true, role: 'grid' },
-          b: { x: 240, y: 4, w: 200, h: 120, visible: true, role: 'grid' },
-        }}
-        width={480}
-        height={128}
-      />,
+    const rects = {
+      a: { x: 4, y: 4, w: 200, h: 120, visible: true, role: 'grid' },
+      b: { x: 240, y: 4, w: 200, h: 120, visible: true, role: 'grid' },
+    };
+    const view = render(
+      <CallMyceliumLayer rects={rects} width={0} height={0} />,
     );
     expect(frames.requested()).toBe(0);
+    /** Sized: the threads are drawn, and the loop writes the colour of whoever talks. */
+    view.rerender(<CallMyceliumLayer rects={rects} width={480} height={128} />);
+    expect(view.container.querySelector('[data-mycelium-edge]')).toBeNull();
+    expect(frames.requested()).toBeGreaterThan(0);
   });
 
   it('the pulses on the speaker threads run on the same loop, faster with the voice', () => {

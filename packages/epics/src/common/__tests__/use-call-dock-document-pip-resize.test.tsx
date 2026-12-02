@@ -105,7 +105,12 @@ describe('useCallDockDocumentPip resize', () => {
     await act(async () => {
       await result.current.openPip();
     });
+    win.resizeTo.mockClear();
     rerender({ size: { width: 224, height: 600 }, mode: 'filmstrip' });
+    /** The rerender tried the resize, and the browser refused it (no activation). */
+    expect(win.resizeTo).toHaveBeenCalled();
+    expect(win.innerWidth).toBe(480);
+    expect(win.innerHeight).toBe(320);
     // The user drags the window edge before clicking anything.
     win.innerWidth = 700;
     win.innerHeight = 500;

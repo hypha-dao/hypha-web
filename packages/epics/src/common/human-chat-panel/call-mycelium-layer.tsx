@@ -39,7 +39,7 @@ import {
   callMyceliumIntroSessionFor,
   createCallMyceliumIntroGate,
   createCallMyceliumIntroSession,
-  takeCallMyceliumIntro,
+  planCallMyceliumIntro,
   type CallMyceliumIntroGate,
   type CallMyceliumIntroSession,
 } from './call-mycelium-intro';
@@ -519,13 +519,13 @@ function CallMyceliumLayerImpl({
     if (!entered && !again) return;
     /** Maximize, then full screen a moment later: one entrance, not two. */
     if (engine.introPlaying()) return;
-    engine.startIntro(
-      takeCallMyceliumIntro({
-        session: introSession ?? ownSession,
-        reducedMotion,
-        replay,
-      }),
-    );
+    /** Counted in the call's session when its first frame is drawn, not now. */
+    const plan = planCallMyceliumIntro({
+      session: introSession ?? ownSession,
+      reducedMotion,
+      replay,
+    });
+    engine.startIntro(plan.strength, plan.count);
   }, [
     engine,
     hasEdges,
@@ -538,8 +538,12 @@ function CallMyceliumLayerImpl({
   ]);
 
   const frame = useCallback((nowMs: number) => engine.frame(nowMs), [engine]);
-  /** Reduced motion without edges has nothing to write: no loop at all. */
-  useCallMyceliumLoop(threadsRef, frame, drawn && (hasEdges || !reducedMotion));
+  /**
+   * Whenever threads or edges are drawn. With reduced motion the engine still writes the colour of
+   * the threads of whoever talks (no signals, no pulses), also when there are threads but no soft
+   * edges.
+   */
+  useCallMyceliumLoop(threadsRef, frame, drawn);
 
   if (!drawn) return null;
 

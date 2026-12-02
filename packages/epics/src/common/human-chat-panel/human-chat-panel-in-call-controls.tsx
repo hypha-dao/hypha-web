@@ -327,6 +327,9 @@ export function HumanChatPanelInCallControls({
   const [isEffectsMenuOpen, setIsEffectsMenuOpen] = useState(false);
   const effectsMenuRef = useRef<HTMLDivElement | null>(null);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
+  /** The reaction picker was opened from More's "Reactions" item (it has no trigger of its own). */
+  const reactsFromMoreRef = useRef(false);
   const reactMenuContentRef = useRef<HTMLDivElement | null>(null);
   const reactMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [stopConfirmStep, setStopConfirmStep] = useState<
@@ -821,6 +824,44 @@ export function HumanChatPanelInCallControls({
   useEffect(() => {
     if (!isMoreMenuOpen) setMoreMenuView('root');
   }, [isMoreMenuOpen]);
+
+  /**
+   * A resize that removes More (the bar fits again) closes it too, so its submenu and a pending
+   * stop confirmation do not come back when More reappears.
+   */
+  useEffect(() => {
+    if (!showMoreMenu && isMoreMenuOpen) setIsMoreMenuOpen(false);
+  }, [showMoreMenu, isMoreMenuOpen]);
+
+  /**
+   * The reaction picker opened from More: the More item that had focus is gone, so focus moves to
+   * the picker's first action (or the panel); when the picker closes, focus goes back to More.
+   */
+  useEffect(() => {
+    if (!reactsFromMoreRef.current) return;
+    if (isReactMenuOpen) {
+      const panel = reactMenuContentRef.current;
+      if (!panel) return;
+      const first = panel.querySelector<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (first) {
+        first.focus();
+      } else {
+        if (!panel.hasAttribute('tabindex')) panel.tabIndex = -1;
+        panel.focus();
+      }
+      return;
+    }
+    reactsFromMoreRef.current = false;
+    const active = moreTriggerRef.current?.ownerDocument.activeElement;
+    const lost =
+      !active ||
+      active === active.ownerDocument.body ||
+      !active.isConnected ||
+      Boolean(reactMenuContentRef.current?.contains(active));
+    if (lost) moreTriggerRef.current?.focus();
+  }, [isReactMenuOpen]);
 
   useEffect(() => {
     if (!isAudioMenuOpen) setSettingsMenuView('root');
@@ -1544,6 +1585,7 @@ export function HumanChatPanelInCallControls({
       ref={moreMenuRef}
     >
       <button
+        ref={moreTriggerRef}
         type="button"
         className={captureSettingsBtn}
         title={t('callControlsMore')}
@@ -1607,6 +1649,7 @@ export function HumanChatPanelInCallControls({
                   disabled={controlsDisabled}
                   data-call-more-reactions=""
                   onClick={() => {
+                    reactsFromMoreRef.current = true;
                     setIsMoreMenuOpen(false);
                     handleReactMenuOpenChange(true);
                   }}

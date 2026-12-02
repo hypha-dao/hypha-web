@@ -711,6 +711,36 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     }
   });
 
+  it('the speaker line: replaced by the living edge on a drawn mycelium, kept on its grid fallback', () => {
+    const { update } = setup({
+      extraRemotes: 2,
+      props: {
+        layout: 'fullView',
+        panelFlush: false,
+        layoutChoice: { camera: 'mycelium', share: 'auto' },
+        activeSpeakerKey: ANA,
+      },
+    });
+    const ring = () => document.querySelector('[data-call-active-speaker]');
+    const resolved = () =>
+      document
+        .querySelector('[data-call-stage-canvas]')!
+        .getAttribute('data-call-layout');
+    act(() => {
+      media.resizeStage(1280, 720);
+    });
+    expect(resolved()).toBe('mycelium');
+    expect(ring()).toBeNull();
+    /** Too small for the lattice: grid rectangles, still called mycelium, and no living edge. */
+    act(() => {
+      media.resizeStage(470, 290);
+    });
+    expect(resolved()).toBe('mycelium');
+    expect(ring()).not.toBeNull();
+    update({ activeSpeakerKey: null });
+    expect(ring()).toBeNull();
+  });
+
   it('a click on a control inside a tile (quality badge) does not focus the tile', () => {
     setup({ extraRemotes: 2, props: { layout: 'fullView' } });
     const badge = document.createElement('button');

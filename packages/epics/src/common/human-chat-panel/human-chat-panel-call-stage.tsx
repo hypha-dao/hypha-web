@@ -133,7 +133,10 @@ import {
   type SlotParticipant,
   type TileSlot,
 } from './call-tile-slots';
-import { callMyceliumChromeInset } from './call-mycelium-edge';
+import {
+  callMyceliumChromeInset,
+  callMyceliumHasSoftEdge,
+} from './call-mycelium-edge';
 import {
   CallMyceliumLayer,
   useCallMyceliumIntroEntry,
@@ -801,6 +804,16 @@ function HumanChatPanelCallStageMain({
     raiseHandOrder: getRaiseHandOrder?.(userId) ?? null,
   });
 
+  /**
+   * The mycelium lattice is really drawn (every visible tile a `main` of the lattice), not its grid
+   * fallback on a small canvas: only then do tiles get a living edge instead of the speaker line.
+   */
+  const myceliumLattice =
+    result.resolved === 'mycelium' &&
+    Object.values(result.rects)
+      .filter((r) => r.visible && r.w > 0 && r.h > 0)
+      .every((r) => r.role === 'main');
+
   const renderTile = (tile: StageTile, rect: CallLayoutRect | undefined) => {
     const offscreen = !rect || !rect.visible || size === null;
     /** Strip and small grid tiles get the compact chrome whatever the window. */
@@ -838,8 +851,8 @@ function HumanChatPanelCallStageMain({
         /** The person speaks, not their screen: a share tile never gets the speaker line. */
         isActiveSpeaker={
           !isShare &&
-          /** Mycelium marks the speaker with its living edge instead. */
-          result.resolved !== 'mycelium' &&
+          /** A living mycelium edge marks the speaker instead (lattice drawn, tile big enough). */
+          !(myceliumLattice && rect != null && callMyceliumHasSoftEdge(rect)) &&
           activeSpeakerKey != null &&
           activeSpeakerKey === feedKeyForActive(tile.feed)
         }

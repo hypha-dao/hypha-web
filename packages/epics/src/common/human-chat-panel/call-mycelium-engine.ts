@@ -233,9 +233,9 @@ export type CallMyceliumEngine = {
   signalCount(): number;
   /**
    * Play the entrance once, from the next frame on (`strength` 1 full, small quiet, 0 none).
-   * Nothing happens with reduced motion.
+   * `onStart` runs when its first frame is drawn. Nothing happens with reduced motion.
    */
-  startIntro(strength: number): void;
+  startIntro(strength: number, onStart?: () => void): void;
   introPlaying(): boolean;
   dispose(): void;
 };
@@ -257,7 +257,11 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
   let lastFrame: number | null = null;
   let lastReducedWrite = -Infinity;
   /** The entrance: `start` is the time of the first frame that draws it. */
-  let intro: { strength: number; start: number | null } | null = null;
+  let intro: {
+    strength: number;
+    start: number | null;
+    onStart?: () => void;
+  } | null = null;
   let introRoots: Element[] = [];
   let introRings: { el: HTMLElement; gain: number }[] = [];
   let introBlooms: HTMLElement[] = [];
@@ -542,8 +546,16 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
 
   function drawWave(state: TileState, wave: Wave): void {
     const { grow, alpha } = callMyceliumWaveShape(wave.age / wave.life);
-    /** From where the picture fades, out past the tile's border by its reach. */
-    const out = (state.glowInset + wave.reach) * grow;
+    /**
+     * From where the picture fades, out past the tile's border by its reach. The reach was set at
+     * the wave's birth; a join or resize since may have brought a neighbour closer, so the current
+     * clearance still caps it (a wave never reaches a neighbour's picture).
+     */
+    const reach = Math.min(
+      wave.reach,
+      callMyceliumWaveReach(state.current, wave.strength, state.gap),
+    );
+    const out = (state.glowInset + reach) * grow;
     const w = Math.max(1, state.current.w - state.glowInset * 2);
     const h = Math.max(1, state.current.h - state.glowInset * 2);
     wave.el.style.opacity = (alpha * wave.strength).toFixed(3);
@@ -633,6 +645,7 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       if (intro.start === null) {
         intro.start = nowMs;
         showIntro(true);
+        intro.onStart?.();
       }
       introMs = nowMs - intro.start;
       introStrength = intro.strength;
@@ -951,10 +964,10 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
     levelOf: (key) => states.get(key)?.level ?? 0,
     excitationOf: (threadKey) => field.excitation(threadKey),
     signalCount: () => field.aliveCount(),
-    startIntro(strength) {
+    startIntro(strength, onStart) {
       endIntro();
       if (!(strength > 0) || config.reducedMotion) return;
-      intro = { strength: Math.min(1, strength), start: null };
+      intro = { strength: Math.min(1, strength), start: null, onStart };
       for (const state of states.values()) state.introWaved = false;
     },
     introPlaying: () => intro !== null,
