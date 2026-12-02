@@ -452,17 +452,21 @@ export function resolveCallPagerTop(input: {
    * nearest the top of the box. Free places always start just past an obstacle (or at an edge).
    */
   const wanted = box.top + inset;
-  const candidates = [
-    0,
-    maxTop,
-    ...solid.flatMap((o) => [o.y + o.h + inset, o.y - pillH - inset]),
-  ].map(clamp);
-  let best: number | null = null;
-  for (const c of candidates) {
-    if (blocked(c)) continue;
-    if (best === null || Math.abs(c - wanted) < Math.abs(best - wanted)) {
-      best = c;
+  const nearestFree = (gap: number): number | null => {
+    const candidates = [
+      0,
+      maxTop,
+      ...solid.flatMap((o) => [o.y + o.h + gap, o.y - pillH - gap]),
+    ].map(clamp);
+    let best: number | null = null;
+    for (const c of candidates) {
+      if (blocked(c)) continue;
+      if (best === null || Math.abs(c - wanted) < Math.abs(best - wanted)) {
+        best = c;
+      }
     }
-  }
-  return best ?? fromTop;
+    return best;
+  };
+  /** With the inset first; a gap that only fits the pill without it still beats an overlap. */
+  return nearestFree(inset) ?? nearestFree(0) ?? fromTop;
 }

@@ -493,6 +493,17 @@ describe('the page pill stays clear of the chrome', () => {
         canvasHeight: 300,
       }),
     ).toBe(94);
+    /** A gap that fits the pill only without the 4px inset is still used, not an overlap. */
+    const tight = resolveCallPagerTop({
+      box: { left: 0, right: 800, top: 100, bottom: 120 },
+      obstacles: [
+        { x: 0, y: 0, w: 800, h: 90 },
+        { x: 0, y: 125, w: 800, h: 175 },
+      ],
+      canvasHeight: 300,
+    });
+    expect(tight).toBeGreaterThanOrEqual(90);
+    expect(tight + 32).toBeLessThanOrEqual(125);
     /** No free place at all: the clamped position is kept. */
     expect(
       resolveCallPagerTop({
