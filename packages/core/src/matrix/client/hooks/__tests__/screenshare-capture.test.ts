@@ -134,7 +134,10 @@ describe('buildDisplayMediaConstraints', () => {
 describe('withEnhancedScreenshareCapture', () => {
   it('patches getScreenshareContraints for the duration of run', async () => {
     const handler = {
-      getScreenshareContraints: vi.fn(() => ({ video: true, audio: false })),
+      getScreenshareContraints: vi.fn<
+        [opts?: { audio?: boolean }],
+        { video: boolean; audio: boolean }
+      >(() => ({ video: true, audio: false })),
     };
     const client = { getMediaHandler: () => handler };
 

@@ -111,7 +111,7 @@ describe('evaluateMatrixTurnReadiness', () => {
       httpStatus: 429,
       errcode: 'M_LIMIT_EXCEEDED',
     });
-    const checkTurnServers = vi.fn(async () => {
+    const checkTurnServers = vi.fn(async (): Promise<boolean> => {
       throw rateLimitErr;
     });
     const readinessPromise = evaluateMatrixTurnReadiness(
