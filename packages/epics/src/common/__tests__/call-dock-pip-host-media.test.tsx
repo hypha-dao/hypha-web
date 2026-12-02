@@ -50,6 +50,7 @@ class FakePipWindow extends EventTarget {
     super();
   }
   resizeTo() {}
+  resizeBy() {}
   close() {
     this.hostParentAtClose = this.hostProbe();
     this.closed = true;

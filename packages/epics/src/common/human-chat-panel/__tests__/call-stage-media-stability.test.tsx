@@ -796,6 +796,38 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     expect(ring()).toBeNull();
   });
 
+  /** #2856: the grid fallback looks like the grid (soft tiles, chips at the grid's place). */
+  it('the mycelium grid fallback on a small canvas keeps soft tiles and the grid chip inset', () => {
+    const { update } = setup({
+      extraRemotes: 2,
+      props: {
+        layout: 'fullView',
+        panelFlush: false,
+        layoutChoice: { camera: 'grid', share: 'auto' },
+      },
+    });
+    const chrome = () =>
+      tileWrappers().map((tile) =>
+        ['top', 'start', 'bottom', 'badge-start', 'badge-end'].map((side) =>
+          tile.style.getPropertyValue(`--call-tile-chrome-${side}`),
+        ),
+      );
+    act(() => {
+      media.resizeStage(470, 290);
+    });
+    const gridChrome = chrome();
+    update({ layoutChoice: { camera: 'mycelium', share: 'auto' } });
+    expect(tileWrappers()[0]!.style.borderRadius).toBe('8px');
+    expect(document.querySelector('[data-call-tile-hairline]')).not.toBeNull();
+    expect(chrome()).toEqual(gridChrome);
+    /** The drawn lattice keeps its own look. */
+    act(() => {
+      media.resizeStage(1280, 720);
+    });
+    expect(tileWrappers()[0]!.style.borderRadius).toBe('');
+    expect(document.querySelector('[data-call-tile-hairline]')).toBeNull();
+  });
+
   it('a click on a control inside a tile (quality badge) does not focus the tile', () => {
     setup({ extraRemotes: 2, props: { layout: 'fullView' } });
     const badge = document.createElement('button');

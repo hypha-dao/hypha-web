@@ -767,9 +767,20 @@ function HumanChatPanelCallStageMain({
    * header and bar float on top; labels, badges and the pager move out of their way.
    */
   const result = solveCallLayout(layoutInput);
-  /** Soft tiles (8 px large, 6 px compact), not in the mycelium layout (its own look). */
-  const tileRadius =
-    result.resolved === 'mycelium' ? 0 : isFull && !isDocumentPipOpen ? 8 : 6;
+  /**
+   * The mycelium lattice is really drawn (every visible tile a `main` of the lattice), not its grid
+   * fallback on a small canvas: only then do tiles get a living edge instead of the speaker line.
+   */
+  const myceliumLattice =
+    result.resolved === 'mycelium' &&
+    Object.values(result.rects)
+      .filter((r) => r.visible && r.w > 0 && r.h > 0)
+      .every((r) => r.role === 'main');
+  /**
+   * Soft tiles (8 px large, 6 px compact), not on the drawn mycelium (its own look). Its grid
+   * fallback on a small canvas looks like the grid (#2856).
+   */
+  const tileRadius = myceliumLattice ? 0 : isFull && !isDocumentPipOpen ? 8 : 6;
 
   const room: MatrixRoom | null =
     roomId && client ? client.getRoom(roomId) ?? null : null;
@@ -807,16 +818,6 @@ function HumanChatPanelCallStageMain({
     handRaised: isHandRaised?.(userId) ?? false,
     raiseHandOrder: getRaiseHandOrder?.(userId) ?? null,
   });
-
-  /**
-   * The mycelium lattice is really drawn (every visible tile a `main` of the lattice), not its grid
-   * fallback on a small canvas: only then do tiles get a living edge instead of the speaker line.
-   */
-  const myceliumLattice =
-    result.resolved === 'mycelium' &&
-    Object.values(result.rects)
-      .filter((r) => r.visible && r.w > 0 && r.h > 0)
-      .every((r) => r.role === 'main');
 
   const renderTile = (tile: StageTile, rect: CallLayoutRect | undefined) => {
     const offscreen = !rect || !rect.visible || size === null;
@@ -1011,9 +1012,9 @@ function HumanChatPanelCallStageMain({
             size && rect && rect.visible
               ? resolveCallTileChromeOffsets(rect, chromeObstacles)
               : NO_CALL_TILE_CHROME_OFFSETS;
-          /** Mycelium: the rim of the picture fades out, so labels and badges move in. */
+          /** Drawn mycelium: the rim of the picture fades out, so labels and badges move in. */
           const rim =
-            result.resolved === 'mycelium' && size && rect?.visible
+            myceliumLattice && size && rect?.visible
               ? callMyceliumChromeInset(rect)
               : 0;
           return (

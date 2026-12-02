@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 import type { SpaceGroupCallCaptureConsent } from '@hypha-platform/core/client';
+import { pickUserVisibleMemberLabel } from './matrix-room-member-display';
 import { useResolvedMatrixMemberLabel } from './use-resolved-matrix-member-label';
 
 type HumanChatPanelCaptureConsentBannerProps = {
@@ -41,10 +42,14 @@ export function HumanChatPanelCaptureConsentBanner({
   const pausedSuffix = consent.paused
     ? t('callCaptureConsentPausedSuffix')
     : '';
+  /**
+   * `consent.actor` is the raw Matrix label: for a bridged member it is the shortened
+   * Privy id or the MXID, so it only counts when it reads as a name (#2856).
+   */
   const actorLabel =
-    resolvedActor.trim() ||
-    consent.actor.trim() ||
-    t('callCaptureConsentActorFallback');
+    (actorUserId
+      ? pickUserVisibleMemberLabel(actorUserId, resolvedActor, consent.actor)
+      : resolvedActor.trim()) || t('callCaptureConsentActorFallback');
 
   let message: string;
   if (variant === 'join') {

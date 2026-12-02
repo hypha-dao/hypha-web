@@ -46,6 +46,37 @@ function readPipWindowSize(pipWindow: Window): CallDockPipWindowSize {
 }
 
 /**
+ * How far the window may be from the wanted size and still count as that size. Chrome
+ * rounds to device pixels: at 125 % a 480x320 request opens as 482x322 (measured on
+ * Chrome 158, #2856). A tighter check took that for a missing resize.
+ */
+const PIP_SIZE_TOLERANCE_PX = 4;
+
+/**
+ * Resizes the window's *content* (inner size) to `size`. `resizeTo` sets the outer size,
+ * frame included, so the frame is added to the target. Absolute, not `resizeBy`: a resize
+ * lands later, and a second one before it would add its step to the old size (#2856
+ * review). The frame stays the same while a resize is in flight. Throws when the
+ * browser refuses the resize.
+ */
+function resizePipContentTo(pipWindow: Window, size: CallDockPipWindowSize) {
+  const frameWidth = Math.max(0, pipWindow.outerWidth - pipWindow.innerWidth);
+  const frameHeight = Math.max(
+    0,
+    pipWindow.outerHeight - pipWindow.innerHeight,
+  );
+  pipWindow.resizeTo(size.width + frameWidth, size.height + frameHeight);
+}
+
+function isPipWindowSize(pipWindow: Window, size: CallDockPipWindowSize) {
+  const current = readPipWindowSize(pipWindow);
+  return (
+    Math.abs(size.width - current.width) <= PIP_SIZE_TOLERANCE_PX &&
+    Math.abs(size.height - current.height) <= PIP_SIZE_TOLERANCE_PX
+  );
+}
+
+/**
  * Resizes the PiP window, or returns the size it could not apply. Chrome only lets a
  * Document PiP resize itself with a user activation *inside the PiP* (measured on
  * Chrome 158: "resizeTo() requires user activation in document picture-in-picture"),
@@ -58,15 +89,9 @@ function applyPipWindowSize(
   mode: CallDocumentPipWindowMode,
 ): CallDockPipWindowSize | null {
   const clamped = clampPipWindowSize(size, mode);
-  const current = readPipWindowSize(pipWindow);
-  if (
-    Math.abs(clamped.width - current.width) <= 1 &&
-    Math.abs(clamped.height - current.height) <= 1
-  ) {
-    return null;
-  }
+  if (isPipWindowSize(pipWindow, clamped)) return null;
   try {
-    pipWindow.resizeTo(clamped.width, clamped.height);
+    resizePipContentTo(pipWindow, clamped);
     return null;
   } catch {
     return clamped;
@@ -256,18 +281,21 @@ export function useCallDockDocumentPip(
         return;
       }
       try {
-        // The input is a user activation in the PiP document, so resizeTo is allowed now.
-        pipWindow.resizeTo(pending.size.width, pending.size.height);
+        // The input is a user activation in the PiP document, so a resize is allowed now.
+        resizePipContentTo(pipWindow, pending.size);
         pendingResizeRef.current = null;
       } catch {
         // Still refused: keep it for the next input.
       }
     };
     /**
-     * A mouse press grants the activation on `pointerdown`; touch and pen only on
-     * release (`click` follows), and the keyboard on `keydown`.
+     * `click`, not `pointerdown`: a mouse press grants the activation on `pointerdown`
+     * and it lasts past the release, but resizing there moves the window under the
+     * pointer, so the press ends elsewhere and its click is lost (#2856 F2, measured in
+     * Chrome 158). Touch and pen grant it on release (`click` follows), the keyboard on
+     * `keydown`.
      */
-    const events = ['pointerdown', 'click', 'keydown'] as const;
+    const events = ['click', 'keydown'] as const;
     const doc = pipWindow.document;
     for (const type of events) doc.addEventListener(type, applyPending, true);
     return () => {
