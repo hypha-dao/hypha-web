@@ -49,15 +49,33 @@ export function createQuestDraftUnlessDuplicate(
  * The app's own update post, unchanged (it checks status and quest membership itself). The origin
  * comes from the write context the edge built, never from the input.
  */
+/** Carries a refusal out of the transaction so the transaction rolls back. */
+class QuestUpdateRolledBack {
+  constructor(readonly result: QuestUpdateResult) {}
+}
+type QuestUpdateResult = Awaited<ReturnType<typeof postSpaceQuestUpdateQuery>>;
+
 /**
  * The app's update function in one transaction: its insert, the quest's timestamp update and the
- * reload commit together, so a failure after the insert leaves no post behind for a retry to repeat.
+ * reload commit together. Any failure rolls the post back, a thrown error or a failure result
+ * alike (the app answers `not_found` when the reload after the insert misses the quest), so a
+ * caller that is told the update failed never leaves a post behind for a retry to repeat.
  */
-export function storeQuestUpdate(
+export async function storeQuestUpdate(
   ctx: WriteCtx,
   args: Parameters<typeof postSpaceQuestUpdateQuery>[0],
-) {
-  return connectionFor(ctx).transaction((tx) =>
-    postSpaceQuestUpdateQuery(args, { db: tx, origin: ctx.origin }),
-  );
+): Promise<QuestUpdateResult> {
+  try {
+    return await connectionFor(ctx).transaction(async (tx) => {
+      const result = await postSpaceQuestUpdateQuery(args, {
+        db: tx,
+        origin: ctx.origin,
+      });
+      if (!result.ok) throw new QuestUpdateRolledBack(result);
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof QuestUpdateRolledBack) return error.result;
+    throw error;
+  }
 }
