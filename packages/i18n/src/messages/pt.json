@@ -6338,7 +6338,9 @@
       },
       "details": "Detalhes",
       "detailsFor": "Detalhes: {permission}",
-      "detailsWarned": "Detalhes e aviso: {permission}"
+      "detailsWarned": "Detalhes e aviso: {permission}",
+      "readShort": "Leitura",
+      "writeShort": "Escrita"
     }
   },
   "ConnectAgent": {

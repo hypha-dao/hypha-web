@@ -19,7 +19,6 @@ export function PermissionRow({
   badge,
   covers,
   aside,
-  warn = false,
 }: {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -28,8 +27,6 @@ export function PermissionRow({
   badge?: React.ReactNode;
   covers?: string | null;
   aside?: React.ReactNode;
-  /** The aside carries a warning mark: more room is kept for it. */
-  warn?: boolean;
 }) {
   return (
     <div
@@ -62,12 +59,12 @@ export function PermissionRow({
           <span
             className={cn(
               'flex flex-wrap items-center gap-x-2 gap-y-1',
-              aside && (warn ? 'pr-20' : 'pr-14'),
+              aside && 'pr-14',
             )}
           >
             <span
               className={cn(
-                'text-3 font-medium text-foreground',
+                'text-[15px] font-medium text-foreground sm:text-3',
                 covers && 'whitespace-nowrap',
               )}
             >
@@ -76,7 +73,7 @@ export function PermissionRow({
             {badge ? <span className="shrink-0">{badge}</span> : null}
           </span>
           {covers ? (
-            <span className="text-2 leading-snug text-neutral-11">
+            <span className="text-[13px] leading-snug text-neutral-11 sm:text-2">
               {covers}
             </span>
           ) : null}

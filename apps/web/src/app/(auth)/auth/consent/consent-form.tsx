@@ -187,11 +187,15 @@ export function ConsentForm({
                 onCheckedChange={(on) => toggle(s.scope, on)}
                 title={title}
                 covers={known ? t(`consent.scopes.${s.copyKey}.covers`) : null}
-                warn={s.warn}
                 badge={
                   s.copyKey === 'spacesRead' ? (
                     <Badge size={0} variant="outline" colorVariant="neutral">
-                      {t('consent.readOnly')}
+                      <span className="sm:hidden">
+                        {t('consent.readShort')}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {t('consent.readOnly')}
+                      </span>
                     </Badge>
                   ) : write ? (
                     <Badge
@@ -199,7 +203,12 @@ export function ConsentForm({
                       variant="outline"
                       colorVariant={s.warn ? 'warn' : 'neutral'}
                     >
-                      {t('consent.writeAccess')}
+                      <span className="sm:hidden">
+                        {t('consent.writeShort')}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {t('consent.writeAccess')}
+                      </span>
                     </Badge>
                   ) : null
                 }

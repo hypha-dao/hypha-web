@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
-import { TriangleAlert } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -11,7 +10,7 @@ import { cn } from '@hypha-platform/ui-utils';
  * works on a phone too). It is a small muted text link on purpose, not a round icon, so it is never
  * mistaken for the round tick of a choice. Always placed outside the control it explains, so opening
  * it never selects anything. `subject` names what it explains (for the accessible name); `warn`
- * adds a warning mark when the explanation carries a warning.
+ * makes the accessible name say that the explanation carries a warning (the tag already shows it).
  */
 export function Info({
   children,
@@ -35,17 +34,10 @@ export function Info({
             permission: subject,
           })}
           className={cn(
-            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 px-1.5 text-1 text-neutral-10 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center px-1.5 text-1 text-neutral-10 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             className,
           )}
         >
-          {warn ? (
-            <TriangleAlert
-              className="size-3.5 shrink-0 text-warning-11"
-              strokeWidth={2}
-              aria-hidden
-            />
-          ) : null}
           <span className="underline decoration-dotted underline-offset-[3px]">
             {t('consent.details')}
           </span>

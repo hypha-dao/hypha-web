@@ -6353,7 +6353,9 @@
       },
       "details": "Detalles",
       "detailsFor": "Detalles: {permission}",
-      "detailsWarned": "Detalles y advertencia: {permission}"
+      "detailsWarned": "Detalles y advertencia: {permission}",
+      "readShort": "Lectura",
+      "writeShort": "Escritura"
     }
   },
   "ConnectAgent": {

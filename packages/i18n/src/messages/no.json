@@ -6344,7 +6344,9 @@
       },
       "details": "Detaljer",
       "detailsFor": "Detaljer: {permission}",
-      "detailsWarned": "Detaljer og advarsel: {permission}"
+      "detailsWarned": "Detaljer og advarsel: {permission}",
+      "readShort": "Lesing",
+      "writeShort": "Skriving"
     }
   },
   "ConnectAgent": {

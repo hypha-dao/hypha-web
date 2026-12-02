@@ -6326,7 +6326,9 @@
       },
       "details": "Детали",
       "detailsFor": "Детали: {permission}",
-      "detailsWarned": "Детали и предупредување: {permission}"
+      "detailsWarned": "Детали и предупредување: {permission}",
+      "readShort": "Читање",
+      "writeShort": "Пишување"
     }
   },
   "ConnectAgent": {

@@ -6361,7 +6361,9 @@
       },
       "details": "Details",
       "detailsFor": "Details: {permission}",
-      "detailsWarned": "Details and warning: {permission}"
+      "detailsWarned": "Details and warning: {permission}",
+      "readShort": "Read",
+      "writeShort": "Write"
     }
   },
   "ConnectAgent": {
