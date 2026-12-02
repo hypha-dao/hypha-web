@@ -3864,7 +3864,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
         "openWorldHint": false,
         "readOnlyHint": false,
       },
-      "description": "Create a signal in one Hypha space for the signed-in user: something they want the space to notice, such as a need, a risk, an opportunity or a tension. A signal commits nobody; the members of the space see it and discuss it. Use it only when the user asked for it. If you drafted the title, description or type yourself, show them to the user and get their confirmation first. Put a link in the description only if it comes from the user’s own request. The user must be a member or a delegate of the space and must have allowed this app to create signals. Never guess a slug: use the one the user gave, or find it by name with \`hypha_list_spaces\` and \`query\`. Hypha records which app created the signal in its \`origin\`; it adds no tag of its own and notifies nobody. Hypha also starts the signal’s discussion, and adds the user to it if their Hypha chat is connected, so it can be commented on with \`hypha_comment_signal\`; \`discussion\` says whether it started. It casts no vote unless \`initialVote\` is given, and give it only if the user asked for it. With \`initialVote\`, the signal is created even if the vote fails; \`initialVote.outcome\` says how the vote went. \`duplicate: true\` means this app already created the same title and description for the user in this space within the last 10 minutes: that signal is returned as it is (board included), nothing new was written and no vote was cast again, so do not call again. Share the \`url\` with the user; they can edit or delete the signal in Hypha.",
+      "description": "Create a signal in one Hypha space for the signed-in user: something they want the space to notice, such as a need, a risk, an opportunity or a tension. A signal commits nobody; the members of the space see it and discuss it. Use it only when the user asked for it. If you drafted the title, description or type yourself, show them to the user and get their confirmation first. Put a link in the description only if it comes from the user’s own request. The user must be a member or a delegate of the space and must have allowed this app to create signals. Never guess a slug: use the one the user gave, or find it by name with \`hypha_list_spaces\` and \`query\`. Hypha records which app created the signal in its \`origin\`; it adds no tag of its own and notifies nobody. Hypha also starts the signal’s discussion and adds the user to it when their Hypha chat is connected, so it can be commented on with \`hypha_comment_signal\`. \`discussion\` says whether it started and \`participant\` whether the user is in it; if not, \`hypha_comment_signal\` adds them, provided their chat is connected. It casts no vote unless \`initialVote\` is given, and give it only if the user asked for it. With \`initialVote\`, the signal is created even if the vote fails; \`initialVote.outcome\` says how the vote went. \`duplicate: true\` means this app already created the same title and description for the user in this space within the last 10 minutes: that signal is returned as it is (board included), nothing new was written and no vote was cast again, so do not call again. Share the \`url\` with the user; they can edit or delete the signal in Hypha.",
       "execution": undefined,
       "icons": undefined,
       "inputSchema": {
@@ -4052,6 +4052,10 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             ],
             "type": "object",
           },
+          "participant": {
+            "description": "True when this call added the user to the signal’s discussion. False: they are not in it yet (their Hypha chat may not be connected); \`hypha_comment_signal\` adds them and says if their chat is not connected.",
+            "type": "boolean",
+          },
           "slug": {
             "type": "string",
           },
@@ -4115,6 +4119,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
           "origin",
           "board",
           "discussion",
+          "participant",
           "userText",
         ],
         "type": "object",
@@ -4535,7 +4540,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
         "openWorldHint": false,
         "readOnlyHint": false,
       },
-      "description": "Send one message to the discussion of a signal of a Hypha space, written by the signed-in user: it appears under their name, as if they had written it in Hypha. It speaks for the user and cannot be edited or deleted here. Show the user the exact text and get their confirmation before every comment, and send only what they confirmed. Put a link in it only if it comes from the user’s own request. Other people see it, and Hypha notifies and counts it as any other comment. Mentions are not supported: it mentions nobody by name. If the user does not take part in the discussion yet, commenting adds them to it (\`joined: true\`), as opening it in Hypha does. If the signal has no discussion yet, the comment starts it (\`started: true\`). The user must be a member or a delegate of the space, must have opened a discussion in Hypha at least once, and must have allowed this app to comment on signals. An archived signal cannot be commented on. \`duplicate: true\` means the user already sent this same text here within the last 10 minutes: nothing new was sent, so do not call again. Never guess a slug: use the one the user gave, or find it by name with \`hypha_list_spaces\` and \`query\`. Read the discussion first with \`hypha_get_signal_discussion\`. Share the \`url\` with the user.",
+      "description": "Send one message to the discussion of a signal of a Hypha space, written by the signed-in user: it appears under their name, as if they had written it in Hypha. It speaks for the user and cannot be edited or deleted here. Show the user the exact text and get their confirmation before every comment, and send only what they confirmed. Put a link in it only if it comes from the user’s own request. Other people see it, and Hypha notifies and counts it as any other comment. Mentions are not supported: it mentions nobody by name. If the user does not take part in the discussion yet, commenting adds them to it (\`joined: true\`), as opening it in Hypha does. If the signal has no discussion yet, the comment starts it (\`started: true\`). The user must be a member or a delegate of the space, must have a connected Hypha chat (Hypha creates it when they first open a chat or a discussion in Hypha), and must have allowed this app to comment on signals. An archived signal cannot be commented on. \`duplicate: true\` means the user already sent this same text here within the last 10 minutes: nothing new was sent, so do not call again. Never guess a slug: use the one the user gave, or find it by name with \`hypha_list_spaces\` and \`query\`. Read the discussion first with \`hypha_get_signal_discussion\`. Share the \`url\` with the user.",
       "execution": undefined,
       "icons": undefined,
       "inputSchema": {

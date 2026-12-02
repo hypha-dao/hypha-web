@@ -3,6 +3,11 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.14.0
+
+- `hypha_comment_signal`: the error for a chat that is not connected now follows the cause. No chat account yet and an ended chat session say to open the signal's discussion in Hypha (its `url`); any other cause says that opening it will not help and that it is a problem on Hypha's side. The description says the user needs a connected Hypha chat (created when they first open a chat or a discussion in Hypha). The mismatch that made every comment fail with "chat is not connected" is fixed in the server, not in the text.
+- `hypha_create_signal`: new result field `participant` (true when the call also added the user to the discussion); the description says what a false value means.
+
 ## 1.13.0
 
 - New tool `hypha_list_members` (batch 4a of #2610), listed after `hypha_get_my_membership`: who is in a space, members and delegates (delegates who vote for at least one member), with `isMember`, `isDelegate` and `isMe`; people by profile name and handle with a link to their profile, member spaces by slug when the user may see them; `query`, `only` and paging (up to 100, default 50), ordered by name; `counts` for the whole space, including members without a profile and hidden member spaces, which are never listed. The text says that listing and naming notify nobody, and not to store a handle.

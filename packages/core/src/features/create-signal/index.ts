@@ -87,6 +87,12 @@ export type CreatedSignal = {
    * discussion could not be started now; the first comment (or opening it in Hypha) starts it.
    */
   discussion: 'ready' | 'not_ready';
+  /**
+   * True when this call also added the creator to the discussion (their chat was connected and
+   * the join worked). False: they are not in it yet; their first comment adds them. Always false
+   * for a `duplicate`, where nothing was done here.
+   */
+  participant: boolean;
   /** For the audit line only: this call created and linked the discussion room. */
   discussionStarted: boolean;
   /**
@@ -296,6 +302,7 @@ export async function createSignal(
   const openDiscussion = async (): Promise<{
     state: CreatedSignal['discussion'];
     started: boolean;
+    participant: boolean;
   }> => {
     if (created.duplicate) {
       // The earlier signal is returned as it is: no room is created for it here.
@@ -306,9 +313,12 @@ export async function createSignal(
       return {
         state: existing?.roomId ? 'ready' : 'not_ready',
         started: false,
+        participant: false,
       };
     }
-    if (!discussion) return { state: 'not_ready', started: false };
+    if (!discussion) {
+      return { state: 'not_ready', started: false, participant: false };
+    }
     // The creator gets full rights and joins, as in the app, when their Hypha chat account is
     // linked; otherwise they join on their first comment. The stored link is enough: a session
     // that fails right now must not cost them their rights. Inside the room step's deadline; a
@@ -327,6 +337,7 @@ export async function createSignal(
     return {
       state: room.kind,
       started: room.kind === 'ready' && room.bot !== null,
+      participant: room.kind === 'ready' && room.joinedAdmin === true,
     };
   };
 
@@ -336,6 +347,7 @@ export async function createSignal(
     openDiscussion().catch(() => ({
       state: 'not_ready' as const,
       started: false,
+      participant: false,
     })),
   ]);
 
@@ -355,6 +367,7 @@ export async function createSignal(
       origin: signal.origin,
       board: signal.board,
       discussion: room.state,
+      participant: room.participant,
       discussionStarted: room.started,
       ...(initialVote ? { initialVote } : {}),
     },

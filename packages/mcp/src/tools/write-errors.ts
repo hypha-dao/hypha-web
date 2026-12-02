@@ -31,6 +31,14 @@ export function writeFailureText(
     case 'archived':
       return ERRORS.signalArchived;
     case 'discussion_unavailable': {
+      // A chat that is not connected reads differently by cause: only some are fixed by the person.
+      if (failure.field === 'not_linked') {
+        return failure.reason === 'no_account'
+          ? ERRORS.notLinked.no_account
+          : failure.reason === 'session_failed'
+          ? ERRORS.notLinked.session_failed
+          : ERRORS.notLinked.unmatched;
+      }
       const reason = failure.field as keyof typeof ERRORS.discussion;
       return Object.hasOwn(ERRORS.discussion, reason)
         ? ERRORS.discussion[reason]

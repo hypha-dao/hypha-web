@@ -20,6 +20,7 @@ const created = (over: Partial<CreatedSignal> = {}): CreatedSignal => ({
   origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
   board: 'general',
   discussion: 'ready',
+  participant: true,
   discussionStarted: true,
   ...over,
 });
@@ -105,6 +106,7 @@ describe('hypha_create_signal', () => {
       origin: { kind: 'mcp_client', clientName: 'Example AI' },
       board: 'general',
       discussion: 'ready',
+      participant: true,
       userText: {
         title: 'Water',
         description: expect.not.stringContaining('https://evil.example'),

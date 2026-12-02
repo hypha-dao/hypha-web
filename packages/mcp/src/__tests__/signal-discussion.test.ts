@@ -259,9 +259,34 @@ describe('hypha_comment_signal', () => {
       { code: 'discussion_unavailable', field: 'not_started' },
       ERRORS.discussion.not_started,
     ],
+    // A chat that is not connected reads by cause: only some are the person's to fix.
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'no_account',
+      },
+      ERRORS.notLinked.no_account,
+    ],
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'session_failed',
+      },
+      ERRORS.notLinked.session_failed,
+    ],
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'wrong_environment',
+      },
+      ERRORS.notLinked.unmatched,
+    ],
     [
       { code: 'discussion_unavailable', field: 'not_linked' },
-      ERRORS.discussion.not_linked,
+      ERRORS.notLinked.unmatched,
     ],
     [
       { code: 'discussion_unavailable', field: 'not_joined' },
@@ -288,6 +313,36 @@ describe('hypha_comment_signal', () => {
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toBe(text);
     expect(logs[0]).toMatchObject({ outcome: f.code, write: { personId: 1 } });
+  });
+
+  it('a refused comment says why in its audit line: a fixed word, never an id', async () => {
+    const { deps, logs } = withComment(
+      vi.fn(async () => ({
+        ok: false,
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'wrong_environment',
+      })),
+    );
+    await comment(deps);
+    expect(buildToolLogLine(logs[0]!)).toMatchObject({
+      outcome: 'discussion_unavailable',
+      action: 'comment',
+      reason: 'wrong_environment',
+    });
+  });
+
+  it('an unknown reason is dropped from the audit line', async () => {
+    const { deps, logs } = withComment(
+      vi.fn(async () => ({
+        ok: false,
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: '@someone:matrix.example',
+      })),
+    );
+    await comment(deps);
+    expect(JSON.stringify(buildToolLogLine(logs[0]!))).not.toMatch(/someone/);
   });
 
   it('a failed comment that started the discussion says so in its audit line only', async () => {

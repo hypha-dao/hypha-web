@@ -26,6 +26,24 @@ const WRITE_ALLOWED = [
 /** Fixed words a write line may carry; anything else is dropped. */
 const WRITE_WORDS = {
   action: new Set(['create', 'update', 'vote', 'comment']),
+  // Why a discussion write was refused (the `DiscussionReason` list of core).
+  reason: new Set([
+    'no_account',
+    'wrong_environment',
+    'environment_unknown',
+    'token_unreadable',
+    'session_failed',
+    'identity_mismatch',
+    'room_not_bound',
+    'room_not_signal',
+    'bot_not_in_room',
+    'removed',
+    'join_failed',
+    'send_refused',
+    'send_unknown',
+    'not_started',
+    'members_only',
+  ]),
   vote: new Set(['up', 'down', 'remove']),
 } as const;
 

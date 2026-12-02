@@ -151,6 +151,7 @@ describe('createSignal', () => {
         board: 'general',
         // No room deps given: no discussion is started.
         discussion: 'not_ready',
+        participant: false,
         discussionStarted: false,
       },
     });
@@ -459,7 +460,7 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
     discussion: { environment: 'production' },
   });
   const me = (over: Record<string, unknown> = {}) =>
-    caller({ person: { id: 7, sub: 'did:privy:me' }, ...over });
+    caller({ person: { id: 7 }, ...over });
   beforeEach(() => {
     creatorAccount.mockResolvedValue(ME);
     ensure.mockResolvedValue({
@@ -488,6 +489,28 @@ describe('createSignal: the discussion (#2610 batch 4a)', () => {
       data: { discussion: 'ready', discussionStarted: true },
     });
     expect(JSON.stringify(r)).not.toMatch(/matrix\.example|!r:x/);
+  });
+
+  it('says whether the creator was added to the discussion', async () => {
+    // The room step reports the join: a creator without a connected chat is not in it.
+    ensure.mockResolvedValue({
+      kind: 'ready',
+      roomId: '!r:x',
+      bot: {},
+      joinedAdmin: true,
+    });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      data: { discussion: 'ready', participant: true },
+    });
+    ensure.mockResolvedValue({
+      kind: 'ready',
+      roomId: '!r:x',
+      bot: {},
+      joinedAdmin: false,
+    });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      data: { discussion: 'ready', participant: false },
+    });
   });
 
   it('a creator without a connected chat: the room is still started, without them', async () => {

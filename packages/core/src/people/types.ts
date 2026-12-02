@@ -4,6 +4,13 @@ export interface Person {
   surname?: string;
   email?: string;
   slug?: string;
+  /**
+   * The account id (Privy user id). NEVER set on a `Person` built by `mapToDomainPerson`: it is
+   * kept off the domain model on purpose (#790), so `caller.person.sub` is always undefined, in
+   * the MCP and the API alike. Code that needs the account id must read it in the data layer by
+   * `person.id` (a join on `people.sub`), as `findPersonMatrixLinks` does. Passing `person.sub`
+   * somewhere compiles and silently never matches (the cause of #2610 batch 3b).
+   */
   sub?: string;
   avatarUrl?: string;
   leadImageUrl?: string;

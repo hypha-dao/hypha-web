@@ -41,7 +41,8 @@ const SIGNAL_ROOM = 'io.hypha.room.signal';
 
 const caller = {
   kind: 'user',
-  person: { id: 7, sub: 'did:privy:me' },
+  // As the real caller has it: no `sub` (#790).
+  person: { id: 7 },
   address: '0x00000000000000000000000000000000000000aa',
   via: { clientId: 'c', scopes: ['spaces:read'], spaceGrants: null },
 } as never;
@@ -91,7 +92,7 @@ const linked = (s = mine) => ({
 });
 const notLinked = (ids: string[] = []) => ({
   matrixUserIds: ids,
-  session: { kind: 'not_linked' },
+  session: { kind: 'not_linked', why: 'no_account' },
 });
 /** The person is not in the room: their own state read is refused by the homeserver. */
 const outside = () =>
@@ -143,7 +144,7 @@ describe('getSignalDiscussion: as the person', () => {
   it('reads the room with the person’s own session and returns no Matrix id', async () => {
     const r = await run();
     expect(openPerson).toHaveBeenCalledWith({
-      sub: 'did:privy:me',
+      personId: 7,
       environment: 'production',
     });
     expect(mine.messages).toHaveBeenCalledWith(ROOM, { limit: 250 });

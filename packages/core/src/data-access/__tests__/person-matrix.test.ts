@@ -37,10 +37,8 @@ const link = (environment: string, matrixUserId = ME) => ({
   matrixUserId,
   encryptedAccessToken: `enc-${environment}`,
 });
-const open = (
-  sub: string | null = 'did:privy:me',
-  environment = 'production',
-) => openPersonMatrix(request, { sub, environment });
+const open = (personId = 7, environment: string | null = 'production') =>
+  openPersonMatrix(request, { personId, environment });
 
 const http = vi.fn();
 const answer = (status: number, body: unknown) =>
@@ -67,7 +65,7 @@ describe('openPersonMatrix', () => {
       link('production'),
     ]);
     const p = await open();
-    expect(findLinks).toHaveBeenCalledWith({ sub: 'did:privy:me' });
+    expect(findLinks).toHaveBeenCalledWith({ personId: 7 });
     expect(p.matrixUserIds).toEqual(['@other:matrix.example', ME]);
     expect(p.session).toMatchObject({ kind: 'ok', matrixUserId: ME });
     const [url, init] = http.mock.calls[0]!;
@@ -80,7 +78,10 @@ describe('openPersonMatrix', () => {
     http.mockImplementation(async () =>
       answer(200, { user_id: '@someone:matrix.example' }),
     );
-    expect((await open()).session).toEqual({ kind: 'not_linked' });
+    expect((await open()).session).toEqual({
+      kind: 'not_linked',
+      why: 'identity_mismatch',
+    });
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(
       /token-of|someone/,
     );
@@ -94,27 +95,31 @@ describe('openPersonMatrix', () => {
       );
       expect(await open()).toEqual({
         matrixUserIds: [ME],
-        session: { kind: 'not_linked' },
+        session: { kind: 'not_linked', why: 'session_failed' },
       });
     },
   );
 
-  it('no account id, no link, no link here, or an unreadable token: not linked, and Matrix is not asked', async () => {
-    expect((await open(null)).session.kind).toBe('not_linked');
-    expect(findLinks).not.toHaveBeenCalled();
-    expect((await open('did:privy:me', 'preview')).session.kind).toBe(
-      'not_linked',
-    );
+  it('says why there is no session, and Matrix is not asked', async () => {
+    const why = async (...args: Parameters<typeof open>): Promise<unknown> => {
+      const p = await open(...args);
+      return p.session.kind === 'not_linked' ? p.session.why : p.session.kind;
+    };
+    // The host maps to no environment: no link can match.
+    expect(await why(7, null)).toBe('environment_unknown');
+    // Links exist, none for this environment.
+    expect(await why(7, 'preview')).toBe('wrong_environment');
     decrypt.mockImplementation(() => {
       throw new Error('bad');
     });
-    expect((await open()).session.kind).toBe('not_linked');
+    expect(await why()).toBe('token_unreadable');
     decrypt.mockImplementation(() => ' ');
-    expect((await open()).session.kind).toBe('not_linked');
+    expect(await why()).toBe('token_unreadable');
+    // The person has no link at all.
     findLinks.mockResolvedValue([]);
     expect(await open()).toEqual({
       matrixUserIds: [],
-      session: { kind: 'not_linked' },
+      session: { kind: 'not_linked', why: 'no_account' },
     });
     expect(http).not.toHaveBeenCalled();
   });

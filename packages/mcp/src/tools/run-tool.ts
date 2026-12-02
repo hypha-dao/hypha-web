@@ -53,6 +53,8 @@ export type WriteAudit = {
   changed?: boolean;
   /** True when the write started the signal's discussion (created its room). */
   discussionStarted?: boolean;
+  /** Why a comment was refused: a fixed word (see `log.ts`), never an id. */
+  reason?: string;
 };
 
 /** One audit line per item of a list write, each with the item's own outcome. */

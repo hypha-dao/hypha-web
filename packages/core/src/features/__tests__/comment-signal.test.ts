@@ -47,7 +47,9 @@ const NOW = 1_700_000_000_000;
 const caller = (over: Record<string, unknown> = {}) =>
   ({
     kind: 'user',
-    person: { id: 7, sub: 'did:privy:me' },
+    // As the real caller has it: `mapToDomainPerson` never sets `sub` (#790), so a feature must
+    // look the person up by `id`.
+    person: { id: 7 },
     address: '0x00000000000000000000000000000000000000aa',
     via: {
       clientId: 'https://client.example/meta.json',
@@ -238,15 +240,27 @@ describe('commentSignal', () => {
   });
 });
 
+describe('commentSignal: who the account is looked up for', () => {
+  it('by person id: the caller carries no account id, and none is passed on', async () => {
+    await run();
+    expect(openPerson).toHaveBeenCalled();
+    for (const [arg] of openPerson.mock.calls) {
+      expect(arg).toMatchObject({ personId: 7 });
+      expect(arg).not.toHaveProperty('sub');
+    }
+  });
+});
+
 describe('commentSignal: refusals', () => {
   it('no usable Matrix account', async () => {
     openPerson.mockResolvedValue({
       matrixUserIds: [],
-      session: { kind: 'not_linked' },
+      session: { kind: 'not_linked', why: 'no_account' },
     });
     expect(await run()).toMatchObject({
       code: 'discussion_unavailable',
       field: 'not_linked',
+      reason: 'no_account',
     });
     nothingSent();
     expect(take).not.toHaveBeenCalled();
@@ -495,6 +509,15 @@ describe('commentSignal: Matrix failures', () => {
     });
   });
 
+  it.each([
+    [401, 'session_failed'],
+    [403, 'send_refused'],
+    [0, 'send_unknown'],
+  ])('a send that ends with %i says why: %s', async (status, reason) => {
+    failing(status);
+    expect(await run()).toMatchObject({ reason });
+  });
+
   it('the homeserver’s own limit becomes a rate limit with its wait', async () => {
     failing(429, 2500);
     expect(await run()).toMatchObject({
@@ -613,9 +636,12 @@ describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => 
     expect(await run()).toMatchObject({ code: 'rate_limited' });
     openPerson.mockResolvedValueOnce({
       matrixUserIds: [],
-      session: { kind: 'not_linked' },
+      session: { kind: 'not_linked', why: 'wrong_environment' },
     });
-    expect(await run()).toMatchObject({ field: 'not_linked' });
+    expect(await run()).toMatchObject({
+      field: 'not_linked',
+      reason: 'wrong_environment',
+    });
     decide.mockResolvedValueOnce({ ok: false, code: 'forbidden' });
     expect(await run()).toMatchObject({ code: 'forbidden' });
     noRoom({ archived: true });
