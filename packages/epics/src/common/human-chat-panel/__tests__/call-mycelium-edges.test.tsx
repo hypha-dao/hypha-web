@@ -475,7 +475,7 @@ describe('CallMyceliumLayer soft edges', () => {
 
   it('reads the LiveKit room through the stage tiles (identity of the feed)', () => {
     setReducedMotion(false);
-    const ana = { identity: '@ana:example.org:tab', audioLevel: 0.64 };
+    const ana = { identity: '@ana:example.org:tab', audioLevel: 0.2844 };
     const room = {
       localParticipant: { identity: '@me:example.org:tab', audioLevel: 0 },
       remoteParticipants: new Map([['@ana:example.org:tab', ana]]),

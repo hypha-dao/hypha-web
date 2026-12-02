@@ -149,6 +149,13 @@ const SIGNAL_INDEXES = Array.from(
  * radius and is cut at the tile's rectangle by `-rim`. The glow: two blurred shadows in the
  * accent, a near one that also tints the fading rim and a wide faint halo.
  */
+/**
+ * The glow every member keeps at rest (no voice): a faint accent halo, so the network reads as
+ * alive while everybody listens; the voice lifts it from there.
+ */
+export const CALL_MYCELIUM_GLOW_REST_NEAR = 0.16;
+export const CALL_MYCELIUM_GLOW_REST_FAR = 0.08;
+
 const LAYER_CSS = `
 @keyframes hypha-call-mycelium-grow { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @keyframes hypha-call-mycelium-node { from { opacity: 0; } to { opacity: 1; } }
@@ -173,8 +180,8 @@ const LAYER_CSS = `
 .hypha-call-mycelium-rim { position: absolute; overflow: hidden; pointer-events: none; }
 .hypha-call-mycelium-feather { position: absolute; inset: 0; border-radius: ${RADIUS}; box-shadow: 0 0 0 ${RADIUS} ${INK}, inset 0 0 calc(${FEATHER} * 0.6) calc(${FEATHER} * 0.5) ${INK}, inset 0 0 2px 1px ${INK}; }
 .hypha-call-mycelium-aura { position: absolute; inset: calc(${FEATHER} * ${CALL_MYCELIUM_GLOW_INSET}); border-radius: calc(${RADIUS} - ${FEATHER} * ${CALL_MYCELIUM_GLOW_INSET}); }
-.hypha-call-mycelium-aura[data-reach="near"] { box-shadow: 0 0 calc(${FEATHER} * 0.9) 0 ${ACCENT}, inset 0 0 calc(${FEATHER} * 0.8) 0 ${ACCENT}; opacity: calc(${LEVEL} * 0.62); }
-.hypha-call-mycelium-aura[data-reach="far"] { box-shadow: 0 0 calc(${FEATHER} * 2.6) calc(${FEATHER} * 0.35) ${ACCENT}; opacity: calc(${LEVEL} * 0.3); }
+.hypha-call-mycelium-aura[data-reach="near"] { box-shadow: 0 0 calc(${FEATHER} * 0.9) 0 ${ACCENT}, inset 0 0 calc(${FEATHER} * 0.8) 0 ${ACCENT}; opacity: calc(${CALL_MYCELIUM_GLOW_REST_NEAR} + ${LEVEL} * 0.6); }
+.hypha-call-mycelium-aura[data-reach="far"] { box-shadow: 0 0 calc(${FEATHER} * 2.6) calc(${FEATHER} * 0.35) ${ACCENT}; opacity: calc(${CALL_MYCELIUM_GLOW_REST_FAR} + ${LEVEL} * 0.3); }
 .hypha-call-mycelium-mote { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.4) 16%, rgba(255, 255, 255, 0.12) 42%, rgba(255, 255, 255, 0) 100%); background: radial-gradient(closest-side, color-mix(in srgb, ${ACCENT} 25%, #fff) 0%, color-mix(in srgb, ${ACCENT} 70%, rgba(255, 255, 255, 0.5)) 14%, color-mix(in srgb, ${ACCENT} 34%, transparent) 40%, color-mix(in srgb, ${ACCENT} 9%, transparent) 70%, transparent 100%); will-change: transform, opacity; }
 .hypha-call-mycelium-wave { position: absolute; inset: calc(${FEATHER} * ${CALL_MYCELIUM_GLOW_INSET}); border-radius: calc(${RADIUS} - ${FEATHER} * ${CALL_MYCELIUM_GLOW_INSET}); opacity: 0; box-shadow: 0 0 calc(${FEATHER} * 2.2) 0 ${ACCENT}, inset 0 0 calc(${FEATHER} * 2.2) 0 ${ACCENT}; will-change: transform, opacity; }
 .hypha-call-mycelium-intro { position: absolute; left: 0; top: 0; overflow: hidden; pointer-events: none; display: none; }

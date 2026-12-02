@@ -1915,7 +1915,6 @@ export function HumanChatPanelInCallControls({
    * Floating bar, one group per purpose: [mic camera background] [share quality react layout]
    * [record settings more] [leave]. What does not fit moves into More; Leave always stays.
    */
-  const barButtonSize = FLOATING_BUTTON_SIZE[floating.buttonPx];
   const drawerBarGroups: Array<{
     id: string;
     items: ReactNode;
@@ -1923,6 +1922,20 @@ export function HumanChatPanelInCallControls({
   }> = (() => {
     const shareItems =
       (showShareButtons ? 1 : 0) + (callReactionsToolbarVisible ? 1 : 0);
+    /**
+     * With one button on the right (a phone has no share), it sits in the middle of that side:
+     * a spacer on each side, sized so the group keeps the width of two buttons and Leave stays
+     * centred (two buttons and one 4px gap = one button, two gaps and two spacers).
+     */
+    const halfSpacer =
+      shareItems === 1 ? (
+        <span
+          aria-hidden
+          data-call-bar-spacer=""
+          className="shrink-0"
+          style={{ width: (floating.buttonPx - 4) / 2 }}
+        />
+      ) : null;
     return [
       {
         id: 'media',
@@ -1939,12 +1952,10 @@ export function HumanChatPanelInCallControls({
         id: 'share',
         items: (
           <>
+            {halfSpacer}
             {showShareButtons ? shareButtons : null}
             {callReactionsToolbarVisible ? reactButton : null}
-            {/* Keeps Leave in the middle when only one of the two exists (a phone). */}
-            {shareItems === 1 ? (
-              <span aria-hidden className={cn('shrink-0', barButtonSize)} />
-            ) : null}
+            {halfSpacer}
           </>
         ),
         count: shareItems > 0 ? 1 : 0,

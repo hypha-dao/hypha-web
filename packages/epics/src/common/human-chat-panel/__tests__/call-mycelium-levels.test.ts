@@ -68,8 +68,8 @@ describe('stepCallMyceliumEnvelope', () => {
 describe('shapeCallMyceliumLevel', () => {
   it('spreads the small linear levels of speech and stays in 0..1', () => {
     expect(shapeCallMyceliumLevel(0)).toBe(0);
-    expect(shapeCallMyceliumLevel(0.04)).toBeCloseTo(0.2, 6);
-    expect(shapeCallMyceliumLevel(0.25)).toBeCloseTo(0.5, 6);
+    expect(shapeCallMyceliumLevel(0.04)).toBeCloseTo(0.3, 6);
+    expect(shapeCallMyceliumLevel(0.25)).toBeCloseTo(0.75, 6);
     expect(shapeCallMyceliumLevel(1)).toBe(1);
     expect(shapeCallMyceliumLevel(7)).toBe(1);
     expect(shapeCallMyceliumLevel(-1)).toBe(0);
@@ -85,7 +85,7 @@ describe('shapeCallMyceliumLevel', () => {
       last = shaped;
     }
     expect(shapeCallMyceliumLevel(0, true)).toBeGreaterThan(0.2);
-    expect(shapeCallMyceliumLevel(0.81, true)).toBeCloseTo(0.9, 6);
+    expect(shapeCallMyceliumLevel(0.36, true)).toBeCloseTo(0.9, 6);
   });
 });
 
@@ -127,8 +127,8 @@ describe('createCallMyceliumRoomLevelSource', () => {
         ['t-ben', 'ben'],
       ]),
     );
-    expect(source('t-me', 0)).toBeCloseTo(0.5, 6);
-    expect(source('t-ana', 0)).toBeCloseTo(0.2, 6);
+    expect(source('t-me', 0)).toBeCloseTo(0.75, 6);
+    expect(source('t-ana', 0)).toBeCloseTo(0.3, 6);
     expect(source('t-ben', 0)).toBeCloseTo(0.35, 6);
   });
 
@@ -155,9 +155,9 @@ describe('createCallMyceliumRoomLevelSource', () => {
       room,
       new Map([['t-ana', 'ana']]),
     );
-    expect(source('t-ana', 0)).toBeCloseTo(0.2, 6);
+    expect(source('t-ana', 0)).toBeCloseTo(0.3, 6);
     ana.audioLevel = 0.25;
-    expect(source('t-ana', 16)).toBeCloseTo(0.5, 6);
+    expect(source('t-ana', 16)).toBeCloseTo(0.75, 6);
 
     /**
      * A full reconnect: same identity, new object. The old object keeps its identity (LiveKit does

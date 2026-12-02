@@ -43,6 +43,12 @@ export const CALL_MYCELIUM_ATTACK_MS = 70;
 export const CALL_MYCELIUM_RELEASE_MS = 650;
 /** Level given to the active speaker when no measured level is known. */
 export const CALL_MYCELIUM_SPEAKER_FALLBACK_LEVEL = 0.62;
+/**
+ * LiveKit's `audioLevel` of normal speech sits around 0.02 to 0.3: lifted before the square root,
+ * so a member talking at a normal volume reaches a clear glow (0.04 -> 0.3, 0.25 -> 0.75).
+ */
+const LEVEL_GAIN = 2.25;
+
 /** Floor while LiveKit says "speaking" but reports no level yet. */
 const SPEAKING_FLOOR = 0.35;
 
@@ -58,7 +64,7 @@ export function shapeCallMyceliumLevel(
   audioLevel: number | null | undefined,
   isSpeaking = false,
 ): number {
-  const shaped = Math.sqrt(clamp01(audioLevel ?? 0));
+  const shaped = Math.sqrt(clamp01((audioLevel ?? 0) * LEVEL_GAIN));
   return clamp01(Math.max(shaped, isSpeaking ? SPEAKING_FLOOR : 0));
 }
 
