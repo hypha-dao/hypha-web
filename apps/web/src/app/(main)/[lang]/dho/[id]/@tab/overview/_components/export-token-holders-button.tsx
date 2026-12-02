@@ -7,7 +7,6 @@ import {
   buildTokenHoldingsCsv,
   tokenHoldingsCsvFilename,
 } from '@hypha-platform/core/client';
-import { Button } from '@hypha-platform/ui';
 
 import {
   downloadCsv,
@@ -56,22 +55,21 @@ export function ExportTokenHoldersButton({
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="sm"
         disabled={isExporting}
         aria-busy={isExporting}
         aria-label={tTokenHoldings('exportHoldersAria')}
+        className="inline-flex shrink-0 items-center gap-1.5 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
         onClick={() => {
           void handleExport();
         }}
       >
-        <Download className="mr-1 size-3.5" />
+        <Download className="size-3.5" strokeWidth={1.5} aria-hidden />
         {isExporting
           ? tTokenHoldings('exportingHolders')
           : tTokenHoldings('exportHolders')}
-      </Button>
+      </button>
       {errorMessage ? (
         <span role="alert" className="text-1 text-error-11">
           {errorMessage}

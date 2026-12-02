@@ -192,15 +192,6 @@ function MembershipStack({
   );
 }
 
-/** Column divider between the three membership groups. */
-function membershipColumnClass(index: number, count: number): string {
-  if (index <= 0) return 'min-w-0 md:pe-4';
-  if (index >= count - 1) {
-    return 'min-w-0 md:border-s md:border-border/50 md:ps-4 md:pe-2';
-  }
-  return 'min-w-0 md:border-s md:border-border/50 md:px-4';
-}
-
 export function EcosystemMembershipModules({
   spaceSlug,
   spaceTitle,
@@ -305,7 +296,7 @@ export function EcosystemMembershipModules({
 
   return (
     <div
-      className="flex min-w-0 flex-col gap-3 border-b border-border/50 py-2.5"
+      className="flex min-w-0 flex-col gap-3"
       role={isLoading ? 'status' : undefined}
       aria-live={isLoading ? 'polite' : undefined}
     >
@@ -329,17 +320,13 @@ export function EcosystemMembershipModules({
         </div>
       ) : null}
       <div className="grid min-w-0 grid-cols-1 gap-y-3 md:grid-cols-3 md:gap-y-0">
-        {modules.map((module, index) => {
-          const columnClass = membershipColumnClass(index, modules.length);
+        {modules.map((module) => {
           const showLoading =
             isLoading && module.key !== 'agents' && module.members.length === 0;
 
           return (
-            <div
-              key={module.key}
-              className={`${columnClass} flex min-w-0 flex-col gap-1.5`}
-            >
-              <p className="text-1 font-medium uppercase tracking-wide text-muted-foreground">
+            <div key={module.key} className="flex min-w-0 flex-col gap-1.5">
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
                 {module.label}
               </p>
               {showLoading ? (

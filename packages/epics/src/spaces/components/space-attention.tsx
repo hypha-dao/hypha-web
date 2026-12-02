@@ -114,13 +114,9 @@ export function SpaceAttention({
         {title?.trim() || t('nowTitle')}
       </h2>
       <div className="mt-4 flex min-w-0 flex-col gap-4">
-        {intro ? (
-          <div className="min-w-0 border border-border bg-transparent px-4 py-4 sm:px-5 sm:py-5">
-            {intro}
-          </div>
-        ) : null}
+        {intro ? <div className="min-w-0">{intro}</div> : null}
         {isLoading ? (
-          <div className="grid gap-3 border border-border bg-transparent p-4">
+          <div className="grid gap-3">
             <div className="h-3 w-16 bg-neutral-3" />
             <div className="h-5 w-2/3 bg-neutral-3" />
             <div className="h-4 w-full bg-neutral-3" />
