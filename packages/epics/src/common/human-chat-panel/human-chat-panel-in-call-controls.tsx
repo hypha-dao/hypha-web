@@ -721,7 +721,7 @@ export function HumanChatPanelInCallControls({
   /**
    * One menu at a time: the bar's menus close each other through `closeOtherToolbarMenus`; the
    * layout picker and the receive-quality picker are separate components, so they and the bar
-   * tell each other through the document (see `call-menu-exclusive.ts`).
+   * tell each other through `call-menu-exclusive.ts`.
    */
   const anyBarMenuOpen =
     isAudioMenuOpen ||
@@ -730,14 +730,11 @@ export function HumanChatPanelInCallControls({
     isMoreMenuOpen ||
     isEffectsMenuOpen;
   useEffect(() => {
-    if (anyBarMenuOpen) announceCallMenuOpen(toolbarDocument, 'controls');
-  }, [anyBarMenuOpen, toolbarDocument]);
+    if (anyBarMenuOpen) announceCallMenuOpen('controls');
+  }, [anyBarMenuOpen]);
   useEffect(
-    () =>
-      onOtherCallMenuOpen(toolbarDocument, 'controls', () =>
-        closeOtherToolbarMenus(),
-      ),
-    [toolbarDocument, closeOtherToolbarMenus],
+    () => onOtherCallMenuOpen('controls', () => closeOtherToolbarMenus()),
+    [closeOtherToolbarMenus],
   );
 
   useEffect(() => {

@@ -516,6 +516,36 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     expectMediaUntouched(before);
   });
 
+  it('an Escape that closes a call menu does not leave the tile focus', () => {
+    setup({ extraRemotes: 2, props: { layout: 'fullView' } });
+    const target = tileWrappers()[1]!;
+    fireEvent.click(target);
+    expect(visibleTiles()).toEqual([target]);
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    const item = document.createElement('button');
+    menu.appendChild(item);
+    document.body.appendChild(menu);
+    try {
+      fireEvent.keyDown(item, { key: 'Escape' });
+      expect(visibleTiles()).toEqual([target]);
+      const handled = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      handled.preventDefault();
+      act(() => {
+        window.dispatchEvent(handled);
+      });
+      expect(visibleTiles()).toEqual([target]);
+    } finally {
+      menu.remove();
+    }
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(visibleTiles()).toHaveLength(4);
+  });
+
   it('each visible tile has a named focus action for the keyboard; Enter on it focuses, again shows all', () => {
     setup({ extraRemotes: 2, props: { layout: 'fullView' } });
     const before = snapshot();
@@ -823,6 +853,34 @@ describe('a participant who drops keeps their tile and audio for the grace (#259
     expect(boundTrackIds(anaVideo)).toEqual(['ana-cam-2']);
     expect(boundTrackIds(anaAudio)).toEqual(['ana-cam-2', 'ana-mic-2']);
     expect(document.querySelector('[data-call-tile-reconnecting]')).toBeNull();
+  });
+
+  it('keeps the <video> of Ana through a returning camera that is still muted, and binds it on unmute', () => {
+    vi.useFakeTimers({ toFake: [...FAKE.toFake] });
+    const { room, bumpFeeds } = setup();
+    const before = snapshot();
+    const anaVideo = before.videos[0]!;
+    dropAna(room, bumpFeeds);
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    let again!: ReturnType<FakeRoom['addRemote']>;
+    let camera!: ReturnType<typeof again.publish>;
+    act(() => {
+      again = room.addRemote(ANA_IDENTITY, 'PA_ana_2');
+      camera = again.publish(Track.Source.Camera, 'ana-cam-2');
+      camera.mediaStreamTrack.muted = true;
+      again.publish(Track.Source.Microphone, 'ana-mic-2');
+    });
+    bumpFeeds();
+    expectSameNodes(videos(), before.videos);
+    act(() => {
+      camera.mediaStreamTrack.muted = false;
+      again.setMuted(Track.Source.Camera, false);
+    });
+    bumpFeeds();
+    expectSameNodes(videos(), before.videos);
+    expect(boundTrackIds(anaVideo)).toEqual(['ana-cam-2']);
   });
 
   it('drops the tile and the audio once the grace ends without a return', () => {

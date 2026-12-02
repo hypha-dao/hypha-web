@@ -301,12 +301,18 @@ export function getHumanChatPanelCallStageModel(
  */
 export function HumanChatPanelCallStage(props: HumanChatPanelCallStageProps) {
   const feeds = useCallFeeds(props.liveKitRoom, props.feedVersion);
-  const model = getHumanChatPanelCallStageModel(
-    feeds,
-    props.liveKitRoom !== null,
-    props.callKind,
-    props.isLocalVideoMuted,
-    props.callState,
+  const hasRoom = props.liveKitRoom !== null;
+  /** Kept between renders, so the audio sinks below rebuild only when the feeds or call change. */
+  const model = useMemo(
+    () =>
+      getHumanChatPanelCallStageModel(
+        feeds,
+        hasRoom,
+        props.callKind,
+        props.isLocalVideoMuted,
+        props.callState,
+      ),
+    [feeds, hasRoom, props.callKind, props.isLocalVideoMuted, props.callState],
   );
 
   /**
@@ -669,7 +675,14 @@ function HumanChatPanelCallStageMain({
     /** The window the stage is in (the page, or the Document PiP window). */
     const view = canvasRef.current?.ownerDocument.defaultView ?? window;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFocusKey(null);
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      /** An Escape that closes a call menu or dialog is theirs, not the focus view's. */
+      const target = event.target as Element | null;
+      if (target?.closest?.('[role="menu"], [role="dialog"], [aria-modal]')) {
+        return;
+      }
+      if (view.document.querySelector('[role="menu"]')) return;
+      setFocusKey(null);
     };
     view.addEventListener('keydown', onKey);
     return () => view.removeEventListener('keydown', onKey);
@@ -1853,7 +1866,20 @@ const FeedContent = ({
    * While reconnecting the `<video>` stays mounted even when the last track is gone, so the
    * returning track binds to the same node (the scrim covers it until it paints).
    */
-  const mountVideoElement = showVideoElement || reconnecting;
+  const videoMountedRef = useRef(false);
+  /**
+   * A node that was mounted stays through the warming state of a returning (live but still muted)
+   * camera track, so the track binds to the same node once it unmutes; the scrim covers it until
+   * it paints.
+   */
+  const mountVideoElement =
+    showVideoElement ||
+    reconnecting ||
+    (videoMountedRef.current && warmingVideoTrack);
+  /** Recorded after commit, so a render React throws away cannot change what stays mounted. */
+  useLayoutEffect(() => {
+    videoMountedRef.current = mountVideoElement;
+  });
   const remoteShareChoice = useRemoteShareQualityChoice({
     getPublication: () => remotePublicationFromCallFeed(feed),
     shareKey: remotePublicationFromCallFeed(feed)?.trackSid,

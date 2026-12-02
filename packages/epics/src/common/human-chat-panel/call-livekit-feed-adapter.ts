@@ -337,11 +337,21 @@ function sameMembers(a: readonly CallFeed[], b: readonly CallFeed[]): boolean {
  * Feeds for one LiveKit room, memoized per `identity:source` and reconciled (never rebuilt) when
  * participants or tracks change. A feed object, and its `MediaStream`, stay the same while the
  * participant and its track ids stay the same; feeds are disposed when they leave the room.
+ *
+ * `reconcile` runs during render, so it never disposes: a feed that left stays in the registry
+ * until `flushRemoved` is called after commit with the committed snapshot. A render React throws
+ * away therefore cannot dispose a feed the screen still shows.
  */
 export class CallFeedRegistry {
   private readonly entries = new Map<string, LiveKitAdaptedCallFeed>();
   private snapshot: CallFeedSnapshot = EMPTY_SNAPSHOT;
   private active = true;
+  /** Keys each returned snapshot was built from, and those of the latest reconcile. */
+  private readonly keysOf = new WeakMap<
+    CallFeedSnapshot,
+    ReadonlySet<string>
+  >();
+  private latestKeys: ReadonlySet<string> = new Set();
 
   constructor(private readonly room: Room) {}
 
@@ -404,20 +414,28 @@ export class CallFeedRegistry {
       addParticipant(participant, false);
     }
 
+    this.latestKeys = seen;
+    if (
+      !sameMembers(userMediaFeeds, this.snapshot.userMediaFeeds) ||
+      !sameMembers(screenshareFeeds, this.snapshot.screenshareFeeds)
+    ) {
+      this.snapshot = { userMediaFeeds, screenshareFeeds };
+    }
+    this.keysOf.set(this.snapshot, seen);
+    return this.snapshot;
+  }
+
+  /**
+   * After commit: disposes the feeds that neither the committed snapshot nor the latest reconcile
+   * uses (they left the room).
+   */
+  flushRemoved(committed: CallFeedSnapshot): void {
+    const shown = this.keysOf.get(committed);
     for (const [key, feed] of [...this.entries]) {
-      if (seen.has(key)) continue;
+      if (shown?.has(key) || this.latestKeys.has(key)) continue;
       feed.dispose();
       this.entries.delete(key);
     }
-
-    if (
-      sameMembers(userMediaFeeds, this.snapshot.userMediaFeeds) &&
-      sameMembers(screenshareFeeds, this.snapshot.screenshareFeeds)
-    ) {
-      return this.snapshot;
-    }
-    this.snapshot = { userMediaFeeds, screenshareFeeds };
-    return this.snapshot;
   }
 
   dispose(): void {

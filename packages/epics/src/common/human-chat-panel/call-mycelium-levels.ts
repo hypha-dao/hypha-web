@@ -99,9 +99,9 @@ export function callMyceliumIdentities(
 }
 
 /**
- * Levels from a LiveKit room. Participants are looked up by identity and remembered; a remembered
- * participant is checked again by identity on each read, so a reconnect (new participant object)
- * is picked up without anybody telling this source.
+ * Levels from a LiveKit room. Participants are looked up by identity and remembered for half a
+ * second, so a reconnect (same identity, new participant object) is picked up without anybody
+ * telling this source.
  */
 export function createCallMyceliumRoomLevelSource(
   room: CallMyceliumRoomLike | null | undefined,
@@ -116,10 +116,12 @@ export function createCallMyceliumRoomLevelSource(
   ): CallMyceliumParticipantLike | null => {
     const local = room?.localParticipant;
     if (local && local.identity === identity) return local;
-    const hit = known.get(identity);
-    if (hit && hit.identity === identity) return hit;
-    /** A miss rescans the room at most twice a second (19 tiles, 60 frames a second). */
-    if (nowMs - lastScanMs < 500) return null;
+    /**
+     * The room is rescanned at most twice a second (19 tiles, 60 frames a second), hit or miss: a
+     * reconnect keeps the identity but brings a new participant object, and the old one never
+     * updates its level again.
+     */
+    if (nowMs - lastScanMs < 500) return known.get(identity) ?? null;
     lastScanMs = nowMs;
     known.clear();
     for (const participant of room?.remoteParticipants?.values() ?? []) {

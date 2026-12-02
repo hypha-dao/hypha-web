@@ -184,16 +184,39 @@ describe('CallFeedRegistry', () => {
     expect(mic.listenerCount('restarted')).toBe(0);
   });
 
-  it('disposes the feeds of a participant that left', () => {
+  it('disposes the feeds of a participant that left, once a snapshot without them is committed', () => {
     const { room, ana } = roomWithAna();
     const registry = new CallFeedRegistry(asRoom(room));
     registry.reconcile();
     expect(ana.listenerTotal()).toBeGreaterThan(0);
     room.remoteParticipants.delete('PA_ana');
-    const { userMediaFeeds } = registry.reconcile();
-    expect(userMediaFeeds).toHaveLength(1);
+    const next = registry.reconcile();
+    expect(next.userMediaFeeds).toHaveLength(1);
+    /** Reconcile runs during render: it never disposes by itself. */
+    expect(ana.listenerTotal()).toBeGreaterThan(0);
+    registry.flushRemoved(next);
     expect(ana.listenerTotal()).toBe(0);
     expect(registry.size).toBe(1);
+  });
+
+  it('a discarded render does not dispose a feed the committed snapshot still shows', () => {
+    const { room, ana } = roomWithAna();
+    const registry = new CallFeedRegistry(asRoom(room));
+    const committed = registry.reconcile();
+    const [, anaFeed] = committed.userMediaFeeds;
+    /** A render where Ana is gone, thrown away by React before commit. */
+    const anaPublication = room.remoteParticipants.get('PA_ana')!;
+    room.remoteParticipants.delete('PA_ana');
+    registry.reconcile();
+    /** Ana is back before the next committed render. */
+    room.remoteParticipants.set('PA_ana', anaPublication);
+    const again = registry.reconcile();
+    registry.flushRemoved(again);
+    expect(again.userMediaFeeds[1]).toBe(anaFeed);
+    expect(ana.listenerTotal()).toBeGreaterThan(0);
+    /** Flushing with the older committed snapshot keeps her as well. */
+    registry.flushRemoved(committed);
+    expect(ana.listenerTotal()).toBeGreaterThan(0);
   });
 
   it('keeps the feed object across a full reconnect (same identity, new sid)', () => {

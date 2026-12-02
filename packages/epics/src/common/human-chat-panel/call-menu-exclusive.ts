@@ -1,33 +1,32 @@
 /**
  * Only one call menu is open at a time (#2597). The bar's own menus close each other through
- * their shared state; the layout picker and the controls are separate components, so they tell
- * each other through the document they live in (the page or the Document PiP window): an opening
- * menu announces itself and every other group closes.
+ * their shared state; the layout picker, the placement and quality menus and the controls are
+ * separate components, so an opening menu announces itself here and every other group closes.
+ *
+ * The channel lives in this module, not in a document: the Document PiP window runs in the
+ * page's JavaScript realm, and a menu that stays open while the dock moves between the page and
+ * the PiP must still hear the others.
  */
-const EVENT = 'hypha-call-menu-open';
-
 export type CallMenuOwner = 'controls' | 'layout' | 'placement' | 'quality';
 
-export function announceCallMenuOpen(
-  doc: Document | null | undefined,
-  owner: CallMenuOwner,
-): void {
-  const view = doc?.defaultView;
-  if (!doc || !view) return;
-  doc.dispatchEvent(new view.CustomEvent(EVENT, { detail: { owner } }));
+type Listener = (owner: CallMenuOwner) => void;
+
+const listeners = new Set<Listener>();
+
+export function announceCallMenuOpen(owner: CallMenuOwner): void {
+  for (const listener of [...listeners]) listener(owner);
 }
 
 /** Calls `close` when a menu of another owner opens; returns the unsubscribe. */
 export function onOtherCallMenuOpen(
-  doc: Document | null | undefined,
   owner: CallMenuOwner,
   close: () => void,
 ): () => void {
-  if (!doc) return () => undefined;
-  const listener = (event: Event) => {
-    const detail = (event as CustomEvent<{ owner: CallMenuOwner }>).detail;
-    if (detail?.owner !== owner) close();
+  const listener: Listener = (opened) => {
+    if (opened !== owner) close();
   };
-  doc.addEventListener(EVENT, listener);
-  return () => doc.removeEventListener(EVENT, listener);
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }

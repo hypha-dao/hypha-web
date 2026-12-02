@@ -95,9 +95,8 @@ export function HumanChatPanelCallShareQualityMenu({
 
   /** One menu at a time (see `call-menu-exclusive.ts`). */
   useEffect(() => {
-    const doc = rootRef.current?.ownerDocument;
-    if (open) announceCallMenuOpen(doc, 'quality');
-    return onOtherCallMenuOpen(doc, 'quality', () => setOpen(false));
+    if (open) announceCallMenuOpen('quality');
+    return onOtherCallMenuOpen('quality', () => setOpen(false));
   }, [open]);
 
   const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {

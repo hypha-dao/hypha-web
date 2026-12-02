@@ -231,9 +231,8 @@ function CallControlsGrip({
     };
   }, [open]);
   useEffect(() => {
-    const doc = rootRef.current?.ownerDocument;
-    if (open) announceCallMenuOpen(doc, 'placement');
-    return onOtherCallMenuOpen(doc, 'placement', () => setOpen(false));
+    if (open) announceCallMenuOpen('placement');
+    return onOtherCallMenuOpen('placement', () => setOpen(false));
   }, [open]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -597,10 +596,10 @@ export function CallSurface({
       const bounds = areaRef.current?.getBoundingClientRect();
       if (!bounds) return;
       for (const { el, vertical: alongY } of targets) {
-        const margin = alongY ? 'marginTop' : 'marginLeft';
         for (const menu of el.querySelectorAll<HTMLElement>('[role="menu"]')) {
+          const prop = menuShiftProperty(menu, alongY);
           const rect = menu.getBoundingClientRect();
-          const current = Number.parseFloat(menu.style[margin]) || 0;
+          const current = readMenuShift(menu, prop);
           const shift = alongY
             ? callToolbarPopoverShift(
                 { top: rect.top - current, bottom: rect.bottom - current },
@@ -610,7 +609,7 @@ export function CallSurface({
                 { top: rect.left - current, bottom: rect.right - current },
                 { top: bounds.left, bottom: bounds.right - reservedRight },
               );
-          if (shift !== current) menu.style[margin] = shift ? `${shift}px` : '';
+          if (shift !== current) writeMenuShift(menu, prop, shift);
         }
       }
     };
@@ -621,9 +620,9 @@ export function CallSurface({
     }
     return () => {
       observer.disconnect();
-      for (const { el, vertical: alongY } of targets) {
+      for (const { el } of targets) {
         for (const menu of el.querySelectorAll<HTMLElement>('[role="menu"]')) {
-          menu.style[alongY ? 'marginTop' : 'marginLeft'] = '';
+          clearMenuShift(menu);
         }
       }
     };
@@ -1169,4 +1168,54 @@ export function callSurfaceHeaderButtonClass(compact = false): string {
       ? 'h-[18px] min-w-[18px] px-[3px] text-[9px]'
       : 'h-[22px] min-w-[24px] px-[5px] text-[11px]',
   );
+}
+
+/**
+ * The style property that moves a bar menu along the bar. An end-aligned menu (`right-0`) with a
+ * definite width ignores `margin-left` (the used `left` is solved from `right`), so it moves
+ * through `right`; other menus keep the margin, which composes with their centring translate.
+ */
+function menuShiftProperty(
+  menu: HTMLElement,
+  alongY: boolean,
+): 'marginTop' | 'marginLeft' | 'right' {
+  if (alongY) return 'marginTop';
+  return menu.classList.contains('right-0') ? 'right' : 'marginLeft';
+}
+
+/** The shift now applied, in the clamp's direction (`right` moves the menu the other way). */
+function readMenuShift(
+  menu: HTMLElement,
+  prop: 'marginTop' | 'marginLeft' | 'right',
+): number {
+  if (writtenMenuShift.get(menu) !== prop) return 0;
+  const value = Number.parseFloat(menu.style[prop]) || 0;
+  return prop === 'right' ? -value : value;
+}
+
+type MenuShiftProperty = 'marginTop' | 'marginLeft' | 'right';
+
+/**
+ * The property each menu's shift was written to. A menu can change classes while it is open (the
+ * bar moved edge), so the property to clear is the one written, not the one its classes name now.
+ */
+const writtenMenuShift = new WeakMap<HTMLElement, MenuShiftProperty>();
+
+function writeMenuShift(
+  menu: HTMLElement,
+  prop: MenuShiftProperty,
+  shift: number,
+): void {
+  const previous = writtenMenuShift.get(menu);
+  if (previous && previous !== prop) menu.style[previous] = '';
+  const value = prop === 'right' ? -shift : shift;
+  menu.style[prop] = value ? `${value}px` : '';
+  if (value) writtenMenuShift.set(menu, prop);
+  else writtenMenuShift.delete(menu);
+}
+
+function clearMenuShift(menu: HTMLElement): void {
+  const previous = writtenMenuShift.get(menu);
+  if (previous) menu.style[previous] = '';
+  writtenMenuShift.delete(menu);
 }

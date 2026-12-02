@@ -159,8 +159,10 @@ describe('createCallMyceliumRoomLevelSource', () => {
     ana.audioLevel = 0.25;
     expect(source('t-ana', 16)).toBeCloseTo(0.5, 6);
 
-    /** Same identity, new object: the old one no longer belongs to the room. */
-    ana.identity = 'ana-left';
+    /**
+     * A full reconnect: same identity, new object. The old object keeps its identity (LiveKit does
+     * not clear it) but no longer belongs to the room and never updates again.
+     */
     room.remoteParticipants.clear();
     room.remoteParticipants.set('sid-new', { identity: 'ana', audioLevel: 1 });
     expect(source('t-ana', 1000)).toBe(1);

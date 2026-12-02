@@ -268,9 +268,8 @@ export function HumanChatPanelCallLayoutMenu(
 
   /** One menu at a time: another menu opening (also from the keyboard) closes this one. */
   useEffect(() => {
-    const doc = rootRef.current?.ownerDocument;
-    if (open) announceCallMenuOpen(doc, 'layout');
-    return onOtherCallMenuOpen(doc, 'layout', () => setOpen(false));
+    if (open) announceCallMenuOpen('layout');
+    return onOtherCallMenuOpen('layout', () => setOpen(false));
   }, [open]);
 
   const onTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
