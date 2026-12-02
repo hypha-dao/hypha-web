@@ -13,26 +13,58 @@ import {
 import { Info, InfoPoints } from './info';
 
 /**
- * The app's mark: its initial. (A logo can replace it later, but only from a source Hypha trusts
- * for that app: never one an app claimed for itself.)
+ * The app's mark: its icon when Hypha has a checked copy (`iconPath`, a link to our own host,
+ * only for a registered or CIMD app whose icon address Hypha trusts), its initial otherwise. The
+ * initial is always drawn underneath and the icon fades in over it only once it has loaded, so a
+ * slow or broken icon shows the initial and nothing moves. The icon never replaces the badge.
  */
 export function ClientMark({
   name,
+  iconPath = null,
   size = 'lg',
 }: {
   name: string;
+  iconPath?: string | null;
   size?: 'lg' | 'md';
 }) {
   const initial = (Array.from(name.trim())[0] ?? '?').toUpperCase();
+  const [state, setState] = React.useState<'loading' | 'shown' | 'failed'>(
+    'loading',
+  );
+  const img = React.useRef<HTMLImageElement>(null);
+  React.useEffect(() => {
+    setState('loading');
+    // An image the browser finished before the page was interactive fires no event here.
+    const el = img.current;
+    if (el?.complete) setState(el.naturalWidth > 0 ? 'shown' : 'failed');
+  }, [iconPath]);
   return (
     <span
       aria-hidden
       className={cn(
-        'flex shrink-0 items-center justify-center border border-border bg-background-2 [font-family:var(--font-family-heading)] font-medium text-foreground',
+        'relative flex shrink-0 items-center justify-center overflow-hidden border border-border bg-background-2 [font-family:var(--font-family-heading)] font-medium text-foreground',
         size === 'lg' ? 'size-12 text-6' : 'size-10 text-5',
       )}
     >
       {initial}
+      {iconPath && state !== 'failed' ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a checked copy on our own host; the image optimiser would fetch it again
+        <img
+          ref={img}
+          src={iconPath}
+          alt={name}
+          width={size === 'lg' ? 48 : 40}
+          height={size === 'lg' ? 48 : 40}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={() => setState('shown')}
+          onError={() => setState('failed')}
+          className={cn(
+            'absolute inset-0 size-full bg-background-2 object-cover transition-opacity duration-200',
+            state === 'shown' ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      ) : null}
     </span>
   );
 }
@@ -49,6 +81,7 @@ export function ClientHeader({
   name,
   kind,
   host,
+  iconPath = null,
   size = 'lg',
   as: Title = 'h1',
 }: {
@@ -56,6 +89,8 @@ export function ClientHeader({
   kind: ClientKind;
   /** The CIMD client-id address; the app's own address for a registered app; ignored for DCR. */
   host: string;
+  /** Link to the app's checked icon on our own host, or null for the initial. */
+  iconPath?: string | null;
   size?: 'lg' | 'md';
   as?: 'h1' | 'h2';
 }) {
@@ -70,7 +105,7 @@ export function ClientHeader({
   });
   return (
     <header className="flex items-center gap-3">
-      <ClientMark name={name} size={size} />
+      <ClientMark name={name} iconPath={iconPath} size={size} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Title
           className={cn(

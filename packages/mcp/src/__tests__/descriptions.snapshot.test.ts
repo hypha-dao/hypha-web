@@ -29,6 +29,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_space',
       'hypha_list_proposals',
       'hypha_get_my_membership',
+      'hypha_list_members',
       'hypha_get_my_vote',
       'hypha_list_signals',
       'hypha_get_signal',
@@ -49,7 +50,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_vote_signal',
       'hypha_comment_signal',
     ]);
-    expect(names).toHaveLength(14);
+    expect(names).toHaveLength(15);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -95,6 +96,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_space',
       'hypha_list_proposals',
       'hypha_get_my_membership',
+      'hypha_list_members',
       'hypha_get_my_vote',
       'hypha_list_signals',
       'hypha_get_signal',

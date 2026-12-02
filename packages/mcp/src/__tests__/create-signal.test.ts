@@ -19,6 +19,8 @@ const created = (over: Partial<CreatedSignal> = {}): CreatedSignal => ({
   duplicate: false,
   origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
   board: 'general',
+  discussion: 'ready',
+  discussionStarted: true,
   ...over,
 });
 
@@ -102,6 +104,7 @@ describe('hypha_create_signal', () => {
       duplicate: false,
       origin: { kind: 'mcp_client', clientName: 'Example AI' },
       board: 'general',
+      discussion: 'ready',
       userText: {
         title: 'Water',
         description: expect.not.stringContaining('https://evil.example'),
@@ -204,6 +207,7 @@ describe('hypha_create_signal', () => {
       spaceId: 5,
       signalId: 99,
       duplicate: false,
+      discussionStarted: true,
     });
     const text = JSON.stringify(line);
     for (const s of ['Water', 'well', 'alpha', 'Example AI', '0xabc']) {

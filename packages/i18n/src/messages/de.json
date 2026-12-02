@@ -6287,7 +6287,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Hypha-Spaces lesen",
-          "detail": "Nur Lesen: Diese App kann die Spaces lesen, die du unten erlaubst: ihre Details, deine Mitgliedschaft, Vorschläge, deine Stimmen, Signale mit ihren Diskussionen sowie Quests. Sie kann nichts ändern. Was sie liest, wird an den Anbieter der KI-App gesendet, der es erhält."
+          "detail": "Nur Lesen: Diese App kann die Spaces lesen, die du unten erlaubst: ihre Details, deine Mitgliedschaft, die Mitglieder der Spaces, Vorschläge, deine Stimmen, Signale mit ihren Diskussionen sowie Quests. Sie kann nichts ändern. Was sie liest, wird an den Anbieter der KI-App gesendet, der es erhält."
         },
         "agreementsVote": {
           "title": "Abstimmungen für deine Freigabe vorbereiten",

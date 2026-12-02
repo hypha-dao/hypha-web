@@ -6293,7 +6293,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Hypha-spaces lezen",
-          "detail": "Alleen lezen: deze app kan de spaces lezen die je hieronder toestaat: hun details, je lidmaatschap, voorstellen, je stemmen, signalen en hun discussies, en quests. Ze kan niets wijzigen. Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app, die het ontvangt."
+          "detail": "Alleen lezen: deze app kan de spaces lezen die je hieronder toestaat: hun details, je lidmaatschap, de leden van de spaces, voorstellen, je stemmen, signalen en hun discussies, en quests. Ze kan niets wijzigen. Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app, die het ontvangt."
         },
         "agreementsVote": {
           "title": "Stemmen voorbereiden die je goedkeurt",

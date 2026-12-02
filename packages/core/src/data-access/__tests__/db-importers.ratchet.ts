@@ -164,7 +164,6 @@ export const DB_IMPORTERS: readonly string[] = [
   'apps/web/src/app/api/v1/spaces/[spaceSlug]/token-distribution-history/route.ts',
   'apps/web/src/app/api/v1/spaces/[spaceSlug]/token-holdings/route.ts',
   'apps/web/src/app/api/v1/spaces/[spaceSlug]/transfers/route.ts',
-  'apps/web/src/app/api/v1/spaces/[spaceSlug]/update/route.ts',
   'apps/web/src/app/api/v1/spaces/[spaceSlug]/vaults/route.ts',
   'apps/web/src/app/api/v1/spaces/[spaceSlug]/wallet-transferable-tokens/route.ts',
   'apps/web/src/app/api/v1/spaces/configuration/route.ts',

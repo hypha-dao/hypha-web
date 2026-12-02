@@ -212,6 +212,29 @@ describe('consent text of signals:write', () => {
     }
   });
 
+  it('spaces:read names the members of the spaces (#2610 batch 4a)', () => {
+    const detail = (locale: string) =>
+      JSON.parse(
+        readFileSync(
+          new URL(`../../../i18n/src/messages/${locale}.json`, import.meta.url),
+          'utf8',
+        ),
+      ).AuthServer.consent.scopes.spacesRead.detail as string;
+    const members: Record<string, RegExp> = {
+      en: /space members/i,
+      de: /Mitglieder der Spaces/,
+      es: /miembros de los espacios/,
+      fr: /membres des espaces/,
+      mk: /членовите на просторите/,
+      nl: /leden van de spaces/,
+      no: /medlemmene i områdene/,
+      pt: /membros dos espaços/,
+    };
+    for (const [locale, words] of Object.entries(members)) {
+      expect(detail(locale), locale).toMatch(words);
+    }
+  });
+
   it('every locale carries its own title, detail, warning and picker title', () => {
     const english = read('en');
     for (const locale of LOCALES) {

@@ -31,6 +31,8 @@ export type AppView = {
   name: string;
   kind: ClientKind;
   host: string;
+  /** Link to the app's checked icon on our own host, or null for the initial. */
+  iconPath: string | null;
   scopes: { scope: string; copyKey: ScopeCopyKey }[];
   reads: boolean;
   writes: boolean;
@@ -234,6 +236,7 @@ function AppCard({
         name={app.name}
         kind={app.kind}
         host={app.host}
+        iconPath={app.iconPath}
         size="md"
         as="h2"
       />

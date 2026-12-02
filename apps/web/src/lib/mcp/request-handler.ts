@@ -27,6 +27,7 @@ export type McpRequestDeps = {
   proposalUrl(spaceSlug: string, proposalSlug: string): string;
   signalUrl(spaceSlug: string, signalSlug: string): string;
   questUrl(spaceSlug: string, questSlug: string): string;
+  personUrl(personSlug: string): string;
   slot?: RateSlot;
   /** Test seam: the issuer's key set. */
   keys?: AuthorizeDeps['keys'];
@@ -195,6 +196,7 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
           proposalUrl: deps.proposalUrl,
           signalUrl: deps.signalUrl,
           questUrl: deps.questUrl,
+          personUrl: deps.personUrl,
           log: deps.log ?? consoleLogger,
           deadlineMs: deps.deadlineMs,
           clientId: authorized.clientId,

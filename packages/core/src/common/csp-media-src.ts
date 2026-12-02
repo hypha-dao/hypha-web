@@ -48,6 +48,34 @@ export function cspMediaSrcSources({
   ];
 }
 
+/** Google profile pictures (Google sign-in avatars). */
+export const GOOGLE_IMAGE_SOURCES = [
+  'https://*.googleusercontent.com',
+  'https://*.ggpht.com',
+] as const;
+
+/**
+ * Source expressions for `img-src` in the main app's policy (middleware). The authorization
+ * server pages (`/auth/*`) have their own, smaller list (apps/web/src/lib/auth-pages-csp.ts).
+ */
+export function cspImageSrcSources({
+  imageHosts,
+  matrixOrigin,
+}: {
+  imageHosts: readonly string[];
+  matrixOrigin: string;
+}): string[] {
+  return [
+    "'self'",
+    'data:',
+    'blob:',
+    ...UPLOADTHING_MEDIA_SOURCES,
+    ...(matrixOrigin ? [matrixOrigin] : []),
+    ...GOOGLE_IMAGE_SOURCES,
+    ...imageHosts.map((host) => `https://${host}`),
+  ];
+}
+
 function defaultPort(protocol: string): string {
   return protocol === 'https:' ? '443' : protocol === 'http:' ? '80' : '';
 }

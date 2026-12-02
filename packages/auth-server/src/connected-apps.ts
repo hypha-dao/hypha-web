@@ -1,6 +1,7 @@
 import type { AuthDbPool } from './db';
 import { classifyClient, type ClientKind } from './consent';
 import { replaceGrantIn, type GrantValue } from './grants';
+import { clientIconPath } from './client-icon';
 
 /** One space an app may use, as the connected-apps page names it. */
 export type ConnectedAppSpace = { id: number; title: string; slug: string };
@@ -15,6 +16,8 @@ export type ConnectedApp = {
   name: string | null;
   uri: string | null;
   kind: ClientKind;
+  /** Link to the app's checked icon on our own host, or null (see `client-icon.ts`). */
+  iconPath: string | null;
   scopes: string[];
   /** 'all', the spaces of an explicit grant, or null when the app has no grant (reads nothing). */
   spaces: 'all' | ConnectedAppSpace[] | null;
@@ -40,6 +43,7 @@ export async function listConnectedApps(
 ): Promise<ConnectedApp[]> {
   const { rows } = await pool.query(
     `select c.id as id, c."clientId" as "clientId", cl.name as name, cl.uri as uri,
+            cl.id as "clientRowId", cl.icon as icon,
             cl."clientDiscoveryId" as "clientDiscoveryId",
             cl.metadata->>'registration' as registration,
             c.scopes as scopes, c."createdAt" as "connectedAt", g.mode as mode,
@@ -71,25 +75,34 @@ export async function listConnectedApps(
     list.push({ id: row.id, title: row.title, slug: row.slug });
     spacesByClient.set(row.clientId, list);
   }
-  return rows.map((r) => ({
-    id: r.id,
-    clientId: r.clientId,
-    name: r.name ?? null,
-    uri: r.uri ?? null,
-    kind: classifyClient({
+  return rows.map((r) => {
+    const kind = classifyClient({
       clientDiscoveryId: r.clientDiscoveryId,
       registration: r.registration,
-    }),
-    scopes: asArray(r.scopes),
-    spaces:
-      r.mode === 'all'
-        ? 'all'
-        : r.mode === 'spaces'
-        ? spacesByClient.get(r.clientId) ?? []
-        : null,
-    connectedAt: r.connectedAt,
-    lastActiveAt: r.lastActiveAt ?? null,
-  }));
+    });
+    return {
+      id: r.id,
+      clientId: r.clientId,
+      name: r.name ?? null,
+      uri: r.uri ?? null,
+      kind,
+      iconPath: clientIconPath({
+        rowId: r.clientRowId,
+        kind,
+        clientId: r.clientId,
+        icon: r.icon,
+      }),
+      scopes: asArray(r.scopes),
+      spaces:
+        r.mode === 'all'
+          ? 'all'
+          : r.mode === 'spaces'
+          ? spacesByClient.get(r.clientId) ?? []
+          : null,
+      connectedAt: r.connectedAt,
+      lastActiveAt: r.lastActiveAt ?? null,
+    };
+  });
 }
 
 /** Runs `work` in one transaction on its own connection. */

@@ -6292,7 +6292,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lese Hypha-spaces",
-          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, forslag, stemmene dine, signaler og diskusjonene deres, og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det."
+          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, medlemmene i områdene, forslag, stemmene dine, signaler og diskusjonene deres, og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det."
         },
         "agreementsVote": {
           "title": "Forberede stemmer du kan godkjenne",

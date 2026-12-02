@@ -8,9 +8,13 @@ import {
   MatrixRequestError,
   joinPersonToRoom,
   openPersonMatrix,
+  type PersonMatrix,
   type RoomSession,
 } from '../../data-access/person-matrix';
-import { findSignalRoom } from '../../data-access/signal-discussions';
+import {
+  findPersonMatrixAccount,
+  findSignalRoom,
+} from '../../data-access/signal-discussions';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import { failure, type Failure } from '../../access/failure';
 import {
@@ -40,6 +44,10 @@ import {
   discussionUnavailable,
   personRoomAccess,
 } from '../signal-discussion/room-access';
+import {
+  ensureSignalRoom,
+  type KeepAlive,
+} from '../signal-discussion/ensure-room';
 
 export const COMMENT_MAX_LENGTH = 4000;
 /** Recent messages read for the reply target and the state of the room. */
@@ -81,12 +89,22 @@ export type CommentedSignal = {
   duplicate: boolean;
   /** True when this call added the person to the discussion. */
   joined: boolean;
+  /** True when this call started the discussion (the signal had none). */
+  started: boolean;
+};
+
+/** A refused or failed comment; a discussion it already started is named for the audit line. */
+export type CommentFailure = Failure & {
+  /** For the audit line only; not shown to a client. */
+  startedDiscussion?: { spaceId: number; signalId: number };
 };
 
 export type CommentSignalDeps = {
   rateLimiter: WriteRateLimiter;
   /** The Matrix environment of this deployment (`matrix_user_links.environment`). */
   environment: string | null;
+  /** Lets the rights of a room this comment starts be set after the response. */
+  keepAlive?: KeepAlive;
   /** Test seam for the membership chain read. */
   readMembership?: WriteAccessDeps['readMembership'];
   now?: () => number;
@@ -177,12 +195,31 @@ async function findReplyTarget(
 export async function commentSignal(
   input: CommentSignalInput,
   ctx: WriteCtx,
+  deps: CommentSignalDeps,
+): Promise<{ ok: true; data: CommentedSignal } | CommentFailure> {
+  const progress: CommentProgress = { started: null };
+  const result = await postComment(input, ctx, deps, progress);
+  return result.ok || !progress.started
+    ? result
+    : { ...result, startedDiscussion: progress.started };
+}
+
+/** What a call did so far that outlives its failure. */
+type CommentProgress = {
+  started: { spaceId: number; signalId: number } | null;
+};
+
+async function postComment(
+  input: CommentSignalInput,
+  ctx: WriteCtx,
   {
     rateLimiter,
     environment,
+    keepAlive,
     readMembership,
     now = Date.now,
   }: CommentSignalDeps,
+  progress: CommentProgress,
 ): Promise<{ ok: true; data: CommentedSignal } | Failure> {
   const who = requireWriteClient(ctx);
   if (!who.ok) return who;
@@ -221,9 +258,12 @@ export async function commentSignal(
   if (signal.archived) {
     return failure('archived', 'This signal is archived.');
   }
-  if (!signal.roomId) return discussionUnavailable('no_room');
-  const roomId = signal.roomId;
+  // A signal without a discussion yet gets one below; there is nothing to reply to in it.
+  if (!signal.roomId && replyTo !== null) {
+    return failure('invalid_input', FIELD_RULES.replyTo, { field: 'replyTo' });
+  }
 
+  let started = false;
   const done = (
     messageId: string,
     flags: { duplicate: boolean; joined: boolean },
@@ -236,11 +276,68 @@ export async function commentSignal(
       signalSlug: signal.slug,
       messageId,
       ...flags,
+      started,
     },
   });
 
   let sending = false;
+  let slotTaken = false;
+  const takeSlot = async (): Promise<Failure | null> => {
+    if (slotTaken) return null;
+    const slot = await rateLimiter.take(signalCommentRateKey(who.personId));
+    if (!slot.ok) {
+      return failure('rate_limited', 'Too many comments.', {
+        retryAfterSeconds: slot.retryAfterSeconds,
+      });
+    }
+    slotTaken = true;
+    return null;
+  };
   try {
+    let roomId = signal.roomId;
+    // Set when this call starts the discussion: the bot of the new, still empty room.
+    let newRoomBot: RoomSession | null = null;
+    let person: PersonMatrix | null = null;
+    if (!roomId) {
+      // The first comment starts the discussion (#2610 batch 4a), after every check and the
+      // rate limit, so a refused comment starts nothing. The person must be able to send.
+      // Lookup by the account id until #2809.
+      person = await openPersonMatrix(ctx, {
+        sub: caller.person.sub,
+        environment,
+      });
+      if (person.session.kind !== 'ok') {
+        return discussionUnavailable('not_linked');
+      }
+      const limited = await takeSlot();
+      if (limited) return limited;
+      // Full rights for the signal's creator, whoever starts the discussion, as in the app
+      // (#2837). A lookup that fails starts no room.
+      const creatorId = signal.creatorId;
+      const admin =
+        creatorId === who.personId
+          ? person.session.matrixUserId
+          : creatorId === null
+          ? null
+          : findPersonMatrixAccount(ctx, {
+              personId: creatorId,
+              environment,
+            });
+      const room = await ensureSignalRoom(ctx, {
+        signal: { id: signal.id, title: signal.title },
+        spaceId: space.id,
+        admin,
+        ...(keepAlive ? { keepAlive } : {}),
+      });
+      if (room.kind !== 'ready') return discussionUnavailable('not_started');
+      roomId = room.roomId;
+      newRoomBot = room.bot;
+      started = newRoomBot !== null;
+      if (started) {
+        progress.started = { spaceId: space.id, signalId: signal.id };
+      }
+    }
+
     const bound = await checkRoomBinding(ctx, {
       roomId,
       signalId: signal.id,
@@ -248,7 +345,7 @@ export async function commentSignal(
     if (!bound.ok) return bound;
 
     // Lookup by the account id until #2809.
-    const person = await openPersonMatrix(ctx, {
+    person ??= await openPersonMatrix(ctx, {
       sub: caller.person.sub,
       environment,
     });
@@ -257,26 +354,38 @@ export async function commentSignal(
     }
     const me = person.session;
 
-    const own = await personRoomAccess(person, roomId);
-    if (own && 'ok' in own) return own;
-    let bot: RoomSession | null = null;
-    if (!own) {
-      const access = await botRoomAccess(person, roomId);
-      if ('ok' in access) return access;
-      bot = access.session;
-    }
-    // Before the join the person cannot read the room; the bot looks for them.
-    const reader = bot ?? me.session;
+    // A room this call created holds nobody and no message: nothing to check or read in it.
+    let bot: RoomSession | null = newRoomBot;
+    let recent: unknown[] = [];
+    let ownMessages: unknown[] = [];
+    if (!newRoomBot) {
+      const own = await personRoomAccess(person, roomId);
+      if (own && 'ok' in own) return own;
+      if (!own) {
+        const access = await botRoomAccess(person, roomId);
+        if ('ok' in access) return access;
+        bot = access.session;
+      }
+      // Before the join the person cannot read the room; the bot looks for them.
+      const reader = bot ?? me.session;
 
-    // The person's own messages come from a filtered read, so a busy discussion does not hide them.
-    // If the homeserver ignored the filter, the sender check below still holds.
-    const [{ chunk: recent }, ownMessages] = await Promise.all([
-      reader.messages(roomId, { limit: RECENT_MESSAGES }),
-      readOwnMessages(reader, roomId, me.matrixUserId),
-    ]);
+      // The person's own messages come from a filtered read, so a busy discussion does not hide
+      // them. If the homeserver ignored the filter, the sender check below still holds.
+      const [page, mine] = await Promise.all([
+        reader.messages(roomId, { limit: RECENT_MESSAGES }),
+        readOwnMessages(reader, roomId, me.matrixUserId),
+      ]);
+      recent = page.chunk;
+      ownMessages = mine;
+    }
     let quoted: { sender: string; body: string } | null = null;
     if (replyTo !== null) {
-      quoted = await findReplyTarget(reader, roomId, recent, replyTo);
+      quoted = await findReplyTarget(
+        bot ?? me.session,
+        roomId,
+        recent,
+        replyTo,
+      );
       if (!quoted) {
         return failure('invalid_input', FIELD_RULES.replyTo, {
           field: 'replyTo',
@@ -285,13 +394,10 @@ export async function commentSignal(
     }
 
     // After the checks above, so a call they refuse spends nothing. From here a slot is spent, also
-    // for a duplicate and when the join or the send fails.
-    const slot = await rateLimiter.take(signalCommentRateKey(who.personId));
-    if (!slot.ok) {
-      return failure('rate_limited', 'Too many comments.', {
-        retryAfterSeconds: slot.retryAfterSeconds,
-      });
-    }
+    // for a duplicate and when the join or the send fails. A call that started the discussion
+    // already took its slot.
+    const limited = await takeSlot();
+    if (limited) return limited;
 
     const { order } = projectDiscussion(recent);
     const { messages } = projectDiscussion([...recent, ...ownMessages]);

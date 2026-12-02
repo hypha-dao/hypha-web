@@ -27,6 +27,7 @@ export const commentSignalOutput = z.object({
   messageId: z.string().describe(T.fields.messageId),
   duplicate: z.boolean().describe(T.fields.duplicate),
   joined: z.boolean().describe(T.fields.joined),
+  started: z.boolean().describe(T.fields.started),
 });
 
 export function registerCommentSignal(server: McpServer, deps: McpDeps): void {
@@ -65,6 +66,17 @@ export function registerCommentSignal(server: McpServer, deps: McpDeps): void {
               ok: false,
               text: discussionFailureText(r),
               outcome: r.code,
+              // The comment failed, but the discussion it started is there.
+              ...(r.startedDiscussion
+                ? {
+                    audit: {
+                      action: 'comment' as const,
+                      spaceId: r.startedDiscussion.spaceId,
+                      signalId: r.startedDiscussion.signalId,
+                      discussionStarted: true,
+                    },
+                  }
+                : {}),
             };
           }
           const c = r.data;
@@ -75,6 +87,7 @@ export function registerCommentSignal(server: McpServer, deps: McpDeps): void {
               spaceId: c.spaceId,
               signalId: c.signalId,
               duplicate: c.duplicate,
+              discussionStarted: c.started,
             },
             result: {
               spaceSlug: c.spaceSlug,
@@ -83,6 +96,7 @@ export function registerCommentSignal(server: McpServer, deps: McpDeps): void {
               messageId: c.messageId,
               duplicate: c.duplicate,
               joined: c.joined,
+              started: c.started,
             },
           };
         },

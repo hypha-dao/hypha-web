@@ -26,7 +26,10 @@ import type {
   GetSignalDiscussionInput,
   SignalDiscussion,
   CommentSignalInput,
+  CommentFailure,
   CommentedSignal,
+  ListMembersInput,
+  ListMembersData,
 } from '@hypha-platform/core/server';
 
 /**
@@ -87,6 +90,10 @@ export type McpFeatures = {
     input: { spaceSlug: string },
     caller: UserCaller,
   ): Promise<{ ok: true; data: MyMembership } | Failure>;
+  listMembers(
+    input: ListMembersInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListMembersData } | Failure>;
   /** The writes (#2744, #2775); only reached while `writesEnabled` is true. */
   createSignal(
     input: CreateSignalInput,
@@ -103,7 +110,7 @@ export type McpFeatures = {
   commentSignal(
     input: CommentSignalInput,
     caller: UserCaller,
-  ): Promise<{ ok: true; data: CommentedSignal } | Failure>;
+  ): Promise<{ ok: true; data: CommentedSignal } | CommentFailure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -124,6 +131,8 @@ export type ToolCallLog = {
     vote?: 'up' | 'down' | 'remove';
     fields?: string[];
     changed?: boolean;
+    /** True when the write started the signal's discussion (created its room). */
+    discussionStarted?: boolean;
   };
 };
 
@@ -136,6 +145,8 @@ export type McpDeps = {
   proposalUrl(spaceSlug: string, proposalSlug: string): string;
   /** Link to a signal on the space's signals page, built from the two slugs and the app base URL, never from content. */
   signalUrl(spaceSlug: string, signalSlug: string): string;
+  /** Link to a person's profile page, built from their profile slug and the app base URL. */
+  personUrl(personSlug: string): string;
   /** Link to a quest page, built from the two slugs and the app base URL, never from content. */
   questUrl(spaceSlug: string, questSlug: string): string;
   log(entry: ToolCallLog): void;

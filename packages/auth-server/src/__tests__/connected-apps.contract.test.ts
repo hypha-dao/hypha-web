@@ -132,6 +132,8 @@ run('connected apps: list, change spaces, disconnect safely', () => {
       clientId: h.CLIENT_ID,
       kind: 'cimd',
       name: 'Test AI App',
+      // The test app's metadata document names no logo.
+      iconPath: null,
     });
     expect(mine[0]!.spaces).toEqual([
       { id: spaceA, title: 'g2b-space-a', slug: 'g2b-space-a' },

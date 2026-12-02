@@ -6301,7 +6301,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Leer los spaces de Hypha",
-          "detail": "Solo lectura: esta app puede leer los espacios que permitas abajo: sus detalles, tu membresía, propuestas, tus votos, las señales y sus conversaciones, y misiones. No puede cambiar nada. Lo que lee se envía al proveedor de la app de IA, que lo recibirá."
+          "detail": "Solo lectura: esta app puede leer los espacios que permitas abajo: sus detalles, tu membresía, los miembros de los espacios, propuestas, tus votos, las señales y sus conversaciones, y misiones. No puede cambiar nada. Lo que lee se envía al proveedor de la app de IA, que lo recibirá."
         },
         "agreementsVote": {
           "title": "Preparar votos para que los apruebes",

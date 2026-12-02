@@ -138,6 +138,7 @@ export function makeDeps(
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
+    personUrl: (slug) => `https://app.example/en/profile/${slug}`,
     log: (entry) => logs.push(entry),
     ...over,
   };

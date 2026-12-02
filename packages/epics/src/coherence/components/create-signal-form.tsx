@@ -28,7 +28,6 @@ import { useForm, useFormState, useWatch } from 'react-hook-form';
 import type { Control } from 'react-hook-form';
 import { z } from 'zod';
 import {
-  HYPHA_ROOM_TYPES,
   COHERENCE_OVERVIEW_TYPES,
   COHERENCE_SIGNAL_TYPES,
   COHERENCE_TYPE_OPTIONS,
@@ -78,6 +77,8 @@ import { mutate } from 'swr';
 import { useParams, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { PersonAvatar } from '../../people/components/person-avatar';
+import { openSignalRoom } from '../../common/human-chat-panel/signal-room';
+import { provisionSignalRoom } from '../lib/provision-signal-room';
 import { domainBoardChoices, SignalDomainCards } from './signal-domain';
 import { SignalTypePickerGrid, SignalTypeSection } from './signal-type-section';
 import { ButtonClose } from '../../common/button-close';
@@ -316,7 +317,7 @@ export const CreateSignalForm = ({
     createdCoherence,
     errorCreateCoherenceMutation,
     resetCreateCoherenceMutation,
-    updateCoherenceBySlug,
+    ensureSignalRoom,
     updateCoherenceSignalBySlug,
     isUpdatingCoherenceSignal,
     mergeCoherenceTags,
@@ -367,8 +368,8 @@ export const CreateSignalForm = ({
   const [isClosingAfterPublish, setIsClosingAfterPublish] =
     React.useState(false);
   const {
+    client: matrixClient,
     isMatrixAvailable,
-    createRoom,
     joinRoom,
     loadRoomHistory,
     sendMessage,
@@ -934,87 +935,20 @@ export const CreateSignalForm = ({
           console.warn('Matrix client is unavailable — skipping room creation');
         } else if (coherenceSlug) {
           // Do not block successful form close/navigation on Matrix latency/failures.
-          void (async () => {
-            let roomId: string;
-            try {
-              const roomCreationResult = await createRoom(coherence.title, {
-                grantCreatorPl100: true,
-                roomType: HYPHA_ROOM_TYPES.signal,
-              });
-              roomId = roomCreationResult.roomId;
-              const canonicalRoomId = await joinRoom(roomId);
-
-              try {
-                await updateCoherenceBySlug({
-                  slug: coherenceSlug,
-                  roomId: canonicalRoomId,
-                });
-              } catch (linkError) {
-                const linkErrorMessage =
-                  linkError instanceof Error
-                    ? linkError.message
-                    : String(linkError);
-                setSignalProvisioningNotice(
-                  t('provisioning.roomLinkFailedRetry'),
-                  linkErrorMessage,
-                );
-                console.warn(
-                  'Signal created and room provisioned but room linking failed:',
-                  linkError,
-                );
-              }
-              if (taggedMatrixUserIds.length > 0) {
-                // Tags are a normal chat @mention, so the existing mention
-                // notification and Messages inbox deliver them.
-                try {
-                  const notJoined = new Set(
-                    await ensureRoomMembers(
-                      canonicalRoomId,
-                      taggedMatrixUserIds,
-                    ),
-                  );
-                  const joined = taggedMatrixUserIds.filter(
-                    (id) => !notJoined.has(id),
-                  );
-                  if (joined.length > 0) {
-                    await sendMessage({
-                      roomId: canonicalRoomId,
-                      message: joined.join(' '),
-                      mentionUserIds: joined,
-                    });
-                  }
-                  if (taggedMatrixUserIds.some((id) => notJoined.has(id))) {
-                    setSignalProvisioningNotice(
-                      t('provisioning.tagPeopleFailed'),
-                    );
-                  }
-                } catch (tagError) {
-                  setSignalProvisioningNotice(
-                    t('provisioning.tagPeopleFailed'),
-                    tagError instanceof Error ? tagError.message : undefined,
-                  );
-                  console.warn(
-                    'Signal created but tagging people failed:',
-                    tagError,
-                  );
-                }
-              }
-            } catch (matrixError) {
-              const matrixErrorMessage =
-                matrixError instanceof Error
-                  ? matrixError.message
-                  : String(matrixError);
-              setSignalProvisioningNotice(
-                t('provisioning.roomProvisionFailed'),
-                matrixErrorMessage,
-              );
-              console.warn(
-                'Signal created but Matrix room provisioning failed:',
-                matrixError,
-              );
-              return;
-            }
-          })();
+          void provisionSignalRoom({
+            openRoom: () =>
+              openSignalRoom({
+                slug: coherenceSlug,
+                ensure: (slug) => ensureSignalRoom({ slug }),
+                join: joinRoom,
+                hasRoom: (id) => Boolean(matrixClient?.getRoom(id)),
+              }),
+            taggedMatrixUserIds,
+            ensureRoomMembers,
+            sendMessage,
+            onNotice: (notice, detail) =>
+              setSignalProvisioningNotice(t(`provisioning.${notice}`), detail),
+          });
         } else {
           setSignalProvisioningNotice(t('provisioning.roomLinkFailedRetry'));
           console.warn(
@@ -1036,7 +970,6 @@ export const CreateSignalForm = ({
     [
       authToken,
       createCoherence,
-      createRoom,
       creatorVotePercent,
       votingMode,
       votingModeStatus,
@@ -1046,7 +979,8 @@ export const CreateSignalForm = ({
       upvoteCoherence,
       isEditAuthorized,
       joinRoom,
-      updateCoherenceBySlug,
+      ensureSignalRoom,
+      matrixClient,
       updateCoherenceSignalBySlug,
       isMatrixAvailable,
       updateSignalDescriptionCopy,
