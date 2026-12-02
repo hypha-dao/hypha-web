@@ -1,9 +1,10 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Check, Loader2, Mic, Volume2 } from 'lucide-react';
+import { Loader2, Mic, Volume2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
+import { callMenuRowClass } from './call-menu-row';
 import type {
   CallAudioDevice,
   CallMicrophoneDeviceNotice,
@@ -106,7 +107,11 @@ export function CallAudioDeviceMenuBody({
                 if (!selected) control.onSelect(device.deviceId);
                 onDone();
               }}
-              className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80 disabled:cursor-wait"
+              className={callMenuRowClass({
+                selected,
+                dark,
+                className: 'disabled:cursor-wait',
+              })}
             >
               <span className="inline-flex min-w-0 items-center gap-2">
                 <ItemIcon className="h-4 w-4 shrink-0" aria-hidden />
@@ -115,20 +120,11 @@ export function CallAudioDeviceMenuBody({
                   {name}
                 </span>
               </span>
-              {selected ? (
-                control.switching ? (
-                  <Loader2
-                    className="h-4 w-4 shrink-0 animate-spin"
-                    aria-label={t('callMicrophoneSwitching')}
-                  />
-                ) : (
-                  <Check
-                    className={cn(
-                      'h-4 w-4 shrink-0',
-                      dark ? 'text-white' : 'text-foreground',
-                    )}
-                  />
-                )
+              {selected && control.switching ? (
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin"
+                  aria-label={t('callMicrophoneSwitching')}
+                />
               ) : null}
             </button>
           );

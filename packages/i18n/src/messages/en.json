@@ -4206,6 +4206,7 @@
     "callActiveInSpace": "Space call (everyone in this space can join)",
     "callConnecting": "Connecting…",
     "callRemoteParticipantMediaStalled": "Waiting for audio/video — check network or try leaving and rejoining.",
+    "callParticipantReconnecting": "Reconnecting…",
     "callRemoteMediaStallHint": "Others are listed in this call but their audio/video is not arriving — often a network or browser issue. Try leaving and rejoining, or switch networks.",
     "callTurnServerUnavailableHint": "Voice, video, and screen share may be unreliable — the Matrix server is not providing TURN relay servers. Ask your administrator to verify coturn and Dendrite turn configuration.",
     "callRemoteMediaWarmingHint": "Waiting for others' audio and video to connect…",
@@ -4350,17 +4351,32 @@
     "callYou": "You",
     "callRemoteParticipant": "Participant",
     "callScreenShare": "Screen share",
-    "callScreenShareActive": "Screen share is on",
     "callYouAreSharingScreen": "You're sharing your screen",
     "callYouAreSharingScreenHint": "Others can see your screen. You won't see your own share here.",
     "callFullView": "Full view",
     "callFullViewDescription": "Larger view of the call. Your space call stays active when you close this window.",
     "callFullViewClose": "Close",
-    "callLayoutMode": "Screen share layout",
+    "callLayoutPickerLabel": "Layout",
+    "callControlsMoveLabel": "Move controls",
+    "callSettingsDrawerLabel": "Call settings",
+    "callSettingsDrawerShow": "Show call settings",
+    "callSettingsDrawerHide": "Hide call settings",
+    "callControlsPlacementBottom": "Bottom",
+    "callControlsPlacementTop": "Top",
+    "callControlsPlacementLeft": "Left",
+    "callControlsPlacementRight": "Right",
+    "callLayoutAuto": "Automatic",
+    "callLayoutGrid": "Grid",
+    "callLayoutSpeaker": "Speaker",
+    "callLayoutSidebar": "Sidebar",
+    "callLayoutFocus": "Focus",
+    "callLayoutMycelium": "Mycelium",
+    "callLayoutFocusThisTile": "Show only this tile (Esc to go back)",
+    "callLayoutFocusOn": "Focus on {name}",
+    "callLayoutShowAll": "Show all",
     "callLayoutFilmstrip": "People below (filmstrip)",
     "callLayoutSideBySide": "Share and people side by side",
     "callLayoutSpeakerOnTop": "Speaker on top, share below",
-    "callLayoutPip": "Video on top of share",
     "callRaiseHandBadgeOrder": "Hand raised (#{order})",
     "callParticipantMuted": "Muted",
     "callShareQualityImproving": "Improving quality…",
@@ -6338,6 +6354,115 @@
         "unavailable": "Your spaces could not be loaded right now. You can still choose “All my spaces”.",
         "unavailableKept": "Your spaces could not be loaded right now, so the spaces you chose before stay as they are. You can also choose “All my spaces”."
       }
+    }
+  },
+  "ConnectAgent": {
+    "button": "Connect my agent",
+    "buttonAria": "Connect my AI agent to Hypha",
+    "title": "Connect my agent",
+    "subtitle": "Starts read-only. Writing is a separate choice when you approve.",
+    "info": "Your AI app reads what you can see in Hypha, only after you approve it. You choose the spaces. Writing is a separate choice when you approve; if you allow it, the app can write without asking again. You can disconnect it any time under Manage connected apps.",
+    "moreInfo": "More information",
+    "chooseApp": "Choose your AI app",
+    "apps": {
+      "other": "Others / General instructions"
+    },
+    "back": "Back",
+    "stepOf": "Step {current} of {total}",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Select the text above and copy it yourself.",
+    "skip": "Next",
+    "manage": "Manage connected apps",
+    "afterTry": "Once your app answers, it is connected. Approved apps appear under Manage connected apps.",
+    "actions": {
+      "copyAddress": "Copy address",
+      "copyCommand": "Copy command",
+      "copyPrompt": "Copy prompt",
+      "copySettings": "Copy settings instead",
+      "copyQuestion": "Copy question",
+      "openClaude": "Open Claude",
+      "openChatgpt": "Open ChatGPT plugins",
+      "install": "Install",
+      "doneNext": "Done, next"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Open Claude",
+          "body": "Opens Claude with Hypha filled in. Free plans allow one custom connector. On Team and Enterprise plans an owner adds it first."
+        },
+        "finish": {
+          "title": "Add and sign in",
+          "body": "Check the details, press Add, then Connect and sign in to Hypha. It then works in Claude on the web, in the desktop app and in Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Copy the address",
+          "body": "You will paste it into ChatGPT in the next step."
+        },
+        "add": {
+          "title": "Add it in ChatGPT",
+          "body": "On the web: press Add, then Add custom MCP server. Paste the address, choose OAuth, complete the installation details and press Create as a plugin, then sign in to Hypha. Needs a Pro, Business or Enterprise/Edu plan."
+        },
+        "use": {
+          "title": "Install it and pick it in a chat",
+          "body": "Open your new plugin in ChatGPT and install it. Then, in a chat, type @ and select it."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Add Hypha",
+          "body": "Paste this in your terminal."
+        },
+        "login": {
+          "title": "Sign in",
+          "body": "Paste this one. Your browser opens so you can sign in to Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Install Hypha",
+          "body": "Opens the app with Hypha ready to install. Nothing happened? Update the app, or copy the settings instead."
+        },
+        "signIn": {
+          "title": "Sign in",
+          "body": "Press Connect when the app asks, then sign in to Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Install Hypha",
+          "body": "Opens the app with Hypha ready to install. Nothing happened? Update the app, or copy the settings instead."
+        },
+        "start": {
+          "title": "Start and sign in",
+          "body": "Start the server when VS Code offers it (or run “MCP: List Servers”), then sign in to Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Copy this prompt",
+          "body": "Paste it into any AI app, including the ones above. It tells the agent how to connect, and to ask you before it changes its own settings."
+        },
+        "address": {
+          "title": "If it asks for the address",
+          "body": "Some apps ask for the server address. Paste this one. Apps that only register themselves automatically cannot connect yet."
+        }
+      },
+      "tryIt": {
+        "title": "Try it",
+        "body": "Ask your app:"
+      }
+    },
+    "tryQuestion": "Which spaces can I see on Hypha?",
+    "appHints": {
+      "claude": "Web and desktop",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Editor",
+      "vscode": "Editor",
+      "other": "Any app"
     }
   }
 }

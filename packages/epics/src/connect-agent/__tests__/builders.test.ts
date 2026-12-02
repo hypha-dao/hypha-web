@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CONNECT_AGENT_APPS,
+  agentPrompt,
+  claudeCodeAddCommand,
+  claudeCodeLoginCommand,
+  claudeConnectorLink,
+  cursorConfigJson,
+  cursorInstallLink,
+  manageAppsLink,
+  stepsFor,
+  vscodeConfigJson,
+  vscodeInstallLink,
+} from '../builders';
+
+// An invented address, safe to appear in test output.
+const MCP = 'https://mcp.example.test/mcp';
+
+const decodeCursor = (link: string) => {
+  const url = new URL(link.replace('cursor://', 'https://'));
+  return JSON.parse(
+    Buffer.from(url.searchParams.get('config')!, 'base64').toString('utf8'),
+  );
+};
+
+describe('connect-agent builders', () => {
+  it('builds the Claude Code commands with the server name hypha', () => {
+    expect(claudeCodeAddCommand(MCP)).toBe(
+      'claude mcp add --transport http --scope user hypha https://mcp.example.test/mcp',
+    );
+    expect(claudeCodeLoginCommand()).toBe('claude mcp login hypha');
+  });
+
+  it("builds Claude's custom connector link with an encoded address", () => {
+    expect(claudeConnectorLink(MCP)).toBe(
+      'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Hypha&connectorUrl=https%3A%2F%2Fmcp.example.test%2Fmcp',
+    );
+  });
+
+  it("builds Cursor's install link: base64 of the bare server entry, then URL-encoded", () => {
+    const link = cursorInstallLink(MCP);
+    expect(
+      link.startsWith(
+        'cursor://anysphere.cursor-deeplink/mcp/install?name=hypha&config=',
+      ),
+    ).toBe(true);
+    // The padding "=" and any "+" or "/" are percent-encoded in the query.
+    expect(link.split('config=')[1]).not.toMatch(/[=+/]/);
+    expect(decodeCursor(link)).toEqual({
+      url: MCP,
+      auth: { CLIENT_ID: 'hypha-cursor' },
+    });
+  });
+
+  it('gives Cursor the same entry as copyable settings', () => {
+    expect(JSON.parse(cursorConfigJson(MCP))).toEqual({
+      mcpServers: { hypha: { url: MCP, auth: { CLIENT_ID: 'hypha-cursor' } } },
+    });
+  });
+
+  it("builds VS Code's install link: URL-encoded JSON with a name", () => {
+    const link = vscodeInstallLink(MCP);
+    expect(link.startsWith('vscode:mcp/install?')).toBe(true);
+    const json = decodeURIComponent(link.slice('vscode:mcp/install?'.length));
+    expect(JSON.parse(json)).toEqual({ name: 'hypha', type: 'http', url: MCP });
+    expect(JSON.parse(vscodeConfigJson(MCP))).toEqual({
+      servers: { hypha: { type: 'http', url: MCP } },
+    });
+  });
+
+  it('keeps the prompt free of personal data and names only the public address', () => {
+    const prompt = agentPrompt(MCP);
+    expect(prompt).toContain(MCP);
+    expect(prompt).toContain('hypha-cursor');
+    expect(prompt).toContain('never ask me for passwords, codes or tokens');
+    expect(prompt).not.toMatch(/@|did:privy|token=|Bearer/);
+  });
+
+  it('links to the connected apps page in the person language', () => {
+    expect(manageAppsLink('https://auth.example.test', 'pt')).toBe(
+      'https://auth.example.test/auth/apps?lang=pt',
+    );
+    expect(manageAppsLink('https://auth.example.test')).toBe(
+      'https://auth.example.test/auth/apps',
+    );
+  });
+
+  it('gives every app cards that end in "Try it", each with one action', () => {
+    for (const app of CONNECT_AGENT_APPS) {
+      const steps = stepsFor(app, MCP);
+      expect(steps.length).toBeGreaterThanOrEqual(2);
+      expect(steps.at(-1)?.titleKey).toBe('steps.tryIt.title');
+      for (const step of steps) {
+        expect(step.action.labelKey).toMatch(/^actions\./);
+      }
+    }
+  });
+
+  it('offers the settings to copy beside an install link, for Cursor and VS Code only', () => {
+    for (const app of CONNECT_AGENT_APPS) {
+      const first = stepsFor(app, MCP)[0]!;
+      expect(Boolean(first.alternative)).toBe(
+        app === 'cursor' || app === 'vscode',
+      );
+    }
+  });
+});

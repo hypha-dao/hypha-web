@@ -3602,6 +3602,7 @@
     "callActiveInSpace": "Appel d’espace (tout le monde dans cet espace peut rejoindre)",
     "callConnecting": "Connexion…",
     "callRemoteParticipantMediaStalled": "En attente de l’audio/vidéo — vérifiez le réseau ou quittez puis rejoignez.",
+    "callParticipantReconnecting": "Reconnexion…",
     "callRemoteMediaStallHint": "D’autres sont listés dans l’appel mais leur audio/vidéo n’arrive pas — souvent réseau ou navigateur. Quittez puis rejoignez, ou changez de réseau.",
     "callTurnServerUnavailableHint": "Audio, vidéo et partage d’écran peuvent être instables — le serveur Matrix ne fournit pas de relais TURN. Demandez à l’administrateur de vérifier coturn et la configuration turn de Dendrite.",
     "callRemoteMediaWarmingHint": "En attente de la connexion audio/vidéo des autres…",
@@ -3714,7 +3715,6 @@
     "callYou": "Vous",
     "callRemoteParticipant": "Participant",
     "callScreenShare": "Partage d’écran",
-    "callScreenShareActive": "Partage d’écran actif",
     "callShareTabAudioNotShared": "Audio de l’onglet non partagé — les autres risquent de ne pas entendre le son de l’onglet ou de la fenêtre partagée.",
     "callShareTabAudioPickerHint": "Activez « Partager l’audio de l’onglet » dans le sélecteur du navigateur.",
     "callShareTabAudioRetry": "Partager avec l’audio de l’onglet",
@@ -3732,11 +3732,27 @@
     "callFullView": "Plein affichage",
     "callFullViewDescription": "Affichage plus large de l’appel. L’appel dans l’espace reste actif lorsque vous fermez cette fenêtre.",
     "callFullViewClose": "Fermer",
-    "callLayoutMode": "Mise en page du partage d’écran",
+    "callLayoutPickerLabel": "Disposition",
+    "callControlsMoveLabel": "Déplacer les commandes",
+    "callSettingsDrawerLabel": "Réglages de l'appel",
+    "callSettingsDrawerShow": "Afficher les réglages de l'appel",
+    "callSettingsDrawerHide": "Masquer les réglages de l'appel",
+    "callControlsPlacementBottom": "En bas",
+    "callControlsPlacementTop": "En haut",
+    "callControlsPlacementLeft": "À gauche",
+    "callControlsPlacementRight": "À droite",
+    "callLayoutAuto": "Automatique",
+    "callLayoutGrid": "Grille",
+    "callLayoutSpeaker": "Intervenant",
+    "callLayoutSidebar": "Barre latérale",
+    "callLayoutFocus": "Focus",
+    "callLayoutMycelium": "Mycélium",
+    "callLayoutFocusThisTile": "Afficher uniquement cette vignette (Échap pour revenir)",
+    "callLayoutFocusOn": "Se concentrer sur {name}",
+    "callLayoutShowAll": "Tout afficher",
     "callLayoutFilmstrip": "Personnes en bas (bande)",
     "callLayoutSideBySide": "Partage et personnes côte à côte",
     "callLayoutSpeakerOnTop": "Intervenant en haut, partage en bas",
-    "callLayoutPip": "Vidéo sur le partage",
     "callReactButton": "Réactions",
     "callReactButtonAria": "Ouvrir le menu réactions et lever la main",
     "callReactBackToMenu": "Retour aux réactions",
@@ -6313,6 +6329,115 @@
         "unavailable": "Vos espaces n'ont pas pu être chargés pour le moment. Vous pouvez quand même choisir « Tous mes espaces ».",
         "unavailableKept": "Vos espaces n'ont pas pu être chargés pour le moment : les espaces que vous aviez choisis restent inchangés. Vous pouvez aussi choisir « Tous mes espaces »."
       }
+    }
+  },
+  "ConnectAgent": {
+    "button": "Connecter mon agent",
+    "buttonAria": "Connecter mon agent IA à Hypha",
+    "title": "Connecter mon agent",
+    "subtitle": "Commence en lecture seule. Écrire est un choix distinct lors de l’approbation.",
+    "info": "Votre appli d’IA lit ce que vous voyez dans Hypha, uniquement après votre approbation. Vous choisissez les espaces. L’écriture est un choix distinct au moment d’approuver ; si vous l’autorisez, l’appli peut écrire sans redemander. Vous pouvez la déconnecter à tout moment dans Gérer les applis connectées.",
+    "moreInfo": "Plus d’informations",
+    "chooseApp": "Choisissez votre appli d’IA",
+    "apps": {
+      "other": "Autres / Instructions générales"
+    },
+    "back": "Retour",
+    "stepOf": "Étape {current} sur {total}",
+    "copied": "Copié",
+    "copyFailed": "Impossible de copier. Sélectionnez le texte ci-dessus et copiez-le vous-même.",
+    "skip": "Suivant",
+    "manage": "Gérer les applis connectées",
+    "afterTry": "Dès que votre appli répond, elle est connectée. Les applis approuvées apparaissent dans Gérer les applis connectées.",
+    "actions": {
+      "copyAddress": "Copier l’adresse",
+      "copyCommand": "Copier la commande",
+      "copyPrompt": "Copier le prompt",
+      "copySettings": "Copier les réglages",
+      "copyQuestion": "Copier la question",
+      "openClaude": "Ouvrir Claude",
+      "openChatgpt": "Ouvrir les plugins ChatGPT",
+      "install": "Installer",
+      "doneNext": "Fait, suivant"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Ouvrez Claude",
+          "body": "Ouvre Claude avec Hypha déjà rempli. Les offres gratuites permettent un connecteur personnalisé. Avec Team et Enterprise, un propriétaire l’ajoute d’abord."
+        },
+        "finish": {
+          "title": "Ajoutez et connectez-vous",
+          "body": "Vérifiez les détails, appuyez sur Ajouter, puis sur Connecter et connectez-vous à Hypha. Il fonctionne ensuite dans Claude sur le web, dans l’appli de bureau et dans Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Copiez l’adresse",
+          "body": "Vous la collerez dans ChatGPT à l’étape suivante."
+        },
+        "add": {
+          "title": "Ajoutez-la dans ChatGPT",
+          "body": "Sur le web : appuyez sur Add, puis Add custom MCP server. Collez l’adresse, choisissez OAuth, renseignez les informations d’installation et appuyez sur Create as a plugin, puis connectez-vous à Hypha. Nécessite un forfait Pro, Business ou Enterprise/Edu."
+        },
+        "use": {
+          "title": "Installez-le et choisissez-le dans une discussion",
+          "body": "Ouvrez votre nouveau plugin dans ChatGPT et installez-le. Puis, dans une discussion, tapez @ et sélectionnez-le."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Ajoutez Hypha",
+          "body": "Collez ceci dans votre terminal."
+        },
+        "login": {
+          "title": "Connectez-vous",
+          "body": "Collez celle-ci. Votre navigateur s’ouvre pour vous connecter à Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Installez Hypha",
+          "body": "Ouvre l’appli avec Hypha prêt à installer. Rien ne s’est passé ? Mettez l’appli à jour ou copiez les réglages."
+        },
+        "signIn": {
+          "title": "Connectez-vous",
+          "body": "Appuyez sur Connect quand l’appli le demande, puis connectez-vous à Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Installez Hypha",
+          "body": "Ouvre l’appli avec Hypha prêt à installer. Rien ne s’est passé ? Mettez l’appli à jour ou copiez les réglages."
+        },
+        "start": {
+          "title": "Démarrez et connectez-vous",
+          "body": "Démarrez le serveur quand VS Code le propose (ou lancez « MCP: List Servers »), puis connectez-vous à Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Copiez ce prompt",
+          "body": "Collez-le dans n’importe quelle appli d’IA, y compris celles ci-dessus. Il indique à l’agent comment se connecter, et de vous demander avant de modifier ses propres réglages."
+        },
+        "address": {
+          "title": "S’il demande l’adresse",
+          "body": "Certaines applis demandent l’adresse du serveur. Collez celle-ci. Les applis qui s’enregistrent seulement automatiquement ne peuvent pas encore se connecter."
+        }
+      },
+      "tryIt": {
+        "title": "Essayez",
+        "body": "Demandez à votre appli :"
+      }
+    },
+    "tryQuestion": "Quels espaces puis-je voir sur Hypha ?",
+    "appHints": {
+      "claude": "Web et bureau",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Éditeur",
+      "vscode": "Éditeur",
+      "other": "Toute appli"
     }
   }
 }

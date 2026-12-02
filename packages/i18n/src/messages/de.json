@@ -4174,6 +4174,7 @@
     "callActiveInSpace": "Space-Anruf (alle in diesem Space können beitreten)",
     "callConnecting": "Verbinden…",
     "callRemoteParticipantMediaStalled": "Warte auf Audio/Video — Netzwerk prüfen oder Anruf verlassen und erneut beitreten.",
+    "callParticipantReconnecting": "Verbindung wird wiederhergestellt…",
     "callRemoteMediaStallHint": "Andere sind im Anruf gelistet, aber Audio/Video kommt nicht an — oft Netzwerk oder Browser. Verlassen und erneut beitreten oder das Netzwerk wechseln.",
     "callTurnServerUnavailableHint": "Sprache, Video und Bildschirmfreigabe können unzuverlässig sein — der Matrix-Server stellt keine TURN-Relay-Server bereit. Bitte den Administrator, coturn und die Dendrite-TURN-Konfiguration zu prüfen.",
     "callRemoteMediaWarmingHint": "Audio und Video der anderen Teilnehmenden werden verbunden …",
@@ -4286,7 +4287,6 @@
     "callYou": "Du",
     "callRemoteParticipant": "Teilnehmende/r",
     "callScreenShare": "Bildschirmfreigabe",
-    "callScreenShareActive": "Bildschirmfreigabe ist aktiv",
     "callShareTabAudioNotShared": "Tab-Audio wird nicht geteilt — andere hören möglicherweise keinen Ton aus dem geteilten Tab oder Fenster.",
     "callShareTabAudioPickerHint": "Aktiviere „Tab-Audio teilen“ im Browser-Auswahldialog.",
     "callShareTabAudioRetry": "Mit Tab-Audio teilen",
@@ -4304,11 +4304,27 @@
     "callFullView": "Vollansicht",
     "callFullViewDescription": "Größere Anzeige des Anrufs. Der Space-Anruf bleibt aktiv, wenn Sie dieses Fenster schließen.",
     "callFullViewClose": "Schließen",
-    "callLayoutMode": "Layout für Bildschirmfreigabe",
+    "callLayoutPickerLabel": "Layout",
+    "callControlsMoveLabel": "Steuerung verschieben",
+    "callSettingsDrawerLabel": "Anrufeinstellungen",
+    "callSettingsDrawerShow": "Anrufeinstellungen anzeigen",
+    "callSettingsDrawerHide": "Anrufeinstellungen ausblenden",
+    "callControlsPlacementBottom": "Unten",
+    "callControlsPlacementTop": "Oben",
+    "callControlsPlacementLeft": "Links",
+    "callControlsPlacementRight": "Rechts",
+    "callLayoutAuto": "Automatisch",
+    "callLayoutGrid": "Raster",
+    "callLayoutSpeaker": "Sprecher",
+    "callLayoutSidebar": "Seitenleiste",
+    "callLayoutFocus": "Fokus",
+    "callLayoutMycelium": "Myzel",
+    "callLayoutFocusThisTile": "Nur diese Kachel zeigen (Esc zum Zurückkehren)",
+    "callLayoutFocusOn": "Auf {name} fokussieren",
+    "callLayoutShowAll": "Alle zeigen",
     "callLayoutFilmstrip": "Personen unten (Filmstreifen)",
     "callLayoutSideBySide": "Freigabe und Personen nebeneinander",
     "callLayoutSpeakerOnTop": "Sprecher oben, Freigabe unten",
-    "callLayoutPip": "Video über der Freigabe",
     "callReactButton": "Reaktionen",
     "callReactButtonAria": "Reaktionen und Hand heben öffnen",
     "callReactBackToMenu": "Zurück zu Reaktionen",
@@ -6316,6 +6332,115 @@
         "unavailable": "Deine Spaces konnten gerade nicht geladen werden. Du kannst trotzdem „Alle meine Spaces“ wählen.",
         "unavailableKept": "Deine Spaces konnten gerade nicht geladen werden. Die Spaces, die du vorher gewählt hast, bleiben unverändert. Du kannst auch „Alle meine Spaces“ wählen."
       }
+    }
+  },
+  "ConnectAgent": {
+    "button": "Meinen Agenten verbinden",
+    "buttonAria": "Meinen KI-Agenten mit Hypha verbinden",
+    "title": "Meinen Agenten verbinden",
+    "subtitle": "Startet nur lesend. Schreiben ist beim Freigeben eine eigene Entscheidung.",
+    "info": "Deine KI-App liest, was du in Hypha siehst, erst nach deiner Freigabe. Du wählst die Spaces. Schreiben ist eine separate Entscheidung bei der Freigabe; erlaubst du es, kann die App schreiben, ohne erneut zu fragen. Du kannst die Verbindung jederzeit unter Verbundene Apps verwalten trennen.",
+    "moreInfo": "Mehr Informationen",
+    "chooseApp": "Wähle deine KI-App",
+    "apps": {
+      "other": "Andere / Allgemeine Anleitung"
+    },
+    "back": "Zurück",
+    "stepOf": "Schritt {current} von {total}",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren nicht möglich. Markiere den Text oben und kopiere ihn selbst.",
+    "skip": "Weiter",
+    "manage": "Verbundene Apps verwalten",
+    "afterTry": "Sobald deine App antwortet, ist sie verbunden. Freigegebene Apps erscheinen unter Verbundene Apps verwalten.",
+    "actions": {
+      "copyAddress": "Adresse kopieren",
+      "copyCommand": "Befehl kopieren",
+      "copyPrompt": "Prompt kopieren",
+      "copySettings": "Einstellungen kopieren",
+      "copyQuestion": "Frage kopieren",
+      "openClaude": "Claude öffnen",
+      "openChatgpt": "ChatGPT-Plugins öffnen",
+      "install": "Installieren",
+      "doneNext": "Erledigt, weiter"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Claude öffnen",
+          "body": "Öffnet Claude mit vorausgefülltem Hypha. Kostenlose Tarife erlauben einen eigenen Connector. Bei Team und Enterprise fügt ihn zuerst ein Owner hinzu."
+        },
+        "finish": {
+          "title": "Hinzufügen und anmelden",
+          "body": "Prüfe die Angaben, tippe auf Hinzufügen, dann auf Verbinden und melde dich bei Hypha an. Danach funktioniert es in Claude im Web, in der Desktop-App und in Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Adresse kopieren",
+          "body": "Du fügst sie im nächsten Schritt in ChatGPT ein."
+        },
+        "add": {
+          "title": "In ChatGPT hinzufügen",
+          "body": "Im Web: auf Add tippen, dann Add custom MCP server. Adresse einfügen, OAuth wählen, die Installationsdaten ausfüllen und Create as a plugin drücken, dann bei Hypha anmelden. Erfordert einen Pro-, Business- oder Enterprise/Edu-Plan."
+        },
+        "use": {
+          "title": "Installieren und im Chat auswählen",
+          "body": "Öffne dein neues Plugin in ChatGPT und installiere es. Tippe dann in einem Chat @ und wähle es aus."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Hypha hinzufügen",
+          "body": "Füge das in dein Terminal ein."
+        },
+        "login": {
+          "title": "Anmelden",
+          "body": "Füge diesen ein. Dein Browser öffnet sich, damit du dich bei Hypha anmeldest."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Hypha installieren",
+          "body": "Öffnet die App mit installationsbereitem Hypha. Nichts passiert? Aktualisiere die App oder kopiere stattdessen die Einstellungen."
+        },
+        "signIn": {
+          "title": "Anmelden",
+          "body": "Tippe auf Connect, wenn die App danach fragt, und melde dich bei Hypha an."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Hypha installieren",
+          "body": "Öffnet die App mit installationsbereitem Hypha. Nichts passiert? Aktualisiere die App oder kopiere stattdessen die Einstellungen."
+        },
+        "start": {
+          "title": "Starten und anmelden",
+          "body": "Starte den Server, wenn VS Code es anbietet (oder führe „MCP: List Servers“ aus), und melde dich bei Hypha an."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Diesen Prompt kopieren",
+          "body": "Füge ihn in jede KI-App ein, auch in die oben genannten. Er sagt dem Agenten, wie er sich verbindet, und dass er dich fragen soll, bevor er seine eigenen Einstellungen ändert."
+        },
+        "address": {
+          "title": "Falls nach der Adresse gefragt wird",
+          "body": "Manche Apps fragen nach der Serveradresse. Füge diese ein. Apps, die sich nur automatisch registrieren, können sich noch nicht verbinden."
+        }
+      },
+      "tryIt": {
+        "title": "Ausprobieren",
+        "body": "Frag deine App:"
+      }
+    },
+    "tryQuestion": "Welche Spaces kann ich auf Hypha sehen?",
+    "appHints": {
+      "claude": "Web und Desktop",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Editor",
+      "vscode": "Editor",
+      "other": "Jede App"
     }
   }
 }

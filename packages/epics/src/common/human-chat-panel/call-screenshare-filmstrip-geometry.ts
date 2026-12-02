@@ -38,42 +38,6 @@ export function resolveScreenshareFilmstripContentWidth(
   return Math.max(96, dockWidth - 2 * SCREENSHARE_FILMSTRIP.tilePaddingPx);
 }
 
-export function resolveScreenshareFilmstripTilesPerPage(input: {
-  stageHeight: number;
-  contentWidth?: number;
-  needsPagination: boolean;
-}): number {
-  const contentWidth =
-    input.contentWidth ?? resolveScreenshareFilmstripContentWidth();
-  const tileHeight = computeScreenshareFilmstripTileHeight(contentWidth);
-  const tileBlock = tileHeight + SCREENSHARE_FILMSTRIP.tileGapPx;
-  const paginationReserve = input.needsPagination
-    ? SCREENSHARE_FILMSTRIP.paginationPx
-    : 0;
-  const available = Math.max(tileHeight, input.stageHeight - paginationReserve);
-  return Math.max(
-    1,
-    Math.floor((available + SCREENSHARE_FILMSTRIP.tileGapPx) / tileBlock),
-  );
-}
-
-/** Pages to reach every tile, counted with the room the page buttons leave. */
-export function resolveScreenshareFilmstripPageCount(input: {
-  tileCount: number;
-  stageHeight: number;
-  contentWidth: number;
-}): number {
-  const { tileCount, stageHeight, contentWidth } = input;
-  const perPage = (needsPagination: boolean) =>
-    resolveScreenshareFilmstripTilesPerPage({
-      stageHeight,
-      contentWidth,
-      needsPagination,
-    });
-  if (tileCount <= perPage(false)) return 1;
-  return Math.ceil(tileCount / perPage(true));
-}
-
 export function resolveScreenshareDockHeight(input: {
   participantCount: number;
   showBanner?: boolean;
@@ -83,6 +47,11 @@ export function resolveScreenshareDockHeight(input: {
   compactBanner?: boolean;
   viewportMaxHeight?: number;
   dockWidth?: number;
+  /**
+   * Measured header + bar (+ notices) of the panel (#2597); replaces the header and footer
+   * estimates when known.
+   */
+  chromePx?: number;
 }): number {
   const participantCount = Math.max(1, Math.floor(input.participantCount));
   const dockWidth = input.dockWidth ?? SCREENSHARE_FILMSTRIP_DOCK_WIDTH;
@@ -102,7 +71,10 @@ export function resolveScreenshareDockHeight(input: {
   const browserChrome = input.documentPip
     ? SCREENSHARE_FILMSTRIP.pipBrowserChromePx
     : 0;
-  const chrome = header + footer + browserChrome;
+  const chrome =
+    (input.chromePx != null && Number.isFinite(input.chromePx)
+      ? Math.max(0, input.chromePx)
+      : header + footer) + browserChrome;
   const viewportMax =
     input.viewportMaxHeight ??
     (typeof window !== 'undefined'
