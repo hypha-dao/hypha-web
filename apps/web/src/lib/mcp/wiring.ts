@@ -3,12 +3,6 @@ import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { checkRateLimit } from '@vercel/firewall';
 import {
-  loadAuthServerConfig,
-  allowedScopesForResource,
-  type AuthServerConfig,
-  type AuthServerDisabled,
-} from '@hypha-platform/auth-server/server';
-import {
   commentSignal,
   createSignal,
   determineEnvironment,
@@ -45,7 +39,7 @@ import {
   signalVoteWindows,
   type FirewallWindow,
 } from '../write-rate-limit';
-import { loadMcpConfig, type AuthServerView } from './config';
+import { getMcpConfig } from './instance';
 import { createMcpRequestHandlers } from './request-handler';
 
 /**
@@ -53,24 +47,6 @@ import { createMcpRequestHandlers } from './request-handler';
  * functions with the caller's context, and the real links. Route files import the handlers from
  * here. No database handle passes through: features reach data through the data-access boundary.
  */
-let authServer: AuthServerConfig | AuthServerDisabled | undefined;
-let mcpConfig: ReturnType<typeof loadMcpConfig> | undefined;
-
-function getMcpConfig() {
-  const as = (authServer ??= loadAuthServerConfig());
-  const view: AuthServerView = as.enabled
-    ? {
-        enabled: true,
-        issuer: as.issuer,
-        resources: as.resources,
-        allowedPersonIds: as.allowedPersonIds,
-        scopesForResource: (resource) => allowedScopesForResource(resource, as),
-        writesEnabled: as.mcpWritesEnabled,
-      }
-    : { enabled: false };
-  return (mcpConfig ??= loadMcpConfig(process.env, view));
-}
-
 // A coarse per-instance safety net; the platform firewall rule is the real flood control.
 const slot = createRateSlot({ limit: 120, windowMs: 60_000 });
 

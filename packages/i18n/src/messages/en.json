@@ -6350,5 +6350,114 @@
         "unavailableKept": "Your spaces could not be loaded right now, so the spaces you chose before stay as they are. You can also choose “All my spaces”."
       }
     }
+  },
+  "ConnectAgent": {
+    "button": "Connect my agent",
+    "buttonAria": "Connect my AI agent to Hypha",
+    "title": "Connect my agent",
+    "subtitle": "Starts read-only. Writing is a separate choice when you approve.",
+    "info": "Your AI app reads what you can see in Hypha, only after you approve it. You choose the spaces. Writing is a separate choice when you approve; if you allow it, the app can write without asking again. You can disconnect it any time under Manage connected apps.",
+    "moreInfo": "More information",
+    "chooseApp": "Choose your AI app",
+    "apps": {
+      "other": "Others / General instructions"
+    },
+    "back": "Back",
+    "stepOf": "Step {current} of {total}",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Select the text above and copy it yourself.",
+    "skip": "Next",
+    "manage": "Manage connected apps",
+    "afterTry": "Once your app answers, it is connected. Approved apps appear under Manage connected apps.",
+    "actions": {
+      "copyAddress": "Copy address",
+      "copyCommand": "Copy command",
+      "copyPrompt": "Copy prompt",
+      "copySettings": "Copy settings instead",
+      "copyQuestion": "Copy question",
+      "openClaude": "Open Claude",
+      "openChatgpt": "Open ChatGPT plugins",
+      "install": "Install",
+      "doneNext": "Done, next"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Open Claude",
+          "body": "Opens Claude with Hypha filled in. Free plans allow one custom connector. On Team and Enterprise plans an owner adds it first."
+        },
+        "finish": {
+          "title": "Add and sign in",
+          "body": "Check the details, press Add, then Connect and sign in to Hypha. It then works in Claude on the web, in the desktop app and in Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Copy the address",
+          "body": "You will paste it into ChatGPT in the next step."
+        },
+        "add": {
+          "title": "Add it in ChatGPT",
+          "body": "On the web: press Add, then Add custom MCP server. Paste the address, choose OAuth, complete the installation details and press Create as a plugin, then sign in to Hypha. Needs a Pro, Business or Enterprise/Edu plan."
+        },
+        "use": {
+          "title": "Install it and pick it in a chat",
+          "body": "Open your new plugin in ChatGPT and install it. Then, in a chat, type @ and select it."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Add Hypha",
+          "body": "Paste this in your terminal."
+        },
+        "login": {
+          "title": "Sign in",
+          "body": "Paste this one. Your browser opens so you can sign in to Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Install Hypha",
+          "body": "Opens the app with Hypha ready to install. Nothing happened? Update the app, or copy the settings instead."
+        },
+        "signIn": {
+          "title": "Sign in",
+          "body": "Press Connect when the app asks, then sign in to Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Install Hypha",
+          "body": "Opens the app with Hypha ready to install. Nothing happened? Update the app, or copy the settings instead."
+        },
+        "start": {
+          "title": "Start and sign in",
+          "body": "Start the server when VS Code offers it (or run “MCP: List Servers”), then sign in to Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Copy this prompt",
+          "body": "Paste it into any AI app, including the ones above. It tells the agent how to connect, and to ask you before it changes its own settings."
+        },
+        "address": {
+          "title": "If it asks for the address",
+          "body": "Some apps ask for the server address. Paste this one. Apps that only register themselves automatically cannot connect yet."
+        }
+      },
+      "tryIt": {
+        "title": "Try it",
+        "body": "Ask your app:"
+      }
+    },
+    "tryQuestion": "Which spaces can I see on Hypha?",
+    "appHints": {
+      "claude": "Web and desktop",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Editor",
+      "vscode": "Editor",
+      "other": "Any app"
+    }
   }
 }

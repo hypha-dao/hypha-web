@@ -6333,5 +6333,114 @@
         "unavailableKept": "Områdene dine kunne ikke lastes akkurat nå, så områdene du valgte tidligere forblir som de er. Du kan også velge «Alle områdene mine»."
       }
     }
+  },
+  "ConnectAgent": {
+    "button": "Koble til agenten min",
+    "buttonAria": "Koble AI-agenten min til Hypha",
+    "title": "Koble til agenten min",
+    "subtitle": "Starter skrivebeskyttet. Skriving er et eget valg når du godkjenner.",
+    "info": "AI-appen din leser det du ser i Hypha, først etter at du har godkjent den. Du velger områdene (spaces). Skriving er et eget valg når du godkjenner; hvis du tillater det, kan appen skrive uten å spørre igjen. Du kan koble den fra når som helst under Administrer tilkoblede apper.",
+    "moreInfo": "Mer informasjon",
+    "chooseApp": "Velg AI-appen din",
+    "apps": {
+      "other": "Andre / Generelle instruksjoner"
+    },
+    "back": "Tilbake",
+    "stepOf": "Trinn {current} av {total}",
+    "copied": "Kopiert",
+    "copyFailed": "Kunne ikke kopiere. Marker teksten over og kopier den selv.",
+    "skip": "Neste",
+    "manage": "Administrer tilkoblede apper",
+    "afterTry": "Når appen svarer, er den koblet til. Godkjente apper vises under Administrer tilkoblede apper.",
+    "actions": {
+      "copyAddress": "Kopier adressen",
+      "copyCommand": "Kopier kommandoen",
+      "copyPrompt": "Kopier prompten",
+      "copySettings": "Kopier innstillingene",
+      "copyQuestion": "Kopier spørsmålet",
+      "openClaude": "Åpne Claude",
+      "openChatgpt": "Åpne ChatGPT-plugins",
+      "install": "Installer",
+      "doneNext": "Ferdig, neste"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Åpne Claude",
+          "body": "Åpner Claude med Hypha ferdig utfylt. Gratisplaner tillater én egen kobling. På Team og Enterprise legger en eier den til først."
+        },
+        "finish": {
+          "title": "Legg til og logg inn",
+          "body": "Sjekk detaljene, trykk Legg til, deretter Koble til og logg inn i Hypha. Så fungerer det i Claude på nett, i skrivebordsappen og i Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Kopier adressen",
+          "body": "Du limer den inn i ChatGPT i neste trinn."
+        },
+        "add": {
+          "title": "Legg den til i ChatGPT",
+          "body": "På nett: trykk Add, deretter Add custom MCP server. Lim inn adressen, velg OAuth, fyll inn installasjonsopplysningene og trykk Create as a plugin, og logg deretter inn på Hypha. Krever et Pro-, Business- eller Enterprise/Edu-abonnement."
+        },
+        "use": {
+          "title": "Installer den og velg den i en samtale",
+          "body": "Åpne den nye plugin-en i ChatGPT og installer den. Skriv deretter @ i en samtale og velg den."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Legg til Hypha",
+          "body": "Lim dette inn i terminalen."
+        },
+        "login": {
+          "title": "Logg inn",
+          "body": "Lim inn denne. Nettleseren åpnes så du kan logge inn i Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Installer Hypha",
+          "body": "Åpner appen med Hypha klar til å installeres. Skjedde det ingenting? Oppdater appen eller kopier innstillingene."
+        },
+        "signIn": {
+          "title": "Logg inn",
+          "body": "Trykk Connect når appen spør, og logg inn i Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Installer Hypha",
+          "body": "Åpner appen med Hypha klar til å installeres. Skjedde det ingenting? Oppdater appen eller kopier innstillingene."
+        },
+        "start": {
+          "title": "Start og logg inn",
+          "body": "Start serveren når VS Code tilbyr det (eller kjør «MCP: List Servers»), og logg inn i Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Kopier denne prompten",
+          "body": "Lim den inn i en hvilken som helst AI-app, også de ovenfor. Den forteller agenten hvordan den kobler til, og at den skal spørre deg før den endrer sine egne innstillinger."
+        },
+        "address": {
+          "title": "Hvis den spør etter adressen",
+          "body": "Noen apper spør etter serveradressen. Lim inn denne. Apper som bare registrerer seg automatisk, kan ikke koble til ennå."
+        }
+      },
+      "tryIt": {
+        "title": "Prøv det",
+        "body": "Spør appen din:"
+      }
+    },
+    "tryQuestion": "Hvilke områder kan jeg se på Hypha?",
+    "appHints": {
+      "claude": "Nett og skrivebord",
+      "chatgpt": "Nett",
+      "claudeCode": "Terminal",
+      "cursor": "Redigeringsverktøy",
+      "vscode": "Redigeringsverktøy",
+      "other": "Alle apper"
+    }
   }
 }

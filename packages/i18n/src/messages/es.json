@@ -6342,5 +6342,114 @@
         "unavailableKept": "No se pudieron cargar tus espacios en este momento, así que los espacios que elegiste antes se mantienen. También puedes elegir «Todos mis espacios»."
       }
     }
+  },
+  "ConnectAgent": {
+    "button": "Conectar mi agente",
+    "buttonAria": "Conectar mi agente de IA a Hypha",
+    "title": "Conectar mi agente",
+    "subtitle": "Empieza en solo lectura. Escribir es una decisión aparte al aprobar.",
+    "info": "Tu app de IA lee lo que ves en Hypha, solo después de que la apruebes. Tú eliges los espacios. Escribir es una decisión aparte al aprobar; si lo permites, la app puede escribir sin volver a preguntarte. Puedes desconectarla cuando quieras en Gestionar apps conectadas.",
+    "moreInfo": "Más información",
+    "chooseApp": "Elige tu app de IA",
+    "apps": {
+      "other": "Otras / Instrucciones generales"
+    },
+    "back": "Atrás",
+    "stepOf": "Paso {current} de {total}",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar. Selecciona el texto de arriba y cópialo tú.",
+    "skip": "Siguiente",
+    "manage": "Gestionar apps conectadas",
+    "afterTry": "Cuando tu app responda, está conectada. Las apps aprobadas aparecen en Gestionar apps conectadas.",
+    "actions": {
+      "copyAddress": "Copiar dirección",
+      "copyCommand": "Copiar comando",
+      "copyPrompt": "Copiar prompt",
+      "copySettings": "Copiar configuración",
+      "copyQuestion": "Copiar pregunta",
+      "openClaude": "Abrir Claude",
+      "openChatgpt": "Abrir plugins de ChatGPT",
+      "install": "Instalar",
+      "doneNext": "Hecho, siguiente"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Abre Claude",
+          "body": "Abre Claude con Hypha ya rellenado. Los planes gratuitos permiten un conector personalizado. En los planes Team y Enterprise, un propietario lo añade primero."
+        },
+        "finish": {
+          "title": "Añade e inicia sesión",
+          "body": "Revisa los datos, pulsa Añadir, luego Conectar e inicia sesión en Hypha. Después funciona en Claude web, en la app de escritorio y en Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Copia la dirección",
+          "body": "La pegarás en ChatGPT en el siguiente paso."
+        },
+        "add": {
+          "title": "Añádelo en ChatGPT",
+          "body": "En la web: pulsa Add y luego Add custom MCP server. Pega la dirección, elige OAuth, completa los datos de instalación y pulsa Create as a plugin; después inicia sesión en Hypha. Requiere un plan Pro, Business o Enterprise/Edu."
+        },
+        "use": {
+          "title": "Instálalo y elígelo en un chat",
+          "body": "Abre tu nuevo plugin en ChatGPT e instálalo. Luego, en un chat, escribe @ y selecciónalo."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Añade Hypha",
+          "body": "Pega esto en tu terminal."
+        },
+        "login": {
+          "title": "Inicia sesión",
+          "body": "Pega este. Se abre tu navegador para iniciar sesión en Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Instala Hypha",
+          "body": "Abre la app con Hypha listo para instalar. ¿No pasó nada? Actualiza la app o copia la configuración."
+        },
+        "signIn": {
+          "title": "Inicia sesión",
+          "body": "Pulsa Connect cuando la app lo pida e inicia sesión en Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Instala Hypha",
+          "body": "Abre la app con Hypha listo para instalar. ¿No pasó nada? Actualiza la app o copia la configuración."
+        },
+        "start": {
+          "title": "Inicia y entra",
+          "body": "Inicia el servidor cuando VS Code lo ofrezca (o ejecuta “MCP: List Servers”) e inicia sesión en Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Copia este prompt",
+          "body": "Pégalo en cualquier app de IA, también en las de arriba. Le dice al agente cómo conectarse y que te pregunte antes de cambiar su propia configuración."
+        },
+        "address": {
+          "title": "Si pide la dirección",
+          "body": "Algunas apps piden la dirección del servidor. Pega esta. Las apps que solo se registran automáticamente aún no pueden conectarse."
+        }
+      },
+      "tryIt": {
+        "title": "Pruébalo",
+        "body": "Pregunta a tu app:"
+      }
+    },
+    "tryQuestion": "¿Qué espacios puedo ver en Hypha?",
+    "appHints": {
+      "claude": "Web y escritorio",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Editor",
+      "vscode": "Editor",
+      "other": "Cualquier app"
+    }
   }
 }
