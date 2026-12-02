@@ -7,7 +7,14 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ChevronUp, Ellipsis, Heart } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Ellipsis,
+  Heart,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useIsMobile } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -24,6 +31,26 @@ import {
   callAccentToolbarHeartActive,
   callAccentToolbarMenuRowActive,
 } from './call-accent-alert-styles';
+import {
+  callToolbarPopoverPositionClass,
+  type CallToolbarPopoverSide,
+} from './call-toolbar-popover';
+
+/** Explicit px (the spacing tokens are remapped): the floating bar's button sizes. */
+const FLOATING_TRIGGER_SIZE: Record<32 | 36 | 40 | 44, string> = {
+  32: 'h-[32px] w-[32px] min-h-[32px] min-w-[32px]',
+  36: 'h-[36px] w-[36px] min-h-[36px] min-w-[36px]',
+  40: 'h-[40px] w-[40px] min-h-[40px] min-w-[40px]',
+  44: 'h-[44px] w-[44px] min-h-[44px] min-w-[44px]',
+};
+
+/** The heart on the bar: the same glyph sizes as the other bar buttons. */
+const FLOATING_HEART_SIZE: Record<32 | 36 | 40 | 44, string> = {
+  32: 'h-[15px] w-[15px]',
+  36: 'h-[16px] w-[16px]',
+  40: 'h-[18px] w-[18px]',
+  44: 'h-[19px] w-[19px]',
+};
 
 type HumanChatPanelCallReactPopoverProps = {
   disabled?: boolean;
@@ -32,14 +59,25 @@ type HumanChatPanelCallReactPopoverProps = {
   localHandRaised: boolean;
   onSendReaction: (emoji: string, style?: CallFloatingReactionStyle) => void;
   onToggleRaiseHand: () => void;
-  variant?: 'inBanner' | 'fullView';
-  density?: 'default' | 'compact' | 'pip';
+  /** `floating`: the call surface's bar (light glyphs on dark glass). */
+  variant?: 'inBanner' | 'floating';
+  /** Floating bar button size. */
+  buttonPx?: 32 | 36 | 40 | 44;
+  /** Side the menu opens on (into the call). */
+  popoverSide?: CallToolbarPopoverSide;
+  /** In the Document PiP window: the menu is fixed to the window. */
+  pip?: boolean;
   iconStrokeWidth?: number;
   /** Controlled open state — parent coordinates with capture/audio menus. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   menuContentRef?: RefObject<HTMLDivElement | null>;
+  /**
+   * No trigger of its own: opened from elsewhere (More's "Reactions" item when the react button
+   * overflowed); the menu is placed against the nearest positioned ancestor (the More button).
+   */
+  hideTrigger?: boolean;
 };
 
 type EmojiPickerPanel = null | 'effects' | 'reactions';
@@ -182,20 +220,23 @@ export function HumanChatPanelCallReactPopover({
   onSendReaction,
   onToggleRaiseHand,
   variant = 'inBanner',
-  density = 'default',
+  buttonPx = 36,
+  popoverSide = 'top',
+  pip = false,
   iconStrokeWidth,
   open: openProp,
   onOpenChange: onOpenChangeProp,
   triggerRef,
   menuContentRef,
+  hideTrigger = false,
 }: HumanChatPanelCallReactPopoverProps) {
   const t = useTranslations('HumanChatPanel');
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = openProp ?? uncontrolledOpen;
   const [emojiPicker, setEmojiPicker] = useState<EmojiPickerPanel>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const isFull = variant === 'fullView';
-  const isPip = density === 'pip';
+  const isFull = variant === 'floating';
+  const isPip = pip;
 
   /**
    * PiP's panel has a small max-height, so raise-hand/be-right-back (the
@@ -249,12 +290,24 @@ export function HumanChatPanelCallReactPopover({
   );
 
   const reactTriggerActive = open || localHandRaised;
+  /** Points where the menu opens. */
+  const Chevron =
+    popoverSide === 'bottom'
+      ? ChevronDown
+      : popoverSide === 'left'
+      ? ChevronLeft
+      : popoverSide === 'right'
+      ? ChevronRight
+      : ChevronUp;
   const emojiActionsDisabled = disabled || !reactionsSendReady;
 
   const triggerClassName = cn(
     'inline-flex shrink-0 items-center justify-center gap-0.5 rounded-full border shadow-sm transition-colors focus-visible:outline focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
     isFull
-      ? 'box-border h-10 w-10 min-h-10 min-w-10 max-h-10 max-w-10 border-zinc-600/80 bg-zinc-900/90 px-0 text-white hover:bg-zinc-800/95'
+      ? cn(
+          'box-border border-transparent p-0 text-white shadow-none hover:bg-white/12 focus-visible:ring-white/70 aria-expanded:bg-white/16',
+          FLOATING_TRIGGER_SIZE[buttonPx],
+        )
       : /** Same footprint in PiP as the embedded dock — no separate compact tier. */
         cn(
           'border-border/60 bg-background text-foreground hover:bg-muted',
@@ -287,7 +340,7 @@ export function HumanChatPanelCallReactPopover({
            * because the PiP footer height is now deterministic — fixed
            * 32px buttons + fixed padding, no longer content-dependent.
            */
-          'fixed bottom-14 left-1/2 -translate-x-1/2',
+          callToolbarPopoverPositionClass({ side: popoverSide, pip: true }),
           /**
            * A concrete width, not shrink-to-fit (`w-max`): the feedback row
            * and raise-hand/be-right-back row use `flex-1` children, whose
@@ -301,48 +354,64 @@ export function HumanChatPanelCallReactPopover({
             ? 'w-[min(calc(100dvw-1rem),22rem)]'
             : 'w-[min(calc(100dvw-1rem),15.5rem)]',
         )
-      : 'absolute bottom-full mb-2 right-0 w-[min(100vw-2rem,15.5rem)] min-w-56',
+      : cn(
+          /** Default (sidebar, bottom bar): `absolute bottom-full`, above the trigger. */
+          callToolbarPopoverPositionClass({ side: popoverSide, align: 'end' }),
+          'w-[min(100vw-2rem,15.5rem)] min-w-56',
+        ),
     popoverSurface,
   );
 
   return (
-    <div className="relative" data-call-interactive>
-      <button
-        ref={triggerRef}
-        type="button"
-        disabled={disabled}
-        data-testid="call-react-trigger"
-        data-call-interactive
-        className={triggerClassName}
-        title={t('callReactButton')}
-        aria-label={t('callReactButtonAria')}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => {
-          const next = !open;
-          setOpen(next);
-          if (!next) setEmojiPicker(null);
-        }}
-      >
-        <Heart
-          className={cn(
-            'h-4 w-4',
-            reactTriggerActive ? callAccentToolbarHeartActive : 'fill-none',
-            isFull && !reactTriggerActive && 'text-white',
+    <div
+      className={hideTrigger ? 'contents' : 'relative'}
+      data-call-interactive
+    >
+      {hideTrigger ? null : (
+        <button
+          ref={triggerRef}
+          type="button"
+          disabled={disabled}
+          data-testid="call-react-trigger"
+          data-call-interactive
+          className={triggerClassName}
+          title={t('callReactButton')}
+          aria-label={t('callReactButtonAria')}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => {
+            const next = !open;
+            setOpen(next);
+            if (!next) setEmojiPicker(null);
+          }}
+        >
+          <Heart
+            className={cn(
+              isFull ? FLOATING_HEART_SIZE[buttonPx] : 'h-4 w-4',
+              isFull
+                ? /** Bar glyph: yellow and filled while the hand is raised, white otherwise. */
+                  localHandRaised
+                  ? 'fill-yellow-300/40 stroke-yellow-300 text-yellow-300'
+                  : 'fill-none stroke-white text-white'
+                : reactTriggerActive
+                ? callAccentToolbarHeartActive
+                : 'fill-none',
+            )}
+            strokeWidth={strokeWidth}
+            aria-hidden
+          />
+          {isFull ? null : (
+            <Chevron
+              className={cn(
+                'h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200',
+                open && 'rotate-180',
+              )}
+              strokeWidth={strokeWidth}
+              aria-hidden
+            />
           )}
-          strokeWidth={strokeWidth}
-          aria-hidden
-        />
-        <ChevronUp
-          className={cn(
-            isFull ? 'h-4 w-4 text-white' : 'h-3.5 w-3.5',
-            'shrink-0 opacity-70 transition-transform duration-200',
-            open && 'rotate-180',
-          )}
-          strokeWidth={strokeWidth}
-          aria-hidden
-        />
-      </button>
+        </button>
+      )}
       {open ? (
         <div
           ref={(node) => {

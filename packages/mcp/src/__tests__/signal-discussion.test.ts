@@ -173,6 +173,7 @@ describe('hypha_comment_signal', () => {
     messageId: '$sent',
     duplicate: false,
     joined: true,
+    started: false,
     ...over,
   });
   const withComment = (
@@ -203,13 +204,13 @@ describe('hypha_comment_signal', () => {
     expect(names).not.toContain('hypha_comment_signal');
   });
 
-  it('is listed last, as a non-idempotent, non-destructive, closed-world write', async () => {
+  it('is listed last of the signal writes, as a non-idempotent, non-destructive, closed-world write', async () => {
     const { deps } = withComment();
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.at(-1)?.name).toBe('hypha_comment_signal');
-    expect(tools.at(-1)?.annotations).toEqual({
+    expect(tools.at(-3)?.name).toBe('hypha_comment_signal');
+    expect(tools.at(-3)?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,
@@ -230,6 +231,7 @@ describe('hypha_comment_signal', () => {
       messageId: '$sent',
       duplicate: false,
       joined: true,
+      started: false,
     });
     const line = buildToolLogLine(logs[0]!);
     expect(line).toMatchObject({
@@ -254,8 +256,8 @@ describe('hypha_comment_signal', () => {
       `${ERRORS.commentRateLimited} Try again in 9 seconds.`,
     ],
     [
-      { code: 'discussion_unavailable', field: 'no_room' },
-      ERRORS.discussion.no_room,
+      { code: 'discussion_unavailable', field: 'not_started' },
+      ERRORS.discussion.not_started,
     ],
     [
       { code: 'discussion_unavailable', field: 'not_linked' },
@@ -286,6 +288,28 @@ describe('hypha_comment_signal', () => {
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toBe(text);
     expect(logs[0]).toMatchObject({ outcome: f.code, write: { personId: 1 } });
+  });
+
+  it('a failed comment that started the discussion says so in its audit line only', async () => {
+    const { deps, logs } = withComment(
+      vi.fn(async () => ({
+        ok: false,
+        code: 'discussion_unavailable',
+        field: 'not_joined',
+        startedDiscussion: { spaceId: 5, signalId: 101 },
+      })),
+    );
+    const r = await comment(deps);
+    expect(r.content[0]!.text).toBe(ERRORS.discussion.not_joined);
+    expect(JSON.stringify(r)).not.toMatch(/startedDiscussion|101/);
+    expect(buildToolLogLine(logs[0]!)).toMatchObject({
+      outcome: 'discussion_unavailable',
+      action: 'comment',
+      personId: 1,
+      spaceId: 5,
+      signalId: 101,
+      discussionStarted: true,
+    });
   });
 
   it('a call past the deadline says the outcome is unknown and how to check', async () => {

@@ -15,6 +15,7 @@ import { redactingLog } from './redact';
 import { corsPreflight, withCors } from './cors';
 import { authServerErrorPage } from './error-page';
 import { guardRegistration, narrowRegisteredClient } from './registration';
+import { ensureDefaultClientProfile } from './client-profiles';
 import { logOnboardingStep, onboardingStepOf } from './onboarding-log';
 import { createHash } from 'node:crypto';
 import { verifyOAuthQueryParams } from '@better-auth/oauth-provider';
@@ -363,6 +364,12 @@ async function handleRegistration(
   if (typeof body.client_id === 'string') {
     await narrowRegisteredClient(server.pool, body.client_id, verdict.scopes);
     body.scope = verdict.scopes.join(' ');
+    // Its profile on the Hypha channel. A failure is logged, not answered: the client exists
+    // either way, and one without a profile is reported by the reconcile check.
+    await ensureDefaultClientProfile(server.pool, {
+      clientId: body.client_id,
+      name: typeof body.client_name === 'string' ? body.client_name : null,
+    }).catch(() => redactingLog('error', 'client profile write failed'));
   }
   const headers = new Headers(res.headers);
   headers.delete('content-length');

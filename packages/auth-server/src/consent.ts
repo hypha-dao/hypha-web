@@ -9,6 +9,7 @@ import {
 import { describeScope, type ScopeCopyKey } from './scope-copy';
 import { describeRedirect, type RedirectKind } from './redirect-display';
 import { readGrant, type GrantValue } from './grants';
+import { clientIconPath } from './client-icon';
 
 /**
  * How the app was identified, which decides the defaults on the consent page. The kind comes
@@ -40,9 +41,12 @@ export type ConsentRequest = {
      * empty and the page words it, never showing a port.
      */
     redirectKind: RedirectKind;
-    /** Every app that connects without being registered with Hypha is unverified. */
-    verified: false;
     kind: ClientKind;
+    /**
+     * Link to the app's checked icon on our own host, or null (the page shows the initial): only
+     * for a registered or CIMD app whose icon address Hypha trusts (see `client-icon.ts`).
+     */
+    iconPath: string | null;
   };
   scopes: {
     scope: string;
@@ -50,7 +54,7 @@ export type ConsentRequest = {
     copyKey: ScopeCopyKey;
     /**
      * Ticked when the page opens. Write scopes start unticked for clients that are not
-     * pre-approved; `signals:write` starts unticked for every client.
+     * pre-approved; `signals:write` and `quests:write` start unticked for every client.
      */
     defaultGranted: boolean;
     /** Show the stronger warning of that entry: a write scope of a client that is not pre-approved. */
@@ -157,7 +161,7 @@ export async function loadConsentRequest(
   if (!clientId || !redirectUri) return null;
 
   const { rows } = await pool.query(
-    `select name, uri, "clientDiscoveryId", metadata->>'registration' as registration
+    `select id, name, uri, icon, "clientDiscoveryId", metadata->>'registration' as registration
        from as_oauth_client where "clientId" = $1 limit 1`,
     [clientId],
   );
@@ -203,8 +207,13 @@ export async function loadConsentRequest(
           : hostOf(row.uri) || hostOf(clientId),
       redirectHost: redirect.display,
       redirectKind: redirect.kind,
-      verified: false,
       kind,
+      iconPath: clientIconPath({
+        rowId: row.id,
+        kind,
+        clientId,
+        icon: row.icon,
+      }),
     },
     scopes: requested.map((scope) => {
       const write = (AUTH_SERVER_WRITE_SCOPES as readonly string[]).includes(

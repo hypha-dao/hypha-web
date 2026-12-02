@@ -1,6 +1,6 @@
 /**
  * The data-access boundary (#2745). Features and the access layer reach the database only
- * through the area modules here (`spaces`, `organisation`, `people`, `proposals`, `signals`,
+ * through the area modules here (`spaces`, `organisation`, `people`, `members`, `proposals`, `signals`,
  * `quests`); each function resolves its connection with `connectionFor` and calls an existing
  * data function unchanged. Unit tests fake these modules; only integration tests use a real
  * database.

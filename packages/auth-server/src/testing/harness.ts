@@ -79,6 +79,10 @@ export async function makeServer(
   const server = createAuthServer(config, {
     providers: { privy: fakeProvider('privy'), other: fakeProvider('other') },
     fetchClientMetadataResource: fakeMetadataFetch,
+    // Per-client resources are enforced: clients the library registers in a test are linked to
+    // every resource that test configures. Tests of the production default (MCP only) pass
+    // their own list.
+    clientDefaultResources: config.resources,
     ...deps,
     pool,
   });
@@ -313,6 +317,31 @@ export async function fullFlow(
     token: t,
     stage: 'done' as const,
   };
+}
+
+/**
+ * Links a hand-inserted client to resources, as an operator does for a registered client
+ * (per-client resources are enforced). Creates a resource row the server has not seeded yet; the
+ * server's seed then merges its declaration into it.
+ */
+export async function linkClientResources(
+  pool: Harness['pool'],
+  clientId: string,
+  identifiers: readonly string[],
+) {
+  for (const identifier of identifiers) {
+    await pool.query(
+      `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1)
+       on conflict (identifier) do nothing`,
+      [identifier],
+    );
+    await pool.query(
+      `insert into as_oauth_client_resource (id, "clientId", "resourceId", "createdAt")
+       values (gen_random_uuid()::text, $1, $2, now())
+       on conflict ("clientId", "resourceId") do nothing`,
+      [clientId, identifier],
+    );
+  }
 }
 
 export async function resetAsTables(pool: Harness['pool']) {

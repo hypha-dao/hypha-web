@@ -20,6 +20,7 @@ import {
   AUTH_SERVER_LOGIN_PATH,
   AUTH_SERVER_SCOPES,
   CLIENT_REGISTRATION_CEILING_SCOPES,
+  defaultClientResources,
   REFRESH_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
   SCOPES_REQUIRING_SPACES_READ,
@@ -33,6 +34,8 @@ import {
 import { isPersonAllowed } from './gate';
 import { SPACE_GRANTS_CLAIM, grantClaimFor } from './grants';
 import { CLIENT_NAME_CLAIM, clientNameClaim } from './client-name';
+import { CALLER_CLAIM, type CallerKind } from './caller';
+import { ensureDefaultClientProfile } from './client-profiles';
 import { redactingLog } from './redact';
 import { createIdentityBridge } from './identity-bridge';
 import { createPrivyProvider, type ProviderRegistry } from './providers';
@@ -45,6 +48,11 @@ export type AuthServerDeps = {
   fetchClientMetadataResource?: ClientMetadataResourceFetch;
   /** Access token lifetime override (tests). */
   accessTokenExpiresIn?: number;
+  /**
+   * Resources new clients are linked to (tests). Production links the configured MCP resource
+   * only (`defaultClientResources`).
+   */
+  clientDefaultResources?: readonly string[];
 };
 
 const FORBIDDEN = {
@@ -76,7 +84,7 @@ export function isInitialAuthorizeRequest(
 /**
  * The scopes of the app's first authorize request with the implied ones added: `offline_access`
  * always (see `hypha-offline-access`), and `spaces:read` next to a scope that acts in the spaces
- * chosen under it (`signals:write`), so the page can show the space picker for it. The person can
+ * chosen under it (`signals:write`, `quests:write`), so the page can show the space picker for it. The person can
  * still untick them; an approval with the write scope but without `spaces:read` is refused.
  */
 export function withImpliedScopes(scopes: readonly string[]): string[] {
@@ -100,6 +108,20 @@ export function createAuthServer(
 
   const gate = (personId: string | null | undefined) =>
     isPersonAllowed(config, personId);
+
+  // A metadata-document client gets its default profile when the library creates its row, and
+  // again whenever the document is re-fetched (the library swallows hook errors, so a failed
+  // first write heals on the next refresh). Never fails the registration itself.
+  const writeDefaultProfile = async (client: {
+    clientId: string;
+    name?: string | null;
+  }) => {
+    try {
+      await ensureDefaultClientProfile(pool, client);
+    } catch {
+      redactingLog('error', 'client profile write failed');
+    }
+  };
 
   const auth = betterAuth({
     baseURL: config.issuer,
@@ -210,7 +232,10 @@ export function createAuthServer(
                   throw new APIError('FORBIDDEN', FORBIDDEN);
                 }
                 const clientName = clientNameClaim(client.name);
+                const caller: CallerKind = 'person';
                 return {
+                  // A person's token (code exchange and refresh): who the token acts for.
+                  [CALLER_CLAIM]: caller,
                   [SPACE_GRANTS_CLAIM]: await grantClaimFor(
                     pool,
                     user.id,
@@ -223,8 +248,14 @@ export function createAuthServer(
             },
           },
         ],
-        // CIMD clients are unregistered, so they cannot be linked to resources one by one.
-        enforcePerClientResources: false,
+        // A client gets a token only for a resource it is linked to (at authorize, code exchange
+        // and every refresh). Clients the library registers itself are linked to the defaults;
+        // existing clients were linked by migration 0112.
+        enforcePerClientResources: true,
+        clientRegistrationDefaultResources: [
+          ...(deps.clientDefaultResources ??
+            defaultClientResources(config.resources)),
+        ],
         // Consent is shown by our page and remembered per client and scope (the library's standard
         // behaviour): it is asked again only when a request needs a scope that was not approved yet,
         // or after the person disconnects the app. `skip_consent` cannot be set: registration drops
@@ -250,6 +281,8 @@ export function createAuthServer(
         fetchClientMetadataResource:
           deps.fetchClientMetadataResource ?? fetchClientMetadataResource,
         metadataProfile: 'mcp-2026-07-28',
+        onClientCreated: ({ client }) => writeDefaultProfile(client),
+        onClientRefreshed: ({ client }) => writeDefaultProfile(client),
       }),
       createIdentityBridge({
         providers,

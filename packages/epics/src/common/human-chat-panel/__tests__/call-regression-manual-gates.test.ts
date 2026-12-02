@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { solveCallLayout } from '../call-layout-solver';
 import {
   registerCallPlaybackElement,
   resetCallPlaybackRegistryForTests,
@@ -326,12 +327,11 @@ describe('CSH-QA-3–5 stability hardening (W7)', () => {
     expect(source).toContain('callRemoteMediaStallRetry');
   });
 
-  it('scale warning banner is wired in sidebar and dock', () => {
+  /** #2597: the dock half is a behaviour test now (global-call-dock-surface.test.tsx). */
+  it('scale warning banner is wired in the sidebar', () => {
     const sidebar = readCommonSource('human-right-panel.tsx');
-    const dock = readCommonSource('global-call-dock-overlay.tsx');
     expect(sidebar).toContain('shouldShowCallScaleWarning');
     expect(sidebar).toContain('showScaleWarning={showCallScaleWarning}');
-    expect(dock).toContain('showScaleWarning={showCallScaleWarning}');
   });
 
   it('ensures a DM room before starting a person-panel call', () => {
@@ -376,15 +376,39 @@ describe('CSH-QA-3–5 stability hardening (W7)', () => {
 });
 
 describe('WCUX-LAYOUT local self-view (corner PiP)', () => {
-  it('disables corner PiP so local video stays in the main grid', () => {
-    const source = readCommonSource(
-      'human-chat-panel/human-chat-panel-call-stage.tsx',
-    );
-    const block = source.slice(
-      source.indexOf('const showFloatingLocalPip ='),
-      source.indexOf('const speakerFeedForTopMode'),
-    );
-    expect(block).toContain('const showFloatingLocalPip = false');
+  /** Was a source check of `showFloatingLocalPip = false`; #2597 replaced it with the solver. */
+  it('places the local tile in the layout, never floating over another tile', () => {
+    for (const compact of [false, true]) {
+      for (let n = 2; n <= 6; n += 1) {
+        const items = Array.from({ length: n }, (_, i) => ({
+          id: `t${i}`,
+          kind: 'camera' as const,
+          isLocal: i === n - 1,
+        }));
+        const res = solveCallLayout({
+          width: 1280,
+          height: 720,
+          gap: 8,
+          insets: { top: 0, right: 0, bottom: 0, left: 0 },
+          items,
+          layout: 'auto',
+          activeId: null,
+          page: 0,
+          compact,
+        });
+        const local = res.rects[`t${n - 1}`]!;
+        expect(local.visible).toBe(true);
+        for (let i = 0; i < n - 1; i += 1) {
+          const other = res.rects[`t${i}`]!;
+          const overlap =
+            local.x < other.x + other.w &&
+            other.x < local.x + local.w &&
+            local.y < other.y + other.h &&
+            other.y < local.y + local.h;
+          expect(overlap).toBe(false);
+        }
+      }
+    }
   });
 });
 
@@ -421,43 +445,42 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(reactIdx).toBeLessThan(leaveIdx);
   });
 
-  it('uses balanced phone grid instead of speaker strip on mobile panel', () => {
-    const source = readCommonSource(
-      'human-chat-panel/human-chat-panel-call-stage.tsx',
+  /** Was a source check of the phone grid helpers; #2597 moved the rule into the solver. */
+  it('uses a balanced grid instead of a speaker strip on a phone-sized panel', () => {
+    const phone = (n: number, page = 0) =>
+      solveCallLayout({
+        width: 390,
+        height: 700,
+        gap: 4,
+        insets: { top: 0, right: 0, bottom: 0, left: 0 },
+        items: Array.from({ length: n }, (_, i) => ({
+          id: `t${i}`,
+          kind: 'camera' as const,
+          isLocal: i === 0,
+        })),
+        layout: 'auto',
+        activeId: null,
+        page,
+        compact: true,
+      });
+    for (let n = 3; n <= 9; n += 1) {
+      const res = phone(n);
+      expect(res.pageCount).toBe(1);
+      expect(Object.values(res.rects).every((r) => r.role === 'grid')).toBe(
+        true,
+      );
+    }
+    // 10+ on a phone: grid pages of 9, still no speaker strip
+    const big = phone(14);
+    expect(big.resolved).toBe('grid');
+    expect(big.pageCount).toBe(2);
+    expect(Object.values(big.rects).some((r) => r.role === 'strip')).toBe(
+      false,
     );
-    expect(source).toContain('getCallPanelMobileGridLayout');
-    expect(source).toContain('participantGridTileCount');
-    expect(source).toContain('useMobileBalancedParticipantGrid');
-    expect(source).toContain('useMobilePaginatedParticipantGallery');
-    expect(source).toContain('!useMobileBalancedParticipantGrid');
-    expect(source).toContain('panelMobileLayout');
-    expect(source).toMatch(
-      /layout === 'panel' && !isFull && isPhonePanelLayout/,
-    );
-    expect(source).toContain('layoutViewportTier');
-    expect(source).toContain(
-      "isMobilePanelStage && !isDocumentPipOpen ? 'V-S'",
-    );
-    expect(source).toContain('shareMobilePanelGrid');
   });
 
-  it('uses symmetrical dock toolbar groups (mic/cam | share/hangup/react | record/sound)', () => {
-    const source = readCommonSource(
-      'human-chat-panel/human-chat-panel-in-call-controls.tsx',
-    );
-    expect(source).toContain('useSymmetricalDockToolbar');
-    // #2789: side groups never shrink below their buttons (no one-sided overflow).
-    expect(source).toContain(
-      'grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]',
-    );
-    expect(source).toContain('justify-end');
-    expect(source).toContain('justify-start');
-    expect(source).toContain(
-      'flex w-full items-center justify-center gap-2.5 px-2',
-    );
-    expect(source).not.toContain('useDockSpreadToolbar');
-    expect(source).not.toContain('justify-evenly');
-  });
+  // #2597: the docked toolbar's groups are rendered and asserted in call-floating-controls.test.tsx
+  // ("groups by purpose, with a hairline between groups, Leave last").
 
   it('closes other toolbar menus when reactions capture or audio opens', () => {
     const controls = readCommonSource(
@@ -473,11 +496,8 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     );
   });
 
-  it('uses in-banner toolbar chrome on desktop fullscreen dock', () => {
-    const source = readCommonSource('global-call-dock-overlay.tsx');
-    expect(source).toContain("const dockControlsVariant = 'inBanner'");
-    expect(source).not.toContain("? 'inBanner' : 'fullView'");
-  });
+  // #2597: one toolbar chrome in every window: global-call-dock-surface.test.tsx
+  // ("maximized: the same floating bar").
 
   it('uses a neutral share button that turns green only while presenting', () => {
     const controls = readCommonSource(
@@ -575,20 +595,8 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(source).not.toContain('PopoverTrigger');
   });
 
-  it('react/audio/capture menus clamp to viewport width in PiP so they cannot be clipped by the PiP body', () => {
-    const reactPopover = readCommonSource(
-      'human-chat-panel/human-chat-panel-call-react-popover.tsx',
-    );
-    expect(reactPopover).toContain('calc(100dvw-1rem)');
-    expect(reactPopover).toContain('-translate-x-1/2');
-
-    const controls = readCommonSource(
-      'human-chat-panel/human-chat-panel-in-call-controls.tsx',
-    );
-    expect(controls).toContain('isPipDensity');
-    expect(controls).toContain('w-[calc(100dvw-1rem)]');
-    expect(controls).toContain('-translate-x-1/2');
-  });
+  // #2597: PiP menus fixed to the window and clamped to its width: call-floating-controls.test.tsx
+  // ("a narrow PiP …", "the react menu in the PiP …").
 
   it('capture and audio settings menus are not hidden in PiP density', () => {
     const controls = readCommonSource(
@@ -631,13 +639,7 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(controls).not.toContain('data-call-pip-toolbar');
   });
 
-  it('PiP toolbar uses the same symmetrical grid grouping as the embedded dock', () => {
-    const controls = readCommonSource(
-      'human-chat-panel/human-chat-panel-in-call-controls.tsx',
-    );
-    expect(controls).toContain('isPipDensity ||');
-    expect(controls).toContain('useSideAudioSettings');
-  });
+  // #2597: the PiP bar uses the same groups as the dock: call-floating-controls.test.tsx.
 
   it('shows pause icon on capture toolbar button when recording is paused', () => {
     const controls = readCommonSource(
@@ -649,32 +651,11 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(controls).toMatch(/capturePaused\s*\?[\s\S]*<Pause/);
   });
 
-  it('screenshare dock toolbar exposes mic, camera, share and an overflow menu', () => {
-    const controls = readCommonSource(
-      'human-chat-panel/human-chat-panel-in-call-controls.tsx',
-    );
-    const dock = readCommonSource('global-call-dock-overlay.tsx');
-    expect(controls).toContain('screenshare_essential');
-    expect(controls).toContain('screenshareEssentialToolbar');
-    /** #2707: record, mic setup and leave stay reachable via the overflow menu. */
-    expect(controls).toContain('renderMoreMenu');
-    expect(controls).toMatch(
-      /screenshareEssentialToolbar \?[\s\S]*\{renderMoreMenu\}/,
-    );
-    expect(controls).toContain("t('callControlsMore')");
-    expect(dock).toContain(
-      "isScreensharing ? 'screenshare_essential' : 'full'",
-    );
-  });
+  // #2597: own-share toolbar (mic, camera, share, More, Leave): call-floating-controls.test.tsx and
+  // global-call-dock-surface.test.tsx ("own share: …").
 
-  it('capture and audio menu triggers use circular toolbar footprint', () => {
-    const controls = readCommonSource(
-      'human-chat-panel/human-chat-panel-in-call-controls.tsx',
-    );
-    expect(controls).toContain('toolbarMenuTriggerBtn');
-    expect(controls).toContain('h-8 w-8 px-0');
-    expect(controls).toContain('h-10 w-10 min-h-10 min-w-10');
-  });
+  // #2597: round, explicit-px footprints of every bar button (menu triggers included):
+  // call-floating-controls.test.tsx ("uses explicit round 40/36/32/44 px buttons").
 
   it('react trigger accents only the heart icon when active', () => {
     const popover = readCommonSource(

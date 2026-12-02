@@ -1,0 +1,394 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { Room } from 'livekit-client';
+import { Track } from 'livekit-client';
+import type { ComponentProps, ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GlobalCallDockOverlay } from '../global-call-dock-overlay';
+import {
+  FakeRoom,
+  installFakeMediaEnvironment,
+  type SrcObjectLog,
+} from '../human-chat-panel/__tests__/fake-livekit-room';
+
+/**
+ * #2597 Step C: the dock overlay renders the call surface in every window. Replaces the
+ * source-text checks of `call-regression-manual-gates.test.ts` that read the overlay's toolbar
+ * wiring (`dockControlsVariant`, `showScaleWarning={…}`, `'screenshare_essential'`).
+ */
+
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+}));
+
+const viewport = { mobile: false, coarse: false };
+vi.mock('@hypha-platform/ui', () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  const Dialog = ({
+    open,
+    children,
+  }: {
+    open?: boolean;
+    children?: ReactNode;
+  }) => (open ? <div role="alertdialog">{children}</div> : null);
+  return {
+    useIsMobile: () => viewport.mobile,
+    usePrefersCoarsePointer: () => viewport.coarse,
+    MOBILE_BREAKPOINT_PX: 768,
+    Skeleton: () => null,
+    Button: (props: ComponentProps<'button'>) => <button {...props} />,
+    AlertDialog: Dialog,
+    AlertDialogAction: (props: ComponentProps<'button'>) => (
+      <button {...props} />
+    ),
+    AlertDialogCancel: (props: ComponentProps<'button'>) => (
+      <button {...props} />
+    ),
+    AlertDialogContent: Pass,
+    AlertDialogDescription: Pass,
+    AlertDialogFooter: Pass,
+    AlertDialogHeader: Pass,
+    AlertDialogTitle: Pass,
+    DropdownMenu: Pass,
+    DropdownMenuTrigger: Pass,
+    DropdownMenuContent: () => null,
+    DropdownMenuRadioGroup: Pass,
+    DropdownMenuRadioItem: Pass,
+  };
+});
+
+/** Only the locale list is read here; the package index also loads the Next middleware. */
+vi.mock('@hypha-platform/i18n', () => ({
+  routing: { locales: ['en', 'de', 'es', 'fr', 'pt', 'nl', 'no', 'mk'] },
+}));
+
+vi.mock('@hypha-platform/feature-flags/client', () => ({
+  getEnableCallDocumentPip: () => false,
+}));
+
+vi.mock('@hypha-platform/core/client', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('@hypha-platform/core/client')
+  >();
+  return {
+    ...actual,
+    useMatrix: () => ({
+      client: null,
+      refreshSession: vi.fn(),
+      sessionRefreshFailedDuringCall: false,
+    }),
+    useMe: () => ({ person: null }),
+    usePersonBySub: () => ({ person: null, isLoading: false }),
+    useUserPrivyIdByMatrixId: () => ({ privyUserId: undefined }),
+  };
+});
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/en/dho/example-space/coherence',
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+vi.mock('../human-chat-panel-context', () => ({
+  useHumanChatPanel: () => ({
+    openHumanChatPanel: vi.fn(),
+    openCoherenceChat: vi.fn(),
+  }),
+}));
+
+vi.mock('../../spaces/components/space-accent-portal-context', () => ({
+  useSpaceAccentPortalStyles: () => ({}),
+}));
+
+vi.mock('../human-chat-panel/use-call-member-label-resolver', () => ({
+  useCallMemberLabelResolver: () => (id: string | undefined) => id ?? '',
+}));
+
+vi.mock('../use-call-auto-pip', () => ({
+  useCallAutoPip: () => undefined,
+  useCallAutoPipSupported: () => false,
+}));
+
+vi.mock('../use-call-browser-fullscreen', () => ({
+  useCallBrowserFullscreen: () => ({
+    isSupported: true,
+    isActive: false,
+    enter: vi.fn(async () => true),
+    exit: vi.fn(),
+  }),
+}));
+
+vi.mock('../use-call-document-keepalive', () => ({
+  useCallDocumentKeepalive: () => undefined,
+}));
+
+vi.mock('../human-chat-panel/use-screenshare-tab-audio-prompt', () => ({
+  useScreenshareTabAudioPrompt: () => ({
+    onStartScreenshare: vi.fn(),
+    onStopScreenshare: vi.fn(),
+    screenshareTabAudioPromptDialog: null,
+  }),
+}));
+
+const ME = '@me:hypha.test';
+let dock: Record<string, unknown>;
+vi.mock('../global-call-dock-context', () => ({
+  useGlobalCallDock: () => dock,
+}));
+
+let media: SrcObjectLog;
+
+function makeDock(patch: Record<string, unknown> = {}) {
+  const room = new FakeRoom(`${ME}:tab-me`);
+  const ana = room.addRemote('@ana:hypha.test:tab-a', 'PA_ana');
+  ana.publish(Track.Source.Camera, 'ana-cam');
+  ana.publish(Track.Source.Microphone, 'ana-mic');
+  room.localParticipant.publish(Track.Source.Camera, 'me-cam');
+  room.localParticipant.publish(Track.Source.Microphone, 'me-mic');
+  const noop = () => undefined;
+  dock = {
+    activeRoomId: '!room:hypha.test',
+    activeSpaceSlug: 'example-space',
+    pinnedCallSpaceSlug: null,
+    showFloatingDock: true,
+    dockMode: 'thumbnail',
+    setDockMode: vi.fn(),
+    pendingRoomSwitchConfirm: null,
+    confirmRoomSwitch: vi.fn(),
+    cancelRoomSwitch: noop,
+    isRoomSwitchPending: false,
+    pendingRefreshDeviceConfirm: null,
+    confirmRefreshDevice: noop,
+    cancelRefreshDevice: noop,
+    callState: 'connected',
+    callKind: 'video',
+    errorCode: null,
+    screenshareErrorCode: null,
+    dismissScreenshareError: noop,
+    screenshareTabAudioMissing: false,
+    dismissScreenshareTabAudioHint: noop,
+    retryScreenshareWithTabAudio: vi.fn(),
+    cameraAccessBlocked: false,
+    dismissCameraAccessBlocked: noop,
+    cameraDevices: [],
+    selectedCameraDeviceId: null,
+    cameraSwitching: false,
+    setCameraDevice: noop,
+    refreshCameraDevices: noop,
+    cameraDeviceNotice: null,
+    dismissCameraDeviceNotice: noop,
+    microphoneDevices: [],
+    selectedMicrophoneDeviceId: null,
+    microphoneSwitching: false,
+    setMicrophoneDevice: noop,
+    refreshMicrophoneDevices: noop,
+    microphoneDeviceNotice: null,
+    dismissMicrophoneDeviceNotice: noop,
+    speakerSelectionSupported: false,
+    speakerDevices: [],
+    selectedSpeakerDeviceId: null,
+    setSpeakerDevice: noop,
+    refreshSpeakerDevices: noop,
+    dismissCallError: noop,
+    retryFromError: noop,
+    isLocalVideoMuted: false,
+    isScreensharing: false,
+    remoteScreenshareActive: false,
+    othersInRoomCallCount: 1,
+    remoteMediaStall: false,
+    remoteMediaWarming: false,
+    turnServerUnavailable: false,
+    dismissTurnServerUnavailableBanner: noop,
+    dismissRemoteMediaStallBanner: noop,
+    retryRemoteMediaConnection: noop,
+    feedVersion: 0,
+    activeSpeakerKey: null,
+    inCallUserIdsForRoster: [],
+    room: room as unknown as Room,
+    roomGroupCallDeviceCount: 2,
+    isMicrophoneMuted: false,
+    setMicrophoneMuted: vi.fn(),
+    setCameraMuted: vi.fn(),
+    toggleScreensharing: vi.fn(),
+    setScreensharingEnabled: vi.fn(),
+    screenshareTakeoverIncoming: null,
+    screenshareTakeoverPendingId: null,
+    screenshareTakeoverDenied: false,
+    approveScreenshareTakeover: vi.fn(),
+    denyScreenshareTakeover: vi.fn(),
+    cancelScreenshareTakeoverRequest: vi.fn(),
+    dismissScreenshareTakeoverPrompt: noop,
+    voiceProcessingPreset: 'standard',
+    setVoiceProcessingPreset: vi.fn(),
+    unsupportedVoiceProcessingConstraints: null,
+    backgroundEffect: { kind: 'none' },
+    setBackgroundEffect: noop,
+    backgroundEffectStatus: 'idle',
+    backgroundEffectSlow: false,
+    backgroundEffectSupported: false,
+    spaceBackgroundImage: null,
+    callSpaceLogoUrl: null,
+    backgroundUploads: null,
+    onBackgroundMenuOpen: noop,
+    captureMode: 'none',
+    capturePreference: 'transcript_only',
+    capturePreferenceSelected: false,
+    setCapturePreference: noop,
+    startCapture: noop,
+    pauseCapture: noop,
+    resumeCapture: noop,
+    stopCapture: noop,
+    recordingStatus: 'idle',
+    recordingError: null,
+    recordingWarning: null,
+    canRetryRecordingUpload: false,
+    retryRecordingUpload: vi.fn(),
+    captureConsent: null,
+    leave: vi.fn(),
+    canSendCallReactions: true,
+    localHandRaised: false,
+    sendReaction: vi.fn(),
+    toggleRaiseHand: vi.fn(),
+    raisedHands: [],
+    getFloatingReactions: () => [],
+    isHandRaised: () => false,
+    getRaiseHandOrder: () => null,
+    floatingReactionsVersion: 0,
+    ...patch,
+  };
+}
+
+beforeEach(() => {
+  media = installFakeMediaEnvironment();
+  viewport.mobile = false;
+  viewport.coarse = false;
+  window.localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  media.restore();
+});
+
+const surfaceMode = () =>
+  document
+    .querySelector('[data-call-surface]')
+    ?.getAttribute('data-call-surface');
+const barLabels = () =>
+  Array.from(document.querySelectorAll('[data-call-controls-bar] button')).map(
+    (b) => b.getAttribute('aria-label') ?? '',
+  );
+
+/** The layout picker lives in the settings drawer, which starts closed in a dock. */
+function layoutPicker() {
+  const toggle = document.querySelector<HTMLButtonElement>(
+    '[data-call-settings-drawer-toggle]',
+  );
+  if (!document.querySelector('[data-call-layout-picker]') && toggle) {
+    fireEvent.click(toggle);
+  }
+  return document.querySelector<HTMLButtonElement>('[data-call-layout-picker]');
+}
+
+function renderDock() {
+  return render(<GlobalCallDockOverlay useMembers={vi.fn() as never} />);
+}
+
+describe('dock overlay renders the call surface', () => {
+  it('docked: the floating bar with Leave, the window actions in the header, the short layout list', () => {
+    makeDock();
+    renderDock();
+    expect(surfaceMode()).toBe('dock');
+    expect(barLabels()).toContain('callLeave');
+    expect(screen.getByRole('button', { name: 'expandLabel' })).toBeTruthy();
+    const picker = layoutPicker();
+    expect(picker).not.toBeNull();
+    fireEvent.click(picker!);
+    expect(
+      Array.from(document.querySelectorAll('[data-call-layout-option]')).map(
+        (el) => el.getAttribute('data-call-layout-option'),
+      ),
+    ).toEqual(['auto', 'grid', 'speaker', 'focus']);
+  });
+
+  it('a dock layout choice is stored apart from the maximized one', () => {
+    makeDock();
+    renderDock();
+    fireEvent.click(layoutPicker()!);
+    fireEvent.click(
+      document.querySelector('[data-call-layout-option="speaker"]')!,
+    );
+    expect(
+      window.localStorage.getItem('hypha.call.layout.compact.camera'),
+    ).toBe('speaker');
+    expect(window.localStorage.getItem('hypha.call.layout.camera')).toBeNull();
+  });
+
+  it('maximized: the same floating bar (one toolbar chrome in every window), with the layout picker', () => {
+    makeDock({ dockMode: 'fullscreen' });
+    renderDock();
+    expect(surfaceMode()).toBe('max');
+    expect(barLabels()).toContain('callLeave');
+    expect(layoutPicker()).not.toBeNull();
+  });
+
+  it('phone: the surface goes edge to edge with the touch bar', () => {
+    viewport.mobile = true;
+    makeDock({ dockMode: 'fullscreen' });
+    renderDock();
+    expect(surfaceMode()).toBe('phone');
+    const leave = screen.getByRole('button', { name: 'callLeave' });
+    expect(leave.className).toContain('h-[44px]');
+  });
+
+  it('own share: the narrow panel keeps mic, camera, share, More and Leave', () => {
+    makeDock({ isScreensharing: true });
+    renderDock();
+    expect(surfaceMode()).toBe('sharePanel');
+    const labels = barLabels();
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'callControlsMicrophoneUnmutedAria',
+        'callControlsCameraOnAria',
+        'callControlsScreenshareActiveAria',
+        'callControlsMore',
+        'callLeave',
+      ]),
+    );
+    expect(labels.some((l) => l.startsWith('callCaptureLabel'))).toBe(false);
+  });
+
+  it('shows the scale warning over the stage in a big call (CSH-QA-4)', () => {
+    makeDock({ roomGroupCallDeviceCount: 40 });
+    renderDock();
+    expect(screen.getByText('callScaleWarningMessage')).toBeTruthy();
+  });
+
+  it('the bar drives the call: mic and Leave', () => {
+    makeDock();
+    renderDock();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'callControlsMicrophoneUnmutedAria' }),
+    );
+    expect(dock.setMicrophoneMuted).toHaveBeenCalledWith(true);
+    fireEvent.click(screen.getByRole('button', { name: 'callLeave' }));
+    expect(dock.leave).toHaveBeenCalledTimes(1);
+  });
+
+  it('remembers the bar edge in hypha.call.controlsPlacement', () => {
+    makeDock({ dockMode: 'fullscreen' });
+    renderDock();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'callControlsMoveLabel' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: 'callControlsPlacementLeft' }),
+    );
+    expect(window.localStorage.getItem('hypha.call.controlsPlacement')).toBe(
+      'left',
+    );
+    expect(
+      document
+        .querySelector('[data-call-controls-placement]')
+        ?.getAttribute('data-call-controls-placement'),
+    ).toBe('left');
+  });
+});

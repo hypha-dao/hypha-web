@@ -5,8 +5,10 @@ import {
   readQuestsListing as readQuestsListingQuery,
   readQuestUpdatesPage as readQuestUpdatesPageQuery,
 } from '../space-quests/server/list-quests-read';
+import { createQuestDraftUnlessDuplicate as createQuestDraftUnlessDuplicateQuery } from '../space-quests/server/draft-write-store';
+import { postSpaceQuestUpdate as postSpaceQuestUpdateQuery } from '../space-quests/server/mutations';
 import { connectionFor } from './connection';
-import type { DataRequest } from './types';
+import type { DataRequest, WriteCtx } from './types';
 
 export function readQuestsListing(
   request: DataRequest,
@@ -30,4 +32,50 @@ export function selectQuestProposalDocuments(
     { db: connectionFor(request) },
     documentIds,
   );
+}
+
+/** A quest draft of an AI client (#2610 batch 4b): one per content within the window, capped. */
+export function createQuestDraftUnlessDuplicate(
+  ctx: WriteCtx,
+  draft: Parameters<typeof createQuestDraftUnlessDuplicateQuery>[0],
+  rule: Parameters<typeof createQuestDraftUnlessDuplicateQuery>[1],
+) {
+  return createQuestDraftUnlessDuplicateQuery(draft, rule, {
+    db: connectionFor(ctx),
+  });
+}
+
+/**
+ * The app's own update post, unchanged (it checks status and quest membership itself). The origin
+ * comes from the write context the edge built, never from the input.
+ */
+/** Carries a refusal out of the transaction so the transaction rolls back. */
+class QuestUpdateRolledBack {
+  constructor(readonly result: QuestUpdateResult) {}
+}
+type QuestUpdateResult = Awaited<ReturnType<typeof postSpaceQuestUpdateQuery>>;
+
+/**
+ * The app's update function in one transaction: its insert, the quest's timestamp update and the
+ * reload commit together. Any failure rolls the post back, a thrown error or a failure result
+ * alike (the app answers `not_found` when the reload after the insert misses the quest), so a
+ * caller that is told the update failed never leaves a post behind for a retry to repeat.
+ */
+export async function storeQuestUpdate(
+  ctx: WriteCtx,
+  args: Parameters<typeof postSpaceQuestUpdateQuery>[0],
+): Promise<QuestUpdateResult> {
+  try {
+    return await connectionFor(ctx).transaction(async (tx) => {
+      const result = await postSpaceQuestUpdateQuery(args, {
+        db: tx,
+        origin: ctx.origin,
+      });
+      if (!result.ok) throw new QuestUpdateRolledBack(result);
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof QuestUpdateRolledBack) return error.result;
+    throw error;
+  }
 }

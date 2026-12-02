@@ -28,6 +28,17 @@ vi.mock('../../data-access/signals', () => ({
 vi.mock('../../coherence/server/web3/get-member-voting-power', () => ({
   getMemberVotingPower: vi.fn(),
 }));
+const findRoom = vi.fn();
+const creatorAccount = vi.fn();
+vi.mock('../../data-access/signal-discussions', () => ({
+  findSignalRoom: (_r: unknown, ...a: unknown[]) => findRoom(...a),
+  findPersonMatrixAccount: (_r: unknown, ...a: unknown[]) =>
+    creatorAccount(...a),
+}));
+const ensure = vi.fn();
+vi.mock('../signal-discussion/ensure-room', () => ({
+  ensureSignalRoom: (_r: unknown, ...a: unknown[]) => ensure(...a),
+}));
 
 import { createSignal } from '../create-signal';
 import { appOrigin, mcpClientOrigin, type Origin } from '../../origin';
@@ -77,6 +88,7 @@ const deps = () => ({ rateLimiter: { take } });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  findRoom.mockResolvedValue(null);
   findSpace.mockResolvedValue({ id: 5, slug: 'alpha', web3SpaceId: 50 });
   decide.mockResolvedValue({ ok: true });
   take.mockReturnValue({ ok: true });
@@ -137,8 +149,12 @@ describe('createSignal', () => {
         duplicate: false,
         origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
         board: 'general',
+        // No room deps given: no discussion is started.
+        discussion: 'not_ready',
+        discussionStarted: false,
       },
     });
+    expect(ensure).not.toHaveBeenCalled();
     const [written, signal, rule] = store.mock.calls[0]!;
     expect(signal).toEqual({
       spaceId: 5,
@@ -433,5 +449,125 @@ describe('createSignal', () => {
       }
       expect(store).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('createSignal: the discussion (#2610 batch 4a)', () => {
+  const ME = '@prod_privy_did_privy_me:matrix.example';
+  const withRoom = () => ({
+    rateLimiter: { take },
+    discussion: { environment: 'production' },
+  });
+  const me = (over: Record<string, unknown> = {}) =>
+    caller({ person: { id: 7, sub: 'did:privy:me' }, ...over });
+  beforeEach(() => {
+    creatorAccount.mockResolvedValue(ME);
+    ensure.mockResolvedValue({
+      kind: 'ready',
+      roomId: '!r:x',
+      bot: {},
+    });
+  });
+
+  it('starts the discussion with the creator as admin and member', async () => {
+    const r = await run(input, me(), withRoom());
+    // The stored link decides, not whether a session works right now.
+    expect(creatorAccount).toHaveBeenCalledWith({
+      personId: 7,
+      environment: 'production',
+    });
+    expect(ensure).toHaveBeenCalledWith({
+      signal: { id: 99, title: 'Water' },
+      spaceId: 5,
+      admin: expect.any(Promise),
+      joinAdmin: true,
+    });
+    expect(await ensure.mock.calls[0]![0].admin).toBe(ME);
+    expect(r).toMatchObject({
+      ok: true,
+      data: { discussion: 'ready', discussionStarted: true },
+    });
+    expect(JSON.stringify(r)).not.toMatch(/matrix\.example|!r:x/);
+  });
+
+  it('a creator without a connected chat: the room is still started, without them', async () => {
+    creatorAccount.mockResolvedValue(null);
+    await run(input, me(), withRoom());
+    expect(await ensure.mock.calls[0]![0].admin).toBeNull();
+  });
+
+  it('a slow or failing chat lookup never fails the create', async () => {
+    creatorAccount.mockReturnValue(new Promise(() => undefined));
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      ok: true,
+      data: { discussion: 'ready' },
+    });
+    // The real room step handles the rejection (see ensure-room.test.ts).
+    ensure.mockImplementation(async ({ admin }) => {
+      await Promise.resolve(admin).catch(() => null);
+      return { kind: 'not_ready' };
+    });
+    creatorAccount.mockRejectedValue(new Error('matrix down'));
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      ok: true,
+      data: { discussion: 'not_ready' },
+    });
+  });
+
+  it('a room someone else linked meanwhile is ready, but not started by this call', async () => {
+    ensure.mockResolvedValue({ kind: 'ready', roomId: '!r:x', bot: null });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      data: { discussion: 'ready', discussionStarted: false },
+    });
+  });
+
+  it('a discussion that cannot be started never fails the create', async () => {
+    ensure.mockResolvedValue({ kind: 'not_ready' });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      ok: true,
+      data: { id: 99, discussion: 'not_ready' },
+    });
+    ensure.mockRejectedValue(new Error('unexpected'));
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      ok: true,
+      data: { id: 99, discussion: 'not_ready' },
+    });
+  });
+
+  it('a duplicate starts nothing and reports the earlier signal’s discussion', async () => {
+    store.mockImplementation(async (_ctx, signal) => ({
+      duplicate: true,
+      signal: {
+        id: 50,
+        slug: 'coh-old',
+        type: signal.type,
+        title: signal.title,
+        description: signal.description,
+        tags: [],
+        createdAt: new Date('2026-11-27T09:55:00Z'),
+        origin: { kind: 'mcp_client', clientLabel: null },
+        board: 'general',
+      },
+    }));
+    findRoom.mockResolvedValue({ id: 50, slug: 'coh-old', roomId: '!old:x' });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      data: { duplicate: true, discussion: 'ready' },
+    });
+    expect(findRoom).toHaveBeenCalledWith({ spaceId: 5, slug: 'coh-old' });
+    findRoom.mockResolvedValue({ id: 50, slug: 'coh-old', roomId: null });
+    expect(await run(input, me(), withRoom())).toMatchObject({
+      data: { duplicate: true, discussion: 'not_ready' },
+    });
+    expect(ensure).not.toHaveBeenCalled();
+    expect(creatorAccount).not.toHaveBeenCalled();
+  });
+
+  it('a refused create starts nothing', async () => {
+    decide.mockResolvedValueOnce({ ok: false, code: 'forbidden' });
+    await run(input, me(), withRoom());
+    take.mockReturnValueOnce({ ok: false, retryAfterSeconds: 3 });
+    await run(input, me(), withRoom());
+    expect(ensure).not.toHaveBeenCalled();
+    expect(creatorAccount).not.toHaveBeenCalled();
   });
 });

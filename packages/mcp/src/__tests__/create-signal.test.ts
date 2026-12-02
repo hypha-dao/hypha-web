@@ -19,6 +19,8 @@ const created = (over: Partial<CreatedSignal> = {}): CreatedSignal => ({
   duplicate: false,
   origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
   board: 'general',
+  discussion: 'ready',
+  discussionStarted: true,
   ...over,
 });
 
@@ -78,8 +80,8 @@ describe('hypha_create_signal', () => {
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.at(-4)?.name).toBe('hypha_create_signal');
-    expect(tools.at(-4)?.annotations).toEqual({
+    expect(tools.at(-6)?.name).toBe('hypha_create_signal');
+    expect(tools.at(-6)?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,
@@ -102,6 +104,7 @@ describe('hypha_create_signal', () => {
       duplicate: false,
       origin: { kind: 'mcp_client', clientName: 'Example AI' },
       board: 'general',
+      discussion: 'ready',
       userText: {
         title: 'Water',
         description: expect.not.stringContaining('https://evil.example'),
@@ -204,6 +207,7 @@ describe('hypha_create_signal', () => {
       spaceId: 5,
       signalId: 99,
       duplicate: false,
+      discussionStarted: true,
     });
     const text = JSON.stringify(line);
     for (const s of ['Water', 'well', 'alpha', 'Example AI', '0xabc']) {

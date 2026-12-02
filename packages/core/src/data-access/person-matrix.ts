@@ -102,6 +102,84 @@ export async function openBotMatrix(): Promise<{
   return { matrixUserId: await session.whoAmI(), session };
 }
 
+/** Call events every member may send, as in the app's rooms (`matrixApplyRoomPowerLevels`). */
+const CALL_EVENT_TYPES = [
+  'org.matrix.msc3401.call',
+  'org.matrix.msc3401.call.member',
+  'm.call.member',
+];
+
+/**
+ * Create a signal's discussion room (#2610 batch 4a) as the app's bot does: private, invite-only
+ * and of the given type, with nobody but Hypha's bot in it. Null when no bot is configured. The
+ * caller links it to the signal and then calls `finishBotRoom`.
+ */
+export async function createBotRoom({
+  title,
+  type,
+}: {
+  title: string;
+  type: string;
+}): Promise<{ roomId: string; bot: RoomSession } | null> {
+  const bot = await openBotMatrix();
+  if (!bot) return null;
+  const roomId = await bot.session.createRoom({ name: title, type });
+  return { roomId, bot: bot.session };
+}
+
+/**
+ * What the app's bot does to a room after creating it: the other environments' bots are invited
+ * and joined, calls are open to every member, and `admin` (the signal's creator) and those bots
+ * get full rights. No person is invited. Best effort, as in the app: never throws.
+ */
+export async function finishBotRoom({
+  roomId,
+  bot,
+  admin,
+}: {
+  roomId: string;
+  bot: RoomSession;
+  admin: string | null;
+}): Promise<void> {
+  const homeserver = getMatrixHomeserverUrl();
+  if (!homeserver) return;
+  const joinOne = async (accessToken: string): Promise<string | null> => {
+    try {
+      const other = createRoomSession({ homeserver, accessToken });
+      const id = await other.whoAmI();
+      await bot.invite(roomId, id);
+      await other.join(roomId);
+      return id;
+    } catch (error) {
+      console.error('[person-matrix] another bot could not join the room', {
+        status: error instanceof MatrixRequestError ? error.status : null,
+      });
+      return null;
+    }
+  };
+  const otherBots = await Promise.all(
+    getMatrixAdditionalBotAsTokens().map(joinOne),
+  );
+  try {
+    const current = await bot.powerLevels(roomId);
+    const users = {
+      ...((current.users as Record<string, number> | undefined) ?? {}),
+    };
+    for (const id of [admin, ...otherBots]) {
+      if (id) users[id] = 100;
+    }
+    const events = {
+      ...((current.events as Record<string, number> | undefined) ?? {}),
+    };
+    for (const eventType of CALL_EVENT_TYPES) events[eventType] = 0;
+    await bot.setPowerLevels(roomId, { ...current, users, events });
+  } catch (error) {
+    console.error('[person-matrix] room rights could not be set', {
+      status: error instanceof MatrixRequestError ? error.status : null,
+    });
+  }
+}
+
 /**
  * Add a person to a room the bot is in, as opening the discussion in the app does: the bot invites
  * them and the application service accepts for them. Returns false when no bot may act for that

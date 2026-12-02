@@ -196,7 +196,16 @@ export function useCallDockDocumentPip(
   dockRef: RefObject<HTMLElement | null>,
   windowSize: CallDockPipWindowSize,
   windowMode: CallDocumentPipWindowMode = 'call',
+  options?: {
+    /**
+     * Runs synchronously inside `closePip`, before the window is closed: the stable dock host
+     * must be back in the page by then, or the call media goes down with the window.
+     */
+    onBeforeClose?: () => void;
+  },
 ) {
+  const onBeforeCloseRef = useRef(options?.onBeforeClose);
+  onBeforeCloseRef.current = options?.onBeforeClose;
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
   /** Latest window, so a `closePip` kept from an earlier render still closes it. */
   const pipWindowRef = useRef<Window | null>(null);
@@ -219,15 +228,17 @@ export function useCallDockDocumentPip(
   }, [pipWindow]);
 
   /** A resize the browser refused, applied on the next click in the PiP. */
-  const pendingResizeRef = useRef<CallDockPipWindowSize | null>(null);
+  const pendingResizeRef = useRef<{
+    size: CallDockPipWindowSize;
+    /** The window size when the resize was refused, to tell a later user resize. */
+    from: CallDockPipWindowSize;
+  } | null>(null);
 
   useEffect(() => {
     if (!pipWindow) return;
-    pendingResizeRef.current = applyPipWindowSize(
-      pipWindow,
-      windowSize,
-      windowMode,
-    );
+    const from = readPipWindowSize(pipWindow);
+    const refused = applyPipWindowSize(pipWindow, windowSize, windowMode);
+    pendingResizeRef.current = refused ? { size: refused, from } : null;
   }, [pipWindow, windowMode, windowSize.height, windowSize.width]);
 
   useEffect(() => {
@@ -235,9 +246,18 @@ export function useCallDockDocumentPip(
     const applyPending = () => {
       const pending = pendingResizeRef.current;
       if (!pending) return;
+      const now = readPipWindowSize(pipWindow);
+      if (
+        Math.abs(now.width - pending.from.width) > 1 ||
+        Math.abs(now.height - pending.from.height) > 1
+      ) {
+        /** The user resized the window meanwhile: their size wins, no snap back. */
+        pendingResizeRef.current = null;
+        return;
+      }
       try {
         // The input is a user activation in the PiP document, so resizeTo is allowed now.
-        pipWindow.resizeTo(pending.width, pending.height);
+        pipWindow.resizeTo(pending.size.width, pending.size.height);
         pendingResizeRef.current = null;
       } catch {
         // Still refused: keep it for the next input.
@@ -313,6 +333,7 @@ export function useCallDockDocumentPip(
   const closePip = useCallback(() => {
     closeCountRef.current += 1;
     const current = pipWindowRef.current;
+    onBeforeCloseRef.current?.();
     if (current && !current.closed) {
       current.close();
     }

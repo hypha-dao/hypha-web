@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import {
   AlertTriangle,
   Ban,
-  Check,
   ImagePlus,
   Loader2,
   SquareUser,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
+import { callMenuRowClass } from './call-menu-row';
 import {
   CALL_BACKGROUND_UPLOAD_ACCEPT,
   CALL_BACKGROUND_UPLOAD_LIMIT,
@@ -174,23 +174,14 @@ export function CallBackgroundEffectMenuBody({
             role="menuitemradio"
             aria-checked={selected}
             onClick={() => choose(effect, selected)}
-            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-1 transition-colors hover:bg-muted/80"
+            className={callMenuRowClass({ selected, dark })}
           >
             <span className="inline-flex items-center gap-2">
               {icon('h-4 w-4')}
               {t(labelKey)}
             </span>
-            {selected ? (
-              applying ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              ) : (
-                <Check
-                  className={cn(
-                    'h-4 w-4',
-                    dark ? 'text-white' : 'text-foreground',
-                  )}
-                />
-              )
+            {selected && applying ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             ) : null}
           </button>
         );

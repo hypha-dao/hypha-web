@@ -29,6 +29,7 @@ const needsSpacesRead = (scope: string) =>
 /** Permissions that act in the person's name: marked "Write access" on the page. */
 const WRITE_COPY_KEYS = new Set<ScopeCopyKey>([
   'signalsWrite',
+  'questsWrite',
   'agreementsVote',
 ]);
 
@@ -49,6 +50,8 @@ export function ConsentForm({
     name: string;
     host: string;
     redirectHost: string;
+    /** Link to the app's checked icon on our own host, or null for the initial. */
+    iconPath?: string | null;
   };
   scopes: Scope[];
   /** Spaces the person can pick; null = could not be read (only "all my spaces" is offered). */
@@ -155,6 +158,7 @@ export function ConsentForm({
             name={client.name}
             kind={client.kind}
             host={client.host}
+            iconPath={client.iconPath}
           />
           <div className="flex flex-col">
             <p className="text-3 text-foreground">{t('consent.wantsAccess')}</p>

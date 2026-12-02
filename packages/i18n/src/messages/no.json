@@ -4177,6 +4177,7 @@
     "callActiveInSpace": "Romsamtale (alle i dette rommet kan bli med)",
     "callConnecting": "Kobler til…",
     "callRemoteParticipantMediaStalled": "Venter på lyd/video — sjekk nettverket eller prøv å forlate og bli med på nytt.",
+    "callParticipantReconnecting": "Kobler til på nytt…",
     "callRemoteMediaStallHint": "Andre er oppført i denne samtalen, men lyden/videoen deres kommer ikke frem — ofte et nettverks- eller nettleserproblem. Prøv å forlate og bli med på nytt, eller bytt nettverk.",
     "callTurnServerUnavailableHint": "Tale, video og skjermdeling kan være ustabilt — Matrix-serveren tilbyr ingen TURN-reléservere. Be administratoren din om å kontrollere coturn- og Dendrite-TURN-konfigurasjonen.",
     "callRemoteMediaWarmingHint": "Venter på at lyd og video fra de andre skal koble til…",
@@ -4319,17 +4320,32 @@
     "callYou": "Du",
     "callRemoteParticipant": "Deltaker",
     "callScreenShare": "Skjermdeling",
-    "callScreenShareActive": "Skjermdeling er på",
     "callYouAreSharingScreen": "Du deler skjermen din",
     "callYouAreSharingScreenHint": "Andre kan se skjermen din. Du ser ikke din egen deling her.",
     "callFullView": "Fullvisning",
     "callFullViewDescription": "Større visning av samtalen. Romsamtalen din forblir aktiv når du lukker dette vinduet.",
     "callFullViewClose": "Lukk",
-    "callLayoutMode": "Oppsett for skjermdeling",
+    "callLayoutPickerLabel": "Oppsett",
+    "callControlsMoveLabel": "Flytt kontrollene",
+    "callSettingsDrawerLabel": "Samtaleinnstillinger",
+    "callSettingsDrawerShow": "Vis samtaleinnstillinger",
+    "callSettingsDrawerHide": "Skjul samtaleinnstillinger",
+    "callControlsPlacementBottom": "Nede",
+    "callControlsPlacementTop": "Oppe",
+    "callControlsPlacementLeft": "Venstre",
+    "callControlsPlacementRight": "Høyre",
+    "callLayoutAuto": "Automatisk",
+    "callLayoutGrid": "Rutenett",
+    "callLayoutSpeaker": "Taler",
+    "callLayoutSidebar": "Sidefelt",
+    "callLayoutFocus": "Fokus",
+    "callLayoutMycelium": "Mycel",
+    "callLayoutFocusThisTile": "Vis bare denne flisen (Esc for å gå tilbake)",
+    "callLayoutFocusOn": "Fokuser på {name}",
+    "callLayoutShowAll": "Vis alle",
     "callLayoutFilmstrip": "Personer nederst (filmstripe)",
     "callLayoutSideBySide": "Deling og personer side ved side",
     "callLayoutSpeakerOnTop": "Taler øverst, deling nederst",
-    "callLayoutPip": "Video oppå delingen",
     "callRaiseHandBadgeOrder": "Hånd rukket opp (#{order})",
     "callParticipantMuted": "Dempet",
     "callShareQualityImproving": "Forbedrer kvaliteten…",
@@ -6276,7 +6292,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lese Hypha-spaces",
-          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, forslag, stemmene dine, signaler og diskusjonene deres, og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det."
+          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, medlemmene i områdene, forslag, stemmene dine, signaler og diskusjonene deres, og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det."
         },
         "agreementsVote": {
           "title": "Forberede stemmer du kan godkjenne",
@@ -6288,6 +6304,11 @@
           "detail": "Publisere nye signaler (merket som kommet fra denne appen), redigere og arkivere signaler du har opprettet, flytte signaler mellom domener, stemme på signaler med stemmevekten din og skrive kommentarer i diskusjonene deres, i ditt navn, i områdene du velger nedenfor. Den kan ikke slette noe. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere, redigere, stemme på og kommentere signaler i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
+        "questsWrite": {
+          "title": "Lage quest-utkast og publisere quest-oppdateringer for deg",
+          "detail": "Skrive quest-utkast som du selv går gjennom og sender inn, og publisere oppdateringer på quester du leder eller er med i, i ditt navn, i områdene du velger nedenfor. Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den skrive quest-utkast og publisere quest-oppdateringer i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+        },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
           "detail": "Holde denne appen tilkoblet uten å be deg logge inn på nytt, til du kobler den fra."
@@ -6298,7 +6319,7 @@
       },
       "spaces": {
         "title": "Hvilke områder kan denne appen lese?",
-        "titleWithWrite": "Hvilke områder kan denne appen lese i, og opprette, redigere, stemme på og kommentere signaler i?",
+        "titleWithWrite": "Hvilke områder kan denne appen lese i og handle for deg i?",
         "explicit": {
           "title": "Bare områdene jeg velger",
           "detail": "Områder du blir med i senere, er ikke inkludert."
@@ -6316,6 +6337,115 @@
         "unavailable": "Områdene dine kunne ikke lastes akkurat nå. Du kan fortsatt velge «Alle områdene mine».",
         "unavailableKept": "Områdene dine kunne ikke lastes akkurat nå, så områdene du valgte tidligere forblir som de er. Du kan også velge «Alle områdene mine»."
       }
+    }
+  },
+  "ConnectAgent": {
+    "button": "Koble til agenten min",
+    "buttonAria": "Koble AI-agenten min til Hypha",
+    "title": "Koble til agenten min",
+    "subtitle": "Starter skrivebeskyttet. Skriving er et eget valg når du godkjenner.",
+    "info": "AI-appen din leser det du ser i Hypha, først etter at du har godkjent den. Du velger områdene (spaces). Skriving er et eget valg når du godkjenner; hvis du tillater det, kan appen skrive uten å spørre igjen. Du kan koble den fra når som helst under Administrer tilkoblede apper.",
+    "moreInfo": "Mer informasjon",
+    "chooseApp": "Velg AI-appen din",
+    "apps": {
+      "other": "Andre / Generelle instruksjoner"
+    },
+    "back": "Tilbake",
+    "stepOf": "Trinn {current} av {total}",
+    "copied": "Kopiert",
+    "copyFailed": "Kunne ikke kopiere. Marker teksten over og kopier den selv.",
+    "skip": "Neste",
+    "manage": "Administrer tilkoblede apper",
+    "afterTry": "Når appen svarer, er den koblet til. Godkjente apper vises under Administrer tilkoblede apper.",
+    "actions": {
+      "copyAddress": "Kopier adressen",
+      "copyCommand": "Kopier kommandoen",
+      "copyPrompt": "Kopier prompten",
+      "copySettings": "Kopier innstillingene",
+      "copyQuestion": "Kopier spørsmålet",
+      "openClaude": "Åpne Claude",
+      "openChatgpt": "Åpne ChatGPT-plugins",
+      "install": "Installer",
+      "doneNext": "Ferdig, neste"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Åpne Claude",
+          "body": "Åpner Claude med Hypha ferdig utfylt. Gratisplaner tillater én egen kobling. På Team og Enterprise legger en eier den til først."
+        },
+        "finish": {
+          "title": "Legg til og logg inn",
+          "body": "Sjekk detaljene, trykk Legg til, deretter Koble til og logg inn i Hypha. Så fungerer det i Claude på nett, i skrivebordsappen og i Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Kopier adressen",
+          "body": "Du limer den inn i ChatGPT i neste trinn."
+        },
+        "add": {
+          "title": "Legg den til i ChatGPT",
+          "body": "På nett: trykk Add, deretter Add custom MCP server. Lim inn adressen, velg OAuth, fyll inn installasjonsopplysningene og trykk Create as a plugin, og logg deretter inn på Hypha. Krever et Pro-, Business- eller Enterprise/Edu-abonnement."
+        },
+        "use": {
+          "title": "Installer den og velg den i en samtale",
+          "body": "Åpne den nye plugin-en i ChatGPT og installer den. Skriv deretter @ i en samtale og velg den."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Legg til Hypha",
+          "body": "Lim dette inn i terminalen."
+        },
+        "login": {
+          "title": "Logg inn",
+          "body": "Lim inn denne. Nettleseren åpnes så du kan logge inn i Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Installer Hypha",
+          "body": "Åpner appen med Hypha klar til å installeres. Skjedde det ingenting? Oppdater appen eller kopier innstillingene."
+        },
+        "signIn": {
+          "title": "Logg inn",
+          "body": "Trykk Connect når appen spør, og logg inn i Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Installer Hypha",
+          "body": "Åpner appen med Hypha klar til å installeres. Skjedde det ingenting? Oppdater appen eller kopier innstillingene."
+        },
+        "start": {
+          "title": "Start og logg inn",
+          "body": "Start serveren når VS Code tilbyr det (eller kjør «MCP: List Servers»), og logg inn i Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Kopier denne prompten",
+          "body": "Lim den inn i en hvilken som helst AI-app, også de ovenfor. Den forteller agenten hvordan den kobler til, og at den skal spørre deg før den endrer sine egne innstillinger."
+        },
+        "address": {
+          "title": "Hvis den spør etter adressen",
+          "body": "Noen apper spør etter serveradressen. Lim inn denne. Apper som bare registrerer seg automatisk, kan ikke koble til ennå."
+        }
+      },
+      "tryIt": {
+        "title": "Prøv det",
+        "body": "Spør appen din:"
+      }
+    },
+    "tryQuestion": "Hvilke områder kan jeg se på Hypha?",
+    "appHints": {
+      "claude": "Nett og skrivebord",
+      "chatgpt": "Nett",
+      "claudeCode": "Terminal",
+      "cursor": "Redigeringsverktøy",
+      "vscode": "Redigeringsverktøy",
+      "other": "Alle apper"
     }
   }
 }

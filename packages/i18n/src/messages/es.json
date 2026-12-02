@@ -3616,6 +3616,7 @@
     "callActiveInSpace": "Llamada del espacio (todos en este espacio pueden unirse)",
     "callConnecting": "Conectando…",
     "callRemoteParticipantMediaStalled": "Esperando audio/vídeo — comprueba la red o sal y vuelve a unirte.",
+    "callParticipantReconnecting": "Reconectando…",
     "callRemoteMediaStallHint": "Hay otras personas en la llamada pero no llega su audio/vídeo; suele ser red o navegador. Sal y vuelve a unirte o cambia de red.",
     "callTurnServerUnavailableHint": "Voz, vídeo y pantalla compartida pueden ser inestables: el servidor Matrix no proporciona servidores TURN relay. Pide al administrador que verifique coturn y la configuración turn de Dendrite.",
     "callRemoteMediaWarmingHint": "Esperando la conexión del audio y vídeo de los demás…",
@@ -3728,7 +3729,6 @@
     "callYou": "Tú",
     "callRemoteParticipant": "Participante",
     "callScreenShare": "Pantalla compartida",
-    "callScreenShareActive": "Compartir pantalla activo",
     "callShareTabAudioNotShared": "Audio de la pestaña no compartido — es posible que los demás no oigan el sonido de la pestaña o ventana compartida.",
     "callShareTabAudioPickerHint": "Activa «Compartir audio de la pestaña» en el selector del navegador.",
     "callShareTabAudioRetry": "Compartir con audio de pestaña",
@@ -3746,11 +3746,27 @@
     "callFullView": "Vista ampliada",
     "callFullViewDescription": "Vista más grande de la llamada. La llamada del espacio sigue activa al cerrar esta ventana.",
     "callFullViewClose": "Cerrar",
-    "callLayoutMode": "Diseño con pantalla compartida",
+    "callLayoutPickerLabel": "Diseño",
+    "callControlsMoveLabel": "Mover controles",
+    "callSettingsDrawerLabel": "Ajustes de la llamada",
+    "callSettingsDrawerShow": "Mostrar ajustes de la llamada",
+    "callSettingsDrawerHide": "Ocultar ajustes de la llamada",
+    "callControlsPlacementBottom": "Abajo",
+    "callControlsPlacementTop": "Arriba",
+    "callControlsPlacementLeft": "Izquierda",
+    "callControlsPlacementRight": "Derecha",
+    "callLayoutAuto": "Automático",
+    "callLayoutGrid": "Cuadrícula",
+    "callLayoutSpeaker": "Orador",
+    "callLayoutSidebar": "Barra lateral",
+    "callLayoutFocus": "Enfoque",
+    "callLayoutMycelium": "Micelio",
+    "callLayoutFocusThisTile": "Mostrar solo este mosaico (Esc para volver)",
+    "callLayoutFocusOn": "Enfocar a {name}",
+    "callLayoutShowAll": "Mostrar todo",
     "callLayoutFilmstrip": "Personas abajo (cinta)",
     "callLayoutSideBySide": "Pantalla y personas en paralelo",
     "callLayoutSpeakerOnTop": "Orador arriba, pantalla abajo",
-    "callLayoutPip": "Vídeo sobre la pantalla",
     "callReactButton": "Reacciones",
     "callReactButtonAria": "Abrir menú de reacciones y levantar la mano",
     "callReactBackToMenu": "Volver a reacciones",
@@ -6285,7 +6301,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Leer los spaces de Hypha",
-          "detail": "Solo lectura: esta app puede leer los espacios que permitas abajo: sus detalles, tu membresía, propuestas, tus votos, las señales y sus conversaciones, y misiones. No puede cambiar nada. Lo que lee se envía al proveedor de la app de IA, que lo recibirá."
+          "detail": "Solo lectura: esta app puede leer los espacios que permitas abajo: sus detalles, tu membresía, los miembros de los espacios, propuestas, tus votos, las señales y sus conversaciones, y misiones. No puede cambiar nada. Lo que lee se envía al proveedor de la app de IA, que lo recibirá."
         },
         "agreementsVote": {
           "title": "Preparar votos para que los apruebes",
@@ -6297,6 +6313,11 @@
           "detail": "Publicar nuevas señales (marcadas como procedentes de esta app), editar y archivar las señales que creaste, mover señales entre dominios, votar señales con tu poder de voto y escribir comentarios en sus conversaciones, en tu nombre, en los espacios que elijas abajo. No puede eliminar nada. Solo se selecciona si lo marcas.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar, editar, votar y comentar señales en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
+        "questsWrite": {
+          "title": "Crear borradores de quests y publicar actualizaciones de quests por ti",
+          "detail": "Escribir borradores de quests para que tú los revises y los envíes, y publicar actualizaciones en las quests que lideras o de las que formas parte, en tu nombre, en los espacios que elijas abajo. Las actualizaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede escribir borradores de quests y publicar actualizaciones de quests en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
+        },
         "offlineAccess": {
           "title": "Mantener la conexión",
           "detail": "Mantener esta app conectada sin pedirte que inicies sesión de nuevo, hasta que la desconectes."
@@ -6307,7 +6328,7 @@
       },
       "spaces": {
         "title": "¿Qué espacios puede leer esta app?",
-        "titleWithWrite": "¿En qué espacios puede esta app leer y crear, editar, votar y comentar señales?",
+        "titleWithWrite": "¿En qué espacios puede esta app leer y actuar por ti?",
         "explicit": {
           "title": "Solo los espacios que elija",
           "detail": "Los espacios a los que te unas más adelante no se incluyen."
@@ -6325,6 +6346,115 @@
         "unavailable": "No se pudieron cargar tus espacios en este momento. Aún puedes elegir «Todos mis espacios».",
         "unavailableKept": "No se pudieron cargar tus espacios en este momento, así que los espacios que elegiste antes se mantienen. También puedes elegir «Todos mis espacios»."
       }
+    }
+  },
+  "ConnectAgent": {
+    "button": "Conectar mi agente",
+    "buttonAria": "Conectar mi agente de IA a Hypha",
+    "title": "Conectar mi agente",
+    "subtitle": "Empieza en solo lectura. Escribir es una decisión aparte al aprobar.",
+    "info": "Tu app de IA lee lo que ves en Hypha, solo después de que la apruebes. Tú eliges los espacios. Escribir es una decisión aparte al aprobar; si lo permites, la app puede escribir sin volver a preguntarte. Puedes desconectarla cuando quieras en Gestionar apps conectadas.",
+    "moreInfo": "Más información",
+    "chooseApp": "Elige tu app de IA",
+    "apps": {
+      "other": "Otras / Instrucciones generales"
+    },
+    "back": "Atrás",
+    "stepOf": "Paso {current} de {total}",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar. Selecciona el texto de arriba y cópialo tú.",
+    "skip": "Siguiente",
+    "manage": "Gestionar apps conectadas",
+    "afterTry": "Cuando tu app responda, está conectada. Las apps aprobadas aparecen en Gestionar apps conectadas.",
+    "actions": {
+      "copyAddress": "Copiar dirección",
+      "copyCommand": "Copiar comando",
+      "copyPrompt": "Copiar prompt",
+      "copySettings": "Copiar configuración",
+      "copyQuestion": "Copiar pregunta",
+      "openClaude": "Abrir Claude",
+      "openChatgpt": "Abrir plugins de ChatGPT",
+      "install": "Instalar",
+      "doneNext": "Hecho, siguiente"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Abre Claude",
+          "body": "Abre Claude con Hypha ya rellenado. Los planes gratuitos permiten un conector personalizado. En los planes Team y Enterprise, un propietario lo añade primero."
+        },
+        "finish": {
+          "title": "Añade e inicia sesión",
+          "body": "Revisa los datos, pulsa Añadir, luego Conectar e inicia sesión en Hypha. Después funciona en Claude web, en la app de escritorio y en Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Copia la dirección",
+          "body": "La pegarás en ChatGPT en el siguiente paso."
+        },
+        "add": {
+          "title": "Añádelo en ChatGPT",
+          "body": "En la web: pulsa Add y luego Add custom MCP server. Pega la dirección, elige OAuth, completa los datos de instalación y pulsa Create as a plugin; después inicia sesión en Hypha. Requiere un plan Pro, Business o Enterprise/Edu."
+        },
+        "use": {
+          "title": "Instálalo y elígelo en un chat",
+          "body": "Abre tu nuevo plugin en ChatGPT e instálalo. Luego, en un chat, escribe @ y selecciónalo."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Añade Hypha",
+          "body": "Pega esto en tu terminal."
+        },
+        "login": {
+          "title": "Inicia sesión",
+          "body": "Pega este. Se abre tu navegador para iniciar sesión en Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Instala Hypha",
+          "body": "Abre la app con Hypha listo para instalar. ¿No pasó nada? Actualiza la app o copia la configuración."
+        },
+        "signIn": {
+          "title": "Inicia sesión",
+          "body": "Pulsa Connect cuando la app lo pida e inicia sesión en Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Instala Hypha",
+          "body": "Abre la app con Hypha listo para instalar. ¿No pasó nada? Actualiza la app o copia la configuración."
+        },
+        "start": {
+          "title": "Inicia y entra",
+          "body": "Inicia el servidor cuando VS Code lo ofrezca (o ejecuta “MCP: List Servers”) e inicia sesión en Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Copia este prompt",
+          "body": "Pégalo en cualquier app de IA, también en las de arriba. Le dice al agente cómo conectarse y que te pregunte antes de cambiar su propia configuración."
+        },
+        "address": {
+          "title": "Si pide la dirección",
+          "body": "Algunas apps piden la dirección del servidor. Pega esta. Las apps que solo se registran automáticamente aún no pueden conectarse."
+        }
+      },
+      "tryIt": {
+        "title": "Pruébalo",
+        "body": "Pregunta a tu app:"
+      }
+    },
+    "tryQuestion": "¿Qué espacios puedo ver en Hypha?",
+    "appHints": {
+      "claude": "Web y escritorio",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Editor",
+      "vscode": "Editor",
+      "other": "Cualquier app"
     }
   }
 }

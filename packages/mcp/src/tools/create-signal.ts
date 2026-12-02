@@ -71,6 +71,7 @@ export const createSignalOutput = z.object({
   duplicate: z.boolean().describe(T.fields.duplicate),
   origin: originSchema.describe(T.fields.origin),
   board: z.string().nullable().describe(T.fields.board),
+  discussion: z.enum(['ready', 'not_ready']).describe(T.fields.discussion),
   initialVote: z
     .object({
       outcome: z.string(),
@@ -130,6 +131,7 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
               spaceId: s.spaceId,
               signalId: s.id,
               duplicate: s.duplicate,
+              discussionStarted: s.discussionStarted,
             },
             result: {
               slug: s.slug,
@@ -146,6 +148,7 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
                 s.board === null
                   ? null
                   : sanitiseUserText(s.board, SIGNAL_TEXT_CAPS.slugLike).text,
+              discussion: s.discussion,
               ...(s.initialVote ? { initialVote: s.initialVote } : {}),
               userText: userText<'title' | 'description'>({
                 title: { value: s.title, max: SIGNAL_TEXT_CAPS.title },

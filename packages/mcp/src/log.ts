@@ -18,13 +18,16 @@ const WRITE_ALLOWED = [
   'personId',
   'spaceId',
   'signalId',
+  'questId',
+  'draftId',
   'duplicate',
   'changed',
+  'discussionStarted',
 ] as const;
 
 /** Fixed words a write line may carry; anything else is dropped. */
 const WRITE_WORDS = {
-  action: new Set(['create', 'update', 'vote', 'comment']),
+  action: new Set(['create', 'update', 'vote', 'comment', 'draft', 'post']),
   vote: new Set(['up', 'down', 'remove']),
 } as const;
 

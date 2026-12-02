@@ -22,6 +22,8 @@ vi.mock('../../matrix/server/matrix-http-client', () => ({
 
 import {
   MatrixRequestError,
+  createBotRoom,
+  finishBotRoom,
   joinPersonToRoom,
   openBotMatrix,
   openPersonMatrix,
@@ -281,6 +283,139 @@ describe('createRoomSession', () => {
     await expect(s().send('!r:x', 'txn', {})).rejects.toMatchObject({
       status: 429,
       retryAfterMs: 900,
+    });
+  });
+});
+
+describe('createBotRoom and finishBotRoom (#2610 batch 4a)', () => {
+  const BOT = '@hypha_bot:matrix.example';
+  const OTHER_BOT = '@other_bot:matrix.example';
+  const ROOM = '!new:matrix.example';
+  type Call = { url: string; method: string; body: unknown; auth: string };
+  const calls: Call[] = [];
+  const route = (fail: Partial<Record<string, number>> = {}) =>
+    http.mockImplementation(async (url: string, init: RequestInit) => {
+      const auth = String(
+        (init.headers as Record<string, string>).Authorization,
+      );
+      const method = init.method ?? 'GET';
+      calls.push({
+        url,
+        method,
+        body: init.body ? JSON.parse(String(init.body)) : null,
+        auth,
+      });
+      const path = new URL(url).pathname;
+      for (const [key, status] of Object.entries(fail)) {
+        if (`${method} ${path}`.includes(key)) {
+          return answer(status!, { errcode: 'M_FORBIDDEN' });
+        }
+      }
+      if (path.endsWith('/account/whoami')) {
+        return answer(200, {
+          user_id: auth.includes('other-token') ? OTHER_BOT : BOT,
+        });
+      }
+      if (path.endsWith('/createRoom')) return answer(200, { room_id: ROOM });
+      if (path.includes('m.room.power_levels') && method === 'GET') {
+        return answer(200, {
+          users: { [BOT]: 100 },
+          events: { 'm.room.name': 50 },
+          state_default: 50,
+        });
+      }
+      return answer(200, {});
+    });
+
+  beforeEach(() => {
+    calls.length = 0;
+    route();
+  });
+
+  const finished = async (admin: string | null) => {
+    const bot = await openBotMatrix();
+    await finishBotRoom({ roomId: ROOM, bot: bot!.session, admin });
+  };
+
+  it('creates a private room of the type as the bot, with nobody else in it', async () => {
+    env.more = ['other-token'];
+    const r = await createBotRoom({
+      title: '  Water  ',
+      type: 'io.hypha.room.signal',
+    });
+    expect(r?.roomId).toBe(ROOM);
+    const create = calls.find((c) => c.url.endsWith('/createRoom'))!;
+    expect(create.auth).toBe('Bearer bot-token');
+    expect(create.body).toEqual({
+      name: 'Water',
+      preset: 'private_chat',
+      visibility: 'private',
+      creation_content: { type: 'io.hypha.room.signal' },
+    });
+    expect(calls.some((c) => /invite|\/join\//.test(c.url))).toBe(false);
+  });
+
+  it('finishing adds the other bots, opens calls, and gives the admin and bots full rights', async () => {
+    env.more = ['other-token'];
+    await finished(ME);
+    // Nobody but the bots is invited: people join by opening or commenting.
+    const invites = calls.filter((c) => c.url.endsWith('/invite'));
+    expect(invites.map((c) => c.body)).toEqual([{ user_id: OTHER_BOT }]);
+    expect(
+      calls.some(
+        (c) => c.url.includes('/join/') && c.auth === 'Bearer other-token',
+      ),
+    ).toBe(true);
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect(put.body).toEqual({
+      users: { [BOT]: 100, [ME]: 100, [OTHER_BOT]: 100 },
+      events: {
+        'm.room.name': 50,
+        'org.matrix.msc3401.call': 0,
+        'org.matrix.msc3401.call.member': 0,
+        'm.call.member': 0,
+      },
+      state_default: 50,
+    });
+  });
+
+  it('without an admin, only the bots get full rights', async () => {
+    await finished(null);
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect((put.body as { users: object }).users).toEqual({ [BOT]: 100 });
+  });
+
+  it('finishing is best effort: refused invites and rights never throw', async () => {
+    env.more = ['other-token'];
+    route({ '/invite': 403, 'PUT ': 500 });
+    await expect(finished(ME)).resolves.toBeUndefined();
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect((put.body as { users: object }).users).toEqual({
+      [BOT]: 100,
+      [ME]: 100,
+    });
+  });
+
+  it('a refused creation throws; no bot configured gives null', async () => {
+    route({ '/createRoom': 403 });
+    await expect(
+      createBotRoom({ title: 'W', type: 't' }),
+    ).rejects.toBeInstanceOf(MatrixRequestError);
+    env.bot = null;
+    expect(await createBotRoom({ title: 'W', type: 't' })).toBeNull();
+  });
+
+  it('the room session leaves a room as its own account', async () => {
+    const session = createRoomSession({
+      homeserver: 'https://matrix.example',
+      accessToken: 'bot-token',
+    });
+    await session.leave(ROOM);
+    expect(calls.at(-1)).toMatchObject({
+      method: 'POST',
+      url: `https://matrix.example/_matrix/client/v3/rooms/${encodeURIComponent(
+        ROOM,
+      )}/leave`,
     });
   });
 });
