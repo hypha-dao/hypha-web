@@ -6313,13 +6313,13 @@
         "signalsWrite": {
           "title": "Escribir señales",
           "covers": "Crear, editar, votar y comentar señales; archivar las tuyas.",
-          "help": "No se elimina nada. No está seleccionado a menos que lo marques.",
+          "help": "Publica en tu nombre, en los espacios de abajo. También puede mover señales entre dominios. No se elimina nada. No está seleccionado a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar, editar, votar y comentar señales en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "questsWrite": {
           "title": "Escribir quests",
           "covers": "Crear borradores de quests, publicar actualizaciones de quests.",
-          "help": "Las actualizaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
+          "help": "Los borradores son para que tú los revises y los envíes. Las actualizaciones solo van a quests que lideras o de las que formas parte, en tu nombre. Las actualizaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede escribir borradores de quests y publicar actualizaciones de quests en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "offlineAccess": {
@@ -6352,9 +6352,8 @@
         "unavailableKept": "No se pudieron cargar tus espacios en este momento, así que los espacios que elegiste antes se mantienen. También puedes elegir «Todos mis espacios»."
       },
       "details": "Detalles",
-      "detailsFor": "Detalles: {permission}",
-      "detailsWarned": "Detalles y advertencia: {permission}",
-      "readShort": "Lectura",
+      "detailsFor": "Detalles: {subject}",
+      "detailsWarned": "Detalles y advertencia: {subject}",
       "writeShort": "Escritura"
     }
   },

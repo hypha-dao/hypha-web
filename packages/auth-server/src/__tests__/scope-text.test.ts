@@ -88,15 +88,12 @@ describe('consent permission lines: every scope has the same shape', () => {
       const c = consent(locale);
       expect(c.details.length, locale).toBeGreaterThan(0);
       // Short tags for a phone.
-      expect(c.readShort.length, locale).toBeGreaterThan(0);
       expect(c.writeShort.length, locale).toBeLessThanOrEqual(12);
-      expect(c.detailsFor, locale).toContain('{permission}');
-      expect(c.detailsWarned, locale).toContain('{permission}');
+      expect(c.detailsFor, locale).toContain('{subject}');
+      expect(c.detailsWarned, locale).toContain('{subject}');
       // The accessible name starts with the visible word.
       expect(c.detailsFor.startsWith(c.details), locale).toBe(true);
-      expect(c.detailsWarned.startsWith(c.details.slice(0, 3)), locale).toBe(
-        true,
-      );
+      expect(c.detailsWarned.startsWith(c.details), locale).toBe(true);
     }
   });
 });

@@ -31,7 +31,7 @@ export function Info({
           type="button"
           data-auth-info=""
           aria-label={t(warn ? 'consent.detailsWarned' : 'consent.detailsFor', {
-            permission: subject,
+            subject,
           })}
           className={cn(
             'inline-flex h-6 min-w-6 shrink-0 items-center justify-center px-1.5 text-1 text-neutral-10 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',

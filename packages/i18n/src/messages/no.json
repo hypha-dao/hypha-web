@@ -6304,13 +6304,13 @@
         "signalsWrite": {
           "title": "Skrive signaler",
           "covers": "Opprette, redigere, stemme på og kommentere signaler; arkivere dine egne.",
-          "help": "Ingenting slettes. Ikke valgt med mindre du krysser av.",
+          "help": "Publiserer i ditt navn, i områdene nedenfor. Den kan også flytte signaler mellom domener. Ingenting slettes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere, redigere, stemme på og kommentere signaler i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "questsWrite": {
           "title": "Skrive quester",
           "covers": "Lage quest-utkast, publisere quest-oppdateringer.",
-          "help": "Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
+          "help": "Utkastene går du selv gjennom og sender inn. Oppdateringer går bare på quester du leder eller er med i, i ditt navn. Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den skrive quest-utkast og publisere quest-oppdateringer i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "offlineAccess": {
@@ -6343,9 +6343,8 @@
         "unavailableKept": "Områdene dine kunne ikke lastes akkurat nå, så områdene du valgte tidligere forblir som de er. Du kan også velge «Alle områdene mine»."
       },
       "details": "Detaljer",
-      "detailsFor": "Detaljer: {permission}",
-      "detailsWarned": "Detaljer og advarsel: {permission}",
-      "readShort": "Lesing",
+      "detailsFor": "Detaljer: {subject}",
+      "detailsWarned": "Detaljer og advarsel: {subject}",
       "writeShort": "Skriving"
     }
   },

@@ -8,8 +8,8 @@ import { cn } from '@hypha-platform/ui-utils';
  * One permission the person turns on or off, as a whole tile (the same selection pattern as
  * `ChoiceTile`): the tick on the left, a one-line title with its tag, and a short plain list of what
  * it covers under it. `aside` (the "Details" link) sits on the title line at the right end, outside
- * the tile's button, so opening it never selects anything. The title never wraps; the tag drops to
- * its own line when there is no room beside it.
+ * the tile's button, so opening it never selects anything. The titles are short enough for one line
+ * of a phone; the tag drops to its own line when there is no room beside it.
  */
 export function PermissionRow({
   checked,
@@ -59,13 +59,12 @@ export function PermissionRow({
           <span
             className={cn(
               'flex flex-wrap items-center gap-x-2 gap-y-1',
-              aside && 'pr-14',
+              aside && 'pr-16',
             )}
           >
             <span
               className={cn(
                 'text-[15px] font-medium text-foreground sm:text-3',
-                covers && 'whitespace-nowrap',
               )}
             >
               {title}

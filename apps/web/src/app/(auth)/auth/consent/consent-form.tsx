@@ -190,12 +190,7 @@ export function ConsentForm({
                 badge={
                   s.copyKey === 'spacesRead' ? (
                     <Badge size={0} variant="outline" colorVariant="neutral">
-                      <span className="sm:hidden">
-                        {t('consent.readShort')}
-                      </span>
-                      <span className="hidden sm:inline">
-                        {t('consent.readOnly')}
-                      </span>
+                      {t('consent.readOnly')}
                     </Badge>
                   ) : write ? (
                     <Badge

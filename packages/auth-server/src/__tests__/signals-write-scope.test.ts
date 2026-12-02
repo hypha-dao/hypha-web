@@ -184,6 +184,8 @@ describe('consent text of signals:write', () => {
     expect(covers).toBe(
       'Create, edit, vote and comment on signals; archive your own.',
     );
+    expect(help).toMatch(/in your name, in the spaces below/i);
+    expect(help).toMatch(/move signals between domains/i);
     expect(help).toMatch(/nothing is deleted/i);
     expect(help).toMatch(/not selected unless you tick it/i);
     expect(warning).toMatch(/has not approved this app/i);

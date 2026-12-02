@@ -6321,13 +6321,13 @@
         "signalsWrite": {
           "title": "Write signals",
           "covers": "Create, edit, vote and comment on signals; archive your own.",
-          "help": "Nothing is deleted. Not selected unless you tick it.",
+          "help": "Posts in your name, in the spaces below. It can also move signals between domains. Nothing is deleted. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can post, edit, vote on and comment on signals in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "questsWrite": {
           "title": "Write quests",
           "covers": "Create quest drafts, post quest updates.",
-          "help": "Updates cannot be edited or removed. Not selected unless you tick it.",
+          "help": "Drafts are for you to review and submit. Updates go only on quests you lead or belong to, in your name. Updates cannot be edited or removed. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can write quest drafts and post quest updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
@@ -6360,9 +6360,8 @@
         "unavailableKept": "Your spaces could not be loaded right now, so the spaces you chose before stay as they are. You can also choose “All my spaces”."
       },
       "details": "Details",
-      "detailsFor": "Details: {permission}",
-      "detailsWarned": "Details and warning: {permission}",
-      "readShort": "Read",
+      "detailsFor": "Details: {subject}",
+      "detailsWarned": "Details and warning: {subject}",
       "writeShort": "Write"
     }
   },

@@ -6305,13 +6305,13 @@
         "signalsWrite": {
           "title": "Signalen schrijven",
           "covers": "Signalen aanmaken, bewerken, erop stemmen en erop reageren; je eigen archiveren.",
-          "help": "Er wordt niets verwijderd. Alleen geselecteerd als je het aanvinkt.",
+          "help": "Plaatst namens jou, in de spaces hieronder. Hij kan signalen ook tussen domeinen verplaatsen. Er wordt niets verwijderd. Alleen geselecteerd als je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou signalen plaatsen, bewerken, erop stemmen en erop reageren in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "questsWrite": {
           "title": "Quests schrijven",
           "covers": "Quest-concepten maken, quest-updates plaatsen.",
-          "help": "Updates kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
+          "help": "Concepten kijk je zelf na en dien je zelf in. Updates gaan alleen naar quests die je leidt of waar je bij hoort, namens jou. Updates kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou quest-concepten schrijven en quest-updates plaatsen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "offlineAccess": {
@@ -6344,9 +6344,8 @@
         "unavailableKept": "Je spaces konden nu niet worden geladen, dus de spaces die je eerder koos blijven zoals ze zijn. Je kunt ook „Al mijn spaces” kiezen."
       },
       "details": "Details",
-      "detailsFor": "Details: {permission}",
-      "detailsWarned": "Details en waarschuwing: {permission}",
-      "readShort": "Lezen",
+      "detailsFor": "Details: {subject}",
+      "detailsWarned": "Details en waarschuwing: {subject}",
       "writeShort": "Schrijven"
     }
   },

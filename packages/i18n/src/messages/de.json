@@ -6299,13 +6299,13 @@
         "signalsWrite": {
           "title": "Signale schreiben",
           "covers": "Signale erstellen, bearbeiten, darüber abstimmen und sie kommentieren; eigene archivieren.",
-          "help": "Nichts wird gelöscht. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "help": "Veröffentlicht in deinem Namen, in den Spaces unten. Sie kann Signale auch zwischen Domänen verschieben. Nichts wird gelöscht. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Signale veröffentlichen, bearbeiten, kommentieren und darüber abstimmen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "questsWrite": {
           "title": "Quests schreiben",
           "covers": "Quest-Entwürfe erstellen, Quest-Updates posten.",
-          "help": "Updates können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "help": "Entwürfe prüfst und reichst du selbst ein. Updates gehen nur an Quests, die du leitest oder bei denen du mitmachst, in deinem Namen. Updates können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Quest-Entwürfe schreiben und Quest-Updates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
@@ -6338,9 +6338,8 @@
         "unavailableKept": "Deine Spaces konnten gerade nicht geladen werden. Die Spaces, die du vorher gewählt hast, bleiben unverändert. Du kannst auch „Alle meine Spaces“ wählen."
       },
       "details": "Details",
-      "detailsFor": "Details: {permission}",
-      "detailsWarned": "Details und Warnung: {permission}",
-      "readShort": "Lesen",
+      "detailsFor": "Details: {subject}",
+      "detailsWarned": "Details und Warnung: {subject}",
       "writeShort": "Schreiben"
     }
   },

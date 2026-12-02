@@ -86,6 +86,9 @@ describe('consent text of quests:write', () => {
     const { title, covers, help, warning } = read('en');
     expect(title).toBe('Write quests');
     expect(covers).toBe('Create quest drafts, post quest updates.');
+    expect(help).toMatch(/review and submit/i);
+    expect(help).toMatch(/quests you lead or belong to/i);
+    expect(help).toMatch(/in your name/i);
     expect(help).toMatch(/cannot be edited or removed/i);
     expect(help).toMatch(/not selected unless you tick it/i);
     expect(warning).toMatch(/has not approved this app/i);
