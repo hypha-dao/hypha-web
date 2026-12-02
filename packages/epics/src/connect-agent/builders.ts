@@ -21,8 +21,12 @@ export const SERVER_NAME = 'hypha';
 /** Hypha's registered client for Cursor (a database row; its id is public by design). */
 export const CURSOR_CLIENT_ID = 'hypha-cursor';
 export const CHATGPT_PLUGINS_URL = 'https://chatgpt.com/plugins';
-/** What the last card has the person ask their app. */
-export const TRY_QUESTION = 'Which spaces can I see on Hypha?';
+/**
+ * What the last card has the person ask their app (English source; shown translated through
+ * `ConnectAgent.tryQuestion`). It introduces "signals" on purpose and needs only the read tools.
+ */
+export const TRY_QUESTION =
+  "What topics (signals) have been raised in my Hypha spaces that I haven't weighed in on yet? Show me the top three.";
 
 export const claudeCodeAddCommand = (mcpUrl: string) =>
   `claude mcp add --transport http --scope user ${SERVER_NAME} ${mcpUrl}`;

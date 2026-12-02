@@ -6430,7 +6430,7 @@
         "body": "Demandez à votre appli :"
       }
     },
-    "tryQuestion": "Quels espaces puis-je voir sur Hypha ?",
+    "tryQuestion": "Sur quels sujets (signaux) soulevés dans mes espaces Hypha ne me suis-je pas encore exprimé ? Montrez-moi les trois principaux.",
     "appHints": {
       "claude": "Web et bureau",
       "chatgpt": "Web",
