@@ -98,6 +98,8 @@ run('per-client resources, default profiles and the caller claim', () => {
     const f = await h.fullFlow(s, { resource: MCP });
     const claims = decodeJwt(f.token!.body.access_token);
     expect(claims[CALLER_CLAIM]).toBe('person');
+    // The caller claim never changes the subject: the MCP looks the person up by the Privy id.
+    expect(claims.sub).toBe(h.PERSON);
     expect(claims.space_grants).toBe('all');
     expect(claims.client_name).toBe('Test AI App');
     const r = await h.tokenRequest(s, {
@@ -109,6 +111,7 @@ run('per-client resources, default profiles and the caller claim', () => {
     expect(r.res.status).toBe(200);
     const refreshed = decodeJwt(r.body.access_token);
     expect(refreshed[CALLER_CLAIM]).toBe('person');
+    expect(refreshed.sub).toBe(h.PERSON);
     expect(refreshed.space_grants).toBe('all');
     expect(refreshed.client_name).toBe('Test AI App');
   });
@@ -207,6 +210,29 @@ run('per-client resources, default profiles and the caller claim', () => {
     expect((await links('query-client')).sort()).toEqual(
       [MCP, withQuery, upperScheme].sort(),
     );
+  });
+
+  it('the backfill links every kind of client: a hand-registered one (like Cursor) and metadata-document ones (like ChatGPT, Claude Code)', async () => {
+    await s.pool.query(
+      `insert into as_oauth_client (id, "clientId", name, "redirectUris", metadata, "clientDiscoveryId", "createdAt", "updatedAt")
+       values ('k1', 'hypha-cursor', 'Cursor', '[]', '{"registration":"registered"}', null, now(), now()),
+              ('k2', 'https://chatgpt.example/client.json', 'ChatGPT', '[]', null, 'cimd', now(), now()),
+              ('k3', 'https://claude.example/client.json', null, '[]', null, 'cimd', now(), now())`,
+    );
+    await backfill();
+    for (const clientId of [
+      'hypha-cursor',
+      'https://chatgpt.example/client.json',
+      'https://claude.example/client.json',
+    ]) {
+      expect(await links(clientId)).toEqual([MCP]);
+      expect(await profile(clientId)).toMatchObject({
+        channel_id: HYPHA_CHANNEL_ID,
+        kind: 'mcp_host',
+        status: 'active',
+      });
+    }
+    expect((await profile('hypha-cursor'))?.display_name).toBe('Cursor');
   });
 
   it('the backfill never fails on a blank client id: it gets no profile, the rest do', async () => {
