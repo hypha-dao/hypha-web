@@ -14,3 +14,5 @@ export * from './update-signal';
 export * from './get-signal-discussion';
 export * from './comment-signal';
 export * from './list-members';
+export * from './create-quest-draft';
+export * from './post-quest-update';

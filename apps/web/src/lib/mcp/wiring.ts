@@ -4,6 +4,7 @@ import { after } from 'next/server';
 import { checkRateLimit } from '@vercel/firewall';
 import {
   commentSignal,
+  createQuestDraft,
   createSignal,
   determineEnvironment,
   failure,
@@ -21,6 +22,7 @@ import {
   listSignals,
   listSpaces,
   mcpClientOrigin,
+  postQuestUpdate,
   recordSignalUpvoteOnChain,
   resolveCaller,
   updateSignal,
@@ -33,6 +35,8 @@ import {
 import { createRateSlot } from '../authorize-request';
 import {
   createFirewallWriteRateLimiter,
+  questDraftWindows,
+  questUpdateWindows,
   signalCommentWindows,
   signalCreateWindows,
   signalUpdateWindows,
@@ -77,6 +81,10 @@ const getSignalUpdateLimiter = () =>
   limiterFor('signals.update', signalUpdateWindows);
 const getSignalCommentLimiter = () =>
   limiterFor('signals.comment', signalCommentWindows);
+const getQuestDraftLimiter = () =>
+  limiterFor('quests.draft', questDraftWindows);
+const getQuestUpdateLimiter = () =>
+  limiterFor('quests.update', questUpdateWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -173,6 +181,20 @@ export const mcpHandlers = createMcpRequestHandlers({
         keepAlive: (work) => after(work),
       });
     },
+    createQuestDraft: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return createQuestDraft(input, ctx, {
+        rateLimiter: getQuestDraftLimiter(),
+      });
+    },
+    postQuestUpdate: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return postQuestUpdate(input, ctx, {
+        rateLimiter: getQuestUpdateLimiter(),
+      });
+    },
   },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
   proposalUrl: (spaceSlug, proposalSlug) =>
@@ -186,6 +208,12 @@ export const mcpHandlers = createMcpRequestHandlers({
     getAbsoluteAppUrl(
       `${getSpaceDhoPath(spaceSlug, 'coherence')}?signal=${encodeURIComponent(
         signalSlug,
+      )}`,
+    ),
+  questDraftUrl: (spaceSlug, draftId) =>
+    getAbsoluteAppUrl(
+      `${getSpaceDhoPath(spaceSlug, 'quests/new')}?draft=${encodeURIComponent(
+        String(draftId),
       )}`,
     ),
   personUrl: (personSlug) =>

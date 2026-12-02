@@ -29,6 +29,7 @@ const needsSpacesRead = (scope: string) =>
 /** Permissions that act in the person's name: marked "Write access" on the page. */
 const WRITE_COPY_KEYS = new Set<ScopeCopyKey>([
   'signalsWrite',
+  'questsWrite',
   'agreementsVote',
 ]);
 

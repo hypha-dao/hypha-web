@@ -81,6 +81,32 @@ export const signalCommentRateKey = (personId: number) =>
   `signals.comment:${personId}`;
 
 /**
+ * Quest drafts (#2610 batch 4b): at most 5 a minute and 30 an hour per person, across all AI
+ * clients. A draft is private to its author until they submit it, so the budget only stops a loop.
+ */
+export const QUEST_DRAFT_LIMITS: readonly RateWindow[] = [
+  { limit: 5, windowMs: 60_000 },
+  { limit: 30, windowMs: 3_600_000 },
+];
+
+/** The key of one person's quest-draft budget. Ids only, never a name. */
+export const questDraftRateKey = (personId: number) =>
+  `quests.draft:${personId}`;
+
+/**
+ * Quest updates (#2610 batch 4b): at most 10 a minute and 60 an hour per person, across all AI
+ * clients. Each one is a post the quest's members see, and it cannot be edited or removed.
+ */
+export const QUEST_UPDATE_LIMITS: readonly RateWindow[] = [
+  { limit: 10, windowMs: 60_000 },
+  { limit: 60, windowMs: 3_600_000 },
+];
+
+/** The key of one person's quest-update budget. Ids only, never a name. */
+export const questUpdateRateKey = (personId: number) =>
+  `quests.update:${personId}`;
+
+/**
  * A limiter held in memory with fixed windows; every window must allow the write, and a refused
  * write spends nothing. It is per server instance, so it is a safety net against a runaway client,
  * not an exact quota; a shared store can replace it behind `WriteRateLimiter`.

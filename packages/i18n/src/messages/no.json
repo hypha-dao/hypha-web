@@ -6304,6 +6304,11 @@
           "detail": "Publisere nye signaler (merket som kommet fra denne appen), redigere og arkivere signaler du har opprettet, flytte signaler mellom domener, stemme på signaler med stemmevekten din og skrive kommentarer i diskusjonene deres, i ditt navn, i områdene du velger nedenfor. Den kan ikke slette noe. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere, redigere, stemme på og kommentere signaler i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
+        "questsWrite": {
+          "title": "Lage quest-utkast og publisere quest-oppdateringer for deg",
+          "detail": "Skrive quest-utkast som du selv går gjennom og sender inn, og publisere oppdateringer på quester du leder eller er med i, i ditt navn, i områdene du velger nedenfor. Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den skrive quest-utkast og publisere quest-oppdateringer i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+        },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
           "detail": "Holde denne appen tilkoblet uten å be deg logge inn på nytt, til du kobler den fra."
@@ -6314,7 +6319,7 @@
       },
       "spaces": {
         "title": "Hvilke områder kan denne appen lese?",
-        "titleWithWrite": "Hvilke områder kan denne appen lese i, og opprette, redigere, stemme på og kommentere signaler i?",
+        "titleWithWrite": "Hvilke områder kan denne appen lese i og handle for deg i?",
         "explicit": {
           "title": "Bare områdene jeg velger",
           "detail": "Områder du blir med i senere, er ikke inkludert."

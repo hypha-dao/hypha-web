@@ -12,6 +12,8 @@ import { registerCreateSignal } from './tools/create-signal';
 import { registerUpdateSignal } from './tools/update-signal';
 import { registerVoteSignal } from './tools/vote-signal';
 import { registerCommentSignal } from './tools/comment-signal';
+import { registerCreateQuestDraft } from './tools/create-quest-draft';
+import { registerPostQuestUpdate } from './tools/post-quest-update';
 import { registerGetSignalDiscussion } from './tools/get-signal-discussion';
 import { registerGetQuest } from './tools/get-quest';
 import { registerGetSignal } from './tools/get-signal';
@@ -41,6 +43,8 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_update_signal: registerUpdateSignal,
     hypha_vote_signal: registerVoteSignal,
     hypha_comment_signal: registerCommentSignal,
+    hypha_create_quest_draft: registerCreateQuestDraft,
+    hypha_post_quest_update: registerPostQuestUpdate,
   };
 
 /**
@@ -52,6 +56,8 @@ export const WRITE_TOOL_SCOPES: Readonly<Partial<Record<ToolName, string>>> = {
   hypha_update_signal: 'signals:write',
   hypha_vote_signal: 'signals:write',
   hypha_comment_signal: 'signals:write',
+  hypha_create_quest_draft: 'quests:write',
+  hypha_post_quest_update: 'quests:write',
 };
 
 /**
