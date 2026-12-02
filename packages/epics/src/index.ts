@@ -7,6 +7,7 @@ export * from './spaces';
 export * from './treasury';
 export * from './banking';
 export * from './notifications';
+export * from './connect-agent';
 export * from './hooks';
 
 export * from './coherence';

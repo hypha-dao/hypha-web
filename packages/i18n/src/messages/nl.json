@@ -6318,5 +6318,101 @@
         "unavailableKept": "Je spaces konden nu niet worden geladen, dus de spaces die je eerder koos blijven zoals ze zijn. Je kunt ook „Al mijn spaces” kiezen."
       }
     }
+  },
+  "ConnectAgent": {
+    "button": "Verbind je agent",
+    "buttonAria": "Verbind je AI-agent met Hypha",
+    "title": "Verbind je agent",
+    "subtitle": "Begint alleen-lezen. Schrijven is een aparte keuze bij het goedkeuren.",
+    "info": "Je AI-app leest wat jij in Hypha ziet, pas nadat je hem goedkeurt. Jij kiest de spaces en je kunt de app altijd loskoppelen via Verbonden apps beheren.",
+    "moreInfo": "Meer informatie",
+    "chooseApp": "Kies je AI-app",
+    "apps": {
+      "other": "Een andere AI-app"
+    },
+    "back": "Terug",
+    "stepOf": "Stap {current} van {total}",
+    "copied": "Gekopieerd",
+    "copyFailed": "Kopiëren lukte niet. Selecteer de tekst hierboven en kopieer hem zelf.",
+    "skip": "Volgende",
+    "manage": "Verbonden apps beheren",
+    "afterTry": "Zodra je app antwoordt, is hij verbonden. Goedgekeurde apps staan onder Verbonden apps beheren.",
+    "actions": {
+      "copyAddress": "Adres kopiëren",
+      "copyCommand": "Opdracht kopiëren",
+      "copyPrompt": "Prompt kopiëren",
+      "copySettings": "Instellingen kopiëren",
+      "copyQuestion": "Vraag kopiëren",
+      "openClaude": "Claude openen",
+      "openChatgpt": "ChatGPT-plugins openen",
+      "install": "Installeren",
+      "doneNext": "Klaar, volgende"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Open Claude",
+          "body": "Opent Claude met Hypha al ingevuld. Gratis abonnementen staan één eigen connector toe. Bij Team en Enterprise voegt eerst een eigenaar hem toe."
+        },
+        "finish": {
+          "title": "Toevoegen en inloggen",
+          "body": "Controleer de gegevens, kies Toevoegen, dan Verbinden en log in bij Hypha. Daarna werkt het in Claude op het web, in de desktop-app en in Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Kopieer het adres",
+          "body": "Je plakt het in de volgende stap in ChatGPT."
+        },
+        "add": {
+          "title": "Voeg het toe in ChatGPT",
+          "body": "Op het web: kies +, dan Add custom MCP server. Plak het adres, kies OAuth, accepteer de waarschuwing, kies Create as a plugin en log in bij Hypha. Vereist een Pro-, Business- of Enterprise/Edu-abonnement."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Voeg Hypha toe",
+          "body": "Plak dit in je terminal."
+        },
+        "login": {
+          "title": "Inloggen",
+          "body": "Plak deze. Je browser opent zodat je kunt inloggen bij Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Installeer Hypha",
+          "body": "Opent de app met Hypha klaar om te installeren. Gebeurde er niets? Werk de app bij of kopieer de instellingen."
+        },
+        "signIn": {
+          "title": "Inloggen",
+          "body": "Kies Connect als de app erom vraagt en log in bij Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Installeer Hypha",
+          "body": "Opent de app met Hypha klaar om te installeren. Gebeurde er niets? Werk de app bij of kopieer de instellingen."
+        },
+        "start": {
+          "title": "Starten en inloggen",
+          "body": "Start de server als VS Code dat aanbiedt (of voer “MCP: List Servers” uit) en log in bij Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Kopieer deze prompt",
+          "body": "Plak hem in je AI-app. Hij vertelt de agent wat te doen, en de agent vraagt het je voordat hij iets wijzigt."
+        },
+        "address": {
+          "title": "Als het om het adres vraagt",
+          "body": "Sommige apps vragen om het serveradres. Plak dit. Apps die zich alleen automatisch registreren kunnen nog niet verbinden."
+        }
+      },
+      "tryIt": {
+        "title": "Probeer het",
+        "body": "Vraag je app:"
+      }
+    }
   }
 }

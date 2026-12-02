@@ -6311,5 +6311,101 @@
         "unavailableKept": "Não foi possível carregar os seus espaços agora, por isso os espaços que escolheu antes mantêm-se. Também pode escolher “Todos os meus espaços”."
       }
     }
+  },
+  "ConnectAgent": {
+    "button": "Conecte seu agente",
+    "buttonAria": "Conecte seu agente de IA ao Hypha",
+    "title": "Conecte seu agente",
+    "subtitle": "Começa somente leitura. Escrever é uma escolha separada ao aprovar.",
+    "info": "Seu app de IA lê o que você vê no Hypha, só depois que você o aprova. Você escolhe os espaços e pode desconectá-lo quando quiser em Gerenciar apps conectados.",
+    "moreInfo": "Mais informações",
+    "chooseApp": "Escolha seu app de IA",
+    "apps": {
+      "other": "Outro app de IA"
+    },
+    "back": "Voltar",
+    "stepOf": "Passo {current} de {total}",
+    "copied": "Copiado",
+    "copyFailed": "Não foi possível copiar. Selecione o texto acima e copie você mesmo.",
+    "skip": "Próximo",
+    "manage": "Gerenciar apps conectados",
+    "afterTry": "Quando seu app responder, ele está conectado. Os apps aprovados aparecem em Gerenciar apps conectados.",
+    "actions": {
+      "copyAddress": "Copiar endereço",
+      "copyCommand": "Copiar comando",
+      "copyPrompt": "Copiar prompt",
+      "copySettings": "Copiar configurações",
+      "copyQuestion": "Copiar pergunta",
+      "openClaude": "Abrir o Claude",
+      "openChatgpt": "Abrir plugins do ChatGPT",
+      "install": "Instalar",
+      "doneNext": "Pronto, próximo"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Abra o Claude",
+          "body": "Abre o Claude com o Hypha preenchido. Planos gratuitos permitem um conector personalizado. Nos planos Team e Enterprise, um proprietário o adiciona primeiro."
+        },
+        "finish": {
+          "title": "Adicione e entre",
+          "body": "Confira os dados, toque em Adicionar, depois em Conectar e entre no Hypha. Depois funciona no Claude na web, no app de desktop e no Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Copie o endereço",
+          "body": "Você vai colá-lo no ChatGPT no próximo passo."
+        },
+        "add": {
+          "title": "Adicione no ChatGPT",
+          "body": "Na web: toque em +, depois em Add custom MCP server. Cole o endereço, escolha OAuth, aceite o aviso, toque em Create as a plugin e entre no Hypha. Requer plano Pro, Business ou Enterprise/Edu."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Adicione o Hypha",
+          "body": "Cole isto no seu terminal."
+        },
+        "login": {
+          "title": "Entre",
+          "body": "Cole este. Seu navegador abre para você entrar no Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Instale o Hypha",
+          "body": "Abre o app com o Hypha pronto para instalar. Nada aconteceu? Atualize o app ou copie as configurações."
+        },
+        "signIn": {
+          "title": "Entre",
+          "body": "Toque em Connect quando o app pedir e entre no Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Instale o Hypha",
+          "body": "Abre o app com o Hypha pronto para instalar. Nada aconteceu? Atualize o app ou copie as configurações."
+        },
+        "start": {
+          "title": "Inicie e entre",
+          "body": "Inicie o servidor quando o VS Code oferecer (ou execute “MCP: List Servers”) e entre no Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Copie este prompt",
+          "body": "Cole no seu app de IA. Ele diz ao agente o que fazer, e o agente pergunta a você antes de mudar qualquer coisa."
+        },
+        "address": {
+          "title": "Se ele pedir o endereço",
+          "body": "Alguns apps pedem o endereço do servidor. Cole este. Apps que só se registram automaticamente ainda não conseguem se conectar."
+        }
+      },
+      "tryIt": {
+        "title": "Experimente",
+        "body": "Pergunte ao seu app:"
+      }
+    }
   }
 }
