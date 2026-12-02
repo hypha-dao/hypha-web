@@ -6,7 +6,7 @@ export type V2Caller = Caller;
 
 export type V2Failure = {
   ok: false;
-  status: 400 | 401 | 403 | 404 | 429 | 500 | 502;
+  status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 502;
   error: string;
   message?: string;
 };
@@ -38,5 +38,13 @@ export function toV2Failure(f: Failure): V2Failure {
       return base(400, 'Invalid input');
     case 'rate_limited':
       return base(429, 'Too many requests');
+    case 'creator_only':
+      return base(403, 'Only the creator can do this');
+    case 'archived':
+      return base(409, 'The item is archived');
+    case 'conflict':
+      return base(409, 'The item changed meanwhile');
+    case 'discussion_unavailable':
+      return base(409, 'The discussion is not available');
   }
 }

@@ -170,21 +170,24 @@ export function AiPanelMessages({
     showVotingMethodPicker,
   ]);
 
+  // The opening line stays at the top after the first reply. It is not part of
+  // the model transcript.
+  const welcomeMessage = {
+    id: 'welcome',
+    role: 'assistant' as const,
+    parts: [
+      {
+        type: 'text' as const,
+        text: welcomeText ?? t('welcome'),
+      },
+    ],
+  };
   const displayMessages =
-    messages.length > 0
+    messages.length === 0
+      ? [welcomeMessage]
+      : messages.some((msg) => msg.id === 'welcome')
       ? messages
-      : [
-          {
-            id: 'welcome',
-            role: 'assistant' as const,
-            parts: [
-              {
-                type: 'text' as const,
-                text: welcomeText ?? t('welcome'),
-              },
-            ],
-          },
-        ];
+      : [welcomeMessage, ...messages];
 
   return (
     <div

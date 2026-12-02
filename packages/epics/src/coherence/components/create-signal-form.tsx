@@ -17,6 +17,7 @@ import {
   RichTextEditor,
   Separator,
   Slider,
+  Switch,
   AddAttachment,
 } from '@hypha-platform/ui';
 import { Text } from '@radix-ui/themes';
@@ -27,7 +28,7 @@ import { useForm, useFormState, useWatch } from 'react-hook-form';
 import type { Control } from 'react-hook-form';
 import { z } from 'zod';
 import {
-  HYPHA_ROOM_TYPES,
+  COHERENCE_OVERVIEW_TYPES,
   COHERENCE_SIGNAL_TYPES,
   COHERENCE_TYPE_OPTIONS,
   CoherenceTag,
@@ -76,6 +77,9 @@ import { mutate } from 'swr';
 import { useParams, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { PersonAvatar } from '../../people/components/person-avatar';
+import { openSignalRoom } from '../../common/human-chat-panel/signal-room';
+import { provisionSignalRoom } from '../lib/provision-signal-room';
+import { domainBoardChoices, SignalDomainCards } from './signal-domain';
 import { SignalTypePickerGrid, SignalTypeSection } from './signal-type-section';
 import { ButtonClose } from '../../common/button-close';
 import { ButtonBack } from '../../common/button-back';
@@ -213,8 +217,6 @@ function scrollSignalField(form: HTMLFormElement | null, fieldPath: string) {
   target.scrollIntoView({ block: 'center' });
 }
 
-const CREATOR_VOTE_PRESETS = [25, 50, 75, 100] as const;
-
 export const CreateSignalForm = ({
   spaceId,
   successfulUrl,
@@ -315,7 +317,7 @@ export const CreateSignalForm = ({
     createdCoherence,
     errorCreateCoherenceMutation,
     resetCreateCoherenceMutation,
-    updateCoherenceBySlug,
+    ensureSignalRoom,
     updateCoherenceSignalBySlug,
     isUpdatingCoherenceSignal,
     mergeCoherenceTags,
@@ -366,8 +368,8 @@ export const CreateSignalForm = ({
   const [isClosingAfterPublish, setIsClosingAfterPublish] =
     React.useState(false);
   const {
+    client: matrixClient,
     isMatrixAvailable,
-    createRoom,
     joinRoom,
     loadRoomHistory,
     sendMessage,
@@ -490,6 +492,17 @@ export const CreateSignalForm = ({
     form.reset(formDefaults);
   }, [form, formDefaults, mode, signalSlug]);
   React.useEffect(() => {
+    if (!workflow) return;
+    const current = form.getValues('board');
+    const choices = domainBoardChoices(workflow, current);
+    const shown =
+      current && choices.some((board) => board.slug === current)
+        ? current
+        : resolveDefaultBoard(workflow);
+    if (current === shown) return;
+    form.setValue('board', shown, { shouldDirty: false });
+  }, [form, workflow]);
+  React.useEffect(() => {
     if (mode === 'edit' || !person?.id) return;
     const nextCreatorId = resolveSignalFormCreatorId({
       mode: 'create',
@@ -557,10 +570,16 @@ export const CreateSignalForm = ({
 
   useScrollToErrors(form, formRef);
 
+  const storedType = form.watch('type');
   const typeOptions = React.useMemo(() => {
-    return COHERENCE_TYPE_OPTIONS.filter((option) =>
-      (COHERENCE_SIGNAL_TYPES as readonly string[]).includes(option.type),
-    ).map(({ icon, type }) => ({
+    return COHERENCE_TYPE_OPTIONS.filter((option) => {
+      if (
+        (COHERENCE_OVERVIEW_TYPES as readonly string[]).includes(option.type)
+      ) {
+        return true;
+      }
+      return option.type === storedType;
+    }).map(({ icon, type }) => ({
       icon: icon as LucideReactIcon,
       title: t(`types.${type}` as never),
       description: t(`typeDescriptions.${type}` as never),
@@ -568,7 +587,7 @@ export const CreateSignalForm = ({
       colorVariant: 'subtle' as CardButtonColorVariant,
       titleColor: 'var(--foreground)',
     }));
-  }, [t]);
+  }, [storedType, t]);
 
   // `person` can resolve after mount, so the creator default has to be applied
   // once it lands rather than only through `defaultValues`. Never copy the
@@ -916,87 +935,20 @@ export const CreateSignalForm = ({
           console.warn('Matrix client is unavailable — skipping room creation');
         } else if (coherenceSlug) {
           // Do not block successful form close/navigation on Matrix latency/failures.
-          void (async () => {
-            let roomId: string;
-            try {
-              const roomCreationResult = await createRoom(coherence.title, {
-                grantCreatorPl100: true,
-                roomType: HYPHA_ROOM_TYPES.signal,
-              });
-              roomId = roomCreationResult.roomId;
-              const canonicalRoomId = await joinRoom(roomId);
-
-              try {
-                await updateCoherenceBySlug({
-                  slug: coherenceSlug,
-                  roomId: canonicalRoomId,
-                });
-              } catch (linkError) {
-                const linkErrorMessage =
-                  linkError instanceof Error
-                    ? linkError.message
-                    : String(linkError);
-                setSignalProvisioningNotice(
-                  t('provisioning.roomLinkFailedRetry'),
-                  linkErrorMessage,
-                );
-                console.warn(
-                  'Signal created and room provisioned but room linking failed:',
-                  linkError,
-                );
-              }
-              if (taggedMatrixUserIds.length > 0) {
-                // Tags are a normal chat @mention, so the existing mention
-                // notification and Messages inbox deliver them.
-                try {
-                  const notJoined = new Set(
-                    await ensureRoomMembers(
-                      canonicalRoomId,
-                      taggedMatrixUserIds,
-                    ),
-                  );
-                  const joined = taggedMatrixUserIds.filter(
-                    (id) => !notJoined.has(id),
-                  );
-                  if (joined.length > 0) {
-                    await sendMessage({
-                      roomId: canonicalRoomId,
-                      message: joined.join(' '),
-                      mentionUserIds: joined,
-                    });
-                  }
-                  if (taggedMatrixUserIds.some((id) => notJoined.has(id))) {
-                    setSignalProvisioningNotice(
-                      t('provisioning.tagPeopleFailed'),
-                    );
-                  }
-                } catch (tagError) {
-                  setSignalProvisioningNotice(
-                    t('provisioning.tagPeopleFailed'),
-                    tagError instanceof Error ? tagError.message : undefined,
-                  );
-                  console.warn(
-                    'Signal created but tagging people failed:',
-                    tagError,
-                  );
-                }
-              }
-            } catch (matrixError) {
-              const matrixErrorMessage =
-                matrixError instanceof Error
-                  ? matrixError.message
-                  : String(matrixError);
-              setSignalProvisioningNotice(
-                t('provisioning.roomProvisionFailed'),
-                matrixErrorMessage,
-              );
-              console.warn(
-                'Signal created but Matrix room provisioning failed:',
-                matrixError,
-              );
-              return;
-            }
-          })();
+          void provisionSignalRoom({
+            openRoom: () =>
+              openSignalRoom({
+                slug: coherenceSlug,
+                ensure: (slug) => ensureSignalRoom({ slug }),
+                join: joinRoom,
+                hasRoom: (id) => Boolean(matrixClient?.getRoom(id)),
+              }),
+            taggedMatrixUserIds,
+            ensureRoomMembers,
+            sendMessage,
+            onNotice: (notice, detail) =>
+              setSignalProvisioningNotice(t(`provisioning.${notice}`), detail),
+          });
         } else {
           setSignalProvisioningNotice(t('provisioning.roomLinkFailedRetry'));
           console.warn(
@@ -1018,7 +970,6 @@ export const CreateSignalForm = ({
     [
       authToken,
       createCoherence,
-      createRoom,
       creatorVotePercent,
       votingMode,
       votingModeStatus,
@@ -1028,7 +979,8 @@ export const CreateSignalForm = ({
       upvoteCoherence,
       isEditAuthorized,
       joinRoom,
-      updateCoherenceBySlug,
+      ensureSignalRoom,
+      matrixClient,
       updateCoherenceSignalBySlug,
       isMatrixAvailable,
       updateSignalDescriptionCopy,
@@ -1249,6 +1201,64 @@ export const CreateSignalForm = ({
                 )}
               />
             </SignalTypeSection>
+            {workflow ? (
+              <FormField
+                control={form.control}
+                name="board"
+                render={({ field }) => {
+                  const choices = domainBoardChoices(workflow, field.value);
+                  if (choices.length === 0) return <></>;
+                  const value =
+                    field.value &&
+                    choices.some((board) => board.slug === field.value)
+                      ? field.value
+                      : resolveDefaultBoard(workflow);
+                  return (
+                    <FormItem className="mb-8" data-signal-field="domain">
+                      <FormLabel className="text-foreground">
+                        {t('signalFormBoard')}
+                      </FormLabel>
+                      <SignalDomainCards
+                        value={value}
+                        boards={choices}
+                        onChange={field.onChange}
+                        disabled={isMutating}
+                        ariaLabel={t('signalFormBoard')}
+                      />
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
+              />
+            ) : null}
+            <FormField
+              control={form.control}
+              name="sharedWithNetwork"
+              render={({ field }) => (
+                <FormItem data-signal-field="sharedWithNetwork">
+                  <div className="flex items-center justify-between gap-4 border-t border-border py-6">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <FormLabel className="text-foreground">
+                        {t('shareWithNetwork')}
+                      </FormLabel>
+                      <FormDescription>
+                        {t('shareWithNetworkHint')}
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        className="shrink-0"
+                        checked={field.value === true}
+                        onCheckedChange={field.onChange}
+                        disabled={isMutating}
+                        aria-label={t('shareWithNetwork')}
+                      />
+                    </FormControl>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             {mode === 'create' && votingModeStatus === 'error' ? (
               <section className="flex flex-col gap-3 border-t border-border pt-8">
                 <Label className="text-foreground">
@@ -1292,30 +1302,6 @@ export const CreateSignalForm = ({
                   disabled={isMutating}
                   aria-label={t('signalFormVoteWithPercent')}
                 />
-                <div className="grid grid-cols-4 gap-2">
-                  {CREATOR_VOTE_PRESETS.map((preset) => {
-                    const selected = creatorVotePercent === preset;
-                    return (
-                      <Button
-                        key={preset}
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        colorVariant="neutral"
-                        aria-pressed={selected}
-                        disabled={isMutating}
-                        onClick={() => setCreatorVotePercent(preset)}
-                        className={cn(
-                          'tabular-nums',
-                          selected &&
-                            'border-foreground bg-foreground text-background hover:border-foreground hover:bg-foreground hover:text-background',
-                        )}
-                      >
-                        {preset}%
-                      </Button>
-                    );
-                  })}
-                </div>
                 <p className="text-sm text-muted-foreground">
                   {t('signalFormVotingPowerHint')}
                 </p>

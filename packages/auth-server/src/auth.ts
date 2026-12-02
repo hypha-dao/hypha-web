@@ -250,7 +250,7 @@ export function createAuthServer(
         ],
         // A client gets a token only for a resource it is linked to (at authorize, code exchange
         // and every refresh). Clients the library registers itself are linked to the defaults;
-        // existing clients were linked by migration 0109.
+        // existing clients were linked by migration 0112.
         enforcePerClientResources: true,
         clientRegistrationDefaultResources: [
           ...(deps.clientDefaultResources ??

@@ -173,6 +173,23 @@ export function localPreviewStreamFromRoom(
   return new MediaStream(tracks);
 }
 
+/** Same tracks (by id, any order) in both preview streams, or both absent. */
+export function sameLocalPreviewTracks(
+  a: Pick<MediaStream, 'getTracks'> | null,
+  b: Pick<MediaStream, 'getTracks'> | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ids = (stream: Pick<MediaStream, 'getTracks'>) =>
+    stream
+      .getTracks()
+      .map((track) => track.id)
+      .sort();
+  const left = ids(a);
+  const right = ids(b);
+  return left.length === right.length && left.every((id, i) => id === right[i]);
+}
+
 export function activeSpeakerKeyFromRoom(room: Room | null): string | null {
   if (!room) return null;
   const speakers = room.activeSpeakers;

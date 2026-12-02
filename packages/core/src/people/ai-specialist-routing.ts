@@ -87,7 +87,7 @@ const KEYWORDS: Array<{ id: AiSpecialistId; keywords: string[] }> = [
       'purpose',
       'mission',
       'vision',
-      'north star',
+      'purpose',
       'strategy',
       'strategic',
       'long term',

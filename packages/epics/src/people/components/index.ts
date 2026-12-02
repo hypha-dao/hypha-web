@@ -15,6 +15,7 @@ export {
   presenceRank,
   readMemberPresence,
   resolveRegisteredPresence,
+  sortByMostRecentlyActive,
 } from './member-presence';
 export { PresenceDot } from './presence-dot';
 export { useMemberPresence } from './use-member-presence';
@@ -30,6 +31,7 @@ export * from './signup-flow';
 export * from './member-home';
 export { writeHomeView } from './member-home-view';
 export * from './member-home-banner';
+export * from './page-mycelium-wash';
 export * from './member-spaces-entry';
 export * from './member-home-attention';
 export * from './member-home-notifications';

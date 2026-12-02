@@ -21,7 +21,15 @@ export type FailureCode =
   /** The input of a write was refused; `message` says which rule, never echoing the input. */
   | 'invalid_input'
   /** Too many writes in a short time; `retryAfterSeconds` says when to try again. */
-  | 'rate_limited';
+  | 'rate_limited'
+  /** A change only the item's creator may make; `message` names the field. */
+  | 'creator_only'
+  /** The item is archived and the change needs it unarchived first. */
+  | 'archived'
+  /** The item changed between the check and the write; nothing was written. */
+  | 'conflict'
+  /** A signal's discussion cannot be reached; `field` is the reason (a fixed word). */
+  | 'discussion_unavailable';
 
 export type Failure = {
   ok: false;
@@ -29,16 +37,19 @@ export type Failure = {
   message?: string;
   /** Set with `rate_limited` only. */
   retryAfterSeconds?: number;
+  /** The input field a write refusal is about (a fixed name), so a channel can pick its text. */
+  field?: string;
 };
 
 export const failure = (
   code: FailureCode,
   message?: string,
-  extra: { retryAfterSeconds?: number } = {},
+  extra: { retryAfterSeconds?: number; field?: string } = {},
 ): Failure => ({
   ok: false,
   code,
   ...(message ? { message } : {}),
+  ...(extra.field !== undefined ? { field: extra.field } : {}),
   ...(extra.retryAfterSeconds !== undefined
     ? { retryAfterSeconds: extra.retryAfterSeconds }
     : {}),

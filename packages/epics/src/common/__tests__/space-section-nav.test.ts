@@ -12,11 +12,11 @@ const base = {
   pathname: '/en/dho/hypha/overview',
 };
 
+/** Visibility-sheet default web menu for blank / existing spaces. */
 const menuKeys = [
   'overview',
   'context',
   'coherence',
-  'calendar',
   'quests',
   'agreements',
   'treasury',
@@ -24,7 +24,7 @@ const menuKeys = [
 ] as const;
 
 describe('buildSpaceSectionNavItems', () => {
-  it('keeps the menu to overview, context, signals, calendar, quests, agreements, treasury, and members', () => {
+  it('keeps the menu to the screens a space shows by default', () => {
     const items = buildSpaceSectionNavItems(base);
     expect(items.map((item) => item.key)).toEqual([...menuKeys]);
     expect(
@@ -32,6 +32,9 @@ describe('buildSpaceSectionNavItems', () => {
     ).toBe(true);
     expect(SPACE_SECTION_NAV_GROUP.memory).toBe('primary');
     expect(items.find((item) => item.key === 'overview')?.active).toBe(true);
+    expect(items.find((item) => item.key === 'context')?.href).toBe(
+      '/en/dho/hypha/compass',
+    );
     expect(items.filter((item) => item.active)).toHaveLength(1);
   });
 
@@ -40,7 +43,16 @@ describe('buildSpaceSectionNavItems', () => {
       ...base,
       memoryEnabled: true,
     });
-    expect(items.map((item) => item.key)).toEqual([...menuKeys, 'memory']);
+    expect(items.map((item) => item.key)).toEqual([
+      'overview',
+      'context',
+      'coherence',
+      'quests',
+      'agreements',
+      'treasury',
+      'members',
+      'memory',
+    ]);
   });
 
   it('omits signals when coherence is off', () => {
@@ -51,7 +63,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.map((item) => item.key)).not.toContain('coherence');
   });
 
-  it('places pipeline after quests when that screen is on', () => {
+  it('places pipeline after treasury when that screen is on', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
       pipelineEnabled: true,
@@ -61,11 +73,10 @@ describe('buildSpaceSectionNavItems', () => {
       'overview',
       'context',
       'coherence',
-      'calendar',
       'quests',
-      'pipeline',
       'agreements',
       'treasury',
+      'pipeline',
       'members',
       'memory',
     ]);
@@ -83,11 +94,10 @@ describe('buildSpaceSectionNavItems', () => {
       'energy',
       'context',
       'coherence',
-      'calendar',
       'quests',
-      'pipeline',
       'agreements',
       'treasury',
+      'pipeline',
       'members',
       'memory',
     ]);
@@ -101,7 +111,7 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.find((item) => item.active)?.key).toBe('overview');
   });
 
-  it('keeps rewards and ecosystem off the menu', () => {
+  it('keeps wallet, messages, ecosystem, and calendar off until a space opts in', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
       pipelineEnabled: true,
@@ -109,10 +119,37 @@ describe('buildSpaceSectionNavItems', () => {
       memoryEnabled: true,
     });
     const keys = items.map((item) => item.key);
-    expect(keys.indexOf('calendar')).toBe(keys.indexOf('coherence') + 1);
+    expect(keys.indexOf('quests')).toBe(keys.indexOf('coherence') + 1);
     expect(keys).toContain('members');
-    expect(keys).not.toContain('rewards');
+    expect(keys).not.toContain('calendar');
+    expect(keys).not.toContain('wallet');
+    expect(keys).not.toContain('messages');
     expect(keys).not.toContain('ecosystem-navigation');
+    expect(keys).not.toContain('rewards');
+  });
+
+  it('shows ecosystem when a space saved it in screen order', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      screenLayout: {
+        order: [
+          'overview',
+          'context',
+          'ecosystem-navigation',
+          'coherence',
+          'quests',
+          'agreements',
+          'treasury',
+          'members',
+          'calendar',
+        ],
+        hidden: [],
+      },
+    });
+    const keys = items.map((item) => item.key);
+    expect(keys.indexOf('ecosystem-navigation')).toBe(
+      keys.indexOf('context') + 1,
+    );
   });
 
   it('marks the matching menu pathname active', () => {
@@ -155,16 +192,41 @@ describe('buildSpaceSectionNavItems', () => {
     expect(items.find((item) => item.active)).toBeUndefined();
   });
 
-  it('keeps Home selected on screens that now live on the dashboard', () => {
-    for (const key of ['rewards', 'ecosystem-navigation']) {
-      const items = buildSpaceSectionNavItems({
-        ...base,
-        pathname: `/en/dho/hypha/${key}`,
-        pipelineEnabled: true,
-        energyEnabled: true,
-      });
-      expect(items.find((item) => item.active)?.key).toBe('overview');
-    }
+  it('keeps Home selected on rewards, which still live on the dashboard', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      pathname: '/en/dho/hypha/rewards',
+      pipelineEnabled: true,
+      energyEnabled: true,
+    });
+    expect(items.find((item) => item.active)?.key).toBe('overview');
+  });
+
+  it('selects ecosystem on the ecosystem navigation screen', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      pathname: '/en/dho/hypha/ecosystem-navigation',
+      screenLayout: {
+        order: [
+          'overview',
+          'context',
+          'ecosystem-navigation',
+          'coherence',
+          'quests',
+          'agreements',
+          'treasury',
+          'members',
+          'calendar',
+        ],
+        hidden: [],
+      },
+    });
+    expect(
+      items.find((item) => item.key === 'ecosystem-navigation')?.active,
+    ).toBe(true);
+    expect(
+      items.find((item) => item.key === 'ecosystem-navigation')?.href,
+    ).toBe('/en/dho/hypha/ecosystem-navigation');
   });
 
   it('selects deals on the deal screen', () => {
@@ -174,6 +236,17 @@ describe('buildSpaceSectionNavItems', () => {
       pipelineEnabled: true,
     });
     expect(items.find((item) => item.active)?.key).toBe('pipeline');
+  });
+
+  it('treats /compass and legacy /purpose as the context screen', () => {
+    for (const pathname of ['/en/dho/hypha/compass', '/en/dho/hypha/purpose']) {
+      const items = buildSpaceSectionNavItems({
+        ...base,
+        pathname,
+      });
+      expect(items.find((item) => item.key === 'context')?.active).toBe(true);
+      expect(items.filter((item) => item.active)).toHaveLength(1);
+    }
   });
 
   it('treats /banking as treasury for active state', () => {
@@ -210,14 +283,12 @@ describe('buildSpaceSectionNavItems', () => {
     });
     expect(items.map((item) => item.key)).toEqual([
       'members',
-      'overview',
       'quests',
       'pipeline',
       'context',
       'coherence',
       'treasury',
       'energy',
-      'calendar',
       'memory',
     ]);
   });
@@ -236,6 +307,38 @@ describe('buildSpaceSectionNavItems', () => {
       items.map((item) => item.key).indexOf('overview'),
     );
   });
+
+  it('omits hiddenMobile screens only for the mobile bottom nav', () => {
+    const layout = {
+      order: [
+        'overview',
+        'context',
+        'coherence',
+        'quests',
+        'agreements',
+        'treasury',
+        'members',
+        'calendar',
+      ],
+      hidden: [],
+      hiddenMobile: ['calendar', 'agreements'],
+    };
+    const desktop = buildSpaceSectionNavItems({
+      ...base,
+      screenLayout: layout,
+    });
+    expect(desktop.map((item) => item.key)).toEqual(
+      expect.arrayContaining(['calendar', 'agreements']),
+    );
+    const mobile = buildSpaceSectionNavItems({
+      ...base,
+      screenLayout: layout,
+      forMobile: true,
+    });
+    expect(mobile.map((item) => item.key)).not.toContain('calendar');
+    expect(mobile.map((item) => item.key)).not.toContain('agreements');
+    expect(mobile.map((item) => item.key)).toContain('overview');
+  });
 });
 
 describe('partitionSpaceSectionNavForTabs', () => {
@@ -243,19 +346,45 @@ describe('partitionSpaceSectionNavForTabs', () => {
     const { primary, more } = partitionSpaceSectionNavForTabs(
       buildSpaceSectionNavItems({ ...base, memoryEnabled: true }),
     );
-    expect(primary.map((item) => item.key)).toEqual([...menuKeys, 'memory']);
+    expect(primary.map((item) => item.key)).toEqual([
+      'overview',
+      'context',
+      'coherence',
+      'quests',
+      'agreements',
+      'treasury',
+      'members',
+      'memory',
+    ]);
     expect(more).toEqual([]);
   });
 
   it('keeps the same primary tabs on a dashboard screen', () => {
+    const calendarLayout = {
+      order: [
+        'overview',
+        'context',
+        'coherence',
+        'quests',
+        'agreements',
+        'treasury',
+        'members',
+        'calendar',
+      ],
+      hidden: [] as string[],
+    };
     const onCalendar = partitionSpaceSectionNavForTabs(
       buildSpaceSectionNavItems({
         ...base,
         pathname: '/en/dho/hypha/calendar',
+        screenLayout: calendarLayout,
       }),
     );
     const onOverview = partitionSpaceSectionNavForTabs(
-      buildSpaceSectionNavItems(base),
+      buildSpaceSectionNavItems({
+        ...base,
+        screenLayout: calendarLayout,
+      }),
     );
     expect(onCalendar.primary.map((item) => item.key)).toEqual(
       onOverview.primary.map((item) => item.key),

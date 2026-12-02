@@ -985,9 +985,10 @@ export function HumanChatPanelInCallControls({
       onClick={onOpen}
       className={moreMenuItemClass}
     >
-      <span className="inline-flex min-w-0 items-center gap-2">
+      {/* Icon and label keep their size; a long device name is cut instead (#2826). */}
+      <span className="inline-flex shrink-0 items-center gap-2">
         {itemIcon}
-        <span className="shrink-0">{label}</span>
+        <span>{label}</span>
       </span>
       <span
         className={cn(
@@ -1284,7 +1285,10 @@ export function HumanChatPanelInCallControls({
    * outside screenshare reuse it for Background only (#2563).
    */
   const renderMoreMenu = (
-    <div className="relative" ref={moreMenuRef}>
+    <div
+      className={screenshareEssentialToolbar ? undefined : 'relative'}
+      ref={moreMenuRef}
+    >
       <button
         type="button"
         className={captureSettingsBtn}
@@ -1321,6 +1325,13 @@ export function HumanChatPanelInCallControls({
             'z-[70] max-h-[min(70vh,calc(100dvh-8rem),var(--hypha-call-dock-popover-max-h,9999px))] overflow-y-auto rounded-xl border bg-popover px-2 py-2 text-popover-foreground shadow-xl',
             isPipDensity
               ? 'fixed bottom-14 left-1/2 w-[calc(100dvw-1rem)] max-w-72 -translate-x-1/2'
+              : screenshareEssentialToolbar
+              ? /**
+                 * Relative to the toolbar row, not to the button: the narrow share
+                 * panel clips its overflow, and a menu hanging from the last button
+                 * lost its icons on the left (#2734).
+                 */
+                'absolute bottom-full left-1/2 mb-2 w-full max-w-72 -translate-x-1/2'
               : 'absolute bottom-full mb-2 right-0 min-w-52',
             isFull && 'border-zinc-700 bg-zinc-900 text-white',
           )}
@@ -1539,7 +1550,7 @@ export function HumanChatPanelInCallControls({
           )}
         >
           {screenshareEssentialToolbar ? (
-            <div className="flex w-full items-center justify-center gap-2 px-2">
+            <div className="relative flex w-full items-center justify-center gap-2 px-2">
               <button
                 type="button"
                 onClick={onToggleMic}

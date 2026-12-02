@@ -41,11 +41,26 @@ opening a PR, moving work to review — **check the developer's local config bef
 
 1. Read the developer's general `AGENTS.local.md` (at `../hypha-context/AGENTS.local.md` or in the
    `.hypha-context.local/` satellite if present). If `github.enabled: true` and the profile is
-   technical, the **`hypha-board` skill** is available — use it for GitHub reads and (with
+   technical, the **`hypha-github` skill** is available — use it for GitHub reads and (with
    confirmation) writes.
 2. If the config is absent or `github.enabled` is false/missing, **do not offer or attempt any
    GitHub writes**. Skip silently.
 
 Board conventions (title format `type(scope): description`, label taxonomy, column meanings) live
-in `../hypha-context/planning/issue-guidelines.md`. The `hypha-board` skill references them —
-don't invent or duplicate conventions here.
+in `../hypha-context/planning/issue-guidelines.md`. The `hypha-github` skill (formerly
+`hypha-board`) references them — don't invent or duplicate conventions here.
+
+## Coherence in the Hypha space (opt-in, any profile)
+
+Besides GitHub, the team's coherence (needs, tensions, risks, opportunities, insights taken to the
+team; later quests) lives as **signals in the `hypha-platform` space**, written through Hypha's
+hosted MCP as the signed-in person. Two skills, both pointing to procedures in `hypha-context`:
+
+- **`hypha-coherence`** — plan one realisation across every front (signal / quest / GitHub issue(s)
+  / context update), linked. Procedure: `../hypha-context/workflow/coherence.md`.
+- **`hypha-space`** — one direct action in the space ("raise a signal", "check the space").
+  Procedure: `../hypha-context/workflow/hypha-space.md` (holds what the MCP tools can do today).
+
+Gate: the `hypha` block in the developer's general `AGENTS.local.md` **and** the `hypha_*` MCP tools
+present in the session. **Signals are created on request only**; a GitHub issue first stays the
+default for personal work.

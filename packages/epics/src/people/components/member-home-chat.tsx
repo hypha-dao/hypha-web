@@ -31,6 +31,7 @@ import {
   isMemberHomeItemDeferral,
   memberHomeCardForSpeech,
   memberHomeSpeechConflictsWithItem,
+  isOpenHomeQuestion,
   memberHomeThreadItemForMessage,
   memberHomeThreadItemKey,
   type MemberHomeThreadItem,
@@ -238,6 +239,18 @@ function homeItemForMessage(
   });
 }
 
+/** Free chat names no waiting item, so the reply stays a chat turn. */
+function generalHomeQuestion(
+  items: readonly MemberHomeThreadItem[],
+  messages: readonly HomeMessage[],
+  index: number,
+  home?: MemberIntelligence,
+): boolean {
+  const asked = userTextBefore(messages, index);
+  if (!isOpenHomeQuestion(asked)) return false;
+  return !memberHomeThreadItemForMessage(items, { content: asked }, home);
+}
+
 /** The card above the spoken line for this reply. Set-aside items stay off it. */
 function pinnedHomeItem(
   items: readonly MemberHomeThreadItem[],
@@ -247,6 +260,7 @@ function pinnedHomeItem(
 ): MemberHomeThreadItem | null {
   const message = messages[index];
   if (!message || message.role !== 'assistant') return null;
+  if (generalHomeQuestion(items, messages, index, home)) return null;
   const item = homeItemForMessage(items, message, home);
   if (!item) return null;
   const asked = userTextBefore(messages, index);
@@ -531,9 +545,10 @@ function homeTextIsOneLine(text: string) {
   return (text.match(/[.!?]/g)?.length ?? 0) <= 2;
 }
 
-/** From `lg`: ~3/4 of the screen, inset in the main pane, capped at 72rem. */
-export const HOME_CHAT_COLUMN =
-  'mx-auto w-full min-w-0 lg:max-w-[min(75%,75vw,72rem)]';
+export const HOME_CHAT_COLUMN = 'w-full min-w-0';
+
+/** Shared horizontal inset for chat body, chips, and composer. */
+export const HOME_CHAT_INSET = 'px-5 md:px-6';
 
 const HOME_LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)]+)/g;
 
@@ -1461,6 +1476,11 @@ export function MemberHomeChat({
       if (asked === 'people' || asked === 'spaces' || asked === 'tokens') {
         return;
       }
+      if (
+        generalHomeQuestion(liveCardItems, homeMessages, index, intelligence)
+      ) {
+        return;
+      }
       const item = homeItemForMessage(liveCardItems, message, intelligence);
       if (!item) return;
       rememberHomeShownItem(item);
@@ -1494,6 +1514,10 @@ export function MemberHomeChat({
       // A tool call on that turn must not pin the next signal underneath.
       const asked = widgetKindFor(userTextBefore(homeMessages, index));
       if (asked === 'people' || asked === 'spaces' || asked === 'tokens') {
+        return;
+      }
+      if (generalHomeQuestion(cardItems, homeMessages, index, intelligence)) {
+        frozenHomeCards.current.delete(message.id);
         return;
       }
       const streamingThis = isStreaming && message.id === lastMessage?.id;
@@ -1870,7 +1894,9 @@ export function MemberHomeChat({
         className="narrow-scrollbar min-h-0 w-full min-w-0 flex-1 overflow-y-auto [overflow-anchor:none]"
         aria-label={t('conversation')}
       >
-        <div className={cn(HOME_CHAT_COLUMN, 'grid gap-4 px-5 py-4 md:px-4')}>
+        <div
+          className={cn(HOME_CHAT_COLUMN, HOME_CHAT_INSET, 'grid gap-4 py-4')}
+        >
           <MemberHomeActivationCard
             lang={lang}
             spaces={intelligence.expiringSpaces ?? []}
@@ -1940,8 +1966,14 @@ export function MemberHomeChat({
               isStreaming &&
               message.id === homeMessages[homeMessages.length - 1]?.id;
             const listAsk = widgetKindFor(userTextBefore(homeMessages, index));
+            // Free-flow chat never gets a home card — do not flash the card
+            // skeleton just because the queue still has waiting items.
+            const freeAsk =
+              message.role === 'assistant' &&
+              generalHomeQuestion(cardItems, homeMessages, index, intelligence);
             const expectsCard =
               message.role === 'assistant' &&
+              !freeAsk &&
               listAsk !== 'people' &&
               listAsk !== 'spaces' &&
               listAsk !== 'tokens' &&
@@ -2250,22 +2282,22 @@ export function MemberHomeChat({
         </div>
       </div>
 
-      <div className={cn(HOME_CHAT_COLUMN, 'shrink-0 pt-2 pb-3')}>
+      <div
+        className={cn(HOME_CHAT_COLUMN, HOME_CHAT_INSET, 'shrink-0 pt-2 pb-3')}
+      >
         {dialogue && micNeedsGrant ? (
           <button
             type="button"
             onClick={() => {
               void voiceInterview.startListening();
             }}
-            className="px-5 pb-1 text-left text-1 text-neutral-11 md:px-4"
+            className="pb-1 text-left text-1 text-neutral-11"
           >
             {t('soundNeedsMic')}
           </button>
         ) : null}
-        <div className="px-5 pb-2 md:px-4">
-          {renderSuggestionChips('composer')}
-        </div>
-        <div className="mx-5 border border-border bg-background md:mx-4">
+        <div className="pb-2">{renderSuggestionChips('composer')}</div>
+        <div className="border border-border bg-background">
           <AiPanelChatBar
             value={input}
             onChange={setInput}

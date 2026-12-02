@@ -1,49 +1,369 @@
 /**
  * Order and visibility of the screens in a space.
  * Pipeline activation is `spaces.pipeline_enabled`, not a hidden flag.
- * Overview stays visible. Energy and memory are omitted by their own gates.
+ * Energy and memory are omitted by their own gates. Overview can be hidden.
  */
 
+/**
+ * Default menu order for space configuration and spaces with no saved layout.
+ * Energy only appears for energy communities. Calendar stays available but sits
+ * after Memory when the space has not customized order.
+ *
+ * Overview · Energy (when on) · Compass · Ecosystem · Signals · Wallet ·
+ * Messages · Quests · Agreements · Treasury · Pipeline · Members · Memory ·
+ * Calendar
+ */
 export const SPACE_SCREEN_LAYOUT_KEYS = [
   'overview',
   'energy',
   'context',
+  'ecosystem-navigation',
   'coherence',
-  'calendar',
+  'wallet',
+  'messages',
   'quests',
-  'pipeline',
   'agreements',
   'treasury',
+  'pipeline',
   'members',
   'memory',
+  'calendar',
 ] as const;
 
 export type SpaceScreenLayoutKey = (typeof SPACE_SCREEN_LAYOUT_KEYS)[number];
 
+/**
+ * Public path for the Compass screen. The stored screen key stays `context`.
+ */
+export const SPACE_CONTEXT_PATH_SEGMENT = 'compass';
+
+export {
+  isSpaceScreenLabelLocale,
+  SPACE_SCREEN_LABEL_LOCALES,
+  type SpaceScreenLabelLocale,
+} from './label-locales';
+import {
+  isSpaceScreenLabelLocale,
+  SPACE_SCREEN_LABEL_LOCALES,
+  type SpaceScreenLabelLocale,
+} from './label-locales';
+
+export type SpaceScreenLabelMap = Partial<
+  Record<SpaceScreenLayoutKey, Partial<Record<SpaceScreenLabelLocale, string>>>
+>;
+
+const SCREEN_LABEL_MAX = 48;
+
+/**
+ * Parts of the overview. Saved inside `screen_layout`, not a new column.
+ * Missing order or hidden means every section, in this sequence.
+ */
+export const SPACE_OVERVIEW_SECTION_KEYS = [
+  'people',
+  'around',
+  'ask',
+  'needs',
+  'signals',
+  'quarter',
+  'activity',
+  'calendar',
+  'governance',
+  'ecosystem',
+  'treasury',
+  'token-holdings',
+] as const;
+
+export type SpaceOverviewSectionKey =
+  (typeof SPACE_OVERVIEW_SECTION_KEYS)[number];
+
+export type SpaceOverviewLabelMap = Partial<
+  Record<
+    SpaceOverviewSectionKey,
+    Partial<Record<SpaceScreenLabelLocale, string>>
+  >
+>;
+
+export type SpaceOverviewLayoutInput = {
+  order?: readonly string[] | null;
+  hidden?: readonly string[] | null;
+  /**
+   * Overview sections that render as tiles in the right panel (desktop) /
+   * below the main column (mobile). An explicit empty array = no right panel.
+   * Missing / empty `overview` uses existing-space defaults (needs, activity,
+   * calendar). New spaces write a leaner rail via
+   * {@link defaultNewSpaceOverviewLayout}. Membership only — tile order
+   * follows `order` among these keys. Keys must also be visible (not in
+   * `hidden`) to appear.
+   */
+  rail?: readonly string[] | null;
+  /**
+   * Overview sections visible on web but omitted below `xl` (mobile menu).
+   * Missing / empty → mobile follows web. Keys already in `hidden` are ignored.
+   */
+  hiddenMobile?: readonly string[] | null;
+  /** Custom section titles. Missing locale uses the dashboard title, then any saved language. */
+  labels?: SpaceOverviewLabelMap | null;
+};
+
+export type {
+  SpaceNoun,
+  SpaceNounCopy,
+  SpaceNounCustomMap,
+  SpaceNounInput,
+  SpaceNounKind,
+} from './space-noun';
+export {
+  SPACE_NOUN_KINDS,
+  isSpaceNounKind,
+  resolveSpaceNounCopy,
+  resolveSpaceNounLabel,
+  sanitizeSpaceNoun,
+} from './space-noun';
+
+import {
+  sanitizeSpaceNoun,
+  type SpaceNoun,
+  type SpaceNounInput,
+} from './space-noun';
+
 export type SpaceScreenLayoutInput = {
   order?: readonly string[] | null;
   hidden?: readonly string[] | null;
-  /** False hides the space photo and name. Missing means shown. */
+  /**
+   * Screens visible on web/desktop but omitted from the mobile bottom nav.
+   * Missing / empty → mobile follows web. Keys already in `hidden` are ignored.
+   */
+  hiddenMobile?: readonly string[] | null;
+  /** False hides the space photo and name. Missing keeps the saved default for that space. */
   showBanner?: boolean | null;
+  /**
+   * False hides the banner below the `xl` breakpoint when `showBanner` is on.
+   * Missing → mobile follows web. Ignored when the web banner is off.
+   */
+  showBannerMobile?: boolean | null;
+  overview?: SpaceOverviewLayoutInput | null;
+  /** Custom names. Missing locale uses the app's translation, then any saved language. */
+  labels?: SpaceScreenLabelMap | null;
+  /** How this space prefers to be named in the product copy. */
+  noun?: SpaceNounInput | null;
 };
 
 export type SpaceScreenLayout = {
   order: SpaceScreenLayoutKey[];
   hidden: SpaceScreenLayoutKey[];
+  hiddenMobile: SpaceScreenLayoutKey[];
   showBanner: boolean;
+  showBannerMobile: boolean;
+  overview: {
+    order: SpaceOverviewSectionKey[];
+    hidden: SpaceOverviewSectionKey[];
+    rail: SpaceOverviewSectionKey[];
+    hiddenMobile: SpaceOverviewSectionKey[];
+    labels: SpaceOverviewLabelMap;
+  };
+  labels: SpaceScreenLabelMap;
+  noun: SpaceNoun;
 };
 
-/** The space photo and name stay on unless this space turned them off. */
+/**
+ * Overview for existing / unconfigured spaces (Visibility sheet).
+ *
+ * Main (web): people, around, ask, ecosystem, token holdings.
+ * Right panel (web): needs you, signals, this quarter, last activity, calendar,
+ * governance, treasury.
+ * Mobile: main people/around/ask stay; side panel + ecosystem + token holdings
+ * hide via {@link DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS}.
+ * A section is never on both — rail membership removes it from main.
+ */
+export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
+  'people',
+  'around',
+  'ask',
+  'needs',
+  'signals',
+  'quarter',
+  'activity',
+  'calendar',
+  'governance',
+  'ecosystem',
+  'treasury',
+  'token-holdings',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+export const DEFAULT_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[] =
+  SPACE_OVERVIEW_SECTION_KEYS.filter(
+    (key) =>
+      !(DEFAULT_OVERVIEW_VISIBLE_SECTIONS as readonly string[]).includes(key),
+  );
+
+/**
+ * Existing-space right-panel membership. Tile order follows overview `order`.
+ */
+export const DEFAULT_OVERVIEW_RAIL_SECTIONS = [
+  'needs',
+  'signals',
+  'quarter',
+  'activity',
+  'calendar',
+  'governance',
+  'treasury',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+/**
+ * Overview sections shown on web for existing spaces but omitted below `xl`.
+ */
+export const DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS = [
+  'ecosystem',
+  'treasury',
+  'token-holdings',
+  'needs',
+  'signals',
+  'quarter',
+  'activity',
+  'calendar',
+  'governance',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+/**
+ * Lean overview written when a space is first created (Visibility sheet).
+ *
+ * Main (web): people, around, ask.
+ * Right panel (web): needs you, last activity, governance, treasury.
+ * Mobile: only people/around/ask — rail tiles hide via
+ * {@link NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS}.
+ */
+export const NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS = [
+  'people',
+  'around',
+  'ask',
+  'needs',
+  'activity',
+  'governance',
+  'treasury',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+export const NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[] =
+  SPACE_OVERVIEW_SECTION_KEYS.filter(
+    (key) =>
+      !(NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS as readonly string[]).includes(key),
+  );
+
+export const NEW_SPACE_OVERVIEW_RAIL_SECTIONS = [
+  'needs',
+  'activity',
+  'governance',
+  'treasury',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+/** Overview sections shown on web for new spaces but omitted below `xl`. */
+export const NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS = [
+  'needs',
+  'activity',
+  'governance',
+  'treasury',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+/**
+ * Screens added after many spaces already had a saved layout. They stay off
+ * unless a space opts in by listing them in its saved `order` (and not hiding
+ * them). Blank layouts also keep them off via {@link LEGACY_DEFAULT_HIDDEN_SCREENS}.
+ */
+export const EXISTING_SPACE_OPT_IN_SCREENS = [
+  'wallet',
+  'messages',
+  'ecosystem-navigation',
+  'calendar',
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Screens off for spaces that never saved a layout (Visibility sheet —
+ * existing web). Energy, pipeline, and memory still use their own gates on web;
+ * Compass + Memory are web-on and mobile-off via {@link LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS}.
+ */
+export const LEGACY_DEFAULT_HIDDEN_SCREENS = [
+  ...EXISTING_SPACE_OPT_IN_SCREENS,
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Mobile-only screen hides for blank / existing defaults (Visibility sheet).
+ * Compass + Memory stay on web; Calendar is already web-hidden.
+ */
+export const LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS = [
+  'context',
+  'memory',
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Screens off when a space is first created (Visibility sheet — new web).
+ * Visible: Overview, Compass, Signals, Quests, Agreements, Treasury, Members.
+ * Energy / Pipeline use their own gates (pipeline stays off until enabled).
+ */
+export const NEW_SPACE_HIDDEN_SCREENS = [
+  'ecosystem-navigation',
+  'calendar',
+  'wallet',
+  'messages',
+  'memory',
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Mobile-only screen hides written for a newly created space.
+ * Compass stays on web; Memory is already web-hidden.
+ */
+export const NEW_SPACE_HIDDEN_MOBILE_SCREENS = [
+  'context',
+] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Spaces that never saved a banner flag still show it on web. Defaults hide
+ * the banner below `xl` (`showBannerMobile: false`) per the Visibility sheet.
+ * New spaces also write web banner on via `defaultNewSpaceScreenLayout`.
+ *
+ * Pass `{ mobile: true }` for the below-`xl` chrome: when the web banner is
+ * on, missing `showBannerMobile` follows web; explicit `false` hides it.
+ */
 export function spaceScreenShowsBanner(
   layout?: SpaceScreenLayoutInput | null,
+  options?: { mobile?: boolean },
 ): boolean {
-  return layout?.showBanner !== false;
+  const web = layout?.showBanner !== false;
+  if (!options?.mobile) return web;
+  if (!web) return false;
+  return layout?.showBannerMobile !== false;
+}
+
+/** True when this space has never saved screen layout fields. */
+export function isBlankSpaceScreenLayout(
+  layout?: SpaceScreenLayoutInput | null,
+): boolean {
+  if (layout == null) return true;
+  return (
+    layout.order == null &&
+    layout.hidden == null &&
+    layout.hiddenMobile == null &&
+    layout.showBanner == null &&
+    layout.showBannerMobile == null &&
+    layout.overview == null &&
+    layout.labels == null &&
+    layout.noun == null
+  );
+}
+
+/** Layout written for a newly created space. */
+export function defaultNewSpaceScreenLayout(): SpaceScreenLayout {
+  return normalizeSpaceScreenLayout({
+    showBanner: true,
+    showBannerMobile: false,
+    hidden: [...NEW_SPACE_HIDDEN_SCREENS],
+    hiddenMobile: [...NEW_SPACE_HIDDEN_MOBILE_SCREENS],
+    overview: defaultNewSpaceOverviewLayout(),
+  });
 }
 
 const KEY_SET = new Set<string>(SPACE_SCREEN_LAYOUT_KEYS);
 
-/** Screens a space cannot turn off from this setting. Pipeline uses its own switch. */
-const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>(['overview', 'pipeline']);
+/** Pipeline uses its own switch, so it is not stored as a hidden screen. */
+const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>(['pipeline']);
 
 export const DEFAULT_SPACE_SCREEN_ORDER: readonly SpaceScreenLayoutKey[] =
   SPACE_SCREEN_LAYOUT_KEYS;
@@ -107,14 +427,421 @@ export function sanitizeSpaceScreenHidden(
   return result;
 }
 
+/**
+ * Mobile-only hides. Drops unknowns, duplicates, and keys already in `hidden`
+ * (web-off). Pipeline may appear here even though it is never web-`hidden`.
+ * Missing / empty → mobile follows web.
+ */
+export function sanitizeSpaceScreenHiddenMobile(
+  hiddenMobile?: readonly string[] | null,
+  hidden?: readonly string[] | null,
+): SpaceScreenLayoutKey[] {
+  const webHidden = new Set(sanitizeSpaceScreenHidden(hidden));
+  const result: SpaceScreenLayoutKey[] = [];
+  const seen = new Set<SpaceScreenLayoutKey>();
+  for (const key of hiddenMobile ?? []) {
+    if (!isSpaceScreenLayoutKey(key) || seen.has(key) || webHidden.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    result.push(key);
+  }
+  return result;
+}
+
+/**
+ * Keep newer screens off for spaces that never listed them in a saved order.
+ * Saving config with those screens visible (in `order`, not in `hidden`) opts in.
+ */
+export function resolveHiddenForExistingSpace(
+  hidden?: readonly string[] | null,
+  order?: readonly string[] | null,
+): SpaceScreenLayoutKey[] {
+  const result = sanitizeSpaceScreenHidden(hidden);
+  const savedOrderKeys = new Set<SpaceScreenLayoutKey>();
+  for (const key of order ?? []) {
+    if (isSpaceScreenLayoutKey(key)) savedOrderKeys.add(key);
+  }
+  const hasSavedOrder = savedOrderKeys.size > 0;
+  for (const key of EXISTING_SPACE_OPT_IN_SCREENS) {
+    if (result.includes(key)) continue;
+    if (hasSavedOrder && savedOrderKeys.has(key)) continue;
+    result.push(key);
+  }
+  return result;
+}
+
+/** Drop unknown screens, unknown locales, and blank names. */
+export function sanitizeSpaceScreenLabels(
+  labels?: SpaceScreenLabelMap | null,
+): SpaceScreenLabelMap {
+  const result: SpaceScreenLabelMap = {};
+  if (!labels) return result;
+  for (const key of SPACE_SCREEN_LAYOUT_KEYS) {
+    const entry = labels[key];
+    if (!entry) continue;
+    const cleaned: Partial<Record<SpaceScreenLabelLocale, string>> = {};
+    for (const locale of SPACE_SCREEN_LABEL_LOCALES) {
+      const text = entry[locale]?.trim().slice(0, SCREEN_LABEL_MAX);
+      if (text) cleaned[locale] = text;
+    }
+    if (Object.keys(cleaned).length > 0) result[key] = cleaned;
+  }
+  return result;
+}
+
+/**
+ * The name people see. A saved translation for this language wins. Otherwise
+ * any saved language, then the app's own translation of the default name.
+ */
+export function resolveSpaceScreenLabel(
+  labels: SpaceScreenLabelMap | null | undefined,
+  key: SpaceScreenLayoutKey,
+  locale: string,
+  fallback: string,
+): string {
+  const entry = labels?.[key];
+  if (!entry) return fallback;
+  if (isSpaceScreenLabelLocale(locale)) {
+    const local = entry[locale]?.trim();
+    if (local) return local;
+  }
+  for (const code of SPACE_SCREEN_LABEL_LOCALES) {
+    const text = entry[code]?.trim();
+    if (text) return text;
+  }
+  return fallback;
+}
+
+/**
+ * Overview defaults for existing / unconfigured spaces (flywheel-style).
+ * Used when `screen_layout` is blank or overview was never set.
+ */
+export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
+  return {
+    order: resolveSpaceOverviewOrder(null),
+    hidden: [...DEFAULT_OVERVIEW_HIDDEN_SECTIONS],
+    rail: [...DEFAULT_OVERVIEW_RAIL_SECTIONS],
+    hiddenMobile: [...DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS],
+    labels: {},
+  };
+}
+
+/** Lean overview for a newly created space. */
+export function defaultNewSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
+  return {
+    order: resolveSpaceOverviewOrder(null),
+    hidden: [...NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS],
+    rail: [...NEW_SPACE_OVERVIEW_RAIL_SECTIONS],
+    hiddenMobile: [...NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS],
+    labels: {},
+  };
+}
+
+/** True when overview was never configured (missing or empty `{}`). */
+export function isUnsetSpaceOverview(
+  overview?: SpaceOverviewLayoutInput | null,
+): boolean {
+  if (overview == null) return true;
+  return (
+    overview.order == null &&
+    overview.hidden == null &&
+    overview.rail == null &&
+    overview.hiddenMobile == null &&
+    (overview.labels == null || Object.keys(overview.labels).length === 0)
+  );
+}
+
 export function normalizeSpaceScreenLayout(
   layout?: SpaceScreenLayoutInput | null,
 ): SpaceScreenLayout {
+  if (isBlankSpaceScreenLayout(layout)) {
+    return {
+      order: [...DEFAULT_SPACE_SCREEN_ORDER],
+      hidden: [...LEGACY_DEFAULT_HIDDEN_SCREENS],
+      hiddenMobile: [...LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS],
+      showBanner: true,
+      showBannerMobile: false,
+      overview: defaultSpaceOverviewLayout(),
+      labels: {},
+      noun: sanitizeSpaceNoun(null),
+    };
+  }
+  const hidden = resolveHiddenForExistingSpace(layout?.hidden, layout?.order);
   return {
     order: resolveSpaceScreenOrder(layout?.order),
-    hidden: sanitizeSpaceScreenHidden(layout?.hidden),
+    hidden,
+    hiddenMobile: sanitizeSpaceScreenHiddenMobile(layout?.hiddenMobile, hidden),
     showBanner: spaceScreenShowsBanner(layout),
+    // Preference only — effective mobile visibility still requires showBanner.
+    showBannerMobile: layout?.showBannerMobile !== false,
+    // Missing / empty overview → existing-space (flywheel) defaults. An
+    // explicit `rail: []` (or other saved overview fields) keeps that choice.
+    overview: isUnsetSpaceOverview(layout?.overview)
+      ? defaultSpaceOverviewLayout()
+      : normalizeSpaceOverviewLayout(layout?.overview),
+    labels: sanitizeSpaceScreenLabels(layout?.labels),
+    noun: sanitizeSpaceNoun(layout?.noun),
   };
+}
+
+const OVERVIEW_KEY_SET = new Set<string>(SPACE_OVERVIEW_SECTION_KEYS);
+
+export function isSpaceOverviewSectionKey(
+  value: string,
+): value is SpaceOverviewSectionKey {
+  return OVERVIEW_KEY_SET.has(value);
+}
+
+/** Saved overview order first. A section missing from a saved list keeps its default slot. */
+export function resolveSpaceOverviewOrder(
+  order?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of order ?? []) {
+    if (!isSpaceOverviewSectionKey(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(key);
+  }
+  if (result.length === 0) return [...SPACE_OVERVIEW_SECTION_KEYS];
+  for (const key of SPACE_OVERVIEW_SECTION_KEYS) {
+    if (seen.has(key)) continue;
+    const defaultIndex = SPACE_OVERVIEW_SECTION_KEYS.indexOf(key);
+    let insertAt = 0;
+    for (let index = 0; index < result.length; index += 1) {
+      const placed = result[index];
+      if (!placed) continue;
+      if (SPACE_OVERVIEW_SECTION_KEYS.indexOf(placed) < defaultIndex) {
+        insertAt = index + 1;
+      }
+    }
+    result.splice(insertAt, 0, key);
+    seen.add(key);
+  }
+  return result;
+}
+
+export function sanitizeSpaceOverviewHidden(
+  hidden?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of hidden ?? []) {
+    if (!isSpaceOverviewSectionKey(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(key);
+  }
+  return result;
+}
+
+/** Right-panel tile keys. Unknown / duplicate entries are dropped. */
+/**
+ * Mobile-only overview hides. Drops unknowns, duplicates, and keys already in
+ * `hidden` (web-off). Missing / empty → mobile follows web.
+ */
+export function sanitizeSpaceOverviewHiddenMobile(
+  hiddenMobile?: readonly string[] | null,
+  hidden?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const webHidden = new Set(sanitizeSpaceOverviewHidden(hidden));
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of hiddenMobile ?? []) {
+    if (
+      !isSpaceOverviewSectionKey(key) ||
+      seen.has(key) ||
+      webHidden.has(key)
+    ) {
+      continue;
+    }
+    seen.add(key);
+    result.push(key);
+  }
+  return result;
+}
+
+export function sanitizeSpaceOverviewRail(
+  rail?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const result: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const key of rail ?? []) {
+    if (!isSpaceOverviewSectionKey(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(key);
+  }
+  return result;
+}
+
+/** Drop unknown sections, unknown locales, and blank titles. */
+export function sanitizeSpaceOverviewLabels(
+  labels?: SpaceOverviewLabelMap | null,
+): SpaceOverviewLabelMap {
+  const result: SpaceOverviewLabelMap = {};
+  if (!labels) return result;
+  for (const key of SPACE_OVERVIEW_SECTION_KEYS) {
+    const entry = labels[key];
+    if (!entry) continue;
+    const cleaned: Partial<Record<SpaceScreenLabelLocale, string>> = {};
+    for (const locale of SPACE_SCREEN_LABEL_LOCALES) {
+      const text = entry[locale]?.trim().slice(0, SCREEN_LABEL_MAX);
+      if (text) cleaned[locale] = text;
+    }
+    if (Object.keys(cleaned).length > 0) result[key] = cleaned;
+  }
+  return result;
+}
+
+/**
+ * The title people see. A saved translation for this language wins. Otherwise
+ * any saved language, then the dashboard's own title.
+ */
+export function resolveSpaceOverviewLabel(
+  labels: SpaceOverviewLabelMap | null | undefined,
+  key: SpaceOverviewSectionKey,
+  locale: string,
+  fallback: string,
+): string {
+  const entry = labels?.[key];
+  if (!entry) return fallback;
+  if (isSpaceScreenLabelLocale(locale)) {
+    const local = entry[locale]?.trim();
+    if (local) return local;
+  }
+  for (const code of SPACE_SCREEN_LABEL_LOCALES) {
+    const text = entry[code]?.trim();
+    if (text) return text;
+  }
+  return fallback;
+}
+
+export function normalizeSpaceOverviewLayout(
+  overview?: SpaceOverviewLayoutInput | null,
+): SpaceScreenLayout['overview'] {
+  const hidden = sanitizeSpaceOverviewHidden(overview?.hidden);
+  return {
+    order: resolveSpaceOverviewOrder(overview?.order),
+    hidden,
+    rail: sanitizeSpaceOverviewRail(overview?.rail),
+    hiddenMobile: sanitizeSpaceOverviewHiddenMobile(
+      overview?.hiddenMobile,
+      hidden,
+    ),
+    labels: sanitizeSpaceOverviewLabels(overview?.labels),
+  };
+}
+
+/**
+ * Overview config for display. Unset overview → existing-space (flywheel)
+ * defaults including the side panel. Explicit `rail: []` stays empty.
+ * Matches `normalizeSpaceScreenLayout`.
+ */
+export function resolveSpaceOverviewLayout(
+  layout?: SpaceScreenLayoutInput | null,
+): SpaceScreenLayout['overview'] {
+  if (isUnsetSpaceOverview(layout?.overview)) {
+    return defaultSpaceOverviewLayout();
+  }
+  return normalizeSpaceOverviewLayout(layout!.overview);
+}
+
+export function visibleOverviewSections(
+  layout?: SpaceScreenLayoutInput | null,
+  options?: { mobile?: boolean },
+): SpaceOverviewSectionKey[] {
+  const overview = resolveSpaceOverviewLayout(layout);
+  const hidden = new Set(overview.hidden);
+  const hiddenMobile = options?.mobile ? new Set(overview.hiddenMobile) : null;
+  return overview.order.filter((key) => {
+    if (hidden.has(key)) return false;
+    if (hiddenMobile?.has(key)) return false;
+    return true;
+  });
+}
+
+/** Visible overview sections that stay in the main column (never also on rail). */
+export function visibleOverviewMainSections(
+  layout?: SpaceScreenLayoutInput | null,
+  options?: { mobile?: boolean },
+): SpaceOverviewSectionKey[] {
+  const overview = resolveSpaceOverviewLayout(layout);
+  const rail = new Set(overview.rail);
+  return visibleOverviewSections(layout, options).filter(
+    (key) => !rail.has(key),
+  );
+}
+
+/**
+ * Visible overview sections for the right tile panel, in overview `order`.
+ * `rail` is membership only — moving a section up in the editor keeps it first
+ * in the right panel when that section is toggled onto the rail.
+ * Empty when nothing is assigned — callers should hide the panel.
+ */
+export function visibleOverviewRailSections(
+  layout?: SpaceScreenLayoutInput | null,
+  options?: { mobile?: boolean },
+): SpaceOverviewSectionKey[] {
+  const overview = resolveSpaceOverviewLayout(layout);
+  const rail = new Set(overview.rail);
+  return visibleOverviewSections(layout, options).filter((key) =>
+    rail.has(key),
+  );
+}
+
+export function moveVisibleOverviewSection(
+  order: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  direction: -1 | 1,
+): SpaceOverviewSectionKey[] {
+  const resolved = resolveSpaceOverviewOrder(order);
+  const index = resolved.indexOf(key);
+  const nextIndex = index + direction;
+  if (index < 0 || nextIndex < 0 || nextIndex >= resolved.length) {
+    return resolved;
+  }
+  const swapped = [...resolved];
+  const moved = swapped[index];
+  if (!moved) return resolved;
+  swapped.splice(index, 1);
+  swapped.splice(nextIndex, 0, moved);
+  return swapped;
+}
+
+export function setSpaceOverviewHidden(
+  hidden: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  hiddenNext: boolean,
+): SpaceOverviewSectionKey[] {
+  const current = sanitizeSpaceOverviewHidden(hidden);
+  if (!hiddenNext) return current.filter((item) => item !== key);
+  if (current.includes(key)) return current;
+  return [...current, key];
+}
+
+/** Toggle mobile-only hide. When clearing, the section follows web again. */
+export function setSpaceOverviewHiddenMobile(
+  hiddenMobile: readonly string[] | null | undefined,
+  hidden: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  hiddenOnMobile: boolean,
+): SpaceOverviewSectionKey[] {
+  const current = sanitizeSpaceOverviewHiddenMobile(hiddenMobile, hidden);
+  if (!hiddenOnMobile) return current.filter((item) => item !== key);
+  if (current.includes(key)) return current;
+  return sanitizeSpaceOverviewHiddenMobile([...current, key], hidden);
+}
+
+/** Add or remove a section from the overview right panel. */
+export function setSpaceOverviewRail(
+  rail: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+  inRail: boolean,
+): SpaceOverviewSectionKey[] {
+  const current = sanitizeSpaceOverviewRail(rail);
+  if (!inRail) return current.filter((item) => item !== key);
+  if (current.includes(key)) return current;
+  return [...current, key];
 }
 
 /** Screens the configuration list can show. Energy and memory follow their gates. */
@@ -165,4 +892,17 @@ export function setSpaceScreenHidden(
   if (!hiddenNext) return current.filter((item) => item !== key);
   if (current.includes(key)) return current;
   return [...current, key];
+}
+
+/** Toggle mobile-only hide. When clearing, the screen follows web again. */
+export function setSpaceScreenHiddenMobile(
+  hiddenMobile: readonly string[] | null | undefined,
+  hidden: readonly string[] | null | undefined,
+  key: SpaceScreenLayoutKey,
+  hiddenOnMobile: boolean,
+): SpaceScreenLayoutKey[] {
+  const current = sanitizeSpaceScreenHiddenMobile(hiddenMobile, hidden);
+  if (!hiddenOnMobile) return current.filter((item) => item !== key);
+  if (current.includes(key)) return current;
+  return sanitizeSpaceScreenHiddenMobile([...current, key], hidden);
 }

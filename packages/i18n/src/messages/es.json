@@ -353,7 +353,11 @@
     "errors": {
       "nicknameTaken": "Ya existe un perfil con este apodo. Elige otro.",
       "emailTaken": "Ya existe una cuenta con este correo. Inicia sesión o usa otro correo.",
-      "createFailed": "No se pudo crear el perfil"
+      "createFailed": "No se pudo crear el perfil",
+      "walletNotReady": "Tu billetera aún se está configurando. Inténtalo de nuevo en un momento.",
+      "walletMismatch": "Esta dirección no coincide con la billetera vinculada a tu cuenta. Contacta con soporte.",
+      "walletLookupFailed": "No pudimos comprobar tu billetera ahora. Inténtalo de nuevo en un momento.",
+      "walletTaken": "Esta billetera ya está vinculada a otro perfil. Contacta con soporte."
     },
     "step": "Paso {current} de {total}",
     "continue": "Continuar",
@@ -439,7 +443,8 @@
       "social": "Social",
       "creative": "Creativo",
       "cultural": "Cultural",
-      "intellectual": "Intelectual"
+      "intellectual": "Intelectual",
+      "liminal": "Liminal"
     },
     "formsOfCapital": "Formas de capital",
     "formOfCapital": "Forma de capital",
@@ -679,7 +684,7 @@
     "spaceBannerRevealMeta": "Detalles",
     "moreNav": "Más",
     "bankingTab": "Banca",
-    "context": "Contexto"
+    "context": "Brújula"
   },
   "ModalAside": {
     "spaceSettings": "Configuración del espacio",
@@ -1313,7 +1318,7 @@
       "addEnergyMember": "Añadir miembro de energía",
       "changeEnergyOptimization": "Cambiar optimización energética",
       "whitelistEnergySettlement": "Lista blanca de liquidación energética",
-      "spaceContext": "Contexto del espacio",
+      "spaceContext": "Brújula",
       "quest": "Misión"
     },
     "documentBadges": {
@@ -1485,6 +1490,7 @@
     "network": "Red",
     "myDashboard": "Inicio",
     "mySpaces": "Espacios",
+    "space": "Espacio",
     "myConnections": "Conexiones",
     "chat": "Mensajes",
     "myWallet": "Billetera",
@@ -1564,8 +1570,8 @@
       "signalsBody": "Necesidades, recursos, oportunidades, riesgos, tensiones, ideas, acciones e impacto",
       "questsTitle": "Misiones",
       "questsBody": "Canales de misión que se abren cuando se aprueba una propuesta de misión",
-      "contextTitle": "Contexto",
-      "contextBody": "Conversaciones sobre secciones del Contexto de tus espacios",
+      "contextTitle": "Brújula",
+      "contextBody": "Conversaciones sobre secciones de el Propósito de tus espacios",
       "ecosystemTitle": "Ecosistemas",
       "ecosystemBody": "Colaboración entre espacios y conversaciones compartidas",
       "networkTitle": "Red",
@@ -1577,7 +1583,7 @@
       "tagProposal": "Propuesta",
       "tagSignal": "Señales del espacio",
       "tagQuest": "Misión",
-      "tagContext": "Contexto del espacio",
+      "tagContext": "Brújula",
       "tagEcosystem": "Canal del ecosistema",
       "tagNetwork": "Canal de la red",
       "filterLabel": "Filtros de mensajes",
@@ -1965,7 +1971,7 @@
     },
     "signals": {
       "title": "Señales",
-      "subtitle": "Mapa de calor por prioridad y recencia (más antiguo a la izquierda, reciente a la derecha)",
+      "subtitle": "Mapa de calor por atención y recencia (más antiguo a la izquierda, reciente a la derecha)",
       "count": "Señales",
       "peakCell": "Celda máxima",
       "recent": "Reciente",
@@ -1973,7 +1979,11 @@
       "recency": "Recencia",
       "lowActivity": "Baja actividad",
       "highActivity": "Alta actividad",
-      "cellTitle": "{priority} · {count} señales · ventana de recencia de {start}% a {end}%"
+      "cellTitle": "{attention} · {count} señales · ventana de recencia de {start}% a {end}%",
+      "attentionHot": "Caliente",
+      "attentionRising": "En alza",
+      "attentionQuiet": "Tranquilo",
+      "attentionCold": "Frío"
     },
     "energy": {
       "title": "Energía",
@@ -2241,12 +2251,22 @@
     "newProposal": "Nueva propuesta",
     "searchDocuments": "Buscar documentos",
     "listIsEmpty": "La lista está vacía",
-    "listFailedToLoad": "No se pudieron cargar los documentos. Prueba a actualizar la página."
+    "listFailedToLoad": "No se pudieron cargar los documentos. Prueba a actualizar la página.",
+    "emptyCard": {
+      "title": "Aún no hay acuerdos",
+      "description": "Las discusiones, propuestas y acuerdos aceptados de este espacio aparecen aquí."
+    },
+    "layout": "Diseño de acuerdos",
+    "layoutList": "Lista",
+    "layoutCards": "Tarjetas"
   },
   "MembersTab": {
     "member": "Miembro",
     "space": "Espacio",
     "searchMembers": "Buscar miembros",
+    "layout": "Disposición de miembros",
+    "layoutList": "Lista",
+    "layoutCards": "Tarjetas",
     "delegateVoting": "Votación de delegados",
     "listIsEmpty": "La lista está vacía",
     "loading": "Cargando...",
@@ -2281,6 +2301,11 @@
     },
     "aiAgents": "Agentes de IA",
     "aiAgentsEmptyState": "Aún no hay agentes de IA movilizados. Haz preguntas estratégicas para activarlos.",
+    "emptyCard": {
+      "title": "Aún no hay miembros",
+      "description": "Las personas y los espacios que se unen aparecen aquí. Invita a alguien para empezar.",
+      "aiTitle": "Aún no hay agentes de IA"
+    },
     "aiAgentsMobilizedCount": "Movilizado {count, plural, one {# vez} other {# veces}}",
     "aiAgentsLastActive": "Activo el {date}",
     "inviteMember": "Invitar",
@@ -2309,6 +2334,11 @@
     "emptyAssetsTreasury": "Tu tesorería aún no tiene activos. Deposita fondos o crea un token del espacio para empezar.",
     "emptyAssetsWallet": "Tu billetera aún no tiene activos. Compra tokens del espacio o HYPHA para empezar a construir tu saldo.",
     "emptyAssetsSearch": "Ningún activo coincide con tu búsqueda.",
+    "emptyCard": {
+      "assetsTitle": "Aún no hay activos",
+      "vaultsTitle": "Aún no hay bóvedas",
+      "vaultsDescription": "Las bóvedas de respaldo guardan la garantía de los tokens de este espacio. Aparecen aquí cuando existe una bóveda."
+    },
     "loadMoreAssets": "Cargar más activos",
     "transactions": "Transacciones",
     "vaults": "Bóvedas",
@@ -2368,7 +2398,10 @@
     "unlimitedSupply": "Suministro ilimitado",
     "selectTokenPlaceholder": "Selecciona un token",
     "noTokensAvailable": "No hay tokens disponibles",
-    "tokenPendingContractAddress": "Dirección on-chain pendiente (ejecuta primero la propuesta de emisión de token)"
+    "tokenPendingContractAddress": "Dirección on-chain pendiente (ejecuta primero la propuesta de emisión de token)",
+    "layout": "Diseño de tesorería",
+    "layoutList": "Lista",
+    "layoutCards": "Tarjetas"
   },
   "Footer": {
     "network": "Red",
@@ -2865,15 +2898,51 @@
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Activa un pipeline Kanban para este espacio. Desactivado por defecto.",
     "screensTitle": "Pantallas",
-    "screensDescription": "Elige qué pantallas aparecen en este espacio y en qué orden.",
+    "screensDescription": "Cambia el nombre, el orden o oculta pantallas. Un nombre propio se traduce a los demás idiomas.",
+    "screensNamePlaceholder": "Nombre de la pantalla",
+    "screensReset": "Restablecer valores",
+    "screensSave": "Guardar pantallas",
     "screenMoveUp": "Subir {screen}",
     "screenMoveDown": "Bajar {screen}",
     "screenShow": "Mostrar {screen}",
     "screenHide": "Ocultar {screen}",
+    "screenMobileShown": "Visible en móvil",
+    "screenMobileHidden": "Oculto en móvil",
+    "screenMobileUnavailable": "Activa para elegir la visibilidad en móvil",
     "screenOverviewAlwaysOn": "Resumen permanece visible",
     "screenBannerTitle": "Banner superior",
     "screenBannerDescription": "Muestra la foto y la barra con el nombre del espacio. Desactivado, cada pantalla empieza en su título.",
-    "mySpacesSupport": "Crea un espacio o abre uno al que ya perteneces."
+    "nounQuestion": "¿Cómo preferís describir este espacio?",
+    "nounDescription": "Los textos dentro del espacio siguen esta elección.",
+    "nounSpace": "Espacio",
+    "nounCommunity": "Comunidad",
+    "nounOrganisation": "Organización",
+    "nounEcosystem": "Ecosistema",
+    "nounOther": "Otro",
+    "nounOtherPlaceholder": "Vuestra palabra",
+    "overviewSectionsTitle": "Resumen",
+    "overviewSectionsDescription": "Elige qué partes aparecen, su orden y cuáles van en el panel derecho. Una sección está en la página o en el panel — nunca en ambos.",
+    "overviewSectionRightPanel": "Panel derecho",
+    "overviewSectionRightPanelOn": "Mostrar {screen} en el panel derecho",
+    "overviewSectionRightPanelOff": "Mantener {screen} en el resumen principal",
+    "overviewSectionsExpand": "Mostrar partes del resumen",
+    "overviewSectionsCollapse": "Ocultar partes del resumen",
+    "overviewSectionPeople": "En este espacio",
+    "overviewSectionAround": "Alrededor",
+    "overviewSectionAsk": "Preguntar",
+    "overviewSectionNeeds": "Te necesita",
+    "overviewSectionSignals": "Señales",
+    "overviewSectionQuarter": "Este trimestre",
+    "overviewSectionActivity": "Última actividad",
+    "overviewSectionCalendar": "Calendario",
+    "overviewSectionGovernance": "Gobernanza",
+    "overviewSectionEcosystem": "Ecosistema",
+    "overviewSectionTreasury": "Tesorería",
+    "mySpacesSupport": "Crea un espacio o abre uno al que ya perteneces.",
+    "overviewSectionTokenHoldings": "Participaciones",
+    "overviewSectionRightPanelUnavailable": "Activa para elegir el panel derecho",
+    "screenToggleShown": "Visible",
+    "screenToggleHidden": "Oculto"
   },
   "ProposalDetails": {
     "investment": {
@@ -3346,7 +3415,7 @@
     "tabChatSpace": "Canal del espacio",
     "tabChatPublic": "Canal público del espacio",
     "tabChatProposal": "Propuesta",
-    "tabChatContext": "Contexto",
+    "tabChatContext": "Brújula",
     "tabChatSignal": "Señal",
     "tabChatQuest": "Misión",
     "tabChatEcosystem": "Canal del ecosistema",
@@ -3704,11 +3773,8 @@
     "callRaiseHandBadgeOrder": "Mano levantada (#{order})",
     "callRaisedHandsTitle": "Manos levantadas",
     "callParticipantMuted": "Silenciado",
-
     "callShareQualityImproving": "Mejorando la calidad…",
-
     "callShareQualityShow": "Mostrar resolución",
-
     "callShareQualityHide": "Ocultar resolución",
     "callShareQualityPicker": "Calidad de recepción",
     "callShareQualityAuto": "Auto",
@@ -3838,11 +3904,24 @@
     "loadingSignals": "Cargando señales...",
     "signInToSee": "Por favor, inicie sesión para ver señales, la memoria del espacio y conversaciones",
     "searchSignals": "Buscar señales...",
+    "signalLayout": "Vista de señales",
+    "signalLayoutList": "Lista",
+    "signalLayoutCards": "Tarjetas",
+    "signalStages": "Etapa de la señal",
+    "signalStageOpen": "Abierto",
+    "signalStageDiscussion": "En discusión",
+    "signalStageArchived": "Archivado",
+    "signalOpen": "Abrir",
     "signalTitleNoResults": "Ninguna señal coincide con ese título.",
     "newSignal": "Nueva señal",
     "backToCoherence": "Volver a Coherencia",
     "all": "Todos",
     "listIsEmpty": "La lista está vacía",
+    "empty": {
+      "title": "Aún no hay señales",
+      "description": "Comparte una necesidad, un recurso o algo a lo que este espacio debería prestar atención. Los miembros pueden comentarlo y convertirlo en una propuesta cuando esté listo.",
+      "filtered": "Ninguna señal coincide con esta vista."
+    },
     "loadMore": "Cargar más",
     "noMore": "No hay más",
     "mostViews": "Más vistas",
@@ -3876,9 +3955,13 @@
     "createdOn": "Creado el {date}",
     "errorCoherenceTab": "Vaya, algo salió mal. No se pudo cargar la pestaña de coherencia.",
     "spaceMemory": "Memoria",
-    "searchSpaceMemory": "Buscar en la memoria del espacio...",
+    "searchSpaceMemory": "Buscar en la memoria...",
     "spaceMemoryLoading": "Cargando archivos…",
     "spaceMemoryEmpty": "Aún no hay archivos subidos. Los adjuntos en propuestas y acuerdos aparecen aquí.",
+    "spaceMemoryFilesTitle": "Aún no hay archivos",
+    "spaceMemoryConversationsTitle": "Aún no hay conversaciones",
+    "spaceMemoryCallsTitle": "Aún no hay llamadas",
+    "spaceMemoryAiTitle": "Aún no hay memorias de IA",
     "spaceMemoryEmptySearch": "Ningún archivo coincide con tu búsqueda.",
     "spaceMemoryError": "No se pudo cargar la memoria del espacio.",
     "spaceMemoryLoadMoreError": "No se pudieron cargar más elementos. Inténtalo de nuevo.",
@@ -3984,6 +4067,13 @@
     "signalDeleteYes": "Sí, eliminar",
     "signalDeleting": "Eliminando…",
     "signalDeleteFailed": "No se pudo eliminar la señal. Inténtalo de nuevo.",
+    "signalArchive": "Archivar",
+    "signalArchiveTitle": "¿Archivar esta señal?",
+    "signalArchiveConfirm": "Sale de la lista y ya no se puede votar. La señal se conserva.",
+    "signalArchiveCancel": "Cancelar",
+    "signalArchiveYes": "Archivar",
+    "signalArchiving": "Archivando…",
+    "signalArchiveFailed": "No se pudo archivar la señal. Inténtalo de nuevo.",
     "editSignalNoPermission": "Solo quien creó la señal puede editarla.",
     "savingSignal": "Guardando señal",
     "saveChanges": "Guardar cambios",
@@ -3996,8 +4086,8 @@
       "tagPeopleFailed": "Señal creada, pero no se pudo notificar a las personas etiquetadas. Menciónalas en el chat de la señal."
     },
     "tagLabels": {
-      "Purpose": "Propósito",
-      "North Star": "Estrella guía",
+      "Purpose": "Brújula",
+      "North Star": "Brújula",
       "Vision": "Visión",
       "Strategy": "Estrategia",
       "Values": "Valores",
@@ -4178,7 +4268,7 @@
     "boardAll": "Todas las señales",
     "boardDelete": "Eliminar tablero {boardName}",
     "signalViewBoard": "Kanban",
-    "signalWorkflowSettings": "Configurar estados y tableros",
+    "signalWorkflowSettings": "Configurar dominios",
     "signalViewSwimlane": "Swimlane",
     "signalViewList": "Lista",
     "signalViewGrid": "UpVote",
@@ -4187,7 +4277,7 @@
     "signalListStatus": "Estado",
     "signalListDue": "Fecha límite",
     "signalListPriority": "Prioridad",
-    "signalListBoard": "Tablero",
+    "signalListBoard": "Dominio",
     "signalListUpvote": "Upvote",
     "signalColumnEmpty": "Suelta señales aquí",
     "signalLaneCollapse": "Contraer categoría",
@@ -4196,8 +4286,8 @@
     "signalListActions": "Acciones",
     "signalFormStatus": "Estado",
     "signalFormStatusHint": "Etapa del flujo de trabajo de esta señal (columnas en las vistas Board y Swimlane).",
-    "signalFormBoard": "Categoría del tablero",
-    "signalFormBoardHint": "Carril organizativo: agrupa señales por equipo, iniciativa o área. No es lo mismo que Tipo (Oportunidad/Riesgo/Insight) ni Tags.",
+    "signalFormBoard": "Dominio",
+    "signalFormBoardHint": "Áreas a las que puede pertenecer una señal, como un equipo, una iniciativa o un flujo de trabajo. Cada dominio conserva su color y se muestra como un punto en la señal.",
     "signalFormDueDate": "Fecha límite",
     "signalFormDueDateHint": "Fecha objetivo opcional para hacer seguimiento de esta tarea de señal.",
     "signalAssignee": "Responsable",
@@ -4210,7 +4300,7 @@
     "signalFormAssigneeSearch": "Buscar miembros…",
     "signalFormAssigneeEmpty": "No se encontraron miembros.",
     "signalFormVotingPower": "Tu poder de voto",
-    "signalFormVotingPowerHint": "Elige cuánto de tu poder de voto respalda esta señal. El valor predeterminado es el 100 %, pero puedes ajustarlo o quitarlo en cualquier momento.",
+    "signalFormVotingPowerHint": "Elige cuánto de tu poder de voto usar en apoyo de esta señal. El valor predeterminado es el 100 %, pero puedes ajustar o retirar tu apoyo en cualquier momento.",
     "indicativeTokens": "Importe indicativo",
     "indicativeTokensHint": "Estos importes definen la petición o el recurso. No se mueve ningún fondo hasta que se cree y apruebe una propuesta.",
     "shareWithNetwork": "Compartir con la red",
@@ -4231,17 +4321,16 @@
     "signalFormUploadFailed": "No se pudo subir el archivo. Inténtalo de nuevo.",
     "scheduleOnCalendar": "Programar en el calendario",
     "signalWorkflowSettingsTitle": "Flujo de trabajo de señales",
-    "signalWorkflowSettingsDescription": "Personaliza las columnas Kanban (estados) y filas swimlane (categorías de tablero) para las señales de este espacio.",
     "signalWorkflowStatuses": "Estados Kanban",
-    "signalWorkflowBoards": "Categorías de tablero",
+    "signalWorkflowBoards": "Dominio",
     "signalWorkflowAddStatus": "Añadir estado",
-    "signalWorkflowAddBoard": "Añadir categoría",
+    "signalWorkflowAddBoard": "Añadir dominio",
     "signalWorkflowNewStatus": "Nuevo estado",
-    "signalWorkflowNewBoard": "Nueva categoría",
+    "signalWorkflowNewBoard": "Nuevo dominio",
     "signalWorkflowNamePlaceholder": "Nombre visible",
     "signalWorkflowColor": "Color",
     "signalWorkflowCategory": "Categoría",
-    "signalWorkflowArchiveBoard": "Archivar tablero",
+    "signalWorkflowArchiveBoard": "Archivar dominio",
     "signalWorkflowMoveUp": "Subir",
     "signalWorkflowMoveDown": "Bajar",
     "signalWorkflowRemove": "Eliminar",
@@ -4261,7 +4350,13 @@
       "accent": "Azul",
       "warn": "Ámbar",
       "success": "Verde",
-      "error": "Rojo"
+      "error": "Rojo",
+      "sky": "Celeste",
+      "teal": "Verde azulado",
+      "indigo": "Índigo",
+      "purple": "Morado",
+      "pink": "Rosa",
+      "orange": "Naranja"
     },
     "spaceMemoryTimelineLabel": "Historial de memoria del espacio",
     "usedOnThisBoard": "Usadas en este tablero",
@@ -4298,6 +4393,7 @@
     "filterTypesPlaceholder": "Todos los tipos",
     "filterPrioritiesPlaceholder": "Todas las prioridades",
     "filterOptionSearch": "Buscar",
+    "filterNoResults": "Sin resultados",
     "filtersActive": "Filtros activos",
     "filtersClear": "Borrar filtros",
     "signalOwnerSeen": "Visto",
@@ -4332,10 +4428,16 @@
     "signalCreatedLabel": "Creada",
     "signalLastReplyLabel": "Última respuesta",
     "signalDiscussion": "Conversación",
+    "signalCreatorYou": "Tú",
+    "signalCreatorMember": "Miembro",
+    "signalCreatorAgent": "Agente de IA",
+    "signalCreatorRelay": "Espacio de retransmisión",
     "openDiscussion": "Abrir debate",
     "signalAttachmentsLabel": "Adjuntos",
     "signalNotFound": "No se encontró esta señal.",
-    "signalFormVoteWithPercent": "Vota con % de tu poder de voto",
+    "signalPrevious": "Señal anterior",
+    "signalNext": "Señal siguiente",
+    "signalFormVoteWithPercent": "Decide cuánto poder de voto darle a esta señal",
     "signalFormVotingPowerReadout": "{percent}% · ♦ {amount} de {max}",
     "unknownMember": "Desconocido",
     "signalFormTagPeople": "Etiquetar personas",
@@ -4345,10 +4447,20 @@
     "signalFormTagPeopleRemove": "Quitar a {name}",
     "signalLoadFailed": "No se pudieron cargar las señales.",
     "signalLoadRetry": "Reintentar",
-    "signalSortBy": "Ordenar por",
-    "signalSortNew": "Nuevas",
+    "signalSortBy": "Orden de clasificación",
+    "signalSortNew": "Más recientes",
     "signalSortTopVoters": "Top por votantes",
     "signalSortTopPower": "Top por poder de voto",
+    "signalFilters": "Filtro",
+    "signalFilterPeople": "Por creador",
+    "signalFilterCreator": "Creador",
+    "signalFilterSearchPeople": "Buscar creadores",
+    "signalFilterNoPeople": "Ninguna persona encontrada",
+    "signalFilterType": "Tipo de señal",
+    "signalFilterByType": "Por tipo",
+    "signalFilterAllTypes": "Todos los tipos",
+    "signalFilterDomain": "Por dominio",
+    "signalFilterAllDomains": "Todos los dominios",
     "signalTimeFrame": "Periodo",
     "signalTimeFrameToday": "Hoy",
     "signalTimeFrameWeek": "Esta semana",
@@ -5094,6 +5206,10 @@
     "fieldLinkedSignalNone": "Sin señal vinculada",
     "fieldAllDay": "Todo el día",
     "noUpcoming": "Sin eventos",
+    "empty": {
+      "title": "Todavía no hay eventos",
+      "description": "Programa una llamada, un evento, una reunión o una reserva para que los miembros sepan cuándo participar."
+    },
     "fieldAllDayHint": "Mostrar en el calendario sin hora específica",
     "fieldStarts": "Inicio",
     "fieldEnds": "Fin",
@@ -5489,6 +5605,11 @@
     "dealDetails": "Detalles de {item}",
     "loading": "Cargando {items}…",
     "configLoadFailed": "No se pudo cargar la configuración del pipeline.",
+    "empty": {
+      "title": "Aún no hay {items}",
+      "description": "Sigue el trabajo desde el primer contacto hasta una decisión. Añade una tarjeta cuando haya algo que seguir.",
+      "filtered": "Nada coincide con esta vista."
+    },
     "retry": "Reintentar",
     "unassignedLane": "Sin asignar",
     "notFound": "No se encontró {item}",
@@ -5727,7 +5848,20 @@
     "holdingsDescription": "Saldos de tokens y activos del espacio.",
     "open": "Ver más",
     "signalsTitle": "Señales más relevantes",
+    "yourSpace": "Tu espacio",
+    "aroundEyebrow": "Señales del espacio",
+    "aroundTitle": "Alrededor del espacio.",
+    "askSpace": "Pregunta a {name}.",
+    "askSpaceEyebrow": "{name} · Tu guía del espacio",
+    "previousSignals": "Señales anteriores",
+    "nextSignals": "Señales siguientes",
+    "noSignals": "Todavía no hay nada nuevo del espacio.",
+    "signalsFailed": "Las señales no se cargaron.",
+    "retry": "Reintentar",
+    "openSignal": "Abrir",
     "signalsEmpty": "Nada abierto.",
+    "signalExpand": "Mostrar el texto completo de la señal",
+    "signalCollapse": "Ocultar el texto completo de la señal",
     "openCount": "{count} abiertos",
     "nowEyebrow": "Este espacio",
     "nowTitle": "Te necesita",
@@ -5765,6 +5899,7 @@
     "briefNext": "Siguiente: {title}",
     "briefDiagnosis": "{type} es la señal más fuerte de este espacio.",
     "lastActivityTitle": "Última actividad",
+    "overviewRailLabel": "Panel lateral del resumen",
     "governanceTitle": "Gobernanza",
     "signalsWeekTitle": "Nuevo esta semana",
     "signalsWeekEmpty": "No hay señales nuevas esta semana.",
@@ -5776,8 +5911,27 @@
     "treasuryTotal": "Total",
     "treasuryEmpty": "No hay saldos a la vista.",
     "distributionTitle": "Distribución",
+    "previousTreasuryCards": "Tarjetas de tesorería anteriores",
+    "nextTreasuryCards": "Tarjetas de tesorería siguientes",
+    "previousHeatMaps": "Mapas de calor de señales anteriores",
+    "nextHeatMaps": "Mapas de calor de señales siguientes",
+    "treasuryCardOpen": "Abrir",
+    "treasuryCardKindTotal": "Total",
+    "treasuryCardKindAsset": "Activo",
+    "treasuryCardKindStable": "Estable",
+    "treasuryCardKindHypha": "Hypha",
+    "treasuryCardKindRewards": "Recompensas",
+    "treasuryCardTotalTitle": "Saldo de tesorería",
+    "treasuryCardTotalHint": "En todos los saldos",
+    "treasuryCardTotalBody": "{count, plural, one {# activo visible} other {# activos visibles}}",
+    "treasuryCardNoUsd": "Sin cotización en USD aún",
+    "treasuryCardRewardsHero": "HYPHA",
+    "treasuryCardRewardsHint": "Reclamaciones pendientes",
+    "treasuryCardRewardsTitle": "Recompensas pendientes",
+    "treasuryCardRewardsBody": "Abre la pestaña de recompensas para revisar y reclamar.",
     "ecosystemNote": "{count} espacios vecinos.",
-    "ecosystemEmpty": "Aún no hay otros espacios."
+    "ecosystemEmpty": "Aún no hay otros espacios.",
+    "tokenHoldingsTitle": "Participaciones"
   },
   "Landing": {
     "brand": "Hypha",
@@ -5815,18 +5969,19 @@
     "backHome": "Volver al inicio"
   },
   "SpaceContext": {
-    "title": "Contexto",
-    "progress": "{ratified} de {total} ratificadas",
-    "propose": "Proponer para ratificar",
+    "title": "Brújula",
+    "propose": "Enviar a votación",
     "filters": {
       "all": "Todas",
-      "ratified": "Ratificadas",
       "proposed": "En votación",
+      "accepted": "Aceptadas",
+      "rejected": "Rechazadas",
       "drafts": "Borradores"
     },
     "status": {
       "ratified": "Ratificada",
       "onVoting": "En votación",
+      "rejected": "Rechazada",
       "draft": "Borrador",
       "notStarted": "Sin empezar"
     },
@@ -5843,7 +5998,7 @@
       "read": "Leer {section}"
     },
     "empty": {
-      "title": "Aún no hay contexto",
+      "title": "Aún no hay brújula",
       "description": "Define quién es este espacio: misión, visión, estrategia y más. Abre una sección para debatirla con los miembros, menciona a su agente cuando quieras un borrador y ratifícala con una propuesta cuando esté lista.",
       "startMission": "Empezar por la Misión",
       "filter": "No sections in this filter."
@@ -5857,7 +6012,8 @@
       "unavailable": "El debate no está disponible ahora. Inténtalo más tarde.",
       "signInHint": "Inicia sesión para debatir esta sección con los miembros.",
       "membersOnly": "Solo los miembros del espacio pueden unirse a este debate.",
-      "roomTitle": "{section} · Contexto — {space}",
+      "roomTitle": "{section} · Brújula — {space}",
+      "officialLabel": "Texto oficial",
       "draftLabel": "Borrador compartido",
       "showDraft": "Ver borrador",
       "draftPlaceholder": "Pega o escribe aquí {section}…",
@@ -5865,7 +6021,7 @@
       "loadLatest": "Cargar el último",
       "saveDraft": "Save draft",
       "saving": "Guardando…",
-      "propose": "Propose to ratify",
+      "propose": "Enviar a votación",
       "skills": {
         "review": "¿Es esta una buena {section}? ¿Qué falta o es vago?",
         "refine": "Mejora el borrador compartido con lo que hemos debatido arriba.",
@@ -5881,13 +6037,13 @@
     },
     "proposeForm": {
       "header": "Crear una propuesta",
-      "title": "Ratificar contexto: {sections}",
-      "titleShort": "Ratificar secciones de contexto",
+      "title": "Ratificar brújula: {sections}",
+      "titleShort": "Ratificar secciones de la brújula",
       "sections": "Sections to ratify",
       "alreadyVoting": "Ya en votación (Acuerdo #{agreement})",
       "noDraft": "No draft yet",
       "proposalType": "Tipo de propuesta",
-      "proposalTypeValue": "Ratificar sección(es) de contexto",
+      "proposalTypeValue": "Ratificar sección(es) de la brújula",
       "contentPrefilled": "rellenado a partir de los borradores",
       "ratifiedAmend": "Ratificada #{agreement} — enmienda en borrador",
       "draftVersion": "Borrador v{version}",
@@ -5898,10 +6054,10 @@
       "ratifiedUnchanged": "Ratificada #{agreement} — sin cambios de borrador"
     },
     "error": {
-      "load": "Could not load Space Context.",
+      "load": "No se pudo cargar la Brújula.",
       "retry": "Try again",
       "save": "No se pudo guardar este borrador.",
-      "link": "No se pudo vincular esta propuesta a las secciones de Context.",
+      "link": "No se pudo vincular esta propuesta a las secciones de la Brújula.",
       "change": "No se pudo actualizar esta sección. Inténtalo de nuevo.",
       "onVoting": "Esta sección está en votación. Puede cambiar después de la votación."
     },
@@ -5945,17 +6101,41 @@
   },
   "SpaceQuests": {
     "title": "Misiones",
+    "previous": "Misión anterior",
+    "next": "Misión siguiente",
     "subtitle": "Trabajo enfocado y con plazo, con un objetivo claro, miembros e hitos",
     "newQuest": "NUEVA MISIÓN",
+    "layout": "Vista de misiones",
+    "layoutList": "Lista",
+    "layoutCards": "Tarjetas",
+    "empty": {
+      "title": "Aún no hay misiones",
+      "description": "Las misiones son trabajo concreto con un objetivo, miembros e hitos. Propón una cuando este espacio esté listo para comprometerse.",
+      "filtered": "Ninguna misión coincide con estos filtros."
+    },
     "searchPlaceholder": "Buscar misiones",
+    "domain": "Dominio",
+    "board": {
+      "kanban": "Kanban",
+      "swimlane": "Carriles",
+      "layout": "Diseño del tablero"
+    },
     "filters": {
       "active": "Activas",
+      "onVoting": "En votación",
       "proposed": "Propuestas",
       "paused": "En pausa",
       "completed": "Completadas",
       "rejected": "Rechazadas",
       "drafts": "Mis borradores",
-      "status": "Estado"
+      "status": "Estado",
+      "label": "Filtro",
+      "people": "Por creador",
+      "allPeople": "Todas las personas",
+      "searchPeople": "Buscar creadores",
+      "noPeople": "Ninguna persona encontrada",
+      "domain": "Por dominio",
+      "allDomains": "Todos los dominios"
     },
     "overview": {
       "goal": "Objetivo",
@@ -5973,6 +6153,7 @@
     },
     "deliverableUrl": "Introduce un enlace que empiece por http:// o https://",
     "deliverableSaveError": "No se pudieron guardar los entregables. Inténtalo de nuevo.",
+    "draftReady": "Tu borrador de misión está listo. Pulsa {action} cuando quieras enviarlo como propuesta para votación.",
     "activity": {
       "proposalRejected": "propuesta rechazada"
     },
@@ -6025,9 +6206,25 @@
     }
   },
   "AuthServer": {
+    "theme": {
+      "toDark": "Cambiar al modo oscuro",
+      "toLight": "Cambiar al modo claro"
+    },
+    "moreInfo": "Más información",
+    "signedInAs": "Sesión iniciada como {name}",
+    "identity": {
+      "registered": "Añadida por Hypha",
+      "unverified": "Nombre sin verificar",
+      "info": {
+        "cimd": "{host} publica los datos de esta app: Hypha lo comprobó. No se comprueba nada más de la app.",
+        "registered": "Hypha añadió esta app.",
+        "registeredWithHost": "Hypha añadió esta app. Funciona desde {host}.",
+        "dcr": "Esta app eligió su propio nombre. Hypha no puede comprobar quién está detrás."
+      }
+    },
     "login": {
-      "title": "Conectar una app a Hypha",
-      "intro": "Inicia sesión con tu cuenta de Hypha para continuar. Verás lo que la app pide antes de que se comparta nada.",
+      "title": "Inicia sesión para conectar una app",
+      "intro": "En el siguiente paso eliges qué compartir.",
       "signIn": "Iniciar sesión con Hypha",
       "signingIn": "Iniciando sesión...",
       "denied": {
@@ -6051,17 +6248,11 @@
     },
     "apps": {
       "title": "Apps de IA conectadas",
-      "intro": "Estas apps pueden usar tu cuenta de Hypha. Puedes cambiar los espacios que puede usar cada una o desconectarla.",
+      "intro": "Estas apps de IA pueden usar tu cuenta de Hypha.",
       "signInTitle": "Tus apps de IA conectadas",
-      "signInIntro": "Inicia sesión con tu cuenta de Hypha para ver y gestionar las apps de IA conectadas a ella.",
+      "signInIntro": "Inicia sesión para ver y gestionar las apps de IA conectadas a tu cuenta.",
       "empty": "No hay apps de IA conectadas a tu cuenta.",
       "unnamed": "App sin nombre",
-      "kind": {
-        "cimd": "Se ejecuta desde {host}",
-        "registered": "Añadida por Hypha",
-        "registeredWithHost": "Añadida por Hypha, se ejecuta desde {host}",
-        "dcr": "Se registró a sí misma; su nombre no se ha comprobado"
-      },
       "mayDo": "Qué puede hacer",
       "spaces": "Espacios",
       "spacesNone": "Ningún espacio",
@@ -6073,27 +6264,28 @@
       "cancel": "Cancelar",
       "saved": "Guardado. La app usará los nuevos espacios en un máximo de 10 minutos.",
       "disconnect": "Desconectar",
-      "confirmDisconnect": "¿Desconectar {name}? Ya no podrá usar tu cuenta de Hypha. El acceso que ya tiene termina en un máximo de 10 minutos. Para volver a usarla, conéctala de nuevo desde la app.",
+      "disconnectTitle": "¿Desconectar {name}?",
+      "confirmDisconnect": "Ya no podrá usar tu cuenta de Hypha. El acceso que ya tiene termina en un máximo de 10 minutos. Para volver a usarla, conéctala de nuevo desde la app.",
       "disconnected": "{name} está desconectada.",
       "failed": "Algo salió mal y no se cambió nada. Inténtalo de nuevo."
     },
     "consent": {
-      "title": "¿Aprobar {name}?",
-      "signedInAs": "Sesión iniciada como {name}. Esta app solicita:",
+      "wantsAccess": "quiere acceder a tu cuenta de Hypha",
+      "readOnly": "Solo lectura",
+      "writeAccess": "Acceso de escritura",
+      "sharedWithProvider": "Lo que lee se comparte con el proveedor de IA.",
+      "backTo": "Después de aprobar, vuelves a: <strong>{place}</strong>.",
+      "onlyYours": "Aprueba solo apps que hayas iniciado tú.",
       "approve": "Aprobar",
       "deny": "Rechazar",
       "failed": "Algo salió mal. Empieza de nuevo desde la app.",
       "client": {
-        "cimd": "Hypha no ha aprobado esta app. Se ejecuta desde <strong>{host}</strong>: Hypha leyó sus datos en esa dirección, así que la dirección es real. No se ha comprobado nada más de la app. Se hace llamar <strong>{name}</strong>. Tras aprobar, volverás a <strong>{redirectHost}</strong>. Aprueba solo apps que hayas iniciado tú.",
-        "dcr": "Hypha no ha aprobado esta app. Se registró sola y eligió su propio nombre, <strong>{name}</strong>, que Hypha no ha comprobado: cualquiera puede registrar cualquier nombre y Hypha no puede saber quién está detrás de esta app. Tras aprobar, volverás a <strong>{redirectHost}</strong>. Aprueba solo apps que hayas iniciado tú.",
-        "registered": "Hypha no ha verificado esta app. Se hace llamar <strong>{name}</strong>. Tras aprobar, volverás a <strong>{redirectHost}</strong>. Aprueba solo apps que hayas iniciado tú.",
-        "registeredWithHost": "Hypha no ha verificado esta app. Se hace llamar <strong>{name}</strong> y se identifica desde <strong>{host}</strong>. Tras aprobar, volverás a <strong>{redirectHost}</strong>. Aprueba solo apps que hayas iniciado tú.",
         "localRedirect": "una app en este ordenador (una conexión local)"
       },
       "scopes": {
         "spacesRead": {
           "title": "Leer los spaces de Hypha",
-          "detail": "Solo lectura: esta app puede leer los espacios que permitas abajo: sus detalles, tu membresía, propuestas, tus votos, señales y misiones. No puede cambiar nada. Lo que lee se envía al proveedor de la app de IA, que lo recibirá."
+          "detail": "Solo lectura: esta app puede leer los espacios que permitas abajo: sus detalles, tu membresía, los miembros de los espacios, propuestas, tus votos, las señales y sus conversaciones, y misiones. No puede cambiar nada. Lo que lee se envía al proveedor de la app de IA, que lo recibirá."
         },
         "agreementsVote": {
           "title": "Preparar votos para que los apruebes",
@@ -6101,9 +6293,9 @@
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede pedirte que votes en tu nombre. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "signalsWrite": {
-          "title": "Crear señales por ti",
-          "detail": "Publicar nuevas señales en los espacios que elijas abajo, en tu nombre y marcadas como procedentes de esta app. No puede editar ni eliminar nada. Puedes archivar o eliminar lo que cree. Solo se selecciona si lo marcas.",
-          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar señales en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
+          "title": "Crear, editar, votar y comentar señales por ti",
+          "detail": "Publicar nuevas señales (marcadas como procedentes de esta app), editar y archivar las señales que creaste, mover señales entre dominios, votar señales con tu poder de voto y escribir comentarios en sus conversaciones, en tu nombre, en los espacios que elijas abajo. No puede eliminar nada. Solo se selecciona si lo marcas.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar, editar, votar y comentar señales en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "offlineAccess": {
           "title": "Mantener la conexión",
@@ -6115,7 +6307,7 @@
       },
       "spaces": {
         "title": "¿Qué espacios puede leer esta app?",
-        "titleWithWrite": "¿En qué espacios puede esta app leer y publicar señales?",
+        "titleWithWrite": "¿En qué espacios puede esta app leer y crear, editar, votar y comentar señales?",
         "explicit": {
           "title": "Solo los espacios que elija",
           "detail": "Los espacios a los que te unas más adelante no se incluyen."

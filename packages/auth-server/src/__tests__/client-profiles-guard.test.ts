@@ -18,7 +18,7 @@ const WRITERS = new Set<string>([
   // AS: the purge deletes the profiles of the registered clients it deletes.
   'packages/auth-server/src/registration.ts',
   // Backfill of existing clients.
-  'packages/storage-postgres/migrations/0109_backfill_client_links_profiles.sql',
+  'packages/storage-postgres/migrations/0112_backfill_client_links_profiles.sql',
 ]);
 
 /** Raw SQL writes, and Drizzle writes through the `clientProfiles` table object. */

@@ -56,6 +56,8 @@ export const findAllSpaces = async (
       address: spaces.address,
       flags: spaces.flags,
       chatRoomId: spaces.chatRoomId,
+      pipelineEnabled: spaces.pipelineEnabled,
+      screenLayout: spaces.screenLayout,
       latitude: spaces.latitude,
       longitude: spaces.longitude,
       locationLabel: spaces.locationLabel,

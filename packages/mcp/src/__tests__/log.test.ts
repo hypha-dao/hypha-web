@@ -58,3 +58,30 @@ describe('log helper is an allow-list', () => {
     });
   });
 });
+
+describe('the write audit line (#2775)', () => {
+  it('keeps fixed words and field names only; drops anything else', () => {
+    const line = buildToolLogLine({
+      tool: 'hypha_update_signal',
+      outcome: 'ok',
+      durationMs: 3,
+      write: {
+        personId: 1,
+        signalId: 2,
+        action: 'update',
+        fields: ['title', 'My secret title', 'archived'],
+        changed: true,
+        vote: 'sideways',
+        title: 'planted',
+      },
+    } as never);
+    expect(line).toMatchObject({
+      event: 'mcp.write',
+      action: 'update',
+      fields: 'title,archived',
+      changed: true,
+    });
+    expect(line).not.toHaveProperty('vote');
+    expect(JSON.stringify(line)).not.toMatch(/secret|planted|sideways/);
+  });
+});

@@ -4,6 +4,7 @@ import { useAuthentication } from '@hypha-platform/authentication';
 import {
   headingForSectionKey,
   HYPHA_ROOM_TYPES,
+  officialSectionMarkdown,
   useMatrix,
   useSpaceBySlug,
   type SpaceContextSectionKey,
@@ -28,6 +29,7 @@ import {
 } from '../hooks/use-space-context';
 import { useSpaceContextSectionAgent } from '../hooks/use-space-context-section-agent';
 import { spaceContextProposeHref } from './propose-href';
+import { MemoryProse } from '../../coherence/components/memory-prose';
 import { sectionNotice } from './space-context-card';
 import { SpaceContextDraftDialog } from './space-context-dialogs';
 import {
@@ -189,6 +191,7 @@ function SpaceContextSectionBody({
 
   const section =
     detail?.section.sectionKey === sectionKey ? detail.section : undefined;
+  const official = section ? officialSectionMarkdown(section) : null;
   const onVoting = section?.status === 'proposed';
   const canPropose =
     canMutate &&
@@ -207,6 +210,15 @@ function SpaceContextSectionBody({
           canMutate={canMutate}
           onWithdrawn={onClose}
         />
+      ) : null}
+      {official?.trim() ? (
+        <div className="space-y-2 border-b border-border/70 px-4 py-3">
+          <p className="craft-meta">{t('chat.officialLabel')}</p>
+          <MemoryProse
+            source={official}
+            className="text-2 leading-relaxed text-foreground"
+          />
+        </div>
       ) : null}
 
       <div className="space-y-3 border-b border-border/70 px-3.5 py-3">

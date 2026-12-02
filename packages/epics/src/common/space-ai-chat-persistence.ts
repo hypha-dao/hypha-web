@@ -4,8 +4,28 @@ import type { StoredOnboardingChatMessage } from './ai-onboarding-context';
 
 const STORAGE_PREFIX = 'hypha:space-ai-chat:';
 
+/** Same-tab notice so overview Ask and the left rail stay on one transcript. */
+export const SPACE_AI_CHAT_UPDATED_EVENT = 'hypha:space-ai-chat-updated';
+
+export type SpaceAiChatUpdatedDetail = {
+  spaceSlug: string;
+  messageCount: number;
+};
+
 function storageKey(spaceSlug: string): string {
   return `${STORAGE_PREFIX}${spaceSlug.trim()}`;
+}
+
+function notifySpaceAiChatUpdated(
+  spaceSlug: string,
+  messageCount: number,
+): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent<SpaceAiChatUpdatedDetail>(SPACE_AI_CHAT_UPDATED_EVENT, {
+      detail: { spaceSlug, messageCount },
+    }),
+  );
 }
 
 export function saveSpaceAiChatMessages(
@@ -17,6 +37,7 @@ export function saveSpaceAiChatMessages(
   if (!slug) return;
   try {
     window.sessionStorage.setItem(storageKey(slug), JSON.stringify(messages));
+    notifySpaceAiChatUpdated(slug, messages.length);
   } catch {
     // Ignore quota / private mode failures.
   }
@@ -50,4 +71,5 @@ export function clearSpaceAiChatMessages(spaceSlug: string): void {
   const slug = spaceSlug.trim();
   if (!slug) return;
   window.sessionStorage.removeItem(storageKey(slug));
+  notifySpaceAiChatUpdated(slug, 0);
 }

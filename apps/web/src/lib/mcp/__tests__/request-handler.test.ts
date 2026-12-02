@@ -88,6 +88,7 @@ function setup(
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
+    personUrl: (slug) => `https://app.example/en/profile/${slug}`,
     keys: issuer.keys as never,
     log: (e) => logs.push(e),
     ...over,
@@ -264,9 +265,13 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_space',
       'hypha_list_proposals',
       'hypha_get_my_membership',
+      'hypha_list_members',
       'hypha_get_my_vote',
       'hypha_list_signals',
+      'hypha_get_signal',
+      'hypha_get_signal_discussion',
       'hypha_list_quests',
+      'hypha_get_quest',
     ]);
 
     const list = await client.callTool({
@@ -365,6 +370,8 @@ describe('the write tool and the step-up (#2744)', () => {
       createdAt: '2026-11-27T10:00:00.000Z',
       duplicate: false,
       origin: { kind: 'mcp_client' as const, clientLabel: 'Example AI' },
+      discussion: 'ready' as const,
+      discussionStarted: true,
     },
   }));
   /** A resolver that keeps what the token said, as the real one does. */
@@ -419,6 +426,21 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(createSignal).not.toHaveBeenCalled();
   });
 
+  it.each(['hypha_update_signal', 'hypha_vote_signal', 'hypha_comment_signal'])(
+    '%s without the scope gets the same step-up challenge (#2775)',
+    async (name) => {
+      const { handlers } = withWrite();
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      const r = await handlers.mcp(
+        rpc(token, { ...callWrite, params: { name, arguments: {} } }),
+      );
+      expect(r.status).toBe(403);
+      expect(r.headers.get('www-authenticate') ?? '').toContain(
+        'scope="spaces:read signals:write"',
+      );
+    },
+  );
+
   it('the refused write gets its audit line, ids only', async () => {
     const { handlers, logs } = withWrite();
     const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
@@ -465,7 +487,12 @@ describe('the write tool and the step-up (#2744)', () => {
     });
     const client = await connectClient(handlers, token);
     const names = (await client.listTools()).tools.map((t) => t.name);
-    expect(names.at(-1)).toBe('hypha_create_signal');
+    expect(names.slice(-4)).toEqual([
+      'hypha_create_signal',
+      'hypha_update_signal',
+      'hypha_vote_signal',
+      'hypha_comment_signal',
+    ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',
       arguments: {
@@ -496,6 +523,9 @@ describe('the write tool and the step-up (#2744)', () => {
     const client = await connectClient(handlers, token);
     const names = (await client.listTools()).tools.map((t) => t.name);
     expect(names).not.toContain('hypha_create_signal');
+    expect(names).not.toContain('hypha_update_signal');
+    expect(names).not.toContain('hypha_vote_signal');
+    expect(names).not.toContain('hypha_comment_signal');
     await client.close();
   });
 });

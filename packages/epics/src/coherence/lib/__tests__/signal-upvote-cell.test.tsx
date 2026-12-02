@@ -32,7 +32,10 @@ describe('SignalUpvoteCellChrome', () => {
     const figure = view.getByTestId('signal-upvote-figure');
     const down = view.getByTestId('signal-vote-down');
     expect(cell.getAttribute('aria-pressed')).toBe('true');
-    expect(cell.getAttribute('title')).toBe('-2');
+    expect(cell.getAttribute('title')).toBeNull();
+    expect(figure.getAttribute('title')).toBe('-2');
+    expect(up.getAttribute('title')).toBeNull();
+    expect(down.getAttribute('title')).toBeNull();
     expect(cell.className).toContain('rounded-none');
     expect(cell.className).not.toContain('rounded-full');
     expect(cell.textContent).not.toContain('Net');

@@ -9,12 +9,14 @@ import { useEvents } from '@hypha-platform/core/client';
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { LOCAL_DATE_SHORT_FORMAT_OPTIONS } from '@hypha-platform/ui-utils';
+import type { MemberFeedLayout } from '../utils/member-feed-layout';
 
 export const SpaceMemberCard: React.FC<{
   hostSpaceId?: number;
   space: Space;
   isLoading?: boolean;
-}> = ({ hostSpaceId: spaceId, space, isLoading }) => {
+  layout?: MemberFeedLayout;
+}> = ({ hostSpaceId: spaceId, space, isLoading, layout = 'cards' }) => {
   const tCommon = useTranslations('Common');
   const format = useFormatter();
   const { id: spaceSlug } = useParams();
@@ -44,6 +46,54 @@ export const SpaceMemberCard: React.FC<{
     );
     return event;
   }, [space, events, isLoadingEvents]);
+
+  if (layout === 'list') {
+    return (
+      <Card className="flex h-full w-full flex-row items-center gap-3 px-3 py-2">
+        <Skeleton
+          width="40px"
+          height="40px"
+          loading={isLoading}
+          className="shrink-0 rounded-full"
+        >
+          <Image
+            className="size-10 rounded-full object-cover"
+            src={space.logoUrl || '/placeholder/default-space.svg'}
+            height={40}
+            width={40}
+            alt={space.title}
+          />
+        </Skeleton>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <Skeleton height="20px" width="160px" loading={isLoading}>
+            <p className="truncate text-3 font-medium text-foreground">
+              {space.title}
+            </p>
+          </Skeleton>
+          <Skeleton height="16px" width="180px" loading={isLoading}>
+            <p className="craft-meta truncate">{space.description}</p>
+          </Skeleton>
+        </div>
+        <Skeleton
+          height="16px"
+          width="96px"
+          loading={isLoading || isLoadingEvents}
+          className="shrink-0"
+        >
+          {joinEvent ? (
+            <span className="craft-meta whitespace-nowrap">
+              {tCommon('joinedSpaceOn', {
+                date: format.dateTime(
+                  new Date(joinEvent.createdAt),
+                  LOCAL_DATE_SHORT_FORMAT_OPTIONS,
+                ),
+              })}
+            </span>
+          ) : null}
+        </Skeleton>
+      </Card>
+    );
+  }
 
   return (
     <Card className="craft-card-interactive flex h-full w-full flex-col gap-3 p-3.5">

@@ -19,6 +19,7 @@ import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import {
   ArrowLeftRight,
+  ChevronDown,
   Globe2,
   LayoutGrid,
   Menu,
@@ -70,8 +71,10 @@ import { toLinkPrefetch, useEnergyOverviewIdleGate } from './use-after-idle';
 import { getDhoSpaceContextPath } from './get-dho-space-context-path';
 import { HYPHA_SPACE_SWITCH_LINK_ATTR } from './main-column-scroll';
 import { getDhoSpaceSlugFromPathname } from './get-dho-space-slug-from-pathname';
+import { spaceSettingsHref } from './app-navigation-session';
 import {
   buildSpaceSectionNavItems,
+  namedSpaceScreen,
   type SpaceSectionNavKey,
 } from './space-section-nav';
 import { SPACE_SECTION_NAV_ICONS } from './space-section-nav-icons';
@@ -280,6 +283,8 @@ import {
   clearSpaceAiChatMessages,
   readSpaceAiChatMessages,
   saveSpaceAiChatMessages,
+  SPACE_AI_CHAT_UPDATED_EVENT,
+  type SpaceAiChatUpdatedDetail,
 } from './space-ai-chat-persistence';
 import { setHomeLeftPanelVoiceActive } from './home-left-panel-voice';
 import { useOnboardingVoiceDiscovery } from './use-onboarding-voice-discovery';
@@ -331,8 +336,77 @@ const RECENT_SPACE_AVATAR_CLASS =
  */
 const NAV_CHROME_SURFACE_CLASS = 'bg-background-2 dark:bg-background-5';
 
+/** Screen list scrolls; Settings + recent stay pinned. Chevron when more below. */
+function LeftMenuScrollSection({
+  nav,
+  footer,
+  moreLabel,
+}: {
+  nav: ReactNode;
+  footer?: ReactNode;
+  moreLabel: string;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollDown, setCanScrollDown] = useState(false);
+
+  const updateCanScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      setCanScrollDown(false);
+      return;
+    }
+    setCanScrollDown(el.scrollHeight - el.clientHeight - el.scrollTop > 1);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    updateCanScroll();
+    const ro = new ResizeObserver(() => updateCanScroll());
+    ro.observe(el);
+    const inner = el.firstElementChild;
+    if (inner) ro.observe(inner);
+    window.addEventListener('resize', updateCanScroll);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateCanScroll);
+    };
+  }, [updateCanScroll]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          className="narrow-scrollbar h-full overflow-y-auto overflow-x-hidden p-2 pt-4"
+          onScroll={updateCanScroll}
+        >
+          {nav}
+        </div>
+        {canScrollDown ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-background-2 from-35% to-transparent pb-0.5 pt-5 dark:from-background-5">
+            <button
+              type="button"
+              className="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-none text-muted-foreground transition-colors hover:text-foreground"
+              aria-label={moreLabel}
+              onClick={() => {
+                scrollRef.current?.scrollBy({ top: 48, behavior: 'smooth' });
+              }}
+            >
+              <ChevronDown className="craft-icon" />
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {footer ? <div className="flex shrink-0 flex-col">{footer}</div> : null}
+    </div>
+  );
+}
+
 type AiLeftPanelProps = {
   enableSpaceMemory?: boolean;
+  /** Conversation on the page, without the icon rail. */
+  embed?: 'page';
 };
 
 type NavItem = {
@@ -370,7 +444,10 @@ function formatChatStreamErrorMessage(error: unknown): string {
   return rawMessage;
 }
 
-export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
+export function AiLeftPanel({
+  enableSpaceMemory = false,
+  embed,
+}: AiLeftPanelProps) {
   const { isAuthenticated, isLoading, getAccessToken } = useAuthentication();
   const matrix = useMatrix();
   const params = useParams<{ id?: string; lang?: string }>();
@@ -396,6 +473,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
   const tNetwork = useTranslations('NetworkExchange');
   const tMyWallet = useTranslations('MyWallet');
   const tConnections = useTranslations('Connections');
+  const tNavigation = useTranslations('Navigation');
   const tHome = useTranslations('MemberHome');
   const [homeView, setHomeView] = useState<HomeView>('ai');
   const [mySpacesListing, setMySpacesListing] =
@@ -513,7 +591,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
   }, [voicePrefSlug]);
 
   const conversationOpen =
-    isAiOpen &&
+    (isAiOpen || embed === 'page') &&
     !blockSpaceAiForActivityAccess &&
     !blockSpaceAiForInteraction &&
     (Boolean(spaceSlug?.trim()) || isMemberAiSurface);
@@ -674,36 +752,43 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
   const sectionNavItems = useMemo<NavItem[]>(() => {
     if (!spaceSlug) return [];
     const labelFor = (key: SpaceSectionNavKey): string => {
-      switch (key) {
-        case 'overview':
-          return tCommon('overview');
-        case 'agreements':
-          return tCommon('Agreements');
-        case 'quests':
-          return tCommon('quests');
-        case 'members':
-          return tCommon('Members');
-        case 'treasury':
-          return tCommon('Treasury');
-        case 'calendar':
-          return tCommon('Calendar');
-        case 'coherence':
-          return tCommon('Signals');
-        case 'pipeline':
-          return tCommon('Pipeline');
-        case 'energy':
-          return tCommon('Energy');
-        case 'rewards':
-          return tTreasury('rewardsSection.title');
-        case 'memory':
-          return tCoherence('spaceMemory');
-        case 'context':
-          return tCommon('context');
-        case 'ecosystem-navigation':
-          return tSelectNavigation('ecosystem');
-        default:
-          return key;
-      }
+      const fallback = (() => {
+        switch (key) {
+          case 'overview':
+            return tCommon('overview');
+          case 'agreements':
+            return tCommon('Agreements');
+          case 'quests':
+            return tCommon('quests');
+          case 'members':
+            return tCommon('Members');
+          case 'treasury':
+            return tCommon('Treasury');
+          case 'wallet':
+            return tNavigation('myWallet');
+          case 'messages':
+            return tNavigation('chat');
+          case 'calendar':
+            return tCommon('Calendar');
+          case 'coherence':
+            return tCommon('Signals');
+          case 'pipeline':
+            return tCommon('Pipeline');
+          case 'energy':
+            return tCommon('Energy');
+          case 'rewards':
+            return tTreasury('rewardsSection.title');
+          case 'memory':
+            return tCoherence('spaceMemory');
+          case 'context':
+            return tCommon('context');
+          case 'ecosystem-navigation':
+            return tSelectNavigation('ecosystem');
+          default:
+            return key;
+        }
+      })();
+      return namedSpaceScreen(key, fallback, space?.screenLayout, lang);
     };
     return buildSpaceSectionNavItems({
       lang,
@@ -733,6 +818,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
     spaceSlug,
     tCommon,
     tCoherence,
+    tNavigation,
     tSelectNavigation,
     tTreasury,
   ]);
@@ -867,7 +953,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
       key: 'space-settings',
       label: tModalAside('spaceSettings'),
       icon: Settings,
-      href: `/${lang}/dho/${spaceSlug}/agreements/select-settings-action`,
+      href: spaceSettingsHref(lang, spaceSlug, pathname),
       active: isSpaceSettingsActive,
       disabled: isSpaceSettingsDisabled,
     };
@@ -875,6 +961,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
     isSpaceSettingsActive,
     isSpaceSettingsDisabled,
     lang,
+    pathname,
     spaceSlug,
     tModalAside,
   ]);
@@ -1076,6 +1163,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
         pathname,
         lang,
         spaceSlug: space.slug,
+        space,
       });
       const safeHref = href ?? `/${lang}/dho/${space.slug}/agreements`;
       const recentSpaceIcon = resolveSpaceDisplayLogoUrl(
@@ -1151,9 +1239,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
     (mode: 'expanded' | 'collapsed', keyPrefix: string) => {
       return (
         <SidebarGroup
-          className={`${
-            spaceSettingsItem ? 'p-2 pb-4 pt-2' : 'mt-auto p-2 pb-4'
-          }`}
+          className={spaceSettingsItem ? 'p-2 pb-4 pt-2' : 'p-2 pb-4'}
         >
           {mode === 'expanded' ? (
             <SidebarGroupLabel className="pointer-events-none">
@@ -1352,6 +1438,45 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
     stop,
   ]);
 
+  const applyStoredSpaceChatMessages = useCallback(
+    (stored: NonNullable<ReturnType<typeof readSpaceAiChatMessages>>) => {
+      setMessages(
+        stored.map((message) => ({
+          id: message.id,
+          role: message.role,
+          parts: message.parts ?? [],
+        })) as Parameters<typeof setMessages>[0],
+      );
+    },
+    [setMessages],
+  );
+
+  /**
+   * Overview Ask (`embed="page"`) and the docked left rail are two mounts.
+   * Pull shared sessionStorage when this mount is behind (empty, or shorter).
+   */
+  const syncSpaceChatFromStorage = useCallback(
+    (options?: { force?: boolean }) => {
+      const slug = spaceSlug?.trim();
+      if (!slug || isOnboardingSetup || isStreaming) return false;
+      const stored = readSpaceAiChatMessages(slug);
+      if (!stored?.length) return false;
+      const localCount = messagesRef.current.length;
+      if (!options?.force && localCount >= stored.length && localCount > 0) {
+        return false;
+      }
+      if (localCount === stored.length && localCount > 0) {
+        const localLast = messagesRef.current[localCount - 1]?.id;
+        const storedLast = stored[stored.length - 1]?.id;
+        if (localLast && storedLast && localLast === storedLast) return false;
+      }
+      chatHydratedForSlugRef.current = slug;
+      applyStoredSpaceChatMessages(stored);
+      return true;
+    },
+    [applyStoredSpaceChatMessages, isOnboardingSetup, isStreaming, spaceSlug],
+  );
+
   useEffect(() => {
     const slug = spaceSlug?.trim();
     if (!slug || chatHydratedForSlugRef.current === slug) return;
@@ -1379,15 +1504,37 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
 
     const stored = readSpaceAiChatMessages(slug);
     if (stored?.length) {
-      setMessages(
-        stored.map((message) => ({
-          id: message.id,
-          role: message.role,
-          parts: message.parts ?? [],
-        })) as Parameters<typeof setMessages>[0],
-      );
+      applyStoredSpaceChatMessages(stored);
     }
-  }, [isOnboardingSetup, messages.length, setMessages, spaceSlug]);
+  }, [
+    applyStoredSpaceChatMessages,
+    isOnboardingSetup,
+    messages.length,
+    setMessages,
+    spaceSlug,
+  ]);
+
+  // Docked rail opens after overview Ask already saved the transcript.
+  useEffect(() => {
+    if (embed === 'page' || !isAiOpen) return;
+    syncSpaceChatFromStorage({ force: messagesRef.current.length === 0 });
+  }, [embed, isAiOpen, syncSpaceChatFromStorage]);
+
+  // Keep both mounts on the same transcript within this tab.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<SpaceAiChatUpdatedDetail>).detail;
+      const slug = spaceSlug?.trim();
+      if (!slug || detail?.spaceSlug !== slug) return;
+      if (detail.messageCount <= 0) return;
+      syncSpaceChatFromStorage();
+    };
+    window.addEventListener(SPACE_AI_CHAT_UPDATED_EVENT, onUpdated);
+    return () => {
+      window.removeEventListener(SPACE_AI_CHAT_UPDATED_EVENT, onUpdated);
+    };
+  }, [spaceSlug, syncSpaceChatFromStorage]);
 
   // Network AI hydrate (home / messages / wallet / my-spaces / network).
   useEffect(() => {
@@ -3282,15 +3429,40 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
     showAiOverlay,
   ]);
   const shouldCloseFromTrigger = isAiOpen || overlayVisible;
+  // Collapsed rail / overlay open: keep the space mark (overlay header has no
+  // leftSlot, so this never doubles). Only the docked AI conversation rail
+  // swaps to a menu icon — swapping on overlayVisible flashed a hamburger
+  // for a frame during the expand width animation.
+  const showSpaceMarkOnTrigger = Boolean(spaceSlug?.trim()) && !isAiOpen;
 
   const triggerButton = (
     <button
       type="button"
       onClick={handleTriggerClick}
-      className={MENU_TRIGGER_CANVAS_CLASS}
+      className={
+        showSpaceMarkOnTrigger
+          ? 'box-border flex h-[36px] w-[36px] shrink-0 items-center justify-center overflow-hidden rounded-full border-0 bg-transparent p-0 shadow-none outline-none ring-0'
+          : MENU_TRIGGER_CANVAS_CLASS
+      }
       aria-label={shouldCloseFromTrigger ? t('closePanel') : t('openPanel')}
     >
-      <Menu className="craft-icon pointer-events-none" />
+      {showSpaceMarkOnTrigger ? (
+        assistantAvatarUrl ? (
+          <OptimizedAvatarImage
+            src={assistantAvatarUrl}
+            alt=""
+            pixelSize={72}
+            className="pointer-events-none h-full w-full object-cover"
+          />
+        ) : (
+          <span
+            className="block h-full w-full rounded-full bg-muted"
+            aria-hidden
+          />
+        )
+      ) : (
+        <Menu className="craft-icon pointer-events-none" />
+      )}
     </button>
   );
   const closeButton = shouldCloseFromTrigger ? (
@@ -3306,26 +3478,21 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
   ) : undefined;
 
   const collapsedRailHeaderClass = `flex h-[var(--menu-top-height,70px)] min-w-0 flex-shrink-0 items-center justify-center border-b border-border px-4 py-2 ${NAV_CHROME_SURFACE_CLASS}`;
-  const collapsedRailContentClass = `relative overflow-visible ${NAV_CHROME_SURFACE_CLASS}`;
-  const collapsedMenu = (
+  // Outer clips; the screen list inside scrolls so Settings + recent spaces stay put.
+  const collapsedRailContentClass = `relative flex min-h-0 flex-1 flex-col overflow-hidden ${NAV_CHROME_SURFACE_CLASS}`;
+  const leftMenuFooter = (
+    mode: 'collapsed' | 'expanded',
+    keyPrefix: string,
+  ) => (
     <>
-      <SidebarGroup className="p-2 pt-4">
-        <SidebarGroupContent>
-          <SidebarMenu className="gap-2">
-            {menuNavItems.map((item) =>
-              renderSectionNavItem(item, 'collapsed', 'collapsed'),
-            )}
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
       {spaceSettingsItem ? (
-        <SidebarGroup className="mt-auto p-2 pb-0">
+        <SidebarGroup className="p-2 pb-0">
           <SidebarGroupContent>
             <SidebarMenu className="gap-2">
               {renderSectionNavItem(
                 spaceSettingsItem,
-                'collapsed',
-                'settings-collapsed',
+                mode,
+                `settings-${keyPrefix}`,
               )}
             </SidebarMenu>
             <div className="mt-2 h-px bg-border/60" aria-hidden />
@@ -3333,15 +3500,33 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
         </SidebarGroup>
       ) : null}
       {recentSpaces.length > 0 ? (
-        <div
-          className={
-            spaceSettingsItem ? 'max-xl:hidden' : 'mt-auto max-xl:hidden'
-          }
-        >
-          {renderRecentSpacesSection('collapsed', 'recent-collapsed')}
-        </div>
+        mode === 'collapsed' ? (
+          <div className="max-xl:hidden">
+            {renderRecentSpacesSection('collapsed', `recent-${keyPrefix}`)}
+          </div>
+        ) : (
+          renderRecentSpacesSection('expanded', `recent-${keyPrefix}`)
+        )
       ) : null}
     </>
+  );
+  const collapsedMenu = (
+    <LeftMenuScrollSection
+      key={`collapsed-nav-${menuNavItems.length}`}
+      moreLabel={tCommon('moreNav')}
+      nav={
+        <SidebarGroup className="p-0">
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-2">
+              {menuNavItems.map((item) =>
+                renderSectionNavItem(item, 'collapsed', 'collapsed'),
+              )}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      }
+      footer={leftMenuFooter('collapsed', 'collapsed')}
+    />
   );
   // Below xl the bottom menu is the chrome, so the open conversation can
   // show spaces in this column. On the wide layout the icon menu stays.
@@ -3354,7 +3539,9 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
       ) : null}
       <div
         className={
-          isAiOpen ? 'hidden min-h-0 flex-1 flex-col xl:flex' : 'contents'
+          isAiOpen
+            ? 'hidden min-h-0 flex-1 flex-col xl:flex'
+            : 'flex min-h-0 flex-1 flex-col'
         }
       >
         {collapsedMenu}
@@ -3388,20 +3575,23 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
         >
           {trigger}
         </div>
-        <div
-          className={`${collapsedRailContentClass} flex min-h-0 flex-1 flex-col gap-2`}
-        >
-          {collapsedRailBody}
-        </div>
+        <div className={collapsedRailContentClass}>{collapsedRailBody}</div>
       </>
     );
   };
   const withDesktopIconRail = (conversation: ReactNode) => {
     if (isOnboardingPath) return conversation;
+    if (embed === 'page') {
+      return (
+        <div className="flex min-h-[24rem] w-full min-w-0 flex-col bg-transparent [&_[data-sidebar=header]]:hidden">
+          {conversation}
+        </div>
+      );
+    }
     return (
       <div className="flex h-full min-h-0 w-full flex-1">
         <div
-          className={`group hidden h-full w-(--sidebar-width-icon) shrink-0 flex-col overflow-hidden border-r border-border md:flex ${NAV_CHROME_SURFACE_CLASS}`}
+          className={`group hidden h-full w-(--sidebar-width-icon) shrink-0 flex-col overflow-hidden border-r border-border xl:flex ${NAV_CHROME_SURFACE_CLASS}`}
           data-collapsible="icon"
           data-state="collapsed"
         >
@@ -3414,7 +3604,7 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
     );
   };
 
-  if (!isAiOpen) {
+  if (!isAiOpen && embed !== 'page') {
     if (overlayVisible) {
       return (
         <>
@@ -3422,37 +3612,28 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
             <AiPanelHeader
               className={NAV_CHROME_SURFACE_CLASS}
               showCloseButton={false}
-              leftSlot={triggerButton}
               rightSlot={closeButton}
             />
           </SidebarHeader>
-          <SidebarContent className={NAV_CHROME_SURFACE_CLASS}>
-            <SidebarGroup className="p-2 pt-4">
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-2">
-                  {menuNavItems.map((item) =>
-                    renderSectionNavItem(item, 'expanded', 'overlay'),
-                  )}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            {spaceSettingsItem ? (
-              <SidebarGroup className="mt-auto p-2 pb-0">
-                <SidebarGroupContent>
-                  <SidebarMenu className="gap-2">
-                    {renderSectionNavItem(
-                      spaceSettingsItem,
-                      'expanded',
-                      'settings-overlay',
-                    )}
-                  </SidebarMenu>
-                  <div className="mt-2 h-px bg-border/60" aria-hidden />
-                </SidebarGroupContent>
-              </SidebarGroup>
-            ) : null}
-            {recentSpaces.length > 0
-              ? renderRecentSpacesSection('expanded', 'recent-overlay')
-              : null}
+          <SidebarContent
+            className={`${NAV_CHROME_SURFACE_CLASS} gap-0 overflow-hidden`}
+          >
+            <LeftMenuScrollSection
+              key={`overlay-nav-${menuNavItems.length}`}
+              moreLabel={tCommon('moreNav')}
+              nav={
+                <SidebarGroup className="p-0">
+                  <SidebarGroupContent>
+                    <SidebarMenu className="gap-2">
+                      {menuNavItems.map((item) =>
+                        renderSectionNavItem(item, 'expanded', 'overlay'),
+                      )}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              }
+              footer={leftMenuFooter('expanded', 'overlay')}
+            />
           </SidebarContent>
         </>
       );
@@ -3461,18 +3642,28 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
     return renderCollapsedRail(true);
   }
 
+  const conversationSurface =
+    embed === 'page'
+      ? 'bg-transparent'
+      : 'bg-page-background dark:bg-background-2';
+
   if (isLoading) {
     return withDesktopIconRail(
       <>
-        <SidebarHeader className="bg-page-background dark:bg-background-2 p-0">
+        <SidebarHeader className={cn(conversationSurface, 'p-0')}>
           <AiPanelHeader
             showCloseButton={false}
-            collapseLeftSlotAtMd={!isOnboardingPath}
+            collapseLeftSlotAtXl={!isOnboardingPath}
             leftSlot={triggerButton}
             rightSlot={closeButton}
           />
         </SidebarHeader>
-        <SidebarContent className="flex flex-1 items-center justify-center bg-page-background dark:bg-background-2">
+        <SidebarContent
+          className={cn(
+            'flex flex-1 items-center justify-center',
+            conversationSurface,
+          )}
+        >
           <div className="text-sm text-muted-foreground">{t('loading')}</div>
         </SidebarContent>
       </>,
@@ -3482,15 +3673,20 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
   if (blockSpaceAiForActivityAccess) {
     return withDesktopIconRail(
       <>
-        <SidebarHeader className="bg-page-background dark:bg-background-2 p-0">
+        <SidebarHeader className={cn(conversationSurface, 'p-0')}>
           <AiPanelHeader
             showCloseButton={false}
-            collapseLeftSlotAtMd={!isOnboardingPath}
+            collapseLeftSlotAtXl={!isOnboardingPath}
             leftSlot={triggerButton}
             rightSlot={closeButton}
           />
         </SidebarHeader>
-        <SidebarContent className="flex flex-1 items-center justify-center bg-page-background px-6 dark:bg-background-2">
+        <SidebarContent
+          className={cn(
+            'flex flex-1 items-center justify-center px-6',
+            conversationSurface,
+          )}
+        >
           <SpaceAccessDenied
             userState={userSpaceState}
             spaceId={effectiveSpaceWeb3Id}
@@ -3504,15 +3700,20 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
   if (!isAuthenticated) {
     return withDesktopIconRail(
       <>
-        <SidebarHeader className="bg-page-background dark:bg-background-2 p-0">
+        <SidebarHeader className={cn(conversationSurface, 'p-0')}>
           <AiPanelHeader
             showCloseButton={false}
-            collapseLeftSlotAtMd={!isOnboardingPath}
+            collapseLeftSlotAtXl={!isOnboardingPath}
             leftSlot={triggerButton}
             rightSlot={closeButton}
           />
         </SidebarHeader>
-        <SidebarContent className="flex flex-1 items-center justify-center bg-page-background px-6 dark:bg-background-2">
+        <SidebarContent
+          className={cn(
+            'flex flex-1 items-center justify-center px-6',
+            conversationSurface,
+          )}
+        >
           <SpaceAccessDenied
             userState={userSpaceState}
             spaceId={effectiveSpaceWeb3Id}
@@ -3525,15 +3726,15 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
 
   return withDesktopIconRail(
     <>
-      <SidebarHeader className="bg-page-background dark:bg-background-2 p-0">
+      <SidebarHeader className={cn(conversationSurface, 'p-0')}>
         <AiPanelHeader
           showCloseButton={false}
-          collapseLeftSlotAtMd={!isOnboardingPath}
+          collapseLeftSlotAtXl={!isOnboardingPath}
           leftSlot={triggerButton}
           rightSlot={closeButton}
         />
       </SidebarHeader>
-      <SidebarContent className="bg-page-background dark:bg-background-2 min-h-0">
+      <SidebarContent className={cn(conversationSurface, 'min-h-0')}>
         {spaceSlug && blockSpaceAiForSubscription ? (
           <div className="mx-3 mt-3 shrink-0">
             <AiPanelSubscriptionBanner spaceSlug={spaceSlug} />
@@ -3600,7 +3801,9 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
           messages={messages as ChatUIMessage[]}
           suggestionItems={suggestionItems}
           welcomeText={welcomeText}
-          showInlineSuggestions={!hasUserMessage && !blockSpaceAiForInteraction}
+          showInlineSuggestions={
+            embed !== 'page' && !hasUserMessage && !blockSpaceAiForInteraction
+          }
           onSuggestionSelect={
             blockSpaceAiForInteraction ? undefined : handleSuggestionSelect
           }
@@ -3656,12 +3859,18 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
           }
         />
       </SidebarContent>
-      <SidebarFooter className="relative z-20 overflow-visible bg-page-background p-0 dark:bg-background-2">
-        {hasUserMessage && !blockSpaceAiForInteraction ? (
+      <SidebarFooter
+        className={cn(
+          'relative z-20 overflow-visible p-0',
+          conversationSurface,
+        )}
+      >
+        {(embed === 'page' || hasUserMessage) && !blockSpaceAiForInteraction ? (
           <AiPanelSuggestions
             items={suggestionItems}
             onSelect={handleSuggestionSelect}
             variant="tags"
+            wrap={embed === 'page'}
           />
         ) : null}
         {dialogue && voiceInterview.voiceError ? (
@@ -3686,6 +3895,8 @@ export function AiLeftPanel({ enableSpaceMemory = false }: AiLeftPanelProps) {
           onStop={handleStop}
           isStreaming={isStreaming}
           composerDisabled={blockSpaceAiForInteraction}
+          framed={embed === 'page'}
+          topRule={embed !== 'page'}
           conversationMicrophone={
             conversationOpen
               ? {

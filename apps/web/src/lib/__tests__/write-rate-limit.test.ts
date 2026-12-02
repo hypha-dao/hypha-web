@@ -9,7 +9,10 @@ vi.mock(
 
 import {
   createFirewallWriteRateLimiter,
+  signalCommentWindows,
   signalCreateWindows,
+  signalUpdateWindows,
+  signalVoteWindows,
   type FirewallCheck,
   type FirewallWindow,
 } from '../write-rate-limit';
@@ -231,5 +234,82 @@ describe('signalCreateWindows', () => {
       window: { limit: 100, windowMs: 3_600_000 },
     });
     expect(signalCreateWindows({})[0]!.ruleId).toBeUndefined();
+  });
+});
+
+describe('signalVoteWindows and signalUpdateWindows (#2775)', () => {
+  it('read their own rule ids by name and keep their own limits', () => {
+    expect(
+      signalVoteWindows({
+        WRITE_RATE_RULE_SIGNALS_VOTE_MINUTE: 'a',
+        WRITE_RATE_RULE_SIGNALS_VOTE_HOUR: 'b',
+      }),
+    ).toEqual([
+      {
+        name: 'signals-vote-minute',
+        ruleId: 'a',
+        window: { limit: 60, windowMs: 60_000 },
+      },
+      {
+        name: 'signals-vote-hour',
+        ruleId: 'b',
+        window: { limit: 600, windowMs: 3_600_000 },
+      },
+    ]);
+    expect(
+      signalUpdateWindows({
+        WRITE_RATE_RULE_SIGNALS_UPDATE_MINUTE: 'c',
+        WRITE_RATE_RULE_SIGNALS_UPDATE_HOUR: 'd',
+      }),
+    ).toEqual([
+      {
+        name: 'signals-update-minute',
+        ruleId: 'c',
+        window: { limit: 30, windowMs: 60_000 },
+      },
+      {
+        name: 'signals-update-hour',
+        ruleId: 'd',
+        window: { limit: 300, windowMs: 3_600_000 },
+      },
+    ]);
+  });
+
+  it('never read the create rules, so each budget stays separate', () => {
+    const env = {
+      WRITE_RATE_RULE_SIGNALS_CREATE_MINUTE: 'x',
+      WRITE_RATE_RULE_SIGNALS_CREATE_HOUR: 'y',
+    };
+    for (const w of [...signalVoteWindows(env), ...signalUpdateWindows(env)]) {
+      expect(w.ruleId).toBeUndefined();
+    }
+  });
+});
+
+describe('signalCommentWindows (#2610)', () => {
+  it('reads its own rule ids by name and keeps its own limits', () => {
+    expect(
+      signalCommentWindows({
+        WRITE_RATE_RULE_SIGNALS_COMMENT_MINUTE: 'a',
+        WRITE_RATE_RULE_SIGNALS_COMMENT_HOUR: 'b',
+      }),
+    ).toEqual([
+      {
+        name: 'signals-comment-minute',
+        ruleId: 'a',
+        window: { limit: 10, windowMs: 60_000 },
+      },
+      {
+        name: 'signals-comment-hour',
+        ruleId: 'b',
+        window: { limit: 60, windowMs: 3_600_000 },
+      },
+    ]);
+    for (const w of signalCommentWindows({
+      WRITE_RATE_RULE_SIGNALS_VOTE_MINUTE: 'x',
+      WRITE_RATE_RULE_SIGNALS_CREATE_HOUR: 'y',
+    })) {
+      expect(w.ruleId).toBeUndefined();
+    }
   });
 });

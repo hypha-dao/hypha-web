@@ -20,7 +20,7 @@ const API = h.RESOURCE;
 const BACKFILL = readFileSync(
   path.resolve(
     __dirname,
-    '../../../storage-postgres/migrations/0109_backfill_client_links_profiles.sql',
+    '../../../storage-postgres/migrations/0112_backfill_client_links_profiles.sql',
   ),
   'utf8',
 )

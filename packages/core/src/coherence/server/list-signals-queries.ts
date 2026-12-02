@@ -4,6 +4,13 @@ import type { DbConfig } from '../../common/server/types';
 import { COHERENCE_PRIORITIES } from '../coherence-priorities';
 import { COHERENCE_TYPES } from '../coherence-types';
 import { DEFAULT_SIGNAL_PROGRESS_STATUS } from '../signal-workflow';
+import {
+  composeRanking,
+  netVotersExpr,
+  newestFirst,
+  relevanceRanking,
+  type Ranking,
+} from './signal-relevance';
 
 /**
  * Read queries of the signals list for the MCP feature function. Everything the list needs
@@ -24,6 +31,8 @@ export type SignalWorkflowView = {
 
 export type SignalFilter = {
   spaceId: number;
+  /** One signal by its slug (the single read). */
+  slug?: string;
   /** Case-insensitive match on title and description (substring or word match). */
   query?: string;
   type?: string;
@@ -31,6 +40,10 @@ export type SignalFilter = {
   /** A signal matches when it carries ANY of these tags (case-insensitive). */
   tags?: string[];
   createdByPersonId?: number;
+  /** Only signals this person has not voted on, in either direction. */
+  notVotedByPersonId?: number;
+  /** Only signals whose up voters minus down voters is at least this. */
+  minVoters?: number;
   includeArchived?: boolean;
   /** Only signals changed (or created) at or after this instant. */
   updatedSince?: Date;
@@ -44,7 +57,16 @@ export type SignalFilter = {
   };
 };
 
-export type SignalOrder = 'mostrecent' | 'mostupvoted' | 'mostmessages';
+export type SignalOrder =
+  | 'mostrecent'
+  | 'mostupvoted'
+  | 'mostvoters'
+  | 'mostmessages'
+  | 'leastrecentlyupdated'
+  | 'relevance';
+
+/** What the `relevance` order needs: the person it ranks for and, optionally, the lookback. */
+export type SignalRelevance = { personId: number; lookbackDays?: number };
 
 export type SignalRow = {
   id: number;
@@ -83,6 +105,8 @@ export type SignalUpvoteRow = {
   tokenDecimals: number;
   /** The viewer's own vote, when the viewer has one. */
   myDirection: 'up' | 'down' | null;
+  /** The raw voting power of the viewer's own vote, as stored at vote time. */
+  myVotingPower: string | null;
 };
 
 export type SignalSummaryRows = {
@@ -125,7 +149,11 @@ const boardExpr = (workflow: SignalWorkflowView): SQL =>
     : sql`${workflow.defaultBoard}::text`;
 const overdueExpr = sql`(c.due_at is not null and c.due_at < now())`;
 const hasAssigneesExpr = sql`(jsonb_typeof(c.assignee_ids) = 'array' and jsonb_array_length(c.assignee_ids) > 0)`;
-const tagsArray = sql`(case when jsonb_typeof(c.tags) = 'array' then c.tags else '[]'::jsonb end)`;
+const tagsArrayOf = (alias: string): SQL =>
+  sql.raw(
+    `(case when jsonb_typeof(${alias}.tags) = 'array' then ${alias}.tags else '[]'::jsonb end)`,
+  );
+const tagsArray = tagsArrayOf('c');
 
 const iso = (column: string): SQL =>
   sql.raw(
@@ -166,8 +194,18 @@ export function buildSignalWhere(
         where lower(btrim(tg.v)) in (${list(tags)}))`,
     );
   }
+  if (filter.slug !== undefined) conditions.push(sql`c.slug = ${filter.slug}`);
   if (filter.createdByPersonId !== undefined) {
     conditions.push(sql`c.creator_id = ${filter.createdByPersonId}`);
+  }
+  if (filter.notVotedByPersonId !== undefined) {
+    conditions.push(
+      sql`not exists (select 1 from coherence_upvotes mv
+        where mv.coherence_id = c.id and mv.person_id = ${filter.notVotedByPersonId})`,
+    );
+  }
+  if (filter.minVoters !== undefined) {
+    conditions.push(sql`${netVotersExpr} >= ${filter.minVoters}`);
   }
   if (filter.updatedSince) {
     conditions.push(
@@ -197,6 +235,8 @@ export async function selectSignalsPage(
     filter: SignalFilter;
     workflow: SignalWorkflowView;
     order: SignalOrder;
+    /** Required by the `relevance` order. */
+    relevance?: SignalRelevance;
     offset: number;
     limit: number;
     /** `null` = do not read descriptions; a number = read that many leading characters. */
@@ -221,14 +261,10 @@ export async function selectSignalsPage(
           group by coherence_id
         ) u on u.coherence_id = c.id`
       : sql``;
-  const orderBy =
-    order === 'mostupvoted'
-      ? sql`coalesce(u.score, 0) desc, c.created_at desc, c.id desc`
-      : order === 'mostmessages'
-      ? sql`coalesce(c.messages, 0) desc, c.created_at desc, c.id desc`
-      : sql`c.created_at desc, c.id desc`;
+  const ranking = signalRanking(order, filter.spaceId, args.relevance);
 
   const result = await db.execute(sql`
+    ${ranking.with ?? sql``}
     select c.id, c.slug, c.title, ${description} as description,
            ${typeExpr} as type, ${priorityExpr} as priority, c.tags,
            coalesce(c.messages, 0)::int as messages,
@@ -246,7 +282,7 @@ export async function selectSignalsPage(
     left join people p on p.id = c.creator_id
     ${upvoteJoin}
     where ${where}
-    order by ${orderBy}
+    order by ${ranking.orderBy}
     limit ${limit} offset ${offset}
   `);
 
@@ -275,6 +311,45 @@ export async function selectSignalsPage(
     originClientLabel:
       row.origin_client_label == null ? null : String(row.origin_client_label),
   }));
+}
+
+/** The ORDER BY (and the sub-queries it needs) of each order. Ties end newest first, then by id. */
+function signalRanking(
+  order: SignalOrder,
+  spaceId: number,
+  relevance: SignalRelevance | undefined,
+): Ranking {
+  switch (order) {
+    case 'mostupvoted':
+      return composeRanking([
+        { orderBy: [sql`coalesce(u.score, 0) desc`] },
+        newestFirst(),
+      ]);
+    case 'mostvoters':
+      return composeRanking([
+        { orderBy: [sql`${netVotersExpr} desc`] },
+        newestFirst(),
+      ]);
+    case 'mostmessages':
+      return composeRanking([
+        { orderBy: [sql`coalesce(c.messages, 0) desc`] },
+        newestFirst(),
+      ]);
+    case 'leastrecentlyupdated':
+      return composeRanking([
+        { orderBy: [sql`c.updated_at asc`, sql`c.id asc`] },
+      ]);
+    case 'relevance':
+      if (!relevance) throw new Error('The relevance order needs a person.');
+      return relevanceRanking({
+        spaceId,
+        personId: relevance.personId,
+        tagsArray: tagsArrayOf,
+        lookbackDays: relevance.lookbackDays,
+      });
+    default:
+      return composeRanking([newestFirst()]);
+  }
 }
 
 /** The number of signals the filter matches (the `total`), when no summary is wanted. */
@@ -389,7 +464,8 @@ export async function selectSignalUpvotes(
            (count(*) filter (where direction = 'down'))::int as down_n,
            coalesce(sum(case when direction = 'down' then -abs(voting_power) else abs(voting_power) end), 0)::text as net,
            coalesce(max(token_decimals), 0)::int as decimals,
-           max(case when person_id = ${viewerPersonId} then direction end) as my_direction
+           max(case when person_id = ${viewerPersonId} then direction end) as my_direction,
+           max(case when person_id = ${viewerPersonId} then voting_power end)::text as my_power
     from coherence_upvotes
     where coherence_id in (${list(coherenceIds)})
     group by coherence_id
@@ -408,6 +484,7 @@ export async function selectSignalUpvotes(
           : row.my_direction === 'down'
           ? 'down'
           : 'up',
+      myVotingPower: row.my_power == null ? null : String(row.my_power),
     });
   }
   return out;

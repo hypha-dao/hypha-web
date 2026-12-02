@@ -85,9 +85,8 @@ export const ExitSpace = ({ web3SpaceId, exitButton }: ExitSpaceProps) => {
       );
 
       if (currentSpace?.web3SpaceId === web3SpaceId && params?.lang) {
-        const next =
-          person?.primaryOrientation === 'member' ? 'home' : 'my-spaces';
-        router.push(`/${params.lang}/${next}`);
+        // Same landing for every persona — chrome is no longer orientation-gated.
+        router.push(`/${params.lang}/home`);
       }
     } catch (err) {
       setJustExit(false);

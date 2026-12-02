@@ -34,7 +34,7 @@ export function HumanChatPanelCallSwitchConfirmDialog({
 
   return (
     <AlertDialog open={open}>
-      <AlertDialogContent>
+      <AlertDialogContent viewport="full">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('callSwitchConfirmTitle')}</AlertDialogTitle>
           <AlertDialogDescription>

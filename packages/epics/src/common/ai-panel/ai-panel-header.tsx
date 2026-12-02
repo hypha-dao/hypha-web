@@ -44,13 +44,17 @@ function getDisplayIcon(
 const SPACE_SWITCHER_CLASS =
   'inline-flex h-[40px] w-full min-w-0 items-center justify-center gap-2 rounded-none border-0 bg-transparent px-2 text-2 font-medium leading-snug tracking-tight text-foreground';
 
+/**
+ * Desktop (xl+): space name is the switcher. Below xl the top-bar dropdown
+ * owns switching so this header stays a label only.
+ */
 export function AiPanelHeader({
   showCloseButton = true,
   onCloseButtonClick,
   leftSlot,
   rightSlot,
   className,
-  collapseLeftSlotAtMd = false,
+  collapseLeftSlotAtXl = false,
 }: {
   showCloseButton?: boolean;
   onCloseButtonClick?: () => void;
@@ -58,11 +62,11 @@ export function AiPanelHeader({
   rightSlot?: ReactNode;
   className?: string;
   /**
-   * Hide the leading slot from the `md` breakpoint up and drop its grid column.
-   * The desktop icon rail already owns the menu trigger; below `md` the rail
+   * Hide the leading slot from the `xl` breakpoint up and drop its grid column.
+   * The desktop icon rail already owns the menu trigger; below `xl` the rail
    * is not shown, so the slot stays.
    */
-  collapseLeftSlotAtMd?: boolean;
+  collapseLeftSlotAtXl?: boolean;
 }) {
   const { closeAiPanel } = useAiPanel();
   const t = useTranslations('AiPanel');
@@ -201,6 +205,7 @@ export function AiPanelHeader({
             pathname,
             lang,
             spaceSlug: space.slug,
+            space,
           }) ?? `/${lang}/dho/${space.slug}/agreements`
         }
         title={space.title}
@@ -210,7 +215,7 @@ export function AiPanelHeader({
   );
 
   const showLeftSlot = Boolean(leftSlot);
-  const reserveDesktopLeftColumn = showLeftSlot && !collapseLeftSlotAtMd;
+  const reserveDesktopLeftColumn = showLeftSlot && !collapseLeftSlotAtXl;
 
   return (
     <div
@@ -220,8 +225,8 @@ export function AiPanelHeader({
           ? 'grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] ps-4 pe-4'
           : 'grid-cols-[minmax(0,1fr)_2.25rem] ps-4 pe-4',
         showLeftSlot &&
-          collapseLeftSlotAtMd &&
-          'max-md:grid-cols-[2.25rem_minmax(0,1fr)_2.25rem]',
+          collapseLeftSlotAtXl &&
+          'max-xl:grid-cols-[2.25rem_minmax(0,1fr)_2.25rem]',
         className,
       )}
     >
@@ -229,7 +234,7 @@ export function AiPanelHeader({
         <div
           className={cn(
             'flex h-[36px] w-[36px] shrink-0 items-center justify-center',
-            collapseLeftSlotAtMd && 'md:hidden',
+            collapseLeftSlotAtXl && 'xl:hidden',
           )}
         >
           {leftSlot}
@@ -238,6 +243,16 @@ export function AiPanelHeader({
 
       <div className="min-w-0">
         <div className="mx-auto flex w-full min-w-0 justify-center">
+          <div className={cn(SPACE_SWITCHER_CLASS, 'xl:hidden')}>
+            {currentIcon ? (
+              <SpaceSwitcherMark iconUrl={currentIcon} alt={currentTitle} />
+            ) : (
+              <MemberHomeMark className="h-6 w-6" />
+            )}
+            <span className="min-w-0 truncate text-center leading-snug">
+              {currentTitle}
+            </span>
+          </div>
           {canOpenSpaceMenu ? (
             <DropdownMenu
               modal={true}
@@ -249,7 +264,7 @@ export function AiPanelHeader({
                   type="button"
                   className={cn(
                     SPACE_SWITCHER_CLASS,
-                    'shadow-none transition-colors hover:bg-foreground/5',
+                    'hidden shadow-none transition-colors hover:bg-foreground/5 xl:inline-flex',
                   )}
                   aria-label={tNavigation('mySpaces')}
                 >
@@ -330,7 +345,7 @@ export function AiPanelHeader({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <div className={SPACE_SWITCHER_CLASS}>
+            <div className={cn(SPACE_SWITCHER_CLASS, 'hidden xl:inline-flex')}>
               {currentIcon ? (
                 <SpaceSwitcherMark iconUrl={currentIcon} alt={fallbackTitle} />
               ) : (

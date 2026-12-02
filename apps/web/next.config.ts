@@ -15,6 +15,7 @@ import {
   buildNoindexHeaderRule,
   buildStaleAliasRedirectRule,
 } from './src/lib/non-canonical-hosts';
+import { CLIENT_ICON_CSP } from './src/lib/auth-pages-csp';
 
 const IMAGE_HOSTS = parseConfiguredImageHosts(
   process.env.NEXT_PUBLIC_IMAGE_HOSTS,
@@ -56,7 +57,7 @@ const NOT_MAPPED_HOST = MAPPED_HOSTNAMES.length
  */
 const MIDDLEWARE_SKIPPED_PREFIXES = [
   '_matrix',
-  'auth/',
+  'auth/client-icon/',
   'api/auth/',
   // Hosted MCP server (#2610): answers on its own host, no locale, no CSP, no white-label rules.
   'mcp',
@@ -146,14 +147,13 @@ const nextConfig: NextConfig = {
         source: `/:path((?:${MIDDLEWARE_SKIPPED_PREFIXES}).*)`,
         headers: [{ key: 'X-Frame-Options', value: 'DENY' }],
       },
-      // Sign-in and approval pages of the authorization server (hardening): no page may frame
-      // them. Only `frame-ancestors` is set, so frames the pages themselves open (the sign-in
-      // provider) are not affected. Keep with the `auth/` and `api/auth/` prefixes above.
+      // The sign-in and approval pages (`/auth/*`) get their policy from the middleware, with a
+      // nonce per response (src/lib/auth-pages-middleware.ts). No rule here on purpose: one place
+      // sends it. The app icon route serves only an image; the route sends the same value, but a
+      // next.config header would replace it, so this rule keeps them equal.
       {
-        source: '/auth/:path*',
-        headers: [
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-        ],
+        source: '/auth/client-icon/:path+',
+        headers: [{ key: 'Content-Security-Policy', value: CLIENT_ICON_CSP }],
       },
       {
         source: '/api/auth/:path*',
@@ -252,6 +252,37 @@ const nextConfig: NextConfig = {
         source: `/:lang(${LOCALES.join('|')})/dho/:id`,
         destination: '/:lang/dho/:id/overview',
         permanent: false,
+      },
+      // Compass used to live at /purpose, /context, and /north-star. Old links keep working.
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/purpose`,
+        destination: '/:lang/dho/:id/compass',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/purpose/:path*`,
+        destination: '/:lang/dho/:id/compass/:path*',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/context`,
+        destination: '/:lang/dho/:id/compass',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/context/:path*`,
+        destination: '/:lang/dho/:id/compass/:path*',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/north-star`,
+        destination: '/:lang/dho/:id/compass',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/north-star/:path*`,
+        destination: '/:lang/dho/:id/compass/:path*',
+        permanent: true,
       },
     ];
   },

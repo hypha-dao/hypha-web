@@ -65,6 +65,7 @@ export function makeDeps(
             joinMethod: 0,
           },
           counts: { memberCount: 3 },
+          signalBoards: [{ slug: 'general', name: 'General', isDefault: true }],
           asOf: '2026-11-19T00:00:00.000Z',
           asOfBlock: 1,
         },
@@ -137,6 +138,7 @@ export function makeDeps(
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
+    personUrl: (slug) => `https://app.example/en/profile/${slug}`,
     log: (entry) => logs.push(entry),
     ...over,
   };

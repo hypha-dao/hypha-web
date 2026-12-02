@@ -13,7 +13,6 @@ import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { AuthProvider } from '@hypha-platform/authentication';
 import {
   AiLeftPanel,
-  AiPanelTrigger,
   GlobalCallDockProvider,
   MemberPresenceProvider,
   PanelProviders,
@@ -23,6 +22,7 @@ import {
   MobileTabBar,
   RecentSpaceHistoryTracker,
   SpacesRailProvider,
+  TopLevelPageMyceliumWash,
 } from '@hypha-platform/epics';
 
 import { DeferredFooter } from '@web/components/deferred-footer';
@@ -291,11 +291,6 @@ export default async function RootLayout({
                                   logoHref={ROOT_URL}
                                   openMenuLabel={navOpenMenuLabel}
                                   closeMenuLabel={navCloseMenuLabel}
-                                  leadingAction={
-                                    aiChatEnabled ? (
-                                      <AiPanelTrigger />
-                                    ) : undefined
-                                  }
                                   trailingAction={
                                     humanChatEnabled ? (
                                       <HumanSidebarTrigger />
@@ -395,7 +390,10 @@ export default async function RootLayout({
                                 sibling so that gap sits above it, at the fold,
                                 and is not counted as column content. */}
                               <div className="mb-auto max-xl:pb-[var(--mobile-tab-offset,6rem)]">
-                                <div className="pb-8">
+                                {/* Sticky mycelium under MenuTop — Home and Space
+                                    Overview only. Other screens keep the normal background. */}
+                                <TopLevelPageMyceliumWash />
+                                <div className="relative z-[1] pb-8">
                                   <MobileContentFrame>
                                     <div className="flex h-full justify-normal pt-4 md:pt-5">
                                       <div className="w-full h-full">

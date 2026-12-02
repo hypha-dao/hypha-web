@@ -271,6 +271,38 @@ export async function readMemberPresenceDetail(
   return { level, matrixLevel: null, lastActiveAt: null, known: false };
 }
 
+/**
+ * Most recently active first. A live presence with no timestamp still counts
+ * as active now, then idle, then unseen.
+ */
+export function sortByMostRecentlyActive<T extends { id: number }>(
+  people: readonly T[],
+  presence: ReadonlyMap<number, PresenceLevel>,
+  lastActiveAt: ReadonlyMap<number, number | null>,
+  now = Date.now(),
+): T[] {
+  const recency = (id: number) => {
+    const at = lastActiveAt.get(id);
+    if (at != null && at > 0) return at;
+    const level = presence.get(id) ?? 'offline';
+    if (level === 'active') return now;
+    if (level === 'idle') return now - RECENT_IDLE_MS;
+    return 0;
+  };
+  return people
+    .map((person, index) => ({ person, index }))
+    .sort((left, right) => {
+      const byTime = recency(right.person.id) - recency(left.person.id);
+      if (byTime !== 0) return byTime;
+      const byPresence =
+        presenceRank(presence.get(left.person.id) ?? 'offline') -
+        presenceRank(presence.get(right.person.id) ?? 'offline');
+      if (byPresence !== 0) return byPresence;
+      return left.index - right.index;
+    })
+    .map((entry) => entry.person);
+}
+
 export function sortByPresenceThenShared<
   T extends { id: number; sharedSpaceCount: number },
 >(people: readonly T[], presence: ReadonlyMap<number, PresenceLevel>): T[] {

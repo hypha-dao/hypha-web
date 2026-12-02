@@ -11,8 +11,6 @@ import type { MemberIntelligence } from '@hypha-platform/core/client';
 
 import { getProposalPath, getSignalPath } from '../../common/get-path-function';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
-import { MemberHomeBanner } from './member-home-banner';
-
 type NotificationItem = MemberIntelligence['notifications'][number];
 
 function NotificationMark({
@@ -75,8 +73,7 @@ export function MemberHomeNotifications({
 
   return (
     <div className="relative min-h-[calc(100dvh-4.5rem)]">
-      <MemberHomeBanner />
-      <div className="relative mx-auto w-full max-w-xl px-4 py-6 md:py-10">
+      <div className="relative z-[1] mx-auto w-full max-w-xl px-4 py-6 md:py-10">
         <Link
           href={`/${lang}/home`}
           className="text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"

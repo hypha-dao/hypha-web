@@ -29,19 +29,28 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_space',
       'hypha_list_proposals',
       'hypha_get_my_membership',
+      'hypha_list_members',
       'hypha_get_my_vote',
       'hypha_list_signals',
+      'hypha_get_signal',
+      'hypha_get_signal_discussion',
       'hypha_list_quests',
+      'hypha_get_quest',
     ]);
   });
 
-  it('with writes on, the write tool comes last', async () => {
+  it('with writes on, the write tools come last', async () => {
     const { deps } = makeDeps({ writesEnabled: true });
     const { client, close } = await connect(deps);
     const names = (await client.listTools()).tools.map((t) => t.name);
     await close();
-    expect(names.at(-1)).toBe('hypha_create_signal');
-    expect(names).toHaveLength(8);
+    expect(names.slice(-4)).toEqual([
+      'hypha_create_signal',
+      'hypha_update_signal',
+      'hypha_vote_signal',
+      'hypha_comment_signal',
+    ]);
+    expect(names).toHaveLength(15);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -78,7 +87,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
   });
 
   it('every tool that takes a slug says never to guess it; the instructions say what a slug is', async () => {
-    const { deps } = makeDeps();
+    const { deps } = makeDeps({ writesEnabled: true });
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     const instructions = client.getInstructions() ?? '';
@@ -87,9 +96,15 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_space',
       'hypha_list_proposals',
       'hypha_get_my_membership',
+      'hypha_list_members',
       'hypha_get_my_vote',
       'hypha_list_signals',
+      'hypha_get_signal',
+      'hypha_get_signal_discussion',
       'hypha_list_quests',
+      'hypha_get_quest',
+      'hypha_create_signal',
+      'hypha_comment_signal',
     ]) {
       expect(tools.find((t) => t.name === name)?.description, name).toMatch(
         /never guess a slug/i,
@@ -109,7 +124,9 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       if (
         t.name === 'hypha_list_proposals' ||
         t.name === 'hypha_list_signals' ||
-        t.name === 'hypha_list_quests'
+        t.name === 'hypha_get_signal' ||
+        t.name === 'hypha_list_quests' ||
+        t.name === 'hypha_get_quest'
       ) {
         continue;
       }
