@@ -6432,7 +6432,7 @@
         "body": "Pergunte ao seu app:"
       }
     },
-    "tryQuestion": "Que tópicos (sinais) foram levantados nos meus espaços do Hypha em que eu ainda não me manifestei? Mostre-me os três principais.",
+    "tryQuestion": "Sobre quais tópicos (sinais) levantados nos meus espaços do Hypha eu ainda não me manifestei? Mostre-me os três principais.",
     "appHints": {
       "claude": "Web e desktop",
       "chatgpt": "Web",
