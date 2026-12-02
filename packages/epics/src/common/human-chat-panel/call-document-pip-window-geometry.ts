@@ -45,7 +45,10 @@ export function resolveCallDocumentPipViewportMaxHeight(
   return CALL_DOCUMENT_PIP_CALL.maxHeight;
 }
 
-/** Clamp PiP outer window size so content never collapses into an unusable strip. */
+/**
+ * Clamp the PiP content size (the window's inner size, as `requestWindow` sets it) so
+ * the content never collapses into an unusable strip.
+ */
 export function clampCallDocumentPipWindowSize(
   size: CallDocumentPipWindowSize,
   mode: CallDocumentPipWindowMode,

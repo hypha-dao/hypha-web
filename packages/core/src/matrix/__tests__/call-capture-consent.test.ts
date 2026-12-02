@@ -1,4 +1,4 @@
-import { EventType } from 'matrix-js-sdk';
+import { EventType, type MatrixEvent } from 'matrix-js-sdk';
 import { describe, expect, it } from 'vitest';
 import {
   resolveActiveRoomCaptureFromEvents,
@@ -10,7 +10,8 @@ function mockCaptureEvent(params: {
   action: 'started' | 'stopped';
   mode?: 'transcript_only' | 'recording_with_transcript';
   sender?: string;
-}) {
+}): MatrixEvent {
+  /** Only the event fields the resolver reads. */
   return {
     getType: () => EventType.RoomMessage,
     getSender: () => params.sender ?? '@alice:example.org',
@@ -19,7 +20,7 @@ function mockCaptureEvent(params: {
       action: params.action,
       mode: params.mode ?? 'recording_with_transcript',
     }),
-  };
+  } as unknown as MatrixEvent;
 }
 
 describe('call-capture-consent', () => {

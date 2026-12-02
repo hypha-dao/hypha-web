@@ -50,7 +50,8 @@ export function resolveActiveRoomCaptureFromEvents(
     }
     const sender = event.getSender() ?? '';
     return {
-      actor: resolveActor(sender) || sender || 'A participant',
+      /** Empty when unknown: the banner shows its translated fallback (#2856). */
+      actor: resolveActor(sender) || sender,
       actorUserId: sender,
       mode: content.mode,
       isLocalInitiator: Boolean(localUserId && sender === localUserId),

@@ -9,36 +9,102 @@ import { useCallDockDocumentPip } from '../use-call-dock-document-pip';
  * inside it. The refused size must be applied on the next press in the PiP, not
  * silently dropped.
  */
-function fakePipWindow() {
+/**
+ * Like Chrome 158 (measured, #2856): the window has a frame, so `resizeTo` sets the
+ * *outer* size and the inner size ends up smaller by the frame; `resizeBy` moves both.
+ */
+const FRAME = { width: 15, height: 41 };
+
+function fakePipWindow(
+  initial = { width: 480, height: 320 },
+  options?: {
+    /** Activation still alive (e.g. the share click): resizes are allowed. */
+    allowAll?: boolean;
+    /** Like a real browser: a resize lands later, on `flush()`. */
+    deferred?: boolean;
+  },
+) {
   const pipDocument = document.implementation.createHTMLDocument('pip');
-  let allowResize = false;
+  let allowResize = options?.allowAll ?? false;
+  const queued: Array<() => void> = [];
+  const run = (op: () => void) => {
+    if (options?.deferred) queued.push(op);
+    else op();
+  };
+  const refuse = () => {
+    if (!allowResize) {
+      throw new DOMException(
+        'resizeTo() requires user activation in document picture-in-picture',
+        'NotAllowedError',
+      );
+    }
+  };
+  /** The size whenever a resize ran: what was under the pointer during a press. */
+  const resizedDuring: string[] = [];
+  let current = '';
   const win = {
-    innerWidth: 480,
-    innerHeight: 320,
+    innerWidth: initial.width,
+    innerHeight: initial.height,
+    get outerWidth() {
+      return win.innerWidth + FRAME.width;
+    },
+    get outerHeight() {
+      return win.innerHeight + FRAME.height;
+    },
     closed: false,
     document: pipDocument,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
     close: vi.fn(),
     resizeTo: vi.fn((width: number, height: number) => {
-      if (!allowResize) {
-        throw new DOMException(
-          'resizeTo() requires user activation in document picture-in-picture',
-          'NotAllowedError',
-        );
-      }
-      win.innerWidth = width;
-      win.innerHeight = height;
+      refuse();
+      resizedDuring.push(current);
+      run(() => {
+        win.innerWidth = width - FRAME.width;
+        win.innerHeight = height - FRAME.height;
+      });
     }),
+    resizeBy: vi.fn((dx: number, dy: number) => {
+      refuse();
+      resizedDuring.push(current);
+      run(() => {
+        win.innerWidth += dx;
+        win.innerHeight += dy;
+      });
+    }),
+  };
+  const fire = (type: string) => {
+    current = type;
+    pipDocument.dispatchEvent(new Event(type));
+    current = '';
   };
   return {
     win,
-    press: (type: 'pointerdown' | 'click' | 'keydown' = 'pointerdown') => {
+    resizedDuring,
+    flush: () => {
+      for (const op of queued.splice(0)) op();
+    },
+    /** A whole mouse press: activation from `pointerdown` on, then `click`. */
+    press: (type: 'mouse' | 'click' | 'keydown' = 'mouse') => {
       allowResize = true;
-      pipDocument.dispatchEvent(new Event(type));
+      if (type === 'mouse') {
+        fire('pointerdown');
+        fire('pointerup');
+        fire('click');
+      } else {
+        fire(type);
+      }
       allowResize = false;
     },
   };
+}
+
+function installPip(win: unknown) {
+  const requestWindow = vi.fn(async () => win);
+  (
+    window as unknown as { documentPictureInPicture: unknown }
+  ).documentPictureInPicture = { requestWindow, window: null };
+  return requestWindow;
 }
 
 afterEach(() => {
@@ -76,12 +142,86 @@ describe('useCallDockDocumentPip resize', () => {
     expect(win.innerWidth).toBe(480);
 
     act(() => press());
+    // The inner size, not the outer one (the frame is not taken off the content).
     expect(win.innerWidth).toBe(224);
 
     // Nothing pending any more: a further press does not resize again.
     win.resizeTo.mockClear();
     act(() => press());
     expect(win.resizeTo).not.toHaveBeenCalled();
+  });
+
+  /**
+   * #2856 F2: Chrome at 125 % opens a 480x320 request as 482x322. That rounding was
+   * taken for a missing resize, refused (no click in the PiP yet), and applied on the
+   * next `pointerdown`: the window shrank by its frame under the pointer and the
+   * first press (e.g. mute) was lost.
+   */
+  it('a new PiP off by rounding has nothing to apply on the first press', async () => {
+    const { win, press } = fakePipWindow({ width: 482, height: 322 });
+    installPip(win);
+    const dockRef = { current: null };
+    const { result } = renderHook(() =>
+      useCallDockDocumentPip(dockRef, { width: 480, height: 320 }, 'call'),
+    );
+    await act(async () => {
+      await result.current.openPip();
+    });
+    act(() => press());
+    expect(win.resizeTo).not.toHaveBeenCalled();
+    expect(win.innerWidth).toBe(482);
+    expect(win.innerHeight).toBe(322);
+  });
+
+  /** Review on #2856: a relative resize read the old size while the first was in flight. */
+  it('two resizes before the first lands end at the last size, not their sum', async () => {
+    const { win, flush } = fakePipWindow(undefined, {
+      allowAll: true,
+      deferred: true,
+    });
+    installPip(win);
+    const dockRef = { current: null };
+    const { result, rerender } = renderHook(
+      ({ size, mode }) => useCallDockDocumentPip(dockRef, size, mode),
+      {
+        initialProps: {
+          size: { width: 480, height: 320 },
+          mode: 'call' as 'call' | 'filmstrip',
+        },
+      },
+    );
+    await act(async () => {
+      await result.current.openPip();
+    });
+    // A share starts, then its height settles: two resizes in the same activation.
+    rerender({ size: { width: 224, height: 600 }, mode: 'filmstrip' });
+    rerender({ size: { width: 240, height: 600 }, mode: 'filmstrip' });
+    act(() => flush());
+    expect(win.innerWidth).toBe(240);
+  });
+
+  it('applies a pending resize after the press, not under the pointer', async () => {
+    const { win, press, resizedDuring } = fakePipWindow();
+    installPip(win);
+    const dockRef = { current: null };
+    const { result, rerender } = renderHook(
+      ({ size, mode }) => useCallDockDocumentPip(dockRef, size, mode),
+      {
+        initialProps: {
+          size: { width: 480, height: 320 },
+          mode: 'call' as 'call' | 'filmstrip',
+        },
+      },
+    );
+    await act(async () => {
+      await result.current.openPip();
+    });
+    rerender({ size: { width: 224, height: 600 }, mode: 'filmstrip' });
+    resizedDuring.length = 0;
+    act(() => press());
+    expect(win.innerWidth).toBe(224);
+    /** Not on `pointerdown`/`pointerup`: the button the press started on gets its click. */
+    expect(resizedDuring).toEqual(['click']);
   });
 
   it('does not snap a window the user resized back to the refused size', async () => {
