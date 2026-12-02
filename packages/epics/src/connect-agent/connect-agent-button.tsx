@@ -50,7 +50,7 @@ export function ConnectAgentButton({ lang }: { lang?: string }) {
         align="start"
         collisionPadding={12}
         aria-label={t('title')}
-        className="w-[min(22rem,calc(100vw-1.5rem))] rounded-none border-border bg-background-2 p-4 shadow-none"
+        className="w-[min(20rem,calc(100vw-1.5rem))] rounded-none border-border bg-background-2 p-0 shadow-none"
       >
         <ConnectAgentPanel
           mcpUrl={availability.mcpUrl}

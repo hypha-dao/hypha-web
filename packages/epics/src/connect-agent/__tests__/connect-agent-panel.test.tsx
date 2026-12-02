@@ -54,6 +54,17 @@ function Harness({ initial }: { initial?: ConnectAgentView }) {
   );
 }
 
+/** An app row reads "<name> <hint>", so match on the start of its name. */
+const appButton = (name: string) =>
+  screen.getByRole('button', {
+    name: new RegExp(
+      `^${name.replace(
+        /[()]/g,
+        'const clipboard =',
+      )} (Web|Terminal|Editor|Any app)`,
+    ),
+  });
+
 const clipboard = (impl: () => Promise<void>) =>
   Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: vi.fn(impl) },
@@ -72,15 +83,17 @@ afterEach(() => {
 describe('ConnectAgentPanel', () => {
   it('lists the six apps and links to the connected apps page', () => {
     render(<Harness />);
-    for (const name of [
-      'Claude',
-      'ChatGPT',
-      'Claude Code',
-      'Grok Build (Cursor)',
-      'VS Code',
-      'Another AI app',
+    for (const [name, hint] of [
+      ['Claude', 'Web and desktop'],
+      ['ChatGPT', 'Web'],
+      ['Claude Code', 'Terminal'],
+      ['Grok Build (Cursor)', 'Editor'],
+      ['VS Code', 'Editor'],
+      ['Others / General instructions', 'Any app'],
     ]) {
-      expect(screen.getByRole('button', { name })).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: `${name} ${hint}` }),
+      ).toBeTruthy();
     }
     const manage = screen.getByRole('link', { name: /Manage connected apps/ });
     expect(manage.getAttribute('href')).toBe(`${AUTH}/auth/apps?lang=en`);
@@ -105,7 +118,7 @@ describe('ConnectAgentPanel', () => {
     const write = vi.fn(async () => undefined);
     clipboard(write);
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Claude Code' }));
+    fireEvent.click(appButton('Claude Code'));
     expect(
       screen.getByText(
         'claude mcp add --transport http --scope user hypha https://mcp.example.test/mcp',
@@ -137,7 +150,7 @@ describe('ConnectAgentPanel', () => {
     (document as unknown as { execCommand: () => boolean }).execCommand = () =>
       false;
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Claude Code' }));
+    fireEvent.click(appButton('Claude Code'));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy command' }));
     });
@@ -156,7 +169,9 @@ describe('ConnectAgentPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Back/ }));
     expect(screen.getByText('Step 1 of 3')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Back/ }));
-    expect(screen.getByText('Choose your AI app')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Connect my agent' }),
+    ).toBeTruthy();
   });
 
   it('offers an install link and the settings to copy for Cursor', () => {
@@ -198,11 +213,11 @@ describe('ConnectAgentPanel: late and failed copies', () => {
         }),
     );
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Claude Code' }));
+    fireEvent.click(appButton('Claude Code'));
     fireEvent.click(screen.getByRole('button', { name: 'Copy command' }));
     // Back to the list, then another app, before the clipboard answers.
     fireEvent.click(screen.getByRole('button', { name: /Back/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'VS Code' }));
+    fireEvent.click(appButton('VS Code'));
     await act(async () => {
       finish();
     });
@@ -259,7 +274,7 @@ describe('ConnectAgentButton', () => {
       </NextIntlClientProvider>,
     );
     expect(
-      screen.getByRole('button', { name: 'Connect your AI agent to Hypha' }),
+      screen.getByRole('button', { name: 'Connect my AI agent to Hypha' }),
     ).toBeTruthy();
   });
 });

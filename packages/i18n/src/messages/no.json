@@ -6319,15 +6319,15 @@
     }
   },
   "ConnectAgent": {
-    "button": "Koble til agenten din",
-    "buttonAria": "Koble AI-agenten din til Hypha",
-    "title": "Koble til agenten din",
+    "button": "Koble til agenten min",
+    "buttonAria": "Koble AI-agenten min til Hypha",
+    "title": "Koble til agenten min",
     "subtitle": "Starter skrivebeskyttet. Skriving er et eget valg når du godkjenner.",
     "info": "AI-appen din leser det du ser i Hypha, først etter at du har godkjent den. Du velger områdene (spaces). Skriving er et eget valg når du godkjenner; hvis du tillater det, kan appen skrive uten å spørre igjen. Du kan koble den fra når som helst under Administrer tilkoblede apper.",
     "moreInfo": "Mer informasjon",
     "chooseApp": "Velg AI-appen din",
     "apps": {
-      "other": "En annen AI-app"
+      "other": "Andre / Generelle instruksjoner"
     },
     "back": "Tilbake",
     "stepOf": "Trinn {current} av {total}",
@@ -6365,7 +6365,7 @@
         },
         "add": {
           "title": "Legg den til i ChatGPT",
-          "body": "På nett: trykk +, deretter Add custom MCP server. Lim inn adressen, velg OAuth, godta advarselen, trykk Create as a plugin og logg inn i Hypha. Krever Pro-, Business- eller Enterprise/Edu-abonnement."
+          "body": "På nett: trykk Add, deretter Add custom MCP server. Lim inn adressen, velg OAuth, fyll inn installasjonsopplysningene og trykk Create as a plugin, og logg deretter inn på Hypha. Krever et Pro-, Business- eller Enterprise/Edu-abonnement."
         },
         "use": {
           "title": "Installer den og velg den i en samtale",
@@ -6405,7 +6405,7 @@
       "other": {
         "prompt": {
           "title": "Kopier denne prompten",
-          "body": "Lim den inn i AI-appen din. Den forteller agenten hva den skal gjøre, og agenten spør deg før den endrer noe."
+          "body": "Lim den inn i en hvilken som helst AI-app, også de ovenfor. Den forteller agenten hvordan den kobler til, og at den skal spørre deg før den endrer sine egne innstillinger."
         },
         "address": {
           "title": "Hvis den spør etter adressen",
@@ -6417,6 +6417,14 @@
         "body": "Spør appen din:"
       }
     },
-    "tryQuestion": "Hvilke områder kan jeg se på Hypha?"
+    "tryQuestion": "Hvilke områder kan jeg se på Hypha?",
+    "appHints": {
+      "claude": "Nett og skrivebord",
+      "chatgpt": "Nett",
+      "claudeCode": "Terminal",
+      "cursor": "Redigeringsverktøy",
+      "vscode": "Redigeringsverktøy",
+      "other": "Alle apper"
+    }
   }
 }

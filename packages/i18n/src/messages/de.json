@@ -6314,15 +6314,15 @@
     }
   },
   "ConnectAgent": {
-    "button": "Agent verbinden",
-    "buttonAria": "Deinen KI-Agenten mit Hypha verbinden",
-    "title": "Agent verbinden",
+    "button": "Meinen Agenten verbinden",
+    "buttonAria": "Meinen KI-Agenten mit Hypha verbinden",
+    "title": "Meinen Agenten verbinden",
     "subtitle": "Startet nur lesend. Schreiben ist beim Freigeben eine eigene Entscheidung.",
     "info": "Deine KI-App liest, was du in Hypha siehst, erst nach deiner Freigabe. Du wählst die Spaces. Schreiben ist eine separate Entscheidung bei der Freigabe; erlaubst du es, kann die App schreiben, ohne erneut zu fragen. Du kannst die Verbindung jederzeit unter Verbundene Apps verwalten trennen.",
     "moreInfo": "Mehr Informationen",
     "chooseApp": "Wähle deine KI-App",
     "apps": {
-      "other": "Andere KI-App"
+      "other": "Andere / Allgemeine Anleitung"
     },
     "back": "Zurück",
     "stepOf": "Schritt {current} von {total}",
@@ -6360,7 +6360,7 @@
         },
         "add": {
           "title": "In ChatGPT hinzufügen",
-          "body": "Im Web: auf + tippen, dann Add custom MCP server. Adresse einfügen, OAuth wählen, den Hinweis bestätigen, Create as a plugin tippen und bei Hypha anmelden. Erfordert einen Pro-, Business- oder Enterprise/Edu-Tarif."
+          "body": "Im Web: auf Add tippen, dann Add custom MCP server. Adresse einfügen, OAuth wählen, die Installationsdaten ausfüllen und Create as a plugin drücken, dann bei Hypha anmelden. Erfordert einen Pro-, Business- oder Enterprise/Edu-Plan."
         },
         "use": {
           "title": "Installieren und im Chat auswählen",
@@ -6400,7 +6400,7 @@
       "other": {
         "prompt": {
           "title": "Diesen Prompt kopieren",
-          "body": "Füge ihn in deine KI-App ein. Er sagt dem Agenten, was zu tun ist, und der Agent fragt dich, bevor er etwas ändert."
+          "body": "Füge ihn in jede KI-App ein, auch in die oben genannten. Er sagt dem Agenten, wie er sich verbindet, und dass er dich fragen soll, bevor er seine eigenen Einstellungen ändert."
         },
         "address": {
           "title": "Falls nach der Adresse gefragt wird",
@@ -6412,6 +6412,14 @@
         "body": "Frag deine App:"
       }
     },
-    "tryQuestion": "Welche Spaces kann ich auf Hypha sehen?"
+    "tryQuestion": "Welche Spaces kann ich auf Hypha sehen?",
+    "appHints": {
+      "claude": "Web und Desktop",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Editor",
+      "vscode": "Editor",
+      "other": "Jede App"
+    }
   }
 }

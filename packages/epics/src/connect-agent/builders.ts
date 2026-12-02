@@ -277,11 +277,21 @@ export function stepsFor(app: ConnectAgentAppId, mcpUrl: string): Step[] {
   }
 }
 
-/** App order in the picker: the ones people most likely have first. */
+/** The short line beside each app in the picker (what kind of app it is). */
+export const APP_HINT_KEYS: Record<ConnectAgentAppId, string> = {
+  claude: 'appHints.claude',
+  chatgpt: 'appHints.chatgpt',
+  'claude-code': 'appHints.claudeCode',
+  cursor: 'appHints.cursor',
+  vscode: 'appHints.vscode',
+  other: 'appHints.other',
+};
+
+/** App order in the picker: the Claude apps together, then ChatGPT, then the two editors together, then the general instructions. */
 export const CONNECT_AGENT_APPS: ConnectAgentAppId[] = [
   'claude',
-  'chatgpt',
   'claude-code',
+  'chatgpt',
   'cursor',
   'vscode',
   'other',

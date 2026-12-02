@@ -6311,15 +6311,15 @@
     }
   },
   "ConnectAgent": {
-    "button": "Connectez votre agent",
-    "buttonAria": "Connectez votre agent IA à Hypha",
-    "title": "Connectez votre agent",
+    "button": "Connecter mon agent",
+    "buttonAria": "Connecter mon agent IA à Hypha",
+    "title": "Connecter mon agent",
     "subtitle": "Commence en lecture seule. Écrire est un choix distinct lors de l’approbation.",
     "info": "Votre appli d’IA lit ce que vous voyez dans Hypha, uniquement après votre approbation. Vous choisissez les espaces. L’écriture est un choix distinct au moment d’approuver ; si vous l’autorisez, l’appli peut écrire sans redemander. Vous pouvez la déconnecter à tout moment dans Gérer les applis connectées.",
     "moreInfo": "Plus d’informations",
     "chooseApp": "Choisissez votre appli d’IA",
     "apps": {
-      "other": "Autre appli d’IA"
+      "other": "Autres / Instructions générales"
     },
     "back": "Retour",
     "stepOf": "Étape {current} sur {total}",
@@ -6357,7 +6357,7 @@
         },
         "add": {
           "title": "Ajoutez-la dans ChatGPT",
-          "body": "Sur le web : appuyez sur +, puis Add custom MCP server. Collez l’adresse, choisissez OAuth, acceptez l’avertissement, appuyez sur Create as a plugin et connectez-vous à Hypha. Nécessite une offre Pro, Business ou Enterprise/Edu."
+          "body": "Sur le web : appuyez sur Add, puis Add custom MCP server. Collez l’adresse, choisissez OAuth, renseignez les informations d’installation et appuyez sur Create as a plugin, puis connectez-vous à Hypha. Nécessite un forfait Pro, Business ou Enterprise/Edu."
         },
         "use": {
           "title": "Installez-le et choisissez-le dans une discussion",
@@ -6397,7 +6397,7 @@
       "other": {
         "prompt": {
           "title": "Copiez ce prompt",
-          "body": "Collez-le dans votre appli d’IA. Il indique à l’agent quoi faire, et l’agent vous demande avant de modifier quoi que ce soit."
+          "body": "Collez-le dans n’importe quelle appli d’IA, y compris celles ci-dessus. Il indique à l’agent comment se connecter, et de vous demander avant de modifier ses propres réglages."
         },
         "address": {
           "title": "S’il demande l’adresse",
@@ -6409,6 +6409,14 @@
         "body": "Demandez à votre appli :"
       }
     },
-    "tryQuestion": "Quels espaces puis-je voir sur Hypha ?"
+    "tryQuestion": "Quels espaces puis-je voir sur Hypha ?",
+    "appHints": {
+      "claude": "Web et bureau",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Éditeur",
+      "vscode": "Éditeur",
+      "other": "Toute appli"
+    }
   }
 }

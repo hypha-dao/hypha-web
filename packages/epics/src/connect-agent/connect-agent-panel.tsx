@@ -7,11 +7,13 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Info,
 } from 'lucide-react';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
+  APP_HINT_KEYS,
   APP_NAMES,
   CONNECT_AGENT_APPS,
   manageAppsLink,
@@ -19,6 +21,7 @@ import {
   type ConnectAgentAppId,
   type StepAction,
 } from './builders';
+import { ConnectAgentMark } from './connect-agent-mark';
 import { copyText } from './copy-text';
 
 /** Where the person is: the app list, or one card of one app. */
@@ -119,60 +122,72 @@ export function ConnectAgentPanel({
     </a>
   );
 
+  /** Bottom strip: the connected apps link, and (on a step) a way to skip ahead. */
+  const footer = (right?: React.ReactNode) => (
+    <div className="flex items-center justify-between gap-3 border-t border-border/70 bg-background px-4 py-2.5">
+      {manage}
+      {right}
+    </div>
+  );
+
   const slide = cn(
-    'flex flex-col gap-3 animate-in fade-in-0 duration-200 motion-reduce:animate-none',
+    'flex flex-col animate-in fade-in-0 duration-200 motion-reduce:animate-none',
     direction === 'forward' ? 'slide-in-from-right-4' : 'slide-in-from-left-4',
   );
 
   if (view.kind === 'pick') {
     return (
       <div key={viewKey} className={slide}>
-        <div className="flex items-center gap-2">
-          <h2
-            ref={heading}
-            tabIndex={-1}
-            className="flex-1 text-3 font-medium leading-tight tracking-[-0.02em] outline-none [font-family:var(--font-family-heading)]"
-          >
-            {t('title')}
-          </h2>
+        <div className="flex items-start gap-3 px-4 pb-3 pt-4">
+          <ConnectAgentMark className="mt-0.5 h-6 w-6" />
+          <div className="min-w-0 flex-1">
+            <h2
+              ref={heading}
+              tabIndex={-1}
+              className="text-3 font-medium leading-tight tracking-[-0.02em] outline-none [font-family:var(--font-family-heading)]"
+            >
+              {t('title')}
+            </h2>
+            <p className="mt-1 text-1 leading-snug text-muted-foreground">
+              {t('subtitle')}
+            </p>
+          </div>
           <button
             type="button"
             aria-label={t('moreInfo')}
             aria-expanded={infoOpen}
             onClick={() => setInfoOpen((open) => !open)}
-            className="-mr-1 inline-flex size-7 shrink-0 items-center justify-center text-neutral-10 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="-mr-1 -mt-0.5 inline-flex size-7 shrink-0 items-center justify-center text-neutral-10 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <Info className="size-4" strokeWidth={1.5} aria-hidden />
           </button>
         </div>
-        <p className="text-2 text-muted-foreground">{t('subtitle')}</p>
         {infoOpen ? (
-          <p className="border border-border bg-background-2 p-3 text-1 leading-snug text-muted-foreground">
+          <p className="mx-4 mb-3 border border-border bg-background p-3 text-1 leading-snug text-muted-foreground">
             {t('info')}
           </p>
         ) : null}
-        <p className="text-1 font-medium text-foreground">{t('chooseApp')}</p>
-        <ul className="flex flex-col gap-1.5">
+        <ul className="border-t border-border/70">
           {CONNECT_AGENT_APPS.map((app) => {
             const name = app === 'other' ? t('apps.other') : APP_NAMES[app];
             return (
-              <li key={app}>
+              <li
+                key={app}
+                className="border-b border-border/70 last:border-b-0"
+              >
                 <button
                   type="button"
                   onClick={() => go({ kind: 'step', app, index: 0 }, 'forward')}
-                  className="flex w-full items-center gap-3 border border-border px-3 py-2 text-left transition-colors hover:border-neutral-8 hover:bg-background-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="flex h-10 w-full items-center gap-3 px-4 text-left transition-colors hover:bg-background-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <span
-                    aria-hidden
-                    className="flex size-7 shrink-0 items-center justify-center border border-border bg-background-2 text-2 font-medium [font-family:var(--font-family-heading)]"
-                  >
-                    {app === 'other' ? '+' : name.charAt(0)}
-                  </span>
-                  <span className="min-w-0 flex-1 text-2 font-medium">
+                  <span className="min-w-0 flex-1 truncate text-2 font-medium">
                     {name}
                   </span>
+                  <span className="shrink-0 text-1 text-muted-foreground">
+                    {t(APP_HINT_KEYS[app])}
+                  </span>
                   <ChevronRight
-                    className="size-4 text-neutral-10"
+                    className="size-4 shrink-0 text-neutral-10"
                     strokeWidth={1.5}
                     aria-hidden
                   />
@@ -181,7 +196,7 @@ export function ConnectAgentPanel({
             );
           })}
         </ul>
-        {manage}
+        {footer()}
       </div>
     );
   }
@@ -256,9 +271,11 @@ export function ConnectAgentPanel({
         : { value: copyValue(step.action), mono: true }
       : null;
 
+  const canSkip = !last && step.action.kind !== 'next';
+
   return (
     <div key={viewKey} className={slide}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3">
         <button
           type="button"
           onClick={() =>
@@ -274,79 +291,107 @@ export function ConnectAgentPanel({
           <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />
           {t('back')}
         </button>
-        <span className="text-1 text-muted-foreground">
+        <span className="sr-only">
           {t('stepOf', { current: view.index + 1, total: steps.length })}
         </span>
+        <div className="flex items-center gap-1" aria-hidden>
+          {steps.map((_, i) => (
+            <span
+              key={i}
+              className={cn(
+                'h-[3px] w-6',
+                i <= view.index ? 'bg-foreground' : 'bg-border',
+              )}
+            />
+          ))}
+        </div>
       </div>
-      <p className="text-1 font-medium text-muted-foreground">{appName}</p>
-      <h2
-        ref={heading}
-        tabIndex={-1}
-        className="text-3 font-medium leading-tight tracking-[-0.02em] outline-none [font-family:var(--font-family-heading)]"
-      >
-        {t(step.titleKey)}
-      </h2>
-      <p className="text-2 text-muted-foreground">{t(step.bodyKey)}</p>
-      {shown ? (
-        <pre
-          tabIndex={0}
-          className={cn(
-            'max-h-32 overflow-auto whitespace-pre-wrap break-words border border-border bg-background-2 p-2.5 text-1 leading-snug text-foreground',
-            shown.mono ? '[font-family:var(--font-family-code)]' : '',
-          )}
+      <div className="flex flex-col gap-2.5 px-4 pb-4 pt-3">
+        <p className="text-1 font-medium uppercase tracking-[0.1em] text-muted-foreground">
+          {appName}
+        </p>
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="text-3 font-medium leading-tight tracking-[-0.02em] outline-none [font-family:var(--font-family-heading)]"
         >
-          {shown.value}
-        </pre>
-      ) : null}
-      <div className="flex flex-col gap-2" aria-live="polite">
-        {renderAction(step.action)}
-        {step.alternative ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() =>
-              void doCopy(actionKey('alt'), step.alternative!.value)
-            }
-          >
-            {fb(actionKey('alt')) === 'copied'
-              ? t('copied')
-              : t(step.alternative.labelKey)}
-          </Button>
-        ) : null}
-        {fb(actionKey('copy')) === 'failed' ||
-        fb(actionKey('alt')) === 'failed' ? (
-          <>
-            <p role="alert" className="text-1 text-warning-11">
-              {t('copyFailed')}
-            </p>
-            {step.alternative && fb(actionKey('alt')) === 'failed' ? (
-              <pre
-                tabIndex={0}
-                className="max-h-32 overflow-auto whitespace-pre-wrap break-words border border-border bg-background-2 p-2.5 text-1 leading-snug text-foreground [font-family:var(--font-family-code)]"
-              >
-                {step.alternative.value}
-              </pre>
+          {t(step.titleKey)}
+        </h2>
+        <p className="text-2 leading-snug text-muted-foreground">
+          {t(step.bodyKey)}
+        </p>
+        {shown ? (
+          <div className="relative">
+            <pre
+              tabIndex={0}
+              className={cn(
+                'max-h-32 overflow-auto whitespace-pre-wrap break-words border border-border bg-background p-2.5 text-1 leading-snug text-foreground',
+                shown.mono ? 'pr-9 [font-family:var(--font-family-code)]' : '',
+              )}
+            >
+              {shown.value}
+            </pre>
+            {shown.mono ? (
+              <Copy
+                className="absolute right-2.5 top-2.5 size-3.5 text-neutral-10"
+                strokeWidth={1.5}
+                aria-hidden
+              />
             ) : null}
-          </>
+          </div>
+        ) : null}
+        <div className="flex flex-col gap-2" aria-live="polite">
+          {renderAction(step.action)}
+          {step.alternative ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                void doCopy(actionKey('alt'), step.alternative!.value)
+              }
+            >
+              {fb(actionKey('alt')) === 'copied'
+                ? t('copied')
+                : t(step.alternative.labelKey)}
+            </Button>
+          ) : null}
+          {fb(actionKey('copy')) === 'failed' ||
+          fb(actionKey('alt')) === 'failed' ? (
+            <>
+              <p role="alert" className="text-1 text-warning-11">
+                {t('copyFailed')}
+              </p>
+              {step.alternative && fb(actionKey('alt')) === 'failed' ? (
+                <pre
+                  tabIndex={0}
+                  className="max-h-32 overflow-auto whitespace-pre-wrap break-words border border-border bg-background p-2.5 text-1 leading-snug text-foreground [font-family:var(--font-family-code)]"
+                >
+                  {step.alternative.value}
+                </pre>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+        {last ? (
+          <p className="text-1 text-muted-foreground">{t('afterTry')}</p>
         ) : null}
       </div>
-      {last ? (
-        <p className="text-1 text-muted-foreground">{t('afterTry')}</p>
-      ) : step.action.kind !== 'next' ? (
-        <button
-          type="button"
-          onClick={() =>
-            go(
-              { kind: 'step', app: view.app, index: view.index + 1 },
-              'forward',
-            )
-          }
-          className="self-end text-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        >
-          {t('skip')}
-        </button>
-      ) : null}
-      {manage}
+      {footer(
+        canSkip ? (
+          <button
+            type="button"
+            onClick={() =>
+              go(
+                { kind: 'step', app: view.app, index: view.index + 1 },
+                'forward',
+              )
+            }
+            className="text-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            {t('skip')}
+          </button>
+        ) : undefined,
+      )}
     </div>
   );
 }

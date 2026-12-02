@@ -20,6 +20,8 @@ type MenuTopProps = {
   logoHref?: string;
   logoText?: string;
   logoNode?: React.ReactNode;
+  /** Sits right after the logo, in the left cluster. */
+  afterLogo?: React.ReactNode;
   hrefTarget?: string;
   openMenuLabel?: string;
   closeMenuLabel?: string;
@@ -41,6 +43,7 @@ export const MenuTop = ({
   logoHref,
   logoText,
   logoNode,
+  afterLogo,
   hrefTarget,
   openMenuLabel = 'Open menu',
   closeMenuLabel = 'Close menu',
@@ -276,6 +279,7 @@ export const MenuTop = ({
           ) : logoHref ? (
             <Logo width={96} href={logoHref} target={hrefTarget} />
           ) : null}
+          {afterLogo}
         </div>
 
         {/* Desktop Nav + Trailing action (right-aligned group).

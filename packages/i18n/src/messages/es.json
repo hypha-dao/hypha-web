@@ -6328,15 +6328,15 @@
     }
   },
   "ConnectAgent": {
-    "button": "Conecta tu agente",
-    "buttonAria": "Conecta tu agente de IA a Hypha",
-    "title": "Conecta tu agente",
+    "button": "Conectar mi agente",
+    "buttonAria": "Conectar mi agente de IA a Hypha",
+    "title": "Conectar mi agente",
     "subtitle": "Empieza en solo lectura. Escribir es una decisión aparte al aprobar.",
     "info": "Tu app de IA lee lo que ves en Hypha, solo después de que la apruebes. Tú eliges los espacios. Escribir es una decisión aparte al aprobar; si lo permites, la app puede escribir sin volver a preguntarte. Puedes desconectarla cuando quieras en Gestionar apps conectadas.",
     "moreInfo": "Más información",
     "chooseApp": "Elige tu app de IA",
     "apps": {
-      "other": "Otra app de IA"
+      "other": "Otras / Instrucciones generales"
     },
     "back": "Atrás",
     "stepOf": "Paso {current} de {total}",
@@ -6374,7 +6374,7 @@
         },
         "add": {
           "title": "Añádelo en ChatGPT",
-          "body": "En la web: pulsa +, luego Add custom MCP server. Pega la dirección, elige OAuth, acepta el aviso, pulsa Create as a plugin e inicia sesión en Hypha. Requiere un plan Pro, Business o Enterprise/Edu."
+          "body": "En la web: pulsa Add y luego Add custom MCP server. Pega la dirección, elige OAuth, completa los datos de instalación y pulsa Create as a plugin; después inicia sesión en Hypha. Requiere un plan Pro, Business o Enterprise/Edu."
         },
         "use": {
           "title": "Instálalo y elígelo en un chat",
@@ -6414,7 +6414,7 @@
       "other": {
         "prompt": {
           "title": "Copia este prompt",
-          "body": "Pégalo en tu app de IA. Le dice al agente qué hacer, y el agente te pregunta antes de cambiar nada."
+          "body": "Pégalo en cualquier app de IA, también en las de arriba. Le dice al agente cómo conectarse y que te pregunte antes de cambiar su propia configuración."
         },
         "address": {
           "title": "Si pide la dirección",
@@ -6426,6 +6426,14 @@
         "body": "Pregunta a tu app:"
       }
     },
-    "tryQuestion": "¿Qué espacios puedo ver en Hypha?"
+    "tryQuestion": "¿Qué espacios puedo ver en Hypha?",
+    "appHints": {
+      "claude": "Web y escritorio",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Editor",
+      "vscode": "Editor",
+      "other": "Cualquier app"
+    }
   }
 }
