@@ -86,6 +86,135 @@ export function MobileContentFrame({ children }: { children: ReactNode }) {
   return children;
 }
 
+/** Section switches for the current screen. They sit in the page header. */
+export function MobileScreenToggles() {
+  const tNetwork = useTranslations('NetworkExchange');
+  const tMyWallet = useTranslations('MyWallet');
+  const tConnections = useTranslations('Connections');
+  const tHome = useTranslations('MemberHome');
+  const pathname = usePathname() ?? '';
+  const params = useParams<{ lang?: string }>();
+  const lang = (typeof params.lang === 'string' ? params.lang : 'en') as Locale;
+  const router = useRouter();
+  const [homeView, setHomeView] = useState<HomeView>('ai');
+
+  useEffect(() => {
+    const sync = () => setHomeView(readHomeView());
+    sync();
+    window.addEventListener(HOME_VIEW_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(HOME_VIEW_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const onHome =
+    pathname === `/${lang}/my-dashboard` ||
+    pathname === `/${lang}/my-dashboard/` ||
+    pathname === `/${lang}/home` ||
+    pathname === `/${lang}/home/`;
+  const connectionsActive =
+    segmentActive(pathname, 'messages') ||
+    segmentActive(pathname, 'connections');
+  const walletActive = segmentActive(pathname, 'my-wallet');
+  const networkActive = segmentActive(pathname, 'network');
+  const walletHref = `/${lang}/my-wallet`;
+  const connectionsHref = `/${lang}/messages`;
+  const networkHref = `/${lang}/network`;
+
+  const screenToggles: Array<{
+    key: string;
+    label: string;
+    active: boolean;
+    icon: ReactNode;
+    onClick: () => void;
+  }> = [];
+  if (onHome && homeView !== 'energy') {
+    screenToggles.push(
+      {
+        key: 'classic',
+        label: tHome('viewClassic'),
+        active: homeView === 'classic',
+        icon: <Rows3 className="size-4" strokeWidth={1.5} />,
+        onClick: () => writeHomeView(homeView === 'classic' ? 'ai' : 'classic'),
+      },
+      {
+        key: 'field',
+        label: tHome('viewField'),
+        active: homeView === 'field',
+        icon: <LayoutDashboard className="size-4" strokeWidth={1.5} />,
+        onClick: () => writeHomeView(homeView === 'field' ? 'ai' : 'field'),
+      },
+    );
+  } else if (walletActive) {
+    for (const item of buildWalletSectionNavItems(walletHref)) {
+      if (item.key === 'wallet') continue;
+      const Icon = item.icon;
+      const active = isWalletSectionNavActive(item, pathname);
+      screenToggles.push({
+        key: item.key,
+        label: tMyWallet(item.labelKey),
+        active,
+        icon: <Icon className="size-4" strokeWidth={1.5} />,
+        onClick: () => router.push(active ? walletHref : item.href),
+      });
+    }
+  } else if (connectionsActive) {
+    for (const item of buildMessagesSectionNavItems(connectionsHref)) {
+      if (item.key === 'messages') continue;
+      const Icon = item.icon;
+      const active = isMessagesSectionNavActive(item, pathname);
+      screenToggles.push({
+        key: item.key,
+        label: tConnections(item.labelKey),
+        active,
+        icon: <Icon className="size-4" strokeWidth={1.5} />,
+        onClick: () => router.push(active ? connectionsHref : item.href),
+      });
+    }
+  } else if (networkActive && isNetworkPath(pathname)) {
+    const exchangeHref = `${networkHref}/exchange`;
+    const active =
+      pathname === exchangeHref || pathname.startsWith(`${exchangeHref}/`);
+    screenToggles.push({
+      key: 'exchange',
+      label: tNetwork('navExchange'),
+      active,
+      icon: <ArrowLeftRight className="size-4" strokeWidth={1.5} />,
+      onClick: () => router.push(active ? networkHref : exchangeHref),
+    });
+  }
+
+  if (screenToggles.length === 0) return null;
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      <div className="flex shrink-0 items-center gap-1 xl:hidden">
+        {screenToggles.map((item) => (
+          <Tooltip key={item.key}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-pressed={item.active}
+                aria-label={item.label}
+                onClick={item.onClick}
+                className={cn(
+                  'grid size-8 place-items-center border border-transparent text-muted-foreground',
+                  item.active && 'border-foreground text-foreground',
+                )}
+              >
+                {item.icon}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{item.label}</TooltipContent>
+          </Tooltip>
+        ))}
+      </div>
+    </TooltipProvider>
+  );
+}
+
 export function MobileTabBar({
   spaceMemoryEnabled = false,
 }: {
@@ -94,10 +223,6 @@ export function MobileTabBar({
   const t = useTranslations('Navigation');
   const tCommon = useTranslations('Common');
   const tCoherence = useTranslations('CoherenceTab');
-  const tNetwork = useTranslations('NetworkExchange');
-  const tMyWallet = useTranslations('MyWallet');
-  const tConnections = useTranslations('Connections');
-  const tHome = useTranslations('MemberHome');
   const tEnergy = useTranslations('MemberHome.energy');
   const tTreasury = useTranslations('TreasuryTab');
   const tSelectNavigation = useTranslations('SelectNavigationAction');
@@ -285,69 +410,6 @@ export function MobileTabBar({
   const walletActive = !createOpen && segmentActive(pathname, 'my-wallet');
   const networkActive = !createOpen && segmentActive(pathname, 'network');
 
-  const screenToggles: Array<{
-    key: string;
-    label: string;
-    active: boolean;
-    icon: ReactNode;
-    onClick: () => void;
-  }> = [];
-  if (onHome && homeView !== 'energy') {
-    screenToggles.push(
-      {
-        key: 'classic',
-        label: tHome('viewClassic'),
-        active: homeView === 'classic',
-        icon: <Rows3 className="size-4" strokeWidth={1.5} />,
-        onClick: () => writeHomeView(homeView === 'classic' ? 'ai' : 'classic'),
-      },
-      {
-        key: 'field',
-        label: tHome('viewField'),
-        active: homeView === 'field',
-        icon: <LayoutDashboard className="size-4" strokeWidth={1.5} />,
-        onClick: () => writeHomeView(homeView === 'field' ? 'ai' : 'field'),
-      },
-    );
-  } else if (walletActive) {
-    for (const item of buildWalletSectionNavItems(walletHref)) {
-      if (item.key === 'wallet') continue;
-      const Icon = item.icon;
-      const active = isWalletSectionNavActive(item, pathname);
-      screenToggles.push({
-        key: item.key,
-        label: tMyWallet(item.labelKey),
-        active,
-        icon: <Icon className="size-4" strokeWidth={1.5} />,
-        onClick: () => router.push(active ? walletHref : item.href),
-      });
-    }
-  } else if (connectionsActive) {
-    for (const item of buildMessagesSectionNavItems(connectionsHref)) {
-      if (item.key === 'messages') continue;
-      const Icon = item.icon;
-      const active = isMessagesSectionNavActive(item, pathname);
-      screenToggles.push({
-        key: item.key,
-        label: tConnections(item.labelKey),
-        active,
-        icon: <Icon className="size-4" strokeWidth={1.5} />,
-        onClick: () => router.push(active ? connectionsHref : item.href),
-      });
-    }
-  } else if (networkActive && isNetworkPath(pathname)) {
-    const exchangeHref = `${networkHref}/exchange`;
-    const active =
-      pathname === exchangeHref || pathname.startsWith(`${exchangeHref}/`);
-    screenToggles.push({
-      key: 'exchange',
-      label: tNetwork('navExchange'),
-      active,
-      icon: <ArrowLeftRight className="size-4" strokeWidth={1.5} />,
-      onClick: () => router.push(active ? networkHref : exchangeHref),
-    });
-  }
-
   if (!mounted) return null;
   if (!showSectionStrip && !showAppMenu) return null;
 
@@ -406,32 +468,6 @@ export function MobileTabBar({
           </div>
         </div>
       </div>
-
-      {screenToggles.length > 0 ? (
-        <TooltipProvider delayDuration={200}>
-          <div className="fixed top-[4.75rem] right-3 z-30 flex items-center gap-1 xl:hidden">
-            {screenToggles.map((item) => (
-              <Tooltip key={item.key}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-pressed={item.active}
-                    aria-label={item.label}
-                    onClick={item.onClick}
-                    className={cn(
-                      'grid size-8 place-items-center border border-transparent text-muted-foreground',
-                      item.active && 'border-foreground text-foreground',
-                    )}
-                  >
-                    {item.icon}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{item.label}</TooltipContent>
-              </Tooltip>
-            ))}
-          </div>
-        </TooltipProvider>
-      ) : null}
 
       <nav
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-page-background xl:hidden"

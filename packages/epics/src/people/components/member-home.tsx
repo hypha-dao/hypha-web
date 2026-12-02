@@ -58,6 +58,7 @@ import {
 export { HOME_REFRESH_EVENT } from './member-home-resume';
 import { MemberHomeThreadCard } from './member-home-thread-card';
 import { MemberHomeMark } from './member-home-mark';
+import { MobileScreenToggles } from './mobile-tab-bar';
 import { HomeWave } from './member-home-wave';
 import { PersonRoleBadge } from './person-badges';
 import { MemberHomeInviteBanners } from './member-home-invite-banner';
@@ -333,7 +334,7 @@ export function MemberHome({
   }, [home]);
 
   const renderGreetingHeading = () => (
-    <div className="flex min-w-0 items-start gap-3">
+    <div className="flex min-w-0 items-center gap-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span
           className="inline-flex shrink-0"
@@ -357,6 +358,7 @@ export function MemberHome({
           )}
         </div>
       </div>
+      <MobileScreenToggles />
     </div>
   );
 
