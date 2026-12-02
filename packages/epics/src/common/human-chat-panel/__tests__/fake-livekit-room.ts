@@ -116,6 +116,18 @@ export class FakeParticipant extends EventEmitter {
     return track;
   }
 
+  /** Takes over an existing publication and its track objects (a reconnect that keeps them). */
+  adopt(pub: FakePublication): FakeTrack | undefined {
+    this.trackPublications.set(pub.source, pub);
+    this.emit(
+      this.local
+        ? ParticipantEvent.LocalTrackPublished
+        : ParticipantEvent.TrackSubscribed,
+      ...(this.local ? [pub] : [pub.track, pub]),
+    );
+    return pub.track;
+  }
+
   unpublish(source: Track.Source) {
     const pub = this.getTrackPublication(source);
     if (!pub) return;

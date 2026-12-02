@@ -61,6 +61,9 @@ describe('CallFeedRegistry', () => {
     const { room } = roomWithAna();
     const registry = new CallFeedRegistry(asRoom(room));
     const first = registry.reconcile();
+    const anaFeed = asAdapted(first.userMediaFeeds[1]);
+    const streamBefore = anaFeed.stream;
+    expect(streamBefore).toBeTruthy();
     const second = registry.reconcile();
     expect(second).toBe(first);
     expect(first.userMediaFeeds).toHaveLength(2);
@@ -68,9 +71,9 @@ describe('CallFeedRegistry', () => {
       ME,
       ANA,
     ]);
-    expect(asAdapted(second.userMediaFeeds[1]).stream).toBe(
-      asAdapted(first.userMediaFeeds[1]).stream,
-    );
+    expect(asAdapted(second.userMediaFeeds[1])).toBe(anaFeed);
+    /** Saved before the second reconcile: a stream replaced in place would fail here. */
+    expect(anaFeed.stream).toBe(streamBefore);
   });
 
   it('does not add listeners when reconciled again and again', () => {

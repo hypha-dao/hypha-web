@@ -9,6 +9,8 @@ import {
   CALL_MYCELIUM_MOTE_MAX,
   callMyceliumFeather,
   callMyceliumNearestGap,
+  callMyceliumWavePaintedExtent,
+  CALL_MYCELIUM_WAVE_BLUR,
 } from '../call-mycelium-edge';
 import {
   CALL_MYCELIUM_FEATHER_PROPERTY,
@@ -552,13 +554,76 @@ describe('CallMyceliumLayer soft edges', () => {
     expect(checked).toBeGreaterThan(0);
   });
 
+  it('the painted wave glow (box plus blur, both scaled) stays out of a close neighbour', () => {
+    setReducedMotion(false);
+    const tile = { x: 100, y: 100, w: 320, h: 180 };
+    /** 10 px apart: the full blur (2.2 x feather) alone would paint past the neighbour. */
+    const rects = {
+      'cam-0': tile,
+      'cam-1': { x: 430, y: 100, w: 320, h: 180 },
+    };
+    const gap = callMyceliumNearestGap(tile, [rects['cam-1']]);
+    expect(gap).toBe(10);
+    const view = render(
+      <CallMyceliumLayer rects={rects} width={W} height={H} levels={() => 1} />,
+    );
+    const { feather } = callMyceliumFeather(tile);
+    const inset = feather * 0.4;
+    const box = edgeBox(view.container, 'cam-0');
+    const blur = Number.parseFloat(
+      box.style.getPropertyValue('--mycelium-wave-blur'),
+    );
+    expect(feather * CALL_MYCELIUM_WAVE_BLUR).toBeGreaterThan(gap);
+    expect(blur).toBeLessThanOrEqual((gap - 2) / 2 + 0.05);
+    expect(view.container.querySelector('style')!.textContent).toMatch(
+      /hypha-call-mycelium-wave \{[^}]*box-shadow: 0 0 var\(--mycelium-wave-blur/,
+    );
+    const inner = Math.min(tile.w, tile.h) - inset * 2;
+    let now = 0;
+    let checked = 0;
+    for (let i = 0; i < 200; i += 1) {
+      now = run(now, 1);
+      for (const wave of wavesOf(box)) {
+        if (!shown(wave)) continue;
+        const [sx, sy] = waveScale(wave);
+        const outX = ((sx - 1) * (tile.w - inset * 2)) / 2;
+        const outY = ((sy - 1) * (tile.h - inset * 2)) / 2;
+        for (const out of [outX, outY]) {
+          expect(
+            callMyceliumWavePaintedExtent(out, inset, blur, inner),
+          ).toBeLessThanOrEqual(gap - 2 + 0.1);
+        }
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it('a speaker change and a join keep the edge elements of the people already there, and their waves on their way', () => {
     setReducedMotion(false);
     const rects = rectsFor(3);
+    const talk = () => 0.7;
     const view = render(
-      <CallMyceliumLayer rects={rects} width={W} height={H} activeId="cam-0" />,
+      <CallMyceliumLayer
+        rects={rects}
+        width={W}
+        height={H}
+        activeId="cam-0"
+        levels={talk}
+      />,
     );
-    run(0, 60);
+    /** Until a wave of cam-0 has just left (visible, young enough to outlive the steps below). */
+    let now = run(0, 60);
+    const cam0Waves = () => wavesOf(edgeBox(view.container, 'cam-0'));
+    let live: HTMLElement | undefined;
+    for (let i = 0; i < 400 && !live; i += 1) {
+      const hidden = cam0Waves().filter((wave) => !shown(wave));
+      now = run(now, 1);
+      live = hidden.find(shown);
+    }
+    expect(live).toBeDefined();
+    now = run(now, 2);
+    expect(shown(live!)).toBe(true);
     const keys = ['cam-0', 'cam-1', 'cam-2'];
     const elementsOf = (key: string) => {
       const box = edgeBox(view.container, key);
@@ -576,7 +641,6 @@ describe('CallMyceliumLayer soft edges', () => {
         (wave) => `${wave.style.opacity}|${wave.style.transform}`,
       );
     const waves = waveStyles();
-    expect(waves.some((style) => !style.startsWith('|'))).toBe(true);
 
     view.rerender(
       <CallMyceliumLayer
@@ -584,6 +648,7 @@ describe('CallMyceliumLayer soft edges', () => {
         width={W}
         height={H}
         activeId="cam-2"
+        levels={talk}
       />,
     );
     keys.forEach((key, i) => {
@@ -594,12 +659,14 @@ describe('CallMyceliumLayer soft edges', () => {
     /** Nothing restarts on a speaker change. */
     expect(waveStyles()).toEqual(waves);
 
+    const liveBeforeJoin = live!.style.transform;
     view.rerender(
       <CallMyceliumLayer
         rects={rectsFor(4)}
         width={W}
         height={H}
         activeId="cam-2"
+        levels={talk}
       />,
     );
     keys.forEach((key, i) => {
@@ -610,6 +677,12 @@ describe('CallMyceliumLayer soft edges', () => {
     expect(
       view.container.querySelectorAll('[data-mycelium-edge]'),
     ).toHaveLength(4);
+    /** The wave on its way is still there after the join, visible, and keeps growing. */
+    expect(cam0Waves()).toContain(live);
+    expect(shown(live!)).toBe(true);
+    run(now, 1);
+    expect(shown(live!)).toBe(true);
+    expect(live!.style.transform).not.toBe(liveBeforeJoin);
   });
 
   it('a new layout glides the edge to the new rectangle with the tile (240 ms); a resize snaps', () => {

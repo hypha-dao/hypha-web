@@ -396,6 +396,17 @@ describe('tile labels move out of the chrome', () => {
     expect(resolveCallTileChromeOffsets(top, [header]).top).toBe(36);
   });
 
+  it('does not move the label sideways under the settings drawer on the other side', () => {
+    const wide = { x: 0, y: 0, w: 560, h: 300 };
+    const leftBar = { x: 0, y: 0, w: 52, h: 300 };
+    /** The moved label would span 52–272 px; the drawer starts at 240. */
+    const drawer = { x: 240, y: 150, w: 320, h: 150 };
+    const offsets = resolveCallTileChromeOffsets(wide, [leftBar, drawer]);
+    expect(offsets.start).toBe(0);
+    /** Without the drawer the sideways move is still taken. */
+    expect(resolveCallTileChromeOffsets(wide, [leftBar]).start).toBe(52);
+  });
+
   it('moves the label and the badges sideways beside a side bar (not down by its height)', () => {
     const sideBar = { x: 8, y: 150, w: 52, h: 560 };
     expect(resolveCallTileChromeOffsets(tile, [sideBar])).toEqual({

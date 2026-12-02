@@ -295,8 +295,12 @@ describe('CallMyceliumLayer: the threads of whoever talks', () => {
     const d = signal.querySelector('path')!.getAttribute('d');
     let last = Number(signal.style.strokeDashoffset);
     let travelled = 0;
-    /** The largest move in one frame, the tolerance for "it reached the end". */
-    let stride = 0;
+    /**
+     * The most a dash can move in one 16 ms frame, independent of what this signal did: the
+     * quickest travel is 0.45 s and a signal's dash at most half its path (50 units), on a path
+     * of 100 + dash.
+     */
+    const maxStride = (16 / 450) * (100 + 50);
     let fadedNearEnd = false;
     let lastOpacity = Number(signal.style.opacity);
     let steps = 0;
@@ -312,8 +316,9 @@ describe('CallMyceliumLayer: the threads of whoever talks', () => {
       const at = Number(signal.style.strokeDashoffset);
       /** The offset only falls: the dash only moves away from the speaker. */
       expect(at).toBeLessThan(last);
+      /** No jump: every frame moves at most one bounded stride. */
+      expect(last - at).toBeLessThanOrEqual(maxStride + 0.05);
       travelled += last - at;
-      stride = Math.max(stride, last - at);
       const opacity = Number(signal.style.opacity);
       if (at < -80 && opacity < lastOpacity) fadedNearEnd = true;
       lastOpacity = opacity;
@@ -325,7 +330,7 @@ describe('CallMyceliumLayer: the threads of whoever talks', () => {
      * It got to the far end before it went, and never past it. Within two frames of travel: its
      * opacity is written to three decimals, so the very last sliver of the fade already reads 0.
      */
-    expect(last).toBeLessThanOrEqual(-100 + 2 * stride + 0.5);
+    expect(last).toBeLessThanOrEqual(-100 + 2 * maxStride + 0.5);
     expect(last).toBeGreaterThan(-101);
     /** And it faded on its last stretch, not only vanished. */
     expect(fadedNearEnd).toBe(true);
@@ -444,6 +449,37 @@ describe('CallMyceliumLayer: the threads of whoever talks', () => {
     for (const link of links) {
       expect(values.get(link.key)).toBeGreaterThan(0.5);
     }
+  });
+
+  it('tiles too small for a soft edge: the speaker pulse still follows the measured voice', () => {
+    setReducedMotion(false);
+    const small = {
+      'cam-a': { x: 100, y: 100, w: 80, h: 50 },
+      'cam-b': { x: 260, y: 100, w: 80, h: 50 },
+    };
+    const pulseOpacity = (level: number) => {
+      const { container, unmount } = render(
+        layer((key) => (key === 'cam-a' ? level : 0), {
+          rects: small,
+          activeId: 'cam-a',
+        }),
+      );
+      expect(container.querySelectorAll('[data-mycelium-edge]')).toHaveLength(
+        0,
+      );
+      run(0, 120);
+      const pulses = [
+        ...container.querySelectorAll<SVGElement>('[data-mycelium-pulse]'),
+      ];
+      expect(pulses.length).toBeGreaterThan(0);
+      const opacity = Number(pulses[0]!.style.opacity);
+      unmount();
+      return opacity;
+    };
+    const quiet = pulseOpacity(0);
+    const loud = pulseOpacity(0.9);
+    expect(quiet).toBeCloseTo(0.3, 2);
+    expect(loud).toBeGreaterThan(0.9);
   });
 
   it('a new speaker or a new render keeps every thread and signal node, and no ancestor is transformed', () => {

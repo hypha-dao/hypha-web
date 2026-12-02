@@ -466,6 +466,26 @@ describe('call surface: hidden chrome, grip keyboard and drag, menus inside the 
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  it('grip menu opened by a click: Enter on the grip moves focus in, and a later click open does not steal focus', () => {
+    setup({ mode: 'max' });
+    act(() => grip().focus());
+    fireEvent.click(grip());
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(document.activeElement).toBe(grip());
+    fireEvent.keyDown(grip(), { key: 'Enter' });
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitemradio', {
+        name: 'callControlsPlacementBottom',
+      }),
+    );
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(grip());
+    /** No stale "focus on open" flag: a mouse open keeps focus on the grip. */
+    fireEvent.click(grip());
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(document.activeElement).toBe(grip());
+  });
+
   it('a cancelled drag of the grip saves nothing and does not swallow the next click', () => {
     const { onPlacementChange } = setup({ mode: 'max' });
     const g = grip();

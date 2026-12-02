@@ -45,6 +45,8 @@ import {
   callMyceliumOrbitPointAt,
   callMyceliumWaveLife,
   callMyceliumWaveRate,
+  callMyceliumWaveBlur,
+  callMyceliumWaveOutMax,
   callMyceliumWaveReach,
   callMyceliumWaveShape,
   callMyceliumWaveStrength,
@@ -88,6 +90,8 @@ const MAX_FRAME_MS = 100;
 const REDUCED_INTERVAL_MS = 120;
 export const CALL_MYCELIUM_FEATHER_PROPERTY = '--mycelium-feather';
 export const CALL_MYCELIUM_RADIUS_PROPERTY = '--mycelium-radius';
+/** Blur of the waves' outer glow, bounded by the gap to the nearest neighbour. */
+export const CALL_MYCELIUM_WAVE_BLUR_PROPERTY = '--mycelium-wave-blur';
 /** The motes travel this far outside the tile's rectangle (the rim has faded out by then). */
 const MOTE_OUTSET = 1;
 
@@ -187,6 +191,8 @@ type TileState = {
   waveCount: number;
   /** Free space to the nearest other tile: a wave stops short of it. */
   gap: number;
+  /** Blur of the waves' outer glow, in pixels (bounded by `gap`). */
+  waveBlur: number;
 };
 
 /** CSS `ease-out`: cubic-bezier(0, 0, 0.58, 1). */
@@ -477,6 +483,11 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
     );
     state.orbitLength = callMyceliumOrbitLength(state.orbit);
     state.glowInset = feather * CALL_MYCELIUM_GLOW_INSET;
+    state.waveBlur = callMyceliumWaveBlur(feather, state.gap);
+    state.box?.style.setProperty(
+      CALL_MYCELIUM_WAVE_BLUR_PROPERTY,
+      px(Math.round(state.waveBlur * 10) / 10),
+    );
     for (const box of [state.rim, state.box]) {
       if (!box) continue;
       box.style.left = px(rect.x);
@@ -555,9 +566,18 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       wave.reach,
       callMyceliumWaveReach(state.current, wave.strength, state.gap),
     );
-    const out = (state.glowInset + reach) * grow;
     const w = Math.max(1, state.current.w - state.glowInset * 2);
     const h = Math.max(1, state.current.h - state.glowInset * 2);
+    /** Its blurred glow, enlarged by the same scale, stays out of the neighbour's picture too. */
+    const out = Math.min(
+      (state.glowInset + reach) * grow,
+      callMyceliumWaveOutMax(
+        state.gap,
+        state.glowInset,
+        state.waveBlur,
+        Math.min(w, h),
+      ),
+    );
     wave.el.style.opacity = (alpha * wave.strength).toFixed(3);
     wave.el.style.transform = `scale(${((w + out * 2) / w).toFixed(4)}, ${(
       (h + out * 2) /
@@ -598,7 +618,9 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
   function drawPulses(dtS: number): void {
     if (pulses.length === 0) return;
     const speaker = config.activeId ? states.get(config.activeId) : undefined;
-    const level = speaker?.level ?? 0;
+    /** A speaker whose tile is too small for a soft edge still has a measured voice. */
+    const level =
+      speaker?.level ?? (config.activeId ? voiceOf(config.activeId) : 0);
     pulsePhase = (pulsePhase + dtS * (0.3 + 1.3 * level)) % 1000;
     const opacity = (0.3 + 0.7 * Math.min(1, level * 1.4)).toFixed(3);
     pulses.forEach((pulse, i) => {
@@ -699,9 +721,9 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       drawMotes(state, dtS);
       drawWaves(state, dtS);
     }
-    drawPulses(dtS);
     /** The real voices: the entrance lifts the edges, it does not make anybody talk. */
     stepLoose(nowMs, dt);
+    drawPulses(dtS);
     field.step(dtS, voiceOf, true);
     drawExcitation();
     drawSignals();
@@ -739,6 +761,11 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
         root.removeAttribute(CALL_MYCELIUM_INTRO_ATTRIBUTE);
       }
     }
+    /**
+     * Its drawing is gone (threads only, no soft edges): the entrance is cancelled. One that never
+     * drew a frame was never counted (`onStart` did not run), so the next entry plays in full.
+     */
+    if (intro && introRoots.length === 0) intro = null;
     introRings = all<HTMLElement>('[data-mycelium-intro-ring]').map((el) => ({
       el,
       gain: Number(el.getAttribute('data-mycelium-intro-ring')) || 1,
@@ -797,6 +824,7 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
           waveFull: 1,
           waveCount: 0,
           gap: Infinity,
+          waveBlur: 0,
         };
         states.set(tile.key, state);
       }
@@ -807,7 +835,12 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
         stage.width,
         stage.height,
       );
-      state.gap = callMyceliumNearestGap(tile.rect, rectangles);
+      const gap = callMyceliumNearestGap(tile.rect, rectangles);
+      /** The wave blur follows the gap: redrawn when a neighbour moves closer or away. */
+      if (gap !== state.gap) {
+        state.gap = gap;
+        state.dirty = true;
+      }
       const moteSeed = state.seed;
 
       if (!sameRect(state.to, tile.rect)) {

@@ -194,14 +194,17 @@ function CallControlsGrip({
     triggerRef.current?.focus();
   };
 
-  useEffect(() => {
-    if (!open || !focusMenuOnOpenRef.current) return;
-    focusMenuOnOpenRef.current = false;
+  const focusChosenItem = () => {
     const items = menuItems();
     const checked = items.find(
       (item) => item.getAttribute('aria-checked') === 'true',
     );
     (checked ?? items[0])?.focus();
+  };
+  useEffect(() => {
+    if (!open || !focusMenuOnOpenRef.current) return;
+    focusMenuOnOpenRef.current = false;
+    focusChosenItem();
   }, [open]);
   const dragRef = useRef<{
     id: number;
@@ -276,6 +279,11 @@ function CallControlsGrip({
   const onTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
+    /** Already open (a click opened it): focus moves in now; no flag left for a later open. */
+    if (open) {
+      focusChosenItem();
+      return;
+    }
     focusMenuOnOpenRef.current = true;
     setOpen(true);
   };

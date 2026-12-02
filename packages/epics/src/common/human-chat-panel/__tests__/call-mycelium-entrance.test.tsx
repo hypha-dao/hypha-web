@@ -122,10 +122,11 @@ function Layer(props: {
   entry?: number;
   session?: CallMyceliumIntroSession | null;
   levels?: (key: string) => number | null;
+  rects?: ReturnType<typeof rectsFor>;
 }) {
   return (
     <CallMyceliumLayer
-      rects={rectsFor(props.n ?? 7)}
+      rects={props.rects ?? rectsFor(props.n ?? 7)}
       width={W}
       height={H}
       introGate={props.gate}
@@ -340,6 +341,40 @@ describe('mycelium entrance in the layer', () => {
     while (now < START + CALL_MYCELIUM_INTRO_MS) {
       now = runTo(now, now + 16);
       peak = Math.max(peak, ...levels(again.container));
+    }
+    expect(call.count).toBe(1);
+    expect(peak).toBeGreaterThan(0.9);
+  });
+
+  it('a queued entrance whose drawing goes (threads only, no soft edges) is cancelled, not counted; the next one is full', () => {
+    const gate = createCallMyceliumIntroGate();
+    const call = createCallMyceliumIntroSession();
+    gate.enter();
+    const view = render(<Layer gate={gate} entry={1} session={call} />);
+    /** No frame yet (hidden tab); then the tiles shrink below a soft edge: threads stay. */
+    const small = {
+      'cam-0': { x: 100, y: 100, w: 80, h: 50, visible: true, role: 'main' },
+      'cam-1': { x: 260, y: 100, w: 80, h: 50, visible: true, role: 'main' },
+    } as unknown as ReturnType<typeof rectsFor>;
+    view.rerender(<Layer gate={gate} entry={1} session={call} rects={small} />);
+    expect(
+      view.container.querySelectorAll('[data-mycelium-edge]'),
+    ).toHaveLength(0);
+    expect(
+      view.container.querySelector('[data-call-mycelium-layer]'),
+    ).not.toBeNull();
+    let now = runTo(START, START + 600);
+    expect(call.count).toBe(0);
+    expect(playing(view.container)).toBe(0);
+
+    /** Large again, a new entry: the full entrance, counted once it draws. */
+    gate.enter();
+    view.rerender(<Layer gate={gate} entry={2} session={call} />);
+    let peak = 0;
+    const from = now;
+    while (now < from + CALL_MYCELIUM_INTRO_MS) {
+      now = runTo(now, now + 16);
+      peak = Math.max(peak, ...levels(view.container));
     }
     expect(call.count).toBe(1);
     expect(peak).toBeGreaterThan(0.9);

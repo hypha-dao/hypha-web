@@ -252,11 +252,24 @@ describe('call stage keeps media nodes and bindings', () => {
   it('a reconnect that keeps the same tracks does not rebind anything', () => {
     const { update, room } = setup();
     const before = snapshot();
+    const old = room.remoteParticipants.get('PA_ana')!;
+    const cameraPub = old.getTrackPublication(Track.Source.Camera)!;
+    const micPub = old.getTrackPublication(Track.Source.Microphone)!;
     const again = room.recreateRemote('PA_ana', 'PA_ana_2');
-    again.publish(Track.Source.Camera, 'ana-cam');
-    again.publish(Track.Source.Microphone, 'ana-mic');
+    /** The same publication and track objects, not new ones with the same ids. */
+    act(() => {
+      again.adopt(cameraPub);
+      again.adopt(micPub);
+    });
     update({ feedVersion: 1 });
     expectMediaUntouched(before);
+    const anaVideo = before.videos[0]!;
+    const anaAudio = before.audios[0]!;
+    const tracksOf = (el: HTMLMediaElement) =>
+      (el.srcObject as MediaStream | null)?.getTracks() ?? [];
+    expect(tracksOf(anaVideo)).toEqual([cameraPub.track!.mediaStreamTrack]);
+    expect(tracksOf(anaVideo)[0]).toBe(cameraPub.track!.mediaStreamTrack);
+    expect(tracksOf(anaAudio)).toContain(micPub.track!.mediaStreamTrack);
   });
 
   it('an own share starting with the camera off keeps the stage and the audio sinks mounted', () => {
@@ -514,6 +527,48 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     update({ layoutSelectionNonce: 1 });
     expect(visibleTiles()).toHaveLength(4);
     expectMediaUntouched(before);
+  });
+
+  it('the focus Escape follows the stage into the Document PiP window', () => {
+    const { view, update } = setup({
+      extraRemotes: 2,
+      props: { layout: 'fullView' },
+    });
+    const target = tileWrappers()[1]!;
+    fireEvent.click(target);
+    expect(visibleTiles()).toEqual([target]);
+    /** The portal host moves the mounted stage to the PiP window; the focus stays. */
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const pipDoc = frame.contentDocument!;
+    const pipWindow = frame.contentWindow!;
+    try {
+      pipDoc.body.appendChild(view.container);
+      update({ isDocumentPipOpen: true });
+      const pipTiles = () =>
+        Array.from(
+          pipDoc.querySelectorAll<HTMLElement>('[data-call-tile]'),
+        ).filter((el) => el.style.visibility !== 'hidden');
+      expect(pipTiles()).toHaveLength(1);
+      /** The page window no longer has the stage: its Escape is not the stage's. */
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(pipTiles()).toHaveLength(1);
+      act(() => {
+        pipWindow.dispatchEvent(
+          new (pipWindow as unknown as typeof globalThis).KeyboardEvent(
+            'keydown',
+            {
+              key: 'Escape',
+              bubbles: true,
+            },
+          ),
+        );
+      });
+      expect(pipTiles()).toHaveLength(4);
+    } finally {
+      document.body.appendChild(view.container);
+      frame.remove();
+    }
   });
 
   it('an Escape that closes a call menu does not leave the tile focus', () => {

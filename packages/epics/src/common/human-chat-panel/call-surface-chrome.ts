@@ -383,9 +383,16 @@ export function resolveCallTileChromeOffsets(
   }
   const cap = (value: number, size: number) =>
     Math.max(0, Math.min(Math.round(value), Math.floor(size / 2)));
-  /** Sideways only when it is the shorter way and the chip still fits. */
+  /**
+   * Sideways only when it is the shorter way, the chip still fits, and the moved label is clear of
+   * every obstacle (the settings drawer on the other side, for one), like the lifted label.
+   */
+  const shifted = { ...label, x: label.x + cap(shift, tile.w) };
   const sideways =
-    shift > 0 && shift < firstLift && shift + LABEL_BAND.width / 2 <= tile.w;
+    shift > 0 &&
+    shift < firstLift &&
+    shift + LABEL_BAND.width / 2 <= tile.w &&
+    !solid.some((o) => overlaps(shifted, o));
   return {
     bottom: sideways ? 0 : cap(lift, tile.h),
     start: sideways ? cap(shift, tile.w) : 0,

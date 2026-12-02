@@ -297,6 +297,49 @@ export function callMyceliumWaveReach(
   );
 }
 
+/** Blur of a wave's outer glow, as a share of the feather, where the gap allows it. */
+export const CALL_MYCELIUM_WAVE_BLUR = 2.2;
+
+/**
+ * Blur of a tile's wave glow, in pixels: `CALL_MYCELIUM_WAVE_BLUR` x feather, but at most half of
+ * the free space to the nearest neighbour (a blurred shadow paints past its box).
+ */
+export function callMyceliumWaveBlur(feather: number, gap = Infinity): number {
+  const full = Math.max(0, feather) * CALL_MYCELIUM_WAVE_BLUR;
+  if (!Number.isFinite(gap)) return full;
+  return Math.max(0, Math.min(full, (gap - 2) * 0.5));
+}
+
+/**
+ * How far past the tile's border a wave paints, in pixels: its box (`out` from where the picture
+ * fades, `glowInset` inside the border) grown by the transform, plus its blur, which the same
+ * scale enlarges. `inner` is the smaller side of the wave's unscaled box.
+ */
+export function callMyceliumWavePaintedExtent(
+  out: number,
+  glowInset: number,
+  blur: number,
+  inner: number,
+): number {
+  const side = Math.max(1, inner);
+  return out - glowInset + (blur * (side + 2 * out)) / side;
+}
+
+/**
+ * The largest `out` whose painted extent stays 2 px short of the nearest neighbour (`gap`): the
+ * inverse of `callMyceliumWavePaintedExtent` at `gap - 2`. Infinity without a neighbour.
+ */
+export function callMyceliumWaveOutMax(
+  gap: number,
+  glowInset: number,
+  blur: number,
+  inner: number,
+): number {
+  if (!Number.isFinite(gap)) return Infinity;
+  const side = Math.max(1, inner);
+  return Math.max(0, (gap - 2 + glowInset - blur) / (1 + (2 * blur) / side));
+}
+
 /**
  * A wave at `progress` (0..1 of its life): how far out it is (`grow`, 0..1, fast at first and
  * easing to a stop) and how visible (`alpha`, 0..1: it swells in, then thins out to nothing).

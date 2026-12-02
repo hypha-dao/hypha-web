@@ -689,7 +689,11 @@ function HumanChatPanelCallStageMain({
     };
     view.addEventListener('keydown', onKey);
     return () => view.removeEventListener('keydown', onKey);
-  }, [focusKey]);
+    /**
+     * `isDocumentPipOpen`: the portal host moves the mounted stage between the page and the PiP
+     * window while the focus stays, so the listener follows it to the new window.
+     */
+  }, [focusKey, isDocumentPipOpen]);
 
   /** The focused tile left: a later return (share keys are reused) must not take over the stage. */
   const focusGone =
