@@ -8,9 +8,9 @@ import {
   DCR_ALLOWED_SCOPES,
   SCOPES_REQUIRING_SPACES_READ,
   allowedScopesForResource,
-  channelForResource,
+  kindOfResource,
   loadAuthServerConfig,
-  scopesForChannel,
+  scopesForResourceKind,
 } from '../config';
 import { describeScope } from '../scope-copy';
 import { withImpliedScopes } from '../auth';
@@ -46,10 +46,10 @@ describe('signals:write in the scope vocabulary', () => {
 
 describe('allowed scopes per channel', () => {
   it('the /mcp resource is the MCP channel; every other resource is the API', () => {
-    expect(channelForResource(MCP)).toBe('mcp');
-    expect(channelForResource(`${MCP}/`)).toBe('api');
-    expect(channelForResource(API)).toBe('api');
-    expect(channelForResource('not a url')).toBe('api');
+    expect(kindOfResource(MCP)).toBe('mcp');
+    expect(kindOfResource(`${MCP}/`)).toBe('api');
+    expect(kindOfResource(API)).toBe('api');
+    expect(kindOfResource('not a url')).toBe('api');
   });
 
   it('MCP accepts reads only while MCP writes are off', () => {
@@ -74,7 +74,9 @@ describe('allowed scopes per channel', () => {
         'agreements:vote',
         'offline_access',
       ]);
-      expect(scopesForChannel('api', options)).not.toContain('signals:write');
+      expect(scopesForResourceKind('api', options)).not.toContain(
+        'signals:write',
+      );
     }
     expect([...API_RESOURCE_SCOPES].sort()).toEqual(
       AUTH_SERVER_SCOPES.filter((s) => s !== 'signals:write').sort(),

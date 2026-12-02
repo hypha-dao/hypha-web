@@ -56,6 +56,7 @@ run(
           ]),
         ],
       );
+      await h.linkClientResources(on.pool, APP, on.config.resources);
       const { rows } = await on.pool.query(
         `insert into spaces (title, slug) values ('signals-write-space', 'signals-write-space')
        on conflict (slug) do update set title = excluded.title returning id`,
