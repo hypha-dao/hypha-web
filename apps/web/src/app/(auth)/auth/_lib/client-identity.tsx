@@ -142,7 +142,7 @@ export function ClientHeader({
           ) : null}
         </div>
       </div>
-      <Info className="-mr-1.5 self-start">
+      <Info className="-mr-1.5 self-start" subject={name}>
         <InfoPoints
           texts={[t(`identity.info.${copy.key}`, { host: copy.values.host })]}
         />

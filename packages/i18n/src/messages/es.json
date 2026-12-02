@@ -6300,27 +6300,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Leer los spaces de Hypha",
-          "detail": "Solo lectura: esta app puede leer los espacios que permitas abajo: sus detalles, tu membresía, los miembros de los espacios, propuestas, tus votos, las señales y sus conversaciones, y misiones. No puede cambiar nada. Lo que lee se envía al proveedor de la app de IA, que lo recibirá."
+          "title": "Leer espacios",
+          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests.",
+          "help": "Lo que lee se envía al proveedor de la app de IA."
         },
         "agreementsVote": {
-          "title": "Preparar votos para que los apruebes",
-          "detail": "Pedirte que votes en propuestas de tus spaces. No se emite nada hasta que apruebes cada voto en Hypha y lo firmes con tu wallet.",
+          "title": "Preparar votos",
+          "covers": "Preparar votos sobre propuestas de tus espacios para que los apruebes.",
+          "help": "No se emite nada hasta que apruebes cada voto en Hypha y lo firmes con tu wallet.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede pedirte que votes en tu nombre. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "signalsWrite": {
-          "title": "Crear, editar, votar y comentar señales por ti",
-          "detail": "Publicar nuevas señales (marcadas como procedentes de esta app), editar y archivar las señales que creaste, mover señales entre dominios, votar señales con tu poder de voto y escribir comentarios en sus conversaciones, en tu nombre, en los espacios que elijas abajo. No puede eliminar nada. Solo se selecciona si lo marcas.",
+          "title": "Escribir señales",
+          "covers": "Crear, editar, votar y comentar señales; archivar las tuyas.",
+          "help": "Publica en tu nombre, en los espacios de abajo. También puede mover señales entre dominios. No se elimina nada. No está seleccionado a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar, editar, votar y comentar señales en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "questsWrite": {
-          "title": "Crear borradores de quests y publicar actualizaciones de quests por ti",
-          "detail": "Escribir borradores de quests para que tú los revises y los envíes, y publicar actualizaciones en las quests que lideras o de las que formas parte, en tu nombre, en los espacios que elijas abajo. Las actualizaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
+          "title": "Escribir quests",
+          "covers": "Crear borradores de quests, publicar actualizaciones de quests.",
+          "help": "Los borradores son para que tú los revises y los envíes. Las actualizaciones solo van a quests que lideras o de las que formas parte, en tu nombre. Las actualizaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede escribir borradores de quests y publicar actualizaciones de quests en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "offlineAccess": {
           "title": "Mantener la conexión",
-          "detail": "Mantener esta app conectada sin pedirte que inicies sesión de nuevo, hasta que la desconectes."
+          "covers": "Mantener la app con la sesión iniciada sin volver a pedírtelo.",
+          "help": "Sigue conectada hasta que la desconectes."
         },
         "unknown": {
           "detail": "Un permiso desconocido."
@@ -6345,7 +6350,11 @@
         "none": "Aún no eres miembro de ningún espacio. Elige «Todos mis espacios» o únete primero a un espacio.",
         "unavailable": "No se pudieron cargar tus espacios en este momento. Aún puedes elegir «Todos mis espacios».",
         "unavailableKept": "No se pudieron cargar tus espacios en este momento, así que los espacios que elegiste antes se mantienen. También puedes elegir «Todos mis espacios»."
-      }
+      },
+      "details": "Detalles",
+      "detailsFor": "Detalles: {subject}",
+      "detailsWarned": "Detalles y advertencia: {subject}",
+      "writeShort": "Escritura"
     }
   },
   "ConnectAgent": {

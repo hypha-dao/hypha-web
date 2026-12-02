@@ -170,51 +170,46 @@ describe('consent text of signals:write', () => {
     return {
       ...(consent.scopes.signalsWrite as {
         title: string;
-        detail: string;
+        covers: string;
+        help: string;
         warning: string;
       }),
       picker: consent.spaces.titleWithWrite as string,
     };
   };
 
-  it('English says it creates, edits, votes and comments, cannot delete, and is not selected by default', () => {
-    const { title, detail, warning, picker } = read('en');
-    expect(title).toMatch(/signals/i);
-    expect(detail).toMatch(/spaces you choose/i);
-    expect(detail).toMatch(/in your name/i);
-    expect(title).toMatch(/create, edit, vote on and comment on signals/i);
-    // #2775: the scope also edits (creator's own signals), archives, moves boards and votes.
-    expect(detail).toMatch(/edit and archive the signals you created/i);
-    expect(detail).toMatch(/vote on signals with your voting power/i);
-    // #2610 batch 3: it also writes comments; boards are called domains in the app.
-    expect(detail).toMatch(/write comments in their discussions/i);
-    expect(detail).toMatch(/between domains/i);
-    expect(detail).toMatch(/cannot delete anything/i);
-    expect(detail).not.toMatch(/cannot edit/i);
-    expect(detail).toMatch(/not selected unless you tick it/i);
+  it('English says it creates, edits, votes and comments, deletes nothing, and is not selected by default', () => {
+    const { title, covers, help, warning, picker } = read('en');
+    expect(title).toBe('Write signals');
+    expect(covers).toBe(
+      'Create, edit, vote and comment on signals; archive your own.',
+    );
+    expect(help).toMatch(/in your name, in the spaces below/i);
+    expect(help).toMatch(/move signals between domains/i);
+    expect(help).toMatch(/nothing is deleted/i);
+    expect(help).toMatch(/not selected unless you tick it/i);
     expect(warning).toMatch(/has not approved this app/i);
     expect(warning).toMatch(/post, edit, vote on and comment on signals/i);
     // #2610 batch 4b: the picker title covers every write scope, so it names none.
     expect(picker).toBe('In which spaces can this app read and act for you?');
   });
 
-  it('spaces:read names the discussions, and stays a permission that changes nothing', () => {
+  it('spaces:read names the discussions', () => {
     const detail = (locale: string) =>
       JSON.parse(
         readFileSync(
           new URL(`../../../i18n/src/messages/${locale}.json`, import.meta.url),
           'utf8',
         ),
-      ).AuthServer.consent.scopes.spacesRead.detail as string;
-    expect(detail('en')).toMatch(/signals and their discussions/i);
-    expect(detail('en')).toMatch(/cannot change anything/i);
+      ).AuthServer.consent.scopes.spacesRead.covers as string;
+    expect(detail('en')).toMatch(/signals and discussions/i);
     const discussions: Record<string, RegExp> = {
       de: /diskussionen/i,
       es: /conversaciones/i,
       fr: /discussions/i,
       mk: /дискусии/i,
       nl: /discussies/i,
-      no: /diskusjonene/i,
+      no: /diskusjoner/i,
       pt: /conversas/i,
     };
     for (const [locale, word] of Object.entries(discussions)) {
@@ -229,32 +224,38 @@ describe('consent text of signals:write', () => {
           new URL(`../../../i18n/src/messages/${locale}.json`, import.meta.url),
           'utf8',
         ),
-      ).AuthServer.consent.scopes.spacesRead.detail as string;
+      ).AuthServer.consent.scopes.spacesRead.covers as string;
     const members: Record<string, RegExp> = {
-      en: /space members/i,
-      de: /Mitglieder der Spaces/,
-      es: /miembros de los espacios/,
-      fr: /membres des espaces/,
-      mk: /членовите на просторите/,
-      nl: /leden van de spaces/,
-      no: /medlemmene i områdene/,
-      pt: /membros dos espaços/,
+      en: /members/i,
+      de: /Mitglieder/,
+      es: /miembros/,
+      fr: /membres/,
+      mk: /членови/,
+      nl: /leden/,
+      no: /medlemmer/,
+      pt: /membros/,
     };
     for (const [locale, words] of Object.entries(members)) {
       expect(detail(locale), locale).toMatch(words);
     }
   });
 
-  it('every locale carries its own title, detail, warning and picker title', () => {
+  it('every locale carries its own title, covers, help, warning and picker title', () => {
     const english = read('en');
     for (const locale of LOCALES) {
       const copy = read(locale);
-      for (const key of ['title', 'detail', 'warning', 'picker'] as const) {
+      for (const key of [
+        'title',
+        'covers',
+        'help',
+        'warning',
+        'picker',
+      ] as const) {
         expect(copy[key].length, `${locale}.${key}`).toBeGreaterThan(0);
         if (locale !== 'en')
           expect(copy[key], `${locale}.${key}`).not.toBe(english[key]);
       }
-      expect(copy.detail.length).toBeGreaterThan(80);
+      expect(copy.covers.length).toBeGreaterThan(20);
     }
   });
 });

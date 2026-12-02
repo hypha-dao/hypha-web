@@ -6291,27 +6291,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Lese Hypha-spaces",
-          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, medlemmene i områdene, forslag, stemmene dine, signaler og diskusjonene deres, og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det."
+          "title": "Lese områder",
+          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester.",
+          "help": "Det den leser, sendes til leverandøren av KI-appen."
         },
         "agreementsVote": {
-          "title": "Forberede stemmer du kan godkjenne",
-          "detail": "Be deg stemme på forslag i spacene dine. Ingenting avgis før du godkjenner hver stemme på Hypha og signerer den med wallet-en din.",
+          "title": "Forberede stemmer",
+          "covers": "Forberede stemmer på forslag i områdene dine, som du godkjenner.",
+          "help": "Ingenting avgis før du godkjenner hver stemme på Hypha og signerer den med wallet-en din.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den be deg stemme i ditt navn. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "signalsWrite": {
-          "title": "Opprette, redigere, stemme på og kommentere signaler for deg",
-          "detail": "Publisere nye signaler (merket som kommet fra denne appen), redigere og arkivere signaler du har opprettet, flytte signaler mellom domener, stemme på signaler med stemmevekten din og skrive kommentarer i diskusjonene deres, i ditt navn, i områdene du velger nedenfor. Den kan ikke slette noe. Ikke valgt med mindre du krysser av.",
+          "title": "Skrive signaler",
+          "covers": "Opprette, redigere, stemme på og kommentere signaler; arkivere dine egne.",
+          "help": "Publiserer i ditt navn, i områdene nedenfor. Den kan også flytte signaler mellom domener. Ingenting slettes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere, redigere, stemme på og kommentere signaler i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "questsWrite": {
-          "title": "Lage quest-utkast og publisere quest-oppdateringer for deg",
-          "detail": "Skrive quest-utkast som du selv går gjennom og sender inn, og publisere oppdateringer på quester du leder eller er med i, i ditt navn, i områdene du velger nedenfor. Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
+          "title": "Skrive quester",
+          "covers": "Lage quest-utkast, publisere quest-oppdateringer.",
+          "help": "Utkastene går du selv gjennom og sender inn. Oppdateringer går bare på quester du leder eller er med i, i ditt navn. Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den skrive quest-utkast og publisere quest-oppdateringer i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
-          "detail": "Holde denne appen tilkoblet uten å be deg logge inn på nytt, til du kobler den fra."
+          "covers": "Holde appen pålogget uten å spørre deg på nytt.",
+          "help": "Den forblir tilkoblet til du kobler den fra."
         },
         "unknown": {
           "detail": "En ukjent tillatelse."
@@ -6336,7 +6341,11 @@
         "none": "Du er ikke medlem av noe område ennå. Velg «Alle områdene mine» i stedet, eller bli med i et område først.",
         "unavailable": "Områdene dine kunne ikke lastes akkurat nå. Du kan fortsatt velge «Alle områdene mine».",
         "unavailableKept": "Områdene dine kunne ikke lastes akkurat nå, så områdene du valgte tidligere forblir som de er. Du kan også velge «Alle områdene mine»."
-      }
+      },
+      "details": "Detaljer",
+      "detailsFor": "Detaljer: {subject}",
+      "detailsWarned": "Detaljer og advarsel: {subject}",
+      "writeShort": "Skriving"
     }
   },
   "ConnectAgent": {

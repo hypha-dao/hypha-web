@@ -6283,27 +6283,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Lire les spaces Hypha",
-          "detail": "Lecture seule : cette application peut lire les espaces que vous autorisez ci-dessous : leurs détails, votre adhésion, les membres des espaces, les propositions, vos votes, les signaux et leurs discussions, et les quêtes. Elle ne peut rien modifier. Ce qu'elle lit est envoyé au fournisseur de l'application d'IA, qui le recevra."
+          "title": "Lire les espaces",
+          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes.",
+          "help": "Ce qu’elle lit est envoyé au fournisseur de l’application d’IA."
         },
         "agreementsVote": {
-          "title": "Préparer des votes à approuver",
-          "detail": "Vous demander de voter sur des propositions dans vos spaces. Rien n’est émis tant que vous n’avez pas approuvé chaque vote sur Hypha et signé avec votre wallet.",
+          "title": "Préparer des votes",
+          "covers": "Préparer des votes sur les propositions de vos espaces, à approuver par vous.",
+          "help": "Rien n’est émis tant que vous n’avez pas approuvé chaque vote sur Hypha et signé avec votre wallet.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra vous demander de voter en votre nom. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "signalsWrite": {
-          "title": "Créer, modifier et commenter des signaux, et voter, pour vous",
-          "detail": "Publier de nouveaux signaux (marqués comme provenant de cette application), modifier et archiver les signaux que vous avez créés, déplacer des signaux entre domaines, voter sur des signaux avec votre pouvoir de vote et écrire des commentaires dans leurs discussions, en votre nom, dans les espaces que vous choisissez ci-dessous. Elle ne peut rien supprimer. Non sélectionné sauf si vous cochez la case.",
+          "title": "Écrire des signaux",
+          "covers": "Créer, modifier, voter et commenter des signaux ; archiver les vôtres.",
+          "help": "Publie en votre nom, dans les espaces ci-dessous. Elle peut aussi déplacer des signaux entre domaines. Rien n’est supprimé. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra publier, modifier et commenter des signaux, et voter sur des signaux, en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "questsWrite": {
-          "title": "Créer des brouillons de quêtes et publier des mises à jour de quêtes pour vous",
-          "detail": "Rédiger des brouillons de quêtes que vous relisez et soumettez vous-même, et publier des mises à jour sur les quêtes que vous menez ou dont vous faites partie, en votre nom, dans les espaces que vous choisissez ci-dessous. Les mises à jour ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous le cochez.",
+          "title": "Écrire des quêtes",
+          "covers": "Créer des brouillons de quêtes, publier des mises à jour de quêtes.",
+          "help": "Les brouillons sont à relire et soumettre par vous. Les mises à jour ne vont que sur les quêtes que vous menez ou dont vous faites partie, en votre nom. Les mises à jour ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra rédiger des brouillons de quêtes et publier des mises à jour de quêtes en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "offlineAccess": {
           "title": "Rester connecté",
-          "detail": "Garder cette application connectée sans vous redemander de vous connecter, jusqu’à ce que vous la déconnectiez."
+          "covers": "Garder l’application connectée sans vous le redemander.",
+          "help": "Elle reste connectée jusqu’à ce que vous la déconnectiez."
         },
         "unknown": {
           "detail": "Une autorisation inconnue."
@@ -6328,7 +6333,11 @@
         "none": "Vous n'êtes encore membre d'aucun espace. Choisissez plutôt « Tous mes espaces » ou rejoignez d'abord un espace.",
         "unavailable": "Vos espaces n'ont pas pu être chargés pour le moment. Vous pouvez quand même choisir « Tous mes espaces ».",
         "unavailableKept": "Vos espaces n'ont pas pu être chargés pour le moment : les espaces que vous aviez choisis restent inchangés. Vous pouvez aussi choisir « Tous mes espaces »."
-      }
+      },
+      "details": "Détails",
+      "detailsFor": "Détails : {subject}",
+      "detailsWarned": "Détails et avertissement : {subject}",
+      "writeShort": "Écriture"
     }
   },
   "ConnectAgent": {

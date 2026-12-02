@@ -6308,27 +6308,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Read Hypha spaces",
-          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, space members, proposals, your votes, signals and their discussions, and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
+          "title": "Read spaces",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests.",
+          "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
-          "title": "Prepare votes for you to approve",
-          "detail": "Ask you to vote on proposals in your spaces. Nothing is cast until you approve each vote on Hypha and sign it with your wallet.",
+          "title": "Prepare votes",
+          "covers": "Prepare votes on proposals in your spaces for you to approve.",
+          "help": "Nothing is cast until you approve each vote on Hypha and sign it with your wallet.",
           "warning": "Hypha has not approved this app. If you allow this, it can ask you to vote in your name. Allow it only if you trust this app and started this yourself."
         },
         "signalsWrite": {
-          "title": "Create, edit, vote on and comment on signals for you",
-          "detail": "Post new signals (marked as coming from this app), edit and archive the signals you created, move signals between domains, vote on signals with your voting power and write comments in their discussions, in your name, in the spaces you choose below. It cannot delete anything. Not selected unless you tick it.",
+          "title": "Write signals",
+          "covers": "Create, edit, vote and comment on signals; archive your own.",
+          "help": "Posts in your name, in the spaces below. It can also move signals between domains. Nothing is deleted. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can post, edit, vote on and comment on signals in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "questsWrite": {
-          "title": "Create quest drafts and post quest updates for you",
-          "detail": "Write quest drafts for you to review and submit yourself, and post updates on quests you lead or belong to, in your name, in the spaces you choose below. Updates cannot be edited or removed. Not selected unless you tick it.",
+          "title": "Write quests",
+          "covers": "Create quest drafts, post quest updates.",
+          "help": "Drafts are for you to review and submit. Updates go only on quests you lead or belong to, in your name. Updates cannot be edited or removed. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can write quest drafts and post quest updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",
-          "detail": "Keep this app connected without asking you to sign in again, until you disconnect it."
+          "covers": "Keep the app signed in without asking you again.",
+          "help": "It stays connected until you disconnect it."
         },
         "unknown": {
           "detail": "An unrecognised permission."
@@ -6353,7 +6358,11 @@
         "none": "You are not a member of any space yet. Choose “All my spaces” instead, or join a space first.",
         "unavailable": "Your spaces could not be loaded right now. You can still choose “All my spaces”.",
         "unavailableKept": "Your spaces could not be loaded right now, so the spaces you chose before stay as they are. You can also choose “All my spaces”."
-      }
+      },
+      "details": "Details",
+      "detailsFor": "Details: {subject}",
+      "detailsWarned": "Details and warning: {subject}",
+      "writeShort": "Write"
     }
   },
   "ConnectAgent": {

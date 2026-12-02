@@ -6292,27 +6292,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Hypha-spaces lezen",
-          "detail": "Alleen lezen: deze app kan de spaces lezen die je hieronder toestaat: hun details, je lidmaatschap, de leden van de spaces, voorstellen, je stemmen, signalen en hun discussies, en quests. Ze kan niets wijzigen. Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app, die het ontvangt."
+          "title": "Spaces lezen",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests.",
+          "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {
-          "title": "Stemmen voorbereiden die je goedkeurt",
-          "detail": "Je vragen om te stemmen over voorstellen in je spaces. Er wordt niets uitgebracht totdat je elke stem op Hypha goedkeurt en met je wallet ondertekent.",
+          "title": "Stemmen voorbereiden",
+          "covers": "Stemmen over voorstellen in je spaces voorbereiden, die jij goedkeurt.",
+          "help": "Er wordt niets uitgebracht totdat je elke stem op Hypha goedkeurt en met je wallet ondertekent.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij je vragen namens jou te stemmen. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "signalsWrite": {
-          "title": "Signalen voor je aanmaken, bewerken, erop stemmen en erop reageren",
-          "detail": "Nieuwe signalen plaatsen (gemarkeerd als afkomstig van deze app), signalen die jij hebt aangemaakt bewerken en archiveren, signalen tussen domeinen verplaatsen, op signalen stemmen met je stemkracht en reacties schrijven in hun discussies, namens jou, in de spaces die je hieronder kiest. Hij kan niets verwijderen. Alleen geselecteerd als je het aanvinkt.",
+          "title": "Signalen schrijven",
+          "covers": "Signalen aanmaken, bewerken, erop stemmen en erop reageren; je eigen archiveren.",
+          "help": "Plaatst namens jou, in de spaces hieronder. Hij kan signalen ook tussen domeinen verplaatsen. Er wordt niets verwijderd. Alleen geselecteerd als je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou signalen plaatsen, bewerken, erop stemmen en erop reageren in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "questsWrite": {
-          "title": "Quest-concepten maken en quest-updates plaatsen voor jou",
-          "detail": "Quest-concepten schrijven die je zelf nakijkt en indient, en updates plaatsen bij quests die je leidt of waar je bij hoort, namens jou, in de spaces die je hieronder kiest. Updates kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
+          "title": "Quests schrijven",
+          "covers": "Quest-concepten maken, quest-updates plaatsen.",
+          "help": "Concepten kijk je zelf na en dien je zelf in. Updates gaan alleen naar quests die je leidt of waar je bij hoort, namens jou. Updates kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou quest-concepten schrijven en quest-updates plaatsen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "offlineAccess": {
           "title": "Verbonden blijven",
-          "detail": "Deze app verbonden houden zonder dat je opnieuw hoeft in te loggen, tot je hem loskoppelt."
+          "covers": "De app ingelogd houden zonder het opnieuw te vragen.",
+          "help": "Hij blijft verbonden tot je hem loskoppelt."
         },
         "unknown": {
           "detail": "Een onbekende toestemming."
@@ -6337,7 +6342,11 @@
         "none": "Je bent nog van geen enkele space lid. Kies in plaats daarvan „Al mijn spaces” of word eerst lid van een space.",
         "unavailable": "Je spaces konden nu niet worden geladen. Je kunt nog steeds „Al mijn spaces” kiezen.",
         "unavailableKept": "Je spaces konden nu niet worden geladen, dus de spaces die je eerder koos blijven zoals ze zijn. Je kunt ook „Al mijn spaces” kiezen."
-      }
+      },
+      "details": "Details",
+      "detailsFor": "Details: {subject}",
+      "detailsWarned": "Details en waarschuwing: {subject}",
+      "writeShort": "Schrijven"
     }
   },
   "ConnectAgent": {

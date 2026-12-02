@@ -76,34 +76,35 @@ describe('consent text of quests:write', () => {
     ).AuthServer.consent;
     return consent.scopes.questsWrite as {
       title: string;
-      detail: string;
+      covers: string;
+      help: string;
       warning: string;
     };
   };
 
-  it('English says drafts are submitted by the person, updates are permanent, and it is not selected by default', () => {
-    const { title, detail, warning } = read('en');
-    expect(title).toBe('Create quest drafts and post quest updates for you');
-    expect(detail).toMatch(/review and submit yourself/i);
-    expect(detail).toMatch(/quests you lead or belong to/i);
-    expect(detail).toMatch(/in your name/i);
-    expect(detail).toMatch(/spaces you choose/i);
-    expect(detail).toMatch(/cannot be edited or removed/i);
-    expect(detail).toMatch(/not selected unless you tick it/i);
+  it('English says drafts and updates, that updates are permanent, and that it is not selected by default', () => {
+    const { title, covers, help, warning } = read('en');
+    expect(title).toBe('Write quests');
+    expect(covers).toBe('Create quest drafts, post quest updates.');
+    expect(help).toMatch(/review and submit/i);
+    expect(help).toMatch(/quests you lead or belong to/i);
+    expect(help).toMatch(/in your name/i);
+    expect(help).toMatch(/cannot be edited or removed/i);
+    expect(help).toMatch(/not selected unless you tick it/i);
     expect(warning).toMatch(/has not approved this app/i);
     expect(warning).toMatch(/quest drafts and post quest updates/i);
   });
 
-  it('every locale carries its own title, detail and warning', () => {
+  it('every locale carries its own title, covers, help and warning', () => {
     const english = read('en');
     for (const locale of LOCALES) {
       const copy = read(locale);
-      for (const key of ['title', 'detail', 'warning'] as const) {
+      for (const key of ['title', 'covers', 'help', 'warning'] as const) {
         expect(copy[key].length, `${locale}.${key}`).toBeGreaterThan(0);
         if (locale !== 'en')
           expect(copy[key], `${locale}.${key}`).not.toBe(english[key]);
       }
-      expect(copy.detail.length).toBeGreaterThan(80);
+      expect(copy.covers.length).toBeGreaterThan(20);
     }
   });
 });
