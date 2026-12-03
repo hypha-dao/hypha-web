@@ -1,0 +1,190 @@
+import 'server-only';
+
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+
+import type { DataRequest } from '../../data-access/types';
+import {
+  findPeopleByAddresses,
+  type RosterPersonRow,
+} from '../../data-access/members';
+import { findPersonMatrixAccount } from '../../data-access/signal-discussions';
+import {
+  joinPersonToRoom,
+  openBotMatrix,
+  type RoomSession,
+} from '../../data-access/person-matrix';
+import { readSpaceRoster } from '../../access/chain-reads';
+import { failure, type Failure } from '../../access/failure';
+import { mentionsContentFromUserIds } from '../../matrix/mentions';
+import { cleanProfileText, personName } from '../list-members';
+
+/** People one call may name. Each one is added to the discussion and is notified. */
+export const MENTION_MAX = 10;
+
+/** The profile slugs (`handle` of `hypha_list_members`) of the people to tag. */
+export const mentionSchema = z
+  .array(z.string().trim().min(1).max(120))
+  .max(MENTION_MAX)
+  .optional();
+
+export const MENTION_RULE = `At most ${MENTION_MAX} people, each a member or delegate of the space, named by the profile slug (\`handle\`) that \`hypha_list_members\` gives.`;
+
+/** Why a named person was not tagged, in fixed words. Never an id. */
+export type NotMentionedReason =
+  | 'no_chat_account'
+  | 'not_added'
+  | 'discussion_not_ready'
+  | 'not_connected'
+  | 'already_created';
+
+/** What a call did with `mention`: names only. */
+export type MentionOutcome = {
+  mentioned: string[];
+  notMentioned: { name: string; reason: NotMentionedReason }[];
+};
+
+export type MentionTarget = {
+  /** The name shown to the person and the AI app. */
+  name: string;
+  personId: number;
+  /** The person's chat account in this environment; null when they have none. Never shown. */
+  matrixUserId: string | null;
+};
+
+/** A name for the answer: profile text, never an id. */
+const shownName = (row: RosterPersonRow): string =>
+  personName(row) ?? cleanProfileText(row.slug) ?? 'A member';
+
+/**
+ * The people named by their profile slug, who must be a member or a delegate of the checked
+ * space (read fresh from the chain, as the member list is). Order and duplicates of the input
+ * are kept out: each person once, in the order named. A slug that is no member or delegate
+ * refuses the whole call, naming the slug the caller sent. Nothing is written.
+ */
+export async function resolveMentionTargets(
+  request: DataRequest,
+  {
+    web3SpaceId,
+    slugs,
+    environment,
+  }: {
+    web3SpaceId: number | null | undefined;
+    slugs: readonly string[];
+    environment: string | null;
+  },
+): Promise<{ ok: true; targets: MentionTarget[] } | Failure> {
+  const wanted = [...new Map(slugs.map((s) => [s.toLowerCase(), s])).values()];
+  if (wanted.length === 0) return { ok: true, targets: [] };
+  const notMember = (slug: string) =>
+    failure(
+      'invalid_input',
+      `"${slug}" is not a member or delegate of this space. Use a handle from hypha_list_members.`,
+      { field: 'mention' },
+    );
+  if (typeof web3SpaceId !== 'number') return notMember(wanted[0]!);
+
+  let rows: RosterPersonRow[];
+  try {
+    const roster = await readSpaceRoster(web3SpaceId);
+    const addresses = [...new Set([...roster.members, ...roster.delegates])];
+    rows = await findPeopleByAddresses(request, { addresses });
+  } catch (error) {
+    console.error('[features] mention roster read failed', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return failure(
+      'chain_read_failed',
+      'The members could not be read from the chain.',
+    );
+  }
+  const bySlug = new Map<string, RosterPersonRow>();
+  for (const row of rows) {
+    const key = row.slug?.trim().toLowerCase();
+    if (key && !bySlug.has(key)) bySlug.set(key, row);
+  }
+  const people: RosterPersonRow[] = [];
+  for (const slug of wanted) {
+    const row = bySlug.get(slug.toLowerCase());
+    if (!row) return notMember(slug);
+    people.push(row);
+  }
+  const accounts = await Promise.all(
+    people.map((row) =>
+      findPersonMatrixAccount(request, { personId: row.id, environment }),
+    ),
+  );
+  return {
+    ok: true,
+    targets: people.map((row, i) => ({
+      name: shownName(row),
+      personId: row.id,
+      matrixUserId: accounts[i] ?? null,
+    })),
+  };
+}
+
+/** The line of ids a mention message starts with, as the app's tag step writes it. */
+export const mentionLine = (matrixUserIds: readonly string[]): string =>
+  matrixUserIds.join(' ');
+
+/** The `m.mentions` content for the ids; `{}` when there are none. */
+export function mentionsField(matrixUserIds: readonly string[]) {
+  return mentionsContentFromUserIds([...matrixUserIds]) ?? { 'm.mentions': {} };
+}
+
+/** The same mention message on the same signal gets the same id, so a retry sends it once. */
+export function mentionTransactionId(
+  signalId: number,
+  matrixUserIds: readonly string[],
+): string {
+  const digest = createHash('sha256')
+    .update(JSON.stringify([signalId, [...matrixUserIds].sort()]))
+    .digest('hex');
+  return `hypha.mcp.mention.${digest.slice(0, 36)}`;
+}
+
+/**
+ * Add the people to a room, as the app's tag step and its composer do: the bot invites and the
+ * application service accepts for them. One person failing never stops the others; a person
+ * already inside counts as added. Never throws.
+ */
+export async function addPeopleToRoom({
+  roomId,
+  matrixUserIds,
+  bot,
+}: {
+  roomId: string;
+  matrixUserIds: readonly string[];
+  /** The bot of the room when the caller has it; otherwise Hypha's bot is opened. */
+  bot?: RoomSession | null;
+}): Promise<{ added: string[]; notAdded: string[] }> {
+  const added: string[] = [];
+  const notAdded: string[] = [];
+  if (matrixUserIds.length === 0) return { added, notAdded };
+  let session = bot ?? null;
+  if (!session) {
+    try {
+      session = (await openBotMatrix())?.session ?? null;
+    } catch {
+      session = null;
+    }
+  }
+  if (!session) return { added, notAdded: [...matrixUserIds] };
+  for (const matrixUserId of matrixUserIds) {
+    try {
+      const joined = await joinPersonToRoom({
+        roomId,
+        matrixUserId,
+        bot: session,
+      });
+      (joined ? added : notAdded).push(matrixUserId);
+    } catch (error) {
+      console.error('[features] a mentioned person was not added', {
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+      notAdded.push(matrixUserId);
+    }
+  }
+  return { added, notAdded };
+}

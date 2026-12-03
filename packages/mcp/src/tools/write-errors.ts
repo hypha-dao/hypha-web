@@ -19,6 +19,8 @@ export function writeFailureText(
     case 'invalid_input':
       return failure.field === 'board'
         ? ERRORS.invalidBoard
+        : failure.field === 'mention'
+        ? ERRORS.invalidMention
         : failure.field === 'replyTo'
         ? ERRORS.invalidReply
         : ERRORS.invalidInput;

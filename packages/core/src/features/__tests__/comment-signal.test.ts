@@ -28,6 +28,14 @@ vi.mock('../../data-access/person-matrix', async () => ({
   openBotMatrix: () => openBot(),
   joinPersonToRoom: (...a: unknown[]) => join(...a),
 }));
+const roster = vi.fn();
+vi.mock('../../access/chain-reads', () => ({
+  readSpaceRoster: (...a: unknown[]) => roster(...a),
+}));
+const peopleRows = vi.fn();
+vi.mock('../../data-access/members', () => ({
+  findPeopleByAddresses: (_r: unknown, ...a: unknown[]) => peopleRows(...a),
+}));
 const ensure = vi.fn();
 vi.mock('../signal-discussion/ensure-room', () => ({
   ensureSignalRoom: (_r: unknown, ...a: unknown[]) => ensure(...a),
@@ -41,6 +49,7 @@ import { mcpClientOrigin } from '../../origin';
 const ROOM = '!room:matrix.example';
 const ME = '@prod_privy_did_privy_me:matrix.example';
 const ANA = '@prod_privy_did_privy_ana:matrix.example';
+const ANNA = '@prod_privy_did_privy_anna:matrix.example';
 const BOT = '@hypha_bot_prod:matrix.hypha.earth';
 const NOW = 1_700_000_000_000;
 
@@ -147,6 +156,30 @@ beforeEach(() => {
   openBot.mockResolvedValue({ matrixUserId: BOT, session: bot });
   join.mockResolvedValue(true);
   take.mockResolvedValue({ ok: true });
+  roster.mockResolvedValue({
+    members: ['0x1', '0x2', '0x3'],
+    delegates: [],
+    delegatesComplete: true,
+  });
+  const person = (id: number, slug: string, name: string, address: string) => ({
+    id,
+    address,
+    slug,
+    name,
+    surname: null,
+    nickname: null,
+  });
+  peopleRows.mockResolvedValue([
+    person(7, 'me', 'Me Myself', '0x1'),
+    person(8, 'anna', 'Anna Lopez', '0x2'),
+    person(9, 'bob', 'Bob Ray', '0x3'),
+  ]);
+  creatorAccount.mockImplementation(
+    async ({ personId }: { personId: number }) =>
+      (({ 7: ME, 8: ANNA, 9: null } as Record<number, string | null>)[
+        personId
+      ] ?? null),
+  );
 });
 
 describe('commentSignal', () => {
@@ -692,5 +725,173 @@ describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => 
     expect(r).not.toHaveProperty('startedDiscussion');
     ensure.mockResolvedValueOnce({ kind: 'not_ready' });
     expect(await run()).not.toHaveProperty('startedDiscussion');
+  });
+});
+
+describe('commentSignal with mention (#2873)', () => {
+  it('adds the named person, opens the text with their id and names them in m.mentions', async () => {
+    const r = await run({ text: 'Can you check this?', mention: ['anna'] });
+    expect(join).toHaveBeenCalledWith({
+      roomId: ROOM,
+      matrixUserId: ANNA,
+      bot: expect.anything(),
+    });
+    const [, , content] = mine.send.mock.calls[0]!;
+    expect(content).toEqual({
+      msgtype: 'm.text',
+      body: `${ANNA}\n\nCan you check this?`,
+      'm.mentions': { user_ids: [ANNA] },
+      'org.hypha.origin': { kind: 'mcp_client' },
+    });
+    expect(take).toHaveBeenCalledTimes(1);
+    expect(r).toMatchObject({
+      ok: true,
+      data: { mention: { mentioned: ['Anna Lopez'], notMentioned: [] } },
+    });
+  });
+
+  it('the person may name themselves: their id is in the text and in m.mentions, and nobody joins them', async () => {
+    const r = await run({ mention: ['me', 'anna'] });
+    expect(mine.send.mock.calls[0]![2]).toMatchObject({
+      body: `${ME} ${ANNA}\n\nI agree`,
+      'm.mentions': { user_ids: [ME, ANNA] },
+    });
+    expect(join).not.toHaveBeenCalledWith(
+      expect.objectContaining({ matrixUserId: ME }),
+    );
+    expect(r).toMatchObject({
+      ok: true,
+      data: { mention: { mentioned: ['Me Myself', 'Anna Lopez'] } },
+    });
+  });
+
+  it('a person without a chat account is named, and the comment mentions the others', async () => {
+    const r = await run({ mention: ['anna', 'bob'] });
+    expect(mine.send.mock.calls[0]![2]).toMatchObject({
+      body: `${ANNA}\n\nI agree`,
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      data: {
+        mention: {
+          mentioned: ['Anna Lopez'],
+          notMentioned: [{ name: 'Bob Ray', reason: 'no_chat_account' }],
+        },
+      },
+    });
+  });
+
+  it('a person who cannot be added is left out of the mentions; the comment still goes', async () => {
+    join.mockResolvedValue(false);
+    const r = await run({ mention: ['anna'] });
+    expect(mine.send.mock.calls[0]![2]).toMatchObject({
+      body: 'I agree',
+      'm.mentions': {},
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      data: {
+        mention: {
+          mentioned: [],
+          notMentioned: [{ name: 'Anna Lopez', reason: 'not_added' }],
+        },
+      },
+    });
+  });
+
+  it('a reply keeps its quote and carries the mentions in the new text', async () => {
+    mine.event.mockResolvedValue(message('$1', 'first'));
+    await run({ replyTo: '$1', mention: ['anna'] });
+    const [, , content] = mine.send.mock.calls[0]!;
+    expect(content['m.mentions']).toEqual({ user_ids: [ANNA] });
+    expect(content['m.relates_to']).toEqual({
+      'm.in_reply_to': { event_id: '$1' },
+    });
+    expect(stripMatrixReplyFallback(content.body as string)).toBe(
+      `${ANNA}\n\nI agree`,
+    );
+  });
+
+  it('the same text to the same people within the window is a duplicate and sends nothing', async () => {
+    mine.messages.mockResolvedValue({
+      chunk: [message('$old', `${ANNA}\n\nI agree`, ME)],
+      end: null,
+    });
+    const r = await run({ mention: ['anna'] });
+    expect(r).toMatchObject({
+      ok: true,
+      data: {
+        duplicate: true,
+        messageId: '$old',
+        mention: { mentioned: ['Anna Lopez'] },
+      },
+    });
+    expect(mine.send).not.toHaveBeenCalled();
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('the same text to other people is a new comment', async () => {
+    mine.messages.mockResolvedValue({
+      chunk: [message('$old', 'I agree', ME)],
+      end: null,
+    });
+    const r = await run({ mention: ['anna'] });
+    expect(r).toMatchObject({ ok: true, data: { duplicate: false } });
+    expect(mine.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a handle that is no member refuses the whole call before any join, send or budget', async () => {
+    const r = await run({ mention: ['anna', 'nobody'] });
+    expect(r).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'mention',
+    });
+    expect(take).not.toHaveBeenCalled();
+    nothingSent();
+  });
+
+  it('more than 10 people is refused', async () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => `p${i}`);
+    expect(await run({ mention: eleven })).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'mention',
+    });
+    nothingSent();
+  });
+
+  it('a comment that starts the discussion adds the named people to the new room', async () => {
+    findRoom.mockResolvedValue({
+      id: 1,
+      slug: 'coh-1',
+      archived: false,
+      roomId: null,
+      creatorId: 7,
+    });
+    ensure.mockResolvedValue({ kind: 'ready', roomId: ROOM, bot });
+    const r = await run({ mention: ['anna'] });
+    expect(join).toHaveBeenCalledWith({
+      roomId: ROOM,
+      matrixUserId: ANNA,
+      bot,
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      data: { started: true, mention: { mentioned: ['Anna Lopez'] } },
+    });
+  });
+
+  it('without mention the answer has no mention field and nothing is read from the chain', async () => {
+    const r = await run();
+    expect((r as { data: object }).data).not.toHaveProperty('mention');
+    expect(roster).not.toHaveBeenCalled();
+  });
+
+  it('no id of any kind is in the answer', async () => {
+    const r = await run({ mention: ['me', 'anna', 'bob'] });
+    expect(JSON.stringify((r as { data: object }).data)).not.toMatch(
+      /privy|@[a-z_]+:|0x[0-9a-f]/i,
+    );
   });
 });

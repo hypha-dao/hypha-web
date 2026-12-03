@@ -34,6 +34,16 @@ import {
 } from '../../matrix/rich-reply';
 import { SIGNALS_WRITE_SCOPE } from '../create-signal/scope';
 import {
+  MENTION_RULE,
+  addPeopleToRoom,
+  mentionLine,
+  mentionSchema,
+  mentionsField,
+  resolveMentionTargets,
+  type MentionOutcome,
+  type MentionTarget,
+} from '../mention-people';
+import {
   isVisibleMessage,
   projectDiscussion,
   readRoomMessage,
@@ -65,6 +75,7 @@ const commentSchema = z
     signalSlug: z.string().trim().min(1).max(255),
     text: z.string().trim().min(1).max(COMMENT_MAX_LENGTH),
     replyTo: z.string().trim().min(1).max(255).optional(),
+    mention: mentionSchema,
   })
   .strict();
 
@@ -75,6 +86,7 @@ const FIELD_RULES: Record<string, string> = {
   signalSlug: 'The signal slug is required.',
   text: `The text must be 1 to ${COMMENT_MAX_LENGTH} characters.`,
   replyTo: 'The message to reply to must be a message of this discussion.',
+  mention: MENTION_RULE,
 };
 
 export type CommentedSignal = {
@@ -91,6 +103,8 @@ export type CommentedSignal = {
   joined: boolean;
   /** True when this call started the discussion (the signal had none). */
   started: boolean;
+  /** Absent when no one was named. Who the comment mentions and who it could not (names only). */
+  mention?: MentionOutcome;
 };
 
 /** A refused or failed comment; a discussion it already started is named for the audit line. */
@@ -189,8 +203,10 @@ async function findReplyTarget(
  * archived, with a discussion), the room, the reply target, one comment from the person's budget,
  * the duplicate check, then the join when the person is not in the discussion yet, and the send.
  * A call refused before the join adds nobody to a room; one the homeserver refuses after it leaves
- * the person in the discussion with nothing sent (`send_refused`). The message carries no mentions, and
- * Hypha counts and notifies it as it does a comment made in the app.
+ * the person in the discussion with nothing sent (`send_refused`). People named in `mention` (checked
+ * before anything is done) are added to the discussion and mentioned as the app's composer does: their
+ * Matrix ids open the text and `m.mentions` names them. Hypha counts and notifies the comment as it does
+ * one made in the app.
  */
 export async function commentSignal(
   input: CommentSignalInput,
@@ -263,6 +279,29 @@ async function postComment(
     return failure('invalid_input', FIELD_RULES.replyTo, { field: 'replyTo' });
   }
 
+  // The named people are checked before anything is done, so a wrong handle refuses the whole call.
+  let targets: MentionTarget[] = [];
+  if (parsed.data.mention && parsed.data.mention.length > 0) {
+    const resolved = await resolveMentionTargets(ctx, {
+      web3SpaceId: space.web3SpaceId,
+      slugs: parsed.data.mention,
+      environment,
+    });
+    if (!resolved.ok) return resolved;
+    targets = resolved.targets;
+  }
+  // The text as it would be written for everyone who has a chat account: for the duplicate check.
+  const intendedIds = targets.flatMap((t) =>
+    t.matrixUserId ? [t.matrixUserId] : [],
+  );
+  const withIds = (ids: readonly string[]) =>
+    ids.length > 0
+      ? `${mentionLine(ids)}
+
+${text}`
+      : text;
+  let mention: MentionOutcome | undefined;
+
   let started = false;
   const done = (
     messageId: string,
@@ -277,6 +316,7 @@ async function postComment(
       messageId,
       ...flags,
       started,
+      ...(mention ? { mention } : {}),
     },
   });
 
@@ -401,7 +441,7 @@ async function postComment(
 
     const { order } = projectDiscussion(recent);
     const { messages } = projectDiscussion([...recent, ...ownMessages]);
-    const wanted = normaliseForDuplicate(text);
+    const wanted = normaliseForDuplicate(withIds(intendedIds));
     const earlier = messages.find(
       (m) =>
         m.sender === me.matrixUserId &&
@@ -409,7 +449,18 @@ async function postComment(
         now() - m.sentAt.getTime() < DUPLICATE_WINDOW_MS &&
         normaliseForDuplicate(m.body) === wanted,
     );
-    if (earlier) return done(earlier.id, { duplicate: true, joined: false });
+    if (earlier) {
+      if (targets.length > 0) {
+        // Nothing was sent now: the earlier message stands as it was.
+        mention = {
+          mentioned: targets.filter((t) => t.matrixUserId).map((t) => t.name),
+          notMentioned: targets
+            .filter((t) => !t.matrixUserId)
+            .map((t) => ({ name: t.name, reason: 'no_chat_account' as const })),
+        };
+      }
+      return done(earlier.id, { duplicate: true, joined: false });
+    }
 
     if (bot) {
       const joined = await joinPersonToRoom({
@@ -420,13 +471,47 @@ async function postComment(
       if (!joined) return discussionUnavailable('not_joined', 'join_failed');
     }
 
+    // The named people join the discussion first, as in the app's composer, so they can see the
+    // comment; one that cannot be added is left out of the mentions and named in the answer, and
+    // the comment still goes.
+    const notMentioned: MentionOutcome['notMentioned'] = [];
+    const mentioned: MentionTarget[] = [];
+    if (targets.length > 0) {
+      for (const t of targets) {
+        if (!t.matrixUserId) {
+          notMentioned.push({ name: t.name, reason: 'no_chat_account' });
+        }
+      }
+      const withAccount = targets.filter((t) => t.matrixUserId);
+      const others = withAccount.filter(
+        (t) => t.matrixUserId !== me.matrixUserId,
+      );
+      const { added } = await addPeopleToRoom({
+        roomId,
+        matrixUserIds: others.map((t) => t.matrixUserId as string),
+        bot,
+      });
+      for (const t of withAccount) {
+        if (
+          t.matrixUserId === me.matrixUserId ||
+          added.includes(t.matrixUserId ?? '')
+        ) {
+          mentioned.push(t);
+        } else {
+          notMentioned.push({ name: t.name, reason: 'not_added' });
+        }
+      }
+    }
+    const mentionedIds = mentioned.map((t) => t.matrixUserId as string);
+    const wireText = withIds(mentionedIds);
+
     sending = true;
     const messageId = await me.session.send(
       roomId,
       transactionId({
         personId: who.personId,
         signalId: signal.id,
-        text,
+        text: wireText,
         replyTo,
         newest: order[0] ?? null,
       }),
@@ -438,17 +523,20 @@ async function postComment(
           ? buildRichReplyPlainBody(
               quoted.sender,
               truncateForPreview(quoted.body),
-              text,
+              wireText,
             )
-          : text,
-        // Says that the message mentions nobody, whatever the text contains.
-        'm.mentions': {},
+          : wireText,
+        // The people named, and nobody else, whatever else the text contains.
+        ...mentionsField(mentionedIds),
         ...(replyTo !== null
           ? { 'm.relates_to': { 'm.in_reply_to': { event_id: replyTo } } }
           : {}),
         [COMMENT_ORIGIN_FIELD]: { kind: 'mcp_client' },
       },
     );
+    if (targets.length > 0) {
+      mention = { mentioned: mentioned.map((t) => t.name), notMentioned };
+    }
     return done(messageId, { duplicate: false, joined: bot !== null });
   } catch (error) {
     // The name and status only: an error here may carry ids or text.

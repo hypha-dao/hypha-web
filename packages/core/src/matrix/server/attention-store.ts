@@ -59,7 +59,10 @@ export type AttentionEvent = {
   roomId: string;
   eventId: string;
   senderMxid: string;
-  /** People mentioned by a message; empty for a reaction. The sender is ignored here. */
+  /**
+   * People a message names explicitly; empty for a reaction. The sender may be among them (#2873):
+   * their own response is applied first, then the mention of this same message.
+   */
   mentionedMxids: string[];
   /** `origin_server_ts` of the event, in ms. */
   ts: number;
@@ -81,28 +84,25 @@ export async function recordAttention(
   if (!access) return outcome;
   const now = options.now ?? Date.now();
 
+  const place = { roomId: event.roomId, eventId: event.eventId, ts: event.ts };
+  const mentioned = new Set(event.mentionedMxids);
+  // One read and one write per person. The sender's own response ends their older entry first;
+  // when they also named themselves, the entry of this message stays (`withResponse` leaves an
+  // entry with the same event id alone, and `withMention` adds it back in any case).
   const updates: [string, Parameters<typeof updateAttentionMap>[2]][] = [
     [
       event.senderMxid,
-      (map) =>
-        withResponse(
-          map,
-          { roomId: event.roomId, eventId: event.eventId, ts: event.ts },
-          now,
-        ),
+      (map) => {
+        const responded = withResponse(map, place, now);
+        if (!mentioned.has(event.senderMxid)) return responded;
+        const own = withMention(responded.map, place, now);
+        return { map: own.map, changed: responded.changed || own.changed };
+      },
     ],
   ];
-  for (const mxid of new Set(event.mentionedMxids)) {
+  for (const mxid of mentioned) {
     if (mxid === event.senderMxid) continue;
-    updates.push([
-      mxid,
-      (map) =>
-        withMention(
-          map,
-          { roomId: event.roomId, eventId: event.eventId, ts: event.ts },
-          now,
-        ),
-    ]);
+    updates.push([mxid, (map) => withMention(map, place, now)]);
   }
 
   for (const [mxid, change] of updates) {

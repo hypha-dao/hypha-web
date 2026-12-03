@@ -53,19 +53,23 @@ async function syncSignalDiscussionCount(
 /**
  * The attention maps (#2864), after the claim so a replayed event never brings back a mention the
  * person already answered. Mentioned = `m.mentions` (or pills) plus Matrix ids written in the body
- * (not in a reply's quote), without the sender and the bots. Never throws. The reconciler does not
+ * (not in a reply's quote), without the bots. The sender stays in when the message names them
+ * explicitly (#2873): a person may flag a signal for themselves, and the store applies their own
+ * response first, so the entry that remains is the one from this very message. Never throws. The reconciler does not
  * pass the hook: it reads each room newest first, so a reply would be seen before its mention and
  * the answered mention would stay. A message only it recovers adds no attention entry.
  */
 async function syncSignalRoomActivity(
   parsed: ParsedMessageEvent,
-  mentionsForOthers: string[],
   deps: IngestDeps,
 ): Promise<void> {
   if (!deps.onSignalRoomActivity) return;
   const mentioned = [
-    ...new Set([...mentionsForOthers, ...matrixIdsInText(parsed.body)]),
-  ].filter((id) => id !== parsed.senderMxid && !deps.botUserIds.has(id));
+    ...new Set([
+      ...parsed.mentionedMatrixUserIds,
+      ...matrixIdsInText(parsed.body),
+    ]),
+  ].filter((id) => !deps.botUserIds.has(id));
   try {
     await deps.onSignalRoomActivity({
       roomId: parsed.roomId,
@@ -169,7 +173,7 @@ export async function ingestParsedMessage(
     (id) => id !== parsed.senderMxid,
   );
   if (context.kind === 'signal') {
-    await syncSignalRoomActivity(parsed, mentionsForOthers, deps);
+    await syncSignalRoomActivity(parsed, deps);
   }
   if (directRecipient && !mentionsForOthers.includes(directRecipient)) {
     mentionsForOthers.push(directRecipient);

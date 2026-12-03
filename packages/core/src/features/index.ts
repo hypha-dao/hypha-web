@@ -16,3 +16,4 @@ export * from './comment-signal';
 export * from './list-members';
 export * from './create-quest-draft';
 export * from './post-quest-update';
+export * from './mention-people';

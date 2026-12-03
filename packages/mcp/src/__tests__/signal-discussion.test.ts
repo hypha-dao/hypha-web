@@ -247,6 +247,49 @@ describe('hypha_comment_signal', () => {
     expect(JSON.stringify(line)).not.toMatch(/Secret|\$sent|\$1/);
   });
 
+  it('passes mention on and returns who was mentioned and who not, by name; the audit line has counts only (#2873)', async () => {
+    const { deps, commentSignal, logs } = withComment(
+      vi.fn(async () => ({
+        ok: true as const,
+        data: sent({
+          mention: {
+            mentioned: ['Anna Lopez'],
+            notMentioned: [{ name: 'Bob Ray', reason: 'not_added' }],
+          },
+        }),
+      })),
+    );
+    const r = await comment(deps, { mention: ['anna', 'bob'] });
+    expect(commentSignal).toHaveBeenCalledWith(
+      { ...refs, text: 'Secret words', mention: ['anna', 'bob'] },
+      caller,
+    );
+    expect(r.structuredContent).toMatchObject({
+      mentioned: ['Anna Lopez'],
+      notMentioned: [{ name: 'Bob Ray', reason: 'not_added' }],
+    });
+    const line = buildToolLogLine(logs[0]!);
+    expect(line).toMatchObject({ mentioned: 1, notMentioned: 1 });
+    expect(JSON.stringify(line)).not.toMatch(/Anna|Bob|anna|bob/);
+  });
+
+  it('refuses more than 10 handles before the feature, and a missing member with the fixed text', async () => {
+    const { deps, commentSignal } = withComment();
+    const eleven = Array.from({ length: 11 }, (_, i) => `p${i}`);
+    expect((await comment(deps, { mention: eleven })).isError).toBe(true);
+    expect(commentSignal).not.toHaveBeenCalled();
+    const refused = withComment(
+      vi.fn(async () => ({
+        ok: false as const,
+        code: 'invalid_input' as const,
+        message: 'x',
+        field: 'mention',
+      })),
+    );
+    const r = await comment(refused.deps, { mention: ['nobody'] });
+    expect(r.content[0]!.text).toBe(ERRORS.invalidMention);
+  });
+
   it.each([
     [{ code: 'forbidden' }, ERRORS.writeNotAllowed],
     [{ code: 'archived' }, ERRORS.commentArchived],
