@@ -6,8 +6,7 @@ import { useTranslations } from 'next-intl';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -40,7 +39,14 @@ const HINT_KEY: Record<
 
 function LayoutIcon({ children }: { children: ReactNode }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       {children}
     </svg>
   );
@@ -50,16 +56,18 @@ function FocusLayoutIcon() {
   return (
     <LayoutIcon>
       <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
     </LayoutIcon>
   );
 }
 
+/** Circle split in three, matching the ecosystem mark. */
 function ExpandedLayoutIcon() {
   return (
     <LayoutIcon>
       <circle cx="12" cy="12" r="8" />
+      <path d="M12 4c.9 2.6.35 5.4 0 8" />
+      <path d="M12 12C10.2 13.55 7.55 15.15 5.07 16" />
+      <path d="M12 12c1.8 1.55 4.45 3.15 6.93 4" />
     </LayoutIcon>
   );
 }
@@ -97,31 +105,33 @@ export function LayoutContextSwitch() {
         sideOffset={6}
         className="min-w-[14rem] rounded-none border-border bg-background-2 p-1 shadow-none"
       >
-        <DropdownMenuRadioGroup
-          value={mode}
-          onValueChange={(value) => {
-            if (isAppLayoutMode(value)) writeAppLayoutMode(value);
-          }}
-        >
-          {APP_LAYOUT_MODES.map((item) => {
-            const Icon = MODE_ICON[item];
-            return (
-              <DropdownMenuRadioItem
-                key={item}
-                value={item}
-                className="items-center gap-2 rounded-none py-2 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.25]"
-              >
-                <Icon />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span>{t(LABEL_KEY[item])}</span>
-                  <span className="text-1 text-muted-foreground">
-                    {t(HINT_KEY[item])}
-                  </span>
+        {APP_LAYOUT_MODES.map((item) => {
+          const Icon = MODE_ICON[item];
+          const selected = item === mode;
+          return (
+            <DropdownMenuItem
+              key={item}
+              role="menuitemradio"
+              aria-checked={selected}
+              className={cn(
+                'items-center gap-2 rounded-none px-3 py-2',
+                selected &&
+                  'bg-muted/80 text-foreground [&_svg]:text-foreground',
+              )}
+              onSelect={() => {
+                if (isAppLayoutMode(item)) writeAppLayoutMode(item);
+              }}
+            >
+              <Icon />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span>{t(LABEL_KEY[item])}</span>
+                <span className="text-1 text-muted-foreground">
+                  {t(HINT_KEY[item])}
                 </span>
-              </DropdownMenuRadioItem>
-            );
-          })}
-        </DropdownMenuRadioGroup>
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   );
