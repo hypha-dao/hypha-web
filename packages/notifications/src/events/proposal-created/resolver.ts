@@ -1,4 +1,4 @@
-import { fetchSpaceDetails } from '@hypha-platform/core/client';
+import { fetchSpaceDetails } from '@hypha-platform/core/fetch-space-details';
 import {
   findDocumentWithSpaceByIdRaw,
   findPeopleByWeb3Addresses,

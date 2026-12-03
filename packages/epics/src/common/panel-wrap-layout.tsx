@@ -1,6 +1,6 @@
 'use client';
 
-import { HYPHA_SCREEN_SHARE_CAPTURE_ROOT_ID } from '@hypha-platform/core/client';
+import { HYPHA_SCREEN_SHARE_CAPTURE_ROOT_ID } from '@hypha-platform/core/screenshare-capture';
 import React, {
   Suspense,
   useCallback,
@@ -9,13 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Menu,
-  MessageCircle,
-  PanelLeftClose,
-  Phone,
-  Sparkles,
-} from 'lucide-react';
+import { Menu, PanelLeftClose, Sparkles } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   SidebarProvider,
@@ -25,7 +19,6 @@ import {
   useIsMobile,
 } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
-import { useJwt } from '@hypha-platform/core/client';
 import {
   AiPanelProvider,
   HumanChatPanelProvider,
@@ -41,15 +34,12 @@ import {
   useIsNetworkContext,
   useIsSpaceContext,
 } from './use-is-space-context';
-import { useGlobalCallDock } from './global-call-dock-context';
-import { useCallMembershipRegistry } from './human-chat-panel/use-call-membership-registry';
 import { HumanChatPanelErrorBoundary } from './human-chat-panel/human-chat-panel-error-boundary';
 import { shouldPreventChatSheetEscapeDismiss } from './human-chat-panel/composer-escape';
 import { PanelDualSidebarScrollBridge } from './panel-main-column-scroll-bridge';
 import { PanelScrollInset } from './panel-scroll-inset';
 import { resolveSidebarInsetPx } from './panel-scroll-insets';
 import { APP_CHROME_ICON_TRIGGER } from './chrome-radius';
-import { useOpenSpacePublicChat } from './use-open-space-public-chat';
 
 // ─── Panel Providers ─────────────────────────────────────────────────────────
 // Owns the open/close state for both panels and wraps children with the
@@ -164,7 +154,6 @@ function HumanChatDeepLinkOpener() {
     const opensNetworkChat =
       spaceChatDeepLink === 'network' && isNetworkPath(pathname);
     const opensSpaceChat =
-      spaceChatDeepLink === 'messages' ||
       spaceChatDeepLink === 'space' ||
       spaceChatDeepLink === 'ecosystem' ||
       spaceChatDeepLink === 'public';
@@ -176,11 +165,7 @@ function HumanChatDeepLinkOpener() {
     if (!opensSpaceChat && !opensSignal) return;
     if (!getDhoSpaceSlugFromPathname(pathname)) return;
     closeSpaceContextSection();
-    // Messages deep-link lands on the inbox strip; other values are applied
-    // by the panel's `?spaceChat=` effect once open.
-    openHumanChatPanel(
-      spaceChatDeepLink === 'messages' ? { spaceRoom: 'messages' } : undefined,
-    );
+    openHumanChatPanel();
   }, [
     pathname,
     spaceChatDeepLink,
@@ -272,123 +257,6 @@ export function AiPanelTrigger() {
     >
       <Sparkles className="craft-icon" />
     </button>
-  );
-}
-
-export function HumanSidebarTrigger() {
-  const {
-    open,
-    toggle,
-    openHumanChatPanel,
-    focusedSpaceChat,
-    unreadMentionCount,
-  } = useHumanChatPanel();
-  const {
-    openPublicChat,
-    opening: openingPublicChat,
-    error: publicChatError,
-  } = useOpenSpacePublicChat();
-  const { open: leftOpen, overlayVisible, closeAiPanel } = useAiPanel();
-  const t = useTranslations('HumanChatPanel');
-  const tCommon = useTranslations('Common');
-  const publicChatErrorMessage =
-    publicChatError === 'matrix'
-      ? tCommon('signIn')
-      : publicChatError === 'failed'
-      ? t('failedToJoinRoom')
-      : null;
-  const pathname = usePathname();
-  const isSpace = useIsSpaceContext();
-  const isNetwork = useIsNetworkContext();
-  const mutuallyExclusive = useMutuallyExclusivePanels();
-  const { activeRoomId } = useGlobalCallDock();
-  const { jwt } = useJwt();
-  const elsewhereCallEntries = useCallMembershipRegistry({
-    excludeRoomIds: [activeRoomId],
-    getAccessToken: async () => jwt,
-    hasAccessToken: Boolean(jwt),
-  });
-  const hasCallElsewhere = elsewhereCallEntries.length > 0;
-  const hasUnreadMentions = isSpace && unreadMentionCount > 0;
-
-  // Hide the header trigger while the panel is open. Unread mentions only exist in a space.
-  if (!showsHumanChatIcon(pathname, isSpace, isNetwork) || open) return null;
-
-  const openPanelLabel = hasUnreadMentions
-    ? t('openPanelWithUnreadMentions')
-    : t('openPanel');
-
-  return (
-    // `APP_CHROME_ICON_TRIGGER` has `overflow-hidden`, which clips a badge positioned
-    // outside the icon's bounds — so the badge lives on this unclipped wrapper instead
-    // of inside the button.
-    <span className="relative inline-flex">
-      <button
-        type="button"
-        onClick={() => {
-          if (open) {
-            toggle();
-            return;
-          }
-          if (mutuallyExclusive && (leftOpen || overlayVisible)) {
-            closeAiPanel();
-          }
-          if (focusedSpaceChat?.slug) {
-            if (openingPublicChat) return;
-            // Map-selected space: same public channel as Connect, not the
-            // member room stored on `focusedSpaceChat.roomId`.
-            void openPublicChat({
-              slug: focusedSpaceChat.slug,
-              title: focusedSpaceChat.title,
-              description: focusedSpaceChat.description,
-              memberRoomId: focusedSpaceChat.roomId,
-            });
-            return;
-          }
-          // Top-bar chat icon opens the Messages inbox, not Space chat.
-          openHumanChatPanel({ spaceRoom: 'messages' });
-        }}
-        aria-expanded={open}
-        aria-describedby={
-          publicChatErrorMessage ? 'map-space-public-chat-error' : undefined
-        }
-        className={APP_CHROME_ICON_TRIGGER}
-        title={openPanelLabel}
-        aria-label={openPanelLabel}
-      >
-        <MessageCircle className="craft-icon" />
-      </button>
-      {publicChatErrorMessage ? (
-        <p
-          id="map-space-public-chat-error"
-          role="status"
-          className="absolute right-0 top-full z-20 mt-1 w-max max-w-56 border border-border bg-background px-2 py-1 text-1 text-neutral-11"
-        >
-          {publicChatErrorMessage}
-        </p>
-      ) : null}
-      {hasCallElsewhere ? (
-        <span className="pointer-events-none absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-9 opacity-60" />
-          {/* h-4.5/w-4.5 isn't valid here — see the matching comment in
-              human-chat-panel-elsewhere-call-indicator.tsx. */}
-          <span className="relative flex h-[18px] w-[18px] items-center justify-center rounded-full bg-success-9 ring-2 ring-background">
-            <Phone className="h-3 w-3 text-white" strokeWidth={2.5} />
-          </span>
-        </span>
-      ) : null}
-      {hasUnreadMentions ? (
-        <span
-          className={
-            hasCallElsewhere
-              ? 'pointer-events-none absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-warning-9 ring-2 ring-background'
-              : 'pointer-events-none absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-warning-9 ring-2 ring-background'
-          }
-          aria-hidden="true"
-          data-testid="human-chat-unread-mention-dot"
-        />
-      ) : null}
-    </span>
   );
 }
 

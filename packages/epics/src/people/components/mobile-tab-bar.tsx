@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -55,7 +56,6 @@ import {
 import type { SpaceSectionNavKey } from '../../common/space-section-nav';
 import { SPACE_SECTION_NAV_ICONS } from '../../common/space-section-nav-icons';
 import { isNetworkPath } from '../../common/use-is-space-context';
-import { NetworkQuickCreate } from '../../network-exchange/network-quick-create';
 import {
   buildWalletSectionNavItems,
   isWalletSectionNavActive,
@@ -80,6 +80,14 @@ import {
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
 import { spacesTabHref } from '../../common/app-navigation-session';
+
+const NetworkQuickCreate = dynamic(
+  () =>
+    import('../../network-exchange/network-quick-create').then(
+      (mod) => mod.NetworkQuickCreate,
+    ),
+  { ssr: false },
+);
 
 const OPEN_MOBILE_CREATE = 'hypha:open-mobile-create';
 

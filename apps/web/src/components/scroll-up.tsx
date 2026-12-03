@@ -5,7 +5,7 @@ import {
   isMainColumnScrollFrozen,
   releaseMainColumnScrollHeightHold,
   scrollMainColumnTo,
-} from '@hypha-platform/epics';
+} from '@hypha-platform/epics/main-column-scroll';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 

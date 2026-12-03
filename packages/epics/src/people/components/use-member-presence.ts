@@ -1,11 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { UserEvent } from 'matrix-js-sdk';
-import {
-  useMatrix,
-  useMatrixUserIdsByPersonIds,
-} from '@hypha-platform/core/client';
+import { useMatrix } from '@hypha-platform/core/matrix-context';
+import { useMatrixUserIdsByPersonIds } from '@hypha-platform/core/matrix-user-ids';
 
 import {
   readMemberPresenceDetail,
@@ -87,12 +84,17 @@ export function useMemberPresence(personIds: readonly number[]) {
 
     recompute();
     const interval = window.setInterval(recompute, 30_000);
-    client.on(UserEvent.Presence, recompute);
+    let detach: (() => void) | undefined;
+    void import('matrix-js-sdk').then(({ UserEvent }) => {
+      if (cancelled) return;
+      client.on(UserEvent.Presence, recompute);
+      detach = () => client.removeListener(UserEvent.Presence, recompute);
+    });
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       window.clearInterval(interval);
-      client.removeListener(UserEvent.Presence, recompute);
+      detach?.();
     };
   }, [
     ids,

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { ScheduledItem } from '@hypha-platform/core/client';
+import type { ScheduledItem } from '@hypha-platform/core/scheduled-item';
 import {
   buildScheduledItemInviteRevision,
   releaseScheduledItemInvitationDispatch,

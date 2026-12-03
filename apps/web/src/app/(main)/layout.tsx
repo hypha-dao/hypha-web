@@ -6,33 +6,44 @@ import { Suspense } from 'react';
 
 import { hyphaFontVariables } from '@web/lib/hypha-fonts';
 
-import { getLocale, getMessages, getTranslations } from 'next-intl/server';
-import { defaultMessages } from '@hypha-platform/i18n/messages';
+import { getLocale, getTranslations } from 'next-intl/server';
+import {
+  getLocaleMessagesSync,
+  pickShellMessages,
+} from '@hypha-platform/i18n/messages';
 
 import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { AuthProvider } from '@hypha-platform/authentication';
 import {
-  AiLeftPanel,
-  GlobalCallDockProvider,
-  MemberPresenceProvider,
+  AiPanelTrigger,
   PanelProviders,
   PanelWrapLayout,
-  HumanSidebarTrigger,
-  LayoutContextSwitch,
+} from '@hypha-platform/epics/panel-layout';
+import { MemberPresenceProvider } from '@hypha-platform/epics/member-presence';
+import { LayoutContextSwitch } from '@hypha-platform/epics';
+import {
   MobileContentFrame,
   MobileTabBar,
-  RecentSpaceHistoryTracker,
-  SpacesRailProvider,
-  TopLevelPageMyceliumWash,
-} from '@hypha-platform/epics';
+} from '@hypha-platform/epics/mobile-chrome';
+import { RecentSpaceHistoryTracker } from '@hypha-platform/epics/recent-space-tracker';
+import { SpacesRailProvider } from '@hypha-platform/epics/spaces-rail';
+import { TopLevelPageMyceliumWash } from '@hypha-platform/epics/page-mycelium-wash';
+
+import { BootFrame } from '@web/components/boot-frame';
+import {
+  DeferredAiPanel,
+  DeferredCallDock,
+  DeferredCallOverlay,
+  DeferredHumanPanel,
+  DeferredHumanTrigger,
+  DeferredNotificationCentre,
+} from '@web/components/deferred-shell';
+import { PageMessageScope } from '@web/components/page-message-scope';
 
 import { DeferredFooter } from '@web/components/deferred-footer';
 import { ConnectedButtonProfile } from '@web/components/connected-button-profile';
-import { NotificationCentreDialogHost } from '@web/components/notification-centre-dialog-host';
-import { ConnectedHumanRightPanel } from '@web/components/connected-human-right-panel';
-import { ConnectedGlobalCallDock } from '@web/components/connected-global-call-dock';
 import { ConditionalMatrixProvider } from '@web/components/conditional-matrix-provider';
-import { fileRouter } from '@hypha-platform/core/server';
+import { fileRouter } from '@hypha-platform/core/file-router';
 import { TooltipProvider } from '@hypha-platform/ui';
 import { ROOT_URL } from '../constants';
 import {
@@ -111,7 +122,6 @@ export default async function RootLayout({
   const serviceWorkerPath = 'onesignal/OneSignalSDKWorker.js';
   let isLanguageSelectVisible = false;
   let locale = 'en';
-  let messages: Record<string, unknown> = defaultMessages;
   let aiChatEnabled = false;
   let spaceMemoryEnabled = false;
   let humanChatEnabled = false;
@@ -130,11 +140,12 @@ export default async function RootLayout({
   let footerLicensingPolicyLabel = 'Licensing Policy';
   let footerTermsAndConditionsLabel = 'Terms and Conditions';
   let footerPrivacyPolicyLabel = 'Privacy Policy';
+  let bootLabel = 'Opening Hypha';
 
   const [
     languageSelectResult,
     localeResult,
-    messagesResult,
+    bootTranslationsResult,
     navTranslationsResult,
     footerTranslationsResult,
     aiChatEnabledResult,
@@ -143,7 +154,7 @@ export default async function RootLayout({
   ] = await Promise.allSettled([
     getShowLanguageSelect(),
     getLocale(),
-    getMessages(),
+    getTranslations('Boot'),
     getTranslations('Navigation'),
     getTranslations('Footer'),
     getEnableAiChat(),
@@ -166,12 +177,12 @@ export default async function RootLayout({
     console.error('[app/layout] Failed to resolve locale', localeResult.reason);
   }
 
-  if (messagesResult.status === 'fulfilled') {
-    messages = messagesResult.value;
+  if (bootTranslationsResult.status === 'fulfilled') {
+    bootLabel = bootTranslationsResult.value('opening');
   } else {
     console.error(
-      '[app/layout] Failed to resolve messages',
-      messagesResult.reason,
+      '[app/layout] Failed to resolve Boot translations',
+      bootTranslationsResult.reason,
     );
   }
 
@@ -234,8 +245,13 @@ export default async function RootLayout({
     );
   }
 
+  const shellMessages = pickShellMessages(
+    getLocaleMessagesSync(locale).messages,
+  );
+
   return (
     <Html lang={locale} className={hyphaFontVariables}>
+      <BootFrame label={bootLabel} />
       <ScrollUp />
       <SeamlessScrollPolyfill />
       <AuthProvider
@@ -253,7 +269,7 @@ export default async function RootLayout({
           >
             <ThemeStorageNormalize />
             <AppNavigationSessionCounter />
-            <LocalizedIntlProvider locale={locale} messages={messages}>
+            <LocalizedIntlProvider locale={locale} messages={shellMessages}>
               <StaleDeploymentNotice />
               <TooltipProvider>
                 <NotificationSubscriber
@@ -266,95 +282,42 @@ export default async function RootLayout({
                       <PanelProviders>
                         <SpacesRailProvider>
                           <RecentSpaceHistoryTracker />
-                          <GlobalCallDockProvider>
-                            <PanelWrapLayout
-                              left={
-                                aiChatEnabled
-                                  ? {
-                                      content: (
-                                        <AiLeftPanel
-                                          enableSpaceMemory={spaceMemoryEnabled}
-                                        />
-                                      ),
-                                    }
-                                  : undefined
-                              }
-                              right={
-                                humanChatEnabled
-                                  ? { content: <ConnectedHumanRightPanel /> }
-                                  : undefined
-                              }
-                            >
-                              {/* Fixed menu bar — clamped to center column by SidebarInset */}
-                              <div className="sticky top-0 z-40 shrink-0 bg-page-background">
-                                <ConnectedMenuTop
-                                  aiChatEnabled={aiChatEnabled}
-                                  logoHref={ROOT_URL}
-                                  openMenuLabel={navOpenMenuLabel}
-                                  closeMenuLabel={navCloseMenuLabel}
-                                  trailingAction={
-                                    humanChatEnabled ? (
-                                      <HumanSidebarTrigger />
-                                    ) : undefined
+                          {humanChatEnabled ? <DeferredCallDock /> : null}
+                          <PanelWrapLayout
+                            left={
+                              aiChatEnabled
+                                ? {
+                                    content: (
+                                      <DeferredAiPanel
+                                        enableSpaceMemory={spaceMemoryEnabled}
+                                      />
+                                    ),
                                   }
-                                  mobileAction={
-                                    <>
-                                      <Suspense fallback={null}>
-                                        <ConnectedButtonProfile
-                                          newUserRedirectPath="/profile/signup"
-                                          baseRedirectPath={`/${locale}/home`}
-                                          navItems={[
-                                            {
-                                              label: navHomeLabel,
-                                              href: `/${locale}/home`,
-                                            },
-                                            {
-                                              label: navMessagesLabel,
-                                              href: `/${locale}/messages`,
-                                            },
-                                            {
-                                              label: navMyWalletLabel,
-                                              href: `/${locale}/my-wallet`,
-                                            },
-                                            {
-                                              label: navMySpacesLabel,
-                                              href: `/${locale}/my-spaces`,
-                                            },
-                                            {
-                                              label: navNetworkLabel,
-                                              href: `/${locale}/network`,
-                                            },
-                                          ]}
-                                          showNetworkFeedback
-                                          trailingBeforeProfile={
-                                            <LayoutContextSwitch />
-                                          }
-                                          languageSelect={
-                                            isLanguageSelectVisible ? (
-                                              <ConnectedLanguageSelect
-                                                selectLanguageLabel={
-                                                  navSelectLanguageLabel
-                                                }
-                                              />
-                                            ) : null
-                                          }
-                                          profileMenuLanguage={
-                                            isLanguageSelectVisible ? (
-                                              <ConnectedLanguageSelect
-                                                selectLanguageLabel={
-                                                  navSelectLanguageLabel
-                                                }
-                                                variant="menu"
-                                              />
-                                            ) : null
-                                          }
-                                          compact
-                                        />
-                                      </Suspense>
-                                    </>
-                                  }
-                                >
-                                  <div className="hidden xl:flex">
+                                : undefined
+                            }
+                            right={
+                              humanChatEnabled
+                                ? { content: <DeferredHumanPanel /> }
+                                : undefined
+                            }
+                          >
+                            {/* Fixed menu bar — clamped to center column by SidebarInset */}
+                            <div className="sticky top-0 z-40 shrink-0 bg-page-background">
+                              <ConnectedMenuTop
+                                aiChatEnabled={aiChatEnabled}
+                                logoHref={ROOT_URL}
+                                openMenuLabel={navOpenMenuLabel}
+                                closeMenuLabel={navCloseMenuLabel}
+                                leadingAction={
+                                  aiChatEnabled ? <AiPanelTrigger /> : undefined
+                                }
+                                trailingAction={
+                                  humanChatEnabled ? (
+                                    <DeferredHumanTrigger />
+                                  ) : undefined
+                                }
+                                mobileAction={
+                                  <>
                                     <Suspense fallback={null}>
                                       <ConnectedButtonProfile
                                         newUserRedirectPath="/profile/signup"
@@ -383,76 +346,130 @@ export default async function RootLayout({
                                         ]}
                                         showNetworkFeedback
                                         trailingBeforeProfile={
-                                          <>
-                                            <LayoutContextSwitch />
-                                            {isLanguageSelectVisible ? (
-                                              <ConnectedLanguageSelect
-                                                selectLanguageLabel={
-                                                  navSelectLanguageLabel
-                                                }
-                                              />
-                                            ) : null}
-                                          </>
+                                          <LayoutContextSwitch />
                                         }
+                                        languageSelect={
+                                          isLanguageSelectVisible ? (
+                                            <ConnectedLanguageSelect
+                                              selectLanguageLabel={
+                                                navSelectLanguageLabel
+                                              }
+                                            />
+                                          ) : null
+                                        }
+                                        profileMenuLanguage={
+                                          isLanguageSelectVisible ? (
+                                            <ConnectedLanguageSelect
+                                              selectLanguageLabel={
+                                                navSelectLanguageLabel
+                                              }
+                                              variant="menu"
+                                            />
+                                          ) : null
+                                        }
+                                        compact
                                       />
                                     </Suspense>
-                                  </div>
-                                </ConnectedMenuTop>
-                              </div>
-                              {/* Scrollable content area */}
-                              <NextSSRPlugin
-                                routerConfig={extractRouterConfig(fileRouter)}
-                              />
-                              {/* mb-auto is the gap under short pages. The footer stays a
+                                  </>
+                                }
+                              >
+                                <div className="hidden xl:flex">
+                                  <Suspense fallback={null}>
+                                    <ConnectedButtonProfile
+                                      newUserRedirectPath="/profile/signup"
+                                      baseRedirectPath={`/${locale}/home`}
+                                      navItems={[
+                                        {
+                                          label: navHomeLabel,
+                                          href: `/${locale}/home`,
+                                        },
+                                        {
+                                          label: navMessagesLabel,
+                                          href: `/${locale}/messages`,
+                                        },
+                                        {
+                                          label: navMyWalletLabel,
+                                          href: `/${locale}/my-wallet`,
+                                        },
+                                        {
+                                          label: navMySpacesLabel,
+                                          href: `/${locale}/my-spaces`,
+                                        },
+                                        {
+                                          label: navNetworkLabel,
+                                          href: `/${locale}/network`,
+                                        },
+                                      ]}
+                                      showNetworkFeedback
+                                      trailingBeforeProfile={
+                                        <>
+                                          <LayoutContextSwitch />
+                                          {isLanguageSelectVisible ? (
+                                            <ConnectedLanguageSelect
+                                              selectLanguageLabel={
+                                                navSelectLanguageLabel
+                                              }
+                                            />
+                                          ) : null}
+                                        </>
+                                      }
+                                    />
+                                  </Suspense>
+                                </div>
+                              </ConnectedMenuTop>
+                            </div>
+                            {/* Scrollable content area */}
+                            <NextSSRPlugin
+                              routerConfig={extractRouterConfig(fileRouter)}
+                            />
+                            {/* mb-auto is the gap under short pages. The footer stays a
                                 sibling so that gap sits above it, at the fold,
                                 and is not counted as column content. */}
-                              <div className="mb-auto max-xl:pb-[var(--mobile-tab-offset,6rem)]">
-                                {/* Sticky mycelium under MenuTop — Home and Space
-                                    Overview only. Other screens keep the normal background. */}
-                                <TopLevelPageMyceliumWash />
-                                <div className="relative z-[1] pb-8">
-                                  <MobileContentFrame>
-                                    <div className="flex h-full justify-normal pt-4 md:pt-5">
-                                      <div className="w-full h-full">
-                                        {children}
-                                      </div>
+                            <div className="mb-auto max-xl:pb-[var(--mobile-tab-offset,6rem)]">
+                              {/* Sticky mycelium under MenuTop — Home and Space
+                                  Overview only. Other screens keep the normal background. */}
+                              <TopLevelPageMyceliumWash />
+                              <div className="relative z-[1] pb-8">
+                                <MobileContentFrame>
+                                  <div className="flex h-full justify-normal pt-4 md:pt-5">
+                                    <div className="w-full h-full">
+                                      <Suspense fallback={null}>
+                                        <PageMessageScope locale={locale}>
+                                          {children}
+                                        </PageMessageScope>
+                                      </Suspense>
                                     </div>
-                                  </MobileContentFrame>
-                                </div>
+                                  </div>
+                                </MobileContentFrame>
                               </div>
-                              <Suspense fallback={null}>
-                                {/* Match MobileTabBar (`xl:hidden`): site footer only on desktop. */}
-                                <div className="hidden shrink-0 xl:block">
-                                  <DeferredFooter
-                                    poweredByLabel={footerPoweredByLabel}
-                                    hyphaServicesLabel={
-                                      footerHyphaServicesLabel
-                                    }
-                                    hyphaTokenomicsLabel={
-                                      footerHyphaTokenomicsLabel
-                                    }
-                                    licensingPolicyLabel={
-                                      footerLicensingPolicyLabel
-                                    }
-                                    termsAndConditionsLabel={
-                                      footerTermsAndConditionsLabel
-                                    }
-                                    privacyPolicyLabel={
-                                      footerPrivacyPolicyLabel
-                                    }
-                                  />
-                                </div>
-                              </Suspense>
-                              <MobileTabBar
-                                spaceMemoryEnabled={spaceMemoryEnabled}
-                              />
-                            </PanelWrapLayout>
+                            </div>
                             <Suspense fallback={null}>
-                              <NotificationCentreDialogHost />
+                              {/* Match MobileTabBar (`xl:hidden`): site footer only on desktop. */}
+                              <div className="hidden shrink-0 xl:block">
+                                <DeferredFooter
+                                  poweredByLabel={footerPoweredByLabel}
+                                  hyphaServicesLabel={footerHyphaServicesLabel}
+                                  hyphaTokenomicsLabel={
+                                    footerHyphaTokenomicsLabel
+                                  }
+                                  licensingPolicyLabel={
+                                    footerLicensingPolicyLabel
+                                  }
+                                  termsAndConditionsLabel={
+                                    footerTermsAndConditionsLabel
+                                  }
+                                  privacyPolicyLabel={footerPrivacyPolicyLabel}
+                                />
+                              </div>
                             </Suspense>
-                            {/* Outside capture root so tab screen share excludes the floating dock. */}
-                            {humanChatEnabled && <ConnectedGlobalCallDock />}
-                          </GlobalCallDockProvider>
+                            <MobileTabBar
+                              spaceMemoryEnabled={spaceMemoryEnabled}
+                            />
+                          </PanelWrapLayout>
+                          <Suspense fallback={null}>
+                            <DeferredNotificationCentre />
+                          </Suspense>
+                          {humanChatEnabled ? <DeferredCallOverlay /> : null}
                         </SpacesRailProvider>
                       </PanelProviders>
                     </MemberPresenceProvider>

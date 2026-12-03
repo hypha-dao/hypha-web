@@ -1,7 +1,4 @@
-import {
-  PaginationParams,
-  PaginatedResponse,
-} from '@hypha-platform/core/client';
+import type { PaginatedResponse, PaginationParams } from '../../common/types';
 import { Person } from '../types';
 import {
   people,

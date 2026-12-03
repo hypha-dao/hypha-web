@@ -9,7 +9,7 @@ import {
 } from '@hypha-platform/core/client';
 import { HumanChatPanelCallJoinStrip } from '../../common/human-chat-panel/human-chat-panel-call-join-strip';
 import { useCallMembershipRegistry } from '../../common/human-chat-panel/use-call-membership-registry';
-import { useGlobalCallDock } from '../../common/global-call-dock-context';
+import { useGlobalCallDock } from '../../common/global-call-dock-api';
 import {
   UserSpaceState,
   useUserSpaceState,

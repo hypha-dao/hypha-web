@@ -1,12 +1,12 @@
 'use client';
 
 import useSWRMutation from 'swr/mutation';
-import {
+import type {
   NotifyCallStartedInput,
   UseSendNotificationsHook,
   UseSendNotificationsInput,
   UseSendNotificationsReturn,
-} from '@hypha-platform/core/client';
+} from '@hypha-platform/core/notification-types';
 import { notifyCallStartedAction } from '../actions';
 
 const noOp = async () => {

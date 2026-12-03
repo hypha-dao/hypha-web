@@ -335,13 +335,25 @@ export function MemberHomeClosest({
       timer = window.setTimeout(() => {
         void (async () => {
           const next = new Map<number, PresenceLevel>();
+          const resolvable: Array<{ personId: number; matrixUserId: string }> =
+            [];
+          for (const personId of personIds) {
+            const matrixUserId = personIdToMatrixUserId[personId];
+            if (!matrixUserId) {
+              next.set(personId, 'offline');
+              continue;
+            }
+            resolvable.push({ personId, matrixUserId });
+          }
+          const [head, ...tail] = resolvable;
+          if (head) {
+            next.set(
+              head.personId,
+              await readMemberPresence(client, head.matrixUserId),
+            );
+          }
           await Promise.all(
-            personIds.map(async (personId) => {
-              const matrixUserId = personIdToMatrixUserId[personId];
-              if (!matrixUserId) {
-                next.set(personId, 'offline');
-                return;
-              }
+            tail.map(async ({ personId, matrixUserId }) => {
               next.set(
                 personId,
                 await readMemberPresence(client, matrixUserId),

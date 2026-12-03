@@ -1,4 +1,7 @@
 {
+  "Boot": {
+    "opening": "Åpner Hypha"
+  },
   "StaleDeployment": {
     "reloadingTitle": "Her har vi jobbet!",
     "reloading": "Et øyeblikk, vi friskner opp siden…",
