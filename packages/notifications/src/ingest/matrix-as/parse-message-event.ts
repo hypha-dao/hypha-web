@@ -56,9 +56,10 @@ export function matrixIdsInText(text: string): string[] {
     text.length > MAX_SCANNED_CHARS ? text.charAt(MAX_SCANNED_CHARS) : '';
   const cutContinuesId = nextChar !== '' && ID_CHAR.test(nextChar);
   for (const match of scanned.matchAll(MXID_IN_TEXT)) {
-    if (cutContinuesId && match.index + match[0].length === scanned.length) {
-      continue;
-    }
+    // The id pattern leaves out a final `:` (a port separator), so a match may end one character
+    // short of the cut.
+    const rest = scanned.slice(match.index + match[0].length);
+    if (cutContinuesId && (rest === '' || rest === ':')) continue;
     found.push(trimTrailingPunctuation(match[0]));
   }
   return sanitizeMentionIds(found).filter((id) => MXID_WITH_PORT_RE.test(id));

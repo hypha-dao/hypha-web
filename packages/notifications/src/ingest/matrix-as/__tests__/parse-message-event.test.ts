@@ -175,6 +175,10 @@ describe('matrixIdsInText (#2864)', () => {
       '@bob:hs',
     ]);
     expect(matrixIdsInText(`@a:hs ${'x'.repeat(8_000)}`)).toEqual(['@a:hs']);
+    // the cut lands right after the port separator
+    expect(
+      matrixIdsInText(`${' '.repeat(7_980)}@bob:matrix.example:8448`),
+    ).toEqual([]);
   });
 
   it('skips a reply’s quoted fallback: the quoted author and the ids it quoted are not mentions', () => {
