@@ -53,7 +53,7 @@ export function matrixIdsInText(text: string): string[] {
   // A match that runs up to the cut, with the text going on after it, may be a piece of a longer
   // id (`@bob:host` of `@bob:host:8448`), which is another identity: it is not read.
   const nextChar =
-    text.length > MAX_SCANNED_CHARS ? text[MAX_SCANNED_CHARS] : '';
+    text.length > MAX_SCANNED_CHARS ? text.charAt(MAX_SCANNED_CHARS) : '';
   const cutContinuesId = nextChar !== '' && ID_CHAR.test(nextChar);
   for (const match of scanned.matchAll(MXID_IN_TEXT)) {
     if (cutContinuesId && match.index + match[0].length === scanned.length) {
