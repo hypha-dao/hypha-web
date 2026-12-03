@@ -58,6 +58,17 @@ const shownName = (row: RosterPersonRow): string =>
   personName(row) ?? cleanProfileText(row.slug) ?? 'A member';
 
 /**
+ * Format and control characters, and the other invisible ones the MCP sanitiser removes from the
+ * handles of `hypha_list_members` (zero-width, bidi, fillers, variation selectors, tags).
+ */
+const INVISIBLE_IN_HANDLE =
+  /[\p{Cf}\p{Cc}\u115f\u1160\u3164\uffa0]|\u034f|\u17b4|\u17b5|\u180b|\u180c|\u180d/gu;
+
+/** A handle as the member list shows it, compared without case. */
+const visibleHandle = (slug: string): string =>
+  slug.replace(INVISIBLE_IN_HANDLE, '').trim().toLowerCase();
+
+/**
  * The people named by their profile slug, who must be a member or a delegate of the checked
  * space (read fresh from the chain, as the member list is). Order and duplicates of the input
  * are kept out: each person once, in the order named. A slug that is no member or delegate
@@ -105,15 +116,30 @@ export async function resolveMentionTargets(
       'The members could not be read from the chain.',
     );
   }
-  const bySlug = new Map<string, RosterPersonRow>();
+  // Handles are matched the way `hypha_list_members` shows them (invisible characters removed),
+  // so the handle the AI app was given finds the person it came from. Two people whose handles
+  // look the same are never guessed between: naming either refuses the call.
+  const bySlug = new Map<string, RosterPersonRow | 'ambiguous'>();
   for (const row of rows) {
-    const key = row.slug?.trim().toLowerCase();
-    if (key && !bySlug.has(key)) bySlug.set(key, row);
+    const key = row.slug ? visibleHandle(row.slug) : '';
+    if (!key) continue;
+    const seen = bySlug.get(key);
+    if (seen === undefined) bySlug.set(key, row);
+    else if (seen === 'ambiguous' || seen.id !== row.id) {
+      bySlug.set(key, 'ambiguous');
+    }
   }
   const people: RosterPersonRow[] = [];
   for (const slug of wanted) {
-    const row = bySlug.get(slug.toLowerCase());
+    const row = bySlug.get(visibleHandle(slug));
     if (!row) return notMember(slug);
+    if (row === 'ambiguous') {
+      return failure(
+        'invalid_input',
+        'Two people in this space have handles that look the same.',
+        { field: 'mentionAmbiguous' },
+      );
+    }
     people.push(row);
   }
   const accounts = await Promise.all(

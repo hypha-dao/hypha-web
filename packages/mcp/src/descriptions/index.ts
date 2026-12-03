@@ -750,6 +750,8 @@ export const ERRORS = {
     'A person you named in `mention` is not a member or delegate of this space. Use the `handle` of each person from `hypha_list_members`; nothing was written.',
   mentionNoRoster:
     'This space has no on-chain members to mention, so `mention` cannot be used here. Nothing was written.',
+  mentionAmbiguous:
+    'Two people in this space have handles that look the same, so `mention` cannot name them without a risk of tagging the wrong person. Nothing was written. Tag the others and ask the user to contact these two another way.',
   invalidInput:
     'The input was not accepted. Check the limits in the tool description.',
   questWriteNotAllowed:

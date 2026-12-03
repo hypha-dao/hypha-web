@@ -343,6 +343,35 @@ describe('createSignal with mention (#2873)', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it('a handle is matched as the member list shows it: a slug with an invisible character is found by its visible form', async () => {
+    const zw = String.fromCharCode(0x200c);
+    people.mockResolvedValue([
+      row(7, 'me', 'Me Myself', '0x1'),
+      row(8, 'a' + zw + 'b', 'Anna Lopez', '0x2'),
+    ]);
+    const r = await run({ mention: ['ab'] });
+    expect(r).toMatchObject({
+      ok: true,
+      data: { mention: { mentioned: ['Anna Lopez'] } },
+    });
+  });
+
+  it('two people whose handles look the same are never guessed between: the call is refused and nothing is written', async () => {
+    const zw = String.fromCharCode(0x200c);
+    people.mockResolvedValue([
+      row(8, 'a' + zw + 'b', 'Anna Lopez', '0x2'),
+      row(9, 'ab', 'Bob Ray', '0x3'),
+    ]);
+    const r = await run({ mention: ['ab'] });
+    expect(r).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'mentionAmbiguous',
+    });
+    expect(store).not.toHaveBeenCalled();
+    expect(take).not.toHaveBeenCalled();
+  });
+
   it('a message the homeserver refuses is reported, never fatal', async () => {
     send.mockRejectedValue(new Error('boom'));
     const r = await run({ mention: ['anna'] });

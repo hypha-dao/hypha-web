@@ -23,6 +23,8 @@ export function writeFailureText(
         ? ERRORS.invalidMention
         : failure.field === 'mentionRoster'
         ? ERRORS.mentionNoRoster
+        : failure.field === 'mentionAmbiguous'
+        ? ERRORS.mentionAmbiguous
         : failure.field === 'replyTo'
         ? ERRORS.invalidReply
         : ERRORS.invalidInput;

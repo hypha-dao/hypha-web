@@ -880,6 +880,19 @@ I agree`,
     expect(mine.send).not.toHaveBeenCalled();
   });
 
+  it('text equal to what an earlier mention comment sent is a duplicate: the readers see the same message', async () => {
+    mine.messages.mockResolvedValue({
+      chunk: [message('$old', `${ANNA}\n\nI agree`, ME)],
+      end: null,
+    });
+    const r = await run({ text: `${ANNA}\n\nI agree` });
+    expect(r).toMatchObject({
+      ok: true,
+      data: { duplicate: true, messageId: '$old' },
+    });
+    expect(mine.send).not.toHaveBeenCalled();
+  });
+
   it('a repeat with nobody named is a duplicate even when the text starts with an id', async () => {
     mine.messages.mockResolvedValue({
       chunk: [
