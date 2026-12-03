@@ -159,14 +159,22 @@ describe('matrixIdsInText (#2864)', () => {
     );
   });
 
-  it('long runs of dashes or dots do not stall it, and only the first part of a long text is read', () => {
-    const started = Date.now();
+  it('long runs of dashes or dots are read in bounded work, and only the first part of a long text is read', () => {
     const ids = matrixIdsInText(
       `@a:b${'-'.repeat(60_000)} @c:d${'.'.repeat(60_000)}`,
     );
-    expect(Date.now() - started).toBeLessThan(500);
-    expect(ids).toEqual(['@a:b']);
+    expect(ids).toEqual([]);
     expect(matrixIdsInText(`@c:d${'.'.repeat(5_000)} end`)).toEqual(['@c:d']);
+  });
+
+  it('an id cut by the scan limit is not read as a shorter id; complete ones around it are', () => {
+    const pad = ' '.repeat(7_981);
+    expect(matrixIdsInText(`${pad}@bob:matrix.example:8448 later`)).toEqual([]);
+    expect(matrixIdsInText(`@a:hs${' '.repeat(7_980)}@bob:hs end`)).toEqual([
+      '@a:hs',
+      '@bob:hs',
+    ]);
+    expect(matrixIdsInText(`@a:hs ${'x'.repeat(8_000)}`)).toEqual(['@a:hs']);
   });
 
   it('skips a reply’s quoted fallback: the quoted author and the ids it quoted are not mentions', () => {

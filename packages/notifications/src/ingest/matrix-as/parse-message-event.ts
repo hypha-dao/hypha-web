@@ -10,6 +10,9 @@ const MXID_WITH_PORT_RE = /^@[^:\s]+:[^:\s]+(?::\d+)?$/;
 
 const MXID_IN_TEXT = /@[a-z0-9._=\-/+]+:[a-z0-9.-]+(?::\d+)?/gi;
 
+/** A character that can continue a Matrix id written in text. */
+const ID_CHAR = /[a-z0-9._=\-/+:]/i;
+
 /** A body is scanned up to this many characters; a longer text is not a chat message to read. */
 const MAX_SCANNED_CHARS = 8_000;
 
@@ -47,7 +50,15 @@ export function matrixIdsInText(text: string): string[] {
   if (!text) return [];
   const found: string[] = [];
   const scanned = stripReplyFallback(text.slice(0, MAX_SCANNED_CHARS));
+  // A match that runs up to the cut, with the text going on after it, may be a piece of a longer
+  // id (`@bob:host` of `@bob:host:8448`), which is another identity: it is not read.
+  const nextChar =
+    text.length > MAX_SCANNED_CHARS ? text[MAX_SCANNED_CHARS] : '';
+  const cutContinuesId = nextChar !== '' && ID_CHAR.test(nextChar);
   for (const match of scanned.matchAll(MXID_IN_TEXT)) {
+    if (cutContinuesId && match.index + match[0].length === scanned.length) {
+      continue;
+    }
     found.push(trimTrailingPunctuation(match[0]));
   }
   return sanitizeMentionIds(found).filter((id) => MXID_WITH_PORT_RE.test(id));
