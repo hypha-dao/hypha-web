@@ -14,10 +14,10 @@ import {
 import { DocumentState } from '../types';
 import {
   DirectionType,
-  FilterParams,
-  Order,
-  PaginationParams,
-} from '@hypha-platform/core/client';
+  type FilterParams,
+  type Order,
+  type PaginationParams,
+} from '../../common/types';
 import { Document } from '../types';
 import { extractExchangeDepositEscrowId } from '../exchange-deposit-marker';
 import { alias } from 'drizzle-orm/pg-core';

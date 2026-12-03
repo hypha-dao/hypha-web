@@ -10,8 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { UserEvent } from 'matrix-js-sdk';
-import { useMatrix } from '@hypha-platform/core/client';
+import { useMatrix } from '@hypha-platform/core/matrix-context';
 
 import {
   readMemberPresence,
@@ -155,8 +154,12 @@ export function MemberPresenceProvider({ children }: { children: ReactNode }) {
       timer = window.setTimeout(() => {
         void (async () => {
           const next = new Map<string, PresenceLevel>();
+          const [head, ...tail] = matrixUserIds;
+          if (head) {
+            next.set(head, await readMemberPresence(client, head));
+          }
           await Promise.all(
-            matrixUserIds.map(async (matrixUserId) => {
+            tail.map(async (matrixUserId) => {
               next.set(
                 matrixUserId,
                 await readMemberPresence(client, matrixUserId),
@@ -173,12 +176,17 @@ export function MemberPresenceProvider({ children }: { children: ReactNode }) {
 
     recompute();
     const interval = window.setInterval(recompute, 30_000);
-    client.on(UserEvent.Presence, recompute);
+    let detach: (() => void) | undefined;
+    void import('matrix-js-sdk').then(({ UserEvent }) => {
+      if (cancelled) return;
+      client.on(UserEvent.Presence, recompute);
+      detach = () => client.removeListener(UserEvent.Presence, recompute);
+    });
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       window.clearInterval(interval);
-      client.removeListener(UserEvent.Presence, recompute);
+      detach?.();
     };
   }, [matrix.client, matrix.isAuthenticated, matrixUserIds]);
 

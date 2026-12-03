@@ -19,7 +19,7 @@ import {
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import type { Locale } from '@hypha-platform/i18n';
-import type { MemberIntelligence } from '@hypha-platform/core/client';
+import type { MemberIntelligence } from '@hypha-platform/core/member-intelligence';
 
 import {
   readRecentSpaceSlugs,

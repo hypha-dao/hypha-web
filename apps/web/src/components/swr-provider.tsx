@@ -2,11 +2,11 @@
 
 import { SWRConfig } from 'swr';
 import type { ReactNode } from 'react';
-import { energyIntelligenceSWRMiddleware } from '@hypha-platform/epics';
+import { energyIntelligenceSWRMiddleware } from '@hypha-platform/epics/energy-swr';
 import {
   staleDeployment,
   staleDeploymentSWRMiddleware,
-} from '@hypha-platform/core/client';
+} from '@hypha-platform/core/stale-deployment';
 
 /** Statuses a retry cannot fix (refused or missing): do not retry them. */
 const NO_RETRY_STATUSES = new Set([401, 403, 404]);

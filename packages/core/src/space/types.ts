@@ -1,7 +1,7 @@
-import { Category, SpaceFlags } from '@hypha-platform/core/client';
+import type { Category, SpaceFlags } from '../categories/types';
 import type { SpaceLocationSource } from '../geo/validation';
-import { Document } from '@hypha-platform/core/client';
-import { Person } from '@hypha-platform/core/client';
+import type { Document } from '../governance/types';
+import type { Person } from '../people/types';
 import type { SpaceScreenLayoutInput } from './screen-layout';
 
 export interface Space {

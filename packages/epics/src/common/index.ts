@@ -200,8 +200,8 @@ export {
   PanelWrapLayout,
   AiSidebarTrigger,
   AiPanelTrigger,
-  HumanSidebarTrigger,
 } from './panel-wrap-layout';
+export { HumanSidebarTrigger } from './human-sidebar-trigger';
 export { resolveSidebarInsetPx } from './panel-scroll-insets';
 export type { ResolveSidebarInsetPxInput } from './panel-scroll-insets';
 export { useAiPanel, useHumanChatPanel } from './human-chat-panel-context';
@@ -262,10 +262,8 @@ export {
   useIsNetworkContext,
   useIsSpaceContext,
 } from './use-is-space-context';
-export {
-  GlobalCallDockProvider,
-  useGlobalCallDock,
-} from './global-call-dock-context';
+export { GlobalCallDockProvider } from './global-call-dock-context';
+export { useGlobalCallDock } from './global-call-dock-api';
 export { GlobalCallDockOverlay } from './global-call-dock-overlay';
 export { isProposalCreateFormPath } from './proposal-form-navigation';
 export {

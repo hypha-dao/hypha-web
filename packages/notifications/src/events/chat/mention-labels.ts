@@ -1,7 +1,7 @@
 import {
   extractMentionUserIdsFromPlainBody,
   replacePlainTextMatrixMxidsWithLabels,
-} from '@hypha-platform/core/client';
+} from '@hypha-platform/core/matrix-mentions';
 
 export { extractMentionUserIdsFromPlainBody };
 

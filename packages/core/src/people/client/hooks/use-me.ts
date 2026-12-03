@@ -2,7 +2,8 @@
 
 import React from 'react';
 import useSWR from 'swr';
-import { Person, useJwt } from '@hypha-platform/core/client';
+import type { Person } from '../../types';
+import { useJwt } from './useJwt';
 import { readPersonFromMeResponse } from './read-person-from-me-response';
 
 export const useMe = (): {

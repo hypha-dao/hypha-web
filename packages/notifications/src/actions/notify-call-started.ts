@@ -1,6 +1,6 @@
 'use server';
 
-import { NotifyCallStartedInput } from '@hypha-platform/core/client';
+import type { NotifyCallStartedInput } from '@hypha-platform/core/notification-types';
 import { PrivyClient } from '@privy-io/node';
 import { dispatch } from '../core/dispatch';
 import { buildCallStartedEvent } from '../events/call-started';

@@ -2,7 +2,7 @@ import type { UIMessage } from 'ai';
 import {
   memberHomeThreadItemKey,
   type MemberHomeThreadItem,
-} from '@hypha-platform/core/client';
+} from '@hypha-platform/core/member-home-thread';
 
 const THREAD_KEY = 'hypha-member-home-thread-v2';
 const RETURN_KEY = 'hypha-member-home-return';

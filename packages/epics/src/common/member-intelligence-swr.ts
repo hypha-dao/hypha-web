@@ -1,7 +1,8 @@
 'use client';
 
 import useSWR, { type Middleware, type SWRConfiguration } from 'swr';
-import { useJwt, type MemberIntelligence } from '@hypha-platform/core/client';
+import { useJwt } from '@hypha-platform/core/use-jwt';
+import type { MemberIntelligence } from '@hypha-platform/core/member-intelligence';
 
 import {
   useEnergyGatedSWRKey,

@@ -1,6 +1,6 @@
 'use client';
 
-import { Space } from '@hypha-platform/core/client';
+import type { Space } from '@hypha-platform/core/space-types';
 import React from 'react';
 
 export const useSpaceCardList = ({

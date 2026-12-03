@@ -12,7 +12,7 @@
  * Adding an event type is: a new discriminated-union member + a resolver + a content builder
  * registered in `registry.ts` — `dispatch()` itself never changes.
  */
-import type { ScheduledItem } from '@hypha-platform/core/client';
+import type { ScheduledItem } from '@hypha-platform/core/scheduled-item';
 import type { LangMap } from '../sdk/types';
 import type { ChatNotificationEvent } from '../ingest/matrix-as/types';
 

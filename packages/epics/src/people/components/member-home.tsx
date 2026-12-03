@@ -12,6 +12,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import { Radio, Scale } from 'lucide-react';
@@ -29,8 +30,8 @@ import {
   memberHomeItemsStillWaiting,
   mergeMemberHomeAttention,
   type MemberHomeThreadItem,
-  type MemberIntelligence,
-} from '@hypha-platform/core/client';
+} from '@hypha-platform/core/member-home-thread';
+import type { MemberIntelligence } from '@hypha-platform/core/member-intelligence';
 
 import {
   getOnboardingPath,
@@ -42,11 +43,7 @@ import type { SignupOrientation } from './signup-flow';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
 
 import { requestMemberHomeAsk } from './member-home-ask';
-import {
-  HOME_CHAT_COLUMN,
-  HOME_CHAT_INSET,
-  MemberHomeChat,
-} from './member-home-chat';
+import type { MemberHomeOpenChat } from './member-home-people';
 import { rememberSignalThreadRooms } from './member-connections';
 import {
   HOME_QUEUE_EVENT,
@@ -60,15 +57,6 @@ import { MemberHomeThreadCard } from './member-home-thread-card';
 import { MemberHomeMark } from './member-home-mark';
 import { HomeWave } from './member-home-wave';
 import { PersonRoleBadge } from './person-badges';
-import { MemberHomeInviteBanners } from './member-home-invite-banner';
-import {
-  MemberHomeClosest,
-  MemberHomeClosestSkeleton,
-} from './member-home-closest';
-import {
-  MemberHomePeople,
-  type MemberHomeOpenChat,
-} from './member-home-people';
 import {
   MemberHomeConnectionsWidget,
   MemberHomeWalletWidget,
@@ -84,6 +72,34 @@ import {
   type HomeView,
 } from './member-home-view';
 import './member-home-banner.css';
+
+/** From `lg`: ~3/4 of the screen, inset in the main pane, capped at 72rem. */
+const HOME_CHAT_COLUMN =
+  'mx-auto w-full min-w-0 lg:max-w-[min(75%,75vw,72rem)]';
+const HOME_CHAT_INSET = 'px-5 md:px-6';
+
+const MemberHomeChat = dynamic(
+  () => import('./member-home-chat').then((mod) => mod.MemberHomeChat),
+  { ssr: false, loading: () => <ChatSkeleton /> },
+);
+
+const MemberHomeClosest = dynamic(
+  () => import('./member-home-closest').then((mod) => mod.MemberHomeClosest),
+  { ssr: false, loading: () => <ClosestPulse /> },
+);
+
+const MemberHomePeople = dynamic(
+  () => import('./member-home-people').then((mod) => mod.MemberHomePeople),
+  { ssr: false },
+);
+
+const MemberHomeInviteBanners = dynamic(
+  () =>
+    import('./member-home-invite-banner').then(
+      (mod) => mod.MemberHomeInviteBanners,
+    ),
+  { ssr: false },
+);
 
 type MemberHomeProps = {
   lang: Locale;
@@ -928,6 +944,19 @@ function CardSkeleton({
 }
 
 /** The center column, drawn as the pieces that will land there. */
+function ClosestPulse() {
+  return (
+    <div aria-hidden className="mt-1 flex gap-2 pb-3">
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          className="size-8 animate-pulse rounded-full bg-neutral-4"
+        />
+      ))}
+    </div>
+  );
+}
+
 function ChatSkeleton() {
   // Chip widths mirror the five suggestion asks (useful / space / people / …).
   const chipWidths = [148, 132, 156, 168, 112];

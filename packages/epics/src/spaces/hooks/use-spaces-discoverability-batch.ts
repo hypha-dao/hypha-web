@@ -1,13 +1,16 @@
 'use client';
 
-import { Space } from '@hypha-platform/core/client';
+import type { Space } from '@hypha-platform/core/space-types';
 import { useUserSpaceState } from './use-user-space-state.web3.rpc';
 import { shouldShowSpace } from './use-filter-spaces-by-discoverability';
 import { TransparencyLevel } from '../components/transparency-level';
 import { UserSpaceState } from './use-user-space-state.web3.rpc';
 import { useMemo } from 'react';
 import useSWR from 'swr';
-import { publicClient, getSpaceVisibility } from '@hypha-platform/core/client';
+import {
+  getSpaceVisibility,
+  publicClient,
+} from '@hypha-platform/core/space-chain';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useMemberWeb3SpaceIds } from './use-member-web3-space-ids';
 

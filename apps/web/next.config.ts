@@ -104,6 +104,12 @@ const nextConfig: NextConfig = {
   // group; render app/global-not-found.tsx for them instead.
   experimental: {
     globalNotFound: true,
+    optimizePackageImports: [
+      '@hypha-platform/epics',
+      '@hypha-platform/core',
+      '@hypha-platform/ui',
+      'lucide-react',
+    ],
   },
   webpack: (config) => {
     // Single module path for matrix-js-sdk (require.resolve from apps/web needs

@@ -236,7 +236,7 @@ import {
   pickSignalDeepLinkTarget,
   shouldWriteOpenChatToSignalUrl,
 } from '../coherence/lib/signal-deep-link-dom';
-import { useGlobalCallDock } from './global-call-dock-context';
+import { useGlobalCallDock } from './global-call-dock-api';
 import { useScreenshareTabAudioPrompt } from './human-chat-panel/use-screenshare-tab-audio-prompt';
 import {
   inviteMatrixAgentIfNeeded,

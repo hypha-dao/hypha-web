@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -20,7 +21,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useAuthentication } from '@hypha-platform/authentication';
-import { useMe, useSpaceBySlug } from '@hypha-platform/core/client';
+import { useMe } from '@hypha-platform/core/use-me';
+import { useSpaceBySlug } from '@hypha-platform/core/space-by-slug';
 import type { Locale } from '@hypha-platform/i18n';
 import {
   Tooltip,
@@ -42,7 +44,6 @@ import {
 import type { SpaceSectionNavKey } from '../../common/space-section-nav';
 import { SPACE_SECTION_NAV_ICONS } from '../../common/space-section-nav-icons';
 import { isNetworkPath } from '../../common/use-is-space-context';
-import { NetworkQuickCreate } from '../../network-exchange/network-quick-create';
 import {
   buildWalletSectionNavItems,
   isWalletSectionNavActive,
@@ -60,12 +61,26 @@ import {
   writeHomeView,
   type HomeView,
 } from './member-home-view';
-import { useMessagesScreenCount } from './my-connections';
 import {
   shouldShowMessagesNav,
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
 import { spacesTabHref } from '../../common/app-navigation-session';
+
+const NetworkQuickCreate = dynamic(
+  () =>
+    import('../../network-exchange/network-quick-create').then(
+      (mod) => mod.NetworkQuickCreate,
+    ),
+  { ssr: false },
+);
+
+const MessagesCountBridge = dynamic(
+  () =>
+    import('./messages-count-bridge').then((mod) => mod.MessagesCountBridge),
+  { ssr: false },
+);
+
 const OPEN_MOBILE_CREATE = 'hypha:open-mobile-create';
 
 const iconClass = 'block h-5 w-5 shrink-0';
@@ -126,7 +141,7 @@ export function MobileTabBar({
   const [createOpen, setCreateOpen] = useState(false);
   const [homeView, setHomeView] = useState<HomeView>('ai');
   const [mounted, setMounted] = useState(false);
-  const unreadCount = useMessagesScreenCount();
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     setMounted(true);
@@ -353,6 +368,7 @@ export function MobileTabBar({
 
   return createPortal(
     <>
+      <MessagesCountBridge onCount={setUnreadCount} />
       <div
         className={cn(
           'fixed inset-x-0 z-[35] flex flex-col border-t border-border bg-page-background transition-transform duration-300 ease-out xl:hidden',
@@ -368,7 +384,9 @@ export function MobileTabBar({
         inert={!createOpen}
       >
         <div className="narrow-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          <NetworkQuickCreate lang={lang} enabled={createOpen} />
+          {createOpen ? (
+            <NetworkQuickCreate lang={lang} enabled={createOpen} />
+          ) : null}
           <div className="mt-6 border border-border">
             <p className="border-b border-border px-3 py-2 text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
               {t('settings')}
