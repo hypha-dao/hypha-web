@@ -40,6 +40,7 @@ import {
   mentionSchema,
   mentionsField,
   resolveMentionTargets,
+  splitMentionLine,
   type MentionOutcome,
   type MentionTarget,
 } from '../mention-people';
@@ -295,11 +296,7 @@ async function postComment(
     t.matrixUserId ? [t.matrixUserId] : [],
   );
   const withIds = (ids: readonly string[]) =>
-    ids.length > 0
-      ? `${mentionLine(ids)}
-
-${text}`
-      : text;
+    ids.length > 0 ? `${mentionLine(ids)}\n\n${text}` : text;
   let mention: MentionOutcome | undefined;
 
   let started = false;
@@ -441,13 +438,24 @@ ${text}`
 
     const { order } = projectDiscussion(recent);
     const { messages } = projectDiscussion([...recent, ...ownMessages]);
-    const wanted = normaliseForDuplicate(withIds(intendedIds));
+    const wanted = normaliseForDuplicate(text);
+    // The same text counts as sent before when the earlier message mentioned some of the people
+    // named now, in any order (a person who could not be added was left out of it), and nobody
+    // else; with nobody named, only a message that mentioned nobody. Other people: a new comment.
+    const sameMention = (body: string) => {
+      const sent = splitMentionLine(body);
+      return (
+        normaliseForDuplicate(sent.text) === wanted &&
+        sent.ids.every((id) => intendedIds.includes(id)) &&
+        (intendedIds.length === 0) === (sent.ids.length === 0)
+      );
+    };
     const earlier = messages.find(
       (m) =>
         m.sender === me.matrixUserId &&
         m.replyTo === replyTo &&
         now() - m.sentAt.getTime() < DUPLICATE_WINDOW_MS &&
-        normaliseForDuplicate(m.body) === wanted,
+        sameMention(m.body),
     );
     if (earlier) {
       if (targets.length > 0) {

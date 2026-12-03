@@ -418,12 +418,14 @@ export async function createSignal(
         notMentioned.push({ name: t.name, reason });
       }
     };
+    let timedOut = false;
     const outcome = (): MentionOutcome => {
-      // What is not settled by now (a failure, or the deadline) was not done.
-      fail(targets, 'not_added');
+      // What is not settled by now: after a failure it was not done; at the deadline the work is
+      // still running and may yet tag them, so it is `pending` and must not be asked again.
+      fail(targets, timedOut ? 'pending' : 'not_added');
       return {
         mentioned: mentioned.map((t) => t.name),
-        notMentioned,
+        notMentioned: [...notMentioned],
       };
     };
 
@@ -514,6 +516,7 @@ export async function createSignal(
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<void>((resolve) => {
       timer = setTimeout(() => {
+        timedOut = true;
         resolve();
         discussion.keepAlive?.(running);
       }, TAG_STEP_DEADLINE_MS);
@@ -526,21 +529,27 @@ export async function createSignal(
     return outcome();
   };
 
-  // The room and the vote are independent; neither can fail the create.
-  const [initialVote, room] = await Promise.all([
+  // The room and the vote are independent; neither can fail the create. The named people join the
+  // discussion and one message tags them, as the app's tag step does: as soon as the room is
+  // there (while the vote may still run), as the creator, and never fatal.
+  const discussionAndTags = openDiscussion()
+    .catch(
+      (): OpenedDiscussion => ({
+        state: 'not_ready',
+        roomId: null,
+        bot: null,
+        started: false,
+        participant: () => false,
+      }),
+    )
+    .then(async (opened) => ({
+      room: opened,
+      mention: await tagPeople(opened).catch(() => undefined),
+    }));
+  const [initialVote, { room, mention }] = await Promise.all([
     castInitialVote(),
-    openDiscussion().catch(() => ({
-      state: 'not_ready' as const,
-      roomId: null,
-      bot: null,
-      started: false,
-      participant: () => false,
-    })),
+    discussionAndTags,
   ]);
-
-  // The named people join the discussion and one message tags them, as the app's tag step does:
-  // after the room, as the creator, and never fatal.
-  const mention = await tagPeople(room);
 
   return {
     ok: true,

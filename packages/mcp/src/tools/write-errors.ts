@@ -21,6 +21,8 @@ export function writeFailureText(
         ? ERRORS.invalidBoard
         : failure.field === 'mention'
         ? ERRORS.invalidMention
+        : failure.field === 'mentionRoster'
+        ? ERRORS.mentionNoRoster
         : failure.field === 'replyTo'
         ? ERRORS.invalidReply
         : ERRORS.invalidInput;

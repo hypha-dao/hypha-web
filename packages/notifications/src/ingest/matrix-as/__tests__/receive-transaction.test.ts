@@ -336,6 +336,49 @@ describe('receiveTransaction: attention maps (#2864)', () => {
     ).toEqual([]);
   });
 
+  it('the sender named only by m.mentions or a pill, or only inside the reply quote, is not reported as mentioned (a reply to their own message)', async () => {
+    resolveMock.mockResolvedValue(SIGNAL_CTX);
+    const viaField = await runWith([
+      msg({
+        content: {
+          msgtype: 'm.text',
+          body: 'thanks',
+          'm.mentions': { user_ids: ['@alice:hs'] },
+        },
+      }),
+    ]);
+    expect(
+      viaField.onSignalRoomActivity.mock.calls[0]![0].mentionedMatrixUserIds,
+    ).toEqual([]);
+    const viaPill = await runWith([
+      msg({
+        content: {
+          msgtype: 'm.text',
+          body: 'thanks',
+          format: 'org.matrix.custom.html',
+          formatted_body:
+            '<mx-reply><a href="https://matrix.to/#/@alice:hs">alice</a></mx-reply>thanks',
+        },
+      }),
+    ]);
+    expect(
+      viaPill.onSignalRoomActivity.mock.calls[0]![0].mentionedMatrixUserIds,
+    ).toEqual([]);
+    const quoted = await runWith([
+      msg({
+        content: {
+          msgtype: 'm.text',
+          body: '> <@alice:hs> earlier\n\nthanks',
+          'm.mentions': { user_ids: ['@alice:hs'] },
+          'm.relates_to': { 'm.in_reply_to': { event_id: '$e0' } },
+        },
+      }),
+    ]);
+    expect(
+      quoted.onSignalRoomActivity.mock.calls[0]![0].mentionedMatrixUserIds,
+    ).toEqual([]);
+  });
+
   it('a self-mention does not turn into a notification for the sender', async () => {
     resolveMock.mockResolvedValue(SIGNAL_CTX);
     const { dispatch } = await run([

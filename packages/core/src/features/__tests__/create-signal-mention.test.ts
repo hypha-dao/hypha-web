@@ -85,9 +85,15 @@ const input = {
 const take = vi.fn();
 const send = vi.fn();
 const botSession = { kind: 'bot' };
-const deps = () => ({
+const deps = (): {
+  rateLimiter: { take: typeof take };
+  discussion: {
+    environment: string | null;
+    keepAlive?: (work: Promise<unknown>) => void;
+  };
+} => ({
   rateLimiter: { take },
-  discussion: { environment: 'production' as string | null },
+  discussion: { environment: 'production' },
 });
 const run = (extra: Record<string, unknown>, d = deps()) =>
   createSignal({ ...input, ...extra } as never, ctx() as never, d);
@@ -333,6 +339,44 @@ describe('createSignal with mention (#2873)', () => {
         },
       },
     });
+  });
+
+  it('past the deadline, people not tagged yet are `pending` (they may still be tagged), not `not_added`', async () => {
+    vi.useFakeTimers();
+    try {
+      send.mockImplementation(() => new Promise(() => undefined));
+      const keepAlive = vi.fn();
+      const pending = run(
+        { mention: ['anna'] },
+        { ...deps(), discussion: { environment: 'production', keepAlive } },
+      );
+      await vi.advanceTimersByTimeAsync(8_100);
+      const r = await pending;
+      expect(r).toMatchObject({
+        ok: true,
+        data: {
+          mention: {
+            mentioned: [],
+            notMentioned: [{ name: 'Anna Lopez', reason: 'pending' }],
+          },
+        },
+      });
+      // the work keeps running after the answer
+      expect(keepAlive).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a space with no on-chain id refuses with its own field, not "not a member"', async () => {
+    findSpace.mockResolvedValue({ id: 5, slug: 'alpha', web3SpaceId: null });
+    const r = await run({ mention: ['anna'] });
+    expect(r).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'mentionRoster',
+    });
+    expect(store).not.toHaveBeenCalled();
   });
 
   it('a duplicate tags nobody again', async () => {

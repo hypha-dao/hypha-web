@@ -830,6 +830,46 @@ describe('commentSignal with mention (#2873)', () => {
     expect(join).not.toHaveBeenCalled();
   });
 
+  it('a retry after a person could not be added is still a duplicate, whatever the order of the names', async () => {
+    mine.messages.mockResolvedValue({
+      chunk: [
+        message(
+          '$old',
+          `${ANNA}
+
+I agree`,
+          ME,
+        ),
+      ],
+      end: null,
+    });
+    // bob has no chat account: the earlier message could only name anna
+    const r = await run({ mention: ['bob', 'anna'] });
+    expect(r).toMatchObject({
+      ok: true,
+      data: { duplicate: true, messageId: '$old' },
+    });
+    expect(mine.send).not.toHaveBeenCalled();
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('the same text with someone the earlier message did not name is a new comment', async () => {
+    mine.messages.mockResolvedValue({
+      chunk: [
+        message(
+          '$old',
+          `${ANNA} ${ME}
+
+I agree`,
+          ME,
+        ),
+      ],
+      end: null,
+    });
+    const r = await run({ mention: ['anna'] });
+    expect(r).toMatchObject({ ok: true, data: { duplicate: false } });
+  });
+
   it('the same text to other people is a new comment', async () => {
     mine.messages.mockResolvedValue({
       chunk: [message('$old', 'I agree', ME)],

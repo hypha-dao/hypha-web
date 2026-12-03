@@ -53,9 +53,11 @@ async function syncSignalDiscussionCount(
 /**
  * The attention maps (#2864), after the claim so a replayed event never brings back a mention the
  * person already answered. Mentioned = `m.mentions` (or pills) plus Matrix ids written in the body
- * (not in a reply's quote), without the bots. The sender stays in when the message names them
- * explicitly (#2873): a person may flag a signal for themselves, and the store applies their own
- * response first, so the entry that remains is the one from this very message. Never throws. The reconciler does not
+ * (not in a reply's quote), without the bots. The sender stays in only when their own id is
+ * written in the text (#2873): a person may flag a signal for themselves, and the store applies
+ * their own response first, so the entry that remains is the one from this very message. Their id
+ * in `m.mentions` or in a pill alone does not count: other clients put the author of the message
+ * being replied to there, which for a reply to their own message is the sender. Never throws. The reconciler does not
  * pass the hook: it reads each room newest first, so a reply would be seen before its mention and
  * the answered mention would stay. A message only it recovers adds no attention entry.
  */
@@ -64,12 +66,14 @@ async function syncSignalRoomActivity(
   deps: IngestDeps,
 ): Promise<void> {
   if (!deps.onSignalRoomActivity) return;
+  const inText = matrixIdsInText(parsed.body);
   const mentioned = [
-    ...new Set([
-      ...parsed.mentionedMatrixUserIds,
-      ...matrixIdsInText(parsed.body),
-    ]),
-  ].filter((id) => !deps.botUserIds.has(id));
+    ...new Set([...parsed.mentionedMatrixUserIds, ...inText]),
+  ].filter(
+    (id) =>
+      !deps.botUserIds.has(id) &&
+      (id !== parsed.senderMxid || inText.includes(id)),
+  );
   try {
     await deps.onSignalRoomActivity({
       roomId: parsed.roomId,

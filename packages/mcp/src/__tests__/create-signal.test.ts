@@ -161,6 +161,19 @@ describe('hypha_create_signal', () => {
     expect(createSignal).not.toHaveBeenCalled();
   });
 
+  it('a space with no on-chain members says so, not "not a member"', async () => {
+    const { deps } = enabled(
+      vi.fn(async () => ({
+        ok: false as const,
+        code: 'invalid_input' as const,
+        message: 'x',
+        field: 'mentionRoster',
+      })),
+    );
+    const r = await call(deps, { ...args, mention: ['anna'] });
+    expect(r.content[0]!.text).toBe(ERRORS.mentionNoRoster);
+  });
+
   it('a handle that is no member is refused with the fixed text, without the handle', async () => {
     const { deps } = enabled(
       vi.fn(async () => ({

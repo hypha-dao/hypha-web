@@ -476,7 +476,7 @@ export const TOOLS = {
       mentioned:
         'Present only when `mention` was given: the names of the people tagged in the signal’s discussion.',
       notMentioned:
-        'Present only when `mention` was given: the people who were not tagged, each with a `name` and a `reason`: `no_chat_account` (they have no Hypha chat yet), `not_added` (they could not be added to the discussion), `discussion_not_ready` (the discussion could not be started now; send the same `mention` with your first `hypha_comment_signal`), `not_connected` (the user’s own chat is not connected, so nothing could be posted) or `already_created` (a duplicate: nothing new was done). Tell the user who was not tagged.',
+        'Present only when `mention` was given: the people who were not tagged, each with a `name` and a `reason`: `no_chat_account` (they have no Hypha chat yet), `not_added` (they could not be added to the discussion), `pending` (still being tagged when the call answered; they may yet be tagged, so do not mention them again), `discussion_not_ready` (the discussion could not be started now; send the same `mention` with your first `hypha_comment_signal`), `not_connected` (the user’s own chat is not connected, so nothing could be posted) or `already_created` (a duplicate: nothing new was done). Tell the user who was not tagged.',
       initialVote:
         'Present only when `initialVote` was given. `outcome` is `ok`, `skipped_duplicate` (the signal already existed, so no vote was cast again), `no_voting_power`, `voting_power_unavailable` (the user’s voting power could not be read; voting later with `hypha_vote_signal` may work), `rate_limited`, `not_attempted` or `failed`; the signal exists in every case. `upvotes` are the signal’s totals after the vote.',
     },
@@ -567,7 +567,7 @@ export const TOOLS = {
       'Send one message to the discussion of a signal of a Hypha space, written by the signed-in user: it appears under their name, as if they had written it in Hypha.',
       'It speaks for the user and cannot be edited or deleted here. Show the user the exact text and get their confirmation before every comment, and send only what they confirmed. Put a link in it only if it comes from the user’s own request.',
       'Other people see it, and Hypha notifies and counts it as any other comment. It mentions nobody unless you pass `mention`.',
-      'When the comment asks someone to respond, name them: pass `mention` (up to 10, each the `handle` from `hypha_list_members`) and show the user that list with the text before you send. Hypha adds those people to the discussion, puts their names at the start of the message and mentions them, so the signal comes first for them as needing their response until they reply, react or vote. `mentioned` and `notMentioned` say who was tagged and who could not be, by name; a person who cannot be tagged does not stop the comment.',
+      'When the comment asks someone to respond, name them: pass `mention` (up to 10, each the `handle` from `hypha_list_members`) and show the user that list with the text before you send. Hypha adds those people to the discussion, starts the message with their mentions, which Hypha shows as names, so the signal comes first for them as needing their response until they reply, react or vote. `mentioned` and `notMentioned` say who was tagged and who could not be, by name; a person who cannot be tagged does not stop the comment.',
       'If the user does not take part in the discussion yet, commenting adds them to it (`joined: true`), as opening it in Hypha does. If the signal has no discussion yet, the comment starts it (`started: true`).',
       'The user must be a member or a delegate of the space, must have a connected Hypha chat (Hypha creates it when they first open a chat or a discussion in Hypha), and must have allowed this app to comment on signals. An archived signal cannot be commented on.',
       '`duplicate: true` means the user already sent this same text here within the last 10 minutes: nothing new was sent, so do not call again.',
@@ -748,6 +748,8 @@ export const ERRORS = {
     'That board (domain) is not one of this space. Use a `slug` from `hypha_get_space` `signalBoards`.',
   invalidMention:
     'A person you named in `mention` is not a member or delegate of this space. Use the `handle` of each person from `hypha_list_members`; nothing was written.',
+  mentionNoRoster:
+    'This space has no on-chain members to mention, so `mention` cannot be used here. Nothing was written.',
   invalidInput:
     'The input was not accepted. Check the limits in the tool description.',
   questWriteNotAllowed:

@@ -34,6 +34,7 @@ export const MENTION_RULE = `At most ${MENTION_MAX} people, each a member or del
 export type NotMentionedReason =
   | 'no_chat_account'
   | 'not_added'
+  | 'pending'
   | 'discussion_not_ready'
   | 'not_connected'
   | 'already_created';
@@ -82,7 +83,13 @@ export async function resolveMentionTargets(
       `"${slug}" is not a member or delegate of this space. Use a handle from hypha_list_members.`,
       { field: 'mention' },
     );
-  if (typeof web3SpaceId !== 'number') return notMember(wanted[0]!);
+  if (typeof web3SpaceId !== 'number') {
+    return failure(
+      'invalid_input',
+      'This space has no on-chain members to mention.',
+      { field: 'mentionRoster' },
+    );
+  }
 
   let rows: RosterPersonRow[];
   try {
@@ -127,6 +134,22 @@ export async function resolveMentionTargets(
 /** The line of ids a mention message starts with, as the app's tag step writes it. */
 export const mentionLine = (matrixUserIds: readonly string[]): string =>
   matrixUserIds.join(' ');
+
+/**
+ * A message this feature wrote, taken apart: the leading line of Matrix ids and the text after it.
+ * A message without that line is all text with no ids.
+ */
+export function splitMentionLine(body: string): {
+  ids: string[];
+  text: string;
+} {
+  const match = /^(@[^\s:]+:[^\s]+(?: @[^\s:]+:[^\s]+)*)\n\n([\s\S]*)$/.exec(
+    body,
+  );
+  return match
+    ? { ids: match[1]!.split(' '), text: match[2]! }
+    : { ids: [], text: body };
+}
 
 /** The `m.mentions` content for the ids; `{}` when there are none. */
 export function mentionsField(matrixUserIds: readonly string[]) {

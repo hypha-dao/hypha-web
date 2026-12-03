@@ -92,6 +92,7 @@ export const createSignalOutput = z.object({
         reason: z.enum([
           'no_chat_account',
           'not_added',
+          'pending',
           'discussion_not_ready',
           'not_connected',
           'already_created',
