@@ -49,6 +49,11 @@ import {
   SCREENSHARE_FILMSTRIP_DOCK_WIDTH,
 } from './human-chat-panel/call-screenshare-filmstrip-geometry';
 import {
+  CallOwnStatusIndicator,
+  useCallOwnStatusChange,
+} from './human-chat-panel/call-own-status-indicator';
+import { useLocalCallConnectionStatus } from './human-chat-panel/call-connection-quality-context';
+import {
   CallSurface,
   CallSurfaceHeader,
   callSurfaceHeaderButtonClass,
@@ -558,6 +563,14 @@ export function GlobalCallDockOverlay({
   const prefersCoarsePointer = usePrefersCoarsePointer() ?? false;
   /** iPad and other touch tablets often exceed the mobile width breakpoint. */
   const isTouchDock = isMobile || prefersCoarsePointer;
+  /**
+   * #2863: a change of the own connection status (one rule, shared with the label and the
+   * announcement) brings the hidden call chrome back. Decided here because the overlay outlives
+   * the indicator when the call moves between the page and the PiP window.
+   */
+  const ownStatusChange = useCallOwnStatusChange(
+    useLocalCallConnectionStatus()?.level ?? null,
+  );
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const { openHumanChatPanel, openCoherenceChat } = useHumanChatPanel();
@@ -1741,6 +1754,12 @@ export function GlobalCallDockOverlay({
       }
       actions={
         <>
+          {/* #2863: own connection status, left of the window buttons (alone on a phone). */}
+          <CallOwnStatusIndicator
+            variant={inDocumentPip ? 'pip' : isTouchDock ? 'touch' : 'default'}
+            withDivider={!isMobile}
+            change={ownStatusChange}
+          />
           {/* The space would open behind the maximized call, out of sight. */}
           {callSpaceHref &&
           (inDocumentPip || (!isMobile && !modeIsFullscreen)) ? (
@@ -2072,6 +2091,7 @@ export function GlobalCallDockOverlay({
         placement={controlsPlacement}
         onPlacementChange={onControlsPlacementChange}
         holdChromeVisible={showConsentBanner || showDockBanner}
+        wakeKey={ownStatusChange?.seq ?? 0}
         onChromeHeightChange={onSharePanelChromeHeight}
         layoutControl={
           /** Every window but the own-share panel (its stage shows the participants only). */

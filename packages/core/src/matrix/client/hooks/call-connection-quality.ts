@@ -3,6 +3,7 @@ import {
   ConnectionState,
   type Room as LiveKitRoom,
 } from 'livekit-client';
+import { type CallOwnStatus, sameCallOwnStatus } from './call-own-status';
 
 /**
  * #2799: what the call UI shows about a connection. `excellent`, `good` and `unknown` all read as
@@ -15,11 +16,17 @@ export type CallConnectionQualityState = {
   local: CallConnectionLevel;
   /** Only participants whose shown level is not `ok`, keyed by LiveKit participant sid. */
   remoteBySid: ReadonlyMap<string, Exclude<CallConnectionLevel, 'ok'>>;
+  /**
+   * #2863: the member's own status, always shown (good included). Null while there is no call
+   * room, so nothing renders outside a call.
+   */
+  localStatus: CallOwnStatus | null;
 };
 
 export const EMPTY_CALL_CONNECTION_QUALITY: CallConnectionQualityState = {
   local: 'ok',
   remoteBySid: new Map(),
+  localStatus: null,
 };
 
 /**
@@ -160,6 +167,7 @@ export function advanceCallConnectionLevels(
 /** Shown levels for the UI from the debounce tracks. */
 export function callConnectionQualityStateFromTracks(
   tracks: ReadonlyMap<string, CallConnectionLevelTrack>,
+  localStatus: CallOwnStatus | null = null,
 ): CallConnectionQualityState {
   const remoteBySid = new Map<string, Exclude<CallConnectionLevel, 'ok'>>();
   let local: CallConnectionLevel = 'ok';
@@ -170,7 +178,7 @@ export function callConnectionQualityStateFromTracks(
     }
     if (track.shown !== 'ok') remoteBySid.set(key, track.shown);
   }
-  return { local, remoteBySid };
+  return { local, remoteBySid, localStatus };
 }
 
 export function sameCallConnectionQualityState(
@@ -178,6 +186,7 @@ export function sameCallConnectionQualityState(
   b: CallConnectionQualityState,
 ): boolean {
   if (a.local !== b.local) return false;
+  if (!sameCallOwnStatus(a.localStatus, b.localStatus)) return false;
   if (a.remoteBySid.size !== b.remoteBySid.size) return false;
   for (const [sid, level] of a.remoteBySid) {
     if (b.remoteBySid.get(sid) !== level) return false;
