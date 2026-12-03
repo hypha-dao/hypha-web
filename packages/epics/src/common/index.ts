@@ -240,6 +240,7 @@ export {
   CallSurfaceHeader,
   callSurfaceHeaderButtonClass,
   CallConnectionQualityProvider,
+  CallOwnStatusIndicator,
   HumanChatPanelCallLayoutMenu,
   DEFAULT_CALL_LAYOUT_CHOICES,
   type CallSurfaceProps,

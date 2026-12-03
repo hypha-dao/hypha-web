@@ -29,6 +29,11 @@ export type {
   CallConnectionQualityState,
 } from './call-connection-quality';
 export { EMPTY_CALL_CONNECTION_QUALITY } from './call-connection-quality';
+export type {
+  CallOwnStatus,
+  CallOwnStatusLevel,
+  CallOwnStatusReason,
+} from './call-own-status';
 export {
   getCallControlsPhase,
   type SpaceGroupCallCaptureMode,

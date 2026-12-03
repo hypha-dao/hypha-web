@@ -49,6 +49,7 @@ export {
   type CallSurfaceMode,
 } from './call-surface-chrome';
 export { CallConnectionQualityProvider } from './call-connection-quality-context';
+export { CallOwnStatusIndicator } from './call-own-status-indicator';
 export {
   HumanChatPanelCallStage,
   getHumanChatPanelCallStageModel,
