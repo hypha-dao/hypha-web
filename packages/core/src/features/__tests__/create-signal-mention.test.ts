@@ -403,6 +403,20 @@ describe('createSignal with mention (#2873)', () => {
     expect(store).not.toHaveBeenCalled();
   });
 
+  it('symbol-only slugs the list rewrites for display ([*] shown as (*)) are refused as look-alikes', async () => {
+    people.mockResolvedValue([
+      row(8, '[*]', 'Anna Lopez', '0x2'),
+      row(9, '(*)', 'Bob Ray', '0x3'),
+    ]);
+    const r = await run({ mention: ['(*)'] });
+    expect(r).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'mentionAmbiguous',
+    });
+    expect(store).not.toHaveBeenCalled();
+  });
+
   it('a rewritten handle with no look-alike still finds its person', async () => {
     people.mockResolvedValue([
       row(7, 'me', 'Me Myself', '0x1'),

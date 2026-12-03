@@ -84,7 +84,16 @@ const handleKey = (slug: string): string => {
     .replace(INVISIBLE_IN_HANDLE, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '');
-  return stripped || visibleHandle(slug);
+  // With no letter or digit the visible form is the key, as the list shows it: its brackets and
+  // angle brackets are swapped for look-alikes.
+  return (
+    stripped ||
+    visibleHandle(slug)
+      .replace(/\[/g, '(')
+      .replace(/\]/g, ')')
+      .replace(/</g, '\u2039')
+      .replace(/>/g, '\u203a')
+  );
 };
 
 /**
