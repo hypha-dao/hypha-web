@@ -15,6 +15,7 @@ import {
   upsertCallNotice,
   visibleCallNotice,
   withdrawCallNotice,
+  withdrawCallNotices,
 } from '../call-notice-queue';
 
 const T0 = 1_000_000;
@@ -290,6 +291,17 @@ describe('withdraw, close and skip (D1a, D7)', () => {
     expect(shown(state)).toBe('mic');
     state = at(state, T0 + CALL_NOTICE_SWAP_MIN_MS);
     expect(shown(state)).toBe('share');
+  });
+
+  it('withdraws several at once without moving an urgent one up that is going too', () => {
+    let state = upsertCallNotice(EMPTY_CALL_NOTICE_QUEUE, warning('mic'), T0);
+    state = upsertCallNotice(state, warning('cam'), T0 + 1);
+    state = upsertCallNotice(state, recording, T0 + 2);
+    // Past the minimum stay, with the shown notice listed first.
+    const now = T0 + CALL_NOTICE_MIN_STAY_MS + 500;
+    state = withdrawCallNotices(state, ['mic', 'cam', 'recording'], now);
+    expect(waitingIds(state)).toEqual([]);
+    expect(shown(state)).toBeNull();
   });
 
   it('closes at once, and an unchanged source does not bring it back', () => {

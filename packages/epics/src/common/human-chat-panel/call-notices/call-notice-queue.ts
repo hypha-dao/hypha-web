@@ -328,34 +328,48 @@ export function upsertCallNotice(
   );
 }
 
+/**
+ * Several sources let go of their notice in the same moment. Every withdrawn waiting notice goes
+ * first and the queue settles once at the end: settling in between could move an urgent notice
+ * up that is about to be withdrawn too, and it would then stay for the swap floor.
+ */
+export function withdrawCallNotices(
+  state: CallNoticeQueueState,
+  ids: readonly string[],
+  now: number,
+): CallNoticeQueueState {
+  if (ids.length === 0) return state;
+  const gone = new Set(ids);
+  let retired = state.retired;
+  for (const id of gone) retired = forget(retired, id);
+  const waiting = state.waiting.some((item) => gone.has(item.notice.id))
+    ? state.waiting.filter((item) => !gone.has(item.notice.id))
+    : state.waiting;
+  let { current } = state;
+  if (
+    current &&
+    gone.has(current.notice.id) &&
+    current.pending?.kind !== 'withdraw'
+  ) {
+    current = { ...current, pending: { kind: 'withdraw' } };
+  }
+  if (
+    waiting === state.waiting &&
+    retired === state.retired &&
+    current === state.current
+  ) {
+    return state;
+  }
+  return settleCallNotices({ ...state, current, waiting, retired }, now);
+}
+
 /** The source of a notice no longer has it (the problem went away, the share stopped). */
 export function withdrawCallNotice(
   state: CallNoticeQueueState,
   id: string,
   now: number,
 ): CallNoticeQueueState {
-  const retired = forget(state.retired, id);
-  const { current } = state;
-  if (current && current.notice.id === id) {
-    if (current.pending?.kind === 'withdraw') {
-      return retired === state.retired
-        ? state
-        : settleCallNotices({ ...state, retired }, now);
-    }
-    return settleCallNotices(
-      {
-        ...state,
-        retired,
-        current: { ...current, pending: { kind: 'withdraw' } },
-      },
-      now,
-    );
-  }
-  const waiting = state.waiting.some((item) => item.notice.id === id)
-    ? state.waiting.filter((item) => item.notice.id !== id)
-    : state.waiting;
-  if (waiting === state.waiting && retired === state.retired) return state;
-  return settleCallNotices({ ...state, retired, waiting }, now);
+  return withdrawCallNotices(state, [id], now);
 }
 
 /** The X: gone at once, the next one moves up. */

@@ -64,3 +64,26 @@ describe('useCallNoticeQueue (#2862)', () => {
     expect(latest?.notice).toBeNull();
   });
 });
+
+describe('useCallNoticeQueue: withdrawing everything at once (#2872 follow-up)', () => {
+  it('leaves nothing on screen when the shown notice, a waiting one and an urgent one all go', () => {
+    const recording: CallNotice = {
+      id: 'recording',
+      severity: 'recording',
+      title: 'Ana Example is recording this call',
+    };
+    const view = render(
+      <Probe notices={[warning('mic'), warning('cam'), recording]} />,
+    );
+    expect(latest?.notice?.id).toBe('mic');
+    // Past the minimum stay, but before the hook's own timer ran.
+    act(() => {
+      vi.setSystemTime(Date.now() + 4_500);
+    });
+    act(() => {
+      view.rerender(<Probe notices={[]} />);
+    });
+    expect(latest?.notice).toBeNull();
+    expect(latest?.waitingCount).toBe(0);
+  });
+});

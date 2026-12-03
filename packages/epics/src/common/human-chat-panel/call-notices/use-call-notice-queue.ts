@@ -12,7 +12,7 @@ import {
   settleCallNotices,
   skipCallNotice,
   upsertCallNotice,
-  withdrawCallNotice,
+  withdrawCallNotices,
 } from './call-notice-queue';
 
 export interface CallNoticeQueueView {
@@ -69,14 +69,7 @@ export function useCallNoticeQueue(
     const now = Date.now();
     setState((current) => {
       let result = current;
-      // Waiting ones first, the shown one last: otherwise a waiting notice that is also gone
-      // would move up and then stay for the swap floor.
-      const shownId = current.current?.notice.id;
-      const ordered = [
-        ...gone.filter((id) => id !== shownId),
-        ...gone.filter((id) => id === shownId),
-      ];
-      for (const id of ordered) result = withdrawCallNotice(result, id, now);
+      result = withdrawCallNotices(result, gone, now);
       for (const notice of changed) {
         result = upsertCallNotice(result, notice, now);
       }
