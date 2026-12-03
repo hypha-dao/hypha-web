@@ -27,6 +27,7 @@ import {
   joinPersonToRoom,
   openBotMatrix,
   openPersonMatrix,
+  readPersonAttention,
 } from '../person-matrix';
 import { createRoomSession } from '../../matrix/server/room-session';
 
@@ -422,5 +423,70 @@ describe('createBotRoom and finishBotRoom (#2610 batch 4a)', () => {
         ROOM,
       )}/leave`,
     });
+  });
+});
+
+describe('readPersonAttention (#2864)', () => {
+  const NOW = Date.UTC(2026, 11, 2);
+  const read = (environment: string | null = 'production') =>
+    readPersonAttention(request, { personId: 7, environment }, { now: NOW });
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('reads the map with the person’s own token (whoami first), never the bot’s; old entries are left out', async () => {
+    http.mockImplementation(async (url: string) =>
+      url.endsWith('/account/whoami')
+        ? answer(200, { user_id: ME })
+        : answer(200, {
+            rooms: {
+              '!a:matrix.example': { eventId: '$1', ts: NOW - DAY },
+              '!old:matrix.example': { eventId: '$2', ts: NOW - 31 * DAY },
+            },
+          }),
+    );
+    expect(await read()).toEqual([
+      { roomId: '!a:matrix.example', ts: NOW - DAY },
+    ]);
+    expect(findLinks).toHaveBeenCalledWith({ personId: 7 });
+    const [url, init] = http.mock.calls[1]!;
+    expect(url).toBe(
+      `https://matrix.example/_matrix/client/v3/user/${encodeURIComponent(
+        ME,
+      )}/account_data/io.hypha.attention`,
+    );
+    expect(url).not.toContain('user_id=');
+    expect(init.headers.Authorization).toBe('Bearer token-of-enc-production');
+  });
+
+  it('no map yet reads as no mentions', async () => {
+    http.mockImplementation(async (url: string) =>
+      url.endsWith('/account/whoami')
+        ? answer(200, { user_id: ME })
+        : answer(404, { errcode: 'M_NOT_FOUND' }),
+    );
+    expect(await read()).toEqual([]);
+  });
+
+  it('no usable session (no link here, no environment) gives null and Matrix is not read', async () => {
+    findLinks.mockResolvedValue([link('preview')]);
+    expect(await read()).toBeNull();
+    expect(await read(null)).toBeNull();
+    expect(http).not.toHaveBeenCalled();
+  });
+
+  it('Matrix failing gives null, not an error', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    http.mockImplementation(async (url: string) =>
+      url.endsWith('/account/whoami')
+        ? answer(200, { user_id: ME })
+        : answer(500, { errcode: 'M_UNKNOWN' }),
+    );
+    expect(await read()).toBeNull();
+    http.mockRejectedValue(new Error('network'));
+    expect(await read()).toBeNull();
+  });
+
+  it('a database failure is thrown', async () => {
+    findLinks.mockRejectedValue(new Error('db down'));
+    await expect(read()).rejects.toThrow('db down');
   });
 });

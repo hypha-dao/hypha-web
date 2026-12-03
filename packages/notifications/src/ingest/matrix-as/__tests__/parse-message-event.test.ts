@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseMessageEvent } from '../parse-message-event';
+import {
+  matrixIdsInText,
+  parseMessageEvent,
+  parseReactionEvent,
+  stripReplyFallback,
+} from '../parse-message-event';
 import type { MatrixEvent } from '../types';
 
 const base: MatrixEvent = {
@@ -121,5 +126,53 @@ describe('parseMessageEvent', () => {
 
   it('drops redacted messages (content emptied, no msgtype)', () => {
     expect(parseMessageEvent({ ...base, content: {} })).toBeNull();
+  });
+});
+
+describe('matrixIdsInText (#2864)', () => {
+  it('finds Matrix ids written as text, without trailing punctuation', () => {
+    expect(
+      matrixIdsInText('@dev_privy_ab:matrix.test @x.y-z:hs.example.org.'),
+    ).toEqual(['@dev_privy_ab:matrix.test', '@x.y-z:hs.example.org']);
+    expect(matrixIdsInText('mail a@b.c or say @hello')).toEqual([]);
+    expect(matrixIdsInText('')).toEqual([]);
+  });
+
+  it('lower-cases ids and drops duplicates', () => {
+    expect(matrixIdsInText('@Bob:Hypha.Earth and @bob:hypha.earth')).toEqual([
+      '@bob:hypha.earth',
+    ]);
+  });
+
+  it('skips a reply’s quoted fallback: the quoted author and the ids it quoted are not mentions', () => {
+    const body =
+      '> <@alice:hs> hey @bob:hs can you look?\n> second line @carol:hs\n\nthanks @dave:hs';
+    expect(stripReplyFallback(body)).toBe('thanks @dave:hs');
+    expect(matrixIdsInText(body)).toEqual(['@dave:hs']);
+    expect(stripReplyFallback('no quote @x:hs')).toBe('no quote @x:hs');
+  });
+});
+
+describe('parseReactionEvent (#2864)', () => {
+  const base = {
+    type: 'm.reaction',
+    event_id: '$r',
+    room_id: '!room:hs',
+    sender: '@bob:hs',
+    origin_server_ts: 5,
+    content: {
+      'm.relates_to': { rel_type: 'm.annotation', event_id: '$e', key: 'x' },
+    },
+  };
+  it('reads an annotation, and nothing else', () => {
+    expect(parseReactionEvent(base)).toEqual({
+      eventId: '$r',
+      roomId: '!room:hs',
+      senderMxid: '@bob:hs',
+      occurredAt: 5,
+    });
+    expect(parseReactionEvent({ ...base, type: 'm.room.message' })).toBeNull();
+    expect(parseReactionEvent({ ...base, sender: undefined })).toBeNull();
+    expect(parseReactionEvent({ ...base, content: {} })).toBeNull();
   });
 });

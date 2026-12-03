@@ -24,6 +24,8 @@ export type MatrixMembership = 'join' | 'invite' | 'leave' | 'ban' | 'knock';
 
 export type RoomSession = {
   whoAmI(): Promise<string>;
+  /** The session owner's own account data of one type; `null` when they have none (#2864). */
+  accountData(matrixUserId: string, type: string): Promise<unknown | null>;
   /** The account's membership of the room; null when the room has none for it. */
   membership(
     roomId: string,
@@ -142,6 +144,20 @@ export function createRoomSession({
         throw new MatrixRequestError(200, 'M_NO_USER');
       }
       return data.user_id.trim();
+    },
+
+    async accountData(matrixUserId, type) {
+      try {
+        return await request<Record<string, unknown>>(
+          'GET',
+          `/user/${encodeURIComponent(
+            matrixUserId,
+          )}/account_data/${encodeURIComponent(type)}`,
+        );
+      } catch (error) {
+        if (isStatus(error, 404)) return null;
+        throw error;
+      }
     },
 
     async membership(roomId, matrixUserId) {

@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.16.0
+
+- `hypha_list_signals` (#2864): signals that need the user's response come first in `order: relevance`, above the signals they have not gone through and their tags. A signal needs their response when someone mentioned them in its discussion and they have not replied, reacted or voted since (mentions count for 30 days, from when Hypha started recording them). New filter `needsMyResponse`. Such items carry `attention` (`reasons`, for now only `mentioned`, and a fixed sentence in `text`) so the AI app can say why they come first; who mentioned the user is not given. The description of `order` and the "what needs the user" line say so. `hypha_get_signal` does not carry `attention`.
+
 ## 1.15.0
 
 - `hypha_comment_signal`: the error for a chat that is not connected now follows the cause. No chat account yet and an ended chat session say to open the signal's discussion in Hypha (its `url`), as does a chat missing in this environment; an unreadable or mismatched stored token, or a host Hypha cannot place, say that opening it will not help and that it is a problem on Hypha's side for the Hypha team to look at (#2860). The description says the user needs a connected Hypha chat (created when they first open a chat or a discussion in Hypha). The mismatch that made every comment fail with "chat is not connected" is fixed in the server, not in the text.

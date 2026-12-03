@@ -4,7 +4,7 @@ import type {
   SignalItem,
   SignalsSummary,
 } from '@hypha-platform/core/server';
-import { TOOLS } from '../descriptions';
+import { ATTENTION_TEXT, TOOLS } from '../descriptions';
 import { sanitiseUserText } from '../sanitiser';
 import { userText } from './user-text';
 import { originSchema, presentOrigin } from './origin';
@@ -102,6 +102,13 @@ export const signalItemSchema = z.object({
     })
     .describe(D.viewer),
   origin: originSchema.describe(D.origin),
+  attention: z
+    .object({
+      reasons: z.array(z.enum(['mentioned'])),
+      text: z.string(),
+    })
+    .optional()
+    .describe(D.attention),
   userText: z
     .object({
       title: z.string().nullable(),
@@ -129,7 +136,7 @@ export type SignalPresented = z.infer<typeof signalItemSchema>;
  * the top level, and the time of the read.
  */
 export const signalDetailSchema = signalItemSchema
-  .omit({ priority: true })
+  .omit({ priority: true, attention: true })
   .extend({
     taskFields: z
       .object({
@@ -213,6 +220,16 @@ export function presentSignal(
     upvotes: item.upvotes,
     viewer: item.viewer,
     origin: presentOrigin(item.origin),
+    ...(item.attention
+      ? {
+          attention: {
+            reasons: item.attention.reasons,
+            text: item.attention.reasons
+              .map((reason) => ATTENTION_TEXT[reason])
+              .join(' '),
+          },
+        }
+      : {}),
     userText: userText<UserTextKey>({
       title: { value: item.title, max: SIGNAL_TEXT_CAPS.title },
       description: {
@@ -251,8 +268,9 @@ export function presentSignalDetail(
   const full: SignalDescriptionMode = 'full';
   const base = presentSignal(item, { url: ctx.url, description: full });
   const { board: _legacyBoard, ...taskFields } = base.taskFields;
-  const { priority, ...rest } = base;
+  const { priority, attention: _attention, ...rest } = base;
   void _legacyBoard;
+  void _attention;
   return {
     ...rest,
     taskFields: { priority, ...taskFields },

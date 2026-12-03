@@ -39,6 +39,7 @@ export const listSignalsInput = z.object({
   board: z.string().trim().min(1).max(64).optional().describe(P.board),
   createdByMe: z.boolean().optional().describe(P.createdByMe),
   notVotedByMe: z.boolean().optional().describe(P.notVotedByMe),
+  needsMyResponse: z.boolean().optional().describe(P.needsMyResponse),
   minVoters: z.number().int().min(1).max(1000).optional().describe(P.minVoters),
   includeArchived: z.boolean().optional().describe(P.includeArchived),
   updatedSince: z
@@ -121,6 +122,7 @@ export function registerListSignals(server: McpServer, deps: McpDeps): void {
             board: args.board,
             createdByMe: args.createdByMe ?? false,
             notVotedByMe: args.notVotedByMe ?? false,
+            needsMyResponse: args.needsMyResponse ?? false,
             minVoters: args.minVoters,
             includeArchived: args.includeArchived ?? false,
             updatedSince: args.updatedSince

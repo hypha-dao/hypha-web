@@ -55,6 +55,13 @@ export type SignalItem = {
    * the client id. `unknown` for signals written before origin was recorded.
    */
   origin: OriginView;
+  /**
+   * Why the signal needs the viewer's response (#2864): for now only `mentioned`, a chat mention
+   * in its discussion not answered yet (no reply, reaction or vote since). `null` when it needs
+   * none, or when the call did not read attention (only the `relevance` order and the
+   * `needsMyResponse` filter do). A list, so later reasons need no new shape.
+   */
+  attention: { reasons: 'mentioned'[] } | null;
   /** From when signals doubled as tasks; kept for the migration period. */
   taskFields: {
     status: string;
@@ -85,6 +92,10 @@ function asPayouts(value: unknown): { amount: string; token: string }[] {
     if (amount && token) rows.push({ amount, token });
   }
   return rows;
+}
+
+function attentionOf(row: SignalRow): SignalItem['attention'] {
+  return row.attentionMentioned ? { reasons: ['mentioned'] } : null;
 }
 
 /**
@@ -159,6 +170,7 @@ export async function buildSignalItems(
       },
       creatorName: row.creatorName,
       origin: originViewFromColumns(row),
+      attention: attentionOf(row),
       taskFields: {
         status: row.status,
         statusCategory: categoryOf.get(row.status) ?? null,

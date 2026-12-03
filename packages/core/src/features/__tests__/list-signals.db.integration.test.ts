@@ -555,4 +555,189 @@ describe.skipIf(!HAS_DB)('signals queries (database)', () => {
       });
     });
   });
+
+  describe('needs my response (#2864)', () => {
+    let spaceD: number;
+    let spaceE: number;
+    const d: Record<string, number> = {};
+    const T = Date.now() - 2 * 86_400_000;
+    const HOUR = 3_600_000;
+    const room = (key: string) => `!${PREFIX}-${key}:hs`;
+    // grace's map: unanswered mentions in d1, d2, d3, d5 and in a room of another space
+    const mentions = [
+      { roomId: room('d1'), ts: T },
+      { roomId: room('d2'), ts: T },
+      { roomId: room('d3'), ts: T },
+      { roomId: room('d5'), ts: T },
+      { roomId: room('e1'), ts: T },
+    ];
+    const attention = () => ({ personId: grace, mentions });
+    const pageD = (
+      filter: Record<string, unknown> = {},
+      over: Record<string, unknown> = {},
+    ) =>
+      q.selectSignalsPage({ db }, {
+        filter: { spaceId: spaceD, ...filter },
+        workflow,
+        order: 'mostrecent',
+        offset: 0,
+        limit: 20,
+        descriptionChars: null,
+        ...over,
+      } as never);
+
+    beforeAll(async () => {
+      const mkSpace = async (slug: string) =>
+        (
+          await db
+            .insert(tables.spaces)
+            .values({ title: slug, slug } as never)
+            .returning({ id: tables.spaces.id })
+        )[0]!.id;
+      spaceD = await mkSpace(`${PREFIX}-d`);
+      spaceE = await mkSpace(`${PREFIX}-e`);
+      const add = async (
+        key: string,
+        over: Record<string, unknown> = {},
+        inSpace = spaceD,
+      ) => {
+        d[key] = (
+          await db
+            .insert(tables.coherences)
+            .values({
+              spaceId: inSpace,
+              title: `Signal ${key}`,
+              description: `Description of ${key}`,
+              type: 'Need',
+              priority: 'medium',
+              slug: `${PREFIX}-${key}`,
+              creatorId: ada,
+              originKind: 'app',
+              roomId: room(key),
+              ...over,
+            } as never)
+            .returning({ id: tables.coherences.id })
+        )[0]!.id;
+      };
+      await add('d1', { createdAt: day(1), updatedAt: day(1) });
+      await add('d2', { createdAt: day(2), updatedAt: day(2) });
+      await add('d3', { createdAt: day(3), updatedAt: day(3) });
+      // newest, no mention, assigned to grace: assignments are not a reason
+      await add('d4', {
+        createdAt: day(4),
+        updatedAt: day(4),
+        assigneeIds: [grace],
+      });
+      // a mention, but grace created it and voted long before: still needs her
+      await add('d5', {
+        createdAt: day(5),
+        updatedAt: day(5),
+        creatorId: grace,
+      });
+      await add('d6', { createdAt: day(6), updatedAt: day(6), roomId: null });
+      await add('e1', {}, spaceE);
+      const vote = (coherenceId: number, at: number) => ({
+        coherenceId,
+        personId: grace,
+        votingPower: '1',
+        maxVotingPower: '1',
+        tokenDecimals: 0,
+        direction: 'up',
+        createdAt: new Date(at),
+        updatedAt: new Date(at),
+      });
+      await db.insert(tables.coherenceUpvotes).values([
+        // after the mention: answered
+        vote(d.d2!, T + HOUR),
+        // before the mention: the later mention brings it back
+        vote(d.d3!, T - HOUR),
+        vote(d.d5!, T - 30 * HOUR),
+      ] as never);
+    });
+
+    it('relevance puts the unanswered mentions first and flags only them; a vote after the mention answers it', async () => {
+      const rows = await pageD(
+        {},
+        {
+          order: 'relevance',
+          relevance: { personId: grace, mentions },
+          attention: attention(),
+        },
+      );
+      expect(slugs(rows).slice(0, 3)).toEqual(['d1', 'd5', 'd3']);
+      expect(
+        rows
+          .filter((r) => r.attentionMentioned)
+          .map((r) => r.slug.replace(`${PREFIX}-`, '')),
+      ).toEqual(['d1', 'd5', 'd3']);
+    });
+
+    it('without mentions, relevance is exactly the order before #2864 and nothing is flagged', async () => {
+      const before = await pageD(
+        {},
+        { order: 'relevance', relevance: { personId: grace } },
+      );
+      const none = await pageD(
+        {},
+        {
+          order: 'relevance',
+          relevance: { personId: grace, mentions: [] },
+          attention: { personId: grace, mentions: [] },
+        },
+      );
+      expect(slugs(none)).toEqual(slugs(before));
+      expect(none.some((r) => r.attentionMentioned)).toBe(false);
+      // d4 is assigned to grace: it ranks like any other unseen signal, newest first
+      expect(slugs(before)[0]).toBe('d6');
+    });
+
+    it('the filter applies to the page, the count and the summary alike, and stays in the checked space', async () => {
+      const filter = { needsResponseOf: attention() };
+      expect(slugs(await pageD(filter)).sort()).toEqual(['d1', 'd3', 'd5']);
+      expect(
+        await q.countSignals(
+          { db },
+          { spaceId: spaceD, ...filter } as never,
+          workflow,
+        ),
+      ).toBe(3);
+      const summary = await q.summariseSignals(
+        { db },
+        { spaceId: spaceD, ...filter } as never,
+        workflow,
+      );
+      expect(summary.total).toBe(3);
+      // the mention of e1 is in grace's map, but e1 belongs to another space
+      const inE = await q.selectSignalsPage({ db }, {
+        filter: { spaceId: spaceE, needsResponseOf: attention() },
+        workflow,
+        order: 'mostrecent',
+        offset: 0,
+        limit: 20,
+        descriptionChars: null,
+      } as never);
+      expect(slugs(inE)).toEqual(['e1']);
+      expect(
+        slugs(
+          await pageD({ needsResponseOf: { personId: ada, mentions: [] } }),
+        ),
+      ).toEqual([]);
+    });
+
+    it('another person’s vote does not answer my mention', async () => {
+      await db.insert(tables.coherenceUpvotes).values({
+        coherenceId: d.d1!,
+        personId: ada,
+        votingPower: '1',
+        maxVotingPower: '1',
+        tokenDecimals: 0,
+        direction: 'up',
+        createdAt: new Date(T + HOUR),
+        updatedAt: new Date(T + HOUR),
+      } as never);
+      expect(slugs(await pageD({ needsResponseOf: attention() }))).toContain(
+        'd1',
+      );
+    });
+  });
 });

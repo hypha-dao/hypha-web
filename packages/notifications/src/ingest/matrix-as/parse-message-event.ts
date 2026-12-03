@@ -5,6 +5,37 @@ const MATRIX_TO_PILL = /matrix\.to\/#\/((?:@|%40)[^"'?/#\s]+)/g;
 
 const MXID_RE = /^@[^:\s]+:[^:\s]+$/;
 
+const MXID_IN_TEXT = /@[a-z0-9._=\-/+]+:[a-z0-9.-]+(?::\d+)?/gi;
+
+/**
+ * The text the sender wrote: a reply's quoted fallback (`> <@author> text` lines, then a blank
+ * line) removed, so the quoted author and anyone the quoted text named are not counted again.
+ */
+export function stripReplyFallback(body: string): string {
+  const lines = body.split(/\r?\n/);
+  if (!lines[0]?.startsWith('>')) return body;
+  let i = 0;
+  while (i < lines.length && lines[i]!.startsWith('>')) i += 1;
+  if (i < lines.length && lines[i]!.trim() === '') i += 1;
+  return lines.slice(i).join('\n');
+}
+
+/**
+ * Matrix ids written as plain text in a message body (#2864): the create toggle and the composer
+ * write them so. The reply fallback is skipped, ids are lower-cased (as Matrix ids are) and must
+ * have the shape of an id. Used for the attention maps only; notifications keep `m.mentions` and
+ * pills.
+ */
+export function matrixIdsInText(text: string): string[] {
+  if (!text) return [];
+  const found: string[] = [];
+  for (const match of stripReplyFallback(text).matchAll(MXID_IN_TEXT)) {
+    // A trailing dot or dash is punctuation, not part of the server name.
+    found.push(match[0].replace(/[.-]+$/, '').toLowerCase());
+  }
+  return sanitizeMentionIds(found).filter((id) => MXID_RE.test(id));
+}
+
 /** Pull mentioned MXIDs from `m.mentions` (MSC3952) first, else matrix.to pills in the HTML body. */
 function extractMentions(event: MatrixEvent): string[] {
   const explicit = event.content?.['m.mentions']?.user_ids;
@@ -80,4 +111,27 @@ export function parseMessageEvent(
     mentionedMatrixUserIds: extractMentions(event),
     occurredAt,
   };
+}
+
+/** A reaction (`m.reaction`) by a person, for the attention maps (#2864); otherwise `null`. */
+export function parseReactionEvent(event: MatrixEvent): {
+  eventId: string;
+  roomId: string;
+  senderMxid: string;
+  occurredAt: number;
+} | null {
+  if (event.type !== 'm.reaction') return null;
+  const eventId = event.event_id?.trim();
+  const roomId = event.room_id?.trim();
+  const senderMxid = event.sender?.trim();
+  if (!eventId || !roomId || !senderMxid) return null;
+  const relatesTo = event.content?.['m.relates_to'] as
+    | { rel_type?: string }
+    | undefined;
+  if (relatesTo?.rel_type !== 'm.annotation') return null;
+  const occurredAt =
+    typeof event.origin_server_ts === 'number' && event.origin_server_ts > 0
+      ? event.origin_server_ts
+      : Date.now();
+  return { eventId, roomId, senderMxid, occurredAt };
 }

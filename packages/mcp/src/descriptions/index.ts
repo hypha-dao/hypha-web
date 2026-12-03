@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.15.0';
+export const DESCRIPTIONS_VERSION = '1.16.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -234,7 +234,7 @@ export const TOOLS = {
       'List the signals of one Hypha space: what people raised in it, such as a need, a risk, an opportunity or a tension.',
       'A signal enters a space and signifies something; it commits nobody. It is input that the space discusses and processes. Commitments are quests, which are listed by `hypha_list_quests`, not here.',
       'Each item has a type, tags, the board it is grouped under (shown as its domain in Hypha), the number of messages in its discussion, the votes it received (`upvotes`) and the user’s own relation to it (`viewer`). To read one signal in full, use `hypha_get_signal`; to read its discussion, `hypha_get_signal_discussion`.',
-      'To find what needs the user, use `order: relevance` (signals they have not gone through, on the topics they follow, first) or `notVotedByMe`. `order` also sorts by voting power, by number of voters, by messages, or by the oldest last update (what has gone quiet).',
+      'To find what needs the user, use `order: relevance` (signals that need their response first, then signals they have not gone through, on the topics they follow), `needsMyResponse` or `notVotedByMe`. A signal needs the user’s response when someone mentioned them in its discussion and they have not replied, reacted or voted since; such items carry `attention` with the reason, so you can say why they come first. `order` also sorts by voting power, by number of voters, by messages, or by the oldest last update (what has gone quiet).',
       'The `summary` counts the whole filtered set, not only the page: the total, counts by type and board, and the most used tags. Leave it out with `omitSummary` when only the items matter.',
       '`total` counts the signals the user may see that match the filters, before paging. Archived signals are left out unless asked for. The default order is by creation date, newest first.',
       'The `description` of each item defaults to a short excerpt (about 500 characters); use `full` only when you need the whole text, which lowers the page size to 10, and `none` when titles are enough.',
@@ -266,6 +266,8 @@ export const TOOLS = {
         'Legacy, from when signals doubled as tasks; kept for the migration period: counts by task status and by board (also given as `byBoard` above), overdue and unassigned signals, and the names of the statuses and boards.',
       origin:
         'The path that created this signal, recorded by Hypha and never editable. `clientName` is self-declared by the client and unverified; null when there is no client.',
+      attention:
+        'Present only when the signal needs the user’s response, and only with `order: relevance` or `needsMyResponse`: `reasons` (for now only `mentioned`: someone mentioned them in its discussion and they have not replied, reacted or voted since) and `text`, a short sentence to give the user. Who mentioned them is not given; the discussion shows it (`hypha_get_signal_discussion`).',
     },
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
@@ -280,13 +282,15 @@ export const TOOLS = {
       createdByMe: 'Only signals the signed-in user created. Default false.',
       notVotedByMe:
         'Only signals the signed-in user has not voted on, up or down. Default false.',
+      needsMyResponse:
+        'Only signals that need the signed-in user’s response (see `attention`): someone mentioned them in the discussion and they have not replied, reacted or voted since. Mentions count for 30 days, from when Hypha started recording them. Default false.',
       minVoters:
         'Only signals where at least this many more people voted up than down (`netVoterCount`), 1 to 1,000.',
       includeArchived: 'Also return archived signals. Default false.',
       updatedSince:
         'Only signals created or updated at or after this moment, as an ISO 8601 date and time, for example `2026-11-01T00:00:00Z`. A signal counts as updated when its board, its tags or its legacy task fields change, and when its title, description, type or archived state is changed with `hypha_update_signal`; votes and new messages do not count, and for now neither do title or description edits made in the Hypha app.',
       order:
-        'Sort order. `mostrecent`: by creation date, newest first (the default). `mostupvoted`: by voting power, the up votes’ voting power minus the down votes’, so a person with more voting power counts more (Hypha’s "Top by voting power"). `mostvoters`: by number of voters, people who voted up minus people who voted down, each person counting once (Hypha’s "Top by voters"). `mostmessages`: by the number of messages in the discussion. `leastrecentlyupdated`: the oldest last update first, for what has gone quiet (see `updatedSince` for what counts as an update). `relevance`: for the signed-in user, first the signals they have not voted on and did not create, then those carrying more of the tags they use (the tags on signals of this space they created or voted on recently; see `relevanceLookbackDays`), then those more people back, then newest. Ties go newest first.',
+        'Sort order. `mostrecent`: by creation date, newest first (the default). `mostupvoted`: by voting power, the up votes’ voting power minus the down votes’, so a person with more voting power counts more (Hypha’s "Top by voting power"). `mostvoters`: by number of voters, people who voted up minus people who voted down, each person counting once (Hypha’s "Top by voters"). `mostmessages`: by the number of messages in the discussion. `leastrecentlyupdated`: the oldest last update first, for what has gone quiet (see `updatedSince` for what counts as an update). `relevance`: for the signed-in user, first the signals that need their response (see `attention`), then the signals they have not voted on and did not create, then those carrying more of the tags they use (the tags on signals of this space they created or voted on recently; see `relevanceLookbackDays`), then those more people back, then newest. Ties go newest first.',
       relevanceLookbackDays:
         'For `order: relevance` only: how many days back the user’s own signals and votes in this space are read to learn the tags they use, 7 to 365. Default 90 days, or 365 when the user has fewer than 5 of those in the last 90 days. It changes the order, never which signals are returned.',
       description:
@@ -640,6 +644,12 @@ export const TOOLS = {
         'Optional: at most 8 links, each a `label` (1 to 120 characters) and a `url` (an http or https address), exactly as the user confirmed them.',
     },
   },
+} as const;
+
+/** The `attention.text` of a signals list item, one sentence per reason (#2864). */
+export const ATTENTION_TEXT = {
+  mentioned:
+    'You were mentioned in its discussion and have not replied, reacted or voted since.',
 } as const;
 
 /** Text of the tool errors the server returns (isError results). Static on purpose. */

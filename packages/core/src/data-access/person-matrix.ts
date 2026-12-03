@@ -11,6 +11,12 @@ import {
   createRoomSession,
   type RoomSession,
 } from '../matrix/server/room-session';
+import {
+  ATTENTION_ACCOUNT_DATA_TYPE,
+  attentionEntries,
+  emptyAttentionMap,
+  parseAttentionMap,
+} from '../matrix/attention';
 import { findPersonMatrixLinks } from './signal-discussions';
 import type { DiscussionReason } from '../access/failure';
 import type { DataRequest } from './types';
@@ -243,4 +249,34 @@ export async function joinPersonToRoom({
     }
   }
   return false;
+}
+
+/**
+ * The person's unanswered chat mentions (#2864): the attention map in their own Matrix account
+ * data, read with their own session (the read belongs to the person asking; the Application
+ * Service only writes the map, in the receiver, where no session of theirs exists). `null` when
+ * there is no usable session of theirs in this environment or Matrix does not answer; a caller
+ * then ranks without mentions. A database failure throws.
+ */
+export async function readPersonAttention(
+  request: DataRequest,
+  { personId, environment }: { personId: number; environment: string | null },
+  options: { now?: number } = {},
+): Promise<{ roomId: string; ts: number }[] | null> {
+  try {
+    const person = await openPersonMatrix(request, { personId, environment });
+    if (person.session.kind !== 'ok') return null;
+    const raw = await person.session.session.accountData(
+      person.session.matrixUserId,
+      ATTENTION_ACCOUNT_DATA_TYPE,
+    );
+    const map = raw === null ? emptyAttentionMap() : parseAttentionMap(raw);
+    return attentionEntries(map, options.now ?? Date.now());
+  } catch (error) {
+    if (!(error instanceof MatrixRequestError)) throw error;
+    console.warn('[person-matrix] attention map could not be read', {
+      status: error.status,
+    });
+    return null;
+  }
 }
