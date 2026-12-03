@@ -372,6 +372,42 @@ describe('createSignal with mention (#2873)', () => {
     expect(take).not.toHaveBeenCalled();
   });
 
+  it('handles the member list rewrites for display (a[b] shown as a(b)) never pick the wrong person: look-alikes are refused', async () => {
+    people.mockResolvedValue([
+      row(8, 'a[b]', 'Anna Lopez', '0x2'),
+      row(9, 'a(b)', 'Bob Ray', '0x3'),
+    ]);
+    const r = await run({ mention: ['a(b)'] });
+    expect(r).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'mentionAmbiguous',
+    });
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('a rewritten handle with no look-alike still finds its person', async () => {
+    people.mockResolvedValue([
+      row(7, 'me', 'Me Myself', '0x1'),
+      row(8, 'a[b]', 'Anna Lopez', '0x2'),
+    ]);
+    const r = await run({ mention: ['a(b)'] });
+    expect(r).toMatchObject({
+      ok: true,
+      data: { mention: { mentioned: ['Anna Lopez'] } },
+    });
+  });
+
+  it('the same person named twice, once with an invisible character, is tagged once', async () => {
+    const zw = String.fromCharCode(0x200c);
+    const r = await run({ mention: ['anna', 'anna' + zw] });
+    expect(r).toMatchObject({
+      ok: true,
+      data: { mention: { mentioned: ['Anna Lopez'], notMentioned: [] } },
+    });
+    expect(joinPerson).toHaveBeenCalledTimes(1);
+  });
+
   it('a message the homeserver refuses is reported, never fatal', async () => {
     send.mockRejectedValue(new Error('boom'));
     const r = await run({ mention: ['anna'] });

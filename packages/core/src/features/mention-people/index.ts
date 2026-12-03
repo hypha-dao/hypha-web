@@ -69,6 +69,21 @@ const visibleHandle = (slug: string): string =>
   slug.replace(INVISIBLE_IN_HANDLE, '').trim().toLowerCase();
 
 /**
+ * What identifies a handle however `hypha_list_members` rewrote it for display (invisible
+ * characters removed, brackets and angle brackets swapped, links replaced): its letters and
+ * digits only, in a normal form, without case. Two slugs with the same key can show the same
+ * handle, so naming one of them cannot tell them apart. A slug with no letter or digit (symbols
+ * or emoji only) falls back to its visible form.
+ */
+const handleKey = (slug: string): string => {
+  const stripped = slug
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+  return stripped || visibleHandle(slug);
+};
+
+/**
  * The people named by their profile slug, who must be a member or a delegate of the checked
  * space (read fresh from the chain, as the member list is). Order and duplicates of the input
  * are kept out: each person once, in the order named. A slug that is no member or delegate
@@ -86,7 +101,7 @@ export async function resolveMentionTargets(
     environment: string | null;
   },
 ): Promise<{ ok: true; targets: MentionTarget[] } | Failure> {
-  const wanted = [...new Map(slugs.map((s) => [s.toLowerCase(), s])).values()];
+  const wanted = [...new Map(slugs.map((s) => [visibleHandle(s), s])).values()];
   if (wanted.length === 0) return { ok: true, targets: [] };
   const notMember = (slug: string) =>
     failure(
@@ -116,32 +131,33 @@ export async function resolveMentionTargets(
       'The members could not be read from the chain.',
     );
   }
-  // Handles are matched the way `hypha_list_members` shows them (invisible characters removed),
-  // so the handle the AI app was given finds the person it came from. Two people whose handles
-  // look the same are never guessed between: naming either refuses the call.
-  const bySlug = new Map<string, RosterPersonRow | 'ambiguous'>();
+  // A handle is matched by its key, not as typed: the handle the AI app was given is the one
+  // `hypha_list_members` showed, which may differ from the slug. Two different people with the
+  // same key are never guessed between: naming either refuses the call.
+  const byKey = new Map<string, Map<number, RosterPersonRow>>();
   for (const row of rows) {
-    const key = row.slug ? visibleHandle(row.slug) : '';
+    if (!row.slug) continue;
+    const key = handleKey(row.slug);
     if (!key) continue;
-    const seen = bySlug.get(key);
-    if (seen === undefined) bySlug.set(key, row);
-    else if (seen === 'ambiguous' || seen.id !== row.id) {
-      bySlug.set(key, 'ambiguous');
-    }
+    const group = byKey.get(key) ?? new Map<number, RosterPersonRow>();
+    group.set(row.id, row);
+    byKey.set(key, group);
   }
-  const people: RosterPersonRow[] = [];
+  const named = new Map<number, RosterPersonRow>();
   for (const slug of wanted) {
-    const row = bySlug.get(visibleHandle(slug));
-    if (!row) return notMember(slug);
-    if (row === 'ambiguous') {
+    const group = byKey.get(handleKey(slug));
+    if (!group || group.size === 0) return notMember(slug);
+    if (group.size > 1) {
       return failure(
         'invalid_input',
         'Two people in this space have handles that look the same.',
         { field: 'mentionAmbiguous' },
       );
     }
-    people.push(row);
+    const [row] = [...group.values()];
+    named.set(row!.id, row!);
   }
+  const people = [...named.values()];
   const accounts = await Promise.all(
     people.map((row) =>
       findPersonMatrixAccount(request, { personId: row.id, environment }),
