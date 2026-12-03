@@ -274,6 +274,11 @@ export function MemberHome({
     desktop.addEventListener('change', schedule);
     document.addEventListener('focusin', schedule);
     document.addEventListener('focusout', schedule);
+    const tabOffset = new MutationObserver(schedule);
+    tabOffset.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style'],
+    });
 
     return () => {
       if (frameId) window.cancelAnimationFrame(frameId);
@@ -286,6 +291,7 @@ export function MemberHome({
       desktop.removeEventListener('change', schedule);
       document.removeEventListener('focusin', schedule);
       document.removeEventListener('focusout', schedule);
+      tabOffset.disconnect();
     };
   }, []);
   const openChatRef = useRef<MemberHomeOpenChat>(async () => false);

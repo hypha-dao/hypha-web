@@ -93,6 +93,46 @@ describe('memberHomeMobileFrameHeight', () => {
     expect(recovered.state.keyboardSession).toBe(false);
   });
 
+  it('adopts the landscape height after typing in portrait', () => {
+    const resting = step(
+      measure({ visualHeight: 700, layoutInnerHeight: 700 }),
+    );
+    const typing = step(
+      measure({
+        visualHeight: 400,
+        layoutInnerHeight: 700,
+        composerFocused: true,
+      }),
+      resting.state,
+    );
+    const landscape = step(
+      measure({
+        visualHeight: 390,
+        layoutInnerHeight: 390,
+        frameTop: 50,
+        tabOffset: 80,
+        composerFocused: false,
+      }),
+      typing.state,
+    );
+    expect(landscape.state.keyboardSession).toBe(false);
+    expect(landscape.height).toBe(390 - 50 - 80);
+  });
+
+  it('applies a keyboard frame shorter than the old 280px floor', () => {
+    const resting = step(measure());
+    const typing = step(
+      measure({
+        visualHeight: 320,
+        layoutInnerHeight: 700,
+        frameTop: 70,
+        composerFocused: true,
+      }),
+      resting.state,
+    );
+    expect(typing.height).toBe(250);
+  });
+
   it('ignores a collapsed or hidden viewport', () => {
     expect(step(measure({ visualHeight: 0 })).height).toBeNull();
     expect(step(measure({ visualHeight: Number.NaN })).height).toBeNull();

@@ -355,26 +355,25 @@ function isMatrixPresenceReadRejected(err: unknown): boolean {
 
 /**
  * One rejected presence read must not fan out into a request per room member.
- * The pause belongs to the client that was rejected, so a replacement session
- * can read presence immediately.
+ * Each rejected client keeps its own deadline. A later rejection must not
+ * clear an earlier client's pause, and a replacement client can read immediately.
  */
 const ROOM_MEMBER_PRESENCE_PAUSE_MS = 2 * 60 * 1000;
-let roomMemberPresencePausedUntil = 0;
-let roomMemberPresencePausedClient: object | null = null;
+const roomMemberPresencePausedUntil = new WeakMap<object, number>();
 
 function roomMemberPresenceReadsPaused(
   client: object,
   now = Date.now(),
 ): boolean {
-  return (
-    roomMemberPresencePausedClient === client &&
-    now < roomMemberPresencePausedUntil
-  );
+  const until = roomMemberPresencePausedUntil.get(client);
+  return until != null && now < until;
 }
 
 function pauseRoomMemberPresenceReads(client: object, now = Date.now()): void {
-  roomMemberPresencePausedClient = client;
-  roomMemberPresencePausedUntil = now + ROOM_MEMBER_PRESENCE_PAUSE_MS;
+  roomMemberPresencePausedUntil.set(
+    client,
+    now + ROOM_MEMBER_PRESENCE_PAUSE_MS,
+  );
 }
 
 function isMatrixUnknownTokenError(err: unknown): boolean {
@@ -1096,9 +1095,23 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
         listener: (event: unknown) => void,
       ) => void;
     };
+    const recoverWithinCooldown = () => {
+      const now = Date.now();
+      if (now - lastSessionRecoveryAtRef.current < 15_000) {
+        try {
+          client.stopClient();
+        } catch {
+          // A rejected token must not keep syncing.
+        }
+        setConnectionStatus('disconnected');
+        return;
+      }
+      lastSessionRecoveryAtRef.current = now;
+      void recoverMatrixSession();
+    };
     const handleSessionLoggedOut = (event: unknown) => {
       if (!isMatrixUnknownTokenError(event)) return;
-      void recoverMatrixSession();
+      recoverWithinCooldown();
     };
     const handleSyncState = (
       state: unknown,
@@ -1118,18 +1131,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
         isMatrixUnknownTokenError(data?.error) ||
         isMatrixHttpUnauthorized(data?.error)
       ) {
-        const now = Date.now();
-        if (now - lastSessionRecoveryAtRef.current < 15_000) {
-          try {
-            client.stopClient();
-          } catch {
-            // A rejected token must not keep syncing.
-          }
-          setConnectionStatus('disconnected');
-          return;
-        }
-        lastSessionRecoveryAtRef.current = now;
-        void recoverMatrixSession();
+        recoverWithinCooldown();
         return;
       }
       if (isTransientMatrixNetworkError(data?.error)) {

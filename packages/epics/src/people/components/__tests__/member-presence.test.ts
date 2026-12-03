@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   latestMessageTs,
@@ -63,6 +63,7 @@ describe('readMemberPresence', () => {
 
   afterEach(() => {
     resetPresenceReadPauseForTests();
+    vi.useRealTimers();
   });
 
   it('does not let an empty live status hide a synced online user', async () => {
@@ -159,6 +160,63 @@ describe('readMemberPresence', () => {
     expect(level).toBe('active');
     expect(calls).toBe(1);
     await readMemberPresence(rejected, '@bob:hypha', now);
+  });
+
+  it('keeps an earlier client paused after a later client is rejected', async () => {
+    const unauthorized = () => {
+      const error = new Error('Unauthorized') as Error & { httpStatus: number };
+      error.httpStatus = 401;
+      return error;
+    };
+    const forbidden = () => {
+      const error = new Error('Forbidden') as Error & { httpStatus: number };
+      error.httpStatus = 403;
+      return error;
+    };
+    let callsA = 0;
+    const clientA = {
+      getPresence: async () => {
+        callsA += 1;
+        throw unauthorized();
+      },
+    };
+    let callsB = 0;
+    const clientB = {
+      getPresence: async () => {
+        callsB += 1;
+        throw forbidden();
+      },
+    };
+
+    await readMemberPresence(clientA, '@ada:hypha', now);
+    await readMemberPresence(clientB, '@ada:hypha', now);
+    await readMemberPresence(clientA, '@bob:hypha', now);
+    await readMemberPresence(clientB, '@bob:hypha', now);
+
+    expect(callsA).toBe(1);
+    expect(callsB).toBe(1);
+  });
+
+  it('starts the presence pause when the rejection arrives', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    let calls = 0;
+    const client = {
+      getPresence: async () => {
+        calls += 1;
+        vi.setSystemTime(now + 130_000);
+        const error = new Error('Unauthorized') as Error & {
+          httpStatus: number;
+        };
+        error.httpStatus = 401;
+        throw error;
+      },
+    };
+
+    await readMemberPresence(client, '@ada:hypha', now);
+    await readMemberPresence(client, '@bob:hypha', now + 130_000);
+
+    expect(calls).toBe(1);
   });
 
   it('skips later presence reads after the homeserver returns 403', async () => {
