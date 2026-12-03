@@ -81,6 +81,38 @@ export function isInitialAuthorizeRequest(
   return sig === undefined || sig === null || sig === '';
 }
 
+/** True when the authorize request names at least one non-empty `resource`. */
+export function hasResourceParam(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim().length > 0;
+  return (
+    Array.isArray(value) &&
+    value.some((v) => typeof v === 'string' && v.trim().length > 0)
+  );
+}
+
+/** The request's redirect address when the client is stored and the address is registered exactly. */
+async function registeredRedirectUri(
+  pool: Pick<AuthDbPool, 'query'>,
+  clientId: unknown,
+  redirectUri: unknown,
+): Promise<string | null> {
+  if (typeof clientId !== 'string' || typeof redirectUri !== 'string')
+    return null;
+  const { rows } = await pool.query(
+    'select "redirectUris" from as_oauth_client where "clientId" = $1 limit 1',
+    [clientId],
+  );
+  const raw = rows[0]?.redirectUris;
+  const uris: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!Array.isArray(uris) || !uris.includes(redirectUri)) return null;
+  try {
+    new URL(redirectUri);
+  } catch {
+    return null;
+  }
+  return redirectUri;
+}
+
 /**
  * The scopes of the app's first authorize request with the implied ones added: `offline_access`
  * always (see `hypha-offline-access`), and `spaces:read` next to a scope that acts in the spaces
@@ -290,6 +322,52 @@ export function createAuthServer(
         resolvePerson: (provider, id) =>
           resolvePersonForIdentity(pool, provider, id),
       }),
+      {
+        // The app's first authorize request must name its resource (RFC 8707). Without one the
+        // library applies no per-resource scope list and issues an opaque token with no audience,
+        // which neither /mcp nor the v2 API accepts; worse, the consent page then offered write
+        // scopes while MCP writes were off (#2610). Rejected here because no supported client
+        // needs an audience-less token; re-open if a real host appears (kit decision K140).
+        // Fallback if one does: default to the MCP resource only for clients with exactly one
+        // resource. Only the first request is checked: a resume after sign-in or consent carries
+        // the signed query, which already holds the resource.
+        id: 'hypha-require-resource',
+        hooks: {
+          before: [
+            {
+              matcher: (ctx) => ctx.path === '/oauth2/authorize',
+              handler: createAuthMiddleware(async (ctx) => {
+                const params = (ctx.query ?? ctx.body) as
+                  | Record<string, unknown>
+                  | undefined;
+                if (!isInitialAuthorizeRequest(ctx.request, params)) return;
+                if (hasResourceParam(params?.resource)) return;
+                const description = 'resource is required';
+                // Like the library's own resource errors: back to the app's registered redirect
+                // address, when the app and that address are known. Otherwise a plain error.
+                const redirectUri = await registeredRedirectUri(
+                  pool,
+                  params?.client_id,
+                  params?.redirect_uri,
+                );
+                if (redirectUri) {
+                  const url = new URL(redirectUri);
+                  url.searchParams.set('error', 'invalid_target');
+                  url.searchParams.set('error_description', description);
+                  if (typeof params?.state === 'string' && params.state)
+                    url.searchParams.set('state', params.state);
+                  url.searchParams.set('iss', config.issuer);
+                  throw ctx.redirect(url.toString());
+                }
+                throw new APIError('BAD_REQUEST', {
+                  error: 'invalid_target',
+                  error_description: description,
+                });
+              }),
+            },
+          ],
+        },
+      },
       {
         // Every client is an AI host that should stay connected, so a refresh token is always
         // offered: `offline_access` is added to the scopes of the app's first, unsigned authorize
