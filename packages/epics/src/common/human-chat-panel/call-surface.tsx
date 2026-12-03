@@ -91,6 +91,12 @@ export type CallSurfaceProps = {
   onPlacementChange?: (placement: CallControlsPlacement) => void;
   /** Something needs an answer: the chrome does not hide. */
   holdChromeVisible?: boolean;
+  /**
+   * Bring the hidden chrome back and restart the hide timer whenever this value changes (#2863:
+   * the own connection status changed). Not on the first render; no effect where the chrome never
+   * hides (phone, touch, the own-share panel).
+   */
+  wakeKey?: number;
   /** Room kept free on the right for a side panel (0 today). */
   reservedRight?: number;
   /** Drawn in the reserved room (the preview marks it). */
@@ -415,6 +421,7 @@ export function CallSurface({
   placement: storedPlacement,
   onPlacementChange,
   holdChromeVisible = false,
+  wakeKey,
   reservedRight = 0,
   reservedContent,
   onChromeHeightChange,
@@ -698,6 +705,14 @@ export function CallSurface({
     setChromeVisible(true);
     scheduleHide();
   }, [scheduleHide]);
+
+  /** An outside change (the own status) wakes the chrome, never the first render. */
+  const wakeKeyRef = useRef(wakeKey);
+  useEffect(() => {
+    if (wakeKeyRef.current === wakeKey) return;
+    wakeKeyRef.current = wakeKey;
+    wake();
+  }, [wakeKey, wake]);
 
   useEffect(() => {
     if (!autoHideActive) {
@@ -1130,7 +1145,7 @@ export function CallSurfaceHeader({
           <div
             data-call-surface-glass="tools"
             className={cn(
-              'pointer-events-auto flex shrink-0 items-center',
+              'pointer-events-auto flex shrink-0 items-center empty:hidden',
               CALL_SURFACE_GLASS_CLASS,
               compact ? 'h-[22px] gap-px px-px' : 'h-[28px] gap-[2px] px-[2px]',
             )}

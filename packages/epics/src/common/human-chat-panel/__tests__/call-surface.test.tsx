@@ -258,6 +258,36 @@ describe('call surface auto-hide', () => {
     expect(hidden()).toBe(false);
   });
 
+  it('an own-status change (wakeKey) brings the hidden chrome back and restarts the timer (#2863)', () => {
+    vi.useFakeTimers();
+    const { update } = setup({ mode: 'max', wakeKey: 0 });
+    act(() => vi.advanceTimersByTime(3_100));
+    expect(hidden()).toBe(true);
+    update({ wakeKey: 1 });
+    expect(hidden()).toBe(false);
+    act(() => vi.advanceTimersByTime(2_900));
+    expect(hidden()).toBe(false);
+    act(() => vi.advanceTimersByTime(200));
+    expect(hidden()).toBe(true);
+  });
+
+  it('does not wake on the first render, and an unchanged wakeKey does not wake', () => {
+    vi.useFakeTimers();
+    const { update } = setup({ mode: 'max', wakeKey: 4 });
+    act(() => vi.advanceTimersByTime(3_100));
+    expect(hidden()).toBe(true);
+    update({ wakeKey: 4 });
+    expect(hidden()).toBe(true);
+  });
+
+  it('a wakeKey change where the chrome never hides changes nothing (phone)', () => {
+    vi.useFakeTimers();
+    const { update } = setup({ mode: 'phone', wakeKey: 0 });
+    update({ wakeKey: 1 });
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(hidden()).toBe(false);
+  });
+
   it('hides docked and in the PiP too on a fine pointer; never on a phone', () => {
     vi.useFakeTimers();
     const { update } = setup({ mode: 'dock' });
@@ -628,6 +658,16 @@ describe('call surface floating header', () => {
       expect(piece.className).toContain('backdrop-blur-md');
       expect(piece.className).toContain('border-white/12');
     }
+  });
+
+  it('a tools group with nothing in it renders no pill (phone before the own status exists)', () => {
+    setup({
+      mode: 'phone',
+      header: <CallSurfaceHeader title="Call 3" actions={<>{null}</>} />,
+    });
+    const tools = document.querySelector('[data-call-surface-glass="tools"]')!;
+    expect(tools.childElementCount).toBe(0);
+    expect(tools.className).toContain('empty:hidden');
   });
 
   it('the dock drags by its top zone and the title chip', () => {
