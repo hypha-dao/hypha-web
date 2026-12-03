@@ -12,7 +12,8 @@ import {
   signalsSummarySchema,
 } from '../presentation/signals';
 import { decodeCursor, encodeCursor } from './cursor';
-import { failureText, runTool } from './run-tool';
+import { runTool } from './run-tool';
+import { listSignalsFailureText } from './write-errors';
 
 const P = TOOLS.hypha_list_signals.params;
 const MAX_PAGE_SIZE = 50;
@@ -142,7 +143,11 @@ export function registerListSignals(server: McpServer, deps: McpDeps): void {
           caller,
         );
         if (!r.ok) {
-          return { ok: false, text: failureText(r), outcome: r.code };
+          return {
+            ok: false,
+            text: listSignalsFailureText(r),
+            outcome: r.code,
+          };
         }
         const { data } = r;
         const items = data.items.map((item) =>

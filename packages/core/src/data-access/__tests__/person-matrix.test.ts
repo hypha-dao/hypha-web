@@ -443,9 +443,10 @@ describe('readPersonAttention (#2864)', () => {
             },
           }),
     );
-    expect(await read()).toEqual([
-      { roomId: '!a:matrix.example', ts: NOW - DAY },
-    ]);
+    expect(await read()).toEqual({
+      ok: true,
+      mentions: [{ roomId: '!a:matrix.example', ts: NOW - DAY }],
+    });
     expect(findLinks).toHaveBeenCalledWith({ personId: 7 });
     const [url, init] = http.mock.calls[1]!;
     expect(url).toBe(
@@ -463,26 +464,28 @@ describe('readPersonAttention (#2864)', () => {
         ? answer(200, { user_id: ME })
         : answer(404, { errcode: 'M_NOT_FOUND' }),
     );
-    expect(await read()).toEqual([]);
+    expect(await read()).toEqual({ ok: true, mentions: [] });
   });
 
-  it('no usable session (no link here, no environment) gives null and Matrix is not read', async () => {
+  it('no usable session (no link here, no environment) says why and Matrix is not read', async () => {
     findLinks.mockResolvedValue([link('preview')]);
-    expect(await read()).toBeNull();
-    expect(await read(null)).toBeNull();
+    expect(await read()).toEqual({ ok: false, why: 'wrong_environment' });
+    expect(await read(null)).toEqual({ ok: false, why: 'environment_unknown' });
+    findLinks.mockResolvedValue([]);
+    expect(await read()).toEqual({ ok: false, why: 'no_account' });
     expect(http).not.toHaveBeenCalled();
   });
 
-  it('Matrix failing gives null, not an error', async () => {
+  it('Matrix failing says so, not an error', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     http.mockImplementation(async (url: string) =>
       url.endsWith('/account/whoami')
         ? answer(200, { user_id: ME })
         : answer(500, { errcode: 'M_UNKNOWN' }),
     );
-    expect(await read()).toBeNull();
+    expect(await read()).toEqual({ ok: false, why: 'matrix_unavailable' });
     http.mockRejectedValue(new Error('network'));
-    expect(await read()).toBeNull();
+    expect(await read()).toEqual({ ok: false, why: 'matrix_unavailable' });
   });
 
   it('a database failure is thrown', async () => {

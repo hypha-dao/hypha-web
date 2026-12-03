@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../dedupe', () => ({ claimProcessedEvent: vi.fn() }));
 vi.mock('../resolve-room-to-space', () => ({ resolveRoomToSpace: vi.fn() }));
@@ -12,8 +12,9 @@ import { resolveRoomToSpace } from '../resolve-room-to-space';
 import { receiveTransaction } from '../receive-transaction';
 import type { MatrixEvent, RoomSpaceContext } from '../types';
 
-// Fresh timestamp: the ingest pipeline skips events older than `NOTIFICATION_MAX_EVENT_AGE` as stale.
-const EVENT_TS = Date.now();
+// Fixed timestamp, with `Date` pinned to it in each test: the ingest pipeline skips events older
+// than `NOTIFICATION_MAX_EVENT_AGE` as stale, so a real clock could age the fixtures mid-run.
+const EVENT_TS = new Date('2026-12-01T12:00:00.000Z').getTime();
 const claimMock = vi.mocked(claimProcessedEvent);
 const resolveMock = vi.mocked(resolveRoomToSpace);
 const directMock = vi.mocked(resolveDirectRecipient);
@@ -51,9 +52,15 @@ function run(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(EVENT_TS);
   resolveMock.mockResolvedValue(SPACE_CTX);
   directMock.mockResolvedValue(null);
   claimMock.mockResolvedValue(true);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('receiveTransaction', () => {

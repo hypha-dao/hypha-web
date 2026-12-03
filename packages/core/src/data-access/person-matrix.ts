@@ -251,32 +251,43 @@ export async function joinPersonToRoom({
   return false;
 }
 
+/** The person's unanswered chat mentions, or why they could not be read (#2864). */
+export type PersonAttention =
+  | { ok: true; mentions: { roomId: string; ts: number }[] }
+  | { ok: false; why: NotLinkedWhy | 'matrix_unavailable' };
+
 /**
  * The person's unanswered chat mentions (#2864): the attention map in their own Matrix account
  * data, read with their own session (the read belongs to the person asking; the Application
- * Service only writes the map, in the receiver, where no session of theirs exists). `null` when
- * there is no usable session of theirs in this environment or Matrix does not answer; a caller
- * then ranks without mentions. A database failure throws.
+ * Service only writes the map, in the receiver, where no session of theirs exists). When they
+ * cannot be read, the result says why (no usable session of theirs in this environment, or Matrix
+ * not answering), so a caller can rank without mentions or refuse a filter that depends on them.
+ * A database failure throws.
  */
 export async function readPersonAttention(
   request: DataRequest,
   { personId, environment }: { personId: number; environment: string | null },
   options: { now?: number } = {},
-): Promise<{ roomId: string; ts: number }[] | null> {
+): Promise<PersonAttention> {
   try {
     const person = await openPersonMatrix(request, { personId, environment });
-    if (person.session.kind !== 'ok') return null;
+    if (person.session.kind !== 'ok') {
+      return { ok: false, why: person.session.why };
+    }
     const raw = await person.session.session.accountData(
       person.session.matrixUserId,
       ATTENTION_ACCOUNT_DATA_TYPE,
     );
     const map = raw === null ? emptyAttentionMap() : parseAttentionMap(raw);
-    return attentionEntries(map, options.now ?? Date.now());
+    return {
+      ok: true,
+      mentions: attentionEntries(map, options.now ?? Date.now()),
+    };
   } catch (error) {
     if (!(error instanceof MatrixRequestError)) throw error;
     console.warn('[person-matrix] attention map could not be read', {
       status: error.status,
     });
-    return null;
+    return { ok: false, why: 'matrix_unavailable' };
   }
 }

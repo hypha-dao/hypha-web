@@ -1351,7 +1351,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "type": "integer",
           },
           "needsMyResponse": {
-            "description": "Only signals that need the signed-in user’s response (see \`attention\`): someone mentioned them in the discussion and they have not replied, reacted or voted since. Mentions count for 30 days, from when Hypha started recording them. Default false.",
+            "description": "Only signals that need the signed-in user’s response (see \`attention\`): someone mentioned them in the discussion and they have not replied, reacted or voted since. Mentions count for 30 days, from when Hypha started recording them. If the user’s Hypha chat cannot be read, this returns an error and not an empty list; \`order: relevance\` alone then falls back to the usual order. Default false.",
             "type": "boolean",
           },
           "notVotedByMe": {

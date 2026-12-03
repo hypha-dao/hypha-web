@@ -138,10 +138,35 @@ describe('matrixIdsInText (#2864)', () => {
     expect(matrixIdsInText('')).toEqual([]);
   });
 
-  it('lower-cases ids and drops duplicates', () => {
-    expect(matrixIdsInText('@Bob:Hypha.Earth and @bob:hypha.earth')).toEqual([
-      '@bob:hypha.earth',
+  it('keeps each id exactly as written (identifiers are case-sensitive) and drops exact duplicates', () => {
+    expect(
+      matrixIdsInText(
+        '@Bob:Hypha.Earth and @bob:hypha.earth and @bob:hypha.earth',
+      ),
+    ).toEqual(['@Bob:Hypha.Earth', '@bob:hypha.earth']);
+  });
+
+  it('accepts a port on the server name', () => {
+    expect(matrixIdsInText('ping @bob:matrix.example:8448, thanks')).toEqual([
+      '@bob:matrix.example:8448',
     ]);
+  });
+
+  it('leaves an ordinary quote alone: only a reply fallback is skipped', () => {
+    expect(matrixIdsInText('> @bob:hs please review')).toEqual(['@bob:hs']);
+    expect(stripReplyFallback('> @bob:hs please review')).toBe(
+      '> @bob:hs please review',
+    );
+  });
+
+  it('long runs of dashes or dots do not stall it, and only the first part of a long text is read', () => {
+    const started = Date.now();
+    const ids = matrixIdsInText(
+      `@a:b${'-'.repeat(60_000)} @c:d${'.'.repeat(60_000)}`,
+    );
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(ids).toEqual(['@a:b']);
+    expect(matrixIdsInText(`@c:d${'.'.repeat(5_000)} end`)).toEqual(['@c:d']);
   });
 
   it('skips a reply’s quoted fallback: the quoted author and the ids it quoted are not mentions', () => {
@@ -174,5 +199,13 @@ describe('parseReactionEvent (#2864)', () => {
     expect(parseReactionEvent({ ...base, type: 'm.room.message' })).toBeNull();
     expect(parseReactionEvent({ ...base, sender: undefined })).toBeNull();
     expect(parseReactionEvent({ ...base, content: {} })).toBeNull();
+  });
+
+  it('a malformed event (non-string fields) is skipped, never thrown on', () => {
+    const bad = (over: Record<string, unknown>) =>
+      parseReactionEvent({ ...base, ...over } as never);
+    expect(bad({ event_id: 7 })).toBeNull();
+    expect(bad({ room_id: { x: 1 } })).toBeNull();
+    expect(bad({ sender: ['@a:hs'] })).toBeNull();
   });
 });

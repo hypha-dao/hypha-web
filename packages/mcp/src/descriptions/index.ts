@@ -283,7 +283,7 @@ export const TOOLS = {
       notVotedByMe:
         'Only signals the signed-in user has not voted on, up or down. Default false.',
       needsMyResponse:
-        'Only signals that need the signed-in user’s response (see `attention`): someone mentioned them in the discussion and they have not replied, reacted or voted since. Mentions count for 30 days, from when Hypha started recording them. Default false.',
+        'Only signals that need the signed-in user’s response (see `attention`): someone mentioned them in the discussion and they have not replied, reacted or voted since. Mentions count for 30 days, from when Hypha started recording them. If the user’s Hypha chat cannot be read, this returns an error and not an empty list; `order: relevance` alone then falls back to the usual order. Default false.',
       minVoters:
         'Only signals where at least this many more people voted up than down (`netVoterCount`), 1 to 1,000.',
       includeArchived: 'Also return archived signals. Default false.',
@@ -699,6 +699,19 @@ export const ERRORS = {
       'The user’s Hypha chat session has ended, so nothing was sent. Opening the signal’s discussion in Hypha reconnects it: ask them to open the signal (its `url`) and its discussion, then try again.',
     unmatched:
       'Hypha could not use the user’s chat account from here, so nothing was sent. Opening the discussion in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again.',
+  },
+  /**
+   * `needsMyResponse` cannot be answered because the user's chat is not connected (#2864): an
+   * empty list would read as "nothing needs a response". Same causes as `notLinked`, worded for a
+   * read; `order: relevance` alone falls back to the usual order and never fails for this.
+   */
+  attentionNotLinked: {
+    no_account:
+      'Hypha cannot tell what needs the user’s response because their Hypha chat is not connected here. Ask them to open any signal’s discussion in Hypha once, then try again. `order: relevance` without `needsMyResponse` still works, only without mentions.',
+    session_failed:
+      'Hypha cannot tell what needs the user’s response because their Hypha chat session has ended. Opening a signal’s discussion in Hypha reconnects it: ask them to do that, then try again. `order: relevance` without `needsMyResponse` still works, only without mentions.',
+    unmatched:
+      'Hypha could not use the user’s chat account from here, so it cannot tell what needs their response. Opening a discussion in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again. `order: relevance` without `needsMyResponse` still works, only without mentions.',
   },
   noWallet:
     'Hypha could not find a wallet linked to your profile, so it cannot check your membership or voting power. Link a wallet in Hypha first.',

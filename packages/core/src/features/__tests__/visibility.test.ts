@@ -113,8 +113,11 @@ vi.mock('../../data-access/signals', () => ({
 const attention = vi.hoisted(() => ({
   read: vi.fn<
     [{ personId: number; environment: string | null }, unknown],
-    Promise<{ roomId: string; ts: number }[] | null>
-  >(async () => []),
+    Promise<
+      | { ok: true; mentions: { roomId: string; ts: number }[] }
+      | { ok: false; why: string }
+    >
+  >(async () => ({ ok: true, mentions: [] })),
 }));
 vi.mock('../../data-access/person-matrix', () => ({
   readPersonAttention: (
@@ -1552,7 +1555,7 @@ describe('visibility: list signals', () => {
 
     beforeEach(() => {
       attention.read.mockReset();
-      attention.read.mockResolvedValue(MENTIONS);
+      attention.read.mockResolvedValue({ ok: true, mentions: MENTIONS });
     });
 
     it('relevance reads the map of the caller (a production-shaped caller, no sub) in this environment, and ranks with it', async () => {
@@ -1585,13 +1588,37 @@ describe('visibility: list signals', () => {
       expect(sig.count.mock.calls[0]![1].needsResponseOf).toEqual(want);
     });
 
-    it('without a readable map it ranks as before and the filter matches nothing; the call does not fail', async () => {
-      attention.read.mockResolvedValue(null);
-      const r = await askWithEnv({ order: 'relevance', needsMyResponse: true });
+    it('without a readable map, relevance ranks as before and the call does not fail', async () => {
+      attention.read.mockResolvedValue({ ok: false, why: 'no_account' });
+      const r = await askWithEnv({ order: 'relevance' });
       expect(r.ok).toBe(true);
       const a = sig.page.mock.calls[0]![1];
       expect(a.relevance.mentions).toEqual([]);
-      expect(a.filter.needsResponseOf).toEqual({ personId: 1, mentions: [] });
+      expect(a.filter.needsResponseOf).toBeUndefined();
+    });
+
+    it('the filter never answers an empty page for a map it could not read: it fails, by cause, and reads nothing else', async () => {
+      attention.read.mockResolvedValue({ ok: false, why: 'no_account' });
+      expect(await askWithEnv({ needsMyResponse: true })).toMatchObject({
+        ok: false,
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'no_account',
+      });
+      // also together with the relevance order
+      expect(
+        await askWithEnv({ order: 'relevance', needsMyResponse: true }),
+      ).toMatchObject({ ok: false, code: 'discussion_unavailable' });
+      attention.read.mockResolvedValue({
+        ok: false,
+        why: 'matrix_unavailable',
+      });
+      expect(await askWithEnv({ needsMyResponse: true })).toMatchObject({
+        ok: false,
+        code: 'access_check_failed',
+      });
+      expect(sig.page).not.toHaveBeenCalled();
+      expect(sig.count).not.toHaveBeenCalled();
     });
 
     it('without an environment the read is still asked with none (the seam then reads nothing)', async () => {
@@ -1619,8 +1646,7 @@ describe('visibility: list signals', () => {
       if (!r.ok) throw new Error('unexpected');
       expect(r.data.items[0]!.attention).toEqual({ reasons: ['mentioned'] });
       expect(r.data.items[1]!.attention).toBeNull();
-      const text = JSON.stringify(r.data.items[0]!.attention);
-      expect(text).not.toMatch(/room|!|@|0x/i);
+      expect(Object.keys(r.data.items[0]!.attention!)).toEqual(['reasons']);
     });
 
     it('a database failure of the read fails the call; nothing partial', async () => {

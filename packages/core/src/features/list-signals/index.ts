@@ -167,7 +167,7 @@ export async function listSignals(
     // filter matches nothing.
     const wantsAttention =
       personId !== null && (order === 'relevance' || input.needsMyResponse);
-    const [config, mentions] = await Promise.all([
+    const [config, read] = await Promise.all([
       readSignalWorkflowConfig(ctx, { spaceId: host.id }),
       wantsAttention && personId !== null
         ? readPersonAttention(ctx, {
@@ -176,9 +176,22 @@ export async function listSignals(
           })
         : Promise.resolve(null),
     ]);
+    // The ranking falls back to the usual order without mentions, but the filter cannot: an empty
+    // page would read as "nothing needs your response" when the map was not read at all.
+    if (read && !read.ok && input.needsMyResponse) {
+      return read.why === 'matrix_unavailable'
+        ? failure(
+            'access_check_failed',
+            'Mentions could not be read right now.',
+          )
+        : failure('discussion_unavailable', undefined, {
+            field: 'not_linked',
+            reason: read.why,
+          });
+    }
     const attention: SignalAttention | undefined =
       wantsAttention && personId !== null
-        ? { personId, mentions: mentions ?? [] }
+        ? { personId, mentions: read?.ok ? read.mentions : [] }
         : undefined;
     const workflow = signalWorkflowView(config);
     const categoryOf = new Map(

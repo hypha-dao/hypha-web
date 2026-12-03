@@ -5,7 +5,7 @@ update and a line here (K31).
 
 ## 1.16.0
 
-- `hypha_list_signals` (#2864): signals that need the user's response come first in `order: relevance`, above the signals they have not gone through and their tags. A signal needs their response when someone mentioned them in its discussion and they have not replied, reacted or voted since (mentions count for 30 days, from when Hypha started recording them). New filter `needsMyResponse`. Such items carry `attention` (`reasons`, for now only `mentioned`, and a fixed sentence in `text`) so the AI app can say why they come first; who mentioned the user is not given. The description of `order` and the "what needs the user" line say so. `hypha_get_signal` does not carry `attention`.
+- `hypha_list_signals` (#2864): signals that need the user's response come first in `order: relevance`, above the signals they have not gone through and their tags. A signal needs their response when someone mentioned them in its discussion and they have not replied, reacted or voted since (mentions count for 30 days, from when Hypha started recording them). New filter `needsMyResponse`. Such items carry `attention` (`reasons`, for now only `mentioned`, and a fixed sentence in `text`) so the AI app can say why they come first; who mentioned the user is not given. The description of `order` and the "what needs the user" line say so. `hypha_get_signal` does not carry `attention`. `needsMyResponse` returns an error, by cause (chat not connected, session ended, a problem on Hypha's side, or Matrix not answering), when the user's mentions cannot be read, never an empty list; `order: relevance` alone falls back to the usual order.
 
 ## 1.15.0
 
