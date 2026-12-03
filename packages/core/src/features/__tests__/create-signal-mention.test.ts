@@ -386,6 +386,23 @@ describe('createSignal with mention (#2873)', () => {
     expect(store).not.toHaveBeenCalled();
   });
 
+  it('a Hangul filler in a slug (shown without it) cannot select a member whose slug is the visible form', async () => {
+    for (const code of [0x3164, 0xffa0, 0x1160]) {
+      const filler = String.fromCharCode(code);
+      people.mockResolvedValue([
+        row(8, 'a' + filler + 'b', 'Anna Lopez', '0x2'),
+        row(9, 'ab', 'Bob Ray', '0x3'),
+      ]);
+      const r = await run({ mention: ['ab'] });
+      expect(r).toMatchObject({
+        ok: false,
+        code: 'invalid_input',
+        field: 'mentionAmbiguous',
+      });
+    }
+    expect(store).not.toHaveBeenCalled();
+  });
+
   it('a rewritten handle with no look-alike still finds its person', async () => {
     people.mockResolvedValue([
       row(7, 'me', 'Me Myself', '0x1'),

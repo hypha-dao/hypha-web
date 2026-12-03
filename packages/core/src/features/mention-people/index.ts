@@ -76,8 +76,12 @@ const visibleHandle = (slug: string): string =>
  * or emoji only) falls back to its visible form.
  */
 const handleKey = (slug: string): string => {
+  // Normalising can turn one invisible character into another (U+3164 into U+1160), so they are
+  // removed before and after it.
   const stripped = slug
+    .replace(INVISIBLE_IN_HANDLE, '')
     .normalize('NFKC')
+    .replace(INVISIBLE_IN_HANDLE, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '');
   return stripped || visibleHandle(slug);
