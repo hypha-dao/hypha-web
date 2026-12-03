@@ -2148,7 +2148,7 @@ export function HumanChatPanelInCallControls({
               onClick={toggleDrawer}
               style={{ height: drawerTabHeight }}
               className={cn(
-                'pointer-events-auto inline-flex w-[16px] shrink-0 items-center justify-center border border-r-0 border-white/12 bg-black/45 text-white/75 backdrop-blur-md backdrop-saturate-150 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 motion-reduce:transition-none',
+                'pointer-events-auto inline-flex w-[28px] shrink-0 items-center justify-center border border-r-0 border-white/12 bg-black/45 text-white/75 backdrop-blur-md backdrop-saturate-150 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 motion-reduce:transition-none',
                 floating.compact ? 'rounded-l-[6px]' : 'rounded-l-[8px]',
               )}
             >

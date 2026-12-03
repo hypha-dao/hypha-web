@@ -8,8 +8,14 @@ import {
 } from '../use-call-notice-queue';
 
 let latest: CallNoticeQueueView | null = null;
-function Probe({ notices }: { notices: CallNotice[] }) {
-  latest = useCallNoticeQueue(notices);
+function Probe({
+  notices,
+  onExpire,
+}: {
+  notices: CallNotice[];
+  onExpire?: (id: string) => void;
+}) {
+  latest = useCallNoticeQueue(notices, { onExpire });
   return null;
 }
 
@@ -85,5 +91,50 @@ describe('useCallNoticeQueue: withdrawing everything at once (#2872 follow-up)',
     });
     expect(latest?.notice).toBeNull();
     expect(latest?.waitingCount).toBe(0);
+  });
+
+  it('tells the source when a notice fades by itself, so the same event can show again', () => {
+    const onExpire = vi.fn();
+    const swapped: CallNotice = {
+      id: 'cam',
+      severity: 'info',
+      title: 'Now using B',
+    };
+    const view = render(<Probe notices={[swapped]} onExpire={onExpire} />);
+    expect(latest?.notice?.id).toBe('cam');
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(latest?.notice).toBeNull();
+    expect(onExpire).toHaveBeenCalledTimes(1);
+    expect(onExpire).toHaveBeenCalledWith('cam');
+    // The source clears its state, then the same event happens again: shown again.
+    act(() => {
+      view.rerender(<Probe notices={[]} onExpire={onExpire} />);
+    });
+    act(() => {
+      view.rerender(<Probe notices={[swapped]} onExpire={onExpire} />);
+    });
+    expect(latest?.notice?.id).toBe('cam');
+  });
+
+  it('does not report a notice the X closed or the source withdrew', () => {
+    const onExpire = vi.fn();
+    const view = render(
+      <Probe notices={[warning('mic'), warning('cam')]} onExpire={onExpire} />,
+    );
+    act(() => {
+      latest?.dismiss('mic');
+    });
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    act(() => {
+      view.rerender(<Probe notices={[]} onExpire={onExpire} />);
+    });
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(onExpire).not.toHaveBeenCalled();
   });
 });

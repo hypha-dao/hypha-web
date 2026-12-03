@@ -90,7 +90,12 @@ import {
   useStablePortalHostFollowsPip,
 } from './use-stable-portal-host';
 import { useScreenshareTabAudioPrompt } from './human-chat-panel/use-screenshare-tab-audio-prompt';
-import { CallScreenshareTabAudioPipStrip } from './human-chat-panel/call-screenshare-tab-audio-pip-strip';
+import {
+  buildCallSurfaceNotices,
+  CallNoticeSlot,
+  dismissCallSurfaceNoticeSource,
+  useCallNoticeQueue,
+} from './human-chat-panel/call-notices';
 import { shouldShowCallScaleWarning } from './human-chat-panel/call-scale-warning';
 import { useCallDocumentKeepalive } from './use-call-document-keepalive';
 import { useSpaceAccentPortalStyles } from '../spaces/components/space-accent-portal-context';
@@ -1568,6 +1573,119 @@ export function GlobalCallDockOverlay({
     />
   );
 
+  /**
+   * #2862: the call's simple notices (device, share error, tab audio) go through one queue, called
+   * here (above the early return) so it outlives page <-> PiP remounts.
+   */
+  const surfaceNotices = buildCallSurfaceNotices(
+    {
+      /** Only while the dock can show them: no fading or piling up unseen. */
+      connected:
+        callState === 'connected' && showFloatingDock && activeRoomId != null,
+      cameraDeviceNotice,
+      microphoneDeviceNotice,
+      screenshareErrorCode,
+      isScreensharing,
+      screenshareTabAudioMissing,
+      onRetryScreenshareWithTabAudio: () => {
+        void retryScreenshareWithTabAudio();
+      },
+    },
+    {
+      camera: (notice) => {
+        const device = () =>
+          ('label' in notice && notice.label) ||
+          tCapture(
+            notice.kind === 'disconnected_switched'
+              ? 'callCameraNoticeOtherCamera'
+              : 'callCameraNoticeSelectedCamera',
+          );
+        switch (notice.kind) {
+          case 'disconnected_switched':
+            return {
+              title: tCapture('callNoticeNowUsing', { device: device() }),
+            };
+          case 'disconnected_off':
+            return {
+              title: tCapture('callNoticeCameraDisconnected'),
+              detail: tCapture('callNoticeCameraOffDetail'),
+            };
+          case 'switch_failed':
+            return {
+              title: tCapture('callNoticeSwitchFailed', { device: device() }),
+              detail: tCapture('callNoticeInUseDetail'),
+            };
+          case 'switch_failed_off':
+            return {
+              title: tCapture('callNoticeSwitchFailed', { device: device() }),
+              detail: tCapture('callNoticeCameraOffDetail'),
+            };
+        }
+      },
+      microphone: (notice) => {
+        const device = () =>
+          ('label' in notice && notice.label) ||
+          tCapture(
+            notice.kind === 'disconnected_switched'
+              ? 'callMicrophoneNoticeOtherMicrophone'
+              : 'callMicrophoneNoticeSelectedMicrophone',
+          );
+        switch (notice.kind) {
+          case 'disconnected_switched':
+            return {
+              title: tCapture('callNoticeNowUsing', { device: device() }),
+            };
+          case 'disconnected_muted':
+            return {
+              title: tCapture('callNoticeMicrophoneDisconnected'),
+              detail: tCapture('callNoticeMicrophoneMutedDetail'),
+            };
+          case 'switch_failed':
+            return {
+              title: tCapture('callNoticeSwitchFailed', { device: device() }),
+              detail: tCapture('callNoticeInUseDetail'),
+            };
+          case 'switch_failed_muted':
+            return {
+              title: tCapture('callNoticeSwitchFailed', { device: device() }),
+              detail: tCapture('callNoticeMicrophoneMutedDetail'),
+            };
+        }
+      },
+      screenshareError: {
+        title: tCapture('callNoticeShareFailed'),
+        detail: tCapture('callNoticeShareFailedDetail'),
+      },
+      screenshareBlocked: {
+        title: tCapture('callNoticeShareBlocked'),
+        detail: tCapture('callNoticeShareBlockedDetail'),
+      },
+      tabAudioTitle: tCapture('callNoticeTabAudioTitle'),
+      tabAudioDetail: tCapture('callNoticeTabAudioDetail'),
+      tabAudioRetry: tCapture('callNoticeTabAudioAction'),
+    },
+  );
+  const noticeSources = {
+    dismissCamera: dismissCameraDeviceNotice,
+    dismissMicrophone: dismissMicrophoneDeviceNotice,
+    dismissShareError: dismissScreenshareError,
+    dismissTabAudio: dismissScreenshareTabAudioHint,
+  };
+  /** A notice that faded also clears its source, so the same event can show it again. */
+  const noticeQueue = useCallNoticeQueue(surfaceNotices, {
+    onExpire: (id) => {
+      dismissCallSurfaceNoticeSource(id, noticeSources);
+    },
+  });
+  /** Closing a notice also clears its source, so the state does not linger behind the card. */
+  const noticeView = {
+    ...noticeQueue,
+    dismiss: (id: string) => {
+      noticeQueue.dismiss(id);
+      dismissCallSurfaceNoticeSource(id, noticeSources);
+    },
+  };
+
   if (!showFloatingDock || !activeRoomId) {
     return (
       <>
@@ -1687,25 +1805,16 @@ export function GlobalCallDockOverlay({
   const onStopCapture = () => {
     stopCapture();
   };
-  const showTabAudioPipStrip =
-    inDocumentPip &&
-    screenshareTabAudioMissing &&
-    isScreensharing &&
-    callState === 'connected';
   const showCallScaleWarning = shouldShowCallScaleWarning(
     roomGroupCallDeviceCount,
   );
   const showDockBanner =
     errorCode != null ||
-    screenshareErrorCode != null ||
     remoteMediaStall ||
     remoteMediaWarming ||
     turnServerUnavailable ||
     showCallScaleWarning ||
-    (!inDocumentPip && screenshareTabAudioMissing && isScreensharing) ||
     cameraAccessBlocked ||
-    cameraDeviceNotice != null ||
-    microphoneDeviceNotice != null ||
     sessionRefreshFailedDuringCall;
   const dockCallSessionActive =
     callState === 'connected' ||
@@ -1731,6 +1840,14 @@ export function GlobalCallDockOverlay({
       : modeIsFullscreen
       ? 'max'
       : 'dock';
+  const surfaceNoticeDensity =
+    surfaceMode === 'pip' || inDocumentPip
+      ? 'pip'
+      : surfaceMode === 'phone'
+      ? 'phone'
+      : surfaceMode === 'max' || surfaceMode === 'fullscreen'
+      ? 'large'
+      : 'default';
   const surfaceIsLarge = surfaceMode === 'max' || surfaceMode === 'fullscreen';
   const layoutScope: CallLayoutScope = surfaceIsLarge ? 'large' : 'compact';
   const windowLayoutChoice = surfaceIsLarge
@@ -1879,18 +1996,9 @@ export function GlobalCallDockOverlay({
     errorCode,
     isScreensharing,
     remoteScreenshareActive,
-    screenshareErrorCode,
-    screenshareTabAudioMissing,
-    onDismissScreenshareTabAudioHint: dismissScreenshareTabAudioHint,
-    onRetryScreenshareWithTabAudio: () => {
-      void retryScreenshareWithTabAudio();
-    },
+    screenshareErrorCode: null,
     cameraAccessBlocked,
     onDismissCameraAccessBlocked: dismissCameraAccessBlocked,
-    cameraDeviceNotice,
-    onDismissCameraDeviceNotice: dismissCameraDeviceNotice,
-    microphoneDeviceNotice,
-    onDismissMicrophoneDeviceNotice: dismissMicrophoneDeviceNotice,
     sessionRefreshFailedDuringCall,
     onReconnectMatrixSession: () => {
       void refreshSession();
@@ -1934,7 +2042,7 @@ export function GlobalCallDockOverlay({
     onRetryRecordingUpload: () => void retryRecordingUpload(),
     captureConsent,
     roomId: activeRoomId,
-    onDismissScreenshareError: dismissScreenshareError,
+    onDismissScreenshareError: () => undefined,
     onRetryCall: retryFromError,
     onDismissCallError: dismissCallError,
   } as const;
@@ -1943,8 +2051,7 @@ export function GlobalCallDockOverlay({
     !captureUploadFinalizing &&
     Boolean(captureConsent) &&
     callState === 'connected' &&
-    !showDockBanner &&
-    !showTabAudioPipStrip;
+    !showDockBanner;
   const showRaisedHandsStrip =
     !captureUploadFinalizing && raisedHands.length > 0 && !inDocumentPip;
   /** Notices float under the header (they used to sit above the toolbar). */
@@ -1960,7 +2067,6 @@ export function GlobalCallDockOverlay({
       </p>
     ) : null
   ) : showConsentBanner ||
-    showTabAudioPipStrip ||
     showDockBanner ||
     showTouchDockCallStatusBanner ||
     showRaisedHandsStrip ? (
@@ -1978,13 +2084,6 @@ export function GlobalCallDockOverlay({
               ? 'px-2 py-1 [&_p]:text-[10px] [&_p]:leading-tight'
               : '',
           )}
-        />
-      ) : null}
-      {showTabAudioPipStrip ? (
-        <CallScreenshareTabAudioPipStrip
-          onRetry={() => {
-            void retryScreenshareWithTabAudio();
-          }}
         />
       ) : null}
       {showDockBanner ? (
@@ -2087,10 +2186,16 @@ export function GlobalCallDockOverlay({
         lockStagePointer={lockStagePointerEvents}
         header={surfaceHeader}
         banners={surfaceBanners}
+        notices={
+          <CallNoticeSlot view={noticeView} density={surfaceNoticeDensity} />
+        }
+        noticesActive={noticeView.notice != null}
         controls={surfaceControls}
         placement={controlsPlacement}
         onPlacementChange={onControlsPlacementChange}
-        holdChromeVisible={showConsentBanner || showDockBanner}
+        holdChromeVisible={
+          showConsentBanner || showDockBanner || noticeView.holdsControls
+        }
         wakeKey={ownStatusChange?.seq ?? 0}
         onChromeHeightChange={onSharePanelChromeHeight}
         layoutControl={

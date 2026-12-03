@@ -78,6 +78,13 @@ export type CallSurfaceProps = {
   header?: ReactNode;
   /** Alerts and notices, under the header. */
   banners?: ReactNode;
+  /**
+   * #2862: the notice slot. Sits where the banners do but is not part of the auto-hiding chrome
+   * (D10): it stays visible when the controls fade. Render it always (it holds the live regions);
+   * `noticesActive` says whether a card is on screen.
+   */
+  notices?: ReactNode;
+  noticesActive?: boolean;
   controls: CallSurfaceControlsProps | null;
   /** The layout picker (every window but the own-share panel), shown in the bar's share group. */
   layoutControl?: (input: {
@@ -407,6 +414,12 @@ function CallControlsGrip({
  * - Tile labels under the chrome move out of its way (the stage gets the chrome's rects).
  * - The own-share panel (`sharePanel`) keeps its header and bar in flow, measured.
  */
+/**
+ * The notices sit just under the header (z-30): the own-status reasons card opens from the
+ * header on hover and must be drawn over a notice that appeared by itself.
+ */
+const NOTICE_LAYER = 25;
+
 export function CallSurface({
   mode,
   inPip = false,
@@ -416,6 +429,8 @@ export function CallSurface({
   lockStagePointer = false,
   header,
   banners,
+  notices,
+  noticesActive = false,
   controls,
   layoutControl,
   placement: storedPlacement,
@@ -445,6 +460,7 @@ export function CallSurface({
   const areaRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLDivElement | null>(null);
   const bannersRef = useRef<HTMLDivElement | null>(null);
+  const noticesRef = useRef<HTMLDivElement | null>(null);
   const barWrapRef = useRef<HTMLDivElement | null>(null);
   /** The settings drawer's room on the right edge: the controls draw the drawer into it. */
   const drawerHostRef = useRef<HTMLDivElement | null>(null);
@@ -456,6 +472,8 @@ export function CallSurface({
 
   const [area, setArea] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [headerHeight, setHeaderHeight] = useState(0);
+  /** The banners under the header: the notice slot starts below them. */
+  const [bannersHeight, setBannersHeight] = useState(0);
   /** Horizontal extent of the floating header pieces: title (start) and window tools (end). */
   const [headerSpan, setHeaderSpan] = useState<{
     startRight: number;
@@ -505,6 +523,10 @@ export function CallSurface({
       }
       return;
     }
+    const nextBannersHeight = Math.round(bannersRef.current?.offsetHeight ?? 0);
+    setBannersHeight((prev) =>
+      prev === nextBannersHeight ? prev : nextBannersHeight,
+    );
     const bar = barWrapRef.current?.querySelector('[data-call-controls-bar]');
     /** A faded bar is still in the DOM (its size is kept, nothing jumps). */
     const w = bar ? Math.round((bar as HTMLElement).offsetWidth) : 0;
@@ -542,6 +564,13 @@ export function CallSurface({
         ? [headerRect]
         : []),
       rectIn(bannersRef.current, base),
+      /** The card only (56-92 % wide), not the full-width slot around it. */
+      noticesActive
+        ? rectIn(
+            noticesRef.current?.querySelector('[data-call-notice]') ?? null,
+            base,
+          )
+        : null,
       rectIn(bar ?? null, base),
       rectIn(
         drawerHostRef.current?.querySelector('[data-call-settings-drawer]') ??
@@ -550,7 +579,7 @@ export function CallSurface({
       ),
     ].filter((rect): rect is CallRect => rect !== null);
     setObstacles((prev) => (sameRects(prev, next) ? prev : next));
-  }, [inFlowChrome, onChromeHeightChange]);
+  }, [inFlowChrome, onChromeHeightChange, noticesActive]);
 
   useLayoutEffect(() => {
     measure();
@@ -566,6 +595,7 @@ export function CallSurface({
       areaRef.current,
       headerRef.current,
       bannersRef.current,
+      noticesRef.current,
       barWrapRef.current,
       barWrapRef.current?.querySelector('[data-call-controls-bar]') ?? null,
       drawerHostRef.current,
@@ -665,6 +695,7 @@ export function CallSurface({
     return Boolean(
       headerRef.current?.contains(node) ||
         bannersRef.current?.contains(node) ||
+        noticesRef.current?.contains(node) ||
         barWrapRef.current?.contains(node) ||
         drawerHostRef.current?.contains(node),
     );
@@ -917,6 +948,15 @@ export function CallSurface({
           {banners}
         </div>
       ) : null}
+      {inFlowChrome && notices ? (
+        <div
+          ref={noticesRef}
+          className="relative shrink-0"
+          style={{ zIndex: NOTICE_LAYER }}
+        >
+          {notices}
+        </div>
+      ) : null}
       <div ref={areaRef} className="relative min-h-0 min-w-0 flex-1">
         <div
           className={cn(
@@ -969,6 +1009,19 @@ export function CallSurface({
             onPointerLeave={onChromePointerLeave}
           >
             {banners}
+          </div>
+        ) : null}
+        {!inFlowChrome && notices ? (
+          <div
+            ref={noticesRef}
+            data-call-surface-notices=""
+            className="pointer-events-none absolute inset-x-0"
+            style={{
+              top: topChromeBottom + (hasBanners ? bannersHeight : 0),
+              zIndex: NOTICE_LAYER,
+            }}
+          >
+            {notices}
           </div>
         ) : null}
         {!inFlowChrome && controlsNode ? (

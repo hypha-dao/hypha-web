@@ -7055,8 +7055,13 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                 errorCode={spaceCallError}
                 isScreensharing={spaceCallScreensharing}
                 remoteScreenshareActive={spaceCallRemoteScreenshareActive}
-                screenshareErrorCode={spaceCallScreenshareError}
-                screenshareTabAudioMissing={spaceCallScreenshareTabAudioMissing}
+                /** #2862: the floating dock shows these four as notices; not twice. */
+                screenshareErrorCode={
+                  showFloatingDock ? null : spaceCallScreenshareError
+                }
+                screenshareTabAudioMissing={
+                  showFloatingDock ? false : spaceCallScreenshareTabAudioMissing
+                }
                 onDismissScreenshareTabAudioHint={
                   dismissSpaceCallScreenshareTabAudioHint
                 }
@@ -7067,9 +7072,13 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                 onDismissCameraAccessBlocked={
                   dismissSpaceCallCameraAccessBlocked
                 }
-                cameraDeviceNotice={spaceCallCameraDeviceNotice}
+                cameraDeviceNotice={
+                  showFloatingDock ? null : spaceCallCameraDeviceNotice
+                }
                 onDismissCameraDeviceNotice={dismissSpaceCallCameraDeviceNotice}
-                microphoneDeviceNotice={spaceCallMicrophoneDeviceNotice}
+                microphoneDeviceNotice={
+                  showFloatingDock ? null : spaceCallMicrophoneDeviceNotice
+                }
                 onDismissMicrophoneDeviceNotice={
                   dismissSpaceCallMicrophoneDeviceNotice
                 }

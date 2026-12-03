@@ -28,6 +28,26 @@ export interface CallNoticeQueueView {
   skip: () => void;
 }
 
+/** Notices in `before` that `after` no longer has, left out a withdrawal the source asked for. */
+export function expiredCallNoticeIds(
+  before: CallNoticeQueueState,
+  after: CallNoticeQueueState,
+): string[] {
+  const ids = (state: CallNoticeQueueState) =>
+    new Set(
+      [
+        state.current?.notice.id,
+        ...state.waiting.map((item) => item.notice.id),
+      ].filter((id): id is string => id != null),
+    );
+  const kept = ids(after);
+  const withdrawn =
+    before.current?.pending?.kind === 'withdraw'
+      ? before.current.notice.id
+      : null;
+  return [...ids(before)].filter((id) => !kept.has(id) && id !== withdrawn);
+}
+
 /** What the person sees of a notice; callbacks are left out so a re-render alone changes nothing. */
 function lookKey(notice: CallNotice): string {
   return [
@@ -46,10 +66,22 @@ function lookKey(notice: CallNotice): string {
  */
 export function useCallNoticeQueue(
   notices: readonly CallNotice[],
+  options: {
+    /**
+     * A notice left the queue by itself: it faded, its moment passed while it waited, or an
+     * urgent one replaced it for good. The source should clear its state, so the same event can
+     * raise the notice again (an unchanged source is otherwise never shown twice).
+     */
+    onExpire?: (id: string) => void;
+  } = {},
 ): CallNoticeQueueView {
   const [state, setState] = useState<CallNoticeQueueState>(
     EMPTY_CALL_NOTICE_QUEUE,
   );
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const onExpireRef = useRef(options.onExpire);
+  onExpireRef.current = options.onExpire;
   const looksRef = useRef<Map<string, string>>(new Map());
   const latestRef = useRef<Map<string, CallNotice>>(new Map());
   latestRef.current = new Map(notices.map((notice) => [notice.id, notice]));
@@ -84,8 +116,19 @@ export function useCallNoticeQueue(
   useEffect(() => {
     if (deadline == null) return;
     const timer = setTimeout(() => {
-      setState((current) => settleCallNotices(current, Date.now()));
+      const now = Date.now();
+      const before = stateRef.current;
+      setState((current) => settleCallNotices(current, now));
       setTick((value) => value + 1);
+      const onExpire = onExpireRef.current;
+      if (onExpire) {
+        for (const id of expiredCallNoticeIds(
+          before,
+          settleCallNotices(before, now),
+        )) {
+          onExpire(id);
+        }
+      }
     }, Math.max(0, deadline - Date.now()));
     return () => clearTimeout(timer);
   }, [deadline, tick]);
