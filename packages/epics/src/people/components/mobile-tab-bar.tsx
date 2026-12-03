@@ -30,7 +30,15 @@ import {
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
+import {
+  isAppMenuItemVisible,
+  splitFocusMobileSections,
+} from '../../common/app-layout-mode';
 import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
+import {
+  useAppLayoutMode,
+  useRecentSpaceSlug,
+} from '../../common/use-app-layout-mode';
 import {
   toLinkPrefetch,
   useEnergyOverviewIdleGate,
@@ -155,20 +163,23 @@ export function MobileTabBar({
     setCreateOpen(false);
   }, [pathname]);
 
-  const spaceSlug = getDhoSpaceSlugFromPathname(pathname);
-  // Ask / AI stays in the top chrome — do not duplicate it in the bottom tabs.
-  const appTabCount =
-    3 + Number(showEnergy) + Number(showMessages) + Number(showSpaces);
-  const { space } = useSpaceBySlug(spaceSlug ?? '');
-  const { data: spaceEnergy } = useSpaceEnergy(spaceSlug);
-  const secondLevel = useMemo((): Array<{
+  const routeSpaceSlug = getDhoSpaceSlugFromPathname(pathname);
+  const recentSpaceSlug = useRecentSpaceSlug();
+  const layoutMode = useAppLayoutMode();
+  const menuSlug =
+    layoutMode === 'focus'
+      ? routeSpaceSlug ?? recentSpaceSlug ?? undefined
+      : routeSpaceSlug;
+  const { space, isLoading: spaceLoading } = useSpaceBySlug(menuSlug ?? '');
+  const { data: spaceEnergy } = useSpaceEnergy(menuSlug);
+  const spaceMenu = useMemo((): Array<{
     key: string;
     href: string;
     label: string;
     active: boolean;
     icon: ReactNode;
   }> => {
-    if (spaceSlug) {
+    if (menuSlug) {
       const labelFor = (key: SpaceSectionNavKey): string => {
         const fallback = (() => {
           switch (key) {
@@ -210,7 +221,7 @@ export function MobileTabBar({
       };
       return buildSpaceSectionNavItems({
         lang,
-        spaceSlug,
+        spaceSlug: menuSlug,
         pathname,
         pipelineEnabled: Boolean(space?.pipelineEnabled),
         energyEnabled: Boolean(spaceEnergy?.enabled),
@@ -236,8 +247,8 @@ export function MobileTabBar({
     space?.pipelineEnabled,
     space?.screenLayout,
     spaceEnergy?.enabled,
+    menuSlug,
     spaceMemoryEnabled,
-    spaceSlug,
     t,
     tCoherence,
     tCommon,
@@ -245,8 +256,28 @@ export function MobileTabBar({
     tTreasury,
   ]);
 
+  const focusMenu =
+    layoutMode === 'focus' && space && menuSlug
+      ? splitFocusMobileSections(spaceMenu)
+      : null;
+  const useFocusBar = Boolean(focusMenu && focusMenu.root.length > 0);
+  // While the focused space is still loading, keep today's bar off so Network
+  // does not flash in. With no space at all, fall back to today's bar.
+  const showMemberTabs =
+    !useFocusBar &&
+    !(layoutMode === 'focus' && Boolean(menuSlug) && (spaceLoading || space));
+  const showNetworkTab = isAppMenuItemVisible(layoutMode, `/${lang}/network`);
+  const secondLevel =
+    layoutMode === 'focus' ? focusMenu?.more ?? [] : spaceMenu;
   const showSectionStrip = secondLevel.length > 0;
-  const showAppMenu = true;
+  const showAppMenu = useFocusBar || showMemberTabs;
+  const appTabCount = useFocusBar
+    ? focusMenu?.root.length ?? 0
+    : 2 +
+      Number(showNetworkTab) +
+      Number(showEnergy) +
+      Number(showMessages) +
+      Number(showSpaces);
 
   useEffect(() => {
     const px =
@@ -486,18 +517,38 @@ export function MobileTabBar({
               gridTemplateColumns: `repeat(${appTabCount}, minmax(0, 1fr))`,
             }}
           >
-            <TabLink
-              href={dashboardHref}
-              label={t('myDashboard')}
-              active={dashboardActive}
-              prefetch={toLinkPrefetch(prefetchNav)}
-              onClick={() => {
-                writeHomeView('ai');
-                setCreateOpen(false);
-              }}
-              icon={<House className={iconClass} strokeWidth={1.25} />}
-            />
-            {showEnergy ? (
+            {useFocusBar && focusMenu
+              ? focusMenu.root.map((item) => {
+                  const Icon =
+                    SPACE_SECTION_NAV_ICONS[item.key as SpaceSectionNavKey];
+                  return (
+                    <TabLink
+                      key={item.key}
+                      href={item.href}
+                      label={item.label}
+                      active={!createOpen && item.active}
+                      badge={item.key === 'messages' ? unreadCount : 0}
+                      prefetch={toLinkPrefetch(prefetchNav)}
+                      onClick={() => setCreateOpen(false)}
+                      icon={<Icon className={iconClass} strokeWidth={1.25} />}
+                    />
+                  );
+                })
+              : null}
+            {showMemberTabs ? (
+              <TabLink
+                href={dashboardHref}
+                label={t('myDashboard')}
+                active={dashboardActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => {
+                  writeHomeView('ai');
+                  setCreateOpen(false);
+                }}
+                icon={<House className={iconClass} strokeWidth={1.25} />}
+              />
+            ) : null}
+            {showMemberTabs && showEnergy ? (
               <TabLink
                 href={dashboardHref}
                 label={tEnergy('title')}
@@ -510,15 +561,17 @@ export function MobileTabBar({
                 icon={<Zap className={iconClass} strokeWidth={1.25} />}
               />
             ) : null}
-            <TabLink
-              href={walletHref}
-              label={t('myWallet')}
-              active={walletActive}
-              prefetch={toLinkPrefetch(prefetchNav)}
-              onClick={() => setCreateOpen(false)}
-              icon={<Wallet className={iconClass} strokeWidth={1.25} />}
-            />
-            {showMessages ? (
+            {showMemberTabs ? (
+              <TabLink
+                href={walletHref}
+                label={t('myWallet')}
+                active={walletActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => setCreateOpen(false)}
+                icon={<Wallet className={iconClass} strokeWidth={1.25} />}
+              />
+            ) : null}
+            {showMemberTabs && showMessages ? (
               <TabLink
                 href={connectionsHref}
                 label={t('chat')}
@@ -531,7 +584,7 @@ export function MobileTabBar({
                 }
               />
             ) : null}
-            {showSpaces ? (
+            {showMemberTabs && showSpaces ? (
               <TabLink
                 href={spacesHref}
                 label={spacesLabel}
@@ -541,14 +594,16 @@ export function MobileTabBar({
                 icon={<LayoutGrid className={iconClass} strokeWidth={1.25} />}
               />
             ) : null}
-            <TabLink
-              href={networkHref}
-              label={t('network')}
-              active={networkActive}
-              prefetch={toLinkPrefetch(prefetchNav)}
-              onClick={() => setCreateOpen(false)}
-              icon={<Globe2 className={iconClass} strokeWidth={1.25} />}
-            />
+            {showMemberTabs && showNetworkTab ? (
+              <TabLink
+                href={networkHref}
+                label={t('network')}
+                active={networkActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => setCreateOpen(false)}
+                icon={<Globe2 className={iconClass} strokeWidth={1.25} />}
+              />
+            ) : null}
           </div>
         ) : null}
       </nav>

@@ -42,7 +42,9 @@ import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
+import { isAppMenuItemVisible } from '../../common/app-layout-mode';
 import { APP_CHROME_AVATAR_TRIGGER } from '../../common/chrome-radius';
+import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import { useCompactPanelsMode, useIsMobile } from '@hypha-platform/ui';
 import { useFundWallet } from '../../treasury/hooks';
 import {
@@ -162,6 +164,10 @@ export const ButtonProfile = ({
   compact = false,
 }: ButtonProfileProps) => {
   const t = useTranslations('Navigation');
+  const layoutMode = useAppLayoutMode();
+  const visibleNavItems = navItems.filter((item) =>
+    isAppMenuItemVisible(layoutMode, item.href),
+  );
   const tCommon = useTranslations('Common');
   const tConnections = useTranslations('Connections');
   const messagesOnScreen = useMessagesScreenCount();
@@ -221,8 +227,8 @@ export const ButtonProfile = ({
   const useSheetProfileMenu = compact && (isCompactPanels || isMobile === true);
   /** Sheet sits above the tab bar — drop destinations that bar already covers. */
   const sheetNavItems = useSheetProfileMenu
-    ? navItems.filter((item) => !isMobileTabBarNavHref(item.href))
-    : navItems;
+    ? visibleNavItems.filter((item) => !isMobileTabBarNavHref(item.href))
+    : visibleNavItems;
 
   useEffect(() => {
     setProfileMenuOpen(false);
@@ -315,7 +321,7 @@ export const ButtonProfile = ({
                   <EthAddress address={address} onClick={handleAddressCopy} />
                 </div>
               ) : null}
-              {navItems.length > 0 ? (
+              {visibleNavItems.length > 0 || showNetworkFeedback ? (
                 <>
                   <DropdownMenuSeparator
                     className={profileMenuSeparatorClass}
@@ -327,7 +333,7 @@ export const ButtonProfile = ({
                         onOpen={openNetworkFeedbackFromProfileMenu}
                       />
                     ) : null}
-                    {navItems.map((item) => (
+                    {visibleNavItems.map((item) => (
                       <Fragment key={item.href ?? item.label}>
                         {item.href ? (
                           <DropdownMenuItem
@@ -750,7 +756,7 @@ export const ButtonProfile = ({
               ) : null}
             </div>
 
-            {navItems.map((item) => (
+            {visibleNavItems.map((item) => (
               <ButtonNavItem
                 key={item.href ?? item.label}
                 href={item.href}
@@ -828,7 +834,7 @@ export const ButtonProfile = ({
           {/* Desktop */}
           <div className="hidden items-center gap-2 md:flex">
             <div className="flex items-center gap-2">
-              {navItems.map((item) => (
+              {visibleNavItems.map((item) => (
                 <ButtonNavItem
                   key={item.href ?? item.label}
                   href={item.href}
@@ -1032,7 +1038,7 @@ export const ButtonProfile = ({
         </>
       ) : (
         <div className="flex flex-col md:flex-row gap-8 md:gap-2">
-          {navItems.map((item) => (
+          {visibleNavItems.map((item) => (
             <ButtonNavItem
               key={item.href}
               href={item.href}

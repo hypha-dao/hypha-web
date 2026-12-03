@@ -1,5 +1,6 @@
 export * from './authenticated-link-button';
 export * from './chrome-radius';
+export { LayoutContextSwitch } from './layout-context-switch';
 export * from './card-button';
 export * from './button-back';
 export * from './button-close';
