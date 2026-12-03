@@ -29,6 +29,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@hypha-platform/core/client', () => ({
   useJwt: () => ({ jwt: 'test-jwt', isLoadingJwt: false }),
 }));
+vi.mock('@hypha-platform/core/use-jwt', () => ({
+  useJwt: () => ({ jwt: 'test-jwt', isLoadingJwt: false }),
+}));
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,

@@ -386,7 +386,7 @@ export function MemberHome({
           {unavailable}
         </div>
       ) : home == null || home.partial ? (
-        <MemberHomeClosestSkeleton />
+        <ClosestPulse />
       ) : (
         <MemberHomeClosest
           lang={lang}

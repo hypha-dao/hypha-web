@@ -554,7 +554,7 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
       'utf8',
     );
     const panelEnd = layout.indexOf('</PanelWrapLayout>');
-    const dockMount = layout.indexOf('<ConnectedGlobalCallDock');
+    const dockMount = layout.indexOf('<DeferredCallOverlay');
     expect(panelEnd).toBeGreaterThan(-1);
     expect(dockMount).toBeGreaterThan(panelEnd);
   });

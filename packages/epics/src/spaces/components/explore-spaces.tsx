@@ -16,9 +16,11 @@ import {
 import { NetworkAddLocationButton } from '../../network-map/components/network-add-location-button';
 import { NetworkControlStrip } from '../../network-map/components/network-control-strip';
 import { NetworkGlobeMap } from '../../network-map/components/network-globe-map';
-import { NetworkMapViewToggle } from '../../network-map/components/network-map-view-toggle';
+import {
+  NetworkMapViewToggle,
+  type NetworkMapView,
+} from '../../network-map/components/network-map-view-toggle';
 import { loadLandGeo } from '../../network-map/lib/load-land-geo';
-import type { NetworkMapView } from '../../network-map/lib/types';
 import { NETWORK_RIGHT_PANEL_CLASS } from '../../network-exchange/network-panel-class';
 import { NetworkSectionHeader } from '../../network-exchange/network-section-header';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';

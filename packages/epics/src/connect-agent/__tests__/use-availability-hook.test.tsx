@@ -14,7 +14,7 @@ const auth = vi.hoisted(() => ({
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => auth.value,
 }));
-vi.mock('@hypha-platform/core/client', () => ({
+vi.mock('@hypha-platform/core/use-jwt', () => ({
   useJwt: () => ({ jwt: auth.jwt }),
 }));
 
