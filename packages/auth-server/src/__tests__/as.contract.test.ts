@@ -7,6 +7,7 @@ import { redactSecrets } from '../redact';
 import { isPersonAllowed } from '../gate';
 import { disconnectApp, listConnectedApps } from '../connected-apps';
 import { loadAuthServerConfig } from '../config';
+import { loadConsentRequest } from '../consent';
 
 const run = h.TEST_DB_URL ? describe : describe.skip;
 const SECRET = 'contract-test-secret-'.padEnd(48, 'x');
@@ -258,6 +259,30 @@ run('authorization server: protocol, gate, revocation, storage', () => {
     expect(f.stage).toBe('done');
     expect(f.token!.body.refresh_token).toBeTruthy();
     expect(String(f.token!.body.scope).split(' ')).toContain('offline_access');
+  });
+
+  it('offline_access is added to a POST authorize too (the form body is read, not the empty query)', async () => {
+    // An earlier test's stored consent would skip the page this test reads.
+    await s.pool.query('delete from as_oauth_consent');
+    const u = h.authorizeUrl(h.makePkce(), { scope: 'spaces:read' });
+    const jar = new h.CookieJar();
+    const a = await s.handler(
+      h.req(u.pathname, {
+        method: 'POST',
+        jar,
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: u.searchParams.toString(),
+      }),
+    );
+    const loc = new URL(a.headers.get('location')!, h.ISSUER);
+    const login = await h.signIn(s, jar, loc.search.slice(1));
+    const next = new URL(login.body.url, h.ISSUER);
+    const view = await loadConsentRequest(
+      s,
+      new Headers({ cookie: jar.header() }),
+      next.search,
+    );
+    expect(view!.scopes.map((x) => x.scope)).toContain('offline_access');
   });
 
   describe('as_user.email is a synthetic address, not the person email', () => {

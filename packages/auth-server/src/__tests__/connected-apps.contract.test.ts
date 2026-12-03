@@ -282,9 +282,13 @@ run('connected apps: list, change spaces, disconnect safely', () => {
     expect(await refreshRows()).toBe(0);
   });
 
-  it('a connected app without a resource (opaque access token) still gets its tokens', async () => {
-    const f = await h.fullFlow(s, { noResource: true, tokenViaApp: true });
-    expect(f.token!.res.status).toBe(200);
-    expect(String(f.token!.body.access_token).split('.')).toHaveLength(1);
+  it('an authorize request without a resource is refused: no code and no opaque access token (K140)', async () => {
+    const u = h.authorizeUrl(h.makePkce());
+    u.searchParams.delete('resource');
+    const res = await s.handler(h.req(u.pathname + u.search));
+    const location = new URL(res.headers.get('location')!);
+    expect(`${location.origin}${location.pathname}`).toBe(h.REDIRECT_URI);
+    expect(location.searchParams.get('error')).toBe('invalid_target');
+    expect(location.searchParams.get('code')).toBeNull();
   });
 });

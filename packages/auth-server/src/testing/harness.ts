@@ -264,8 +264,6 @@ export async function fullFlow(
     scope?: string;
     resource?: string;
     spaceGrants?: unknown;
-    /** Leave `resource` out of the requests (the library then issues an opaque access token). */
-    noResource?: boolean;
     /** Exchange the code through the app's handler instead of the library directly. */
     tokenViaApp?: boolean;
   } = {},
@@ -275,7 +273,6 @@ export async function fullFlow(
   const pkce = makePkce();
   const jar = new CookieJar();
   const u = authorizeUrl(pkce, { scope, resource });
-  if (opts.noResource) u.searchParams.delete('resource');
   const a = await s.handler(req(u.pathname + u.search));
   const loginLoc = new URL(a.headers.get('location')!, ISSUER);
   const login = await signIn(s, jar, loginLoc.search.slice(1), opts.person);
@@ -306,7 +303,7 @@ export async function fullFlow(
     code_verifier: pkce.verifier,
     client_id: CLIENT_ID,
     redirect_uri: REDIRECT_URI,
-    ...(opts.noResource ? {} : { resource }),
+    resource,
   });
   return {
     pkce,
