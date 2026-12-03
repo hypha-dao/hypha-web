@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@hypha-platform/storage-postgres';
-import { recountSignalDiscussionByRoomId } from '@hypha-platform/core/server';
+import {
+  recordAttention,
+  recountSignalDiscussionByRoomId,
+} from '@hypha-platform/core/server';
 import {
   getSuppressedBotUserIds,
   receiveTransaction,
@@ -57,6 +60,21 @@ export async function PUT(
         botUserIds: getSuppressedBotUserIds(),
         onSignalDiscussion: async (roomId) => {
           await recountSignalDiscussionByRoomId({ roomId }, { db });
+        },
+        onSignalRoomActivity: async (activity) => {
+          const { failed } = await recordAttention({
+            roomId: activity.roomId,
+            eventId: activity.eventId,
+            senderMxid: activity.senderMxid,
+            mentionedMxids: activity.mentionedMatrixUserIds,
+            ts: activity.occurredAt,
+          });
+          if (failed > 0) {
+            console.warn('[matrix-as] some attention maps were not updated', {
+              roomId: activity.roomId,
+              failed,
+            });
+          }
         },
       },
     );

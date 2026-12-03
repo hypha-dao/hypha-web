@@ -125,6 +125,23 @@ export interface ReceiverDeps {
    * transaction ACK.
    */
   onSignalDiscussion?: (roomId: string) => Promise<void>;
+  /**
+   * A person wrote or reacted in a signal room (#2864): update the attention maps (the
+   * sender has responded; each mentioned person needs to). Failures are logged, never thrown
+   * to the transaction: the ACK does not depend on it.
+   */
+  onSignalRoomActivity?: (activity: SignalRoomActivity) => Promise<void>;
+}
+
+/** A message or reaction by a person in a signal room, for the attention maps (#2864). */
+export interface SignalRoomActivity {
+  roomId: string;
+  eventId: string;
+  senderMxid: string;
+  /** Mentioned people other than the sender and the bots; empty for a reaction. */
+  mentionedMatrixUserIds: string[];
+  /** `origin_server_ts` of the event (ms since epoch). */
+  occurredAt: number;
 }
 
 export interface ReceiveTransactionInput {

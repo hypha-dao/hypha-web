@@ -59,6 +59,26 @@ export function writeFailureText(
 }
 
 /**
+ * The text of a failed signals list (#2864): a filter on the user's mentions that could not read
+ * them says why, by cause; anything else reads as for any read.
+ */
+export function listSignalsFailureText(failure: Failure): string {
+  if (
+    failure.code === 'discussion_unavailable' &&
+    failure.field === 'not_linked'
+  ) {
+    return failure.reason === 'environment_unknown' ||
+      failure.reason === 'token_unreadable' ||
+      failure.reason === 'identity_mismatch'
+      ? ERRORS.attentionNotLinked.unmatched
+      : failure.reason === 'session_failed'
+      ? ERRORS.attentionNotLinked.session_failed
+      : ERRORS.attentionNotLinked.no_account;
+  }
+  return failureText(failure);
+}
+
+/**
  * The text of a refusal of the quest writes (#2610 batch 4b). Quest-specific codes first; the rest
  * as for any write, with the quest wording for "not a member or delegate" and the rate limit.
  */

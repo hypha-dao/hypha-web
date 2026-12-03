@@ -133,7 +133,12 @@ export const mcpHandlers = createMcpRequestHandlers({
     listSpaces: (input, caller) => listSpaces(input, { actor: caller }),
     getSpace: (input, caller) => getSpace(input, { actor: caller }),
     listProposals: (input, caller) => listProposals(input, { actor: caller }),
-    listSignals: (input, caller) => listSignals(input, { actor: caller }),
+    listSignals: (input, caller) =>
+      listSignals(
+        input,
+        { actor: caller },
+        { environment: matrixEnvironment() },
+      ),
     getSignal: (input, caller) => getSignal(input, { actor: caller }),
     getSignalDiscussion: (input, caller) =>
       getSignalDiscussion(

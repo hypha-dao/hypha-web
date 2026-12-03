@@ -1,4 +1,5 @@
 import { claimProcessedEvent } from './dedupe';
+import { matrixIdsInText } from './parse-message-event';
 import { resolveMaxEventAgeMs } from './duration';
 import { resolveDirectRecipient } from './resolve-direct-room';
 import { resolveRoomToSpace } from './resolve-room-to-space';
@@ -25,7 +26,7 @@ export type IngestOutcome =
 
 type IngestDeps = Pick<
   ReceiverDeps,
-  'db' | 'dispatch' | 'onSignalDiscussion'
+  'db' | 'dispatch' | 'onSignalDiscussion' | 'onSignalRoomActivity'
 > & {
   botUserIds: Set<string>;
   logger: Pick<typeof console, 'info' | 'warn' | 'error'>;
@@ -44,6 +45,38 @@ async function syncSignalDiscussionCount(
   } catch (error) {
     deps.logger.warn('[matrix-as] signal discussion count was not updated', {
       roomId,
+      error,
+    });
+  }
+}
+
+/**
+ * The attention maps (#2864), after the claim so a replayed event never brings back a mention the
+ * person already answered. Mentioned = `m.mentions` (or pills) plus Matrix ids written in the body
+ * (not in a reply's quote), without the sender and the bots. Never throws. The reconciler does not
+ * pass the hook: it reads each room newest first, so a reply would be seen before its mention and
+ * the answered mention would stay. A message only it recovers adds no attention entry.
+ */
+async function syncSignalRoomActivity(
+  parsed: ParsedMessageEvent,
+  mentionsForOthers: string[],
+  deps: IngestDeps,
+): Promise<void> {
+  if (!deps.onSignalRoomActivity) return;
+  const mentioned = [
+    ...new Set([...mentionsForOthers, ...matrixIdsInText(parsed.body)]),
+  ].filter((id) => id !== parsed.senderMxid && !deps.botUserIds.has(id));
+  try {
+    await deps.onSignalRoomActivity({
+      roomId: parsed.roomId,
+      eventId: parsed.matrixEventId,
+      senderMxid: parsed.senderMxid,
+      mentionedMatrixUserIds: mentioned,
+      occurredAt: parsed.occurredAt,
+    });
+  } catch (error) {
+    deps.logger.warn('[matrix-as] attention was not updated', {
+      roomId: parsed.roomId,
       error,
     });
   }
@@ -135,6 +168,9 @@ export async function ingestParsedMessage(
   const mentionsForOthers = parsed.mentionedMatrixUserIds.filter(
     (id) => id !== parsed.senderMxid,
   );
+  if (context.kind === 'signal') {
+    await syncSignalRoomActivity(parsed, mentionsForOthers, deps);
+  }
   if (directRecipient && !mentionsForOthers.includes(directRecipient)) {
     mentionsForOthers.push(directRecipient);
   }
