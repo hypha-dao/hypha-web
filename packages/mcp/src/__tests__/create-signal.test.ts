@@ -117,6 +117,96 @@ describe('hypha_create_signal', () => {
     expect(JSON.stringify(r.structuredContent)).not.toMatch(/"(id|spaceId)"/);
   });
 
+  it('passes mention to the feature and returns who was tagged and who not, by name, with counts only in the audit line (#2873)', async () => {
+    const { deps, createSignal, logs } = enabled(
+      vi.fn(async () => ({
+        ok: true as const,
+        data: created({
+          mention: {
+            mentioned: ['Anna Lopez'],
+            notMentioned: [{ name: 'Bob Ray', reason: 'no_chat_account' }],
+          },
+        }),
+      })),
+    );
+    const r = await call(deps, { ...args, mention: ['anna', 'bob'] });
+    expect(r.isError).toBeFalsy();
+    expect(createSignal).toHaveBeenCalledWith(
+      { ...args, mention: ['anna', 'bob'] },
+      caller,
+    );
+    expect(r.structuredContent).toMatchObject({
+      mentioned: ['Anna Lopez'],
+      notMentioned: [{ name: 'Bob Ray', reason: 'no_chat_account' }],
+    });
+    const line = buildToolLogLine(logs[0]!);
+    expect(line).toMatchObject({ mentioned: 1, notMentioned: 1 });
+    expect(JSON.stringify(line)).not.toMatch(/Anna|Bob|anna|bob/);
+  });
+
+  it('without mention the answer has no mention fields', async () => {
+    const { deps } = enabled();
+    const r = await call(deps);
+    expect(r.structuredContent).not.toHaveProperty('mentioned');
+    expect(r.structuredContent).not.toHaveProperty('notMentioned');
+  });
+
+  it('refuses more than 10 handles and handles that are not slugs, before the feature', async () => {
+    const { deps, createSignal } = enabled();
+    const eleven = Array.from({ length: 11 }, (_, i) => `p${i}`);
+    expect((await call(deps, { ...args, mention: eleven })).isError).toBe(true);
+    expect(
+      (await call(deps, { ...args, mention: ['anna lopez'] })).isError,
+    ).toBe(true);
+    expect(createSignal).not.toHaveBeenCalled();
+  });
+
+  it('accepts any handle a profile slug can be (accents, other scripts), but not spaces or control characters', async () => {
+    const { deps, createSignal } = enabled();
+    const ok = await call(deps, {
+      ...args,
+      mention: ['élise', 'иван', '李雷'],
+    });
+    expect(ok.isError).toBeFalsy();
+    expect(createSignal.mock.calls[0]![0]).toMatchObject({
+      mention: ['élise', 'иван', '李雷'],
+    });
+    for (const bad of ['a b', 'a\u0000b', '\n']) {
+      expect((await call(deps, { ...args, mention: [bad] })).isError).toBe(
+        true,
+      );
+    }
+    expect(createSignal).toHaveBeenCalledTimes(1);
+  });
+
+  it('a space with no on-chain members says so, not "not a member"', async () => {
+    const { deps } = enabled(
+      vi.fn(async () => ({
+        ok: false as const,
+        code: 'invalid_input' as const,
+        message: 'x',
+        field: 'mentionRoster',
+      })),
+    );
+    const r = await call(deps, { ...args, mention: ['anna'] });
+    expect(r.content[0]!.text).toBe(ERRORS.mentionNoRoster);
+  });
+
+  it('a handle that is no member is refused with the fixed text, without the handle', async () => {
+    const { deps } = enabled(
+      vi.fn(async () => ({
+        ok: false as const,
+        code: 'invalid_input' as const,
+        message: 'x',
+        field: 'mention',
+      })),
+    );
+    const r = await call(deps, { ...args, mention: ['nobody'] });
+    expect(r.isError).toBe(true);
+    expect(r.content[0]!.text).toBe(ERRORS.invalidMention);
+    expect(r.content[0]!.text).not.toContain('nobody');
+  });
+
   it('passes board and initialVote, and returns the board and the vote outcome (#2775)', async () => {
     const { deps, createSignal } = enabled(
       vi.fn(async () => ({

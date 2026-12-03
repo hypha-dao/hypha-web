@@ -148,6 +148,9 @@ export type ToolCallLog = {
     changed?: boolean;
     /** True when the write started the signal's discussion (created its room). */
     discussionStarted?: boolean;
+    /** People tagged, and people that could not be (counts only). */
+    mentioned?: number;
+    notMentioned?: number;
     /** Why a comment was refused: a fixed word (see `log.ts`), never an id. */
     reason?: string;
   };

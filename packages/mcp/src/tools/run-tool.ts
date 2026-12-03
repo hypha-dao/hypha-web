@@ -57,6 +57,9 @@ export type WriteAudit = {
   changed?: boolean;
   /** True when the write started the signal's discussion (created its room). */
   discussionStarted?: boolean;
+  /** People a create or comment tagged, and people it could not (counts only, never names). */
+  mentioned?: number;
+  notMentioned?: number;
   /** Why a comment was refused: a fixed word (see `log.ts`), never an id. */
   reason?: string;
 };
