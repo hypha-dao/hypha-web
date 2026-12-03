@@ -128,15 +128,12 @@ export const EMPTY_CALL_NOTICE_QUEUE: CallNoticeQueueState = {
   retired: new Map(),
 };
 
-function insertWaiting(
+/** At the end of the urgent group, in front of every ordinary notice. */
+function insertAfterUrgent(
   waiting: readonly CallNoticeWaiting[],
   entry: CallNoticeWaiting,
 ): CallNoticeWaiting[] {
   const next = [...waiting];
-  if (!callNoticeRules(entry.notice).urgent) {
-    next.push(entry);
-    return next;
-  }
   const firstOrdinary = next.findIndex(
     (item) => !callNoticeRules(item.notice).urgent,
   );
@@ -144,17 +141,12 @@ function insertWaiting(
   return next;
 }
 
-/** A notice that was pushed out of the slot by an urgent one goes first among the ordinary ones. */
-function requeueFirstOrdinary(
+function insertWaiting(
   waiting: readonly CallNoticeWaiting[],
   entry: CallNoticeWaiting,
 ): CallNoticeWaiting[] {
-  const next = [...waiting];
-  const firstOrdinary = next.findIndex(
-    (item) => !callNoticeRules(item.notice).urgent,
-  );
-  next.splice(firstOrdinary === -1 ? next.length : firstOrdinary, 0, entry);
-  return next;
+  if (!callNoticeRules(entry.notice).urgent) return [...waiting, entry];
+  return insertAfterUrgent(waiting, entry);
 }
 
 function retire(
@@ -236,7 +228,7 @@ export function settleCallNotices(
   ) {
     const rules = callNoticeRules(current.notice);
     if (rules.lifetimeMs == null) {
-      waiting = requeueFirstOrdinary(waiting.slice(1), {
+      waiting = insertAfterUrgent(waiting.slice(1), {
         notice: current.notice,
         queuedAt: now,
       });
@@ -378,14 +370,12 @@ export function dismissCallNotice(
       // The source already let it go: closing it must not keep it from coming back.
       return settleCallNotices({ ...state, current: null }, now);
     }
-    const shown =
-      current.pending?.kind === 'replace'
-        ? current.pending.notice
-        : current.notice;
-    return settleCallNotices(
-      { ...state, current: null, retired: retire(state.retired, shown) },
-      now,
-    );
+    // Closed means closed for the state on screen and for the one waiting to replace it.
+    let retired = retire(state.retired, current.notice);
+    if (current.pending?.kind === 'replace') {
+      retired = retire(retired, current.pending.notice);
+    }
+    return settleCallNotices({ ...state, current: null, retired }, now);
   }
   const item = state.waiting.find((entry) => entry.notice.id === id);
   if (!item) return state;
@@ -406,14 +396,14 @@ export function skipCallNotice(
 ): CallNoticeQueueState {
   const { current } = state;
   if (!current || state.waiting.length === 0) return state;
-  const shown =
-    current.pending?.kind === 'replace'
-      ? current.pending.notice
-      : current.notice;
   if (current.pending?.kind === 'withdraw') {
     return settleCallNotices({ ...state, current: null }, now);
   }
-  if (shown.action != null) {
+  // What is on screen decides whether the skipped notice stays; its latest state is what stays.
+  const visible = current.notice;
+  const latest =
+    current.pending?.kind === 'replace' ? current.pending.notice : visible;
+  if (visible.action != null) {
     const { waiting, retired } = dropExpiredWaiting(
       state.waiting,
       state.retired,
@@ -427,15 +417,15 @@ export function skipCallNotice(
         ...state,
         retired,
         current: { notice: next.notice, shownAt: now, pending: null },
-        waiting: [...rest, { notice: shown, queuedAt: now }],
+        // Back into the queue by its urgency, not behind the ordinary notices.
+        waiting: insertWaiting(rest, { notice: latest, queuedAt: now }),
       },
       now,
     );
   }
-  return settleCallNotices(
-    { ...state, current: null, retired: retire(state.retired, shown) },
-    now,
-  );
+  let retired = retire(state.retired, visible);
+  if (latest !== visible) retired = retire(retired, latest);
+  return settleCallNotices({ ...state, current: null, retired }, now);
 }
 
 /** The next moment something is due (a swap, a fade, an expiry, an urgent takeover), or null. */

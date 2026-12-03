@@ -44,4 +44,23 @@ describe('useCallNoticeQueue (#2862)', () => {
     expect(latest?.waitingCount).toBe(0);
     expect(latest?.notice).toBeNull();
   });
+
+  it('fades a notice even when the timer fires before its deadline', () => {
+    render(
+      <Probe notices={[{ id: 'cam', severity: 'info', title: 'Camera' }]} />,
+    );
+    expect(latest?.notice?.id).toBe('cam');
+    // The wall clock steps back by half a second: the timer fires with nothing due.
+    act(() => {
+      vi.setSystemTime(Date.now() - 500);
+    });
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(latest?.notice?.id).toBe('cam');
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(latest?.notice).toBeNull();
+  });
 });

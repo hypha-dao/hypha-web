@@ -52,7 +52,11 @@ export function CallNoticeSlot({
   const holdsControls = notice ? callNoticeRules(notice).holdsControls : false;
 
   useEffect(() => {
-    if (!notice || stateKey == null) return;
+    if (!notice || stateKey == null) {
+      // Empty slot: forget the last text, so the same notice coming back is announced again.
+      setAnnouncement(null);
+      return;
+    }
     setAnnouncement((previous) =>
       previous?.key === stateKey
         ? previous
@@ -66,8 +70,28 @@ export function CallNoticeSlot({
   }, [stateKey]);
 
   const noticeId = notice?.id ?? null;
+  const busy = notice?.action?.busy ?? false;
+  const focusTriedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!holdsControls || noticeId == null) return;
+    if (!holdsControls || noticeId == null) {
+      focusTriedRef.current = null;
+      // The action error left without being closed (withdrawn, replaced): focus fell to the
+      // page, so give it back to where it was, and forget the target.
+      const target = returnFocusRef.current;
+      returnFocusRef.current = null;
+      const active = document.activeElement;
+      if (
+        target &&
+        target.isConnected &&
+        (active == null || active === document.body)
+      ) {
+        target.focus();
+      }
+      return;
+    }
+    // A busy button is disabled and cannot take the focus: try again when it is not.
+    if (busy || focusTriedRef.current === noticeId) return;
+    focusTriedRef.current = noticeId;
     const active = document.activeElement;
     if (isEditable(active)) return;
     // Keep the saved target when focus fell to the page because the previous card went away
@@ -80,7 +104,7 @@ export function CallNoticeSlot({
       returnFocusRef.current = active;
     }
     actionRef.current?.focus();
-  }, [holdsControls, noticeId]);
+  }, [holdsControls, noticeId, busy]);
 
   const close = (id: string) => {
     const hadFocus = cardRef.current?.contains(document.activeElement) ?? false;

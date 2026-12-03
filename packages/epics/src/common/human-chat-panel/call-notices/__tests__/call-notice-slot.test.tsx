@@ -143,6 +143,22 @@ describe('CallNoticeSlot (#2862): what it shows and announces', () => {
     expect(second).not.toBe(first);
   });
 
+  it('announces the same notice again when it comes back after the slot was empty', () => {
+    const view = renderSlot([micWarning]);
+    const first = alertRegion().firstElementChild;
+    view.set([]);
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(card()).toBeNull();
+    expect(alertRegion().textContent).toBe('');
+    view.set([{ ...micWarning }]);
+    expect(alertRegion().textContent).toBe(
+      'Microphone disconnected. You are muted.',
+    );
+    expect(alertRegion().firstElementChild).not.toBe(first);
+  });
+
   it('does not announce again when the source re-renders the same notice', () => {
     const view = renderSlot([{ ...micWarning }]);
     const before = alertRegion();
@@ -254,6 +270,34 @@ describe('CallNoticeSlot: action errors (D10, D12, D17)', () => {
     fireEvent.keyDown(actionButton()!, { key: 'Escape' });
     expect(card()).toBeNull();
     expect(document.activeElement).toBe(outside());
+  });
+
+  it('gives the focus back, and forgets the target, when the error is withdrawn', () => {
+    const outside = () =>
+      document.querySelector<HTMLButtonElement>('[data-outside]')!;
+    const view = renderSlot([]);
+    outside().focus();
+    view.set([callError(vi.fn())]);
+    expect(document.activeElement).toBe(actionButton());
+    view.set([]);
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(outside());
+    // A later, unrelated card does not send the focus back to that old control.
+    view.set([micWarning]);
+    dismissButton().focus();
+    fireEvent.click(dismissButton());
+    expect(document.activeElement).not.toBe(outside());
+  });
+
+  it('takes the focus once a busy action stops being busy', () => {
+    const onAction = vi.fn();
+    const view = renderSlot([callError(onAction, true)]);
+    expect(document.activeElement).not.toBe(actionButton());
+    view.set([callError(onAction, false)]);
+    expect(document.activeElement).toBe(actionButton());
   });
 
   it('calls the latest callback of the source', () => {

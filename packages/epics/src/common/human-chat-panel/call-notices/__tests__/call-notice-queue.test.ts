@@ -342,7 +342,7 @@ describe('withdraw, close and skip (D1a, D7)', () => {
     expect(state.retired.has('mic')).toBe(true);
   });
 
-  it('skips to the next one: a notice with an action goes to the end of the queue', () => {
+  it('skips to the next one: a notice with an action stays queued by its urgency', () => {
     let state = upsertCallNotice(
       EMPTY_CALL_NOTICE_QUEUE,
       actionError('call'),
@@ -352,7 +352,42 @@ describe('withdraw, close and skip (D1a, D7)', () => {
     state = upsertCallNotice(state, warning('share'), T0 + 2);
     state = skipCallNotice(state, T0 + 100);
     expect(shown(state)).toBe('mic');
-    expect(waitingIds(state)).toEqual(['share', 'call']);
+    expect(waitingIds(state)).toEqual(['call', 'share']);
+    // It takes the slot back after the minimum stay, and a later urgent one waits behind it.
+    state = upsertCallNotice(state, actionError('other'), T0 + 200);
+    expect(waitingIds(state)).toEqual(['call', 'other', 'share']);
+    state = at(state, T0 + 100 + CALL_NOTICE_MIN_STAY_MS);
+    expect(shown(state)).toBe('call');
+  });
+
+  it('closes and skips what is on screen, not the state waiting to replace it', () => {
+    const lost: CallNotice = {
+      id: 'connection',
+      severity: 'warning',
+      title: 'Connection lost',
+      action: { label: 'Reconnect', onAction: noop },
+    };
+    const back: CallNotice = {
+      id: 'connection',
+      severity: 'info',
+      title: 'Reconnected',
+    };
+    let skipped = upsertCallNotice(EMPTY_CALL_NOTICE_QUEUE, lost, T0);
+    skipped = upsertCallNotice(skipped, warning('mic'), T0 + 1);
+    skipped = upsertCallNotice(skipped, back, T0 + 200);
+    skipped = skipCallNotice(skipped, T0 + 300);
+    expect(shown(skipped)).toBe('mic');
+    // The notice with the action was skipped, so it stays, in its latest state.
+    expect(waitingIds(skipped)).toEqual(['connection']);
+    expect(skipped.waiting[0]?.notice.title).toBe('Reconnected');
+
+    let closed = upsertCallNotice(EMPTY_CALL_NOTICE_QUEUE, lost, T0);
+    closed = upsertCallNotice(closed, back, T0 + 200);
+    closed = dismissCallNotice(closed, 'connection', T0 + 300);
+    expect(shown(closed)).toBeNull();
+    expect(closed.retired.get('connection')).toBeDefined();
+    closed = at(closed, T0 + 5_000);
+    expect(shown(closed)).toBeNull();
   });
 
   it('does nothing on skip when nothing waits', () => {

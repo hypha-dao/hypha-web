@@ -85,13 +85,17 @@ export function useCallNoticeQueue(
   }, [notices]);
 
   const deadline = nextCallNoticeDeadline(state);
+  // A timer can fire a little early (or the clock can step back): nothing is due, the state and
+  // its deadline stay the same, so the tick re-arms the timer for what is left.
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     if (deadline == null) return;
     const timer = setTimeout(() => {
       setState((current) => settleCallNotices(current, Date.now()));
+      setTick((value) => value + 1);
     }, Math.max(0, deadline - Date.now()));
     return () => clearTimeout(timer);
-  }, [deadline]);
+  }, [deadline, tick]);
 
   const dismiss = useCallback((id: string) => {
     setState((current) => dismissCallNotice(current, id, Date.now()));
