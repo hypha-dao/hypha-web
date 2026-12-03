@@ -322,10 +322,20 @@ export function CallOwnStatusIndicator({
     setFocused(false);
   }, []);
 
+  /**
+   * The document this indicator lives in. The dock keeps it mounted when the call moves into the
+   * Document PiP window (a stable portal host), so the document is state, not read once.
+   */
+  const [ownerDoc, setOwnerDoc] = useState<Document | null>(null);
+  useEffect(() => {
+    const next = rootRef.current?.ownerDocument ?? null;
+    setOwnerDoc((current) => (current === next ? current : next));
+  });
+
   /** Esc closes the card; a tap or click outside closes a pinned one. */
   useEffect(() => {
     if (!open) return;
-    const doc = rootRef.current?.ownerDocument;
+    const doc = ownerDoc;
     if (!doc) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeAll();
@@ -341,7 +351,7 @@ export function CallOwnStatusIndicator({
       doc.removeEventListener('keydown', onKey);
       doc.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [open, closeAll]);
+  }, [open, closeAll, ownerDoc]);
 
   if (!status || level === null) return null;
 

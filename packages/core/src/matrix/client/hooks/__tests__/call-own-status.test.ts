@@ -87,6 +87,24 @@ describe('readRawCallOwnStatus', () => {
     ).toEqual({ level: 'lost', reasons: ['disconnected'] });
   });
 
+  it('reads a closed room as lost even when its retained score is poor or lost', () => {
+    for (const quality of [ConnectionQuality.Poor, ConnectionQuality.Lost]) {
+      const status = readRawCallOwnStatus(
+        input({
+          roomState: ConnectionState.Disconnected,
+          connectedForMs: null,
+          everConnected: true,
+          quality,
+        }),
+      );
+      expect(status.level).toBe('lost');
+      expect(status.reasons).toContain('disconnected');
+    }
+    expect(
+      readRawCallOwnStatus(input({ quality: ConnectionQuality.Poor })).level,
+    ).toBe('weak');
+  });
+
   it('is checking while the room is not connected', () => {
     for (const roomState of [
       ConnectionState.Connecting,
@@ -199,6 +217,22 @@ describe('advanceCallOwnStatus', () => {
       [1_000 + T.badShowAfterMs, WEAK],
     ]);
     expect(track.shown.level).toBe('weak');
+  });
+
+  it('starts its own wait for reconnecting after a weak score began earlier', () => {
+    const { track } = run([
+      [0, GOOD],
+      [100, WEAK],
+      [2_100, RECONNECTING],
+    ]);
+    expect(track.shown.level).toBe('good');
+    const later = run([
+      [0, GOOD],
+      [100, WEAK],
+      [2_100, RECONNECTING],
+      [2_100 + T.reconnectingShowAfterMs, RECONNECTING],
+    ]);
+    expect(later.track.shown.level).toBe('reconnecting');
   });
 
   it('ignores a dip shorter than the show delay', () => {

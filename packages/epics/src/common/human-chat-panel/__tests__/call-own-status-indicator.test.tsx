@@ -221,6 +221,24 @@ describe('CallOwnStatusIndicator: the reasons card', () => {
     expect(card()).toBeNull();
   });
 
+  it('closes on Escape in the new document after moving into another window (Document PiP)', () => {
+    const { setProps } = renderWith(WEAK);
+    fireEvent.click(button());
+    expect(card()).not.toBeNull();
+    const pipDoc = document.implementation.createHTMLDocument('pip');
+    const host = document.querySelector('[data-call-own-status]')!
+      .parentElement!;
+    pipDoc.body.appendChild(pipDoc.adoptNode(host));
+    /** A re-render, as the dock does when the window changes. */
+    setProps({ variant: 'pip' });
+    act(() => {
+      pipDoc.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+    });
+    expect(pipDoc.querySelector('[data-call-own-status-card]')).toBeNull();
+  });
+
   it('stays open on a press inside the card', () => {
     renderWith(WEAK);
     fireEvent.click(button());

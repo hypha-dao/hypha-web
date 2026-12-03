@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { EventEmitter } from 'node:events';
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConnectionQuality,
@@ -61,6 +61,8 @@ describe('useCallConnectionQuality: own status (#2863)', () => {
   });
 
   afterEach(() => {
+    /** Unmount while the timers are still fake: the hooks drop their window listeners. */
+    cleanup();
     vi.useRealTimers();
   });
 

@@ -89,14 +89,15 @@ export function readRawCallOwnStatus(
 
   if (input.offline) return { level: 'lost', reasons };
   if (reconnecting) return { level: 'reconnecting', reasons };
+  /** A closed room wins over the score it retains (LiveKit keeps the last one), and shows at once. */
+  if (input.roomState === ConnectionState.Disconnected && input.everConnected) {
+    return { level: 'lost', reasons: [...reasons, 'disconnected'] };
+  }
   if (input.quality === ConnectionQuality.Lost) {
     return { level: 'lost', reasons };
   }
   if (input.quality === ConnectionQuality.Poor) {
     return { level: 'weak', reasons };
-  }
-  if (input.roomState === ConnectionState.Disconnected && input.everConnected) {
-    return { level: 'lost', reasons: [...reasons, 'disconnected'] };
   }
   if (input.roomState !== ConnectionState.Connected) {
     return { level: 'unknown', reasons: SAME };
@@ -197,10 +198,14 @@ export function advanceCallOwnStatus(
    * only changes its kind (poor <-> lost) before it shows: a score flipping between the two
    * faster than the show delay must still show.
    */
+  const isScoreProblem = (status: CallOwnStatus) =>
+    status.level === 'weak' ||
+    (status.level === 'lost' && !hasReason(status, 'offline'));
+  /** Only the two score levels share the wait: reconnecting and offline start their own. */
   const stillPendingProblem =
     !isBadCallOwnStatusLevel(prev.shown.level) &&
-    isBadCallOwnStatusLevel(prev.pending.level) &&
-    isBadCallOwnStatusLevel(raw.level);
+    isScoreProblem(prev.pending) &&
+    isScoreProblem(raw);
   const since =
     raw.level === prev.pending.level || stillPendingProblem ? prev.since : now;
   const delay = callOwnStatusDelayMs(prev.shown, raw, timing);
