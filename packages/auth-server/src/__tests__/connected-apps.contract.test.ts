@@ -286,14 +286,9 @@ run('connected apps: list, change spaces, disconnect safely', () => {
     const u = h.authorizeUrl(h.makePkce());
     u.searchParams.delete('resource');
     const res = await s.handler(h.req(u.pathname + u.search));
-    const location = res.headers.get('location');
-    if (location) {
-      expect(new URL(location).searchParams.get('error')).toBe(
-        'invalid_target',
-      );
-      expect(new URL(location).searchParams.get('code')).toBeNull();
-    } else {
-      expect(res.status).toBe(400);
-    }
+    const location = new URL(res.headers.get('location')!);
+    expect(`${location.origin}${location.pathname}`).toBe(h.REDIRECT_URI);
+    expect(location.searchParams.get('error')).toBe('invalid_target');
+    expect(location.searchParams.get('code')).toBeNull();
   });
 });

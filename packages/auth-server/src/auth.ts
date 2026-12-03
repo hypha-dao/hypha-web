@@ -90,27 +90,26 @@ export function hasResourceParam(value: unknown): boolean {
   );
 }
 
-/** The request's redirect address when the client is stored and the address is registered exactly. */
-async function registeredRedirectUri(
-  pool: Pick<AuthDbPool, 'query'>,
-  clientId: unknown,
-  redirectUri: unknown,
-): Promise<string | null> {
-  if (typeof clientId !== 'string' || typeof redirectUri !== 'string')
-    return null;
-  const { rows } = await pool.query(
-    'select "redirectUris" from as_oauth_client where "clientId" = $1 limit 1',
-    [clientId],
-  );
-  const raw = rows[0]?.redirectUris;
-  const uris: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  if (!Array.isArray(uris) || !uris.includes(redirectUri)) return null;
-  try {
-    new URL(redirectUri);
-  } catch {
-    return null;
-  }
-  return redirectUri;
+/**
+ * Not a resource this server knows, on purpose: it stands in for a missing `resource` so the
+ * library refuses the request with `invalid_target` (see `hypha-require-resource`).
+ */
+export const RESOURCE_REQUIRED_PLACEHOLDER = 'urn:hypha:resource-required';
+
+/**
+ * The parameters of an authorize request, from where the library reads them: the body of a
+ * POST, the query of a GET (better-call sets `query` to `{}` for a POST, so it never falls
+ * back to the body).
+ */
+function authorizeParams(ctx: {
+  method?: string;
+  body?: unknown;
+  query?: unknown;
+}): Record<string, unknown> | undefined {
+  const source = ctx.method === 'POST' ? ctx.body : ctx.query;
+  return source && typeof source === 'object'
+    ? (source as Record<string, unknown>)
+    : undefined;
 }
 
 /**
@@ -337,32 +336,14 @@ export function createAuthServer(
             {
               matcher: (ctx) => ctx.path === '/oauth2/authorize',
               handler: createAuthMiddleware(async (ctx) => {
-                const params = (ctx.query ?? ctx.body) as
-                  | Record<string, unknown>
-                  | undefined;
+                const params = authorizeParams(ctx);
                 if (!isInitialAuthorizeRequest(ctx.request, params)) return;
                 if (hasResourceParam(params?.resource)) return;
-                const description = 'resource is required';
-                // Like the library's own resource errors: back to the app's registered redirect
-                // address, when the app and that address are known. Otherwise a plain error.
-                const redirectUri = await registeredRedirectUri(
-                  pool,
-                  params?.client_id,
-                  params?.redirect_uri,
-                );
-                if (redirectUri) {
-                  const url = new URL(redirectUri);
-                  url.searchParams.set('error', 'invalid_target');
-                  url.searchParams.set('error_description', description);
-                  if (typeof params?.state === 'string' && params.state)
-                    url.searchParams.set('state', params.state);
-                  url.searchParams.set('iss', config.issuer);
-                  throw ctx.redirect(url.toString());
-                }
-                throw new APIError('BAD_REQUEST', {
-                  error: 'invalid_target',
-                  error_description: description,
-                });
+                // Name a resource that is never configured: the library then runs its own
+                // checks (client, grant type, redirect address, metadata document) and answers
+                // `invalid_target` the way it does for any unknown resource: a redirect to the
+                // app where it would redirect, a plain error where it would not.
+                if (params) params.resource = RESOURCE_REQUIRED_PLACEHOLDER;
               }),
             },
           ],
@@ -381,13 +362,8 @@ export function createAuthServer(
             {
               matcher: (ctx) => ctx.path === '/oauth2/authorize',
               handler: createAuthMiddleware(async (ctx) => {
-                if (
-                  !isInitialAuthorizeRequest(ctx.request, ctx.query ?? ctx.body)
-                )
-                  return;
-                const target = (ctx.query ?? ctx.body) as
-                  | Record<string, unknown>
-                  | undefined;
+                const target = authorizeParams(ctx);
+                if (!isInitialAuthorizeRequest(ctx.request, target)) return;
                 const requested = target?.scope;
                 if (
                   !target ||

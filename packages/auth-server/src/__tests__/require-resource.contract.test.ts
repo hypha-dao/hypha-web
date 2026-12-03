@@ -77,17 +77,60 @@ run('authorize without resource is rejected (invalid_target)', () => {
     ).toBe('invalid_target');
   });
 
-  it('an unknown app or an unregistered redirect address is never redirected to: plain 400', async () => {
+  it('an unknown app or an unregistered redirect address is never redirected to', async () => {
     const cases: Record<string, string>[] = [
       { client_id: 'nobody' },
       { redirect_uri: 'https://evil.example.com/cb' },
     ];
     for (const over of cases) {
       const res = await authorize(over);
-      expect(res.status).toBe(400);
-      expect(res.headers.get('location')).toBeNull();
-      expect((await res.json()).error).toBe('invalid_target');
+      const location = res.headers.get('location') ?? '';
+      expect(location).not.toContain('evil.example.com');
+      expect(location).not.toContain(CB);
+      expect(res.status).not.toBe(200);
     }
+  });
+
+  it('a disabled app is not redirected to either', async () => {
+    await s.pool.query(
+      'update as_oauth_client set disabled = true where "clientId" = $1',
+      [APP],
+    );
+    try {
+      const res = await authorize({});
+      expect(res.headers.get('location') ?? '').not.toContain(CB);
+    } finally {
+      await s.pool.query(
+        'update as_oauth_client set disabled = false where "clientId" = $1',
+        [APP],
+      );
+    }
+  });
+
+  it('a POST authorize (form body) is checked the same way: refused without a resource, accepted with one', async () => {
+    const post = (withResource: boolean) => {
+      const u = h.authorizeUrl(h.makePkce(), {
+        client_id: APP,
+        redirect_uri: CB,
+        resource: MCP,
+      });
+      if (!withResource) u.searchParams.delete('resource');
+      return s.handler(
+        h.req(u.pathname, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: u.searchParams.toString(),
+        }),
+      );
+    };
+    const refused = await post(false);
+    expect(
+      new URL(refused.headers.get('location')!).searchParams.get('error'),
+    ).toBe('invalid_target');
+    const ok = await post(true);
+    const loc = new URL(ok.headers.get('location')!, h.ISSUER);
+    expect(loc.searchParams.get('error')).toBeNull();
+    expect(`${loc.origin}${loc.pathname}`).not.toBe(CB);
   });
 
   it('the MCP resource and the API resource are unchanged: the request goes on to sign-in', async () => {
