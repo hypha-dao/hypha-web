@@ -123,6 +123,21 @@ describe('CallOwnStatusIndicator (#2863): what it shows', () => {
     },
   );
 
+  it('pulses a ring around the weak icon, with no dot on top of it (#2862)', () => {
+    renderWith(WEAK);
+    expect(
+      document.querySelector('[data-call-own-status-pulse]'),
+    ).not.toBeNull();
+    const glyph = document.querySelector('[data-call-own-status-glyph]')!;
+    expect(glyph.childElementCount).toBe(1);
+    expect(glyph.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+  });
+
+  it('pulses only for a weak connection', () => {
+    renderWith(GOOD);
+    expect(document.querySelector('[data-call-own-status-pulse]')).toBeNull();
+  });
+
   it('is a real button that does not look like one (no fill, no border)', () => {
     renderWith(GOOD);
     expect(button().tagName).toBe('BUTTON');
