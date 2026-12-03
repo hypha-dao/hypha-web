@@ -176,6 +176,28 @@ function forget(
   return next;
 }
 
+/** Information and success that waited longer than their own lifetime: their moment has passed. */
+function dropExpiredWaiting(
+  waiting: readonly CallNoticeWaiting[],
+  retired: ReadonlyMap<string, string>,
+  now: number,
+): {
+  waiting: readonly CallNoticeWaiting[];
+  retired: ReadonlyMap<string, string>;
+} {
+  const expired = waiting.filter((item) => {
+    const { lifetimeMs, urgent } = callNoticeRules(item.notice);
+    return !urgent && lifetimeMs != null && now >= item.queuedAt + lifetimeMs;
+  });
+  if (expired.length === 0) return { waiting, retired };
+  let nextRetired = retired;
+  for (const item of expired) nextRetired = retire(nextRetired, item.notice);
+  return {
+    waiting: waiting.filter((item) => !expired.includes(item)),
+    retired: nextRetired,
+  };
+}
+
 /**
  * Applies everything that is due at `now`: a pending replace or withdrawal, a fade, waiting
  * transients that expired, an urgent notice taking the slot, the next notice moving up.
@@ -201,14 +223,7 @@ export function settleCallNotices(
     }
   }
 
-  const expired = waiting.filter((item) => {
-    const { lifetimeMs, urgent } = callNoticeRules(item.notice);
-    return !urgent && lifetimeMs != null && now >= item.queuedAt + lifetimeMs;
-  });
-  if (expired.length > 0) {
-    for (const item of expired) retired = retire(retired, item.notice);
-    waiting = waiting.filter((item) => !expired.includes(item));
-  }
+  ({ waiting, retired } = dropExpiredWaiting(waiting, retired, now));
 
   const head = waiting[0];
   if (
@@ -294,7 +309,14 @@ export function upsertCallNotice(
     const existing = state.waiting[index]!;
     if (existing.notice === notice) return state;
     const rest = state.waiting.filter((_, i) => i !== index);
-    const entry = { notice, queuedAt: existing.queuedAt };
+    // A new state waits its own lifetime; a refresh of the same state keeps its place in time.
+    const entry = {
+      notice,
+      queuedAt:
+        callNoticeSignature(existing.notice) === callNoticeSignature(notice)
+          ? existing.queuedAt
+          : now,
+    };
     const urgencyChanged =
       callNoticeRules(existing.notice).urgent !==
       callNoticeRules(notice).urgent;
@@ -352,6 +374,10 @@ export function dismissCallNotice(
 ): CallNoticeQueueState {
   const { current } = state;
   if (current && current.notice.id === id) {
+    if (current.pending?.kind === 'withdraw') {
+      // The source already let it go: closing it must not keep it from coming back.
+      return settleCallNotices({ ...state, current: null }, now);
+    }
     const shown =
       current.pending?.kind === 'replace'
         ? current.pending.notice
@@ -388,11 +414,19 @@ export function skipCallNotice(
     return settleCallNotices({ ...state, current: null }, now);
   }
   if (shown.action != null) {
-    const [next, ...rest] = state.waiting;
+    const { waiting, retired } = dropExpiredWaiting(
+      state.waiting,
+      state.retired,
+      now,
+    );
+    const [next, ...rest] = waiting;
+    if (!next)
+      return retired === state.retired ? state : { ...state, waiting, retired };
     return settleCallNotices(
       {
         ...state,
-        current: { notice: next!.notice, shownAt: now, pending: null },
+        retired,
+        current: { notice: next.notice, shownAt: now, pending: null },
         waiting: [...rest, { notice: shown, queuedAt: now }],
       },
       now,

@@ -70,8 +70,14 @@ export function CallNoticeSlot({
     if (!holdsControls || noticeId == null) return;
     const active = document.activeElement;
     if (isEditable(active)) return;
-    if (!cardRef.current?.contains(active)) {
-      returnFocusRef.current = active instanceof HTMLElement ? active : null;
+    // Keep the saved target when focus fell to the page because the previous card went away
+    // (one action error handing over to the next).
+    if (
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      !cardRef.current?.contains(active)
+    ) {
+      returnFocusRef.current = active;
     }
     actionRef.current?.focus();
   }, [holdsControls, noticeId]);
@@ -100,7 +106,9 @@ export function CallNoticeSlot({
         className="sr-only"
         data-call-notice-announce="status"
       >
-        {announcement?.kind === 'status' ? announcement.text : ''}
+        {announcement?.kind === 'status' ? (
+          <span key={announcement.key}>{announcement.text}</span>
+        ) : null}
       </div>
       <div
         role="alert"
@@ -108,7 +116,9 @@ export function CallNoticeSlot({
         className="sr-only"
         data-call-notice-announce="alert"
       >
-        {announcement?.kind === 'alert' ? announcement.text : ''}
+        {announcement?.kind === 'alert' ? (
+          <span key={announcement.key}>{announcement.text}</span>
+        ) : null}
       </div>
       {notice ? (
         <div

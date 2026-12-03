@@ -360,6 +360,63 @@ describe('withdraw, close and skip (D1a, D7)', () => {
     expect(skipCallNotice(state, T0 + 1)).toBe(state);
   });
 
+  it('restarts the waiting lifetime when a waiting notice changes state', () => {
+    let state = upsertCallNotice(
+      EMPTY_CALL_NOTICE_QUEUE,
+      actionError('call'),
+      T0,
+    );
+    state = upsertCallNotice(state, warning('connection'), T0 + 1);
+    const changedAt = T0 + 6_000;
+    state = upsertCallNotice(
+      state,
+      { id: 'connection', severity: 'success', title: 'Reconnected' },
+      changedAt,
+    );
+    expect(waitingIds(state)).toEqual(['connection']);
+    expect(
+      waitingIds(at(state, changedAt + CALL_NOTICE_TRANSIENT_MS - 1)),
+    ).toEqual(['connection']);
+    expect(waitingIds(at(state, changedAt + CALL_NOTICE_TRANSIENT_MS))).toEqual(
+      [],
+    );
+  });
+
+  it('keeps the waiting time for a refresh of the same state', () => {
+    let state = upsertCallNotice(
+      EMPTY_CALL_NOTICE_QUEUE,
+      actionError('call'),
+      T0,
+    );
+    state = upsertCallNotice(state, actionError('session'), T0 + 1);
+    state = upsertCallNotice(state, actionError('session', true), T0 + 2_000);
+    expect(state.waiting[0]?.queuedAt).toBe(T0 + 1);
+  });
+
+  it('does not retire a notice its source withdrew before it was closed', () => {
+    let state = upsertCallNotice(EMPTY_CALL_NOTICE_QUEUE, warning('mic'), T0);
+    state = withdrawCallNotice(state, 'mic', T0 + 100);
+    state = dismissCallNotice(state, 'mic', T0 + 200);
+    expect(shown(state)).toBeNull();
+    expect(state.retired.has('mic')).toBe(false);
+    state = upsertCallNotice(state, warning('mic'), T0 + 1_500);
+    expect(shown(state)).toBe('mic');
+  });
+
+  it('does not bring up expired information when skipping an action notice', () => {
+    let state = upsertCallNotice(
+      EMPTY_CALL_NOTICE_QUEUE,
+      actionError('call'),
+      T0,
+    );
+    state = upsertCallNotice(state, info('cam'), T0 + 1);
+    state = upsertCallNotice(state, warning('mic'), T0 + 2);
+    state = skipCallNotice(state, T0 + 6_000);
+    expect(shown(state)).toBe('mic');
+    expect(waitingIds(state)).toEqual(['call']);
+    expect(state.retired.has('cam')).toBe(true);
+  });
+
   it('keeps the same state object when nothing changes', () => {
     const notice = warning('mic');
     const state = upsertCallNotice(EMPTY_CALL_NOTICE_QUEUE, notice, T0);

@@ -132,6 +132,17 @@ describe('CallNoticeSlot (#2862): what it shows and announces', () => {
     );
   });
 
+  it('announces a second notice with the same wording as a new node', () => {
+    renderSlot([micWarning, { ...micWarning, id: 'microphone-2' }]);
+    const first = alertRegion().firstElementChild;
+    expect(first?.textContent).toBe('Microphone disconnected. You are muted.');
+    fireEvent.click(dismissButton());
+    expect(card()?.getAttribute('data-call-notice-id')).toBe('microphone-2');
+    const second = alertRegion().firstElementChild;
+    expect(second?.textContent).toBe(first?.textContent);
+    expect(second).not.toBe(first);
+  });
+
   it('does not announce again when the source re-renders the same notice', () => {
     const view = renderSlot([{ ...micWarning }]);
     const before = alertRegion();
@@ -223,6 +234,25 @@ describe('CallNoticeSlot: action errors (D10, D12, D17)', () => {
     fireEvent.keyDown(actionButton()!, { key: 'Escape' });
     expect(card()).toBeNull();
     expect(holds()).toBe('no');
+    expect(document.activeElement).toBe(outside());
+  });
+
+  it('keeps the return target when one action error hands over to the next', () => {
+    const outside = () =>
+      document.querySelector<HTMLButtonElement>('[data-outside]')!;
+    const view = renderSlot([]);
+    outside().focus();
+    view.set([
+      callError(vi.fn()),
+      { ...callError(vi.fn()), id: 'session', title: 'Session expired' },
+    ]);
+    expect(document.activeElement).toBe(actionButton());
+    fireEvent.click(nextButton()!);
+    expect(card()?.getAttribute('data-call-notice-id')).toBe('session');
+    expect(document.activeElement).toBe(actionButton());
+    fireEvent.keyDown(actionButton()!, { key: 'Escape' });
+    fireEvent.keyDown(actionButton()!, { key: 'Escape' });
+    expect(card()).toBeNull();
     expect(document.activeElement).toBe(outside());
   });
 
