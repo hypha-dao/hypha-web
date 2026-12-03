@@ -191,6 +191,7 @@ function Glyph({
           {/** The pulse; reduced motion keeps a static ring so the state still reads. */}
           <span
             aria-hidden
+            data-call-own-status-pulse=""
             className={cn(
               'absolute inset-0 rounded-full opacity-40 motion-safe:animate-ping motion-safe:opacity-60',
               LEVEL_HALO_CLASS[level],
@@ -205,17 +206,9 @@ function Glyph({
           />
         </>
       ) : null}
-      <span className="relative inline-flex">
+      {/** #2862 D14: the icon alone over the ring; no extra dot on top of it. */}
+      <span className="relative inline-flex" data-call-own-status-glyph="">
         {icon}
-        {level === 'weak' ? (
-          <span
-            aria-hidden
-            className={cn(
-              'absolute -end-[3px] -top-[3px] h-[6px] w-[6px] rounded-full ring-[1.5px] ring-black/70',
-              LEVEL_HALO_CLASS[level],
-            )}
-          />
-        ) : null}
       </span>
     </span>
   );
