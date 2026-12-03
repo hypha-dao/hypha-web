@@ -155,10 +155,28 @@ describe('hypha_create_signal', () => {
     const { deps, createSignal } = enabled();
     const eleven = Array.from({ length: 11 }, (_, i) => `p${i}`);
     expect((await call(deps, { ...args, mention: eleven })).isError).toBe(true);
-    expect((await call(deps, { ...args, mention: ['@anna:hs'] })).isError).toBe(
-      true,
-    );
+    expect(
+      (await call(deps, { ...args, mention: ['anna lopez'] })).isError,
+    ).toBe(true);
     expect(createSignal).not.toHaveBeenCalled();
+  });
+
+  it('accepts any handle a profile slug can be (accents, other scripts), but not spaces or control characters', async () => {
+    const { deps, createSignal } = enabled();
+    const ok = await call(deps, {
+      ...args,
+      mention: ['élise', 'иван', '李雷'],
+    });
+    expect(ok.isError).toBeFalsy();
+    expect(createSignal.mock.calls[0]![0]).toMatchObject({
+      mention: ['élise', 'иван', '李雷'],
+    });
+    for (const bad of ['a b', 'a\u0000b', '\n']) {
+      expect((await call(deps, { ...args, mention: [bad] })).isError).toBe(
+        true,
+      );
+    }
+    expect(createSignal).toHaveBeenCalledTimes(1);
   });
 
   it('a space with no on-chain members says so, not "not a member"', async () => {

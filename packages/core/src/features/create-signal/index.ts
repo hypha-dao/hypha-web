@@ -401,6 +401,9 @@ export async function createSignal(
     };
   };
 
+  // True once the tag step itself added the creator to the room (the room step had not).
+  let creatorAdded = false;
+
   const tagPeople = async (
     room: OpenedDiscussion,
   ): Promise<MentionOutcome | undefined> => {
@@ -465,6 +468,7 @@ export async function createSignal(
           fail(withAccount, 'not_connected');
           return;
         }
+        creatorAdded = true;
       }
       const others = withAccount.filter((t) => t.matrixUserId !== me);
       const { added } = await addPeopleToRoom({
@@ -567,7 +571,7 @@ export async function createSignal(
       origin: signal.origin,
       board: signal.board,
       discussion: room.state,
-      participant: room.participant(),
+      participant: room.participant() || creatorAdded,
       discussionStarted: room.started,
       ...(mention ? { mention } : {}),
       ...(initialVote ? { initialVote } : {}),

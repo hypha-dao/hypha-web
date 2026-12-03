@@ -853,6 +853,58 @@ I agree`,
     expect(join).not.toHaveBeenCalled();
   });
 
+  it('a repeat that names more people than the earlier message reports only the ones it tagged', async () => {
+    mine.messages.mockResolvedValue({
+      chunk: [
+        message(
+          '$old',
+          `${ANNA}
+
+I agree`,
+          ME,
+        ),
+      ],
+      end: null,
+    });
+    const r = await run({ mention: ['anna', 'me'] });
+    expect(r).toMatchObject({
+      ok: true,
+      data: {
+        duplicate: true,
+        mention: {
+          mentioned: ['Anna Lopez'],
+          notMentioned: [{ name: 'Me Myself', reason: 'not_added' }],
+        },
+      },
+    });
+    expect(mine.send).not.toHaveBeenCalled();
+  });
+
+  it('a repeat with nobody named is a duplicate even when the text starts with an id', async () => {
+    mine.messages.mockResolvedValue({
+      chunk: [
+        message(
+          '$old',
+          `${ANNA}
+
+I agree`,
+          ME,
+        ),
+      ],
+      end: null,
+    });
+    const r = await run({
+      text: `${ANNA}
+
+I agree`,
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      data: { duplicate: true, messageId: '$old' },
+    });
+    expect(mine.send).not.toHaveBeenCalled();
+  });
+
   it('the same text with someone the earlier message did not name is a new comment', async () => {
     mine.messages.mockResolvedValue({
       chunk: [

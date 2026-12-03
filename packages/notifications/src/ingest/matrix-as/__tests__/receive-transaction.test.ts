@@ -390,8 +390,10 @@ describe('receiveTransaction: attention maps (#2864)', () => {
         },
       }),
     ]);
-    const event = dispatch.mock.calls[0]?.[0];
-    expect(event?.payload.mentionedMatrixUserIds ?? []).toEqual([]);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls[0]![0].payload.mentionedMatrixUserIds).toEqual(
+      [],
+    );
   });
 
   it('a reply counts its target through m.mentions, never the ids inside the quoted fallback', async () => {

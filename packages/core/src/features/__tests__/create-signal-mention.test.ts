@@ -327,6 +327,22 @@ describe('createSignal with mention (#2873)', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('a creator the tag step had to add counts as a participant', async () => {
+    ensure.mockResolvedValue({
+      kind: 'ready',
+      roomId: '!room:hs',
+      bot: botSession,
+      joinedAdmin: false,
+    });
+    joinPerson.mockResolvedValue(true);
+    const r = await run({ mention: ['anna'] });
+    expect(r).toMatchObject({
+      ok: true,
+      data: { participant: true, mention: { mentioned: ['Anna Lopez'] } },
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('a message the homeserver refuses is reported, never fatal', async () => {
     send.mockRejectedValue(new Error('boom'));
     const r = await run({ mention: ['anna'] });

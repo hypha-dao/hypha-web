@@ -25,7 +25,9 @@ export const commentSignalInput = z
           .string()
           .min(1)
           .max(120)
-          .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/),
+          // A profile slug is the nickname lowercased, with no character rule of its own: any text
+          // without whitespace or control characters. The space roster is the real check.
+          .regex(/^[^\s\p{C}]+$/u),
       )
       .max(10)
       .optional()

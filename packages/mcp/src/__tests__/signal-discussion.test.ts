@@ -273,6 +273,19 @@ describe('hypha_comment_signal', () => {
     expect(JSON.stringify(line)).not.toMatch(/Anna|Bob|anna|bob/);
   });
 
+  it('accepts any handle a profile slug can be, but not spaces or control characters', async () => {
+    const { deps, commentSignal } = withComment();
+    const ok = await comment(deps, { mention: ['élise', 'иван', '李雷'] });
+    expect(ok.isError).toBeFalsy();
+    expect(commentSignal.mock.calls[0]![0]).toMatchObject({
+      mention: ['élise', 'иван', '李雷'],
+    });
+    for (const bad of ['a b', 'a\u0000b', '\n']) {
+      expect((await comment(deps, { mention: [bad] })).isError).toBe(true);
+    }
+    expect(commentSignal).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses more than 10 handles before the feature, and a missing member with the fixed text', async () => {
     const { deps, commentSignal } = withComment();
     const eleven = Array.from({ length: 11 }, (_, i) => `p${i}`);

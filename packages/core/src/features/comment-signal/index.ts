@@ -443,6 +443,10 @@ async function postComment(
     // named now, in any order (a person who could not be added was left out of it), and nobody
     // else; with nobody named, only a message that mentioned nobody. Other people: a new comment.
     const sameMention = (body: string) => {
+      // Nobody named: the text is compared as written, even when it starts with an id of its own.
+      if (intendedIds.length === 0) {
+        return normaliseForDuplicate(body) === wanted;
+      }
       const sent = splitMentionLine(body);
       return (
         normaliseForDuplicate(sent.text) === wanted &&
@@ -459,12 +463,21 @@ async function postComment(
     );
     if (earlier) {
       if (targets.length > 0) {
-        // Nothing was sent now: the earlier message stands as it was.
+        // Nothing was sent now: the earlier message stands as it was, so only the people it
+        // named count as mentioned; a person with an account it left out was not tagged.
+        const sentIds = splitMentionLine(earlier.body).ids;
         mention = {
-          mentioned: targets.filter((t) => t.matrixUserId).map((t) => t.name),
+          mentioned: targets
+            .filter((t) => t.matrixUserId && sentIds.includes(t.matrixUserId))
+            .map((t) => t.name),
           notMentioned: targets
-            .filter((t) => !t.matrixUserId)
-            .map((t) => ({ name: t.name, reason: 'no_chat_account' as const })),
+            .filter((t) => !t.matrixUserId || !sentIds.includes(t.matrixUserId))
+            .map((t) => ({
+              name: t.name,
+              reason: t.matrixUserId
+                ? ('not_added' as const)
+                : ('no_chat_account' as const),
+            })),
         };
       }
       return done(earlier.id, { duplicate: true, joined: false });
