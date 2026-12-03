@@ -1078,11 +1078,9 @@ export function GlobalCallDockProvider({
   });
   if (headless) return null;
   return (
-    <GlobalCallDockContext.Provider value={value}>
-      <CallConnectionQualityProvider value={value.connectionQuality}>
-        {children}
-      </CallConnectionQualityProvider>
-    </GlobalCallDockContext.Provider>
+    <CallConnectionQualityProvider value={value.connectionQuality}>
+      {children}
+    </CallConnectionQualityProvider>
   );
 }
 

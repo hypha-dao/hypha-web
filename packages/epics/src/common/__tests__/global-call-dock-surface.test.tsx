@@ -131,7 +131,7 @@ vi.mock('../human-chat-panel/use-screenshare-tab-audio-prompt', () => ({
 
 const ME = '@me:hypha.test';
 let dock: Record<string, unknown>;
-vi.mock('../global-call-dock-context', () => ({
+vi.mock('../global-call-dock-api', () => ({
   useGlobalCallDock: () => dock,
 }));
 
