@@ -133,6 +133,33 @@ run('authorize without resource is rejected (invalid_target)', () => {
     expect(`${loc.origin}${loc.pathname}`).not.toBe(CB);
   });
 
+  it('a made-up sig does not pass for a signed resume: GET and POST without a resource are still refused', async () => {
+    for (const method of ['GET', 'POST']) {
+      const u = h.authorizeUrl(h.makePkce(), {
+        client_id: APP,
+        redirect_uri: CB,
+        sig: 'forged',
+        exp: String(Math.floor(Date.now() / 1000) + 600),
+      });
+      u.searchParams.delete('resource');
+      const res =
+        method === 'GET'
+          ? await s.handler(h.req(u.pathname + u.search))
+          : await s.handler(
+              h.req(u.pathname, {
+                method: 'POST',
+                headers: {
+                  'content-type': 'application/x-www-form-urlencoded',
+                },
+                body: u.searchParams.toString(),
+              }),
+            );
+      expect(
+        new URL(res.headers.get('location')!).searchParams.get('error'),
+      ).toBe('invalid_target');
+    }
+  });
+
   it('the MCP resource and the API resource are unchanged: the request goes on to sign-in', async () => {
     for (const resource of [MCP, h.RESOURCE]) {
       const res = await authorize({ resource }, []);

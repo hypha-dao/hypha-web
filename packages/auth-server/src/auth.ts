@@ -5,7 +5,10 @@ import {
   getSessionFromCtx,
 } from 'better-auth/api';
 import { jwt } from 'better-auth/plugins';
-import { oauthProvider } from '@better-auth/oauth-provider';
+import {
+  oauthProvider,
+  verifyOAuthQueryParams,
+} from '@better-auth/oauth-provider';
 import { cimd } from '@better-auth/cimd';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
@@ -79,6 +82,39 @@ export function isInitialAuthorizeRequest(
   if (!path.endsWith('/oauth2/authorize')) return false;
   const sig = (params as Record<string, unknown> | undefined)?.sig;
   return sig === undefined || sig === null || sig === '';
+}
+
+/**
+ * True for the app's own authorize request: no signature (see `isInitialAuthorizeRequest`), or a
+ * `sig` that does not verify. The library drops an incoming `sig` and signs the query itself when
+ * it sends the person to sign in, so a made-up `sig` would otherwise pass for a resume and get its
+ * missing `resource` signed in. Only a signature made with this server's secret is a resume.
+ */
+export async function isUnverifiedAuthorizeRequest(
+  request: Request | undefined,
+  params: Record<string, unknown> | undefined,
+  secret: string,
+): Promise<boolean> {
+  if (isInitialAuthorizeRequest(request, params)) return true;
+  if (!request) return false;
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return false;
+  }
+  if (!url.pathname.endsWith('/oauth2/authorize')) return false;
+  const query =
+    request.method === 'POST'
+      ? new URLSearchParams(
+          Object.entries(params ?? {}).flatMap(([key, value]) =>
+            (Array.isArray(value) ? value : [value])
+              .filter((v): v is string => typeof v === 'string')
+              .map((v): [string, string] => [key, v]),
+          ),
+        ).toString()
+      : url.search.slice(1);
+  return !(await verifyOAuthQueryParams(query, secret));
 }
 
 /** True when the authorize request names at least one non-empty `resource`. */
@@ -337,7 +373,14 @@ export function createAuthServer(
               matcher: (ctx) => ctx.path === '/oauth2/authorize',
               handler: createAuthMiddleware(async (ctx) => {
                 const params = authorizeParams(ctx);
-                if (!isInitialAuthorizeRequest(ctx.request, params)) return;
+                if (
+                  !(await isUnverifiedAuthorizeRequest(
+                    ctx.request,
+                    params,
+                    config.secret,
+                  ))
+                )
+                  return;
                 if (hasResourceParam(params?.resource)) return;
                 // Name a resource that is never configured: the library then runs its own
                 // checks (client, grant type, redirect address, metadata document) and answers
@@ -363,7 +406,14 @@ export function createAuthServer(
               matcher: (ctx) => ctx.path === '/oauth2/authorize',
               handler: createAuthMiddleware(async (ctx) => {
                 const target = authorizeParams(ctx);
-                if (!isInitialAuthorizeRequest(ctx.request, target)) return;
+                if (
+                  !(await isUnverifiedAuthorizeRequest(
+                    ctx.request,
+                    target,
+                    config.secret,
+                  ))
+                )
+                  return;
                 const requested = target?.scope;
                 if (
                   !target ||
