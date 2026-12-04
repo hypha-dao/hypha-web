@@ -8,17 +8,26 @@ import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import {
   ArrowLeftRight,
+  Building2,
   House,
   LayoutDashboard,
   LayoutGrid,
   Globe2,
   MessagesSquare,
+  Network,
+  PenLine,
   Plus,
   Rows3,
   Settings,
+  Users,
   Zap,
   Wallet,
 } from 'lucide-react';
+import {
+  resolveSpaceNounLabel,
+  sanitizeSpaceNoun,
+  type SpaceNounKind,
+} from '@hypha-platform/core/space/screen-layout';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useMe, useSpaceBySlug } from '@hypha-platform/core/client';
 import type { Locale } from '@hypha-platform/i18n';
@@ -31,6 +40,7 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
+  focusNounTabLabel,
   isAppMenuItemVisible,
   splitFocusMobileSections,
 } from '../../common/app-layout-mode';
@@ -74,7 +84,17 @@ import {
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
 import { spacesTabHref } from '../../common/app-navigation-session';
+
 const OPEN_MOBILE_CREATE = 'hypha:open-mobile-create';
+
+/** Same marks as the space naming choice in space settings. */
+const FOCUS_NOUN_ICONS: Record<SpaceNounKind, typeof LayoutGrid> = {
+  space: LayoutGrid,
+  community: Users,
+  organisation: Building2,
+  ecosystem: Network,
+  other: PenLine,
+};
 
 const iconClass = 'block h-5 w-5 shrink-0';
 /** Secondary strip — a step quieter than primary tab icons. */
@@ -109,6 +129,7 @@ export function MobileTabBar({
   const tEnergy = useTranslations('MemberHome.energy');
   const tTreasury = useTranslations('TreasuryTab');
   const tSelectNavigation = useTranslations('SelectNavigationAction');
+  const tSpaces = useTranslations('Spaces');
   const pathname = usePathname() ?? '';
   const prefetchNav = useEnergyOverviewIdleGate();
   const params = useParams<{ lang?: string }>();
@@ -261,18 +282,45 @@ export function MobileTabBar({
       ? splitFocusMobileSections(spaceMenu)
       : null;
   const useFocusBar = Boolean(focusMenu && focusMenu.root.length > 0);
+  const showFocusNounTab = Boolean(focusMenu && focusMenu.more.length > 0);
+  const focusMoreActive = Boolean(focusMenu?.more.some((item) => item.active));
+  const spaceNoun = sanitizeSpaceNoun(space?.screenLayout?.noun);
+  const nounLabel = focusNounTabLabel(
+    spaceNoun.kind,
+    spaceNoun.kind === 'other'
+      ? resolveSpaceNounLabel(spaceNoun, lang, {
+          space: '',
+          community: '',
+          organisation: '',
+          ecosystem: '',
+        })
+      : '',
+    {
+      space: tSpaces('nounSpace'),
+      community: tSpaces('nounCommunity'),
+      organisation: tSpaces('nounOrganisation'),
+      ecosystem: tSpaces('nounEcosystem'),
+      other: tSpaces('nounOther'),
+    },
+  );
+  const FocusNounIcon = FOCUS_NOUN_ICONS[spaceNoun.kind];
   // While the focused space is still loading, keep today's bar off so Network
   // does not flash in. With no space at all, fall back to today's bar.
   const showMemberTabs =
     !useFocusBar &&
     !(layoutMode === 'focus' && Boolean(menuSlug) && (spaceLoading || space));
   const showNetworkTab = isAppMenuItemVisible(layoutMode, `/${lang}/network`);
+  // The secondary row belongs to the space-name tab. Other focus tabs stay alone.
   const secondLevel =
-    layoutMode === 'focus' ? focusMenu?.more ?? [] : spaceMenu;
+    layoutMode === 'focus'
+      ? focusMoreActive
+        ? focusMenu?.more ?? []
+        : []
+      : spaceMenu;
   const showSectionStrip = secondLevel.length > 0;
   const showAppMenu = useFocusBar || showMemberTabs;
   const appTabCount = useFocusBar
-    ? focusMenu?.root.length ?? 0
+    ? (focusMenu?.root.length ?? 0) + (showFocusNounTab ? 1 : 0)
     : 2 +
       Number(showNetworkTab) +
       Number(showEnergy) +
@@ -535,6 +583,18 @@ export function MobileTabBar({
                   );
                 })
               : null}
+            {useFocusBar && focusMenu && showFocusNounTab ? (
+              <TabLink
+                href={focusMenu.more[0]?.href ?? '#'}
+                label={nounLabel}
+                active={!createOpen && focusMoreActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => setCreateOpen(false)}
+                icon={
+                  <FocusNounIcon className={iconClass} strokeWidth={1.25} />
+                }
+              />
+            ) : null}
             {showMemberTabs ? (
               <TabLink
                 href={dashboardHref}

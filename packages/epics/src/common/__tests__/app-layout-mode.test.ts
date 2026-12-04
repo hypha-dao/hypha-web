@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FOCUS_MOBILE_ROOT_SLOTS,
+  focusNounTabLabel,
   isAppMenuItemVisible,
   splitFocusMobileSections,
 } from '../app-layout-mode';
@@ -57,9 +58,9 @@ describe('splitFocusMobileSections', () => {
       'energy',
       'wallet',
       'messages',
-      'coherence',
     ]);
     expect(more.map((item) => item.key)).toEqual([
+      'coherence',
       'agreements',
       'treasury',
       'members',
@@ -84,9 +85,8 @@ describe('splitFocusMobileSections', () => {
       'members',
       'agreements',
       'overview',
-      'coherence',
     ]);
-    expect(more.map((item) => item.key)).toEqual(['quests']);
+    expect(more.map((item) => item.key)).toEqual(['coherence', 'quests']);
   });
 
   it('keeps a short menu entirely on the root bar', () => {
@@ -95,5 +95,31 @@ describe('splitFocusMobileSections', () => {
       root: items,
       more: [],
     });
+  });
+});
+
+const nounLabels = {
+  space: 'Space',
+  community: 'Community',
+  organisation: 'Organisation',
+  ecosystem: 'Ecosystem',
+  other: 'Other',
+};
+
+describe('focusNounTabLabel', () => {
+  it('uses the space naming choice', () => {
+    expect(focusNounTabLabel('space', '', nounLabels)).toBe('Space');
+    expect(focusNounTabLabel('community', '', nounLabels)).toBe('Community');
+    expect(focusNounTabLabel('organisation', '', nounLabels)).toBe(
+      'Organisation',
+    );
+    expect(focusNounTabLabel('ecosystem', '', nounLabels)).toBe('Ecosystem');
+  });
+
+  it('uses the custom word when the choice is other', () => {
+    expect(focusNounTabLabel('other', 'Collective', nounLabels)).toBe(
+      'Collective',
+    );
+    expect(focusNounTabLabel('other', '   ', nounLabels)).toBe('Other');
   });
 });

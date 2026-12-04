@@ -6,10 +6,12 @@ export const APP_LAYOUT_MODE_KEY = 'hypha-app-layout-mode';
 export const APP_LAYOUT_MODE_EVENT = 'hypha:app-layout-mode';
 
 /**
- * Phone root bar in Focus. Screens past this slot stay in the secondary menu.
- * The space's saved order decides which screens land in each row.
+ * Phone root bar in Focus holds this many space screens. The next slot is the
+ * space's own name (Space, Community, Organisation, Ecosystem, or a custom
+ * word), and only that slot opens the secondary menu. Screens past the root
+ * slots live there. Reordering screens moves them between the two.
  */
-export const FOCUS_MOBILE_ROOT_SLOTS = 5;
+export const FOCUS_MOBILE_ROOT_SLOTS = 4;
 
 export function isAppLayoutMode(value: unknown): value is AppLayoutMode {
   return value === 'focus' || value === 'expanded' || value === 'complete';
@@ -86,7 +88,8 @@ export function isAppMenuItemVisible(
 /**
  * Focus mobile menus. `items` must already be the space's activated screens,
  * in the space's saved order. The first slots are the root bar. The rest are
- * the secondary menu. Reordering screens moves them between the two.
+ * the secondary menu, opened from the space-name tab. Reordering screens
+ * moves them between the two.
  */
 export function splitFocusMobileSections<T>(items: readonly T[]): {
   root: T[];
@@ -96,4 +99,32 @@ export function splitFocusMobileSections<T>(items: readonly T[]): {
     root: items.slice(0, FOCUS_MOBILE_ROOT_SLOTS),
     more: items.slice(FOCUS_MOBILE_ROOT_SLOTS),
   };
+}
+
+/** Label for the Focus tab that opens the secondary menu. */
+export function focusNounTabLabel(
+  kind: string,
+  customWord: string,
+  labels: {
+    space: string;
+    community: string;
+    organisation: string;
+    ecosystem: string;
+    other: string;
+  },
+): string {
+  switch (kind) {
+    case 'community':
+      return labels.community;
+    case 'organisation':
+      return labels.organisation;
+    case 'ecosystem':
+      return labels.ecosystem;
+    case 'other': {
+      const word = customWord.trim();
+      return word.length > 0 ? word : labels.other;
+    }
+    default:
+      return labels.space;
+  }
 }
