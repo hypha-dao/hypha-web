@@ -245,23 +245,29 @@ export const ButtonProfile = ({
   if (compact) {
     if (isAuthLoading && !isConnected) {
       return (
-        <div
-          className="flex h-10 w-10 items-center justify-center"
-          role="status"
-          aria-label={tConnections('loading')}
-        >
-          <Loader2
-            className="size-4 animate-spin text-muted-foreground"
-            aria-hidden
-          />
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {trailingBeforeProfile}
+          <div
+            className="flex h-10 w-10 items-center justify-center"
+            role="status"
+            aria-label={tConnections('loading')}
+          >
+            <Loader2
+              className="size-4 animate-spin text-muted-foreground"
+              aria-hidden
+            />
+          </div>
         </div>
       );
     }
     if (!isConnected) {
       return (
-        <Button className="h-10" onClick={onLogin}>
-          {t('signIn')}
-        </Button>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {trailingBeforeProfile}
+          <Button className="h-10" onClick={onLogin}>
+            {t('signIn')}
+          </Button>
+        </div>
       );
     }
 
@@ -484,6 +490,7 @@ export const ButtonProfile = ({
 
     return (
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {trailingBeforeProfile}
         <Sheet open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
           <button
             type="button"
@@ -544,13 +551,6 @@ export const ButtonProfile = ({
               </div>
 
               <div className="flex-1 overflow-y-auto">
-                {trailingBeforeProfile ? (
-                  <>
-                    <div className="px-3 py-2">{trailingBeforeProfile}</div>
-                    <div className="border-t border-border" />
-                  </>
-                ) : null}
-
                 <div>
                   {showNetworkFeedback ? (
                     <HyphaNetworkFeedbackMenuItem
