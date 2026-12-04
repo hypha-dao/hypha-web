@@ -50,7 +50,6 @@ describe('recordAttention (#2864)', () => {
       { now: NOW },
     );
     expect(r).toEqual({ handled: 2, failed: 0 });
-    expect(http.put).toHaveBeenCalledTimes(1);
     expect(http.put).toHaveBeenCalledWith(
       ME,
       'io.hypha.attention',
@@ -58,7 +57,101 @@ describe('recordAttention (#2864)', () => {
       'as-token',
       'https://matrix.example',
     );
-    // the sender never gets an entry for their own message
+    // the sender named themselves too (#2873): one write for them, the entry of this message
+    expect(http.put).toHaveBeenCalledTimes(2);
+    expect(http.store.get(SENDER)).toEqual({
+      rooms: { [ROOM]: { eventId: '$m', ts: NOW - 1 } },
+    });
+  });
+
+  it('a sender who does not name themselves gets no entry for their own message', async () => {
+    await recordAttention(
+      {
+        roomId: ROOM,
+        eventId: '$m',
+        senderMxid: SENDER,
+        mentionedMxids: [ME],
+        ts: NOW - 1,
+      },
+      { now: NOW },
+    );
+    expect(http.store.has(SENDER)).toBe(false);
+  });
+
+  it('naming themselves clears the sender’s older entry and leaves the entry of this message (#2873)', async () => {
+    http.store.set(SENDER, {
+      rooms: { [ROOM]: { eventId: '$old', ts: NOW - 100 } },
+    });
+    await recordAttention(
+      {
+        roomId: ROOM,
+        eventId: '$m',
+        senderMxid: SENDER,
+        mentionedMxids: [SENDER],
+        ts: NOW - 1,
+      },
+      { now: NOW },
+    );
+    expect(http.store.get(SENDER)).toEqual({
+      rooms: { [ROOM]: { eventId: '$m', ts: NOW - 1 } },
+    });
+  });
+
+  it('a later message, reaction or vote-free reply by the person ends their own mention (#2873)', async () => {
+    await recordAttention(
+      {
+        roomId: ROOM,
+        eventId: '$m',
+        senderMxid: SENDER,
+        mentionedMxids: [SENDER],
+        ts: NOW - 10,
+      },
+      { now: NOW },
+    );
+    await recordAttention(
+      {
+        roomId: ROOM,
+        eventId: '$reply',
+        senderMxid: SENDER,
+        mentionedMxids: [],
+        ts: NOW,
+      },
+      { now: NOW },
+    );
+    expect(http.store.get(SENDER)).toEqual({ rooms: {} });
+  });
+
+  it('an older response replayed out of order never clears a newer self-mention (#2873)', async () => {
+    http.store.set(SENDER, {
+      rooms: { [ROOM]: { eventId: '$new', ts: NOW - 1 } },
+    });
+    await recordAttention(
+      {
+        roomId: ROOM,
+        eventId: '$older',
+        senderMxid: SENDER,
+        mentionedMxids: [],
+        ts: NOW - 50,
+      },
+      { now: NOW },
+    );
+    expect(http.store.get(SENDER)).toEqual({
+      rooms: { [ROOM]: { eventId: '$new', ts: NOW - 1 } },
+    });
+  });
+
+  it('a self-mention older than 30 days is not recorded', async () => {
+    const old = NOW - 31 * 24 * 60 * 60 * 1000;
+    await recordAttention(
+      {
+        roomId: ROOM,
+        eventId: '$m',
+        senderMxid: SENDER,
+        mentionedMxids: [SENDER],
+        ts: old,
+      },
+      { now: NOW },
+    );
     expect(http.store.has(SENDER)).toBe(false);
   });
 

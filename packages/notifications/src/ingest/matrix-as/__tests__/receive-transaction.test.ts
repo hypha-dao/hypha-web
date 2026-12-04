@@ -287,7 +287,7 @@ describe('receiveTransaction: attention maps (#2864)', () => {
     ...overrides,
   });
 
-  it('a message in a signal room reports the sender and the people it mentions (m.mentions and ids in the body), without the sender and the bots', async () => {
+  it('a message in a signal room reports the sender and the people it mentions (m.mentions and ids in the body), the sender included when named, without the bots', async () => {
     resolveMock.mockResolvedValue(SIGNAL_CTX);
     const { onSignalRoomActivity } = await runWith([
       msg({
@@ -303,9 +303,97 @@ describe('receiveTransaction: attention maps (#2864)', () => {
       roomId: '!room:hs',
       eventId: '$e1',
       senderMxid: '@alice:hs',
-      mentionedMatrixUserIds: ['@bob:hs', '@carol:hs'],
+      mentionedMatrixUserIds: ['@bob:hs', '@alice:hs', '@carol:hs'],
       occurredAt: EVENT_TS,
     });
+  });
+
+  it('the sender is reported as mentioned only when the message names them explicitly (#2873)', async () => {
+    resolveMock.mockResolvedValue(SIGNAL_CTX);
+    const own = await runWith([
+      msg({
+        content: {
+          msgtype: 'm.text',
+          body: '@alice:hs',
+          'm.mentions': { user_ids: ['@alice:hs'] },
+        },
+      }),
+    ]);
+    expect(
+      own.onSignalRoomActivity.mock.calls[0]![0].mentionedMatrixUserIds,
+    ).toEqual(['@alice:hs']);
+    const byId = await runWith([
+      msg({ content: { msgtype: 'm.text', body: 'for @alice:hs to answer' } }),
+    ]);
+    expect(
+      byId.onSignalRoomActivity.mock.calls[0]![0].mentionedMatrixUserIds,
+    ).toEqual(['@alice:hs']);
+    const none = await runWith([
+      msg({ content: { msgtype: 'm.text', body: 'no names here' } }),
+    ]);
+    expect(
+      none.onSignalRoomActivity.mock.calls[0]![0].mentionedMatrixUserIds,
+    ).toEqual([]);
+  });
+
+  it('the sender named only by m.mentions or a pill, or only inside the reply quote, is not reported as mentioned (a reply to their own message)', async () => {
+    resolveMock.mockResolvedValue(SIGNAL_CTX);
+    const viaField = await runWith([
+      msg({
+        content: {
+          msgtype: 'm.text',
+          body: 'thanks',
+          'm.mentions': { user_ids: ['@alice:hs'] },
+        },
+      }),
+    ]);
+    expect(
+      viaField.onSignalRoomActivity.mock.calls[0]![0].mentionedMatrixUserIds,
+    ).toEqual([]);
+    const viaPill = await runWith([
+      msg({
+        content: {
+          msgtype: 'm.text',
+          body: 'thanks',
+          format: 'org.matrix.custom.html',
+          formatted_body:
+            '<mx-reply><a href="https://matrix.to/#/@alice:hs">alice</a></mx-reply>thanks',
+        },
+      }),
+    ]);
+    expect(
+      viaPill.onSignalRoomActivity.mock.calls[0]![0].mentionedMatrixUserIds,
+    ).toEqual([]);
+    const quoted = await runWith([
+      msg({
+        content: {
+          msgtype: 'm.text',
+          body: '> <@alice:hs> earlier\n\nthanks',
+          'm.mentions': { user_ids: ['@alice:hs'] },
+          'm.relates_to': { 'm.in_reply_to': { event_id: '$e0' } },
+        },
+      }),
+    ]);
+    expect(
+      quoted.onSignalRoomActivity.mock.calls[0]![0].mentionedMatrixUserIds,
+    ).toEqual([]);
+  });
+
+  it('a self-mention does not turn into a notification for the sender', async () => {
+    resolveMock.mockResolvedValue(SIGNAL_CTX);
+    const { dispatch } = await run([
+      msg({
+        content: {
+          msgtype: 'm.text',
+          body: '@alice:hs',
+          'm.mentions': { user_ids: ['@alice:hs'] },
+        },
+      }),
+    ]);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls[0]![0].payload.mentionedMatrixUserIds).toEqual(
+      [],
+    );
   });
 
   it('a reply counts its target through m.mentions, never the ids inside the quoted fallback', async () => {

@@ -59,6 +59,19 @@ export const createSignalInput = z.object({
     .object({ share: z.number().int().min(1).max(100) })
     .optional()
     .describe(P.initialVote),
+  mention: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .max(120)
+        // A profile slug is the nickname lowercased, with no character rule of its own: any text
+        // without whitespace or control characters. The space roster is the real check.
+        .regex(/^[^\s\p{C}]+$/u),
+    )
+    .max(10)
+    .optional()
+    .describe(P.mention),
 });
 
 export const createSignalOutput = z.object({
@@ -73,6 +86,23 @@ export const createSignalOutput = z.object({
   board: z.string().nullable().describe(T.fields.board),
   discussion: z.enum(['ready', 'not_ready']).describe(T.fields.discussion),
   participant: z.boolean().describe(T.fields.participant),
+  mentioned: z.array(z.string()).optional().describe(T.fields.mentioned),
+  notMentioned: z
+    .array(
+      z.object({
+        name: z.string(),
+        reason: z.enum([
+          'no_chat_account',
+          'not_added',
+          'pending',
+          'discussion_not_ready',
+          'not_connected',
+          'already_created',
+        ]),
+      }),
+    )
+    .optional()
+    .describe(T.fields.notMentioned),
   initialVote: z
     .object({
       outcome: z.string(),
@@ -118,6 +148,7 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
               tags: args.tags,
               board: args.board,
               initialVote: args.initialVote,
+              mention: args.mention,
             },
             caller,
           );
@@ -133,6 +164,12 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
               signalId: s.id,
               duplicate: s.duplicate,
               discussionStarted: s.discussionStarted,
+              ...(s.mention
+                ? {
+                    mentioned: s.mention.mentioned.length,
+                    notMentioned: s.mention.notMentioned.length,
+                  }
+                : {}),
             },
             result: {
               slug: s.slug,
@@ -151,6 +188,18 @@ export function registerCreateSignal(server: McpServer, deps: McpDeps): void {
                   : sanitiseUserText(s.board, SIGNAL_TEXT_CAPS.slugLike).text,
               discussion: s.discussion,
               participant: s.participant,
+              ...(s.mention
+                ? {
+                    mentioned: s.mention.mentioned.map(
+                      (n) => sanitiseUserText(n, SIGNAL_TEXT_CAPS.title).text,
+                    ),
+                    notMentioned: s.mention.notMentioned.map((n) => ({
+                      name: sanitiseUserText(n.name, SIGNAL_TEXT_CAPS.title)
+                        .text,
+                      reason: n.reason,
+                    })),
+                  }
+                : {}),
               ...(s.initialVote ? { initialVote: s.initialVote } : {}),
               userText: userText<'title' | 'description'>({
                 title: { value: s.title, max: SIGNAL_TEXT_CAPS.title },

@@ -24,6 +24,8 @@ const WRITE_ALLOWED = [
   'duplicate',
   'changed',
   'discussionStarted',
+  'mentioned',
+  'notMentioned',
 ] as const;
 
 /**

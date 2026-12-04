@@ -79,17 +79,19 @@ const ID_PATTERNS = [
 export const looksLikeAnId = (text: string) =>
   ID_PATTERNS.some((pattern) => pattern.test(text));
 
-const clean = (value: string | null | undefined): string | null => {
+export const cleanProfileText = (
+  value: string | null | undefined,
+): string | null => {
   const text = value?.trim();
   return text && !looksLikeAnId(text) ? text : null;
 };
 
-function personName(row: RosterPersonRow): string | null {
+export function personName(row: RosterPersonRow): string | null {
   const full = [row.name, row.surname]
     .map((part) => part?.trim())
     .filter(Boolean)
     .join(' ');
-  return clean(full) ?? clean(row.nickname);
+  return cleanProfileText(full) ?? cleanProfileText(row.nickname);
 }
 
 const sortKey = (item: MemberItem) =>
@@ -212,7 +214,7 @@ export async function listMembers(
         all.push({
           kind: 'person',
           name: personName(person),
-          handle: clean(person.slug),
+          handle: cleanProfileText(person.slug),
           isMember,
           isDelegate,
           isMe: person.id === caller.person.id,
@@ -225,7 +227,7 @@ export async function listMembers(
           all.push({
             kind: 'space',
             slug: memberSpace.slug,
-            title: clean(memberSpace.title),
+            title: cleanProfileText(memberSpace.title),
             isMember,
             isDelegate,
           });
