@@ -1,7 +1,7 @@
 'use client';
 
 import type { Space } from '@hypha-platform/core/client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
 export type DirectoryCensusUpdate = {
   web3SpaceId: number;
@@ -24,6 +24,8 @@ function isRow(value: unknown): value is DirectoryCensusUpdate {
     (row.creatorAddress === null || typeof row.creatorAddress === 'string')
   );
 }
+
+const censusCache = new Map<string, Record<number, DirectoryCensusUpdate>>();
 
 function directoryIds(spaces: readonly Space[]): number[] {
   const ids = new Set<number>();
@@ -50,16 +52,30 @@ export function useDeferredDirectoryCensus(spaces: readonly Space[]): {
   >({});
   const [settled, setSettled] = useState(idsKey.length === 0);
 
+  // The server render has no census. Restore the last one before paint so a
+  // return to the network does not blank the figures and load them again.
+  useLayoutEffect(() => {
+    const cached = censusCache.get(idsKey);
+    if (!cached) return;
+    setByWeb3Id(cached);
+    setSettled(true);
+  }, [idsKey]);
+
   useEffect(() => {
     const ids = idsKey.length === 0 ? [] : idsKey.split(',').map(Number);
+    const cached = censusCache.get(idsKey);
     if (ids.length === 0) {
       setByWeb3Id({});
       setSettled(true);
       return;
     }
-
-    setByWeb3Id({});
-    setSettled(false);
+    if (cached) {
+      setByWeb3Id(cached);
+      setSettled(true);
+    } else {
+      setByWeb3Id({});
+      setSettled(false);
+    }
     const controller = new AbortController();
 
     const applyLines = (buffer: string, flush: boolean) => {
@@ -82,7 +98,11 @@ export function useDeferredDirectoryCensus(spaces: readonly Space[]): {
         }
       }
       if (Object.keys(batch).length > 0) {
-        setByWeb3Id((current) => ({ ...current, ...batch }));
+        setByWeb3Id((current) => {
+          const next = { ...current, ...batch };
+          censusCache.set(idsKey, next);
+          return next;
+        });
       }
       return rest;
     };

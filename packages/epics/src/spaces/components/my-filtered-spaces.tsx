@@ -137,6 +137,8 @@ function sortSpacesByOrder(spaces: Space[], order?: SpaceOrder): Space[] {
   });
 }
 
+let mySpacesMemory: Space[] | null = null;
+
 export function MyFilteredSpaces({
   lang,
   spaces,
@@ -200,12 +202,26 @@ export function MyFilteredSpaces({
     (Boolean(person?.address) && isLoadingMemberSpaceIds) ||
     isDiscoverabilityLoading;
 
+  const [recall, setRecall] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (mySpacesMemory && mySpacesMemory.length > 0) setRecall(true);
+  }, []);
+  React.useEffect(() => {
+    if (!isLoadingSpaces) mySpacesMemory = filteredSpaces;
+  }, [isLoadingSpaces, filteredSpaces]);
+  const shownSpaces =
+    isLoadingSpaces && recall && mySpacesMemory
+      ? mySpacesMemory
+      : filteredSpaces;
+  const showLoading =
+    isLoadingSpaces && !(recall && mySpacesMemory && mySpacesMemory.length > 0);
+
   const ecosystemGroups = React.useMemo(() => {
     const visibleSpaces = hideArchivedSpaces
-      ? filteredSpaces.filter((space) => !isSpaceArchived(space))
-      : filteredSpaces;
+      ? shownSpaces.filter((space) => !isSpaceArchived(space))
+      : shownSpaces;
     return groupSpacesByEcosystem(visibleSpaces, spaces, order, query);
-  }, [filteredSpaces, hideArchivedSpaces, spaces, order, query]);
+  }, [shownSpaces, hideArchivedSpaces, spaces, order, query]);
   const displayedCount = ecosystemGroups.reduce(
     (count, group) => count + group.spaces.length,
     0,
@@ -216,7 +232,7 @@ export function MyFilteredSpaces({
       <div className="flex w-full min-w-0 flex-col gap-3 md:flex-row md:flex-nowrap md:items-center md:gap-x-3 md:overflow-x-auto">
         <Text className="min-w-0 text-4 capitalize md:shrink md:text-nowrap">
           {tSpaces('mySpacesLabel')}
-          {isLoadingSpaces ? null : ` | ${displayedCount}`}
+          {showLoading ? null : ` | ${displayedCount}`}
         </Text>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 md:ml-auto md:shrink-0 md:flex-nowrap">
           <label
@@ -237,7 +253,7 @@ export function MyFilteredSpaces({
           <SpaceOrderCombobox order={order} className="shrink-0" />
         </div>
       </div>
-      {isLoadingSpaces ? (
+      {showLoading ? (
         <Text className="text-3 text-muted-foreground">
           {tMyWallet('loading')}
         </Text>

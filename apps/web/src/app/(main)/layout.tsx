@@ -29,6 +29,7 @@ import { SpacesRailProvider } from '@hypha-platform/epics/spaces-rail';
 import { TopLevelPageMyceliumWash } from '@hypha-platform/epics/page-mycelium-wash';
 
 import { BootFrame } from '@web/components/boot-frame';
+import { PrefetchMainTabs } from '@web/components/prefetch-main-tabs';
 import {
   DeferredAiPanel,
   DeferredCallDock,
@@ -274,6 +275,7 @@ export default async function RootLayout({
             <ThemeStorageNormalize />
             <AppNavigationSessionCounter />
             <LocalizedIntlProvider locale={locale} messages={shellMessages}>
+              <PrefetchMainTabs locale={locale} />
               <StaleDeploymentNotice />
               <TooltipProvider>
                 <NotificationSubscriber

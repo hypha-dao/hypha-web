@@ -62,7 +62,8 @@ export const useMembers: UseMembers = ({
   );
 
   const interval = refreshInterval ?? 0;
-  const keepPreviousData = !!interval;
+  // Keep the roster that is already on screen while a refetch or a new page
+  // key is in flight. A skeleton is only for a list that has never arrived.
 
   const {
     data: response,
@@ -155,7 +156,7 @@ export const useMembers: UseMembers = ({
       refreshInterval: interval,
       // A polling roster is refreshed by the poll; a focus refetch would double it.
       ...(interval ? { revalidateOnFocus: false } : {}),
-      keepPreviousData,
+      keepPreviousData: true,
     },
   );
 

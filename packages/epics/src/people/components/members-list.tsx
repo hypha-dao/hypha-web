@@ -1,4 +1,4 @@
-import { FC, useMemo } from 'react';
+import { FC, useLayoutEffect, useMemo, useState } from 'react';
 import { MemberCard } from './member-card';
 import Link from 'next/link';
 import { type UseMembers, SpaceMemberCard } from '@hypha-platform/epics';
@@ -51,6 +51,17 @@ export const MembersList: FC<MembersListProps> = ({
     () => (entityFilter === 'space' ? [] : persons?.data ?? []),
     [entityFilter, persons?.data],
   );
+  const spaceRows = spaces?.data ?? [];
+  const hasRows =
+    (entityFilter !== 'space' && people.length > 0) ||
+    (entityFilter !== 'member' && spaceRows.length > 0);
+  // Match the server render (no placeholder cards), then decide before paint.
+  // A list that is already cached never flashes the four empty cards.
+  const [mounted, setMounted] = useState(false);
+  useLayoutEffect(() => {
+    setMounted(true);
+  }, []);
+  const showSkeleton = mounted && isLoading && !hasRows;
   const { openChat, openCall, openVideo, notice } =
     useMemberDirectoryConnect(people);
   return (
@@ -123,12 +134,12 @@ export const MembersList: FC<MembersListProps> = ({
           );
         })}
 
-      {isLoading && (
+      {showSkeleton && (
         <>
-          <MemberCard isLoading={isLoading} layout={layout} />
-          <MemberCard isLoading={isLoading} layout={layout} />
-          <MemberCard isLoading={isLoading} layout={layout} />
-          <MemberCard isLoading={isLoading} layout={layout} />
+          <MemberCard isLoading layout={layout} />
+          <MemberCard isLoading layout={layout} />
+          <MemberCard isLoading layout={layout} />
+          <MemberCard isLoading layout={layout} />
         </>
       )}
     </>
