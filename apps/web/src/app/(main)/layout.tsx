@@ -248,10 +248,15 @@ export default async function RootLayout({
   const shellMessages = pickShellMessages(
     getLocaleMessagesSync(locale).messages,
   );
+  const bootGates = ['fonts', 'page', 'notifications'];
+  if (aiChatEnabled) bootGates.push('ai-panel');
+  if (humanChatEnabled) {
+    bootGates.push('human-trigger', 'human-panel', 'call-dock', 'call-overlay');
+  }
 
   return (
     <Html lang={locale} className={hyphaFontVariables}>
-      <BootFrame label={bootLabel} />
+      <BootFrame label={bootLabel} gates={bootGates} />
       <ScrollUp />
       <SeamlessScrollPolyfill />
       <AuthProvider

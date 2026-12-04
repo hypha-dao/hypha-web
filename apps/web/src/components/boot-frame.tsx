@@ -1,31 +1,78 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+
+import {
+  bootHoldCount,
+  countBootReady,
+  getBootVersion,
+  isBootSettled,
+  markBootReady,
+  subscribeBootReady,
+} from '@hypha-platform/epics/boot-ready';
+
+/** A stuck chunk or a hung request must not leave the frame up forever. */
+const BOOT_LIMIT_MS = 20_000;
+/** Let the bar reach the end before the frame leaves. */
+const FINISH_MS = 280;
 
 /**
- * Server-rendered brand frame. The bar is CSS-only and stops short of full,
- * because the overlay leaves as soon as this shell hydrates.
+ * Brand frame painted with the first HTML. It stays until the page catalog,
+ * the deferred shell, and any screen that is still loading have all reported.
+ * The bar follows that work. It fills when the screen is ready.
  */
-export function BootFrame({ label }: { label: string }) {
-  const [visible, setVisible] = useState(true);
+export function BootFrame({
+  label,
+  gates,
+}: {
+  label: string;
+  gates: readonly string[];
+}) {
+  const version = useSyncExternalStore(
+    subscribeBootReady,
+    getBootVersion,
+    () => 0,
+  );
+  void version;
+  const readyCount = countBootReady(gates);
+  const holds = bootHoldCount();
+  const settled = isBootSettled(gates);
+  const [forced, setForced] = useState(false);
+  const [gone, setGone] = useState(false);
+  const complete = forced || settled;
 
   useEffect(() => {
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setVisible(false));
+    let cancelled = false;
+    const fonts = document.fonts?.ready ?? Promise.resolve();
+    void fonts.then(() => {
+      if (!cancelled) markBootReady('fonts');
     });
+    const timer = window.setTimeout(() => setForced(true), BOOT_LIMIT_MS);
     return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
+      cancelled = true;
+      window.clearTimeout(timer);
     };
   }, []);
 
-  if (!visible) return null;
+  useEffect(() => {
+    if (!complete) return;
+    const timer = window.setTimeout(() => setGone(true), FINISH_MS);
+    return () => window.clearTimeout(timer);
+  }, [complete]);
+
+  if (gone) return null;
+
+  const fraction =
+    gates.length === 0 ? 1 : Math.min(1, readyCount / gates.length);
+  const width = complete
+    ? '100%'
+    : `${Math.round((holds > 0 ? Math.min(fraction, 0.92) : fraction) * 100)}%`;
 
   return (
     <div
       role="status"
       aria-live="polite"
+      aria-busy="true"
       style={{
         position: 'fixed',
         inset: 0,
@@ -68,14 +115,13 @@ export function BootFrame({ label }: { label: string }) {
         <div
           style={{
             height: '100%',
-            width: 0,
+            width,
             borderRadius: 999,
             background: '#1c1917',
-            animation: 'hypha-boot-bar 1.1s ease-out forwards',
+            transition: 'width 240ms ease-out',
           }}
         />
       </div>
-      <style>{`@keyframes hypha-boot-bar{from{width:0}to{width:42%}}`}</style>
     </div>
   );
 }

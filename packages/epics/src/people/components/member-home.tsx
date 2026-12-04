@@ -42,6 +42,11 @@ import { getMainColumnScrollRoot } from '../../common/main-column-scroll';
 import type { SignupOrientation } from './signup-flow';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
 
+import {
+  useBootHold,
+  useBootReady,
+  withBootReady,
+} from '../../common/use-boot-hold';
 import { requestMemberHomeAsk } from './member-home-ask';
 import type { MemberHomeOpenChat } from './member-home-people';
 import { rememberSignalThreadRooms } from './member-connections';
@@ -79,24 +84,33 @@ const HOME_CHAT_COLUMN =
 const HOME_CHAT_INSET = 'px-5 md:px-6';
 
 const MemberHomeChat = dynamic(
-  () => import('./member-home-chat').then((mod) => mod.MemberHomeChat),
+  () =>
+    import('./member-home-chat').then((mod) =>
+      withBootReady('home-chat', mod.MemberHomeChat),
+    ),
   { ssr: false, loading: () => <ChatSkeleton /> },
 );
 
 const MemberHomeClosest = dynamic(
-  () => import('./member-home-closest').then((mod) => mod.MemberHomeClosest),
+  () =>
+    import('./member-home-closest').then((mod) =>
+      withBootReady('home-closest', mod.MemberHomeClosest),
+    ),
   { ssr: false, loading: () => <ClosestPulse /> },
 );
 
 const MemberHomePeople = dynamic(
-  () => import('./member-home-people').then((mod) => mod.MemberHomePeople),
+  () =>
+    import('./member-home-people').then((mod) =>
+      withBootReady('home-people', mod.MemberHomePeople),
+    ),
   { ssr: false },
 );
 
 const MemberHomeInviteBanners = dynamic(
   () =>
-    import('./member-home-invite-banner').then(
-      (mod) => mod.MemberHomeInviteBanners,
+    import('./member-home-invite-banner').then((mod) =>
+      withBootReady('home-invites', mod.MemberHomeInviteBanners),
     ),
   { ssr: false },
 );
@@ -257,6 +271,20 @@ export function MemberHome({
     };
   }, []);
   const showAssistant = viewReady && homeView === 'ai';
+  const chatWanted =
+    !showUnavailable && home != null && (showAssistant || !viewReady);
+  const peopleWanted = !showUnavailable && home != null;
+  const closestWanted =
+    !showUnavailable && home != null && home.partial !== true;
+  const invitesWanted = home != null && home.invites.length > 0;
+  const chatReady = useBootReady('home-chat');
+  const peopleReady = useBootReady('home-people');
+  const closestReady = useBootReady('home-closest');
+  const invitesReady = useBootReady('home-invites');
+  useBootHold('home-chat', chatWanted && !chatReady);
+  useBootHold('home-people', peopleWanted && !peopleReady);
+  useBootHold('home-closest', closestWanted && !closestReady);
+  useBootHold('home-invites', invitesWanted && !invitesReady);
   const showField = viewReady && homeView === 'field';
   const showEnergy = viewReady && homeView === 'energy';
   const { communities: energyCommunities, isLoading: energyLoading } =
