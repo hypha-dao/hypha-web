@@ -23,7 +23,7 @@ export function WhiteLabelOverviewEntry({
   stay: boolean;
   children: ReactNode;
 }) {
-  const { data, isLoading, error } = useSpaceEnergy(spaceSlug);
+  const { data } = useSpaceEnergy(spaceSlug);
   const router = useRouter();
   const sectionHref = useWhiteLabelSectionHref();
   const ctx = useWhiteLabel();
@@ -35,8 +35,7 @@ export function WhiteLabelOverviewEntry({
     if (energyHome) router.replace(sectionHref('energy'));
   }, [energyHome, router, sectionHref]);
 
-  const waiting =
-    energyVisible && !stay && !error && (isLoading || data == null);
-  if (energyHome || waiting) return null;
+  // Same as the main overview: an in-flight energy check must not blank the page.
+  if (energyHome) return null;
   return children;
 }
