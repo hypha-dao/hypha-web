@@ -1,13 +1,23 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import {
   bootHoldCount,
   countBootReady,
+  dismissBoot,
   getBootVersion,
+  isBootDismissed,
   isBootSettled,
   markBootReady,
+  noteBootPath,
   subscribeBootReady,
 } from '@hypha-platform/epics/boot-ready';
 
@@ -17,9 +27,8 @@ const BOOT_LIMIT_MS = 20_000;
 const FINISH_MS = 280;
 
 /**
- * Brand frame painted with the first HTML. It stays until the page catalog,
- * the deferred shell, and any screen that is still loading have all reported.
- * The bar follows that work. It fills when the screen is ready.
+ * Brand frame painted with the first HTML. It stays until that first screen
+ * is ready. Leaving the screen, or a later visit, does not bring it back.
  */
 export function BootFrame({
   label,
@@ -28,6 +37,12 @@ export function BootFrame({
   label: string;
   gates: readonly string[];
 }) {
+  const pathname = usePathname() ?? '';
+  const openingPath = useRef<string | null>(null);
+  if (openingPath.current == null && pathname) openingPath.current = pathname;
+  const [showThisVisit] = useState(() => !isBootDismissed());
+  if (typeof window !== 'undefined') noteBootPath(pathname);
+
   const version = useSyncExternalStore(
     subscribeBootReady,
     getBootVersion,
@@ -40,6 +55,14 @@ export function BootFrame({
   const [forced, setForced] = useState(false);
   const [gone, setGone] = useState(false);
   const complete = forced || settled;
+  const leftOpeningScreen =
+    openingPath.current != null &&
+    pathname !== '' &&
+    pathname !== openingPath.current;
+
+  useLayoutEffect(() => {
+    if (complete || leftOpeningScreen) dismissBoot();
+  }, [complete, leftOpeningScreen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,7 +83,7 @@ export function BootFrame({
     return () => window.clearTimeout(timer);
   }, [complete]);
 
-  if (gone) return null;
+  if (!showThisVisit || isBootDismissed() || gone) return null;
 
   const fraction =
     gates.length === 0 ? 1 : Math.min(1, readyCount / gates.length);
