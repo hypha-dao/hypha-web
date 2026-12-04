@@ -95,6 +95,8 @@
     "./connect-agent-button": "./src/connect-agent/connect-agent-button.tsx",
     "./connect-agent-availability": "./src/connect-agent/use-connect-agent-availability.ts",
     "./route-paths": "./src/common/use-is-space-context.ts",
-    "./call-quality": "./src/common/human-chat-panel/call-connection-quality-context.tsx"
+    "./call-quality": "./src/common/human-chat-panel/call-connection-quality-context.tsx",
+    "./boot-ready": "./src/common/boot-ready.ts",
+    "./boot-hold": "./src/common/use-boot-hold.tsx"
   }
 }

@@ -1,5 +1,6 @@
 import { loadLocaleMessages } from '@hypha-platform/i18n/messages';
 
+import { BootGate } from './boot-gate';
 import { LocalizedIntlProvider } from './localized-intl-provider';
 
 /**
@@ -16,6 +17,7 @@ export async function PageMessageScope({
   const { messages } = await loadLocaleMessages(locale);
   return (
     <LocalizedIntlProvider locale={locale} messages={messages}>
+      <BootGate id="page" />
       {children}
     </LocalizedIntlProvider>
   );

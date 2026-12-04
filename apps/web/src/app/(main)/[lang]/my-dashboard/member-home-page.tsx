@@ -9,6 +9,7 @@ import {
 } from '@hypha-platform/epics/member-home-phase';
 import { UserSpaceState } from '@hypha-platform/epics/user-space-state';
 import type { SignupOrientation } from '@hypha-platform/epics/signup-flow';
+import { useBootHold } from '@hypha-platform/epics/boot-hold';
 import { useEnergyGatedSWRKey } from '@hypha-platform/epics/energy-gate';
 import { HOME_REFRESH_EVENT } from '@hypha-platform/epics/member-home';
 import { useAuthentication } from '@hypha-platform/authentication';
@@ -291,6 +292,16 @@ export function MemberHomePage({ lang }: { lang: Locale }) {
     resolvedPhase === 'signup' && hadPersonRef.current
       ? 'loading'
       : resolvedPhase;
+  const waitingForFull =
+    Boolean(data?.partial) && full === undefined && !fullError;
+  const homeScreenHolding =
+    phase === 'loading' ||
+    (phase !== 'signed-out' &&
+      phase !== 'signup' &&
+      phase !== 'profile-unavailable' &&
+      phase !== 'home-unavailable' &&
+      (!data || waitingForFull));
+  useBootHold('home-screen', homeScreenHolding);
 
   useEffect(() => {
     if (phase !== 'signup') return;
