@@ -4,8 +4,10 @@ import {
   bootHoldCount,
   countBootReady,
   holdBoot,
+  isBootDismissed,
   isBootSettled,
   markBootReady,
+  noteBootPath,
   releaseBoot,
   resetBootReadyForTests,
 } from '../boot-ready';
@@ -34,6 +36,14 @@ describe('boot ready', () => {
     expect(isBootSettled(GATES)).toBe(false);
     releaseBoot('home-screen');
     expect(isBootSettled(GATES)).toBe(true);
+  });
+
+  it('closes once the person leaves the opening screen', () => {
+    noteBootPath('/en/dho/el-antipartido/messages');
+    holdBoot('messages-list');
+    expect(isBootDismissed()).toBe(false);
+    noteBootPath('/en/dho/el-antipartido/members');
+    expect(isBootDismissed()).toBe(true);
   });
 
   it('ignores a second report of the same gate', () => {

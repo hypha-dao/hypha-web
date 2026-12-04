@@ -7,6 +7,8 @@ const ready = new Set<string>();
 const holds = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
+let openingPath: string | null = null;
+let dismissed = false;
 
 function emit() {
   version += 1;
@@ -61,8 +63,32 @@ export function isBootSettled(ids: readonly string[]) {
   return ids.every((id) => ready.has(id)) && holds.size === 0;
 }
 
+/** The opening frame has finished, or the person has left the first screen. */
+export function isBootDismissed() {
+  return dismissed;
+}
+
+export function dismissBoot() {
+  dismissed = true;
+}
+
+/**
+ * Remember the first screen. A later path means navigation, and the opening
+ * frame must not cover that screen.
+ */
+export function noteBootPath(path: string) {
+  if (!path) return;
+  if (openingPath == null) {
+    openingPath = path;
+    return;
+  }
+  if (openingPath !== path) dismissed = true;
+}
+
 export function resetBootReadyForTests() {
   ready.clear();
   holds.clear();
   version = 0;
+  openingPath = null;
+  dismissed = false;
 }
