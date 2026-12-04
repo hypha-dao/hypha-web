@@ -3,9 +3,9 @@ import { redirect } from 'next/navigation';
 import { Locale } from '@hypha-platform/i18n';
 import {
   checkSpaceSlugExists,
+  connectionFor,
   findEnergyCommunityBySpaceId,
 } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
 import {
   ApplyAppLayoutFromQuery,
   SPACE_DASHBOARD_BOARD_VALUE,
@@ -42,6 +42,9 @@ export default async function OrganisationPage(props: PageProps) {
   if (!stay) {
     let energyCommunity = false;
     try {
+      const db = connectionFor({
+        actor: { kind: 'service', name: 'space-overview' },
+      });
       const found = await checkSpaceSlugExists({ slug: id }, { db });
       if (found.spaceId != null) {
         const community = await findEnergyCommunityBySpaceId(found.spaceId, {
