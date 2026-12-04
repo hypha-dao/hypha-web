@@ -94,6 +94,7 @@ const SHELL_MESSAGE_NAMESPACES = [
   'Common',
   'AiPanel',
   'HumanChatPanel',
+  'GlobalCallDock',
   'CoherenceTab',
   'NetworkExchange',
   'NetworkFeedback',
