@@ -1607,7 +1607,7 @@ export function GlobalCallDockOverlay({
    * must not raise it again. The label is kept from the first render of each recording.
    */
   const captureKey = captureConsent
-    ? `${captureConsent.actorUserId} ${captureConsent.mode} ${captureConsent.isLocalInitiator}`
+    ? `${captureConsent.actorUserId}\u0000${captureConsent.mode}\u0000${captureConsent.isLocalInitiator}`
     : null;
   const captureCardLabelRef = React.useRef<{
     key: string;
