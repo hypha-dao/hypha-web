@@ -3722,6 +3722,7 @@
     "callNoticeRecordingSaving": "A guardar a gravação…",
     "callNoticeRecordingSaveFailed": "Não foi possível guardar a gravação",
     "callRecordingChipEndsIn": "Termina em {minutes} min",
+    "callRecordingChipShowDetails": "Ver detalhes",
     "callSpeakerLabel": "Alto-falante",
     "callSpeakerUnnamed": "Alto-falante {number}",
     "callSpeakerListEmpty": "Nenhum alto-falante encontrado neste dispositivo.",

@@ -91,6 +91,7 @@ import { useScreenshareTabAudioPrompt } from './human-chat-panel/use-screenshare
 import {
   buildCallSurfaceNotices,
   CallNoticeSlot,
+  CALL_NOTICE_ID_RECORDING,
   CallRecordingChip,
   dismissCallSurfaceNoticeSource,
   useCallConnectionNotice,
@@ -2228,6 +2229,7 @@ export function GlobalCallDockOverlay({
           captureConsent && callState === 'connected' ? (
             <CallRecordingChip
               paused={captureConsent.paused}
+              onShowDetails={() => noticeView.reshow(CALL_NOTICE_ID_RECORDING)}
               density={
                 surfaceNoticeDensity === 'large'
                   ? 'default'

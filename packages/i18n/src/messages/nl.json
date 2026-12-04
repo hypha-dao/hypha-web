@@ -4327,6 +4327,7 @@
     "callNoticeRecordingSaving": "Opname wordt opgeslagen…",
     "callNoticeRecordingSaveFailed": "Kon de opname niet opslaan",
     "callRecordingChipEndsIn": "Eindigt over {minutes} min",
+    "callRecordingChipShowDetails": "Details tonen",
     "callSpeakerLabel": "Luidspreker",
     "callSpeakerUnnamed": "Luidspreker {number}",
     "callSpeakerListEmpty": "Geen luidsprekers gevonden op dit apparaat.",

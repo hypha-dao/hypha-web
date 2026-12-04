@@ -4294,6 +4294,7 @@
     "callNoticeRecordingSaving": "Aufnahme wird gespeichert …",
     "callNoticeRecordingSaveFailed": "Aufnahme konnte nicht gespeichert werden",
     "callRecordingChipEndsIn": "Endet in {minutes} Min.",
+    "callRecordingChipShowDetails": "Details anzeigen",
     "callSpeakerLabel": "Lautsprecher",
     "callSpeakerUnnamed": "Lautsprecher {number}",
     "callSpeakerListEmpty": "Auf diesem Gerät wurden keine Lautsprecher gefunden.",

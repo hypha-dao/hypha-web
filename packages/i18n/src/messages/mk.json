@@ -4307,6 +4307,7 @@
     "callNoticeRecordingSaving": "Снимката се зачувува…",
     "callNoticeRecordingSaveFailed": "Снимката не можеше да се зачува",
     "callRecordingChipEndsIn": "Завршува за {minutes} мин.",
+    "callRecordingChipShowDetails": "Прикажи детали",
     "callSpeakerLabel": "Звучник",
     "callSpeakerUnnamed": "Звучник {number}",
     "callSpeakerListEmpty": "Не се пронајдени звучници на овој уред.",

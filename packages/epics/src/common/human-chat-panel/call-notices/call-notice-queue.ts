@@ -339,6 +339,22 @@ export function upsertCallNotice(
  * first and the queue settles once at the end: settling in between could move an urgent notice
  * up that is about to be withdrawn too, and it would then stay for the swap floor.
  */
+/**
+ * Shows a notice again on request (the person asked to see it), even though it already faded or
+ * was closed in this state: its retired signature is forgotten first.
+ */
+export function reshowCallNotice(
+  state: CallNoticeQueueState,
+  notice: CallNotice,
+  now: number,
+): CallNoticeQueueState {
+  return upsertCallNotice(
+    { ...state, retired: forget(state.retired, notice.id) },
+    notice,
+    now,
+  );
+}
+
 export function withdrawCallNotices(
   state: CallNoticeQueueState,
   ids: readonly string[],

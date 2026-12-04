@@ -3736,6 +3736,7 @@
     "callNoticeRecordingSaving": "Guardando la grabación…",
     "callNoticeRecordingSaveFailed": "No se pudo guardar la grabación",
     "callRecordingChipEndsIn": "Termina en {minutes} min",
+    "callRecordingChipShowDetails": "Ver detalles",
     "callSpeakerLabel": "Altavoz",
     "callSpeakerUnnamed": "Altavoz {number}",
     "callSpeakerListEmpty": "No se encontraron altavoces en este dispositivo.",

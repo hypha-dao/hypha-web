@@ -4355,6 +4355,7 @@
     "callNoticeRecordingSaving": "Saving the recording…",
     "callNoticeRecordingSaveFailed": "Couldn't save the recording",
     "callRecordingChipEndsIn": "Ends in {minutes} min",
+    "callRecordingChipShowDetails": "Show details",
     "callSpeakerLabel": "Speaker",
     "callSpeakerUnnamed": "Speaker {number}",
     "callSpeakerListEmpty": "No speakers found on this device.",

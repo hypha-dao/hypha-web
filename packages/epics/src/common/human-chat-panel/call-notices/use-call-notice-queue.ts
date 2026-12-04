@@ -11,6 +11,7 @@ import {
   nextCallNoticeDeadline,
   settleCallNotices,
   skipCallNotice,
+  reshowCallNotice,
   upsertCallNotice,
   withdrawCallNotices,
 } from './call-notice-queue';
@@ -26,6 +27,8 @@ export interface CallNoticeQueueView {
   dismiss: (id: string) => void;
   /** "+N waiting": show the next one now. */
   skip: () => void;
+  /** Show a notice the source still passes again, after it faded or was closed. */
+  reshow: (id: string) => void;
 }
 
 /** Ids on screen or waiting in a queue state. */
@@ -145,6 +148,11 @@ export function useCallNoticeQueue(
   const skip = useCallback(() => {
     setState((current) => skipCallNotice(current, Date.now()));
   }, []);
+  const reshow = useCallback((id: string) => {
+    const notice = latestRef.current.get(id);
+    if (!notice) return;
+    setState((current) => reshowCallNotice(current, notice, Date.now()));
+  }, []);
 
   const queued = state.current?.notice ?? null;
   const latest = queued ? latestRef.current.get(queued.id) : undefined;
@@ -163,5 +171,6 @@ export function useCallNoticeQueue(
     holdsControls: notice ? callNoticeRules(notice).holdsControls : false,
     dismiss,
     skip,
+    reshow,
   };
 }

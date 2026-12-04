@@ -175,4 +175,22 @@ describe('useCallNoticeQueue: withdrawing everything at once (#2872 follow-up)',
     expect(latest?.notice).toBeNull();
     expect(onExpire).not.toHaveBeenCalled();
   });
+
+  it('shows a faded recording card again on request', () => {
+    const card: CallNotice = {
+      id: 'recording',
+      severity: 'recording',
+      title: 'Ana is recording',
+    };
+    render(<Probe notices={[card]} />);
+    expect(latest?.notice?.id).toBe('recording');
+    act(() => {
+      vi.advanceTimersByTime(7_000);
+    });
+    expect(latest?.notice).toBeNull();
+    act(() => latest?.reshow('recording'));
+    expect(latest?.notice?.id).toBe('recording');
+    act(() => latest?.reshow('gone'));
+    expect(latest?.notice?.id).toBe('recording');
+  });
 });

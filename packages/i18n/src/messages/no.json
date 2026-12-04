@@ -4326,6 +4326,7 @@
     "callNoticeRecordingSaving": "Lagrer opptaket …",
     "callNoticeRecordingSaveFailed": "Kunne ikke lagre opptaket",
     "callRecordingChipEndsIn": "Slutter om {minutes} min",
+    "callRecordingChipShowDetails": "Vis detaljer",
     "callSpeakerLabel": "Høyttaler",
     "callSpeakerUnnamed": "Høyttaler {number}",
     "callSpeakerListEmpty": "Fant ingen høyttalere på denne enheten.",

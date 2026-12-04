@@ -3722,6 +3722,7 @@
     "callNoticeRecordingSaving": "Enregistrement en cours de sauvegarde…",
     "callNoticeRecordingSaveFailed": "Impossible de sauvegarder l'enregistrement",
     "callRecordingChipEndsIn": "Se termine dans {minutes} min",
+    "callRecordingChipShowDetails": "Afficher les détails",
     "callSpeakerLabel": "Haut-parleur",
     "callSpeakerUnnamed": "Haut-parleur {number}",
     "callSpeakerListEmpty": "Aucun haut-parleur trouvé sur cet appareil.",
