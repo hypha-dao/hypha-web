@@ -104,9 +104,9 @@ export const CALL_NOTICE_ID_CONNECTION = 'connection';
 
 /** Errors that a second try can fix: the card offers "Try again". */
 function callErrorCanRetry(code: SpaceGroupCallErrorCode): boolean {
-  return (
-    code === 'CONNECT_STALL' || code === 'WEBRTC_FAILED' || code === 'UNKNOWN'
-  );
+  // A missing room is not fixed by trying again; everything else can be (after allowing access,
+  // plugging in a device, or once chat is ready), and the wording points to the button.
+  return code !== 'NO_ROOM';
 }
 
 export function buildCallSurfaceNotices(

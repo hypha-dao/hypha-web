@@ -997,7 +997,18 @@ export function CallSurface({
           <div
             data-call-surface-recording=""
             className="pointer-events-none absolute inset-x-0 flex justify-center"
-            style={{ top: 6, zIndex: NOTICE_LAYER + 1, right: reservedRight }}
+            style={{
+              /** Under a top toolbar, never behind it. */
+              top:
+                !inFlowChrome &&
+                placement === 'top' &&
+                hasControls &&
+                barSize.h > 0
+                  ? barSize.h + 14
+                  : 6,
+              zIndex: NOTICE_LAYER + 1,
+              right: reservedRight,
+            }}
           >
             {recordingChip}
           </div>

@@ -16,6 +16,9 @@ export interface CallConnectionNoticeText {
 
 type Phase = 'idle' | 'lost' | 'restored';
 
+/** Which outage card the person closed, so it stays closed (a later change can still show). */
+type Closed = 'lost' | 'disconnected' | null;
+
 /**
  * #2862 D11: one notice for a long outage of the own connection, on top of the status icon.
  * `reconnecting` and `lost` count as one bad state (LiveKit flips between its two sub-states while
@@ -33,6 +36,7 @@ export function useCallConnectionNotice(
   text: CallConnectionNoticeText,
 ): { notice: CallNotice | null; onExpire: (id: string) => void } {
   const [phase, setPhase] = useState<Phase>('idle');
+  const [closed, setClosed] = useState<Closed>(null);
   const bad = level === 'reconnecting' || level === 'lost';
 
   const none = level === null;
@@ -42,32 +46,51 @@ export function useCallConnectionNotice(
   useEffect(() => {
     if (none) {
       setPhase('idle');
+      setClosed(null);
       return;
     }
     if (bad) {
       const timer = setTimeout(
-        () => setPhase('lost'),
+        () =>
+          setPhase((current) => {
+            // A new outage after "Reconnected" starts clean.
+            if (current !== 'lost') setClosed(null);
+            return 'lost';
+          }),
         CALL_CONNECTION_NOTICE_AFTER_MS,
       );
       return () => clearTimeout(timer);
     }
     if (good) {
+      // "Reconnected" also follows an outage card the person closed.
       setPhase((current) => (current === 'lost' ? 'restored' : 'idle'));
+      setClosed(null);
     }
     // `weak` and `unknown` keep the current phase: an outage is over only when it is good.
   }, [none, bad, good]);
 
-  const onExpire = useCallback((id: string) => {
-    if (id === CALL_NOTICE_ID_CONNECTION) setPhase('idle');
-  }, []);
+  const lostKind: Exclude<Closed, null> = gaveUp ? 'disconnected' : 'lost';
+  /**
+   * The card left the queue: "Reconnected" faded (back to idle), or the person closed (or
+   * skipped) the outage card, which then stays closed for this state of the outage only.
+   */
+  const onExpire = useCallback(
+    (id: string) => {
+      if (id !== CALL_NOTICE_ID_CONNECTION) return;
+      if (phase === 'lost') setClosed(lostKind);
+      else setPhase('idle');
+    },
+    [phase, lostKind],
+  );
 
   let notice: CallNotice | null = null;
-  if (phase === 'lost') {
+  if (phase === 'lost' && closed !== lostKind) {
     notice = {
       id: CALL_NOTICE_ID_CONNECTION,
       severity: 'error',
       title: gaveUp ? text.disconnected : text.lost,
       busy: !gaveUp,
+      urgent: true,
     };
   } else if (phase === 'restored') {
     notice = {

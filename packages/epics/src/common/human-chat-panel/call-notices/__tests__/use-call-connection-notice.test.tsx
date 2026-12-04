@@ -60,4 +60,26 @@ describe('useCallConnectionNotice (#2862 D11)', () => {
     act(() => void vi.advanceTimersByTime(10_000));
     expect(h.result.current.notice).toBeNull();
   });
+
+  it('after the person closes the outage card, still says disconnected and reconnected', () => {
+    const h = renderHook(
+      ({ l, gaveUp }: { l: CallOwnStatusLevel; gaveUp: boolean }) =>
+        useCallConnectionNotice(l, gaveUp, text),
+      { initialProps: { l: 'good' as CallOwnStatusLevel, gaveUp: false } },
+    );
+    h.rerender({ l: 'reconnecting', gaveUp: false });
+    act(() => void vi.advanceTimersByTime(3_100));
+    expect(h.result.current.notice).toMatchObject({
+      title: 'Lost',
+      urgent: true,
+    });
+    act(() => h.result.current.onExpire('connection'));
+    expect(h.result.current.notice).toBeNull();
+    h.rerender({ l: 'lost', gaveUp: true });
+    expect(h.result.current.notice?.title).toBe('Gone');
+    act(() => h.result.current.onExpire('connection'));
+    expect(h.result.current.notice).toBeNull();
+    h.rerender({ l: 'good', gaveUp: false });
+    expect(h.result.current.notice?.title).toBe('Back');
+  });
 });

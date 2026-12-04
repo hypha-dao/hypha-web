@@ -158,4 +158,21 @@ describe('useCallNoticeQueue: withdrawing everything at once (#2872 follow-up)',
     expect(onExpire).toHaveBeenCalledWith('cam');
     expect(onExpire).toHaveBeenCalledTimes(1);
   });
+
+  it('does not report a withdrawal that waited for the swap floor as an expiry', () => {
+    const onExpire = vi.fn();
+    const view = render(
+      <Probe notices={[warning('cam')]} onExpire={onExpire} />,
+    );
+    // Withdrawn at once: it stays on screen until the swap floor, then leaves.
+    act(() => {
+      view.rerender(<Probe notices={[]} onExpire={onExpire} />);
+    });
+    expect(latest?.notice?.id).toBe('cam');
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(latest?.notice).toBeNull();
+    expect(onExpire).not.toHaveBeenCalled();
+  });
 });

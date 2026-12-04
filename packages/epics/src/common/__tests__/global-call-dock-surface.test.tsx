@@ -336,7 +336,9 @@ describe('dock overlay renders the call surface', () => {
     renderDock();
     expect(surfaceMode()).toBe('phone');
     const leave = screen.getByRole('button', { name: 'callLeave' });
-    expect(leave.className).toContain('h-[44px]');
+    expect(leave.className).toContain('h-[44px]'); // #2862 D15: the header carries the member count; no extra row repeats it.
+    expect(screen.queryByText('callBannerInCallWithOthers')).toBeNull();
+    expect(screen.queryByText('callBannerInCallSoloLine1')).toBeNull();
   });
 
   it('own share: the narrow panel keeps mic, camera, share, More and Leave', () => {

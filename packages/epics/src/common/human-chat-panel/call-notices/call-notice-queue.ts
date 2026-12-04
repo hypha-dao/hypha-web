@@ -50,6 +50,11 @@ export interface CallNotice {
   action?: CallNoticeAction;
   /** Something is in progress ("Reconnecting…"): a spinner replaces the severity icon. */
   busy?: boolean;
+  /**
+   * Takes the slot from what is shown (after its minimum stay) even without an action: for a
+   * state that blocks the whole call (the own connection is lost), never left waiting unseen.
+   */
+  urgent?: boolean;
 }
 
 /** A visible notice stays at least this long before an urgent one takes its place. */
@@ -83,7 +88,8 @@ export function callNoticeRules(notice: CallNotice): CallNoticeRules {
     }
   }
   return {
-    urgent: actionError || notice.severity === 'recording',
+    urgent:
+      actionError || notice.severity === 'recording' || notice.urgent === true,
     lifetimeMs,
     holdsControls: actionError,
     announce:

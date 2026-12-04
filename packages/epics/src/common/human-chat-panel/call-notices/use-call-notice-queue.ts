@@ -127,8 +127,15 @@ export function useCallNoticeQueue(
       if (removedByCallerRef.current.delete(id)) continue;
       onExpireRef.current?.(id);
     }
-    // An id back in the queue is not "removed by the caller" any more.
-    for (const id of after) removedByCallerRef.current.delete(id);
+    // An id back in the queue is not "removed by the caller" any more, unless it is only still on
+    // screen because its withdrawal waits for the swap floor.
+    const withdrawing =
+      state.current?.pending?.kind === 'withdraw'
+        ? state.current.notice.id
+        : null;
+    for (const id of after) {
+      if (id !== withdrawing) removedByCallerRef.current.delete(id);
+    }
   }, [state]);
 
   const dismiss = useCallback((id: string) => {

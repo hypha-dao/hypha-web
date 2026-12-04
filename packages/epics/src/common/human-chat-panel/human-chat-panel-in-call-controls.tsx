@@ -2026,7 +2026,6 @@ export function HumanChatPanelInCallControls({
   const floatingGroups = floatingGroupList.filter((group) => group.count > 0);
   /** Recording upload, limit warnings and errors: a line next to the toolbar. */
   const captureStatusNote =
-    variant !== 'floating' &&
     !isPipDensity &&
     showAdvancedCallControls &&
     recordingStatus === 'uploading' ? (
@@ -2352,7 +2351,8 @@ export function HumanChatPanelInCallControls({
             </div>
           </div>
         )}
-        {captureStatusNote ? (
+        {/* #2862: the floating toolbar's window shows these as notices instead. */}
+        {captureStatusNote && variant !== 'floating' ? (
           <div
             className={cn(
               isFull

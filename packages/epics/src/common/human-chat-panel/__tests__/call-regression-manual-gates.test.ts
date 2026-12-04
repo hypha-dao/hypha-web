@@ -44,12 +44,6 @@ describe('CSH-QA-1 sidebar banner with floating dock (row 1)', () => {
     expect(tabRow).toContain('!spaceCallShowJoinStrip');
   });
 
-  it('touch dock no longer repeats the member count row (#2862 D15)', () => {
-    const source = readCommonSource('global-call-dock-overlay.tsx');
-    expect(source).not.toContain('showTouchDockCallStatusBanner');
-    expect(source).not.toContain('participantRowOnly');
-  });
-
   it('sidebar call banner stays visible while the dock is open', () => {
     const source = readCommonSource('human-right-panel.tsx');
     const bannerStart = source.indexOf('{showSidebarCallChrome &&');

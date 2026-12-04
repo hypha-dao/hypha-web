@@ -4350,7 +4350,7 @@
     "callNoticeRecordingLimitWarn": "Recording limit is near",
     "callNoticeRecordingLimitCritical": "Recording ends very soon",
     "callNoticeRecordingSizeWarn": "Recording file is almost full",
-    "callNoticeRecordingSizeCritical": "Recording file is full soon",
+    "callNoticeRecordingSizeCritical": "Recording file will be full soon",
     "callNoticeRecordingLimitDetail": "Stop soon so the file is saved",
     "callNoticeRecordingSaving": "Saving the recording…",
     "callNoticeRecordingSaveFailed": "Couldn't save the recording",

@@ -1607,6 +1607,28 @@ export function GlobalCallDockOverlay({
         )
       : captureConsent?.actor?.trim()) ||
     tCapture('callCaptureConsentActorFallback');
+  /**
+   * The card's wording is its identity in the queue: a name that resolves after the card faded
+   * must not raise it again. The label is kept from the first render of each recording.
+   */
+  const captureKey = captureConsent
+    ? `${captureConsent.actorUserId} ${captureConsent.mode} ${captureConsent.isLocalInitiator}`
+    : null;
+  const captureCardLabelRef = React.useRef<{
+    key: string;
+    label: string;
+  } | null>(null);
+  if (captureKey == null) captureCardLabelRef.current = null;
+  else if (
+    captureCardLabelRef.current?.key !== captureKey ||
+    // A placeholder may still give way to the real name once.
+    captureCardLabelRef.current.label ===
+      tCapture('callCaptureConsentActorFallback')
+  ) {
+    captureCardLabelRef.current = { key: captureKey, label: captureActorLabel };
+  }
+  const captureCardLabel =
+    captureCardLabelRef.current?.label ?? captureActorLabel;
   const surfaceNotices = buildCallSurfaceNotices(
     {
       visible: noticesVisible,
@@ -1634,7 +1656,7 @@ export function GlobalCallDockOverlay({
       capture: captureConsent
         ? {
             mode: captureConsent.mode,
-            actorLabel: captureActorLabel,
+            actorLabel: captureCardLabel,
             isLocalInitiator: captureConsent.isLocalInitiator,
           }
         : null,
@@ -1746,10 +1768,7 @@ export function GlobalCallDockOverlay({
               detail: tCapture('callNoticeCallErrorConnectDetail'),
             };
           default:
-            return {
-              title: tCapture('callNoticeCallErrorGeneric'),
-              detail: tCapture('callErrorRetry'),
-            };
+            return { title: tCapture('callNoticeCallErrorGeneric') };
         }
       },
       retry: tCapture('callErrorRetry'),
