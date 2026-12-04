@@ -464,6 +464,9 @@ export function CallSurface({
   const headerRef = useRef<HTMLDivElement | null>(null);
   const bannersRef = useRef<HTMLDivElement | null>(null);
   const noticesRef = useRef<HTMLDivElement | null>(null);
+  const recordingRef = useRef<HTMLDivElement | null>(null);
+  /** The recording chip's height (with its touch target): the notice slot starts below it. */
+  const [recordingHeight, setRecordingHeight] = useState(0);
   const barWrapRef = useRef<HTMLDivElement | null>(null);
   /** The settings drawer's room on the right edge: the controls draw the drawer into it. */
   const drawerHostRef = useRef<HTMLDivElement | null>(null);
@@ -503,6 +506,7 @@ export function CallSurface({
   const hasHeader = Boolean(header);
   const hasBanners = Boolean(banners);
   const hasControls = Boolean(controls);
+  const hasRecordingChip = Boolean(recordingChip);
 
   /** Chrome rects in canvas coordinates: what tile labels move away from. */
   const measure = useCallback(() => {
@@ -531,6 +535,12 @@ export function CallSurface({
       }
       return;
     }
+    const nextRecordingHeight = Math.round(
+      recordingRef.current?.offsetHeight ?? 0,
+    );
+    setRecordingHeight((prev) =>
+      prev === nextRecordingHeight ? prev : nextRecordingHeight,
+    );
     const nextBannersHeight = Math.round(bannersRef.current?.offsetHeight ?? 0);
     setBannersHeight((prev) =>
       prev === nextBannersHeight ? prev : nextBannersHeight,
@@ -618,6 +628,7 @@ export function CallSurface({
       headerRef.current,
       bannersRef.current,
       noticesRef.current,
+      recordingRef.current,
       barWrapRef.current,
       barWrapRef.current?.querySelector('[data-call-controls-bar]') ?? null,
       drawerHostRef.current,
@@ -639,6 +650,7 @@ export function CallSurface({
     hasBanners,
     hasControls,
     drawerHost,
+    hasRecordingChip,
   ]);
 
   /**
@@ -894,6 +906,18 @@ export function CallSurface({
     headerTop + headerHeight,
     placement === 'top' && hasControls && barSize.h > 0 ? barSize.h + 8 : 0,
   );
+  /** The recording chip: top centre, under a top toolbar rather than behind it. */
+  const recordingTop =
+    !inFlowChrome && placement === 'top' && hasControls && barSize.h > 0
+      ? barSize.h + 14
+      : 6;
+  /** Notices start under the banners and never under the recording chip. */
+  const noticesTop = Math.max(
+    topChromeBottom + (hasBanners ? bannersHeight : 0),
+    recordingChip && recordingHeight > 0
+      ? recordingTop + recordingHeight + 4
+      : 0,
+  );
 
   /** Floating bar position: centred on its edge, beside the reserved panel; side bars under the header. */
   const barStyle: CSSProperties =
@@ -995,17 +1019,11 @@ export function CallSurface({
         </div>
         {recordingChip ? (
           <div
+            ref={recordingRef}
             data-call-surface-recording=""
             className="pointer-events-none absolute inset-x-0 flex justify-center"
             style={{
-              /** Under a top toolbar, never behind it. */
-              top:
-                !inFlowChrome &&
-                placement === 'top' &&
-                hasControls &&
-                barSize.h > 0
-                  ? barSize.h + 14
-                  : 6,
+              top: recordingTop,
               zIndex: NOTICE_LAYER + 1,
               right: reservedRight,
             }}
@@ -1062,7 +1080,7 @@ export function CallSurface({
             data-call-surface-notices=""
             className="pointer-events-none absolute inset-x-0"
             style={{
-              top: topChromeBottom + (hasBanners ? bannersHeight : 0),
+              top: noticesTop,
               right: drawerReserve,
               zIndex: NOTICE_LAYER,
             }}

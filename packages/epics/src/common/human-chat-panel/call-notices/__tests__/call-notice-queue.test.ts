@@ -471,4 +471,29 @@ describe('withdraw, close and skip (D1a, D7)', () => {
     expect(at(state, T0 + 1)).toBe(state);
     expect(withdrawCallNotice(state, 'not-there', T0 + 1)).toBe(state);
   });
+
+  it('lets a connection outage push an urgent action card aside, which comes back after', () => {
+    const session: CallNotice = {
+      id: 'session',
+      severity: 'error',
+      title: 'Session expired',
+      action: { label: 'Reconnect', onAction: noop },
+    };
+    const outage: CallNotice = {
+      id: 'connection',
+      severity: 'error',
+      title: 'Connection lost',
+      busy: true,
+      urgent: true,
+    };
+    let state = upsertCallNotice(EMPTY_CALL_NOTICE_QUEUE, session, T0);
+    state = upsertCallNotice(state, outage, T0 + 1_000);
+    expect(state.current?.notice.id).toBe('session');
+    state = settleCallNotices(state, T0 + CALL_NOTICE_MIN_STAY_MS);
+    expect(state.current?.notice.id).toBe('connection');
+    expect(state.waiting.map((item) => item.notice.id)).toEqual(['session']);
+    state = withdrawCallNotice(state, 'connection', T0 + 10_000);
+    state = settleCallNotices(state, T0 + 20_000);
+    expect(state.current?.notice).toBe(session);
+  });
 });

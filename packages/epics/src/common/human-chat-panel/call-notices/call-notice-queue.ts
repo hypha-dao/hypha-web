@@ -134,6 +134,15 @@ export const EMPTY_CALL_NOTICE_QUEUE: CallNoticeQueueState = {
   retired: new Map(),
 };
 
+/**
+ * How much a notice may push others aside: 2 for one flagged `urgent` (it blocks the whole call),
+ * 1 for an error with an action or the recording card, 0 for the rest.
+ */
+function noticeRank(notice: CallNotice): number {
+  if (notice.urgent === true) return 2;
+  return callNoticeRules(notice).urgent ? 1 : 0;
+}
+
 /** At the end of the urgent group, in front of every ordinary notice. */
 function insertAfterUrgent(
   waiting: readonly CallNoticeWaiting[],
@@ -151,8 +160,13 @@ function insertWaiting(
   waiting: readonly CallNoticeWaiting[],
   entry: CallNoticeWaiting,
 ): CallNoticeWaiting[] {
-  if (!callNoticeRules(entry.notice).urgent) return [...waiting, entry];
-  return insertAfterUrgent(waiting, entry);
+  const rank = noticeRank(entry.notice);
+  if (rank === 0) return [...waiting, entry];
+  // In front of everything that ranks lower, behind its own rank.
+  const next = [...waiting];
+  const firstLower = next.findIndex((item) => noticeRank(item.notice) < rank);
+  next.splice(firstLower === -1 ? next.length : firstLower, 0, entry);
+  return next;
 }
 
 function retire(
@@ -228,8 +242,7 @@ export function settleCallNotices(
     current &&
     !current.pending &&
     head &&
-    callNoticeRules(head.notice).urgent &&
-    !callNoticeRules(current.notice).urgent &&
+    noticeRank(head.notice) > noticeRank(current.notice) &&
     now >= current.shownAt + CALL_NOTICE_MIN_STAY_MS
   ) {
     const rules = callNoticeRules(current.notice);
@@ -315,9 +328,7 @@ export function upsertCallNotice(
           ? existing.queuedAt
           : now,
     };
-    const urgencyChanged =
-      callNoticeRules(existing.notice).urgent !==
-      callNoticeRules(notice).urgent;
+    const urgencyChanged = noticeRank(existing.notice) !== noticeRank(notice);
     const waiting = urgencyChanged
       ? insertWaiting(rest, entry)
       : state.waiting.map((item, i) => (i === index ? entry : item));

@@ -1604,27 +1604,31 @@ export function GlobalCallDockOverlay({
       : captureConsent?.actor?.trim()) ||
     tCapture('callCaptureConsentActorFallback');
   /**
-   * The card's wording is its identity in the queue: a name that resolves after the card faded
-   * must not raise it again. The label is kept from the first render of each recording.
+   * The card's wording is its identity in the queue, so a name that resolves after the card has
+   * left must not raise it again. The name follows the latest label while the card waits or shows;
+   * once it has left it stays frozen, until the person clicks the chip to see the card again.
    */
   const captureKey = captureConsent
-    ? `${captureConsent.actorUserId}\u0000${captureConsent.mode}\u0000${captureConsent.isLocalInitiator}`
+    ? `${captureConsent.actorUserId} ${captureConsent.mode} ${captureConsent.isLocalInitiator}`
     : null;
-  const captureCardLabelRef = React.useRef<{
+  const captureCardRef = React.useRef<{
     key: string;
     label: string;
+    shown: boolean;
+    left: boolean;
   } | null>(null);
-  if (captureKey == null) captureCardLabelRef.current = null;
-  else if (
-    captureCardLabelRef.current?.key !== captureKey ||
-    // A placeholder may still give way to the real name once.
-    captureCardLabelRef.current.label ===
-      tCapture('callCaptureConsentActorFallback')
-  ) {
-    captureCardLabelRef.current = { key: captureKey, label: captureActorLabel };
+  if (captureKey == null) captureCardRef.current = null;
+  else if (captureCardRef.current?.key !== captureKey) {
+    captureCardRef.current = {
+      key: captureKey,
+      label: captureActorLabel,
+      shown: false,
+      left: false,
+    };
+  } else if (!captureCardRef.current.left) {
+    captureCardRef.current.label = captureActorLabel;
   }
-  const captureCardLabel =
-    captureCardLabelRef.current?.label ?? captureActorLabel;
+  const captureCardLabel = captureCardRef.current?.label ?? captureActorLabel;
   const surfaceNotices = buildCallSurfaceNotices(
     {
       visible: noticesVisible,
@@ -1829,6 +1833,21 @@ export function GlobalCallDockOverlay({
       },
     },
   );
+  // Whether the recording card has been on screen and left again (see `captureCardRef`).
+  if (captureCardRef.current) {
+    if (noticeQueue.notice?.id === CALL_NOTICE_ID_RECORDING) {
+      captureCardRef.current.shown = true;
+    } else if (captureCardRef.current.shown) {
+      captureCardRef.current.left = true;
+    }
+  }
+  const showRecordingDetails = () => {
+    if (captureCardRef.current) {
+      captureCardRef.current.shown = false;
+      captureCardRef.current.left = false;
+    }
+    noticeQueue.reshow(CALL_NOTICE_ID_RECORDING);
+  };
   /** Closing a notice also clears its source, so the state does not linger behind the card. */
   const noticeView = {
     ...noticeQueue,
@@ -2229,7 +2248,7 @@ export function GlobalCallDockOverlay({
           captureConsent && callState === 'connected' ? (
             <CallRecordingChip
               paused={captureConsent.paused}
-              onShowDetails={() => noticeView.reshow(CALL_NOTICE_ID_RECORDING)}
+              onShowDetails={showRecordingDetails}
               density={
                 surfaceNoticeDensity === 'large'
                   ? 'default'
