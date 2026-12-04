@@ -137,4 +137,25 @@ describe('useCallNoticeQueue: withdrawing everything at once (#2872 follow-up)',
     });
     expect(onExpire).not.toHaveBeenCalled();
   });
+
+  it('reports a notice that a source update settled, not only a timer tick', () => {
+    const onExpire = vi.fn();
+    const swapped: CallNotice = {
+      id: 'cam',
+      severity: 'info',
+      title: 'Now using B',
+    };
+    const view = render(<Probe notices={[swapped]} onExpire={onExpire} />);
+    // Overdue, and the next thing that happens is a source update with another notice.
+    act(() => {
+      vi.setSystemTime(Date.now() + 6_000);
+    });
+    act(() => {
+      view.rerender(
+        <Probe notices={[swapped, warning('mic')]} onExpire={onExpire} />,
+      );
+    });
+    expect(onExpire).toHaveBeenCalledWith('cam');
+    expect(onExpire).toHaveBeenCalledTimes(1);
+  });
 });

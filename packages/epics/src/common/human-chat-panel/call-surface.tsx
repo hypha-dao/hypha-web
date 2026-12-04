@@ -85,6 +85,8 @@ export type CallSurfaceProps = {
    */
   notices?: ReactNode;
   noticesActive?: boolean;
+  /** #2862 D6: the persistent recording mark, top centre; it stays when the controls fade. */
+  recordingChip?: ReactNode;
   controls: CallSurfaceControlsProps | null;
   /** The layout picker (every window but the own-share panel), shown in the bar's share group. */
   layoutControl?: (input: {
@@ -431,6 +433,7 @@ export function CallSurface({
   banners,
   notices,
   noticesActive = false,
+  recordingChip,
   controls,
   layoutControl,
   placement: storedPlacement,
@@ -480,6 +483,10 @@ export function CallSurface({
     endLeft: number | null;
   }>({ startRight: 0, endLeft: null });
   const [obstacles, setObstacles] = useState<CallRect[]>([]);
+  /** The notice card: an obstacle even while the chrome is hidden (it does not fade, D10). */
+  /** The open settings drawer's width on the right edge: the notice keeps clear of it. */
+  const [drawerReserve, setDrawerReserve] = useState(0);
+  const [noticeRect, setNoticeRect] = useState<CallRect | null>(null);
   /** The floating bar's own size (kept while it is faded out). */
   const [barSize, setBarSize] = useState<{ w: number; h: number }>({
     w: 0,
@@ -514,6 +521,7 @@ export function CallSurface({
     });
     if (inFlowChrome) {
       setObstacles((prev) => (prev.length === 0 ? prev : []));
+      setNoticeRect(null);
       const root = rootRef.current;
       if (root && onChromeHeightChange) {
         const chrome = Math.round(
@@ -564,13 +572,6 @@ export function CallSurface({
         ? [headerRect]
         : []),
       rectIn(bannersRef.current, base),
-      /** The card only (56-92 % wide), not the full-width slot around it. */
-      noticesActive
-        ? rectIn(
-            noticesRef.current?.querySelector('[data-call-notice]') ?? null,
-            base,
-          )
-        : null,
       rectIn(bar ?? null, base),
       rectIn(
         drawerHostRef.current?.querySelector('[data-call-settings-drawer]') ??
@@ -579,6 +580,27 @@ export function CallSurface({
       ),
     ].filter((rect): rect is CallRect => rect !== null);
     setObstacles((prev) => (sameRects(prev, next) ? prev : next));
+    const drawerRect = rectIn(
+      drawerHostRef.current?.querySelector('[data-call-settings-drawer]') ??
+        null,
+      base,
+    );
+    const reserve = drawerRect
+      ? Math.max(0, Math.round(base.width - drawerRect.x))
+      : 0;
+    setDrawerReserve((prev) => (prev === reserve ? prev : reserve));
+    /** The card only (56-92 % wide), not the full-width slot around it. */
+    const card = noticesActive
+      ? rectIn(
+          noticesRef.current?.querySelector('[data-call-notice]') ?? null,
+          base,
+        )
+      : null;
+    setNoticeRect((prev) =>
+      prev === card || (prev && card && sameRects([prev], [card]))
+        ? prev
+        : card,
+    );
   }, [inFlowChrome, onChromeHeightChange, noticesActive]);
 
   useLayoutEffect(() => {
@@ -682,7 +704,10 @@ export function CallSurface({
   ]);
 
   /** Hidden chrome covers nothing: the labels go back down. */
-  const shownObstacles = chromeVisible ? obstacles : [];
+  const shownObstacles = [
+    ...(chromeVisible ? obstacles : []),
+    ...(noticeRect ? [noticeRect] : []),
+  ];
 
   /**
    * Auto-hide on a fine pointer in the large views, the dock and the PiP (faces stay visible in a
@@ -968,6 +993,15 @@ export function CallSurface({
         >
           {stageNode}
         </div>
+        {recordingChip ? (
+          <div
+            data-call-surface-recording=""
+            className="pointer-events-none absolute inset-x-0 flex justify-center"
+            style={{ top: 6, zIndex: NOTICE_LAYER + 1, right: reservedRight }}
+          >
+            {recordingChip}
+          </div>
+        ) : null}
         {reservedRight > 0 ? (
           <div
             data-call-reserved-panel=""
@@ -1018,6 +1052,7 @@ export function CallSurface({
             className="pointer-events-none absolute inset-x-0"
             style={{
               top: topChromeBottom + (hasBanners ? bannersHeight : 0),
+              right: drawerReserve,
               zIndex: NOTICE_LAYER,
             }}
           >

@@ -15,10 +15,35 @@ const text: CallSurfaceNoticeText = {
   tabAudioTitle: 'tab audio',
   tabAudioDetail: 'tick the box',
   tabAudioRetry: 'share again',
+  cameraBlocked: { title: 'camera blocked' },
+  callError: (code) => ({ title: `error:${code}` }),
+  retry: 'Try again',
+  sessionExpired: { title: 'session expired', detail: 'reconnect' },
+  sessionReconnectFailed: 'could not reconnect',
+  reconnect: 'Reconnect',
+  recording: (c) => ({
+    title: c.isLocalInitiator ? 'you record' : `${c.actorLabel} records`,
+  }),
+  recordingLimit: (code) => ({ title: `limit:${code}` }),
+  recordingSaving: 'Saving',
+  recordingSaveFailed: 'save failed',
+  retryUpload: 'Retry upload',
 };
 
 const base: CallSurfaceNoticeInput = {
+  visible: true,
   connected: true,
+  errorCode: null,
+  onRetryCall: () => undefined,
+  sessionExpired: false,
+  sessionReconnect: 'idle',
+  onReconnectSession: () => undefined,
+  cameraAccessBlocked: false,
+  capture: null,
+  recordingStatus: 'idle',
+  recordingWarningCode: null,
+  canRetryRecordingUpload: false,
+  onRetryRecordingUpload: () => undefined,
   cameraDeviceNotice: null,
   microphoneDeviceNotice: null,
   screenshareErrorCode: null,
@@ -130,6 +155,8 @@ describe('dismissCallSurfaceNoticeSource', () => {
     dismissMicrophone: vi.fn(),
     dismissShareError: vi.fn(),
     dismissTabAudio: vi.fn(),
+    dismissCameraBlocked: vi.fn(),
+    dismissCallError: vi.fn(),
   });
 
   it('clears only the source of the notice that was closed', () => {
@@ -170,5 +197,62 @@ describe('dismissCallSurfaceNoticeSource', () => {
     for (const notice of all) {
       expect(dismissCallSurfaceNoticeSource(notice.id, sources())).toBe(true);
     }
+  });
+
+  it('maps errors with an action, the session expiry and the recording states', () => {
+    const retry = vi.fn();
+    const call = first(
+      {
+        ...base,
+        connected: false,
+        errorCode: 'CONNECT_STALL',
+        onRetryCall: retry,
+      },
+      text,
+    );
+    expect(call).toMatchObject({ id: 'call-error', severity: 'error' });
+    expect(call.action?.label).toBe('Try again');
+    expect(callNoticeRules(call).holdsControls).toBe(true);
+    expect(
+      first({ ...base, connected: false, errorCode: 'NO_ROOM' }, text).action,
+    ).toBeUndefined();
+
+    const session = first(
+      { ...base, sessionExpired: true, sessionReconnect: 'busy' },
+      text,
+    );
+    expect(session.action?.busy).toBe(true);
+    expect(
+      first({ ...base, sessionExpired: true, sessionReconnect: 'failed' }, text)
+        .detail,
+    ).toBe('could not reconnect');
+
+    const rec = first(
+      {
+        ...base,
+        capture: {
+          mode: 'recording_with_transcript',
+          actorLabel: 'Ana',
+          isLocalInitiator: false,
+        },
+      },
+      text,
+    );
+    expect(rec).toMatchObject({ severity: 'recording', title: 'Ana records' });
+
+    const warn = first({ ...base, recordingWarningCode: 'size_warn' }, text);
+    expect(warn.severity).toBe('warning');
+    expect(
+      first({ ...base, recordingWarningCode: 'duration_critical' }, text)
+        .severity,
+    ).toBe('error');
+    expect(first({ ...base, recordingStatus: 'uploading' }, text).busy).toBe(
+      true,
+    );
+    const failed = first(
+      { ...base, recordingStatus: 'error', canRetryRecordingUpload: true },
+      text,
+    );
+    expect(failed.action?.label).toBe('Retry upload');
   });
 });

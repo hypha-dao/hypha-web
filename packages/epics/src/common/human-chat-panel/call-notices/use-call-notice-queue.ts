@@ -28,24 +28,14 @@ export interface CallNoticeQueueView {
   skip: () => void;
 }
 
-/** Notices in `before` that `after` no longer has, left out a withdrawal the source asked for. */
-export function expiredCallNoticeIds(
-  before: CallNoticeQueueState,
-  after: CallNoticeQueueState,
-): string[] {
-  const ids = (state: CallNoticeQueueState) =>
-    new Set(
-      [
-        state.current?.notice.id,
-        ...state.waiting.map((item) => item.notice.id),
-      ].filter((id): id is string => id != null),
-    );
-  const kept = ids(after);
-  const withdrawn =
-    before.current?.pending?.kind === 'withdraw'
-      ? before.current.notice.id
-      : null;
-  return [...ids(before)].filter((id) => !kept.has(id) && id !== withdrawn);
+/** Ids on screen or waiting in a queue state. */
+function queuedIds(state: CallNoticeQueueState): Set<string> {
+  return new Set(
+    [
+      state.current?.notice.id,
+      ...state.waiting.map((item) => item.notice.id),
+    ].filter((id): id is string => id != null),
+  );
 }
 
 /** What the person sees of a notice; callbacks are left out so a re-render alone changes nothing. */
@@ -78,11 +68,12 @@ export function useCallNoticeQueue(
   const [state, setState] = useState<CallNoticeQueueState>(
     EMPTY_CALL_NOTICE_QUEUE,
   );
-  const stateRef = useRef(state);
-  stateRef.current = state;
   const onExpireRef = useRef(options.onExpire);
   onExpireRef.current = options.onExpire;
   const looksRef = useRef<Map<string, string>>(new Map());
+  /** Ids the source withdrew or the person closed: left out of `onExpire`. */
+  const removedByCallerRef = useRef<Set<string>>(new Set());
+  const previousStateRef = useRef<CallNoticeQueueState>(state);
   const latestRef = useRef<Map<string, CallNotice>>(new Map());
   latestRef.current = new Map(notices.map((notice) => [notice.id, notice]));
 
@@ -98,6 +89,8 @@ export function useCallNoticeQueue(
     const gone = [...previous.keys()].filter((id) => !next.has(id));
     looksRef.current = next;
     if (changed.length === 0 && gone.length === 0) return;
+    // The source took these away itself: not an expiry, nothing to clear.
+    for (const id of gone) removedByCallerRef.current.add(id);
     const now = Date.now();
     setState((current) => {
       let result = current;
@@ -116,24 +109,30 @@ export function useCallNoticeQueue(
   useEffect(() => {
     if (deadline == null) return;
     const timer = setTimeout(() => {
-      const now = Date.now();
-      const before = stateRef.current;
-      setState((current) => settleCallNotices(current, now));
+      setState((current) => settleCallNotices(current, Date.now()));
       setTick((value) => value + 1);
-      const onExpire = onExpireRef.current;
-      if (onExpire) {
-        for (const id of expiredCallNoticeIds(
-          before,
-          settleCallNotices(before, now),
-        )) {
-          onExpire(id);
-        }
-      }
     }, Math.max(0, deadline - Date.now()));
     return () => clearTimeout(timer);
   }, [deadline, tick]);
 
+  // Every automatic removal, from any transition (the timer, a source update that settles an
+  // overdue notice, "+N waiting"), is reported once the state has committed. Withdrawals by the
+  // source and closes by the person are not.
+  useEffect(() => {
+    const before = queuedIds(previousStateRef.current);
+    previousStateRef.current = state;
+    const after = queuedIds(state);
+    for (const id of before) {
+      if (after.has(id)) continue;
+      if (removedByCallerRef.current.delete(id)) continue;
+      onExpireRef.current?.(id);
+    }
+    // An id back in the queue is not "removed by the caller" any more.
+    for (const id of after) removedByCallerRef.current.delete(id);
+  }, [state]);
+
   const dismiss = useCallback((id: string) => {
+    removedByCallerRef.current.add(id);
     setState((current) => dismissCallNotice(current, id, Date.now()));
   }, []);
   const skip = useCallback(() => {

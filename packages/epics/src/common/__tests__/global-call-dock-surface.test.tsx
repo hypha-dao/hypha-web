@@ -356,10 +356,10 @@ describe('dock overlay renders the call surface', () => {
     expect(labels.some((l) => l.startsWith('callCaptureLabel'))).toBe(false);
   });
 
-  it('shows the scale warning over the stage in a big call (CSH-QA-4)', () => {
+  it('no longer shows a scale warning in a big call (#2862 D15)', () => {
     makeDock({ roomGroupCallDeviceCount: 40 });
     renderDock();
-    expect(screen.getByText('callScaleWarningMessage')).toBeTruthy();
+    expect(screen.queryByText('callScaleWarningMessage')).toBeNull();
   });
 
   it('the bar drives the call: mic and Leave', () => {

@@ -27,8 +27,6 @@ import { cn } from '@hypha-platform/ui-utils';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   DEFAULT_CALL_LAYOUT_CHOICES,
-  HumanChatPanelCallBanner,
-  HumanChatPanelCaptureConsentBanner,
   HumanChatPanelCallLayoutMenu,
   HumanChatPanelCallSwitchConfirmDialog,
   HumanChatPanelCallRefreshConfirmDialog,
@@ -93,10 +91,12 @@ import { useScreenshareTabAudioPrompt } from './human-chat-panel/use-screenshare
 import {
   buildCallSurfaceNotices,
   CallNoticeSlot,
+  CallRecordingChip,
   dismissCallSurfaceNoticeSource,
+  useCallConnectionNotice,
   useCallNoticeQueue,
 } from './human-chat-panel/call-notices';
-import { shouldShowCallScaleWarning } from './human-chat-panel/call-scale-warning';
+import { pickUserVisibleMemberLabel } from './human-chat-panel/matrix-room-member-display';
 import { useCallDocumentKeepalive } from './use-call-document-keepalive';
 import { useSpaceAccentPortalStyles } from '../spaces/components/space-accent-portal-context';
 import { callAccentAlertText } from './human-chat-panel/call-accent-alert-styles';
@@ -1574,14 +1574,55 @@ export function GlobalCallDockOverlay({
   );
 
   /**
-   * #2862: the call's simple notices (device, share error, tab audio) go through one queue, called
-   * here (above the early return) so it outlives page <-> PiP remounts.
+   * #2862: every notice of the call window goes through one queue, called here (above the early
+   * return) so it outlives page <-> PiP remounts. It is fed only while the dock can show it, so
+   * nothing fades or piles up unseen.
    */
+  const noticesVisible = showFloatingDock && activeRoomId != null;
+  const noticesConnected = noticesVisible && callState === 'connected';
+  const ownStatus = useLocalCallConnectionStatus();
+  const connectionNotice = useCallConnectionNotice(
+    noticesConnected ? ownStatus?.level ?? null : null,
+    ownStatus?.reasons.includes('disconnected') ?? false,
+    {
+      lost: tCapture('callNoticeConnectionLost'),
+      disconnected: tCapture('callNoticeConnectionDisconnected'),
+      restored: tCapture('callNoticeConnectionRestored'),
+    },
+  );
+  const [sessionReconnect, setSessionReconnect] = React.useState<
+    'idle' | 'busy' | 'failed'
+  >('idle');
+  React.useEffect(() => {
+    if (!sessionRefreshFailedDuringCall) setSessionReconnect('idle');
+  }, [sessionRefreshFailedDuringCall]);
+  /** The recording's starter as a readable name, never an id (#2856). */
+  const captureActorId = captureConsent?.actorUserId?.trim() ?? '';
+  const captureActorLabel =
+    (captureActorId
+      ? pickUserVisibleMemberLabel(
+          captureActorId,
+          resolveMemberLabel(captureActorId),
+          captureConsent?.actor ?? '',
+        )
+      : captureConsent?.actor?.trim()) ||
+    tCapture('callCaptureConsentActorFallback');
   const surfaceNotices = buildCallSurfaceNotices(
     {
-      /** Only while the dock can show them: no fading or piling up unseen. */
-      connected:
-        callState === 'connected' && showFloatingDock && activeRoomId != null,
+      visible: noticesVisible,
+      connected: noticesConnected,
+      errorCode,
+      onRetryCall: retryFromError,
+      sessionExpired: sessionRefreshFailedDuringCall,
+      sessionReconnect,
+      onReconnectSession: () => {
+        setSessionReconnect('busy');
+        void refreshSession().then(
+          (ok) => setSessionReconnect(ok ? 'idle' : 'failed'),
+          () => setSessionReconnect('failed'),
+        );
+      },
+      cameraAccessBlocked,
       cameraDeviceNotice,
       microphoneDeviceNotice,
       screenshareErrorCode,
@@ -1590,6 +1631,17 @@ export function GlobalCallDockOverlay({
       onRetryScreenshareWithTabAudio: () => {
         void retryScreenshareWithTabAudio();
       },
+      capture: captureConsent
+        ? {
+            mode: captureConsent.mode,
+            actorLabel: captureActorLabel,
+            isLocalInitiator: captureConsent.isLocalInitiator,
+          }
+        : null,
+      recordingStatus,
+      recordingWarningCode: recordingWarning?.code ?? null,
+      canRetryRecordingUpload,
+      onRetryRecordingUpload: () => void retryRecordingUpload(),
     },
     {
       camera: (notice) => {
@@ -1660,9 +1712,86 @@ export function GlobalCallDockOverlay({
         title: tCapture('callNoticeShareBlocked'),
         detail: tCapture('callNoticeShareBlockedDetail'),
       },
+      cameraBlocked: {
+        title: tCapture('callNoticeCameraBlocked'),
+        detail: tCapture('callNoticeShareBlockedDetail'),
+      },
       tabAudioTitle: tCapture('callNoticeTabAudioTitle'),
       tabAudioDetail: tCapture('callNoticeTabAudioDetail'),
       tabAudioRetry: tCapture('callNoticeTabAudioAction'),
+      callError: (code) => {
+        switch (code) {
+          case 'PERMISSION_DENIED':
+            return {
+              title: tCapture('callNoticeCallErrorPermission'),
+              detail: tCapture('callNoticeCallErrorPermissionDetail'),
+            };
+          case 'DEVICE_NOT_FOUND':
+            return {
+              title: tCapture('callNoticeCallErrorNoDevice'),
+              detail: tCapture('callNoticeCallErrorNoDeviceDetail'),
+            };
+          case 'NOT_READY':
+          case 'NO_CLIENT':
+            return {
+              title: tCapture('callNoticeCallErrorNotReady'),
+              detail: tCapture('callNoticeCallErrorNotReadyDetail'),
+            };
+          case 'NO_ROOM':
+            return { title: tCapture('callNoticeCallErrorNoRoom') };
+          case 'CONNECT_STALL':
+          case 'WEBRTC_FAILED':
+            return {
+              title: tCapture('callNoticeCallErrorConnect'),
+              detail: tCapture('callNoticeCallErrorConnectDetail'),
+            };
+          default:
+            return {
+              title: tCapture('callNoticeCallErrorGeneric'),
+              detail: tCapture('callErrorRetry'),
+            };
+        }
+      },
+      retry: tCapture('callErrorRetry'),
+      sessionExpired: {
+        title: tCapture('callNoticeSessionExpired'),
+        detail: tCapture('callNoticeSessionExpiredDetail'),
+      },
+      sessionReconnectFailed: tCapture('callNoticeSessionReconnectFailed'),
+      reconnect: tCapture('callNoticeReconnect'),
+      recording: (capture) => {
+        const transcript = capture.mode === 'transcript_only';
+        return {
+          title: capture.isLocalInitiator
+            ? tCapture(
+                transcript
+                  ? 'callNoticeTranscribingLocal'
+                  : 'callNoticeRecordingLocal',
+              )
+            : tCapture(
+                transcript
+                  ? 'callNoticeTranscribingRemote'
+                  : 'callNoticeRecordingRemote',
+                { actor: capture.actorLabel },
+              ),
+          detail: tCapture('callNoticeRecordingDetail'),
+        };
+      },
+      recordingLimit: (code) => ({
+        title: tCapture(
+          code === 'duration_warn'
+            ? 'callNoticeRecordingLimitWarn'
+            : code === 'duration_critical'
+            ? 'callNoticeRecordingLimitCritical'
+            : code === 'size_warn'
+            ? 'callNoticeRecordingSizeWarn'
+            : 'callNoticeRecordingSizeCritical',
+        ),
+        detail: tCapture('callNoticeRecordingLimitDetail'),
+      }),
+      recordingSaving: tCapture('callNoticeRecordingSaving'),
+      recordingSaveFailed: tCapture('callNoticeRecordingSaveFailed'),
+      retryUpload: tCapture('callCaptureRetryUpload'),
     },
   );
   const noticeSources = {
@@ -1670,19 +1799,28 @@ export function GlobalCallDockOverlay({
     dismissMicrophone: dismissMicrophoneDeviceNotice,
     dismissShareError: dismissScreenshareError,
     dismissTabAudio: dismissScreenshareTabAudioHint,
+    dismissCameraBlocked: dismissCameraAccessBlocked,
+    dismissCallError,
   };
   /** A notice that faded also clears its source, so the same event can show it again. */
-  const noticeQueue = useCallNoticeQueue(surfaceNotices, {
-    onExpire: (id) => {
-      dismissCallSurfaceNoticeSource(id, noticeSources);
+  const noticeQueue = useCallNoticeQueue(
+    connectionNotice.notice
+      ? [...surfaceNotices, connectionNotice.notice]
+      : surfaceNotices,
+    {
+      onExpire: (id) => {
+        dismissCallSurfaceNoticeSource(id, noticeSources);
+        connectionNotice.onExpire(id);
+      },
     },
-  });
+  );
   /** Closing a notice also clears its source, so the state does not linger behind the card. */
   const noticeView = {
     ...noticeQueue,
     dismiss: (id: string) => {
       noticeQueue.dismiss(id);
       dismissCallSurfaceNoticeSource(id, noticeSources);
+      connectionNotice.onExpire(id);
     },
   };
 
@@ -1805,25 +1943,6 @@ export function GlobalCallDockOverlay({
   const onStopCapture = () => {
     stopCapture();
   };
-  const showCallScaleWarning = shouldShowCallScaleWarning(
-    roomGroupCallDeviceCount,
-  );
-  const showDockBanner =
-    errorCode != null ||
-    remoteMediaStall ||
-    remoteMediaWarming ||
-    turnServerUnavailable ||
-    showCallScaleWarning ||
-    cameraAccessBlocked ||
-    sessionRefreshFailedDuringCall;
-  const dockCallSessionActive =
-    callState === 'connected' ||
-    callState === 'connecting' ||
-    callState === 'awaiting_media' ||
-    callState === 'initializing';
-  /** Full-screen mobile dock: mirror sidebar in-call status row (CSH-QA-1 on touch). */
-  const showTouchDockCallStatusBanner =
-    isTouchDock && !inDocumentPip && !showDockBanner && dockCallSessionActive;
   /** Own share: the stage shows the participants only, so the camera layouts apply. */
   const layoutPickerMode: 'camera' | 'share' =
     remoteScreenshareActive && !isScreensharing ? 'share' : 'camera';
@@ -1990,71 +2109,9 @@ export function GlobalCallDockOverlay({
     />
   );
 
-  const callBannerProps = {
-    callState,
-    callKind,
-    errorCode,
-    isScreensharing,
-    remoteScreenshareActive,
-    screenshareErrorCode: null,
-    cameraAccessBlocked,
-    onDismissCameraAccessBlocked: dismissCameraAccessBlocked,
-    sessionRefreshFailedDuringCall,
-    onReconnectMatrixSession: () => {
-      void refreshSession();
-    },
-    tabBackgroundWhileInCall: false,
-    isMicrophoneMuted,
-    isLocalVideoMuted,
-    participantCount: roomGroupCallDeviceCount,
-    othersInRoomCallCount,
-    remoteMediaStall,
-    remoteMediaWarming,
-    onDismissRemoteMediaStall: dismissRemoteMediaStallBanner,
-    onRetryRemoteMedia: retryRemoteMediaConnection,
-    showScaleWarning: showCallScaleWarning,
-    onLeave: () => {
-      void leave();
-    },
-    onToggleMic,
-    onToggleCamera,
-    onStartScreenshare: onStartScreenshareWithPip,
-    onStopScreenshare,
-    voiceProcessingPreset,
-    onVoiceProcessingPresetChange,
-    backgroundEffect: backgroundEffectControl,
-    cameraDevice: cameraDeviceControl,
-    microphoneDevice: microphoneDeviceControl,
-    speakerDevice: speakerDeviceControl,
-    unsupportedVoiceProcessingConstraints,
-    captureMode,
-    capturePreference,
-    capturePreferenceSelected,
-    onCapturePreferenceChange,
-    onStartCapture: onStartCaptureWithMode,
-    onPauseCapture,
-    onResumeCapture,
-    onStopCapture,
-    recordingStatus,
-    recordingError,
-    recordingWarning,
-    canRetryRecordingUpload,
-    onRetryRecordingUpload: () => void retryRecordingUpload(),
-    captureConsent,
-    roomId: activeRoomId,
-    onDismissScreenshareError: () => undefined,
-    onRetryCall: retryFromError,
-    onDismissCallError: dismissCallError,
-  } as const;
-
-  const showConsentBanner =
-    !captureUploadFinalizing &&
-    Boolean(captureConsent) &&
-    callState === 'connected' &&
-    !showDockBanner;
   const showRaisedHandsStrip =
     !captureUploadFinalizing && raisedHands.length > 0 && !inDocumentPip;
-  /** Notices float under the header (they used to sit above the toolbar). */
+  /** Raised hands and the upload-finalizing line; every notice is in the notice slot. */
   const surfaceBanners = captureUploadFinalizing ? (
     recordingError?.trim() ? (
       <p
@@ -2066,54 +2123,13 @@ export function GlobalCallDockOverlay({
         {recordingError}
       </p>
     ) : null
-  ) : showConsentBanner ||
-    showDockBanner ||
-    showTouchDockCallStatusBanner ||
-    showRaisedHandsStrip ? (
+  ) : showRaisedHandsStrip ? (
     <div className="flex max-h-[min(45vh,18rem)] flex-col overflow-y-auto text-foreground">
-      {showConsentBanner && captureConsent ? (
-        <HumanChatPanelCaptureConsentBanner
-          consent={captureConsent}
-          roomId={activeRoomId}
-          variant="inCall"
-          className={cn(
-            'rounded-none border-x-0 border-t-0',
-            inDocumentPip
-              ? 'px-2 py-1 [&_p]:text-[10px] [&_p]:leading-tight'
-              : dockCompact
-              ? 'px-2 py-1 [&_p]:text-[10px] [&_p]:leading-tight'
-              : '',
-          )}
-        />
-      ) : null}
-      {showDockBanner ? (
-        <HumanChatPanelCallBanner
-          alertsOnly
-          alertDensity={inDocumentPip ? 'pip' : 'default'}
-          {...callBannerProps}
-          turnServerUnavailable={turnServerUnavailable}
-          onDismissTurnServerUnavailable={dismissTurnServerUnavailableBanner}
-        />
-      ) : null}
-      {showTouchDockCallStatusBanner ? (
-        /**
-         * Floating glass like the rest of the chrome, not an opaque page-coloured band
-         * over the video (`dark` forces the light text tokens on the dark glass).
-         */
-        <div
-          data-call-status-glass=""
-          className="dark mx-2 mt-1 rounded-lg border border-white/10 bg-black/55 px-2 py-1 text-white backdrop-blur-md"
-        >
-          <HumanChatPanelCallBanner participantRowOnly {...callBannerProps} />
-        </div>
-      ) : null}
-      {showRaisedHandsStrip ? (
-        <HumanChatPanelCallRaisedHandsStrip
-          raisedHands={raisedHands}
-          resolveMemberLabel={resolveMemberLabel}
-          className={cn('border-x-0', isTouchDock && 'border-border bg-muted')}
-        />
-      ) : null}
+      <HumanChatPanelCallRaisedHandsStrip
+        raisedHands={raisedHands}
+        resolveMemberLabel={resolveMemberLabel}
+        className={cn('border-x-0', isTouchDock && 'border-border bg-muted')}
+      />
     </div>
   ) : null;
 
@@ -2193,8 +2209,28 @@ export function GlobalCallDockOverlay({
         controls={surfaceControls}
         placement={controlsPlacement}
         onPlacementChange={onControlsPlacementChange}
-        holdChromeVisible={
-          showConsentBanner || showDockBanner || noticeView.holdsControls
+        holdChromeVisible={noticeView.holdsControls}
+        recordingChip={
+          captureConsent && callState === 'connected' ? (
+            <CallRecordingChip
+              paused={captureConsent.paused}
+              density={
+                surfaceNoticeDensity === 'large'
+                  ? 'default'
+                  : surfaceNoticeDensity
+              }
+              timeLeft={
+                surfaceNoticeDensity === 'phone' ||
+                surfaceNoticeDensity === 'pip' ||
+                !recordingWarning ||
+                !recordingWarning.code.startsWith('duration')
+                  ? undefined
+                  : tCapture('callRecordingChipEndsIn', {
+                      minutes: recordingWarning.remainingMinutes,
+                    })
+              }
+            />
+          ) : undefined
         }
         wakeKey={ownStatusChange?.seq ?? 0}
         onChromeHeightChange={onSharePanelChromeHeight}

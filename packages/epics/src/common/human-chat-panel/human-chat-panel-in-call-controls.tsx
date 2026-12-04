@@ -2026,6 +2026,7 @@ export function HumanChatPanelInCallControls({
   const floatingGroups = floatingGroupList.filter((group) => group.count > 0);
   /** Recording upload, limit warnings and errors: a line next to the toolbar. */
   const captureStatusNote =
+    variant !== 'floating' &&
     !isPipDensity &&
     showAdvancedCallControls &&
     recordingStatus === 'uploading' ? (

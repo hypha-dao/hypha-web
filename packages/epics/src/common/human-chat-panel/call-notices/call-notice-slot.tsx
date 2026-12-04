@@ -138,7 +138,11 @@ export function CallNoticeSlot({
         notice
           ? density === 'pip'
             ? { padding: '4px 6px 0' }
-            : { padding: '8px 8px 0' }
+            : {
+                paddingTop: 8,
+                paddingInline:
+                  'max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right))',
+              }
           : undefined
       }
     >
