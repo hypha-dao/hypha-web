@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CALL_NOTICE_MIN_STAY_MS,
@@ -374,6 +380,24 @@ describe('CallRecordingChip (D6, D18)', () => {
     expect(chip.getAttribute('aria-label')).toBe(
       'callRecordingChip. Ends in 12 min',
     );
+  });
+});
+
+describe('CallRecordingChip as a button', () => {
+  it('names itself and shows the card again on click, with a big enough target', () => {
+    const onShowDetails = vi.fn();
+    render(<CallRecordingChip density="phone" onShowDetails={onShowDetails} />);
+    const button = screen.getByRole('button', {
+      name: 'callRecordingChip. callRecordingChipShowDetails',
+    });
+    expect(button.style.minHeight).toBe('44px');
+    expect(
+      document
+        .querySelector('[data-call-recording-chip]')
+        ?.getAttribute('role'),
+    ).toBeNull();
+    fireEvent.click(button);
+    expect(onShowDetails).toHaveBeenCalledTimes(1);
   });
 });
 

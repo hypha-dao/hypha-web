@@ -15,7 +15,7 @@ import type { CallNotice, CallNoticeSeverity } from './call-notice-queue';
 import { CallRecordingDot } from './call-recording-dot';
 
 /** Where the card is shown: the large views, a phone, or the small PiP window. */
-export type CallNoticeDensity = 'default' | 'phone' | 'pip';
+export type CallNoticeDensity = 'default' | 'large' | 'phone' | 'pip';
 
 /**
  * The chrome's glass (`CALL_SURFACE_GLASS_CLASS` in `call-surface.tsx`) with a denser fill, so the
@@ -34,14 +34,6 @@ const SEVERITY_TEXT_CLASS: Record<CallNoticeSeverity, string> = {
   recording: 'text-red-400',
 };
 
-const SEVERITY_EDGE_CLASS: Record<CallNoticeSeverity, string> = {
-  info: 'bg-zinc-300',
-  success: 'bg-emerald-400',
-  warning: 'bg-amber-300',
-  error: 'bg-rose-400',
-  recording: 'bg-red-400',
-};
-
 /** Explicit px: the spacing tokens are remapped in the call (`--spacing-8` is 48 px). */
 const SIZES: Record<
   CallNoticeDensity,
@@ -53,35 +45,55 @@ const SIZES: Record<
     button: string;
     closePx: number;
     hit: string;
+    /** Inline, in px: the side padding must not depend on generated utility classes. */
+    padStartPx: number;
+    buttonPadPx: number;
   }
 > = {
   default: {
-    pad: 'gap-[8px] py-[8px] pe-[6px] ps-[12px]',
+    pad: 'gap-[8px] py-[8px] pe-[6px]',
     title: 'text-[13px]',
     detail: 'text-[12px]',
     iconPx: 16,
-    button: 'h-[28px] px-[12px] text-[12px]',
+    button: 'h-[28px] text-[12px]',
     closePx: 28,
     hit: '',
+    padStartPx: 16,
+    buttonPadPx: 16,
+  },
+  large: {
+    pad: 'gap-[8px] py-[8px] pe-[6px]',
+    title: 'text-[14px]',
+    detail: 'text-[12px]',
+    iconPx: 16,
+    button: 'h-[28px] text-[12px]',
+    closePx: 28,
+    hit: '',
+    padStartPx: 16,
+    buttonPadPx: 16,
   },
   phone: {
-    pad: 'gap-[8px] py-[8px] pe-[6px] ps-[12px]',
+    pad: 'gap-[8px] py-[8px] pe-[6px]',
     title: 'text-[14px]',
     detail: 'text-[13px]',
     iconPx: 18,
-    button: 'h-[32px] px-[14px] text-[13px]',
+    button: 'h-[32px] text-[13px]',
     closePx: 32,
     /** 32 px drawn, 44 px to the finger. */
     hit: 'relative before:absolute before:-inset-[6px] before:content-[""]',
+    padStartPx: 16,
+    buttonPadPx: 18,
   },
   pip: {
-    pad: 'gap-[6px] py-[4px] pe-[4px] ps-[8px]',
+    pad: 'gap-[6px] py-[4px] pe-[4px]',
     title: 'text-[12px]',
     detail: 'text-[11px]',
     iconPx: 13,
-    button: 'h-[24px] px-[8px] text-[11px]',
+    button: 'h-[24px] text-[11px]',
     closePx: 24,
     hit: '',
+    padStartPx: 12,
+    buttonPadPx: 12,
   },
 };
 
@@ -130,8 +142,7 @@ function SeverityIcon({
 }
 
 /**
- * #2862 D9: one notice. Dark glass like the chrome, 10 px radius, a 3 px severity edge, the
- * severity icon, a bold line and at most one softer line, an action button named for what it
+ * #2862 D9: one notice. Dark glass like the chrome, 10 px radius, the severity icon, a bold line and at most one softer line, an action button named for what it
  * does, "+N waiting", and an X on every notice (D1a). Esc closes it while it has the focus.
  * Severity never rests on colour alone: icon and wording carry it too.
  */
@@ -168,15 +179,8 @@ export const CallNoticeCard = forwardRef<
         CALL_NOTICE_GLASS_CLASS,
         size.pad,
       )}
+      style={{ paddingInlineStart: size.padStartPx }}
     >
-      <span
-        aria-hidden
-        data-call-notice-edge=""
-        className={cn(
-          'absolute inset-y-0 start-0 w-[3px]',
-          SEVERITY_EDGE_CLASS[notice.severity],
-        )}
-      />
       {/** Keyed by state: a new state of the same notice crossfades in place (no motion if reduced). */}
       <div
         key={`${notice.severity}|${notice.title}|${notice.detail ?? ''}`}
@@ -213,6 +217,9 @@ export const CallNoticeCard = forwardRef<
             size.button,
             size.hit,
           )}
+          style={{
+            paddingInline: size.buttonPadPx,
+          }}
         >
           {notice.action.busy ? (
             <Loader2

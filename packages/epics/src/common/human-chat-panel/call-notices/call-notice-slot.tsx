@@ -1,10 +1,22 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { cn } from '@hypha-platform/ui-utils';
 import { callNoticeRules, callNoticeSignature } from './call-notice-queue';
 import { CallNoticeCard, type CallNoticeDensity } from './call-notice-card';
 import type { CallNoticeQueueView } from './use-call-notice-queue';
+
+/**
+ * How wide the card is, relative to the window (inline: the numbers must not depend on generated
+ * classes). Small windows and phones leave a margin so the card never reaches the side drawer;
+ * the large views keep it a compact strip, not a full-width bar.
+ */
+const NOTICE_WIDTH: Record<CallNoticeDensity, CSSProperties> = {
+  default: { width: '88%' },
+  large: { width: '56%', minWidth: 420, maxWidth: 720 },
+  phone: { width: '92%' },
+  pip: { width: '92%' },
+};
 
 function isEditable(element: Element | null): boolean {
   if (!element) return false;
@@ -119,9 +131,20 @@ export function CallNoticeSlot({
       data-call-notice-slot=""
       className={cn(
         'pointer-events-none flex flex-col items-center',
-        density === 'pip' ? 'px-[6px] pt-[4px]' : 'px-[8px] pt-[8px]',
         className,
       )}
+      /** Padding only around a card: an empty slot (live regions only) takes no room. */
+      style={
+        notice
+          ? density === 'pip'
+            ? { padding: '4px 6px 0' }
+            : {
+                paddingTop: 8,
+                paddingInline:
+                  'max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right))',
+              }
+          : undefined
+      }
     >
       <div
         role="status"
@@ -148,10 +171,8 @@ export function CallNoticeSlot({
         <div
           key={notice.id}
           ref={cardRef}
-          className={cn(
-            'flex w-full motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-[8px] motion-safe:duration-200',
-            density === 'default' && 'max-w-[440px]',
-          )}
+          className="flex motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-[8px] motion-safe:duration-200"
+          style={NOTICE_WIDTH[density]}
         >
           <CallNoticeCard
             ref={actionRef}

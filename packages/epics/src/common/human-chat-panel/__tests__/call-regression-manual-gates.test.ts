@@ -44,12 +44,6 @@ describe('CSH-QA-1 sidebar banner with floating dock (row 1)', () => {
     expect(tabRow).toContain('!spaceCallShowJoinStrip');
   });
 
-  it('touch dock shows in-call status banner above controls', () => {
-    const source = readCommonSource('global-call-dock-overlay.tsx');
-    expect(source).toContain('showTouchDockCallStatusBanner');
-    expect(source).toContain('participantRowOnly');
-  });
-
   it('sidebar call banner stays visible while the dock is open', () => {
     const source = readCommonSource('human-right-panel.tsx');
     const bannerStart = source.indexOf('{showSidebarCallChrome &&');

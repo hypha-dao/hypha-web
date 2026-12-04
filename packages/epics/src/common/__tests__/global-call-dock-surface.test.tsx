@@ -337,6 +337,11 @@ describe('dock overlay renders the call surface', () => {
     expect(surfaceMode()).toBe('phone');
     const leave = screen.getByRole('button', { name: 'callLeave' });
     expect(leave.className).toContain('h-[44px]');
+    // #2862 D15: the header carries the member count once; no extra status row repeats it.
+    expect(screen.getAllByText('callTitle')).toHaveLength(1);
+    expect(document.querySelector('[data-call-status-glass]')).toBeNull();
+    expect(screen.queryByText('callBannerInCallWithOthers')).toBeNull();
+    expect(screen.queryByText('callBannerInCallSoloLine1')).toBeNull();
   });
 
   it('own share: the narrow panel keeps mic, camera, share, More and Leave', () => {
@@ -356,10 +361,10 @@ describe('dock overlay renders the call surface', () => {
     expect(labels.some((l) => l.startsWith('callCaptureLabel'))).toBe(false);
   });
 
-  it('shows the scale warning over the stage in a big call (CSH-QA-4)', () => {
+  it('no longer shows a scale warning in a big call (#2862 D15)', () => {
     makeDock({ roomGroupCallDeviceCount: 40 });
     renderDock();
-    expect(screen.getByText('callScaleWarningMessage')).toBeTruthy();
+    expect(screen.queryByText('callScaleWarningMessage')).toBeNull();
   });
 
   it('the bar drives the call: mic and Leave', () => {
