@@ -57,6 +57,19 @@ export const spaces = pgTable(
       .default({}),
     /** When true, Pipeline tab and APIs are available for this space. */
     pipelineEnabled: boolean('pipeline_enabled').notNull().default(false),
+    /**
+     * How this space prefers to be named. `noun.kind` is space, community,
+     * organisation, ecosystem, or other. Other stores the word in `custom`.
+     */
+    screenLayout: jsonb('screen_layout')
+      .$type<{
+        noun?: {
+          kind?: string | null;
+          custom?: Record<string, string> | null;
+        } | null;
+      }>()
+      .notNull()
+      .default({}),
     /** Space-scoped pipeline settings (e.g. configurable regions). */
     pipelineConfig: jsonb('pipeline_config')
       .$type<Record<string, unknown>>()

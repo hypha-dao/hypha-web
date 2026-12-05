@@ -15,6 +15,100 @@ const sumBuckets = (series: { values: number[] }[]) => {
   );
 };
 
+type ProductionSeries = { values: number[]; label?: string };
+type SourceKind = 'solar' | 'battery' | 'other';
+
+const labelKind = (label: string): SourceKind => {
+  const text = label.toLowerCase();
+  if (text.includes('battery')) return 'battery';
+  if (text.includes('solar') || text.includes('pv') || text.includes('roof')) {
+    return 'solar';
+  }
+  return 'other';
+};
+
+const sourceKind = (source: {
+  sourceType: string;
+  sourceDisplayName?: string;
+  sourceLabel: string;
+}): SourceKind => {
+  const type = source.sourceType.toUpperCase();
+  if (type === 'BATTERY') return 'battery';
+  if (type === 'SOLAR') return 'solar';
+  return labelKind(`${source.sourceDisplayName ?? ''} ${source.sourceLabel}`);
+};
+
+const scaleByBps = (values: number[], bps: number) =>
+  values.map((value) => (value * bps) / 10000);
+
+/**
+ * Each production reading is scaled by the member's ownership of that source.
+ * Named series match the source name. Telemetry names (for example "Solar park")
+ * do not match ownership names (for example "School PV"), so those readings are
+ * pooled by solar / battery and scaled by the member's share of that kind.
+ * Unlabelled series stay in source order.
+ */
+function memberMakeSeries(
+  sources: SpaceEnergyResponse['sources'],
+  ownership: Map<string, number>,
+  production: ProductionSeries[],
+): number[][] {
+  const list = sources ?? [];
+  const nameOf = (label: string) => label.trim().toLowerCase();
+  const sourceForName = (label: string) => {
+    const key = nameOf(label);
+    return list.find(
+      (source) =>
+        source.sourceDisplayName?.trim().toLowerCase() === key ||
+        source.sourceLabel.trim().toLowerCase() === key,
+    );
+  };
+  const bpsOf = (sourceId: string | undefined) =>
+    sourceId ? ownership.get(sourceId.toLowerCase()) ?? 0 : 0;
+
+  const named =
+    production.length > 0 &&
+    production.every((item) => Boolean(item.label?.trim())) &&
+    production.every((item) => sourceForName(item.label ?? '') !== undefined);
+
+  if (named) {
+    return production.map((item) => {
+      const source = sourceForName(item.label ?? '');
+      return scaleByBps(item.values ?? [], bpsOf(source?.sourceId));
+    });
+  }
+
+  const unlabeled = production.every((item) => !item.label?.trim());
+  if (unlabeled) {
+    return production.map((item, index) =>
+      scaleByBps(item.values ?? [], bpsOf(list[index]?.sourceId)),
+    );
+  }
+
+  const length = Math.max(0, ...production.map((item) => item.values.length));
+  const made = Array.from({ length }, () => 0);
+  for (const kind of ['solar', 'battery', 'other'] as const) {
+    const meters = production.filter(
+      (item) => labelKind(item.label ?? '') === kind,
+    );
+    const owned = list.filter((source) => sourceKind(source) === kind);
+    if (meters.length === 0 || owned.length === 0) continue;
+    const bps = owned.reduce(
+      (total, source) => total + bpsOf(source.sourceId),
+      0,
+    );
+    const share = Math.min(1, bps / (10000 * owned.length));
+    for (let index = 0; index < length; index++) {
+      const bucket = meters.reduce(
+        (total, meter) => total + (meter.values[index] ?? 0),
+        0,
+      );
+      made[index] = (made[index] ?? 0) + bucket * share;
+    }
+  }
+  return [made];
+}
+
 /**
  * Personal energy series for the signed-in member.
  *
@@ -26,7 +120,7 @@ const sumBuckets = (series: { values: number[] }[]) => {
 export function homeTotals(
   data: SpaceEnergyResponse,
   address: string | undefined,
-  production: { values: number[] }[],
+  production: ProductionSeries[],
   consumptionByMeter: { meterId: number; valuesKwh: number[] }[],
 ): HomeEnergySeries {
   const empty = Array.from(
@@ -62,14 +156,11 @@ export function homeTotals(
       item.ownershipBps,
     ]),
   );
-  const make = production.map((source, index) => {
-    const registered = data.sources?.[index];
-    const bps = registered
-      ? ownership.get(registered.sourceId.toLowerCase()) ?? 0
-      : 0;
-    return (source.values ?? []).map((value) => (value * bps) / 10000);
-  });
-  const made = sumBuckets(make.map((values) => ({ values })));
+  const made = sumBuckets(
+    memberMakeSeries(data.sources, ownership, production).map((values) => ({
+      values,
+    })),
+  );
 
   const meterIds = new Set(member.deviceIds ?? []);
   const usedBuckets = consumptionByMeter.filter((meter) =>

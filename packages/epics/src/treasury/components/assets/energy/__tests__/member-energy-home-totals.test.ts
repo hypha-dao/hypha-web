@@ -93,6 +93,38 @@ describe('homeTotals', () => {
     expect(home.use).toEqual([0, 0]);
   });
 
+  it('matches a reading to the source with the same name, not the same index', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [
+        { label: 'Battery', values: [40, 60] },
+        { label: 'Roof', values: [100, 200] },
+      ],
+      [],
+    );
+
+    expect(home.make).toEqual([29, 56]);
+  });
+
+  it('pools telemetry meters by solar and battery when names do not match sources', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [
+        { label: 'Solar park', values: [100, 200] },
+        { label: 'Battery 1', values: [40, 60] },
+        { label: 'Battery 2', values: [10, 20] },
+      ],
+      [{ meterId: 10, valuesKwh: [20, 30] }],
+    );
+
+    // Solar source is 25% of the only solar-kind source (Roof).
+    // Battery source is 10% of Battery 1 + Battery 2.
+    expect(home.make).toEqual([30, 58]);
+    expect(home.use).toEqual([20, 30]);
+  });
+
   it('still computes ownership when meter readings are missing', () => {
     const home = homeTotals(
       space,
