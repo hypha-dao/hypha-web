@@ -238,6 +238,7 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
       <MemberSpacePageTitle
         title={t(titleKey)}
         screen="energy"
+        eyebrow={t('eyebrow', { name: spaceName })}
         memberTitle={t(titleKey)}
         actions={<TimeframeToggle value={timeframe} onChange={setTimeframe} />}
       />
