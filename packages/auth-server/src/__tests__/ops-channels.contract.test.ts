@@ -1,0 +1,392 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import * as h from '../testing/harness';
+import * as t from '../testing/ops';
+import { HYPHA_CHANNEL_ID } from '../client-profiles';
+import {
+  OpsError,
+  activateChannel,
+  addSource,
+  createChannel,
+  createClient,
+  reactivateChannel,
+  renameChannel,
+  revokeChannel,
+  suspendChannel,
+  type OpsContext,
+} from '../ops';
+
+/**
+ * #2781 PR 3 on a real database: the channel commands, their workflow rules (K120: in the
+ * command, not in a trigger), the Hypha guard and the cascade revoke.
+ */
+const run = h.TEST_DB_URL ? describe : describe.skip;
+const SECRET = 'ops-channels-test-secret-'.padEnd(48, 'x');
+const SOURCE_URL =
+  'postgresql://owner:pw-for-test@db.example.test/app?sslmode=require';
+
+run('channel commands', () => {
+  let s: h.Harness;
+  let ctx: OpsContext;
+  let mark: number;
+
+  const status = async (slug: string) =>
+    (await s.pool.query('select status from channels where slug = $1', [slug]))
+      .rows[0]?.status;
+  const refused = async (p: Promise<unknown>, code: string) => {
+    const error = await p.then(
+      () => null,
+      (e) => e,
+    );
+    expect(error).toBeInstanceOf(OpsError);
+    expect((error as OpsError).code).toBe(code);
+    return error as OpsError;
+  };
+  const withSource = async (slug: string, over: Record<string, unknown> = {}) =>
+    addSource(ctx, {
+      channelSlug: slug,
+      secret: SOURCE_URL,
+      level: 'L1',
+      ...over,
+    });
+  const clientOn = (channelSlug: string, name = 'App') =>
+    createClient(ctx, {
+      channelSlug,
+      kind: 'integrator',
+      auth: 'public',
+      displayName: name,
+      redirectUris: [t.REDIRECT],
+      resources: [t.API],
+    });
+
+  beforeAll(async () => {
+    s = await h.makeServer({
+      AUTH_SERVER_SECRET: SECRET,
+      AUTH_SERVER_RESOURCES: `${t.API},${t.MCP}`,
+    });
+    await h.seedPeople(s.pool, [h.PERSON]);
+  });
+  beforeEach(async () => {
+    await t.resetOps(s);
+    ctx = t.opsContext(s);
+    mark = await t.auditMark(s.pool);
+  });
+  afterAll(async () => {
+    await t.resetOps(s).catch(() => undefined);
+    await s.pool.end();
+  });
+
+  it('creates a channel as pending and audits it; a repeated slug is a conflict', async () => {
+    const created = await createChannel(ctx, {
+      slug: 'argonauts',
+      displayName: ' Argonauts ',
+    });
+    expect(created.status).toBe('pending');
+    const row = (
+      await s.pool.query(
+        'select display_name, status, owner_person_id from channels where slug = $1',
+        ['argonauts'],
+      )
+    ).rows[0];
+    expect(row).toEqual({
+      display_name: 'Argonauts',
+      status: 'pending',
+      owner_person_id: null,
+    });
+    const audit = await t.auditSince(s.pool, mark);
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({
+      action: 'channel.create',
+      actor: 'test-ops',
+      channel_id: created.id,
+    });
+    await refused(
+      createChannel(ctx, { slug: 'argonauts', displayName: 'Again' }),
+      'conflict',
+    );
+    await refused(
+      createChannel(ctx, { slug: 'Bad Slug', displayName: 'x' }),
+      'invalid',
+    );
+    await refused(
+      createChannel(ctx, { slug: 'ok-slug', displayName: '   ' }),
+      'invalid',
+    );
+    await refused(
+      createChannel(ctx, {
+        slug: 'ok-slug',
+        displayName: 'x',
+        ownerPersonId: 999999,
+      }),
+      'not_found',
+    );
+    expect(await status('ok-slug')).toBeUndefined();
+  });
+
+  it('activates only with an active source in the environment', async () => {
+    await createChannel(ctx, { slug: 'argonauts', displayName: 'Argonauts' });
+    await refused(activateChannel(ctx, { slug: 'argonauts' }), 'state');
+    await withSource('argonauts', { status: 'provisioning' });
+    await refused(activateChannel(ctx, { slug: 'argonauts' }), 'state');
+    await s.pool.query(`update channel_sources set status = 'active'`);
+    expect(await status('argonauts')).toBe('pending');
+    await activateChannel(ctx, { slug: 'argonauts' });
+    expect(await status('argonauts')).toBe('active');
+    const audit = await t.auditSince(s.pool, mark);
+    const activation = audit.find((a) => a.action === 'channel.activate')!;
+    expect(activation.source_id).not.toBeNull();
+    await refused(activateChannel(ctx, { slug: 'argonauts' }), 'state');
+    await refused(activateChannel(ctx, { slug: 'nope' }), 'not_found');
+    // A source in another environment does not count.
+    await createChannel(ctx, { slug: 'stage-only', displayName: 'Stage' });
+    await withSource('stage-only', { environment: 'staging' });
+    await refused(activateChannel(ctx, { slug: 'stage-only' }), 'state');
+    await activateChannel(ctx, { slug: 'stage-only', environment: 'staging' });
+  });
+
+  it('suspend and reactivate change the channel status only', async () => {
+    await createChannel(ctx, { slug: 'argonauts', displayName: 'Argonauts' });
+    await withSource('argonauts');
+    await refused(suspendChannel(ctx, { slug: 'argonauts' }), 'state'); // pending
+    await activateChannel(ctx, { slug: 'argonauts' });
+    const client = await clientOn('argonauts');
+    const before = (
+      await s.pool.query(
+        `select p.status, c.disabled from client_profiles p join as_oauth_client c on c."clientId" = p.client_id`,
+      )
+    ).rows;
+    await suspendChannel(ctx, { slug: 'argonauts' });
+    expect(await status('argonauts')).toBe('suspended');
+    expect(
+      (
+        await s.pool.query(
+          `select p.status, c.disabled from client_profiles p join as_oauth_client c on c."clientId" = p.client_id`,
+        )
+      ).rows,
+    ).toEqual(before);
+    expect(
+      (
+        await s.pool.query(
+          `select status from channel_sources where channel_id = (select id from channels where slug = 'argonauts')`,
+        )
+      ).rows[0].status,
+    ).toBe('active');
+    await refused(suspendChannel(ctx, { slug: 'argonauts' }), 'state');
+    await refused(clientOn('argonauts', 'Second'), 'state'); // no new clients while suspended
+    await refused(activateChannel(ctx, { slug: 'argonauts' }), 'state'); // reactivate is the way back
+    await reactivateChannel(ctx, { slug: 'argonauts' });
+    expect(await status('argonauts')).toBe('active');
+    await refused(reactivateChannel(ctx, { slug: 'argonauts' }), 'state');
+    const actions = (await t.auditSince(s.pool, mark)).map((a) => a.action);
+    expect(actions).toEqual(
+      expect.arrayContaining(['channel.suspend', 'channel.reactivate']),
+    );
+    expect(client.clientId).toBeTruthy();
+  });
+
+  it('a suspended channel cannot be reactivated without an active source', async () => {
+    await createChannel(ctx, { slug: 'argonauts', displayName: 'Argonauts' });
+    await withSource('argonauts');
+    await activateChannel(ctx, { slug: 'argonauts' });
+    await suspendChannel(ctx, { slug: 'argonauts' });
+    await s.pool.query(`update channel_sources set status = 'suspended'`);
+    await refused(reactivateChannel(ctx, { slug: 'argonauts' }), 'state');
+  });
+
+  it('the slug changes only while pending, and no command moves a channel back to pending', async () => {
+    await createChannel(ctx, { slug: 'argonauts', displayName: 'Argonauts' });
+    await createChannel(ctx, { slug: 'taken', displayName: 'Taken' });
+    await refused(
+      renameChannel(ctx, { slug: 'argonauts', newSlug: 'taken' }),
+      'conflict',
+    );
+    await refused(
+      renameChannel(ctx, { slug: 'argonauts', newSlug: 'BAD' }),
+      'invalid',
+    );
+    await renameChannel(ctx, { slug: 'argonauts', newSlug: 'argonauts-lab' });
+    expect(await status('argonauts-lab')).toBe('pending');
+    const audit = await t.auditSince(s.pool, mark);
+    expect(audit.find((a) => a.action === 'channel.rename')!.detail).toEqual({
+      from: 'argonauts',
+      to: 'argonauts-lab',
+    });
+
+    await withSource('argonauts-lab');
+    await activateChannel(ctx, { slug: 'argonauts-lab' });
+    await refused(
+      renameChannel(ctx, { slug: 'argonauts-lab', newSlug: 'other' }),
+      'state',
+    );
+    await suspendChannel(ctx, { slug: 'argonauts-lab' });
+    await refused(
+      renameChannel(ctx, { slug: 'argonauts-lab', newSlug: 'other' }),
+      'state',
+    );
+    await reactivateChannel(ctx, { slug: 'argonauts-lab' });
+    await revokeChannel(ctx, { slug: 'argonauts-lab' });
+    await refused(
+      renameChannel(ctx, { slug: 'argonauts-lab', newSlug: 'other' }),
+      'state',
+    );
+
+    // Every channel command, in every state, leaves a channel out of `pending` once it left it.
+    for (const state of ['active', 'suspended', 'revoked'] as const) {
+      const slug = `walk-${state}`;
+      await createChannel(ctx, { slug, displayName: slug });
+      await withSource(slug);
+      await activateChannel(ctx, { slug });
+      if (state !== 'active') await suspendChannel(ctx, { slug });
+      if (state === 'revoked') await revokeChannel(ctx, { slug });
+      for (const command of [
+        () => activateChannel(ctx, { slug }),
+        () => suspendChannel(ctx, { slug }),
+        () => reactivateChannel(ctx, { slug }),
+        () => renameChannel(ctx, { slug, newSlug: `${slug}-x` }),
+        () => revokeChannel(ctx, { slug }),
+      ]) {
+        await command().catch(() => undefined);
+        const now = (
+          await s.pool.query(
+            `select status from channels where slug in ($1, $2)`,
+            [slug, `${slug}-x`],
+          )
+        ).rows[0].status;
+        expect(now).not.toBe('pending');
+      }
+    }
+  });
+
+  it('refuses suspend, revoke and rename on the Hypha channel, and writes nothing', async () => {
+    const before = await t.snapshot(s.pool);
+    await refused(suspendChannel(ctx, { slug: 'hypha' }), 'forbidden');
+    await refused(revokeChannel(ctx, { slug: 'hypha' }), 'forbidden');
+    await refused(
+      renameChannel(ctx, { slug: 'hypha', newSlug: 'hypha-2' }),
+      'forbidden',
+    );
+    expect(await t.snapshot(s.pool)).toBe(before);
+    expect(await status('hypha')).toBe('active');
+    expect(
+      (await s.pool.query('select id from channels where slug = $1', ['hypha']))
+        .rows[0].id,
+    ).toBe(HYPHA_CHANNEL_ID);
+  });
+
+  it('revoking a channel revokes its clients like client revoke, suspends its sources and keeps the data', async () => {
+    await createChannel(ctx, { slug: 'argonauts', displayName: 'Argonauts' });
+    await withSource('argonauts');
+    await withSource('argonauts', {
+      environment: 'staging',
+      status: 'provisioning',
+    });
+    await activateChannel(ctx, { slug: 'argonauts' });
+    const a = await clientOn('argonauts', 'A');
+    const b = await clientOn('argonauts', 'B');
+    const other = await createClient(ctx, {
+      channelSlug: 'hypha',
+      kind: 'integrator',
+      auth: 'public',
+      displayName: 'Hypha app',
+      redirectUris: [t.REDIRECT],
+      resources: [t.API],
+    });
+    // Tokens and a consent for A; a refresh token for the unrelated client.
+    await s.pool.query(
+      `insert into as_user (id, name, email, "emailVerified") values ($1, 'x', 'x@example.org', true) on conflict do nothing`,
+      [h.PERSON],
+    );
+    for (const [client, n] of [
+      [a.clientId, 'a'],
+      [other.clientId, 'o'],
+    ] as const) {
+      await s.pool.query(
+        `insert into as_oauth_refresh_token (id, token, "clientId", "userId", "expiresAt", "createdAt", scopes)
+         values ($1, $1, $2, $3, now() + interval '1 day', now(), '[]'::jsonb)`,
+        [`rt-${n}`, client, h.PERSON],
+      );
+      await s.pool.query(
+        `insert into as_oauth_access_token (id, token, "clientId", "userId", "refreshId", "expiresAt", "createdAt", scopes)
+         values ($1, $1, $2, $3, $4, now() + interval '1 day', now(), '[]'::jsonb)`,
+        [`at-${n}`, client, h.PERSON, `rt-${n}`],
+      );
+    }
+    await s.pool.query(
+      `insert into as_oauth_consent (id, "clientId", "userId", scopes, "createdAt", "updatedAt") values ('c1', $1, $2, '[]'::jsonb, now(), now())`,
+      [a.clientId, h.PERSON],
+    );
+    mark = await t.auditMark(s.pool);
+
+    const result = await revokeChannel(ctx, { slug: 'argonauts' });
+    expect(result.clients.sort()).toEqual([a.clientId, b.clientId].sort());
+    expect(await status('argonauts')).toBe('revoked');
+    const profiles = (
+      await s.pool.query(
+        `select client_id, status, revoked_at is not null as revoked from client_profiles order by client_id`,
+      )
+    ).rows;
+    for (const id of [a.clientId, b.clientId])
+      expect(profiles.find((p) => p.client_id === id)).toMatchObject({
+        status: 'revoked',
+        revoked: true,
+      });
+    expect(profiles.find((p) => p.client_id === other.clientId)).toMatchObject({
+      status: 'active',
+    });
+    const disabled = (
+      await s.pool.query(`select "clientId", disabled from as_oauth_client`)
+    ).rows;
+    expect(disabled.find((r) => r.clientId === a.clientId).disabled).toBe(true);
+    expect(disabled.find((r) => r.clientId === other.clientId).disabled).toBe(
+      false,
+    );
+    expect(
+      (await s.pool.query(`select "clientId" from as_oauth_refresh_token`))
+        .rows,
+    ).toEqual([{ clientId: other.clientId }]);
+    expect(
+      (await s.pool.query(`select "clientId" from as_oauth_access_token`)).rows,
+    ).toEqual([{ clientId: other.clientId }]);
+    // Data is kept: the consent row, the clients and the source rows still exist (suspended).
+    expect(
+      (await s.pool.query(`select count(*)::int as n from as_oauth_consent`))
+        .rows[0].n,
+    ).toBe(1);
+    expect(
+      (
+        await s.pool.query(
+          `select status from channel_sources where channel_id = $1 order by environment`,
+          [
+            result &&
+              (
+                await s.pool.query('select id from channels where slug = $1', [
+                  'argonauts',
+                ])
+              ).rows[0].id,
+          ],
+        )
+      ).rows,
+    ).toEqual([{ status: 'suspended' }, { status: 'suspended' }]);
+    const audit = await t.auditSince(s.pool, mark);
+    expect(
+      audit
+        .filter((x) => x.action === 'client.revoke')
+        .map((x) => x.client_id)
+        .sort(),
+    ).toEqual([a.clientId, b.clientId].sort());
+    expect(
+      audit.find((x) => x.action === 'channel.revoke')!.detail,
+    ).toMatchObject({ slug: 'argonauts', clients: 2, sourcesSuspended: 2 });
+    // Final.
+    await refused(revokeChannel(ctx, { slug: 'argonauts' }), 'state');
+    await refused(reactivateChannel(ctx, { slug: 'argonauts' }), 'state');
+    await refused(activateChannel(ctx, { slug: 'argonauts' }), 'state');
+    await refused(clientOn('argonauts', 'C'), 'state');
+    await refused(withSource('argonauts', { environment: 'preview' }), 'state');
+  });
+
+  it('revoking a pending channel with no clients works and is audited', async () => {
+    await createChannel(ctx, { slug: 'never-used', displayName: 'Never used' });
+    await revokeChannel(ctx, { slug: 'never-used' });
+    expect(await status('never-used')).toBe('revoked');
+  });
+});

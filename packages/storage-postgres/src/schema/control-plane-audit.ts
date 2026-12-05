@@ -14,6 +14,7 @@ import { sqlLiteralList } from './shared';
 /** Closed list; a new action needs a migration that widens the CHECK. */
 export const CONTROL_PLANE_AUDIT_ACTIONS = [
   'channel.create',
+  'channel.rename',
   'channel.activate',
   'channel.suspend',
   'channel.reactivate',
@@ -25,6 +26,7 @@ export const CONTROL_PLANE_AUDIT_ACTIONS = [
   'client.revoke',
   'client.classify',
   'source.add',
+  'source.check',
   'secret.read',
   'reconcile.fix',
 ] as const;

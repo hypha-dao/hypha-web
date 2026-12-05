@@ -1,0 +1,293 @@
+import { randomUUID } from 'node:crypto';
+import { kindOfResource } from '../config';
+import { ensureDefaultClientProfile } from '../client-profiles';
+import { DEFAULT_SOURCE_ENVIRONMENT } from './constants';
+import { inTransaction, type OpsContext, type Tx } from './context';
+import { writeAudit } from './audit';
+import { setClientState } from './client-state';
+
+/**
+ * Compares the platform's records with the authorization server's rows (they have no foreign key
+ * on purpose: the AS owns its tables, R8) and with the channel rules. Read-only unless `fix`.
+ *
+ * `drift` is something that should not be (the exit code of `reconcile` is non-zero when there is
+ * any); `info` is reported because it is worth knowing but is normal (a client on a channel that
+ * is not active yet). `--fix` applies only changes that make the system stricter or restore the
+ * default the authorization server would have written; everything else is left to a person.
+ */
+export type FindingCode =
+  | 'client_without_profile'
+  | 'profile_without_client'
+  | 'inactive_profile_client_enabled'
+  | 'active_profile_client_disabled'
+  | 'client_without_links'
+  | 'mcp_host_without_mcp_link'
+  | 'revoked_channel_client_not_revoked'
+  | 'active_channel_without_active_source'
+  | 'revoked_channel_source_not_suspended'
+  | 'profile_on_inactive_channel';
+
+export type Finding = {
+  code: FindingCode;
+  severity: 'drift' | 'info';
+  /** A client id, or a channel slug. */
+  subject: string;
+  note: string;
+  /** What `--fix` does for it, or null when a person has to decide. */
+  fix: string | null;
+};
+
+export type ReconcileResult = {
+  findings: Finding[];
+  fixed: { code: FindingCode; subject: string }[];
+  drift: number;
+};
+
+type Db = Pick<Tx, 'query'>;
+
+async function scan(
+  db: Db,
+  ctx: Pick<OpsContext, 'mcpResources'>,
+): Promise<Finding[]> {
+  const findings: Finding[] = [];
+  const add = (f: Finding) => findings.push(f);
+
+  const q = async <T extends object>(sql: string, values: unknown[] = []) =>
+    (await db.query<T>(sql, values)).rows;
+
+  for (const r of await q<{ client_id: string }>(
+    `select c."clientId" as client_id from as_oauth_client c
+      where not exists (select 1 from client_profiles p where p.client_id = c."clientId") order by 1`,
+  ))
+    add({
+      code: 'client_without_profile',
+      severity: 'drift',
+      subject: r.client_id,
+      note: 'authorization-server client with no profile (no channel)',
+      fix: 'write the default mcp_host profile on the Hypha channel',
+    });
+
+  for (const r of await q<{ client_id: string; status: string }>(
+    `select p.client_id, p.status from client_profiles p
+      where not exists (select 1 from as_oauth_client c where c."clientId" = p.client_id) order by 1`,
+  ))
+    add({
+      code: 'profile_without_client',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `${r.status} profile with no authorization-server client`,
+      fix: null,
+    });
+
+  for (const r of await q<{ client_id: string; status: string }>(
+    `select p.client_id, p.status from client_profiles p
+       join as_oauth_client c on c."clientId" = p.client_id
+      where p.status in ('suspended', 'revoked') and coalesce(c.disabled, false) = false order by 1`,
+  ))
+    add({
+      code: 'inactive_profile_client_enabled',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `profile is ${r.status} but the authorization-server client is enabled`,
+      fix: `set the profile's state again (client disabled${
+        r.status === 'revoked' ? ', tokens deleted' : ''
+      })`,
+    });
+
+  for (const r of await q<{ client_id: string; status: string }>(
+    `select p.client_id, p.status from client_profiles p
+       join as_oauth_client c on c."clientId" = p.client_id
+      where p.status in ('active', 'pending') and c.disabled = true order by 1`,
+  ))
+    add({
+      code: 'active_profile_client_disabled',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `profile is ${r.status} but the authorization-server client is disabled (disabled by hand?)`,
+      fix: null,
+    });
+
+  const links = await q<{
+    client_id: string;
+    kind: string;
+    resources: string[] | null;
+  }>(
+    `select p.client_id, p.kind,
+            (select array_agg(l."resourceId") from as_oauth_client_resource l where l."clientId" = p.client_id) as resources
+       from client_profiles p
+       join as_oauth_client c on c."clientId" = p.client_id
+      where p.status <> 'revoked' order by 1`,
+  );
+  for (const r of links) {
+    const resources = r.resources ?? [];
+    if (r.kind === 'mcp_host') {
+      if (!resources.some((id) => kindOfResource(id) === 'mcp'))
+        add({
+          code: 'mcp_host_without_mcp_link',
+          severity: 'drift',
+          subject: r.client_id,
+          note: 'mcp_host client with no link to the MCP resource (it gets no token)',
+          fix: ctx.mcpResources.length
+            ? 'link the configured MCP resource'
+            : null,
+        });
+    } else if (resources.length === 0) {
+      add({
+        code: 'client_without_links',
+        severity: 'drift',
+        subject: r.client_id,
+        note: 'client with no resource link (it gets no token)',
+        fix: null,
+      });
+    }
+  }
+
+  for (const r of await q<{ client_id: string; slug: string }>(
+    `select p.client_id, ch.slug from client_profiles p join channels ch on ch.id = p.channel_id
+      where ch.status = 'revoked'
+        and (p.status <> 'revoked'
+             or exists (select 1 from as_oauth_client c where c."clientId" = p.client_id and coalesce(c.disabled, false) = false))
+      order by 1`,
+  ))
+    add({
+      code: 'revoked_channel_client_not_revoked',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `channel "${r.slug}" is revoked but the client is not`,
+      fix: 'revoke the client (as client revoke)',
+    });
+
+  for (const r of await q<{ slug: string }>(
+    `select ch.slug from channels ch
+      where ch.status = 'active'
+        and not exists (select 1 from channel_sources s
+                         where s.channel_id = ch.id and s.source_type = 'postgres'
+                           and s.environment = $1 and s.status = 'active') order by 1`,
+    [DEFAULT_SOURCE_ENVIRONMENT],
+  ))
+    add({
+      code: 'active_channel_without_active_source',
+      severity: 'drift',
+      subject: r.slug,
+      note: `active channel with no active ${DEFAULT_SOURCE_ENVIRONMENT} source (it cannot serve)`,
+      fix: null,
+    });
+
+  for (const r of await q<{ slug: string; n: string }>(
+    `select ch.slug, count(*)::text as n from channel_sources s join channels ch on ch.id = s.channel_id
+      where ch.status = 'revoked' and s.status in ('provisioning', 'active') group by ch.slug order by 1`,
+  ))
+    add({
+      code: 'revoked_channel_source_not_suspended',
+      severity: 'drift',
+      subject: r.slug,
+      note: `revoked channel with ${r.n} source(s) still provisioning or active`,
+      fix: 'suspend its sources',
+    });
+
+  for (const r of await q<{ client_id: string; slug: string; status: string }>(
+    `select p.client_id, ch.slug, ch.status from client_profiles p join channels ch on ch.id = p.channel_id
+      where p.status = 'active' and ch.status in ('pending', 'suspended') order by 1`,
+  ))
+    add({
+      code: 'profile_on_inactive_channel',
+      severity: 'info',
+      subject: r.client_id,
+      note: `active client on a ${r.status} channel ("${r.slug}"): refused until the channel is active`,
+      fix: null,
+    });
+
+  return findings;
+}
+
+async function applyFix(
+  tx: Tx,
+  ctx: OpsContext,
+  finding: Finding,
+): Promise<boolean> {
+  switch (finding.code) {
+    case 'client_without_profile': {
+      const { rows } = await tx.query<{ name: string | null }>(
+        `select name from as_oauth_client where "clientId" = $1`,
+        [finding.subject],
+      );
+      return ensureDefaultClientProfile(tx, {
+        clientId: finding.subject,
+        name: rows[0]?.name ?? null,
+      });
+    }
+    case 'inactive_profile_client_enabled': {
+      const { rows } = await tx.query<{ status: 'suspended' | 'revoked' }>(
+        `select status from client_profiles where client_id = $1`,
+        [finding.subject],
+      );
+      if (!rows[0]) return false;
+      await setClientState(tx, finding.subject, rows[0].status);
+      return true;
+    }
+    case 'revoked_channel_client_not_revoked':
+      await setClientState(tx, finding.subject, 'revoked');
+      return true;
+    case 'mcp_host_without_mcp_link': {
+      if (!ctx.mcpResources.length) return false;
+      const { rowCount } = await tx.query(
+        `insert into as_oauth_client_resource (id, "clientId", "resourceId", "createdAt")
+         select gen_random_uuid()::text, $1, r.identifier, now()
+           from as_oauth_resource r where r.identifier = any($2::text[])
+         on conflict ("clientId", "resourceId") do nothing`,
+        [finding.subject, [...ctx.mcpResources]],
+      );
+      return (rowCount ?? 0) > 0;
+    }
+    case 'revoked_channel_source_not_suspended': {
+      const { rowCount } = await tx.query(
+        `update channel_sources s set status = 'suspended', updated_at = now()
+           from channels ch where ch.id = s.channel_id and ch.slug = $1
+            and ch.status = 'revoked' and s.status in ('provisioning', 'active')`,
+        [finding.subject],
+      );
+      return (rowCount ?? 0) > 0;
+    }
+    default:
+      return false;
+  }
+}
+
+/**
+ * Reports drift; with `fix`, repairs what is safe to repair in one transaction (one audit row
+ * per repair) and reports what is left.
+ */
+export async function reconcile(
+  ctx: OpsContext,
+  options: { fix?: boolean } = {},
+): Promise<ReconcileResult> {
+  const before = await scan(ctx.pool, ctx);
+  const fixed: ReconcileResult['fixed'] = [];
+  let findings = before;
+  if (options.fix && before.some((f) => f.fix && f.severity === 'drift')) {
+    await inTransaction(ctx, async (tx) => {
+      for (const finding of before) {
+        if (!finding.fix || finding.severity !== 'drift') continue;
+        if (!(await applyFix(tx, ctx, finding))) continue;
+        fixed.push({ code: finding.code, subject: finding.subject });
+        const isChannel =
+          finding.code === 'revoked_channel_source_not_suspended';
+        await writeAudit(tx, ctx.actor, {
+          action: 'reconcile.fix',
+          clientId: isChannel ? null : finding.subject,
+          detail: {
+            code: finding.code,
+            subject: finding.subject,
+            run: randomUUID(),
+          },
+        });
+      }
+    });
+    findings = await scan(ctx.pool, ctx);
+  }
+  return {
+    findings,
+    fixed,
+    drift: findings.filter((f) => f.severity === 'drift').length,
+  };
+}
