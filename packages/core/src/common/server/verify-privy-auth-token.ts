@@ -10,6 +10,26 @@ export type VerifyPrivyAuthTokenResult =
   | { ok: true; userId: string }
   | { ok: false; reason: string };
 
+/**
+ * One client per app credentials, kept for the life of the server instance. The client holds
+ * the cache of Privy's public signing keys, so reusing it avoids fetching the keys on every
+ * verification. Created on first use, and only when the credentials are present.
+ */
+let cachedClient:
+  | { appId: string; appSecret: string; client: PrivyClient }
+  | undefined;
+
+function privyClientFor(appId: string, appSecret: string): PrivyClient {
+  if (cachedClient?.appId !== appId || cachedClient.appSecret !== appSecret) {
+    cachedClient = {
+      appId,
+      appSecret,
+      client: new PrivyClient({ appId, appSecret }),
+    };
+  }
+  return cachedClient.client;
+}
+
 export async function verifyPrivyAuthToken(
   token: string,
 ): Promise<VerifyPrivyAuthTokenResult> {
@@ -25,8 +45,7 @@ export async function verifyPrivyAuthToken(
   }
 
   try {
-    const privy = new PrivyClient({ appId, appSecret });
-    const { user_id: userId } = await privy
+    const { user_id: userId } = await privyClientFor(appId, appSecret)
       .utils()
       .auth()
       .verifyAuthToken(token);

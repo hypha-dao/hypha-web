@@ -27,6 +27,7 @@ import {
 // TODO: #602 Define RLS Policies for Agreement Table
 import { db } from '@hypha-platform/storage-postgres';
 import { normalizeProposalDocumentLabel } from '../proposal-document-label';
+import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 import {
   findExchangeDepositEscrowIdsBySpaceId,
   findTokenUpdateByAddress,
@@ -38,7 +39,7 @@ export async function createAgreementAction(
   data: CreateAgreementInput,
   { authToken }: { authToken?: string },
 ) {
-  if (!authToken) throw new Error('authToken is required to create agreement');
+  await requireSignedInPerson(authToken, { db });
   const label =
     data.label != null && String(data.label).trim() !== ''
       ? normalizeProposalDocumentLabel(data.label)
@@ -50,6 +51,7 @@ export async function updateAgreementBySlugAction(
   data: UpdateAgreementBySlugInput,
   { authToken }: { authToken?: string },
 ) {
+  await requireSignedInPerson(authToken, { db });
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
   return updateAgreementBySlug(data, { db });
@@ -59,6 +61,7 @@ export async function deleteAgreementBySlugAction(
   data: { slug: string },
   { authToken }: { authToken?: string },
 ) {
+  await requireSignedInPerson(authToken, { db });
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
   return deleteAgreementBySlug(data, { db });
@@ -106,7 +109,7 @@ export async function createTokenAction(
   input: CreateTokenInput,
   { authToken }: { authToken: string },
 ) {
-  if (!authToken) throw new Error('authToken is required to create token');
+  await requireSignedInPerson(authToken, { db });
   return createToken(input, { db });
 }
 
@@ -114,10 +117,7 @@ export async function updateTokenAction(
   input: UpdateTokenInput,
   { authToken }: { authToken: string },
 ) {
-  if (!authToken) {
-    console.error('authToken is required to update token');
-    throw new Error('authToken is required to update token');
-  }
+  await requireSignedInPerson(authToken, { db });
 
   try {
     const result = await updateToken(input, { db });
@@ -132,7 +132,7 @@ export async function deleteTokenAction(
   input: DeleteTokenInput,
   { authToken }: { authToken: string },
 ) {
-  if (!authToken) throw new Error('authToken is required to delete token');
+  await requireSignedInPerson(authToken, { db });
   return deleteToken(input, { db });
 }
 
@@ -140,8 +140,7 @@ export async function createTokenUpdateAction(
   input: CreateTokenUpdateInput,
   { authToken }: { authToken: string },
 ) {
-  if (!authToken)
-    throw new Error('authToken is required to create token update');
+  await requireSignedInPerson(authToken, { db });
   return createTokenUpdate(input, { db });
 }
 
@@ -149,8 +148,7 @@ export async function applyTokenUpdateAction(
   documentId: number,
   { authToken }: { authToken: string },
 ) {
-  if (!authToken)
-    throw new Error('authToken is required to apply token update');
+  await requireSignedInPerson(authToken, { db });
   return applyTokenUpdate(documentId, { db });
 }
 
@@ -158,8 +156,7 @@ export async function deleteTokenUpdateAction(
   documentId: number,
   { authToken }: { authToken: string },
 ) {
-  if (!authToken)
-    throw new Error('authToken is required to delete token update');
+  await requireSignedInPerson(authToken, { db });
   return deleteTokenUpdate(documentId, { db });
 }
 
