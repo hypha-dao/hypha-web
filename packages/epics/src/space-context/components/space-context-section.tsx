@@ -21,6 +21,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
+import { SpaceScreenTitle } from '../../common/space-screen-heading';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
 import { useSpaceContext } from '../hooks/use-space-context';
 import { SpaceContextAddSectionDialog } from './space-context-add-section-dialog';
@@ -174,14 +175,11 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
   return (
     <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
       <div className="craft-page-canvas flex min-w-0 flex-1 flex-col gap-4">
-        <header className="craft-page-header">
-          <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="min-w-0">
-              <h1 className="craft-page-title text-6 font-medium">
-                {t('title')}
-              </h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+        <SpaceScreenTitle
+          spaceSlug={spaceSlug}
+          screen="compass"
+          actions={
+            <>
               {canMutate ? (
                 <Button
                   type="button"
@@ -199,12 +197,12 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
                   {t('propose')}
                 </Button>
               ) : null}
-            </div>
-          </div>
-          {successMessage ? (
-            <p className="text-2 text-success-11">{successMessage}</p>
-          ) : null}
-        </header>
+            </>
+          }
+        />
+        {successMessage ? (
+          <p className="text-2 text-success-11">{successMessage}</p>
+        ) : null}
 
         <Tabs
           value={filter}

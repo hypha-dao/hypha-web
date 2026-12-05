@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
+import { SpaceScreenHeading, type SpaceTitleIcon } from '@hypha-platform/epics';
 import {
   toCalendarEventsInRange,
   useScheduledItems,
@@ -23,11 +24,17 @@ export function OverviewMonth({
   title,
   href,
   openLabel,
+  eyebrow,
+  detail,
+  icon,
 }: {
   spaceSlug: string;
   title: string;
   href: string;
   openLabel: string;
+  eyebrow?: string;
+  detail?: string;
+  icon?: SpaceTitleIcon;
 }) {
   const tCalendar = useTranslations('Calendar');
   const format = useFormatter();
@@ -73,15 +80,35 @@ export function OverviewMonth({
 
   return (
     <section className="min-w-0">
-      <div className="flex w-full flex-wrap items-end justify-between gap-3">
-        <h2 className="craft-page-title min-w-0 text-6 font-medium">{title}</h2>
-        <Link
-          href={href}
-          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {openLabel}
-        </Link>
-      </div>
+      {eyebrow && detail && icon ? (
+        <SpaceScreenHeading
+          as="h2"
+          icon={icon}
+          eyebrow={eyebrow}
+          detail={detail}
+          title={title}
+          actions={
+            <Link
+              href={href}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {openLabel}
+            </Link>
+          }
+        />
+      ) : (
+        <div className="flex w-full flex-wrap items-end justify-between gap-3">
+          <h2 className="craft-page-title min-w-0 text-6 font-medium">
+            {title}
+          </h2>
+          <Link
+            href={href}
+            className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {openLabel}
+          </Link>
+        </div>
+      )}
       {isLoading ? (
         <div className="mt-3 grid gap-3">
           <div className="h-10 bg-neutral-3" />

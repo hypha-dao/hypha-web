@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import {
   canonicalSignalType,
   COHERENCE_OVERVIEW_TYPES,
@@ -26,6 +26,7 @@ import { CoherenceOrder } from '../types';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
 import { useCanUpdateSignalTasks } from '../hooks/use-can-update-signal-tasks';
 import { getSignalPath } from '../../common/get-path-function';
+import { SpaceScreenTitle } from '../../common/space-screen-heading';
 import { ActionGate } from '../../common/action-capabilities';
 import { signalSpaceMembership } from '../hooks/use-is-signal-space-non-member';
 import { useSignalProvisioningNotice } from '../hooks/use-signal-provisioning-notice';
@@ -158,7 +159,6 @@ export function CoherenceBlock({
   useMembers,
 }: CoherenceBlockProps) {
   const t = useTranslations('CoherenceTab');
-  const format = useFormatter();
   const { person } = useMe();
   const router = useRouter();
   const pathname = usePathname();
@@ -424,16 +424,16 @@ export function CoherenceBlock({
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="craft-page-title text-6 font-medium">
-          {t('signals')}
-          {typeof signals?.length === 'number' && !loadFailed && !isLoading ? (
-            <span className="ml-2 text-4 font-normal text-muted-foreground">
-              | {format.number(ranked.length)}
-            </span>
-          ) : null}
-        </h1>
-      </header>
+      <SpaceScreenTitle
+        spaceSlug={spaceSlug}
+        screen="signals"
+        lang={lang}
+        count={
+          typeof signals?.length === 'number' && !loadFailed && !isLoading
+            ? ranked.length
+            : null
+        }
+      />
 
       <ErrorAlert lines={provisioningNoticeLines} bgColor="bg-yellow-600" />
 

@@ -35,7 +35,6 @@ export function TreasuryTabs({
   spaceSlug,
   web3SpaceId,
 }: TreasuryTabsProps) {
-  const tCommon = useTranslations('Common');
   const tTreasury = useTranslations('TreasuryTab');
   const tProfile = useTranslations('Profile');
   const format = useFormatter();
@@ -63,7 +62,12 @@ export function TreasuryTabs({
 
   return (
     <div className="flex w-full flex-col gap-4 py-4">
-      <TabScreenTitle title={tCommon('Treasury')} count={walletCount} />
+      <TabScreenTitle
+        spaceSlug={spaceSlug}
+        screen="treasury"
+        count={walletCount}
+        lang={lang}
+      />
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}

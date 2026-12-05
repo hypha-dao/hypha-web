@@ -6015,6 +6015,140 @@
     "ecosystemEmpty": "Ingen andre rom ennå.",
     "tokenHoldingsTitle": "Holdings"
   },
+  "SpaceTitles": {
+    "agreements": {
+      "eyebrow": "Space-beslutninger",
+      "detail": "Stem på det vi bygger",
+      "title": "Åpne avstemninger og tidligere resultater."
+    },
+    "members": {
+      "eyebrow": "Medlemmer",
+      "detail": "Folk i dette spacet",
+      "title": "Hvem som er her med oss."
+    },
+    "treasury": {
+      "eyebrow": "Space-kasse",
+      "detail": "Felles penger og forbruk",
+      "title": "Ressurser vi deler."
+    },
+    "wallet": {
+      "eyebrow": "Lommeboken din",
+      "detail": "Kreditter og utbetalinger",
+      "title": "Kredittene og midlene dine."
+    },
+    "messages": {
+      "eyebrow": "Meldinger",
+      "detail": "Chatter og kanaler",
+      "title": "Samtalene dine."
+    },
+    "signals": {
+      "eyebrow": "Signaler",
+      "detail": "Nyheter fra spacet",
+      "title": "Det siste fra spacet."
+    },
+    "calendar": {
+      "eyebrow": "Kalender",
+      "detail": "Tid vi deler",
+      "title": "Det som kommer."
+    },
+    "quests": {
+      "eyebrow": "Oppdrag",
+      "detail": "Arbeid vi har tatt på oss",
+      "title": "Det vi bygger."
+    },
+    "pipeline": {
+      "eyebrow": "Pipeline",
+      "detail": "Avtaler i bevegelse",
+      "title": "Arbeid som flyter gjennom."
+    },
+    "energy": {
+      "eyebrow": "Energi",
+      "detail": "Hvordan kraft deles",
+      "title": "Energi i dette spacet."
+    },
+    "compass": {
+      "eyebrow": "Kompass",
+      "detail": "Det som leder oss",
+      "title": "Dit vi er på vei."
+    },
+    "ecosystem": {
+      "eyebrow": "Økosystem",
+      "detail": "Spaces rundt oss",
+      "title": "Hvordan vi henger sammen."
+    },
+    "memory": {
+      "eyebrow": "Minne",
+      "detail": "Det dette spacet tar vare på",
+      "title": "Det vi husker."
+    },
+    "rewards": {
+      "eyebrow": "Belønninger",
+      "detail": "Kreditter som venter",
+      "title": "Klare til å hentes."
+    },
+    "dashboard": {
+      "people": {
+        "eyebrow": "Folk",
+        "detail": "Hvem som hører til her",
+        "title": "Folkene med oss."
+      },
+      "around": {
+        "eyebrow": "Rundt",
+        "detail": "Det spacet sier",
+        "title": "Rundt spacet."
+      },
+      "ask": {
+        "eyebrow": "Spør",
+        "detail": "En guide for dette spacet",
+        "title": "Spør dette spacet."
+      },
+      "needs": {
+        "eyebrow": "Trenger deg",
+        "detail": "Venter på noen",
+        "title": "Det som trenger deg."
+      },
+      "signals": {
+        "eyebrow": "Signaler",
+        "detail": "Nyheter fra spacet",
+        "title": "Det siste fra spacet."
+      },
+      "quarter": {
+        "eyebrow": "Dette kvartalet",
+        "detail": "Hvordan det går",
+        "title": "Formen på dette kvartalet."
+      },
+      "activity": {
+        "eyebrow": "Aktivitet",
+        "detail": "Det som nettopp skjedde",
+        "title": "De siste beslutningene."
+      },
+      "calendar": {
+        "eyebrow": "Kalender",
+        "detail": "Tid foran oss",
+        "title": "Det som kommer."
+      },
+      "governance": {
+        "eyebrow": "Styring",
+        "detail": "Hvordan vi bestemmer",
+        "title": "Beslutninger over tid."
+      },
+      "ecosystem": {
+        "eyebrow": "Økosystem",
+        "detail": "Spaces ved siden av oss",
+        "title": "Hvordan vi henger sammen."
+      },
+      "treasury": {
+        "eyebrow": "Kasse",
+        "detail": "Felles penger",
+        "title": "Ressurser vi deler."
+      },
+      "holdings": {
+        "eyebrow": "Beholdning",
+        "detail": "Hvem som holder hva",
+        "title": "Hvordan eierskapet sitter."
+      }
+    }
+  },
   "Landing": {
     "brand": "Hypha",
     "headline": "Rom som bestemmer, finansierer og vokser sammen.",

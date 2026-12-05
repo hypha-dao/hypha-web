@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Button, Input } from '@hypha-platform/ui';
 import { Empty } from '../../common';
+import { SpaceScreenTitle } from '../../common/space-screen-heading';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate } from '../../common/action-capabilities';
 import React from 'react';
@@ -333,18 +334,12 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
       className="flex w-full min-w-0 flex-col gap-4 py-2"
       aria-label={t('spaceMemory')}
     >
-      <header className="flex shrink-0 flex-wrap items-end justify-between gap-2">
-        <div className="craft-page-header">
-          <h1 className="craft-page-title text-6 font-medium">
-            {t('spaceMemory')}
-            {typeof totalCount === 'number' ? (
-              <span className="ml-2 text-4 font-normal text-muted-foreground">
-                | {Intl.NumberFormat(lang).format(totalCount)}
-              </span>
-            ) : null}
-          </h1>
-        </div>
-      </header>
+      <SpaceScreenTitle
+        spaceSlug={spaceSlug}
+        screen="memory"
+        lang={lang}
+        count={typeof totalCount === 'number' ? totalCount : null}
+      />
       <div className="flex w-full shrink-0 items-center gap-2 lg:gap-3">
         <Input
           type="search"

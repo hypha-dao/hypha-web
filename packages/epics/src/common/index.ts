@@ -313,3 +313,11 @@ export {
 } from './use-after-idle';
 export * from './composer';
 export * from './action-capabilities';
+export {
+  SpaceScreenHeading,
+  SpaceScreenTitle,
+  dashboardTitleCopy,
+  type DashboardTitleSection,
+  type SpaceTitleIcon,
+  type SpaceTitleScreen,
+} from './space-screen-heading';

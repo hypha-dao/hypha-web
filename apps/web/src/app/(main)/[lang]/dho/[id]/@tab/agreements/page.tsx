@@ -6,7 +6,6 @@ import {
 import { DirectionType } from '@hypha-platform/core/client';
 import { getSpaceBySlug } from '@hypha-platform/core/server';
 import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
 import { TabScreenTitle } from '../_components/tab-screen-title';
 
 type PageProps = {
@@ -15,7 +14,6 @@ type PageProps = {
 
 export default async function AgreementsPage(props: PageProps) {
   const params = await props.params;
-  const tCommon = await getTranslations('Common');
 
   const { lang, id } = params;
 
@@ -35,7 +33,8 @@ export default async function AgreementsPage(props: PageProps) {
     <SpaceTabAccessWrapper spaceId={web3SpaceId} spaceSlug={id}>
       <div className="flex flex-col gap-4 py-4">
         <TabScreenTitle
-          title={tCommon('Agreements')}
+          spaceSlug={id}
+          screen="agreements"
           count={spaceFromDb?.documentCount ?? null}
           lang={lang}
         />

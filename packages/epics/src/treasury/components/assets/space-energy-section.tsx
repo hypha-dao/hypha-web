@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@hypha-platform/ui';
 import { UsersIcon, ZapIcon, CoinsIcon } from 'lucide-react';
+import { SpaceScreenTitle } from '../../../common/space-screen-heading';
 import { useSpaceEnergy } from '../../hooks/use-space-energy';
 import { StatCard } from './energy/shared';
 import { ENERGY_PALETTE } from './energy/energy-palette';
@@ -122,7 +123,12 @@ export const SpaceEnergySection = ({ spaceSlug }: SpaceEnergySectionProps) => {
   }
 
   if (isLoading || !data?.overview) {
-    return <EnergySectionSkeleton />;
+    return (
+      <div className="flex flex-col gap-6">
+        <SpaceScreenTitle spaceSlug={spaceSlug} screen="energy" />
+        <EnergySectionSkeleton />
+      </div>
+    );
   }
 
   const overview = data.overview;
@@ -140,6 +146,7 @@ export const SpaceEnergySection = ({ spaceSlug }: SpaceEnergySectionProps) => {
 
   return (
     <div className="flex flex-col gap-6">
+      <SpaceScreenTitle spaceSlug={spaceSlug} screen="energy" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           label={tOverview('statConsumers')}
