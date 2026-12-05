@@ -4,6 +4,7 @@ import {
   FOCUS_MOBILE_ROOT_SLOTS,
   focusNounTabLabel,
   isAppMenuItemVisible,
+  isPathIncludedInAppLayout,
   parseAppLayoutQueryParam,
   readAppLayoutMode,
   spaceInviteSearchParams,
@@ -94,6 +95,37 @@ describe('spaceInviteSearchParams', () => {
     expect(spaceInviteSearchParams('invite-token-sentinel')).toBe(
       'invite=invite-token-sentinel&layout=focus',
     );
+  });
+});
+
+describe('isPathIncludedInAppLayout', () => {
+  it('keeps every page in complete', () => {
+    expect(isPathIncludedInAppLayout('complete', '/en/home')).toBe(true);
+    expect(isPathIncludedInAppLayout('complete', '/en/network')).toBe(true);
+  });
+
+  it('keeps non-Network pages in expanded and drops Network', () => {
+    expect(isPathIncludedInAppLayout('expanded', '/en/home')).toBe(true);
+    expect(isPathIncludedInAppLayout('expanded', '/en/messages')).toBe(true);
+    expect(
+      isPathIncludedInAppLayout('expanded', '/en/dho/hypha/overview'),
+    ).toBe(true);
+    expect(isPathIncludedInAppLayout('expanded', '/en/network')).toBe(false);
+    expect(isPathIncludedInAppLayout('expanded', '/en/network/exchange')).toBe(
+      false,
+    );
+  });
+
+  it('keeps only space screens in focus', () => {
+    expect(isPathIncludedInAppLayout('focus', '/en/dho/hypha/overview')).toBe(
+      true,
+    );
+    expect(isPathIncludedInAppLayout('focus', '/en/dho/hypha')).toBe(true);
+    expect(isPathIncludedInAppLayout('focus', '/en/home')).toBe(false);
+    expect(isPathIncludedInAppLayout('focus', '/en/messages')).toBe(false);
+    expect(isPathIncludedInAppLayout('focus', '/en/my-wallet')).toBe(false);
+    expect(isPathIncludedInAppLayout('focus', '/en/my-spaces')).toBe(false);
+    expect(isPathIncludedInAppLayout('focus', '/en/network')).toBe(false);
   });
 });
 

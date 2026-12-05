@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react';
 import { Earth } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,9 +15,12 @@ import { APP_CHROME_ICON_TRIGGER } from './chrome-radius';
 import {
   APP_LAYOUT_MODES,
   isAppLayoutMode,
+  isPathIncludedInAppLayout,
   writeAppLayoutMode,
   type AppLayoutMode,
 } from './app-layout-mode';
+import { spacesTabHref } from './app-navigation-session';
+import { useMemberIntelligence } from './member-intelligence-swr';
 import { useAppLayoutMode } from './use-app-layout-mode';
 
 const LABEL_KEY: Record<
@@ -88,9 +92,23 @@ const MODE_ICON: Record<AppLayoutMode, () => ReactNode> = {
 /** Top-bar control, beside language, for Focus, Expanded, and Complete. */
 export function LayoutContextSwitch() {
   const t = useTranslations('Navigation');
+  const lang = useLocale();
+  const pathname = usePathname() ?? '';
+  const router = useRouter();
   const mode = useAppLayoutMode();
+  const { data: membership } = useMemberIntelligence();
+  const membershipSlugs = (membership?.spaces ?? [])
+    .map((space) => space.slug?.trim())
+    .filter((slug): slug is string => Boolean(slug));
   const CurrentIcon = MODE_ICON[mode];
   const currentLabel = t(LABEL_KEY[mode]);
+
+  const selectMode = (item: AppLayoutMode) => {
+    writeAppLayoutMode(item);
+    if (isPathIncludedInAppLayout(item, pathname)) return;
+    // Same destination as the Spaces app-menu item.
+    router.push(spacesTabHref({ lang, membershipSlugs }));
+  };
 
   return (
     <DropdownMenu modal={true}>
@@ -130,7 +148,7 @@ export function LayoutContextSwitch() {
                   'cursor-default bg-neutral-3/90 text-foreground focus:bg-neutral-3/90 focus:text-foreground data-[highlighted]:bg-neutral-3/90',
               )}
               onSelect={() => {
-                if (isAppLayoutMode(item)) writeAppLayoutMode(item);
+                if (isAppLayoutMode(item)) selectMode(item);
               }}
             >
               <Icon />

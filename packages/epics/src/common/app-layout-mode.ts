@@ -114,6 +114,20 @@ export function isAppMenuItemVisible(
 }
 
 /**
+ * Whether the current page belongs in this layout. Focus is space screens
+ * only. Expanded drops Network. Complete keeps every page. When the page
+ * does not belong, switching layout opens the last visited space (Spaces).
+ */
+export function isPathIncludedInAppLayout(
+  mode: AppLayoutMode,
+  pathname: string,
+): boolean {
+  if (mode === 'complete') return true;
+  if (mode === 'expanded') return appMenuKind(pathname) !== 'network';
+  return /\/dho\/[^/]+/.test(pathname);
+}
+
+/**
  * Focus mobile menus. `items` must already be the space's activated screens,
  * in the space's saved order. Five or fewer stay entirely on the root bar.
  * Larger menus keep `FOCUS_MOBILE_ROOT_SLOTS` on the root bar; the rest open
