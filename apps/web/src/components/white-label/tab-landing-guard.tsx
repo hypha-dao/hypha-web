@@ -46,7 +46,12 @@ export function WhiteLabelTabLandingGuard({
   // still the landing for this check. Leaving it clears the mark.
   const [markedPath, setMarkedPath] = useState<string | null>(null);
   useEffect(() => {
-    if (window.location.hash !== `#${WL_LANDING_HASH}`) return;
+    if (window.location.hash !== `#${WL_LANDING_HASH}`) {
+      // A new pathname without the mark: any earlier mark is spent, so coming
+      // back to that path later is an ordinary visit.
+      setMarkedPath(null);
+      return;
+    }
     setMarkedPath(pathname);
     window.history.replaceState(
       window.history.state,
