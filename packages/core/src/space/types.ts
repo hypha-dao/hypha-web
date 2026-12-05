@@ -44,6 +44,16 @@ export interface Space {
   chatRoomId?: string | null;
   /** When true, Pipeline is available for this space. */
   pipelineEnabled?: boolean;
+  /**
+   * Naming choice from space settings. Missing means the Space preset.
+   * `other` keeps the typed word in `custom` by locale.
+   */
+  screenLayout?: {
+    noun?: {
+      kind?: string | null;
+      custom?: Record<string, string> | null;
+    } | null;
+  } | null;
   flags: SpaceFlags[];
   parent?: Space | null;
   organisationSpaces?: Space[];

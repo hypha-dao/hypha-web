@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMe } from '@hypha-platform/core/client';
+import { useMe, useSpaceBySlug } from '@hypha-platform/core/client';
 import { useSpaceEnergy } from '../../../hooks/use-space-energy';
 import { useSpaceEnergyTelemetry } from '../../../hooks/use-space-energy-telemetry';
 import { MemberSpacePageTitle } from '../../../../people/components/member-space-page-title';
@@ -26,6 +26,7 @@ import {
   EnergyLineChartSkeleton,
   MemberEnergyBoardSkeleton,
 } from './loading-skeletons';
+import { energySpaceNoun } from './energy-space-noun';
 import { homeTotals } from './member-energy-home-totals';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -96,7 +97,14 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
   const t = useTranslations('Energy.memberDiagram');
   const tProduction = useTranslations('Energy.productionConsumption');
   const { person } = useMe();
+  const { space } = useSpaceBySlug(spaceSlug);
   const { data, isLoading } = useSpaceEnergy(spaceSlug);
+  const spaceName = energySpaceNoun(space?.screenLayout, locale, {
+    space: t('nounSpace'),
+    community: t('nounCommunity'),
+    organisation: t('nounOrganisation'),
+    ecosystem: t('nounEcosystem'),
+  });
   const [timeframe, setTimeframe] = React.useState<Timeframe>(
     PRODUCTION_DEFAULT_TIMEFRAME,
   );
@@ -205,7 +213,7 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
     },
     {
       key: 'community',
-      label: t('communityUse'),
+      label: t('communityUse', { name: spaceName }),
       color: COMMUNITY,
       values: communityUse,
     },
@@ -270,7 +278,11 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
               label={t('youMake')}
               value={formatEnergy(youMake, locale)}
               unit={t('kwhUnit')}
-              caption={home.makeIsHome ? t('fromYourShare') : t('madeHere')}
+              caption={
+                home.makeIsHome
+                  ? t('fromYourShare')
+                  : t('madeHere', { name: spaceName })
+              }
               accent
             />
           </div>
@@ -279,7 +291,11 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
               label={t('youUse')}
               value={formatEnergy(youUse, locale)}
               unit={t('kwhUnit')}
-              caption={home.useIsHome ? t('usedAtHome') : t('usedHere')}
+              caption={
+                home.useIsHome
+                  ? t('usedAtHome')
+                  : t('usedHere', { name: spaceName })
+              }
             />
           </div>
           <div className="min-w-0 sm:pl-6">
@@ -287,7 +303,11 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
               label={t('youShare')}
               value={formatEnergy(youShare, locale)}
               unit={t('kwhUnit')}
-              caption={home.paired ? t('passedOn') : t('passedOnCommunity')}
+              caption={
+                home.paired
+                  ? t('passedOn')
+                  : t('passedOnCommunity', { name: spaceName })
+              }
               accent
             />
           </div>
@@ -302,7 +322,11 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
               labels={labels}
               height={340}
               valueSuffix={` ${t('kwhUnit')}`}
-              bands={[t('zoneRoof'), t('zoneBattery'), t('zoneNeighbours')]}
+              bands={[
+                t('zoneRoof'),
+                t('zoneBattery'),
+                t('zoneNeighbours', { name: spaceName }),
+              ]}
             />
           )}
         </div>
@@ -310,7 +334,7 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
           <div className="min-w-0 sm:pr-6">
             <EnergyFigure
-              label={t('communityMakes')}
+              label={t('communityMakes', { name: spaceName })}
               value={formatEnergy(communityMade, locale)}
               unit={t('kwhUnit')}
               caption={t('overThisPeriod')}
@@ -319,7 +343,7 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
           </div>
           <div className="min-w-0 sm:px-6">
             <EnergyFigure
-              label={t('communityUses')}
+              label={t('communityUses', { name: spaceName })}
               value={formatEnergy(communityUsed, locale)}
               unit={t('kwhUnit')}
               caption={t('overThisPeriod')}
@@ -341,7 +365,9 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className={MEMBER_SECTION_TITLE}>
-              {batteryKwh > 0 ? t('neighbourhoodBattery') : t('sharedOnward')}
+              {batteryKwh > 0
+                ? t('neighbourhoodBattery', { name: spaceName })
+                : t('sharedOnward')}
             </p>
             <p className={cn(MEMBER_BODY, 'mt-1 text-[13px]')}>
               {t('youAdded', {
