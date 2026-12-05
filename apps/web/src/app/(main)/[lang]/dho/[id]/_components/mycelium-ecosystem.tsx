@@ -234,6 +234,23 @@ function estimateFrameHeight({
   return Math.round(Math.min(820, Math.max(floor, content)));
 }
 
+/**
+ * Overview rail only. Flows shares {@link estimateFrameHeight} on the main
+ * tile, which is tall enough for the structure ring and its members. The
+ * rail counterparties sit on a fixed ring, so the pane only needs that ring
+ * plus the label under the lowest node.
+ */
+function estimateFlowsRailHeight(width: number): number {
+  const pad = 112;
+  const ringFromWidth = Math.max(108, width * 0.34);
+  const height = ringFromWidth * 2 + pad;
+  // flowView draws dist = max(108, min(width, height) * 0.34). When the
+  // width-based pane would be shorter than the rail, the ring is taken from
+  // the height instead. 350 is the fixed point of height = 2 * (height * 0.34) + pad.
+  if (height >= width) return Math.round(height);
+  return Math.round(pad / 0.32);
+}
+
 /** Observe pane width; height is supplied by {@link estimateFrameHeight}. */
 function useFrameWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -314,6 +331,194 @@ function fitLabel(name: string, maxPx: number) {
   const chars = Math.max(4, Math.floor(Math.max(28, maxPx) / 6.2));
   if (name.length <= chars) return name;
   return `${name.slice(0, chars - 1).trimEnd()}…`;
+}
+
+type NarrowLabel = {
+  x: number;
+  y: number;
+  anchor: 'start' | 'middle' | 'end';
+  text: string;
+};
+
+function labelSpan(label: {
+  x: number;
+  y: number;
+  anchor: NarrowLabel['anchor'];
+  w: number;
+}) {
+  const left =
+    label.anchor === 'end'
+      ? label.x - label.w
+      : label.anchor === 'start'
+      ? label.x
+      : label.x - label.w / 2;
+  return {
+    left,
+    right: left + label.w,
+    top: label.y - 11,
+    bottom: label.y + 3,
+  };
+}
+
+/**
+ * Rail structure names. Wide panes keep the outward ring labels. Here each
+ * name stays in the gap between its node and the pane edge, and the
+ * bottom-left corner stays clear for the "Individuals +N" caption.
+ */
+function placeNarrowStructureLabels(
+  nodes: PlacedNode[],
+  width: number,
+  height: number,
+  focus: { x: number; y: number; r: number } | undefined,
+  reserveCaption: boolean,
+): Map<number, NarrowLabel> {
+  const hubX = focus?.x ?? width / 2;
+  const hubY = focus?.y ?? height / 2;
+  const hubR = focus?.r ?? 36;
+  const captionTop = reserveCaption ? height - 26 : height - 4;
+  const placed: Array<NarrowLabel & { id: number; w: number }> = [];
+
+  for (const node of nodes) {
+    if (node.role === 'focus') {
+      const text = fitLabel(node.name, Math.min(width - 24, 168));
+      placed.push({
+        id: node.id,
+        x: node.x,
+        y: Math.min(captionTop - 2, node.y + node.r + 16),
+        anchor: 'middle',
+        w: Math.min(168, text.length * 6.2),
+        text,
+      });
+      continue;
+    }
+    const dx = node.x - hubX;
+    const dy = node.y - hubY;
+    const towardEnd = dx > 0;
+    const anchor: NarrowLabel['anchor'] = towardEnd ? 'end' : 'start';
+    const x = towardEnd ? width - 8 : 8;
+    let y = dy >= 0 ? node.y + node.r + 13 : node.y - node.r - 3;
+    const hubEdge = towardEnd ? hubX + hubR + 8 : hubX - hubR - 8;
+    const maxPx = Math.max(36, Math.abs(x - hubEdge) - node.r);
+    const text = fitLabel(node.name, maxPx);
+    const w = Math.min(maxPx, text.length * 6.2);
+    const left = anchor === 'end' ? x - w : x;
+    if (reserveCaption && y > captionTop && left < 156) {
+      y = node.y - node.r - 3;
+    }
+    placed.push({ id: node.id, x, y, anchor, w, text });
+  }
+
+  for (let pass = 0; pass < 10; pass += 1) {
+    for (let i = 0; i < placed.length; i += 1) {
+      for (let j = i + 1; j < placed.length; j += 1) {
+        const a = placed[i];
+        const b = placed[j];
+        if (!a || !b) continue;
+        const boxA = labelSpan(a);
+        const boxB = labelSpan(b);
+        const xOverlap =
+          Math.min(boxA.right, boxB.right) - Math.max(boxA.left, boxB.left);
+        const yOverlap =
+          Math.min(boxA.bottom, boxB.bottom) - Math.max(boxA.top, boxB.top);
+        if (xOverlap <= 2 || yOverlap <= 0) continue;
+        const shift = (yOverlap + 2) / 2;
+        if (a.y <= b.y) {
+          a.y -= shift;
+          b.y += shift;
+        } else {
+          a.y += shift;
+          b.y -= shift;
+        }
+      }
+    }
+    for (const label of placed) {
+      label.y = Math.min(captionTop - 2, Math.max(14, label.y));
+      if (!reserveCaption) continue;
+      const box = labelSpan(label);
+      if (box.left < 156 && box.bottom > captionTop) {
+        label.y = captionTop - 4;
+      }
+    }
+  }
+
+  return new Map(
+    placed.map((label) => [
+      label.id,
+      { x: label.x, y: label.y, anchor: label.anchor, text: label.text },
+    ]),
+  );
+}
+
+/** Rail member faces. Spread any that landed on each other, and hide the rest. */
+function settleNarrowMemberChips<
+  T extends { key: string; x: number; y: number },
+>(chips: T[], nodes: PlacedNode[], width: number, height: number) {
+  const next = chips.map((chip) => ({ ...chip }));
+  const captionTop = height - 28;
+  for (let pass = 0; pass < 12; pass += 1) {
+    for (let i = 0; i < next.length; i += 1) {
+      for (let j = i + 1; j < next.length; j += 1) {
+        const a = next[i];
+        const b = next[j];
+        if (!a || !b) continue;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dist = Math.hypot(dx, dy);
+        if (dist >= CHIP_SEP) continue;
+        if (dist < 0.01) {
+          dx = 1;
+          dy = 0;
+          dist = 1;
+        }
+        const push = (CHIP_SEP - dist) / 2;
+        a.x -= (dx / dist) * push;
+        a.y -= (dy / dist) * push;
+        b.x += (dx / dist) * push;
+        b.y += (dy / dist) * push;
+      }
+    }
+    for (const chip of next) {
+      for (const node of nodes) {
+        let dx = chip.x - node.x;
+        let dy = chip.y - node.y;
+        let dist = Math.hypot(dx, dy);
+        const min = node.r + 16;
+        if (dist >= min) continue;
+        if (dist < 0.01) {
+          dx = 1;
+          dy = 0;
+          dist = 1;
+        }
+        chip.x = node.x + (dx / dist) * min;
+        chip.y = node.y + (dy / dist) * min;
+      }
+      chip.x = Math.min(width - 14, Math.max(14, chip.x));
+      chip.y = Math.min(height - 14, Math.max(14, chip.y));
+      if (chip.y > captionTop && chip.x < 156) chip.y = captionTop;
+    }
+  }
+  const kept: T[] = [];
+  let droppedPeople = 0;
+  let droppedSpaces = 0;
+  let droppedAgents = 0;
+  for (const chip of next) {
+    const hitsChip = kept.some(
+      (other) =>
+        Math.hypot(other.x - chip.x, other.y - chip.y) < CHIP_SEP - 0.5,
+    );
+    const hitsNode = nodes.some(
+      (node) => Math.hypot(node.x - chip.x, node.y - chip.y) < node.r + 14,
+    );
+    const hitsCaption = chip.y > captionTop - 8 && chip.x < 156;
+    if (hitsChip || hitsNode || hitsCaption) {
+      if (chip.key.startsWith('person-')) droppedPeople += 1;
+      else if (chip.key.startsWith('space-')) droppedSpaces += 1;
+      else droppedAgents += 1;
+      continue;
+    }
+    kept.push(chip);
+  }
+  return { kept, droppedPeople, droppedSpaces, droppedAgents };
 }
 
 function separateNodes(
@@ -928,9 +1133,14 @@ export function MyceliumEcosystem({
   const flowsFrame = useMemo(
     () => ({
       ref: flowsWidth.ref,
-      size: { width: flowsWidth.width, height: frameHeight },
+      size: {
+        width: flowsWidth.width,
+        height: stacked
+          ? estimateFlowsRailHeight(flowsWidth.width)
+          : frameHeight,
+      },
     }),
-    [flowsWidth.ref, flowsWidth.width, frameHeight],
+    [flowsWidth.ref, flowsWidth.width, frameHeight, stacked],
   );
   const {
     filteredSpaces: visibleJoinedSpaces,
@@ -1405,6 +1615,20 @@ export function MyceliumEcosystem({
       const last = packed.rings[packed.rings.length - 1];
       radius = last ? last.radius + CHIP_SEP : radius;
     }
+    if (stacked && structureFrame.size.width < NARROW_PANE) {
+      const settled = settleNarrowMemberChips(
+        chips,
+        structureField.nodes,
+        structureFrame.size.width,
+        structureFrame.size.height,
+      );
+      return {
+        chips: settled.kept,
+        peopleMore: hidden.people + settled.droppedPeople,
+        spacesMore: hidden.spaces + settled.droppedSpaces,
+        agentsMore: hidden.agents + settled.droppedAgents,
+      };
+    }
     return {
       chips,
       peopleMore: hidden.people,
@@ -1418,8 +1642,11 @@ export function MyceliumEcosystem({
     outsideSpace,
     people,
     showMembers,
+    stacked,
     structureField.nodes,
     structureFocusId,
+    structureFrame.size.height,
+    structureFrame.size.width,
     t,
     tCoherence,
     tree,
@@ -1513,6 +1740,16 @@ export function MyceliumEcosystem({
           const size = pane.frame.size;
           const focusNode = pane.node;
           const showMembers = lens === 'structure' && !personFocus;
+          const narrowStructureLabels =
+            stacked && lens === 'structure' && size.width < NARROW_PANE
+              ? placeNarrowStructureLabels(
+                  field.nodes,
+                  size.width,
+                  size.height,
+                  focusNode,
+                  showMembers,
+                )
+              : null;
           return (
             <section
               key={lens}
@@ -1814,6 +2051,21 @@ export function MyceliumEcosystem({
                               </text>
                             )}
                             {(() => {
+                              const railLabel = narrowStructureLabels?.get(
+                                node.id,
+                              );
+                              if (railLabel) {
+                                return (
+                                  <text
+                                    x={railLabel.x}
+                                    y={railLabel.y}
+                                    textAnchor={railLabel.anchor}
+                                    className="fill-foreground text-[11px]"
+                                  >
+                                    {railLabel.text}
+                                  </text>
+                                );
+                              }
                               const originX = focusNode?.x ?? size.width / 2;
                               const originY = focusNode?.y ?? size.height / 2;
                               const dx = node.x - originX;
