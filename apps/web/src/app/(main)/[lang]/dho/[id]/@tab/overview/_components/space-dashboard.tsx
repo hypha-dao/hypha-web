@@ -1157,9 +1157,10 @@ export function SpaceDashboard({
     columnFoldHeight,
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
     'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
-    // A little room before the main thumb. The column stays clear, so this
-    // is wash, not a paper strip. The rail keeps a smaller inset.
-    'lg:pr-3',
+    // Shared inset before each thumb, so See more and the rail controls
+    // sit the same distance from the scrollbar. The column stays clear,
+    // so this is wash, not a paper strip.
+    'lg:pr-2',
     OVERVIEW_COLUMN_CHILD_LAYOUT,
   );
   const railScrollClass = cn(
@@ -1168,7 +1169,7 @@ export function SpaceDashboard({
     columnFoldHeight,
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
     'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
-    // The rail thumb sits closer than the main one. Still wash, not paper.
+    // Matches the main column inset before the thumb.
     'lg:pr-2',
     OVERVIEW_COLUMN_CHILD_LAYOUT,
   );
