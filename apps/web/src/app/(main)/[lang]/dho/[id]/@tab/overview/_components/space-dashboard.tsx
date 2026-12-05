@@ -487,6 +487,16 @@ export function SpaceDashboard({
   const { space } = useSpaceBySlug(spaceSlug);
   const noun = useSpaceNoun(space);
   const overviewVisibility = mobileLayout ? { mobile: true } : undefined;
+  // The rail is a right column from `lg`. Below that it stacks under the
+  // main column, and those sections should keep the main-panel look.
+  const [railColumn, setRailColumn] = useState(false);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const apply = () => setRailColumn(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
   const mainSections = visibleOverviewMainSections(
     space?.screenLayout,
     overviewVisibility,
@@ -1187,24 +1197,25 @@ export function SpaceDashboard({
           data-overview-rail=""
           aria-label={t('overviewRailLabel')}
           className={cn(
-            'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
+            'flex w-full min-w-0 flex-col gap-12 lg:gap-4 lg:[&_.craft-page-title]:text-5',
             'lg:w-[min(22rem,36%)] lg:shrink-0',
             railScrollClass,
             'lg:pr-3',
           )}
         >
           {railSections.map((section) => {
-            const node = renderSection(section, 'rail');
+            const node = renderSection(section, railColumn ? 'rail' : 'main');
             if (node == null) return null;
             // Around and token holdings already carry their own card chrome.
             // Signals and treasury share the same filled tile as Needs you.
+            // The fill is the desktop right column only.
             const bareStrip =
               section === 'around' || section === 'token-holdings';
             return (
               <div
                 key={`rail-${section}`}
                 className={
-                  bareStrip
+                  bareStrip || !railColumn
                     ? 'flex min-w-0 shrink-0 flex-col'
                     : 'flex min-w-0 shrink-0 flex-col border border-border bg-background p-4'
                 }
