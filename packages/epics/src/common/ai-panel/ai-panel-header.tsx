@@ -215,18 +215,25 @@ export function AiPanelHeader({
   );
 
   const showLeftSlot = Boolean(leftSlot);
+  const showTrailing = Boolean(rightSlot) || showCloseButton;
   const reserveDesktopLeftColumn = showLeftSlot && !collapseLeftSlotAtXl;
 
   return (
     <div
       className={cn(
-        'grid h-[var(--menu-top-height,70px)] min-w-0 flex-shrink-0 items-center gap-3 border-b border-border/70 bg-page-background py-2 dark:bg-background-2',
-        reserveDesktopLeftColumn
-          ? 'grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] ps-4 pe-4'
-          : 'grid-cols-[minmax(0,1fr)_2.25rem] ps-4 pe-4',
+        'grid h-[var(--menu-top-height,70px)] min-w-0 flex-shrink-0 items-center gap-3 border-b border-border/70 bg-page-background py-2 dark:bg-background-2 ps-4 pe-4',
+        reserveDesktopLeftColumn && showTrailing
+          ? 'grid-cols-[2.25rem_minmax(0,1fr)_2.25rem]'
+          : reserveDesktopLeftColumn && !showTrailing
+          ? 'grid-cols-[2.25rem_minmax(0,1fr)]'
+          : showTrailing
+          ? 'grid-cols-[minmax(0,1fr)_2.25rem]'
+          : 'grid-cols-[minmax(0,1fr)]',
         showLeftSlot &&
           collapseLeftSlotAtXl &&
-          'max-xl:grid-cols-[2.25rem_minmax(0,1fr)_2.25rem]',
+          (showTrailing
+            ? 'max-xl:grid-cols-[2.25rem_minmax(0,1fr)_2.25rem]'
+            : 'max-xl:grid-cols-[2.25rem_minmax(0,1fr)]'),
         className,
       )}
     >
@@ -359,21 +366,23 @@ export function AiPanelHeader({
         </div>
       </div>
 
-      <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-end">
-        {rightSlot ? (
-          rightSlot
-        ) : showCloseButton ? (
-          <button
-            type="button"
-            onClick={onCloseButtonClick ?? closeAiPanel}
-            className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-none text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
-            title={t('hidePanel')}
-            aria-label={t('closePanel')}
-          >
-            <PanelLeftClose className="craft-icon" />
-          </button>
-        ) : null}
-      </div>
+      {showTrailing ? (
+        <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-end">
+          {rightSlot ? (
+            rightSlot
+          ) : showCloseButton ? (
+            <button
+              type="button"
+              onClick={onCloseButtonClick ?? closeAiPanel}
+              className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-none text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+              title={t('hidePanel')}
+              aria-label={t('closePanel')}
+            >
+              <PanelLeftClose className="craft-icon" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
