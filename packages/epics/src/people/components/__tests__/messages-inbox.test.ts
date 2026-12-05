@@ -10,6 +10,7 @@ import {
   inboxContextHref,
   inboxContextLine,
   inboxFilterCounts,
+  inboxFilterIsListed,
   isInboxDirectConversation,
   inboxListWindow,
   INBOX_LIST_PAGE,
@@ -87,6 +88,7 @@ describe('messages inbox filters', () => {
       'proposal',
       'quest',
       'context',
+      'pipeline',
       'ecosystem',
       'network',
     ] as const) {
@@ -111,10 +113,11 @@ describe('messages inbox filters', () => {
         { kind: 'proposal' },
         { kind: 'quest' },
         { kind: 'context' },
+        { kind: 'pipeline' },
         { kind: 'ecosystem' },
         { kind: 'network' },
       ]),
-    ).toEqual({ all: 11, direct: 2, groups: 1, channels: 8 });
+    ).toEqual({ all: 12, direct: 2, groups: 1, channels: 9 });
   });
 
   it('treats proposal rooms as their own messages channel', () => {
@@ -252,6 +255,146 @@ describe('messages inbox filters', () => {
     expect(counts.network).toEqual({ total: 1, unread: 0 });
   });
 
+  it('lists a pipeline conversation only after it has a message', () => {
+    expect(inboxKindForRoomType('io.hypha.room.pipeline')).toBe('pipeline');
+    expect(rowMatchesInboxFilter('pipeline', 'pipeline')).toBe(true);
+    expect(rowMatchesInboxFilter('pipeline', 'spaces')).toBe(true);
+    expect(rowMatchesInboxFilter('pipeline', 'signals')).toBe(false);
+    expect(inboxFilterIsListed('pipeline', { total: 0 })).toBe(false);
+    expect(inboxFilterIsListed('signals', { total: 0 })).toBe(true);
+    expect(inboxFilterIsListed('pipeline', { total: 1 })).toBe(true);
+
+    const pipelineContext = {
+      ...context,
+      pipelines: [
+        {
+          roomId: '!deal:hs',
+          title: 'Acme',
+          dealId: 42,
+          spaceSlug: 'hypha-platform',
+          spaceTitle: 'Hypha Platform',
+          rootSlug: 'hypha',
+          rootTitle: 'Hypha',
+        },
+      ],
+    };
+    const quiet = channelRowsFromSnapshots(
+      [
+        {
+          roomId: '!deal:hs',
+          roomType: 'io.hypha.room.pipeline',
+          name: 'Acme',
+          aliases: [],
+          preview: '',
+          mine: false,
+          lastTs: null,
+          unread: 0,
+        },
+      ],
+      pipelineContext,
+      'Network',
+      now,
+    );
+    expect(quiet).toEqual([]);
+    const spoken = channelRowsFromSnapshots(
+      [
+        {
+          roomId: '!deal:hs',
+          roomType: 'io.hypha.room.pipeline',
+          name: 'Acme room',
+          aliases: [],
+          preview: 'Can we move this forward?',
+          mine: false,
+          lastTs: recent,
+          unread: 1,
+        },
+      ],
+      pipelineContext,
+      'Network',
+      now,
+    );
+    expect(spoken).toHaveLength(1);
+    expect(spoken[0]?.name).toBe('Acme');
+    expect(spoken[0]?.inbox.kind).toBe('pipeline');
+    expect(spoken[0]?.inbox.pipelineDealId).toBe(42);
+    expect(
+      inboxFilterCounts([{ kind: 'pipeline', unread: 1 }]).pipeline,
+    ).toEqual({ total: 1, unread: 1 });
+    expect(inboxFilterCounts([{ kind: 'pipeline', unread: 1 }]).spaces).toEqual(
+      { total: 1, unread: 1 },
+    );
+  });
+
+  it('lists a pipeline conversation only after it has a message', () => {
+    expect(inboxKindForRoomType('io.hypha.room.pipeline')).toBe('pipeline');
+    expect(rowMatchesInboxFilter('pipeline', 'pipeline')).toBe(true);
+    expect(rowMatchesInboxFilter('pipeline', 'spaces')).toBe(true);
+    expect(rowMatchesInboxFilter('pipeline', 'signals')).toBe(false);
+    expect(inboxFilterIsListed('pipeline', { total: 0 })).toBe(false);
+    expect(inboxFilterIsListed('signals', { total: 0 })).toBe(true);
+    expect(inboxFilterIsListed('pipeline', { total: 1 })).toBe(true);
+
+    const pipelineContext = {
+      ...context,
+      pipelines: [
+        {
+          roomId: '!deal:hs',
+          title: 'Acme',
+          dealId: 42,
+          spaceSlug: 'hypha-platform',
+          spaceTitle: 'Hypha Platform',
+          rootSlug: 'hypha',
+          rootTitle: 'Hypha',
+        },
+      ],
+    };
+    const quiet = channelRowsFromSnapshots(
+      [
+        {
+          roomId: '!deal:hs',
+          roomType: 'io.hypha.room.pipeline',
+          name: 'Acme',
+          aliases: [],
+          preview: '',
+          mine: false,
+          lastTs: null,
+          unread: 0,
+        },
+      ],
+      pipelineContext,
+      'Network',
+      now,
+    );
+    expect(quiet).toEqual([]);
+    const spoken = channelRowsFromSnapshots(
+      [
+        {
+          roomId: '!deal:hs',
+          roomType: 'io.hypha.room.pipeline',
+          name: 'Acme room',
+          aliases: [],
+          preview: 'Can we move this forward?',
+          mine: false,
+          lastTs: recent,
+          unread: 1,
+        },
+      ],
+      pipelineContext,
+      'Network',
+      now,
+    );
+    expect(spoken).toHaveLength(1);
+    expect(spoken[0]?.name).toBe('Acme');
+    expect(spoken[0]?.inbox.kind).toBe('pipeline');
+    expect(spoken[0]?.inbox.pipelineDealId).toBe(42);
+    expect(
+      inboxFilterCounts([{ kind: 'pipeline', unread: 1 }]).pipeline,
+    ).toEqual({ total: 1, unread: 1 });
+    expect(inboxFilterCounts([{ kind: 'pipeline', unread: 1 }]).spaces).toEqual(
+      { total: 1, unread: 1 },
+    );
+  });
+
   it('treats only joined rooms as Direct conversations for totals', () => {
     expect(isInboxDirectConversation({ roomId: '!dm:hs' })).toBe(true);
     expect(isInboxDirectConversation({ roomId: null })).toBe(false);
@@ -378,6 +521,8 @@ describe('messages inbox context', () => {
           proposalSlug: 'genesis-ip',
           contextSectionKey: null,
           contextSectionTitle: null,
+          pipelineTitle: null,
+          pipelineDealId: null,
         },
         withoutWithdrawn,
       ),
@@ -1022,6 +1167,8 @@ describe('inboxContextHref', () => {
     proposalSlug: 'garden-vote',
     contextSectionKey: 'mission',
     contextSectionTitle: 'Mission',
+    pipelineTitle: 'Acme',
+    pipelineDealId: 42,
   };
 
   it('opens a signal, a space room, an ecosystem the member can enter, and the network', () => {
@@ -1063,6 +1210,10 @@ describe('inboxContextHref', () => {
     expect(inboxCoherenceSlug({ ...place, kind: 'proposal' })).toBe('');
     expect(inboxCoherenceSlug({ ...place, kind: 'space' })).toBe('');
     expect(inboxCoherenceSlug({ ...place, kind: 'context' })).toBe('');
+    expect(inboxContextHref('en', { ...place, kind: 'pipeline' })).toBe(
+      '/en/dho/hypha-platform/pipeline/deal/42',
+    );
+    expect(inboxCoherenceSlug({ ...place, kind: 'pipeline' })).toBe('');
   });
 
   it('keeps direct and groups, and only this space’s channels', () => {

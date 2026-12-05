@@ -43,6 +43,7 @@ import {
   useMatrix,
   waitForAcceptedPublicRoomId,
   useCoherenceMutationsWeb2Rsc,
+  useEnsureDealRoom,
   useHookRegistry,
   useJwt,
   useMatrixUserIdsByPrivySubs,
@@ -1424,6 +1425,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     });
   const { updateSpaceBySlug } = useSpaceMutationsWeb2Rsc(authToken);
   const { ensureSignalRoom } = useCoherenceMutationsWeb2Rsc(authToken);
+  const ensureDealRoom = useEnsureDealRoom();
 
   const hasSpaceActivityAccess = checkAccess(
     spaceActivityAccess,
@@ -1455,6 +1457,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   updateSpaceBySlugRef.current = updateSpaceBySlug;
   const ensureSignalRoomRef = useRef(ensureSignalRoom);
   ensureSignalRoomRef.current = ensureSignalRoom;
+  const ensureDealRoomRef = useRef(ensureDealRoom);
+  ensureDealRoomRef.current = ensureDealRoom;
   const {
     open: sidebarOpen,
     isMobile: isSidebarMobile,
@@ -1649,6 +1653,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       ),
     [],
   );
+
+  /** The pipeline item's room: the stored one, or one the server links now. */
+  const getDealRoom = useCallback((spaceSlug: string, dealId: number) => {
+    return openSignalRoom({
+      slug: String(dealId),
+      ensure: () => ensureDealRoomRef.current({ spaceSlug, dealId }),
+      join: (id) => matrixRef.current.joinRoom(id),
+      hasRoom: (id) => Boolean(matrixRef.current.client?.getRoom(id)),
+    });
+  }, []);
 
   useEffect(() => {
     setMentionDisplayOverride({});
@@ -4575,6 +4589,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           !targetRoomId &&
           openingSpaceSlug &&
           coherenceChannel !== 'quest' &&
+          coherenceChannel !== 'pipeline' &&
           !signalThreadJoin
         ) {
           targetRoomId =
@@ -4592,6 +4607,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           openingSpaceSlug &&
           !coherencePublic &&
           coherenceChannel !== 'quest' &&
+          coherenceChannel !== 'pipeline' &&
           !signalThreadJoin
         ) {
           if (blockSpaceChatForMembership) {
@@ -4636,12 +4652,38 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
               );
             }
           }
+        } else if (!targetRoomId && coherenceChannel === 'pipeline') {
+          const dealId = Number.parseInt(coherenceSlug?.trim() ?? '', 10);
+          if (
+            !openingSpaceSlug ||
+            !Number.isInteger(dealId) ||
+            dealId <= 0 ||
+            blockSpaceChatForMembership
+          ) {
+            setIsJoining(false);
+            return;
+          }
+          targetRoomId = await openSignalThreadRoom({
+            open: () => getDealRoom(openingSpaceSlug, dealId),
+            isCurrent: () => !cancelled && joinEpochRef.current === joinEpoch,
+            onOpened: (openedRoomId) =>
+              openCoherenceChat(
+                openedRoomId,
+                coherenceTitle || '',
+                String(dealId),
+                coherenceDescription,
+                openingSpaceSlug,
+                { channel: 'pipeline' },
+              ),
+          });
+          if (!targetRoomId) return;
         } else if (!targetRoomId) {
           // If no room exists yet, only create one when we can link it back
           if (
             !coherenceSlug ||
             blockSpaceChatForMembership ||
-            coherenceChannel === 'quest'
+            coherenceChannel === 'quest' ||
+            coherenceChannel === 'pipeline'
           ) {
             // Cannot persist without a slug — skip room creation (quest rooms are server-provisioned)
             setIsJoining(false);
@@ -4769,6 +4811,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     isMatrixAuthenticated,
     blockSpaceChatForMembership,
     getSignalRoom,
+    getDealRoom,
     revealRoomTimeline,
     coherenceChannel,
   ]);

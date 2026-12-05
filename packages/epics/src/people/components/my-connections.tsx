@@ -70,6 +70,7 @@ import {
   FileText,
   Globe,
   Globe2,
+  Kanban,
   Radio,
   Scroll,
   Search,
@@ -1571,6 +1572,7 @@ const INBOX_CHANNEL_TYPES = new Set<string>([
   HYPHA_ROOM_TYPES.space,
   HYPHA_ROOM_TYPES.spacePublic,
   HYPHA_ROOM_TYPES.signal,
+  HYPHA_ROOM_TYPES.pipeline,
   HYPHA_ROOM_TYPES.proposal,
   HYPHA_ROOM_TYPES.context,
   HYPHA_ROOM_TYPES.quest,
@@ -4047,6 +4049,7 @@ const CHANNEL_MARK_ICONS: Partial<Record<InboxChannelKind, typeof Circle>> = {
   space: Circle,
   'space-public': Globe,
   signal: Radio,
+  pipeline: Kanban,
   quest: Scroll,
   proposal: FileText,
   context: Compass,
@@ -4080,6 +4083,8 @@ function channelTagKey(kind: InboxChannelKind) {
       return 'inbox.tagSpacePublic';
     case 'signal':
       return 'inbox.tagSignal';
+    case 'pipeline':
+      return 'inbox.tagPipeline';
     case 'quest':
       return 'inbox.tagQuest';
     case 'proposal':
