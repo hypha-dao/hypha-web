@@ -46,13 +46,13 @@ function unguardedActions(file: string, source: string): string[] {
   const check = (name: string, body: ts.ConciseBody | undefined) => {
     if (!startsWithGuard(body)) offences.push(name);
   };
+
+  // Local functions by name, so `export { name }` can be resolved to its body.
+  const localFunctions = new Map<string, ts.ConciseBody | undefined>();
   for (const statement of sf.statements) {
-    if (!isExported(statement)) continue;
     if (ts.isFunctionDeclaration(statement) && statement.name) {
-      check(statement.name.text, statement.body);
-      continue;
-    }
-    if (ts.isVariableStatement(statement)) {
+      localFunctions.set(statement.name.text, statement.body);
+    } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         const init = declaration.initializer;
         if (
@@ -60,7 +60,42 @@ function unguardedActions(file: string, source: string): string[] {
           init &&
           (ts.isArrowFunction(init) || ts.isFunctionExpression(init))
         ) {
-          check(declaration.name.text, init.body);
+          localFunctions.set(declaration.name.text, init.body);
+        }
+      }
+    }
+  }
+
+  const reported = new Set<string>();
+  const report = (name: string, body: ts.ConciseBody | undefined) => {
+    if (reported.has(name)) return;
+    reported.add(name);
+    check(name, body);
+  };
+
+  for (const statement of sf.statements) {
+    if (ts.isExportDeclaration(statement)) {
+      // `export { a, b as c }` (no `from`): the local function behind each name.
+      if (statement.moduleSpecifier || statement.isTypeOnly) continue;
+      if (statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+        for (const specifier of statement.exportClause.elements) {
+          if (specifier.isTypeOnly) continue;
+          const local = (specifier.propertyName ?? specifier.name).text;
+          if (localFunctions.has(local)) {
+            report(local, localFunctions.get(local));
+          }
+        }
+      }
+      continue;
+    }
+    if (!isExported(statement)) continue;
+    if (ts.isFunctionDeclaration(statement) && statement.name) {
+      report(statement.name.text, statement.body);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) {
+          const name = declaration.name.text;
+          if (localFunctions.has(name)) report(name, localFunctions.get(name));
         }
       }
     }
@@ -129,6 +164,17 @@ export async function d(t?: string) {
   await ${GUARD}(t, { db });
 }`;
     const notServer = `export async function e() { return 1; }`;
+    const exportList = `'use server';
+async function guardedWrite(t?: string) {
+  await ${GUARD}(t, { db });
+}
+async function newWrite() { return 1; }
+async function hidden() { return 1; }
+const arrowWrite = async () => 1;
+export { guardedWrite, newWrite, arrowWrite as renamed };`;
+    const exportListFrom = `'use server';
+export { thing } from './other';
+export type { Shape };`;
     const arrows = `'use server';
 export const f = async (t?: string) => {
   await ${GUARD}(t, { db });
@@ -143,6 +189,11 @@ export const notAFunction = 1;`;
     expect(unguardedActions(file, bare)).toEqual(['c']);
     expect(unguardedActions(file, helper)).toEqual([]);
     expect(unguardedActions(file, notServer)).toEqual([]);
+    expect(unguardedActions(file, exportList)).toEqual([
+      'newWrite',
+      'arrowWrite',
+    ]);
+    expect(unguardedActions(file, exportListFrom)).toEqual([]);
     expect(unguardedActions(file, arrows)).toEqual(['g', 'h']);
   });
 });
