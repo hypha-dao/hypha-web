@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import { Locale } from '@hypha-platform/i18n';
 import {
+  ApplyAppLayoutFromQuery,
   SPACE_DASHBOARD_BOARD_VALUE,
   SpaceInviteArrival,
   SpaceTabAccessWrapper,
@@ -10,7 +12,7 @@ import { SpaceOverviewEntry } from './_components/space-overview-entry';
 
 type PageProps = {
   params: Promise<{ lang: Locale; id: string }>;
-  searchParams: Promise<{ board?: string; invite?: string }>;
+  searchParams: Promise<{ board?: string; invite?: string; layout?: string }>;
 };
 
 export default async function OrganisationPage(props: PageProps) {
@@ -23,18 +25,23 @@ export default async function OrganisationPage(props: PageProps) {
     Boolean(searchParams.invite);
 
   return (
-    <SpaceTabAccessWrapper spaceSlug={id}>
-      <SpaceOverviewEntry spaceSlug={id} stay={stay}>
-        {searchParams.invite ? (
-          <div className="pt-4">
-            <SpaceInviteArrival
-              lang={params.lang}
-              token={searchParams.invite}
-            />
-          </div>
-        ) : null}
-        <SpaceOpsHome spaceSlug={id} />
-      </SpaceOverviewEntry>
-    </SpaceTabAccessWrapper>
+    <>
+      <Suspense fallback={null}>
+        <ApplyAppLayoutFromQuery />
+      </Suspense>
+      <SpaceTabAccessWrapper spaceSlug={id}>
+        <SpaceOverviewEntry spaceSlug={id} stay={stay}>
+          {searchParams.invite ? (
+            <div className="pt-4">
+              <SpaceInviteArrival
+                lang={params.lang}
+                token={searchParams.invite}
+              />
+            </div>
+          ) : null}
+          <SpaceOpsHome spaceSlug={id} />
+        </SpaceOverviewEntry>
+      </SpaceTabAccessWrapper>
+    </>
   );
 }

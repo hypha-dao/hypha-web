@@ -268,6 +268,7 @@ export function SpaceOverviewLead({
               key={index}
               className={cn(
                 `flex min-w-0 ${cardWidthClass} shrink-0 flex-col border border-border p-3`,
+                rail && 'bg-background',
                 !rail && index === 1 && 'hidden md:flex',
                 !rail && index === 2 && 'hidden lg:flex',
               )}
@@ -326,9 +327,12 @@ export function SpaceOverviewLead({
               <article
                 key={signal.id}
                 className={cn(
-                  `relative flex min-w-0 ${cardWidthClass} shrink-0 snap-start snap-always flex-col border bg-transparent p-3 transition-colors`,
+                  `relative flex min-w-0 ${cardWidthClass} shrink-0 snap-start snap-always flex-col border p-3 transition-colors`,
+                  rail ? 'bg-background' : 'bg-transparent',
                   selected
                     ? 'border-foreground ring-1 ring-foreground'
+                    : rail
+                    ? 'border-border'
                     : 'border-border hover:bg-foreground/[0.02]',
                 )}
               >

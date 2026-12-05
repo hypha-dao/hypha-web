@@ -17,6 +17,7 @@ import {
   type MemberSpaceInvite,
 } from '@hypha-platform/core/client';
 
+import { spaceInviteSearchParams } from '../../common/app-layout-mode';
 import { useInviteStatus } from '../../spaces/hooks/use-invite-status';
 import { useJoinSpace } from '../../spaces/hooks/use-join-space';
 import { requestHomeRefresh } from './member-home-resume';
@@ -92,7 +93,7 @@ function MemberHomeInviteBanner({
 
   const spaceHref = `/${lang}/dho/${
     invite.spaceSlug
-  }/overview?invite=${encodeURIComponent(invite.token)}`;
+  }/overview?${spaceInviteSearchParams(invite.token)}`;
 
   const accept = useCallback(async () => {
     setErrorLine(null);

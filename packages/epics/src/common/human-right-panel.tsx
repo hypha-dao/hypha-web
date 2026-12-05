@@ -143,7 +143,10 @@ import {
 import { useChatRoomTyping } from './human-chat-panel/use-chat-room-typing';
 import type { ChatPanelTab } from './human-chat-panel';
 import { useHumanChatPanel } from './human-chat-panel-context';
-import { applyConversationRoomTitle } from '../people/components/my-connections';
+import {
+  applyConversationRoomTitle,
+  MyConnections,
+} from '../people/components/my-connections';
 import { GroupFaces } from '../people/components/group-faces';
 import type { GroupFace } from '../people/components/member-connections';
 import { PersonAvatar } from '../people/components/person-avatar';
@@ -1286,6 +1289,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     openCoherenceChat,
     openHumanChatPanel,
     closeHumanChatPanel,
+    pendingSpaceRoom,
+    clearPendingSpaceRoom,
     setUnreadMentionCount,
   } = useHumanChatPanel();
   const chatModeRef = useRef(mode);
@@ -1337,9 +1342,11 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     : coherencePublic
     ? coherenceSpaceSlug?.trim() || routeSpaceSlug || undefined
     : routeSpaceSlug || coherenceSpaceSlug?.trim() || undefined;
-  const [spaceRoom, setSpaceRoom] = useState<'space' | 'ecosystem' | 'public'>(
-    'space',
-  );
+  const [spaceRoom, setSpaceRoom] = useState<
+    'messages' | 'space' | 'ecosystem' | 'public'
+  >('messages');
+  const showingSpaceMessagesList =
+    mode === 'space' && spaceRoom === 'messages' && Boolean(spaceSlug?.trim());
   /** Last `?spaceChat=` deep link applied for this pathname (avoid re-entry). */
   const appliedSpaceChatRef = useRef<string | null>(null);
   const callSpaceSlug =
@@ -4050,6 +4057,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   // Join space / ecosystem / public room when Matrix is ready (space mode)
   useEffect(() => {
     if (mode !== 'space') return;
+    if (spaceRoom === 'messages') return;
     if (!isMatrixAvailable || !isMatrixAuthenticated) return;
     if (!spaceSlug) return;
     if (isSpaceLoading) return;
@@ -5898,9 +5906,48 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [spaceSlug, pathname, router, searchParams, openHumanChatPanel]);
 
+  // Header chat icon (and callers) can request a room via
+  // `openHumanChatPanel({ spaceRoom })`. Apply once the panel is open.
+  useEffect(() => {
+    if (!open || !pendingSpaceRoom) return;
+    const next = pendingSpaceRoom;
+    clearPendingSpaceRoom();
+
+    // Prefer `closeCoherenceChat` — `exitCoherenceChat` closes the panel on
+    // Messages and would fight this open path.
+    closeCoherenceChat();
+
+    if (next === spaceRoom) return;
+
+    joinedRef.current = null;
+    openingTimelineRoomIdRef.current = null;
+    messagesRoomIdRef.current = null;
+    if (timelineFlushRafRef.current != null) {
+      cancelAnimationFrame(timelineFlushRafRef.current);
+      timelineFlushRafRef.current = null;
+    }
+    pendingTimelineRedactIdsRef.current = new Set();
+    pendingTimelineMessagesRef.current = new Map();
+    const currentRoomId = roomIdRef.current;
+    if (currentRoomId) {
+      matrixRef.current.unregisterRoomListener(currentRoomId);
+    }
+    roomIdRef.current = null;
+    setRoomId(null);
+    setMessages([]);
+    setPaintedRoomId(null);
+    setSpaceRoom(next);
+  }, [
+    clearPendingSpaceRoom,
+    closeCoherenceChat,
+    open,
+    pendingSpaceRoom,
+    spaceRoom,
+  ]);
+
   /**
    * Messages inbox (and similar) deep-links:
-   * `?spaceChat=space|ecosystem|public` opens the panel on that channel room.
+   * `?spaceChat=messages|space|ecosystem|public` opens the panel on that view.
    * `?spaceChat=network` on `/{lang}/network` opens the shared network room.
    */
   useEffect(() => {
@@ -5914,7 +5961,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       raw === 'network' && /^\/[^/]+\/network(?:\/|$)/.test(pathname);
     const opensSpaceChannel =
       Boolean(spaceSlug?.trim()) &&
-      (raw === 'space' || raw === 'ecosystem' || raw === 'public');
+      (raw === 'messages' ||
+        raw === 'space' ||
+        raw === 'ecosystem' ||
+        raw === 'public');
 
     if (!opensNetwork && !opensSpaceChannel) {
       appliedSpaceChatRef.current = null;
@@ -6866,6 +6916,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                   ariaLabel: t('spaceRoomsLabel'),
                   options: [
                     {
+                      value: 'messages',
+                      label: t('messagesLabel'),
+                    },
+                    {
                       value: 'space',
                       label: t('spaceRoomTitle'),
                       unreadCount: spaceChannelUnread.space.count,
@@ -6886,6 +6940,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                   ],
                   onChange: (next) => {
                     if (
+                      next !== 'messages' &&
                       next !== 'space' &&
                       next !== 'ecosystem' &&
                       next !== 'public'
@@ -6931,697 +6986,742 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
             ) : null
           }
         />
-        <>
-          <HumanChatPanelTabs
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            chatTabLabel={chatTabLabel}
-            membersTabLabel={
-              coherenceChannel === 'quest' ? 'Participants' : undefined
-            }
-            secondaryTab={isSignalThread ? 'mentions' : 'members'}
-            mentionCount={unreadChatState.unreadMentionCount}
-            mentionCountIsCapped={unreadChatState.mentionCountIsCapped}
-            tabRowEnd={
-              (showSidebarCallToolbar &&
-                !inSpaceCall &&
-                !spaceCallShowJoinStrip) ||
-              (showAuthedUi && elsewhereCallEntries.length > 0) ? (
-                <>
-                  {showSidebarCallToolbar &&
+        {!showingSpaceMessagesList ? (
+          <>
+            <HumanChatPanelTabs
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              chatTabLabel={chatTabLabel}
+              membersTabLabel={
+                coherenceChannel === 'quest' ? 'Participants' : undefined
+              }
+              secondaryTab={isSignalThread ? 'mentions' : 'members'}
+              mentionCount={unreadChatState.unreadMentionCount}
+              mentionCountIsCapped={unreadChatState.mentionCountIsCapped}
+              tabRowEnd={
+                (showSidebarCallToolbar &&
                   !inSpaceCall &&
-                  !spaceCallShowJoinStrip ? (
-                    callActionsChecked ? (
-                      <HumanChatPanelCallToolbar
-                        callState={spaceCallState}
-                        callKind={spaceCallKind}
-                        disabled={!callUiEnabled}
-                        roomCallInProgressToJoin={spaceCallToolbarJoinHint}
-                        labelScope={signalCallThread ? 'signal' : 'room'}
-                        onAudio={() => {
-                          handleCallAudio();
-                        }}
-                        onVideo={() => {
-                          handleCallVideo();
-                        }}
+                  !spaceCallShowJoinStrip) ||
+                (showAuthedUi && elsewhereCallEntries.length > 0) ? (
+                  <>
+                    {showSidebarCallToolbar &&
+                    !inSpaceCall &&
+                    !spaceCallShowJoinStrip ? (
+                      callActionsChecked ? (
+                        <HumanChatPanelCallToolbar
+                          callState={spaceCallState}
+                          callKind={spaceCallKind}
+                          disabled={!callUiEnabled}
+                          roomCallInProgressToJoin={spaceCallToolbarJoinHint}
+                          labelScope={signalCallThread ? 'signal' : 'room'}
+                          onAudio={() => {
+                            handleCallAudio();
+                          }}
+                          onVideo={() => {
+                            handleCallVideo();
+                          }}
+                        />
+                      ) : (
+                        /** #2456: still confirming this user doesn't already hold a live session
+                         * elsewhere in this room — show a skeleton rather than either hiding the
+                         * toolbar outright or letting a click race ahead of that check. */
+                        <div className="contents" aria-hidden>
+                          <Skeleton className="h-[36px] w-[36px] shrink-0 rounded-none" />
+                          <Skeleton className="h-[36px] w-[36px] shrink-0 rounded-none" />
+                        </div>
+                      )
+                    ) : null}
+                    {showAuthedUi && elsewhereCallEntries.length > 0 ? (
+                      <HumanChatPanelElsewhereCallIndicator
+                        entries={elsewhereCallEntriesWithAvatar}
+                        onSelect={handleSelectElsewhereCall}
+                        label={
+                          elsewhereCallEntries.length === 1
+                            ? t('activeCallElsewhere', {
+                                title: elsewhereCallEntries[0]?.title ?? '',
+                              })
+                            : t('activeCallsElsewhereCount', {
+                                count: elsewhereCallEntries.length,
+                              })
+                        }
                       />
-                    ) : (
-                      /** #2456: still confirming this user doesn't already hold a live session
-                       * elsewhere in this room — show a skeleton rather than either hiding the
-                       * toolbar outright or letting a click race ahead of that check. */
-                      <div className="contents" aria-hidden>
-                        <Skeleton className="h-[36px] w-[36px] shrink-0 rounded-none" />
-                        <Skeleton className="h-[36px] w-[36px] shrink-0 rounded-none" />
-                      </div>
-                    )
-                  ) : null}
-                  {showAuthedUi && elsewhereCallEntries.length > 0 ? (
-                    <HumanChatPanelElsewhereCallIndicator
-                      entries={elsewhereCallEntriesWithAvatar}
-                      onSelect={handleSelectElsewhereCall}
-                      label={
-                        elsewhereCallEntries.length === 1
-                          ? t('activeCallElsewhere', {
-                              title: elsewhereCallEntries[0]?.title ?? '',
-                            })
-                          : t('activeCallsElsewhereCount', {
-                              count: elsewhereCallEntries.length,
-                            })
-                      }
-                    />
-                  ) : null}
-                </>
-              ) : null
-            }
-          />
-          {spaceCallShowRefreshUi && (
-            <HumanChatPanelCallJoinStrip
+                    ) : null}
+                  </>
+                ) : null
+              }
+            />
+            {spaceCallShowRefreshUi && (
+              <HumanChatPanelCallJoinStrip
+                deviceCount={spaceCallRoomGroupDeviceCount}
+                disabled={!callUiEnabled}
+                busy={spaceCallBusyJoining}
+                captureConsent={spaceCallCaptureConsent}
+                roomId={roomId}
+                isRefresh={spaceCallSelfStalePresence}
+                othersInRoomCallCount={spaceCallOthersInRoom}
+                onHangupElsewhere={() => requestRemoteGroupCallLeave()}
+                onJoinAudio={() => {
+                  handleCallAudio();
+                }}
+                onJoinVideo={() => {
+                  handleCallVideo();
+                }}
+              />
+            )}
+            {/* Mutually exclusive with the banner above: that one needs `showSidebarCallChrome`
+              (bound call === this room), this one needs the opposite — a call here while
+              bound elsewhere. Joining leaves the other call first (#2424). */}
+            {currentRoomActiveCall &&
+            callSessionRoomId &&
+            callSessionRoomId !== roomId ? (
+              <HumanChatPanelCallJoinStrip
+                deviceCount={currentRoomActiveCall.participantCount}
+                disabled={!callUiEnabled}
+                busy={Boolean(pendingCallSwitch)}
+                roomId={roomId}
+                onJoinAudio={() => {
+                  handleJoinCurrentRoomCallInstead('audio');
+                }}
+                onJoinVideo={() => {
+                  handleJoinCurrentRoomCallInstead('video');
+                }}
+              />
+            ) : null}
+            <HumanChatPanelCallJoinInvitation
+              open={joinInviteOpen}
               deviceCount={spaceCallRoomGroupDeviceCount}
-              disabled={!callUiEnabled}
               busy={spaceCallBusyJoining}
-              captureConsent={spaceCallCaptureConsent}
-              roomId={roomId}
-              isRefresh={spaceCallSelfStalePresence}
-              othersInRoomCallCount={spaceCallOthersInRoom}
-              onHangupElsewhere={() => requestRemoteGroupCallLeave()}
+              disabled={!callUiEnabled}
+              onOpenChange={setJoinInviteOpen}
               onJoinAudio={() => {
                 handleCallAudio();
               }}
               onJoinVideo={() => {
                 handleCallVideo();
               }}
+              onDismiss={dismissJoinInvite}
             />
-          )}
-          {/* Mutually exclusive with the banner above: that one needs `showSidebarCallChrome`
-              (bound call === this room), this one needs the opposite — a call here while
-              bound elsewhere. Joining leaves the other call first (#2424). */}
-          {currentRoomActiveCall &&
-          callSessionRoomId &&
-          callSessionRoomId !== roomId ? (
-            <HumanChatPanelCallJoinStrip
-              deviceCount={currentRoomActiveCall.participantCount}
-              disabled={!callUiEnabled}
-              busy={Boolean(pendingCallSwitch)}
-              roomId={roomId}
-              onJoinAudio={() => {
-                handleJoinCurrentRoomCallInstead('audio');
-              }}
-              onJoinVideo={() => {
-                handleJoinCurrentRoomCallInstead('video');
-              }}
-            />
-          ) : null}
-          <HumanChatPanelCallJoinInvitation
-            open={joinInviteOpen}
-            deviceCount={spaceCallRoomGroupDeviceCount}
-            busy={spaceCallBusyJoining}
-            disabled={!callUiEnabled}
-            onOpenChange={setJoinInviteOpen}
-            onJoinAudio={() => {
-              handleCallAudio();
-            }}
-            onJoinVideo={() => {
-              handleCallVideo();
-            }}
-            onDismiss={dismissJoinInvite}
-          />
-          {showSidebarCallChrome &&
-            (inSpaceCall ||
-              spaceCallState === 'error' ||
-              spaceCallState === 'disconnecting') && (
-              <HumanChatPanelCallBanner
-                callState={spaceCallState}
-                callKind={spaceCallKind}
-                errorCode={spaceCallError}
-                isScreensharing={spaceCallScreensharing}
-                remoteScreenshareActive={spaceCallRemoteScreenshareActive}
-                /** #2862: the floating dock shows these four as notices; not twice. */
-                screenshareErrorCode={
-                  showFloatingDock ? null : spaceCallScreenshareError
-                }
-                screenshareTabAudioMissing={
-                  showFloatingDock ? false : spaceCallScreenshareTabAudioMissing
-                }
-                onDismissScreenshareTabAudioHint={
-                  dismissSpaceCallScreenshareTabAudioHint
-                }
-                onRetryScreenshareWithTabAudio={() => {
-                  void retrySpaceCallScreenshareWithTabAudio();
-                }}
-                cameraAccessBlocked={spaceCallCameraAccessBlocked}
-                onDismissCameraAccessBlocked={
-                  dismissSpaceCallCameraAccessBlocked
-                }
-                cameraDeviceNotice={
-                  showFloatingDock ? null : spaceCallCameraDeviceNotice
-                }
-                onDismissCameraDeviceNotice={dismissSpaceCallCameraDeviceNotice}
-                microphoneDeviceNotice={
-                  showFloatingDock ? null : spaceCallMicrophoneDeviceNotice
-                }
-                onDismissMicrophoneDeviceNotice={
-                  dismissSpaceCallMicrophoneDeviceNotice
-                }
-                sessionRefreshFailedDuringCall={sessionRefreshFailedDuringCall}
-                onReconnectMatrixSession={() => {
-                  void refreshSession();
-                }}
-                tabBackgroundWhileInCall={
-                  showFloatingDock ? false : spaceCallTabBackground
-                }
-                isMicrophoneMuted={spaceCallMicMuted}
-                isLocalVideoMuted={spaceCallVideoMuted}
-                participantCount={spaceCallRoomGroupDeviceCount}
-                othersInRoomCallCount={spaceCallOthersInRoom}
-                remoteMediaStall={spaceCallRemoteMediaStall}
-                remoteMediaWarming={spaceCallRemoteMediaWarming}
-                turnServerUnavailable={spaceCallTurnServerUnavailable}
-                onDismissTurnServerUnavailable={
-                  dismissSpaceCallTurnServerUnavailable
-                }
-                onDismissRemoteMediaStall={dismissSpaceCallRemoteMediaStall}
-                onRetryRemoteMedia={retrySpaceCallRemoteMedia}
-                showScaleWarning={showCallScaleWarning}
-                onLeave={handleCallLeave}
-                onToggleMic={handleCallToggleMic}
-                onToggleCamera={handleCallToggleCamera}
-                onStartScreenshare={handleCallStartScreenshare}
-                onStopScreenshare={handleCallStopScreenshare}
-                voiceProcessingPreset={spaceCallVoiceProcessingPreset}
-                backgroundEffect={toCallBackgroundEffectControl({
-                  backgroundEffect: spaceCallBackgroundEffect,
-                  setBackgroundEffect: setSpaceCallBackgroundEffect,
-                  backgroundEffectStatus: spaceCallBackgroundEffectStatus,
-                  backgroundEffectSlow: spaceCallBackgroundEffectSlow,
-                  backgroundEffectSupported: spaceCallBackgroundEffectSupported,
-                  spaceBackgroundImage: spaceCallSpaceBackgroundImage,
-                  callSpaceLogoUrl: spaceCallSpaceLogoUrl,
-                  backgroundUploads: spaceCallBackgroundUploads,
-                  onBackgroundMenuOpen: onSpaceCallBackgroundMenuOpen,
-                })}
-                cameraDevice={toCallCameraDeviceControl({
-                  cameraDevices: spaceCallCameraDevices,
-                  selectedCameraDeviceId: spaceCallSelectedCameraDeviceId,
-                  cameraSwitching: spaceCallCameraSwitching,
-                  setCameraDevice: setSpaceCallCameraDevice,
-                  refreshCameraDevices: refreshSpaceCallCameraDevices,
-                })}
-                microphoneDevice={toCallMicrophoneDeviceControl({
-                  microphoneDevices: spaceCallMicrophoneDevices,
-                  selectedMicrophoneDeviceId:
-                    spaceCallSelectedMicrophoneDeviceId,
-                  microphoneSwitching: spaceCallMicrophoneSwitching,
-                  setMicrophoneDevice: setSpaceCallMicrophoneDevice,
-                  refreshMicrophoneDevices: refreshSpaceCallMicrophoneDevices,
-                })}
-                speakerDevice={toCallSpeakerDeviceControl({
-                  speakerSelectionSupported: spaceCallSpeakerSelectionSupported,
-                  speakerDevices: spaceCallSpeakerDevices,
-                  selectedSpeakerDeviceId: spaceCallSelectedSpeakerDeviceId,
-                  setSpeakerDevice: setSpaceCallSpeakerDevice,
-                  refreshSpeakerDevices: refreshSpaceCallSpeakerDevices,
-                })}
-                onVoiceProcessingPresetChange={
-                  handleCallVoiceProcessingPresetChange
-                }
-                unsupportedVoiceProcessingConstraints={
-                  spaceCallUnsupportedVoiceProcessingConstraints
-                }
-                captureMode={spaceCallCaptureMode}
-                capturePreference={spaceCallCapturePreference}
-                capturePreferenceSelected={spaceCallCapturePreferenceSelected}
-                onCapturePreferenceChange={setSpaceCallCapturePreference}
-                onStartCapture={startSpaceCallCapture}
-                onPauseCapture={pauseSpaceCallCapture}
-                onResumeCapture={resumeSpaceCallCapture}
-                onStopCapture={stopSpaceCallCapture}
-                recordingStatus={spaceCallRecordingStatus}
-                recordingError={spaceCallRecordingError}
-                recordingWarning={spaceCallRecordingWarning}
-                canRetryRecordingUpload={spaceCallCanRetryRecordingUpload}
-                onRetryRecordingUpload={() => {
-                  void retrySpaceCallRecordingUpload();
-                }}
-                captureConsent={spaceCallCaptureConsent}
-                roomId={roomId}
-                onRefresh={() => {
-                  refreshSpaceCall(
-                    spaceCallKind ?? 'video',
-                    roomId,
-                    callSpaceSlug,
-                    undefined,
-                    authToken,
-                    resolveCallLaunchContext(),
-                  );
-                }}
-                controlsMode="leave_only"
-                canSendCallReactions={canSendCallReactions}
-                localHandRaised={localHandRaised}
-                onSendReaction={sendReaction}
-                onToggleRaiseHand={toggleRaiseHand}
-                includeReactionsWhenLeaveOnly={isTouchCallChrome}
-                onDismissScreenshareError={dismissSpaceCallScreenshareError}
-                onRetryCall={handleRetrySpaceCall}
-                onDismissCallError={dismissSpaceCallError}
-              />
-            )}
-          {!showFloatingDock && callUiEnabled ? (
-            <HumanChatPanelScreenshareTakeoverDialog
-              incoming={spaceCallScreenshareTakeoverIncoming}
-              pending={Boolean(spaceCallScreenshareTakeoverPendingId)}
-              denied={spaceCallScreenshareTakeoverDenied}
-              onApprove={(request) => {
-                void approveSpaceCallScreenshareTakeover(request);
-              }}
-              onDeny={(request) => {
-                void denySpaceCallScreenshareTakeover(request);
-              }}
-              onCancelPending={() => {
-                void cancelSpaceCallScreenshareTakeoverRequest();
-              }}
-              onDismissDenied={dismissSpaceCallScreenshareTakeoverPrompt}
-            />
-          ) : null}
-        </>
-      </SidebarHeader>
-      {/* overflow-hidden: single scroll inside tab bodies (messages / members / mentions); avoids stacked full-height scrollbars */}
-      <SidebarContent
-        ref={sidebarContentRef}
-        className="flex min-h-0 flex-col gap-0 overflow-hidden bg-page-background dark:bg-background-2"
-        data-hypha-chat-panel=""
-        data-hypha-room-id={roomId?.trim() || undefined}
-      >
-        {sessionRestoring ? (
-          <HumanChatPanelLoader />
-        ) : showAuthPrompt ? (
-          <div className="flex flex-1 items-center justify-center px-6">
-            <SpaceAccessDenied
-              userState={userSpaceState}
-              spaceId={effectiveSpaceWeb3Id}
-              spaceSlug={spaceSlug ?? undefined}
-            />
-          </div>
-        ) : !spaceSlug?.trim() &&
-          !isDirectConversation &&
-          !isNetworkSpaceChat &&
-          !coherencePublic &&
-          // Inbox channel opens (network / space / …) set `coherenceChannel` and
-          // often a room id — they are not the "pick a space" empty state.
-          !coherenceChannel &&
-          !coherenceRoomId?.trim() ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
-            <Empty>
-              <p>{t('notInSpaceEmptyState')}</p>
-            </Empty>
-          </div>
-        ) : blockSpaceChatForActivityAccess ? (
-          <div className="flex flex-1 items-center justify-center px-6">
-            <SpaceAccessDenied
-              userState={userSpaceState}
-              spaceId={effectiveSpaceWeb3Id}
-              spaceSlug={spaceSlug ?? undefined}
-            />
-          </div>
-        ) : (
-          <>
-            {activeTab === 'chat' && (
-              <div
-                className="flex min-h-0 flex-1 flex-col"
-                role="tabpanel"
-                id="chat-tabpanel-chat"
-              >
-                {showSidebarCallVideo && (
-                  <div
-                    className={
-                      inSpaceCall
-                        ? /* cap height so min-heights on tiles (share grid) cannot overlap the message list */
-                          'flex min-h-0 min-w-0 max-h-[min(52dvh,520px)] shrink-0 flex-col overflow-hidden'
-                        : 'shrink-0'
-                    }
-                  >
-                    <HumanChatPanelCallStage
-                      client={client}
-                      roomId={roomId}
-                      liveKitRoom={spaceCallRoom}
-                      callKind={spaceCallKind}
-                      isLocalVideoMuted={spaceCallVideoMuted}
-                      isMicrophoneMuted={spaceCallMicMuted}
-                      isScreensharing={spaceCallScreensharing}
-                      callState={spaceCallState}
-                      feedVersion={spaceCallFeedVersion}
-                      activeSpeakerKey={spaceCallActiveSpeakerKey}
-                      currentUserId={currentUserId}
-                      inCallUserIds={spaceCallInCallUserIds}
-                      currentUserProfileAvatarUrl={currentUserAvatarUrl}
-                      resolveMemberLabel={resolveMemberLabel}
-                      layout="panel"
-                      panelMobileLayout={isMobile || prefersCoarsePointer}
-                      getFloatingReactions={getFloatingReactions}
-                      isHandRaised={isHandRaised}
-                      getRaiseHandOrder={getRaiseHandOrder}
-                      floatingReactionsVersion={floatingReactionsVersion}
-                    />
-                  </div>
-                )}
-                {error && (
-                  <div
-                    role="alert"
-                    className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                  >
-                    {error}
-                  </div>
-                )}
-                {composerError && (
-                  <div
-                    role="alert"
-                    className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                  >
-                    {composerError}
-                  </div>
-                )}
-                {mentionNavigationNotice && (
-                  <div
-                    role="status"
-                    className="mt-0 w-full border-y border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300"
-                  >
-                    {mentionNavigationNotice}
-                  </div>
-                )}
-                {mentionDeliveryNotice && (
-                  <div
-                    role="status"
-                    className="mt-0 w-full border-y border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300"
-                  >
-                    {mentionDeliveryNotice}
-                  </div>
-                )}
-                <HumanChatPanelConnectionBanner
-                  connectionStatus={connectionStatus}
-                  connectionRetryFailed={connectionRetryFailed}
-                  onRetry={() => {
-                    void retryMatrixConnection();
+            {showSidebarCallChrome &&
+              (inSpaceCall ||
+                spaceCallState === 'error' ||
+                spaceCallState === 'disconnecting') && (
+                <HumanChatPanelCallBanner
+                  callState={spaceCallState}
+                  callKind={spaceCallKind}
+                  errorCode={spaceCallError}
+                  isScreensharing={spaceCallScreensharing}
+                  remoteScreenshareActive={spaceCallRemoteScreenshareActive}
+                  /** #2862: the floating dock shows these four as notices; not twice. */
+                  screenshareErrorCode={
+                    showFloatingDock ? null : spaceCallScreenshareError
+                  }
+                  screenshareTabAudioMissing={
+                    showFloatingDock
+                      ? false
+                      : spaceCallScreenshareTabAudioMissing
+                  }
+                  onDismissScreenshareTabAudioHint={
+                    dismissSpaceCallScreenshareTabAudioHint
+                  }
+                  onRetryScreenshareWithTabAudio={() => {
+                    void retrySpaceCallScreenshareWithTabAudio();
                   }}
+                  cameraAccessBlocked={spaceCallCameraAccessBlocked}
+                  onDismissCameraAccessBlocked={
+                    dismissSpaceCallCameraAccessBlocked
+                  }
+                  cameraDeviceNotice={
+                    showFloatingDock ? null : spaceCallCameraDeviceNotice
+                  }
+                  onDismissCameraDeviceNotice={
+                    dismissSpaceCallCameraDeviceNotice
+                  }
+                  microphoneDeviceNotice={
+                    showFloatingDock ? null : spaceCallMicrophoneDeviceNotice
+                  }
+                  onDismissMicrophoneDeviceNotice={
+                    dismissSpaceCallMicrophoneDeviceNotice
+                  }
+                  sessionRefreshFailedDuringCall={
+                    sessionRefreshFailedDuringCall
+                  }
+                  onReconnectMatrixSession={() => {
+                    void refreshSession();
+                  }}
+                  tabBackgroundWhileInCall={
+                    showFloatingDock ? false : spaceCallTabBackground
+                  }
+                  isMicrophoneMuted={spaceCallMicMuted}
+                  isLocalVideoMuted={spaceCallVideoMuted}
+                  participantCount={spaceCallRoomGroupDeviceCount}
+                  othersInRoomCallCount={spaceCallOthersInRoom}
+                  remoteMediaStall={spaceCallRemoteMediaStall}
+                  remoteMediaWarming={spaceCallRemoteMediaWarming}
+                  turnServerUnavailable={spaceCallTurnServerUnavailable}
+                  onDismissTurnServerUnavailable={
+                    dismissSpaceCallTurnServerUnavailable
+                  }
+                  onDismissRemoteMediaStall={dismissSpaceCallRemoteMediaStall}
+                  onRetryRemoteMedia={retrySpaceCallRemoteMedia}
+                  showScaleWarning={showCallScaleWarning}
+                  onLeave={handleCallLeave}
+                  onToggleMic={handleCallToggleMic}
+                  onToggleCamera={handleCallToggleCamera}
+                  onStartScreenshare={handleCallStartScreenshare}
+                  onStopScreenshare={handleCallStopScreenshare}
+                  voiceProcessingPreset={spaceCallVoiceProcessingPreset}
+                  backgroundEffect={toCallBackgroundEffectControl({
+                    backgroundEffect: spaceCallBackgroundEffect,
+                    setBackgroundEffect: setSpaceCallBackgroundEffect,
+                    backgroundEffectStatus: spaceCallBackgroundEffectStatus,
+                    backgroundEffectSlow: spaceCallBackgroundEffectSlow,
+                    backgroundEffectSupported:
+                      spaceCallBackgroundEffectSupported,
+                    spaceBackgroundImage: spaceCallSpaceBackgroundImage,
+                    callSpaceLogoUrl: spaceCallSpaceLogoUrl,
+                    backgroundUploads: spaceCallBackgroundUploads,
+                    onBackgroundMenuOpen: onSpaceCallBackgroundMenuOpen,
+                  })}
+                  cameraDevice={toCallCameraDeviceControl({
+                    cameraDevices: spaceCallCameraDevices,
+                    selectedCameraDeviceId: spaceCallSelectedCameraDeviceId,
+                    cameraSwitching: spaceCallCameraSwitching,
+                    setCameraDevice: setSpaceCallCameraDevice,
+                    refreshCameraDevices: refreshSpaceCallCameraDevices,
+                  })}
+                  microphoneDevice={toCallMicrophoneDeviceControl({
+                    microphoneDevices: spaceCallMicrophoneDevices,
+                    selectedMicrophoneDeviceId:
+                      spaceCallSelectedMicrophoneDeviceId,
+                    microphoneSwitching: spaceCallMicrophoneSwitching,
+                    setMicrophoneDevice: setSpaceCallMicrophoneDevice,
+                    refreshMicrophoneDevices: refreshSpaceCallMicrophoneDevices,
+                  })}
+                  speakerDevice={toCallSpeakerDeviceControl({
+                    speakerSelectionSupported:
+                      spaceCallSpeakerSelectionSupported,
+                    speakerDevices: spaceCallSpeakerDevices,
+                    selectedSpeakerDeviceId: spaceCallSelectedSpeakerDeviceId,
+                    setSpeakerDevice: setSpaceCallSpeakerDevice,
+                    refreshSpeakerDevices: refreshSpaceCallSpeakerDevices,
+                  })}
+                  onVoiceProcessingPresetChange={
+                    handleCallVoiceProcessingPresetChange
+                  }
+                  unsupportedVoiceProcessingConstraints={
+                    spaceCallUnsupportedVoiceProcessingConstraints
+                  }
+                  captureMode={spaceCallCaptureMode}
+                  capturePreference={spaceCallCapturePreference}
+                  capturePreferenceSelected={spaceCallCapturePreferenceSelected}
+                  onCapturePreferenceChange={setSpaceCallCapturePreference}
+                  onStartCapture={startSpaceCallCapture}
+                  onPauseCapture={pauseSpaceCallCapture}
+                  onResumeCapture={resumeSpaceCallCapture}
+                  onStopCapture={stopSpaceCallCapture}
+                  recordingStatus={spaceCallRecordingStatus}
+                  recordingError={spaceCallRecordingError}
+                  recordingWarning={spaceCallRecordingWarning}
+                  canRetryRecordingUpload={spaceCallCanRetryRecordingUpload}
+                  onRetryRecordingUpload={() => {
+                    void retrySpaceCallRecordingUpload();
+                  }}
+                  captureConsent={spaceCallCaptureConsent}
+                  roomId={roomId}
+                  onRefresh={() => {
+                    refreshSpaceCall(
+                      spaceCallKind ?? 'video',
+                      roomId,
+                      callSpaceSlug,
+                      undefined,
+                      authToken,
+                      resolveCallLaunchContext(),
+                    );
+                  }}
+                  controlsMode="leave_only"
+                  canSendCallReactions={canSendCallReactions}
+                  localHandRaised={localHandRaised}
+                  onSendReaction={sendReaction}
+                  onToggleRaiseHand={toggleRaiseHand}
+                  includeReactionsWhenLeaveOnly={isTouchCallChrome}
+                  onDismissScreenshareError={dismissSpaceCallScreenshareError}
+                  onRetryCall={handleRetrySpaceCall}
+                  onDismissCallError={dismissSpaceCallError}
                 />
-                {showPanelInteractionPrompt ? (
-                  <div className="mt-0 w-full border-b border-border/70 bg-muted/40 px-3 py-2">
-                    <SpaceAccessDenied
-                      userState={userSpaceState}
-                      spaceId={effectiveSpaceWeb3Id}
-                      spaceSlug={spaceSlug ?? undefined}
-                      className="py-3"
+              )}
+            {!showFloatingDock && callUiEnabled ? (
+              <HumanChatPanelScreenshareTakeoverDialog
+                incoming={spaceCallScreenshareTakeoverIncoming}
+                pending={Boolean(spaceCallScreenshareTakeoverPendingId)}
+                denied={spaceCallScreenshareTakeoverDenied}
+                onApprove={(request) => {
+                  void approveSpaceCallScreenshareTakeover(request);
+                }}
+                onDeny={(request) => {
+                  void denySpaceCallScreenshareTakeover(request);
+                }}
+                onCancelPending={() => {
+                  void cancelSpaceCallScreenshareTakeoverRequest();
+                }}
+                onDismissDenied={dismissSpaceCallScreenshareTakeoverPrompt}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </SidebarHeader>
+      {showingSpaceMessagesList ? (
+        <SidebarContent className="flex min-h-0 flex-col gap-0 overflow-hidden bg-page-background dark:bg-background-2">
+          {sessionRestoring ? (
+            <HumanChatPanelLoader />
+          ) : showAuthPrompt ? (
+            <div className="flex flex-1 items-center justify-center px-6">
+              <SpaceAccessDenied
+                userState={userSpaceState}
+                spaceId={effectiveSpaceWeb3Id}
+                spaceSlug={spaceSlug ?? undefined}
+              />
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-3">
+              <MyConnections
+                section="messages"
+                spaceSlug={spaceSlug}
+                embedded
+              />
+            </div>
+          )}
+        </SidebarContent>
+      ) : (
+        <>
+          {/* overflow-hidden: single scroll inside tab bodies (messages / members / mentions); avoids stacked full-height scrollbars */}
+          <SidebarContent
+            ref={sidebarContentRef}
+            className="flex min-h-0 flex-col gap-0 overflow-hidden bg-page-background dark:bg-background-2"
+            data-hypha-chat-panel=""
+            data-hypha-room-id={roomId?.trim() || undefined}
+          >
+            {sessionRestoring ? (
+              <HumanChatPanelLoader />
+            ) : showAuthPrompt ? (
+              <div className="flex flex-1 items-center justify-center px-6">
+                <SpaceAccessDenied
+                  userState={userSpaceState}
+                  spaceId={effectiveSpaceWeb3Id}
+                  spaceSlug={spaceSlug ?? undefined}
+                />
+              </div>
+            ) : !spaceSlug?.trim() &&
+              !isDirectConversation &&
+              !isNetworkSpaceChat &&
+              !coherencePublic &&
+              // Inbox channel opens (network / space / …) set `coherenceChannel` and
+              // often a room id — they are not the "pick a space" empty state.
+              !coherenceChannel &&
+              !coherenceRoomId?.trim() ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
+                <Empty>
+                  <p>{t('notInSpaceEmptyState')}</p>
+                </Empty>
+              </div>
+            ) : blockSpaceChatForActivityAccess ? (
+              <div className="flex flex-1 items-center justify-center px-6">
+                <SpaceAccessDenied
+                  userState={userSpaceState}
+                  spaceId={effectiveSpaceWeb3Id}
+                  spaceSlug={spaceSlug ?? undefined}
+                />
+              </div>
+            ) : (
+              <>
+                {activeTab === 'chat' && (
+                  <div
+                    className="flex min-h-0 flex-1 flex-col"
+                    role="tabpanel"
+                    id="chat-tabpanel-chat"
+                  >
+                    {showSidebarCallVideo && (
+                      <div
+                        className={
+                          inSpaceCall
+                            ? /* cap height so min-heights on tiles (share grid) cannot overlap the message list */
+                              'flex min-h-0 min-w-0 max-h-[min(52dvh,520px)] shrink-0 flex-col overflow-hidden'
+                            : 'shrink-0'
+                        }
+                      >
+                        <HumanChatPanelCallStage
+                          client={client}
+                          roomId={roomId}
+                          liveKitRoom={spaceCallRoom}
+                          callKind={spaceCallKind}
+                          isLocalVideoMuted={spaceCallVideoMuted}
+                          isMicrophoneMuted={spaceCallMicMuted}
+                          isScreensharing={spaceCallScreensharing}
+                          callState={spaceCallState}
+                          feedVersion={spaceCallFeedVersion}
+                          activeSpeakerKey={spaceCallActiveSpeakerKey}
+                          currentUserId={currentUserId}
+                          inCallUserIds={spaceCallInCallUserIds}
+                          currentUserProfileAvatarUrl={currentUserAvatarUrl}
+                          resolveMemberLabel={resolveMemberLabel}
+                          layout="panel"
+                          panelMobileLayout={isMobile || prefersCoarsePointer}
+                          getFloatingReactions={getFloatingReactions}
+                          isHandRaised={isHandRaised}
+                          getRaiseHandOrder={getRaiseHandOrder}
+                          floatingReactionsVersion={floatingReactionsVersion}
+                        />
+                      </div>
+                    )}
+                    {error && (
+                      <div
+                        role="alert"
+                        className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                      >
+                        {error}
+                      </div>
+                    )}
+                    {composerError && (
+                      <div
+                        role="alert"
+                        className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                      >
+                        {composerError}
+                      </div>
+                    )}
+                    {mentionNavigationNotice && (
+                      <div
+                        role="status"
+                        className="mt-0 w-full border-y border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300"
+                      >
+                        {mentionNavigationNotice}
+                      </div>
+                    )}
+                    {mentionDeliveryNotice && (
+                      <div
+                        role="status"
+                        className="mt-0 w-full border-y border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300"
+                      >
+                        {mentionDeliveryNotice}
+                      </div>
+                    )}
+                    <HumanChatPanelConnectionBanner
+                      connectionStatus={connectionStatus}
+                      connectionRetryFailed={connectionRetryFailed}
+                      onRetry={() => {
+                        void retryMatrixConnection();
+                      }}
                     />
-                  </div>
-                ) : null}
-                {signalDeepLinkNotice ? (
-                  <div
-                    role="alert"
-                    className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                  >
-                    {signalDeepLinkNotice}
-                  </div>
-                ) : null}
-                {reactionError && (
-                  <div
-                    role="alert"
-                    className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                  >
-                    {reactionError}
+                    {showPanelInteractionPrompt ? (
+                      <div className="mt-0 w-full border-b border-border/70 bg-muted/40 px-3 py-2">
+                        <SpaceAccessDenied
+                          userState={userSpaceState}
+                          spaceId={effectiveSpaceWeb3Id}
+                          spaceSlug={spaceSlug ?? undefined}
+                          className="py-3"
+                        />
+                      </div>
+                    ) : null}
+                    {signalDeepLinkNotice ? (
+                      <div
+                        role="alert"
+                        className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                      >
+                        {signalDeepLinkNotice}
+                      </div>
+                    ) : null}
+                    {reactionError && (
+                      <div
+                        role="alert"
+                        className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                      >
+                        {reactionError}
+                      </div>
+                    )}
+                    {deleteError && (
+                      <div
+                        role="alert"
+                        className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                      >
+                        {deleteError}
+                      </div>
+                    )}
+                    {coherencePublic &&
+                    loadedRoomIsPublic &&
+                    !isJoining &&
+                    roomId &&
+                    !error ? (
+                      <p
+                        role="status"
+                        className="border-b border-border px-3 py-2 text-1 text-neutral-11"
+                      >
+                        {t('publicRoomTitle')} — {t('publicWelcome')}
+                      </p>
+                    ) : null}
+                    {coherenceChannel === 'quest' &&
+                    coherenceSlug?.trim() &&
+                    (coherenceSpaceSlug?.trim() || spaceSlug) ? (
+                      <QuestDiscussionHelper
+                        spaceSlug={
+                          coherenceSpaceSlug?.trim() || spaceSlug || ''
+                        }
+                        questSlug={coherenceSlug.trim()}
+                        onThread={onHelperThread}
+                      />
+                    ) : null}
+                    {isJoining && mergedMessages.length === 0 ? (
+                      <HumanChatPanelLoader showPreview />
+                    ) : (
+                      <HumanChatPanelErrorBoundary key={roomId ?? 'messages'}>
+                        <HumanChatPanelMessages
+                          messages={mergedTimeline}
+                          roomId={roomId}
+                          currentUserId={currentUserId}
+                          currentUserAvatarUrl={currentUserAvatarUrl}
+                          dmPeerUserId={dmPeerUserId}
+                          peerReadUpToEventId={dmPeerReadUpToEventId}
+                          isMessageReadByPeer={
+                            dmPeerUserId ? isDmMessageReadByPeer : undefined
+                          }
+                          welcomeText={
+                            isNetworkSpaceChat
+                              ? t('networkWelcome')
+                              : mode === 'space' && spaceRoom === 'ecosystem'
+                              ? t('ecosystemWelcome')
+                              : mode === 'space' &&
+                                spaceRoom === 'public' &&
+                                loadedRoomIsPublic
+                              ? t('publicWelcome')
+                              : coherencePublic && loadedRoomIsPublic
+                              ? t('publicWelcome')
+                              : welcomePartner
+                              ? t(
+                                  directConversationEmptyWelcomeKey({
+                                    isDirectConversation,
+                                    isStartConversation,
+                                  }),
+                                  { name: welcomePartner },
+                                )
+                              : undefined
+                          }
+                          welcomeSenderName={
+                            isNetworkSpaceChat
+                              ? t('networkRoomTitle')
+                              : mode === 'space' && spaceRoom === 'ecosystem'
+                              ? t('ecosystemRoomTitle')
+                              : mode === 'space' &&
+                                spaceRoom === 'public' &&
+                                loadedRoomIsPublic
+                              ? t('publicRoomTitle')
+                              : coherencePublic && loadedRoomIsPublic
+                              ? t('publicRoomTitle')
+                              : welcomePartner ?? undefined
+                          }
+                          onReply={
+                            blockSpaceChatForMembership
+                              ? undefined
+                              : handleReplyToMessage
+                          }
+                          onJumpToOriginalMessage={(eventId) => {
+                            const id = eventId.trim();
+                            if (!id) return;
+                            // Clear first so clicking the same quote again still jumps.
+                            setScrollToEventId(null);
+                            requestAnimationFrame(() => setScrollToEventId(id));
+                          }}
+                          onEditMessage={
+                            blockSpaceChatForMembership
+                              ? undefined
+                              : handleEditMessage
+                          }
+                          onDeleteMessage={
+                            blockSpaceChatForMembership || archivedGroup
+                              ? undefined
+                              : handleDeleteMessage
+                          }
+                          onToggleReaction={
+                            blockSpaceChatForMembership || archivedGroup
+                              ? undefined
+                              : handleToggleReaction
+                          }
+                          resolveReactionReactorLabel={(userId) =>
+                            resolveMemberLabel(userId)
+                          }
+                          resolveMatrixMemberLabel={resolveMentionMemberLabel}
+                          resolveSenderDisplayLabel={resolveSenderDisplayLabel}
+                          onCancelSendPending={cancelSendInFlight}
+                          firstUnreadMessageId={
+                            unreadChatState.firstUnreadMessageId
+                          }
+                          unreadNotificationCount={
+                            unreadChatState.unreadNotificationCount
+                          }
+                          unreadCountIsCapped={
+                            unreadChatState.unreadCountIsCapped
+                          }
+                          viewportActive={sidebarOpen && activeTab === 'chat'}
+                          onReachedTimelineBottom={handleReachedTimelineBottom}
+                          onTimelineAtBottomChange={
+                            handleTimelineAtBottomChange
+                          }
+                          onMarkAsReadFromBanner={handleMarkAsReadFromBanner}
+                          scrollTargetEventId={scrollToEventId}
+                          onConsumedScrollTarget={handleConsumedScrollTarget}
+                          onScrollTargetNotFound={handleScrollTargetNotFound}
+                          hasMoreOlderMessages={hasMoreOlderMessages}
+                          loadingOlderMessages={loadingOlderMessages}
+                          enableAutoLoadOlderMessages={
+                            connectionStatus === 'connected' &&
+                            !autoLoadOlderPaused
+                          }
+                          onLoadOlderMessages={handleLoadOlderMessages}
+                        />
+                      </HumanChatPanelErrorBoundary>
+                    )}
                   </div>
                 )}
-                {deleteError && (
+                {activeTab === 'members' && (
                   <div
-                    role="alert"
-                    className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden"
+                    role="tabpanel"
+                    id="chat-tabpanel-members"
                   >
-                    {deleteError}
+                    <div className="narrow-scrollbar min-h-0 flex-1 overflow-y-auto">
+                      <HumanChatPanelMembers
+                        useMembers={useMembers}
+                        spaceSlug={spaceSlug}
+                        roomId={roomId}
+                        roomScoped={isDirectConversation}
+                        rosterCopy={
+                          coherenceChannel === 'quest'
+                            ? 'participants'
+                            : undefined
+                        }
+                        calledSpecialistIds={calledAgents}
+                        inCallMatrixUserIds={spaceCallInCallUserIds}
+                        inOurCallSession={
+                          callAppliesToCurrentChatRoom &&
+                          inSpaceCall &&
+                          spaceCallState === 'connected'
+                        }
+                        currentUserMatrixId={currentUserId}
+                      />
+                    </div>
                   </div>
                 )}
-                {coherencePublic &&
-                loadedRoomIsPublic &&
-                !isJoining &&
-                roomId &&
-                !error ? (
-                  <p
-                    role="status"
-                    className="border-b border-border px-3 py-2 text-1 text-neutral-11"
+                {activeTab === 'mentions' && (
+                  <div
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden"
+                    role="tabpanel"
+                    id="chat-tabpanel-mentions"
                   >
-                    {t('publicRoomTitle')} — {t('publicWelcome')}
-                  </p>
-                ) : null}
-                {coherenceChannel === 'quest' &&
-                coherenceSlug?.trim() &&
-                (coherenceSpaceSlug?.trim() || spaceSlug) ? (
-                  <QuestDiscussionHelper
-                    spaceSlug={coherenceSpaceSlug?.trim() || spaceSlug || ''}
-                    questSlug={coherenceSlug.trim()}
-                    onThread={onHelperThread}
+                    {error && (
+                      <div
+                        role="alert"
+                        className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                      >
+                        {error}
+                      </div>
+                    )}
+                    <HumanChatPanelConnectionBanner
+                      connectionStatus={connectionStatus}
+                      connectionRetryFailed={connectionRetryFailed}
+                      onRetry={() => {
+                        void retryMatrixConnection();
+                      }}
+                    />
+                    {isJoining && mergedMessages.length === 0 ? (
+                      <HumanChatPanelLoader showPreview />
+                    ) : error ? null : (
+                      <HumanChatPanelMentionTab
+                        client={client}
+                        roomId={roomId}
+                        currentUserId={currentUserId}
+                        resolveMemberLabel={resolveMentionMemberLabel}
+                        onSelectMessage={handleSelectMentionInRoom}
+                        unreadMentionCount={unreadChatState.unreadMentionCount}
+                        onMarkMentionsRead={handleMarkAsReadFromBanner}
+                      />
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </SidebarContent>
+          {(Boolean(spaceSlug?.trim()) ||
+            isDirectConversation ||
+            isNetworkSpaceChat ||
+            coherenceChannel === 'network') &&
+            !showAuthPrompt &&
+            !blockSpaceChatForActivityAccess && (
+              <SidebarFooter
+                className={cn(
+                  'relative z-20 border-t border-border/70 bg-page-background p-0 dark:bg-background-2',
+                  activeTab !== 'chat' && 'hidden',
+                )}
+              >
+                <div>
+                  <HumanChatPanelTypingIndicator
+                    peers={
+                      helperTyping && coherenceChannel === 'quest'
+                        ? [
+                            ...typingPeers,
+                            { userId: 'quest-helper', name: QUEST_HELPER_NAME },
+                          ]
+                        : typingPeers
+                    }
                   />
-                ) : null}
-                {isJoining && mergedMessages.length === 0 ? (
-                  <HumanChatPanelLoader showPreview />
-                ) : (
-                  <HumanChatPanelErrorBoundary key={roomId ?? 'messages'}>
-                    <HumanChatPanelMessages
-                      messages={mergedTimeline}
-                      roomId={roomId}
-                      currentUserId={currentUserId}
-                      currentUserAvatarUrl={currentUserAvatarUrl}
-                      dmPeerUserId={dmPeerUserId}
-                      peerReadUpToEventId={dmPeerReadUpToEventId}
-                      isMessageReadByPeer={
-                        dmPeerUserId ? isDmMessageReadByPeer : undefined
-                      }
-                      welcomeText={
-                        isNetworkSpaceChat
-                          ? t('networkWelcome')
-                          : mode === 'space' && spaceRoom === 'ecosystem'
-                          ? t('ecosystemWelcome')
-                          : mode === 'space' &&
-                            spaceRoom === 'public' &&
-                            loadedRoomIsPublic
-                          ? t('publicWelcome')
-                          : coherencePublic && loadedRoomIsPublic
-                          ? t('publicWelcome')
-                          : welcomePartner
-                          ? t(
-                              directConversationEmptyWelcomeKey({
-                                isDirectConversation,
-                                isStartConversation,
-                              }),
-                              { name: welcomePartner },
-                            )
+                  <HumanChatPanelErrorBoundary key={roomId ?? 'composer'}>
+                    <HumanChatPanelChatBar
+                      value={input}
+                      composerResetId={composerResetId}
+                      onChange={handleComposerChange}
+                      onSend={handleSend}
+                      mentionCandidates={composerMentionCandidates}
+                      mentionPickerEnabled={mentionPickerEnabled}
+                      composerLocked={chatComposerLocked}
+                      composerLockedMessage={chatComposerLockedMessage}
+                      getMentionComposerLabel={getMentionComposerLabel}
+                      onMergeMentionDisplayLabel={mergeMentionDisplayLabel}
+                      draftAttachments={draftAttachments}
+                      onDraftAttachmentsChange={setDraftAttachments}
+                      replyPreview={
+                        replyDraft
+                          ? {
+                              authorLabel: replyDraft.authorLabel,
+                              excerpt: replyDraft.excerpt,
+                              sourceUserId: replyDraft.sourceUserId,
+                              isYou: replyDraft.isYou,
+                              onDismiss: () => setReplyDraft(null),
+                            }
                           : undefined
                       }
-                      welcomeSenderName={
-                        isNetworkSpaceChat
-                          ? t('networkRoomTitle')
-                          : mode === 'space' && spaceRoom === 'ecosystem'
-                          ? t('ecosystemRoomTitle')
-                          : mode === 'space' &&
-                            spaceRoom === 'public' &&
-                            loadedRoomIsPublic
-                          ? t('publicRoomTitle')
-                          : coherencePublic && loadedRoomIsPublic
-                          ? t('publicRoomTitle')
-                          : welcomePartner ?? undefined
+                      editPreview={
+                        editDraft
+                          ? {
+                              excerpt: editDraft.excerpt,
+                              onDismiss: () => {
+                                setEditDraft(null);
+                                replaceComposerText(
+                                  roomId?.trim()
+                                    ? readComposerDraft(roomId.trim())
+                                    : '',
+                                );
+                                disposeDraftAttachmentUrls(
+                                  draftAttachmentsRef.current,
+                                );
+                                setDraftAttachments([]);
+                              },
+                            }
+                          : undefined
                       }
-                      onReply={
-                        blockSpaceChatForMembership
-                          ? undefined
-                          : handleReplyToMessage
-                      }
-                      onJumpToOriginalMessage={(eventId) => {
-                        const id = eventId.trim();
-                        if (!id) return;
-                        // Clear first so clicking the same quote again still jumps.
-                        setScrollToEventId(null);
-                        requestAnimationFrame(() => setScrollToEventId(id));
-                      }}
-                      onEditMessage={
-                        blockSpaceChatForMembership
-                          ? undefined
-                          : handleEditMessage
-                      }
-                      onDeleteMessage={
-                        blockSpaceChatForMembership || archivedGroup
-                          ? undefined
-                          : handleDeleteMessage
-                      }
-                      onToggleReaction={
-                        blockSpaceChatForMembership || archivedGroup
-                          ? undefined
-                          : handleToggleReaction
-                      }
-                      resolveReactionReactorLabel={(userId) =>
-                        resolveMemberLabel(userId)
-                      }
-                      resolveMatrixMemberLabel={resolveMentionMemberLabel}
-                      resolveSenderDisplayLabel={resolveSenderDisplayLabel}
-                      onCancelSendPending={cancelSendInFlight}
-                      firstUnreadMessageId={
-                        unreadChatState.firstUnreadMessageId
-                      }
-                      unreadNotificationCount={
-                        unreadChatState.unreadNotificationCount
-                      }
-                      unreadCountIsCapped={unreadChatState.unreadCountIsCapped}
-                      viewportActive={sidebarOpen && activeTab === 'chat'}
-                      onReachedTimelineBottom={handleReachedTimelineBottom}
-                      onTimelineAtBottomChange={handleTimelineAtBottomChange}
-                      onMarkAsReadFromBanner={handleMarkAsReadFromBanner}
-                      scrollTargetEventId={scrollToEventId}
-                      onConsumedScrollTarget={handleConsumedScrollTarget}
-                      onScrollTargetNotFound={handleScrollTargetNotFound}
-                      hasMoreOlderMessages={hasMoreOlderMessages}
-                      loadingOlderMessages={loadingOlderMessages}
-                      enableAutoLoadOlderMessages={
-                        connectionStatus === 'connected' && !autoLoadOlderPaused
-                      }
-                      onLoadOlderMessages={handleLoadOlderMessages}
+                      editMediaMode={Boolean(editDraft?.editMediaMode)}
                     />
                   </HumanChatPanelErrorBoundary>
-                )}
-              </div>
-            )}
-            {activeTab === 'members' && (
-              <div
-                className="flex min-h-0 flex-1 flex-col overflow-hidden"
-                role="tabpanel"
-                id="chat-tabpanel-members"
-              >
-                <div className="narrow-scrollbar min-h-0 flex-1 overflow-y-auto">
-                  <HumanChatPanelMembers
-                    useMembers={useMembers}
-                    spaceSlug={spaceSlug}
-                    roomId={roomId}
-                    roomScoped={isDirectConversation}
-                    rosterCopy={
-                      coherenceChannel === 'quest' ? 'participants' : undefined
-                    }
-                    calledSpecialistIds={calledAgents}
-                    inCallMatrixUserIds={spaceCallInCallUserIds}
-                    inOurCallSession={
-                      callAppliesToCurrentChatRoom &&
-                      inSpaceCall &&
-                      spaceCallState === 'connected'
-                    }
-                    currentUserMatrixId={currentUserId}
-                  />
                 </div>
-              </div>
+              </SidebarFooter>
             )}
-            {activeTab === 'mentions' && (
-              <div
-                className="flex min-h-0 flex-1 flex-col overflow-hidden"
-                role="tabpanel"
-                id="chat-tabpanel-mentions"
-              >
-                {error && (
-                  <div
-                    role="alert"
-                    className="mt-0 w-full border-y border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                  >
-                    {error}
-                  </div>
-                )}
-                <HumanChatPanelConnectionBanner
-                  connectionStatus={connectionStatus}
-                  connectionRetryFailed={connectionRetryFailed}
-                  onRetry={() => {
-                    void retryMatrixConnection();
-                  }}
-                />
-                {isJoining && mergedMessages.length === 0 ? (
-                  <HumanChatPanelLoader showPreview />
-                ) : error ? null : (
-                  <HumanChatPanelMentionTab
-                    client={client}
-                    roomId={roomId}
-                    currentUserId={currentUserId}
-                    resolveMemberLabel={resolveMentionMemberLabel}
-                    onSelectMessage={handleSelectMentionInRoom}
-                    unreadMentionCount={unreadChatState.unreadMentionCount}
-                    onMarkMentionsRead={handleMarkAsReadFromBanner}
-                  />
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </SidebarContent>
-      {(Boolean(spaceSlug?.trim()) ||
-        isDirectConversation ||
-        isNetworkSpaceChat ||
-        coherenceChannel === 'network') &&
-        !showAuthPrompt &&
-        !blockSpaceChatForActivityAccess && (
-          <SidebarFooter
-            className={cn(
-              'relative z-20 border-t border-border/70 bg-page-background p-0 dark:bg-background-2',
-              activeTab !== 'chat' && 'hidden',
-            )}
-          >
-            <div>
-              <HumanChatPanelTypingIndicator
-                peers={
-                  helperTyping && coherenceChannel === 'quest'
-                    ? [
-                        ...typingPeers,
-                        { userId: 'quest-helper', name: QUEST_HELPER_NAME },
-                      ]
-                    : typingPeers
-                }
-              />
-              <HumanChatPanelErrorBoundary key={roomId ?? 'composer'}>
-                <HumanChatPanelChatBar
-                  value={input}
-                  composerResetId={composerResetId}
-                  onChange={handleComposerChange}
-                  onSend={handleSend}
-                  mentionCandidates={composerMentionCandidates}
-                  mentionPickerEnabled={mentionPickerEnabled}
-                  composerLocked={chatComposerLocked}
-                  composerLockedMessage={chatComposerLockedMessage}
-                  getMentionComposerLabel={getMentionComposerLabel}
-                  onMergeMentionDisplayLabel={mergeMentionDisplayLabel}
-                  draftAttachments={draftAttachments}
-                  onDraftAttachmentsChange={setDraftAttachments}
-                  replyPreview={
-                    replyDraft
-                      ? {
-                          authorLabel: replyDraft.authorLabel,
-                          excerpt: replyDraft.excerpt,
-                          sourceUserId: replyDraft.sourceUserId,
-                          isYou: replyDraft.isYou,
-                          onDismiss: () => setReplyDraft(null),
-                        }
-                      : undefined
-                  }
-                  editPreview={
-                    editDraft
-                      ? {
-                          excerpt: editDraft.excerpt,
-                          onDismiss: () => {
-                            setEditDraft(null);
-                            replaceComposerText(
-                              roomId?.trim()
-                                ? readComposerDraft(roomId.trim())
-                                : '',
-                            );
-                            disposeDraftAttachmentUrls(
-                              draftAttachmentsRef.current,
-                            );
-                            setDraftAttachments([]);
-                          },
-                        }
-                      : undefined
-                  }
-                  editMediaMode={Boolean(editDraft?.editMediaMode)}
-                />
-              </HumanChatPanelErrorBoundary>
-            </div>
-          </SidebarFooter>
-        )}
+        </>
+      )}
     </AgentMentionLabelProvider>
   );
 }

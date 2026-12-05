@@ -42,7 +42,12 @@ import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
+import {
+  appMenuKind,
+  isAppMenuItemVisible,
+} from '../../common/app-layout-mode';
 import { APP_CHROME_AVATAR_TRIGGER } from '../../common/chrome-radius';
+import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import { useCompactPanelsMode, useIsMobile } from '@hypha-platform/ui';
 import { useFundWallet } from '../../treasury/hooks';
 import {
@@ -126,7 +131,9 @@ function resolveNavItemIcon(href?: string) {
 
 /**
  * Home / Messages / Wallet / Spaces / Network already sit in the mobile tab
- * bar. Keep them out of the profile sheet so the menu is not a second nav.
+ * bar (outside Focus). Keep them out of the profile sheet so the menu is not
+ * a second nav. Focus is the exception: Wallet leaves the top banner, so the
+ * profile menu may keep that one link.
  */
 function isMobileTabBarNavHref(href?: string) {
   if (!href) return false;
@@ -162,6 +169,18 @@ export const ButtonProfile = ({
   compact = false,
 }: ButtonProfileProps) => {
   const t = useTranslations('Navigation');
+  const layoutMode = useAppLayoutMode();
+  const visibleNavItems = navItems.filter((item) =>
+    isAppMenuItemVisible(layoutMode, item.href),
+  );
+  // Focus hides Wallet from the top banner — keep it reachable in the profile menu.
+  const focusWalletNavItem =
+    layoutMode === 'focus'
+      ? navItems.find((item) => appMenuKind(item.href) === 'wallet')
+      : undefined;
+  const profileMenuNavItems = focusWalletNavItem
+    ? [...visibleNavItems, focusWalletNavItem]
+    : visibleNavItems;
   const tCommon = useTranslations('Common');
   const tConnections = useTranslations('Connections');
   const messagesOnScreen = useMessagesScreenCount();
@@ -221,8 +240,13 @@ export const ButtonProfile = ({
   const useSheetProfileMenu = compact && (isCompactPanels || isMobile === true);
   /** Sheet sits above the tab bar — drop destinations that bar already covers. */
   const sheetNavItems = useSheetProfileMenu
-    ? navItems.filter((item) => !isMobileTabBarNavHref(item.href))
-    : navItems;
+    ? profileMenuNavItems.filter((item) => {
+        if (layoutMode === 'focus' && appMenuKind(item.href) === 'wallet') {
+          return true;
+        }
+        return !isMobileTabBarNavHref(item.href);
+      })
+    : profileMenuNavItems;
 
   useEffect(() => {
     setProfileMenuOpen(false);
@@ -239,23 +263,29 @@ export const ButtonProfile = ({
   if (compact) {
     if (isAuthLoading && !isConnected) {
       return (
-        <div
-          className="flex h-10 w-10 items-center justify-center"
-          role="status"
-          aria-label={tConnections('loading')}
-        >
-          <Loader2
-            className="size-4 animate-spin text-muted-foreground"
-            aria-hidden
-          />
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {trailingBeforeProfile}
+          <div
+            className="flex h-10 w-10 items-center justify-center"
+            role="status"
+            aria-label={tConnections('loading')}
+          >
+            <Loader2
+              className="size-4 animate-spin text-muted-foreground"
+              aria-hidden
+            />
+          </div>
         </div>
       );
     }
     if (!isConnected) {
       return (
-        <Button className="h-10" onClick={onLogin}>
-          {t('signIn')}
-        </Button>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {trailingBeforeProfile}
+          <Button className="h-10" onClick={onLogin}>
+            {t('signIn')}
+          </Button>
+        </div>
       );
     }
 
@@ -315,7 +345,7 @@ export const ButtonProfile = ({
                   <EthAddress address={address} onClick={handleAddressCopy} />
                 </div>
               ) : null}
-              {navItems.length > 0 ? (
+              {profileMenuNavItems.length > 0 || showNetworkFeedback ? (
                 <>
                   <DropdownMenuSeparator
                     className={profileMenuSeparatorClass}
@@ -327,7 +357,7 @@ export const ButtonProfile = ({
                         onOpen={openNetworkFeedbackFromProfileMenu}
                       />
                     ) : null}
-                    {navItems.map((item) => (
+                    {profileMenuNavItems.map((item) => (
                       <Fragment key={item.href ?? item.label}>
                         {item.href ? (
                           <DropdownMenuItem
@@ -478,6 +508,7 @@ export const ButtonProfile = ({
 
     return (
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {trailingBeforeProfile}
         <Sheet open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
           <button
             type="button"
@@ -538,13 +569,6 @@ export const ButtonProfile = ({
               </div>
 
               <div className="flex-1 overflow-y-auto">
-                {trailingBeforeProfile ? (
-                  <>
-                    <div className="px-3 py-2">{trailingBeforeProfile}</div>
-                    <div className="border-t border-border" />
-                  </>
-                ) : null}
-
                 <div>
                   {showNetworkFeedback ? (
                     <HyphaNetworkFeedbackMenuItem
@@ -750,7 +774,7 @@ export const ButtonProfile = ({
               ) : null}
             </div>
 
-            {navItems.map((item) => (
+            {visibleNavItems.map((item) => (
               <ButtonNavItem
                 key={item.href ?? item.label}
                 href={item.href}
@@ -828,7 +852,7 @@ export const ButtonProfile = ({
           {/* Desktop */}
           <div className="hidden items-center gap-2 md:flex">
             <div className="flex items-center gap-2">
-              {navItems.map((item) => (
+              {visibleNavItems.map((item) => (
                 <ButtonNavItem
                   key={item.href ?? item.label}
                   href={item.href}
@@ -1032,7 +1056,7 @@ export const ButtonProfile = ({
         </>
       ) : (
         <div className="flex flex-col md:flex-row gap-8 md:gap-2">
-          {navItems.map((item) => (
+          {visibleNavItems.map((item) => (
             <ButtonNavItem
               key={item.href}
               href={item.href}
