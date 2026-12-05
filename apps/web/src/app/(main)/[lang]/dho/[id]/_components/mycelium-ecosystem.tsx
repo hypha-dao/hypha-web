@@ -312,14 +312,17 @@ function paneGeometry(width: number, height: number) {
   const nodeScale = narrow
     ? Math.min(1, Math.max(0.72, Math.min(width, height) / 480))
     : Math.min(1.35, Math.max(0.85, minDim / 420));
-  const reachX = Math.max(64, roomX - labelPadX);
-  const reachY = Math.max(64, roomY - labelPadY);
+  const spanX = Math.max(64, roomX - labelPadX);
+  const spanY = Math.max(64, roomY - labelPadY);
+  const reach = Math.min(spanX, spanY);
   return {
     narrow,
     nodeScale,
-    reachX,
-    reachY,
-    reach: Math.min(reachX, reachY),
+    // The rail uses the ellipse so a narrow pane is not a tight cluster.
+    // The main tile stays on a circle, which leaves the label pad intact.
+    reachX: narrow ? spanX : reach,
+    reachY: narrow ? spanY : reach,
+    reach,
     // Wide panes reserve a full name beside each node. A narrow pane spends
     // that margin on the ring, or the nodes collapse into the middle.
     insetX: narrow ? 6 : 72,
@@ -2126,11 +2129,10 @@ export function MyceliumEcosystem({
                                   textAnchor={anchor}
                                   className="fill-foreground text-[11px]"
                                 >
-                                  {narrow
-                                    ? fitLabel(node.name, maxPx)
-                                    : node.name.length > 22
-                                    ? `${node.name.slice(0, 21).trimEnd()}…`
-                                    : node.name}
+                                  {fitLabel(
+                                    node.name,
+                                    narrow ? maxPx : Math.min(maxPx, 22 * 6.2),
+                                  )}
                                 </text>
                               );
                             })()}
