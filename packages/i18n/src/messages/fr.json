@@ -6007,6 +6007,140 @@
     "ecosystemEmpty": "Pas encore d'autres espaces.",
     "tokenHoldingsTitle": "Détentions"
   },
+  "SpaceTitles": {
+    "agreements": {
+      "eyebrow": "Décisions de l’espace",
+      "detail": "Votez ce que nous construisons",
+      "title": "Votes ouverts et résultats."
+    },
+    "members": {
+      "eyebrow": "Membres",
+      "detail": "Les personnes de cet espace",
+      "title": "Qui est ici avec nous."
+    },
+    "treasury": {
+      "eyebrow": "Trésorerie de l’espace",
+      "detail": "Argent et dépenses partagés",
+      "title": "Les ressources que nous partageons."
+    },
+    "wallet": {
+      "eyebrow": "Votre portefeuille",
+      "detail": "Crédits et paiements",
+      "title": "Vos crédits et vos fonds."
+    },
+    "messages": {
+      "eyebrow": "Messages",
+      "detail": "Discussions et canaux",
+      "title": "Vos conversations."
+    },
+    "signals": {
+      "eyebrow": "Signaux",
+      "detail": "Nouvelles de l’espace",
+      "title": "Les dernières nouvelles de l’espace."
+    },
+    "calendar": {
+      "eyebrow": "Calendrier",
+      "detail": "Le temps que nous partageons",
+      "title": "Ce qui arrive."
+    },
+    "quests": {
+      "eyebrow": "Quêtes",
+      "detail": "Le travail que nous avons pris",
+      "title": "Ce que nous construisons."
+    },
+    "pipeline": {
+      "eyebrow": "Pipeline",
+      "detail": "Affaires en cours",
+      "title": "Le travail qui avance."
+    },
+    "energy": {
+      "eyebrow": "Énergie",
+      "detail": "Comment l’énergie est partagée",
+      "title": "L’énergie dans cet espace."
+    },
+    "compass": {
+      "eyebrow": "Boussole",
+      "detail": "Ce qui nous guide",
+      "title": "Là où nous allons."
+    },
+    "ecosystem": {
+      "eyebrow": "Écosystème",
+      "detail": "Les espaces autour de nous",
+      "title": "Comment nous sommes reliés."
+    },
+    "memory": {
+      "eyebrow": "Mémoire",
+      "detail": "Ce que cet espace garde",
+      "title": "Ce dont nous nous souvenons."
+    },
+    "rewards": {
+      "eyebrow": "Récompenses",
+      "detail": "Crédits en attente",
+      "title": "Prêts à réclamer."
+    },
+    "dashboard": {
+      "people": {
+        "eyebrow": "Personnes",
+        "detail": "Qui est ici",
+        "title": "Les personnes avec nous."
+      },
+      "around": {
+        "eyebrow": "Autour",
+        "detail": "Ce que dit l’espace",
+        "title": "Autour de l’espace."
+      },
+      "ask": {
+        "eyebrow": "Demander",
+        "detail": "Un guide pour cet espace",
+        "title": "Demandez à cet espace."
+      },
+      "needs": {
+        "eyebrow": "A besoin de vous",
+        "detail": "En attente de quelqu’un",
+        "title": "Ce qui a besoin de vous."
+      },
+      "signals": {
+        "eyebrow": "Signaux",
+        "detail": "Nouvelles de l’espace",
+        "title": "Les dernières nouvelles de l’espace."
+      },
+      "quarter": {
+        "eyebrow": "Ce trimestre",
+        "detail": "Comment nous allons",
+        "title": "La forme de ce trimestre."
+      },
+      "activity": {
+        "eyebrow": "Activité",
+        "detail": "Ce qui vient de se passer",
+        "title": "Les dernières décisions."
+      },
+      "calendar": {
+        "eyebrow": "Calendrier",
+        "detail": "Le temps devant nous",
+        "title": "Ce qui arrive."
+      },
+      "governance": {
+        "eyebrow": "Gouvernance",
+        "detail": "Comment nous décidons",
+        "title": "Les décisions dans le temps."
+      },
+      "ecosystem": {
+        "eyebrow": "Écosystème",
+        "detail": "Les espaces à côté de nous",
+        "title": "Comment nous sommes reliés."
+      },
+      "treasury": {
+        "eyebrow": "Trésorerie",
+        "detail": "Argent partagé",
+        "title": "Les ressources que nous partageons."
+      },
+      "holdings": {
+        "eyebrow": "Détentions",
+        "detail": "Qui détient quoi",
+        "title": "Comment la propriété se répartit."
+      }
+    }
+  },
   "Landing": {
     "brand": "Hypha",
     "headline": "Des espaces qui décident, financent et grandissent ensemble.",

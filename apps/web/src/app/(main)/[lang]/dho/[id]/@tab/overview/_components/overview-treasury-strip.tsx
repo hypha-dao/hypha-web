@@ -12,7 +12,11 @@ import {
 } from '@hypha-platform/core/client';
 import { hyphaTokenAddress } from '@hypha-platform/core/generated';
 import { cn, formatCurrencyValue } from '@hypha-platform/ui-utils';
-import { useDisplayCurrency } from '@hypha-platform/epics';
+import {
+  SpaceScreenHeading,
+  useDisplayCurrency,
+  type SpaceTitleIcon,
+} from '@hypha-platform/epics';
 
 import {
   SPACE_TREASURY_CARD_PREVIEW_LIMIT,
@@ -49,6 +53,9 @@ type OverviewTreasuryStripProps = {
   title: string;
   href: string;
   openLabel: string;
+  eyebrow?: string;
+  detail?: string;
+  icon?: SpaceTitleIcon;
   balance: number;
   assets: readonly SpaceTreasuryAsset[];
   isLoading?: boolean;
@@ -71,6 +78,9 @@ export function OverviewTreasuryStrip({
   title,
   href,
   openLabel,
+  eyebrow,
+  detail,
+  icon,
   balance,
   assets,
   isLoading = false,
@@ -213,49 +223,107 @@ export function OverviewTreasuryStrip({
       className="flex min-w-0 flex-col gap-4"
       aria-labelledby="space-overview-treasury-title"
     >
-      <header className="flex w-full items-center justify-between gap-4">
-        <h2 id="space-overview-treasury-title" className={TITLE}>
-          {title}
-        </h2>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {showArrows ? (
-            <div
-              className={cn(
-                'shrink-0 items-center gap-1.5',
-                // Rail always shows arrows; main strip keeps them from md up.
-                summary ? 'flex' : 'hidden md:flex',
-              )}
-            >
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={t('previousTreasuryCards')}
-                onClick={() => scrollStrip(-1)}
+      {eyebrow && detail && icon ? (
+        <SpaceScreenHeading
+          as="h2"
+          icon={icon}
+          eyebrow={eyebrow}
+          detail={detail}
+          title={title}
+          titleId="space-overview-treasury-title"
+          actions={
+            <div className="flex shrink-0 items-center gap-1.5">
+              {showArrows ? (
+                <div
+                  className={cn(
+                    'shrink-0 items-center gap-1.5',
+                    // Rail always shows arrows; main strip keeps them from md up.
+                    summary ? 'flex' : 'hidden md:flex',
+                  )}
+                >
+                  <button
+                    type="button"
+                    className={ARROW}
+                    aria-label={t('previousTreasuryCards')}
+                    onClick={() => scrollStrip(-1)}
+                  >
+                    <ChevronLeft
+                      className="size-4"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className={ARROW}
+                    aria-label={t('nextTreasuryCards')}
+                    onClick={() => scrollStrip(1)}
+                  >
+                    <ChevronRight
+                      className="size-4"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                  </button>
+                </div>
+              ) : null}
+              <Link
+                href={href}
+                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
               >
-                <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={t('nextTreasuryCards')}
-                onClick={() => scrollStrip(1)}
-              >
-                <ChevronRight
-                  className="size-4"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              </button>
+                {openLabel}
+              </Link>
             </div>
-          ) : null}
-          <Link
-            href={href}
-            className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {openLabel}
-          </Link>
-        </div>
-      </header>
+          }
+        />
+      ) : (
+        <header className="flex w-full items-center justify-between gap-4">
+          <h2 id="space-overview-treasury-title" className={TITLE}>
+            {title}
+          </h2>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {showArrows ? (
+              <div
+                className={cn(
+                  'shrink-0 items-center gap-1.5',
+                  summary ? 'flex' : 'hidden md:flex',
+                )}
+              >
+                <button
+                  type="button"
+                  className={ARROW}
+                  aria-label={t('previousTreasuryCards')}
+                  onClick={() => scrollStrip(-1)}
+                >
+                  <ChevronLeft
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                </button>
+                <button
+                  type="button"
+                  className={ARROW}
+                  aria-label={t('nextTreasuryCards')}
+                  onClick={() => scrollStrip(1)}
+                >
+                  <ChevronRight
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                </button>
+              </div>
+            ) : null}
+            <Link
+              href={href}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {openLabel}
+            </Link>
+          </div>
+        </header>
+      )}
 
       {isLoading ? (
         <div

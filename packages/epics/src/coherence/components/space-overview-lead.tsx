@@ -2,9 +2,8 @@
 
 import { useRef } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Radio, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useTheme } from 'next-themes';
 import { useFindCoherences, useSpaceBySlug } from '@hypha-platform/core/client';
 import { SidebarProvider } from '@hypha-platform/ui';
 import { cn, stripDescription } from '@hypha-platform/ui-utils';
@@ -12,12 +11,8 @@ import { cn, stripDescription } from '@hypha-platform/ui-utils';
 import { ActionGate } from '../../common/action-capabilities';
 import { AiLeftPanel } from '../../common/ai-left-panel';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
-import { OptimizedAvatarImage } from '../../common/optimized-avatar-image';
-import {
-  fillSpaceNounTemplate,
-  useSpaceNoun,
-} from '../../spaces/hooks/use-space-noun';
-import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
+import { SpaceScreenHeading } from '../../common/space-screen-heading';
+import { useSpaceNoun } from '../../spaces/hooks/use-space-noun';
 import { useSignalSpaceMembership } from '../hooks/use-is-signal-space-non-member';
 import {
   signalVotingSpaceId,
@@ -27,9 +22,6 @@ import { signalDetailPath } from '../lib/signal-detail-path';
 import { signalListImage } from '../utils/signal-media';
 import { SignalUpvoteButton } from './signal-upvote-button';
 
-const EYEBROW =
-  'inline-flex max-w-full items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground';
-const TITLE = 'craft-page-title min-w-0 text-6 font-medium';
 const CARD_WIDTH =
   'w-[min(22rem,calc((100%-2rem)/2.2))] max-md:w-[78%] min-w-[14rem]';
 const CARD_IMAGE = 'mb-2.5 aspect-[16/9] w-full object-cover';
@@ -93,11 +85,11 @@ export function SpaceOverviewLead({
 }) {
   const locale = useLocale();
   const t = useTranslations('OverviewOps');
+  const tTitles = useTranslations('SpaceTitles');
   const signalTypes = useTranslations('CoherenceTab');
   const stripRef = useRef<HTMLDivElement>(null);
   const rail = variant === 'rail';
   const cardWidthClass = rail ? 'w-full' : CARD_WIDTH;
-  const { resolvedTheme } = useTheme();
   const { open, mode, coherenceSlug, coherenceChannel, openCoherenceChat } =
     useHumanChatPanel();
   const { space, isLoading: spaceLoading } = useSpaceBySlug(spaceSlug);
@@ -117,10 +109,6 @@ export function SpaceOverviewLead({
   const yourSpace = noun.kind === 'space' ? t('yourSpace') : noun.yourSpace;
   const spaceTitle = space?.title?.trim() || yourSpace;
   const askName = spaceAskShortName(spaceTitle) || yourSpace;
-  const spaceMarkUrl = resolveSpaceDisplayLogoUrl(
-    space,
-    resolvedTheme === 'dark' ? 'dark' : 'light',
-  );
   const activeSignalSlug =
     open &&
     mode === 'coherence' &&
@@ -147,12 +135,6 @@ export function SpaceOverviewLead({
   const aroundTitle =
     title?.trim() ||
     (noun.kind === 'space' ? t('aroundTitle') : noun.aroundTitle);
-  const askEyebrow =
-    noun.kind === 'space'
-      ? t('askSpaceEyebrow', { name: askName })
-      : fillSpaceNounTemplate(noun.askSpaceEyebrow, { name: askName });
-  const aroundEyebrow =
-    noun.kind === 'space' ? t('aroundEyebrow') : noun.aroundEyebrow;
   const noSignals = noun.kind === 'space' ? t('noSignals') : noun.noSignals;
 
   if (part === 'ask') {
@@ -162,19 +144,15 @@ export function SpaceOverviewLead({
         className="box-border w-full min-w-0"
         data-space-overview-ask=""
       >
-        <header className="flex w-full flex-col items-start gap-2 border-b border-border pb-2 text-left">
-          <p className={EYEBROW}>
-            <Sparkles
-              className="size-3.5 shrink-0"
-              strokeWidth={1.5}
-              aria-hidden
-            />
-            <span className="min-w-0 truncate">{askEyebrow}</span>
-          </p>
-          <h2 id="space-overview-ask-title" className={TITLE}>
-            {askTitle}
-          </h2>
-        </header>
+        <SpaceScreenHeading
+          as="h2"
+          icon="ask"
+          eyebrow={tTitles('dashboard.ask.eyebrow')}
+          detail={tTitles('dashboard.ask.detail')}
+          title={askTitle}
+          titleId="space-overview-ask-title"
+          className="border-b border-border pb-2"
+        />
         <SidebarProvider open className="h-auto min-h-[24rem]">
           <AiLeftPanel embed="page" />
         </SidebarProvider>
@@ -188,41 +166,15 @@ export function SpaceOverviewLead({
       aria-labelledby="space-overview-around-title"
       data-space-overview-around=""
     >
-      <header className="flex w-full flex-col items-start gap-2 text-left">
-        <div className="flex w-full items-center justify-between gap-4">
-          <p className={EYEBROW}>
-            <span className="size-3.5 shrink-0 overflow-hidden rounded-full bg-foreground/10">
-              <OptimizedAvatarImage
-                src={spaceMarkUrl ?? undefined}
-                alt=""
-                pixelSize={14}
-                className="h-full w-full object-cover"
-                fallback={
-                  <span
-                    className="flex h-full w-full items-center justify-center text-[9px] font-medium text-muted-foreground"
-                    aria-hidden
-                  >
-                    {spaceTitle.trim().charAt(0).toUpperCase() || '?'}
-                  </span>
-                }
-              />
-            </span>
-            <span className="min-w-0 truncate">{spaceTitle}</span>
-          </p>
-          <p className={EYEBROW}>
-            <Radio
-              className="size-3.5 shrink-0"
-              strokeWidth={1.5}
-              aria-hidden
-            />
-            <span className="min-w-0 truncate">{aroundEyebrow}</span>
-          </p>
-        </div>
-        <div className="flex w-full items-center justify-between gap-4">
-          <h2 id="space-overview-around-title" className={TITLE}>
-            {aroundTitle}
-          </h2>
-          {signals.length > 0 ? (
+      <SpaceScreenHeading
+        as="h2"
+        icon="around"
+        eyebrow={tTitles('dashboard.around.eyebrow')}
+        detail={tTitles('dashboard.around.detail')}
+        title={aroundTitle}
+        titleId="space-overview-around-title"
+        actions={
+          signals.length > 0 ? (
             <div
               className={cn(
                 'shrink-0 items-center gap-1.5',
@@ -250,9 +202,9 @@ export function SpaceOverviewLead({
                 />
               </button>
             </div>
-          ) : null}
-        </div>
-      </header>
+          ) : null
+        }
+      />
 
       {signals.length === 0 && (isLoading || spaceLoading) ? (
         <div

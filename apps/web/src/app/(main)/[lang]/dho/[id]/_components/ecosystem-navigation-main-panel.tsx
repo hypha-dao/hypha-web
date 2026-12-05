@@ -9,6 +9,7 @@ import {
 } from '@hypha-platform/core/client';
 import {
   APP_CHROME_ICON_TRIGGER,
+  SpaceScreenTitle,
   useCanMutateInSpace,
   useFilterSpacesListWithDiscoverability,
   EcosystemNavigationShell,
@@ -17,7 +18,7 @@ import {
 } from '@hypha-platform/epics';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@hypha-platform/ui';
 import { Locale } from '@hypha-platform/i18n';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import {
   useCallback,
   useEffect,
@@ -251,7 +252,6 @@ export function EcosystemNavigationMainPanel({
   lang,
 }: EcosystemNavigationMainPanelProps) {
   const t = useTranslations('SelectNavigationAction');
-  const format = useFormatter();
   const pathname = usePathname();
   const diagramStageRef = useRef<HTMLDivElement>(null);
   const { space: currentSpace, isLoading: isLoadingSpace } =
@@ -371,16 +371,12 @@ export function EcosystemNavigationMainPanel({
   const addSpaceHref =
     canAddSpace && visitSpaceHref ? `${visitSpaceHref}/space/create` : null;
   const ecosystemHeader = (
-    <header className="craft-page-header">
-      <h1 className="craft-page-title flex items-baseline gap-2 text-6 font-medium">
-        <span>{t('ecosystem')}</span>
-        {isLoading ? null : (
-          <span className="text-3 font-normal text-muted-foreground">
-            {format.number(ecosystemSpaceCount)}
-          </span>
-        )}
-      </h1>
-    </header>
+    <SpaceScreenTitle
+      spaceSlug={daoSlug}
+      screen="ecosystem"
+      lang={lang}
+      count={isLoading ? null : ecosystemSpaceCount}
+    />
   );
 
   // One height for the collapsed banner (sticky header showing). Scrolling

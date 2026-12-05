@@ -16,6 +16,7 @@ import {
   type PipelineSwimlane,
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
+import { SpaceScreenTitle } from '../../common/space-screen-heading';
 import { useTranslations } from 'next-intl';
 import { Download, Plus } from 'lucide-react';
 import { DealCreateFab } from './deal-create-fab';
@@ -120,11 +121,11 @@ export function IntegratedBoard({
 
   return (
     <div className="relative flex min-w-0 flex-col gap-4 pb-16">
-      <header className="craft-page-header">
-        <div className="flex w-full flex-wrap items-center justify-between gap-3">
-          <h1 className="craft-page-title text-6 font-medium">
-            {pageTitle || t('title')}
-          </h1>
+      <SpaceScreenTitle
+        spaceSlug={spaceSlug}
+        screen="pipeline"
+        title={pageTitle || undefined}
+        actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -149,8 +150,8 @@ export function IntegratedBoard({
               />
             )}
           </div>
-        </div>
-      </header>
+        }
+      />
 
       <FilterBar
         spaceSlug={spaceSlug}

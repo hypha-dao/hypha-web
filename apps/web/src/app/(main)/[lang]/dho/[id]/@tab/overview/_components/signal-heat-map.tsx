@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { SpaceScreenHeading, type SpaceTitleIcon } from '@hypha-platform/epics';
 import { COHERENCE_TYPES } from '@hypha-platform/core/client';
 
 import './signal-heat-map.css';
@@ -206,6 +207,9 @@ export function SignalHeatMaps({
   title,
   href,
   openLabel,
+  eyebrow,
+  detail,
+  icon,
 }: {
   signals: HeatSignal[];
   isLoading: boolean;
@@ -215,6 +219,9 @@ export function SignalHeatMaps({
   title?: string;
   href?: string;
   openLabel?: string;
+  eyebrow?: string;
+  detail?: string;
+  icon?: SpaceTitleIcon;
 }) {
   const tSignals = useTranslations('CoherenceTab');
   const tHeat = useTranslations('TokenHoldingsDashboard');
@@ -325,41 +332,93 @@ export function SignalHeatMaps({
 
   return (
     <section className="flex min-w-0 flex-col gap-4 border border-border !bg-transparent p-4">
-      <header className="flex w-full items-center justify-between gap-4">
-        <h2 className={TITLE}>{title}</h2>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {showArrows ? (
-            <div className="hidden items-center gap-1.5 md:flex">
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={tOps('previousHeatMaps')}
-                onClick={() => scrollStrip(-1)}
+      {eyebrow && detail && icon ? (
+        <SpaceScreenHeading
+          as="h2"
+          icon={icon}
+          eyebrow={eyebrow}
+          detail={detail}
+          title={title ?? ''}
+          actions={
+            <div className="flex shrink-0 items-center gap-1.5">
+              {showArrows ? (
+                <div className="hidden items-center gap-1.5 md:flex">
+                  <button
+                    type="button"
+                    className={ARROW}
+                    aria-label={tOps('previousHeatMaps')}
+                    onClick={() => scrollStrip(-1)}
+                  >
+                    <ChevronLeft
+                      className="size-4"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className={ARROW}
+                    aria-label={tOps('nextHeatMaps')}
+                    onClick={() => scrollStrip(1)}
+                  >
+                    <ChevronRight
+                      className="size-4"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                  </button>
+                </div>
+              ) : null}
+              <Link
+                href={href!}
+                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
               >
-                <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={tOps('nextHeatMaps')}
-                onClick={() => scrollStrip(1)}
-              >
-                <ChevronRight
-                  className="size-4"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              </button>
+                {openLabel}
+              </Link>
             </div>
-          ) : null}
-          <Link
-            href={href!}
-            className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {openLabel}
-          </Link>
-        </div>
-      </header>
+          }
+        />
+      ) : (
+        <header className="flex w-full items-center justify-between gap-4">
+          <h2 className={TITLE}>{title}</h2>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {showArrows ? (
+              <div className="hidden items-center gap-1.5 md:flex">
+                <button
+                  type="button"
+                  className={ARROW}
+                  aria-label={tOps('previousHeatMaps')}
+                  onClick={() => scrollStrip(-1)}
+                >
+                  <ChevronLeft
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                </button>
+                <button
+                  type="button"
+                  className={ARROW}
+                  aria-label={tOps('nextHeatMaps')}
+                  onClick={() => scrollStrip(1)}
+                >
+                  <ChevronRight
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                </button>
+              </div>
+            ) : null}
+            <Link
+              href={href!}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {openLabel}
+            </Link>
+          </div>
+        </header>
+      )}
       <div className="min-w-0">{maps}</div>
     </section>
   );

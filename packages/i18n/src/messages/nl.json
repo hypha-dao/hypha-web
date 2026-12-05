@@ -6016,6 +6016,140 @@
     "ecosystemEmpty": "Nog geen andere spaces.",
     "tokenHoldingsTitle": "Holdings"
   },
+  "SpaceTitles": {
+    "agreements": {
+      "eyebrow": "Besluiten van de space",
+      "detail": "Stem over wat we bouwen",
+      "title": "Open stemmingen en eerdere resultaten."
+    },
+    "members": {
+      "eyebrow": "Leden",
+      "detail": "Mensen van deze space",
+      "title": "Wie hier bij ons is."
+    },
+    "treasury": {
+      "eyebrow": "Space-kas",
+      "detail": "Gedeeld geld en uitgaven",
+      "title": "Bronnen die we delen."
+    },
+    "wallet": {
+      "eyebrow": "Je wallet",
+      "detail": "Tegoed en uitbetalingen",
+      "title": "Je tegoed en middelen."
+    },
+    "messages": {
+      "eyebrow": "Berichten",
+      "detail": "Chats en kanalen",
+      "title": "Je gesprekken."
+    },
+    "signals": {
+      "eyebrow": "Signalen",
+      "detail": "Nieuws uit de space",
+      "title": "Het laatste uit de space."
+    },
+    "calendar": {
+      "eyebrow": "Kalender",
+      "detail": "Tijd die we delen",
+      "title": "Wat eraan komt."
+    },
+    "quests": {
+      "eyebrow": "Quests",
+      "detail": "Werk dat we oppakten",
+      "title": "Waar we aan bouwen."
+    },
+    "pipeline": {
+      "eyebrow": "Pipeline",
+      "detail": "Deals in beweging",
+      "title": "Werk dat doorstroomt."
+    },
+    "energy": {
+      "eyebrow": "Energie",
+      "detail": "Hoe energie wordt gedeeld",
+      "title": "Energie in deze space."
+    },
+    "compass": {
+      "eyebrow": "Kompas",
+      "detail": "Wat ons leidt",
+      "title": "Waar we naartoe gaan."
+    },
+    "ecosystem": {
+      "eyebrow": "Ecosysteem",
+      "detail": "Spaces om ons heen",
+      "title": "Hoe we verbonden zijn."
+    },
+    "memory": {
+      "eyebrow": "Geheugen",
+      "detail": "Wat deze space bewaart",
+      "title": "Wat we onthouden."
+    },
+    "rewards": {
+      "eyebrow": "Beloningen",
+      "detail": "Tegoed dat wacht",
+      "title": "Klaar om te claimen."
+    },
+    "dashboard": {
+      "people": {
+        "eyebrow": "Mensen",
+        "detail": "Wie hier hoort",
+        "title": "De mensen bij ons."
+      },
+      "around": {
+        "eyebrow": "Rondom",
+        "detail": "Wat de space zegt",
+        "title": "Rondom de space."
+      },
+      "ask": {
+        "eyebrow": "Vraag",
+        "detail": "Een gids voor deze space",
+        "title": "Vraag het deze space."
+      },
+      "needs": {
+        "eyebrow": "Heeft je nodig",
+        "detail": "Wacht op iemand",
+        "title": "Wat jou nodig heeft."
+      },
+      "signals": {
+        "eyebrow": "Signalen",
+        "detail": "Nieuws uit de space",
+        "title": "Het laatste uit de space."
+      },
+      "quarter": {
+        "eyebrow": "Dit kwartaal",
+        "detail": "Hoe het met ons gaat",
+        "title": "De vorm van dit kwartaal."
+      },
+      "activity": {
+        "eyebrow": "Activiteit",
+        "detail": "Wat er net gebeurde",
+        "title": "De laatste besluiten."
+      },
+      "calendar": {
+        "eyebrow": "Kalender",
+        "detail": "Tijd voor ons",
+        "title": "Wat eraan komt."
+      },
+      "governance": {
+        "eyebrow": "Governance",
+        "detail": "Hoe we beslissen",
+        "title": "Besluiten door de tijd."
+      },
+      "ecosystem": {
+        "eyebrow": "Ecosysteem",
+        "detail": "Spaces naast ons",
+        "title": "Hoe we verbonden zijn."
+      },
+      "treasury": {
+        "eyebrow": "Kas",
+        "detail": "Gedeeld geld",
+        "title": "Bronnen die we delen."
+      },
+      "holdings": {
+        "eyebrow": "Bezit",
+        "detail": "Wie wat houdt",
+        "title": "Hoe het eigendom ligt."
+      }
+    }
+  },
   "Landing": {
     "brand": "Hypha",
     "headline": "Ruimtes die samen beslissen, financieren en groeien.",
