@@ -42,7 +42,10 @@ import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
-import { isAppMenuItemVisible } from '../../common/app-layout-mode';
+import {
+  appMenuKind,
+  isAppMenuItemVisible,
+} from '../../common/app-layout-mode';
 import { APP_CHROME_AVATAR_TRIGGER } from '../../common/chrome-radius';
 import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import { useCompactPanelsMode, useIsMobile } from '@hypha-platform/ui';
@@ -128,7 +131,9 @@ function resolveNavItemIcon(href?: string) {
 
 /**
  * Home / Messages / Wallet / Spaces / Network already sit in the mobile tab
- * bar. Keep them out of the profile sheet so the menu is not a second nav.
+ * bar (outside Focus). Keep them out of the profile sheet so the menu is not
+ * a second nav. Focus is the exception: Wallet leaves the top banner, so the
+ * profile menu may keep that one link.
  */
 function isMobileTabBarNavHref(href?: string) {
   if (!href) return false;
@@ -168,6 +173,14 @@ export const ButtonProfile = ({
   const visibleNavItems = navItems.filter((item) =>
     isAppMenuItemVisible(layoutMode, item.href),
   );
+  // Focus hides Wallet from the top banner — keep it reachable in the profile menu.
+  const focusWalletNavItem =
+    layoutMode === 'focus'
+      ? navItems.find((item) => appMenuKind(item.href) === 'wallet')
+      : undefined;
+  const profileMenuNavItems = focusWalletNavItem
+    ? [...visibleNavItems, focusWalletNavItem]
+    : visibleNavItems;
   const tCommon = useTranslations('Common');
   const tConnections = useTranslations('Connections');
   const messagesOnScreen = useMessagesScreenCount();
@@ -227,8 +240,13 @@ export const ButtonProfile = ({
   const useSheetProfileMenu = compact && (isCompactPanels || isMobile === true);
   /** Sheet sits above the tab bar — drop destinations that bar already covers. */
   const sheetNavItems = useSheetProfileMenu
-    ? visibleNavItems.filter((item) => !isMobileTabBarNavHref(item.href))
-    : visibleNavItems;
+    ? profileMenuNavItems.filter((item) => {
+        if (layoutMode === 'focus' && appMenuKind(item.href) === 'wallet') {
+          return true;
+        }
+        return !isMobileTabBarNavHref(item.href);
+      })
+    : profileMenuNavItems;
 
   useEffect(() => {
     setProfileMenuOpen(false);
@@ -327,7 +345,7 @@ export const ButtonProfile = ({
                   <EthAddress address={address} onClick={handleAddressCopy} />
                 </div>
               ) : null}
-              {visibleNavItems.length > 0 || showNetworkFeedback ? (
+              {profileMenuNavItems.length > 0 || showNetworkFeedback ? (
                 <>
                   <DropdownMenuSeparator
                     className={profileMenuSeparatorClass}
@@ -339,7 +357,7 @@ export const ButtonProfile = ({
                         onOpen={openNetworkFeedbackFromProfileMenu}
                       />
                     ) : null}
-                    {visibleNavItems.map((item) => (
+                    {profileMenuNavItems.map((item) => (
                       <Fragment key={item.href ?? item.label}>
                         {item.href ? (
                           <DropdownMenuItem
