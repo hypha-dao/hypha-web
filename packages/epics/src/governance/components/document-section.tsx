@@ -9,8 +9,8 @@ import { DirectionType } from '@hypha-platform/core/client';
 import { Empty } from '../../common';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { useTranslations } from 'next-intl';
-import { Input } from '@hypha-platform/ui';
-import { Scale, SearchIcon } from 'lucide-react';
+import { Scale } from 'lucide-react';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { DocumentFeedLayoutToggle } from './document-feed-layout-toggle';
 import type { DocumentFeedLayout } from '../utils/document-feed-layout';
 
@@ -64,15 +64,12 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
 
   return (
     <div className="flex flex-col justify-around items-center gap-4">
-      <div className="flex w-full items-center gap-3">
+      <div className="relative flex w-full items-center gap-3">
         {hasSearch ? (
-          <Input
-            type="search"
+          <ExpandableToolbarSearch
+            onChange={onUpdateSearch}
             placeholder={tAgreements('searchDocuments')}
-            onChange={(event) => onUpdateSearch(event.target.value)}
-            leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-            rootClassName="min-w-0 flex-1"
-            className="min-w-0"
+            ariaLabel={tAgreements('searchDocuments')}
           />
         ) : (
           <div className="min-w-0 flex-1" />
