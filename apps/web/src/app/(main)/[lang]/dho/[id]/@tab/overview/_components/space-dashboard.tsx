@@ -369,7 +369,7 @@ function FeaturedSignalCard({
   return (
     <div
       className={cn(
-        'flex flex-col items-start gap-2 p-4',
+        'flex flex-col items-start gap-2 border border-border p-4',
         selected && 'relative z-10 bg-foreground/[0.03]',
       )}
     >
@@ -891,23 +891,18 @@ export function SpaceDashboard({
               {t('open')}
             </Link>
           </div>
-          <div
-            className={cn(
-              'mt-3 min-w-0 border border-border',
-              placement === 'rail' ? 'bg-background' : '!bg-transparent',
-            )}
-          >
+          <div className="mt-3 min-w-0">
             {signalsLoading && featuredSignals.length === 0 ? (
-              <div className="flex flex-col divide-y divide-border">
-                <div className="p-4">
+              <div className="flex flex-col gap-3">
+                <div className="border border-border p-4">
                   <RowsSkeleton />
                 </div>
-                <div className="p-4">
+                <div className="border border-border p-4">
                   <RowsSkeleton />
                 </div>
               </div>
             ) : (
-              <ul className="flex flex-col divide-y divide-border">
+              <ul className="flex flex-col gap-3">
                 {featuredSignals.map((signal) => {
                   const body = plainText(signal.description ?? '');
                   const selected = greetingLink?.signalSlug === signal.slug;
@@ -1200,21 +1195,10 @@ export function SpaceDashboard({
           {railSections.map((section) => {
             const node = renderSection(section, 'rail');
             if (node == null) return null;
-            // Strip / summary sections already carry their own card chrome.
-            // Filled like home tiles — main column stays wash-transparent.
-            const bareStrip =
-              section === 'around' ||
-              section === 'treasury' ||
-              section === 'signals' ||
-              section === 'token-holdings';
             return (
               <div
                 key={`rail-${section}`}
-                className={
-                  bareStrip
-                    ? 'flex min-w-0 shrink-0 flex-col'
-                    : 'flex min-w-0 shrink-0 flex-col border border-border bg-background p-4'
-                }
+                className="flex min-w-0 shrink-0 flex-col"
               >
                 {node}
               </div>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMe } from '@hypha-platform/core/client';
 import {
   getAgentAvatarInitials,
@@ -32,7 +32,6 @@ type MembershipPreview = {
   imageUrl?: string | null;
   initials?: string;
   accentClassName?: string;
-  caption?: string;
   href?: string;
   onClick?: () => void;
   disabled?: boolean;
@@ -40,9 +39,9 @@ type MembershipPreview = {
 
 type EcosystemMembershipModulesProps = {
   spaceSlug: string;
-  /** Current space name — vertically centered on the label and avatar group. */
+  /** Current space name — sits above the membership grid. */
   spaceTitle?: string;
-  /** Visit / add (and similar) controls — sits on the same header row. */
+  /** Visit / add (and similar) controls — same row as the space name. */
   trailing?: ReactNode;
 };
 
@@ -162,21 +161,6 @@ function MembershipStack({
     return <p className="craft-meta text-pretty md:truncate">{emptyLabel}</p>;
   }
 
-  if (members.some((member) => member.caption)) {
-    return (
-      <ul className="flex min-w-0 flex-col gap-2">
-        {members.slice(0, MAX_VISIBLE_PREVIEW_COUNT).map((member) => (
-          <li key={member.id} className="flex min-w-0 items-center gap-2">
-            <MembershipAvatar member={member} />
-            <span className="min-w-0 truncate text-1 text-neutral-11">
-              {member.caption}
-            </span>
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
   const visible = members.slice(0, visibleCount);
   const overflow = members.length - visible.length;
 
@@ -208,44 +192,6 @@ function MembershipStack({
   );
 }
 
-const MODULE_COLUMN_START = [
-  'md:col-start-2',
-  'md:col-start-3',
-  'md:col-start-4',
-] as const;
-
-/** Title is column 1. Trailing actions follow the last visible module. */
-const TRAILING_COLUMN_START = [
-  'md:col-start-2',
-  'md:col-start-3',
-  'md:col-start-4',
-  'md:col-start-5',
-] as const;
-
-const MEMBERSHIP_GRID_COLUMNS = [
-  'md:[grid-template-columns:fit-content(14rem)_auto]',
-  'md:[grid-template-columns:fit-content(14rem)_minmax(0,1fr)_auto]',
-  'md:[grid-template-columns:fit-content(14rem)_repeat(2,minmax(0,1fr))_auto]',
-  'md:[grid-template-columns:fit-content(14rem)_repeat(3,minmax(0,1fr))_auto]',
-] as const;
-
-/** Shared by the label and avatar cells so the desktop column divider stays continuous. */
-function membershipColumnClass(index: number, count: number): string {
-  if (index <= 0) return 'min-w-0 md:pe-4';
-  if (index >= count - 1) {
-    return 'min-w-0 md:border-s md:border-border/50 md:ps-4 md:pe-2';
-  }
-  return 'min-w-0 md:border-s md:border-border/50 md:px-4';
-}
-
-/**
- * Below md the space name and actions share one line and the groups stack
- * under that name. From md up, one row: the name is vertically centered on
- * the label + avatar group, labels share a line, avatars sit under them.
- */
-const MEMBERSHIP_ROW_CLASS =
-  'flex min-w-0 flex-col gap-3 border-b border-border/50 py-2.5 md:grid md:gap-0 md:overflow-x-auto';
-
 export function EcosystemMembershipModules({
   spaceSlug,
   spaceTitle,
@@ -253,7 +199,6 @@ export function EcosystemMembershipModules({
 }: EcosystemMembershipModulesProps) {
   const t = useTranslations('SelectNavigationAction');
   const tCoherence = useTranslations('CoherenceTab');
-  const format = useFormatter();
   const lang = useLocale();
   const { person: me } = useMe();
   const mobilizedAgents = useMobilizedAiAgents(spaceSlug);
@@ -307,20 +252,14 @@ export function EcosystemMembershipModules({
     () =>
       mobilizedAgents.map((agent) => {
         const label = tCoherence(agent.role);
-        const usedAt = new Date(agent.lastMobilizedAt);
         return {
           id: `agent-${agent.id}`,
           label,
           initials: getAgentAvatarInitials(label),
           accentClassName: tagGroupAccentClass(agent.tagGroup),
-          caption: Number.isNaN(usedAt.getTime())
-            ? undefined
-            : t('navigation.agentLastActive', {
-                date: format.dateTime(usedAt, { dateStyle: 'medium' }),
-              }),
         };
       }),
-    [format, mobilizedAgents, t, tCoherence],
+    [mobilizedAgents, tCoherence],
   );
 
   const membersHref = `/${lang}/dho/${spaceSlug}/members`;
@@ -357,69 +296,56 @@ export function EcosystemMembershipModules({
 
   return (
     <div
-      className={`${MEMBERSHIP_ROW_CLASS} ${
-        MEMBERSHIP_GRID_COLUMNS[modules.length] ?? MEMBERSHIP_GRID_COLUMNS[0]
-      }`}
+      className="flex min-w-0 flex-col gap-3"
       role={isLoading ? 'status' : undefined}
       aria-live={isLoading ? 'polite' : undefined}
     >
-      <div className="flex min-w-0 items-center justify-between gap-3 md:contents">
-        {spaceTitle ? (
-          <p
-            className="craft-page-title min-w-0 flex-1 truncate text-4 font-medium md:col-start-1 md:row-span-2 md:row-start-1 md:max-w-56 md:flex-none md:self-center md:pe-4"
-            title={spaceTitle}
-          >
-            {spaceTitle}
-          </p>
-        ) : null}
-        {trailing ? (
-          <div
-            className={`flex w-max shrink-0 items-center gap-1 md:row-span-2 md:row-start-1 md:self-center ${
-              TRAILING_COLUMN_START[modules.length] ?? TRAILING_COLUMN_START[0]
-            }`}
-          >
-            {trailing}
-          </div>
-        ) : null}
-      </div>
-      <div className="flex min-w-0 flex-col gap-3 md:contents">
-        {modules.map((module, index) => {
-          const columnClass = `${membershipColumnClass(
-            index,
-            modules.length,
-          )} ${MODULE_COLUMN_START[index]}`;
+      {spaceTitle || trailing ? (
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          {spaceTitle ? (
+            <p
+              className="craft-page-title min-w-0 flex-1 truncate text-4 font-medium"
+              title={spaceTitle}
+            >
+              {spaceTitle}
+            </p>
+          ) : (
+            <span className="min-w-0 flex-1" />
+          )}
+          {trailing ? (
+            <div className="flex w-max shrink-0 items-center gap-1">
+              {trailing}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="grid min-w-0 grid-cols-1 gap-y-3 md:grid-cols-3 md:gap-y-0">
+        {modules.map((module) => {
           const showLoading =
             isLoading && module.key !== 'agents' && module.members.length === 0;
 
           return (
-            <div
-              key={module.key}
-              className="flex min-w-0 flex-col gap-1.5 md:contents"
-            >
-              <p
-                className={`${columnClass} text-1 font-medium uppercase tracking-wide text-muted-foreground md:row-start-1 md:self-baseline`}
-              >
+            <div key={module.key} className="flex min-w-0 flex-col gap-1.5">
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
                 {module.label}
               </p>
-              <div className={`${columnClass} md:row-start-2 md:pt-1.5`}>
-                {showLoading ? (
-                  <p className="craft-meta">{t('navigation.loading')}</p>
-                ) : (
-                  <MembershipStack
-                    members={module.members}
-                    emptyLabel={module.emptyLabel}
-                    overflowHref={
-                      'overflowHref' in module ? module.overflowHref : undefined
-                    }
-                  />
-                )}
-              </div>
+              {showLoading ? (
+                <p className="craft-meta">{t('navigation.loading')}</p>
+              ) : (
+                <MembershipStack
+                  members={module.members}
+                  emptyLabel={module.emptyLabel}
+                  overflowHref={
+                    'overflowHref' in module ? module.overflowHref : undefined
+                  }
+                />
+              )}
             </div>
           );
         })}
       </div>
       {notice ? (
-        <p className="text-1 text-error-11 md:col-span-full" role="alert">
+        <p className="text-1 text-error-11" role="alert">
           {notice}
         </p>
       ) : null}

@@ -155,8 +155,12 @@ export function MemberPresenceProvider({ children }: { children: ReactNode }) {
       timer = window.setTimeout(() => {
         void (async () => {
           const next = new Map<string, PresenceLevel>();
+          const [head, ...tail] = matrixUserIds;
+          if (head) {
+            next.set(head, await readMemberPresence(client, head));
+          }
           await Promise.all(
-            matrixUserIds.map(async (matrixUserId) => {
+            tail.map(async (matrixUserId) => {
               next.set(
                 matrixUserId,
                 await readMemberPresence(client, matrixUserId),

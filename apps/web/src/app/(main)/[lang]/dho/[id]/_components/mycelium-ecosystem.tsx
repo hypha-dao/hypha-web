@@ -1475,12 +1475,9 @@ export function MyceliumEcosystem({
           const focusNode = pane.node;
           const showMembers = lens === 'structure' && !personFocus;
           return (
-            <section
-              key={lens}
-              className="flex flex-col border border-border !bg-transparent p-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="px-1 pb-2 text-1 tracking-[0.12em] text-neutral-11 uppercase">
+            <section key={lens} className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
                   {pane.title}
                 </h3>
                 {corner ? (

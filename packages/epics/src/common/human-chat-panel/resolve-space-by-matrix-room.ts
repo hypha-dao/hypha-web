@@ -6,6 +6,15 @@ export type ResolvedSpaceTarget = {
   roomId: string;
 };
 
+const inflightSpaceLookups = new Map<
+  string,
+  Promise<ResolvedSpaceTarget | null>
+>();
+
+function spaceLookupKey(roomId: string, token: string | null): string {
+  return `${roomId}\0${token ?? ''}`;
+}
+
 /** Resolve a Matrix room id (a space's general chat room) to its space. */
 export async function resolveSpaceByMatrixRoom(
   roomId: string,
@@ -14,9 +23,33 @@ export async function resolveSpaceByMatrixRoom(
   const trimmed = roomId.trim();
   if (!trimmed) return null;
 
+  let token: string | null = null;
+  try {
+    token = getAccessToken ? (await getAccessToken()) ?? null : null;
+  } catch {
+    return null;
+  }
+  const key = spaceLookupKey(trimmed, token);
+  const existing = inflightSpaceLookups.get(key);
+  if (existing) return existing;
+
+  const lookup = fetchSpaceByMatrixRoom(trimmed, token);
+  inflightSpaceLookups.set(key, lookup);
+  try {
+    return await lookup;
+  } finally {
+    if (inflightSpaceLookups.get(key) === lookup) {
+      inflightSpaceLookups.delete(key);
+    }
+  }
+}
+
+async function fetchSpaceByMatrixRoom(
+  trimmed: string,
+  token: string | null,
+): Promise<ResolvedSpaceTarget | null> {
   const headers: HeadersInit = {};
   try {
-    const token = getAccessToken ? await getAccessToken() : null;
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }

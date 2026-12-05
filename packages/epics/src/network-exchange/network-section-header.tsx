@@ -9,6 +9,7 @@ import {
   spaceToolbarInputClassName,
   spaceToolbarInputRootClassName,
 } from '../spaces/components/space-toolbar-styles';
+import { MobileScreenToggles } from '../people/components/mobile-tab-bar';
 
 /** Same eyebrow and title on every network section. */
 export function NetworkSectionHeader({
@@ -19,16 +20,19 @@ export function NetworkSectionHeader({
   title: string;
 }) {
   return (
-    <header>
-      <p className="mb-2 text-1 font-bold uppercase text-foreground">
-        {eyebrow}
-      </p>
-      <h1
-        className="text-7 leading-tight sm:text-8"
-        style={{ fontFamily: 'var(--font-family-heading)' }}
-      >
-        {title}
-      </h1>
+    <header className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="mb-2 text-1 font-bold uppercase text-foreground">
+          {eyebrow}
+        </p>
+        <h1
+          className="text-7 leading-tight sm:text-8"
+          style={{ fontFamily: 'var(--font-family-heading)' }}
+        >
+          {title}
+        </h1>
+      </div>
+      <MobileScreenToggles />
     </header>
   );
 }

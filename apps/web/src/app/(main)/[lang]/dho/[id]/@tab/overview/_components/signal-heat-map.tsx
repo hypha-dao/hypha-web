@@ -316,15 +316,11 @@ export function SignalHeatMaps({
   );
 
   if (!showHeader) {
-    return (
-      <div className="flex w-full min-w-0 flex-col gap-4 border border-border !bg-transparent p-4">
-        {maps}
-      </div>
-    );
+    return <div className="flex w-full min-w-0 flex-col gap-4">{maps}</div>;
   }
 
   return (
-    <section className="flex min-w-0 flex-col gap-4 border border-border !bg-transparent p-4">
+    <section className="flex min-w-0 flex-col gap-4">
       <header className="flex w-full items-center justify-between gap-4">
         <h2 className={TITLE}>{title}</h2>
         <div className="flex shrink-0 items-center gap-1.5">

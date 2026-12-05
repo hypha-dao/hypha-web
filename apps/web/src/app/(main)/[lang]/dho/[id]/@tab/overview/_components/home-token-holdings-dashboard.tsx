@@ -8,7 +8,6 @@ import { isPayingSpacesDashboardEnabled } from '@hypha-platform/core/client';
 import { useLocale, useTranslations } from 'next-intl';
 import { CircleHelp } from 'lucide-react';
 import {
-  Badge,
   CardDescription,
   CardTitle,
   Skeleton,
@@ -141,9 +140,13 @@ const DONUT_SEGMENT_STROKE = 'var(--background)';
 const DONUT_SEGMENT_STROKE_WIDTH = 0.5;
 const DONUT_PAD_ANGLE = 0;
 const DONUT_CORNER_RADIUS = 0;
-/** Chart panels: hairline only — never a filled white slab. */
-const CHART_SECTION_CLASS =
-  'flex min-w-0 flex-col border border-border !bg-transparent p-4';
+/**
+ * Same open stack as In this space / Around the space: title, then content
+ * on the page. No framed widget around the chart.
+ */
+const CHART_SECTION_CLASS = 'flex min-w-0 flex-col gap-4';
+const SECTION_EYEBROW =
+  'text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground';
 
 function DashboardSectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -587,7 +590,7 @@ function DistributionOverTimeChart({
   }, [orderedPoints]);
 
   return (
-    <section className={`${CHART_SECTION_CLASS} h-fit self-start`}>
+    <section className={CHART_SECTION_CLASS}>
       <div className="flex flex-col gap-1 pb-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -868,11 +871,7 @@ function ProposalsPieWidget({
 
   return (
     <section
-      className={
-        embedded
-          ? 'flex min-w-0 flex-col'
-          : `${CHART_SECTION_CLASS} h-fit self-start`
-      }
+      className={embedded ? 'flex min-w-0 flex-col' : CHART_SECTION_CLASS}
     >
       <div className="flex flex-col gap-0.5 pb-3">
         <CardTitle className="text-3 font-medium tracking-tight">
@@ -1082,11 +1081,7 @@ function MembersEvolutionWidget({
 
   return (
     <section
-      className={
-        embedded
-          ? 'flex min-w-0 flex-col'
-          : `${CHART_SECTION_CLASS} h-fit self-start`
-      }
+      className={embedded ? 'flex min-w-0 flex-col' : CHART_SECTION_CLASS}
     >
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pb-3">
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -1750,70 +1745,61 @@ export function SpaceTokenHolderDiagrams({
                 multiHoldings ? 'self-start' : ''
               }`}
             >
-              <div className="flex flex-col gap-2 pb-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <CardTitle className="truncate text-4 font-medium tracking-tight">
-                        {token.name}
-                      </CardTitle>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            type="button"
-                            aria-label={tTokenHoldings('tokenDetailsAria', {
-                              tokenName: token.name,
-                            })}
-                            className="inline-flex h-5 w-5 items-center justify-center rounded-chrome text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <CircleHelp className="h-3.5 w-3.5" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent
-                          side="top"
-                          className="max-w-xs text-xs leading-relaxed"
-                        >
-                          <div className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1">
-                            <span className="text-muted-foreground">
-                              {tTokenHoldings('tooltip.totalSupply')}
-                            </span>
-                            <span>
-                              {formatAmount(token.total_supply, locale)}
-                            </span>
-                            <span className="text-muted-foreground">
-                              {tCommon('Treasury')}
-                            </span>
-                            <span>
-                              {formatAmount(token.treasury_balance, locale)}
-                            </span>
-                            <span className="text-muted-foreground">
-                              {tTokenHoldings('tooltip.other')}
-                            </span>
-                            <span>
-                              {formatAmount(token.other_balance, locale)}
-                            </span>
-                            <span className="text-muted-foreground">
-                              {tTokenHoldings('tooltip.address')}
-                            </span>
-                            <span className="break-all font-mono">
-                              {token.token_address}
-                            </span>
-                          </div>
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-                    {showSymbolSubtitle ? (
-                      <CardDescription className="text-1 uppercase tracking-wide text-muted-foreground">
-                        {token.symbol}
-                      </CardDescription>
-                    ) : null}
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className="shrink-0 rounded-none border-border/70 px-1.5 py-0.5 text-1 font-normal text-muted-foreground"
-                  >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col items-start gap-2">
+                  <p className={SECTION_EYEBROW}>
                     {getTokenTypeLabel(token.type)}
-                  </Badge>
+                    {showSymbolSubtitle ? ` · ${token.symbol}` : ''}
+                  </p>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <h3 className="craft-page-title min-w-0 truncate text-4 font-medium">
+                      {token.name}
+                    </h3>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label={tTokenHoldings('tokenDetailsAria', {
+                            tokenName: token.name,
+                          })}
+                          className="inline-flex h-5 w-5 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <CircleHelp className="h-3.5 w-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent
+                        side="top"
+                        className="max-w-xs text-xs leading-relaxed"
+                      >
+                        <div className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1">
+                          <span className="text-muted-foreground">
+                            {tTokenHoldings('tooltip.totalSupply')}
+                          </span>
+                          <span>
+                            {formatAmount(token.total_supply, locale)}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {tCommon('Treasury')}
+                          </span>
+                          <span>
+                            {formatAmount(token.treasury_balance, locale)}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {tTokenHoldings('tooltip.other')}
+                          </span>
+                          <span>
+                            {formatAmount(token.other_balance, locale)}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {tTokenHoldings('tooltip.address')}
+                          </span>
+                          <span className="break-all font-mono">
+                            {token.token_address}
+                          </span>
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
                 </div>
               </div>
               <div className="flex min-w-0 flex-col">

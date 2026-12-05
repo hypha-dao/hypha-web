@@ -60,13 +60,29 @@ export function useMemberPresence(personIds: readonly number[]) {
       timer = window.setTimeout(() => {
         void (async () => {
           const next = new Map<number, MemberActivity>();
+          const resolvable: Array<{ personId: number; matrixUserId: string }> =
+            [];
+          for (const personId of ids) {
+            const matrixUserId = personIdToMatrixUserId[personId];
+            if (!matrixUserId) {
+              next.set(personId, { level: 'offline', lastActiveAt: null });
+              continue;
+            }
+            resolvable.push({ personId, matrixUserId });
+          }
+          const [head, ...tail] = resolvable;
+          if (head) {
+            const detail = await readMemberPresenceDetail(
+              client,
+              head.matrixUserId,
+            );
+            next.set(head.personId, {
+              level: detail.level,
+              lastActiveAt: detail.lastActiveAt,
+            });
+          }
           await Promise.all(
-            ids.map(async (personId) => {
-              const matrixUserId = personIdToMatrixUserId[personId];
-              if (!matrixUserId) {
-                next.set(personId, { level: 'offline', lastActiveAt: null });
-                return;
-              }
+            tail.map(async ({ personId, matrixUserId }) => {
               const detail = await readMemberPresenceDetail(
                 client,
                 matrixUserId,

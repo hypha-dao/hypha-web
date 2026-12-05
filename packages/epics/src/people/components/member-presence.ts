@@ -13,6 +13,41 @@ const RECENT_ACTIVE_MS = 5 * 60 * 1000;
 const RECENT_IDLE_MS = 30 * 60 * 1000;
 /** How many live events to scan per room when presence itself is missing. */
 const ACTIVITY_SCAN = 40;
+/**
+ * After the homeserver rejects presence reads (401/403), skip further
+ * `/presence` calls for a while. One unauthorized response was fanning out
+ * into a console error per person.
+ */
+const PRESENCE_READ_PAUSE_MS = 2 * 60 * 1000;
+let presenceReadPauseUntil = new WeakMap<object, number>();
+
+export function matrixPresenceReadsPaused(
+  client: object,
+  now = Date.now(),
+): boolean {
+  const until = presenceReadPauseUntil.get(client);
+  return until != null && now < until;
+}
+
+/** Test-only. Production pause state must not leak across cases. */
+export function resetPresenceReadPauseForTests(): void {
+  presenceReadPauseUntil = new WeakMap();
+}
+
+function presenceHttpStatus(error: unknown): number | null {
+  if (!error || typeof error !== 'object') return null;
+  const status = (error as { httpStatus?: unknown; statusCode?: unknown })
+    .httpStatus;
+  if (typeof status === 'number') return status;
+  const fallback = (error as { statusCode?: unknown }).statusCode;
+  return typeof fallback === 'number' ? fallback : null;
+}
+
+function notePresenceReadFailure(client: object, error: unknown): void {
+  const status = presenceHttpStatus(error);
+  if (status !== 401 && status !== 403) return;
+  presenceReadPauseUntil.set(client, Date.now() + PRESENCE_READ_PAUSE_MS);
+}
 
 /**
  * Matrix `online` + active → green. `unavailable`, or online but not
@@ -231,10 +266,13 @@ export async function readMemberPresenceDetail(
     currently_active?: boolean | null;
     last_active_ago?: number | null;
   } | null = null;
-  try {
-    liveStatus = await client.getPresence(matrixUserId);
-  } catch {
-    liveStatus = null;
+  if (!matrixPresenceReadsPaused(client, now)) {
+    try {
+      liveStatus = await client.getPresence(matrixUserId);
+    } catch (error) {
+      notePresenceReadFailure(client, error);
+      liveStatus = null;
+    }
   }
   const live = liveStatus ? presenceFromMatrixStatus(liveStatus) : null;
   const cached = cachedPresence(client, matrixUserId);

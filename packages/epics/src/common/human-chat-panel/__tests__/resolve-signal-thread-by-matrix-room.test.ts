@@ -93,6 +93,65 @@ describe('resolveSignalThreadByMatrixRoom', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('shares one request when the same room is resolved twice at once', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(fetch).mockImplementation(async () => {
+      await gate;
+      return Response.json({
+        signalSlug: 'fix-video-audio-calls',
+        signalTitle: 'Fix video/audio calls',
+        spaceSlug: 'demo-space',
+        roomId: '!signal:matrix.org',
+      });
+    });
+
+    const first = resolveSignalThreadByMatrixRoom('!signal:matrix.org');
+    const second = resolveSignalThreadByMatrixRoom('!signal:matrix.org');
+    release();
+    const [a, b] = await Promise.all([first, second]);
+
+    expect(a?.signalSlug).toBe('fix-video-audio-calls');
+    expect(b?.signalSlug).toBe('fix-video-audio-calls');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reuse an anonymous miss for an authenticated caller', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      await gate;
+      const headers = (init as RequestInit | undefined)?.headers as
+        | Record<string, string>
+        | undefined;
+      if (!headers?.Authorization) {
+        return new Response(null, { status: 401 });
+      }
+      return Response.json({
+        signalSlug: 'fix-video-audio-calls',
+        signalTitle: 'Fix video/audio calls',
+        spaceSlug: 'demo-space',
+        roomId: '!signal:matrix.org',
+      });
+    });
+
+    const anonymous = resolveSignalThreadByMatrixRoom('!signal:matrix.org');
+    const authenticated = resolveSignalThreadByMatrixRoom(
+      '!signal:matrix.org',
+      async () => 'token',
+    );
+    release();
+    const [miss, hit] = await Promise.all([anonymous, authenticated]);
+
+    expect(miss).toBeNull();
+    expect(hit?.signalSlug).toBe('fix-video-audio-calls');
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('persists a successful API lookup for later opens', async () => {
     await resolveSignalThreadByMatrixRoom('!signal:matrix.org');
 
