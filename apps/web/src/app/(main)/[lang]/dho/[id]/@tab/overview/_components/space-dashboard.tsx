@@ -891,12 +891,7 @@ export function SpaceDashboard({
               {t('open')}
             </Link>
           </div>
-          <div
-            className={cn(
-              'mt-3 min-w-0 border border-border',
-              placement === 'rail' ? 'bg-background' : '!bg-transparent',
-            )}
-          >
+          <div className="mt-3 min-w-0 border border-border !bg-transparent">
             {signalsLoading && featuredSignals.length === 0 ? (
               <div className="flex flex-col divide-y divide-border">
                 <div className="p-4">
@@ -1146,16 +1141,30 @@ export function SpaceDashboard({
   const columnFoldHeight = showBanner
     ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
+  const columnStickyClass = foldLocked
+    ? showBanner
+      ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px))] lg:z-10'
+      : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10'
+    : '';
   const columnScrollClass = cn(
-    foldLocked &&
-      (showBanner
-        ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px))] lg:z-10 lg:bg-page-background'
-        : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:bg-page-background'),
+    columnStickyClass,
+    // Opaque only on the main column. The rail stays wash-transparent so the
+    // scrollbar gutter is not a white strip beside the tiles.
+    foldLocked && 'lg:bg-page-background',
     columnFoldHeight,
     // Stable gutter so enabling the scrollbar on settle does not nudge width.
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
     // Unsettled: clip to the fold (not a scrollport) so wheel collapses the
     // banner. Settled: inner scroll + chain-scroll at the edges.
+    foldLocked
+      ? 'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
+      : 'lg:overflow-hidden',
+    OVERVIEW_COLUMN_CHILD_LAYOUT,
+  );
+  const railScrollClass = cn(
+    columnStickyClass,
+    columnFoldHeight,
+    'lg:min-h-0 lg:[scrollbar-gutter:stable]',
     foldLocked
       ? 'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
       : 'lg:overflow-hidden',
@@ -1193,20 +1202,17 @@ export function SpaceDashboard({
           className={cn(
             'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
             'lg:w-[min(22rem,36%)] lg:shrink-0',
-            columnScrollClass,
+            railScrollClass,
             'lg:pl-1 lg:pr-3',
           )}
         >
           {railSections.map((section) => {
             const node = renderSection(section, 'rail');
             if (node == null) return null;
-            // Strip / summary sections already carry their own card chrome.
-            // Filled like home tiles — main column stays wash-transparent.
+            // Around and token holdings already carry their own card chrome.
+            // Signals and treasury share the same filled tile as Needs you.
             const bareStrip =
-              section === 'around' ||
-              section === 'treasury' ||
-              section === 'signals' ||
-              section === 'token-holdings';
+              section === 'around' || section === 'token-holdings';
             return (
               <div
                 key={`rail-${section}`}
