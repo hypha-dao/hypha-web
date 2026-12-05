@@ -1157,6 +1157,9 @@ export function SpaceDashboard({
     columnFoldHeight,
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
     'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+    // Same inset before each thumb. The columns stay clear, so this is wash,
+    // not a paper strip.
+    'lg:pr-2',
     OVERVIEW_COLUMN_CHILD_LAYOUT,
   );
   const railScrollClass = cn(
@@ -1165,6 +1168,9 @@ export function SpaceDashboard({
     columnFoldHeight,
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
     'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+    // Same inset before each thumb. The columns stay clear, so this is wash,
+    // not a paper strip.
+    'lg:pr-2',
     OVERVIEW_COLUMN_CHILD_LAYOUT,
   );
 
@@ -1182,9 +1188,9 @@ export function SpaceDashboard({
         data-overview-column={showRail ? '' : undefined}
         className={cn(
           'flex min-w-0 flex-1 flex-col gap-12',
-          // A hair of room so "See more" and avatars are not on the thumb.
-          // The column gap is the space between the panels.
-          showRail && cn(columnScrollClass, 'lg:pr-1'),
+          // The column gap is the space between the panels. The thumb inset
+          // lives on the scroll class, shared with the rail.
+          showRail && columnScrollClass,
         )}
       >
         {mainSections.map((section) => renderSection(section, 'main'))}
@@ -1200,7 +1206,6 @@ export function SpaceDashboard({
             'flex w-full min-w-0 flex-col gap-12 lg:gap-4 lg:[&_.craft-page-title]:text-5',
             'lg:w-[min(22rem,36%)] lg:shrink-0',
             railScrollClass,
-            'lg:pr-3',
           )}
         >
           {railSections.map((section) => {
