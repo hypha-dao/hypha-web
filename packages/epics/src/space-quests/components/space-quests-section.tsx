@@ -22,14 +22,14 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-  Input,
   ScrollableTabsList,
   Skeleton,
   Tabs,
   TabsTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { Flag, SearchIcon } from 'lucide-react';
+import { Flag } from 'lucide-react';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -757,18 +757,15 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
       </Tabs>
 
       <div
-        className="flex w-full items-center gap-3"
+        className="relative flex w-full items-center gap-3"
         data-testid="quest-list-toolbar"
       >
-        <Input
-          type="search"
+        <ExpandableToolbarSearch
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
           placeholder={t('searchPlaceholder')}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          rootClassName="min-w-0 flex-1"
-          className="min-w-0"
-          data-testid="search-quests-input"
+          ariaLabel={t('searchPlaceholder')}
+          testId="search-quests-input"
         />
         <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
         {canMutate ? (
