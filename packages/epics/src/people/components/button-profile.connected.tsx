@@ -130,7 +130,10 @@ export const ConnectedButtonProfile = ({
         pathname !== signupPath &&
         !pathname.includes('/profile/signup')
       ) {
-        saveAuthReturnPath(pathname);
+        saveAuthReturnPath(
+          pathname,
+          searchParams.toString() ? `?${searchParams.toString()}` : '',
+        );
         router.replace(signupPath);
       }
       return;

@@ -1,0 +1,171 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { Earth } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
+import { APP_CHROME_ICON_TRIGGER } from './chrome-radius';
+import {
+  APP_LAYOUT_MODES,
+  isAppLayoutMode,
+  isPathIncludedInAppLayout,
+  writeAppLayoutMode,
+  type AppLayoutMode,
+} from './app-layout-mode';
+import { spacesTabHref } from './app-navigation-session';
+import { useMemberIntelligence } from './member-intelligence-swr';
+import { useAppLayoutMode } from './use-app-layout-mode';
+
+const LABEL_KEY: Record<
+  AppLayoutMode,
+  'layoutFocus' | 'layoutExpanded' | 'layoutComplete'
+> = {
+  focus: 'layoutFocus',
+  expanded: 'layoutExpanded',
+  complete: 'layoutComplete',
+};
+
+const HINT_KEY: Record<
+  AppLayoutMode,
+  'layoutFocusHint' | 'layoutExpandedHint' | 'layoutCompleteHint'
+> = {
+  focus: 'layoutFocusHint',
+  expanded: 'layoutExpandedHint',
+  complete: 'layoutCompleteHint',
+};
+
+function LayoutIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.25}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="craft-icon"
+      aria-hidden
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Empty circle — Focus / Space. */
+function FocusLayoutIcon() {
+  return (
+    <LayoutIcon>
+      <circle cx="12" cy="12" r="8" />
+    </LayoutIcon>
+  );
+}
+
+/** Concentric target — Expanded / Ecosystem. */
+function ExpandedLayoutIcon() {
+  return (
+    <LayoutIcon>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5.5" />
+      <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+    </LayoutIcon>
+  );
+}
+
+/** Continent globe — Complete / Network. */
+function CompleteLayoutIcon() {
+  return <Earth className="craft-icon" strokeWidth={1.25} aria-hidden />;
+}
+
+const MODE_ICON: Record<AppLayoutMode, () => ReactNode> = {
+  focus: FocusLayoutIcon,
+  expanded: ExpandedLayoutIcon,
+  complete: CompleteLayoutIcon,
+};
+
+/** Top-bar control, beside language, for Focus, Expanded, and Complete. */
+export function LayoutContextSwitch() {
+  const t = useTranslations('Navigation');
+  const lang = useLocale();
+  const pathname = usePathname() ?? '';
+  const router = useRouter();
+  const mode = useAppLayoutMode();
+  const { data: membership } = useMemberIntelligence();
+  const membershipSlugs = (membership?.spaces ?? [])
+    .map((space) => space.slug?.trim())
+    .filter((slug): slug is string => Boolean(slug));
+  const CurrentIcon = MODE_ICON[mode];
+  const currentLabel = t(LABEL_KEY[mode]);
+
+  const selectMode = (item: AppLayoutMode) => {
+    writeAppLayoutMode(item);
+    if (isPathIncludedInAppLayout(item, pathname)) return;
+    // Same destination as the Spaces app-menu item.
+    router.push(spacesTabHref({ lang, membershipSlugs }));
+  };
+
+  return (
+    <DropdownMenu modal={true}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={cn(APP_CHROME_ICON_TRIGGER, 'text-foreground')}
+          title={`${t('layoutMenu')}: ${currentLabel}`}
+          aria-label={`${t('layoutMenu')}, ${currentLabel}`}
+        >
+          <CurrentIcon />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        side="bottom"
+        sideOffset={6}
+        collisionPadding={12}
+        className={cn(
+          'z-[120]',
+          'min-w-[10.5rem] border border-border/90',
+          'bg-popover px-1 py-1 text-popover-foreground shadow-xl',
+        )}
+      >
+        <DropdownMenuLabel className="px-2 py-1.5 text-1 font-medium text-muted-foreground">
+          {t('layoutMenu')}
+        </DropdownMenuLabel>
+        {APP_LAYOUT_MODES.map((item) => {
+          const Icon = MODE_ICON[item];
+          const selected = item === mode;
+          return (
+            <DropdownMenuItem
+              key={item}
+              role="menuitemradio"
+              aria-checked={selected}
+              textValue={`${t(LABEL_KEY[item])} ${t(HINT_KEY[item])}`}
+              className={cn(
+                'min-h-0 gap-2 rounded-md px-2 py-1.5 text-2 leading-tight',
+                selected &&
+                  'cursor-default bg-neutral-3/90 text-foreground focus:bg-neutral-3/90 focus:text-foreground data-[highlighted]:bg-neutral-3/90',
+              )}
+              onSelect={() => {
+                if (isAppLayoutMode(item)) selectMode(item);
+              }}
+            >
+              <Icon />
+              <span className="min-w-0 flex-1 truncate text-left text-2 font-normal">
+                {t(LABEL_KEY[item])}
+                <span className="ml-1.5 text-2 font-normal text-muted-foreground">
+                  {t(HINT_KEY[item])}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

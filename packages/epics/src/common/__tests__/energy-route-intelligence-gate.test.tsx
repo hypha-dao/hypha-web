@@ -185,6 +185,8 @@ const SWR_CALLERS = [
   'packages/epics/src/people/components/mobile-spaces-subnav.tsx',
   // Spaces tab → last visited space (memberships for spacesTabHref).
   'packages/epics/src/people/components/button-profile.connected.tsx',
+  // Focus/Expanded layout switch → last visited space (same spacesTabHref).
+  'packages/epics/src/common/layout-context-switch.tsx',
   'packages/epics/src/common/human-right-panel.tsx',
   'packages/epics/src/spaces/components/space-attention.tsx',
   'packages/epics/src/people/components/member-spaces-entry.tsx',

@@ -91,7 +91,7 @@ export async function POST(
         result.invite.spaceSlug,
         'overview',
         lang,
-      )}?invite=${encodeURIComponent(result.invite.token)}`;
+      )}?invite=${encodeURIComponent(result.invite.token)}&layout=focus`;
       const url = getAbsoluteAppUrl(path);
       const title = result.invite.spaceTitle
         .replace(/[\r\n]+/g, ' ')
