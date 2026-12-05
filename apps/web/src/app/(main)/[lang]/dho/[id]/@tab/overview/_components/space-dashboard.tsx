@@ -1187,9 +1187,9 @@ export function SpaceDashboard({
     <div
       className={cn(
         'space-dashboard-surface flex flex-col gap-12',
-        // Tighter column gap only below xl — at lg the dual panel shares a
-        // narrower viewport even after the wider space Container.
-        showRail && 'lg:flex-row lg:items-start lg:gap-5 xl:gap-8',
+        // Same step as the gap between rail tiles. A wider xl gap, plus
+        // padding on both facing edges, left a wash band between the columns.
+        showRail && 'lg:flex-row lg:items-start lg:gap-4',
       )}
     >
       <div
@@ -1197,9 +1197,9 @@ export function SpaceDashboard({
         data-overview-column={showRail ? '' : undefined}
         className={cn(
           'flex min-w-0 flex-1 flex-col gap-12',
-          // Clear the column scrollbar / rail edge so "See more" and avatars
-          // are not flush against the thumb.
-          showRail && cn(columnScrollClass, 'lg:pr-3'),
+          // A hair of room so "See more" and avatars are not on the thumb.
+          // The column gap is the space between the panels.
+          showRail && cn(columnScrollClass, 'lg:pr-1'),
         )}
       >
         {mainSections.map((section) => renderSection(section, 'main'))}
@@ -1215,7 +1215,7 @@ export function SpaceDashboard({
             'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
             'lg:w-[min(22rem,36%)] lg:shrink-0',
             railScrollClass,
-            'lg:pl-1 lg:pr-3',
+            'lg:pr-3',
           )}
         >
           {railSections.map((section) => {
