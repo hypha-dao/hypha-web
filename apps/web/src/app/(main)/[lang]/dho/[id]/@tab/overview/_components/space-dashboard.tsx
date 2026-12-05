@@ -1102,25 +1102,32 @@ export function SpaceDashboard({
   useEffect(() => {
     if (!showBanner) {
       setBannerSettled(true);
+      document.documentElement.style.removeProperty('--overview-fold-top');
       return;
     }
-    const SETTLE_IN_PX = 2;
-    const SETTLE_OUT_PX = 40;
+    // Stay flush with the chrome. A wide unlock band let the columns stick
+    // while the cover was still over them, so titles slid under that sheet.
+    const SETTLE_IN_PX = 1;
+    const SETTLE_OUT_PX = 8;
     const sync = () => {
       const sentinel = document.querySelector<HTMLElement>(
         '[data-space-banner-bottom]',
+      );
+      const bar = document.querySelector<HTMLElement>(
+        '[data-space-sticky-bar]',
+      );
+      const menuTop = readMenuTopPx();
+      const barBottom = bar?.getBoundingClientRect().bottom ?? 0;
+      const appearAt =
+        Number.isFinite(barBottom) && barBottom > menuTop ? barBottom : menuTop;
+      document.documentElement.style.setProperty(
+        '--overview-fold-top',
+        `${Math.ceil(appearAt)}px`,
       );
       if (!sentinel) {
         setBannerSettled(true);
         return;
       }
-      const bar = document.querySelector<HTMLElement>(
-        '[data-space-sticky-bar]',
-      );
-      const barHeight = bar?.getBoundingClientRect().height ?? 0;
-      const appearAt =
-        readMenuTopPx() +
-        (Number.isFinite(barHeight) && barHeight > 0 ? barHeight : 0);
       const bottom = sentinel.getBoundingClientRect().bottom;
       setBannerSettled((prev) =>
         prev
@@ -1129,7 +1136,11 @@ export function SpaceDashboard({
       );
     };
     sync();
-    return subscribeMainColumnScroll(sync);
+    const unsubscribe = subscribeMainColumnScroll(sync);
+    return () => {
+      unsubscribe();
+      document.documentElement.style.removeProperty('--overview-fold-top');
+    };
   }, [showBanner]);
   const foldLocked = !showBanner || bannerSettled;
 
@@ -1139,18 +1150,17 @@ export function SpaceDashboard({
   // main when AI/chat opens. Secondary chrome only mounts when the banner is
   // on. Mobile already page-scrolls because these lg: rules do not apply.
   const columnFoldHeight = showBanner
-    ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)]'
+    ? 'lg:h-[calc(100svh-var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))-2rem)] lg:max-h-[calc(100svh-var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
   const columnStickyClass = foldLocked
     ? showBanner
-      ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px))] lg:z-10'
+      ? 'lg:sticky lg:top-[var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))] lg:z-10'
       : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10'
     : '';
   const columnScrollClass = cn(
     columnStickyClass,
-    // Opaque only on the main column. The rail stays wash-transparent so the
-    // scrollbar gutter is not a white strip beside the tiles.
-    foldLocked && 'lg:bg-page-background',
+    // No opaque column fill. A page-colored sheet was painting over the
+    // titles as the column stuck, so the type slid underneath it.
     columnFoldHeight,
     // Stable gutter so enabling the scrollbar on settle does not nudge width.
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
