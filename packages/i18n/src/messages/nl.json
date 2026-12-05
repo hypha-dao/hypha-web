@@ -1537,8 +1537,6 @@
     "inviteLinkHelp": "Iedereen met deze link kan meedoen. Nieuwe mensen gaan door de onboarding en komen in deze space met de indeling, taal en weergave die je kiest.",
     "inviteLinkCopy": "Kopiëren",
     "inviteLinkCopied": "Gekopieerd",
-    "inviteLinkLoading": "Uitnodigingslink maken…",
-    "inviteLinkError": "De uitnodigingslink kon niet worden gemaakt.",
     "inviteLinkLayout": "Indeling",
     "inviteLinkLanguage": "Taal",
     "inviteLinkAppearance": "Weergave",

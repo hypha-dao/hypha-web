@@ -41,6 +41,7 @@ export default async function OrganisationPage(props: PageProps) {
             <div className="pt-4">
               <SpaceInviteArrival
                 lang={params.lang}
+                spaceSlug={id}
                 token={searchParams.invite}
                 layout={searchParams.layout}
                 theme={searchParams.theme}

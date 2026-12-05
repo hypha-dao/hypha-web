@@ -82,9 +82,6 @@ export function SpaceMemberInviteButton({
   });
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState('');
-  const [code, setCode] = useState<string | null>(null);
-  const [linkError, setLinkError] = useState(false);
-  const [linkLoading, setLinkLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [layout, setLayout] = useState<SpaceInviteLayout>('focus');
   const [language, setLanguage] = useState<SpaceInviteLocale>('en');
@@ -112,39 +109,6 @@ export function SpaceMemberInviteButton({
     }
     openedRef.current = open;
   }, [open, lang, resolvedTheme]);
-
-  useEffect(() => {
-    if (!open || !jwt) return;
-    let cancelled = false;
-    setLinkLoading(true);
-    setLinkError(false);
-    setCode(null);
-    void fetch(`/api/v1/spaces/${encodeURIComponent(spaceSlug)}/invite-link`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${jwt}` },
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('invite-link');
-        return (await response.json()) as { code?: string };
-      })
-      .then((body) => {
-        if (cancelled) return;
-        if (!body.code) {
-          setLinkError(true);
-          return;
-        }
-        setCode(body.code);
-      })
-      .catch(() => {
-        if (!cancelled) setLinkError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLinkLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [jwt, open, spaceSlug]);
 
   useEffect(() => {
     if (!copied) return;
@@ -272,10 +236,13 @@ export function SpaceMemberInviteButton({
   if (variant !== 'default' && (isMemberLoading || !isMember)) return null;
 
   const spaceTitle = space?.title?.trim() || spaceSlug;
-  const sharePath = code
-    ? shareInvitePath(code, { layout, lang: language, theme: appearance })
-    : '';
-  const shareUrl = origin && sharePath ? `${origin}${sharePath}` : '';
+  const sharePath = shareInvitePath({
+    spaceSlug,
+    layout,
+    lang: language,
+    theme: appearance,
+  });
+  const shareUrl = origin ? `${origin}${sharePath}` : '';
   const showEmpty =
     !searching && query.trim().length >= 2 && people.length === 0 && !message;
 
@@ -323,14 +290,6 @@ export function SpaceMemberInviteButton({
             {t('inviteLinkTitle', { space: spaceTitle })}
           </DialogTitle>
           <p className="text-1 text-neutral-11">{t('inviteLinkHelp')}</p>
-          {linkLoading ? (
-            <p className="text-1 text-neutral-11">{t('inviteLinkLoading')}</p>
-          ) : null}
-          {linkError ? (
-            <p className="text-1 text-error-11" role="alert">
-              {t('inviteLinkError')}
-            </p>
-          ) : null}
           {shareUrl ? (
             <div className="flex items-center gap-2">
               <Input

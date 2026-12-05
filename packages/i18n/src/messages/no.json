@@ -1536,8 +1536,6 @@
     "inviteLinkHelp": "Alle med denne lenken kan bli med. Nye personer går gjennom onboarding og lander i dette området med oppsettet, språket og utseendet du velger.",
     "inviteLinkCopy": "Kopier",
     "inviteLinkCopied": "Kopiert",
-    "inviteLinkLoading": "Lager invitasjonslenke…",
-    "inviteLinkError": "Kunne ikke lage invitasjonslenken.",
     "inviteLinkLayout": "Oppsett",
     "inviteLinkLanguage": "Språk",
     "inviteLinkAppearance": "Utseende",

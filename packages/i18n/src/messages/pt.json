@@ -2318,8 +2318,6 @@
     "inviteLinkHelp": "Qualquer pessoa com este link pode entrar. Quem é novo passa pelo onboarding e chega a este espaço com o layout, o idioma e o modo que escolheres.",
     "inviteLinkCopy": "Copiar",
     "inviteLinkCopied": "Copiado",
-    "inviteLinkLoading": "A criar o link…",
-    "inviteLinkError": "Não foi possível criar o link de convite.",
     "inviteLinkLayout": "Layout",
     "inviteLinkLanguage": "Idioma",
     "inviteLinkAppearance": "Aparência",

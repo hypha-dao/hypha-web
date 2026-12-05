@@ -1538,8 +1538,6 @@
     "inviteLinkHelp": "Toute personne avec ce lien peut rejoindre. Les nouvelles personnes passent par l’accueil, puis arrivent dans cet espace avec la disposition, la langue et l’apparence choisies.",
     "inviteLinkCopy": "Copier",
     "inviteLinkCopied": "Copié",
-    "inviteLinkLoading": "Création du lien…",
-    "inviteLinkError": "Impossible de créer le lien d’invitation.",
     "inviteLinkLayout": "Disposition",
     "inviteLinkLanguage": "Langue",
     "inviteLinkAppearance": "Apparence",

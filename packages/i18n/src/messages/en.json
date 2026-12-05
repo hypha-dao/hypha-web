@@ -1565,8 +1565,6 @@
     "inviteLinkHelp": "Anyone with this link can join. New people go through onboarding, then open this space in the layout, language, and appearance you choose.",
     "inviteLinkCopy": "Copy",
     "inviteLinkCopied": "Copied",
-    "inviteLinkLoading": "Creating invite link…",
-    "inviteLinkError": "Could not create an invite link.",
     "inviteLinkLayout": "Layout",
     "inviteLinkLanguage": "Language",
     "inviteLinkAppearance": "Appearance",

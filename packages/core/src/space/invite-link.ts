@@ -1,10 +1,9 @@
 /**
  * Shareable space invite links.
  *
- * One short code identifies the space. Layout, language, and appearance ride
- * on the query, the way a Discord invite is a short code plus the settings
- * chosen when it was copied. Locales stay in step with
- * `packages/i18n/src/routing.ts`.
+ * The link is the space URL plus the layout, language, and appearance the
+ * inviter chose. Nothing is stored: the query is the whole invite. Locales
+ * stay in step with `packages/i18n/src/routing.ts`.
  */
 
 export const SPACE_INVITE_LAYOUTS = ['focus', 'expanded', 'complete'] as const;
@@ -30,10 +29,8 @@ export const SPACE_INVITE_LAYOUT_QUERY = 'layout';
 export const SPACE_INVITE_LANG_QUERY = 'lang';
 export const SPACE_INVITE_THEME_QUERY = 'theme';
 
-/** Unambiguous alphabet: no 0/O or 1/I/l. Eight characters, Discord-length. */
-const INVITE_CODE_ALPHABET =
-  'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ2345679';
-const INVITE_CODE_LENGTH = 8;
+/** Marks a link anyone can open. It is not a stored code. */
+export const SPACE_INVITE_SHARE = 'share';
 
 export function parseSpaceInviteLayout(
   value: string | null | undefined,
@@ -63,25 +60,8 @@ export function parseSpaceInviteLocale(
     : null;
 }
 
-export function isSpaceInviteCode(value: string): boolean {
-  if (value.length !== INVITE_CODE_LENGTH) return false;
-  for (const char of value) {
-    if (!INVITE_CODE_ALPHABET.includes(char)) return false;
-  }
-  return true;
-}
-
-export function createSpaceInviteCode(
-  bytes: Uint8Array = crypto.getRandomValues(
-    new Uint8Array(INVITE_CODE_LENGTH),
-  ),
-): string {
-  let code = '';
-  for (let index = 0; index < INVITE_CODE_LENGTH; index += 1) {
-    const byte = bytes[index] ?? 0;
-    code += INVITE_CODE_ALPHABET[byte % INVITE_CODE_ALPHABET.length];
-  }
-  return code;
+export function isSpaceInviteShare(value: string): boolean {
+  return value.trim() === SPACE_INVITE_SHARE;
 }
 
 export type SpaceInviteDefaults = {
@@ -111,38 +91,21 @@ export function spaceInviteSearchParams(
   return params.toString();
 }
 
-/** Short path anyone can open. The app adds a locale, then redirects. */
-export function shareInvitePath(
-  code: string,
-  options: {
-    layout: SpaceInviteLayout;
-    lang: SpaceInviteLocale;
-    theme: SpaceInviteTheme;
-  },
-): string {
-  const params = new URLSearchParams();
-  params.set(SPACE_INVITE_LAYOUT_QUERY, options.layout);
-  params.set(SPACE_INVITE_LANG_QUERY, options.lang);
-  params.set(SPACE_INVITE_THEME_QUERY, options.theme);
-  return `/invite/${code}?${params.toString()}`;
-}
-
-/** Where a short invite link lands: the space, in the chosen defaults. */
-export function shareInviteDestinationPath(input: {
-  lang: SpaceInviteLocale;
+/** Space overview URL that carries the inviter's layout, language, and appearance. */
+export function shareInvitePath(input: {
   spaceSlug: string;
-  code: string;
   layout: SpaceInviteLayout;
-  theme: SpaceInviteTheme | null;
+  lang: SpaceInviteLocale;
+  theme: SpaceInviteTheme;
 }): string {
-  const params = new URLSearchParams();
-  params.set(SPACE_INVITE_QUERY, input.code);
-  params.set(SPACE_INVITE_LAYOUT_QUERY, input.layout);
-  params.set(SPACE_INVITE_LANG_QUERY, input.lang);
-  if (input.theme) params.set(SPACE_INVITE_THEME_QUERY, input.theme);
+  const query = spaceInviteSearchParams(SPACE_INVITE_SHARE, {
+    layout: input.layout,
+    lang: input.lang,
+    theme: input.theme,
+  });
   return `/${input.lang}/dho/${encodeURIComponent(
     input.spaceSlug,
-  )}/overview?${params.toString()}`;
+  )}/overview?${query}`;
 }
 
 export function replacePathLocale(pathname: string, locale: string): string {

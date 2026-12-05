@@ -2332,8 +2332,6 @@
     "inviteLinkHelp": "Cualquiera con este enlace puede unirse. Quien sea nuevo pasa por la bienvenida y llega a este espacio con el diseño, el idioma y el modo que elijas.",
     "inviteLinkCopy": "Copiar",
     "inviteLinkCopied": "Copiado",
-    "inviteLinkLoading": "Creando el enlace…",
-    "inviteLinkError": "No se pudo crear el enlace de invitación.",
     "inviteLinkLayout": "Diseño",
     "inviteLinkLanguage": "Idioma",
     "inviteLinkAppearance": "Apariencia",

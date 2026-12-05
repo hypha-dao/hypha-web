@@ -29,12 +29,6 @@ export const spaceMemberInvites = pgTable(
       .notNull()
       .references(() => people.id),
     token: text('token').notNull(),
-    /** Layout the invite should open in: focus, expanded, or complete. */
-    layout: text('layout'),
-    /** Locale the invite should open in. */
-    locale: text('locale'),
-    /** Appearance the invite should open in: light or dark. */
-    theme: text('theme'),
     acceptedAt: timestamp('accepted_at'),
     ...commonDateFields,
   },

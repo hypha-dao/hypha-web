@@ -67,9 +67,6 @@ export async function POST(
         inviterPersonId: caller.person.id,
         inviterAddress: caller.person.address,
         inviteePersonId: parsed.data.personId,
-        layout: parsed.data.layout,
-        locale: parsed.data.lang,
-        theme: parsed.data.theme,
       },
       { db: caller.db },
     );

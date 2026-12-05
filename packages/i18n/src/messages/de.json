@@ -1538,8 +1538,6 @@
     "inviteLinkHelp": "Jeder mit diesem Link kann beitreten. Neue Personen durchlaufen das Onboarding und landen dann in diesem Space mit dem Layout, der Sprache und dem Erscheinungsbild, das du wählst.",
     "inviteLinkCopy": "Kopieren",
     "inviteLinkCopied": "Kopiert",
-    "inviteLinkLoading": "Einladungslink wird erstellt…",
-    "inviteLinkError": "Der Einladungslink konnte nicht erstellt werden.",
     "inviteLinkLayout": "Layout",
     "inviteLinkLanguage": "Sprache",
     "inviteLinkAppearance": "Erscheinungsbild",

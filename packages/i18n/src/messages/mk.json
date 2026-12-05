@@ -1517,8 +1517,6 @@
     "inviteLinkHelp": "Секој со овој линк може да се приклучи. Новите луѓе поминуваат низ воведување и стигнуваат во овој простор со распоредот, јазикот и изгледот што ќе ги изберете.",
     "inviteLinkCopy": "Копирај",
     "inviteLinkCopied": "Копирано",
-    "inviteLinkLoading": "Се создава линк…",
-    "inviteLinkError": "Линкот за покана не можеше да се создаде.",
     "inviteLinkLayout": "Распоред",
     "inviteLinkLanguage": "Јазик",
     "inviteLinkAppearance": "Изглед",
