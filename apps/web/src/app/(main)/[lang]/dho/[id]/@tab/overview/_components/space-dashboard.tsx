@@ -1018,7 +1018,11 @@ export function SpaceDashboard({
           href={`${home}/ecosystem-navigation`}
           openLabel={t('open')}
         >
-          <EcosystemDiagram spaceSlug={spaceSlug} stacked />
+          <EcosystemDiagram
+            spaceSlug={spaceSlug}
+            stacked
+            showMembership={placement !== 'rail'}
+          />
         </Panel>
       );
     }
