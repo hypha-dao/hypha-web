@@ -1,0 +1,727 @@
+'use client';
+
+import { useMemo, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+import { QRCodeSVG } from 'qrcode.react';
+import { ArrowUpFromLine, Landmark, Plus } from 'lucide-react';
+import { useAuthentication } from '@hypha-platform/authentication';
+import {
+  bankQrPayload,
+  getEnergyCommunityTokensForSpace,
+  useMe,
+  useSpaceBySlug,
+  walletQrPayload,
+  type MemberEnergyBankPay,
+} from '@hypha-platform/core/client';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  buttonVariants,
+} from '@hypha-platform/ui';
+import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
+import { useMemberEnergyCommunities } from '../../people/components/member-home-energy-panel';
+import { SpaceAccessDenied } from '../../spaces/components/space-access-denied';
+import { UserSpaceState } from '../../spaces/hooks/use-user-space-state.web3.rpc';
+import { useDisplayCurrency } from '../../treasury/hooks/use-display-currency';
+import { useFundWallet } from '../../treasury/hooks/use-fund-wallet';
+import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
+import { useTokens } from '../../treasury/hooks/use-tokens';
+import { useUserAssets } from '../../treasury/hooks/use-user-assets';
+import { prepareWalletActionNavigation } from './open-wallet-action';
+import {
+  balanceOf,
+  collectSpaceIssuedTokens,
+  energyCreditTokens,
+  fiatUsdTotal,
+  groupIssuedTokensByType,
+  ownershipFigures,
+  supplyOf,
+  tokensOfType,
+  type SpaceMemberTokenType,
+  type WalletHolding,
+  type WalletTokenRef,
+} from './space-wallet-model';
+
+type SpaceMemberWalletProps = {
+  lang: string;
+  spaceSlug: string;
+};
+
+function formatCount(value: number, locale: string) {
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
+  }).format(value);
+}
+
+function formatPercent(value: number, locale: string) {
+  return `${new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 1,
+  }).format(value)}%`;
+}
+
+function formatEuros(amount: string | null, locale: string) {
+  if (amount == null) return null;
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return null;
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'EUR',
+  }).format(value);
+}
+
+function WalletCard({
+  label,
+  meta,
+  children,
+  className,
+}: {
+  label: string;
+  meta?: string | null;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn('craft-card flex flex-col gap-4 p-5', className)}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
+          {label}
+        </p>
+        {meta ? (
+          <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
+            {meta}
+          </p>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Amount({
+  value,
+  symbol,
+  hint,
+}: {
+  value: string;
+  symbol?: string | null;
+  hint?: string | null;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-6 font-medium tabular-nums">{value}</p>
+      {symbol ? (
+        <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
+          {symbol}
+        </p>
+      ) : null}
+      {hint ? <p className="text-1 text-neutral-11">{hint}</p> : null}
+    </div>
+  );
+}
+
+function TokenRows({
+  tokens,
+  holdings,
+  locale,
+}: {
+  tokens: WalletTokenRef[];
+  holdings: WalletHolding[];
+  locale: string;
+}) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {tokens.map((token) => (
+        <li
+          key={token.address}
+          className="flex items-baseline justify-between gap-3"
+        >
+          <span className="min-w-0 truncate text-2">
+            {token.name || token.symbol}
+          </span>
+          <span className="shrink-0 text-2 tabular-nums">
+            {formatCount(balanceOf(holdings, token.address), locale)}
+            {token.symbol ? ` ${token.symbol}` : ''}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function bankLines(bank: MemberEnergyBankPay | null) {
+  if (!bank) return [];
+  return [
+    bank.accountName,
+    bank.bankName,
+    bank.iban,
+    bank.bic,
+    bank.accountNumber,
+    bank.sortCode,
+    bank.routingNumber,
+  ].filter((line): line is string => Boolean(line && line.trim()));
+}
+
+function PayInvoiceDialog({
+  open,
+  onOpenChange,
+  amountLabel,
+  settleAmount,
+  spaceTitle,
+  bank,
+  treasuryAddress,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  amountLabel: string | null;
+  settleAmount: string | null;
+  spaceTitle: string;
+  bank: MemberEnergyBankPay | null;
+  treasuryAddress: string | null;
+}) {
+  const t = useTranslations('SpaceWallet');
+  const lines = bankLines(bank);
+  const treasuryQr = walletQrPayload(treasuryAddress);
+  const bankAmount =
+    settleAmount && /^\d+\.\d{2}$/.test(settleAmount) ? settleAmount : null;
+  const bankQr = bankQrPayload(bank, bankAmount, spaceTitle || 'Space');
+  const qrValue = treasuryQr ?? bankQr;
+  const qrIsTreasury = Boolean(treasuryQr);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogTitle className="pr-8 text-3">{t('payTitle')}</DialogTitle>
+        <p className="text-1 text-neutral-11">
+          {amountLabel ? t('payDue', { amount: amountLabel }) : t('billClear')}
+        </p>
+        <div className="flex flex-col gap-1">
+          <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
+            {t('bankAccount')}
+          </p>
+          {lines.length > 0 ? (
+            lines.map((line) => (
+              <button
+                key={line}
+                type="button"
+                className="break-all text-left text-2 underline-offset-2 hover:underline"
+                onClick={() => copyToClipboard(line)}
+              >
+                {line}
+              </button>
+            ))
+          ) : (
+            <p className="text-1 text-neutral-11">{t('bankMissing')}</p>
+          )}
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
+            {qrIsTreasury ? t('treasury') : t('bankAccount')}
+          </p>
+          <p className="text-1 text-neutral-11">
+            {qrIsTreasury ? t('treasuryHint') : t('scanHint')}
+          </p>
+          {qrValue ? (
+            <div className="flex justify-center bg-white p-4">
+              <QRCodeSVG
+                value={qrValue}
+                size={180}
+                bgColor="#ffffff"
+                fgColor="#111111"
+                level="M"
+                title={t('payTitle')}
+              />
+            </div>
+          ) : (
+            <p className="text-1 text-neutral-11">{t('treasuryMissing')}</p>
+          )}
+          {qrIsTreasury && treasuryAddress ? (
+            <button
+              type="button"
+              className="break-all text-left text-1 text-neutral-11 underline-offset-2 hover:underline"
+              onClick={() => copyToClipboard(treasuryAddress)}
+            >
+              {treasuryAddress}
+            </button>
+          ) : null}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          colorVariant="neutral"
+          onClick={() => onOpenChange(false)}
+        >
+          {t('cancel')}
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
+  const t = useTranslations('SpaceWallet');
+  const tTypes = useTranslations('AgreementFlow');
+  const locale = useLocale();
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuthentication();
+  const { person, isLoading: isPersonLoading } = useMe();
+  const { space } = useSpaceBySlug(spaceSlug);
+  const { data: energy, isLoading: isEnergyLoading } =
+    useSpaceEnergy(spaceSlug);
+  const { tokens: catalogue, isLoading: isCatalogueLoading } = useTokens({
+    spaceSlug,
+  });
+  const { assets, isLoading: isAssetsLoading } = useUserAssets({
+    personSlug: person?.slug,
+  });
+  const { communities, isLoading: isBillLoading } = useMemberEnergyCommunities(
+    person?.slug,
+  );
+  const { formatFromUsd } = useDisplayCurrency();
+  const fundAddress = person?.address as `0x${string}` | undefined;
+  const { fundWallet } = useFundWallet({
+    address: fundAddress,
+    title: t('addFunds'),
+    subtitle: t('fundsHint'),
+  });
+  const [payOpen, setPayOpen] = useState(false);
+
+  const energyEnabled = energy?.enabled === true;
+  const memberTokens = useMemo(
+    () =>
+      assets.flatMap((asset) => {
+        if (!asset.address) return [];
+        return [
+          {
+            holding: {
+              address: asset.address,
+              symbol: asset.symbol,
+              value: asset.value,
+              usdEqual: asset.usdEqual,
+              supplyTotal: asset.supply?.total ?? null,
+            } satisfies WalletHolding,
+            issued: {
+              address: asset.address,
+              type: asset.type || null,
+              name: asset.name,
+              symbol: asset.symbol,
+              spaceSlug: asset.space?.slug ?? null,
+            },
+          },
+        ];
+      }),
+    [assets],
+  );
+  const holdings = useMemo(
+    () => memberTokens.map((entry) => entry.holding),
+    [memberTokens],
+  );
+  const issued = useMemo(
+    () =>
+      collectSpaceIssuedTokens({
+        spaceSlug,
+        energyTokenAddress: energy?.activation?.energyTokenAddress,
+        catalogue: catalogue.map((token) => ({
+          address: token.address,
+          type: token.type,
+          name: token.name,
+          symbol: token.symbol,
+          spaceSlug: token.space?.slug ?? null,
+        })),
+        energyCommunityTokens: getEnergyCommunityTokensForSpace(spaceSlug).map(
+          (token) => ({
+            address: token.address,
+            type: token.type,
+            name: token.name,
+            symbol: token.symbol,
+          }),
+        ),
+        heldByMember: memberTokens.map((entry) => entry.issued),
+      }),
+    [
+      catalogue,
+      energy?.activation?.energyTokenAddress,
+      memberTokens,
+      spaceSlug,
+    ],
+  );
+
+  if (!isAuthLoading && !isAuthenticated) {
+    return <SpaceAccessDenied userState={UserSpaceState.NOT_LOGGED_IN} />;
+  }
+
+  if (!person?.slug && !isPersonLoading && !isAuthLoading) {
+    return <SpaceAccessDenied userState={UserSpaceState.NOT_LOGGED_IN} />;
+  }
+
+  const waiting =
+    isAuthLoading ||
+    isPersonLoading ||
+    isEnergyLoading ||
+    isCatalogueLoading ||
+    (Boolean(person?.slug) && isAssetsLoading);
+
+  if (waiting || !person?.slug) {
+    return (
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="craft-card h-40 animate-pulse bg-neutral-3" />
+        <div className="craft-card h-40 animate-pulse bg-neutral-3" />
+        <div className="craft-card h-40 animate-pulse bg-neutral-3" />
+        <div className="craft-card h-40 animate-pulse bg-neutral-3" />
+      </div>
+    );
+  }
+
+  const community =
+    communities.find((entry) => entry.spaceSlug === spaceSlug) ?? null;
+  const sendHref = `/${lang}/my-wallet/actions/transfer-funds`;
+  const withdrawHref = `/${lang}/my-wallet/actions/redeem-tokens`;
+  const actionClass = cn(
+    buttonVariants({ variant: 'outline', colorVariant: 'neutral' }),
+    'w-full',
+  );
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col gap-1">
+        <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
+          {t('eyebrow')}
+        </p>
+        <h1 className="craft-page-title text-6 font-medium">
+          {energyEnabled ? t('energyTitle') : t('tokensTitle')}
+        </h1>
+      </header>
+      {energyEnabled ? (
+        <EnergyWallet
+          issued={issued}
+          holdings={holdings}
+          energyTokenAddress={energy?.activation?.energyTokenAddress}
+          locale={locale}
+          fundsLabel={formatFromUsd(fiatUsdTotal(holdings))}
+          billAmount={community?.settleAmount ?? null}
+          billLoading={isBillLoading}
+          onAdd={() => {
+            void fundWallet();
+          }}
+          canAdd={Boolean(fundAddress)}
+          sendHref={sendHref}
+          withdrawHref={withdrawHref}
+          actionClass={actionClass}
+          spaceTitle={space?.title ?? spaceSlug}
+          bank={community?.bank ?? null}
+          treasuryAddress={community?.treasuryAddress ?? space?.address ?? null}
+          payOpen={payOpen}
+          onPayOpenChange={setPayOpen}
+        />
+      ) : (
+        <TokenTypeWallet
+          issued={issued}
+          holdings={holdings}
+          locale={locale}
+          typeLabel={(type, part) =>
+            tTypes(
+              `plugins.issueNewToken.general.tokenTypeOptions.${type}.${part}` as Parameters<
+                typeof tTypes
+              >[0],
+            )
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function EnergyWallet({
+  issued,
+  holdings,
+  energyTokenAddress,
+  locale,
+  fundsLabel,
+  billAmount,
+  billLoading,
+  onAdd,
+  canAdd,
+  sendHref,
+  withdrawHref,
+  actionClass,
+  spaceTitle,
+  bank,
+  treasuryAddress,
+  payOpen,
+  onPayOpenChange,
+}: {
+  issued: WalletTokenRef[];
+  holdings: WalletHolding[];
+  energyTokenAddress?: string | null;
+  locale: string;
+  fundsLabel: string;
+  billAmount: string | null;
+  billLoading: boolean;
+  onAdd: () => void;
+  canAdd: boolean;
+  sendHref: string;
+  withdrawHref: string;
+  actionClass: string;
+  spaceTitle: string;
+  bank: MemberEnergyBankPay | null;
+  treasuryAddress: string | null;
+  payOpen: boolean;
+  onPayOpenChange: (open: boolean) => void;
+}) {
+  const t = useTranslations('SpaceWallet');
+  const credits = energyCreditTokens(issued, energyTokenAddress);
+  const ownership = tokensOfType(issued, 'ownership');
+  const impact = tokensOfType(issued, 'impact');
+  const billLabel = formatEuros(billAmount, locale);
+  const billIsClear = billAmount === '0.00';
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <WalletCard label={t('energyCredits')} meta={t('balance')}>
+          {credits.length > 1 ? (
+            <TokenRows tokens={credits} holdings={holdings} locale={locale} />
+          ) : (
+            <Amount
+              value={formatCount(
+                credits[0] ? balanceOf(holdings, credits[0].address) : 0,
+                locale,
+              )}
+              symbol={credits[0]?.symbol}
+              hint={t('energyCreditsHint')}
+            />
+          )}
+        </WalletCard>
+
+        <WalletCard label={t('funds')} meta={t('available')}>
+          <Amount value={fundsLabel} hint={t('fundsHint')} />
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              className="w-full"
+              onClick={onAdd}
+              disabled={!canAdd}
+            >
+              <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
+              {t('addFunds')}
+            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href={sendHref}
+                className={actionClass}
+                onClick={() => prepareWalletActionNavigation()}
+              >
+                <ArrowUpFromLine
+                  className="size-3.5"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+                {t('sendFunds')}
+              </Link>
+              <Link
+                href={withdrawHref}
+                className={actionClass}
+                onClick={() => prepareWalletActionNavigation()}
+              >
+                <Landmark className="size-3.5" strokeWidth={1.5} aria-hidden />
+                {t('withdrawFunds')}
+              </Link>
+            </div>
+          </div>
+        </WalletCard>
+
+        <WalletCard label={t('bill')} meta={t('toSettle')}>
+          <Amount
+            value={billLoading && billAmount == null ? '…' : billLabel ?? '—'}
+            hint={
+              billLabel == null && !billLoading
+                ? t('billUnavailable')
+                : billIsClear
+                ? t('billClear')
+                : t('billHint')
+            }
+          />
+          <Button
+            type="button"
+            variant="outline"
+            colorVariant="neutral"
+            className="w-full"
+            onClick={() => onPayOpenChange(true)}
+          >
+            {t('payInvoice')}
+          </Button>
+        </WalletCard>
+
+        {impact.length > 0 ? (
+          <TokenBalanceCard
+            label={t('impact')}
+            hint={t('impactHint')}
+            tokens={impact}
+            holdings={holdings}
+            locale={locale}
+          />
+        ) : null}
+
+        {ownership.length > 0 ? (
+          <OwnershipCard
+            tokens={ownership}
+            holdings={holdings}
+            locale={locale}
+            className="lg:col-span-2"
+          />
+        ) : null}
+      </div>
+      <PayInvoiceDialog
+        open={payOpen}
+        onOpenChange={onPayOpenChange}
+        amountLabel={billLabel}
+        settleAmount={billAmount}
+        spaceTitle={spaceTitle}
+        bank={bank}
+        treasuryAddress={treasuryAddress}
+      />
+    </>
+  );
+}
+
+function TokenBalanceCard({
+  label,
+  hint,
+  tokens,
+  holdings,
+  locale,
+  className,
+}: {
+  label: string;
+  hint: string;
+  tokens: WalletTokenRef[];
+  holdings: WalletHolding[];
+  locale: string;
+  className?: string;
+}) {
+  const t = useTranslations('SpaceWallet');
+  const single = tokens.length === 1 ? tokens[0] : null;
+  return (
+    <WalletCard
+      label={label}
+      meta={single ? t('balance') : t('issuedCount', { count: tokens.length })}
+      className={className}
+    >
+      {single ? (
+        <Amount
+          value={formatCount(balanceOf(holdings, single.address), locale)}
+          symbol={single.symbol}
+          hint={hint}
+        />
+      ) : (
+        <>
+          <TokenRows tokens={tokens} holdings={holdings} locale={locale} />
+          <p className="text-1 text-neutral-11">{hint}</p>
+        </>
+      )}
+    </WalletCard>
+  );
+}
+
+function OwnershipCard({
+  tokens,
+  holdings,
+  locale,
+  className,
+}: {
+  tokens: WalletTokenRef[];
+  holdings: WalletHolding[];
+  locale: string;
+  className?: string;
+}) {
+  const t = useTranslations('SpaceWallet');
+  const single = tokens.length === 1 ? tokens[0] : null;
+  const figures = single
+    ? ownershipFigures(
+        balanceOf(holdings, single.address),
+        supplyOf(holdings, single.address),
+      )
+    : null;
+
+  return (
+    <WalletCard
+      label={t('ownership')}
+      meta={
+        figures?.percent != null
+          ? formatPercent(figures.percent, locale)
+          : t('balance')
+      }
+      className={className}
+    >
+      {single && figures ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-6 font-medium tabular-nums">
+            {formatCount(figures.owned, locale)}
+          </p>
+          {single.symbol ? (
+            <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
+              {single.symbol}
+            </p>
+          ) : null}
+          {figures.total != null ? (
+            <p className="text-1 text-neutral-11">
+              {t('ownedOf', {
+                owned: formatCount(figures.owned, locale),
+                total: formatCount(figures.total, locale),
+              })}
+            </p>
+          ) : null}
+          {figures.percent != null ? (
+            <p className="text-1 text-neutral-11">
+              {t('ownershipShare', {
+                percent: formatPercent(figures.percent, locale),
+              })}
+            </p>
+          ) : (
+            <p className="text-1 text-neutral-11">{t('ownershipHint')}</p>
+          )}
+        </div>
+      ) : (
+        <TokenRows tokens={tokens} holdings={holdings} locale={locale} />
+      )}
+    </WalletCard>
+  );
+}
+
+function TokenTypeWallet({
+  issued,
+  holdings,
+  locale,
+  typeLabel,
+}: {
+  issued: WalletTokenRef[];
+  holdings: WalletHolding[];
+  locale: string;
+  typeLabel: (
+    type: SpaceMemberTokenType,
+    part: 'label' | 'description',
+  ) => string;
+}) {
+  const t = useTranslations('SpaceWallet');
+  const groups = groupIssuedTokensByType(issued);
+
+  if (groups.length === 0) {
+    return <p className="text-2 text-neutral-11">{t('noTokens')}</p>;
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      {groups.map((group) => (
+        <TokenBalanceCard
+          key={group.type}
+          label={typeLabel(group.type, 'label')}
+          hint={typeLabel(group.type, 'description')}
+          tokens={group.tokens}
+          holdings={holdings}
+          locale={locale}
+        />
+      ))}
+    </div>
+  );
+}
