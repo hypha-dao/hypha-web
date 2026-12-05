@@ -1,10 +1,43 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  APP_LAYOUT_MODE_KEY,
   FOCUS_MOBILE_ROOT_SLOTS,
   focusNounTabLabel,
   isAppMenuItemVisible,
+  readAppLayoutMode,
   splitFocusMobileSections,
+  writeAppLayoutMode,
 } from '../app-layout-mode';
+
+describe('readAppLayoutMode / writeAppLayoutMode', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps Focus for the next visit', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    });
+    vi.stubGlobal('window', {
+      localStorage: globalThis.localStorage,
+      dispatchEvent: () => true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+
+    expect(readAppLayoutMode()).toBe('complete');
+    writeAppLayoutMode('focus');
+    expect(store.get(APP_LAYOUT_MODE_KEY)).toBe('focus');
+    expect(readAppLayoutMode()).toBe('focus');
+  });
+});
 
 describe('isAppMenuItemVisible', () => {
   it('keeps every app menu in complete', () => {

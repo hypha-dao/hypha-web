@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   readRecentSpaceSlugs,
   subscribeRecentSpaceSlugs,
@@ -11,14 +11,22 @@ import {
   type AppLayoutMode,
 } from './app-layout-mode';
 
-/** Saved layout. Complete until the stored choice is read, so the first paint matches today. */
+function subscribeLayoutMode(onStoreChange: () => void) {
+  return subscribeAppLayoutMode(() => {
+    onStoreChange();
+  });
+}
+
+/**
+ * Saved layout. Complete on the server; the stored choice on the client so a
+ * Focus (or Expanded) pick is still Focus the next time they open the app.
+ */
 export function useAppLayoutMode(): AppLayoutMode {
-  const [mode, setMode] = useState<AppLayoutMode>('complete');
-  useEffect(() => {
-    setMode(readAppLayoutMode());
-    return subscribeAppLayoutMode(setMode);
-  }, []);
-  return mode;
+  return useSyncExternalStore(
+    subscribeLayoutMode,
+    readAppLayoutMode,
+    () => 'complete',
+  );
 }
 
 /** Last space the member opened. Focus uses it when the current page is not a space. */

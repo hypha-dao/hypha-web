@@ -27,8 +27,10 @@ export function readAppLayoutMode(): AppLayoutMode {
   }
 }
 
+/** Persist the layout so the next visit opens on the same choice (e.g. Focus). */
 export function writeAppLayoutMode(mode: AppLayoutMode) {
   if (typeof window === 'undefined') return;
+  if (!isAppLayoutMode(mode)) return;
   try {
     window.localStorage.setItem(APP_LAYOUT_MODE_KEY, mode);
   } catch {
