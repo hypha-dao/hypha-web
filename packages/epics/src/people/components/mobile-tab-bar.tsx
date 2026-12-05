@@ -644,16 +644,6 @@ export function MobileTabBar({
                 icon={<Zap className={iconClass} strokeWidth={1.25} />}
               />
             ) : null}
-            {showMemberTabs ? (
-              <TabLink
-                href={walletHref}
-                label={t('myWallet')}
-                active={walletActive}
-                prefetch={toLinkPrefetch(prefetchNav)}
-                onClick={() => setCreateOpen(false)}
-                icon={<Wallet className={iconClass} strokeWidth={1.25} />}
-              />
-            ) : null}
             {showMemberTabs && showMessages ? (
               <TabLink
                 href={connectionsHref}
@@ -665,6 +655,16 @@ export function MobileTabBar({
                 icon={
                   <MessagesSquare className={iconClass} strokeWidth={1.25} />
                 }
+              />
+            ) : null}
+            {showMemberTabs ? (
+              <TabLink
+                href={walletHref}
+                label={t('myWallet')}
+                active={walletActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => setCreateOpen(false)}
+                icon={<Wallet className={iconClass} strokeWidth={1.25} />}
               />
             ) : null}
             {showMemberTabs && showSpaces ? (
