@@ -1,18 +1,35 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { Check, UserPlus } from 'lucide-react';
+import { localeMetadata } from '@hypha-platform/i18n/client';
+import {
+  shareInvitePath,
+  SPACE_INVITE_LOCALES,
+  type SpaceInviteLayout,
+  type SpaceInviteLocale,
+  type SpaceInviteTheme,
+} from '@hypha-platform/core/space/invite-link';
+import { useJwt, useSpaceBySlug } from '@hypha-platform/core/client';
 import {
   Button,
   Dialog,
   DialogContent,
   DialogTitle,
   Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { useJwt } from '@hypha-platform/core/client';
 
+import { readAppLayoutMode } from '../../common/app-layout-mode';
+import { ActionGate } from '../../common/action-capabilities';
+import { useSpaceMember } from '../../spaces';
 import { PersonAvatar } from './person-avatar';
 
 type PersonHit = {
@@ -28,16 +45,48 @@ function personLabel(person: PersonHit) {
   return full || person.nickname || String(person.id);
 }
 
+function InviteField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="grid gap-1">
+      <span className="text-1 text-neutral-11">{label}</span>
+      {children}
+    </label>
+  );
+}
+
 export function SpaceMemberInviteButton({
   spaceSlug,
   lang,
+  web3SpaceId,
+  variant = 'default',
 }: {
   spaceSlug: string;
   lang: string;
+  web3SpaceId?: number;
+  /** `hero` and `chrome` sit in the space header. `default` is the members screen. */
+  variant?: 'default' | 'hero' | 'chrome';
 }) {
   const t = useTranslations('MembersTab');
+  const tNav = useTranslations('Navigation');
   const { jwt } = useJwt();
+  const { resolvedTheme } = useTheme();
+  const { space } = useSpaceBySlug(spaceSlug);
+  const { isMember, isMemberLoading } = useSpaceMember({
+    spaceId: typeof web3SpaceId === 'number' ? web3SpaceId : undefined,
+  });
   const [open, setOpen] = useState(false);
+  const [origin, setOrigin] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [layout, setLayout] = useState<SpaceInviteLayout>('focus');
+  const [language, setLanguage] = useState<SpaceInviteLocale>('en');
+  const [appearance, setAppearance] = useState<SpaceInviteTheme>('dark');
+  const openedRef = useRef(false);
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState<PersonHit[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -45,6 +94,27 @@ export function SpaceMemberInviteButton({
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageError, setMessageError] = useState(false);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
+  useEffect(() => {
+    if (open && !openedRef.current) {
+      const stored = readAppLayoutMode();
+      setLayout(stored);
+      const nextLang = SPACE_INVITE_LOCALES.find((code) => code === lang);
+      setLanguage(nextLang ?? 'en');
+      setAppearance(resolvedTheme === 'light' ? 'light' : 'dark');
+    }
+    openedRef.current = open;
+  }, [open, lang, resolvedTheme]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const handle = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(handle);
+  }, [copied]);
 
   useEffect(() => {
     if (!open || !jwt || query.trim().length < 2) {
@@ -96,6 +166,21 @@ export function SpaceMemberInviteButton({
     setSearching(false);
     setMessage(null);
     setMessageError(false);
+    setCopied(false);
+  }
+
+  function changeDefaults(update: () => void) {
+    update();
+    setCopied(false);
+  }
+
+  async function copyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   }
 
   async function sendInvite() {
@@ -111,7 +196,12 @@ export function SpaceMemberInviteButton({
             Authorization: `Bearer ${jwt}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ personId: selectedId, lang }),
+          body: JSON.stringify({
+            personId: selectedId,
+            lang: language,
+            layout,
+            theme: appearance,
+          }),
         },
       );
       if (response.ok) {
@@ -143,11 +233,21 @@ export function SpaceMemberInviteButton({
     }
   }
 
+  if (variant !== 'default' && (isMemberLoading || !isMember)) return null;
+
+  const spaceTitle = space?.title?.trim() || spaceSlug;
+  const sharePath = shareInvitePath({
+    spaceSlug,
+    layout,
+    lang: language,
+    theme: appearance,
+  });
+  const shareUrl = origin ? `${origin}${sharePath}` : '';
   const showEmpty =
     !searching && query.trim().length >= 2 && people.length === 0 && !message;
 
-  return (
-    <>
+  const trigger =
+    variant === 'default' ? (
       <Button
         type="button"
         variant="outline"
@@ -156,20 +256,124 @@ export function SpaceMemberInviteButton({
       >
         {t('inviteMember')}
       </Button>
+    ) : (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={cn(
+          'inline-flex h-8 shrink-0 items-center gap-1.5 px-2 text-1 font-medium me-3',
+          variant === 'hero'
+            ? 'text-white hover:bg-white/10'
+            : 'text-foreground hover:bg-foreground/5',
+        )}
+      >
+        <UserPlus className="size-4" strokeWidth={1.75} aria-hidden />
+        {t('inviteMember')}
+      </button>
+    );
+
+  return (
+    <>
+      <ActionGate
+        kind="member-action"
+        fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
+        label={t('inviteMember')}
+      >
+        {trigger}
+      </ActionGate>
       <Dialog open={open} onOpenChange={closeDialog}>
-        <DialogContent className="gap-5 sm:max-w-md">
+        <DialogContent className="gap-5 sm:max-w-lg">
           <DialogTitle
             className="pr-8 text-3"
             style={{ fontFamily: 'var(--font-family-heading)' }}
           >
-            {t('inviteTitle')}
+            {t('inviteLinkTitle', { space: spaceTitle })}
           </DialogTitle>
+          <p className="text-1 text-neutral-11">{t('inviteLinkHelp')}</p>
+          {shareUrl ? (
+            <div className="flex items-center gap-2">
+              <Input
+                readOnly
+                value={shareUrl}
+                aria-label={t('inviteLinkLabel')}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <Button
+                type="button"
+                className="shrink-0"
+                onClick={() => {
+                  void copyLink(shareUrl);
+                }}
+              >
+                {copied ? t('inviteLinkCopied') : t('inviteLinkCopy')}
+              </Button>
+            </div>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <InviteField label={t('inviteLinkLayout')}>
+              <Select
+                value={layout}
+                onValueChange={(value) =>
+                  changeDefaults(() => setLayout(value as SpaceInviteLayout))
+                }
+              >
+                <SelectTrigger aria-label={t('inviteLinkLayout')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="focus">{tNav('layoutFocus')}</SelectItem>
+                  <SelectItem value="expanded">
+                    {tNav('layoutExpanded')}
+                  </SelectItem>
+                  <SelectItem value="complete">
+                    {tNav('layoutComplete')}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </InviteField>
+            <InviteField label={t('inviteLinkLanguage')}>
+              <Select
+                value={language}
+                onValueChange={(value) =>
+                  changeDefaults(() => setLanguage(value as SpaceInviteLocale))
+                }
+              >
+                <SelectTrigger aria-label={t('inviteLinkLanguage')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SPACE_INVITE_LOCALES.map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {localeMetadata[code].label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </InviteField>
+            <InviteField label={t('inviteLinkAppearance')}>
+              <Select
+                value={appearance}
+                onValueChange={(value) =>
+                  changeDefaults(() => setAppearance(value as SpaceInviteTheme))
+                }
+              >
+                <SelectTrigger aria-label={t('inviteLinkAppearance')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="light">{t('inviteLinkLight')}</SelectItem>
+                  <SelectItem value="dark">{t('inviteLinkDark')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </InviteField>
+          </div>
+          <div className="h-px w-full bg-border" role="separator" />
+          <p className="text-1 text-neutral-11">{t('inviteExisting')}</p>
           <Input
             type="search"
             value={query}
             placeholder={t('inviteSearch')}
             aria-label={t('inviteSearch')}
-            autoFocus
             onChange={(event) => {
               setQuery(event.target.value);
               setSelectedId(null);
