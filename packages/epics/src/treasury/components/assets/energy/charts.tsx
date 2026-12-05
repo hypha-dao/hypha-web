@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 
+import { connectPointsPath } from './chart-line';
 import { ENERGY_PALETTE } from './energy-palette';
 
 /**
@@ -370,26 +371,6 @@ export const BarChart = ({
   );
 };
 
-const smoothLine = (points: { x: number; y: number }[]) => {
-  if (points.length === 0) return '';
-  const first = points[0];
-  if (!first) return '';
-  if (points.length === 1) return `M ${first.x} ${first.y}`;
-  let path = `M ${first.x} ${first.y}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i - 1] ?? points[i]!;
-    const p1 = points[i]!;
-    const p2 = points[i + 1]!;
-    const p3 = points[i + 2] ?? p2;
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y - (p3.y - p1.y) / 6;
-    path += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
-  }
-  return path;
-};
-
 const markerIndices = (values: number[]) => {
   if (values.length <= 8) return values.map((_, index) => index);
   const marks = new Set<number>([values.length - 1]);
@@ -571,7 +552,7 @@ export const LineChart = ({
             return (
               <g key={item.key}>
                 <path
-                  d={smoothLine(points)}
+                  d={connectPointsPath(points)}
                   fill="none"
                   stroke={item.color}
                   strokeWidth={item.dots ? 2.4 : 1.6}
@@ -580,7 +561,10 @@ export const LineChart = ({
                   strokeLinecap="round"
                 />
                 {item.dots
-                  ? markerIndices(item.values).map((index) => {
+                  ? (item.values.length <= 16
+                      ? item.values.map((_, index) => index)
+                      : markerIndices(item.values)
+                    ).map((index) => {
                       const point = points[index];
                       if (!point) return null;
                       return (

@@ -132,6 +132,7 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
   const labels = live ? telemetry!.labels : timeframeLabels(timeframe, locale);
   const production = live
     ? telemetry!.productionBySource.map((source) => ({
+        label: source.label,
         values: source.valuesKwh,
       }))
     : dummy.perSource;
@@ -160,13 +161,18 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
   const communityUsed = live
     ? telemetry!.totals.consumedKwh
     : sum(communityUse);
-  const batteryKwh = sum(
-    (data?.sources ?? []).flatMap((source, index) =>
-      source.sourceType.toUpperCase() === 'BATTERY'
-        ? production[index]?.values ?? []
-        : [],
-    ),
+  const labelledBattery = production.filter((series) =>
+    (series.label ?? '').toLowerCase().includes('battery'),
   );
+  const batterySeries =
+    labelledBattery.length > 0
+      ? labelledBattery
+      : production.filter(
+          (_, index) =>
+            (data?.sources?.[index]?.sourceType ?? '').toUpperCase() ===
+            'BATTERY',
+        );
+  const batteryKwh = sum(batterySeries.flatMap((series) => series.values));
   const batteryShare =
     communityMade > 0 ? Math.round((batteryKwh / communityMade) * 100) : 0;
   const exportedShare =
@@ -176,8 +182,7 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
   if (!isLoading && (!data?.enabled || !data.overview)) return null;
   if (isLoading || !data?.overview) return <MemberEnergyBoardSkeleton />;
 
-  // "Your solar" must plot the member series. Community production stays in
-  // the lower stats — connecting those points to "You make" was the bug.
+  // Each point is this member's share of that bucket. "You make" is the sum.
   const yourSolar = home.makeIsHome ? home.make : communityMake.map(() => 0);
 
   const series: ChartSeries[] = [
@@ -197,21 +202,18 @@ export function MemberEnergyDiagram({ spaceSlug }: { spaceSlug: string }) {
             Math.max(0, made - (home.use[index] ?? 0)),
           )
         : gridExport.map(() => 0),
-      dash: '1.5 3',
     },
     {
       key: 'community',
       label: t('communityUse'),
       color: COMMUNITY,
       values: communityUse,
-      dash: '7 4',
     },
     {
       key: 'grid',
       label: t('grid'),
       color: GRID,
       values: gridImport,
-      dash: '1 2.5',
     },
   ];
   const titleKey =
