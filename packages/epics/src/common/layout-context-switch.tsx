@@ -43,8 +43,10 @@ function LayoutIcon({ children }: { children: ReactNode }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
+      strokeWidth={1.25}
       strokeLinecap="round"
       strokeLinejoin="round"
+      className="craft-icon"
       aria-hidden
     >
       {children}
@@ -73,7 +75,7 @@ function ExpandedLayoutIcon() {
 }
 
 function CompleteLayoutIcon() {
-  return <Globe aria-hidden />;
+  return <Globe className="craft-icon" strokeWidth={1.25} aria-hidden />;
 }
 
 const MODE_ICON: Record<AppLayoutMode, () => ReactNode> = {
@@ -90,7 +92,7 @@ export function LayoutContextSwitch() {
   const currentLabel = t(LABEL_KEY[mode]);
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={true}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -102,8 +104,14 @@ export function LayoutContextSwitch() {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
+        side="bottom"
         sideOffset={6}
-        className="min-w-[14rem] rounded-none border-border bg-background-2 p-1 shadow-none"
+        collisionPadding={12}
+        className={cn(
+          'z-[120]',
+          'min-w-[10.5rem] border border-border/90',
+          'bg-popover px-1 py-1 text-popover-foreground shadow-xl',
+        )}
       >
         {APP_LAYOUT_MODES.map((item) => {
           const Icon = MODE_ICON[item];
@@ -113,19 +121,20 @@ export function LayoutContextSwitch() {
               key={item}
               role="menuitemradio"
               aria-checked={selected}
+              textValue={`${t(LABEL_KEY[item])} ${t(HINT_KEY[item])}`}
               className={cn(
-                'items-center gap-2 rounded-none px-3 py-2',
+                'min-h-0 gap-2 rounded-md px-2 py-1.5 text-2 leading-tight',
                 selected &&
-                  'bg-muted/80 text-foreground [&_svg]:text-foreground',
+                  'cursor-default bg-neutral-3/90 text-foreground focus:bg-neutral-3/90 focus:text-foreground data-[highlighted]:bg-neutral-3/90',
               )}
               onSelect={() => {
                 if (isAppLayoutMode(item)) writeAppLayoutMode(item);
               }}
             >
               <Icon />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span>{t(LABEL_KEY[item])}</span>
-                <span className="text-1 text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate text-left text-2 font-normal">
+                {t(LABEL_KEY[item])}
+                <span className="ml-1.5 text-2 font-normal text-muted-foreground">
                   {t(HINT_KEY[item])}
                 </span>
               </span>

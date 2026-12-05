@@ -3487,7 +3487,9 @@ export function MyConnections({
                 // the list's own scroll are unchanged. The unread counts stay
                 // in view instead of leaving with the page.
                 'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
-                spaceInbox ? 'block lg:w-56' : 'hidden lg:block lg:w-80',
+                // Phone uses MessagesInboxMobileTabs for both inboxes. The
+                // sidebar stays for lg+ only.
+                spaceInbox ? 'hidden lg:block lg:w-56' : 'hidden lg:block lg:w-80',
               )}
             >
               {spaceInbox ? (
@@ -3519,12 +3521,16 @@ export function MyConnections({
           >
             <div className="flex min-h-0 flex-1 flex-col gap-3">
               <div className="flex shrink-0 flex-col gap-3">
-                {section === 'messages' && !picking && !spaceInbox ? (
+                {section === 'messages' && !picking ? (
                   <MessagesInboxMobileTabs
-                    value={mobileTab}
+                    value={spaceInbox ? spaceTab : mobileTab}
                     counts={inboxView.tabCounts}
                     onChange={(next) => {
-                      setMobileTab(next);
+                      if (spaceInbox) {
+                        setSpaceTab(next);
+                      } else {
+                        setMobileTab(next);
+                      }
                       setInboxVisibleCount(INBOX_LIST_PAGE);
                     }}
                   />
