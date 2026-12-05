@@ -1,4 +1,3 @@
-import type { AuthDbPool } from './db';
 import { clientNameClaim } from './client-name';
 
 /**
@@ -24,9 +23,14 @@ export function profileDisplayName(name: unknown, clientId: string): string {
   return Array.from(clientId.trim()).slice(0, DISPLAY_NAME_MAX).join('');
 }
 
+/** The one thing the writer needs from a pool or a transaction. */
+export type ProfileDb = {
+  query(text: string, values?: unknown[]): Promise<{ rowCount: number | null }>;
+};
+
 /** Gives a client the default profile unless it has one. Returns true when a row was written. */
 export async function ensureDefaultClientProfile(
-  pool: AuthDbPool,
+  pool: ProfileDb,
   client: { clientId: string; name?: string | null },
 ): Promise<boolean> {
   const { rowCount } = await pool.query(
