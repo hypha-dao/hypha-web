@@ -8,6 +8,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -133,6 +134,9 @@ export function LayoutContextSwitch() {
           'bg-popover px-1 py-1 text-popover-foreground shadow-xl',
         )}
       >
+        <DropdownMenuLabel className="px-2 py-1.5 text-1 font-medium text-muted-foreground">
+          {t('layoutMenu')}
+        </DropdownMenuLabel>
         {APP_LAYOUT_MODES.map((item) => {
           const Icon = MODE_ICON[item];
           const selected = item === mode;
