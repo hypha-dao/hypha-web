@@ -1159,8 +1159,9 @@ export function SpaceDashboard({
     : '';
   const columnScrollClass = cn(
     columnStickyClass,
-    // No opaque column fill. A page-colored sheet was painting over the
-    // titles as the column stuck, so the type slid underneath it.
+    // Clear on purpose. Tile shells carry the paper; the column must not,
+    // or that fill covers the padding and the gaps between tiles.
+    'lg:bg-transparent',
     columnFoldHeight,
     // Stable gutter so enabling the scrollbar on settle does not nudge width.
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
@@ -1173,6 +1174,7 @@ export function SpaceDashboard({
   );
   const railScrollClass = cn(
     columnStickyClass,
+    'lg:bg-transparent',
     columnFoldHeight,
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
     foldLocked

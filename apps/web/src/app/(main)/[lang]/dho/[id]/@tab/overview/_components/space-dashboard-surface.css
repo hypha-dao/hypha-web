@@ -14,6 +14,15 @@
  * Specificity beats a stray `min-h-0` utility on those children.
  */
 @media (min-width: 1024px) {
+  /*
+   * The column is a scrollport, not a sheet. A page fill here paints the
+   * padding outside each tile and the gap between tiles. White stays on
+   * the tile shells only, so the wash shows everywhere else.
+   */
+  .space-dashboard-surface [data-overview-column] {
+    background-color: transparent !important;
+  }
+
   .space-dashboard-surface [data-overview-column] > * {
     position: relative;
     z-index: 1;
