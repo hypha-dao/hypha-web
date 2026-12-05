@@ -3938,7 +3938,7 @@
     "networkRoomTitle": "Netwerk",
     "spaceRoomTitle": "Ruimte",
     "messagesLabel": "Berichten",
-    "spaceRoomsLabel": "Ruimte, ecosysteem of openbaar",
+    "spaceRoomsLabel": "Berichten, space, ecosysteem of openbaar",
     "channelUnreadAria": "{channel}, {count, plural, one {# ongelezen bericht} other {# ongelezen berichten}}",
     "channelUnreadCappedAria": "{channel}, 99 of meer ongelezen berichten",
     "networkWelcome": "Zeg hallo. Deze kamer is voor het hele netwerk.",

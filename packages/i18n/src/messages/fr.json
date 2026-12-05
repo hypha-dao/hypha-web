@@ -3364,7 +3364,7 @@
     "networkRoomTitle": "Réseau",
     "spaceRoomTitle": "Espace",
     "messagesLabel": "Messages",
-    "spaceRoomsLabel": "Espace, écosystème ou public",
+    "spaceRoomsLabel": "Messages, espace, écosystème ou public",
     "channelUnreadAria": "{channel}, {count, plural, one {# message non lu} other {# messages non lus}}",
     "channelUnreadCappedAria": "{channel}, 99 messages non lus ou plus",
     "networkWelcome": "Dis bonjour. Cette salle est pour tout le réseau.",

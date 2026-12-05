@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Globe } from 'lucide-react';
+import { Earth } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   DropdownMenu,
@@ -54,6 +54,7 @@ function LayoutIcon({ children }: { children: ReactNode }) {
   );
 }
 
+/** Empty circle — Focus / Space. */
 function FocusLayoutIcon() {
   return (
     <LayoutIcon>
@@ -62,20 +63,20 @@ function FocusLayoutIcon() {
   );
 }
 
-/** Circle split in three, matching the ecosystem mark. */
+/** Concentric target — Expanded / Ecosystem. */
 function ExpandedLayoutIcon() {
   return (
     <LayoutIcon>
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 4c.9 2.6.35 5.4 0 8" />
-      <path d="M12 12C10.2 13.55 7.55 15.15 5.07 16" />
-      <path d="M12 12c1.8 1.55 4.45 3.15 6.93 4" />
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5.5" />
+      <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
     </LayoutIcon>
   );
 }
 
+/** Continent globe — Complete / Network. */
 function CompleteLayoutIcon() {
-  return <Globe className="craft-icon" strokeWidth={1.25} aria-hidden />;
+  return <Earth className="craft-icon" strokeWidth={1.25} aria-hidden />;
 }
 
 const MODE_ICON: Record<AppLayoutMode, () => ReactNode> = {
@@ -97,6 +98,7 @@ export function LayoutContextSwitch() {
         <button
           type="button"
           className={cn(APP_CHROME_ICON_TRIGGER, 'text-foreground')}
+          title={`${t('layoutMenu')}: ${currentLabel}`}
           aria-label={`${t('layoutMenu')}, ${currentLabel}`}
         >
           <CurrentIcon />

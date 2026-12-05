@@ -3936,7 +3936,7 @@
     "networkRoomTitle": "Netzwerk",
     "spaceRoomTitle": "Space",
     "messagesLabel": "Nachrichten",
-    "spaceRoomsLabel": "Space, Ökosystem oder öffentlich",
+    "spaceRoomsLabel": "Nachrichten, Space, Ökosystem oder öffentlich",
     "channelUnreadAria": "{channel}, {count, plural, one {# ungelesene Nachricht} other {# ungelesene Nachrichten}}",
     "channelUnreadCappedAria": "{channel}, 99 oder mehr ungelesene Nachrichten",
     "networkWelcome": "Sag hallo. Dieser Raum ist für das ganze Netzwerk.",

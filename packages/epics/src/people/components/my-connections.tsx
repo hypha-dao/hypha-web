@@ -3489,7 +3489,9 @@ export function MyConnections({
                 'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
                 // Phone uses MessagesInboxMobileTabs for both inboxes. The
                 // sidebar stays for lg+ only.
-                spaceInbox ? 'hidden lg:block lg:w-56' : 'hidden lg:block lg:w-80',
+                spaceInbox
+                  ? 'hidden lg:block lg:w-56'
+                  : 'hidden lg:block lg:w-80',
               )}
             >
               {spaceInbox ? (

@@ -3378,7 +3378,7 @@
     "networkRoomTitle": "Red",
     "spaceRoomTitle": "Espacio",
     "messagesLabel": "Mensajes",
-    "spaceRoomsLabel": "Espacio, ecosistema o público",
+    "spaceRoomsLabel": "Mensajes, espacio, ecosistema o público",
     "channelUnreadAria": "{channel}, {count, plural, one {# mensaje sin leer} other {# mensajes sin leer}}",
     "channelUnreadCappedAria": "{channel}, 99 o más mensajes sin leer",
     "networkWelcome": "Saluda. Esta sala es para toda la red.",
