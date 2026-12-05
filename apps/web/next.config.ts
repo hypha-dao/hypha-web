@@ -103,6 +103,12 @@ const nextConfig: NextConfig = {
   // Unmatched URLs have no root layout once the app lives in the (main) route
   // group; render app/global-not-found.tsx for them instead.
   experimental: {
+    // Reuse a screen from the last half minute. Dynamic pages are dropped
+    // immediately by default, so opening Members again painted the skeleton.
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
     globalNotFound: true,
   },
   webpack: (config) => {

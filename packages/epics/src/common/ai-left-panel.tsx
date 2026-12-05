@@ -24,6 +24,7 @@ import {
   LayoutGrid,
   Menu,
   PanelLeftClose,
+  PanelRightClose,
   Rows3,
   Settings,
   Sparkles,
@@ -3435,6 +3436,29 @@ export function AiLeftPanel({
   // for a frame during the expand width animation.
   const showSpaceMarkOnTrigger = Boolean(spaceSlug?.trim()) && !isAiOpen;
 
+  // Match `DESKTOP_CHROME_BREAKPOINT_PX` in panel-wrap-layout: below xl the
+  // open AI conversation presents from the right (phone sheet / iPad rail).
+  // That right surface should use the messages close pattern — not the
+  // hamburger. Desktop left AI keeps the rail + trailing close.
+  const [isDesktopChrome, setIsDesktopChrome] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return window.matchMedia('(min-width: 1280px)').matches;
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const sync = () => setIsDesktopChrome(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  const aiPresentedFromRight =
+    embed !== 'page' &&
+    !isOnboardingPath &&
+    !isDesktopChrome &&
+    isAiOpen &&
+    !overlayVisible;
+
   const triggerButton = (
     <button
       type="button"
@@ -3476,6 +3500,29 @@ export function AiLeftPanel({
       <PanelLeftClose className="craft-icon" />
     </button>
   ) : undefined;
+  // Right-docked AI (mobile/tablet): leading PanelRightClose like messages.
+  const rightDockCloseButton = (
+    <button
+      type="button"
+      onClick={handleOverlayClose}
+      className={MENU_CLOSE_BUTTON_CLASS}
+      title={t('hidePanel')}
+      aria-label={t('closePanel')}
+    >
+      <PanelRightClose className="craft-icon" />
+    </button>
+  );
+  const conversationHeaderProps = aiPresentedFromRight
+    ? {
+        showCloseButton: false as const,
+        leftSlot: rightDockCloseButton,
+      }
+    : {
+        showCloseButton: false as const,
+        collapseLeftSlotAtXl: !isOnboardingPath,
+        leftSlot: triggerButton,
+        rightSlot: closeButton,
+      };
 
   const collapsedRailHeaderClass = `flex h-[var(--menu-top-height,70px)] min-w-0 flex-shrink-0 items-center justify-center border-b border-border px-4 py-2 ${NAV_CHROME_SURFACE_CLASS}`;
   // Outer clips; the screen list inside scrolls so Settings + recent spaces stay put.
@@ -3651,12 +3698,7 @@ export function AiLeftPanel({
     return withDesktopIconRail(
       <>
         <SidebarHeader className={cn(conversationSurface, 'p-0')}>
-          <AiPanelHeader
-            showCloseButton={false}
-            collapseLeftSlotAtXl={!isOnboardingPath}
-            leftSlot={triggerButton}
-            rightSlot={closeButton}
-          />
+          <AiPanelHeader {...conversationHeaderProps} />
         </SidebarHeader>
         <SidebarContent
           className={cn(
@@ -3674,12 +3716,7 @@ export function AiLeftPanel({
     return withDesktopIconRail(
       <>
         <SidebarHeader className={cn(conversationSurface, 'p-0')}>
-          <AiPanelHeader
-            showCloseButton={false}
-            collapseLeftSlotAtXl={!isOnboardingPath}
-            leftSlot={triggerButton}
-            rightSlot={closeButton}
-          />
+          <AiPanelHeader {...conversationHeaderProps} />
         </SidebarHeader>
         <SidebarContent
           className={cn(
@@ -3701,12 +3738,7 @@ export function AiLeftPanel({
     return withDesktopIconRail(
       <>
         <SidebarHeader className={cn(conversationSurface, 'p-0')}>
-          <AiPanelHeader
-            showCloseButton={false}
-            collapseLeftSlotAtXl={!isOnboardingPath}
-            leftSlot={triggerButton}
-            rightSlot={closeButton}
-          />
+          <AiPanelHeader {...conversationHeaderProps} />
         </SidebarHeader>
         <SidebarContent
           className={cn(
@@ -3727,12 +3759,7 @@ export function AiLeftPanel({
   return withDesktopIconRail(
     <>
       <SidebarHeader className={cn(conversationSurface, 'p-0')}>
-        <AiPanelHeader
-          showCloseButton={false}
-          collapseLeftSlotAtXl={!isOnboardingPath}
-          leftSlot={triggerButton}
-          rightSlot={closeButton}
-        />
+        <AiPanelHeader {...conversationHeaderProps} />
       </SidebarHeader>
       <SidebarContent className={cn(conversationSurface, 'min-h-0')}>
         {spaceSlug && blockSpaceAiForSubscription ? (

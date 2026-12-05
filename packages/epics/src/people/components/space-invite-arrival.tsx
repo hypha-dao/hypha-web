@@ -6,8 +6,9 @@ import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { MemberHomeInviteBanners } from './member-home-invite-banner';
 
 /**
- * The email link opens the space with `?invite=`. Show that same pending
- * invite here so the recipient can join without hunting for Home.
+ * The email link opens the space with `?invite=` and `layout=focus`. Show
+ * that same pending invite here so the recipient can join without hunting
+ * for Home.
  */
 export function SpaceInviteArrival({
   lang,

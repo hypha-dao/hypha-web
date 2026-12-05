@@ -3,7 +3,10 @@
 import {
   clearAuthReturnPath,
   consumeAuthReturnPath,
+  pathnameFromAuthReturnValue,
   peekAuthReturnPath,
+  pickAuthReturnSearch,
+  searchFromAuthReturnValue,
 } from './auth-return-path';
 
 const VALID_DHO_TABS = new Set([
@@ -73,20 +76,27 @@ export function resolvePostAuthRedirectPath({
     return null;
   }
 
-  const spaceSlug = getDhoSpaceSlugFromPathname(storedPath);
+  const pathOnly = pathnameFromAuthReturnValue(storedPath);
+  const preservedSearch = pickAuthReturnSearch(
+    searchFromAuthReturnValue(storedPath),
+  );
+
+  const spaceSlug = getDhoSpaceSlugFromPathname(pathOnly);
   if (spaceSlug && lang) {
-    return getDhoSpaceContextPath({
-      pathname: storedPath,
-      lang,
-      spaceSlug,
-    });
+    return (
+      getDhoSpaceContextPath({
+        pathname: pathOnly,
+        lang,
+        spaceSlug,
+      }) + preservedSearch
+    );
   }
 
   if (consume) {
     clearAuthReturnPath();
   }
 
-  return storedPath;
+  return `${pathOnly}${preservedSearch}`;
 }
 
 export function resolvePostAuthRedirectPathOrDefault(
