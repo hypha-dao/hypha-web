@@ -13,6 +13,24 @@ import {
 
 describe('readAppLayoutMode / writeAppLayoutMode', () => {
   afterEach(() => {
+    // Clear any in-memory override left by a failed write in a prior test.
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    });
+    vi.stubGlobal('window', {
+      localStorage: globalThis.localStorage,
+      dispatchEvent: () => true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+    writeAppLayoutMode('complete');
     vi.unstubAllGlobals();
   });
 
@@ -37,6 +55,25 @@ describe('readAppLayoutMode / writeAppLayoutMode', () => {
     expect(readAppLayoutMode()).toBe('complete');
     writeAppLayoutMode('focus');
     expect(store.get(APP_LAYOUT_MODE_KEY)).toBe('focus');
+    expect(readAppLayoutMode()).toBe('focus');
+  });
+
+  it('keeps the selected mode when storage writes fail', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => 'complete',
+      setItem: () => {
+        throw new Error('quota');
+      },
+      removeItem: () => undefined,
+    });
+    vi.stubGlobal('window', {
+      localStorage: globalThis.localStorage,
+      dispatchEvent: () => true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+
+    writeAppLayoutMode('focus');
     expect(readAppLayoutMode()).toBe('focus');
   });
 });
@@ -145,6 +182,17 @@ describe('splitFocusMobileSections', () => {
 
   it('keeps a short menu entirely on the root bar', () => {
     const items = [{ key: 'overview' }, { key: 'members' }];
+    expect(splitFocusMobileSections(items)).toEqual({
+      root: items,
+      more: [],
+    });
+  });
+
+  it('keeps five screens on the root bar with no secondary row', () => {
+    const items = ['overview', 'energy', 'wallet', 'messages', 'coherence'].map(
+      (key) => ({ key }),
+    );
+
     expect(splitFocusMobileSections(items)).toEqual({
       root: items,
       more: [],

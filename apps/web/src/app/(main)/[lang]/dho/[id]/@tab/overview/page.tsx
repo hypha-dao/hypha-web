@@ -25,21 +25,23 @@ export default async function OrganisationPage(props: PageProps) {
     Boolean(searchParams.invite);
 
   return (
-    <SpaceTabAccessWrapper spaceSlug={id}>
+    <>
       <Suspense fallback={null}>
         <ApplyAppLayoutFromQuery />
       </Suspense>
-      <SpaceOverviewEntry spaceSlug={id} stay={stay}>
-        {searchParams.invite ? (
-          <div className="pt-4">
-            <SpaceInviteArrival
-              lang={params.lang}
-              token={searchParams.invite}
-            />
-          </div>
-        ) : null}
-        <SpaceOpsHome spaceSlug={id} />
-      </SpaceOverviewEntry>
-    </SpaceTabAccessWrapper>
+      <SpaceTabAccessWrapper spaceSlug={id}>
+        <SpaceOverviewEntry spaceSlug={id} stay={stay}>
+          {searchParams.invite ? (
+            <div className="pt-4">
+              <SpaceInviteArrival
+                lang={params.lang}
+                token={searchParams.invite}
+              />
+            </div>
+          ) : null}
+          <SpaceOpsHome spaceSlug={id} />
+        </SpaceOverviewEntry>
+      </SpaceTabAccessWrapper>
+    </>
   );
 }

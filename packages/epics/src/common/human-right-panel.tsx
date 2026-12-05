@@ -7230,9 +7230,25 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       </SidebarHeader>
       {showingSpaceMessagesList ? (
         <SidebarContent className="flex min-h-0 flex-col gap-0 overflow-hidden bg-page-background dark:bg-background-2">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-3">
-            <MyConnections section="messages" spaceSlug={spaceSlug} />
-          </div>
+          {sessionRestoring ? (
+            <HumanChatPanelLoader />
+          ) : showAuthPrompt ? (
+            <div className="flex flex-1 items-center justify-center px-6">
+              <SpaceAccessDenied
+                userState={userSpaceState}
+                spaceId={effectiveSpaceWeb3Id}
+                spaceSlug={spaceSlug ?? undefined}
+              />
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-3">
+              <MyConnections
+                section="messages"
+                spaceSlug={spaceSlug}
+                embedded
+              />
+            </div>
+          )}
         </SidebarContent>
       ) : (
         <>

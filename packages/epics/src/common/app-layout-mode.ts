@@ -8,12 +8,15 @@ export const APP_LAYOUT_MODE_EVENT = 'hypha:app-layout-mode';
 export const APP_LAYOUT_QUERY_KEY = 'layout';
 
 /**
- * Phone root bar in Focus holds this many space screens. The next slot is the
- * space's own name (Space, Community, Organisation, Ecosystem, or a custom
- * word), and only that slot opens the secondary menu. Screens past the root
- * slots live there. Reordering screens moves them between the two.
+ * Phone root bar in Focus holds this many screen tabs when the menu overflows.
+ * Menus with at most one more screen (`FOCUS_MOBILE_ROOT_SLOTS + 1`) stay
+ * entirely on the root bar with no secondary row. Larger menus keep these
+ * slots, then the space-name tab opens the secondary menu for the rest.
  */
 export const FOCUS_MOBILE_ROOT_SLOTS = 4;
+
+/** In-session override when localStorage cannot persist the layout choice. */
+let memoryAppLayoutMode: AppLayoutMode | null = null;
 
 export function isAppLayoutMode(value: unknown): value is AppLayoutMode {
   return value === 'focus' || value === 'expanded' || value === 'complete';
@@ -37,6 +40,7 @@ export function spaceInviteSearchParams(token: string): string {
 
 export function readAppLayoutMode(): AppLayoutMode {
   if (typeof window === 'undefined') return 'complete';
+  if (memoryAppLayoutMode) return memoryAppLayoutMode;
   try {
     const value = window.localStorage.getItem(APP_LAYOUT_MODE_KEY);
     return isAppLayoutMode(value) ? value : 'complete';
@@ -51,8 +55,10 @@ export function writeAppLayoutMode(mode: AppLayoutMode) {
   if (!isAppLayoutMode(mode)) return;
   try {
     window.localStorage.setItem(APP_LAYOUT_MODE_KEY, mode);
+    memoryAppLayoutMode = null;
   } catch {
-    // Private browsing can block storage. The choice still applies this visit.
+    // Private browsing can block storage. Keep the choice for this visit.
+    memoryAppLayoutMode = mode;
   }
   window.dispatchEvent(new Event(APP_LAYOUT_MODE_EVENT));
 }
@@ -64,6 +70,8 @@ export function subscribeAppLayoutMode(
   const sync = () => onChange(readAppLayoutMode());
   const onStorage = (event: StorageEvent) => {
     if (event.key && event.key !== APP_LAYOUT_MODE_KEY) return;
+    // Another tab wrote storage — prefer that over a failed local write.
+    memoryAppLayoutMode = null;
     sync();
   };
   window.addEventListener('storage', onStorage);
@@ -107,14 +115,17 @@ export function isAppMenuItemVisible(
 
 /**
  * Focus mobile menus. `items` must already be the space's activated screens,
- * in the space's saved order. The first slots are the root bar. The rest are
- * the secondary menu, opened from the space-name tab. Reordering screens
- * moves them between the two.
+ * in the space's saved order. Five or fewer stay entirely on the root bar.
+ * Larger menus keep `FOCUS_MOBILE_ROOT_SLOTS` on the root bar; the rest open
+ * from the space-name tab. Reordering screens moves them between the two.
  */
 export function splitFocusMobileSections<T>(items: readonly T[]): {
   root: T[];
   more: T[];
 } {
+  if (items.length <= FOCUS_MOBILE_ROOT_SLOTS + 1) {
+    return { root: [...items], more: [] };
+  }
   return {
     root: items.slice(0, FOCUS_MOBILE_ROOT_SLOTS),
     more: items.slice(FOCUS_MOBILE_ROOT_SLOTS),
