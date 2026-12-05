@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { SearchIcon, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Input } from '@hypha-platform/ui';
@@ -31,6 +32,7 @@ export function ExpandableToolbarSearch({
   const [uncontrolled, setUncontrolled] = useState('');
   const [grown, setGrown] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const openedAtRef = useRef(0);
   const text = value ?? uncontrolled;
   const filtering = text.trim().length > 0;
 
@@ -41,7 +43,6 @@ export function ExpandableToolbarSearch({
     }
     const frame = window.requestAnimationFrame(() => {
       setGrown(true);
-      inputRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [open]);
@@ -67,7 +68,7 @@ export function ExpandableToolbarSearch({
           onKeyDown={(event) => event.stopPropagation()}
         />
       </div>
-      <div className="sm:hidden">
+      <div className="shrink-0 sm:hidden">
         <button
           type="button"
           className={cn(
@@ -78,7 +79,13 @@ export function ExpandableToolbarSearch({
           )}
           aria-label={ariaLabel}
           aria-expanded={open}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            // Focus in the tap itself. A later frame is not a user gesture on
+            // iPhone, so the keyboard would not open.
+            openedAtRef.current = Date.now();
+            flushSync(() => setOpen(true));
+            inputRef.current?.focus({ preventScroll: true });
+          }}
         >
           <SearchIcon className="size-4" aria-hidden />
         </button>
@@ -100,6 +107,9 @@ export function ExpandableToolbarSearch({
                 className="min-w-0 pr-12"
                 onChange={(event) => emit(event.target.value)}
                 onBlur={(event) => {
+                  // The opening tap can blur the field once before the keyboard
+                  // settles. Ignore that, or the bar closes as it appears.
+                  if (Date.now() - openedAtRef.current < 400) return;
                   const next = event.relatedTarget;
                   const overlay = event.currentTarget.closest(
                     '[data-toolbar-search-overlay]',
