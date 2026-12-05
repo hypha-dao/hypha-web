@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  isTabVisible,
+  landingFallback,
+  landingTab,
+  mobileHiddenTabs,
+  spaceAllowedTabs,
+  spaceTabs,
+  visibleNavKeys,
+  type NavAvailability,
+} from '..';
+
+// The Space's default order, limited to what white-label serves. Calendar and
+// Ecosystem are off for a Space that never turned them on, as in the main app.
+const DEFAULT_ORDER = [
+  'overview',
+  'energy',
+  'coherence',
+  'agreements',
+  'treasury',
+  'pipeline',
+  'members',
+  'memory',
+];
+
+// Every Space screen listed, in a custom order (so none is default-hidden).
+const FULL_ORDER = [
+  'members',
+  'overview',
+  'agreements',
+  'treasury',
+  'coherence',
+  'energy',
+  'pipeline',
+  'memory',
+  'calendar',
+  'ecosystem-navigation',
+  'context',
+  'wallet',
+  'messages',
+  'quests',
+];
+
+const ALL: NavAvailability = {
+  energy: true,
+  coherence: true,
+  pipeline: true,
+  memory: true,
+};
+
+describe('no client tabs: the Space decides', () => {
+  it('no saved layout: the default order', () => {
+    expect(spaceAllowedTabs(null)).toEqual(DEFAULT_ORDER);
+    expect(spaceAllowedTabs(undefined)).toEqual(DEFAULT_ORDER);
+    expect(spaceAllowedTabs({})).toEqual(DEFAULT_ORDER);
+    expect(spaceTabs(undefined, null)).toEqual(DEFAULT_ORDER);
+  });
+
+  it('a saved layout: its order, minus what the Space hides', () => {
+    expect(
+      spaceAllowedTabs({ order: FULL_ORDER, hidden: ['treasury', 'calendar'] }),
+    ).toEqual([
+      'members',
+      'overview',
+      'agreements',
+      'coherence',
+      'energy',
+      'pipeline',
+      'memory',
+      'ecosystem-navigation',
+    ]);
+  });
+
+  it('a screen listed in the saved order opts in; one left out stays off', () => {
+    const withCalendar = spaceAllowedTabs({ order: ['overview', 'calendar'] });
+    expect(withCalendar).toContain('calendar');
+    expect(withCalendar).not.toContain('ecosystem-navigation');
+    expect(spaceAllowedTabs({ order: ['members', 'overview'] })).not.toContain(
+      'calendar',
+    );
+  });
+
+  it('a screen with no white-label page stays out, even when saved', () => {
+    const tabs = spaceAllowedTabs({ order: FULL_ORDER });
+    for (const key of ['context', 'wallet', 'messages', 'quests']) {
+      expect(tabs).not.toContain(key);
+    }
+  });
+
+  it('rewards is never a menu tab', () => {
+    expect(spaceAllowedTabs(null)).not.toContain('rewards');
+    expect(spaceTabs(['rewards', 'overview'], null)).toEqual(['overview']);
+  });
+
+  it('an invalid layout is the default (fail closed to the main-app default)', () => {
+    const junk = { order: 'members', hidden: 5, labels: 7 } as never;
+    expect(spaceAllowedTabs(junk)).toEqual(DEFAULT_ORDER);
+    expect(spaceAllowedTabs({ order: ['bogus'], hidden: ['bogus'] })).toEqual(
+      DEFAULT_ORDER,
+    );
+  });
+
+  it('pipeline cannot be hidden by the Space list (its own switch decides)', () => {
+    expect(
+      spaceAllowedTabs({ order: FULL_ORDER, hidden: ['pipeline'] }),
+    ).toContain('pipeline');
+  });
+
+  it('custom names do not change which tabs show', () => {
+    expect(
+      spaceAllowedTabs({ labels: { overview: { en: 'Home' } } } as never),
+    ).toEqual(DEFAULT_ORDER);
+  });
+
+  it('every tab hidden: only pipeline is left (it has its own switch)', () => {
+    expect(spaceAllowedTabs({ order: FULL_ORDER, hidden: FULL_ORDER })).toEqual(
+      ['pipeline'],
+    );
+  });
+});
+
+describe('client tabs: the Space only takes away', () => {
+  const layout = { order: FULL_ORDER, hidden: ['treasury', 'calendar'] };
+
+  it('keeps the client order and drops what the Space hides', () => {
+    expect(spaceTabs(['treasury', 'members', 'overview'], layout)).toEqual([
+      'members',
+      'overview',
+    ]);
+  });
+
+  it('a list with nothing hidden is unchanged (same order)', () => {
+    expect(spaceTabs(['members', 'overview'], layout)).toEqual([
+      'members',
+      'overview',
+    ]);
+  });
+
+  it('adds nothing the client did not list', () => {
+    expect(spaceTabs(['members'], null)).toEqual(['members']);
+  });
+
+  it('every listed tab hidden: none left', () => {
+    expect(spaceTabs(['treasury', 'calendar'], layout)).toEqual([]);
+  });
+
+  it('a tab the Space leaves out by default is dropped from the list', () => {
+    expect(spaceTabs(['calendar', 'members'], null)).toEqual(['members']);
+  });
+});
+
+describe('landing', () => {
+  it('the first tab the Space shows', () => {
+    expect(landingTab(spaceTabs(undefined, { order: FULL_ORDER }))).toBe(
+      'members',
+    );
+  });
+
+  it('overview hidden: the landing is the next tab', () => {
+    expect(landingTab(spaceTabs(undefined, { hidden: ['overview'] }))).toBe(
+      'energy',
+    );
+    expect(
+      landingTab(spaceTabs(['overview', 'members'], { hidden: ['overview'] })),
+    ).toBe('members');
+  });
+
+  it('the first tab is not served by the Space: the first one that is', () => {
+    const tabs = spaceTabs(undefined, null);
+    const available = { ...ALL, energy: false, coherence: false };
+    expect(landingFallback(['energy', ...tabs.slice(2)], available)).toBe(
+      'agreements',
+    );
+    expect(visibleNavKeys(tabs, available)).toEqual([
+      'overview',
+      'agreements',
+      'treasury',
+      'pipeline',
+      'members',
+      'memory',
+    ]);
+  });
+});
+
+describe('sections that follow a tab', () => {
+  it('banking follows treasury, rewards follows overview', () => {
+    const noTreasury = spaceTabs(undefined, { hidden: ['treasury'] });
+    expect(isTabVisible(noTreasury, 'treasury')).toBe(false);
+    expect(isTabVisible(noTreasury, 'banking')).toBe(false);
+    expect(isTabVisible(spaceTabs(undefined, null), 'banking')).toBe(true);
+    const noOverview = spaceTabs(undefined, { hidden: ['overview'] });
+    expect(isTabVisible(noOverview, 'rewards')).toBe(false);
+    expect(isTabVisible(spaceTabs(undefined, null), 'rewards')).toBe(true);
+  });
+
+  it('a hidden screen is not visible (the 404 and the menu share the list)', () => {
+    const tabs = spaceTabs(undefined, { hidden: ['members'] });
+    expect(isTabVisible(tabs, 'members')).toBe(false);
+    expect(visibleNavKeys(tabs, ALL)).not.toContain('members');
+  });
+});
+
+describe('hiddenMobile: only the mobile menu', () => {
+  it('lists the Space mobile-hidden tabs and changes nothing else', () => {
+    const layout = { order: FULL_ORDER, hiddenMobile: ['members', 'context'] };
+    expect(mobileHiddenTabs(layout)).toEqual(['members']);
+    expect(spaceTabs(undefined, layout)).toContain('members');
+    expect(spaceTabs(['members', 'overview'], layout)).toEqual([
+      'members',
+      'overview',
+    ]);
+    expect(isTabVisible(spaceTabs(undefined, layout), 'members')).toBe(true);
+  });
+
+  it('a screen hidden on web is not also listed for mobile', () => {
+    expect(
+      mobileHiddenTabs({
+        order: FULL_ORDER,
+        hidden: ['members'],
+        hiddenMobile: ['members', 'memory'],
+      }),
+    ).toEqual(['memory']);
+  });
+
+  it('no saved layout: the main-app default (Memory off on mobile)', () => {
+    expect(mobileHiddenTabs(null)).toEqual(['memory']);
+  });
+});

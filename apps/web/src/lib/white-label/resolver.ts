@@ -3,7 +3,6 @@ import {
   EMBED_PREFIX,
   INTERNAL_PREFIX,
   WL_SECTIONS,
-  WL_TABS,
 } from './constants';
 import { isTabVisible, landingTab } from './tabs';
 import {
@@ -160,7 +159,10 @@ export function clientFromReferer(
  * the same white-label 404 as an unknown path (the response does not say that
  * the tab exists).
  */
-function isTabHidden(tabs: readonly Tab[], rest: readonly string[]): boolean {
+function isTabHidden(
+  tabs: readonly Tab[] | undefined,
+  rest: readonly string[],
+): boolean {
   const [first] = rest;
   return (
     first !== undefined &&
@@ -280,7 +282,7 @@ function resolveMappedHost(
     negotiateLocale(options.acceptLanguage, options.locales) ??
     options.defaultLocale;
 
-  const tabs = client.tabs ?? [...WL_TABS];
+  const tabs = client.tabs;
   if (isTabHidden(tabs, rest))
     return { kind: 'not-found', reason: 'tab-hidden' };
   const section = rest.length === 0 ? [landingTab(tabs)] : rest;
@@ -301,7 +303,8 @@ function resolveMappedHost(
     unsupportedActions: client.unsupportedActions ?? 'hide',
     // Only a host with login can write: without it the list is empty.
     createActions: record.authConfig ? [...(client.createActions ?? [])] : [],
-    tabs,
+    ...(tabs ? { tabs: [...tabs] } : {}),
+    landing: rest.length === 0,
     ...(record.authConfig ? { authConfig: record.authConfig } : {}),
   };
 }
@@ -417,7 +420,7 @@ export function resolve(
     return { kind: 'not-found', reason: 'method-not-allowed' };
   }
 
-  const tabs = selected?.tabs ?? [...WL_TABS];
+  const tabs = selected?.tabs;
   if (isTabHidden(tabs, rest))
     return { kind: 'not-found', reason: 'tab-hidden' };
   const section = rest.length === 0 ? [landingTab(tabs)] : rest;
@@ -435,6 +438,7 @@ export function resolve(
     detailView: selected?.detailView ?? 'embedded',
     unsupportedActions: selected?.unsupportedActions ?? 'hide',
     createActions: [...(selected?.createActions ?? [])],
-    tabs,
+    ...(tabs ? { tabs: [...tabs] } : {}),
+    landing: rest.length === 0,
   };
 }

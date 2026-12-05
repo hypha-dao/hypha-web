@@ -3,6 +3,10 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getLocale, getMessages } from 'next-intl/server';
 import { getAppBaseUrl } from '@hypha-platform/core/server';
+import {
+  getEnableCoherence,
+  getEnableSpaceMemory,
+} from '@hypha-platform/feature-flags';
 import { defaultMessages } from '@hypha-platform/i18n/messages';
 import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { TooltipProvider } from '@hypha-platform/ui';
@@ -25,6 +29,8 @@ import {
   WhiteLabelProvider,
 } from '@web/components/white-label/white-label-provider';
 import { WhiteLabelAuthProvider } from '@web/components/white-label/auth-seam';
+import { WhiteLabelTabLandingGuard } from '@web/components/white-label/tab-landing-guard';
+import { getSpaceTabs } from './_lib/tabs';
 import {
   WL_AUTH_HEADER,
   WL_CLIENT_HEADER,
@@ -32,12 +38,10 @@ import {
   WL_DETAIL_VIEW_HEADER,
   WL_MODE_HEADER,
   WL_SPACE_HEADER,
-  WL_TABS_HEADER,
   WL_UNSUPPORTED_ACTIONS_HEADER,
   authKindFor,
   readAuthConfigHeader,
   readCreateActionsHeader,
-  readTabsHeader,
   type WhiteLabelLinkContext,
   type WhiteLabelMode,
 } from '@web/lib/white-label';
@@ -100,8 +104,20 @@ export default async function WhiteLabelRootLayout({
       ? readCreateActionsHeader(requestHeaders.get(WL_CREATE_ACTIONS_HEADER))
       : [];
 
-  // Presentation only (fail open: all tabs); the resolver already refused hidden ones.
-  const tabs = readTabsHeader(requestHeaders.get(WL_TABS_HEADER));
+  // The client's tabs minus what the Space hides, or the Space's own order when
+  // the client lists none. The section layouts answer a hidden tab with the 404
+  // from the same list (see `requireTab`).
+  // Read leniently here: a missing Space or a failed read is answered by the
+  // Space layout below (inside this layout's not-found and error handling),
+  // which reads the same cached value and throws again.
+  const tabs = await getSpaceTabs(spaceSlug).catch(() => []);
+
+  // The landing guard lives here, above the white-label not-found boundary: a
+  // landing tab whose page answers 404 (energy, pipeline) must not unmount it.
+  const [coherenceEnabled, memoryEnabled] = await Promise.all([
+    getEnableCoherence(),
+    getEnableSpaceMemory(),
+  ]);
 
   let locale = 'en';
   let messages: Record<string, unknown> = defaultMessages;
@@ -177,6 +193,11 @@ export default async function WhiteLabelRootLayout({
                           <SpacesRailProvider>
                             <GlobalCallDockProvider>
                               <WhiteLabelLinkGuard>
+                                <WhiteLabelTabLandingGuard
+                                  spaceSlug={spaceSlug}
+                                  coherenceEnabled={coherenceEnabled}
+                                  memoryEnabled={memoryEnabled}
+                                />
                                 <div className="w-full min-h-screen bg-page-background">
                                   {children}
                                 </div>

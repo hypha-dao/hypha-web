@@ -161,10 +161,12 @@ export type ResolvedSpace = {
    */
   createActions: CreateAction[];
   /**
-   * Tabs shown, in the bar's order; the first is the landing. All tabs in
-   * product order when the selected client lists none (or none is selected).
+   * The tabs the selected client lists, in its order. Absent when it lists none
+   * (or none is selected): the Space's screen settings decide the menu.
    */
-  tabs: Tab[];
+  tabs?: Tab[];
+  /** True when the path named no tab: the visitor lands on the first tab. */
+  landing: boolean;
 };
 
 /** Host delivery: the one client that owns the host, and its Space. */

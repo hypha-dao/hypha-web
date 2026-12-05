@@ -20,6 +20,7 @@ import {
   WL_CLIENT_PARAM,
   WL_CREATE_ACTIONS_HEADER,
   WL_TABS_HEADER,
+  WL_LANDING_HEADER,
   WL_LOCALE_COOKIE,
   WL_MODE_HEADER,
   WL_NOT_FOUND_HEADER,
@@ -236,7 +237,9 @@ export function middleware(request: NextRequest) {
       WL_CREATE_ACTIONS_HEADER,
       serializeCreateActions(decision.createActions),
     );
-    headers.set(WL_TABS_HEADER, serializeTabs(decision.tabs));
+    if (decision.tabs)
+      headers.set(WL_TABS_HEADER, serializeTabs(decision.tabs));
+    if (decision.landing) headers.set(WL_LANDING_HEADER, '1');
     if (decision.mode === 'embed' && decision.clientId) {
       headers.set(WL_CLIENT_HEADER, decision.clientId);
     }
