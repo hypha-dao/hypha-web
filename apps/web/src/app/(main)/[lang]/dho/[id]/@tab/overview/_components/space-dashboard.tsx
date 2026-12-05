@@ -30,7 +30,6 @@ import {
   PersonAvatar,
   getSignalPath,
   sortByMostRecentlyActive,
-  subscribeMainColumnScroll,
   useAiPanel,
   useChainScrollAtEdge,
   useMemberDirectoryConnect,
@@ -1083,36 +1082,21 @@ export function SpaceDashboard({
   // When AI is open, drop the overview rail (Needs you, etc.) so the center
   // column can breathe — same idea as mutually exclusive side panels.
   const showRail = railSections.length > 0 && !aiPanelOpen;
-  // Same Messages inbox move: wheel/touch past a column edge scrolls the page
-  // — down to the footer, up to reopen the space banner when it is on. Tile
-  // set does not matter; both columns share one fold height.
-  const chainMainScroll = useChainScrollAtEdge();
-  const chainRailScroll = useChainScrollAtEdge();
+  // One scroll the whole way, with or without the cover. The columns stay
+  // sticky scrollports: the wheel moves the page until they lock, then the
+  // column, and past either edge the page again (footer, or the cover).
+  // Swapping overflow at the lock line was the hitch.
+  const chainMainScroll = useChainScrollAtEdge({ handoffAtSticky: true });
+  const chainRailScroll = useChainScrollAtEdge({ handoffAtSticky: true });
 
-  // Stick only after the cover has settled — otherwise page scroll that
-  // reopens the banner slides the panels under it. Fold height stays on the
-  // whole time so locking/unlocking does not collapse document flow (that
-  // height snap was the remaining jump). While unsettled, overflow is hidden
-  // so wheel hits the page and collapses the banner; after settle it becomes
-  // an inner scrollport with chain-scroll to the footer / banner reopen.
-  // Hysteresis avoids flip-flopping sticky around the settle line.
-  // Start unsettled when the cover is on so the first paint does not flash
-  // sticky/overflow before the settle sync runs.
-  const [bannerSettled, setBannerSettled] = useState(() => !showBanner);
   useEffect(() => {
     if (!showBanner) {
-      setBannerSettled(true);
       document.documentElement.style.removeProperty('--overview-fold-top');
       return;
     }
-    // Stay flush with the chrome. A wide unlock band let the columns stick
-    // while the cover was still over them, so titles slid under that sheet.
-    const SETTLE_IN_PX = 1;
-    const SETTLE_OUT_PX = 8;
-    const sync = () => {
-      const sentinel = document.querySelector<HTMLElement>(
-        '[data-space-banner-bottom]',
-      );
+    // Measured once and on resize. Writing this on every scroll frame changed
+    // the column height under the wheel.
+    const publish = () => {
       const bar = document.querySelector<HTMLElement>(
         '[data-space-sticky-bar]',
       );
@@ -1120,56 +1104,45 @@ export function SpaceDashboard({
       const barBottom = bar?.getBoundingClientRect().bottom ?? 0;
       const appearAt =
         Number.isFinite(barBottom) && barBottom > menuTop ? barBottom : menuTop;
-      document.documentElement.style.setProperty(
-        '--overview-fold-top',
-        `${Math.ceil(appearAt)}px`,
-      );
-      if (!sentinel) {
-        setBannerSettled(true);
-        return;
+      const next = `${Math.ceil(appearAt)}px`;
+      const root = document.documentElement;
+      if (root.style.getPropertyValue('--overview-fold-top') !== next) {
+        root.style.setProperty('--overview-fold-top', next);
       }
-      const bottom = sentinel.getBoundingClientRect().bottom;
-      setBannerSettled((prev) =>
-        prev
-          ? bottom <= appearAt + SETTLE_OUT_PX
-          : bottom <= appearAt + SETTLE_IN_PX,
-      );
     };
-    sync();
-    const unsubscribe = subscribeMainColumnScroll(sync);
+    publish();
+    const bar = document.querySelector<HTMLElement>('[data-space-sticky-bar]');
+    const ro =
+      typeof ResizeObserver !== 'undefined' && bar
+        ? new ResizeObserver(publish)
+        : null;
+    if (bar) ro?.observe(bar);
+    window.addEventListener('resize', publish);
     return () => {
-      unsubscribe();
+      ro?.disconnect();
+      window.removeEventListener('resize', publish);
       document.documentElement.style.removeProperty('--overview-fold-top');
     };
   }, [showBanner]);
-  const foldLocked = !showBanner || bannerSettled;
 
   // Messages-style at lg+: both columns share one fold height so bottoms stay
-  // aligned whether or not sticky has engaged. Sticky + inner scroll only
-  // after settle (see above). Rail stays on the right — never reflow under
-  // main when AI/chat opens. Secondary chrome only mounts when the banner is
-  // on. Mobile already page-scrolls because these lg: rules do not apply.
+  // aligned. Rail stays on the right — never reflow under main when AI/chat
+  // opens. Secondary chrome only mounts when the banner is on. Mobile already
+  // page-scrolls because these lg: rules do not apply.
   const columnFoldHeight = showBanner
     ? 'lg:h-[calc(100svh-var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))-2rem)] lg:max-h-[calc(100svh-var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
-  const columnStickyClass = foldLocked
-    ? showBanner
-      ? 'lg:sticky lg:top-[var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))] lg:z-10'
-      : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10'
-    : '';
+  const columnStickyClass = showBanner
+    ? 'lg:sticky lg:top-[var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))] lg:z-10'
+    : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10';
   const columnScrollClass = cn(
     columnStickyClass,
     // Clear on purpose. Tile shells carry the paper; the column must not,
     // or that fill covers the padding and the gaps between tiles.
     'lg:bg-transparent',
     columnFoldHeight,
-    // Stable gutter so enabling the scrollbar on settle does not nudge width.
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
-    // Unsettled: clip to the fold (not a scrollport) so wheel collapses the
-    // banner. Settled: inner scroll + chain-scroll at the edges.
-    foldLocked
-      ? 'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
-      : 'lg:overflow-hidden',
+    'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
     OVERVIEW_COLUMN_CHILD_LAYOUT,
   );
   const railScrollClass = cn(
@@ -1177,9 +1150,7 @@ export function SpaceDashboard({
     'lg:bg-transparent',
     columnFoldHeight,
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
-    foldLocked
-      ? 'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
-      : 'lg:overflow-hidden',
+    'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
     OVERVIEW_COLUMN_CHILD_LAYOUT,
   );
 
