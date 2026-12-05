@@ -430,13 +430,16 @@ export function MobileTabBar({
     walletHref,
   ]);
 
-  // Focus overflow screens stay on the space-name secondary row. Member-area
-  // secondaries (and Complete/Expanded space sections) share the same strip.
+  // Focus overflow screens stay on the space-name secondary row.
+  // Expanded: space sections only — no home / energy / wallet / messages strip.
+  // Complete: member-area secondaries when present, otherwise space sections.
   const secondLevel: StripItem[] =
     layoutMode === 'focus'
       ? focusMoreActive
         ? focusMenu?.more ?? []
         : memberSecondaryStrip
+      : layoutMode === 'expanded'
+      ? spaceMenu
       : memberSecondaryStrip.length > 0
       ? memberSecondaryStrip
       : spaceMenu;
