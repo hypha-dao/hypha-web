@@ -46,6 +46,25 @@ describe('auth-return-path', () => {
     saveAuthReturnPath('/en/network');
     expect(peekAuthReturnPath()).toBe('/en/dho/hypha/coherence');
   });
+
+  it('keeps invite and layout on the stored return path', () => {
+    saveAuthReturnPath(
+      '/en/dho/hypha/overview',
+      '?invite=invite-token-sentinel&layout=focus&utm=drop',
+    );
+    expect(peekAuthReturnPath()).toBe(
+      '/en/dho/hypha/overview?invite=invite-token-sentinel&layout=focus',
+    );
+  });
+
+  it('accepts invite and layout already embedded in the pathname argument', () => {
+    saveAuthReturnPath(
+      '/en/dho/hypha/overview?invite=invite-token-sentinel&layout=focus',
+    );
+    expect(peekAuthReturnPath()).toBe(
+      '/en/dho/hypha/overview?invite=invite-token-sentinel&layout=focus',
+    );
+  });
 });
 
 describe('resolvePostAuthRedirectPath', () => {
@@ -86,6 +105,21 @@ describe('resolvePostAuthRedirectPath', () => {
         baseRedirectPath: '/my-spaces',
       }),
     ).toBe('/en/dho/hypha/overview');
+  });
+
+  it('returns invite and layout with the space after signup', () => {
+    saveAuthReturnPath(
+      '/en/dho/hypha/overview',
+      '?invite=invite-token-sentinel&layout=focus',
+    );
+
+    expect(
+      resolvePostAuthRedirectPath({
+        pathname: '/en/profile/signup',
+        lang: 'en',
+        baseRedirectPath: '/my-spaces',
+      }),
+    ).toBe('/en/dho/hypha/overview?invite=invite-token-sentinel&layout=focus');
   });
 
   it('falls back to the current DHO path when no stored return path exists', () => {

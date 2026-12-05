@@ -4,7 +4,9 @@ import {
   FOCUS_MOBILE_ROOT_SLOTS,
   focusNounTabLabel,
   isAppMenuItemVisible,
+  parseAppLayoutQueryParam,
   readAppLayoutMode,
+  spaceInviteSearchParams,
   splitFocusMobileSections,
   writeAppLayoutMode,
 } from '../app-layout-mode';
@@ -36,6 +38,25 @@ describe('readAppLayoutMode / writeAppLayoutMode', () => {
     writeAppLayoutMode('focus');
     expect(store.get(APP_LAYOUT_MODE_KEY)).toBe('focus');
     expect(readAppLayoutMode()).toBe('focus');
+  });
+});
+
+describe('parseAppLayoutQueryParam', () => {
+  it('accepts focus, expanded, and complete only', () => {
+    expect(parseAppLayoutQueryParam('focus')).toBe('focus');
+    expect(parseAppLayoutQueryParam('expanded')).toBe('expanded');
+    expect(parseAppLayoutQueryParam('complete')).toBe('complete');
+    expect(parseAppLayoutQueryParam(' Focus ')).toBe(null);
+    expect(parseAppLayoutQueryParam('network')).toBe(null);
+    expect(parseAppLayoutQueryParam(null)).toBe(null);
+  });
+});
+
+describe('spaceInviteSearchParams', () => {
+  it('puts invite and Focus on the same query', () => {
+    expect(spaceInviteSearchParams('invite-token-sentinel')).toBe(
+      'invite=invite-token-sentinel&layout=focus',
+    );
   });
 });
 

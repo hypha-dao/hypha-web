@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import { Locale } from '@hypha-platform/i18n';
 import {
+  ApplyAppLayoutFromQuery,
   SPACE_DASHBOARD_BOARD_VALUE,
   SpaceInviteArrival,
   SpaceTabAccessWrapper,
@@ -10,7 +12,7 @@ import { SpaceOverviewEntry } from './_components/space-overview-entry';
 
 type PageProps = {
   params: Promise<{ lang: Locale; id: string }>;
-  searchParams: Promise<{ board?: string; invite?: string }>;
+  searchParams: Promise<{ board?: string; invite?: string; layout?: string }>;
 };
 
 export default async function OrganisationPage(props: PageProps) {
@@ -24,6 +26,9 @@ export default async function OrganisationPage(props: PageProps) {
 
   return (
     <SpaceTabAccessWrapper spaceSlug={id}>
+      <Suspense fallback={null}>
+        <ApplyAppLayoutFromQuery />
+      </Suspense>
       <SpaceOverviewEntry spaceSlug={id} stay={stay}>
         {searchParams.invite ? (
           <div className="pt-4">

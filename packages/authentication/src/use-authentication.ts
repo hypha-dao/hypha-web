@@ -65,7 +65,7 @@ function usePrivyAuthentication() {
 
   const login = React.useCallback(async (): Promise<void> => {
     if (typeof window !== 'undefined') {
-      saveAuthReturnPath(window.location.pathname);
+      saveAuthReturnPath(window.location.pathname, window.location.search);
     }
     openLoginModal();
     setLoggingIn(true);

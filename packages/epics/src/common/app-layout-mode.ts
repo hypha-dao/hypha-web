@@ -4,6 +4,8 @@ export type AppLayoutMode = (typeof APP_LAYOUT_MODES)[number];
 
 export const APP_LAYOUT_MODE_KEY = 'hypha-app-layout-mode';
 export const APP_LAYOUT_MODE_EVENT = 'hypha:app-layout-mode';
+/** URL query used to open a space already in Focus (e.g. member invites). */
+export const APP_LAYOUT_QUERY_KEY = 'layout';
 
 /**
  * Phone root bar in Focus holds this many space screens. The next slot is the
@@ -15,6 +17,22 @@ export const FOCUS_MOBILE_ROOT_SLOTS = 4;
 
 export function isAppLayoutMode(value: unknown): value is AppLayoutMode {
   return value === 'focus' || value === 'expanded' || value === 'complete';
+}
+
+export function parseAppLayoutQueryParam(
+  value: string | null | undefined,
+): AppLayoutMode | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return isAppLayoutMode(trimmed) ? trimmed : null;
+}
+
+/** `invite` + Focus so an invite link opens the space in Focus. */
+export function spaceInviteSearchParams(token: string): string {
+  const params = new URLSearchParams();
+  params.set('invite', token);
+  params.set(APP_LAYOUT_QUERY_KEY, 'focus');
+  return params.toString();
 }
 
 export function readAppLayoutMode(): AppLayoutMode {
