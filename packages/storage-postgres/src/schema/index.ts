@@ -42,6 +42,7 @@ import { integrationClients } from './integration-client';
 import { integrationGrants } from './integration-grant';
 import { notificationProcessedEvents } from './notification-processed-events';
 import { spaceMemberInvites } from './space-member-invite';
+import { spaceInviteLinks } from './space-invite-link';
 import {
   spaceContextAgentMemories,
   spaceContextSectionMessages,
@@ -90,6 +91,7 @@ export * from './integration-client';
 export * from './integration-grant';
 export * from './notification-processed-events';
 export * from './space-member-invite';
+export * from './space-invite-link';
 export * from './space-context';
 export * from './space-quests';
 export * from './channels';
@@ -136,6 +138,7 @@ export const schema = {
   integrationGrants,
   notificationProcessedEvents,
   spaceMemberInvites,
+  spaceInviteLinks,
   spaceContextSections,
   spaceContextSectionMessages,
   spaceContextAgentMemories,

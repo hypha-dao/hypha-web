@@ -19,4 +19,5 @@ export type { NetworkGrowth } from '../network-growth';
 export * from './organizational-guidance';
 export * from './mutations';
 export * from './space-member-invites';
+export * from './space-invite-links';
 export * from './web3';

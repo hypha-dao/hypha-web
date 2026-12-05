@@ -47,10 +47,20 @@ describe('auth-return-path', () => {
     expect(peekAuthReturnPath()).toBe('/en/dho/hypha/coherence');
   });
 
-  it('keeps invite and layout on the stored return path', () => {
+  it('keeps invite, layout, language, and appearance on the stored return path', () => {
     saveAuthReturnPath(
       '/en/dho/hypha/overview',
-      '?invite=invite-token-sentinel&layout=focus&utm=drop',
+      '?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark&utm=drop',
+    );
+    expect(peekAuthReturnPath()).toBe(
+      '/en/dho/hypha/overview?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
+    );
+  });
+
+  it('drops an invite appearance or language that is not a real choice', () => {
+    saveAuthReturnPath(
+      '/en/dho/hypha/overview',
+      '?invite=invite-token-sentinel&layout=focus&lang=xx&theme=blue',
     );
     expect(peekAuthReturnPath()).toBe(
       '/en/dho/hypha/overview?invite=invite-token-sentinel&layout=focus',
@@ -105,6 +115,23 @@ describe('resolvePostAuthRedirectPath', () => {
         baseRedirectPath: '/my-spaces',
       }),
     ).toBe('/en/dho/hypha/overview');
+  });
+
+  it('opens the space in the invite language after signup', () => {
+    saveAuthReturnPath(
+      '/en/dho/hypha/overview',
+      '?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
+    );
+
+    expect(
+      resolvePostAuthRedirectPath({
+        pathname: '/en/profile/signup',
+        lang: 'en',
+        baseRedirectPath: '/my-spaces',
+      }),
+    ).toBe(
+      '/de/dho/hypha/overview?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
+    );
   });
 
   it('returns invite and layout with the space after signup', () => {

@@ -4,6 +4,7 @@ import {
   clearAuthReturnPath,
   consumeAuthReturnPath,
   pathnameFromAuthReturnValue,
+  localeFromAuthReturnSearch,
   peekAuthReturnPath,
   pickAuthReturnSearch,
   searchFromAuthReturnValue,
@@ -82,11 +83,12 @@ export function resolvePostAuthRedirectPath({
   );
 
   const spaceSlug = getDhoSpaceSlugFromPathname(pathOnly);
-  if (spaceSlug && lang) {
+  const destinationLang = localeFromAuthReturnSearch(preservedSearch) ?? lang;
+  if (spaceSlug && destinationLang) {
     return (
       getDhoSpaceContextPath({
         pathname: pathOnly,
-        lang,
+        lang: destinationLang,
         spaceSlug,
       }) + preservedSearch
     );

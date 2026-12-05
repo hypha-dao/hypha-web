@@ -7,6 +7,11 @@ import { web3Client } from '../../common/server/web3-rpc/client';
 import { findPersonById } from '../../people/server/queries';
 import { SPACE_ACTOR_SUB_PREFIX } from '../../people/server/space-actor-person';
 import { isMember as isMemberConfig } from '../client/web3/dao-space-factory/is-member';
+import {
+  parseSpaceInviteLayout,
+  parseSpaceInviteLocale,
+  parseSpaceInviteTheme,
+} from '../invite-link';
 import { splitInvitesByMembership } from '../space-member-invite';
 
 export type SpaceMemberInviteLink = {
@@ -16,6 +21,9 @@ export type SpaceMemberInviteLink = {
   web3SpaceId: number | null;
   spaceSlug: string;
   spaceTitle: string;
+  layout: string | null;
+  locale: string | null;
+  theme: string | null;
 };
 
 export type CreateSpaceMemberInviteResult =
@@ -90,17 +98,29 @@ export async function createSpaceMemberInvite(
     inviterPersonId,
     inviterAddress,
     inviteePersonId,
+    layout,
+    locale,
+    theme,
   }: {
     spaceSlug: string;
     inviterPersonId: number;
     inviterAddress: string | null | undefined;
     inviteePersonId: number;
+    layout?: string | null;
+    locale?: string | null;
+    theme?: string | null;
   },
   { db }: DbConfig,
 ): Promise<CreateSpaceMemberInviteResult> {
   if (inviterPersonId === inviteePersonId) {
     return { ok: false, reason: 'self' };
   }
+
+  const defaults = {
+    layout: parseSpaceInviteLayout(layout) ?? 'focus',
+    locale: parseSpaceInviteLocale(locale),
+    theme: parseSpaceInviteTheme(theme),
+  };
 
   const [space] = await db
     .select({
@@ -156,6 +176,15 @@ export async function createSpaceMemberInvite(
     { db },
   );
   if (existing) {
+    await db
+      .update(spaceMemberInvites)
+      .set({
+        layout: defaults.layout,
+        locale: defaults.locale,
+        theme: defaults.theme,
+        updatedAt: new Date(),
+      })
+      .where(eq(spaceMemberInvites.id, existing.id));
     return {
       ok: true,
       invite: {
@@ -165,6 +194,9 @@ export async function createSpaceMemberInvite(
         web3SpaceId: space.web3SpaceId ?? null,
         spaceSlug: space.slug,
         spaceTitle: space.title,
+        layout: defaults.layout,
+        locale: defaults.locale,
+        theme: defaults.theme,
         inviteeSlug: invitee.slug ?? null,
         alreadyPending: true,
       },
@@ -180,6 +212,9 @@ export async function createSpaceMemberInvite(
         inviterPersonId,
         inviteePersonId: invitee.id,
         token,
+        layout: defaults.layout,
+        locale: defaults.locale,
+        theme: defaults.theme,
       })
       .returning();
     if (!created) {
@@ -194,6 +229,9 @@ export async function createSpaceMemberInvite(
         web3SpaceId: space.web3SpaceId ?? null,
         spaceSlug: space.slug,
         spaceTitle: space.title,
+        layout: defaults.layout,
+        locale: defaults.locale,
+        theme: defaults.theme,
         inviteeSlug: invitee.slug ?? null,
         alreadyPending: false,
       },
@@ -205,6 +243,15 @@ export async function createSpaceMemberInvite(
       { db },
     );
     if (!raced) throw error;
+    await db
+      .update(spaceMemberInvites)
+      .set({
+        layout: defaults.layout,
+        locale: defaults.locale,
+        theme: defaults.theme,
+        updatedAt: new Date(),
+      })
+      .where(eq(spaceMemberInvites.id, raced.id));
     return {
       ok: true,
       invite: {
@@ -214,6 +261,9 @@ export async function createSpaceMemberInvite(
         web3SpaceId: space.web3SpaceId ?? null,
         spaceSlug: space.slug,
         spaceTitle: space.title,
+        layout: defaults.layout,
+        locale: defaults.locale,
+        theme: defaults.theme,
         inviteeSlug: invitee.slug ?? null,
         alreadyPending: true,
       },
@@ -236,6 +286,9 @@ export async function listPendingSpaceMemberInvites(
       web3SpaceId: spaces.web3SpaceId,
       spaceSlug: spaces.slug,
       spaceTitle: spaces.title,
+      layout: spaceMemberInvites.layout,
+      locale: spaceMemberInvites.locale,
+      theme: spaceMemberInvites.theme,
     })
     .from(spaceMemberInvites)
     .innerJoin(spaces, eq(spaceMemberInvites.spaceId, spaces.id))
@@ -267,5 +320,8 @@ export async function listPendingSpaceMemberInvites(
     web3SpaceId: row.web3SpaceId ?? null,
     spaceSlug: row.spaceSlug,
     spaceTitle: row.spaceTitle,
+    layout: row.layout,
+    locale: row.locale,
+    theme: row.theme,
   }));
 }
