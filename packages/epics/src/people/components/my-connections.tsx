@@ -1877,11 +1877,17 @@ function sameChannelSnapshots(
 export function MyConnections({
   section = 'messages',
   spaceSlug,
+  embedded = false,
 }: {
   /** Messages is the conversation list. Suggestions and Archived are their own screens. */
   section?: 'messages' | 'suggestions' | 'archived';
   /** When set, this is one space's messages: direct and groups, plus its channels. */
   spaceSlug?: string;
+  /**
+   * Compact stack for the narrow right panel: unified All messages only (no
+   * filter tabs), scrolling inside the panel instead of the page `lg` layout.
+   */
+  embedded?: boolean;
 }) {
   const t = useTranslations('Connections');
   const tChat = useTranslations('MemberHome');
@@ -2855,6 +2861,19 @@ export function MyConnections({
     ];
     const counts = inboxFilterCounts(countedRows);
     const tabCounts = mobileInboxTabCounts(countedRows);
+    // Right-panel dock: always the unified All list (no filter tabs).
+    if (embedded && section === 'messages' && !picking) {
+      const scopedDirect = spaceSlug ? scopedDirectForList : directForList;
+      const scopedChannels = spaceSlug ? scopedChannelRows : channelRows;
+      return {
+        rows: sortConversationsByLastMessage([
+          ...scopedDirect,
+          ...scopedChannels,
+        ]),
+        counts,
+        tabCounts,
+      };
+    }
     if (spaceSlug && section === 'messages' && !picking) {
       if (spaceTab === 'all') {
         return {
@@ -2964,6 +2983,7 @@ export function MyConnections({
   }, [
     channels,
     client,
+    embedded,
     inboxContext,
     inboxFilter,
     isLargeInbox,
@@ -3118,7 +3138,9 @@ export function MyConnections({
     section === 'archived'
       ? t('tabs.archived')
       : section === 'messages' && !picking
-      ? isLargeInbox
+      ? embedded || (!isLargeInbox && mobileTab === 'all')
+        ? t('inbox.allTitle')
+        : isLargeInbox
         ? t(`inbox.${inboxFilter}Title`)
         : mobileTab === 'groups'
         ? t('groups')
@@ -3384,7 +3406,12 @@ export function MyConnections({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div
+      className={cn(
+        'flex min-w-0 flex-col',
+        embedded ? 'min-h-0 flex-1 gap-4 overflow-hidden' : 'gap-6',
+      )}
+    >
       <MemberHomePeople
         people={connections}
         extraPersonIds={[...reachOutIds, ...peerPersonIds]}
@@ -3475,10 +3502,12 @@ export function MyConnections({
           className={cn(
             'flex min-h-0 min-w-0 flex-1 flex-col gap-6',
             section === 'messages' &&
-              'min-h-0 flex-1 gap-4 lg:flex-row lg:items-start lg:gap-6',
+              (embedded
+                ? 'min-h-0 flex-1 gap-4 overflow-hidden'
+                : 'min-h-0 flex-1 gap-4 lg:flex-row lg:items-start lg:gap-6'),
           )}
         >
-          {section === 'messages' ? (
+          {section === 'messages' && !embedded ? (
             <div
               ref={setInboxFiltersRef}
               data-messages-filters=""
@@ -3487,7 +3516,11 @@ export function MyConnections({
                 // the list's own scroll are unchanged. The unread counts stay
                 // in view instead of leaving with the page.
                 'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
-                spaceInbox ? 'block lg:w-56' : 'hidden lg:block lg:w-80',
+                // Phone uses MessagesInboxMobileTabs for both inboxes. The
+                // sidebar stays for lg+ only.
+                spaceInbox
+                  ? 'hidden lg:block lg:w-56'
+                  : 'hidden lg:block lg:w-80',
               )}
             >
               {spaceInbox ? (
@@ -3511,20 +3544,29 @@ export function MyConnections({
           <div
             data-messages-list-frame=""
             className={cn(
-              'flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-visible lg:overflow-hidden',
-              // Sticky + viewport height from MessagesViewportLock so the
-              // list scrolls inside while the page still moves.
-              'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)]',
+              'flex min-h-0 min-w-0 flex-1 flex-col gap-3',
+              embedded
+                ? 'overflow-hidden'
+                : 'overflow-visible lg:overflow-hidden lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)]',
             )}
           >
-            <div className="flex min-h-0 flex-1 flex-col gap-3">
+            <div
+              className={cn(
+                'flex min-h-0 flex-1 flex-col gap-3',
+                embedded && 'overflow-hidden',
+              )}
+            >
               <div className="flex shrink-0 flex-col gap-3">
-                {section === 'messages' && !picking && !spaceInbox ? (
+                {section === 'messages' && !picking && !embedded ? (
                   <MessagesInboxMobileTabs
-                    value={mobileTab}
+                    value={spaceInbox ? spaceTab : mobileTab}
                     counts={inboxView.tabCounts}
                     onChange={(next) => {
-                      setMobileTab(next);
+                      if (spaceInbox) {
+                        setSpaceTab(next);
+                      } else {
+                        setMobileTab(next);
+                      }
                       setInboxVisibleCount(INBOX_LIST_PAGE);
                     }}
                   />
@@ -3775,6 +3817,7 @@ export function MyConnections({
                     }}
                     onOpen={(row) => void openMember(row)}
                     scrollRef={inboxListRef}
+                    compactScroll={embedded}
                     footer={
                       canLoadMoreInbox ? (
                         <li
@@ -3972,6 +4015,7 @@ function MemberList({
   onOpen,
   showChannelTags = false,
   scrollRef,
+  compactScroll = false,
   footer = null,
 }: {
   title: string;
@@ -3996,6 +4040,8 @@ function MemberList({
   showChannelTags?: boolean;
   /** Scrollport for the conversation rows. The title stays fixed above it. */
   scrollRef?: Ref<HTMLUListElement>;
+  /** Always scroll inside the list (narrow panel), not only at `lg`. */
+  compactScroll?: boolean;
   footer?: ReactNode;
 }) {
   const tInbox = useTranslations('Connections');
@@ -4010,13 +4056,25 @@ function MemberList({
     [chainScroll, scrollRef],
   );
   return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-visible rounded-none border border-border bg-background lg:overflow-hidden">
+    <section
+      className={cn(
+        'flex min-h-0 flex-1 flex-col rounded-none border border-border bg-background',
+        compactScroll
+          ? 'overflow-hidden'
+          : 'overflow-visible lg:overflow-hidden',
+      )}
+    >
       <h2 className="shrink-0 border-b border-border px-4 py-3 text-1 tracking-[0.12em] text-neutral-11 uppercase">
         {title}
       </h2>
       <ul
         ref={setListRef}
-        className="narrow-scrollbar min-h-0 flex-1 overflow-visible lg:overflow-y-auto lg:overscroll-contain"
+        className={cn(
+          'narrow-scrollbar min-h-0 flex-1',
+          compactScroll
+            ? 'overflow-y-auto overscroll-contain'
+            : 'overflow-visible lg:overflow-y-auto lg:overscroll-contain',
+        )}
       >
         {rows.map((row) => {
           const previewText = previewForInboxDisplay(row.preview);

@@ -79,9 +79,6 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const sections = useMemo(() => overview?.sections ?? [], [overview]);
-  const allEmpty = sections.every(
-    (section) => !section.markdown.trim() && !section.ratifiedMarkdown?.trim(),
-  );
   const hasEligibleSection = sections.some(isProposableSection);
 
   const showSection = useCallback(
@@ -240,41 +237,43 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
             const visible = sectionsForFilter(item);
             return (
               <TabsContent key={item} value={item} className="mt-0 space-y-4">
-                {allEmpty && item === 'all' ? (
+                {sections.length === 0 && item === 'all' ? (
                   <SpaceContextEmpty
                     canMutate={canMutate}
                     onStartMission={() => showSection('mission')}
                   />
-                ) : null}
-
-                {featured && item === 'all' ? (
-                  <SpaceContextCard
-                    section={featured}
-                    spaceSlug={spaceSlug}
-                    featured
-                    selected={openSection === featured.sectionKey}
-                    canMutate={canMutate}
-                    onOpen={showSection}
-                    onShowDraft={setDraftKey}
-                  />
-                ) : null}
-
-                {visible.length === 0 && !allEmpty ? (
-                  <p className="craft-meta">{t('empty.filter')}</p>
                 ) : (
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {visible.map((section) => (
+                  <>
+                    {featured && item === 'all' ? (
                       <SpaceContextCard
-                        key={section.sectionKey}
-                        section={section}
+                        section={featured}
                         spaceSlug={spaceSlug}
-                        selected={openSection === section.sectionKey}
+                        featured
+                        selected={openSection === featured.sectionKey}
                         canMutate={canMutate}
                         onOpen={showSection}
                         onShowDraft={setDraftKey}
                       />
-                    ))}
-                  </div>
+                    ) : null}
+
+                    {visible.length === 0 ? (
+                      <p className="craft-meta">{t('empty.filter')}</p>
+                    ) : (
+                      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        {visible.map((section) => (
+                          <SpaceContextCard
+                            key={section.sectionKey}
+                            section={section}
+                            spaceSlug={spaceSlug}
+                            selected={openSection === section.sectionKey}
+                            canMutate={canMutate}
+                            onOpen={showSection}
+                            onShowDraft={setDraftKey}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </TabsContent>
             );

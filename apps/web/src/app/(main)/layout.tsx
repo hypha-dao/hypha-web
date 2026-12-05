@@ -18,6 +18,7 @@ import {
   PanelProviders,
   PanelWrapLayout,
   HumanSidebarTrigger,
+  LayoutContextSwitch,
   MobileContentFrame,
   MobileTabBar,
   RecentSpaceHistoryTracker,
@@ -326,13 +327,16 @@ export default async function RootLayout({
                                           ]}
                                           showNetworkFeedback
                                           trailingBeforeProfile={
-                                            isLanguageSelectVisible ? (
-                                              <ConnectedLanguageSelect
-                                                selectLanguageLabel={
-                                                  navSelectLanguageLabel
-                                                }
-                                              />
-                                            ) : undefined
+                                            <>
+                                              <LayoutContextSwitch />
+                                              {isLanguageSelectVisible ? (
+                                                <ConnectedLanguageSelect
+                                                  selectLanguageLabel={
+                                                    navSelectLanguageLabel
+                                                  }
+                                                />
+                                              ) : null}
+                                            </>
                                           }
                                           compact
                                         />
@@ -369,13 +373,16 @@ export default async function RootLayout({
                                         ]}
                                         showNetworkFeedback
                                         trailingBeforeProfile={
-                                          isLanguageSelectVisible ? (
-                                            <ConnectedLanguageSelect
-                                              selectLanguageLabel={
-                                                navSelectLanguageLabel
-                                              }
-                                            />
-                                          ) : undefined
+                                          <>
+                                            <LayoutContextSwitch />
+                                            {isLanguageSelectVisible ? (
+                                              <ConnectedLanguageSelect
+                                                selectLanguageLabel={
+                                                  navSelectLanguageLabel
+                                                }
+                                              />
+                                            ) : null}
+                                          </>
                                         }
                                       />
                                     </Suspense>

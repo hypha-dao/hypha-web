@@ -870,8 +870,8 @@ function ProposalsPieWidget({
     <section
       className={
         embedded
-          ? 'flex min-w-0 flex-col'
-          : `${CHART_SECTION_CLASS} h-fit self-start`
+          ? 'flex min-w-0 w-full flex-col'
+          : `${CHART_SECTION_CLASS} h-fit w-full`
       }
     >
       <div className="flex flex-col gap-0.5 pb-3">
