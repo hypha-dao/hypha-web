@@ -6,7 +6,7 @@ import {
   Circle,
   Globe,
   Globe2,
-  MessageCircle,
+  MessagesSquare,
   PanelRightClose,
   Settings,
   Target,
@@ -31,7 +31,7 @@ type RoomChoiceIcon = ComponentType<{
 }>;
 
 const ROOM_CHOICE_ICONS: Record<string, RoomChoiceIcon> = {
-  messages: MessageCircle,
+  messages: MessagesSquare,
   space: Circle,
   ecosystem: Target,
   public: Globe,
