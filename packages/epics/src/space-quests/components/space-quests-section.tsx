@@ -41,6 +41,7 @@ import {
 } from 'react';
 import { FilterMultiSelect } from '../../coherence/components/signal-feed-filters';
 import { useSpaceDocumentsWithStatuses } from '../../governance/hooks/use-space-documents-with-statuses';
+import { SpaceScreenTitle } from '../../common/space-screen-heading';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate, useActionStatus } from '../../common/action-capabilities';
 import { PersonAvatar } from '../../people/components/person-avatar';
@@ -717,14 +718,12 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           {draftDeleteError}
         </div>
       ) : null}
-      <header className="flex w-full flex-wrap items-center justify-between gap-3">
-        <h1 className={QUEST_LIST_TITLE_CLASS}>
-          {t('title')}
-          <span className="ml-2 text-4 font-normal text-muted-foreground">
-            | {new Intl.NumberFormat(locale).format(counts.total)}
-          </span>
-        </h1>
-      </header>
+      <SpaceScreenTitle
+        spaceSlug={spaceSlug}
+        screen="quests"
+        count={counts.total}
+        lang={locale}
+      />
 
       <Tabs
         value={status}

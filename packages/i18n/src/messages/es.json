@@ -6041,6 +6041,140 @@
     "ecosystemEmpty": "Aún no hay otros espacios.",
     "tokenHoldingsTitle": "Participaciones"
   },
+  "SpaceTitles": {
+    "agreements": {
+      "eyebrow": "Decisiones del espacio",
+      "detail": "Vota lo que construimos",
+      "title": "Votaciones abiertas y resultados."
+    },
+    "members": {
+      "eyebrow": "Miembros",
+      "detail": "Personas de este espacio",
+      "title": "Quién está aquí con nosotros."
+    },
+    "treasury": {
+      "eyebrow": "Tesorería del espacio",
+      "detail": "Dinero y gasto compartido",
+      "title": "Recursos que compartimos."
+    },
+    "wallet": {
+      "eyebrow": "Tu cartera",
+      "detail": "Créditos y pagos",
+      "title": "Tus créditos y fondos."
+    },
+    "messages": {
+      "eyebrow": "Mensajes",
+      "detail": "Chats y canales",
+      "title": "Tus conversaciones."
+    },
+    "signals": {
+      "eyebrow": "Señales",
+      "detail": "Noticias del espacio",
+      "title": "Lo último del espacio."
+    },
+    "calendar": {
+      "eyebrow": "Calendario",
+      "detail": "Tiempo que compartimos",
+      "title": "Lo que viene."
+    },
+    "quests": {
+      "eyebrow": "Misiones",
+      "detail": "Trabajo que asumimos",
+      "title": "Lo que estamos construyendo."
+    },
+    "pipeline": {
+      "eyebrow": "Pipeline",
+      "detail": "Acuerdos en marcha",
+      "title": "Trabajo que avanza."
+    },
+    "energy": {
+      "eyebrow": "Energía",
+      "detail": "Cómo se comparte la energía",
+      "title": "Energía en este espacio."
+    },
+    "compass": {
+      "eyebrow": "Brújula",
+      "detail": "Lo que nos guía",
+      "title": "Hacia dónde vamos."
+    },
+    "ecosystem": {
+      "eyebrow": "Ecosistema",
+      "detail": "Espacios a nuestro alrededor",
+      "title": "Cómo nos conectamos."
+    },
+    "memory": {
+      "eyebrow": "Memoria",
+      "detail": "Lo que este espacio guarda",
+      "title": "Lo que recordamos."
+    },
+    "rewards": {
+      "eyebrow": "Recompensas",
+      "detail": "Créditos en espera",
+      "title": "Listos para reclamar."
+    },
+    "dashboard": {
+      "people": {
+        "eyebrow": "Personas",
+        "detail": "Quién pertenece aquí",
+        "title": "La gente que está con nosotros."
+      },
+      "around": {
+        "eyebrow": "Alrededor",
+        "detail": "Lo que dice el espacio",
+        "title": "Alrededor del espacio."
+      },
+      "ask": {
+        "eyebrow": "Pregunta",
+        "detail": "Una guía de este espacio",
+        "title": "Pregunta a este espacio."
+      },
+      "needs": {
+        "eyebrow": "Te necesita",
+        "detail": "Esperando a alguien",
+        "title": "Lo que te necesita."
+      },
+      "signals": {
+        "eyebrow": "Señales",
+        "detail": "Noticias del espacio",
+        "title": "Lo último del espacio."
+      },
+      "quarter": {
+        "eyebrow": "Este trimestre",
+        "detail": "Cómo vamos",
+        "title": "La forma de este trimestre."
+      },
+      "activity": {
+        "eyebrow": "Actividad",
+        "detail": "Lo que acaba de pasar",
+        "title": "Las últimas decisiones."
+      },
+      "calendar": {
+        "eyebrow": "Calendario",
+        "detail": "Tiempo por delante",
+        "title": "Lo que viene."
+      },
+      "governance": {
+        "eyebrow": "Gobernanza",
+        "detail": "Cómo decidimos",
+        "title": "Decisiones en el tiempo."
+      },
+      "ecosystem": {
+        "eyebrow": "Ecosistema",
+        "detail": "Espacios a nuestro lado",
+        "title": "Cómo nos conectamos."
+      },
+      "treasury": {
+        "eyebrow": "Tesorería",
+        "detail": "Dinero compartido",
+        "title": "Recursos que compartimos."
+      },
+      "holdings": {
+        "eyebrow": "Participaciones",
+        "detail": "Quién tiene qué",
+        "title": "Cómo se reparte la propiedad."
+      }
+    }
+  },
   "Landing": {
     "brand": "Hypha",
     "headline": "Espacios que deciden, financian y crecen juntos.",

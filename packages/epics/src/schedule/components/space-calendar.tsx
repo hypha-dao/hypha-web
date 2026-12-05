@@ -26,7 +26,7 @@ import {
   startOfWeek,
   subMonths,
 } from 'date-fns';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
@@ -41,6 +41,7 @@ import {
 } from '@hypha-platform/core/client';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { ActionGate, useActionStatus } from '../../common/action-capabilities';
+import { SpaceScreenTitle } from '../../common/space-screen-heading';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -169,7 +170,6 @@ export function SpaceCalendar({
   embedded = false,
 }: SpaceCalendarProps) {
   const t = useTranslations('Calendar');
-  const intlFormat = useFormatter();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -544,21 +544,13 @@ export function SpaceCalendar({
   return (
     <div className="flex flex-col gap-3">
       {embedded ? null : (
-        <header className="flex w-full flex-nowrap items-center justify-between gap-3">
-          <h1 className="craft-page-title min-w-0 text-6 font-medium">
-            {t('title')}
-            {typeof itemCount === 'number' ? (
-              <span className="ml-2 text-4 font-normal text-muted-foreground">
-                | {intlFormat.number(itemCount)}
-              </span>
-            ) : isLoading ? (
-              <span className="ml-2 text-4 font-normal text-muted-foreground">
-                | …
-              </span>
-            ) : null}
-          </h1>
-          {isSignedIn && !showEmpty ? (
-            <div className="shrink-0">
+        <SpaceScreenTitle
+          spaceSlug={spaceSlug}
+          screen="calendar"
+          lang={lang}
+          count={typeof itemCount === 'number' ? itemCount : null}
+          actions={
+            isSignedIn && !showEmpty ? (
               <ActionGate
                 kind="calendar-write"
                 fullAppPath={`/${lang}/dho/${spaceSlug}/calendar`}
@@ -578,9 +570,9 @@ export function SpaceCalendar({
                   {t('newItem')}
                 </Button>
               </ActionGate>
-            </div>
-          ) : null}
-        </header>
+            ) : null
+          }
+        />
       )}
 
       {showEmpty ? (
