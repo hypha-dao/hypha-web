@@ -3,6 +3,10 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getLocale, getMessages } from 'next-intl/server';
 import { getAppBaseUrl } from '@hypha-platform/core/server';
+import {
+  getEnableCoherence,
+  getEnableSpaceMemory,
+} from '@hypha-platform/feature-flags';
 import { defaultMessages } from '@hypha-platform/i18n/messages';
 import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { TooltipProvider } from '@hypha-platform/ui';
@@ -25,6 +29,7 @@ import {
   WhiteLabelProvider,
 } from '@web/components/white-label/white-label-provider';
 import { WhiteLabelAuthProvider } from '@web/components/white-label/auth-seam';
+import { WhiteLabelTabLandingGuard } from '@web/components/white-label/tab-landing-guard';
 import { getSpaceTabs } from './_lib/tabs';
 import {
   WL_AUTH_HEADER,
@@ -107,6 +112,13 @@ export default async function WhiteLabelRootLayout({
   // which reads the same cached value and throws again.
   const tabs = await getSpaceTabs(spaceSlug).catch(() => []);
 
+  // The landing guard lives here, above the white-label not-found boundary: a
+  // landing tab whose page answers 404 (energy, pipeline) must not unmount it.
+  const [coherenceEnabled, memoryEnabled] = await Promise.all([
+    getEnableCoherence(),
+    getEnableSpaceMemory(),
+  ]);
+
   let locale = 'en';
   let messages: Record<string, unknown> = defaultMessages;
   try {
@@ -181,6 +193,11 @@ export default async function WhiteLabelRootLayout({
                           <SpacesRailProvider>
                             <GlobalCallDockProvider>
                               <WhiteLabelLinkGuard>
+                                <WhiteLabelTabLandingGuard
+                                  spaceSlug={spaceSlug}
+                                  coherenceEnabled={coherenceEnabled}
+                                  memoryEnabled={memoryEnabled}
+                                />
                                 <div className="w-full min-h-screen bg-page-background">
                                   {children}
                                 </div>

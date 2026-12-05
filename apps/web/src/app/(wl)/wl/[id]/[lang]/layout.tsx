@@ -30,7 +30,6 @@ import {
 } from '@web/lib/white-label';
 import { WhiteLabelAuthControl } from '@web/components/white-label/auth-control';
 import { WhiteLabelSectionNav } from '@web/components/white-label/section-nav';
-import { WhiteLabelTabLandingGuard } from '@web/components/white-label/tab-landing-guard';
 import { getWhiteLabelSpace } from '../../../_lib/space';
 import { getSpaceTabs } from '../../../_lib/tabs';
 
@@ -141,11 +140,6 @@ export default async function WhiteLabelSpaceLayout({
                 />
               </div>
             ) : null}
-            <WhiteLabelTabLandingGuard
-              spaceSlug={slug}
-              coherenceEnabled={coherenceEnabled}
-              memoryEnabled={memoryEnabled}
-            />
             {showAuthControl ? <WhiteLabelAuthControl /> : null}
             {children}
           </Container>

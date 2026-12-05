@@ -42,20 +42,21 @@ export function WhiteLabelTabLandingGuard({
       : landing === 'pipeline'
       ? settled.pipeline
       : true;
-  // The server sent the bare path here: still the landing for this check.
-  const [marked, setMarked] = useState(false);
+  // The server sent the bare path here: this pathname (and only this one) is
+  // still the landing for this check. Leaving it clears the mark.
+  const [markedPath, setMarkedPath] = useState<string | null>(null);
   useEffect(() => {
     if (window.location.hash !== `#${WL_LANDING_HASH}`) return;
-    setMarked(true);
+    setMarkedPath(pathname);
     window.history.replaceState(
       window.history.state,
       '',
       window.location.pathname + window.location.search,
     );
-  }, []);
+  }, [pathname]);
   const bare = ctx ? sectionSegment(ctx, pathname) === undefined : false;
   const target =
-    ctx && (bare || marked) && ready
+    ctx && (bare || markedPath === pathname) && ready
       ? landingFallback(ctx.tabs, available)
       : null;
 
