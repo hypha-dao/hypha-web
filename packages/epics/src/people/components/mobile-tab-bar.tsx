@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import {
@@ -31,12 +31,6 @@ import {
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useMe, useSpaceBySlug } from '@hypha-platform/core/client';
 import type { Locale } from '@hypha-platform/i18n';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
@@ -149,7 +143,6 @@ export function MobileTabBar({
   const { data: membership } = useMemberIntelligence();
   const memberSpaces = membership?.spaces ?? [];
   const singleSpace = memberSpaces.length === 1 ? memberSpaces[0] : null;
-  const router = useRouter();
   const { isAuthenticated, logout } = useAuthentication();
   const { resolvedTheme, setTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
@@ -310,14 +303,6 @@ export function MobileTabBar({
     !useFocusBar &&
     !(layoutMode === 'focus' && Boolean(menuSlug) && (spaceLoading || space));
   const showNetworkTab = isAppMenuItemVisible(layoutMode, `/${lang}/network`);
-  // The secondary row belongs to the space-name tab. Other focus tabs stay alone.
-  const secondLevel =
-    layoutMode === 'focus'
-      ? focusMoreActive
-        ? focusMenu?.more ?? []
-        : []
-      : spaceMenu;
-  const showSectionStrip = secondLevel.length > 0;
   const showAppMenu = useFocusBar || showMemberTabs;
   const appTabCount = useFocusBar
     ? (focusMenu?.root.length ?? 0) + (showFocusNounTab ? 1 : 0)
@@ -326,18 +311,6 @@ export function MobileTabBar({
       Number(showEnergy) +
       Number(showMessages) +
       Number(showSpaces);
-
-  useEffect(() => {
-    const px =
-      (showAppMenu ? TAB_BAR_PX : 0) + (showSectionStrip ? SUB_NAV_PX : 0);
-    document.documentElement.style.setProperty(
-      '--mobile-tab-offset',
-      `calc(${px}px + env(safe-area-inset-bottom, 0px))`,
-    );
-    return () => {
-      document.documentElement.style.removeProperty('--mobile-tab-offset');
-    };
-  }, [showAppMenu, showSectionStrip]);
 
   const dashboardHref = `/${lang}/home`;
   const connectionsHref = `/${lang}/messages`;
@@ -364,68 +337,122 @@ export function MobileTabBar({
   const walletActive = !createOpen && segmentActive(pathname, 'my-wallet');
   const networkActive = !createOpen && segmentActive(pathname, 'network');
 
-  const screenToggles: Array<{
+  // Member-area secondary screens (wallet / messages / network / home views).
+  // Live in the bottom strip — never as a floating overlay over page content.
+  type StripItem = {
     key: string;
     label: string;
     active: boolean;
     icon: ReactNode;
-    onClick: () => void;
-  }> = [];
-  if (onHome && homeView !== 'energy') {
-    screenToggles.push(
-      {
-        key: 'classic',
-        label: tHome('viewClassic'),
-        active: homeView === 'classic',
-        icon: <Rows3 className="size-4" strokeWidth={1.5} />,
-        onClick: () => writeHomeView(homeView === 'classic' ? 'ai' : 'classic'),
-      },
-      {
-        key: 'field',
-        label: tHome('viewField'),
-        active: homeView === 'field',
-        icon: <LayoutDashboard className="size-4" strokeWidth={1.5} />,
-        onClick: () => writeHomeView(homeView === 'field' ? 'ai' : 'field'),
-      },
+    href?: string;
+    onClick?: () => void;
+  };
+  const memberSecondaryStrip = useMemo((): StripItem[] => {
+    if (onHome && homeView !== 'energy') {
+      return [
+        {
+          key: 'classic',
+          label: tHome('viewClassic'),
+          active: homeView === 'classic',
+          icon: <Rows3 className={subIconClass} strokeWidth={1.5} />,
+          onClick: () =>
+            writeHomeView(homeView === 'classic' ? 'ai' : 'classic'),
+        },
+        {
+          key: 'field',
+          label: tHome('viewField'),
+          active: homeView === 'field',
+          icon: <LayoutDashboard className={subIconClass} strokeWidth={1.5} />,
+          onClick: () => writeHomeView(homeView === 'field' ? 'ai' : 'field'),
+        },
+      ];
+    }
+    if (walletActive) {
+      return buildWalletSectionNavItems(walletHref).map((item) => {
+        const Icon = item.icon;
+        return {
+          key: item.key,
+          label: tMyWallet(item.labelKey),
+          active: isWalletSectionNavActive(item, pathname),
+          icon: <Icon className={subIconClass} strokeWidth={1.5} />,
+          href: item.href,
+        };
+      });
+    }
+    if (connectionsActive) {
+      return buildMessagesSectionNavItems(connectionsHref).map((item) => {
+        const Icon = item.icon;
+        return {
+          key: item.key,
+          label: tConnections(item.labelKey),
+          active: isMessagesSectionNavActive(item, pathname),
+          icon: <Icon className={subIconClass} strokeWidth={1.5} />,
+          href: item.href,
+        };
+      });
+    }
+    if (networkActive && isNetworkPath(pathname)) {
+      const exchangeHref = `${networkHref}/exchange`;
+      const exchangeActive =
+        pathname === exchangeHref || pathname.startsWith(`${exchangeHref}/`);
+      return [
+        {
+          key: 'network',
+          label: t('network'),
+          active: !exchangeActive,
+          icon: <Globe2 className={subIconClass} strokeWidth={1.5} />,
+          href: networkHref,
+        },
+        {
+          key: 'exchange',
+          label: tNetwork('navExchange'),
+          active: exchangeActive,
+          icon: <ArrowLeftRight className={subIconClass} strokeWidth={1.5} />,
+          href: exchangeHref,
+        },
+      ];
+    }
+    return [];
+  }, [
+    connectionsActive,
+    connectionsHref,
+    homeView,
+    networkActive,
+    networkHref,
+    onHome,
+    pathname,
+    t,
+    tConnections,
+    tHome,
+    tMyWallet,
+    tNetwork,
+    walletActive,
+    walletHref,
+  ]);
+
+  // Focus overflow screens stay on the space-name secondary row. Member-area
+  // secondaries (and Complete/Expanded space sections) share the same strip.
+  const secondLevel: StripItem[] =
+    layoutMode === 'focus'
+      ? focusMoreActive
+        ? focusMenu?.more ?? []
+        : memberSecondaryStrip
+      : memberSecondaryStrip.length > 0
+      ? memberSecondaryStrip
+      : spaceMenu;
+  const showSectionStrip = secondLevel.length > 0;
+
+  useEffect(() => {
+    const px =
+      (showAppMenu ? TAB_BAR_PX : 0) + (showSectionStrip ? SUB_NAV_PX : 0);
+    document.documentElement.style.setProperty(
+      '--mobile-tab-offset',
+      `calc(${px}px + env(safe-area-inset-bottom, 0px))`,
     );
-  } else if (walletActive) {
-    for (const item of buildWalletSectionNavItems(walletHref)) {
-      if (item.key === 'wallet') continue;
-      const Icon = item.icon;
-      const active = isWalletSectionNavActive(item, pathname);
-      screenToggles.push({
-        key: item.key,
-        label: tMyWallet(item.labelKey),
-        active,
-        icon: <Icon className="size-4" strokeWidth={1.5} />,
-        onClick: () => router.push(active ? walletHref : item.href),
-      });
-    }
-  } else if (connectionsActive) {
-    for (const item of buildMessagesSectionNavItems(connectionsHref)) {
-      if (item.key === 'messages') continue;
-      const Icon = item.icon;
-      const active = isMessagesSectionNavActive(item, pathname);
-      screenToggles.push({
-        key: item.key,
-        label: tConnections(item.labelKey),
-        active,
-        icon: <Icon className="size-4" strokeWidth={1.5} />,
-        onClick: () => router.push(active ? connectionsHref : item.href),
-      });
-    }
-  } else if (networkActive && isNetworkPath(pathname)) {
-    const exchangeHref = `${networkHref}/exchange`;
-    const active =
-      pathname === exchangeHref || pathname.startsWith(`${exchangeHref}/`);
-    screenToggles.push({
-      key: 'exchange',
-      label: tNetwork('navExchange'),
-      active,
-      icon: <ArrowLeftRight className="size-4" strokeWidth={1.5} />,
-      onClick: () => router.push(active ? networkHref : exchangeHref),
-    });
-  }
+    return () => {
+      document.documentElement.style.removeProperty('--mobile-tab-offset');
+    };
+  }, [showAppMenu, showSectionStrip]);
 
   if (!mounted) return null;
   if (!showSectionStrip && !showAppMenu) return null;
@@ -486,32 +513,6 @@ export function MobileTabBar({
         </div>
       </div>
 
-      {screenToggles.length > 0 ? (
-        <TooltipProvider delayDuration={200}>
-          <div className="fixed top-[4.75rem] right-3 z-30 flex items-center gap-1 xl:hidden">
-            {screenToggles.map((item) => (
-              <Tooltip key={item.key}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-pressed={item.active}
-                    aria-label={item.label}
-                    onClick={item.onClick}
-                    className={cn(
-                      'grid size-8 place-items-center border border-transparent text-muted-foreground',
-                      item.active && 'border-foreground text-foreground',
-                    )}
-                  >
-                    {item.icon}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{item.label}</TooltipContent>
-              </Tooltip>
-            ))}
-          </div>
-        </TooltipProvider>
-      ) : null}
-
       <nav
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-page-background xl:hidden"
         style={{
@@ -529,31 +530,53 @@ export function MobileTabBar({
             aria-label={t('mySpaces')}
           >
             <div className="mx-auto flex h-full w-max items-center gap-0.5 px-2">
-              {secondLevel.map((item) => (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  prefetch={toLinkPrefetch(prefetchNav)}
-                  aria-current={item.active ? 'page' : undefined}
-                  className={cn(
-                    'flex h-full w-[4.25rem] shrink-0 flex-col items-center justify-center gap-0.5 border-0 bg-transparent px-0.5 text-muted-foreground',
-                    item.active && 'text-foreground',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'grid shrink-0 place-items-center',
-                      item.active && 'border-t border-foreground',
-                    )}
-                    style={{ width: SUB_GLYPH_PX, height: SUB_GLYPH_PX }}
+              {secondLevel.map((item) => {
+                const className = cn(
+                  'flex h-full w-[4.25rem] shrink-0 flex-col items-center justify-center gap-0.5 border-0 bg-transparent px-0.5 text-muted-foreground',
+                  item.active && 'text-foreground',
+                );
+                const glyph = (
+                  <>
+                    <span
+                      className={cn(
+                        'grid shrink-0 place-items-center',
+                        item.active && 'border-t border-foreground',
+                      )}
+                      style={{ width: SUB_GLYPH_PX, height: SUB_GLYPH_PX }}
+                    >
+                      {item.icon}
+                    </span>
+                    <span className="max-w-full truncate text-[9px] leading-tight tracking-tight">
+                      {item.label}
+                    </span>
+                  </>
+                );
+                if (item.href) {
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      prefetch={toLinkPrefetch(prefetchNav)}
+                      aria-current={item.active ? 'page' : undefined}
+                      className={className}
+                    >
+                      {glyph}
+                    </Link>
+                  );
+                }
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={item.active}
+                    aria-label={item.label}
+                    onClick={item.onClick}
+                    className={className}
                   >
-                    {item.icon}
-                  </span>
-                  <span className="max-w-full truncate text-[9px] leading-tight tracking-tight">
-                    {item.label}
-                  </span>
-                </Link>
-              ))}
+                    {glyph}
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : null}
