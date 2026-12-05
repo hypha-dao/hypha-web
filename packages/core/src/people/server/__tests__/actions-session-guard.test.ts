@@ -47,24 +47,43 @@ function unguardedActions(file: string, source: string): string[] {
     if (!startsWithGuard(body)) offences.push(name);
   };
 
-  // Local functions by name, so `export { name }` can be resolved to its body.
-  const localFunctions = new Map<string, ts.ConciseBody | undefined>();
+  // Every exported value counts. One that cannot be traced to a local function body (a
+  // re-export, a wrapped function, a literal) is reported as unguarded: fail closed.
+  const functionBodies = new Map<string, ts.ConciseBody | undefined>();
+  const initializers = new Map<string, ts.Expression | undefined>();
   for (const statement of sf.statements) {
     if (ts.isFunctionDeclaration(statement) && statement.name) {
-      localFunctions.set(statement.name.text, statement.body);
+      functionBodies.set(statement.name.text, statement.body);
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        const init = declaration.initializer;
-        if (
-          ts.isIdentifier(declaration.name) &&
-          init &&
-          (ts.isArrowFunction(init) || ts.isFunctionExpression(init))
-        ) {
-          localFunctions.set(declaration.name.text, init.body);
+        if (ts.isIdentifier(declaration.name)) {
+          initializers.set(declaration.name.text, declaration.initializer);
         }
       }
     }
   }
+
+  /** The function body behind an expression, following aliases; undefined when unknown. */
+  const bodyOf = (
+    expression: ts.Expression | undefined,
+    seen = new Set<string>(),
+  ): ts.ConciseBody | undefined => {
+    if (!expression) return undefined;
+    if (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression)) {
+      return expression.body;
+    }
+    if (ts.isIdentifier(expression)) return bodyOfName(expression.text, seen);
+    return undefined;
+  };
+  const bodyOfName = (
+    name: string,
+    seen = new Set<string>(),
+  ): ts.ConciseBody | undefined => {
+    if (seen.has(name)) return undefined;
+    seen.add(name);
+    if (functionBodies.has(name)) return functionBodies.get(name);
+    return bodyOf(initializers.get(name), seen);
+  };
 
   const reported = new Set<string>();
   const report = (name: string, body: ts.ConciseBody | undefined) => {
@@ -75,27 +94,42 @@ function unguardedActions(file: string, source: string): string[] {
 
   for (const statement of sf.statements) {
     if (ts.isExportDeclaration(statement)) {
-      // `export { a, b as c }` (no `from`): the local function behind each name.
-      if (statement.moduleSpecifier || statement.isTypeOnly) continue;
-      if (statement.exportClause && ts.isNamedExports(statement.exportClause)) {
-        for (const specifier of statement.exportClause.elements) {
+      if (statement.isTypeOnly) continue;
+      const clause = statement.exportClause;
+      if (!clause) {
+        report('*', undefined); // `export * from '...'`
+      } else if (ts.isNamespaceExport(clause)) {
+        report(clause.name.text, undefined); // `export * as ns from '...'`
+      } else {
+        for (const specifier of clause.elements) {
           if (specifier.isTypeOnly) continue;
           const local = (specifier.propertyName ?? specifier.name).text;
-          if (localFunctions.has(local)) {
-            report(local, localFunctions.get(local));
-          }
+          // Re-exported from another module: its body cannot be checked here.
+          const body = statement.moduleSpecifier
+            ? undefined
+            : bodyOfName(local);
+          report(specifier.name.text, body);
         }
       }
       continue;
     }
+    if (ts.isExportAssignment(statement)) {
+      report('default', bodyOf(statement.expression)); // `export default x`
+      continue;
+    }
     if (!isExported(statement)) continue;
-    if (ts.isFunctionDeclaration(statement) && statement.name) {
-      report(statement.name.text, statement.body);
+    if (ts.isFunctionDeclaration(statement)) {
+      const isDefault = (ts.getModifiers(statement) ?? []).some(
+        (m) => m.kind === ts.SyntaxKind.DefaultKeyword,
+      );
+      report(
+        isDefault ? 'default' : statement.name?.text ?? 'default',
+        statement.body,
+      );
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         if (ts.isIdentifier(declaration.name)) {
-          const name = declaration.name.text;
-          if (localFunctions.has(name)) report(name, localFunctions.get(name));
+          report(declaration.name.text, bodyOf(declaration.initializer));
         }
       }
     }
@@ -172,9 +206,12 @@ async function newWrite() { return 1; }
 async function hidden() { return 1; }
 const arrowWrite = async () => 1;
 export { guardedWrite, newWrite, arrowWrite as renamed };`;
-    const exportListFrom = `'use server';
-export { thing } from './other';
-export type { Shape };`;
+    const reExports = `'use server';
+export { thing, other as renamedOther } from './other';
+export * from './everything';
+export type { Shape } from './shape';
+export { type Kind } from './kind';
+export type { Local };`;
     const arrows = `'use server';
 export const f = async (t?: string) => {
   await ${GUARD}(t, { db });
@@ -183,17 +220,51 @@ export const g = async () => {
   return 1;
 };
 export const h = async () => 1;
-export const notAFunction = 1;`;
+export const notAFunction = 1;
+export const wrapped = wrap(async () => 1);`;
+    const aliases = `'use server';
+async function guardedWrite(t?: string) {
+  await ${GUARD}(t, { db });
+}
+async function newWrite() { return 1; }
+const viaConst = guardedWrite;
+export const guardedAlias = viaConst;
+export const action = newWrite;`;
+    const anonymousDefault = `'use server';
+export default async function () { return 1; }`;
+    const guardedAnonymousDefault = `'use server';
+export default async function (t?: string) {
+  await ${GUARD}(t, { db });
+}`;
+    const defaultAlias = `'use server';
+async function newWrite() { return 1; }
+export default newWrite;`;
+    const guardedDefaultAlias = `'use server';
+async function guardedWrite(t?: string) {
+  await ${GUARD}(t, { db });
+}
+export default guardedWrite;`;
     expect(unguardedActions(file, guarded)).toEqual([]);
     expect(unguardedActions(file, late)).toEqual(['b']);
     expect(unguardedActions(file, bare)).toEqual(['c']);
     expect(unguardedActions(file, helper)).toEqual([]);
     expect(unguardedActions(file, notServer)).toEqual([]);
-    expect(unguardedActions(file, exportList)).toEqual([
-      'newWrite',
-      'arrowWrite',
+    expect(unguardedActions(file, exportList)).toEqual(['newWrite', 'renamed']);
+    expect(unguardedActions(file, reExports)).toEqual([
+      'thing',
+      'renamedOther',
+      '*',
     ]);
-    expect(unguardedActions(file, exportListFrom)).toEqual([]);
-    expect(unguardedActions(file, arrows)).toEqual(['g', 'h']);
+    expect(unguardedActions(file, arrows)).toEqual([
+      'g',
+      'h',
+      'notAFunction',
+      'wrapped',
+    ]);
+    expect(unguardedActions(file, aliases)).toEqual(['action']);
+    expect(unguardedActions(file, anonymousDefault)).toEqual(['default']);
+    expect(unguardedActions(file, guardedAnonymousDefault)).toEqual([]);
+    expect(unguardedActions(file, defaultAlias)).toEqual(['default']);
+    expect(unguardedActions(file, guardedDefaultAlias)).toEqual([]);
   });
 });
