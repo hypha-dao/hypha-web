@@ -1,4 +1,7 @@
 {
+  "Boot": {
+    "opening": "Се отвора Hypha"
+  },
   "StaleDeployment": {
     "reloadingTitle": "Работевме овде!",
     "reloading": "Само момент, ја освежуваме страницата…",

@@ -1,13 +1,14 @@
 'use client';
 
-import { Space, isSpaceArchived } from '@hypha-platform/core/client';
-import { SpaceCard } from './space-card';
 import {
   DEFAULT_SPACE_AVATAR_IMAGE,
   DEFAULT_SPACE_LEAD_IMAGE,
-} from '@hypha-platform/core/client';
+  isSpaceArchived,
+  type Space,
+} from '@hypha-platform/core/network-directory';
+import { SpaceCard } from './space-card';
 import Link from 'next/link';
-import { useSpaceMember } from '../hooks';
+import { useSpaceMember } from '../hooks/use-space-member';
 
 type SpaceCardWithDiscoverabilityProps = {
   space: Space;

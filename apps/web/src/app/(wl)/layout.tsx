@@ -6,13 +6,10 @@ import { getAppBaseUrl } from '@hypha-platform/core/server';
 import { defaultMessages } from '@hypha-platform/i18n/messages';
 import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { TooltipProvider } from '@hypha-platform/ui';
-import {
-  ActionCapabilitiesProvider,
-  GlobalCallDockProvider,
-  MemberPresenceProvider,
-  PanelProviders,
-  SpacesRailProvider,
-} from '@hypha-platform/epics';
+import { ActionCapabilitiesProvider } from '@hypha-platform/epics/action-capabilities';
+import { MemberPresenceProvider } from '@hypha-platform/epics/member-presence';
+import { PanelProviders } from '@hypha-platform/epics/panel-layout';
+import { SpacesRailProvider } from '@hypha-platform/epics/spaces-rail';
 
 import { hyphaFontVariables } from '@web/lib/hypha-fonts';
 import { LocalizedIntlProvider } from '@web/components/localized-intl-provider';
@@ -175,13 +172,11 @@ export default async function WhiteLabelRootLayout({
                       <MemberPresenceProvider>
                         <PanelProviders>
                           <SpacesRailProvider>
-                            <GlobalCallDockProvider>
-                              <WhiteLabelLinkGuard>
-                                <div className="w-full min-h-screen bg-page-background">
-                                  {children}
-                                </div>
-                              </WhiteLabelLinkGuard>
-                            </GlobalCallDockProvider>
+                            <WhiteLabelLinkGuard>
+                              <div className="w-full min-h-screen bg-page-background">
+                                {children}
+                              </div>
+                            </WhiteLabelLinkGuard>
                           </SpacesRailProvider>
                         </PanelProviders>
                       </MemberPresenceProvider>

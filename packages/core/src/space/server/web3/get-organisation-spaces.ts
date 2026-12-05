@@ -2,11 +2,9 @@
 
 import { db } from '@hypha-platform/storage-postgres';
 import { findAllOrganizationSpacesForNodeById } from '@hypha-platform/core/server';
-import { Space } from '@hypha-platform/core/client';
-import {
-  fetchSpaceDetails,
-  fetchSpaceProposalsIds,
-} from '@hypha-platform/core/client';
+import type { Space } from '../../types';
+import { fetchSpaceDetails } from '../../shared/web3/fetch-space-details';
+import { fetchSpaceProposalsIds } from '../../client/web3/fetch/fetchSpaceProposalsIds';
 import { formMap } from './internal';
 import { mapDbSpaceToSpace } from '../map-db-space';
 import { isAddress } from 'ethers';

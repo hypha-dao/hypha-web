@@ -13,7 +13,7 @@ import type {
   NetworkMapLayerVisibility,
   NetworkMapProjectionMode,
 } from '../lib/types';
-import { hasSpaceMapLocation } from '@hypha-platform/core/client';
+import { hasSpaceMapLocation } from '@hypha-platform/core/network-directory';
 import { loadLandGeo } from '../lib/load-land-geo';
 import {
   cartesian,

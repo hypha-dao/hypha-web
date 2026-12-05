@@ -85,3 +85,31 @@ function deepMerge(base: Messages, override: Messages): Messages {
 function isObject(value: unknown): value is Messages {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+/** Namespaces the root chrome reads before a page's full catalog streams in. */
+const SHELL_MESSAGE_NAMESPACES = [
+  'Boot',
+  'Navigation',
+  'Footer',
+  'Common',
+  'AiPanel',
+  'HumanChatPanel',
+  'GlobalCallDock',
+  'CoherenceTab',
+  'NetworkExchange',
+  'NetworkFeedback',
+  'MyWallet',
+  'Connections',
+  'MemberHome',
+  'TreasuryTab',
+  'StaleDeployment',
+  'NotificationCentre',
+] as const;
+
+export function pickShellMessages(messages: Messages): Messages {
+  const shell: Messages = {};
+  for (const key of SHELL_MESSAGE_NAMESPACES) {
+    if (key in messages) shell[key] = messages[key];
+  }
+  return shell;
+}

@@ -1,9 +1,6 @@
 'use client';
 
 import {
-  CategoryGroupId,
-  Space,
-  SpaceOrder,
   CATEGORY_GROUPS,
   getCategoryGroupLabel,
   isSpaceArchived,
@@ -11,20 +8,21 @@ import {
   sortSpacesByOrder,
   spaceMatchesCategoryGroups,
   splitTokensByNetworkSpaces,
+  type CategoryGroupId,
   type NetworkGrowth,
-} from '@hypha-platform/core/client';
+  type Space,
+  type SpaceOrder,
+} from '@hypha-platform/core/network-directory';
+import { NetworkAddLocationButton } from '../../network-map/components/network-add-location-button';
+import { NetworkControlStrip } from '../../network-map/components/network-control-strip';
+import { NetworkGlobeMap } from '../../network-map/components/network-globe-map';
 import {
-  NetworkAddLocationButton,
-  NetworkControlStrip,
-  NetworkGlobeMap,
   NetworkMapViewToggle,
-  loadLandGeo,
   type NetworkMapView,
-} from '../../network-map';
-import {
-  NETWORK_RIGHT_PANEL_CLASS,
-  NetworkSectionHeader,
-} from '../../network-exchange';
+} from '../../network-map/components/network-map-view-toggle';
+import { loadLandGeo } from '../../network-map/lib/load-land-geo';
+import { NETWORK_RIGHT_PANEL_CLASS } from '../../network-exchange/network-panel-class';
+import { NetworkSectionHeader } from '../../network-exchange/network-section-header';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { CreateSpaceButton } from './create-space-button';
 import { NetworkSidePanel } from './network-side-panel';
@@ -168,6 +166,21 @@ const CategoryLabel = ({
   );
 };
 
+type DirectoryMemory = {
+  selected: Space[];
+  privateSpaces: Space[];
+};
+
+let directoryMemory: DirectoryMemory | null = null;
+
+function readDirectoryMemory() {
+  return directoryMemory;
+}
+
+function writeDirectoryMemory(next: DirectoryMemory) {
+  directoryMemory = next;
+}
+
 export function ExploreSpaces({
   lang,
   query,
@@ -229,8 +242,8 @@ export function ExploreSpaces({
   );
 
   const {
-    filteredSpaces: selectedSpaces,
-    privateSpaces,
+    filteredSpaces: liveSelected,
+    privateSpaces: livePrivate,
     isLoading: isFilterLoading,
   } = useFilterSpacesListWithDiscoverability({
     spaces: listedSpaces,
@@ -238,19 +251,27 @@ export function ExploreSpaces({
     excludeSpaceLevelFromNetwork: true,
   });
 
-  // Discoverability is resolved on-chain, so the filtered set (and therefore the
-  // total count) starts as "all spaces" and shrinks as the batch resolves, which
-  // made the list visibly reorder and the counts flicker on first load. Gate the
-  // list + counts on a settle-once flag so we show a stable skeleton until the
-  // filter has resolved a single time, then keep the final set. Rendering the
-  // skeleton on the server too avoids an SSR -> skeleton flash.
+  // The first open waits for the on-chain filter, which starts as every space
+  // and shrinks. A later open keeps the last settled list and lets the new
+  // filter replace it, instead of covering the directory with a skeleton.
   const [hasSettledFilter, setHasSettledFilter] = React.useState(false);
+  const [recall, setRecall] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (readDirectoryMemory()) setRecall(true);
+  }, []);
   React.useEffect(() => {
     if (!isFilterLoading) {
       setHasSettledFilter(true);
+      writeDirectoryMemory({
+        selected: liveSelected,
+        privateSpaces: livePrivate,
+      });
     }
-  }, [isFilterLoading]);
-  const showSpacesSkeleton = !hasSettledFilter;
+  }, [isFilterLoading, liveSelected, livePrivate]);
+  const remembered = recall && !hasSettledFilter ? readDirectoryMemory() : null;
+  const selectedSpaces = remembered?.selected ?? liveSelected;
+  const privateSpaces = remembered?.privateSpaces ?? livePrivate;
+  const showSpacesSkeleton = !hasSettledFilter && remembered == null;
 
   const agreementCount = React.useMemo(
     () => countAgreements(selectedSpaces),

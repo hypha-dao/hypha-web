@@ -76,6 +76,7 @@ import {
 import { countIncomingUnreadMessages } from '../../common/human-chat-panel/conversation-unread-count';
 import { playMessageReceiveSoundForEvent } from '../../common/human-chat-panel/message-receive-sound';
 import { contentMentionsMatrixUser } from '../../../../core/src/matrix/mentions';
+import { useBootHold } from '../../common/use-boot-hold';
 import { useEnergyGatedSWRKey } from '../../common/use-after-idle';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { scrollMainColumnTo } from '../../common/main-column-scroll';
@@ -2563,6 +2564,11 @@ export function MyConnections({
   }, [dataReady, isMatrixAvailable]);
   const listLoading =
     !listSettled && !dataReady && rows.length === 0 && channels.length === 0;
+  const messagesHolding =
+    section === 'messages' &&
+    listLoading &&
+    (isAuthLoading || isLoadingJwt || isAuthenticated || isConnecting);
+  useBootHold('messages-list', messagesHolding);
   useEffect(() => {
     if (!listSettled || !inboxAccountId || !client) return;
     if (restoredInboxAccount.current !== inboxAccountId) return;

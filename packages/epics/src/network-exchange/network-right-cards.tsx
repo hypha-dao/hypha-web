@@ -26,6 +26,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import { useHumanChatPanel } from '../common/human-chat-panel-context';
 import { useOpenSpacePublicChat } from '../common/use-open-space-public-chat';
 import { CAPITAL_MARK } from './capital-marks';
+import { NETWORK_RIGHT_PANEL_CLASS } from './network-panel-class';
 import {
   appendIndicativePayoutParams,
   LinkedTreasuryAmountField,
@@ -912,8 +913,7 @@ function ImpactSharedCard({ count }: { count: number }) {
   );
 }
 
-export const NETWORK_RIGHT_PANEL_CLASS =
-  'hidden w-full shrink-0 flex-col gap-4 overflow-y-auto [scrollbar-gutter:stable] @4xl:sticky @4xl:top-[var(--menu-top-height,70px)] @4xl:flex @4xl:max-h-[calc(100dvh-var(--menu-top-height,70px)-1.25rem)] @4xl:w-[320px] @4xl:overflow-y-auto';
+export { NETWORK_RIGHT_PANEL_CLASS };
 
 export function NetworkRightColumn({
   lang,

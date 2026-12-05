@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Fragment } from 'react';
+import dynamic from 'next/dynamic';
 
 import {
   Button,
@@ -35,8 +36,7 @@ import {
 } from 'lucide-react';
 import { ButtonNavItem, ButtonNavItemProps } from '@hypha-platform/ui';
 import Link from 'next/link';
-import { Person } from '@hypha-platform/core/client';
-import { useMessagesScreenCount } from './my-connections';
+import type { Person } from '@hypha-platform/core/person-types';
 import { usePrivy, useMfaEnrollment } from '@privy-io/react-auth';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
@@ -44,11 +44,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
 import { APP_CHROME_AVATAR_TRIGGER } from '../../common/chrome-radius';
 import { useCompactPanelsMode, useIsMobile } from '@hypha-platform/ui';
-import { useFundWallet } from '../../treasury/hooks';
+import { useFundWallet } from '../../treasury/hooks/use-fund-wallet';
 import {
   HyphaNetworkFeedbackDialog,
   HyphaNetworkFeedbackMenuItem,
 } from '../../common/hypha-network-feedback-dialog';
+
+const MessagesCountBridge = dynamic(
+  () =>
+    import('./messages-count-bridge').then((mod) => mod.MessagesCountBridge),
+  { ssr: false },
+);
 
 export type ButtonProfileProps = {
   address?: string;
@@ -164,7 +170,7 @@ export const ButtonProfile = ({
   const t = useTranslations('Navigation');
   const tCommon = useTranslations('Common');
   const tConnections = useTranslations('Connections');
-  const messagesOnScreen = useMessagesScreenCount();
+  const [messagesOnScreen, setMessagesOnScreen] = useState(0);
   const messageBadge = (href?: string) =>
     href?.includes('/messages') || href?.includes('/connections')
       ? messagesOnScreen
@@ -262,6 +268,7 @@ export const ButtonProfile = ({
     if (!useSheetProfileMenu) {
       return (
         <div className="flex items-center gap-2">
+          <MessagesCountBridge onCount={setMessagesOnScreen} />
           {trailingBeforeProfile}
           <DropdownMenu
             open={profileMenuOpen}
@@ -478,6 +485,7 @@ export const ButtonProfile = ({
 
     return (
       <div className="flex items-center gap-1.5 sm:gap-2">
+        <MessagesCountBridge onCount={setMessagesOnScreen} />
         <Sheet open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
           <button
             type="button"
@@ -716,6 +724,7 @@ export const ButtonProfile = ({
 
   return (
     <div>
+      <MessagesCountBridge onCount={setMessagesOnScreen} />
       {isConnected ? (
         <>
           {/* Mobile */}

@@ -1,8 +1,8 @@
 'use client';
 
 import { Locale } from '@hypha-platform/i18n';
-import { Space } from '@hypha-platform/core/client';
-import { getDhoPathDefaultLanding } from '../../common';
+import type { Space } from '@hypha-platform/core/space-types';
+import { getDhoPathDefaultLanding } from '../../common/get-path-function';
 import { SpaceCardWithDiscoverability } from './space-card-with-discoverability';
 import { cn } from '@hypha-platform/ui-utils';
 

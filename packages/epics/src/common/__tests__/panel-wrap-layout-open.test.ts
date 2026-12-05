@@ -26,7 +26,7 @@ describe('AI panel below xl', () => {
       /const sync = \(\) => \{[\s\S]*?if \(mq\.matches\) return;[\s\S]*?setLeftOverlayVisible\(false\);/,
     );
     const syncBody = source.match(
-      /const sync = \(\) => \{([\s\S]*?)\n    \};/,
+      /const sync = \(\) => \{([\s\S]*?)\n {4}\};/,
     )?.[1];
     expect(syncBody).toBeTruthy();
     expect(syncBody).not.toContain('setLeftOpen(false)');

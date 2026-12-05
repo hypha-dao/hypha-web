@@ -1,4 +1,4 @@
-import type { Space } from '@hypha-platform/core/client';
+import type { Space } from '@hypha-platform/core/space-types';
 
 /** Precision for grouping collocated space pins (~1.1 m). */
 const CLUSTER_COORD_PRECISION = 5;

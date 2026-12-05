@@ -1,6 +1,7 @@
 'use client';
 
-import { useMe, useRemoveMemberWeb3Rpc } from '@hypha-platform/core/client';
+import { useMe } from '@hypha-platform/core/use-me';
+import { useRemoveMemberWeb3Rpc } from '@hypha-platform/core/use-remove-member';
 import React from 'react';
 
 export const useExitSpace = ({ spaceId }: { spaceId: number }) => {

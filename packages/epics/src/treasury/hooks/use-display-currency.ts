@@ -3,12 +3,12 @@
 import React from 'react';
 import useSWR from 'swr';
 import { useLocale } from 'next-intl';
+import { useMe } from '@hypha-platform/core/use-me';
 import {
-  useMe,
   convertFromUsd,
   isConvertibleCurrency,
   type UsdRates,
-} from '@hypha-platform/core/client';
+} from '@hypha-platform/core/currency-conversion';
 
 const RATES_ENDPOINT = '/api/v1/currency-rates';
 

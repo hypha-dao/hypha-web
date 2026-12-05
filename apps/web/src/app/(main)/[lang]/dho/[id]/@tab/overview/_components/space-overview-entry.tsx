@@ -17,7 +17,7 @@ export function SpaceOverviewEntry({
   stay: boolean;
   children: ReactNode;
 }) {
-  const { data, isLoading, error } = useSpaceEnergy(spaceSlug);
+  const { data } = useSpaceEnergy(spaceSlug);
   const pathname = usePathname();
   const router = useRouter();
   const energyHome = !stay && data?.enabled === true;
@@ -28,8 +28,11 @@ export function SpaceOverviewEntry({
     if (energyPath !== pathname) router.replace(energyPath);
   }, [energyHome, pathname, router]);
 
-  const waiting = !stay && !error && (isLoading || data == null);
-  if (energyHome || waiting) return null;
+  // The energy check used to hide the whole overview until it finished, so
+  // opening a space painted the hero and an empty body. Known energy
+  // communities are redirected on the server. Until this client check resolves,
+  // keep the overview on screen.
+  if (energyHome) return null;
 
   return children;
 }

@@ -34,7 +34,6 @@ export function resolveMemberHomePhase(input: {
   if (input.personLoading || input.person === 'missing') return 'loading';
   if (input.person === 'none') return 'signup';
   if (input.homeError || input.home === 'none') return 'home-unavailable';
-  if (input.homeLoading || input.home === 'missing') return 'loading';
   return 'ready';
 }
 

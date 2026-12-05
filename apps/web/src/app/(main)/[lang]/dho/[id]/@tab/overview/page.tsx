@@ -1,4 +1,10 @@
+import { redirect } from 'next/navigation';
 import { Locale } from '@hypha-platform/i18n';
+import {
+  checkSpaceSlugExists,
+  connectionFor,
+  findEnergyCommunityBySpaceId,
+} from '@hypha-platform/core/server';
 import {
   SPACE_DASHBOARD_BOARD_VALUE,
   SpaceInviteArrival,
@@ -21,6 +27,30 @@ export default async function OrganisationPage(props: PageProps) {
   const stay =
     searchParams.board === SPACE_DASHBOARD_BOARD_VALUE ||
     Boolean(searchParams.invite);
+
+  // Energy communities open on the dashboard. Deciding that here avoids painting
+  // a blank overview and then navigating again in the browser. A database miss
+  // falls through; the client entry still redirects if the community appears later.
+  if (!stay) {
+    let energyCommunity = false;
+    try {
+      const db = connectionFor({
+        actor: { kind: 'service', name: 'space-overview' },
+      });
+      const found = await checkSpaceSlugExists({ slug: id }, { db });
+      if (found.spaceId != null) {
+        const community = await findEnergyCommunityBySpaceId(found.spaceId, {
+          db,
+        });
+        energyCommunity = community != null;
+      }
+    } catch {
+      energyCommunity = false;
+    }
+    if (energyCommunity) {
+      redirect(`/${params.lang}/dho/${id}/energy`);
+    }
+  }
 
   return (
     <SpaceTabAccessWrapper spaceSlug={id}>

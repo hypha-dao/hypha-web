@@ -1,20 +1,22 @@
 'use client';
 
 import React from 'react';
-import OneSignal, {
+import type {
   NotificationClickEvent,
   NotificationDismissEvent,
   NotificationForegroundWillDisplayEvent,
   SubscriptionChangeEvent,
   UserChangeEvent,
 } from 'react-onesignal';
-import { HookRegistryProvider, useMe } from '@hypha-platform/core/client';
+import { HookRegistryProvider } from '@hypha-platform/core/hook-registry';
+import { useMe } from '@hypha-platform/core/use-me';
 import {
   isEnrolled,
   isPushActive,
   NotificationsContext,
   useSendNotifications,
 } from '../hooks';
+import { loadOneSignalSdk, getOneSignalSdk } from '../hooks/onesignal-sdk';
 import { useRouter } from 'next/navigation';
 
 const DEV_ENV = process.env.NODE_ENV === 'development';
@@ -46,6 +48,7 @@ export function NotificationSubscriber({
   const personSlug = person?.slug ?? null;
 
   React.useEffect(() => {
+    const OneSignal = getOneSignalSdk();
     if (!initialized || !OneSignal || isLoading) {
       return;
     }
@@ -113,48 +116,51 @@ export function NotificationSubscriber({
         const scope = serviceWorkerPath
           ? `/${serviceWorkerPath.split('/').filter(Boolean)[0]}/`
           : '/';
-        oneSignalInitPromise ??= OneSignal.init({
-          appId,
-          safari_web_id: safariWebId,
-          serviceWorkerPath,
-          serviceWorkerParam: { scope },
-          /**
-           * Without this, the SDK assumes a "typical" setup (worker served from site root) and
-           * registers against a root-relative script URL regardless of `serviceWorkerPath` —
-           * the worker here lives at `/onesignal/OneSignalSDKWorker.js`, not `/`, so that
-           * mismatched registration fails with a SecurityError (redirect/404 on the wrong URL).
-           * Pre-existing gap, unrelated to #2470 — just never exercised until push was first
-           * tested locally.
-           */
-          serviceWorkerOverrideForTypical: true,
-          allowLocalhostAsSecureOrigin: DEV_ENV,
-          promptOptions: {
-            slidedown: {
-              prompts: [
-                {
-                  autoPrompt: false,
-                  categories: [],
-                  delay: {},
-                  text: {
-                    actionMessage:
-                      'Subscribe if you’d like to be notified about proposals and other Network activity.',
-                    acceptButton: 'Subscribe',
-                    cancelMessage: 'Later',
+        const sdk = await loadOneSignalSdk();
+        oneSignalInitPromise ??= sdk
+          .init({
+            appId,
+            safari_web_id: safariWebId,
+            serviceWorkerPath,
+            serviceWorkerParam: { scope },
+            /**
+             * Without this, the SDK assumes a "typical" setup (worker served from site root) and
+             * registers against a root-relative script URL regardless of `serviceWorkerPath` —
+             * the worker here lives at `/onesignal/OneSignalSDKWorker.js`, not `/`, so that
+             * mismatched registration fails with a SecurityError (redirect/404 on the wrong URL).
+             * Pre-existing gap, unrelated to #2470 — just never exercised until push was first
+             * tested locally.
+             */
+            serviceWorkerOverrideForTypical: true,
+            allowLocalhostAsSecureOrigin: DEV_ENV,
+            promptOptions: {
+              slidedown: {
+                prompts: [
+                  {
+                    autoPrompt: false,
+                    categories: [],
+                    delay: {},
+                    text: {
+                      actionMessage:
+                        'Subscribe if you’d like to be notified about proposals and other Network activity.',
+                      acceptButton: 'Subscribe',
+                      cancelMessage: 'Later',
+                    },
+                    type: 'push',
                   },
-                  type: 'push',
-                },
-              ],
+                ],
+              },
             },
-          },
-          welcomeNotification: {
-            disable: true,
-            message: '',
-          },
-          notificationClickHandlerMatch: 'origin',
-          notificationClickHandlerAction: 'focus',
-        }).then(() => {
-          oneSignalInitialized = true;
-        });
+            welcomeNotification: {
+              disable: true,
+              message: '',
+            },
+            notificationClickHandlerMatch: 'origin',
+            notificationClickHandlerAction: 'focus',
+          })
+          .then(() => {
+            oneSignalInitialized = true;
+          });
 
         await oneSignalInitPromise;
         oneSignalInitPromise = null;
@@ -177,7 +183,8 @@ export function NotificationSubscriber({
   }, [appId, safariWebId, serviceWorkerPath, initialized, personSlug]);
 
   React.useEffect(() => {
-    if (!initialized) {
+    const sdk = getOneSignalSdk();
+    if (!initialized || !sdk) {
       return;
     }
 
@@ -246,89 +253,74 @@ export function NotificationSubscriber({
       }
     };
 
-    OneSignal.Notifications.addEventListener('click', notificationClickHandler);
-    OneSignal.Notifications.addEventListener(
+    sdk.Notifications.addEventListener('click', notificationClickHandler);
+    sdk.Notifications.addEventListener(
       'foregroundWillDisplay',
       foregroundWillDisplayHandler,
     );
-    OneSignal.Notifications.addEventListener('dismiss', notificationDismiss);
-    OneSignal.Notifications.addEventListener(
+    sdk.Notifications.addEventListener('dismiss', notificationDismiss);
+    sdk.Notifications.addEventListener(
       'permissionChange',
       permissionChangeHandler,
     );
-    OneSignal.Notifications.addEventListener(
+    sdk.Notifications.addEventListener(
       'permissionPromptDisplay',
       permissionPromptDisplayHandler,
     );
-    OneSignal.Slidedown.addEventListener(
+    sdk.Slidedown.addEventListener(
       'slidedownAllowClick',
       slidedownAllowClickHandler,
     );
-    OneSignal.Slidedown.addEventListener(
+    sdk.Slidedown.addEventListener(
       'slidedownCancelClick',
       slidedownCancelClick,
     );
-    OneSignal.Slidedown.addEventListener(
-      'slidedownClosed',
-      slidedownClosedHandler,
-    );
-    OneSignal.Slidedown.addEventListener(
-      'slidedownQueued',
-      slidedownQueuedHandler,
-    );
-    OneSignal.Slidedown.addEventListener(
-      'slidedownShown',
-      slidedownShownHandler,
-    );
-    OneSignal.User.addEventListener('change', userChangeHandler);
-    OneSignal.User.PushSubscription.addEventListener(
+    sdk.Slidedown.addEventListener('slidedownClosed', slidedownClosedHandler);
+    sdk.Slidedown.addEventListener('slidedownQueued', slidedownQueuedHandler);
+    sdk.Slidedown.addEventListener('slidedownShown', slidedownShownHandler);
+    sdk.User.addEventListener('change', userChangeHandler);
+    sdk.User.PushSubscription.addEventListener(
       'change',
       subscriptionChangeHandler,
     );
 
     return () => {
-      OneSignal.Notifications.removeEventListener(
-        'click',
-        notificationClickHandler,
-      );
-      OneSignal.Notifications.removeEventListener(
+      sdk.Notifications.removeEventListener('click', notificationClickHandler);
+      sdk.Notifications.removeEventListener(
         'foregroundWillDisplay',
         foregroundWillDisplayHandler,
       );
-      OneSignal.Notifications.removeEventListener(
-        'dismiss',
-        notificationDismiss,
-      );
-      OneSignal.Notifications.removeEventListener(
+      sdk.Notifications.removeEventListener('dismiss', notificationDismiss);
+      sdk.Notifications.removeEventListener(
         'permissionChange',
         permissionChangeHandler,
       );
-      OneSignal.Notifications.removeEventListener(
+      sdk.Notifications.removeEventListener(
         'permissionPromptDisplay',
         permissionPromptDisplayHandler,
       );
-      OneSignal.Slidedown.removeEventListener(
+      sdk.Slidedown.removeEventListener(
         'slidedownAllowClick',
         slidedownAllowClickHandler,
       );
-      OneSignal.Slidedown.removeEventListener(
+      sdk.Slidedown.removeEventListener(
         'slidedownCancelClick',
         slidedownCancelClick,
       );
-      OneSignal.Slidedown.removeEventListener(
+      sdk.Slidedown.removeEventListener(
         'slidedownClosed',
         slidedownClosedHandler,
       );
-      OneSignal.Slidedown.removeEventListener(
+      sdk.Slidedown.removeEventListener(
         'slidedownQueued',
         slidedownQueuedHandler,
       );
-      OneSignal.Slidedown.removeEventListener(
+      sdk.Slidedown.removeEventListener(
         'slidedownShown',
         slidedownShownHandler,
       );
-      OneSignal.User.removeEventListener('change', userChangeHandler);
-      OneSignal.User.PushSubscription.removeEventListener(
+      sdk.User.removeEventListener('change', userChangeHandler);
+      sdk.User.PushSubscription.removeEventListener(
         'change',
         subscriptionChangeHandler,
       );

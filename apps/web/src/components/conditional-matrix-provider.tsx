@@ -1,16 +1,24 @@
 'use client';
 
-import { MatrixProvider } from '@hypha-platform/core/client';
+import dynamic from 'next/dynamic';
+import type { ReactNode } from 'react';
+
+const MatrixEngine = dynamic(
+  () => import('./matrix-engine').then((mod) => mod.MatrixEngine),
+  { ssr: false },
+);
 
 export function ConditionalMatrixProvider({
   enabled,
   children,
 }: {
   enabled: boolean;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
-  if (!enabled) {
-    return <>{children}</>;
-  }
-  return <MatrixProvider>{children}</MatrixProvider>;
+  return (
+    <>
+      {enabled ? <MatrixEngine /> : null}
+      {children}
+    </>
+  );
 }

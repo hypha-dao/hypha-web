@@ -1,4 +1,7 @@
 {
+  "Boot": {
+    "opening": "Abriendo Hypha"
+  },
   "StaleDeployment": {
     "reloadingTitle": "¡Hemos estado trabajando por aquí!",
     "reloading": "Un momento, estamos actualizando la página…",

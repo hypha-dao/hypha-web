@@ -1,6 +1,6 @@
 'use client';
 
-import { NetworkSectionHeader } from '@hypha-platform/epics';
+import { NetworkSectionHeader } from '@hypha-platform/epics/network-section-header';
 import { Heading } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
 

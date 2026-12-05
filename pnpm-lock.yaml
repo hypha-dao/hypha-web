@@ -808,6 +808,9 @@ importers:
       '@hypha-platform/ui-utils':
         specifier: workspace:*
         version: link:../../packages/ui-utils
+      '@livekit/track-processors':
+        specifier: 0.8.3
+        version: 0.8.3(@types/dom-mediacapture-transform@0.1.12)(livekit-client@2.20.0(@types/dom-mediacapture-record@1.0.22))
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -5852,7 +5855,7 @@ packages:
 
   '@paulmillr/qr@0.2.1':
     resolution: {integrity: sha512-IHnV6A+zxU7XwmKFinmYjUcwlyK9+xkG3/s9KcQhI9BjQKycrJ1JRO+FbNYPwZiPKW3je/DR0k7w8/gLa5eaxQ==}
-    deprecated: 'Switch to "qr" (new package name) for security updates: npm install qr'
+    deprecated: 'The package is now available as "qr": npm install qr'
 
   '@petamoriken/float16@3.9.2':
     resolution: {integrity: sha512-VgffxawQde93xKxT3qap3OH+meZf7VaSB5Sqd4Rqc+FP5alWbpOyan/7tRbOAvynjpG3GpdtAuGU/NdhQpmrog==}

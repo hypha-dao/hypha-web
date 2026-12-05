@@ -103,7 +103,19 @@ const nextConfig: NextConfig = {
   // Unmatched URLs have no root layout once the app lives in the (main) route
   // group; render app/global-not-found.tsx for them instead.
   experimental: {
+    // Reuse a screen the person just left. Dynamic pages are not kept at all
+    // by default, so every tab change waited on the server and painted a mask.
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
     globalNotFound: true,
+    optimizePackageImports: [
+      '@hypha-platform/epics',
+      '@hypha-platform/core',
+      '@hypha-platform/ui',
+      'lucide-react',
+    ],
   },
   webpack: (config) => {
     // Single module path for matrix-js-sdk (require.resolve from apps/web needs

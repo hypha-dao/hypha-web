@@ -3,7 +3,10 @@
 import type { ReactNode } from 'react';
 import { Input } from '@hypha-platform/ui';
 import { SearchIcon } from 'lucide-react';
-import { CAPITALS, type CapitalKey } from '@hypha-platform/core/client';
+import {
+  CAPITALS,
+  type CapitalKey,
+} from '@hypha-platform/core/network-directory';
 import { cn } from '@hypha-platform/ui-utils';
 import {
   spaceToolbarInputClassName,

@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { useJwt, type Space } from '../../../client';
+import { useJwt } from '../../../people/client/hooks/useJwt';
+import type { Space } from '../../types';
 import useSWR from 'swr';
 
 type UseOrganisationSpacesBySingleSlugReturn = {

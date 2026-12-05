@@ -2,7 +2,7 @@
 
 import useSWR from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
-import { useJwt } from '@hypha-platform/core/client';
+import { useJwt } from '@hypha-platform/core/use-jwt';
 
 /**
  * TEMPORARY pilot gate (#2717). Mirrors the answer of `GET /api/v1/people/me/connect-agent`: the

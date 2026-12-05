@@ -13,7 +13,7 @@ import {
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { getEnableNetworkMapAsync } from '@hypha-platform/feature-flags';
-import { ExploreSpaces } from '@hypha-platform/epics';
+import { ExploreSpaces } from '@hypha-platform/epics/explore-spaces';
 import { Container } from '@hypha-platform/ui';
 import { Suspense } from 'react';
 
