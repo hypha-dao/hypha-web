@@ -164,6 +164,7 @@ function HumanChatDeepLinkOpener() {
     const opensNetworkChat =
       spaceChatDeepLink === 'network' && isNetworkPath(pathname);
     const opensSpaceChat =
+      spaceChatDeepLink === 'messages' ||
       spaceChatDeepLink === 'space' ||
       spaceChatDeepLink === 'ecosystem' ||
       spaceChatDeepLink === 'public';
@@ -175,7 +176,11 @@ function HumanChatDeepLinkOpener() {
     if (!opensSpaceChat && !opensSignal) return;
     if (!getDhoSpaceSlugFromPathname(pathname)) return;
     closeSpaceContextSection();
-    openHumanChatPanel();
+    // Messages deep-link lands on the inbox strip; other values are applied
+    // by the panel's `?spaceChat=` effect once open.
+    openHumanChatPanel(
+      spaceChatDeepLink === 'messages' ? { spaceRoom: 'messages' } : undefined,
+    );
   }, [
     pathname,
     spaceChatDeepLink,
