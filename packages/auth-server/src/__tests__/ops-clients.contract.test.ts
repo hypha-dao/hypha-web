@@ -401,6 +401,45 @@ run('client commands', () => {
       await refused(create({ clientId: 'well-known-app' }), 'conflict');
     });
 
+    it('refuses allowed origins that are not plain origins, and a leftover profile with a clear conflict', async () => {
+      for (const bad of ['*', 'https://a.example/path', 'ftp://a.example', 'x'])
+        await refused(create({ allowedOrigins: [bad] }), 'invalid');
+      await refused(
+        create({
+          allowedOrigins: Array.from(
+            { length: 11 },
+            (_, i) => `https://a${i}.example`,
+          ),
+        }),
+        'invalid',
+      );
+      const made = await create({
+        allowedOrigins: ['https://a.example', 'https://a.example'],
+      });
+      expect((await profile(made.clientId)).allowed_origins).toEqual([
+        'https://a.example',
+      ]);
+      await s.pool.query(
+        `insert into client_profiles (client_id, channel_id, kind, display_name, status) values ('left-over', (select id from channels where slug = 'hypha'), 'mcp_host', 'L', 'active')`,
+      );
+      await refused(create({ clientId: 'left-over' }), 'conflict');
+    });
+
+    it('rotates a secret client whose auth method was never stored (the library default)', async () => {
+      const made = await create({});
+      await s.pool.query(
+        `update as_oauth_client set "tokenEndpointAuthMethod" = null where "clientId" = $1`,
+        [made.clientId],
+      );
+      const rotated = await rotateClient(ctx, { clientId: made.clientId });
+      expect(rotated.clientSecret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      await s.pool.query(
+        `update as_oauth_client set "tokenEndpointAuthMethod" = 'weird' where "clientId" = $1`,
+        [made.clientId],
+      );
+      await refused(rotateClient(ctx, { clientId: made.clientId }), 'state');
+    });
+
     it('creates a client on a pending channel (it is refused later by the resolver), not on a revoked one', async () => {
       await createChannel(ctx, { slug: 'argonauts', displayName: 'Argonauts' });
       const made = await create({ channelSlug: 'argonauts' });

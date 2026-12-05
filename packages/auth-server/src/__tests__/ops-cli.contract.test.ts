@@ -258,6 +258,63 @@ run('ops command line', () => {
     expect(empty.code).toBe(1);
   });
 
+  it('--json keeps stdout to one document, even when the follow-up reconcile has findings', async () => {
+    await exec(['channel', 'create', '--slug', 'x1', '--name', 'X']);
+    const r = await exec([
+      'client',
+      'create',
+      '--channel',
+      'x1',
+      '--kind',
+      'integrator',
+      '--auth',
+      'public',
+      '--name',
+      'P',
+      '--redirect-uri',
+      t.REDIRECT,
+      '--resource',
+      t.API,
+      '--json',
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.out.split(String.fromCharCode(10))).toHaveLength(1);
+    expect(JSON.parse(r.out)).toMatchObject({ channel: 'x1' });
+  });
+
+  it('refuses both owner flags, a host override in the URL, and a remote source check without --yes', async () => {
+    const both = await exec([
+      'client',
+      'classify',
+      '--client-id',
+      'nobody',
+      '--owner-person-id',
+      '4',
+      '--clear-owner',
+    ]);
+    expect(both.code).toBe(1);
+    expect(both.err).toContain('not both');
+    const sneaky = io();
+    expect(
+      await runCli(
+        ['reconcile'],
+        {
+          OPS_DATABASE_URL: 'postgresql://u:pw@localhost/db?host=prod.example',
+        },
+        sneaky.channel,
+      ),
+    ).toBe(64);
+    const remote = io();
+    expect(
+      await runCli(
+        ['source', 'check', '--channel', 'hypha'],
+        { OPS_DATABASE_URL: 'postgresql://u:pw@db.remote.example/app' },
+        remote.channel,
+      ),
+    ).toBe(64);
+    expect(remote.err.join('\n')).toContain('add --yes');
+  });
+
   it('a command ends with a reconcile report when something is off, and its own exit code is unchanged', async () => {
     await s.pool.query(
       `insert into client_profiles (client_id, channel_id, kind, display_name, status) values ('ghost', (select id from channels where slug = 'hypha'), 'mcp_host', 'G', 'active')`,

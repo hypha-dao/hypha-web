@@ -54,6 +54,7 @@ const AUTH_METHOD: Record<ClientAuthType, string> = {
 export const CLIENT_GRANT_TYPES = ['authorization_code', 'refresh_token'];
 const CLIENT_ID_PATTERN = /^[A-Za-z0-9._~:/-]{1,200}$/;
 const MAX_REDIRECT_URIS = 5;
+const MAX_ALLOWED_ORIGINS = 10;
 
 /**
  * The library stores a client secret as the SHA-256 of the value, base64url without padding
@@ -96,6 +97,34 @@ function parseJwks(raw: unknown): unknown {
   const parsed = validatePublicClientJwks(raw);
   if (!parsed.valid) throw new OpsError('invalid', `jwks: ${parsed.error}`);
   return parsed.jwks;
+}
+
+/** Browser origins: scheme://host[:port], no path, no wildcard; deduplicated, at most ten. */
+function validateOrigins(raw: readonly string[] | undefined): string[] {
+  const origins = [...new Set(raw ?? [])];
+  if (origins.length > MAX_ALLOWED_ORIGINS)
+    throw new OpsError(
+      'invalid',
+      `at most ${MAX_ALLOWED_ORIGINS} allowed origins`,
+    );
+  for (const origin of origins) {
+    let url: URL;
+    try {
+      url = new URL(origin);
+    } catch {
+      throw new OpsError('invalid', `"${origin}" is not an origin`);
+    }
+    if (
+      !['https:', 'http:'].includes(url.protocol) ||
+      url.origin !== origin ||
+      origin.includes('*')
+    )
+      throw new OpsError(
+        'invalid',
+        `"${origin}" is not an origin (use scheme://host[:port], no path)`,
+      );
+  }
+  return origins;
 }
 
 function validateScopes(scopes: readonly string[] | undefined): string[] {
@@ -153,6 +182,7 @@ export async function createClient(
       `auth must be one of ${CLIENT_AUTH_TYPES.join(', ')}`,
     );
   const displayName = validateDisplayName(input.displayName);
+  const allowedOrigins = validateOrigins(input.allowedOrigins);
   const redirects = [...input.redirectUris];
   if (
     redirects.length < 1 ||
@@ -250,22 +280,31 @@ export async function createClient(
          values ($1, $2, $3, now())`,
         [randomUUID(), clientId, resource],
       );
-    await tx.query(
-      `insert into client_profiles
-         (client_id, channel_id, kind, display_name, owner_person_id, contact_email, description,
-          status, allowed_origins)
-       values ($1, $2, $3, $4, $5, $6, $7, 'active', $8::text[])`,
-      [
-        clientId,
-        channel.id,
-        input.kind,
-        displayName,
-        input.ownerPersonId ?? null,
-        input.contactEmail ?? null,
-        input.description ?? null,
-        [...(input.allowedOrigins ?? [])],
-      ],
-    );
+    try {
+      await tx.query(
+        `insert into client_profiles
+           (client_id, channel_id, kind, display_name, owner_person_id, contact_email, description,
+            status, allowed_origins)
+         values ($1, $2, $3, $4, $5, $6, $7, 'active', $8::text[])`,
+        [
+          clientId,
+          channel.id,
+          input.kind,
+          displayName,
+          input.ownerPersonId ?? null,
+          input.contactEmail ?? null,
+          input.description ?? null,
+          allowedOrigins,
+        ],
+      );
+    } catch (error) {
+      if (isUniqueViolation(error))
+        throw new OpsError(
+          'conflict',
+          `a profile for client "${clientId}" already exists`,
+        );
+      throw error;
+    }
     await writeAudit(tx, ctx.actor, {
       action: 'client.create',
       channelId: channel.id,
@@ -314,10 +353,17 @@ export async function rotateClient(
         'not_found',
         `no authorization-server client "${input.clientId}"`,
       );
+    // No stored method means the library default, a basic-auth secret.
+    const method = rows[0].method ?? AUTH_METHOD.secret;
     const auth = (Object.keys(AUTH_METHOD) as ClientAuthType[]).find(
-      (type) => AUTH_METHOD[type] === rows[0]!.method,
+      (type) => AUTH_METHOD[type] === method,
     );
-    if (!auth || auth === 'public')
+    if (!auth)
+      throw new OpsError(
+        'state',
+        `client "${input.clientId}" has an unknown auth method`,
+      );
+    if (auth === 'public')
       throw new OpsError(
         'state',
         'a public client has no credentials to rotate',

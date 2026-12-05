@@ -13,6 +13,8 @@ import {
   CONTROL_PLANE_AUDIT_ACTIONS,
   CONTROL_PLANE_SECRET_TIERS,
   SECRET_KEY_ID_PATTERN,
+  SECRET_PAYLOAD_MAX_LENGTH,
+  SECRET_PAYLOAD_PATTERN,
   HYPHA_CHANNEL_ID,
   HYPHA_CHANNEL_SLUG,
   SOURCE_ENVIRONMENT_PATTERN,
@@ -118,6 +120,12 @@ describe('migration 0113 matches the Drizzle schema', () => {
     ).toEqual([...CONTROL_PLANE_SECRET_TIERS]);
     expect(secretsSql).toContain(
       `"key_id" ~ '${SECRET_KEY_ID_PATTERN.source}'`,
+    );
+  });
+
+  it('has the same payload check as the schema', () => {
+    expect(secretsSql).toContain(
+      `"payload" ~ '${SECRET_PAYLOAD_PATTERN.source}' AND length("payload") <= ${SECRET_PAYLOAD_MAX_LENGTH}`,
     );
   });
 

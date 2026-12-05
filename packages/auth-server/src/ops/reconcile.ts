@@ -211,10 +211,19 @@ async function applyFix(
         `select name from as_oauth_client where "clientId" = $1`,
         [finding.subject],
       );
-      return ensureDefaultClientProfile(tx, {
+      const created = await ensureDefaultClientProfile(tx, {
         clientId: finding.subject,
         name: rows[0]?.name ?? null,
       });
+      // A client disabled by hand gets a suspended profile, so the repair adds no new drift.
+      if (created) {
+        const { rowCount } = await tx.query(
+          `select 1 from as_oauth_client where "clientId" = $1 and disabled = true`,
+          [finding.subject],
+        );
+        if (rowCount) await setClientState(tx, finding.subject, 'suspended');
+      }
+      return created;
     }
     case 'inactive_profile_client_enabled': {
       const { rows } = await tx.query<{ status: 'suspended' | 'revoked' }>(
@@ -225,9 +234,20 @@ async function applyFix(
       await setClientState(tx, finding.subject, rows[0].status);
       return true;
     }
-    case 'revoked_channel_client_not_revoked':
+    case 'revoked_channel_client_not_revoked': {
+      // Already handled by another finding of the same run (a client can match two).
+      const { rows } = await tx.query<{ status: string }>(
+        `select status from client_profiles where client_id = $1`,
+        [finding.subject],
+      );
+      const { rowCount } = await tx.query(
+        `select 1 from as_oauth_client where "clientId" = $1 and disabled = false`,
+        [finding.subject],
+      );
+      if (rows[0]?.status === 'revoked' && !rowCount) return false;
       await setClientState(tx, finding.subject, 'revoked');
       return true;
+    }
     case 'mcp_host_without_mcp_link': {
       if (!ctx.mcpResources.length) return false;
       const { rowCount } = await tx.query(
@@ -265,6 +285,7 @@ export async function reconcile(
   const fixed: ReconcileResult['fixed'] = [];
   let findings = before;
   if (options.fix && before.some((f) => f.fix && f.severity === 'drift')) {
+    const run = randomUUID();
     await inTransaction(ctx, async (tx) => {
       for (const finding of before) {
         if (!finding.fix || finding.severity !== 'drift') continue;
@@ -272,13 +293,22 @@ export async function reconcile(
         fixed.push({ code: finding.code, subject: finding.subject });
         const isChannel =
           finding.code === 'revoked_channel_source_not_suspended';
+        const channelId = isChannel
+          ? (
+              await tx.query<{ id: string }>(
+                `select id from channels where slug = $1`,
+                [finding.subject],
+              )
+            ).rows[0]?.id ?? null
+          : null;
         await writeAudit(tx, ctx.actor, {
           action: 'reconcile.fix',
+          channelId,
           clientId: isChannel ? null : finding.subject,
           detail: {
             code: finding.code,
             subject: finding.subject,
-            run: randomUUID(),
+            run,
           },
         });
       }

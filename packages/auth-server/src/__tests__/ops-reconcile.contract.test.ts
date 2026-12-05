@@ -115,6 +115,44 @@ run('reconcile', () => {
     });
   });
 
+  it('a client disabled by hand with no profile gets a suspended profile, so --fix leaves no new drift; one run id per --fix', async () => {
+    await s.pool.query('delete from client_profiles where client_id = $1', [
+      cimd,
+    ]);
+    await s.pool.query(
+      `update as_oauth_client set disabled = true where "clientId" = $1`,
+      [cimd],
+    );
+    const fixed = await reconcile(ctx, { fix: true });
+    expect(fixed.drift).toBe(0);
+    expect(
+      (
+        await s.pool.query(
+          'select status from client_profiles where client_id = $1',
+          [cimd],
+        )
+      ).rows[0].status,
+    ).toBe('suspended');
+  });
+
+  it('every audit row of one --fix shares a run id, and a channel repair records the channel', async () => {
+    await s.pool.query(
+      `update channels set status = 'revoked', revoked_at = now() where slug = 'argonauts'`,
+    );
+    const mark = await t.auditMark(s.pool);
+    const fixed = await reconcile(ctx, { fix: true });
+    expect(fixed.fixed.length).toBeGreaterThanOrEqual(2);
+    const rows = (await t.auditSince(s.pool, mark)).filter(
+      (a) => a.action === 'reconcile.fix',
+    );
+    expect(rows).toHaveLength(fixed.fixed.length);
+    expect(new Set(rows.map((a) => a.detail.run)).size).toBe(1);
+    const channelRow = rows.find(
+      (a) => a.detail.code === 'revoked_channel_source_not_suspended',
+    );
+    expect(channelRow?.channel_id).toBeTruthy();
+  });
+
   it('a profile without a client: reported, never fixed', async () => {
     await s.pool.query(
       `insert into client_profiles (client_id, channel_id, kind, display_name, status) values ('ghost', $1, 'mcp_host', 'Ghost', 'active')`,

@@ -194,8 +194,13 @@ export async function runCli(
     io.err('OPS_DATABASE_URL is not a valid URL.');
     return 64;
   }
-  const readOnly =
-    command === 'source check' || (command === 'reconcile' && !v.fix);
+  // `source check` decrypts a secret and writes audit rows, so it needs --yes on a remote target.
+  const readOnly = command === 'reconcile' && !v.fix;
+  // The driver lets a `host` query parameter override the URL's host, so the guard cannot trust it.
+  if (target.searchParams.has('host') || target.searchParams.has('hostaddr')) {
+    io.err('OPS_DATABASE_URL must not use a host or hostaddr query parameter.');
+    return 64;
+  }
   const local = LOCAL_HOSTS.has(target.hostname);
   if (!local && !readOnly && !v.yes) {
     io.err(
@@ -329,6 +334,11 @@ export async function runCli(
         break;
       }
       case 'client classify': {
+        if (v['clear-owner'] && v['owner-person-id'] !== undefined)
+          throw new OpsError(
+            'invalid',
+            'use either --owner-person-id or --clear-owner, not both',
+          );
         const r = await classifyClient(ctx, {
           clientId: need(v['client-id'], 'client-id'),
           kind: v.kind as never,
@@ -395,10 +405,16 @@ export async function runCli(
         return 64;
     }
     // Every command ends with a read-only reconcile, so drift is seen the moment it appears.
-    // The command has already committed; its exit code does not depend on this.
-    const report = await reconcile(ctx);
-    if (report.drift > 0 || report.findings.length > 0)
-      printReport(io, report, !!v.json, true);
+    // The command has already committed; its exit code does not depend on this, even if the scan fails.
+    try {
+      const report = await reconcile(ctx);
+      if (report.drift > 0 || report.findings.length > 0)
+        printReport(io, report, !!v.json, true);
+    } catch {
+      io.err(
+        'warning: the follow-up reconcile could not run; the command itself succeeded.',
+      );
+    }
     return 0;
   } catch (error) {
     if (error instanceof OpsError) {
@@ -422,7 +438,11 @@ function printReport(
   json: boolean,
   trailer = false,
 ) {
-  if (json) return io.out(JSON.stringify(trailer ? { reconcile: r } : r));
+  // A trailer never shares stdout with a command's JSON result: that stays one parseable document.
+  if (json)
+    return trailer
+      ? io.err(JSON.stringify({ reconcile: r }))
+      : io.out(JSON.stringify(r));
   io.out(
     `${trailer ? 'reconcile: ' : ''}${r.drift} drift, ${
       r.findings.length - r.drift
