@@ -1884,8 +1884,8 @@ export function MyConnections({
   /** When set, this is one space's messages: direct and groups, plus its channels. */
   spaceSlug?: string;
   /**
-   * Compact stack for the narrow right panel. Keeps categories above the list
-   * and scrolls inside the panel instead of using the page `lg` two-column layout.
+   * Compact stack for the narrow right panel: unified All messages only (no
+   * filter tabs), scrolling inside the panel instead of the page `lg` layout.
    */
   embedded?: boolean;
 }) {
@@ -2861,6 +2861,19 @@ export function MyConnections({
     ];
     const counts = inboxFilterCounts(countedRows);
     const tabCounts = mobileInboxTabCounts(countedRows);
+    // Right-panel dock: always the unified All list (no filter tabs).
+    if (embedded && section === 'messages' && !picking) {
+      const scopedDirect = spaceSlug ? scopedDirectForList : directForList;
+      const scopedChannels = spaceSlug ? scopedChannelRows : channelRows;
+      return {
+        rows: sortConversationsByLastMessage([
+          ...scopedDirect,
+          ...scopedChannels,
+        ]),
+        counts,
+        tabCounts,
+      };
+    }
     if (spaceSlug && section === 'messages' && !picking) {
       if (spaceTab === 'all') {
         return {
@@ -2970,6 +2983,7 @@ export function MyConnections({
   }, [
     channels,
     client,
+    embedded,
     inboxContext,
     inboxFilter,
     isLargeInbox,
@@ -3124,7 +3138,9 @@ export function MyConnections({
     section === 'archived'
       ? t('tabs.archived')
       : section === 'messages' && !picking
-      ? isLargeInbox
+      ? embedded || (!isLargeInbox && mobileTab === 'all')
+        ? t('inbox.allTitle')
+        : isLargeInbox
         ? t(`inbox.${inboxFilter}Title`)
         : mobileTab === 'groups'
         ? t('groups')
@@ -3541,7 +3557,7 @@ export function MyConnections({
               )}
             >
               <div className="flex shrink-0 flex-col gap-3">
-                {section === 'messages' && !picking ? (
+                {section === 'messages' && !picking && !embedded ? (
                   <MessagesInboxMobileTabs
                     value={spaceInbox ? spaceTab : mobileTab}
                     counts={inboxView.tabCounts}
