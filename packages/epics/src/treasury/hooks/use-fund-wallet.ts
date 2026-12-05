@@ -16,6 +16,9 @@ export interface UseFundWalletParams {
   subtitle?: string;
   /** Optional default funding route to skip the provider selection step. */
   defaultFundingMethod?: DefaultFundingMethod;
+  /** Prefills the Privy checkout. Passed with `asset` so card buys a set amount of USDC. */
+  amount?: string;
+  asset?: 'USDC' | 'native-currency';
 }
 
 export function useFundWallet({
@@ -25,24 +28,48 @@ export function useFundWallet({
   subtitle = 'Share this QR code or wallet address to receive funds in this wallet.',
   chain = base,
   defaultFundingMethod,
+  amount,
+  asset = 'USDC',
 }: UseFundWalletParams) {
   const { fundWallet: privyFundWallet } = usePrivyFund();
 
   const fundWallet = useCallback(async () => {
-    if (!address) return;
+    if (!address) return false;
+    const uiConfig = {
+      receiveFundsTitle: title,
+      receiveFundsSubtitle: subtitle,
+    };
     try {
-      await privyFundWallet(address, {
-        chain,
-        defaultFundingMethod,
-        uiConfig: {
-          receiveFundsTitle: title,
-          receiveFundsSubtitle: subtitle,
-        },
-      });
+      if (amount) {
+        await privyFundWallet(address, {
+          chain,
+          amount,
+          asset,
+          defaultFundingMethod,
+          uiConfig,
+        });
+      } else {
+        await privyFundWallet(address, {
+          chain,
+          defaultFundingMethod,
+          uiConfig,
+        });
+      }
+      return true;
     } catch (e) {
       console.error('Funding a wallet failed:', e);
+      return false;
     }
-  }, [privyFundWallet, address, title, subtitle, chain, defaultFundingMethod]);
+  }, [
+    privyFundWallet,
+    address,
+    title,
+    subtitle,
+    chain,
+    defaultFundingMethod,
+    amount,
+    asset,
+  ]);
 
   return { fundWallet };
 }
