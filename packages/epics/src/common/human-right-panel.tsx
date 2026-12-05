@@ -1289,6 +1289,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     openCoherenceChat,
     openHumanChatPanel,
     closeHumanChatPanel,
+    pendingSpaceRoom,
+    clearPendingSpaceRoom,
     setUnreadMentionCount,
   } = useHumanChatPanel();
   const chatModeRef = useRef(mode);
@@ -1342,7 +1344,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     : routeSpaceSlug || coherenceSpaceSlug?.trim() || undefined;
   const [spaceRoom, setSpaceRoom] = useState<
     'messages' | 'space' | 'ecosystem' | 'public'
-  >('space');
+  >('messages');
   const showingSpaceMessagesList =
     mode === 'space' && spaceRoom === 'messages' && Boolean(spaceSlug?.trim());
   /** Last `?spaceChat=` deep link applied for this pathname (avoid re-entry). */
@@ -5903,6 +5905,45 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     const qs = next.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [spaceSlug, pathname, router, searchParams, openHumanChatPanel]);
+
+  // Header chat icon (and callers) can request a room via
+  // `openHumanChatPanel({ spaceRoom })`. Apply once the panel is open.
+  useEffect(() => {
+    if (!open || !pendingSpaceRoom) return;
+    const next = pendingSpaceRoom;
+    clearPendingSpaceRoom();
+
+    // Prefer `closeCoherenceChat` — `exitCoherenceChat` closes the panel on
+    // Messages and would fight this open path.
+    closeCoherenceChat();
+
+    if (next === spaceRoom) return;
+
+    joinedRef.current = null;
+    openingTimelineRoomIdRef.current = null;
+    messagesRoomIdRef.current = null;
+    if (timelineFlushRafRef.current != null) {
+      cancelAnimationFrame(timelineFlushRafRef.current);
+      timelineFlushRafRef.current = null;
+    }
+    pendingTimelineRedactIdsRef.current = new Set();
+    pendingTimelineMessagesRef.current = new Map();
+    const currentRoomId = roomIdRef.current;
+    if (currentRoomId) {
+      matrixRef.current.unregisterRoomListener(currentRoomId);
+    }
+    roomIdRef.current = null;
+    setRoomId(null);
+    setMessages([]);
+    setPaintedRoomId(null);
+    setSpaceRoom(next);
+  }, [
+    clearPendingSpaceRoom,
+    closeCoherenceChat,
+    open,
+    pendingSpaceRoom,
+    spaceRoom,
+  ]);
 
   /**
    * Messages inbox (and similar) deep-links:

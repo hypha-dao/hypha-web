@@ -340,7 +340,8 @@ export function HumanSidebarTrigger() {
             });
             return;
           }
-          openHumanChatPanel();
+          // Top-bar chat icon opens the Messages inbox, not Space chat.
+          openHumanChatPanel({ spaceRoom: 'messages' });
         }}
         aria-expanded={open}
         aria-describedby={
