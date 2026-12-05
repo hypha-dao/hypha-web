@@ -58,6 +58,8 @@ export interface Deal {
   callReference: string | null;
   programme: string | null;
   eligibilityNotes: string | null;
+  /** Matrix room for this item's discussion. Null until someone opens it. */
+  chatRoomId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

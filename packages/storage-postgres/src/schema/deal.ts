@@ -78,6 +78,8 @@ export const deals = pgTable(
     callReference: text('call_reference'),
     programme: text('programme'),
     eligibilityNotes: text('eligibility_notes'),
+    /** Matrix room for this item's discussion. Null until someone opens it. */
+    chatRoomId: text('chat_room_id'),
     ...commonDateFields,
   },
   (table) => [

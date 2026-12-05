@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   MessageSquare,
   MessagesSquare,
+  Kanban,
   Radio,
   Scroll,
   Target,
@@ -22,6 +23,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
+  inboxFilterIsListed,
   MOBILE_INBOX_TABS,
   type InboxFilter,
   type MobileInboxTab,
@@ -34,11 +36,12 @@ const SPACE_CATEGORY_ICONS: Record<MobileInboxTab, ElementType> = {
   channels: Hash,
 };
 
-/** Channels, proposals, signals, quests, and context sit under Spaces. */
+/** Channels, proposals, signals, pipeline, quests, and context sit under Spaces. */
 const SPACE_FILTERS: readonly InboxFilter[] = [
   'rooms',
   'proposals',
   'signals',
+  'pipeline',
   'quests',
   'context',
 ];
@@ -65,6 +68,7 @@ const FILTER_ICONS: Record<InboxFilter, ElementType> = {
   rooms: Circle,
   proposals: FileText,
   signals: Radio,
+  pipeline: Kanban,
   quests: Scroll,
   context: Compass,
   ecosystem: Target,
@@ -252,7 +256,9 @@ function SpaceFilters({
       />
       {open ? (
         <div id="inbox-space-filters">
-          {SPACE_FILTERS.map((filter) => (
+          {SPACE_FILTERS.filter((filter) =>
+            inboxFilterIsListed(filter, counts[filter]),
+          ).map((filter) => (
             <FilterRow
               key={filter}
               filter={filter}

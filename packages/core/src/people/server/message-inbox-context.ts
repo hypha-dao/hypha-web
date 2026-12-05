@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm';
 import {
   coherences,
+  deals,
   documents,
   spaceContextSections,
   spaceQuests,
@@ -67,6 +68,17 @@ export type MessageInboxContextSectionLabel = {
   rootTitle: string;
 };
 
+/** Pipeline item whose discussion room exists. */
+export type MessageInboxPipelineLabel = {
+  roomId: string;
+  title: string;
+  dealId: number;
+  spaceSlug: string;
+  spaceTitle: string;
+  rootSlug: string;
+  rootTitle: string;
+};
+
 /** Quest channel opened when the Quest proposal passed. */
 export type MessageInboxQuestLabel = {
   roomId: string;
@@ -84,12 +96,14 @@ export type MessageInboxContext = {
   proposals: MessageInboxProposalLabel[];
   contexts: MessageInboxContextSectionLabel[];
   quests: MessageInboxQuestLabel[];
+  pipelines: MessageInboxPipelineLabel[];
 };
 
 const SIGNAL_LABEL_LIMIT = 400;
 const PROPOSAL_LABEL_LIMIT = 400;
 const CONTEXT_LABEL_LIMIT = 400;
 const QUEST_LABEL_LIMIT = 400;
+const PIPELINE_LABEL_LIMIT = 400;
 /** Every signal that emails or pushes this member. Do not drop one of these. */
 const NOTIFIED_SIGNAL_LIMIT = 1000;
 const MEMBER_SPACES_TIMEOUT_MS = 8_000;
@@ -513,5 +527,67 @@ export async function getMessageInboxContext(
     ];
   });
 
-  return { spaces: memberSpaces, signals, proposals, contexts, quests };
+  const involvedDeals = await db
+    .select({
+      id: deals.id,
+      title: deals.title,
+      chatRoomId: deals.chatRoomId,
+      spaceId: deals.spaceId,
+      spaceSlug: spaces.slug,
+      spaceTitle: spaces.title,
+    })
+    .from(deals)
+    .innerJoin(spaces, eq(spaces.id, deals.spaceId))
+    .where(
+      and(
+        isNotNull(deals.chatRoomId),
+        or(
+          eq(deals.ownerId, memberId),
+          eq(deals.accountManagerId, memberId),
+          sql`${deals.teamMemberIds} @> ${JSON.stringify([memberId])}::jsonb`,
+          spaceIds.length > 0 ? inArray(deals.spaceId, spaceIds) : sql`false`,
+        ),
+      ),
+    )
+    .orderBy(desc(deals.updatedAt))
+    .limit(PIPELINE_LABEL_LIMIT);
+
+  const seenPipelineRooms = new Set<string>();
+  const pipelines = involvedDeals.flatMap((row) => {
+    const roomId = row.chatRoomId?.trim();
+    const title = row.title?.trim();
+    const spaceSlug = row.spaceSlug?.trim();
+    const spaceTitle = row.spaceTitle?.trim();
+    const space = byId.get(row.spaceId);
+    if (
+      !roomId ||
+      !title ||
+      !spaceSlug ||
+      !spaceTitle ||
+      seenPipelineRooms.has(roomId)
+    ) {
+      return [];
+    }
+    seenPipelineRooms.add(roomId);
+    return [
+      {
+        roomId,
+        title,
+        dealId: row.id,
+        spaceSlug,
+        spaceTitle,
+        rootSlug: space?.rootSlug ?? spaceSlug,
+        rootTitle: space?.rootTitle ?? spaceTitle,
+      },
+    ];
+  });
+
+  return {
+    spaces: memberSpaces,
+    signals,
+    proposals,
+    contexts,
+    quests,
+    pipelines,
+  };
 }
