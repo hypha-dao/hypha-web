@@ -8,6 +8,7 @@ export const UNGUARDED_ACTIONS: readonly string[] = [
   'coherence/server/actions.ts::createCoherenceAction',
   'coherence/server/actions.ts::updateCoherenceBySlugAction',
   'coherence/server/actions.ts::deleteCoherenceBySlugAction',
+  'coherence/server/actions.ts::ensureSignalRoomAction',
   'coherence/server/actions.ts::updateCoherenceSignalBySlugAction',
   'coherence/server/actions.ts::patchCoherenceTaskBySlugAction',
   'coherence/server/actions.ts::mergeCoherenceTagsAction',
