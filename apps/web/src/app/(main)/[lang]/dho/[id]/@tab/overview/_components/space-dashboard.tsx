@@ -30,7 +30,6 @@ import {
   PersonAvatar,
   getSignalPath,
   sortByMostRecentlyActive,
-  subscribeMainColumnScroll,
   useAiPanel,
   useChainScrollAtEdge,
   useMemberDirectoryConnect,
@@ -488,6 +487,16 @@ export function SpaceDashboard({
   const { space } = useSpaceBySlug(spaceSlug);
   const noun = useSpaceNoun(space);
   const overviewVisibility = mobileLayout ? { mobile: true } : undefined;
+  // The rail is a right column from `lg`. Below that it stacks under the
+  // main column, and those sections should keep the main-panel look.
+  const [railColumn, setRailColumn] = useState(false);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const apply = () => setRailColumn(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
   const mainSections = visibleOverviewMainSections(
     space?.screenLayout,
     overviewVisibility,
@@ -891,12 +900,7 @@ export function SpaceDashboard({
               {t('open')}
             </Link>
           </div>
-          <div
-            className={cn(
-              'mt-3 min-w-0 border border-border',
-              placement === 'rail' ? 'bg-background' : '!bg-transparent',
-            )}
-          >
+          <div className="mt-3 min-w-0 border border-border !bg-transparent">
             {signalsLoading && featuredSignals.length === 0 ? (
               <div className="flex flex-col divide-y divide-border">
                 <div className="p-4">
@@ -1024,7 +1028,11 @@ export function SpaceDashboard({
           href={`${home}/ecosystem-navigation`}
           openLabel={t('open')}
         >
-          <EcosystemDiagram spaceSlug={spaceSlug} stacked />
+          <EcosystemDiagram
+            spaceSlug={spaceSlug}
+            stacked
+            showMembership={placement !== 'rail'}
+          />
         </Panel>
       );
     }
@@ -1088,77 +1096,81 @@ export function SpaceDashboard({
   // When AI is open, drop the overview rail (Needs you, etc.) so the center
   // column can breathe — same idea as mutually exclusive side panels.
   const showRail = railSections.length > 0 && !aiPanelOpen;
-  // Same Messages inbox move: wheel/touch past a column edge scrolls the page
-  // — down to the footer, up to reopen the space banner when it is on. Tile
-  // set does not matter; both columns share one fold height.
-  const chainMainScroll = useChainScrollAtEdge();
-  const chainRailScroll = useChainScrollAtEdge();
+  // One scroll the whole way, with or without the cover. The columns stay
+  // sticky scrollports: the wheel moves the page until they lock, then the
+  // column, and past either edge the page again (footer, or the cover).
+  // Swapping overflow at the lock line was the hitch.
+  const chainMainScroll = useChainScrollAtEdge({ handoffAtSticky: true });
+  const chainRailScroll = useChainScrollAtEdge({ handoffAtSticky: true });
 
-  // Stick only after the cover has settled — otherwise page scroll that
-  // reopens the banner slides the panels under it. Fold height stays on the
-  // whole time so locking/unlocking does not collapse document flow (that
-  // height snap was the remaining jump). While unsettled, overflow is hidden
-  // so wheel hits the page and collapses the banner; after settle it becomes
-  // an inner scrollport with chain-scroll to the footer / banner reopen.
-  // Hysteresis avoids flip-flopping sticky around the settle line.
-  // Start unsettled when the cover is on so the first paint does not flash
-  // sticky/overflow before the settle sync runs.
-  const [bannerSettled, setBannerSettled] = useState(() => !showBanner);
   useEffect(() => {
     if (!showBanner) {
-      setBannerSettled(true);
+      document.documentElement.style.removeProperty('--overview-fold-top');
       return;
     }
-    const SETTLE_IN_PX = 2;
-    const SETTLE_OUT_PX = 40;
-    const sync = () => {
-      const sentinel = document.querySelector<HTMLElement>(
-        '[data-space-banner-bottom]',
-      );
-      if (!sentinel) {
-        setBannerSettled(true);
-        return;
-      }
+    // Measured once and on resize. Writing this on every scroll frame changed
+    // the column height under the wheel.
+    const publish = () => {
       const bar = document.querySelector<HTMLElement>(
         '[data-space-sticky-bar]',
       );
-      const barHeight = bar?.getBoundingClientRect().height ?? 0;
+      const menuTop = readMenuTopPx();
+      const barBottom = bar?.getBoundingClientRect().bottom ?? 0;
       const appearAt =
-        readMenuTopPx() +
-        (Number.isFinite(barHeight) && barHeight > 0 ? barHeight : 0);
-      const bottom = sentinel.getBoundingClientRect().bottom;
-      setBannerSettled((prev) =>
-        prev
-          ? bottom <= appearAt + SETTLE_OUT_PX
-          : bottom <= appearAt + SETTLE_IN_PX,
-      );
+        Number.isFinite(barBottom) && barBottom > menuTop ? barBottom : menuTop;
+      const next = `${Math.ceil(appearAt)}px`;
+      const root = document.documentElement;
+      if (root.style.getPropertyValue('--overview-fold-top') !== next) {
+        root.style.setProperty('--overview-fold-top', next);
+      }
     };
-    sync();
-    return subscribeMainColumnScroll(sync);
+    publish();
+    const bar = document.querySelector<HTMLElement>('[data-space-sticky-bar]');
+    const ro =
+      typeof ResizeObserver !== 'undefined' && bar
+        ? new ResizeObserver(publish)
+        : null;
+    if (bar) ro?.observe(bar);
+    window.addEventListener('resize', publish);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', publish);
+      document.documentElement.style.removeProperty('--overview-fold-top');
+    };
   }, [showBanner]);
-  const foldLocked = !showBanner || bannerSettled;
 
   // Messages-style at lg+: both columns share one fold height so bottoms stay
-  // aligned whether or not sticky has engaged. Sticky + inner scroll only
-  // after settle (see above). Rail stays on the right — never reflow under
-  // main when AI/chat opens. Secondary chrome only mounts when the banner is
-  // on. Mobile already page-scrolls because these lg: rules do not apply.
+  // aligned. Rail stays on the right — never reflow under main when AI/chat
+  // opens. Secondary chrome only mounts when the banner is on. Mobile already
+  // page-scrolls because these lg: rules do not apply.
   const columnFoldHeight = showBanner
-    ? 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-var(--secondary-chrome-actions-row-height,66px)-2rem)]'
+    ? 'lg:h-[calc(100svh-var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))-2rem)] lg:max-h-[calc(100svh-var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))-2rem)]'
     : 'lg:h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)] lg:max-h-[calc(100svh-var(--menu-top-height,4.5rem)-0.75rem-2rem)]';
+  const columnStickyClass = showBanner
+    ? 'lg:sticky lg:top-[var(--overview-fold-top,calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px)))] lg:z-10'
+    : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10';
   const columnScrollClass = cn(
-    foldLocked &&
-      (showBanner
-        ? 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+var(--secondary-chrome-actions-row-height,66px))] lg:z-10 lg:bg-page-background'
-        : 'lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:bg-page-background'),
+    columnStickyClass,
+    // Clear on purpose. Tile shells carry the paper; the column must not,
+    // or that fill covers the padding and the gaps between tiles.
+    'lg:bg-transparent',
     columnFoldHeight,
-    // Stable gutter so enabling the scrollbar on settle does not nudge width.
     'lg:min-h-0 lg:[scrollbar-gutter:stable]',
-    // Unsettled: clip to the fold (not a scrollport) so wheel collapses the
-    // banner. Settled: inner scroll + chain-scroll at the edges.
-    foldLocked
-      ? 'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar'
-      : 'lg:overflow-hidden',
+    'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+    // Shared inset before each thumb, so See more and the rail controls
+    // sit the same distance from the scrollbar. The column stays clear,
+    // so this is wash, not a paper strip.
+    'lg:pr-2',
+    OVERVIEW_COLUMN_CHILD_LAYOUT,
+  );
+  const railScrollClass = cn(
+    columnStickyClass,
+    'lg:bg-transparent',
+    columnFoldHeight,
+    'lg:min-h-0 lg:[scrollbar-gutter:stable]',
+    'lg:overflow-y-auto lg:overscroll-contain narrow-scrollbar',
+    // Matches the main column inset before the thumb.
+    'lg:pr-2',
     OVERVIEW_COLUMN_CHILD_LAYOUT,
   );
 
@@ -1166,9 +1178,9 @@ export function SpaceDashboard({
     <div
       className={cn(
         'space-dashboard-surface flex flex-col gap-12',
-        // Tighter column gap only below xl — at lg the dual panel shares a
-        // narrower viewport even after the wider space Container.
-        showRail && 'lg:flex-row lg:items-start lg:gap-5 xl:gap-8',
+        // Same step as the gap between rail tiles. A wider xl gap, plus
+        // padding on both facing edges, left a wash band between the columns.
+        showRail && 'lg:flex-row lg:items-start lg:gap-4',
       )}
     >
       <div
@@ -1176,9 +1188,9 @@ export function SpaceDashboard({
         data-overview-column={showRail ? '' : undefined}
         className={cn(
           'flex min-w-0 flex-1 flex-col gap-12',
-          // Clear the column scrollbar / rail edge so "See more" and avatars
-          // are not flush against the thumb.
-          showRail && cn(columnScrollClass, 'lg:pr-3'),
+          // The column gap is the space between the panels. The thumb inset
+          // lives on the scroll class, shared with the rail.
+          showRail && columnScrollClass,
         )}
       >
         {mainSections.map((section) => renderSection(section, 'main'))}
@@ -1191,27 +1203,24 @@ export function SpaceDashboard({
           data-overview-rail=""
           aria-label={t('overviewRailLabel')}
           className={cn(
-            'flex w-full min-w-0 flex-col gap-4 [&_.craft-page-title]:text-5',
+            'flex w-full min-w-0 flex-col gap-12 lg:gap-4 lg:[&_.craft-page-title]:text-5',
             'lg:w-[min(22rem,36%)] lg:shrink-0',
-            columnScrollClass,
-            'lg:pl-1 lg:pr-3',
+            railScrollClass,
           )}
         >
           {railSections.map((section) => {
-            const node = renderSection(section, 'rail');
+            const node = renderSection(section, railColumn ? 'rail' : 'main');
             if (node == null) return null;
-            // Strip / summary sections already carry their own card chrome.
-            // Filled like home tiles — main column stays wash-transparent.
+            // Around and token holdings already carry their own card chrome.
+            // Signals and treasury share the same filled tile as Needs you.
+            // The fill is the desktop right column only.
             const bareStrip =
-              section === 'around' ||
-              section === 'treasury' ||
-              section === 'signals' ||
-              section === 'token-holdings';
+              section === 'around' || section === 'token-holdings';
             return (
               <div
                 key={`rail-${section}`}
                 className={
-                  bareStrip
+                  bareStrip || !railColumn
                     ? 'flex min-w-0 shrink-0 flex-col'
                     : 'flex min-w-0 shrink-0 flex-col border border-border bg-background p-4'
                 }

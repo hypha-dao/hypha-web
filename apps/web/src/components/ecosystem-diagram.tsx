@@ -74,9 +74,12 @@ export function EcosystemDiagram({
   spaceSlug,
   /** Overview: stack structure + flows panes (never side-by-side). */
   stacked = false,
+  /** Right rail hides the individuals row. The main column keeps it. */
+  showMembership = true,
 }: {
   spaceSlug: string;
   stacked?: boolean;
+  showMembership?: boolean;
 }) {
   const t = useTranslations('SelectNavigationAction');
   const { lang } = useParams<{ lang: string }>();
@@ -159,10 +162,12 @@ export function EcosystemDiagram({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <EcosystemMembershipModules
-        spaceSlug={selectedSlug}
-        spaceTitle={selectedTitle}
-      />
+      {showMembership ? (
+        <EcosystemMembershipModules
+          spaceSlug={selectedSlug}
+          spaceTitle={selectedTitle}
+        />
+      ) : null}
       <div className="relative w-full">
         <MyceliumEcosystem
           data={hierarchy}
