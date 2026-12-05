@@ -18,3 +18,22 @@ export function isSignalThreadJoin({
   // A freshly created space room reopens with the space slug as its slug.
   return slug !== (spaceSlug?.trim() ?? '');
 }
+
+/**
+ * Whether a call from the open thread is a signal call. A quest discussion has a slug too, but it
+ * is not a signal: it calls in its own room like any other channel (#2837).
+ */
+export function isSignalCallThread({
+  coherenceSlug,
+  spaceSlug,
+  isPublic,
+  channel,
+}: {
+  coherenceSlug: string | null | undefined;
+  spaceSlug: string | null | undefined;
+  isPublic: boolean;
+  channel: string | null | undefined;
+}): boolean {
+  if (channel && channel !== 'signal') return false;
+  return isSignalThreadJoin({ coherenceSlug, spaceSlug, isPublic });
+}

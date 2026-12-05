@@ -1338,7 +1338,10 @@ export function SpaceQuestDetail({
   const listHref = `/${locale}/dho/${spaceSlug}/quests`;
   const questNeighbors = useMemo(() => {
     const ordered = [...(questList?.quests ?? [])]
-      .filter((item) => questListBucket(item) !== 'archived')
+      .filter((item) => {
+        const bucket = questListBucket(item);
+        return bucket !== 'archived' && bucket !== 'unpublished';
+      })
       .sort(
         (a, b) =>
           new Date(b.latestUpdateAt).getTime() -

@@ -9,20 +9,23 @@ export const AUTH_SERVER_SCOPES = [
   'spaces:read',
   'agreements:vote',
   'signals:write',
+  'quests:write',
   'offline_access',
 ] as const;
 export type AuthServerScope = (typeof AUTH_SERVER_SCOPES)[number];
 /**
- * Scopes that let an app act (prepare votes, create signals), as opposed to read. For clients
- * that are not pre-approved the consent page shows them unticked, with a stronger warning.
+ * Scopes that let an app act (prepare votes, create signals, write quest drafts and updates), as
+ * opposed to read. For clients that are not pre-approved the consent page shows them unticked,
+ * with a stronger warning.
  */
 export const AUTH_SERVER_WRITE_SCOPES: readonly AuthServerScope[] = [
   'agreements:vote',
   'signals:write',
+  'quests:write',
 ];
 /**
  * Scopes a dynamically registered client may carry: the vocabulary as it was before
- * `signals:write`. Dynamic registration is unchanged by MCP writes (and off in production). The
+ * `signals:write` (and `quests:write`). Dynamic registration is unchanged by MCP writes (and off in production). The
  * registration guard drops anything else and narrows the stored row to it (`registration.ts`).
  */
 export const DCR_ALLOWED_SCOPES: readonly AuthServerScope[] = [
@@ -33,12 +36,13 @@ export const DCR_ALLOWED_SCOPES: readonly AuthServerScope[] = [
 /**
  * Scopes a client identified by its metadata document (CIMD, for example Claude Code or ChatGPT)
  * may carry. Its host is proven, and write scopes are offered unticked, not capped (K73); the
- * MCP write scope is still accepted only while MCP writes are on (`scopesForChannel`).
+ * MCP write scope is still accepted only while MCP writes are on (`scopesForResourceKind`).
  */
 export const CIMD_ALLOWED_SCOPES: readonly AuthServerScope[] = [
   'spaces:read',
   'agreements:vote',
   'signals:write',
+  'quests:write',
   'offline_access',
 ];
 /**
@@ -67,6 +71,7 @@ export function scopesForClientKind(
  */
 export const ALWAYS_UNTICKED_SCOPES: readonly AuthServerScope[] = [
   'signals:write',
+  'quests:write',
 ];
 /**
  * Scopes that act in the spaces chosen under `spaces:read` (the same per-space grant), so an
@@ -74,14 +79,16 @@ export const ALWAYS_UNTICKED_SCOPES: readonly AuthServerScope[] = [
  */
 export const SCOPES_REQUIRING_SPACES_READ: readonly AuthServerScope[] = [
   'signals:write',
+  'quests:write',
 ];
 
 /**
- * The channel a resource belongs to. Each channel has its own list of the scopes it accepts (the
- * support grid of the integration kit): the hosted MCP server is the configured resource whose
- * path is `/mcp`, the same rule the app uses to find its host; every other resource is the API.
+ * The kind of a resource (not a channel: a channel is a tenant, #2781). Each kind has its own list
+ * of the scopes it accepts (the support grid of the integration kit): the hosted MCP server is the
+ * configured resource whose path is `/mcp`, the same rule the app uses to find its host; every
+ * other resource is the API.
  */
-export type ResourceChannel = 'mcp' | 'api';
+export type ResourceKind = 'mcp' | 'api';
 
 /** Scopes the hosted MCP resource accepts for reading (E52, P5). */
 export const MCP_READ_SCOPES: readonly AuthServerScope[] = [
@@ -89,15 +96,18 @@ export const MCP_READ_SCOPES: readonly AuthServerScope[] = [
   'offline_access',
 ];
 /** Scopes the hosted MCP resource accepts only while MCP writes are switched on. */
-export const MCP_WRITE_SCOPES: readonly AuthServerScope[] = ['signals:write'];
-/** Scopes the API resource accepts: what it accepted before `signals:write` existed. */
+export const MCP_WRITE_SCOPES: readonly AuthServerScope[] = [
+  'signals:write',
+  'quests:write',
+];
+/** Scopes the API resource accepts: what it accepted before the MCP write scopes existed. */
 export const API_RESOURCE_SCOPES: readonly AuthServerScope[] = [
   'spaces:read',
   'agreements:vote',
   'offline_access',
 ];
 
-export function channelForResource(identifier: string): ResourceChannel {
+export function kindOfResource(identifier: string): ResourceKind {
   try {
     return new URL(identifier).pathname === '/mcp' ? 'mcp' : 'api';
   } catch {
@@ -105,15 +115,24 @@ export function channelForResource(identifier: string): ResourceChannel {
   }
 }
 
-/** The scopes a channel accepts now. MCP write scopes depend on the MCP write switch. */
-export function scopesForChannel(
-  channel: ResourceChannel,
+/** The scopes a resource kind accepts now. MCP write scopes depend on the MCP write switch. */
+export function scopesForResourceKind(
+  kind: ResourceKind,
   options: { mcpWritesEnabled: boolean },
 ): string[] {
-  if (channel === 'api') return [...API_RESOURCE_SCOPES];
+  if (kind === 'api') return [...API_RESOURCE_SCOPES];
   return options.mcpWritesEnabled
     ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES]
     : [...MCP_READ_SCOPES];
+}
+
+/**
+ * Resources every client the library registers itself (metadata document or dynamic
+ * registration) is linked to: the configured MCP resource only. With per-client resource
+ * enforcement on, any other resource needs a link made on purpose.
+ */
+export function defaultClientResources(resources: readonly string[]): string[] {
+  return resources.filter((identifier) => kindOfResource(identifier) === 'mcp');
 }
 
 /**
@@ -125,7 +144,7 @@ export function allowedScopesForResource(
   identifier: string,
   options: { mcpWritesEnabled: boolean },
 ): string[] {
-  return scopesForChannel(channelForResource(identifier), options);
+  return scopesForResourceKind(kindOfResource(identifier), options);
 }
 
 /** Product defaults (reported for confirmation). Seconds. */
@@ -192,10 +211,10 @@ export type AuthServerConfig = {
    */
   dcrEnabled: boolean;
   /**
-   * MCP writes (`signals:write` on the `/mcp` resource). Off in code: only the exact string "true"
+   * MCP writes (`signals:write` and `quests:write` on the `/mcp` resource). Off in code: only the exact string "true"
    * in MCP_WRITES_ENABLED turns it on. Separate from MCP_SERVER_ENABLED (reads) and from the MCP
-   * kill switch. Off means the MCP resource does not accept the scope, so it is neither offered
-   * on the consent page nor issued, and the next refresh of a token that has it drops it.
+   * kill switch. Off means the MCP resource does not accept the write scopes, so they are neither
+   * offered on the consent page nor issued, and the next refresh of a token that has one drops it.
    */
   mcpWritesEnabled: boolean;
 };

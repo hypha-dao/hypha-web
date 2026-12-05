@@ -11,6 +11,8 @@ import {
   isSafeImageUrl,
   toNextImageOptimizerSrc,
   AiPanelTrigger,
+  ConnectAgentButton,
+  useConnectAgentAvailability,
   SpacesRailTopToggle,
   useSpacesRailControl,
   isConnectionsPath,
@@ -173,16 +175,27 @@ export function ConnectedMenuTop({
   const onHome = /\/(?:home|my-dashboard)\/?$/.test(pathname ?? '');
   // Below xl the bottom tab bar is on: keep the space switcher on the left,
   // and park Ask beside Messages in the right cluster. xl+ keeps Ask on the left.
+  // The pilot's "Connect your agent" button sits right after the Hypha logo at xl+, and in the right
+  // cluster below xl. The check is the server's (#2717): for anyone who may not use it nothing is
+  // added here, so the bar is unchanged.
+  const connectAgentOn = useConnectAgentAvailability().available;
   const desktopAiTrigger = aiChatEnabled ? (
-    <div className="hidden xl:flex">
+    <div className="hidden items-center gap-1.5 sm:gap-2 xl:flex">
       <AiPanelTrigger />
     </div>
   ) : null;
-  const mobileAiTrigger = aiChatEnabled ? (
-    <div className="flex xl:hidden">
-      <AiPanelTrigger />
+  const connectAgentAfterLogo = connectAgentOn ? (
+    <div className="hidden shrink-0 items-center xl:flex">
+      <ConnectAgentButton lang={lang} />
     </div>
-  ) : null;
+  ) : undefined;
+  const mobileAiTrigger =
+    aiChatEnabled || connectAgentOn ? (
+      <div className="flex items-center gap-1.5 sm:gap-2 xl:hidden">
+        {aiChatEnabled ? <AiPanelTrigger /> : null}
+        {connectAgentOn ? <ConnectAgentButton lang={lang} /> : null}
+      </div>
+    ) : null;
   const secondaryLeading = desktopAiTrigger ?? leadingAction;
   const resolvedLeadingAction =
     spacesRailActive || secondaryLeading ? (
@@ -276,6 +289,7 @@ export function ConnectedMenuTop({
           </span>
         ) : undefined
       }
+      afterLogo={connectAgentAfterLogo}
       hrefTarget={hrefTarget}
       openMenuLabel={openMenuLabel}
       closeMenuLabel={closeMenuLabel}

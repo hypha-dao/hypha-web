@@ -3,13 +3,8 @@ import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { checkRateLimit } from '@vercel/firewall';
 import {
-  loadAuthServerConfig,
-  allowedScopesForResource,
-  type AuthServerConfig,
-  type AuthServerDisabled,
-} from '@hypha-platform/auth-server/server';
-import {
   commentSignal,
+  createQuestDraft,
   createSignal,
   determineEnvironment,
   failure,
@@ -23,9 +18,11 @@ import {
   getSpaceDhoPath,
   listProposals,
   listQuests,
+  listMembers,
   listSignals,
   listSpaces,
   mcpClientOrigin,
+  postQuestUpdate,
   recordSignalUpvoteOnChain,
   resolveCaller,
   updateSignal,
@@ -38,13 +35,15 @@ import {
 import { createRateSlot } from '../authorize-request';
 import {
   createFirewallWriteRateLimiter,
+  questDraftWindows,
+  questUpdateWindows,
   signalCommentWindows,
   signalCreateWindows,
   signalUpdateWindows,
   signalVoteWindows,
   type FirewallWindow,
 } from '../write-rate-limit';
-import { loadMcpConfig, type AuthServerView } from './config';
+import { getMcpConfig } from './instance';
 import { createMcpRequestHandlers } from './request-handler';
 
 /**
@@ -52,24 +51,6 @@ import { createMcpRequestHandlers } from './request-handler';
  * functions with the caller's context, and the real links. Route files import the handlers from
  * here. No database handle passes through: features reach data through the data-access boundary.
  */
-let authServer: AuthServerConfig | AuthServerDisabled | undefined;
-let mcpConfig: ReturnType<typeof loadMcpConfig> | undefined;
-
-function getMcpConfig() {
-  const as = (authServer ??= loadAuthServerConfig());
-  const view: AuthServerView = as.enabled
-    ? {
-        enabled: true,
-        issuer: as.issuer,
-        resources: as.resources,
-        allowedPersonIds: as.allowedPersonIds,
-        scopesForResource: (resource) => allowedScopesForResource(resource, as),
-        writesEnabled: as.mcpWritesEnabled,
-      }
-    : { enabled: false };
-  return (mcpConfig ??= loadMcpConfig(process.env, view));
-}
-
 // A coarse per-instance safety net; the platform firewall rule is the real flood control.
 const slot = createRateSlot({ limit: 120, windowMs: 60_000 });
 
@@ -100,6 +81,10 @@ const getSignalUpdateLimiter = () =>
   limiterFor('signals.update', signalUpdateWindows);
 const getSignalCommentLimiter = () =>
   limiterFor('signals.comment', signalCommentWindows);
+const getQuestDraftLimiter = () =>
+  limiterFor('quests.draft', questDraftWindows);
+const getQuestUpdateLimiter = () =>
+  limiterFor('quests.update', questUpdateWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -148,7 +133,12 @@ export const mcpHandlers = createMcpRequestHandlers({
     listSpaces: (input, caller) => listSpaces(input, { actor: caller }),
     getSpace: (input, caller) => getSpace(input, { actor: caller }),
     listProposals: (input, caller) => listProposals(input, { actor: caller }),
-    listSignals: (input, caller) => listSignals(input, { actor: caller }),
+    listSignals: (input, caller) =>
+      listSignals(
+        input,
+        { actor: caller },
+        { environment: matrixEnvironment() },
+      ),
     getSignal: (input, caller) => getSignal(input, { actor: caller }),
     getSignalDiscussion: (input, caller) =>
       getSignalDiscussion(
@@ -162,12 +152,17 @@ export const mcpHandlers = createMcpRequestHandlers({
       getMyVote({ spaceSlug, documentSlug }, { actor: caller }),
     getMyMembership: ({ spaceSlug }, caller) =>
       getMyMembership({ spaceSlug }, { actor: caller }),
+    listMembers: (input, caller) => listMembers(input, { actor: caller }),
     createSignal: async (input, caller) => {
       const ctx = writeContext(caller);
       if (!ctx) return notAllowed();
       return createSignal(input, ctx, {
         rateLimiter: getSignalCreateLimiter(),
         vote: voteDeps(),
+        discussion: {
+          environment: matrixEnvironment(),
+          keepAlive: (work) => after(work),
+        },
       });
     },
     updateSignal: async (input, caller) => {
@@ -188,6 +183,21 @@ export const mcpHandlers = createMcpRequestHandlers({
       return commentSignal(input, ctx, {
         rateLimiter: getSignalCommentLimiter(),
         environment: matrixEnvironment(),
+        keepAlive: (work) => after(work),
+      });
+    },
+    createQuestDraft: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return createQuestDraft(input, ctx, {
+        rateLimiter: getQuestDraftLimiter(),
+      });
+    },
+    postQuestUpdate: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return postQuestUpdate(input, ctx, {
+        rateLimiter: getQuestUpdateLimiter(),
       });
     },
   },
@@ -205,6 +215,14 @@ export const mcpHandlers = createMcpRequestHandlers({
         signalSlug,
       )}`,
     ),
+  questDraftUrl: (spaceSlug, draftId) =>
+    getAbsoluteAppUrl(
+      `${getSpaceDhoPath(spaceSlug, 'quests/new')}?draft=${encodeURIComponent(
+        String(draftId),
+      )}`,
+    ),
+  personUrl: (personSlug) =>
+    getAbsoluteAppUrl(`/en/profile/${encodeURIComponent(personSlug)}`),
   questUrl: (spaceSlug, questSlug) =>
     getAbsoluteAppUrl(
       getSpaceDhoPath(spaceSlug, `quests/${encodeURIComponent(questSlug)}`),

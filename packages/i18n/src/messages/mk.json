@@ -4158,6 +4158,7 @@
     "callActiveInSpace": "Повик на просторот (сите во овој простор можат да се приклучат)",
     "callConnecting": "Се поврзува…",
     "callRemoteParticipantMediaStalled": "Се чека аудио/видео — провери ја мрежата или пробај да излезеш и повторно да се приклучиш.",
+    "callParticipantReconnecting": "Повторно поврзување…",
     "callRemoteMediaStallHint": "Други се наведени во овој повик, но нивното аудио/видео не пристигнува — често е проблем со мрежата или прелистувачот. Пробај да излезеш и повторно да се приклучиш, или смени мрежа.",
     "callTurnServerUnavailableHint": "Гласот, видеото и споделувањето екран може да бидат несигурни — серверот Matrix не обезбедува TURN relay сервери. Побарај од администраторот да ја провери конфигурацијата на coturn и Dendrite turn.",
     "callRemoteMediaWarmingHint": "Се чека аудиото и видеото на другите да се поврзат…",
@@ -4219,8 +4220,8 @@
     "callCameraSwitching": "Се менува камерата",
     "callCameraNoticeSwitchFailed": "Не може да се префрли на {camera}. Можеби ја користи друга апликација.",
     "callCameraNoticeSwitchFailedOff": "Не може да се префрли на {camera}, а претходната камера не се врати. Вашата камера е исклучена.",
-    "callCameraNoticeDisconnectedSwitched": "Вашата камера е исклучена од уредот. Сега се користи {camera}.",
-    "callCameraNoticeDisconnectedOff": "Вашата камера е исклучена од уредот. Вашата камера е исклучена.",
+    "callCameraNoticeDisconnectedSwitched": "Вашата камера е откачена. Сега се користи {camera}.",
+    "callCameraNoticeDisconnectedOff": "Вашата камера е откачена. Вашата камера е исклучена.",
     "callCameraNoticeSelectedCamera": "избраната камера",
     "callCameraNoticeOtherCamera": "друга камера",
     "callAudioDeviceSystemDefault": "Системски стандарден ({device})",
@@ -4230,15 +4231,83 @@
     "callMicrophoneListEmpty": "Не се пронајдени микрофони на овој уред.",
     "callMicrophoneSwitching": "Се менува микрофонот",
     "callMicrophoneNoticeSwitchFailed": "Не може да се префрли на {microphone}. Можеби го користи друга апликација.",
-    "callMicrophoneNoticeSwitchFailedMuted": "Не може да се префрли на {microphone}, а претходниот микрофон не се врати. Вашиот микрофон е исклучен.",
-    "callMicrophoneNoticeDisconnectedSwitched": "Вашиот микрофон е исклучен од уредот. Сега се користи {microphone}.",
-    "callMicrophoneNoticeDisconnectedMuted": "Вашиот микрофон е исклучен од уредот. Вашиот микрофон е исклучен.",
+    "callMicrophoneNoticeSwitchFailedMuted": "Не може да се префрли на {microphone}, а претходниот микрофон не се врати. Вашиот микрофон е занемен.",
+    "callMicrophoneNoticeDisconnectedSwitched": "Вашиот микрофон е откачен. Сега се користи {microphone}.",
+    "callMicrophoneNoticeDisconnectedMuted": "Вашиот микрофон е откачен. Вашиот микрофон е занемен.",
     "callMicrophoneNoticeSelectedMicrophone": "избраниот микрофон",
     "callMicrophoneNoticeOtherMicrophone": "друг микрофон",
     "callConnectionPoorBadge": "Нестабилна врска",
     "callConnectionLostBadge": "Врската е изгубена, повторно поврзување",
     "callConnectionNoticePoor": "Вашата врска е нестабилна. Другите можеби нема јасно да ве гледаат или слушаат.",
     "callConnectionNoticeLost": "Вашата врска е изгубена. Повторно поврзување…",
+    "callOwnStatusGood": "Вашата врска е добра",
+    "callOwnStatusWeak": "Вашата врска е нестабилна",
+    "callOwnStatusLost": "Вашата врска е изгубена",
+    "callOwnStatusReconnecting": "Повторно поврзување…",
+    "callOwnStatusChecking": "Проверка на вашата врска…",
+    "callOwnStatusLabelWeak": "Слаба врска",
+    "callOwnStatusLabelLost": "Врската е изгубена",
+    "callOwnStatusLabelReconnecting": "Повторно поврзување…",
+    "callOwnStatusLabelReconnected": "Повторно поврзано",
+    "callOwnStatusLabelGood": "Врската е добра",
+    "callOwnStatusReasonScorePoor": "Серверот за повикот пријавува слаба врска.",
+    "callOwnStatusReasonScoreLost": "Серверот за повикот ја изгуби врската со вас.",
+    "callOwnStatusReasonOffline": "Вашиот уред е офлајн.",
+    "callOwnStatusReasonReconnecting": "Вашиот повик продолжува кога врската ќе се врати.",
+    "callOwnStatusReasonDisconnected": "Врската со повикот е затворена.",
+    "callOwnStatusReasonGood": "Испраќањето и примањето работат нормално.",
+    "callOwnStatusReasonChecking": "Ова трае неколку секунди.",
+    "callNoticeDismiss": "Затвори",
+    "callNoticeWaiting": "+{count} чекаат",
+    "callNoticeShowNext": "Прикажи го следното известување ({count} чекаат)",
+    "callRecordingChip": "Се снима",
+    "callRecordingChipPaused": "Снимањето е паузирано",
+    "callNoticeNowUsing": "Сега се користи {device}",
+    "callNoticeCameraDisconnected": "Камерата е исклучена од врска",
+    "callNoticeMicrophoneDisconnected": "Микрофонот е исклучен од врска",
+    "callNoticeCameraOffDetail": "Вашата камера е исклучена",
+    "callNoticeMicrophoneMutedDetail": "Вие сте занемени",
+    "callNoticeSwitchFailed": "Не може да се префрли на {device}",
+    "callNoticeInUseDetail": "Можеби го користи друга апликација",
+    "callNoticeShareFailed": "Споделувањето не можеше да започне",
+    "callNoticeShareFailedDetail": "Обидете се повторно",
+    "callNoticeShareBlocked": "Споделувањето на екранот е блокирано",
+    "callNoticeShareBlockedDetail": "Дозволете го во прелистувачот и обидете се повторно",
+    "callNoticeTabAudioTitle": "Аудиото од табот не се споделува",
+    "callNoticeTabAudioDetail": "Вклучете „Сподели аудио од табот“",
+    "callNoticeTabAudioAction": "Додај аудио",
+    "callNoticeCallErrorPermission": "Камерата или микрофонот е блокиран",
+    "callNoticeCallErrorPermissionDetail": "Дозволете пристап во прелистувачот и обидете се повторно",
+    "callNoticeCallErrorNoDevice": "Не е пронајдена камера или микрофон",
+    "callNoticeCallErrorNoDeviceDetail": "Поврзете еден и обидете се повторно",
+    "callNoticeCallErrorNotReady": "Разговорот не е подготвен",
+    "callNoticeCallErrorNotReadyDetail": "Обидете се повторно за момент",
+    "callNoticeCallErrorNoRoom": "Овој разговор не е достапен",
+    "callNoticeCallErrorConnect": "Не може да се поврзе",
+    "callNoticeCallErrorConnectDetail": "Проверете ја мрежата и обидете се повторно",
+    "callNoticeCallErrorGeneric": "Повикот не можеше да започне",
+    "callNoticeSessionExpired": "Вашата сесија за разговор истече",
+    "callNoticeSessionExpiredDetail": "Повторно поврзете се за да работат разговорот и реакциите",
+    "callNoticeSessionReconnectFailed": "Не може да се поврзе повторно. Обидете се повторно.",
+    "callNoticeReconnect": "Поврзи повторно",
+    "callNoticeCameraBlocked": "Камерата е блокирана",
+    "callNoticeConnectionLost": "Врската е изгубена. Повторно поврзување…",
+    "callNoticeConnectionDisconnected": "Бевте исклучени од повикот",
+    "callNoticeConnectionRestored": "Повторно поврзано",
+    "callNoticeRecordingLocal": "Го снимате овој повик",
+    "callNoticeRecordingRemote": "{actor} го снима овој повик",
+    "callNoticeTranscribingLocal": "Го транскрибирате овој повик",
+    "callNoticeTranscribingRemote": "{actor} го транскрибира овој повик",
+    "callNoticeRecordingDetail": "Може да се зачува во меморијата на овој простор",
+    "callNoticeRecordingLimitWarn": "Границата за снимање е близу",
+    "callNoticeRecordingLimitCritical": "Снимањето завршува многу наскоро",
+    "callNoticeRecordingSizeWarn": "Датотеката за снимање е речиси полна",
+    "callNoticeRecordingSizeCritical": "Датотеката за снимање наскоро ќе се наполни",
+    "callNoticeRecordingLimitDetail": "Запрете наскоро за да се зачува датотеката",
+    "callNoticeRecordingSaving": "Снимката се зачувува…",
+    "callNoticeRecordingSaveFailed": "Снимката не можеше да се зачува",
+    "callRecordingChipEndsIn": "Завршува за {minutes} мин.",
+    "callRecordingChipShowDetails": "Прикажи детали",
     "callSpeakerLabel": "Звучник",
     "callSpeakerUnnamed": "Звучник {number}",
     "callSpeakerListEmpty": "Не се пронајдени звучници на овој уред.",
@@ -4301,17 +4370,32 @@
     "callYou": "Ти",
     "callRemoteParticipant": "Учесник",
     "callScreenShare": "Споделување екран",
-    "callScreenShareActive": "Споделувањето екран е вклучено",
     "callYouAreSharingScreen": "Го споделуваш својот екран",
     "callYouAreSharingScreenHint": "Другите можат да го видат твојот екран. Тука нема да го гледаш сопственото споделување.",
     "callFullView": "Целосен приказ",
     "callFullViewDescription": "Поголем приказ на повикот. Повикот на просторот останува активен кога ќе го затвориш овој прозорец.",
     "callFullViewClose": "Затвори",
-    "callLayoutMode": "Распоред на споделувањето екран",
+    "callLayoutPickerLabel": "Распоред",
+    "callControlsMoveLabel": "Премести контроли",
+    "callSettingsDrawerLabel": "Поставки на повикот",
+    "callSettingsDrawerShow": "Прикажи ги поставките на повикот",
+    "callSettingsDrawerHide": "Скриј ги поставките на повикот",
+    "callControlsPlacementBottom": "Долу",
+    "callControlsPlacementTop": "Горе",
+    "callControlsPlacementLeft": "Лево",
+    "callControlsPlacementRight": "Десно",
+    "callLayoutAuto": "Автоматски",
+    "callLayoutGrid": "Мрежа",
+    "callLayoutSpeaker": "Говорник",
+    "callLayoutSidebar": "Странична лента",
+    "callLayoutFocus": "Фокус",
+    "callLayoutMycelium": "Мицелиум",
+    "callLayoutFocusThisTile": "Прикажи ја само оваа плочка (Esc за враќање)",
+    "callLayoutFocusOn": "Фокусирај на {name}",
+    "callLayoutShowAll": "Прикажи ги сите",
     "callLayoutFilmstrip": "Луѓе долу (филмска лента)",
     "callLayoutSideBySide": "Споделување и луѓе едно до друго",
     "callLayoutSpeakerOnTop": "Говорник горе, споделување долу",
-    "callLayoutPip": "Видео врз споделувањето",
     "callRaiseHandBadgeOrder": "Крената рака (#{order})",
     "callParticipantMuted": "Исклучен звук",
     "callShareQualityImproving": "Подобрување на квалитетот…",
@@ -6257,22 +6341,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Читање на Hypha spaces",
-          "detail": "Само за читање: оваа апликација може да ги чита просторите што ги дозволувате подолу: нивните детали, вашето членство, предлозите, вашите гласови, сигналите и нивните дискусии, и квестовите. Не може да менува ништо. Она што го чита се испраќа до давателот на AI апликацијата, кој ќе го добие."
+          "title": "Читање на простори",
+          "covers": "Детали за просторот, членови, предлози, вашите гласови, сигнали и дискусии, квестови.",
+          "help": "Она што го чита се испраќа до давателот на AI апликацијата."
         },
         "agreementsVote": {
-          "title": "Подготвување гласови за ваше одобрување",
-          "detail": "Да ве бара да гласате за предлози во вашите spaces. Ништо не се поднесува додека не го одобрите секој глас на Hypha и не го потпишете со вашиот wallet.",
+          "title": "Подготвување гласови",
+          "covers": "Подготвување гласови за предлози во вашите простори, за ваше одобрување.",
+          "help": "Ништо не се поднесува додека не го одобрите секој глас на Hypha и не го потпишете со вашиот wallet.",
           "warning": "Hypha не ја одобри оваа апликација. Ако го дозволите ова, таа може да побара да гласате во ваше име. Дозволете го само ако се верувате на оваа апликација и самите сте го започнале ова."
         },
         "signalsWrite": {
-          "title": "Креирање, уредување, гласање и коментирање на сигнали во ваше име",
-          "detail": "Објавување нови сигнали (означени како да доаѓаат од оваа апликација), уредување и архивирање на сигналите што сте ги креирале, преместување сигнали меѓу домени, гласање за сигнали со вашата гласачка моќ и пишување коментари во нивните дискусии, во ваше име, во просторите што ќе ги изберете подолу. Не може ништо да брише. Не е избрано освен ако не го штиклирате.",
+          "title": "Пишување сигнали",
+          "covers": "Креирање, уредување, гласање и коментирање на сигнали; архивирање на вашите.",
+          "help": "Објавува во ваше име, во просторите подолу. Може и да преместува сигнали меѓу домени. Ништо не се брише. Не е избрано освен ако не го штиклирате.",
           "warning": "Hypha не ја одобри оваа апликација. Ако го дозволите ова, таа може да објавува, уредува, гласа и коментира на сигнали во ваше име во просторите подолу. Дозволете го само ако ѝ верувате на оваа апликација и самите сте го започнале ова."
+        },
+        "questsWrite": {
+          "title": "Пишување квестови",
+          "covers": "Креирање нацрти на квестови, објавување ажурирања на квестови.",
+          "help": "Нацртите вие самите ги прегледувате и поднесувате. Ажурирањата одат само на квестови што ги водите или во кои учествувате, во ваше име. Ажурирањата не можат да се уредуваат ниту да се отстранат. Не е избрано освен ако не го штиклирате.",
+          "warning": "Hypha не ја одобри оваа апликација. Ако го дозволите ова, таа може да пишува нацрти на квестови и да објавува ажурирања на квестови во ваше име во просторите подолу. Дозволете го само ако ѝ верувате на оваа апликација и самите сте го започнале ова."
         },
         "offlineAccess": {
           "title": "Останување поврзан",
-          "detail": "Оваа апликација да остане поврзана без да се бара повторна најава, додека не ја исклучите."
+          "covers": "Апликацијата да остане најавена без повторно барање.",
+          "help": "Останува поврзана додека не ја исклучите."
         },
         "unknown": {
           "detail": "Непозната дозвола."
@@ -6280,7 +6374,7 @@
       },
       "spaces": {
         "title": "Кои простори може да ги чита оваа апликација?",
-        "titleWithWrite": "Во кои простори може оваа апликација да чита и да креира, уредува, гласа и коментира на сигнали?",
+        "titleWithWrite": "Во кои простори може оваа апликација да чита и да дејствува за вас?",
         "explicit": {
           "title": "Само просторите што ќе ги изберам",
           "detail": "Просторите на кои ќе се придружите подоцна не се вклучени."
@@ -6297,7 +6391,120 @@
         "none": "Сè уште не сте член на ниту еден простор. Наместо тоа изберете „Сите мои простори“ или прво придружете се на некој простор.",
         "unavailable": "Вашите простори не можеа да се вчитаат во моментов. Сè уште можете да изберете „Сите мои простори“.",
         "unavailableKept": "Вашите простори не можеа да се вчитаат во моментов, па просторите што ги избравте претходно остануваат исти. Можете да изберете и „Сите мои простори“."
+      },
+      "details": "Детали",
+      "detailsFor": "Детали: {subject}",
+      "detailsWarned": "Детали и предупредување: {subject}",
+      "writeShort": "Пишување"
+    }
+  },
+  "ConnectAgent": {
+    "button": "Поврзи го мојот агент",
+    "buttonAria": "Поврзи го мојот AI агент со Hypha",
+    "title": "Поврзи го мојот агент",
+    "subtitle": "Започнува само за читање. Пишувањето е посебен избор при одобрувањето.",
+    "info": "Твојата AI апликација чита што гледаш во Hypha, дури откако ќе ја одобриш. Ти ги избираш просторите. Пишувањето е посебен избор при одобрувањето; ако го дозволиш, апликацијата може да пишува без повторно да праша. Можеш да ја исклучиш кога сакаш под Управувај со поврзани апликации.",
+    "moreInfo": "Повеќе информации",
+    "chooseApp": "Избери ја твојата AI апликација",
+    "apps": {
+      "other": "Други / Општи упатства"
+    },
+    "back": "Назад",
+    "stepOf": "Чекор {current} од {total}",
+    "copied": "Копирано",
+    "copyFailed": "Не може да се копира. Означи го текстот погоре и копирај го сам.",
+    "skip": "Следно",
+    "manage": "Управувај со поврзани апликации",
+    "afterTry": "Штом апликацијата ќе одговори, поврзана е. Одобрените апликации се појавуваат под Управувај со поврзани апликации.",
+    "actions": {
+      "copyAddress": "Копирај ја адресата",
+      "copyCommand": "Копирај ја командата",
+      "copyPrompt": "Копирај го промптот",
+      "copySettings": "Копирај ги поставките",
+      "copyQuestion": "Копирај го прашањето",
+      "openClaude": "Отвори го Claude",
+      "openChatgpt": "Отвори ги ChatGPT додатоците",
+      "install": "Инсталирај",
+      "doneNext": "Готово, следно"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Отвори го Claude",
+          "body": "Го отвора Claude со веќе пополнет Hypha. Бесплатните планови дозволуваат еден прилагоден конектор. На Team и Enterprise прво го додава сопственик."
+        },
+        "finish": {
+          "title": "Додај и најави се",
+          "body": "Провери ги деталите, притисни Додај, потоа Поврзи и најави се во Hypha. Потоа работи во Claude на веб, во десктоп апликацијата и во Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Копирај ја адресата",
+          "body": "Ќе ја залепиш во ChatGPT во следниот чекор."
+        },
+        "add": {
+          "title": "Додај го во ChatGPT",
+          "body": "На веб: притисни Add, потоа Add custom MCP server. Залепи ја адресата, избери OAuth, пополни ги податоците за инсталација и притисни Create as a plugin, потоа најави се на Hypha. Потребен е план Pro, Business или Enterprise/Edu."
+        },
+        "use": {
+          "title": "Инсталирај го и избери го во разговор",
+          "body": "Отвори го новиот плагин во ChatGPT и инсталирај го. Потоа, во разговор, напиши @ и избери го."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Додај го Hypha",
+          "body": "Залепи го ова во твојот терминал."
+        },
+        "login": {
+          "title": "Најави се",
+          "body": "Залепи го овој. Се отвора твојот прелистувач за да се најавиш во Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Инсталирај го Hypha",
+          "body": "Ја отвора апликацијата со Hypha подготвен за инсталирање. Не се случи ништо? Ажурирај ја апликацијата или копирај ги поставките."
+        },
+        "signIn": {
+          "title": "Најави се",
+          "body": "Притисни Connect кога апликацијата ќе побара и најави се во Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Инсталирај го Hypha",
+          "body": "Ја отвора апликацијата со Hypha подготвен за инсталирање. Не се случи ништо? Ажурирај ја апликацијата или копирај ги поставките."
+        },
+        "start": {
+          "title": "Стартувај и најави се",
+          "body": "Стартувај го серверот кога VS Code ќе понуди (или изврши „MCP: List Servers“) и најави се во Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Копирај го овој промпт",
+          "body": "Залепи го во која било AI апликација, вклучително и горенаведените. Му кажува на агентот како да се поврзе и да те праша пред да ги промени своите поставки."
+        },
+        "address": {
+          "title": "Ако бара адреса",
+          "body": "Некои апликации бараат адреса на серверот. Залепи ја оваа. Апликации што се регистрираат само автоматски сè уште не можат да се поврзат."
+        }
+      },
+      "tryIt": {
+        "title": "Пробај",
+        "body": "Прашај ја твојата апликација:"
       }
+    },
+    "tryQuestion": "Кои теми (сигнали) се покренати во моите Hypha простори, по кои сè уште немам дадено мислење? Покажи ми ги првите три.",
+    "appHints": {
+      "claude": "Веб и работна површина",
+      "chatgpt": "Веб",
+      "claudeCode": "Терминал",
+      "cursor": "Уредник",
+      "vscode": "Уредник",
+      "other": "Секоја апликација"
     }
   }
 }

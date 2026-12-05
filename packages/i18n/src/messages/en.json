@@ -4206,6 +4206,7 @@
     "callActiveInSpace": "Space call (everyone in this space can join)",
     "callConnecting": "Connecting…",
     "callRemoteParticipantMediaStalled": "Waiting for audio/video — check network or try leaving and rejoining.",
+    "callParticipantReconnecting": "Reconnecting…",
     "callRemoteMediaStallHint": "Others are listed in this call but their audio/video is not arriving — often a network or browser issue. Try leaving and rejoining, or switch networks.",
     "callTurnServerUnavailableHint": "Voice, video, and screen share may be unreliable — the Matrix server is not providing TURN relay servers. Ask your administrator to verify coturn and Dendrite turn configuration.",
     "callRemoteMediaWarmingHint": "Waiting for others' audio and video to connect…",
@@ -4287,6 +4288,74 @@
     "callConnectionLostBadge": "Connection lost, reconnecting",
     "callConnectionNoticePoor": "Your connection is unstable. Others may not see or hear you clearly.",
     "callConnectionNoticeLost": "Your connection was lost. Reconnecting…",
+    "callOwnStatusGood": "Your connection is good",
+    "callOwnStatusWeak": "Your connection is unstable",
+    "callOwnStatusLost": "Your connection was lost",
+    "callOwnStatusReconnecting": "Reconnecting…",
+    "callOwnStatusChecking": "Checking your connection…",
+    "callOwnStatusLabelWeak": "Weak connection",
+    "callOwnStatusLabelLost": "Connection lost",
+    "callOwnStatusLabelReconnecting": "Reconnecting…",
+    "callOwnStatusLabelReconnected": "Reconnected",
+    "callOwnStatusLabelGood": "Connection good",
+    "callOwnStatusReasonScorePoor": "The call server reports a weak connection.",
+    "callOwnStatusReasonScoreLost": "The call server lost contact with you.",
+    "callOwnStatusReasonOffline": "Your device is offline.",
+    "callOwnStatusReasonReconnecting": "Your call resumes when the connection is back.",
+    "callOwnStatusReasonDisconnected": "The call connection was closed.",
+    "callOwnStatusReasonGood": "Sending and receiving normally.",
+    "callOwnStatusReasonChecking": "This takes a few seconds.",
+    "callNoticeDismiss": "Dismiss",
+    "callNoticeWaiting": "+{count} waiting",
+    "callNoticeShowNext": "Show the next notice ({count} waiting)",
+    "callRecordingChip": "Recording",
+    "callRecordingChipPaused": "Recording paused",
+    "callNoticeNowUsing": "Now using {device}",
+    "callNoticeCameraDisconnected": "Camera disconnected",
+    "callNoticeMicrophoneDisconnected": "Microphone disconnected",
+    "callNoticeCameraOffDetail": "Your camera is off",
+    "callNoticeMicrophoneMutedDetail": "You are muted",
+    "callNoticeSwitchFailed": "Couldn't switch to {device}",
+    "callNoticeInUseDetail": "It may be in use by another app",
+    "callNoticeShareFailed": "Couldn't start sharing",
+    "callNoticeShareFailedDetail": "Try again",
+    "callNoticeShareBlocked": "Screen sharing blocked",
+    "callNoticeShareBlockedDetail": "Allow it in your browser, then try again",
+    "callNoticeTabAudioTitle": "Tab audio isn't shared",
+    "callNoticeTabAudioDetail": "Turn on “Share tab audio”",
+    "callNoticeTabAudioAction": "Add audio",
+    "callNoticeCallErrorPermission": "Camera or microphone blocked",
+    "callNoticeCallErrorPermissionDetail": "Allow access in your browser, then try again",
+    "callNoticeCallErrorNoDevice": "No camera or microphone found",
+    "callNoticeCallErrorNoDeviceDetail": "Connect one, then try again",
+    "callNoticeCallErrorNotReady": "Chat isn't ready",
+    "callNoticeCallErrorNotReadyDetail": "Try again in a moment",
+    "callNoticeCallErrorNoRoom": "This conversation isn't available",
+    "callNoticeCallErrorConnect": "Couldn't connect",
+    "callNoticeCallErrorConnectDetail": "Check your network, then try again",
+    "callNoticeCallErrorGeneric": "Couldn't start the call",
+    "callNoticeSessionExpired": "Your chat session expired",
+    "callNoticeSessionExpiredDetail": "Reconnect so chat and reactions keep working",
+    "callNoticeSessionReconnectFailed": "Couldn't reconnect. Try again.",
+    "callNoticeReconnect": "Reconnect",
+    "callNoticeCameraBlocked": "Camera blocked",
+    "callNoticeConnectionLost": "Connection lost. Reconnecting…",
+    "callNoticeConnectionDisconnected": "You were disconnected from the call",
+    "callNoticeConnectionRestored": "Reconnected",
+    "callNoticeRecordingLocal": "You are recording this call",
+    "callNoticeRecordingRemote": "{actor} is recording this call",
+    "callNoticeTranscribingLocal": "You are transcribing this call",
+    "callNoticeTranscribingRemote": "{actor} is transcribing this call",
+    "callNoticeRecordingDetail": "May be stored in this space's memory",
+    "callNoticeRecordingLimitWarn": "Recording limit is near",
+    "callNoticeRecordingLimitCritical": "Recording ends very soon",
+    "callNoticeRecordingSizeWarn": "Recording file is almost full",
+    "callNoticeRecordingSizeCritical": "Recording file will be full soon",
+    "callNoticeRecordingLimitDetail": "Stop soon so the file is saved",
+    "callNoticeRecordingSaving": "Saving the recording…",
+    "callNoticeRecordingSaveFailed": "Couldn't save the recording",
+    "callRecordingChipEndsIn": "Ends in {minutes} min",
+    "callRecordingChipShowDetails": "Show details",
     "callSpeakerLabel": "Speaker",
     "callSpeakerUnnamed": "Speaker {number}",
     "callSpeakerListEmpty": "No speakers found on this device.",
@@ -4350,17 +4419,32 @@
     "callYou": "You",
     "callRemoteParticipant": "Participant",
     "callScreenShare": "Screen share",
-    "callScreenShareActive": "Screen share is on",
     "callYouAreSharingScreen": "You're sharing your screen",
     "callYouAreSharingScreenHint": "Others can see your screen. You won't see your own share here.",
     "callFullView": "Full view",
     "callFullViewDescription": "Larger view of the call. Your space call stays active when you close this window.",
     "callFullViewClose": "Close",
-    "callLayoutMode": "Screen share layout",
+    "callLayoutPickerLabel": "Layout",
+    "callControlsMoveLabel": "Move controls",
+    "callSettingsDrawerLabel": "Call settings",
+    "callSettingsDrawerShow": "Show call settings",
+    "callSettingsDrawerHide": "Hide call settings",
+    "callControlsPlacementBottom": "Bottom",
+    "callControlsPlacementTop": "Top",
+    "callControlsPlacementLeft": "Left",
+    "callControlsPlacementRight": "Right",
+    "callLayoutAuto": "Automatic",
+    "callLayoutGrid": "Grid",
+    "callLayoutSpeaker": "Speaker",
+    "callLayoutSidebar": "Sidebar",
+    "callLayoutFocus": "Focus",
+    "callLayoutMycelium": "Mycelium",
+    "callLayoutFocusThisTile": "Show only this tile (Esc to go back)",
+    "callLayoutFocusOn": "Focus on {name}",
+    "callLayoutShowAll": "Show all",
     "callLayoutFilmstrip": "People below (filmstrip)",
     "callLayoutSideBySide": "Share and people side by side",
     "callLayoutSpeakerOnTop": "Speaker on top, share below",
-    "callLayoutPip": "Video on top of share",
     "callRaiseHandBadgeOrder": "Hand raised (#{order})",
     "callParticipantMuted": "Muted",
     "callShareQualityImproving": "Improving quality…",
@@ -6292,22 +6376,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Read Hypha spaces",
-          "detail": "Read-only: this app can read the spaces you allow below: their details, your membership, proposals, your votes, signals and their discussions, and quests. It cannot change anything. What it reads is sent to the provider of the AI app, who will receive it."
+          "title": "Read spaces",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests.",
+          "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
-          "title": "Prepare votes for you to approve",
-          "detail": "Ask you to vote on proposals in your spaces. Nothing is cast until you approve each vote on Hypha and sign it with your wallet.",
+          "title": "Prepare votes",
+          "covers": "Prepare votes on proposals in your spaces for you to approve.",
+          "help": "Nothing is cast until you approve each vote on Hypha and sign it with your wallet.",
           "warning": "Hypha has not approved this app. If you allow this, it can ask you to vote in your name. Allow it only if you trust this app and started this yourself."
         },
         "signalsWrite": {
-          "title": "Create, edit, vote on and comment on signals for you",
-          "detail": "Post new signals (marked as coming from this app), edit and archive the signals you created, move signals between domains, vote on signals with your voting power and write comments in their discussions, in your name, in the spaces you choose below. It cannot delete anything. Not selected unless you tick it.",
+          "title": "Write signals",
+          "covers": "Create, edit, vote and comment on signals; archive your own.",
+          "help": "Posts in your name, in the spaces below. It can also move signals between domains. Nothing is deleted. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can post, edit, vote on and comment on signals in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
+        "questsWrite": {
+          "title": "Write quests",
+          "covers": "Create quest drafts, post quest updates.",
+          "help": "Drafts are for you to review and submit. Updates go only on quests you lead or belong to, in your name. Updates cannot be edited or removed. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can write quest drafts and post quest updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",
-          "detail": "Keep this app connected without asking you to sign in again, until you disconnect it."
+          "covers": "Keep the app signed in without asking you again.",
+          "help": "It stays connected until you disconnect it."
         },
         "unknown": {
           "detail": "An unrecognised permission."
@@ -6315,7 +6409,7 @@
       },
       "spaces": {
         "title": "Which spaces can this app read?",
-        "titleWithWrite": "In which spaces can this app read, and create, edit, vote on and comment on signals?",
+        "titleWithWrite": "In which spaces can this app read and act for you?",
         "explicit": {
           "title": "Only the spaces I choose",
           "detail": "Spaces you join later are not included."
@@ -6332,7 +6426,120 @@
         "none": "You are not a member of any space yet. Choose “All my spaces” instead, or join a space first.",
         "unavailable": "Your spaces could not be loaded right now. You can still choose “All my spaces”.",
         "unavailableKept": "Your spaces could not be loaded right now, so the spaces you chose before stay as they are. You can also choose “All my spaces”."
+      },
+      "details": "Details",
+      "detailsFor": "Details: {subject}",
+      "detailsWarned": "Details and warning: {subject}",
+      "writeShort": "Write"
+    }
+  },
+  "ConnectAgent": {
+    "button": "Connect my agent",
+    "buttonAria": "Connect my AI agent to Hypha",
+    "title": "Connect my agent",
+    "subtitle": "Starts read-only. Writing is a separate choice when you approve.",
+    "info": "Your AI app reads what you can see in Hypha, only after you approve it. You choose the spaces. Writing is a separate choice when you approve; if you allow it, the app can write without asking again. You can disconnect it any time under Manage connected apps.",
+    "moreInfo": "More information",
+    "chooseApp": "Choose your AI app",
+    "apps": {
+      "other": "Others / General instructions"
+    },
+    "back": "Back",
+    "stepOf": "Step {current} of {total}",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Select the text above and copy it yourself.",
+    "skip": "Next",
+    "manage": "Manage connected apps",
+    "afterTry": "Once your app answers, it is connected. Approved apps appear under Manage connected apps.",
+    "actions": {
+      "copyAddress": "Copy address",
+      "copyCommand": "Copy command",
+      "copyPrompt": "Copy prompt",
+      "copySettings": "Copy settings instead",
+      "copyQuestion": "Copy question",
+      "openClaude": "Open Claude",
+      "openChatgpt": "Open ChatGPT plugins",
+      "install": "Install",
+      "doneNext": "Done, next"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Open Claude",
+          "body": "Opens Claude with Hypha filled in. Free plans allow one custom connector. On Team and Enterprise plans an owner adds it first."
+        },
+        "finish": {
+          "title": "Add and sign in",
+          "body": "Check the details, press Add, then Connect and sign in to Hypha. It then works in Claude on the web, in the desktop app and in Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Copy the address",
+          "body": "You will paste it into ChatGPT in the next step."
+        },
+        "add": {
+          "title": "Add it in ChatGPT",
+          "body": "On the web: press Add, then Add custom MCP server. Paste the address, choose OAuth, complete the installation details and press Create as a plugin, then sign in to Hypha. Needs a Pro, Business or Enterprise/Edu plan."
+        },
+        "use": {
+          "title": "Install it and pick it in a chat",
+          "body": "Open your new plugin in ChatGPT and install it. Then, in a chat, type @ and select it."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Add Hypha",
+          "body": "Paste this in your terminal."
+        },
+        "login": {
+          "title": "Sign in",
+          "body": "Paste this one. Your browser opens so you can sign in to Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Install Hypha",
+          "body": "Opens the app with Hypha ready to install. Nothing happened? Update the app, or copy the settings instead."
+        },
+        "signIn": {
+          "title": "Sign in",
+          "body": "Press Connect when the app asks, then sign in to Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Install Hypha",
+          "body": "Opens the app with Hypha ready to install. Nothing happened? Update the app, or copy the settings instead."
+        },
+        "start": {
+          "title": "Start and sign in",
+          "body": "Start the server when VS Code offers it (or run “MCP: List Servers”), then sign in to Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Copy this prompt",
+          "body": "Paste it into any AI app, including the ones above. It tells the agent how to connect, and to ask you before it changes its own settings."
+        },
+        "address": {
+          "title": "If it asks for the address",
+          "body": "Some apps ask for the server address. Paste this one. Apps that only register themselves automatically cannot connect yet."
+        }
+      },
+      "tryIt": {
+        "title": "Try it",
+        "body": "Ask your app:"
       }
+    },
+    "tryQuestion": "What topics (signals) have been raised in my Hypha spaces that I haven't weighed in on yet? Show me the top three.",
+    "appHints": {
+      "claude": "Web and desktop",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Editor",
+      "vscode": "Editor",
+      "other": "Any app"
     }
   }
 }

@@ -133,6 +133,16 @@ describe('hypha_get_signal', () => {
     );
   });
 
+  it('never carries attention: only the signals list reads it (#2864)', async () => {
+    const r = await call({
+      getSignal: async () => ({
+        ok: true as const,
+        data: detail({ attention: { reasons: ['mentioned'] } }) as never,
+      }),
+    });
+    expect(r.structuredContent).not.toHaveProperty('attention');
+  });
+
   it('not found, hidden and unreadable answer with the neutral texts', async () => {
     for (const code of ['not_found', 'forbidden', 'unauthenticated'] as const) {
       const r = await call({ getSignal: async () => ({ ok: false, code }) });

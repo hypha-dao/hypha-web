@@ -12,7 +12,8 @@ import {
   signalsSummarySchema,
 } from '../presentation/signals';
 import { decodeCursor, encodeCursor } from './cursor';
-import { failureText, runTool } from './run-tool';
+import { runTool } from './run-tool';
+import { listSignalsFailureText } from './write-errors';
 
 const P = TOOLS.hypha_list_signals.params;
 const MAX_PAGE_SIZE = 50;
@@ -39,6 +40,7 @@ export const listSignalsInput = z.object({
   board: z.string().trim().min(1).max(64).optional().describe(P.board),
   createdByMe: z.boolean().optional().describe(P.createdByMe),
   notVotedByMe: z.boolean().optional().describe(P.notVotedByMe),
+  needsMyResponse: z.boolean().optional().describe(P.needsMyResponse),
   minVoters: z.number().int().min(1).max(1000).optional().describe(P.minVoters),
   includeArchived: z.boolean().optional().describe(P.includeArchived),
   updatedSince: z
@@ -121,6 +123,7 @@ export function registerListSignals(server: McpServer, deps: McpDeps): void {
             board: args.board,
             createdByMe: args.createdByMe ?? false,
             notVotedByMe: args.notVotedByMe ?? false,
+            needsMyResponse: args.needsMyResponse ?? false,
             minVoters: args.minVoters,
             includeArchived: args.includeArchived ?? false,
             updatedSince: args.updatedSince
@@ -140,7 +143,11 @@ export function registerListSignals(server: McpServer, deps: McpDeps): void {
           caller,
         );
         if (!r.ok) {
-          return { ok: false, text: failureText(r), outcome: r.code };
+          return {
+            ok: false,
+            text: listSignalsFailureText(r),
+            outcome: r.code,
+          };
         }
         const { data } = r;
         const items = data.items.map((item) =>

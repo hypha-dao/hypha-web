@@ -1,3 +1,4 @@
+import type { DiscussionReason } from '@hypha-platform/core/server';
 import type { ToolCallLog } from './deps';
 
 /**
@@ -18,13 +19,42 @@ const WRITE_ALLOWED = [
   'personId',
   'spaceId',
   'signalId',
+  'questId',
+  'draftId',
   'duplicate',
   'changed',
+  'discussionStarted',
+  'mentioned',
+  'notMentioned',
 ] as const;
+
+/**
+ * Every `DiscussionReason` of core. A `Record` over the union, so a reason added in core fails
+ * the type check here until it is listed (and would otherwise be dropped from the audit line).
+ */
+const DISCUSSION_REASONS: Record<DiscussionReason, true> = {
+  no_account: true,
+  wrong_environment: true,
+  environment_unknown: true,
+  token_unreadable: true,
+  session_failed: true,
+  identity_mismatch: true,
+  room_not_bound: true,
+  room_not_signal: true,
+  bot_not_in_room: true,
+  removed: true,
+  join_failed: true,
+  send_refused: true,
+  send_unknown: true,
+  not_started: true,
+  members_only: true,
+};
 
 /** Fixed words a write line may carry; anything else is dropped. */
 const WRITE_WORDS = {
-  action: new Set(['create', 'update', 'vote', 'comment']),
+  action: new Set(['create', 'update', 'vote', 'comment', 'draft', 'post']),
+  // Why a discussion write was refused (the `DiscussionReason` list of core).
+  reason: new Set(Object.keys(DISCUSSION_REASONS)),
   vote: new Set(['up', 'down', 'remove']),
 } as const;
 

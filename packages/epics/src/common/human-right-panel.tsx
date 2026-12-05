@@ -132,7 +132,14 @@ import {
   type ChatPanelAttachmentMedia,
 } from './human-chat-panel';
 import { HumanChatPanelTypingIndicator } from './human-chat-panel/human-chat-panel-typing-indicator';
-import { isSignalThreadJoin } from './human-chat-panel/signal-thread-join';
+import {
+  isSignalCallThread,
+  isSignalThreadJoin,
+} from './human-chat-panel/signal-thread-join';
+import {
+  openSignalRoom,
+  openSignalThreadRoom,
+} from './human-chat-panel/signal-room';
 import { useChatRoomTyping } from './human-chat-panel/use-chat-room-typing';
 import type { ChatPanelTab } from './human-chat-panel';
 import { useHumanChatPanel } from './human-chat-panel-context';
@@ -255,13 +262,14 @@ import {
   shouldRefusePersonPanelCall,
 } from './human-chat-panel/person-panel-call';
 import {
-  assertSignalCallRoom,
+  assertEnsuredSignalCallRoom,
   planSignalThreadCall,
   runSignalThreadCallPlan,
   showSignalCallToolbar,
   signalCallChromeAllowed,
   SignalThreadCallAborted,
-  takeCoherenceRoomCreate,
+  shareSignalRoomRequest,
+  signalCallRoomIsOwned,
 } from './human-chat-panel/signal-thread-call';
 import {
   coherenceJoinTargetKey,
@@ -1306,10 +1314,11 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     !coherencePublic &&
     !coherenceSlug?.trim() &&
     !coherenceChannel;
-  const signalCallThread = isSignalThreadJoin({
+  const signalCallThread = isSignalCallThread({
     coherenceSlug,
     spaceSlug: coherenceSpaceSlug,
     isPublic: coherencePublic,
+    channel: coherenceChannel,
   });
   const isStartConversation = isDirectConversation && !coherenceRoomId?.trim();
   // Shared network room for Network and the member shell pages when no channel
@@ -1407,7 +1416,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       spaceId: effectiveSpaceWeb3Id,
     });
   const { updateSpaceBySlug } = useSpaceMutationsWeb2Rsc(authToken);
-  const { updateCoherenceBySlug } = useCoherenceMutationsWeb2Rsc(authToken);
+  const { ensureSignalRoom } = useCoherenceMutationsWeb2Rsc(authToken);
 
   const hasSpaceActivityAccess = checkAccess(
     spaceActivityAccess,
@@ -1437,8 +1446,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   authTokenRef.current = authToken;
   const updateSpaceBySlugRef = useRef(updateSpaceBySlug);
   updateSpaceBySlugRef.current = updateSpaceBySlug;
-  const updateCoherenceBySlugRef = useRef(updateCoherenceBySlug);
-  updateCoherenceBySlugRef.current = updateCoherenceBySlug;
+  const ensureSignalRoomRef = useRef(ensureSignalRoom);
+  ensureSignalRoomRef.current = ensureSignalRoom;
   const {
     open: sidebarOpen,
     isMobile: isSidebarMobile,
@@ -1596,9 +1605,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   const joinEpochRef = useRef(0);
   /** Set once a coherence room is open, so a later flag change does not rejoin. */
   const settledCoherenceTargetRef = useRef<string | null>(null);
-  const createRoomInFlightRef = useRef(
-    new Map<string, Promise<{ roomId: string }>>(),
-  );
+  /** One server request per signal at a time; nothing is kept after it settles (#2837). */
+  const signalRoomInFlightRef = useRef(new Map<string, Promise<string>>());
 
   useEffect(() => {
     if (!isStartConversation) return;
@@ -1612,18 +1620,25 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     setError(null);
     setIsJoining(false);
   }, [isStartConversation, coherenceTitle]);
-  const createdRoomBySlugRef = useRef(new Map<string, string>());
 
-  const getOrCreateCoherenceRoom = useCallback(
-    (slug: string, title: string) =>
-      takeCoherenceRoomCreate(
-        createdRoomBySlugRef.current,
-        createRoomInFlightRef.current,
+  /**
+   * The signal's discussion room, joined: the stored room, or one the server links now only if
+   * the signal still has none (#2837). Never a room this browser picked.
+   */
+  const getSignalRoom = useCallback(
+    (slug: string) =>
+      shareSignalRoomRequest(
+        signalRoomInFlightRef.current,
         slug,
         () =>
-          matrixRef.current.createRoom(title, {
-            roomType: HYPHA_ROOM_TYPES.signal,
+          openSignalRoom({
+            slug,
+            ensure: (signalSlug) =>
+              ensureSignalRoomRef.current({ slug: signalSlug }),
+            join: (id) => matrixRef.current.joinRoom(id),
+            hasRoom: (id) => Boolean(matrixRef.current.client?.getRoom(id)),
           }),
+        COHERENCE_ROOM_JOIN_TIMEOUT_MS,
       ),
     [],
   );
@@ -2476,9 +2491,18 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           : null,
         ownedRoomType: HYPHA_ROOM_TYPES.signal,
         spaceRoomId,
-        directRoomId: null,
       });
-      if (plan.action === 'refuse') return;
+      if (plan.action === 'refuse') {
+        if (plan.reason === 'other-room') {
+          // The stored room is known to be another chat; it is never replaced (#2837).
+          console.warn(
+            '[HumanRightPanel] Signal call refused: the stored room is another chat',
+            { signalSlug: slug, roomId: coherenceId },
+          );
+          setError(t('failedToJoinRoom'));
+        }
+        return;
+      }
       const generation = ++signalThreadCallGenerationRef.current;
       const startedSlug = slug;
       const isCurrent = () =>
@@ -2493,30 +2517,19 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           if (blockSpaceChatForMembership) {
             throw new Error('Signal call requires space membership');
           }
-          const created = await getOrCreateCoherenceRoom(
-            startedSlug,
-            coherenceTitle?.trim() || 'Conversation',
-          );
+          // The server returns the signal's room: the one it linked now, or the one another
+          // request linked first (#2837). It is checked, never replaced.
+          const signalRoom = await getSignalRoom(startedSlug);
           if (!isCurrent()) throw new SignalThreadCallAborted();
-          const otherSignalRoomIds = [...createdRoomBySlugRef.current.entries()]
-            .filter(([key]) => key !== startedSlug)
-            .map(([, createdRoomId]) => createdRoomId);
-          const room = assertSignalCallRoom({
-            roomId: created.roomId,
+          const room = assertEnsuredSignalCallRoom({
+            roomId: signalRoom,
             spaceRoomId,
-            directRoomId: null,
-            otherSignalRoomIds,
+            ownedRoomType: HYPHA_ROOM_TYPES.signal,
+            readRoom: (id) => {
+              const known = matrixClientRef.current?.getRoom(id);
+              return known ? { type: known.getType() ?? null } : null;
+            },
           });
-          const createdType =
-            matrixClientRef.current?.getRoom(room)?.getType() ?? null;
-          if (createdType && createdType !== HYPHA_ROOM_TYPES.signal) {
-            throw new Error('Signal call room has the wrong type');
-          }
-          await updateCoherenceBySlugRef.current({
-            slug: startedSlug,
-            roomId: room,
-          });
-          if (!isCurrent()) throw new SignalThreadCallAborted();
           openCoherenceChat(
             room,
             coherenceTitle || '',
@@ -2532,6 +2545,15 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           const joined = await matrixRef.current.joinRoom(target);
           if (!isCurrent()) throw new SignalThreadCallAborted();
           const id = (joined || target).trim();
+          // The kind of a room this client had not synced is only known after the join.
+          if (
+            !signalCallRoomIsOwned(
+              matrixClientRef.current?.getRoom(id)?.getType(),
+              HYPHA_ROOM_TYPES.signal,
+            )
+          ) {
+            throw new Error('Signal call must not use another chat');
+          }
           roomIdRef.current = id;
           setRoomId(id);
         },
@@ -2542,7 +2564,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       }).catch((error) => {
         if (error instanceof SignalThreadCallAborted) return;
         if (!isCurrent()) return;
-        console.warn('[HumanRightPanel] Signal call did not start:', error);
+        console.warn('[HumanRightPanel] Signal call did not start:', {
+          signalSlug: startedSlug,
+          error,
+        });
         setError(t('failedToJoinRoom'));
       });
     },
@@ -2553,7 +2578,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       coherenceSlug,
       coherenceSpaceSlug,
       coherenceTitle,
-      getOrCreateCoherenceRoom,
+      getSignalRoom,
       launchPersonPanelCall,
       openCoherenceChat,
       roomId,
@@ -4614,48 +4639,24 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
             setIsJoining(false);
             return;
           }
-          console.log(
-            '[HumanRightPanel] Creating Matrix room for coherence:',
-            coherenceSlug,
-          );
-          // No `grantCreatorPl100` here deliberately: this is a lazy-creation fallback for a
-          // signal that predates having a room, reachable by any space member who happens to
-          // open it first — not necessarily the signal's actual creator (#2428 review). The
-          // primary creation path (`create-signal-form.tsx`) grants PL100 correctly, since it
-          // only runs for the person actually submitting the create form.
-          const { roomId: newRoomId } = await promiseWithTimeout(
-            getOrCreateCoherenceRoom(
-              coherenceSlug,
-              coherenceTitle || 'Conversation',
-            ),
-            COHERENCE_ROOM_JOIN_TIMEOUT_MS,
-            'Coherence room create timed out',
-          );
-          if (cancelled) return;
-          targetRoomId = newRoomId;
-
-          try {
-            await updateCoherenceBySlug({
-              slug: coherenceSlug,
-              roomId: newRoomId,
-            });
-            // The viewer may have opened another signal while this one's room
-            // was created; reopening it then would show the wrong thread.
-            if (cancelled || joinEpochRef.current !== joinEpoch) return;
-            // Update context so subsequent opens don't re-create
-            openCoherenceChat(
-              newRoomId,
-              coherenceTitle || '',
-              coherenceSlug,
-              coherenceDescription,
-              coherenceSpaceSlug,
-            );
-          } catch (err) {
-            console.warn(
-              '[HumanRightPanel] Failed to persist roomId to coherence:',
-              err,
-            );
-          }
+          // The server returns the signal's room: the stored one, or one it links now only if the
+          // signal still has none (#2837). When another viewer or app linked a room first, this
+          // continues in that one. Full rights in a new room go to the signal's creator.
+          // Any failure lands in the catch below ("failed to join"); no unlinked room is used.
+          targetRoomId = await openSignalThreadRoom({
+            open: () => getSignalRoom(coherenceSlug),
+            isCurrent: () => !cancelled && joinEpochRef.current === joinEpoch,
+            // Update context so later opens use the room without asking again.
+            onOpened: (openedRoomId) =>
+              openCoherenceChat(
+                openedRoomId,
+                coherenceTitle || '',
+                coherenceSlug,
+                coherenceDescription,
+                coherenceSpaceSlug,
+              ),
+          });
+          if (!targetRoomId) return;
         } else {
           targetRoomId = await promiseWithTimeout(
             matrixRef.current.joinRoom(targetRoomId),
@@ -4759,7 +4760,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     isMatrixAvailable,
     isMatrixAuthenticated,
     blockSpaceChatForMembership,
-    getOrCreateCoherenceRoom,
+    getSignalRoom,
     revealRoomTimeline,
     coherenceChannel,
   ]);
@@ -7054,8 +7055,13 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                 errorCode={spaceCallError}
                 isScreensharing={spaceCallScreensharing}
                 remoteScreenshareActive={spaceCallRemoteScreenshareActive}
-                screenshareErrorCode={spaceCallScreenshareError}
-                screenshareTabAudioMissing={spaceCallScreenshareTabAudioMissing}
+                /** #2862: the floating dock shows these four as notices; not twice. */
+                screenshareErrorCode={
+                  showFloatingDock ? null : spaceCallScreenshareError
+                }
+                screenshareTabAudioMissing={
+                  showFloatingDock ? false : spaceCallScreenshareTabAudioMissing
+                }
                 onDismissScreenshareTabAudioHint={
                   dismissSpaceCallScreenshareTabAudioHint
                 }
@@ -7066,9 +7072,13 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                 onDismissCameraAccessBlocked={
                   dismissSpaceCallCameraAccessBlocked
                 }
-                cameraDeviceNotice={spaceCallCameraDeviceNotice}
+                cameraDeviceNotice={
+                  showFloatingDock ? null : spaceCallCameraDeviceNotice
+                }
                 onDismissCameraDeviceNotice={dismissSpaceCallCameraDeviceNotice}
-                microphoneDeviceNotice={spaceCallMicrophoneDeviceNotice}
+                microphoneDeviceNotice={
+                  showFloatingDock ? null : spaceCallMicrophoneDeviceNotice
+                }
                 onDismissMicrophoneDeviceNotice={
                   dismissSpaceCallMicrophoneDeviceNotice
                 }

@@ -25,6 +25,13 @@ vi.mock('@hypha-platform/ui', async () => {
     DialogTitle: ({ children }: { children?: React.ReactNode }) => (
       <h2>{children}</h2>
     ),
+    DialogDescription: ({
+      children,
+      className,
+    }: {
+      children?: React.ReactNode;
+      className?: string;
+    }) => <p className={className}>{children}</p>,
   };
 });
 

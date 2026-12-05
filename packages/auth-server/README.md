@@ -12,16 +12,16 @@ Requests on any other host get a plain 404.
 
 Names and meaning only; see `apps/web/.env.template` for the full comments.
 
-| Variable                         | Meaning                                                                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AUTH_SERVER_ENABLED`            | `true` turns the server on. Anything else: every route answers 404.                                                                        |
-| `AUTH_SERVER_ISSUER`             | Path-less issuer URL on its own host (`http://auth.localhost:3000` locally).                                                               |
-| `AUTH_SERVER_SECRET`             | At least 32 random characters, dedicated to this server. Signs cookies and protects the stored signing keys; rotating it invalidates them. |
-| `AUTH_SERVER_ALLOWED_PERSON_IDS` | Comma-separated person ids (Privy user ids) allowed to connect apps. Empty allows nobody.                                                  |
-| `AUTH_SERVER_RESOURCES`          | Comma-separated resource indicators (RFC 8707) tokens may be issued for.                                                                   |
-| `AUTH_SERVER_CORS_ORIGINS`       | Comma-separated exact browser origins allowed to call the token (and, if on, registration) endpoints cross-origin. Default empty.          |
-| `AUTH_SERVER_DCR_ENABLED`        | `true` enables restricted dynamic client registration. Otherwise the register path is 404 and the metadata does not advertise it.          |
-| `MCP_WRITES_ENABLED`             | `true` lets the MCP resource accept `signals:write`. Otherwise it is not offered or issued for `/mcp`, and the next refresh drops it.      |
+| Variable                         | Meaning                                                                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_SERVER_ENABLED`            | `true` turns the server on. Anything else: every route answers 404.                                                                                           |
+| `AUTH_SERVER_ISSUER`             | Path-less issuer URL on its own host (`http://auth.localhost:3000` locally).                                                                                  |
+| `AUTH_SERVER_SECRET`             | At least 32 random characters, dedicated to this server. Signs cookies and protects the stored signing keys; rotating it invalidates them.                    |
+| `AUTH_SERVER_ALLOWED_PERSON_IDS` | Comma-separated person ids (Privy user ids) allowed to connect apps. Empty allows nobody.                                                                     |
+| `AUTH_SERVER_RESOURCES`          | Comma-separated resource indicators (RFC 8707) tokens may be issued for.                                                                                      |
+| `AUTH_SERVER_CORS_ORIGINS`       | Comma-separated exact browser origins allowed to call the token (and, if on, registration) endpoints cross-origin. Default empty.                             |
+| `AUTH_SERVER_DCR_ENABLED`        | `true` enables restricted dynamic client registration. Otherwise the register path is 404 and the metadata does not advertise it.                             |
+| `MCP_WRITES_ENABLED`             | `true` lets the MCP resource accept `signals:write` and `quests:write`. Otherwise they are not offered or issued for `/mcp`, and the next refresh drops them. |
 
 It also reads the app's existing database and Privy settings. The tables come from migration `0103_auth_server.sql` (all prefixed `as_`).
 
@@ -50,7 +50,7 @@ library ships (client management, userinfo, introspection, session listing) is b
 
 ## Resources
 
-No resource is protected yet. A resource (for example the MCP server or the API) adopts `guardResource` from `@hypha-platform/auth-server/server` in its own route and is listed in `AUTH_SERVER_RESOURCES`; tokens are issued only for listed resources. Each resource belongs to a channel with its own list of accepted scopes (`allowedScopesForResource` in `src/config.ts`): the resource whose path is `/mcp` is the MCP channel (`spaces:read`, `offline_access`, plus `signals:write` while `MCP_WRITES_ENABLED` is `true`); every other resource is the API channel (`spaces:read`, `agreements:vote`, `offline_access`). The library applies the list at token time and at every refresh, and the consent page offers only those scopes.
+No resource is protected yet. A resource (for example the MCP server or the API) adopts `guardResource` from `@hypha-platform/auth-server/server` in its own route and is listed in `AUTH_SERVER_RESOURCES`; tokens are issued only for listed resources. Each resource belongs to a channel with its own list of accepted scopes (`allowedScopesForResource` in `src/config.ts`): the resource whose path is `/mcp` is the MCP channel (`spaces:read`, `offline_access`, plus `signals:write` and `quests:write` while `MCP_WRITES_ENABLED` is `true`); every other resource is the API channel (`spaces:read`, `agreements:vote`, `offline_access`). The library applies the list at token time and at every refresh, and the consent page offers only those scopes.
 
 ## Clients and scopes
 
@@ -60,18 +60,25 @@ No resource is protected yet. A resource (for example the MCP server or the API)
 - **Onboarding log lines:** one line per authorize, consent and token step: `[auth-server:onboarding] client_kind=... step=... error=... redirect_host=...`. Built from an allow-list (`onboardingLogLine` in `src/redact.ts`): no token, code, free text, full redirect URL or email.
 - **Dynamically registered clients (optional):** anonymous public clients, capped, cleaned up after 7 days; the consent page shows the name as claimed, not proven.
 
-Scopes: `spaces:read`, `agreements:vote`, `signals:write`, `offline_access`. The write scope
-`agreements:vote` starts unticked for clients that are not pre-approved; `signals:write` starts
-unticked for every client. `signals:write` acts in the spaces chosen under `spaces:read` (the same
-per-space grant), so an approval of it without `spaces:read` is refused, and a first authorize
-request that asks for it also asks for `spaces:read`.
+Scopes: `spaces:read`, `agreements:vote`, `signals:write`, `quests:write`, `offline_access`. The
+write scope `agreements:vote` starts unticked for clients that are not pre-approved; `signals:write`
+and `quests:write` start unticked for every client. Both act in the spaces chosen under
+`spaces:read` (the same per-space grant), so an approval of either without `spaces:read` is refused,
+and a first authorize request that asks for one also asks for `spaces:read`.
 
 Each kind of client has its own scope list (`src/config.ts`): a registered client its row, a
-metadata-document client `CIMD_ALLOWED_SCOPES` (every scope, `signals:write` included), a dynamically
-registered client `DCR_ALLOWED_SCOPES` (no `signals:write`). The library stores one list on every client
-it registers itself (`CLIENT_REGISTRATION_CEILING_SCOPES`, the union); dynamic registrations are
-narrowed to their list when created, and the consent page offers and accepts only the scopes of the
-client's kind.
+metadata-document client `CIMD_ALLOWED_SCOPES` (every scope, both MCP write scopes included), a
+dynamically registered client `DCR_ALLOWED_SCOPES` (no MCP write scope). The library stores one list on
+every client it registers itself (`CLIENT_REGISTRATION_CEILING_SCOPES`, the union); dynamic
+registrations are narrowed to their list when created, and the consent page offers and accepts only the
+scopes of the client's kind.
+
+**A new scope and the clients that exist.** A metadata-document client's stored list is rewritten
+with the current ceiling when the library next fetches its metadata document (its cache expires), so it
+gains a new scope without a manual step; until then it cannot ask for it. A registered client never
+gains a scope by itself: add it to the client's row by hand, with a reviewed statement that appends it
+to `scopes` for that one `clientId` (one-off setup per environment, recorded where the row's other
+changes are). Dynamically registered clients never get an MCP write scope.
 
 The consent page names a loopback redirect (`127.0.0.1`, `localhost`, `[::1]`) as an app on the
 person's own computer and never shows its port; an https redirect shows its host and a custom app

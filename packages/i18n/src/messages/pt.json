@@ -3602,6 +3602,7 @@
     "callActiveInSpace": "Chamada do espaço (todos neste espaço podem entrar)",
     "callConnecting": "A conectar…",
     "callRemoteParticipantMediaStalled": "À espera de áudio/vídeo — verifique a rede ou saia e volte a entrar.",
+    "callParticipantReconnecting": "Reconectando…",
     "callRemoteMediaStallHint": "Outras pessoas aparecem na chamada mas o áudio/vídeo não chega — muitas vezes rede ou navegador. Sai e volta a entrar, ou muda de rede.",
     "callTurnServerUnavailableHint": "Voz, vídeo e partilha de ecrã podem ser instáveis — o servidor Matrix não fornece servidores TURN relay. Peça ao administrador para verificar o coturn e a configuração TURN do Dendrite.",
     "callRemoteMediaWarmingHint": "A aguardar a ligação do áudio e vídeo dos outros…",
@@ -3654,6 +3655,74 @@
     "callConnectionLostBadge": "Conexão perdida, reconectando",
     "callConnectionNoticePoor": "Sua conexão está instável. Os outros podem não ver ou ouvir você com clareza.",
     "callConnectionNoticeLost": "Sua conexão caiu. Reconectando…",
+    "callOwnStatusGood": "Sua conexão está boa",
+    "callOwnStatusWeak": "Sua conexão está instável",
+    "callOwnStatusLost": "Sua conexão caiu",
+    "callOwnStatusReconnecting": "Reconectando…",
+    "callOwnStatusChecking": "Verificando sua conexão…",
+    "callOwnStatusLabelWeak": "Conexão fraca",
+    "callOwnStatusLabelLost": "Conexão perdida",
+    "callOwnStatusLabelReconnecting": "Reconectando…",
+    "callOwnStatusLabelReconnected": "Reconectado",
+    "callOwnStatusLabelGood": "Conexão boa",
+    "callOwnStatusReasonScorePoor": "O servidor da chamada informa uma conexão fraca.",
+    "callOwnStatusReasonScoreLost": "O servidor da chamada perdeu o contato com você.",
+    "callOwnStatusReasonOffline": "Seu dispositivo está offline.",
+    "callOwnStatusReasonReconnecting": "Sua chamada continua quando a conexão voltar.",
+    "callOwnStatusReasonDisconnected": "A conexão da chamada foi encerrada.",
+    "callOwnStatusReasonGood": "Enviando e recebendo normalmente.",
+    "callOwnStatusReasonChecking": "Isso leva alguns segundos.",
+    "callNoticeDismiss": "Fechar",
+    "callNoticeWaiting": "+{count} em espera",
+    "callNoticeShowNext": "Mostrar o próximo aviso ({count} em espera)",
+    "callRecordingChip": "Gravação em curso",
+    "callRecordingChipPaused": "Gravação em pausa",
+    "callNoticeNowUsing": "A usar {device}",
+    "callNoticeCameraDisconnected": "Câmara desligada",
+    "callNoticeMicrophoneDisconnected": "Microfone desligado",
+    "callNoticeCameraOffDetail": "A sua câmara está desligada",
+    "callNoticeMicrophoneMutedDetail": "Está em silêncio",
+    "callNoticeSwitchFailed": "Não foi possível mudar para {device}",
+    "callNoticeInUseDetail": "Pode estar em uso noutra app",
+    "callNoticeShareFailed": "Não foi possível iniciar a partilha",
+    "callNoticeShareFailedDetail": "Tente novamente",
+    "callNoticeShareBlocked": "Partilha de ecrã bloqueada",
+    "callNoticeShareBlockedDetail": "Permita-o no navegador e tente novamente",
+    "callNoticeTabAudioTitle": "O áudio do separador não está a ser partilhado",
+    "callNoticeTabAudioDetail": "Ative «Partilhar áudio do separador»",
+    "callNoticeTabAudioAction": "Adicionar áudio",
+    "callNoticeCallErrorPermission": "Câmara ou microfone bloqueado",
+    "callNoticeCallErrorPermissionDetail": "Permita o acesso no navegador e tente novamente",
+    "callNoticeCallErrorNoDevice": "Nenhuma câmara ou microfone encontrado",
+    "callNoticeCallErrorNoDeviceDetail": "Ligue um e tente novamente",
+    "callNoticeCallErrorNotReady": "O chat não está pronto",
+    "callNoticeCallErrorNotReadyDetail": "Tente novamente daqui a pouco",
+    "callNoticeCallErrorNoRoom": "Esta conversa não está disponível",
+    "callNoticeCallErrorConnect": "Não foi possível ligar",
+    "callNoticeCallErrorConnectDetail": "Verifique a rede e tente novamente",
+    "callNoticeCallErrorGeneric": "Não foi possível iniciar a chamada",
+    "callNoticeSessionExpired": "A sua sessão de chat expirou",
+    "callNoticeSessionExpiredDetail": "Volte a ligar para o chat e as reações continuarem a funcionar",
+    "callNoticeSessionReconnectFailed": "Não foi possível voltar a ligar. Tente novamente.",
+    "callNoticeReconnect": "Voltar a ligar",
+    "callNoticeCameraBlocked": "Câmara bloqueada",
+    "callNoticeConnectionLost": "Ligação perdida. A voltar a ligar…",
+    "callNoticeConnectionDisconnected": "Foi desligado da chamada",
+    "callNoticeConnectionRestored": "Ligação restabelecida",
+    "callNoticeRecordingLocal": "Está a gravar esta chamada",
+    "callNoticeRecordingRemote": "{actor} está a gravar esta chamada",
+    "callNoticeTranscribingLocal": "Está a transcrever esta chamada",
+    "callNoticeTranscribingRemote": "{actor} está a transcrever esta chamada",
+    "callNoticeRecordingDetail": "Pode ser guardado na memória deste espaço",
+    "callNoticeRecordingLimitWarn": "O limite de gravação está próximo",
+    "callNoticeRecordingLimitCritical": "A gravação termina muito em breve",
+    "callNoticeRecordingSizeWarn": "O ficheiro de gravação está quase cheio",
+    "callNoticeRecordingSizeCritical": "O ficheiro de gravação ficará cheio em breve",
+    "callNoticeRecordingLimitDetail": "Pare em breve para guardar o ficheiro",
+    "callNoticeRecordingSaving": "A guardar a gravação…",
+    "callNoticeRecordingSaveFailed": "Não foi possível guardar a gravação",
+    "callRecordingChipEndsIn": "Termina em {minutes} min",
+    "callRecordingChipShowDetails": "Ver detalhes",
     "callSpeakerLabel": "Alto-falante",
     "callSpeakerUnnamed": "Alto-falante {number}",
     "callSpeakerListEmpty": "Nenhum alto-falante encontrado neste dispositivo.",
@@ -3714,7 +3783,6 @@
     "callYou": "Você",
     "callRemoteParticipant": "Participante",
     "callScreenShare": "Partilha de ecrã",
-    "callScreenShareActive": "Partilha de ecrã ativa",
     "callShareTabAudioNotShared": "Áudio do separador não partilhado — os outros podem não ouvir o som do separador ou janela partilhada.",
     "callShareTabAudioPickerHint": "Ative «Partilhar áudio do separador» no seletor do navegador.",
     "callShareTabAudioRetry": "Partilhar com áudio do separador",
@@ -3732,11 +3800,27 @@
     "callFullView": "Vista alargada",
     "callFullViewDescription": "Vista mais ampla da chamada. A chamada no espaço continua ativa ao fechar esta janela.",
     "callFullViewClose": "Fechar",
-    "callLayoutMode": "Layout da partilha de ecrã",
+    "callLayoutPickerLabel": "Disposição",
+    "callControlsMoveLabel": "Mover controles",
+    "callSettingsDrawerLabel": "Configurações da chamada",
+    "callSettingsDrawerShow": "Mostrar configurações da chamada",
+    "callSettingsDrawerHide": "Ocultar configurações da chamada",
+    "callControlsPlacementBottom": "Embaixo",
+    "callControlsPlacementTop": "Em cima",
+    "callControlsPlacementLeft": "À esquerda",
+    "callControlsPlacementRight": "À direita",
+    "callLayoutAuto": "Automática",
+    "callLayoutGrid": "Grade",
+    "callLayoutSpeaker": "Orador",
+    "callLayoutSidebar": "Barra lateral",
+    "callLayoutFocus": "Foco",
+    "callLayoutMycelium": "Micélio",
+    "callLayoutFocusThisTile": "Mostrar apenas este mosaico (Esc para voltar)",
+    "callLayoutFocusOn": "Focar em {name}",
+    "callLayoutShowAll": "Mostrar tudo",
     "callLayoutFilmstrip": "Pessoas abaixo (faixa)",
     "callLayoutSideBySide": "Ecrã e pessoas lado a lado",
     "callLayoutSpeakerOnTop": "Orador em cima, ecrã em baixo",
-    "callLayoutPip": "Vídeo por cima do ecrã",
     "callReactButton": "Reações",
     "callReactButtonAria": "Abrir menu de reações e levantar a mão",
     "callReactBackToMenu": "Voltar às reações",
@@ -6269,22 +6353,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Ler os spaces do Hypha",
-          "detail": "Somente leitura: este app pode ler os espaços que você permitir abaixo: seus detalhes, a sua participação, propostas, os seus votos, os sinais e as suas conversas, e missões. Ele não pode alterar nada. O que ele lê é enviado ao fornecedor do app de IA, que o receberá."
+          "title": "Ler espaços",
+          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests.",
+          "help": "O que lê é enviado ao fornecedor da app de IA."
         },
         "agreementsVote": {
-          "title": "Preparar votos para aprovar",
-          "detail": "Pedir-lhe que vote em propostas nos seus spaces. Nada é emitido até aprovar cada voto no Hypha e o assinar com a sua wallet.",
+          "title": "Preparar votos",
+          "covers": "Preparar votos sobre propostas dos seus espaços, para aprovar.",
+          "help": "Nada é emitido até aprovar cada voto no Hypha e o assinar com a sua wallet.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode pedir-lhe que vote em seu nome. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "signalsWrite": {
-          "title": "Criar, editar, votar e comentar em sinais por si",
-          "detail": "Publicar novos sinais (marcados como vindos desta app), editar e arquivar os sinais que criou, mover sinais entre domínios, votar em sinais com o seu poder de voto e escrever comentários nas suas conversas, em seu nome, nos espaços que escolher abaixo. Não pode eliminar nada. Só fica selecionado se o marcar.",
+          "title": "Escrever sinais",
+          "covers": "Criar, editar, votar e comentar sinais; arquivar os seus.",
+          "help": "Publica em seu nome, nos espaços abaixo. Também pode mover sinais entre domínios. Nada é eliminado. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar, editar, votar e comentar em sinais em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+        },
+        "questsWrite": {
+          "title": "Escrever quests",
+          "covers": "Criar rascunhos de quests, publicar atualizações de quests.",
+          "help": "Os rascunhos são para rever e enviar por si. As atualizações vão só para quests que lidera ou de que faz parte, em seu nome. As atualizações não podem ser editadas nem removidas. Só fica selecionado se o marcar.",
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode escrever rascunhos de quests e publicar atualizações de quests em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "offlineAccess": {
           "title": "Manter a ligação",
-          "detail": "Manter esta app ligada sem lhe pedir que inicie sessão novamente, até a desligar."
+          "covers": "Manter a app com sessão iniciada sem voltar a pedir.",
+          "help": "Fica ligada até a desligar."
         },
         "unknown": {
           "detail": "Uma permissão desconhecida."
@@ -6292,7 +6386,7 @@
       },
       "spaces": {
         "title": "Que espaços este app pode ler?",
-        "titleWithWrite": "Em que espaços este app pode ler e criar, editar, votar e comentar em sinais?",
+        "titleWithWrite": "Em que espaços esta app pode ler e agir por você?",
         "explicit": {
           "title": "Apenas os espaços que eu escolher",
           "detail": "Espaços em que você entrar mais tarde não estão incluídos."
@@ -6309,7 +6403,120 @@
         "none": "Você ainda não é membro de nenhum espaço. Escolha “Todos os meus espaços” ou entre primeiro num espaço.",
         "unavailable": "Não foi possível carregar os seus espaços agora. Você ainda pode escolher “Todos os meus espaços”.",
         "unavailableKept": "Não foi possível carregar os seus espaços agora, por isso os espaços que escolheu antes mantêm-se. Também pode escolher “Todos os meus espaços”."
+      },
+      "details": "Detalhes",
+      "detailsFor": "Detalhes: {subject}",
+      "detailsWarned": "Detalhes e aviso: {subject}",
+      "writeShort": "Escrita"
+    }
+  },
+  "ConnectAgent": {
+    "button": "Conectar meu agente",
+    "buttonAria": "Conectar meu agente de IA ao Hypha",
+    "title": "Conectar meu agente",
+    "subtitle": "Começa somente leitura. Escrever é uma escolha separada ao aprovar.",
+    "info": "Seu app de IA lê o que você vê no Hypha, só depois que você o aprova. Você escolhe os espaços. Escrever é uma escolha à parte ao aprovar; se você permitir, o app pode escrever sem perguntar de novo. Você pode desconectá-lo quando quiser em Gerenciar apps conectados.",
+    "moreInfo": "Mais informações",
+    "chooseApp": "Escolha seu app de IA",
+    "apps": {
+      "other": "Outros / Instruções gerais"
+    },
+    "back": "Voltar",
+    "stepOf": "Passo {current} de {total}",
+    "copied": "Copiado",
+    "copyFailed": "Não foi possível copiar. Selecione o texto acima e copie você mesmo.",
+    "skip": "Próximo",
+    "manage": "Gerenciar apps conectados",
+    "afterTry": "Quando seu app responder, ele está conectado. Os apps aprovados aparecem em Gerenciar apps conectados.",
+    "actions": {
+      "copyAddress": "Copiar endereço",
+      "copyCommand": "Copiar comando",
+      "copyPrompt": "Copiar prompt",
+      "copySettings": "Copiar configurações",
+      "copyQuestion": "Copiar pergunta",
+      "openClaude": "Abrir o Claude",
+      "openChatgpt": "Abrir plugins do ChatGPT",
+      "install": "Instalar",
+      "doneNext": "Pronto, próximo"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Abra o Claude",
+          "body": "Abre o Claude com o Hypha preenchido. Planos gratuitos permitem um conector personalizado. Nos planos Team e Enterprise, um proprietário o adiciona primeiro."
+        },
+        "finish": {
+          "title": "Adicione e entre",
+          "body": "Confira os dados, toque em Adicionar, depois em Conectar e entre no Hypha. Depois funciona no Claude na web, no app de desktop e no Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Copie o endereço",
+          "body": "Você vai colá-lo no ChatGPT no próximo passo."
+        },
+        "add": {
+          "title": "Adicione no ChatGPT",
+          "body": "Na web: toque em Add, depois em Add custom MCP server. Cole o endereço, escolha OAuth, preencha os dados de instalação e toque em Create as a plugin; depois entre no Hypha. Requer um plano Pro, Business ou Enterprise/Edu."
+        },
+        "use": {
+          "title": "Instale e escolha em uma conversa",
+          "body": "Abra seu novo plugin no ChatGPT e instale-o. Depois, em uma conversa, digite @ e selecione-o."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Adicione o Hypha",
+          "body": "Cole isto no seu terminal."
+        },
+        "login": {
+          "title": "Entre",
+          "body": "Cole este. Seu navegador abre para você entrar no Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Instale o Hypha",
+          "body": "Abre o app com o Hypha pronto para instalar. Nada aconteceu? Atualize o app ou copie as configurações."
+        },
+        "signIn": {
+          "title": "Entre",
+          "body": "Toque em Connect quando o app pedir e entre no Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Instale o Hypha",
+          "body": "Abre o app com o Hypha pronto para instalar. Nada aconteceu? Atualize o app ou copie as configurações."
+        },
+        "start": {
+          "title": "Inicie e entre",
+          "body": "Inicie o servidor quando o VS Code oferecer (ou execute “MCP: List Servers”) e entre no Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Copie este prompt",
+          "body": "Cole em qualquer app de IA, inclusive nos de cima. Ele diz ao agente como se conectar e para perguntar a você antes de mudar as próprias configurações."
+        },
+        "address": {
+          "title": "Se ele pedir o endereço",
+          "body": "Alguns apps pedem o endereço do servidor. Cole este. Apps que só se registram automaticamente ainda não conseguem se conectar."
+        }
+      },
+      "tryIt": {
+        "title": "Experimente",
+        "body": "Pergunte ao seu app:"
       }
+    },
+    "tryQuestion": "Sobre quais tópicos (sinais) levantados nos meus espaços do Hypha eu ainda não me manifestei? Mostre-me os três principais.",
+    "appHints": {
+      "claude": "Web e desktop",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Editor",
+      "vscode": "Editor",
+      "other": "Qualquer app"
     }
   }
 }

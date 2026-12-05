@@ -4177,6 +4177,7 @@
     "callActiveInSpace": "Romsamtale (alle i dette rommet kan bli med)",
     "callConnecting": "Kobler til…",
     "callRemoteParticipantMediaStalled": "Venter på lyd/video — sjekk nettverket eller prøv å forlate og bli med på nytt.",
+    "callParticipantReconnecting": "Kobler til på nytt…",
     "callRemoteMediaStallHint": "Andre er oppført i denne samtalen, men lyden/videoen deres kommer ikke frem — ofte et nettverks- eller nettleserproblem. Prøv å forlate og bli med på nytt, eller bytt nettverk.",
     "callTurnServerUnavailableHint": "Tale, video og skjermdeling kan være ustabilt — Matrix-serveren tilbyr ingen TURN-reléservere. Be administratoren din om å kontrollere coturn- og Dendrite-TURN-konfigurasjonen.",
     "callRemoteMediaWarmingHint": "Venter på at lyd og video fra de andre skal koble til…",
@@ -4258,6 +4259,74 @@
     "callConnectionLostBadge": "Tilkoblingen er brutt, kobler til på nytt",
     "callConnectionNoticePoor": "Tilkoblingen din er ustabil. Andre ser eller hører deg kanskje ikke tydelig.",
     "callConnectionNoticeLost": "Tilkoblingen din ble brutt. Kobler til på nytt…",
+    "callOwnStatusGood": "Tilkoblingen din er god",
+    "callOwnStatusWeak": "Tilkoblingen din er ustabil",
+    "callOwnStatusLost": "Tilkoblingen din ble brutt",
+    "callOwnStatusReconnecting": "Kobler til på nytt…",
+    "callOwnStatusChecking": "Sjekker tilkoblingen din…",
+    "callOwnStatusLabelWeak": "Svak tilkobling",
+    "callOwnStatusLabelLost": "Tilkobling brutt",
+    "callOwnStatusLabelReconnecting": "Kobler til på nytt…",
+    "callOwnStatusLabelReconnected": "Tilkoblet igjen",
+    "callOwnStatusLabelGood": "Tilkobling god",
+    "callOwnStatusReasonScorePoor": "Samtaleserveren melder om svak tilkobling.",
+    "callOwnStatusReasonScoreLost": "Samtaleserveren mistet kontakten med deg.",
+    "callOwnStatusReasonOffline": "Enheten din er frakoblet.",
+    "callOwnStatusReasonReconnecting": "Samtalen din fortsetter når tilkoblingen er tilbake.",
+    "callOwnStatusReasonDisconnected": "Tilkoblingen til samtalen ble lukket.",
+    "callOwnStatusReasonGood": "Sending og mottak fungerer normalt.",
+    "callOwnStatusReasonChecking": "Dette tar noen sekunder.",
+    "callNoticeDismiss": "Lukk",
+    "callNoticeWaiting": "+{count} venter",
+    "callNoticeShowNext": "Vis neste varsel ({count} venter)",
+    "callRecordingChip": "Opptak pågår",
+    "callRecordingChipPaused": "Opptak satt på pause",
+    "callNoticeNowUsing": "Bruker nå {device}",
+    "callNoticeCameraDisconnected": "Kamera frakoblet",
+    "callNoticeMicrophoneDisconnected": "Mikrofon frakoblet",
+    "callNoticeCameraOffDetail": "Kameraet ditt er av",
+    "callNoticeMicrophoneMutedDetail": "Du er dempet",
+    "callNoticeSwitchFailed": "Kunne ikke bytte til {device}",
+    "callNoticeInUseDetail": "Den kan være i bruk i en annen app",
+    "callNoticeShareFailed": "Kunne ikke starte deling",
+    "callNoticeShareFailedDetail": "Prøv igjen",
+    "callNoticeShareBlocked": "Skjermdeling blokkert",
+    "callNoticeShareBlockedDetail": "Tillat det i nettleseren og prøv igjen",
+    "callNoticeTabAudioTitle": "Fanelyd deles ikke",
+    "callNoticeTabAudioDetail": "Slå på «Del fanelyd»",
+    "callNoticeTabAudioAction": "Legg til lyd",
+    "callNoticeCallErrorPermission": "Kamera eller mikrofon blokkert",
+    "callNoticeCallErrorPermissionDetail": "Tillat tilgang i nettleseren og prøv igjen",
+    "callNoticeCallErrorNoDevice": "Fant ingen kamera eller mikrofon",
+    "callNoticeCallErrorNoDeviceDetail": "Koble til en og prøv igjen",
+    "callNoticeCallErrorNotReady": "Chatten er ikke klar",
+    "callNoticeCallErrorNotReadyDetail": "Prøv igjen om et øyeblikk",
+    "callNoticeCallErrorNoRoom": "Denne samtalen er ikke tilgjengelig",
+    "callNoticeCallErrorConnect": "Kunne ikke koble til",
+    "callNoticeCallErrorConnectDetail": "Sjekk nettverket og prøv igjen",
+    "callNoticeCallErrorGeneric": "Kunne ikke starte samtalen",
+    "callNoticeSessionExpired": "Chatøkten din har utløpt",
+    "callNoticeSessionExpiredDetail": "Koble til igjen så chat og reaksjoner fortsetter å virke",
+    "callNoticeSessionReconnectFailed": "Kunne ikke koble til igjen. Prøv igjen.",
+    "callNoticeReconnect": "Koble til igjen",
+    "callNoticeCameraBlocked": "Kamera blokkert",
+    "callNoticeConnectionLost": "Tilkoblingen ble brutt. Kobler til igjen …",
+    "callNoticeConnectionDisconnected": "Du ble koblet fra samtalen",
+    "callNoticeConnectionRestored": "Tilkoblet igjen",
+    "callNoticeRecordingLocal": "Du tar opp denne samtalen",
+    "callNoticeRecordingRemote": "{actor} tar opp denne samtalen",
+    "callNoticeTranscribingLocal": "Du transkriberer denne samtalen",
+    "callNoticeTranscribingRemote": "{actor} transkriberer denne samtalen",
+    "callNoticeRecordingDetail": "Kan lagres i minnet til dette området",
+    "callNoticeRecordingLimitWarn": "Opptaksgrensen nærmer seg",
+    "callNoticeRecordingLimitCritical": "Opptaket avsluttes veldig snart",
+    "callNoticeRecordingSizeWarn": "Opptaksfilen er nesten full",
+    "callNoticeRecordingSizeCritical": "Opptaksfilen er snart full",
+    "callNoticeRecordingLimitDetail": "Stopp snart så filen blir lagret",
+    "callNoticeRecordingSaving": "Lagrer opptaket …",
+    "callNoticeRecordingSaveFailed": "Kunne ikke lagre opptaket",
+    "callRecordingChipEndsIn": "Slutter om {minutes} min",
+    "callRecordingChipShowDetails": "Vis detaljer",
     "callSpeakerLabel": "Høyttaler",
     "callSpeakerUnnamed": "Høyttaler {number}",
     "callSpeakerListEmpty": "Fant ingen høyttalere på denne enheten.",
@@ -4319,17 +4388,32 @@
     "callYou": "Du",
     "callRemoteParticipant": "Deltaker",
     "callScreenShare": "Skjermdeling",
-    "callScreenShareActive": "Skjermdeling er på",
     "callYouAreSharingScreen": "Du deler skjermen din",
     "callYouAreSharingScreenHint": "Andre kan se skjermen din. Du ser ikke din egen deling her.",
     "callFullView": "Fullvisning",
     "callFullViewDescription": "Større visning av samtalen. Romsamtalen din forblir aktiv når du lukker dette vinduet.",
     "callFullViewClose": "Lukk",
-    "callLayoutMode": "Oppsett for skjermdeling",
+    "callLayoutPickerLabel": "Oppsett",
+    "callControlsMoveLabel": "Flytt kontrollene",
+    "callSettingsDrawerLabel": "Samtaleinnstillinger",
+    "callSettingsDrawerShow": "Vis samtaleinnstillinger",
+    "callSettingsDrawerHide": "Skjul samtaleinnstillinger",
+    "callControlsPlacementBottom": "Nederst",
+    "callControlsPlacementTop": "Øverst",
+    "callControlsPlacementLeft": "Venstre",
+    "callControlsPlacementRight": "Høyre",
+    "callLayoutAuto": "Automatisk",
+    "callLayoutGrid": "Rutenett",
+    "callLayoutSpeaker": "Taler",
+    "callLayoutSidebar": "Sidefelt",
+    "callLayoutFocus": "Fokus",
+    "callLayoutMycelium": "Mycel",
+    "callLayoutFocusThisTile": "Vis bare denne flisen (Esc for å gå tilbake)",
+    "callLayoutFocusOn": "Fokuser på {name}",
+    "callLayoutShowAll": "Vis alle",
     "callLayoutFilmstrip": "Personer nederst (filmstripe)",
     "callLayoutSideBySide": "Deling og personer side ved side",
     "callLayoutSpeakerOnTop": "Taler øverst, deling nederst",
-    "callLayoutPip": "Video oppå delingen",
     "callRaiseHandBadgeOrder": "Hånd rukket opp (#{order})",
     "callParticipantMuted": "Dempet",
     "callShareQualityImproving": "Forbedrer kvaliteten…",
@@ -6275,22 +6359,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Lese Hypha-spaces",
-          "detail": "Skrivebeskyttet: Denne appen kan lese områdene du tillater nedenfor: detaljene deres, medlemskapet ditt, forslag, stemmene dine, signaler og diskusjonene deres, og oppdrag. Den kan ikke endre noe. Det den leser, sendes til leverandøren av KI-appen, som mottar det."
+          "title": "Lese områder",
+          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester.",
+          "help": "Det den leser, sendes til leverandøren av KI-appen."
         },
         "agreementsVote": {
-          "title": "Forberede stemmer du kan godkjenne",
-          "detail": "Be deg stemme på forslag i spacene dine. Ingenting avgis før du godkjenner hver stemme på Hypha og signerer den med wallet-en din.",
+          "title": "Forberede stemmer",
+          "covers": "Forberede stemmer på forslag i områdene dine, som du godkjenner.",
+          "help": "Ingenting avgis før du godkjenner hver stemme på Hypha og signerer den med wallet-en din.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den be deg stemme i ditt navn. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "signalsWrite": {
-          "title": "Opprette, redigere, stemme på og kommentere signaler for deg",
-          "detail": "Publisere nye signaler (merket som kommet fra denne appen), redigere og arkivere signaler du har opprettet, flytte signaler mellom domener, stemme på signaler med stemmevekten din og skrive kommentarer i diskusjonene deres, i ditt navn, i områdene du velger nedenfor. Den kan ikke slette noe. Ikke valgt med mindre du krysser av.",
+          "title": "Skrive signaler",
+          "covers": "Opprette, redigere, stemme på og kommentere signaler; arkivere dine egne.",
+          "help": "Publiserer i ditt navn, i områdene nedenfor. Den kan også flytte signaler mellom domener. Ingenting slettes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere, redigere, stemme på og kommentere signaler i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+        },
+        "questsWrite": {
+          "title": "Skrive quester",
+          "covers": "Lage quest-utkast, publisere quest-oppdateringer.",
+          "help": "Utkastene går du selv gjennom og sender inn. Oppdateringer går bare på quester du leder eller er med i, i ditt navn. Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den skrive quest-utkast og publisere quest-oppdateringer i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
-          "detail": "Holde denne appen tilkoblet uten å be deg logge inn på nytt, til du kobler den fra."
+          "covers": "Holde appen pålogget uten å spørre deg på nytt.",
+          "help": "Den forblir tilkoblet til du kobler den fra."
         },
         "unknown": {
           "detail": "En ukjent tillatelse."
@@ -6298,7 +6392,7 @@
       },
       "spaces": {
         "title": "Hvilke områder kan denne appen lese?",
-        "titleWithWrite": "Hvilke områder kan denne appen lese i, og opprette, redigere, stemme på og kommentere signaler i?",
+        "titleWithWrite": "Hvilke områder kan denne appen lese i og handle for deg i?",
         "explicit": {
           "title": "Bare områdene jeg velger",
           "detail": "Områder du blir med i senere, er ikke inkludert."
@@ -6315,7 +6409,120 @@
         "none": "Du er ikke medlem av noe område ennå. Velg «Alle områdene mine» i stedet, eller bli med i et område først.",
         "unavailable": "Områdene dine kunne ikke lastes akkurat nå. Du kan fortsatt velge «Alle områdene mine».",
         "unavailableKept": "Områdene dine kunne ikke lastes akkurat nå, så områdene du valgte tidligere forblir som de er. Du kan også velge «Alle områdene mine»."
+      },
+      "details": "Detaljer",
+      "detailsFor": "Detaljer: {subject}",
+      "detailsWarned": "Detaljer og advarsel: {subject}",
+      "writeShort": "Skriving"
+    }
+  },
+  "ConnectAgent": {
+    "button": "Koble til agenten min",
+    "buttonAria": "Koble AI-agenten min til Hypha",
+    "title": "Koble til agenten min",
+    "subtitle": "Starter skrivebeskyttet. Skriving er et eget valg når du godkjenner.",
+    "info": "AI-appen din leser det du ser i Hypha, først etter at du har godkjent den. Du velger områdene (spaces). Skriving er et eget valg når du godkjenner; hvis du tillater det, kan appen skrive uten å spørre igjen. Du kan koble den fra når som helst under Administrer tilkoblede apper.",
+    "moreInfo": "Mer informasjon",
+    "chooseApp": "Velg AI-appen din",
+    "apps": {
+      "other": "Andre / Generelle instruksjoner"
+    },
+    "back": "Tilbake",
+    "stepOf": "Trinn {current} av {total}",
+    "copied": "Kopiert",
+    "copyFailed": "Kunne ikke kopiere. Marker teksten over og kopier den selv.",
+    "skip": "Neste",
+    "manage": "Administrer tilkoblede apper",
+    "afterTry": "Når appen svarer, er den koblet til. Godkjente apper vises under Administrer tilkoblede apper.",
+    "actions": {
+      "copyAddress": "Kopier adressen",
+      "copyCommand": "Kopier kommandoen",
+      "copyPrompt": "Kopier prompten",
+      "copySettings": "Kopier innstillingene",
+      "copyQuestion": "Kopier spørsmålet",
+      "openClaude": "Åpne Claude",
+      "openChatgpt": "Åpne ChatGPT-plugins",
+      "install": "Installer",
+      "doneNext": "Ferdig, neste"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Åpne Claude",
+          "body": "Åpner Claude med Hypha ferdig utfylt. Gratisplaner tillater én egen kobling. På Team og Enterprise legger en eier den til først."
+        },
+        "finish": {
+          "title": "Legg til og logg inn",
+          "body": "Sjekk detaljene, trykk Legg til, deretter Koble til og logg inn i Hypha. Så fungerer det i Claude på nett, i skrivebordsappen og i Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Kopier adressen",
+          "body": "Du limer den inn i ChatGPT i neste trinn."
+        },
+        "add": {
+          "title": "Legg den til i ChatGPT",
+          "body": "På nett: trykk Add, deretter Add custom MCP server. Lim inn adressen, velg OAuth, fyll inn installasjonsopplysningene og trykk Create as a plugin, og logg deretter inn på Hypha. Krever et Pro-, Business- eller Enterprise/Edu-abonnement."
+        },
+        "use": {
+          "title": "Installer den og velg den i en samtale",
+          "body": "Åpne den nye plugin-en i ChatGPT og installer den. Skriv deretter @ i en samtale og velg den."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Legg til Hypha",
+          "body": "Lim dette inn i terminalen."
+        },
+        "login": {
+          "title": "Logg inn",
+          "body": "Lim inn denne. Nettleseren åpnes så du kan logge inn i Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Installer Hypha",
+          "body": "Åpner appen med Hypha klar til å installeres. Skjedde det ingenting? Oppdater appen eller kopier innstillingene."
+        },
+        "signIn": {
+          "title": "Logg inn",
+          "body": "Trykk Connect når appen spør, og logg inn i Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Installer Hypha",
+          "body": "Åpner appen med Hypha klar til å installeres. Skjedde det ingenting? Oppdater appen eller kopier innstillingene."
+        },
+        "start": {
+          "title": "Start og logg inn",
+          "body": "Start serveren når VS Code tilbyr det (eller kjør «MCP: List Servers»), og logg inn i Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Kopier denne prompten",
+          "body": "Lim den inn i en hvilken som helst AI-app, også de ovenfor. Den forteller agenten hvordan den kobler til, og at den skal spørre deg før den endrer sine egne innstillinger."
+        },
+        "address": {
+          "title": "Hvis den spør etter adressen",
+          "body": "Noen apper spør etter serveradressen. Lim inn denne. Apper som bare registrerer seg automatisk, kan ikke koble til ennå."
+        }
+      },
+      "tryIt": {
+        "title": "Prøv det",
+        "body": "Spør appen din:"
       }
+    },
+    "tryQuestion": "Hvilke temaer (signaler) er tatt opp i Hypha-områdene mine som jeg ikke har sagt min mening om ennå? Vis meg de tre øverste.",
+    "appHints": {
+      "claude": "Nett og skrivebord",
+      "chatgpt": "Nett",
+      "claudeCode": "Terminal",
+      "cursor": "Redigeringsverktøy",
+      "vscode": "Redigeringsverktøy",
+      "other": "Alle apper"
     }
   }
 }

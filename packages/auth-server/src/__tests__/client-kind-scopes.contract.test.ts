@@ -57,6 +57,7 @@ run('signals:write per client kind (#2744)', () => {
         JSON.stringify([...CLIENT_REGISTRATION_CEILING_SCOPES]),
       ],
     );
+    await h.linkClientResources(s.pool, DCR_APP, s.config.resources);
   });
   afterAll(async () => {
     await s.pool.end();

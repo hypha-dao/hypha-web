@@ -4,7 +4,7 @@ import { mcpRoute } from './headers';
 import {
   consoleLogger,
   createHyphaMcpServer,
-  WRITE_SCOPE_MESSAGE,
+  writeScopeMessage,
   WRITE_TOOL_SCOPES,
   type McpAccess,
   type McpFeatures,
@@ -27,6 +27,8 @@ export type McpRequestDeps = {
   proposalUrl(spaceSlug: string, proposalSlug: string): string;
   signalUrl(spaceSlug: string, signalSlug: string): string;
   questUrl(spaceSlug: string, questSlug: string): string;
+  questDraftUrl(spaceSlug: string, draftId: number): string;
+  personUrl(personSlug: string): string;
   slot?: RateSlot;
   /** Test seam: the issuer's key set. */
   keys?: AuthorizeDeps['keys'];
@@ -92,7 +94,7 @@ async function calledToolNames(request: Request): Promise<string[]> {
 async function missingWriteScope(
   request: Request,
   access: McpAccess,
-): Promise<{ tool: string; scope: string } | null> {
+): Promise<{ tool: string; scope: string; granted: readonly string[] } | null> {
   if (access.kind !== 'caller') return null;
   const granted = access.caller.via?.scopes ?? [];
   for (const name of await calledToolNames(request)) {
@@ -100,9 +102,28 @@ async function missingWriteScope(
       name
     ];
     if (needed && !granted.includes(needed))
-      return { tool: name, scope: needed };
+      return { tool: name, scope: needed, granted };
   }
   return null;
+}
+
+/**
+ * The scopes a step-up asks for: the read scope, every scope the token already holds that this
+ * resource accepts, and the missing one. Asking for the missing scope alone would give the app a
+ * token without the others (for example `signals:write` lost when it asks for `quests:write`),
+ * and it would step up again on its next call of the other kind. In the resource's own order.
+ */
+export function stepUpScopes(
+  supported: readonly string[],
+  granted: readonly string[],
+  needed: string,
+): string[] {
+  const wanted = new Set([MCP_SCOPE, ...granted, needed]);
+  const out = supported.filter((scope) => wanted.has(scope));
+  for (const scope of [MCP_SCOPE, needed]) {
+    if (!out.includes(scope)) out.push(scope);
+  }
+  return out;
 }
 
 function hostOf(request: Request): string {
@@ -178,9 +199,16 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
         });
         return json(
           403,
-          { error: 'insufficient_scope', message: WRITE_SCOPE_MESSAGE },
           {
-            'www-authenticate': `Bearer error="insufficient_scope", scope="${MCP_SCOPE} ${needed.scope}", resource_metadata="${active.resourceMetadataUrl}"`,
+            error: 'insufficient_scope',
+            message: writeScopeMessage(needed.scope),
+          },
+          {
+            'www-authenticate': `Bearer error="insufficient_scope", scope="${stepUpScopes(
+              active.scopesSupported,
+              needed.granted,
+              needed.scope,
+            ).join(' ')}", resource_metadata="${active.resourceMetadataUrl}"`,
           },
         );
       }
@@ -195,6 +223,8 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
           proposalUrl: deps.proposalUrl,
           signalUrl: deps.signalUrl,
           questUrl: deps.questUrl,
+          questDraftUrl: deps.questDraftUrl,
+          personUrl: deps.personUrl,
           log: deps.log ?? consoleLogger,
           deadlineMs: deps.deadlineMs,
           clientId: authorized.clientId,

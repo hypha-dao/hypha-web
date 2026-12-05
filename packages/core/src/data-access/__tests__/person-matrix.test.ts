@@ -22,9 +22,12 @@ vi.mock('../../matrix/server/matrix-http-client', () => ({
 
 import {
   MatrixRequestError,
+  createBotRoom,
+  finishBotRoom,
   joinPersonToRoom,
   openBotMatrix,
   openPersonMatrix,
+  readPersonAttention,
 } from '../person-matrix';
 import { createRoomSession } from '../../matrix/server/room-session';
 
@@ -35,10 +38,8 @@ const link = (environment: string, matrixUserId = ME) => ({
   matrixUserId,
   encryptedAccessToken: `enc-${environment}`,
 });
-const open = (
-  sub: string | null = 'did:privy:me',
-  environment = 'production',
-) => openPersonMatrix(request, { sub, environment });
+const open = (personId = 7, environment: string | null = 'production') =>
+  openPersonMatrix(request, { personId, environment });
 
 const http = vi.fn();
 const answer = (status: number, body: unknown) =>
@@ -65,7 +66,7 @@ describe('openPersonMatrix', () => {
       link('production'),
     ]);
     const p = await open();
-    expect(findLinks).toHaveBeenCalledWith({ sub: 'did:privy:me' });
+    expect(findLinks).toHaveBeenCalledWith({ personId: 7 });
     expect(p.matrixUserIds).toEqual(['@other:matrix.example', ME]);
     expect(p.session).toMatchObject({ kind: 'ok', matrixUserId: ME });
     const [url, init] = http.mock.calls[0]!;
@@ -78,7 +79,10 @@ describe('openPersonMatrix', () => {
     http.mockImplementation(async () =>
       answer(200, { user_id: '@someone:matrix.example' }),
     );
-    expect((await open()).session).toEqual({ kind: 'not_linked' });
+    expect((await open()).session).toEqual({
+      kind: 'not_linked',
+      why: 'identity_mismatch',
+    });
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(
       /token-of|someone/,
     );
@@ -92,27 +96,31 @@ describe('openPersonMatrix', () => {
       );
       expect(await open()).toEqual({
         matrixUserIds: [ME],
-        session: { kind: 'not_linked' },
+        session: { kind: 'not_linked', why: 'session_failed' },
       });
     },
   );
 
-  it('no account id, no link, no link here, or an unreadable token: not linked, and Matrix is not asked', async () => {
-    expect((await open(null)).session.kind).toBe('not_linked');
-    expect(findLinks).not.toHaveBeenCalled();
-    expect((await open('did:privy:me', 'preview')).session.kind).toBe(
-      'not_linked',
-    );
+  it('says why there is no session, and Matrix is not asked', async () => {
+    const why = async (...args: Parameters<typeof open>): Promise<unknown> => {
+      const p = await open(...args);
+      return p.session.kind === 'not_linked' ? p.session.why : p.session.kind;
+    };
+    // The host maps to no environment: no link can match.
+    expect(await why(7, null)).toBe('environment_unknown');
+    // Links exist, none for this environment.
+    expect(await why(7, 'preview')).toBe('wrong_environment');
     decrypt.mockImplementation(() => {
       throw new Error('bad');
     });
-    expect((await open()).session.kind).toBe('not_linked');
+    expect(await why()).toBe('token_unreadable');
     decrypt.mockImplementation(() => ' ');
-    expect((await open()).session.kind).toBe('not_linked');
+    expect(await why()).toBe('token_unreadable');
+    // The person has no link at all.
     findLinks.mockResolvedValue([]);
     expect(await open()).toEqual({
       matrixUserIds: [],
-      session: { kind: 'not_linked' },
+      session: { kind: 'not_linked', why: 'no_account' },
     });
     expect(http).not.toHaveBeenCalled();
   });
@@ -282,5 +290,206 @@ describe('createRoomSession', () => {
       status: 429,
       retryAfterMs: 900,
     });
+  });
+});
+
+describe('createBotRoom and finishBotRoom (#2610 batch 4a)', () => {
+  const BOT = '@hypha_bot:matrix.example';
+  const OTHER_BOT = '@other_bot:matrix.example';
+  const ROOM = '!new:matrix.example';
+  type Call = { url: string; method: string; body: unknown; auth: string };
+  const calls: Call[] = [];
+  const route = (fail: Partial<Record<string, number>> = {}) =>
+    http.mockImplementation(async (url: string, init: RequestInit) => {
+      const auth = String(
+        (init.headers as Record<string, string>).Authorization,
+      );
+      const method = init.method ?? 'GET';
+      calls.push({
+        url,
+        method,
+        body: init.body ? JSON.parse(String(init.body)) : null,
+        auth,
+      });
+      const path = new URL(url).pathname;
+      for (const [key, status] of Object.entries(fail)) {
+        if (`${method} ${path}`.includes(key)) {
+          return answer(status!, { errcode: 'M_FORBIDDEN' });
+        }
+      }
+      if (path.endsWith('/account/whoami')) {
+        return answer(200, {
+          user_id: auth.includes('other-token') ? OTHER_BOT : BOT,
+        });
+      }
+      if (path.endsWith('/createRoom')) return answer(200, { room_id: ROOM });
+      if (path.includes('m.room.power_levels') && method === 'GET') {
+        return answer(200, {
+          users: { [BOT]: 100 },
+          events: { 'm.room.name': 50 },
+          state_default: 50,
+        });
+      }
+      return answer(200, {});
+    });
+
+  beforeEach(() => {
+    calls.length = 0;
+    route();
+  });
+
+  const finished = async (admin: string | null) => {
+    const bot = await openBotMatrix();
+    await finishBotRoom({ roomId: ROOM, bot: bot!.session, admin });
+  };
+
+  it('creates a private room of the type as the bot, with nobody else in it', async () => {
+    env.more = ['other-token'];
+    const r = await createBotRoom({
+      title: '  Water  ',
+      type: 'io.hypha.room.signal',
+    });
+    expect(r?.roomId).toBe(ROOM);
+    const create = calls.find((c) => c.url.endsWith('/createRoom'))!;
+    expect(create.auth).toBe('Bearer bot-token');
+    expect(create.body).toEqual({
+      name: 'Water',
+      preset: 'private_chat',
+      visibility: 'private',
+      creation_content: { type: 'io.hypha.room.signal' },
+    });
+    expect(calls.some((c) => /invite|\/join\//.test(c.url))).toBe(false);
+  });
+
+  it('finishing adds the other bots, opens calls, and gives the admin and bots full rights', async () => {
+    env.more = ['other-token'];
+    await finished(ME);
+    // Nobody but the bots is invited: people join by opening or commenting.
+    const invites = calls.filter((c) => c.url.endsWith('/invite'));
+    expect(invites.map((c) => c.body)).toEqual([{ user_id: OTHER_BOT }]);
+    expect(
+      calls.some(
+        (c) => c.url.includes('/join/') && c.auth === 'Bearer other-token',
+      ),
+    ).toBe(true);
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect(put.body).toEqual({
+      users: { [BOT]: 100, [ME]: 100, [OTHER_BOT]: 100 },
+      events: {
+        'm.room.name': 50,
+        'org.matrix.msc3401.call': 0,
+        'org.matrix.msc3401.call.member': 0,
+        'm.call.member': 0,
+      },
+      state_default: 50,
+    });
+  });
+
+  it('without an admin, only the bots get full rights', async () => {
+    await finished(null);
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect((put.body as { users: object }).users).toEqual({ [BOT]: 100 });
+  });
+
+  it('finishing is best effort: refused invites and rights never throw', async () => {
+    env.more = ['other-token'];
+    route({ '/invite': 403, 'PUT ': 500 });
+    await expect(finished(ME)).resolves.toBeUndefined();
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect((put.body as { users: object }).users).toEqual({
+      [BOT]: 100,
+      [ME]: 100,
+    });
+  });
+
+  it('a refused creation throws; no bot configured gives null', async () => {
+    route({ '/createRoom': 403 });
+    await expect(
+      createBotRoom({ title: 'W', type: 't' }),
+    ).rejects.toBeInstanceOf(MatrixRequestError);
+    env.bot = null;
+    expect(await createBotRoom({ title: 'W', type: 't' })).toBeNull();
+  });
+
+  it('the room session leaves a room as its own account', async () => {
+    const session = createRoomSession({
+      homeserver: 'https://matrix.example',
+      accessToken: 'bot-token',
+    });
+    await session.leave(ROOM);
+    expect(calls.at(-1)).toMatchObject({
+      method: 'POST',
+      url: `https://matrix.example/_matrix/client/v3/rooms/${encodeURIComponent(
+        ROOM,
+      )}/leave`,
+    });
+  });
+});
+
+describe('readPersonAttention (#2864)', () => {
+  const NOW = Date.UTC(2026, 11, 2);
+  const read = (environment: string | null = 'production') =>
+    readPersonAttention(request, { personId: 7, environment }, { now: NOW });
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('reads the map with the person’s own token (whoami first), never the bot’s; old entries are left out', async () => {
+    http.mockImplementation(async (url: string) =>
+      url.endsWith('/account/whoami')
+        ? answer(200, { user_id: ME })
+        : answer(200, {
+            rooms: {
+              '!a:matrix.example': { eventId: '$1', ts: NOW - DAY },
+              '!old:matrix.example': { eventId: '$2', ts: NOW - 31 * DAY },
+            },
+          }),
+    );
+    expect(await read()).toEqual({
+      ok: true,
+      mentions: [{ roomId: '!a:matrix.example', ts: NOW - DAY }],
+    });
+    expect(findLinks).toHaveBeenCalledWith({ personId: 7 });
+    const [url, init] = http.mock.calls[1]!;
+    expect(url).toBe(
+      `https://matrix.example/_matrix/client/v3/user/${encodeURIComponent(
+        ME,
+      )}/account_data/io.hypha.attention`,
+    );
+    expect(url).not.toContain('user_id=');
+    expect(init.headers.Authorization).toBe('Bearer token-of-enc-production');
+  });
+
+  it('no map yet reads as no mentions', async () => {
+    http.mockImplementation(async (url: string) =>
+      url.endsWith('/account/whoami')
+        ? answer(200, { user_id: ME })
+        : answer(404, { errcode: 'M_NOT_FOUND' }),
+    );
+    expect(await read()).toEqual({ ok: true, mentions: [] });
+  });
+
+  it('no usable session (no link here, no environment) says why and Matrix is not read', async () => {
+    findLinks.mockResolvedValue([link('preview')]);
+    expect(await read()).toEqual({ ok: false, why: 'wrong_environment' });
+    expect(await read(null)).toEqual({ ok: false, why: 'environment_unknown' });
+    findLinks.mockResolvedValue([]);
+    expect(await read()).toEqual({ ok: false, why: 'no_account' });
+    expect(http).not.toHaveBeenCalled();
+  });
+
+  it('Matrix failing says so, not an error', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    http.mockImplementation(async (url: string) =>
+      url.endsWith('/account/whoami')
+        ? answer(200, { user_id: ME })
+        : answer(500, { errcode: 'M_UNKNOWN' }),
+    );
+    expect(await read()).toEqual({ ok: false, why: 'matrix_unavailable' });
+    http.mockRejectedValue(new Error('network'));
+    expect(await read()).toEqual({ ok: false, why: 'matrix_unavailable' });
+  });
+
+  it('a database failure is thrown', async () => {
+    findLinks.mockRejectedValue(new Error('db down'));
+    await expect(read()).rejects.toThrow('db down');
   });
 });

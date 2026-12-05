@@ -1,5 +1,6 @@
 import { ingestParsedMessage } from './ingest-message';
-import { parseMessageEvent } from './parse-message-event';
+import { parseMessageEvent, parseReactionEvent } from './parse-message-event';
+import { resolveRoomToSpace } from './resolve-room-to-space';
 import type {
   ReceiveResult,
   ReceiveTransactionInput,
@@ -52,6 +53,29 @@ export async function receiveTransaction(
       }
     }
 
+    const reaction = deps.onSignalRoomActivity ? parseReactionEvent(raw) : null;
+    if (reaction && !botUserIds.has(reaction.senderMxid)) {
+      // A reaction in a signal room is a response (#2864). Not recorded in the ledger and not
+      // notified; a failure here never fails the transaction.
+      try {
+        const context = await resolveRoomToSpace(reaction.roomId, deps.db);
+        if (context?.kind === 'signal') {
+          await deps.onSignalRoomActivity?.({
+            roomId: reaction.roomId,
+            eventId: reaction.eventId,
+            senderMxid: reaction.senderMxid,
+            mentionedMatrixUserIds: [],
+            occurredAt: reaction.occurredAt,
+          });
+        }
+      } catch (error) {
+        logger.warn('[matrix-as] attention was not updated for a reaction', {
+          roomId: reaction.roomId,
+          error,
+        });
+      }
+    }
+
     const parsed = parseMessageEvent(raw);
     if (!parsed) {
       result.ignored += 1;
@@ -67,6 +91,7 @@ export async function receiveTransaction(
         botUserIds,
         logger,
         onSignalDiscussion: deps.onSignalDiscussion,
+        onSignalRoomActivity: deps.onSignalRoomActivity,
       },
     );
 

@@ -58,6 +58,61 @@ export function notGoneThroughBy(
   };
 }
 
+/**
+ * What "needs my response" is read from (#2864): the person, and the live entries of their
+ * attention map (chat mentions they have not answered, by room, with the mention time in ms).
+ * The entries come from the person's own Matrix account data; only rooms of signals of the
+ * checked space can match, because every query also carries that space id.
+ */
+export type SignalAttention = {
+  personId: number;
+  mentions: { roomId: string; ts: number }[];
+};
+
+function myVoteAfter(personId: number, after: SQL): SQL {
+  return sql`exists (
+    select 1 from coherence_upvotes rv
+    where rv.coherence_id = c.id and rv.person_id = ${personId}
+      and rv.updated_at > ${after}
+  )`;
+}
+
+/**
+ * The signal's room has an unanswered mention of the person, and the person has not voted on
+ * the signal since that mention (a vote after it is a response; a later mention brings it back).
+ */
+export function mentionedExpr(attention: SignalAttention): SQL {
+  const mentions = attention.mentions.filter(
+    (m) => m.roomId && Number.isFinite(m.ts) && m.ts > 0,
+  );
+  if (mentions.length === 0) return sql`false`;
+  const json = JSON.stringify(
+    mentions.map((m) => ({ room_id: m.roomId, ts: Math.trunc(m.ts) })),
+  );
+  return sql`(c.room_id is not null and exists (
+    select 1 from jsonb_to_recordset(${json}::jsonb) as am(room_id text, ts bigint)
+    where am.room_id = c.room_id
+      and not ${myVoteAfter(
+        attention.personId,
+        sql`(to_timestamp(am.ts / 1000.0) at time zone 'utc')`,
+      )}
+  ))`;
+}
+
+/** The signal needs the person's response: for now, an unanswered mention (see `mentionedExpr`). */
+export function needsResponseExpr(attention: SignalAttention): SQL {
+  return mentionedExpr(attention);
+}
+
+/** Signals that need my response (a chat mention I have not answered) come first. */
+export function needsMyResponse(attention: SignalAttention): RankingPart {
+  return {
+    orderBy: [
+      sql`(case when ${needsResponseExpr(attention)} then 0 else 1 end) asc`,
+    ],
+  };
+}
+
 /** Where "my tags" come from: a sub-query named `my_tags` with one lower-case `tag` per row. */
 export type TagSource = { with: SQL[] };
 
@@ -139,15 +194,22 @@ export function newestFirst(): RankingPart {
 }
 
 /**
- * The `relevance` order: not gone through by me, then my tags, then group support, then newest.
+ * The `relevance` order: needs my response, then not gone through by me, then my tags, then
+ * group support, then newest. Without mention entries (none, or Matrix not read) the first part
+ * is left out and the order is as before #2864.
  */
 export function relevanceRanking(args: {
   spaceId: number;
   personId: number;
   tagsArray: (alias: string) => SQL;
   lookbackDays?: number;
+  mentions?: SignalAttention['mentions'];
 }): Ranking {
+  const mentions = args.mentions ?? [];
   return composeRanking([
+    ...(mentions.length > 0
+      ? [needsMyResponse({ personId: args.personId, mentions })]
+      : []),
     notGoneThroughBy(args.personId),
     matchesMyTags(tagsFromMyActivity(args), args.tagsArray),
     groupSupport(),

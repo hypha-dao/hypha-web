@@ -171,9 +171,8 @@ export async function getSignalDiscussion(
     });
     if (!bound.ok) return bound;
 
-    // Lookup by the account id until #2809.
     const person = await openPersonMatrix(ctx, {
-      sub: caller.person.sub,
+      personId: caller.person.id,
       environment,
     });
     let access: RoomAccess;
@@ -183,14 +182,14 @@ export async function getSignalDiscussion(
       access = own;
     } else {
       if (typeof space.web3SpaceId !== 'number' || !caller.address) {
-        return discussionUnavailable('members_only');
+        return discussionUnavailable('members_only', 'members_only');
       }
       const membership = await readMembership(
         space.web3SpaceId,
         caller.address,
       );
       if (!membership.isMember && !membership.isDelegate) {
-        return discussionUnavailable('members_only');
+        return discussionUnavailable('members_only', 'members_only');
       }
       const preview = await botRoomAccess(person, roomId);
       if ('ok' in preview) return preview;

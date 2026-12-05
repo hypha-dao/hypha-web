@@ -55,8 +55,8 @@ export const GOOGLE_IMAGE_SOURCES = [
 ] as const;
 
 /**
- * Source expressions for `img-src`, shared by the main app's policy (middleware) and the
- * authorization server pages (`/auth/*`, next.config), so both allow the same image hosts.
+ * Source expressions for `img-src` in the main app's policy (middleware). The authorization
+ * server pages (`/auth/*`) have their own, smaller list (apps/web/src/lib/auth-pages-csp.ts).
  */
 export function cspImageSrcSources({
   imageHosts,

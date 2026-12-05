@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
 
 import { hyphaFontVariables } from '@web/lib/hypha-fonts';
+import { NONCE_HEADER } from '@web/lib/auth-pages-csp';
 import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { AuthProvider } from '@hypha-platform/authentication';
 import { MemberHomeBanner, TooltipProvider } from '@hypha-platform/ui';
@@ -43,10 +44,13 @@ export default async function AuthServerLayout({
     supported: routing.locales,
     fallback: routing.defaultLocale,
   });
+  // The page's policy allows inline scripts only with this nonce (src/lib/auth-pages-middleware.ts).
+  const nonce = headerStore.get(NONCE_HEADER) ?? undefined;
   return (
     <Html lang={locale} className={hyphaFontVariables}>
       <AuthProvider config={{ appId: process.env.NEXT_PUBLIC_PRIVY_APP_ID! }}>
         <ThemeProvider
+          nonce={nonce}
           attribute="class"
           defaultTheme="light"
           enableSystem={false}

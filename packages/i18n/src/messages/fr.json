@@ -3602,6 +3602,7 @@
     "callActiveInSpace": "Appel d’espace (tout le monde dans cet espace peut rejoindre)",
     "callConnecting": "Connexion…",
     "callRemoteParticipantMediaStalled": "En attente de l’audio/vidéo — vérifiez le réseau ou quittez puis rejoignez.",
+    "callParticipantReconnecting": "Reconnexion…",
     "callRemoteMediaStallHint": "D’autres sont listés dans l’appel mais leur audio/vidéo n’arrive pas — souvent réseau ou navigateur. Quittez puis rejoignez, ou changez de réseau.",
     "callTurnServerUnavailableHint": "Audio, vidéo et partage d’écran peuvent être instables — le serveur Matrix ne fournit pas de relais TURN. Demandez à l’administrateur de vérifier coturn et la configuration turn de Dendrite.",
     "callRemoteMediaWarmingHint": "En attente de la connexion audio/vidéo des autres…",
@@ -3654,6 +3655,74 @@
     "callConnectionLostBadge": "Connexion perdue, reconnexion en cours",
     "callConnectionNoticePoor": "Votre connexion est instable. Les autres risquent de mal vous voir ou vous entendre.",
     "callConnectionNoticeLost": "Votre connexion a été perdue. Reconnexion en cours…",
+    "callOwnStatusGood": "Votre connexion est bonne",
+    "callOwnStatusWeak": "Votre connexion est instable",
+    "callOwnStatusLost": "Votre connexion a été perdue",
+    "callOwnStatusReconnecting": "Reconnexion en cours…",
+    "callOwnStatusChecking": "Vérification de votre connexion…",
+    "callOwnStatusLabelWeak": "Connexion faible",
+    "callOwnStatusLabelLost": "Connexion perdue",
+    "callOwnStatusLabelReconnecting": "Reconnexion en cours…",
+    "callOwnStatusLabelReconnected": "Reconnecté",
+    "callOwnStatusLabelGood": "Connexion bonne",
+    "callOwnStatusReasonScorePoor": "Le serveur d'appel signale une connexion faible.",
+    "callOwnStatusReasonScoreLost": "Le serveur d'appel a perdu le contact avec vous.",
+    "callOwnStatusReasonOffline": "Votre appareil est hors ligne.",
+    "callOwnStatusReasonReconnecting": "Votre appel reprendra dès que la connexion sera rétablie.",
+    "callOwnStatusReasonDisconnected": "La connexion à l'appel a été fermée.",
+    "callOwnStatusReasonGood": "Envoi et réception normaux.",
+    "callOwnStatusReasonChecking": "Cela prend quelques secondes.",
+    "callNoticeDismiss": "Fermer",
+    "callNoticeWaiting": "+{count} en attente",
+    "callNoticeShowNext": "Afficher l’avis suivant ({count} en attente)",
+    "callRecordingChip": "Enregistrement en cours",
+    "callRecordingChipPaused": "Enregistrement en pause",
+    "callNoticeNowUsing": "Vous utilisez maintenant {device}",
+    "callNoticeCameraDisconnected": "Caméra déconnectée",
+    "callNoticeMicrophoneDisconnected": "Micro déconnecté",
+    "callNoticeCameraOffDetail": "Votre caméra est éteinte",
+    "callNoticeMicrophoneMutedDetail": "Vous êtes en sourdine",
+    "callNoticeSwitchFailed": "Impossible de passer à {device}",
+    "callNoticeInUseDetail": "Elle est peut-être utilisée par une autre appli",
+    "callNoticeShareFailed": "Impossible de lancer le partage",
+    "callNoticeShareFailedDetail": "Réessayez",
+    "callNoticeShareBlocked": "Partage d'écran bloqué",
+    "callNoticeShareBlockedDetail": "Autorisez-le dans votre navigateur, puis réessayez",
+    "callNoticeTabAudioTitle": "L'audio de l'onglet n'est pas partagé",
+    "callNoticeTabAudioDetail": "Activez « Partager l'audio de l'onglet »",
+    "callNoticeTabAudioAction": "Ajouter l'audio",
+    "callNoticeCallErrorPermission": "Caméra ou micro bloqué",
+    "callNoticeCallErrorPermissionDetail": "Autorisez l'accès dans votre navigateur, puis réessayez",
+    "callNoticeCallErrorNoDevice": "Aucune caméra ni aucun micro trouvé",
+    "callNoticeCallErrorNoDeviceDetail": "Branchez-en un, puis réessayez",
+    "callNoticeCallErrorNotReady": "Le chat n'est pas prêt",
+    "callNoticeCallErrorNotReadyDetail": "Réessayez dans un instant",
+    "callNoticeCallErrorNoRoom": "Cette conversation n'est pas disponible",
+    "callNoticeCallErrorConnect": "Connexion impossible",
+    "callNoticeCallErrorConnectDetail": "Vérifiez votre réseau, puis réessayez",
+    "callNoticeCallErrorGeneric": "Impossible de démarrer l'appel",
+    "callNoticeSessionExpired": "Votre session de chat a expiré",
+    "callNoticeSessionExpiredDetail": "Reconnectez-vous pour que le chat et les réactions fonctionnent",
+    "callNoticeSessionReconnectFailed": "Reconnexion impossible. Réessayez.",
+    "callNoticeReconnect": "Se reconnecter",
+    "callNoticeCameraBlocked": "Caméra bloquée",
+    "callNoticeConnectionLost": "Connexion perdue. Reconnexion…",
+    "callNoticeConnectionDisconnected": "Vous avez été déconnecté de l'appel",
+    "callNoticeConnectionRestored": "Reconnecté",
+    "callNoticeRecordingLocal": "Vous enregistrez cet appel",
+    "callNoticeRecordingRemote": "{actor} enregistre cet appel",
+    "callNoticeTranscribingLocal": "Vous transcrivez cet appel",
+    "callNoticeTranscribingRemote": "{actor} transcrit cet appel",
+    "callNoticeRecordingDetail": "Peut être conservé dans la mémoire de cet espace",
+    "callNoticeRecordingLimitWarn": "La limite d'enregistrement approche",
+    "callNoticeRecordingLimitCritical": "L'enregistrement se termine très bientôt",
+    "callNoticeRecordingSizeWarn": "Le fichier d'enregistrement est presque plein",
+    "callNoticeRecordingSizeCritical": "Le fichier d'enregistrement sera bientôt plein",
+    "callNoticeRecordingLimitDetail": "Arrêtez bientôt pour que le fichier soit enregistré",
+    "callNoticeRecordingSaving": "Enregistrement en cours de sauvegarde…",
+    "callNoticeRecordingSaveFailed": "Impossible de sauvegarder l'enregistrement",
+    "callRecordingChipEndsIn": "Se termine dans {minutes} min",
+    "callRecordingChipShowDetails": "Afficher les détails",
     "callSpeakerLabel": "Haut-parleur",
     "callSpeakerUnnamed": "Haut-parleur {number}",
     "callSpeakerListEmpty": "Aucun haut-parleur trouvé sur cet appareil.",
@@ -3714,7 +3783,6 @@
     "callYou": "Vous",
     "callRemoteParticipant": "Participant",
     "callScreenShare": "Partage d’écran",
-    "callScreenShareActive": "Partage d’écran actif",
     "callShareTabAudioNotShared": "Audio de l’onglet non partagé — les autres risquent de ne pas entendre le son de l’onglet ou de la fenêtre partagée.",
     "callShareTabAudioPickerHint": "Activez « Partager l’audio de l’onglet » dans le sélecteur du navigateur.",
     "callShareTabAudioRetry": "Partager avec l’audio de l’onglet",
@@ -3732,11 +3800,27 @@
     "callFullView": "Plein affichage",
     "callFullViewDescription": "Affichage plus large de l’appel. L’appel dans l’espace reste actif lorsque vous fermez cette fenêtre.",
     "callFullViewClose": "Fermer",
-    "callLayoutMode": "Mise en page du partage d’écran",
+    "callLayoutPickerLabel": "Disposition",
+    "callControlsMoveLabel": "Déplacer les commandes",
+    "callSettingsDrawerLabel": "Paramètres de l'appel",
+    "callSettingsDrawerShow": "Afficher les paramètres de l'appel",
+    "callSettingsDrawerHide": "Masquer les paramètres de l'appel",
+    "callControlsPlacementBottom": "En bas",
+    "callControlsPlacementTop": "En haut",
+    "callControlsPlacementLeft": "À gauche",
+    "callControlsPlacementRight": "À droite",
+    "callLayoutAuto": "Automatique",
+    "callLayoutGrid": "Grille",
+    "callLayoutSpeaker": "Intervenant",
+    "callLayoutSidebar": "Barre latérale",
+    "callLayoutFocus": "Focus",
+    "callLayoutMycelium": "Mycélium",
+    "callLayoutFocusThisTile": "Afficher uniquement cette vignette (Échap pour revenir)",
+    "callLayoutFocusOn": "Mettre {name} en avant",
+    "callLayoutShowAll": "Tout afficher",
     "callLayoutFilmstrip": "Personnes en bas (bande)",
     "callLayoutSideBySide": "Partage et personnes côte à côte",
     "callLayoutSpeakerOnTop": "Intervenant en haut, partage en bas",
-    "callLayoutPip": "Vidéo sur le partage",
     "callReactButton": "Réactions",
     "callReactButtonAria": "Ouvrir le menu réactions et lever la main",
     "callReactBackToMenu": "Retour aux réactions",
@@ -6267,22 +6351,32 @@
       },
       "scopes": {
         "spacesRead": {
-          "title": "Lire les spaces Hypha",
-          "detail": "Lecture seule : cette application peut lire les espaces que vous autorisez ci-dessous : leurs détails, votre adhésion, les propositions, vos votes, les signaux et leurs discussions, et les quêtes. Elle ne peut rien modifier. Ce qu'elle lit est envoyé au fournisseur de l'application d'IA, qui le recevra."
+          "title": "Lire les espaces",
+          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes.",
+          "help": "Ce qu’elle lit est envoyé au fournisseur de l’application d’IA."
         },
         "agreementsVote": {
-          "title": "Préparer des votes à approuver",
-          "detail": "Vous demander de voter sur des propositions dans vos spaces. Rien n’est émis tant que vous n’avez pas approuvé chaque vote sur Hypha et signé avec votre wallet.",
+          "title": "Préparer des votes",
+          "covers": "Préparer des votes sur les propositions de vos espaces, à approuver par vous.",
+          "help": "Rien n’est émis tant que vous n’avez pas approuvé chaque vote sur Hypha et signé avec votre wallet.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra vous demander de voter en votre nom. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "signalsWrite": {
-          "title": "Créer, modifier et commenter des signaux, et voter, pour vous",
-          "detail": "Publier de nouveaux signaux (marqués comme provenant de cette application), modifier et archiver les signaux que vous avez créés, déplacer des signaux entre domaines, voter sur des signaux avec votre pouvoir de vote et écrire des commentaires dans leurs discussions, en votre nom, dans les espaces que vous choisissez ci-dessous. Elle ne peut rien supprimer. Non sélectionné sauf si vous cochez la case.",
+          "title": "Écrire des signaux",
+          "covers": "Créer, modifier, voter et commenter des signaux ; archiver les vôtres.",
+          "help": "Publie en votre nom, dans les espaces ci-dessous. Elle peut aussi déplacer des signaux entre domaines. Rien n’est supprimé. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra publier, modifier et commenter des signaux, et voter sur des signaux, en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+        },
+        "questsWrite": {
+          "title": "Écrire des quêtes",
+          "covers": "Créer des brouillons de quêtes, publier des mises à jour de quêtes.",
+          "help": "Les brouillons sont à relire et soumettre par vous. Les mises à jour ne vont que sur les quêtes que vous menez ou dont vous faites partie, en votre nom. Les mises à jour ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous cochez la case.",
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra rédiger des brouillons de quêtes et publier des mises à jour de quêtes en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "offlineAccess": {
           "title": "Rester connecté",
-          "detail": "Garder cette application connectée sans vous redemander de vous connecter, jusqu’à ce que vous la déconnectiez."
+          "covers": "Garder l’application connectée sans vous le redemander.",
+          "help": "Elle reste connectée jusqu’à ce que vous la déconnectiez."
         },
         "unknown": {
           "detail": "Une autorisation inconnue."
@@ -6290,7 +6384,7 @@
       },
       "spaces": {
         "title": "Quels espaces cette application peut-elle lire ?",
-        "titleWithWrite": "Dans quels espaces cette application peut-elle lire, créer, modifier et commenter des signaux, et voter ?",
+        "titleWithWrite": "Dans quels espaces cette application peut-elle lire et agir pour vous ?",
         "explicit": {
           "title": "Seulement les espaces que je choisis",
           "detail": "Les espaces que vous rejoindrez plus tard ne sont pas inclus."
@@ -6307,7 +6401,120 @@
         "none": "Vous n'êtes encore membre d'aucun espace. Choisissez plutôt « Tous mes espaces » ou rejoignez d'abord un espace.",
         "unavailable": "Vos espaces n'ont pas pu être chargés pour le moment. Vous pouvez quand même choisir « Tous mes espaces ».",
         "unavailableKept": "Vos espaces n'ont pas pu être chargés pour le moment : les espaces que vous aviez choisis restent inchangés. Vous pouvez aussi choisir « Tous mes espaces »."
+      },
+      "details": "Détails",
+      "detailsFor": "Détails : {subject}",
+      "detailsWarned": "Détails et avertissement : {subject}",
+      "writeShort": "Écriture"
+    }
+  },
+  "ConnectAgent": {
+    "button": "Connecter mon agent",
+    "buttonAria": "Connecter mon agent IA à Hypha",
+    "title": "Connecter mon agent",
+    "subtitle": "Commence en lecture seule. Écrire est un choix distinct lors de l’approbation.",
+    "info": "Votre appli d’IA lit ce que vous voyez dans Hypha, uniquement après votre approbation. Vous choisissez les espaces. L’écriture est un choix distinct au moment d’approuver ; si vous l’autorisez, l’appli peut écrire sans redemander. Vous pouvez la déconnecter à tout moment dans Gérer les applis connectées.",
+    "moreInfo": "Plus d’informations",
+    "chooseApp": "Choisissez votre appli d’IA",
+    "apps": {
+      "other": "Autres / Instructions générales"
+    },
+    "back": "Retour",
+    "stepOf": "Étape {current} sur {total}",
+    "copied": "Copié",
+    "copyFailed": "Impossible de copier. Sélectionnez le texte ci-dessus et copiez-le vous-même.",
+    "skip": "Suivant",
+    "manage": "Gérer les applis connectées",
+    "afterTry": "Dès que votre appli répond, elle est connectée. Les applis approuvées apparaissent dans Gérer les applis connectées.",
+    "actions": {
+      "copyAddress": "Copier l’adresse",
+      "copyCommand": "Copier la commande",
+      "copyPrompt": "Copier le prompt",
+      "copySettings": "Copier les réglages",
+      "copyQuestion": "Copier la question",
+      "openClaude": "Ouvrir Claude",
+      "openChatgpt": "Ouvrir les plugins ChatGPT",
+      "install": "Installer",
+      "doneNext": "Fait, suivant"
+    },
+    "steps": {
+      "claude": {
+        "open": {
+          "title": "Ouvrez Claude",
+          "body": "Ouvre Claude avec Hypha déjà rempli. Les offres gratuites permettent un connecteur personnalisé. Avec Team et Enterprise, un propriétaire l’ajoute d’abord."
+        },
+        "finish": {
+          "title": "Ajoutez et connectez-vous",
+          "body": "Vérifiez les détails, appuyez sur Ajouter, puis sur Connecter et connectez-vous à Hypha. Il fonctionne ensuite dans Claude sur le web, dans l’appli de bureau et dans Cowork."
+        }
+      },
+      "chatgpt": {
+        "copy": {
+          "title": "Copiez l’adresse",
+          "body": "Vous la collerez dans ChatGPT à l’étape suivante."
+        },
+        "add": {
+          "title": "Ajoutez-la dans ChatGPT",
+          "body": "Sur le web : appuyez sur Add, puis Add custom MCP server. Collez l’adresse, choisissez OAuth, renseignez les informations d’installation et appuyez sur Create as a plugin, puis connectez-vous à Hypha. Nécessite un forfait Pro, Business ou Enterprise/Edu."
+        },
+        "use": {
+          "title": "Installez-le et choisissez-le dans une discussion",
+          "body": "Ouvrez votre nouveau plugin dans ChatGPT et installez-le. Puis, dans une discussion, tapez @ et sélectionnez-le."
+        }
+      },
+      "claudeCode": {
+        "add": {
+          "title": "Ajoutez Hypha",
+          "body": "Collez ceci dans votre terminal."
+        },
+        "login": {
+          "title": "Connectez-vous",
+          "body": "Collez celle-ci. Votre navigateur s’ouvre pour vous connecter à Hypha."
+        }
+      },
+      "cursor": {
+        "install": {
+          "title": "Installez Hypha",
+          "body": "Ouvre l’appli avec Hypha prêt à installer. Rien ne s’est passé ? Mettez l’appli à jour ou copiez les réglages."
+        },
+        "signIn": {
+          "title": "Connectez-vous",
+          "body": "Appuyez sur Connect quand l’appli le demande, puis connectez-vous à Hypha."
+        }
+      },
+      "vscode": {
+        "install": {
+          "title": "Installez Hypha",
+          "body": "Ouvre l’appli avec Hypha prêt à installer. Rien ne s’est passé ? Mettez l’appli à jour ou copiez les réglages."
+        },
+        "start": {
+          "title": "Démarrez et connectez-vous",
+          "body": "Démarrez le serveur quand VS Code le propose (ou lancez « MCP: List Servers »), puis connectez-vous à Hypha."
+        }
+      },
+      "other": {
+        "prompt": {
+          "title": "Copiez ce prompt",
+          "body": "Collez-le dans n’importe quelle appli d’IA, y compris celles ci-dessus. Il indique à l’agent comment se connecter, et de vous demander avant de modifier ses propres réglages."
+        },
+        "address": {
+          "title": "S’il demande l’adresse",
+          "body": "Certaines applis demandent l’adresse du serveur. Collez celle-ci. Les applis qui s’enregistrent seulement automatiquement ne peuvent pas encore se connecter."
+        }
+      },
+      "tryIt": {
+        "title": "Essayez",
+        "body": "Demandez à votre appli :"
       }
+    },
+    "tryQuestion": "Sur quels sujets (signaux) soulevés dans mes espaces Hypha ne me suis-je pas encore exprimé ? Montrez-moi les trois principaux.",
+    "appHints": {
+      "claude": "Web et bureau",
+      "chatgpt": "Web",
+      "claudeCode": "Terminal",
+      "cursor": "Éditeur",
+      "vscode": "Éditeur",
+      "other": "Toute appli"
     }
   }
 }

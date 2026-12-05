@@ -236,6 +236,21 @@ export {
   HumanChatPanelCallReactPopover,
   HumanChatPanelErrorBoundary,
   HumanChatPanelEmojiPicker,
+  CallSurface,
+  CallSurfaceHeader,
+  callSurfaceHeaderButtonClass,
+  CallConnectionQualityProvider,
+  CallOwnStatusIndicator,
+  HumanChatPanelCallLayoutMenu,
+  DEFAULT_CALL_LAYOUT_CHOICES,
+  type CallSurfaceProps,
+  type CallSurfaceControlsProps,
+  type CallSurfaceStageProps,
+  type CallControlsPlacement,
+  type CallSurfaceMode,
+  type CallLayoutChoices,
+  type CallCameraLayoutId,
+  type CallShareLayoutId,
 } from './human-chat-panel';
 export { HumanRightPanel } from './human-right-panel';
 export {

@@ -5,7 +5,10 @@ import {
   getSessionFromCtx,
 } from 'better-auth/api';
 import { jwt } from 'better-auth/plugins';
-import { oauthProvider } from '@better-auth/oauth-provider';
+import {
+  oauthProvider,
+  verifyOAuthQueryParams,
+} from '@better-auth/oauth-provider';
 import { cimd } from '@better-auth/cimd';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
@@ -20,6 +23,7 @@ import {
   AUTH_SERVER_LOGIN_PATH,
   AUTH_SERVER_SCOPES,
   CLIENT_REGISTRATION_CEILING_SCOPES,
+  defaultClientResources,
   REFRESH_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
   SCOPES_REQUIRING_SPACES_READ,
@@ -33,6 +37,8 @@ import {
 import { isPersonAllowed } from './gate';
 import { SPACE_GRANTS_CLAIM, grantClaimFor } from './grants';
 import { CLIENT_NAME_CLAIM, clientNameClaim } from './client-name';
+import { CALLER_CLAIM, type CallerKind } from './caller';
+import { ensureDefaultClientProfile } from './client-profiles';
 import { redactingLog } from './redact';
 import { createIdentityBridge } from './identity-bridge';
 import { createPrivyProvider, type ProviderRegistry } from './providers';
@@ -45,6 +51,11 @@ export type AuthServerDeps = {
   fetchClientMetadataResource?: ClientMetadataResourceFetch;
   /** Access token lifetime override (tests). */
   accessTokenExpiresIn?: number;
+  /**
+   * Resources new clients are linked to (tests). Production links the configured MCP resource
+   * only (`defaultClientResources`).
+   */
+  clientDefaultResources?: readonly string[];
 };
 
 const FORBIDDEN = {
@@ -74,9 +85,73 @@ export function isInitialAuthorizeRequest(
 }
 
 /**
+ * True for the app's own authorize request: no signature (see `isInitialAuthorizeRequest`), or a
+ * `sig` that does not verify. The library drops an incoming `sig` and signs the query itself when
+ * it sends the person to sign in, so a made-up `sig` would otherwise pass for a resume and get its
+ * missing `resource` signed in. Only a signature made with this server's secret is a resume.
+ */
+export async function isUnverifiedAuthorizeRequest(
+  request: Request | undefined,
+  params: Record<string, unknown> | undefined,
+  secret: string,
+): Promise<boolean> {
+  if (isInitialAuthorizeRequest(request, params)) return true;
+  if (!request) return false;
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return false;
+  }
+  if (!url.pathname.endsWith('/oauth2/authorize')) return false;
+  const query =
+    request.method === 'POST'
+      ? new URLSearchParams(
+          Object.entries(params ?? {}).flatMap(([key, value]) =>
+            (Array.isArray(value) ? value : [value])
+              .filter((v): v is string => typeof v === 'string')
+              .map((v): [string, string] => [key, v]),
+          ),
+        ).toString()
+      : url.search.slice(1);
+  return !(await verifyOAuthQueryParams(query, secret));
+}
+
+/** True when the authorize request names at least one non-empty `resource`. */
+export function hasResourceParam(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim().length > 0;
+  return (
+    Array.isArray(value) &&
+    value.some((v) => typeof v === 'string' && v.trim().length > 0)
+  );
+}
+
+/**
+ * Not a resource this server knows, on purpose: it stands in for a missing `resource` so the
+ * library refuses the request with `invalid_target` (see `hypha-require-resource`).
+ */
+export const RESOURCE_REQUIRED_PLACEHOLDER = 'urn:hypha:resource-required';
+
+/**
+ * The parameters of an authorize request, from where the library reads them: the body of a
+ * POST, the query of a GET (better-call sets `query` to `{}` for a POST, so it never falls
+ * back to the body).
+ */
+function authorizeParams(ctx: {
+  method?: string;
+  body?: unknown;
+  query?: unknown;
+}): Record<string, unknown> | undefined {
+  const source = ctx.method === 'POST' ? ctx.body : ctx.query;
+  return source && typeof source === 'object'
+    ? (source as Record<string, unknown>)
+    : undefined;
+}
+
+/**
  * The scopes of the app's first authorize request with the implied ones added: `offline_access`
  * always (see `hypha-offline-access`), and `spaces:read` next to a scope that acts in the spaces
- * chosen under it (`signals:write`), so the page can show the space picker for it. The person can
+ * chosen under it (`signals:write`, `quests:write`), so the page can show the space picker for it. The person can
  * still untick them; an approval with the write scope but without `spaces:read` is refused.
  */
 export function withImpliedScopes(scopes: readonly string[]): string[] {
@@ -100,6 +175,20 @@ export function createAuthServer(
 
   const gate = (personId: string | null | undefined) =>
     isPersonAllowed(config, personId);
+
+  // A metadata-document client gets its default profile when the library creates its row, and
+  // again whenever the document is re-fetched (the library swallows hook errors, so a failed
+  // first write heals on the next refresh). Never fails the registration itself.
+  const writeDefaultProfile = async (client: {
+    clientId: string;
+    name?: string | null;
+  }) => {
+    try {
+      await ensureDefaultClientProfile(pool, client);
+    } catch {
+      redactingLog('error', 'client profile write failed');
+    }
+  };
 
   const auth = betterAuth({
     baseURL: config.issuer,
@@ -210,7 +299,10 @@ export function createAuthServer(
                   throw new APIError('FORBIDDEN', FORBIDDEN);
                 }
                 const clientName = clientNameClaim(client.name);
+                const caller: CallerKind = 'person';
                 return {
+                  // A person's token (code exchange and refresh): who the token acts for.
+                  [CALLER_CLAIM]: caller,
                   [SPACE_GRANTS_CLAIM]: await grantClaimFor(
                     pool,
                     user.id,
@@ -223,8 +315,14 @@ export function createAuthServer(
             },
           },
         ],
-        // CIMD clients are unregistered, so they cannot be linked to resources one by one.
-        enforcePerClientResources: false,
+        // A client gets a token only for a resource it is linked to (at authorize, code exchange
+        // and every refresh). Clients the library registers itself are linked to the defaults;
+        // existing clients were linked by migration 0112.
+        enforcePerClientResources: true,
+        clientRegistrationDefaultResources: [
+          ...(deps.clientDefaultResources ??
+            defaultClientResources(config.resources)),
+        ],
         // Consent is shown by our page and remembered per client and scope (the library's standard
         // behaviour): it is asked again only when a request needs a scope that was not approved yet,
         // or after the person disconnects the app. `skip_consent` cannot be set: registration drops
@@ -250,6 +348,8 @@ export function createAuthServer(
         fetchClientMetadataResource:
           deps.fetchClientMetadataResource ?? fetchClientMetadataResource,
         metadataProfile: 'mcp-2026-07-28',
+        onClientCreated: ({ client }) => writeDefaultProfile(client),
+        onClientRefreshed: ({ client }) => writeDefaultProfile(client),
       }),
       createIdentityBridge({
         providers,
@@ -257,6 +357,41 @@ export function createAuthServer(
         resolvePerson: (provider, id) =>
           resolvePersonForIdentity(pool, provider, id),
       }),
+      {
+        // The app's first authorize request must name its resource (RFC 8707). Without one the
+        // library applies no per-resource scope list and issues an opaque token with no audience,
+        // which neither /mcp nor the v2 API accepts; worse, the consent page then offered write
+        // scopes while MCP writes were off (#2610). Rejected here because no supported client
+        // needs an audience-less token; re-open if a real host appears (kit decision K140).
+        // Fallback if one does: default to the MCP resource only for clients with exactly one
+        // resource. Only the first request is checked: a resume after sign-in or consent carries
+        // the signed query, which already holds the resource.
+        id: 'hypha-require-resource',
+        hooks: {
+          before: [
+            {
+              matcher: (ctx) => ctx.path === '/oauth2/authorize',
+              handler: createAuthMiddleware(async (ctx) => {
+                const params = authorizeParams(ctx);
+                if (
+                  !(await isUnverifiedAuthorizeRequest(
+                    ctx.request,
+                    params,
+                    config.secret,
+                  ))
+                )
+                  return;
+                if (hasResourceParam(params?.resource)) return;
+                // Name a resource that is never configured: the library then runs its own
+                // checks (client, grant type, redirect address, metadata document) and answers
+                // `invalid_target` the way it does for any unknown resource: a redirect to the
+                // app where it would redirect, a plain error where it would not.
+                if (params) params.resource = RESOURCE_REQUIRED_PLACEHOLDER;
+              }),
+            },
+          ],
+        },
+      },
       {
         // Every client is an AI host that should stay connected, so a refresh token is always
         // offered: `offline_access` is added to the scopes of the app's first, unsigned authorize
@@ -270,13 +405,15 @@ export function createAuthServer(
             {
               matcher: (ctx) => ctx.path === '/oauth2/authorize',
               handler: createAuthMiddleware(async (ctx) => {
+                const target = authorizeParams(ctx);
                 if (
-                  !isInitialAuthorizeRequest(ctx.request, ctx.query ?? ctx.body)
+                  !(await isUnverifiedAuthorizeRequest(
+                    ctx.request,
+                    target,
+                    config.secret,
+                  ))
                 )
                   return;
-                const target = (ctx.query ?? ctx.body) as
-                  | Record<string, unknown>
-                  | undefined;
                 const requested = target?.scope;
                 if (
                   !target ||

@@ -44,6 +44,7 @@ describe('CallConnectionQualityBadge (#2799)', () => {
       ['PA_poor', 'poor'],
       ['PA_lost', 'lost'],
     ]),
+    localStatus: null,
   };
 
   it('renders nothing for a participant with a good connection', () => {
@@ -93,7 +94,7 @@ describe('CallConnectionQualityBadge (#2799)', () => {
 
   it('exposes the local level to the banner', () => {
     const { getByTestId } = renderWith(
-      { local: 'lost', remoteBySid: new Map() },
+      { local: 'lost', remoteBySid: new Map(), localStatus: null },
       <LocalLevel />,
     );
     expect(getByTestId('local').textContent).toBe('lost');

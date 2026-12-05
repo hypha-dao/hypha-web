@@ -8,7 +8,11 @@ import {
   type RoomSession,
 } from '../../data-access/person-matrix';
 import { findRoomBindings } from '../../data-access/signal-discussions';
-import { failure, type Failure } from '../../access/failure';
+import {
+  failure,
+  type DiscussionReason,
+  type Failure,
+} from '../../access/failure';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 
 /**
@@ -32,7 +36,7 @@ export type RoomAccess =
 
 /** Why a discussion cannot be reached: fixed words, each with its own text at the edge. */
 export type DiscussionBlock =
-  | 'no_room'
+  | 'not_started'
   | 'not_linked'
   | 'members_only'
   | 'not_joined'
@@ -41,9 +45,13 @@ export type DiscussionBlock =
   | 'send_refused'
   | 'send_unknown';
 
-export const discussionUnavailable = (field: DiscussionBlock): Failure =>
+export const discussionUnavailable = (
+  field: DiscussionBlock,
+  reason?: DiscussionReason,
+): Failure =>
   failure('discussion_unavailable', 'This discussion is not available.', {
     field,
+    ...(reason ? { reason } : {}),
   });
 
 /** True when the session's account has no view of the room (it is not in it). */
@@ -59,7 +67,7 @@ export async function checkRoomBinding(
   const { signalIds, elsewhere } = await findRoomBindings(request, { roomId });
   return !elsewhere && signalIds.length === 1 && signalIds[0] === signalId
     ? { ok: true }
-    : discussionUnavailable('room');
+    : discussionUnavailable('room', 'room_not_bound');
 }
 
 /** Rule 2: the person's own access; null when they are not in the room or have no session. */
@@ -79,7 +87,7 @@ export async function personRoomAccess(
   }
   const type = await session.roomType(roomId);
   if (type !== null && type !== HYPHA_ROOM_TYPES.signal) {
-    return discussionUnavailable('room');
+    return discussionUnavailable('room', 'room_not_signal');
   }
   return { as: 'person', matrixUserId, session };
 }
@@ -90,13 +98,13 @@ export async function botRoomAccess(
   roomId: string,
 ): Promise<Extract<RoomAccess, { as: 'bot' }> | Failure> {
   const bot = await openBotMatrix();
-  if (!bot) return discussionUnavailable('not_joined');
+  if (!bot) return discussionUnavailable('not_joined', 'bot_not_in_room');
   try {
     if ((await bot.session.membership(roomId, bot.matrixUserId)) !== 'join') {
-      return discussionUnavailable('not_joined');
+      return discussionUnavailable('not_joined', 'bot_not_in_room');
     }
     if ((await bot.session.roomType(roomId)) !== HYPHA_ROOM_TYPES.signal) {
-      return discussionUnavailable('not_joined');
+      return discussionUnavailable('not_joined', 'room_not_signal');
     }
     for (const matrixUserId of person.matrixUserIds) {
       const membership = await bot.session.membership(roomId, matrixUserId);
@@ -107,11 +115,13 @@ export async function botRoomAccess(
         membership !== 'invite' &&
         membership !== 'join'
       ) {
-        return discussionUnavailable('removed');
+        return discussionUnavailable('removed', 'removed');
       }
     }
   } catch (error) {
-    if (isNoView(error)) return discussionUnavailable('not_joined');
+    if (isNoView(error)) {
+      return discussionUnavailable('not_joined', 'bot_not_in_room');
+    }
     throw error;
   }
   return { as: 'bot', session: bot.session };

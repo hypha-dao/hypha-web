@@ -32,6 +32,8 @@ import {
   updateSignalWorkflowConfig,
 } from './signal-workflow';
 import type { SignalWorkflowConfig } from '../signal-workflow';
+import { ensureSignalRoom } from './ensure-signal-room';
+import { resolvePersonMatrixUserId } from '../../matrix/server/person-matrix-user-id';
 import { assertCoherenceSpacePanelAuth } from './assert-coherence-space-panel-auth';
 import { normalizeCoherence } from './web3/normalize-coherence';
 import { findCoherenceForUpvote } from './coherence-upvotes';
@@ -297,6 +299,46 @@ export async function updateCoherenceBySlugAction(
     requesterPersonId: self.id,
   });
   return normalizeCoherence(await updateCoherenceBySlug(data, { db }));
+}
+
+/**
+ * The discussion room of a signal (#2837): the stored one, or a new one created and linked only if
+ * the signal still has none. Everyone who opens, calls or posts ends up in the same room. Full
+ * rights in a new room go to the signal's creator, whoever opens it first; never to the opener.
+ */
+export async function ensureSignalRoomAction(
+  { slug }: { slug: string },
+  { authToken }: { authToken?: string },
+): Promise<{ roomId: string; created: boolean }> {
+  if (!authToken) {
+    throw new Error('authToken is required to open a signal discussion');
+  }
+  const authDb = getDb({ authToken });
+  const self = await findSelf({ db: authDb });
+  if (!self?.id) {
+    throw new Error(
+      'Could not resolve authenticated user for the signal discussion',
+    );
+  }
+  await assertCoherenceSpacePanelAuth({
+    slug,
+    authToken,
+    requesterPersonId: self.id,
+  });
+  const room = await ensureSignalRoom(
+    {
+      slug,
+      resolveAdmin: async ({ creatorId }) =>
+        creatorId == null
+          ? null
+          : resolvePersonMatrixUserId({ personId: creatorId }, { db }),
+    },
+    { db },
+  );
+  if (!room.ok) {
+    throw new Error('The signal discussion room is not available');
+  }
+  return { roomId: room.roomId, created: room.created };
 }
 
 export async function deleteCoherenceBySlugAction(

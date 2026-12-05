@@ -1,10 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { cn } from '@hypha-platform/ui-utils';
 
 import { resolveCallAudioVoiceWaveBarStyle } from './call-audio-voice-wave-styles';
+import { callAudioStreamSignature } from './call-feed-tile-audio';
 
 /** Match {@link ChatVoiceAudioRow} bar count for a consistent “voice” readout. */
 const WAVE_BARS = 12;
@@ -90,6 +98,16 @@ export function CallAudioVoiceWaves({
     WAVE_BARS_SEED.map((h) => minPx + h * (maxPx - minPx)),
   );
   const reduceMotion = usePrefersReducedMotion();
+  /**
+   * The audio graph follows the audio track ids, not the `MediaStream` object: a feed may hand
+   * over a new stream around the same tracks, and a new `AudioContext` per render is a leak.
+   */
+  const audioSignature = callAudioStreamSignature(mediaStream);
+  const mediaStreamRef = useRef(mediaStream);
+  /** Committed before the analysis effect below reads it; render stays pure. */
+  useLayoutEffect(() => {
+    mediaStreamRef.current = mediaStream;
+  }, [mediaStream]);
   const analysisRef = useRef<AnalysisHandle | null>(null);
   const rafRef = useRef<number | null>(null);
   const freqBufRef = useRef<Uint8Array | null>(null);
@@ -165,11 +183,11 @@ export function CallAudioVoiceWaves({
   useEffect(() => {
     teardown();
     setLevels(WAVE_BARS_SEED.map((h) => minPx + h * (maxPx - minPx)));
-  }, [mediaStream, minPx, maxPx, teardown]);
+  }, [audioSignature, minPx, maxPx, teardown]);
 
   useEffect(() => {
-    const canRun =
-      active && mediaStream && mediaStream.getAudioTracks().length > 0;
+    const stream = mediaStreamRef.current;
+    const canRun = active && stream && stream.getAudioTracks().length > 0;
     if (!canRun) {
       teardown();
       setLevels(WAVE_BARS_SEED.map((h) => minPx + h * (maxPx - minPx)));
@@ -182,7 +200,7 @@ export function CallAudioVoiceWaves({
     }
 
     teardown();
-    const handle = buildAnalysis(mediaStream!);
+    const handle = buildAnalysis(stream!);
     if (!handle) {
       return;
     }
@@ -265,7 +283,7 @@ export function CallAudioVoiceWaves({
     };
   }, [
     active,
-    mediaStream,
+    audioSignature,
     reduceMotion,
     minPx,
     maxPx,

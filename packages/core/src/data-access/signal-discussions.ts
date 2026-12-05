@@ -1,11 +1,13 @@
 import 'server-only';
 
 import {
+  findPersonMatrixAccount as findPersonMatrixAccountQuery,
   findPersonMatrixLinks as findPersonMatrixLinksQuery,
   findRoomBindings as findRoomBindingsQuery,
   findSignalRoom as findSignalRoomQuery,
   selectMatrixAccountNames as selectMatrixAccountNamesQuery,
 } from '../coherence/server/signal-discussion-queries';
+import { linkSignalRoomIfNone as linkSignalRoomIfNoneQuery } from '../coherence/server/link-signal-room';
 import { connectionFor } from './connection';
 import type { DataRequest } from './types';
 
@@ -17,6 +19,14 @@ export function findSignalRoom(
   return findSignalRoomQuery(input, { db: connectionFor(request) });
 }
 
+/** Link a discussion room to a signal of a checked space, only if it has none (#2610 batch 4a). */
+export function linkSignalRoomIfNone(
+  request: DataRequest,
+  input: Parameters<typeof linkSignalRoomIfNoneQuery>[0],
+) {
+  return linkSignalRoomIfNoneQuery(input, { db: connectionFor(request) });
+}
+
 /** Which records point at a room; a signal's own room has that signal and nothing else. */
 export function findRoomBindings(
   request: DataRequest,
@@ -25,12 +35,20 @@ export function findRoomBindings(
   return findRoomBindingsQuery(input, { db: connectionFor(request) });
 }
 
-/** The person's Matrix accounts. Lookup by the account id until #2809. */
+/** The person's Matrix accounts, by person id (the account id never leaves the data layer). */
 export function findPersonMatrixLinks(
   request: DataRequest,
   input: Parameters<typeof findPersonMatrixLinksQuery>[0],
 ) {
   return findPersonMatrixLinksQuery(input, { db: connectionFor(request) });
+}
+
+/** One person's Matrix account in one environment, or null. Lookup by the account id until #2809. */
+export function findPersonMatrixAccount(
+  request: DataRequest,
+  input: Parameters<typeof findPersonMatrixAccountQuery>[0],
+) {
+  return findPersonMatrixAccountQuery(input, { db: connectionFor(request) });
 }
 
 /** Profile names of Matrix accounts. Lookup by the account id until #2809. */

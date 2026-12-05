@@ -3,6 +3,32 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.17.0
+
+- `hypha_create_signal` and `hypha_comment_signal` (#2873): new optional `mention`, up to 10 members or delegates named by the `handle` of `hypha_list_members`. On create, Hypha adds them to the signal's discussion and posts one message that mentions them, as the user, as the app's tag step does; on a comment, they are added and mentioned in the comment (their mentions open the message, shown as names). The signal then comes first for them in `hypha_list_signals` (needs their response) until they reply, react or vote. New result fields `mentioned` (names) and `notMentioned` (name and a fixed reason: `no_chat_account`, `not_added`, `pending`, `discussion_not_ready`, `not_connected`, `already_created`); never an id. The text asks the AI app to name the people who need to respond whenever it proposes a signal or a question, and to show the user that list before writing. The comment text no longer says that mentions are not supported; `hypha_create_signal` no longer says that it notifies nobody; the `hypha_list_members` text points to `mention`. New error texts for a handle that is not a member or delegate, for a space with no on-chain members, and for two people whose handles look the same (nothing is written). The server instructions carry one line on it.
+
+## 1.16.0
+
+- `hypha_list_signals` (#2864): signals that need the user's response come first in `order: relevance`, above the signals they have not gone through and their tags. A signal needs their response when someone mentioned them in its discussion and they have not replied, reacted or voted since (mentions count for 30 days, from when Hypha started recording them). New filter `needsMyResponse`. Such items carry `attention` (`reasons`, for now only `mentioned`, and a fixed sentence in `text`) so the AI app can say why they come first; who mentioned the user is not given. The description of `order` and the "what needs the user" line say so. `hypha_get_signal` does not carry `attention`. `needsMyResponse` returns an error, by cause (chat not connected, session ended, a problem on Hypha's side, or Matrix not answering), when the user's mentions cannot be read, never an empty list; `order: relevance` alone falls back to the usual order.
+
+## 1.15.0
+
+- `hypha_comment_signal`: the error for a chat that is not connected now follows the cause. No chat account yet and an ended chat session say to open the signal's discussion in Hypha (its `url`), as does a chat missing in this environment; an unreadable or mismatched stored token, or a host Hypha cannot place, say that opening it will not help and that it is a problem on Hypha's side for the Hypha team to look at (#2860). The description says the user needs a connected Hypha chat (created when they first open a chat or a discussion in Hypha). The mismatch that made every comment fail with "chat is not connected" is fixed in the server, not in the text.
+- `hypha_create_signal`: new result field `participant` (true when this call added the user to the discussion; false means this call did not add them, so for a duplicate they may already be in it); the description says what a false value means.
+
+## 1.14.0
+
+- New write tools (batch 4b of #2610), offered only while writes are on and with `quests:write`, listed after `hypha_comment_signal`: `hypha_create_quest_draft` writes a private quest draft for the user (title and goal required; scope, success criteria, milestones, rewards, target date and board optional; no people), returns its `id` and the `url` of the draft in Hypha's quest form, `duplicate` within 10 minutes for exactly the same fields, at most 25 drafts per space; the text says a draft is not a submission and the user submits it in Hypha. `hypha_post_quest_update` posts one update in the user's name on a quest they lead or belong to (active or paused), optionally about one milestone and with links; confirmed first, not editable or removable.
+- The server instructions name the two quest writes and say a draft is not a quest. `hypha_get_quest` says that `viewer.isLead` and `viewer.isMember` decide who can post an update.
+- New error texts (not a member or delegate for quests, lead and members only, archived quest, quest not active, unknown milestone, draft limit, draft and update rate limits, draft and update timeouts) and a step-up text for `quests:write`.
+
+## 1.13.0
+
+- New tool `hypha_list_members` (batch 4a of #2610), listed after `hypha_get_my_membership`: who is in a space, members and delegates (delegates who vote for at least one member), with `isMember`, `isDelegate` and `isMe`; people by profile name and handle with a link to their profile, member spaces by slug when the user may see them; `query`, `only` and paging (up to 100, default 50), ordered by name; `counts` for the whole space, including members without a profile and hidden member spaces, which are never listed. The text says that listing and naming notify nobody, and not to store a handle.
+- `hypha_create_signal` also starts the signal's discussion, adds the user to it when their Hypha chat is connected, and returns `discussion` (`ready` or `not_ready`).
+- `hypha_comment_signal`: a comment on a signal without a discussion starts it (`started: true`) instead of being refused; a `replyTo` there is refused. The error "no discussion yet" is replaced by "could not be started right now".
+- `hypha_get_signal_discussion`: a discussion also starts with a comment from an AI app. The server instructions say that a person carries a link to their profile page.
+
 ## 1.12.0
 
 - New tool `hypha_get_signal_discussion` (batch 3 of #2610): the messages of a signal's discussion, newest first, paged; edits applied, deleted messages left out, replies by `messageId`, attachments counted by kind, authors by profile name, mentions by name or `@member`. It reads as the user when they take part, else as a read-only preview for members and delegates; reading adds nobody to a discussion. No summary is made by Hypha.

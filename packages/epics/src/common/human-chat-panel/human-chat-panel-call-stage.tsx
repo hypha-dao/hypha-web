@@ -4,13 +4,13 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
-  type RefObject,
-  type ReactNode,
   type CSSProperties,
+  type RefObject,
 } from 'react';
 import type { MatrixClient, Room as MatrixRoom } from 'matrix-js-sdk';
 import type { Room as LiveKitRoom } from 'livekit-client';
@@ -20,7 +20,14 @@ import {
 } from 'matrix-js-sdk/lib/webrtc/callFeed';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
-import { Loader2, Maximize2, MicOff, User } from 'lucide-react';
+import {
+  AlertTriangle,
+  Loader2,
+  Maximize2,
+  MicOff,
+  Minimize2,
+  User,
+} from 'lucide-react';
 import {
   shouldMirrorCallFeedVideoForDisplay,
   usePersonBySub,
@@ -35,11 +42,22 @@ import {
   looksLikeTechnicalMatrixDisplayName,
 } from './matrix-room-member-display';
 import {
-  CALL_FEED_VIDEO_LABEL_CHIP_TONE_CLASS,
   CALL_FEED_VIDEO_LABEL_NAME_CLASS,
+  CALL_TILE_QUIET_GROUND_CLASS,
+  callTileLabelChipStyle,
   resolveCallFeedAudioScrimLayout,
   resolveCallFeedVideoParticipantLabelLayout,
 } from './call-feed-tile-chrome';
+import {
+  NO_CALL_TILE_CHROME_OFFSETS,
+  resolveCallPagerTop,
+  resolveCallTileChromeOffsets,
+  type CallRect,
+} from './call-surface-chrome';
+import {
+  CallTileSpeakerThread,
+  CallTileThreadField,
+} from './call-tile-threads';
 import { CallAudioVoiceWaves } from './call-audio-voice-waves';
 import { CallShareQualityOverlay } from './call-share-quality-overlay';
 import { useRemoteShareQuality } from './use-remote-share-quality';
@@ -53,37 +71,9 @@ import {
   resolveCallParticipantDisplayText,
   shouldShowCallParticipantNameSkeleton,
 } from './call-participant-display-name';
-import type { CallFullViewLayoutMode } from './call-full-view-layout';
 import { CallFullViewPaneSplitter } from './human-chat-panel-call-full-view-pane-splitter';
 import type { CallFullViewPaneSplit } from './call-full-view-split';
-import {
-  CALL_GALLERY_MAX_TILES_PER_PAGE,
-  computeCallGalleryGrid,
-  getCallGalleryPageCount,
-  getCallGalleryTileColumnStart,
-  callGalleryGridStyle,
-  sliceCallGalleryPage,
-  type CallGalleryGridLayout,
-} from './call-gallery-grid';
-import { CallDockAspectTileShell } from './call-dock-tile-shell';
-import { CallPresenterParticipantFilmstrip } from './call-presenter-participant-filmstrip';
-import { CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH } from './call-document-pip-window-geometry';
-import { resolveScreenshareFilmstripContentWidth } from './call-screenshare-filmstrip-geometry';
-import {
-  resolveCallStageLayout,
-  resolveShareParticipantBandLayout,
-  resolveSpeakerPrimaryStripIndices,
-  type CallGalleryTilePlacement,
-  type CallViewportTier,
-} from './call-stage-layout-engine';
-import {
-  resolveCallStageShareLayout,
-  shareFeedLayoutKey,
-} from './call-stage-share-layout';
-import {
-  CALL_PANEL_MOBILE_PAGINATED_MIN,
-  getCallPanelMobileGridLayout,
-} from './call-panel-mobile-grid';
+import { resolveCallStageShareLayout } from './call-stage-share-layout';
 import {
   feedReportsAudioMutedForTile,
   formatCallShareTileLabel,
@@ -101,20 +91,56 @@ import {
   resolveCallMediaOnVisible,
 } from './call-media-visibility';
 import { registerCallPlaybackElement } from './call-playback-registry';
-import { feedKey } from './call-feed-key';
-import { CallRemoteAudioSinks } from './call-remote-audio-sinks';
+import { feedIdentity, feedKey } from './call-feed-key';
+import {
+  CallRemoteAudioSinks,
+  useRetainedCallAudioSinkEntries,
+} from './call-remote-audio-sinks';
 import { callAccentAlertOnDarkText } from './call-accent-alert-styles';
 import { CallFloatingReactionOverlay } from './call-floating-reaction-overlay';
 import { CallRaiseHandBadge } from './call-raise-hand-badge';
 import { CallConnectionQualityBadge } from './call-connection-quality-badge';
 import {
-  buildCallFeedsFromLiveKitRoom,
   feedKeyForActive,
   liveKitTrackFromCallFeed,
+  onFeedAudioMute,
+  onFeedVideoMute,
   publishedDimensionsFromCallFeed,
   remotePublicationFromCallFeed,
 } from './call-livekit-feed-adapter';
+import { useCallFeeds } from './use-call-feeds';
+import type { CallFeedSnapshot } from './call-livekit-feed-adapter';
 import type { CallFloatingReaction } from './use-call-reactions';
+import {
+  DEFAULT_CALL_LAYOUT_SPLIT,
+  solveCallLayout,
+  type CallLayoutId,
+  type CallLayoutInput,
+  type CallLayoutItem,
+  type CallLayoutRect,
+  type CallLayoutResult,
+  type CallLayoutSplitKind,
+} from './call-layout-solver';
+import {
+  DEFAULT_CALL_LAYOUT_CHOICES,
+  sanitizeCallLayoutChoices,
+  type CallLayoutChoices,
+} from './call-layout-choice';
+import {
+  INITIAL_TILE_SLOTS,
+  TILE_SLOT_GRACE_MS,
+  reduceTileSlots,
+  type SlotParticipant,
+  type TileSlot,
+} from './call-tile-slots';
+import {
+  callMyceliumChromeInset,
+  callMyceliumHasSoftEdge,
+} from './call-mycelium-edge';
+import {
+  CallMyceliumLayer,
+  useCallMyceliumIntroEntry,
+} from './call-mycelium-layer';
 
 export type HumanChatPanelCallStageLayout = 'panel' | 'fullView' | 'hidden';
 
@@ -158,7 +184,10 @@ type HumanChatPanelCallStageProps = HumanChatPanelCallStageBaseProps & {
   layout: HumanChatPanelCallStageLayout;
   /** In panel layout, choose between immersive crop (`cover`) and full-frame (`contain`). */
   panelVideoFit?: 'cover' | 'contain';
-  /** Edge-to-edge tiles (global call dock): no inset padding or rounded tile corners. */
+  /**
+   * Edge-to-edge tiles (global call dock): no inset padding or rounded tile corners. The stage
+   * then fills its parent; without it (sidebar) the stage sizes itself by aspect ratio.
+   */
   panelFlush?: boolean;
   /** Shown in panel when full view is available; opens the enlarged dialog. */
   onRequestFullView?: () => void;
@@ -167,393 +196,47 @@ type HumanChatPanelCallStageProps = HumanChatPanelCallStageBaseProps & {
   /** `ref` for the expand trigger (return focus on dialog close; Radix handles this if this ref is the trigger). */
   fullViewTriggerRef?: RefObject<HTMLButtonElement | null>;
   /**
-   * Screen-share + camera layout in the full-view dialog (§3.4.4.2–3).
-   * Ignored when `layout !== 'fullView'`.
+   * The member's stored layouts (#2597): `camera` without a share, `share` with one. The caller
+   * passes the choices of the window (large, or compact for the dock, the PiP and the phone);
+   * a layout the window does not offer falls back to automatic.
    */
-  fullViewLayoutMode?: CallFullViewLayoutMode;
+  layoutChoice?: CallLayoutChoices;
+  /** Bumps on every picker selection (even the same id): leaves a tile focus. */
+  layoutSelectionNonce?: number;
   /**
-   * Draggable pane ratios (0–1) for screen share vs participants. Persisted in parent.
+   * Draggable pane ratios (0–1) of the share layouts. Persisted in parent.
    * Ignored when `layout !== 'fullView'`.
    */
-  fullViewPaneSplit?: {
-    sideBySide: number;
-    filmstrip: number;
-    speakerOnTop: number;
-  };
+  fullViewPaneSplit?: Record<CallFullViewPaneSplit, number>;
   onFullViewPaneSplitChange?: (
     which: CallFullViewPaneSplit,
     value: number,
   ) => void;
-  /** Document PiP open — remote audio sinks mount on the main page (WCUX-PIP-1). */
+  /** The dock is in the Document PiP window (compact tile chrome). */
   isDocumentPipOpen?: boolean;
-  /** Dock viewport tier (WCUX-LAYOUT-0); inferred from layout when omitted. */
-  viewportTier?: CallViewportTier;
   /**
    * Parent-known phone layout (e.g. global dock). Avoids waiting on
-   * {@link useIsMobile} hydration before applying the balanced mobile grid.
+   * {@link useIsMobile} hydration before applying the phone tile chrome.
    */
   panelMobileLayout?: boolean;
+  /**
+   * Floating chrome over the canvas (header, notices, controls bar), in canvas px: tile labels
+   * and badges move out of its way (#2597).
+   */
+  chromeObstacles?: readonly CallRect[];
+  /**
+   * Room kept free inside the canvas, per edge: a future side panel on the right. The floating
+   * chrome (header, bar) takes no room: tiles run under it and their labels move.
+   */
+  reservedInsets?: {
+    top?: number;
+    right?: number;
+    bottom?: number;
+    left?: number;
+  };
 };
 
-type RemoteTileItem =
-  | { kind: 'feed'; feed: CallFeed }
-  | { kind: 'placeholder'; userId: string };
-
-function buildRemoteUserTiles(
-  remoteFeeds: CallFeed[],
-  missingUserIds: string[],
-): RemoteTileItem[] {
-  const out: RemoteTileItem[] = remoteFeeds.map((f) => ({
-    kind: 'feed',
-    feed: f,
-  }));
-  for (const id of missingUserIds) {
-    out.push({ kind: 'placeholder', userId: id });
-  }
-  return out;
-}
-
-function galleryTileKey(item: RemoteTileItem, index: number): string {
-  return item.kind === 'feed'
-    ? feedKey(item.feed, index)
-    : `ph-gallery-${item.userId}-${index}`;
-}
-
-type CallParticipantGalleryGridProps = {
-  tiles: RemoteTileItem[];
-  isFull: boolean;
-  /** Override balanced grid column cap (defaults to 5 full-view / 2 panel). */
-  maxCols?: number;
-  /** Override computed gallery grid (threshold layouts). */
-  galleryLayout?: CallGalleryGridLayout;
-  tilePlacements?: CallGalleryTilePlacement[];
-  galleryPage: number;
-  onGalleryPageChange: (page: number) => void;
-  showPagination: boolean;
-  keyPrefix: number;
-  cellClassName: string;
-  className?: string;
-  renderTile: (item: RemoteTileItem, keyIdx: number) => ReactNode;
-  pageLabel: (current: number, total: number) => string;
-  previousPageLabel: string;
-  nextPageLabel: string;
-};
-
-function callGalleryTilePlacementStyle(
-  placement: CallGalleryTilePlacement | undefined,
-): CSSProperties | undefined {
-  if (!placement) return undefined;
-  const style: CSSProperties = {};
-  if (placement.gridColumnStart != null) {
-    style.gridColumnStart = placement.gridColumnStart;
-  }
-  if (placement.gridColumnEnd != null) {
-    style.gridColumnEnd = placement.gridColumnEnd;
-  }
-  if (placement.gridRowStart != null) {
-    style.gridRowStart = placement.gridRowStart;
-  }
-  if (placement.gridRowEnd != null) {
-    style.gridRowEnd = placement.gridRowEnd;
-  }
-  return Object.keys(style).length > 0 ? style : undefined;
-}
-
-function CallParticipantGalleryGrid({
-  tiles,
-  isFull,
-  maxCols,
-  galleryLayout: galleryLayoutOverride,
-  tilePlacements,
-  galleryPage,
-  onGalleryPageChange,
-  showPagination,
-  keyPrefix,
-  cellClassName,
-  className,
-  renderTile,
-  pageLabel,
-  previousPageLabel,
-  nextPageLabel,
-}: CallParticipantGalleryGridProps) {
-  const pageSize = CALL_GALLERY_MAX_TILES_PER_PAGE;
-  const visibleTiles = showPagination
-    ? sliceCallGalleryPage(tiles, galleryPage, pageSize)
-    : tiles;
-  const colCap = maxCols ?? (isFull ? 5 : 2);
-  const layout =
-    galleryLayoutOverride ??
-    computeCallGalleryGrid(visibleTiles.length, colCap);
-  const pageCount = getCallGalleryPageCount(tiles.length, pageSize);
-  const fullGridStyle = callGalleryGridStyle(layout);
-  const dockPanel = !isFull;
-  const gridStyle = dockPanel
-    ? { gridTemplateColumns: fullGridStyle.gridTemplateColumns }
-    : fullGridStyle;
-
-  return (
-    <div
-      className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-col',
-        dockPanel ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden',
-        className,
-      )}
-    >
-      <div
-        className={cn(
-          'grid w-full min-w-0 gap-1.5',
-          dockPanel
-            ? 'min-h-0 flex-1 content-start [grid-auto-rows:auto]'
-            : 'min-h-0 flex-1 content-stretch items-stretch [grid-auto-rows:minmax(0,1fr)]',
-        )}
-        style={gridStyle}
-      >
-        {visibleTiles.map((item, i) => {
-          const tileIndex = showPagination ? galleryPage * pageSize + i : i;
-          const placement =
-            tilePlacements?.find((entry) => entry.index === tileIndex) ??
-            tilePlacements?.[tileIndex];
-          const colStart =
-            placement?.gridColumnStart ??
-            getCallGalleryTileColumnStart(i, visibleTiles.length, layout);
-          const placementStyle = callGalleryTilePlacementStyle(placement);
-          const rowSpan =
-            placement?.gridRowStart != null && placement?.gridRowEnd != null
-              ? placement.gridRowEnd - placement.gridRowStart
-              : 1;
-          const tile = renderTile(item, keyPrefix + i);
-          return (
-            <div
-              key={galleryTileKey(item, keyPrefix + i)}
-              className={cn(
-                cellClassName,
-                dockPanel && rowSpan > 1 && 'min-h-0 self-stretch',
-              )}
-              style={
-                placementStyle ??
-                (colStart ? { gridColumnStart: colStart } : undefined)
-              }
-            >
-              {dockPanel ? (
-                <CallDockAspectTileShell
-                  sizing={rowSpan > 1 ? 'fit' : 'width'}
-                  className={rowSpan > 1 ? 'h-full' : undefined}
-                >
-                  {tile}
-                </CallDockAspectTileShell>
-              ) : (
-                tile
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {showPagination && pageCount > 1 ? (
-        <div className="flex shrink-0 items-center justify-center gap-2 border-t border-border/30 px-2 py-1.5 text-xs text-zinc-300">
-          <button
-            type="button"
-            className="rounded-md border border-border/40 px-2 py-0.5 transition hover:bg-white/10 disabled:opacity-40"
-            disabled={galleryPage <= 0}
-            onClick={() => onGalleryPageChange(Math.max(0, galleryPage - 1))}
-            aria-label={previousPageLabel}
-          >
-            ‹
-          </button>
-          <span aria-live="polite">
-            {pageLabel(galleryPage + 1, pageCount)}
-          </span>
-          <button
-            type="button"
-            className="rounded-md border border-border/40 px-2 py-0.5 transition hover:bg-white/10 disabled:opacity-40"
-            disabled={galleryPage >= pageCount - 1}
-            onClick={() =>
-              onGalleryPageChange(Math.min(pageCount - 1, galleryPage + 1))
-            }
-            aria-label={nextPageLabel}
-          >
-            ›
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-type CallSpeakerPrimaryStripProps = {
-  tiles: RemoteTileItem[];
-  activeSpeakerIndex: number;
-  speakerPrimaryRatio: number;
-  stripMaxVisible: number;
-  className?: string;
-  cellClassName: string;
-  renderTile: (item: RemoteTileItem, keyIdx: number) => ReactNode;
-  overflowLabel: (count: number) => string;
-  isPortrait?: boolean;
-  /** Resizable dock panel — preserve 16:9 tiles; scroll strip instead of clipping. */
-  panelDock?: boolean;
-  /** Direction of the non-speaker strip itself (independent of the speaker/strip split axis). */
-  stripDirection?: 'row' | 'col';
-  stripPage?: number;
-  onStripPageChange?: (page: number) => void;
-  showStripPagination?: boolean;
-  pageLabel?: (current: number, total: number) => string;
-  previousPageLabel?: string;
-  nextPageLabel?: string;
-};
-
-function CallSpeakerPrimaryStrip({
-  tiles,
-  activeSpeakerIndex,
-  speakerPrimaryRatio,
-  stripMaxVisible,
-  className,
-  cellClassName,
-  renderTile,
-  overflowLabel,
-  isPortrait = false,
-  panelDock = false,
-  stripDirection = 'col',
-  stripPage = 0,
-  onStripPageChange,
-  showStripPagination = false,
-  pageLabel,
-  previousPageLabel,
-  nextPageLabel,
-}: CallSpeakerPrimaryStripProps) {
-  const { speakerIndex, stripIndices, overflowCount, stripPageCount } =
-    resolveSpeakerPrimaryStripIndices(
-      tiles.length,
-      activeSpeakerIndex,
-      stripMaxVisible,
-      stripPage,
-      showStripPagination,
-    );
-  const speakerTile = tiles[speakerIndex];
-  const stripTiles = stripIndices
-    .map((index) => ({ index, item: tiles[index] }))
-    .filter((entry): entry is { index: number; item: RemoteTileItem } =>
-      Boolean(entry.item),
-    );
-  /** One thumbnail in the strip (N=2 dock): fill column height instead of letterboxing with void. */
-  const singleStripTileInDock = panelDock && stripTiles.length === 1;
-
-  return (
-    <div
-      className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
-        className,
-      )}
-    >
-      <div
-        className={cn(
-          'flex min-h-0 min-w-0 flex-1 gap-1.5 overflow-hidden',
-          panelDock && 'min-h-[5.5rem]',
-          isPortrait ? 'flex-col' : 'flex-row',
-        )}
-      >
-        <div
-          className={cn(
-            'flex min-h-0 min-w-0 flex-col',
-            panelDock && 'min-h-[4.5rem] flex-1',
-            cellClassName,
-          )}
-          style={{ flex: `${speakerPrimaryRatio} 1 0%` }}
-        >
-          {speakerTile ? (
-            panelDock ? (
-              <CallDockAspectTileShell className="h-full min-h-[4.5rem]">
-                {renderTile(speakerTile, speakerIndex)}
-              </CallDockAspectTileShell>
-            ) : (
-              renderTile(speakerTile, speakerIndex)
-            )
-          ) : null}
-        </div>
-        <div
-          className={cn(
-            'min-h-0 min-w-0 gap-1.5 overscroll-contain',
-            panelDock
-              ? singleStripTileInDock
-                ? 'flex min-h-0 flex-1 flex-col'
-                : stripDirection === 'row'
-                ? 'flex flex-row overflow-x-auto'
-                : 'flex flex-col overflow-y-auto'
-              : stripDirection === 'row'
-              ? 'flex flex-row overflow-x-auto'
-              : 'flex flex-col overflow-y-auto',
-            cellClassName,
-          )}
-          style={{ flex: `${1 - speakerPrimaryRatio} 1 0%` }}
-        >
-          {stripTiles.map(({ item, index }) => (
-            <div
-              key={galleryTileKey(item, index)}
-              className={cn(
-                panelDock
-                  ? singleStripTileInDock
-                    ? 'flex min-h-0 min-w-0 flex-1 flex-col'
-                    : 'min-w-0 shrink-0'
-                  : 'relative min-h-0 w-full min-w-0 flex-1 overflow-hidden',
-              )}
-            >
-              {panelDock ? (
-                <CallDockAspectTileShell
-                  sizing={singleStripTileInDock ? 'fit' : 'width'}
-                  className={
-                    singleStripTileInDock ? 'h-full min-h-0 flex-1' : undefined
-                  }
-                >
-                  {renderTile(item, index)}
-                </CallDockAspectTileShell>
-              ) : (
-                <div className="absolute inset-0 min-h-0 min-w-0">
-                  {renderTile(item, index)}
-                </div>
-              )}
-            </div>
-          ))}
-          {overflowCount > 0 ? (
-            <div className="flex min-h-[1.75rem] items-center justify-center rounded-md bg-background/80 px-2 text-xs text-zinc-200">
-              {overflowLabel(overflowCount)}
-            </div>
-          ) : null}
-        </div>
-      </div>
-      {showStripPagination &&
-      stripPageCount > 1 &&
-      onStripPageChange &&
-      pageLabel &&
-      previousPageLabel &&
-      nextPageLabel ? (
-        <div className="flex shrink-0 items-center justify-center gap-2 border-t border-border/30 px-2 py-1.5 text-xs text-zinc-300">
-          <button
-            type="button"
-            className="rounded-md border border-border/40 px-2 py-0.5 transition hover:bg-white/10 disabled:opacity-40"
-            disabled={stripPage <= 0}
-            onClick={() => onStripPageChange(Math.max(0, stripPage - 1))}
-            aria-label={previousPageLabel}
-          >
-            ‹
-          </button>
-          <span aria-live="polite">
-            {pageLabel(stripPage + 1, stripPageCount)}
-          </span>
-          <button
-            type="button"
-            className="rounded-md border border-border/40 px-2 py-0.5 transition hover:bg-white/10 disabled:opacity-40"
-            disabled={stripPage >= stripPageCount - 1}
-            onClick={() =>
-              onStripPageChange(Math.min(stripPageCount - 1, stripPage + 1))
-            }
-            aria-label={nextPageLabel}
-          >
-            ›
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
+const NO_OBSTACLES: readonly CallRect[] = [];
 
 /** Room member Matrix avatar → HTTP for `<img>` in call tiles (no media auth). */
 function matrixMemberAvatarSquareForCall(
@@ -573,199 +256,296 @@ function matrixMemberAvatarSquareForCall(
   );
 }
 
-type CallStageContentModelFields = {
+export type CallStageContentModel = {
+  kind: 'main';
   isVideoCall: boolean;
   userMediaFeeds: CallFeed[];
   shareFeeds: CallFeed[];
   hasLocalWebcam: boolean;
   remoteUserMedia: CallFeed[];
-  /** Room state knows they’re in the call; WebRTC feed not attached yet. */
-  missingRemoteUserIds: string[];
   localUserMedia: CallFeed[];
-  hasRemotesOrShare: boolean;
-  showLocalInMainGrid: boolean;
-  showLocalPip: boolean;
 };
 
-export type CallStageContentModel =
-  | ({ kind: 'screenSharePendingStrip' } & CallStageContentModelFields)
-  | ({ kind: 'main' } & CallStageContentModelFields);
-
-type CallStageMainModel = Extract<CallStageContentModel, { kind: 'main' }>;
-
 /**
- * Feeds the same gating as {@link HumanChatPanelCallStage} to decide if the
- * enlarged (modal) call view is meaningful — not for the "screen share is on" text strip alone.
+ * Pure function of already-built feeds (see `useCallFeeds`): what the stage shows. It never
+ * builds feeds, so calling it cannot leak listeners.
  */
 export function getHumanChatPanelCallStageModel(
-  liveKitRoom: LiveKitRoom | null,
+  feeds: CallFeedSnapshot,
+  hasLiveKitRoom: boolean,
   callKind: 'audio' | 'video' | null,
   isLocalVideoMuted: boolean,
-  isScreensharing: boolean,
   callState: SpaceGroupCallState,
-  currentUserId: string | null = null,
-  inCallUserIds: string[] | null = null,
 ): CallStageContentModel | null {
-  if (callState !== 'connected' || !liveKitRoom) {
+  if (callState !== 'connected' || !hasLiveKitRoom) {
     return null;
   }
   if (callKind !== 'video' && callKind !== 'audio') {
     return null;
   }
-
-  const { userMediaFeeds, screenshareFeeds: shareFeeds } =
-    buildCallFeedsFromLiveKitRoom(liveKitRoom);
+  const { userMediaFeeds, screenshareFeeds: shareFeeds } = feeds;
   const isVideoCall = callKind === 'video';
-  const hasLocalWebcam = isVideoCall && !isLocalVideoMuted;
-
-  /**
-   * While display capture is starting, `screenshareFeeds` can be empty briefly — panel
-   * shows a thin line; the full min-frame (avatar + share) appears once the feed exists.
-   */
-  if (
-    isVideoCall &&
-    !hasLocalWebcam &&
-    shareFeeds.length === 0 &&
-    isScreensharing
-  ) {
-    return {
-      kind: 'screenSharePendingStrip',
-      isVideoCall,
-      userMediaFeeds,
-      shareFeeds,
-      hasLocalWebcam,
-      remoteUserMedia: [],
-      missingRemoteUserIds: [],
-      localUserMedia: [],
-      hasRemotesOrShare: false,
-      showLocalInMainGrid: false,
-      showLocalPip: false,
-    };
-  }
-
-  const remoteUserMedia = userMediaFeeds.filter((f) => !f.isLocal());
-  const localUserMedia = userMediaFeeds.filter((f) => f.isLocal());
-  const seenInFeeds = new Set<string>();
-  for (const f of userMediaFeeds) {
-    if (f.userId) seenInFeeds.add(f.userId);
-  }
-  const missingRemoteUserIds: string[] = [];
-  for (const id of inCallUserIds ?? []) {
-    if (!id || id === currentUserId) continue;
-    if (seenInFeeds.has(id)) continue;
-    missingRemoteUserIds.push(id);
-  }
-  const hasRemotesOrShare =
-    shareFeeds.length > 0 ||
-    remoteUserMedia.length > 0 ||
-    missingRemoteUserIds.length > 0;
-  /** Solo in room: show local tile whenever we have a local user-media feed — video, camera-off, or audio-only (avatar + waves). */
-  const showLocalInMainGrid = !hasRemotesOrShare && localUserMedia.length > 0;
-  const showLocalPip = false;
   return {
     kind: 'main',
     isVideoCall,
     userMediaFeeds,
     shareFeeds,
-    hasLocalWebcam,
-    remoteUserMedia,
-    missingRemoteUserIds,
-    localUserMedia,
-    hasRemotesOrShare,
-    showLocalInMainGrid,
-    showLocalPip,
+    hasLocalWebcam: isVideoCall && !isLocalVideoMuted,
+    remoteUserMedia: userMediaFeeds.filter((f) => !f.isLocal()),
+    localUserMedia: userMediaFeeds.filter((f) => f.isLocal()),
   };
 }
 
-/** `true` when a full-size stage (grid / tiles) is on screen — user may open the enlarged dialog. */
-export function canOpenHumanChatCallFullView(
-  liveKitRoom: LiveKitRoom | null,
-  callKind: 'audio' | 'video' | null,
-  isLocalVideoMuted: boolean,
-  isScreensharing: boolean,
-  callState: SpaceGroupCallState,
-  currentUserId?: string | null,
-  inCallUserIds?: string[] | null,
-): boolean {
-  const m = getHumanChatPanelCallStageModel(
-    liveKitRoom,
-    callKind,
-    isLocalVideoMuted,
-    isScreensharing,
-    callState,
-    currentUserId ?? null,
-    inCallUserIds ?? null,
-  );
-  return m?.kind === 'main';
-}
-
-function CallScreenSharePendingStrip({
-  layout,
-}: {
-  layout: HumanChatPanelCallStageLayout;
-}) {
-  const t = useTranslations('HumanChatPanel');
-  if (layout === 'fullView') return null;
-  return (
-    <section
-      className="shrink-0 border-b border-border bg-muted/20 px-3 py-2"
-      role="status"
-    >
-      <p className="text-xs text-muted-foreground">
-        {t('callScreenShareActive')}
-      </p>
-    </section>
-  );
-}
-
-type HumanChatPanelCallStageMainProps = HumanChatPanelCallStageProps & {
-  model: CallStageMainModel;
-};
-
 /**
- * Video grid + local PiP from GroupCall userMedia / screenshare feeds.
- * Use `layout: 'panel' | 'fullView' | 'hidden'`: mount **one** instance with
- * `fullView` when the modal is open, and `hidden` in the panel so streams stay
- * single-sourced (spec §3.4.4).
+ * Video tiles and remote audio from the LiveKit call feeds.
+ * Use `layout: 'panel' | 'fullView' | 'hidden'`. One instance moves between the dock and the
+ * large view: tiles are keyed by stable slots, so no layout change remounts their media.
  * @see voice-video-call-implementation-spec.md §3.4.2, §3.4.4, §3.5
  */
 export function HumanChatPanelCallStage(props: HumanChatPanelCallStageProps) {
-  const model = getHumanChatPanelCallStageModel(
-    props.liveKitRoom,
-    props.callKind,
-    props.isLocalVideoMuted,
-    props.isScreensharing,
-    props.callState,
-    props.currentUserId,
-    props.inCallUserIds,
+  const feeds = useCallFeeds(props.liveKitRoom, props.feedVersion);
+  const hasRoom = props.liveKitRoom !== null;
+  /** Kept between renders, so the audio sinks below rebuild only when the feeds or call change. */
+  const model = useMemo(
+    () =>
+      getHumanChatPanelCallStageModel(
+        feeds,
+        hasRoom,
+        props.callKind,
+        props.isLocalVideoMuted,
+        props.callState,
+      ),
+    [feeds, hasRoom, props.callKind, props.isLocalVideoMuted, props.callState],
   );
 
-  if (!model) return null;
-  if (model.kind === 'screenSharePendingStrip') {
-    return <CallScreenSharePendingStrip layout={props.layout} />;
-  }
-  if (props.layout === 'hidden') return null;
-  if (model.kind !== 'main') return null;
+  /**
+   * Remote audio lives above every stage state (hidden or not): it stays mounted for as long as
+   * the call is connected, so a layout or share change never cuts the sound.
+   */
+  const sinkEntries = useMemo(
+    () =>
+      model
+        ? buildRemoteCallAudioSinkEntries(
+            model.userMediaFeeds,
+            model.shareFeeds,
+            props.currentUserId,
+          )
+        : [],
+    [model, props.currentUserId],
+  );
 
-  return <HumanChatPanelCallStageMain {...props} model={model} />;
+  /** A participant who left keeps their `<audio>` (no source) for the slot grace. */
+  const retainedSinkEntries = useRetainedCallAudioSinkEntries(
+    sinkEntries,
+    model !== null,
+  );
+
+  return (
+    <>
+      <CallRemoteAudioSinks entries={retainedSinkEntries} />
+      {model && props.layout !== 'hidden' ? (
+        <HumanChatPanelCallStageMain {...props} model={model} />
+      ) : null}
+    </>
+  );
 }
+
+/** One tile of the flat stage list; `key` is the React key and the solver item id. */
+type StageTile =
+  | { key: string; kind: 'share'; feed: CallFeed }
+  | {
+      key: string;
+      kind: 'camera';
+      feed: CallFeed;
+      /**
+       * The participant left within the slot grace: the tile keeps their last feed (the same
+       * `<video>`) with a reconnecting state until they are back or the grace ends.
+       */
+      reconnecting?: boolean;
+    }
+  | { key: string; kind: 'placeholder'; userId: string };
+
+/**
+ * Stable tile slots (see `call-tile-slots.ts`): a slot key never changes while its participant
+ * is in the call, through a full reconnect (new identity within the grace) or when a roster
+ * placeholder becomes the real feed.
+ */
+function useTileSlots(
+  participants: readonly SlotParticipant[],
+  rosterUserIds: readonly string[] | null,
+): TileSlot[] {
+  /** The last committed state; render only reads it (a discarded render changes nothing). */
+  const committedRef = useRef(INITIAL_TILE_SLOTS);
+  /** Re-runs the reducer when a vacant slot's grace ends without any other change. */
+  const [graceTick, bumpGraceTick] = useReducer((n: number) => n + 1, 0);
+  const signature = `${participants
+    .map((p) => `${p.identity}|${p.userId}|${p.hasFeed ? 1 : 0}`)
+    .join(',')}#${rosterUserIds === null ? '?' : rosterUserIds.join(',')}`;
+  const state = useMemo(
+    () =>
+      reduceTileSlots(committedRef.current, {
+        participants,
+        rosterUserIds,
+        now: Date.now(),
+      }),
+    // `signature` and `graceTick` stand for the inputs (the arrays are rebuilt every render).
+    [signature, graceTick],
+  );
+  useLayoutEffect(() => {
+    committedRef.current = state;
+  }, [state]);
+
+  useEffect(() => {
+    const vacantSince = state.slots
+      .map((slot) => slot.vacantSince)
+      .filter((since): since is number => since !== null);
+    if (vacantSince.length === 0) return;
+    const due = Math.min(...vacantSince) + TILE_SLOT_GRACE_MS + 50 - Date.now();
+    const timer = window.setTimeout(bumpGraceTick, Math.max(0, due));
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
+  return state.slots;
+}
+
+type StageSize = { w: number; h: number };
+
+/**
+ * Whole-pixel size of the stage canvas. Null until the first measurement (tiles stay mounted
+ * but hidden until then). `resizing` is true while the size keeps changing (no transitions).
+ */
+function useStageSize(
+  ref: RefObject<HTMLDivElement | null>,
+  remeasureKey: unknown,
+): { size: StageSize | null; resizing: boolean } {
+  const [size, setSize] = useState<StageSize | null>(null);
+  const [resizing, setResizing] = useState(true);
+  const timerRef = useRef<number | undefined>(undefined);
+
+  const apply = useCallback((width: number, height: number) => {
+    const w = Math.max(0, Math.floor(width));
+    const h = Math.max(0, Math.floor(height));
+    setSize((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+    setResizing(true);
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setResizing(false), 200);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    /** The dock host moves into the PiP window: measure there too, via its own resize event. */
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w > 0 || h > 0) apply(w, h);
+    };
+    measure();
+    const view = el.ownerDocument.defaultView;
+    view?.addEventListener('resize', measure);
+    const Observer =
+      (view as (Window & typeof globalThis) | null)?.ResizeObserver ??
+      (typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined);
+    const observer = Observer
+      ? new Observer((entries) => {
+          const rect = entries[entries.length - 1]?.contentRect;
+          if (rect) apply(rect.width, rect.height);
+        })
+      : null;
+    observer?.observe(el);
+    return () => {
+      view?.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
+  }, [apply, ref, remeasureKey]);
+
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
+  return { size, resizing };
+}
+
+const SPLIT_LABEL: Record<CallLayoutSplitKind, string> = {
+  sideBySide: 'callPaneResizeSharePeople',
+  filmstrip: 'callPaneResizeShareStrip',
+  speakerOnTop: 'callPaneResizeSpeakerShare',
+};
+
+/** The split a share layout id would use (the stored ratio is read before solving). */
+function splitKindForLayout(layout: CallLayoutId): CallLayoutSplitKind {
+  if (layout === 'shareStrip') return 'filmstrip';
+  if (layout === 'shareSpeaker') return 'speakerOnTop';
+  return 'sideBySide';
+}
+
+/**
+ * Where the divider between the two panes sits, as a fraction of the canvas (what the splitter
+ * draws and reports), and back. The solver's ratio is of the inner box minus the gap.
+ */
+function dividerFraction(
+  result: CallLayoutResult,
+  shareKey: string | undefined,
+  input: CallLayoutInput,
+): number | null {
+  if (!result.split || !shareKey) return null;
+  const share = result.rects[shareKey];
+  if (!share || !share.visible) return null;
+  const half = input.gap / 2;
+  if (result.split.orientation === 'vertical') {
+    return input.width > 0 ? (share.x + share.w + half) / input.width : null;
+  }
+  const edge =
+    result.split.kind === 'speakerOnTop'
+      ? share.y - half
+      : share.y + share.h + half;
+  return input.height > 0 ? edge / input.height : null;
+}
+
+function ratioFromDividerFraction(
+  fraction: number,
+  orientation: 'vertical' | 'horizontal',
+  input: CallLayoutInput,
+): number {
+  const vertical = orientation === 'vertical';
+  const total = vertical ? input.width : input.height;
+  const start = vertical ? input.insets.left : input.insets.top;
+  const span =
+    total -
+    start -
+    (vertical ? input.insets.right : input.insets.bottom) -
+    input.gap;
+  if (span <= 0) return fraction;
+  return (fraction * total - start - input.gap / 2) / span;
+}
+
+/** Sidebar stage (no parent height): its height follows the tile count. */
+function sidebarAspectRatio(count: number): string {
+  if (count <= 2) return '16 / 9';
+  if (count <= 4) return '4 / 3';
+  return '1 / 1';
+}
+
+/** Hidden tiles may drop their video source after this, in big calls only. */
+const HIDDEN_VIDEO_SUSPEND_MS = 10_000;
+const HIDDEN_VIDEO_SUSPEND_MIN_TILES = 13;
+
+type HumanChatPanelCallStageMainProps = HumanChatPanelCallStageProps & {
+  model: CallStageContentModel;
+};
 
 function HumanChatPanelCallStageMain({
   model,
   client,
   roomId,
-  liveKitRoom: _liveKitRoom,
-  callKind: _callKind,
   isLocalVideoMuted,
   isMicrophoneMuted,
   isScreensharing,
-  callState: _callState,
-  feedVersion: _feedVersion,
+  feedVersion,
   activeSpeakerKey,
   currentUserId,
+  liveKitRoom,
   resolveMemberLabel,
   currentUserProfileAvatarUrl = null,
-  inCallUserIds: _inCallUserIds = null,
+  inCallUserIds = null,
   remoteMediaStall = false,
   layout,
   panelVideoFit = 'cover',
@@ -773,174 +553,234 @@ function HumanChatPanelCallStageMain({
   onRequestFullView,
   fullViewOpen = false,
   fullViewTriggerRef,
-  fullViewLayoutMode = 'filmstrip',
-  fullViewPaneSplit = {
-    sideBySide: 0.68,
-    filmstrip: 0.72,
-    speakerOnTop: 0.28,
-  },
+  layoutChoice = DEFAULT_CALL_LAYOUT_CHOICES,
+  layoutSelectionNonce = 0,
+  fullViewPaneSplit = DEFAULT_CALL_LAYOUT_SPLIT,
   onFullViewPaneSplitChange,
   isDocumentPipOpen = false,
-  viewportTier: viewportTierProp,
   panelMobileLayout: panelMobileLayoutProp,
   getFloatingReactions,
   isHandRaised,
   getRaiseHandOrder,
+  chromeObstacles = NO_OBSTACLES,
+  reservedInsets,
 }: HumanChatPanelCallStageMainProps) {
   const t = useTranslations('HumanChatPanel');
   const labelId = useId();
-  const [galleryPage, setGalleryPage] = useState(0);
-  const localSplitRef = useRef<HTMLDivElement | null>(null);
-  /** Pane split math must use the share/participant flex wrapper, not the outer dock shell. */
-  const splitRef = localSplitRef;
-  const onSplit = onFullViewPaneSplitChange;
-  const handleExpand = useCallback(() => {
-    onRequestFullView?.();
-  }, [onRequestFullView]);
-
-  /** Flat, layout-independent audio sinks; never re-parented on speaker/layout change. */
-  const remoteAudioSinkEntries = buildRemoteCallAudioSinkEntries(
-    model.userMediaFeeds,
-    model.shareFeeds,
-    currentUserId,
-  );
-
-  const remoteUserTiles = useMemo(
-    () =>
-      buildRemoteUserTiles(model.remoteUserMedia, model.missingRemoteUserIds),
-    [model.missingRemoteUserIds, model.remoteUserMedia],
-  );
-  const {
-    isVideoCall,
-    shareFeeds: rawShareFeeds,
-    hasLocalWebcam,
-    remoteUserMedia,
-    missingRemoteUserIds,
-    localUserMedia,
-    showLocalInMainGrid: rawShowLocalInMainGrid,
-    showLocalPip: rawShowLocalPip,
-  } = model;
-
   const isFull = layout === 'fullView';
   const isMobileViewport = useIsMobile() ?? false;
   const isPhonePanelLayout = panelMobileLayoutProp ?? isMobileViewport;
-  /** Phone-width in-panel call (floating dock or sidebar) — not tablet/desktop full view. */
-  const isMobilePanelStage =
-    layout === 'panel' && !isFull && isPhonePanelLayout;
-  const resolvedViewportTier: CallViewportTier =
-    viewportTierProp ?? (isFull ? 'V-L' : isDocumentPipOpen ? 'V-PiP' : 'V-M');
-  /**
-   * Mobile panel keeps dock-tier layout rules even when the dock is fullscreen
-   * (Chrome reports V-L otherwise → threshold gallery + black void on 2-up).
-   */
-  const layoutViewportTier: CallViewportTier =
-    isMobilePanelStage && !isDocumentPipOpen ? 'V-S' : resolvedViewportTier;
-  const {
-    shareFeeds,
-    localShareActive,
-    presenterShareOnly,
-    hasRenderableShare,
-    hasPendingRemoteShare,
-  } = resolveCallStageShareLayout({
-    rawShareFeeds,
+  /** The dock and the large view fill their parent; the sidebar sizes itself. */
+  const fillParent = isFull || panelFlush;
+  const { userMediaFeeds, remoteUserMedia, localUserMedia } = model;
+
+  const { shareFeeds, presenterShareOnly } = resolveCallStageShareLayout({
+    rawShareFeeds: model.shareFeeds,
     isScreensharing,
-    isVideoCall,
+    isVideoCall: model.isVideoCall,
   });
-  const hasRemotesOrShare =
-    remoteUserMedia.length > 0 ||
-    missingRemoteUserIds.length > 0 ||
-    hasRenderableShare;
-  const showLocalInMainGrid =
-    rawShowLocalInMainGrid || (!hasRemotesOrShare && localUserMedia.length > 0);
-  const showLocalPip = rawShowLocalPip && hasRemotesOrShare;
-  /** Tiles visible in the main participant grid (local always included — corner PiP disabled). */
-  const layoutParticipantTiles = useMemo(() => {
-    const tiles: RemoteTileItem[] = [...remoteUserTiles];
-    const localFeed = localUserMedia[0];
-    if (localFeed) {
-      const hasLocal = tiles.some(
-        (item) => item.kind === 'feed' && item.feed.isLocal(),
+
+  /** Remote participants first, then the local one (as before #2597); slots keep first-seen order. */
+  const slotParticipants = useMemo<SlotParticipant[]>(
+    () =>
+      [...remoteUserMedia, ...localUserMedia].map((feed) => ({
+        identity: feedIdentity(feed),
+        userId: feed.userId?.trim() ?? '',
+        hasFeed: true,
+      })),
+    [localUserMedia, remoteUserMedia],
+  );
+  /** `null` = roster unknown (not loaded): slots then wait the grace, no placeholders. */
+  const rosterUserIds = useMemo(
+    () =>
+      inCallUserIds == null
+        ? null
+        : inCallUserIds.filter(
+            (id): id is string => Boolean(id) && id !== currentUserId,
+          ),
+    [currentUserId, inCallUserIds],
+  );
+  const slots = useTileSlots(slotParticipants, rosterUserIds);
+  /** Last live feed per slot (committed), shown while the slot waits for its participant. */
+  const lastFeedsRef = useRef(new Map<string, CallFeed>());
+
+  /**
+   * ONE flat list, in an order that never changes for a tile already there (shares first, then
+   * the slots in first-seen order): a reorder would move `<video>` nodes in the DOM.
+   */
+  const tiles = useMemo<StageTile[]>(() => {
+    const byIdentity = new Map(userMediaFeeds.map((f) => [feedIdentity(f), f]));
+    const out: StageTile[] = shareFeeds.map((feed) => ({
+      key: `share:${feedKey(feed)}`,
+      kind: 'share',
+      feed,
+    }));
+    for (const slot of slots) {
+      const feed = slot.identity ? byIdentity.get(slot.identity) : undefined;
+      const lastFeed =
+        !feed && slot.vacantSince !== null
+          ? lastFeedsRef.current.get(slot.key)
+          : undefined;
+      out.push(
+        feed
+          ? { key: slot.key, kind: 'camera', feed }
+          : lastFeed
+          ? {
+              key: slot.key,
+              kind: 'camera',
+              feed: lastFeed,
+              reconnecting: true,
+            }
+          : { key: slot.key, kind: 'placeholder', userId: slot.userId },
       );
-      if (!hasLocal) {
-        tiles.push({ kind: 'feed', feed: localFeed });
+    }
+    return out;
+  }, [shareFeeds, slots, userMediaFeeds]);
+
+  useLayoutEffect(() => {
+    const last = lastFeedsRef.current;
+    const live = new Set<string>();
+    for (const tile of tiles) {
+      if (tile.kind === 'share') continue;
+      live.add(tile.key);
+      if (tile.kind === 'camera' && !tile.reconnecting) {
+        last.set(tile.key, tile.feed);
       }
     }
-    return tiles;
-  }, [localUserMedia, remoteUserTiles]);
-  const activeShareLayoutKey = shareFeedLayoutKey(rawShareFeeds);
-  const shareLayoutResetKey = [
-    activeShareLayoutKey,
-    localShareActive ? 'local' : '',
-    presenterShareOnly ? 'presenter' : '',
-    hasPendingRemoteShare ? 'pending' : '',
-  ].join('|');
+    for (const key of [...last.keys()]) {
+      if (!live.has(key)) last.delete(key);
+    }
+  }, [tiles]);
 
-  const activeSpeakerIndex = useMemo(() => {
-    if (!activeSpeakerKey) return 0;
-    const idx = layoutParticipantTiles.findIndex(
-      (item) =>
-        item.kind === 'feed' &&
-        feedKeyForActive(item.feed) === activeSpeakerKey,
-    );
-    return idx >= 0 ? idx : 0;
-  }, [activeSpeakerKey, layoutParticipantTiles]);
-
-  const layoutPlan = useMemo(
-    () =>
-      resolveCallStageLayout({
-        viewportTier: layoutViewportTier,
-        participantDeviceCount: layoutParticipantTiles.length,
-        hasActiveShare: hasRenderableShare || isScreensharing,
-        activeSpeakerIndex,
-        galleryPage,
-      }),
-    [
-      layoutViewportTier,
-      layoutParticipantTiles.length,
-      hasRenderableShare,
-      isScreensharing,
-      activeSpeakerIndex,
-      galleryPage,
-    ],
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  /** The mycelium's entrance: per entry into a large view or full screen, full once per call. */
+  const myceliumIntro = useCallMyceliumIntroEntry(
+    canvasRef,
+    isFull,
+    liveKitRoom,
   );
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+
+  /**
+   * Focus by a tile click (or its focus button) in every window that fills its parent: dock, PiP,
+   * phone and the large views (not the old sidebar stage).
+   */
+  const canFocusTiles = fillParent;
+
+  /** A picker selection (even of the same id) or a window change ends a tile focus. */
+  useEffect(() => {
+    setFocusKey(null);
+  }, [layoutSelectionNonce, isFull]);
 
   useEffect(() => {
-    setGalleryPage(0);
-  }, [layoutPlan.galleryPaginationResetKey, shareLayoutResetKey]);
+    if (!focusKey) return;
+    /** The window the stage is in (the page, or the Document PiP window). */
+    const view = canvasRef.current?.ownerDocument.defaultView ?? window;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      /** An Escape that closes a call menu or dialog is theirs, not the focus view's. */
+      const target = event.target as Element | null;
+      if (target?.closest?.('[role="menu"], [role="dialog"], [aria-modal]')) {
+        return;
+      }
+      if (view.document.querySelector('[role="menu"]')) return;
+      setFocusKey(null);
+    };
+    view.addEventListener('keydown', onKey);
+    return () => view.removeEventListener('keydown', onKey);
+    /**
+     * `isDocumentPipOpen`: the portal host moves the mounted stage between the page and the PiP
+     * window while the focus stays, so the listener follows it to the new window.
+     */
+  }, [focusKey, isDocumentPipOpen]);
 
-  const effectivePanelVideoFit =
-    layout === 'panel' && !isFull
-      ? layoutPlan.participantVideoFit
-      : panelVideoFit;
-  const userGridTileCount =
-    remoteUserMedia.length +
-    missingRemoteUserIds.length +
-    (showLocalInMainGrid ? localUserMedia.length : 0);
-  /** Spec §3.4.4.1 FV-1: avoid 2–3 col grid with one child (empty “void” column). */
-  const fullViewUserColumnClass =
-    userGridTileCount <= 1
-      ? 'grid-cols-1'
-      : userGridTileCount === 2
-      ? 'grid-cols-1 sm:grid-cols-2'
-      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+  /** The focused tile left: a later return (share keys are reused) must not take over the stage. */
+  const focusGone =
+    focusKey !== null && !tiles.some((tile) => tile.key === focusKey);
+  useEffect(() => {
+    if (focusGone) setFocusKey(null);
+  }, [focusGone]);
+
+  const hasShareTile = tiles.some((tile) => tile.kind === 'share');
+  /** The window's own list: the dock, the PiP and the phone offer the short one. */
+  const windowChoice = sanitizeCallLayoutChoices(
+    layoutChoice,
+    isFull ? 'large' : 'compact',
+  );
+  const chosenLayout: CallLayoutId =
+    focusKey && tiles.some((tile) => tile.key === focusKey)
+      ? 'focus'
+      : hasShareTile
+      ? windowChoice.share
+      : presenterShareOnly
+      ? 'grid'
+      : windowChoice.camera;
+
+  useEffect(() => {
+    setPage(0);
+  }, [chosenLayout]);
+
+  const activeId = useMemo(() => {
+    if (!activeSpeakerKey) return null;
+    const tile = tiles.find(
+      (entry) =>
+        entry.kind === 'camera' &&
+        feedKeyForActive(entry.feed) === activeSpeakerKey,
+    );
+    return tile?.key ?? null;
+  }, [activeSpeakerKey, tiles]);
+
+  const { size, resizing } = useStageSize(canvasRef, isDocumentPipOpen);
+  const [splitDragging, setSplitDragging] = useState(false);
+
+  /** Gap 8 px large, 4 px compact; the outer padding equals the gap. */
+  const gap = isFull ? 8 : 4;
+  const inset = gap;
+  const splitKind = splitKindForLayout(chosenLayout);
+  const layoutInput: CallLayoutInput = {
+    width: size?.w ?? 0,
+    height: size?.h ?? 0,
+    gap,
+    insets: {
+      top: inset + Math.max(0, reservedInsets?.top ?? 0),
+      right: inset + Math.max(0, reservedInsets?.right ?? 0),
+      bottom: inset + Math.max(0, reservedInsets?.bottom ?? 0),
+      left: inset + Math.max(0, reservedInsets?.left ?? 0),
+    },
+    items: tiles.map(
+      (tile): CallLayoutItem => ({
+        id: tile.key,
+        kind: tile.kind === 'share' ? 'share' : 'camera',
+        isLocal: tile.kind === 'camera' && tile.feed.isLocal(),
+      }),
+    ),
+    layout: chosenLayout,
+    activeId,
+    focusId: focusKey,
+    page,
+    compact: !isFull,
+    splitRatio: isFull ? fullViewPaneSplit[splitKind] : undefined,
+  };
   /**
-   * In-panel (sidebar): same FV-1 as full view — one user tile = `grid-cols-1` only
-   * so the video uses the full stage width (no empty second column from `@24rem:2`).
+   * The floating chrome reserves nothing (#2597 review): the tiles use the whole canvas and the
+   * header and bar float on top; labels, badges and the pager move out of their way.
    */
-  const panelUserGridColumnClass =
-    userGridTileCount <= 1
-      ? 'grid-cols-1'
-      : userGridTileCount === 2
-      ? 'grid-cols-1 @min-[22rem]:grid-cols-2'
-      : 'grid-cols-1 @min-[22rem]:grid-cols-2 @min-[32rem]:grid-cols-3';
-  /** Same tile list as speaker strip / gallery (includes local when in-call). */
-  const participantGridTileCount = layoutParticipantTiles.length;
-  const mobilePanelGrid =
-    isMobilePanelStage &&
-    participantGridTileCount > 0 &&
-    participantGridTileCount < CALL_PANEL_MOBILE_PAGINATED_MIN
-      ? getCallPanelMobileGridLayout(participantGridTileCount)
-      : null;
+  const result = solveCallLayout(layoutInput);
+  /**
+   * The mycelium lattice is really drawn (every visible tile a `main` of the lattice), not its grid
+   * fallback on a small canvas: only then do tiles get a living edge instead of the speaker line.
+   */
+  const myceliumLattice =
+    result.resolved === 'mycelium' &&
+    Object.values(result.rects)
+      .filter((r) => r.visible && r.w > 0 && r.h > 0)
+      .every((r) => r.role === 'main');
+  /**
+   * Soft tiles (8 px large, 6 px compact), not on the drawn mycelium (its own look). Its grid
+   * fallback on a small canvas looks like the grid (#2856).
+   */
+  const tileRadius = myceliumLattice ? 0 : isFull && !isDocumentPipOpen ? 8 : 6;
 
   const room: MatrixRoom | null =
     roomId && client ? client.getRoom(roomId) ?? null : null;
@@ -951,345 +791,161 @@ function HumanChatPanelCallStageMain({
     !isDocumentPipOpen &&
     !isScreensharing &&
     onRequestFullView;
+  const handleExpand = useCallback(() => {
+    onRequestFullView?.();
+  }, [onRequestFullView]);
 
-  const shareParticipantTiles = useMemo(() => {
-    /** Presenter dock: all in-call tiles (feeds + placeholders + local). */
-    if (presenterShareOnly) {
-      return layoutParticipantTiles;
+  const shareTileKey = tiles.find((tile) => tile.kind === 'share')?.key;
+  const divider = dividerFraction(result, shareTileKey, layoutInput);
+  const animate = size !== null && !resizing && !splitDragging;
+  const allowVideoSuspend = tiles.length >= HIDDEN_VIDEO_SUSPEND_MIN_TILES;
+
+  /** Name of what a tile shows, for its keyboard focus action. */
+  const tileName = (tile: StageTile): string => {
+    if (tile.kind === 'placeholder') {
+      return resolveMemberLabel(tile.userId) || t('callRemoteParticipant');
     }
-    const out: RemoteTileItem[] = [...remoteUserTiles];
-    const localFeed = localUserMedia[0];
-    if (showLocalPip && localFeed) {
-      const hasLocal = out.some(
-        (x) => x.kind === 'feed' && x.feed.isLocal() && x.feed === localFeed,
-      );
-      if (!hasLocal) {
-        out.push({ kind: 'feed', feed: localFeed });
-      }
-    }
-    return out;
-  }, [
-    layoutParticipantTiles,
-    presenterShareOnly,
-    remoteUserTiles,
-    showLocalPip,
-    localUserMedia,
-  ]);
+    const person = tile.feed.isLocal()
+      ? t('callYou')
+      : resolveMemberLabel(tile.feed.userId) || t('callRemoteParticipant');
+    return tile.kind === 'share'
+      ? formatCallShareTileLabel(person, t('callScreenShare'))
+      : person;
+  };
 
-  const shareBandLayout = resolveShareParticipantBandLayout(
-    shareParticipantTiles.length,
-  );
-  const shareDuoGalleryLayout = useMemo(() => computeCallGalleryGrid(2, 2), []);
-
-  const shareActiveSpeakerIndex = useMemo(() => {
-    if (!activeSpeakerKey) return 0;
-    const idx = shareParticipantTiles.findIndex(
-      (item) =>
-        item.kind === 'feed' &&
-        feedKeyForActive(item.feed) === activeSpeakerKey,
-    );
-    return idx >= 0 ? idx : 0;
-  }, [activeSpeakerKey, shareParticipantTiles]);
-
-  const useShareWithParticipantsLayout =
-    (hasRenderableShare || isScreensharing) && shareParticipantTiles.length > 0;
-  const effectiveShareLayoutMode: CallFullViewLayoutMode = isFull
-    ? fullViewLayoutMode
-    : 'sideBySide';
-  /**
-   * Phone panel + screen share: stack share above participants. Side-by-side +
-   * pane splitter leaves a narrow column, emerald divider, and black voids.
-   */
-  const useMobileShareStackLayout =
-    isMobilePanelStage && useShareWithParticipantsLayout && !presenterShareOnly;
-  const sharePanelVideoFit: 'cover' | 'contain' = isMobilePanelStage
-    ? 'contain'
-    : effectivePanelVideoFit;
-
-  /**
-   * Phone panel: equal-height grid (see call-panel-mobile-grid) instead of
-   * speaker-primary strip — strip leaves unused vertical space on narrow docks.
-   */
-  const useMobilePaginatedParticipantGallery =
-    isMobilePanelStage &&
-    !useShareWithParticipantsLayout &&
-    participantGridTileCount >= CALL_PANEL_MOBILE_PAGINATED_MIN;
-  const useMobileBalancedParticipantGrid =
-    mobilePanelGrid != null &&
-    !useShareWithParticipantsLayout &&
-    !useMobilePaginatedParticipantGallery;
-  const useSpeakerStripLayout =
-    !useShareWithParticipantsLayout &&
-    !useMobileBalancedParticipantGrid &&
-    !useMobilePaginatedParticipantGallery &&
-    !isScreensharing &&
-    layoutPlan.renderer === 'speakerPrimaryStrip';
-
-  const useMainGalleryLayout =
-    !useShareWithParticipantsLayout &&
-    !useMobileBalancedParticipantGrid &&
-    !useMobilePaginatedParticipantGallery &&
-    (layoutPlan.renderer === 'thresholdGallery' ||
-      layoutPlan.renderer === 'paginatedGallery');
-
-  const shareMobilePanelGrid =
-    isMobilePanelStage &&
-    shareParticipantTiles.length > 0 &&
-    shareParticipantTiles.length < CALL_PANEL_MOBILE_PAGINATED_MIN
-      ? getCallPanelMobileGridLayout(shareParticipantTiles.length)
-      : null;
-
-  const useShareParticipantGallery =
-    useShareWithParticipantsLayout && shareBandLayout === 'gallery';
-  const useShareParticipantDuo =
-    useShareWithParticipantsLayout && shareBandLayout === 'duo';
-  const useShareParticipantSpeakerStrip =
-    useShareWithParticipantsLayout && shareBandLayout === 'speakerStrip';
-  const useShareParticipantGridBand =
-    useShareParticipantGallery || useShareParticipantDuo;
-
-  /** One camera tile only, no share: flex column fill (no empty grid track / FV-1). */
-  const useFullViewSingleMainTile =
-    !useShareWithParticipantsLayout && layoutPlan.renderer === 'soloTile';
-  const centerSoloTileInStage =
-    useFullViewSingleMainTile &&
-    (isDocumentPipOpen || (!isFull && userGridTileCount <= 1));
-
-  /** Corner self-view PiP disabled — local tile stays in the main grid. */
-  const showFloatingLocalPip = false;
-
-  const speakerFeedForTopMode = (() => {
-    if (remoteUserMedia.length > 0) {
-      if (activeSpeakerKey) {
-        const m = remoteUserMedia.find(
-          (f) => feedKeyForActive(f) === activeSpeakerKey,
-        );
-        if (m) return m;
-      }
-      return remoteUserMedia[0] ?? null;
-    }
-    return localUserMedia[0] ?? null;
-  })();
-  const speakerTopPlaceholderId =
-    !speakerFeedForTopMode && missingRemoteUserIds[0]
-      ? missingRemoteUserIds[0]
-      : null;
-
-  const reactionPropsForFeed = (feed: CallFeed) => ({
-    floatingReactions: getFloatingReactions?.(feed.userId) ?? [],
-    handRaised: isHandRaised?.(feed.userId) ?? false,
-    raiseHandOrder: getRaiseHandOrder?.(feed.userId) ?? null,
+  const reactionPropsFor = (userId: string | undefined) => ({
+    floatingReactions: getFloatingReactions?.(userId) ?? [],
+    handRaised: isHandRaised?.(userId) ?? false,
+    raiseHandOrder: getRaiseHandOrder?.(userId) ?? null,
   });
 
-  const renderUserTile = (feed: CallFeed, keyIdx: number) => (
-    <CallFeedTile
-      key={feedKey(feed, keyIdx)}
-      client={client}
-      roomId={roomId}
-      currentUserProfileAvatarUrl={currentUserProfileAvatarUrl}
-      feed={feed}
-      panelMobileLayout={isPhonePanelLayout}
-      isFullView={isFull}
-      isActiveSpeaker={
-        activeSpeakerKey != null && activeSpeakerKey === feedKeyForActive(feed)
-      }
-      panelVideoFit={effectivePanelVideoFit}
-      panelFlush={panelFlush}
-      room={room}
-      currentUserId={currentUserId}
-      resolveMemberLabel={resolveMemberLabel}
-      isMicrophoneMuted={isMicrophoneMuted}
-      isLocalVideoMuted={isLocalVideoMuted}
-      isDocumentPipOpen={isDocumentPipOpen}
-      {...reactionPropsForFeed(feed)}
-      t={t}
-    />
-  );
-
-  const renderRemoteUserTile = (item: RemoteTileItem, keyIdx: number) =>
-    item.kind === 'feed' ? (
-      renderUserTile(item.feed, keyIdx)
-    ) : (
-      <CallParticipantPlaceholderTile
-        key={`ph-${item.userId}-${keyIdx}`}
+  const renderTile = (tile: StageTile, rect: CallLayoutRect | undefined) => {
+    const offscreen = !rect || !rect.visible || size === null;
+    /** Strip and small grid tiles get the compact chrome whatever the window. */
+    const smallTile = Boolean(rect && (rect.w < 220 || rect.h < 150));
+    if (tile.kind === 'placeholder') {
+      return (
+        <CallParticipantPlaceholderTile
+          client={client}
+          roomId={roomId}
+          userId={tile.userId}
+          currentUserId={currentUserId}
+          currentUserProfileAvatarUrl={currentUserProfileAvatarUrl}
+          isFullView={isFull}
+          isPip={false}
+          resolveMemberLabel={resolveMemberLabel}
+          remoteMediaStall={remoteMediaStall}
+          handRaised={isHandRaised?.(tile.userId) ?? false}
+          raiseHandOrder={getRaiseHandOrder?.(tile.userId) ?? null}
+          panelMobileLayout={isPhonePanelLayout}
+          smallTile={smallTile}
+          t={t}
+        />
+      );
+    }
+    const isShare = tile.kind === 'share';
+    return (
+      <CallFeedTile
         client={client}
         roomId={roomId}
-        userId={item.userId}
-        currentUserId={currentUserId}
         currentUserProfileAvatarUrl={currentUserProfileAvatarUrl}
-        isFullView={isFull}
-        isPip={false}
-        resolveMemberLabel={resolveMemberLabel}
-        remoteMediaStall={remoteMediaStall}
-        handRaised={isHandRaised?.(item.userId) ?? false}
-        raiseHandOrder={getRaiseHandOrder?.(item.userId) ?? null}
+        feed={tile.feed}
+        isShare={isShare}
         panelMobileLayout={isPhonePanelLayout}
+        isFullView={isFull}
+        /** The person speaks, not their screen: a share tile never gets the speaker line. */
+        isActiveSpeaker={
+          !isShare &&
+          /** A living mycelium edge marks the speaker instead (lattice drawn, tile big enough). */
+          !(myceliumLattice && rect != null && callMyceliumHasSoftEdge(rect)) &&
+          activeSpeakerKey != null &&
+          activeSpeakerKey === feedKeyForActive(tile.feed)
+        }
+        smallTile={smallTile}
+        /**
+         * #2597: a camera fills its tile (the solver keeps tiles near 4:3..16:9, so little is
+         * cropped); a screen share is never cropped.
+         */
+        panelVideoFit={isShare ? 'contain' : panelVideoFit}
+        panelFlush={panelFlush}
+        room={room}
+        currentUserId={currentUserId}
+        resolveMemberLabel={resolveMemberLabel}
+        isMicrophoneMuted={isMicrophoneMuted}
+        isLocalVideoMuted={isLocalVideoMuted}
+        isDocumentPipOpen={isDocumentPipOpen}
+        offscreen={offscreen}
+        allowVideoSuspend={allowVideoSuspend}
+        reconnecting={tile.kind === 'camera' && tile.reconnecting === true}
+        {...(isShare ? {} : reactionPropsFor(tile.feed.userId))}
         t={t}
       />
     );
-
-  const skipUserGridWithShareLayout = useShareWithParticipantsLayout;
-
-  const renderSharePane = (keyOffset: number) => {
-    if (presenterShareOnly) return null;
-    if (shareFeeds.length === 0 && hasPendingRemoteShare) {
-      return (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-2 bg-black px-3 py-6">
-          <Loader2 className="h-5 w-5 motion-reduce:animate-none animate-spin text-zinc-400" />
-          <p className="text-center text-xs text-zinc-400">
-            {t('callScreenShareActive')}
-          </p>
-        </div>
-      );
-    }
-    return shareFeeds.map((feed, i) => (
-      <div
-        key={feedKey(feed, keyOffset + i)}
-        className="flex min-h-0 min-w-0 flex-1 flex-col"
-      >
-        <CallFeedTile
-          client={client}
-          roomId={roomId}
-          currentUserProfileAvatarUrl={currentUserProfileAvatarUrl}
-          feed={feed}
-          isShare
-          isFullView={isFull}
-          panelVideoFit={sharePanelVideoFit}
-          panelFlush={panelFlush}
-          isActiveSpeaker={
-            activeSpeakerKey != null &&
-            activeSpeakerKey === feedKeyForActive(feed)
-          }
-          room={room}
-          currentUserId={currentUserId}
-          resolveMemberLabel={resolveMemberLabel}
-          isMicrophoneMuted={isMicrophoneMuted}
-          isLocalVideoMuted={isLocalVideoMuted}
-          isDocumentPipOpen={isDocumentPipOpen}
-          t={t}
-        />
-      </div>
-    ));
   };
 
-  const renderMobileShareParticipantBand = () => {
-    if (shareMobilePanelGrid && shareParticipantTiles.length > 1) {
-      return (
-        <div
-          className={cn(
-            'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
-            panelFlush ? 'p-0' : 'p-1',
-          )}
-        >
-          <div className={shareMobilePanelGrid.gridClass}>
-            {shareParticipantTiles.map((item, i) => (
-              <div
-                key={
-                  item.kind === 'feed'
-                    ? feedKey(item.feed, 1000 + i)
-                    : `ph-share-mobile-${item.userId}-${i}`
-                }
-                className={shareMobilePanelGrid.cellClass}
-              >
-                {renderRemoteUserTile(item, 1000 + i)}
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        className={cn(
-          'flex min-h-0 min-w-0 flex-1 flex-row gap-1.5 overflow-x-auto',
-          panelFlush ? 'px-0 py-1' : 'p-1.5',
-        )}
-        role="group"
-        aria-label={t('callLayoutFilmstrip')}
-      >
-        {shareParticipantTiles.map((item, i) => (
-          <div
-            key={
-              item.kind === 'feed'
-                ? feedKey(item.feed, 1000 + i)
-                : `ph-share-mobile-${item.userId}-${i}`
-            }
-            className={cn(
-              'flex min-h-0 min-w-0 shrink-0 flex-col',
-              shareParticipantTiles.length <= 1
-                ? 'h-full w-full flex-1'
-                : 'aspect-video h-full min-w-[42%] max-w-[50%]',
-            )}
-          >
-            {renderRemoteUserTile(item, 1000 + i)}
-          </div>
-        ))}
-      </div>
-    );
-  };
-
-  const renderParticipantShareSidebar = (
-    keyPrefix: number,
-    tileClassName: string,
-    presenterOnly = false,
-  ) => {
-    const bandClassName = presenterOnly
-      ? 'h-full w-full flex-1'
-      : isFull
-      ? 'min-h-[4.5rem] w-full flex-1 lg:max-w-none'
-      : 'ml-auto w-[7.5rem] shrink-0 border-l border-[color:color-mix(in_srgb,var(--space-accent,var(--color-accent-9))_45%,transparent)]';
-
-    return (
-      <div
-        className={cn(
-          'flex min-h-0 flex-col gap-1.5 overflow-y-auto p-1.5',
-          bandClassName,
-        )}
-        role="group"
-        aria-label={t('callLayoutSideBySide')}
-      >
-        {shareParticipantTiles.map((item, i) => (
-          <div
-            key={
-              item.kind === 'feed'
-                ? feedKey(item.feed, keyPrefix + i)
-                : `ph-presenter-${item.userId}-${i}`
-            }
-            className={tileClassName}
-          >
-            {renderRemoteUserTile(item, keyPrefix + i)}
-          </div>
-        ))}
-      </div>
-    );
-  };
+  const tileStyle = (rect: CallLayoutRect | undefined): CSSProperties =>
+    size && rect
+      ? {
+          position: 'absolute',
+          left: rect.x,
+          top: rect.y,
+          width: rect.w,
+          height: rect.h,
+          visibility: rect.visible ? 'visible' : 'hidden',
+        }
+      : {
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: '100%',
+          height: '100%',
+          visibility: 'hidden',
+        };
 
   /**
-   * In-panel, 2+ user tiles: each cell is a flex column with the same min-height so
-   * avatar-only and video rows match (video was capped by max-h and looked smaller).
+   * The pager sits at the top centre, below the header (and a top bar): the bottom edge is the
+   * bar's, and a pill over the strip would hide tiles.
    */
-  const userGridCellClass = isFull
-    ? 'flex h-full min-h-0 w-full min-w-0 flex-col'
-    : mobilePanelGrid
-    ? mobilePanelGrid.cellClass
-    : panelFlush && userGridTileCount <= 1
-    ? 'flex h-full min-h-0 w-full min-w-0 flex-1 flex-col'
-    : userGridTileCount > 1 && !isFull
-    ? 'relative flex h-full min-h-0 w-full min-w-0 flex-1 flex-col'
-    : userGridTileCount > 1
-    ? 'relative flex h-full min-h-0 w-full min-w-0 flex-1 flex-col'
-    : 'min-w-0';
+  /** Over what it pages: the strip when there is one, else the visible tiles. */
+  const pager = (() => {
+    if (!size || result.pageCount <= 1) return null;
+    const visible = Object.values(result.rects).filter((r) => r.visible);
+    const hasMain = visible.some((r) => r.role === 'main');
+    const strip = visible.filter(
+      (r) => r.role === 'strip' || (hasMain && r.role === 'grid'),
+    );
+    const box = strip.length > 0 ? strip : visible;
+    if (box.length === 0) return null;
+    const left = Math.min(...box.map((r) => r.x));
+    const right = Math.max(...box.map((r) => r.x + r.w));
+    const top = Math.min(...box.map((r) => r.y));
+    const bottom = Math.max(...box.map((r) => r.y + r.h));
+    return {
+      left,
+      width: right - left,
+      top: resolveCallPagerTop({
+        box: { left, right, top, bottom },
+        obstacles: chromeObstacles,
+        canvasHeight: size.h,
+      }),
+    };
+  })();
+
+  const pageLabel = t('callGalleryPage', {
+    current: result.page + 1,
+    total: result.pageCount,
+  });
 
   return (
     <section
       className={cn(
-        'relative w-full max-w-full @container/call',
+        'relative w-full max-w-full',
+        /** Ink canvas in both themes; the tiles carry their own ground. */
         isFull
-          ? 'box-border flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-0 bg-black p-0.5 text-zinc-50 ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--space-accent,var(--color-accent-9))_45%,transparent)]'
+          ? 'box-border flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-0 bg-[color:var(--hypha-ink,#040404)] p-0 text-zinc-50'
           : panelFlush
-          ? 'box-border flex h-full min-h-0 w-full min-w-0 max-h-full shrink-0 flex-col overflow-hidden bg-black p-0'
-          : 'box-border flex h-full min-h-0 w-full min-w-0 max-h-full shrink-0 flex-col overflow-hidden border-b border-border bg-muted/20 p-0.5',
+          ? 'box-border flex h-full min-h-0 w-full min-w-0 max-h-full shrink-0 flex-col overflow-hidden bg-[color:var(--hypha-ink,#040404)] p-0'
+          : 'box-border flex min-h-0 w-full min-w-0 max-h-full shrink-0 flex-col overflow-hidden border-b border-border bg-[color:var(--hypha-ink,#040404)] p-0',
       )}
       role="region"
       aria-labelledby={labelId}
@@ -1317,760 +973,207 @@ function HumanChatPanelCallStageMain({
       <h2 id={labelId} className="sr-only">
         {isFull ? t('callFullView') : t('callStageLabel')}
       </h2>
-      <CallRemoteAudioSinks
-        entries={remoteAudioSinkEntries}
-        isDocumentPipOpen={isDocumentPipOpen}
-      />
-      {useShareWithParticipantsLayout ? (
-        <div
-          ref={onSplit ? splitRef : undefined}
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-          data-feed-tick={_feedVersion}
-        >
-          {presenterShareOnly ? (
-            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-black">
-              {shareParticipantTiles.length === 0 ? (
-                <div className="flex flex-1 items-center justify-center px-3 py-4">
-                  <p className="text-center text-xs text-zinc-400">
-                    {t('callScreenShareActive')}
-                  </p>
-                </div>
-              ) : isFull && shareParticipantTiles.length >= 3 ? (
-                <CallSpeakerPrimaryStrip
-                  tiles={shareParticipantTiles}
-                  activeSpeakerIndex={shareActiveSpeakerIndex}
-                  speakerPrimaryRatio={0.7}
-                  stripMaxVisible={5}
-                  cellClassName="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col"
-                  renderTile={renderRemoteUserTile}
-                  overflowLabel={(count) => `+${count}`}
-                />
-              ) : isFull && shareParticipantTiles.length === 2 ? (
-                <CallParticipantGalleryGrid
-                  tiles={shareParticipantTiles}
-                  isFull
-                  galleryLayout={shareDuoGalleryLayout}
-                  galleryPage={galleryPage}
-                  onGalleryPageChange={setGalleryPage}
-                  showPagination={false}
-                  keyPrefix={1000}
-                  cellClassName="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col"
-                  renderTile={renderRemoteUserTile}
-                  pageLabel={(current, total) =>
-                    t('callGalleryPage', { current, total })
-                  }
-                  previousPageLabel={t('callGalleryPreviousPage')}
-                  nextPageLabel={t('callGalleryNextPage')}
-                />
-              ) : shareParticipantTiles.length === 1 ? (
-                <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col">
-                  <div
-                    className={cn(
-                      'w-full shrink-0',
-                      isFull
-                        ? 'min-h-[4.5rem] flex-1'
-                        : 'aspect-video min-h-[4rem] flex-1',
-                    )}
-                  >
-                    {renderRemoteUserTile(shareParticipantTiles[0]!, 1000)}
-                  </div>
-                </div>
-              ) : !isFull && shareMobilePanelGrid ? (
-                <div
-                  className={cn(
-                    'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black',
-                    panelFlush ? 'p-0' : 'p-1',
-                  )}
-                >
-                  <div className={shareMobilePanelGrid.gridClass}>
-                    {shareParticipantTiles.map((item, i) => (
-                      <div
-                        key={
-                          item.kind === 'feed'
-                            ? feedKey(item.feed, 1000 + i)
-                            : `ph-share-mobile-${item.userId}-${i}`
-                        }
-                        className={shareMobilePanelGrid.cellClass}
-                      >
-                        {renderRemoteUserTile(item, 1000 + i)}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : !isFull ? (
-                <CallPresenterParticipantFilmstrip
-                  tiles={shareParticipantTiles}
-                  renderTile={renderRemoteUserTile}
-                  pageLabel={(current, total) =>
-                    t('callGalleryPage', { current, total })
-                  }
-                  previousPageLabel={t('callGalleryPreviousPage')}
-                  nextPageLabel={t('callGalleryNextPage')}
-                  contentWidth={
-                    isDocumentPipOpen
-                      ? resolveScreenshareFilmstripContentWidth(
-                          CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
-                        )
-                      : undefined
-                  }
-                  stackAllTiles={isDocumentPipOpen}
-                />
-              ) : (
-                renderParticipantShareSidebar(
-                  1000,
-                  cn('w-full shrink-0', 'min-h-[4.5rem]'),
-                  true,
-                )
-              )}
-            </div>
-          ) : (
-            <>
-              {effectiveShareLayoutMode === 'sideBySide' &&
-                (() => {
-                  if (useMobileShareStackLayout) {
-                    return (
-                      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
-                        <div className="flex min-h-0 min-w-0 flex-[3] flex-col overflow-hidden border-b border-border/20">
-                          {renderSharePane(0)}
-                        </div>
-                        <div className="flex min-h-0 min-w-0 flex-[2] flex-col overflow-hidden">
-                          {renderMobileShareParticipantBand()}
-                        </div>
-                      </div>
-                    );
-                  }
-                  const r = fullViewPaneSplit.sideBySide;
-                  const a = Math.max(0, Math.min(1, r));
-                  return (
-                    <div
-                      className={cn(
-                        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
-                        isFull ? 'lg:flex-row' : 'flex-row',
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          'flex min-w-0 min-h-[4.5rem] flex-1 flex-col',
-                          isFull
-                            ? 'w-full border-b border-border/20 pb-0 lg:min-h-0 lg:w-auto lg:border-b-0 lg:border-r lg:pb-0'
-                            : 'min-h-0 border-r border-border/20',
-                        )}
-                        style={
-                          isFull
-                            ? { flex: `1 1 ${a * 100}%` }
-                            : { flex: '1 1 0%' }
-                        }
-                      >
-                        {renderSharePane(0)}
-                      </div>
-                      {onSplit && isFull && (
-                        <CallFullViewPaneSplitter
-                          orientation="horizontal"
-                          containerRef={splitRef}
-                          ratio={r}
-                          onRatioChange={(v) => onSplit('sideBySide', v)}
-                          className="lg:hidden"
-                          aria-label={t('callPaneResizeSharePeople')}
-                        />
-                      )}
-                      {onSplit && isFull && (
-                        <CallFullViewPaneSplitter
-                          orientation="vertical"
-                          containerRef={splitRef}
-                          ratio={r}
-                          onRatioChange={(v) => onSplit('sideBySide', v)}
-                          className="hidden lg:block"
-                          aria-label={t('callPaneResizeSharePeople')}
-                        />
-                      )}
-                      <div
-                        className={cn(
-                          'flex min-h-0 flex-col gap-1.5 overflow-y-auto p-1.5',
-                          isFull
-                            ? 'w-full min-h-[4.5rem] max-h-[min(50dvh,20rem)] flex-1 lg:max-w-none'
-                            : 'w-[7.5rem] shrink-0',
-                        )}
-                        style={
-                          isFull ? { flex: `1 1 ${(1 - a) * 100}%` } : undefined
-                        }
-                        role="group"
-                        aria-label={t('callLayoutSideBySide')}
-                      >
-                        {shareParticipantTiles.map((item, i) => (
-                          <div
-                            key={
-                              item.kind === 'feed'
-                                ? feedKey(item.feed, 1000 + i)
-                                : `ph-side-${item.userId}-${i}`
-                            }
-                            className={cn(
-                              'w-full shrink-0',
-                              isFull
-                                ? 'min-h-[6rem]'
-                                : 'aspect-video min-h-[5.5rem]',
-                            )}
-                          >
-                            {renderRemoteUserTile(item, 1000 + i)}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })()}
-              {isFull &&
-                fullViewLayoutMode === 'filmstrip' &&
-                (() => {
-                  const r = fullViewPaneSplit.filmstrip;
-                  const a = Math.max(0, Math.min(1, r));
-                  return (
-                    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                      <div
-                        className="flex min-h-0 min-w-0 flex-1 flex-col"
-                        style={{ flex: `${a} 1 0%` }}
-                      >
-                        {renderSharePane(100)}
-                      </div>
-                      {onSplit && (
-                        <CallFullViewPaneSplitter
-                          orientation="horizontal"
-                          containerRef={splitRef}
-                          ratio={r}
-                          onRatioChange={(v) => onSplit('filmstrip', v)}
-                          aria-label={t('callPaneResizeShareStrip')}
-                        />
-                      )}
-                      <div
-                        className={cn(
-                          'w-full min-h-0 shrink-0 border-t border-border/30 p-2',
-                          useShareParticipantGridBand
-                            ? 'flex min-h-[8rem] flex-1 flex-col'
-                            : 'flex min-h-[3.5rem] items-stretch gap-2 overflow-x-auto',
-                        )}
-                        style={{ flex: `${1 - a} 1 0%` }}
-                        role="group"
-                        aria-label={t('callLayoutFilmstrip')}
-                      >
-                        {useShareParticipantGridBand ? (
-                          <CallParticipantGalleryGrid
-                            tiles={shareParticipantTiles}
-                            isFull={isFull}
-                            galleryLayout={
-                              useShareParticipantDuo
-                                ? shareDuoGalleryLayout
-                                : undefined
-                            }
-                            galleryPage={galleryPage}
-                            onGalleryPageChange={setGalleryPage}
-                            showPagination={useShareParticipantGallery}
-                            keyPrefix={2000}
-                            cellClassName="min-h-0 w-full min-w-0"
-                            renderTile={renderRemoteUserTile}
-                            pageLabel={(current, total) =>
-                              t('callGalleryPage', { current, total })
-                            }
-                            previousPageLabel={t('callGalleryPreviousPage')}
-                            nextPageLabel={t('callGalleryNextPage')}
-                          />
-                        ) : useShareParticipantSpeakerStrip ? (
-                          <CallSpeakerPrimaryStrip
-                            tiles={shareParticipantTiles}
-                            activeSpeakerIndex={shareActiveSpeakerIndex}
-                            speakerPrimaryRatio={0.7}
-                            stripMaxVisible={Math.min(
-                              5,
-                              shareParticipantTiles.length - 1,
-                            )}
-                            cellClassName="min-h-0 w-full min-w-0"
-                            renderTile={renderRemoteUserTile}
-                            overflowLabel={(count) => `+${count}`}
-                          />
-                        ) : (
-                          shareParticipantTiles.map((item, i) => (
-                            <div
-                              key={
-                                item.kind === 'feed'
-                                  ? feedKey(item.feed, 2000 + i)
-                                  : `ph-strip-${item.userId}-${i}`
-                              }
-                              className="h-full min-h-[4.5rem] w-[min(42%,9rem)] min-w-[6.5rem] shrink-0"
-                            >
-                              {renderRemoteUserTile(item, 2000 + i)}
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-              {isFull &&
-                fullViewLayoutMode === 'speakerTop' &&
-                (() => {
-                  const r = fullViewPaneSplit.speakerOnTop;
-                  const a = Math.max(0, Math.min(1, r));
-                  const hasSpeakerTopPane =
-                    useShareParticipantGridBand ||
-                    useShareParticipantSpeakerStrip ||
-                    Boolean(speakerFeedForTopMode || speakerTopPlaceholderId);
-                  return (
-                    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                      {hasSpeakerTopPane && (
-                        <div
-                          className={cn(
-                            'w-full min-h-0 shrink-0 border-b border-border/30 p-2',
-                            useShareParticipantGridBand
-                              ? 'flex min-h-[8rem] max-h-[min(45dvh,20rem)] flex-col'
-                              : 'min-h-[3.5rem] max-h-[min(40dvh,16rem)]',
-                          )}
-                          style={{ flex: `${a} 1 0%` }}
-                          role="group"
-                          aria-label={t('callLayoutSpeakerOnTop')}
-                        >
-                          {useShareParticipantGridBand ? (
-                            <CallParticipantGalleryGrid
-                              tiles={shareParticipantTiles}
-                              isFull={isFull}
-                              galleryLayout={
-                                useShareParticipantDuo
-                                  ? shareDuoGalleryLayout
-                                  : undefined
-                              }
-                              galleryPage={galleryPage}
-                              onGalleryPageChange={setGalleryPage}
-                              showPagination={useShareParticipantGallery}
-                              keyPrefix={2100}
-                              cellClassName="min-h-0 w-full min-w-0"
-                              className="h-full w-full flex-1"
-                              renderTile={renderRemoteUserTile}
-                              pageLabel={(current, total) =>
-                                t('callGalleryPage', { current, total })
-                              }
-                              previousPageLabel={t('callGalleryPreviousPage')}
-                              nextPageLabel={t('callGalleryNextPage')}
-                            />
-                          ) : useShareParticipantSpeakerStrip ? (
-                            <CallSpeakerPrimaryStrip
-                              tiles={shareParticipantTiles}
-                              activeSpeakerIndex={shareActiveSpeakerIndex}
-                              speakerPrimaryRatio={0.7}
-                              stripMaxVisible={Math.min(
-                                5,
-                                shareParticipantTiles.length - 1,
-                              )}
-                              cellClassName="min-h-0 w-full min-w-0"
-                              className="h-full w-full flex-1"
-                              renderTile={renderRemoteUserTile}
-                              overflowLabel={(count) => `+${count}`}
-                            />
-                          ) : (
-                            <div
-                              className="h-full min-h-0"
-                              key="speaker-top-tile"
-                            >
-                              {speakerFeedForTopMode ? (
-                                <CallFeedTile
-                                  client={client}
-                                  roomId={roomId}
-                                  currentUserProfileAvatarUrl={
-                                    currentUserProfileAvatarUrl
-                                  }
-                                  feed={speakerFeedForTopMode}
-                                  isFullView={isFull}
-                                  panelVideoFit={effectivePanelVideoFit}
-                                  panelFlush={panelFlush}
-                                  isActiveSpeaker
-                                  room={room}
-                                  currentUserId={currentUserId}
-                                  resolveMemberLabel={resolveMemberLabel}
-                                  isMicrophoneMuted={isMicrophoneMuted}
-                                  isLocalVideoMuted={isLocalVideoMuted}
-                                  isDocumentPipOpen={isDocumentPipOpen}
-                                  {...reactionPropsForFeed(
-                                    speakerFeedForTopMode,
-                                  )}
-                                  t={t}
-                                />
-                              ) : speakerTopPlaceholderId ? (
-                                <CallParticipantPlaceholderTile
-                                  client={client}
-                                  roomId={roomId}
-                                  userId={speakerTopPlaceholderId}
-                                  currentUserId={currentUserId}
-                                  currentUserProfileAvatarUrl={
-                                    currentUserProfileAvatarUrl
-                                  }
-                                  isFullView={isFull}
-                                  isPip={false}
-                                  resolveMemberLabel={resolveMemberLabel}
-                                  remoteMediaStall={remoteMediaStall}
-                                  handRaised={
-                                    isHandRaised?.(speakerTopPlaceholderId) ??
-                                    false
-                                  }
-                                  raiseHandOrder={
-                                    getRaiseHandOrder?.(
-                                      speakerTopPlaceholderId,
-                                    ) ?? null
-                                  }
-                                  panelMobileLayout={isPhonePanelLayout}
-                                  t={t}
-                                />
-                              ) : null}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      {onSplit && hasSpeakerTopPane && (
-                        <CallFullViewPaneSplitter
-                          orientation="horizontal"
-                          containerRef={splitRef}
-                          ratio={r}
-                          onRatioChange={(v) => onSplit('speakerOnTop', v)}
-                          aria-label={t('callPaneResizeSpeakerShare')}
-                        />
-                      )}
-                      <div
-                        className="flex min-h-0 min-w-0 flex-1 flex-col"
-                        style={{
-                          flex: hasSpeakerTopPane ? `${1 - a} 1 0%` : '1 1 0%',
-                        }}
-                      >
-                        {renderSharePane(200)}
-                      </div>
-                    </div>
-                  );
-                })()}
-            </>
-          )}
-        </div>
-      ) : (
-        hasRenderableShare &&
-        !presenterShareOnly && (
-          <div
-            className={cn(
-              'w-full',
-              isFull && 'flex min-h-0 min-w-0 flex-1 flex-col p-0',
-              isFull && hasRenderableShare && 'min-w-0', // FV-1: full width of main stage
-              !isFull && panelFlush && 'p-0',
-              !isFull && !panelFlush && 'p-2 pb-0',
-            )}
-            data-feed-tick={_feedVersion}
-          >
-            {shareFeeds.length === 0 && hasPendingRemoteShare ? (
-              <div className="flex min-h-[4.5rem] flex-1 flex-col items-center justify-center gap-2 bg-black px-3 py-6">
-                <Loader2 className="h-5 w-5 motion-reduce:animate-none animate-spin text-zinc-400" />
-                <p className="text-center text-xs text-zinc-400">
-                  {t('callScreenShareActive')}
-                </p>
-              </div>
-            ) : (
-              shareFeeds.map((feed, i) => (
-                <div
-                  key={feedKey(feed, i)}
-                  className={cn(
-                    'w-full max-w-full',
-                    isFull && 'flex min-h-0 min-w-0 flex-1 flex-col',
-                  )}
-                >
-                  <CallFeedTile
-                    client={client}
-                    roomId={roomId}
-                    currentUserProfileAvatarUrl={currentUserProfileAvatarUrl}
-                    feed={feed}
-                    isShare
-                    isFullView={isFull}
-                    panelVideoFit={effectivePanelVideoFit}
-                    panelFlush={panelFlush}
-                    isActiveSpeaker={
-                      activeSpeakerKey != null &&
-                      activeSpeakerKey === feedKeyForActive(feed)
-                    }
-                    room={room}
-                    currentUserId={currentUserId}
-                    resolveMemberLabel={resolveMemberLabel}
-                    isMicrophoneMuted={isMicrophoneMuted}
-                    isLocalVideoMuted={isLocalVideoMuted}
-                    isDocumentPipOpen={isDocumentPipOpen}
-                    t={t}
-                  />
-                </div>
-              ))
-            )}
-          </div>
-        )
-      )}
-      {(hasRemotesOrShare || showLocalInMainGrid) &&
-        !skipUserGridWithShareLayout &&
-        (useSpeakerStripLayout ? (
-          <div
-            className={cn(
-              'flex h-full min-h-0 w-full min-w-0 flex-1 flex-col',
-              panelFlush && !isFull ? 'p-0' : 'px-2 pb-2 pt-0',
-            )}
-            data-feed-tick={_feedVersion}
-          >
-            <CallSpeakerPrimaryStrip
-              tiles={layoutParticipantTiles}
-              activeSpeakerIndex={activeSpeakerIndex}
-              speakerPrimaryRatio={layoutPlan.speakerPrimaryRatio}
-              stripMaxVisible={layoutPlan.stripMaxVisible}
-              cellClassName={userGridCellClass}
-              panelDock={!isFull}
-              stripDirection="row"
-              renderTile={renderRemoteUserTile}
-              overflowLabel={(count) => `+${count}`}
-              stripPage={galleryPage}
-              onStripPageChange={setGalleryPage}
-              showStripPagination={layoutPlan.showGalleryPagination}
-              pageLabel={(current, total) =>
-                t('callGalleryPage', { current, total })
-              }
-              previousPageLabel={t('callGalleryPreviousPage')}
-              nextPageLabel={t('callGalleryNextPage')}
-            />
-          </div>
-        ) : useMobilePaginatedParticipantGallery ? (
-          <div
-            className={cn(
-              'flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden',
-              panelFlush && !isFull ? 'p-0' : 'px-2 pb-2 pt-0',
-            )}
-            data-feed-tick={_feedVersion}
-          >
-            <CallParticipantGalleryGrid
-              tiles={layoutParticipantTiles}
-              isFull={false}
-              maxCols={2}
-              galleryPage={galleryPage}
-              onGalleryPageChange={setGalleryPage}
-              showPagination
-              keyPrefix={0}
-              cellClassName={userGridCellClass}
-              renderTile={renderRemoteUserTile}
-              pageLabel={(current, total) =>
-                t('callGalleryPage', { current, total })
-              }
-              previousPageLabel={t('callGalleryPreviousPage')}
-              nextPageLabel={t('callGalleryNextPage')}
-            />
-          </div>
-        ) : useMainGalleryLayout ? (
-          <div
-            className={cn(
-              'flex h-full min-h-0 w-full min-w-0 flex-1 flex-col',
-              panelFlush && !isFull ? 'p-0' : 'px-2 pb-2 pt-0',
-            )}
-            data-feed-tick={_feedVersion}
-          >
-            <CallParticipantGalleryGrid
-              tiles={layoutParticipantTiles}
-              isFull={isFull}
-              galleryLayout={layoutPlan.galleryLayout ?? undefined}
-              tilePlacements={layoutPlan.tilePlacements}
-              galleryPage={galleryPage}
-              onGalleryPageChange={setGalleryPage}
-              showPagination={
-                layoutPlan.showGalleryPagination ||
-                (isFull &&
-                  layoutParticipantTiles.length >
-                    CALL_GALLERY_MAX_TILES_PER_PAGE)
-              }
-              keyPrefix={0}
-              cellClassName={userGridCellClass}
-              renderTile={renderRemoteUserTile}
-              pageLabel={(current, total) =>
-                t('callGalleryPage', { current, total })
-              }
-              previousPageLabel={t('callGalleryPreviousPage')}
-              nextPageLabel={t('callGalleryNextPage')}
-            />
-          </div>
-        ) : useFullViewSingleMainTile ? (
-          <div
-            className={cn(
-              'flex h-full min-h-0 w-full min-w-0 flex-1 flex-col',
-              centerSoloTileInStage && 'items-center justify-center',
-              panelFlush ? 'p-0' : 'px-2 pb-2 pt-0',
-            )}
-            data-feed-tick={_feedVersion}
-          >
-            {remoteUserMedia[0] ? (
-              <div
-                className={cn(
-                  'flex h-full min-h-0 w-full min-w-0 flex-1 flex-col',
-                  centerSoloTileInStage && 'max-h-full',
-                )}
-              >
-                <CallFeedTile
-                  client={client}
-                  roomId={roomId}
-                  currentUserProfileAvatarUrl={currentUserProfileAvatarUrl}
-                  feed={remoteUserMedia[0]}
-                  isFullView={isFull}
-                  panelVideoFit={effectivePanelVideoFit}
-                  panelFlush={panelFlush}
-                  isActiveSpeaker={
-                    activeSpeakerKey != null &&
-                    activeSpeakerKey === feedKeyForActive(remoteUserMedia[0]!)
-                  }
-                  room={room}
-                  currentUserId={currentUserId}
-                  resolveMemberLabel={resolveMemberLabel}
-                  isMicrophoneMuted={isMicrophoneMuted}
-                  isLocalVideoMuted={isLocalVideoMuted}
-                  isDocumentPipOpen={isDocumentPipOpen}
-                  centerContent={centerSoloTileInStage}
-                  {...reactionPropsForFeed(remoteUserMedia[0]!)}
-                  t={t}
-                />
-              </div>
-            ) : missingRemoteUserIds[0] ? (
-              <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col">
-                <CallParticipantPlaceholderTile
-                  client={client}
-                  roomId={roomId}
-                  userId={missingRemoteUserIds[0]}
-                  currentUserId={currentUserId}
-                  currentUserProfileAvatarUrl={currentUserProfileAvatarUrl}
-                  isFullView={isFull}
-                  isPip={false}
-                  resolveMemberLabel={resolveMemberLabel}
-                  remoteMediaStall={remoteMediaStall}
-                  handRaised={isHandRaised?.(missingRemoteUserIds[0]) ?? false}
-                  raiseHandOrder={
-                    getRaiseHandOrder?.(missingRemoteUserIds[0]) ?? null
-                  }
-                  panelMobileLayout={isPhonePanelLayout}
-                  t={t}
-                />
-              </div>
-            ) : showLocalInMainGrid && localUserMedia[0] ? (
-              <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col">
-                <CallFeedTile
-                  client={client}
-                  roomId={roomId}
-                  currentUserProfileAvatarUrl={currentUserProfileAvatarUrl}
-                  feed={localUserMedia[0]}
-                  isFullView={isFull}
-                  panelVideoFit={effectivePanelVideoFit}
-                  panelFlush={panelFlush}
-                  isActiveSpeaker={
-                    activeSpeakerKey != null &&
-                    activeSpeakerKey === feedKeyForActive(localUserMedia[0]!)
-                  }
-                  room={room}
-                  currentUserId={currentUserId}
-                  resolveMemberLabel={resolveMemberLabel}
-                  isMicrophoneMuted={isMicrophoneMuted}
-                  isLocalVideoMuted={isLocalVideoMuted}
-                  isDocumentPipOpen={isDocumentPipOpen}
-                  centerContent={centerSoloTileInStage}
-                  {...reactionPropsForFeed(localUserMedia[0]!)}
-                  t={t}
-                />
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <div
-            className={cn(
-              panelFlush && !isFull
-                ? 'grid h-full min-h-0 w-full min-w-0 flex-1 gap-0 p-0'
-                : 'grid gap-2 p-2 pt-2',
-              isFull
-                ? cn(
-                    'h-full min-h-0 w-full min-w-0 flex-1',
-                    'content-stretch items-stretch [grid-auto-rows:minmax(0,1fr)]',
-                    fullViewUserColumnClass,
-                    'overflow-y-auto px-2 pb-2 pt-0',
-                    // FV-5: when screen share is primary, user tiles are a bounded strip
-                    hasRenderableShare
-                      ? 'max-h-[min(40dvh,320px)] shrink-0'
-                      : null,
-                  )
-                : mobilePanelGrid
-                ? mobilePanelGrid.gridClass
-                : cn(
-                    hasRenderableShare ? 'max-h-[min(50vh,420px)]' : null,
-                    !isFull && userGridTileCount > 1
-                      ? 'auto-rows-[minmax(min(40vh,280px),1fr)]'
-                      : null,
-                    panelUserGridColumnClass,
-                  ),
-              !isFull &&
-                !mobilePanelGrid &&
-                !hasRenderableShare &&
-                remoteUserMedia.length > 0 &&
-                'min-h-[min(32vh,220px)]',
-              !isFull &&
-                !mobilePanelGrid &&
-                showLocalInMainGrid &&
-                'min-h-[min(32vh,240px)]',
-            )}
-            data-feed-tick={_feedVersion}
-          >
-            {(useMobileBalancedParticipantGrid
-              ? layoutParticipantTiles
-              : [
-                  ...remoteUserTiles,
-                  ...(showLocalInMainGrid
-                    ? localUserMedia.map(
-                        (feed): RemoteTileItem => ({ kind: 'feed', feed }),
-                      )
-                    : []),
-                ]
-            ).map((item, i) => (
-              <div
-                key={
-                  item.kind === 'feed'
-                    ? feedKey(item.feed, i)
-                    : `ph-grid-${item.userId}-${i}`
-                }
-                className={userGridCellClass}
-              >
-                {renderRemoteUserTile(item, i)}
-              </div>
-            ))}
-          </div>
-        ))}
-      {isVideoCall &&
-        localUserMedia.length > 0 &&
-        hasLocalWebcam &&
-        showFloatingLocalPip && (
-          <div
-            className={cn(
-              'pointer-events-none absolute z-10 flex overflow-hidden rounded-md border-2 border-border bg-black shadow-lg',
-              isFull
-                ? 'end-4 bottom-4 w-[min(22%,11rem)] min-w-[5.5rem] aspect-video'
-                : 'bottom-2 end-2 w-[32%] min-w-[5.5rem] max-w-[8.5rem] aspect-video',
-            )}
-          >
-            {localUserMedia.map((feed, i) => (
-              <CallFeedTile
-                client={client}
-                roomId={roomId}
-                currentUserProfileAvatarUrl={currentUserProfileAvatarUrl}
-                key={feedKey(feed, i)}
-                feed={feed}
-                isPip
-                isFullView={isFull}
-                panelVideoFit={effectivePanelVideoFit}
-                panelFlush={panelFlush}
-                isActiveSpeaker={
-                  activeSpeakerKey != null &&
-                  activeSpeakerKey === feedKeyForActive(feed)
-                }
-                room={room}
-                currentUserId={currentUserId}
-                resolveMemberLabel={resolveMemberLabel}
-                isMicrophoneMuted={isMicrophoneMuted}
-                isLocalVideoMuted={isLocalVideoMuted}
-                isDocumentPipOpen={isDocumentPipOpen}
-                {...reactionPropsForFeed(feed)}
-                t={t}
-              />
-            ))}
-          </div>
+      <div
+        ref={canvasRef}
+        data-call-stage-canvas=""
+        data-call-layout={result.resolved}
+        data-feed-tick={feedVersion}
+        className={cn(
+          'relative min-h-0 min-w-0 overflow-hidden',
+          fillParent ? 'h-full w-full flex-1' : 'w-full',
         )}
+        style={
+          fillParent
+            ? undefined
+            : {
+                aspectRatio: sidebarAspectRatio(tiles.length),
+                maxHeight: 'min(52dvh, 520px)',
+              }
+        }
+      >
+        {/* Drawn behind the tiles (Step E). */}
+        {result.resolved === 'mycelium' && size ? (
+          <CallMyceliumLayer
+            activeId={activeId}
+            room={liveKitRoom}
+            tiles={tiles}
+            animate={animate}
+            introGate={myceliumIntro.gate}
+            introEntry={myceliumIntro.entry}
+            introSession={myceliumIntro.session}
+            rects={result.rects}
+            width={size.w}
+            height={size.h}
+          />
+        ) : null}
+        {tiles.map((tile) => {
+          const rect = result.rects[tile.key];
+          const offsets =
+            size && rect && rect.visible
+              ? resolveCallTileChromeOffsets(rect, chromeObstacles)
+              : NO_CALL_TILE_CHROME_OFFSETS;
+          /** Drawn mycelium: the rim of the picture fades out, so labels and badges move in. */
+          const rim =
+            myceliumLattice && size && rect?.visible
+              ? callMyceliumChromeInset(rect)
+              : 0;
+          return (
+            <div
+              key={tile.key}
+              data-call-tile={tile.kind}
+              data-call-tile-role={size && rect ? rect.role : 'unmeasured'}
+              /** A click shows only this tile (local); Esc or the picker leaves it. */
+              data-call-interactive={canFocusTiles ? '' : undefined}
+              title={canFocusTiles ? t('callLayoutFocusThisTile') : undefined}
+              onClick={
+                canFocusTiles
+                  ? (event) => {
+                      /** A control inside the tile (quality badge) is not a focus click. */
+                      if (
+                        (event.target as Element).closest(
+                          'button, a, [data-call-badge-control]',
+                        )
+                      ) {
+                        return;
+                      }
+                      setFocusKey((prev) =>
+                        prev === tile.key ? null : tile.key,
+                      );
+                    }
+                  : undefined
+              }
+              /**
+               * Rounded with `overflow: hidden` on this wrapper, never a transform or a filter (a
+               * `<video>` under one does not paint in Safari).
+               */
+              className={cn(
+                'group/tile flex min-h-0 min-w-0 flex-col overflow-hidden',
+                canFocusTiles && 'cursor-pointer',
+                animate &&
+                  'transition-[left,top,width,height] duration-[240ms] ease-out motion-reduce:transition-none',
+              )}
+              style={{
+                ...tileStyle(rect),
+                borderRadius: tileRadius || undefined,
+                ['--call-tile-radius' as string]: `${tileRadius}px`,
+                ['--call-tile-chip-radius' as string]:
+                  tileRadius > 0 || rim > 0 ? '4px' : undefined,
+                ['--call-tile-chrome-bottom' as string]: `${
+                  offsets.bottom + rim
+                }px`,
+                ['--call-tile-chrome-start' as string]: `${
+                  offsets.start + rim
+                }px`,
+                ['--call-tile-chrome-top' as string]: `${offsets.top + rim}px`,
+                ['--call-tile-chrome-badge-start' as string]: `${
+                  offsets.badgeStart + rim
+                }px`,
+                ['--call-tile-chrome-badge-end' as string]: `${
+                  offsets.badgeEnd + rim
+                }px`,
+              }}
+            >
+              {renderTile(tile, rect)}
+              {tileRadius > 0 ? (
+                /** 1 px inner hairline, drawn over the picture (an inset shadow takes no room). */
+                <span
+                  aria-hidden
+                  data-call-tile-hairline=""
+                  className="pointer-events-none absolute inset-0 z-[8] rounded-[inherit] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+                />
+              ) : null}
+              {canFocusTiles ? (
+                /**
+                 * The keyboard path to "show only this tile" (the tile click stays): a named
+                 * button, shown on hover and on keyboard focus.
+                 */
+                <button
+                  type="button"
+                  data-call-interactive=""
+                  data-call-tile-focus-action=""
+                  aria-label={
+                    focusKey === tile.key
+                      ? t('callLayoutShowAll')
+                      : t('callLayoutFocusOn', { name: tileName(tile) })
+                  }
+                  title={
+                    focusKey === tile.key
+                      ? t('callLayoutShowAll')
+                      : t('callLayoutFocusOn', { name: tileName(tile) })
+                  }
+                  aria-pressed={focusKey === tile.key}
+                  onClick={() =>
+                    setFocusKey((prev) => (prev === tile.key ? null : tile.key))
+                  }
+                  className="absolute inset-x-0 z-20 mx-auto inline-flex h-[28px] w-[28px] items-center justify-center rounded-[var(--call-tile-chip-radius,0px)] border border-white/12 bg-black/55 text-white opacity-0 transition-opacity hover:bg-black/70 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 group-hover/tile:opacity-100 motion-reduce:transition-none"
+                  style={{
+                    top: 'calc(var(--call-tile-chrome-top, 0px) + 8px)',
+                  }}
+                >
+                  {focusKey === tile.key ? (
+                    <Minimize2 className="h-3.5 w-3.5" aria-hidden />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+                  )}
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+        {isFull && onFullViewPaneSplitChange && result.split && divider != null
+          ? (() => {
+              const split = result.split;
+              const orientation = split.orientation;
+              return (
+                <CallFullViewPaneSplitter
+                  orientation={orientation}
+                  containerRef={canvasRef}
+                  onDragChange={setSplitDragging}
+                  ratio={divider}
+                  onRatioChange={(next) =>
+                    onFullViewPaneSplitChange(
+                      split.kind,
+                      ratioFromDividerFraction(next, orientation, layoutInput),
+                    )
+                  }
+                  aria-label={t(SPLIT_LABEL[split.kind])}
+                />
+              );
+            })()
+          : null}
+        {pager ? (
+          <div
+            className="pointer-events-none absolute z-20 flex justify-center transition-[top] duration-200 ease-out motion-reduce:transition-none"
+            style={{ top: pager.top, left: pager.left, width: pager.width }}
+          >
+            <div className="pointer-events-auto flex items-center gap-1 whitespace-nowrap border border-white/12 bg-black/55 px-1 py-0.5 text-[11px] text-zinc-100 backdrop-blur-sm">
+              <button
+                type="button"
+                data-call-interactive=""
+                className="rounded-md px-2 py-0.5 transition hover:bg-white/10 disabled:opacity-40 motion-reduce:transition-none"
+                disabled={result.page <= 0}
+                onClick={() => setPage(Math.max(0, result.page - 1))}
+                aria-label={t('callGalleryPreviousPage')}
+              >
+                ‹
+              </button>
+              <span aria-live="polite">{pageLabel}</span>
+              <button
+                type="button"
+                data-call-interactive=""
+                className="rounded-md px-2 py-0.5 transition hover:bg-white/10 disabled:opacity-40 motion-reduce:transition-none"
+                disabled={result.page >= result.pageCount - 1}
+                onClick={() =>
+                  setPage(Math.min(result.pageCount - 1, result.page + 1))
+                }
+                aria-label={t('callGalleryNextPage')}
+              >
+                ›
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -2140,6 +1243,7 @@ function CallParticipantPlaceholderTile({
   handRaised = false,
   raiseHandOrder = null,
   panelMobileLayout = false,
+  smallTile = false,
   t,
 }: {
   client: MatrixClient | null;
@@ -2154,6 +1258,7 @@ function CallParticipantPlaceholderTile({
   handRaised?: boolean;
   raiseHandOrder?: number | null;
   panelMobileLayout?: boolean;
+  smallTile?: boolean;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) {
   const room: MatrixRoom | null =
@@ -2179,50 +1284,59 @@ function CallParticipantPlaceholderTile({
   const statusLine = remoteMediaStall
     ? t('callRemoteParticipantMediaStalled')
     : t('callConnecting');
-  const useMobilePlaceholderChrome = panelMobileLayout && !isFullView && !isPip;
+  const useMobilePlaceholderChrome =
+    (panelMobileLayout && !isFullView && !isPip) || smallTile;
+  const labelLayout = resolveCallFeedVideoParticipantLabelLayout({
+    isFullView: isFullView && !smallTile,
+    compactTileLayout: isPip || smallTile,
+    panelMobileLayout,
+  });
+  const edge = labelLayout.edgePx;
 
   return (
     <div
       className={cn(
-        'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md bg-black text-zinc-50',
-        useMobilePlaceholderChrome
-          ? 'items-stretch justify-end p-0'
-          : cn(
-              'items-center justify-center gap-3 p-4 text-center',
-              isPip && 'gap-1.5 p-2',
-            ),
+        'relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center overflow-hidden text-center text-zinc-50 [container-type:size]',
+        CALL_TILE_QUIET_GROUND_CLASS,
+        isPip || useMobilePlaceholderChrome ? 'gap-1.5 p-2' : 'gap-2.5 p-4',
       )}
       role="status"
       aria-busy={!remoteMediaStall}
       aria-label={`${label} — ${statusLine}`}
     >
-      <CallRaiseHandBadge
-        handRaised={handRaised}
-        order={raiseHandOrder}
-        positionClass="absolute end-2 top-2 z-[2]"
-        ariaLabel={
-          raiseHandOrder != null
-            ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
-            : t('callRaiseHandBadge')
-        }
-        title={
-          raiseHandOrder != null
-            ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
-            : t('callRaiseHandBadge')
-        }
-      />
+      <CallTileThreadField seed={userId} />
+      <div
+        className="pointer-events-none absolute z-[9] flex items-start justify-end"
+        style={{
+          top: `calc(var(--call-tile-chrome-top, 0px) + ${edge}px)`,
+          insetInlineStart: `calc(var(--call-tile-chrome-badge-start, 0px) + ${edge}px)`,
+          insetInlineEnd: `calc(var(--call-tile-chrome-badge-end, 0px) + ${edge}px)`,
+        }}
+      >
+        <CallRaiseHandBadge
+          handRaised={handRaised}
+          order={raiseHandOrder}
+          positionClass="relative"
+          ariaLabel={
+            raiseHandOrder != null
+              ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
+              : t('callRaiseHandBadge')
+          }
+          title={
+            raiseHandOrder != null
+              ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
+              : t('callRaiseHandBadge')
+          }
+        />
+      </div>
       <div
         className={cn(
-          'relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 text-zinc-200 ring-1 ring-white/20',
-          useMobilePlaceholderChrome &&
-            'absolute start-1/2 top-[38%] h-8 w-8 -translate-x-1/2',
-          isPip
+          'relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/8 text-zinc-300 ring-1 ring-white/15 max-h-[34cqmin] max-w-[34cqmin]',
+          isPip || useMobilePlaceholderChrome
             ? 'h-8 w-8'
-            : isFullView && !isPip
+            : isFullView
             ? 'h-20 w-20 sm:h-24 sm:w-24'
-            : useMobilePlaceholderChrome
-            ? undefined
-            : 'h-14 w-14',
+            : 'h-12 w-12',
         )}
       >
         {avatarUrl ? (
@@ -2237,21 +1351,38 @@ function CallParticipantPlaceholderTile({
         ) : (
           <User
             className={cn(
-              isPip
+              isPip || useMobilePlaceholderChrome
                 ? 'h-4 w-4'
-                : isFullView && !isPip
+                : isFullView
                 ? 'h-10 w-10 sm:h-12 sm:w-12'
-                : 'h-7 w-7',
+                : 'h-6 w-6',
             )}
             aria-hidden
           />
         )}
+        {remoteMediaStall && useMobilePlaceholderChrome ? (
+          /**
+           * Small tile: the status line is screen-reader only, so a stall keeps a visible mark
+           * (the tile's `aria-label` carries the text).
+           */
+          <div
+            data-call-stall-indicator=""
+            className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55"
+            title={statusLine}
+          >
+            <AlertTriangle
+              className={cn('h-3.5 w-3.5', callAccentAlertOnDarkText)}
+              strokeWidth={2.25}
+              aria-hidden
+            />
+          </div>
+        ) : null}
         {!remoteMediaStall ? (
-          <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/35">
+          <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40">
             <Loader2
               className={cn(
-                'animate-spin text-zinc-100',
-                isPip ? 'h-3.5 w-3.5' : 'h-6 w-6',
+                'animate-spin text-zinc-100 motion-reduce:animate-none',
+                isPip || useMobilePlaceholderChrome ? 'h-3.5 w-3.5' : 'h-5 w-5',
               )}
               strokeWidth={2.25}
               aria-hidden
@@ -2259,43 +1390,31 @@ function CallParticipantPlaceholderTile({
           </div>
         ) : null}
       </div>
-      {useMobilePlaceholderChrome ? (
-        <div
-          className={cn(
-            'absolute start-1 bottom-1 z-10 max-w-[calc(100%-0.5rem)] truncate rounded px-1 py-px text-[9px] leading-3',
-            CALL_FEED_VIDEO_LABEL_CHIP_TONE_CLASS,
-            CALL_FEED_VIDEO_LABEL_NAME_CLASS,
-          )}
-        >
-          {showSkeleton ? <Skeleton loading width={56} height={10} /> : label}
-        </div>
-      ) : (
-        <p
-          className={cn(
-            'line-clamp-2 max-w-full font-medium',
-            isFullView && !isPip ? 'text-base sm:text-lg' : 'text-sm',
-            isPip && 'text-[10px] leading-tight',
-          )}
-        >
-          {showSkeleton ? (
-            <Skeleton loading width={100} height={14} className="mx-auto" />
-          ) : (
-            label
-          )}
-        </p>
-      )}
       <p
         className={cn(
+          'relative max-w-[min(100%,18rem)]',
           useMobilePlaceholderChrome && 'sr-only',
-          'max-w-[min(100%,18rem)]',
           remoteMediaStall
             ? cn('font-medium', callAccentAlertOnDarkText)
-            : 'text-muted-foreground/90',
-          isPip ? 'text-[9px]' : 'text-xs',
+            : 'text-zinc-400',
+          isPip ? 'text-[9px]' : 'text-[11px]',
         )}
       >
         {statusLine}
       </p>
+      <div
+        className={labelLayout.barClass}
+        style={callTileLabelChipStyle(edge)}
+      >
+        <span
+          className={cn(
+            'min-w-0 max-w-[min(14rem,60vw)] truncate',
+            CALL_FEED_VIDEO_LABEL_NAME_CLASS,
+          )}
+        >
+          {showSkeleton ? <Skeleton loading width={56} height={10} /> : label}
+        </span>
+      </div>
     </div>
   );
 }
@@ -2447,18 +1566,29 @@ const CallFeedTile = ({
   isMicrophoneMuted,
   isLocalVideoMuted,
   isDocumentPipOpen = false,
-  centerContent: _centerContent = false,
   floatingReactions = [],
   handRaised = false,
   raiseHandOrder = null,
   panelMobileLayout = false,
+  offscreen = false,
+  allowVideoSuspend = false,
+  smallTile = false,
+  reconnecting = false,
   t,
 }: {
   client: MatrixClient | null;
   roomId: string | null;
   currentUserProfileAvatarUrl?: string | null;
   feed: CallFeed;
+  /** The participant left within the slot grace: last feed plus a reconnecting state. */
+  reconnecting?: boolean;
   panelMobileLayout?: boolean;
+  /** A small tile (strip, dense grid): compact chrome. */
+  smallTile?: boolean;
+  /** Not visible in the current layout (other page, focus, unmeasured stage). */
+  offscreen?: boolean;
+  /** Big call: a tile offscreen for a while may drop its video source. */
+  allowVideoSuspend?: boolean;
   isShare?: boolean;
   isPip?: boolean;
   isActiveSpeaker?: boolean;
@@ -2471,7 +1601,6 @@ const CallFeedTile = ({
   isMicrophoneMuted?: boolean;
   isLocalVideoMuted?: boolean;
   isDocumentPipOpen?: boolean;
-  centerContent?: boolean;
   floatingReactions?: CallFloatingReaction[];
   handRaised?: boolean;
   raiseHandOrder?: number | null;
@@ -2499,11 +1628,14 @@ const CallFeedTile = ({
       isMicrophoneMuted={isMicrophoneMuted}
       isLocalVideoMuted={isLocalVideoMuted}
       isDocumentPipOpen={isDocumentPipOpen}
-      centerContent={_centerContent}
       floatingReactions={floatingReactions}
       handRaised={handRaised}
       raiseHandOrder={raiseHandOrder}
       panelMobileLayout={panelMobileLayout}
+      offscreen={offscreen}
+      allowVideoSuspend={allowVideoSuspend}
+      smallTile={smallTile}
+      reconnecting={reconnecting}
       t={t}
     />
   );
@@ -2527,11 +1659,14 @@ const FeedContent = ({
   isMicrophoneMuted,
   isLocalVideoMuted,
   isDocumentPipOpen = false,
-  centerContent: _centerContent = false,
   floatingReactions = [],
   handRaised = false,
   raiseHandOrder = null,
   panelMobileLayout = false,
+  offscreen = false,
+  allowVideoSuspend = false,
+  smallTile = false,
+  reconnecting = false,
   t,
 }: {
   client: MatrixClient | null;
@@ -2552,15 +1687,18 @@ const FeedContent = ({
   isMicrophoneMuted?: boolean;
   isLocalVideoMuted?: boolean;
   isDocumentPipOpen?: boolean;
-  centerContent?: boolean;
   floatingReactions?: CallFloatingReaction[];
   handRaised?: boolean;
   raiseHandOrder?: number | null;
+  offscreen?: boolean;
+  allowVideoSuspend?: boolean;
+  smallTile?: boolean;
+  reconnecting?: boolean;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) => {
-  const compactTileLayout = isPip || isDocumentPipOpen;
+  const compactTileLayout = isPip || isDocumentPipOpen || smallTile;
   const audioScrimLayout = resolveCallFeedAudioScrimLayout({
-    isPip,
+    isPip: isPip || smallTile,
     isFullView,
     isDocumentPipOpen,
     panelMobileLayout,
@@ -2631,14 +1769,30 @@ const FeedContent = ({
   const [, rerenderOnFeed] = useReducer((n: number) => n + 1, 0);
   const [streamBindVersion, rebindStream] = useReducer((n: number) => n + 1, 0);
   const [videoSurfaceReady, setVideoSurfaceReady] = useState(false);
+  /**
+   * #2597: a tile is never unmounted when it leaves the layout. In a big call it drops its video
+   * source after 10 s offscreen (the `<video>` node stays); it binds again when shown.
+   */
+  const [videoSuspended, setVideoSuspended] = useState(false);
+  useEffect(() => {
+    if (!offscreen || !allowVideoSuspend) {
+      setVideoSuspended(false);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setVideoSuspended(true),
+      HIDDEN_VIDEO_SUSPEND_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [offscreen, allowVideoSuspend]);
 
   useEffect(() => {
     setVideoSurfaceReady(false);
-  }, [liveVideoTrack?.id, streamBindVersion]);
+  }, [liveVideoTrack?.id, streamBindVersion, videoSuspended]);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || !liveVideoTrack) return;
+    if (!el || !liveVideoTrack || videoSuspended) return;
 
     if (remoteShareLiveKitTrack) {
       remoteShareLiveKitTrack.attach(el);
@@ -2718,9 +1872,32 @@ const FeedContent = ({
         el.srcObject = null;
       }
     };
-  }, [liveVideoTrack?.id, streamBindVersion, remoteShareLiveKitTrack]);
+  }, [
+    liveVideoTrack?.id,
+    streamBindVersion,
+    remoteShareLiveKitTrack,
+    videoSuspended,
+  ]);
 
   const showVideoElement = hasVideo && !warmingVideoTrack;
+  /**
+   * While reconnecting the `<video>` stays mounted even when the last track is gone, so the
+   * returning track binds to the same node (the scrim covers it until it paints).
+   */
+  const videoMountedRef = useRef(false);
+  /**
+   * A node that was mounted stays through the warming state of a returning (live but still muted)
+   * camera track, so the track binds to the same node once it unmutes; the scrim covers it until
+   * it paints.
+   */
+  const mountVideoElement =
+    showVideoElement ||
+    reconnecting ||
+    (videoMountedRef.current && warmingVideoTrack);
+  /** Recorded after commit, so a render React throws away cannot change what stays mounted. */
+  useLayoutEffect(() => {
+    videoMountedRef.current = mountVideoElement;
+  });
   const remoteShareChoice = useRemoteShareQualityChoice({
     getPublication: () => remotePublicationFromCallFeed(feed),
     shareKey: remotePublicationFromCallFeed(feed)?.trackSid,
@@ -2748,38 +1925,35 @@ const FeedContent = ({
   });
   /** Avatar until video paints — avoids black tiles while remote/local tracks warm up. */
   const showAudioScrim = !showVideoElement || !videoSurfaceReady;
-  const showParticipantVideoLabel = showVideoElement && !isPip;
 
   useEffect(() => {
     return registerCallPlaybackElement(ref.current);
   }, [hasVideo, liveVideoTrack?.id, streamBindVersion]);
 
+  /**
+   * Feed events only re-render: the `<video>` binds on the track id (effect above), so a mic
+   * mute, a new stream around the same tracks or a speaking change never restarts the picture.
+   * A rebind is for broken media only (play rejected, no frame after 4 s, hidden-tab resume).
+   */
   useEffect(() => {
-    const onFeedVisualChange = () => {
+    const onFeedChange = () => {
       rerenderOnFeed();
     };
-    const onFeedMediaChange = () => {
-      rebindStream();
-      rerenderOnFeed();
-    };
-    feed.on(CallFeedEvent.MuteStateChanged, onFeedMediaChange);
-    const onFeedStreamChange = () => {
-      rebindStream();
-      rerenderOnFeed();
-    };
-    feed.on(CallFeedEvent.NewStream, onFeedStreamChange);
-    feed.on(CallFeedEvent.Speaking, onFeedVisualChange);
+    feed.on(CallFeedEvent.NewStream, onFeedChange);
+    feed.on(CallFeedEvent.Speaking, onFeedChange);
+    const offVideoMute = onFeedVideoMute(feed, onFeedChange);
+    const offAudioMute = onFeedAudioMute(feed, onFeedChange);
     return () => {
-      feed.off(CallFeedEvent.MuteStateChanged, onFeedMediaChange);
-      feed.off(CallFeedEvent.NewStream, onFeedStreamChange);
-      feed.off(CallFeedEvent.Speaking, onFeedVisualChange);
+      feed.off(CallFeedEvent.NewStream, onFeedChange);
+      feed.off(CallFeedEvent.Speaking, onFeedChange);
+      offVideoMute();
+      offAudioMute();
     };
   }, [feed]);
 
   useEffect(() => {
     if (!stream) return;
     const onTrackChange = () => {
-      rebindStream();
       rerenderOnFeed();
     };
     stream.addEventListener('addtrack', onTrackChange);
@@ -2878,22 +2052,26 @@ const FeedContent = ({
     tileAvatarSizePx,
   ]);
 
-  const tileCornerClass =
-    panelFlush && !isPip && !isFullView ? 'rounded-none' : 'rounded-md';
+  /** Follows the tile wrapper's radius (#2597: soft tiles; 0 in the mycelium layout). */
+  const tileCornerClass = 'rounded-[var(--call-tile-radius,0px)]';
+  /** 2 px inset line in the space accent, plus a short thread from one corner. */
   const activeSpeakerRingClass =
-    'ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--space-accent,var(--color-accent-9))_70%,transparent)]';
+    'ring-2 ring-inset ring-[color:var(--space-accent,var(--color-accent-9))]';
+  const chipEdge = videoLabelLayout.edgePx;
+  /** The chrome offsets come from the tile wrapper (CSS variables): no re-render to move. */
+  const labelStyle: CSSProperties = callTileLabelChipStyle(chipEdge);
+  const badgeRowStyle: CSSProperties = {
+    top: `calc(var(--call-tile-chrome-top, 0px) + ${chipEdge}px)`,
+    insetInlineStart: `calc(var(--call-tile-chrome-badge-start, 0px) + ${chipEdge}px)`,
+    insetInlineEnd: `calc(var(--call-tile-chrome-badge-end, 0px) + ${chipEdge}px)`,
+  };
+  const compactBadges = compactTileLayout || audioScrimLayout.panelDockTile;
 
   return (
     <div
       className={cn(
         /* Outer shell: no overflow clip — active-speaker ring renders above video. */
-        'relative min-w-0 bg-black',
-        isFullView && !isPip
-          ? 'flex h-full min-h-0 min-w-0 flex-1 flex-col'
-          : compactTileLayout
-          ? 'flex h-full min-h-0 w-full min-w-0 flex-1 flex-col'
-          : 'flex h-full min-h-0 w-full min-w-0 flex-1 flex-col',
-        isShare && isFullView && 'h-full min-h-0 w-full',
+        'relative flex h-full min-h-0 w-full min-w-0 flex-1 flex-col bg-black',
       )}
     >
       <div
@@ -2902,28 +2080,56 @@ const FeedContent = ({
           tileCornerClass,
         )}
       >
-        <CallRaiseHandBadge
-          handRaised={handRaised}
-          order={raiseHandOrder}
-          ariaLabel={
-            raiseHandOrder != null
-              ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
-              : t('callRaiseHandBadge')
-          }
-          title={
-            raiseHandOrder != null
-              ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
-              : t('callRaiseHandBadge')
-          }
-        />
-        {!isShare && !feed.isLocal() ? (
-          <CallConnectionQualityBadge
-            participantSid={feed.deviceId}
-            compact={compactTileLayout}
+        {/* One badge row: connection and share quality at the start, raised hand at the end. */}
+        <div
+          data-call-tile-badges=""
+          className="pointer-events-none absolute z-[9] flex items-start justify-between gap-1 transition-[top] duration-200 ease-out motion-reduce:transition-none"
+          style={badgeRowStyle}
+        >
+          <div className="flex min-w-0 flex-wrap items-start gap-1">
+            {!isShare && !feed.isLocal() ? (
+              <CallConnectionQualityBadge
+                participantSid={feed.deviceId}
+                compact={compactBadges}
+                positionClass="relative"
+              />
+            ) : null}
+            {remoteShareLiveKitTrack && showVideoElement ? (
+              <CallShareQualityOverlay
+                phase={remoteShareQuality.phase}
+                receivedWidth={remoteShareQuality.receivedWidth}
+                receivedHeight={remoteShareQuality.receivedHeight}
+                compact={compactBadges}
+                inline
+                t={t}
+                reason={{
+                  manualLabel: remoteShareChoice.selectedLayer
+                    ? `${Math.round(remoteShareChoice.selectedLayer.height)}p`
+                    : undefined,
+                  limitedByNetwork: remoteShareQuality.limitedByNetwork,
+                  senderSid: feed.deviceId,
+                }}
+              />
+            ) : null}
+          </div>
+          <CallRaiseHandBadge
+            handRaised={handRaised}
+            order={raiseHandOrder}
+            positionClass="relative shrink-0"
+            ariaLabel={
+              raiseHandOrder != null
+                ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
+                : t('callRaiseHandBadge')
+            }
+            title={
+              raiseHandOrder != null
+                ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
+                : t('callRaiseHandBadge')
+            }
           />
-        ) : null}
+        </div>
         <CallFloatingReactionOverlay reactions={floatingReactions} />
-        {showVideoElement ? (
+        {mountVideoElement ? (
           <video
             ref={ref}
             data-hypha-call-feed-video=""
@@ -2936,6 +2142,8 @@ const FeedContent = ({
                 isShare,
                 panelFlush,
                 panelVideoFit,
+                isLocalFeed: feed.isLocal(),
+                isDocumentPipOpen,
               }),
               !videoSurfaceReady && 'opacity-0',
             )}
@@ -2948,24 +2156,10 @@ const FeedContent = ({
             aria-label={ariaLabel}
           />
         ) : null}
-        {remoteShareLiveKitTrack && showVideoElement ? (
-          <CallShareQualityOverlay
-            phase={remoteShareQuality.phase}
-            receivedWidth={remoteShareQuality.receivedWidth}
-            receivedHeight={remoteShareQuality.receivedHeight}
-            compact={compactTileLayout || audioScrimLayout.panelDockTile}
-            t={t}
-            reason={{
-              manualLabel: remoteShareChoice.selectedLayer
-                ? `${Math.round(remoteShareChoice.selectedLayer.height)}p`
-                : undefined,
-              limitedByNetwork: remoteShareQuality.limitedByNetwork,
-              senderSid: feed.deviceId,
-            }}
-          />
-        ) : null}
         {showAudioScrim ? (
           <div className={audioScrimLayout.scrimClass} aria-label={ariaLabel}>
+            {/* Camera off: the avatar on a quiet ground with a very faint thread field. */}
+            <CallTileThreadField seed={feed.userId ?? ''} />
             <div className={audioScrimLayout.contentClass}>
               <div className={audioScrimLayout.avatarClass}>
                 {tileAvatarUrl ? (
@@ -2984,28 +2178,6 @@ const FeedContent = ({
                   />
                 )}
               </div>
-              <p className={audioScrimLayout.nameClass}>
-                {showSkeleton ? (
-                  <Skeleton
-                    loading
-                    width={100}
-                    height={16}
-                    className="mx-auto rounded"
-                  />
-                ) : (
-                  overlayLabel
-                )}
-              </p>
-              {audioMuted ? (
-                <p className={audioScrimLayout.mutedClass}>
-                  <MicOff
-                    className={isPip ? 'h-3 w-3' : 'h-3.5 w-3.5'}
-                    strokeWidth={2.25}
-                    aria-hidden
-                  />
-                  {t('callParticipantMuted')}
-                </p>
-              ) : null}
               <CallAudioVoiceWaves
                 mediaStream={stream}
                 active={canVoiceWave}
@@ -3016,49 +2188,84 @@ const FeedContent = ({
             </div>
           </div>
         ) : null}
+        {reconnecting ? (
+          <div
+            data-call-tile-reconnecting=""
+            role="status"
+            className="pointer-events-none absolute inset-0 z-[7] flex items-center justify-center bg-black/45"
+          >
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-[var(--call-tile-chip-radius,0px)] border border-white/12 bg-black/60 px-2 py-1 text-zinc-100',
+                compactBadges ? 'text-[10px]' : 'text-xs',
+              )}
+            >
+              <Loader2
+                className={cn(
+                  'animate-spin motion-reduce:animate-none',
+                  compactBadges ? 'h-3 w-3' : 'h-3.5 w-3.5',
+                )}
+                aria-hidden
+              />
+              <span className={cn(compactBadges && smallTile && 'sr-only')}>
+                {t('callParticipantReconnecting')}
+              </span>
+            </span>
+          </div>
+        ) : null}
         {isActiveSpeaker ? (
           <div
+            data-call-active-speaker=""
             className={cn(
               'pointer-events-none absolute inset-0 z-[8]',
               tileCornerClass,
               activeSpeakerRingClass,
             )}
             aria-hidden
-          />
+          >
+            <div
+              className="absolute end-0 transition-[bottom] duration-200 ease-out motion-reduce:transition-none"
+              style={{ bottom: 'var(--call-tile-chrome-bottom, 0px)' }}
+            >
+              <CallTileSpeakerThread compact={compactBadges} />
+            </div>
+          </div>
+        ) : null}
+        {/* The one label chip, bottom start: mic state, then the name. */}
+        {!isPip ? (
+          <div
+            data-call-tile-label=""
+            className={videoLabelLayout.barClass}
+            style={labelStyle}
+          >
+            {audioMuted ? (
+              <span
+                className="inline-flex shrink-0 items-center text-rose-300"
+                title={t('callParticipantMuted')}
+              >
+                <MicOff
+                  className={compactBadges ? 'h-3 w-3' : 'h-3.5 w-3.5'}
+                  strokeWidth={2}
+                  aria-hidden
+                />
+                <span className="sr-only">{t('callParticipantMuted')}</span>
+              </span>
+            ) : null}
+            <span
+              className={cn(
+                'min-w-0 max-w-[min(14rem,60vw)] truncate',
+                CALL_FEED_VIDEO_LABEL_NAME_CLASS,
+              )}
+            >
+              {showSkeleton ? (
+                <Skeleton loading width={88} height={14} />
+              ) : (
+                overlayLabel
+              )}
+            </span>
+          </div>
         ) : null}
       </div>
-      {showParticipantVideoLabel ? (
-        <div className={videoLabelLayout.barClass}>
-          <span
-            className={cn(
-              'min-w-0 max-w-[min(12rem,42vw)] truncate',
-              CALL_FEED_VIDEO_LABEL_NAME_CLASS,
-            )}
-          >
-            {showSkeleton ? (
-              <Skeleton loading width={88} height={14} />
-            ) : (
-              overlayLabel
-            )}
-          </span>
-          {audioMuted ? (
-            <span
-              className="inline-flex shrink-0 items-center gap-0.5 text-rose-400"
-              title={t('callParticipantMuted')}
-            >
-              <MicOff className="h-3 w-3" strokeWidth={1.75} aria-hidden />
-              <span
-                className={cn(
-                  'font-medium leading-[inherit]',
-                  videoLabelLayout.muteTextSrOnly && 'sr-only',
-                )}
-              >
-                {t('callParticipantMuted')}
-              </span>
-            </span>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 };

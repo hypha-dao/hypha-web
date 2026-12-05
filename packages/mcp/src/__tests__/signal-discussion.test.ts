@@ -173,6 +173,7 @@ describe('hypha_comment_signal', () => {
     messageId: '$sent',
     duplicate: false,
     joined: true,
+    started: false,
     ...over,
   });
   const withComment = (
@@ -203,13 +204,13 @@ describe('hypha_comment_signal', () => {
     expect(names).not.toContain('hypha_comment_signal');
   });
 
-  it('is listed last, as a non-idempotent, non-destructive, closed-world write', async () => {
+  it('is listed last of the signal writes, as a non-idempotent, non-destructive, closed-world write', async () => {
     const { deps } = withComment();
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.at(-1)?.name).toBe('hypha_comment_signal');
-    expect(tools.at(-1)?.annotations).toEqual({
+    expect(tools.at(-3)?.name).toBe('hypha_comment_signal');
+    expect(tools.at(-3)?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,
@@ -230,6 +231,7 @@ describe('hypha_comment_signal', () => {
       messageId: '$sent',
       duplicate: false,
       joined: true,
+      started: false,
     });
     const line = buildToolLogLine(logs[0]!);
     expect(line).toMatchObject({
@@ -245,6 +247,62 @@ describe('hypha_comment_signal', () => {
     expect(JSON.stringify(line)).not.toMatch(/Secret|\$sent|\$1/);
   });
 
+  it('passes mention on and returns who was mentioned and who not, by name; the audit line has counts only (#2873)', async () => {
+    const { deps, commentSignal, logs } = withComment(
+      vi.fn(async () => ({
+        ok: true as const,
+        data: sent({
+          mention: {
+            mentioned: ['Anna Lopez'],
+            notMentioned: [{ name: 'Bob Ray', reason: 'not_added' }],
+          },
+        }),
+      })),
+    );
+    const r = await comment(deps, { mention: ['anna', 'bob'] });
+    expect(commentSignal).toHaveBeenCalledWith(
+      { ...refs, text: 'Secret words', mention: ['anna', 'bob'] },
+      caller,
+    );
+    expect(r.structuredContent).toMatchObject({
+      mentioned: ['Anna Lopez'],
+      notMentioned: [{ name: 'Bob Ray', reason: 'not_added' }],
+    });
+    const line = buildToolLogLine(logs[0]!);
+    expect(line).toMatchObject({ mentioned: 1, notMentioned: 1 });
+    expect(JSON.stringify(line)).not.toMatch(/Anna|Bob|anna|bob/);
+  });
+
+  it('accepts any handle a profile slug can be, but not spaces or control characters', async () => {
+    const { deps, commentSignal } = withComment();
+    const ok = await comment(deps, { mention: ['élise', 'иван', '李雷'] });
+    expect(ok.isError).toBeFalsy();
+    expect(commentSignal.mock.calls[0]![0]).toMatchObject({
+      mention: ['élise', 'иван', '李雷'],
+    });
+    for (const bad of ['a b', 'a\u0000b', '\n']) {
+      expect((await comment(deps, { mention: [bad] })).isError).toBe(true);
+    }
+    expect(commentSignal).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses more than 10 handles before the feature, and a missing member with the fixed text', async () => {
+    const { deps, commentSignal } = withComment();
+    const eleven = Array.from({ length: 11 }, (_, i) => `p${i}`);
+    expect((await comment(deps, { mention: eleven })).isError).toBe(true);
+    expect(commentSignal).not.toHaveBeenCalled();
+    const refused = withComment(
+      vi.fn(async () => ({
+        ok: false as const,
+        code: 'invalid_input' as const,
+        message: 'x',
+        field: 'mention',
+      })),
+    );
+    const r = await comment(refused.deps, { mention: ['nobody'] });
+    expect(r.content[0]!.text).toBe(ERRORS.invalidMention);
+  });
+
   it.each([
     [{ code: 'forbidden' }, ERRORS.writeNotAllowed],
     [{ code: 'archived' }, ERRORS.commentArchived],
@@ -254,12 +312,62 @@ describe('hypha_comment_signal', () => {
       `${ERRORS.commentRateLimited} Try again in 9 seconds.`,
     ],
     [
-      { code: 'discussion_unavailable', field: 'no_room' },
-      ERRORS.discussion.no_room,
+      { code: 'discussion_unavailable', field: 'not_started' },
+      ERRORS.discussion.not_started,
+    ],
+    // A chat that is not connected reads by cause: only some are the person's to fix.
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'no_account',
+      },
+      ERRORS.notLinked.no_account,
+    ],
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'session_failed',
+      },
+      ERRORS.notLinked.session_failed,
+    ],
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'wrong_environment',
+      },
+      ERRORS.notLinked.no_account,
+    ],
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'environment_unknown',
+      },
+      ERRORS.notLinked.unmatched,
+    ],
+    // Opening Hypha does not repair these two (#2860): the text must not say it does.
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'token_unreadable',
+      },
+      ERRORS.notLinked.unmatched,
+    ],
+    [
+      {
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'identity_mismatch',
+      },
+      ERRORS.notLinked.unmatched,
     ],
     [
       { code: 'discussion_unavailable', field: 'not_linked' },
-      ERRORS.discussion.not_linked,
+      ERRORS.notLinked.no_account,
     ],
     [
       { code: 'discussion_unavailable', field: 'not_joined' },
@@ -286,6 +394,63 @@ describe('hypha_comment_signal', () => {
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toBe(text);
     expect(logs[0]).toMatchObject({ outcome: f.code, write: { personId: 1 } });
+  });
+
+  it('the text for a cause Hypha cannot repair does not send the user to Hypha', () => {
+    expect(ERRORS.notLinked.unmatched).not.toMatch(/open (this|the)/i);
+    expect(ERRORS.notLinked.unmatched).toMatch(/Hypha team/);
+  });
+
+  it('a refused comment says why in its audit line: a fixed word, never an id', async () => {
+    const { deps, logs } = withComment(
+      vi.fn(async () => ({
+        ok: false,
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'wrong_environment',
+      })),
+    );
+    await comment(deps);
+    expect(buildToolLogLine(logs[0]!)).toMatchObject({
+      outcome: 'discussion_unavailable',
+      action: 'comment',
+      reason: 'wrong_environment',
+    });
+  });
+
+  it('an unknown reason is dropped from the audit line', async () => {
+    const { deps, logs } = withComment(
+      vi.fn(async () => ({
+        ok: false,
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: '@someone:matrix.example',
+      })),
+    );
+    await comment(deps);
+    expect(JSON.stringify(buildToolLogLine(logs[0]!))).not.toMatch(/someone/);
+  });
+
+  it('a failed comment that started the discussion says so in its audit line only', async () => {
+    const { deps, logs } = withComment(
+      vi.fn(async () => ({
+        ok: false,
+        code: 'discussion_unavailable',
+        field: 'not_joined',
+        startedDiscussion: { spaceId: 5, signalId: 101 },
+      })),
+    );
+    const r = await comment(deps);
+    expect(r.content[0]!.text).toBe(ERRORS.discussion.not_joined);
+    expect(JSON.stringify(r)).not.toMatch(/startedDiscussion|101/);
+    expect(buildToolLogLine(logs[0]!)).toMatchObject({
+      outcome: 'discussion_unavailable',
+      action: 'comment',
+      personId: 1,
+      spaceId: 5,
+      signalId: 101,
+      discussionStarted: true,
+    });
   });
 
   it('a call past the deadline says the outcome is unknown and how to check', async () => {

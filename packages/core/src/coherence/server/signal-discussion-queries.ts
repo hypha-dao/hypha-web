@@ -17,8 +17,11 @@ import type { DbConfig } from '../../server';
 export type SignalRoom = {
   id: number;
   slug: string;
+  /** The name a new discussion room gets, as in the app. */
+  title: string;
+  creatorId: number | null;
   archived: boolean;
-  /** The Matrix room of the discussion; null until someone opens it in the app. */
+  /** The Matrix room of the discussion; null until one is created. */
   roomId: string | null;
 };
 
@@ -31,6 +34,8 @@ export async function findSignalRoom(
     .select({
       id: coherences.id,
       slug: coherences.slug,
+      title: coherences.title,
+      creatorId: coherences.creatorId,
       archived: coherences.archived,
       roomId: coherences.roomId,
     })
@@ -41,6 +46,8 @@ export async function findSignalRoom(
   return {
     id: row.id,
     slug: row.slug ?? '',
+    title: row.title,
+    creatorId: row.creatorId,
     archived: row.archived === true,
     roomId: row.roomId?.trim() || null,
   };
@@ -105,11 +112,12 @@ export type PersonMatrixLink = {
 };
 
 /**
- * Every Matrix account linked to one person, in all environments.
- * Lookup by the account id until #2809 (`matrix_user_links` is keyed by `people.sub`).
+ * Every Matrix account linked to one person, in all environments. By person id: the link table is
+ * keyed by `people.sub`, which the domain `Person` never carries (`mapToDomainPerson` sets it to
+ * undefined on purpose), so the join happens here and the account id stays inside the data layer.
  */
 export async function findPersonMatrixLinks(
-  { sub }: { sub: string },
+  { personId }: { personId: number },
   { db }: DbConfig,
 ): Promise<PersonMatrixLink[]> {
   return db
@@ -118,8 +126,31 @@ export async function findPersonMatrixLinks(
       matrixUserId: matrixUserLinks.matrixUserId,
       encryptedAccessToken: matrixUserLinks.encryptedAccessToken,
     })
-    .from(matrixUserLinks)
-    .where(eq(matrixUserLinks.privyUserId, sub));
+    .from(people)
+    .innerJoin(matrixUserLinks, eq(matrixUserLinks.privyUserId, people.sub))
+    .where(eq(people.id, personId));
+}
+
+/**
+ * The Matrix account of one person in one environment (the signal creator's, for full rights in
+ * a new discussion room); null when the person has no link there. Lookup by the account id until
+ * #2809.
+ */
+export async function findPersonMatrixAccount(
+  { personId, environment }: { personId: number; environment: string | null },
+  { db }: DbConfig,
+): Promise<string | null> {
+  const env = matrixUserLinks.environment.enumValues.find(
+    (value) => value === environment,
+  );
+  if (!env) return null;
+  const [row] = await db
+    .select({ matrixUserId: matrixUserLinks.matrixUserId })
+    .from(people)
+    .innerJoin(matrixUserLinks, eq(matrixUserLinks.privyUserId, people.sub))
+    .where(and(eq(people.id, personId), eq(matrixUserLinks.environment, env)))
+    .limit(1);
+  return row?.matrixUserId ?? null;
 }
 
 /**

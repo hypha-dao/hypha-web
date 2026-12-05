@@ -109,6 +109,23 @@ vi.mock('../../data-access/signals', () => ({
   selectTokenSymbolsByAddress: sig.symbols,
 }));
 
+// #2864: the caller's attention map is read through the person-matrix seam.
+const attention = vi.hoisted(() => ({
+  read: vi.fn<
+    [{ personId: number; environment: string | null }, unknown],
+    Promise<
+      | { ok: true; mentions: { roomId: string; ts: number }[] }
+      | { ok: false; why: string }
+    >
+  >(async () => ({ ok: true, mentions: [] })),
+}));
+vi.mock('../../data-access/person-matrix', () => ({
+  readPersonAttention: (
+    request: unknown,
+    input: { personId: number; environment: string | null },
+  ) => attention.read(input, request),
+}));
+
 const isOnChainMemberOrDelegate = vi.fn();
 vi.mock('../../space/server/is-on-chain-member-or-delegate', () => ({
   isOnChainMemberOrDelegate: (...a: unknown[]) =>
@@ -1462,7 +1479,11 @@ describe('visibility: list signals', () => {
       legacy: { board: 'ideas' },
     });
     expect(a.order).toBe('relevance');
-    expect(a.relevance).toEqual({ personId: 1, lookbackDays: 30 });
+    expect(a.relevance).toEqual({
+      personId: 1,
+      lookbackDays: 30,
+      mentions: [],
+    });
     // the same filter reaches the counts, so total and summary agree with the page
     expect(sig.summary.mock.calls[0]![1]).toMatchObject({
       notVotedByPersonId: 1,
@@ -1474,7 +1495,11 @@ describe('visibility: list signals', () => {
   });
 
   it('a guest cannot ask for what they have not voted on, nor for their relevance order', async () => {
-    for (const extra of [{ notVotedByMe: true }, { order: 'relevance' }]) {
+    for (const extra of [
+      { notVotedByMe: true },
+      { order: 'relevance' },
+      { needsMyResponse: true },
+    ]) {
       expect(await ask('s1', { kind: 'guest' }, extra)).toMatchObject({
         ok: false,
         code: 'unauthenticated',
@@ -1517,6 +1542,119 @@ describe('visibility: list signals', () => {
     expect(r.data.summary?.byBoard).toEqual([
       { board: 'general', name: 'General', count: 1 },
     ]);
+  });
+
+  describe('needs my response (#2864)', () => {
+    const MENTIONS = [{ roomId: '!room-a:hs', ts: 1_700_000_000_000 }];
+    const askWithEnv = (extra: Record<string, unknown>) =>
+      listSignals(
+        { spaceSlug: 's1', paging: { offset: 0, limit: 20 }, ...extra },
+        { actor: mcpUser() },
+        { environment: 'production' },
+      );
+
+    beforeEach(() => {
+      attention.read.mockReset();
+      attention.read.mockResolvedValue({ ok: true, mentions: MENTIONS });
+    });
+
+    it('relevance reads the map of the caller (a production-shaped caller, no sub) in this environment, and ranks with it', async () => {
+      const r = await askWithEnv({ order: 'relevance' });
+      expect(r.ok).toBe(true);
+      expect(attention.read).toHaveBeenCalledTimes(1);
+      expect(attention.read.mock.calls[0]![0]).toEqual({
+        personId: 1,
+        environment: 'production',
+      });
+      const a = sig.page.mock.calls[0]![1];
+      expect(a.relevance).toEqual({
+        personId: 1,
+        lookbackDays: undefined,
+        mentions: MENTIONS,
+      });
+      expect(a.attention).toEqual({ personId: 1, mentions: MENTIONS });
+      // ranking only: the filter is untouched
+      expect(a.filter.needsResponseOf).toBeUndefined();
+      expect(sig.summary.mock.calls[0]![1].needsResponseOf).toBeUndefined();
+    });
+
+    it('needsMyResponse filters the page, the count and the summary alike', async () => {
+      await askWithEnv({ needsMyResponse: true });
+      const want = { personId: 1, mentions: MENTIONS };
+      expect(sig.page.mock.calls[0]![1].filter.needsResponseOf).toEqual(want);
+      expect(sig.summary.mock.calls[0]![1].needsResponseOf).toEqual(want);
+      sig.count.mockClear();
+      await askWithEnv({ needsMyResponse: true, withSummary: false });
+      expect(sig.count.mock.calls[0]![1].needsResponseOf).toEqual(want);
+    });
+
+    it('without a readable map, relevance ranks as before and the call does not fail', async () => {
+      attention.read.mockResolvedValue({ ok: false, why: 'no_account' });
+      const r = await askWithEnv({ order: 'relevance' });
+      expect(r.ok).toBe(true);
+      const a = sig.page.mock.calls[0]![1];
+      expect(a.relevance.mentions).toEqual([]);
+      expect(a.filter.needsResponseOf).toBeUndefined();
+    });
+
+    it('the filter never answers an empty page for a map it could not read: it fails, by cause, and reads nothing else', async () => {
+      attention.read.mockResolvedValue({ ok: false, why: 'no_account' });
+      expect(await askWithEnv({ needsMyResponse: true })).toMatchObject({
+        ok: false,
+        code: 'discussion_unavailable',
+        field: 'not_linked',
+        reason: 'no_account',
+      });
+      // also together with the relevance order
+      expect(
+        await askWithEnv({ order: 'relevance', needsMyResponse: true }),
+      ).toMatchObject({ ok: false, code: 'discussion_unavailable' });
+      attention.read.mockResolvedValue({
+        ok: false,
+        why: 'matrix_unavailable',
+      });
+      expect(await askWithEnv({ needsMyResponse: true })).toMatchObject({
+        ok: false,
+        code: 'access_check_failed',
+      });
+      expect(sig.page).not.toHaveBeenCalled();
+      expect(sig.count).not.toHaveBeenCalled();
+    });
+
+    it('without an environment the read is still asked with none (the seam then reads nothing)', async () => {
+      await ask('s1', mcpUser(), { order: 'relevance' });
+      expect(attention.read.mock.calls[0]![0]).toEqual({
+        personId: 1,
+        environment: null,
+      });
+    });
+
+    it('other orders never read Matrix', async () => {
+      for (const order of ['mostrecent', 'mostvoters', 'mostmessages']) {
+        await askWithEnv({ order });
+      }
+      expect(attention.read).not.toHaveBeenCalled();
+      expect(sig.page.mock.calls[0]![1].attention).toBeUndefined();
+    });
+
+    it('an item carries the reason only when it needs a response, and no id of anyone', async () => {
+      bySpace.set(1, [
+        row({ attentionMentioned: true }),
+        row({ id: 2, slug: 'sig-2', attentionMentioned: false }),
+      ]);
+      const r = await askWithEnv({ order: 'relevance' });
+      if (!r.ok) throw new Error('unexpected');
+      expect(r.data.items[0]!.attention).toEqual({ reasons: ['mentioned'] });
+      expect(r.data.items[1]!.attention).toBeNull();
+      expect(Object.keys(r.data.items[0]!.attention!)).toEqual(['reasons']);
+    });
+
+    it('a database failure of the read fails the call; nothing partial', async () => {
+      attention.read.mockRejectedValue(new Error('db down'));
+      const r = await askWithEnv({ order: 'relevance' });
+      expect(r).toMatchObject({ ok: false, code: 'access_check_failed' });
+      expect(sig.page).not.toHaveBeenCalled();
+    });
   });
 });
 

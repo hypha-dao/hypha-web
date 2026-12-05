@@ -128,7 +128,12 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
     await signal('none', null, { archived: true });
     expect(
       await q.findSignalRoom({ spaceId, slug: `${PREFIX}-one` }, { db }),
-    ).toMatchObject({ archived: false, roomId: room('one') });
+    ).toMatchObject({
+      title: 'T',
+      creatorId: personId,
+      archived: false,
+      roomId: room('one'),
+    });
     expect(
       await q.findSignalRoom({ spaceId, slug: `${PREFIX}-none` }, { db }),
     ).toMatchObject({ archived: true, roomId: null });
@@ -171,14 +176,14 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
   });
 
   it('lists a person’s accounts in every environment, and the names of accounts', async () => {
-    const links = await q.findPersonMatrixLinks({ sub }, { db });
+    const links = await q.findPersonMatrixLinks({ personId }, { db });
     expect(links.map((l) => [l.environment, l.matrixUserId]).sort()).toEqual([
       ['preview', mxid('prev')],
       ['production', mxid('prod')],
     ]);
-    expect(await q.findPersonMatrixLinks({ sub: `${sub}x` }, { db })).toEqual(
-      [],
-    );
+    expect(
+      await q.findPersonMatrixLinks({ personId: personId + 1_000_000 }, { db }),
+    ).toEqual([]);
     const names = await q.selectMatrixAccountNames(
       { matrixUserIds: [mxid('prod'), mxid('prev'), mxid('gone')] },
       { db },
@@ -190,5 +195,16 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
     expect(
       (await q.selectMatrixAccountNames({ matrixUserIds: [] }, { db })).size,
     ).toBe(0);
+  });
+
+  it('finds one person’s account in one environment', async () => {
+    const find = (personId: number, environment: string | null) =>
+      q.findPersonMatrixAccount({ personId, environment }, { db });
+    expect(await find(personId, 'production')).toBe(mxid('prod'));
+    expect(await find(personId, 'preview')).toBe(mxid('prev'));
+    expect(await find(personId, 'development')).toBeNull();
+    expect(await find(personId, 'unknown')).toBeNull();
+    expect(await find(personId, null)).toBeNull();
+    expect(await find(personId + 1_000_000, 'production')).toBeNull();
   });
 });

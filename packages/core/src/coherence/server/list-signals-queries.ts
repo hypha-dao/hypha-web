@@ -6,11 +6,16 @@ import { COHERENCE_TYPES } from '../coherence-types';
 import { DEFAULT_SIGNAL_PROGRESS_STATUS } from '../signal-workflow';
 import {
   composeRanking,
+  mentionedExpr,
+  needsResponseExpr,
   netVotersExpr,
   newestFirst,
   relevanceRanking,
   type Ranking,
+  type SignalAttention,
 } from './signal-relevance';
+
+export type { SignalAttention } from './signal-relevance';
 
 /**
  * Read queries of the signals list for the MCP feature function. Everything the list needs
@@ -47,6 +52,8 @@ export type SignalFilter = {
   includeArchived?: boolean;
   /** Only signals changed (or created) at or after this instant. */
   updatedSince?: Date;
+  /** Only signals that need this person's response (#2864). */
+  needsResponseOf?: SignalAttention;
   /** The task-like group, kept for the migration period. */
   legacy?: {
     status?: string;
@@ -66,7 +73,12 @@ export type SignalOrder =
   | 'relevance';
 
 /** What the `relevance` order needs: the person it ranks for and, optionally, the lookback. */
-export type SignalRelevance = { personId: number; lookbackDays?: number };
+export type SignalRelevance = {
+  personId: number;
+  lookbackDays?: number;
+  /** The person's unanswered chat mentions, by room (#2864); absent when Matrix was not read. */
+  mentions?: SignalAttention['mentions'];
+};
 
 export type SignalRow = {
   id: number;
@@ -94,6 +106,8 @@ export type SignalRow = {
   originKind: string;
   /** Self-declared client name snapshot, or null. */
   originClientLabel: string | null;
+  /** An unanswered chat mention of the viewer (#2864); false when attention was not read. */
+  attentionMentioned: boolean;
 };
 
 export type SignalUpvoteRow = {
@@ -207,6 +221,9 @@ export function buildSignalWhere(
   if (filter.minVoters !== undefined) {
     conditions.push(sql`${netVotersExpr} >= ${filter.minVoters}`);
   }
+  if (filter.needsResponseOf) {
+    conditions.push(needsResponseExpr(filter.needsResponseOf));
+  }
   if (filter.updatedSince) {
     conditions.push(
       sql`c.updated_at >= ${filter.updatedSince.toISOString()}::timestamp`,
@@ -237,6 +254,8 @@ export async function selectSignalsPage(
     order: SignalOrder;
     /** Required by the `relevance` order. */
     relevance?: SignalRelevance;
+    /** Read the "needs my response" reasons of each row for this person (#2864). */
+    attention?: SignalAttention;
     offset: number;
     limit: number;
     /** `null` = do not read descriptions; a number = read that many leading characters. */
@@ -262,6 +281,9 @@ export async function selectSignalsPage(
         ) u on u.coherence_id = c.id`
       : sql``;
   const ranking = signalRanking(order, filter.spaceId, args.relevance);
+  const attentionColumns = args.attention
+    ? sql`${mentionedExpr(args.attention)} as attention_mentioned`
+    : sql`false as attention_mentioned`;
 
   const result = await db.execute(sql`
     ${ranking.with ?? sql``}
@@ -277,7 +299,8 @@ export async function selectSignalsPage(
            ${statusExpr} as status, ${boardExpr(workflow)} as board,
            c.assignee_ids, c.indicative_payouts, c.capitals,
            ${overdueExpr} as overdue,
-           c.origin_kind, c.origin_client_label
+           c.origin_kind, c.origin_client_label,
+           ${attentionColumns}
     from coherences c
     left join people p on p.id = c.creator_id
     ${upvoteJoin}
@@ -310,6 +333,7 @@ export async function selectSignalsPage(
     originKind: String(row.origin_kind ?? 'unknown'),
     originClientLabel:
       row.origin_client_label == null ? null : String(row.origin_client_label),
+    attentionMentioned: row.attention_mentioned === true,
   }));
 }
 
@@ -346,6 +370,7 @@ function signalRanking(
         personId: relevance.personId,
         tagsArray: tagsArrayOf,
         lookbackDays: relevance.lookbackDays,
+        mentions: relevance.mentions,
       });
     default:
       return composeRanking([newestFirst()]);

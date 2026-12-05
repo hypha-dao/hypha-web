@@ -8,9 +8,9 @@ import {
   DCR_ALLOWED_SCOPES,
   SCOPES_REQUIRING_SPACES_READ,
   allowedScopesForResource,
-  channelForResource,
+  kindOfResource,
   loadAuthServerConfig,
-  scopesForChannel,
+  scopesForResourceKind,
 } from '../config';
 import { describeScope } from '../scope-copy';
 import { withImpliedScopes } from '../auth';
@@ -24,8 +24,12 @@ describe('signals:write in the scope vocabulary', () => {
   it('is issued by the server, is a write scope, and starts unticked for every client', () => {
     expect(AUTH_SERVER_SCOPES).toContain('signals:write');
     expect(AUTH_SERVER_WRITE_SCOPES).toContain('signals:write');
-    expect(ALWAYS_UNTICKED_SCOPES).toEqual(['signals:write']);
-    expect(SCOPES_REQUIRING_SPACES_READ).toEqual(['signals:write']);
+    // #2610 batch 4b: quests:write follows the same two rules.
+    expect(ALWAYS_UNTICKED_SCOPES).toEqual(['signals:write', 'quests:write']);
+    expect(SCOPES_REQUIRING_SPACES_READ).toEqual([
+      'signals:write',
+      'quests:write',
+    ]);
   });
 
   it('dynamic registration keeps its previous scope list (no signals:write)', () => {
@@ -46,10 +50,10 @@ describe('signals:write in the scope vocabulary', () => {
 
 describe('allowed scopes per channel', () => {
   it('the /mcp resource is the MCP channel; every other resource is the API', () => {
-    expect(channelForResource(MCP)).toBe('mcp');
-    expect(channelForResource(`${MCP}/`)).toBe('api');
-    expect(channelForResource(API)).toBe('api');
-    expect(channelForResource('not a url')).toBe('api');
+    expect(kindOfResource(MCP)).toBe('mcp');
+    expect(kindOfResource(`${MCP}/`)).toBe('api');
+    expect(kindOfResource(API)).toBe('api');
+    expect(kindOfResource('not a url')).toBe('api');
   });
 
   it('MCP accepts reads only while MCP writes are off', () => {
@@ -59,11 +63,12 @@ describe('allowed scopes per channel', () => {
     ]);
   });
 
-  it('MCP accepts signals:write only while MCP writes are on', () => {
+  it('MCP accepts the write scopes only while MCP writes are on', () => {
     expect(allowedScopesForResource(MCP, on)).toEqual([
       'spaces:read',
       'offline_access',
       'signals:write',
+      'quests:write',
     ]);
   });
 
@@ -74,10 +79,14 @@ describe('allowed scopes per channel', () => {
         'agreements:vote',
         'offline_access',
       ]);
-      expect(scopesForChannel('api', options)).not.toContain('signals:write');
+      expect(scopesForResourceKind('api', options)).not.toContain(
+        'signals:write',
+      );
     }
     expect([...API_RESOURCE_SCOPES].sort()).toEqual(
-      AUTH_SERVER_SCOPES.filter((s) => s !== 'signals:write').sort(),
+      AUTH_SERVER_SCOPES.filter(
+        (s) => s !== 'signals:write' && s !== 'quests:write',
+      ).sort(),
     );
   });
 
@@ -161,50 +170,46 @@ describe('consent text of signals:write', () => {
     return {
       ...(consent.scopes.signalsWrite as {
         title: string;
-        detail: string;
+        covers: string;
+        help: string;
         warning: string;
       }),
       picker: consent.spaces.titleWithWrite as string,
     };
   };
 
-  it('English says it creates, edits, votes and comments, cannot delete, and is not selected by default', () => {
-    const { title, detail, warning, picker } = read('en');
-    expect(title).toMatch(/signals/i);
-    expect(detail).toMatch(/spaces you choose/i);
-    expect(detail).toMatch(/in your name/i);
-    expect(title).toMatch(/create, edit, vote on and comment on signals/i);
-    // #2775: the scope also edits (creator's own signals), archives, moves boards and votes.
-    expect(detail).toMatch(/edit and archive the signals you created/i);
-    expect(detail).toMatch(/vote on signals with your voting power/i);
-    // #2610 batch 3: it also writes comments; boards are called domains in the app.
-    expect(detail).toMatch(/write comments in their discussions/i);
-    expect(detail).toMatch(/between domains/i);
-    expect(detail).toMatch(/cannot delete anything/i);
-    expect(detail).not.toMatch(/cannot edit/i);
-    expect(detail).toMatch(/not selected unless you tick it/i);
+  it('English says it creates, edits, votes and comments, deletes nothing, and is not selected by default', () => {
+    const { title, covers, help, warning, picker } = read('en');
+    expect(title).toBe('Write signals');
+    expect(covers).toBe(
+      'Create, edit, vote and comment on signals; archive your own.',
+    );
+    expect(help).toMatch(/in your name, in the spaces below/i);
+    expect(help).toMatch(/move signals between domains/i);
+    expect(help).toMatch(/nothing is deleted/i);
+    expect(help).toMatch(/not selected unless you tick it/i);
     expect(warning).toMatch(/has not approved this app/i);
     expect(warning).toMatch(/post, edit, vote on and comment on signals/i);
-    expect(picker).toMatch(/create, edit, vote on and comment on signals/i);
+    // #2610 batch 4b: the picker title covers every write scope, so it names none.
+    expect(picker).toBe('In which spaces can this app read and act for you?');
   });
 
-  it('spaces:read names the discussions, and stays a permission that changes nothing', () => {
+  it('spaces:read names the discussions', () => {
     const detail = (locale: string) =>
       JSON.parse(
         readFileSync(
           new URL(`../../../i18n/src/messages/${locale}.json`, import.meta.url),
           'utf8',
         ),
-      ).AuthServer.consent.scopes.spacesRead.detail as string;
-    expect(detail('en')).toMatch(/signals and their discussions/i);
-    expect(detail('en')).toMatch(/cannot change anything/i);
+      ).AuthServer.consent.scopes.spacesRead.covers as string;
+    expect(detail('en')).toMatch(/signals and discussions/i);
     const discussions: Record<string, RegExp> = {
       de: /diskussionen/i,
       es: /conversaciones/i,
       fr: /discussions/i,
       mk: /дискусии/i,
       nl: /discussies/i,
-      no: /diskusjonene/i,
+      no: /diskusjoner/i,
       pt: /conversas/i,
     };
     for (const [locale, word] of Object.entries(discussions)) {
@@ -212,16 +217,45 @@ describe('consent text of signals:write', () => {
     }
   });
 
-  it('every locale carries its own title, detail, warning and picker title', () => {
+  it('spaces:read names the members of the spaces (#2610 batch 4a)', () => {
+    const detail = (locale: string) =>
+      JSON.parse(
+        readFileSync(
+          new URL(`../../../i18n/src/messages/${locale}.json`, import.meta.url),
+          'utf8',
+        ),
+      ).AuthServer.consent.scopes.spacesRead.covers as string;
+    const members: Record<string, RegExp> = {
+      en: /members/i,
+      de: /Mitglieder/,
+      es: /miembros/,
+      fr: /membres/,
+      mk: /членови/,
+      nl: /leden/,
+      no: /medlemmer/,
+      pt: /membros/,
+    };
+    for (const [locale, words] of Object.entries(members)) {
+      expect(detail(locale), locale).toMatch(words);
+    }
+  });
+
+  it('every locale carries its own title, covers, help, warning and picker title', () => {
     const english = read('en');
     for (const locale of LOCALES) {
       const copy = read(locale);
-      for (const key of ['title', 'detail', 'warning', 'picker'] as const) {
+      for (const key of [
+        'title',
+        'covers',
+        'help',
+        'warning',
+        'picker',
+      ] as const) {
         expect(copy[key].length, `${locale}.${key}`).toBeGreaterThan(0);
         if (locale !== 'en')
           expect(copy[key], `${locale}.${key}`).not.toBe(english[key]);
       }
-      expect(copy.detail.length).toBeGreaterThan(80);
+      expect(copy.covers.length).toBeGreaterThan(20);
     }
   });
 });

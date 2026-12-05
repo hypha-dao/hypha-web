@@ -26,7 +26,7 @@ export function CallRaiseHandBadge({
     <span
       className={cn(
         positionClass,
-        'inline-flex items-center gap-0.5 rounded-full bg-black/70 px-1.5 py-0.5 text-white',
+        'inline-flex items-center gap-0.5 rounded-[var(--call-tile-chip-radius,9999px)] bg-black/70 px-1.5 py-0.5 text-white',
         className,
       )}
       aria-label={ariaLabel}

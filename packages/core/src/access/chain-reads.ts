@@ -347,6 +347,72 @@ export async function readSpaceMembersBatch(
   return result;
 }
 
+/** At most this many listed delegates are checked for a member delegator per roster read. */
+export const ROSTER_DELEGATES_MAX = 500;
+
+export type SpaceRosterChain = {
+  /** On-chain members, lowercase, without repeats, in contract order. */
+  members: string[];
+  /**
+   * Listed delegates (lowercase) with at least one delegator who is a member: the same rule as
+   * `readMemberAndDelegate`. A listed delegate without one is left out.
+   */
+  delegates: string[];
+  /** False when the delegate list was longer than `ROSTER_DELEGATES_MAX` and was cut. */
+  delegatesComplete: boolean;
+};
+
+/**
+ * The people a space has on chain right now (#2610 batch 4a): its members, and its delegates
+ * who act for at least one member. Two multicalls at `latest`; throws when either fails, so a
+ * caller never mistakes an unread roster for an empty one. Not cached: a list is read fresh.
+ */
+export async function readSpaceRoster(
+  web3SpaceId: number,
+): Promise<SpaceRosterChain> {
+  const spaceId = BigInt(web3SpaceId);
+  const [details, listed] = (await web3Client.multicall({
+    allowFailure: false,
+    blockTag: BLOCK_TAG,
+    contracts: [
+      getSpaceDetails({ spaceId }),
+      getDelegatesForSpace({ spaceId }),
+    ],
+  })) as unknown as [SpaceDetailsTuple, readonly string[]];
+
+  const lower = (values: readonly unknown[]) => [
+    ...new Set(
+      values
+        .map((value) => String(value ?? '').toLowerCase())
+        .filter((value) => /^0x[0-9a-f]{40}$/.test(value)),
+    ),
+  ];
+  const members = lower(details[4] ?? []);
+  const allDelegates = lower(listed ?? []);
+  const checked = allDelegates.slice(0, ROSTER_DELEGATES_MAX);
+  const memberSet = new Set(members);
+
+  const delegators =
+    checked.length === 0
+      ? []
+      : ((await web3Client.multicall({
+          allowFailure: false,
+          blockTag: BLOCK_TAG,
+          contracts: checked.map((address) =>
+            getDelegators({ user: address as `0x${string}`, spaceId }),
+          ),
+        })) as unknown as (readonly string[])[]);
+
+  const delegates = checked.filter((_, i) =>
+    (delegators[i] ?? []).some((d) => memberSet.has(String(d).toLowerCase())),
+  );
+  return {
+    members,
+    delegates,
+    delegatesComplete: allDelegates.length <= ROSTER_DELEGATES_MAX,
+  };
+}
+
 /** Delegators (lowercase) of `address` per space; failed reads omitted. */
 export async function readDelegatorsBatch(
   address: `0x${string}`,
