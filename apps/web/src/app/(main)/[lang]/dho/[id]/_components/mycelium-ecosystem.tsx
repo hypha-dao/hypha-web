@@ -282,7 +282,46 @@ function hyphaPath(
   return `M${x1},${y1} Q${control.x},${control.y} ${x2},${y2}`;
 }
 
-function separateNodes(nodes: PlacedNode[], width: number, height: number) {
+/** A rail-width pane. Wide ecosystem views keep the roomier ring. */
+const NARROW_PANE = 440;
+
+function paneGeometry(width: number, height: number) {
+  const roomX = width / 2;
+  const roomY = height / 2;
+  const narrow = width < NARROW_PANE;
+  const labelPadX = narrow ? 28 : roomX > 180 ? 78 : 40;
+  const labelPadY = narrow ? 22 : roomY > 150 ? 36 : 22;
+  const minDim = Math.max(160, Math.min(width, height) - labelPadY * 2);
+  const nodeScale = narrow
+    ? Math.min(1, Math.max(0.72, Math.min(width, height) / 480))
+    : Math.min(1.35, Math.max(0.85, minDim / 420));
+  const reachX = Math.max(64, roomX - labelPadX);
+  const reachY = Math.max(64, roomY - labelPadY);
+  return {
+    narrow,
+    nodeScale,
+    reachX,
+    reachY,
+    reach: Math.min(reachX, reachY),
+    // Wide panes reserve a full name beside each node. A narrow pane spends
+    // that margin on the ring, or the nodes collapse into the middle.
+    insetX: narrow ? 6 : 72,
+    insetY: narrow ? 14 : 36,
+  };
+}
+
+function fitLabel(name: string, maxPx: number) {
+  const chars = Math.max(4, Math.floor(Math.max(28, maxPx) / 6.2));
+  if (name.length <= chars) return name;
+  return `${name.slice(0, chars - 1).trimEnd()}…`;
+}
+
+function separateNodes(
+  nodes: PlacedNode[],
+  width: number,
+  height: number,
+  insets?: { x: number; y: number },
+) {
   for (let pass = 0; pass < 28; pass += 1) {
     for (let i = 0; i < nodes.length; i += 1) {
       for (let j = i + 1; j < nodes.length; j += 1) {
@@ -317,8 +356,8 @@ function separateNodes(nodes: PlacedNode[], width: number, height: number) {
     for (const node of nodes) {
       if (node.role === 'focus') continue;
       // Leave room for outward name labels past the node edge.
-      const marginX = node.r + 72;
-      const marginY = node.r + 36;
+      const marginX = node.r + (insets?.x ?? 72);
+      const marginY = node.r + (insets?.y ?? 36);
       node.x = Math.min(width - marginX, Math.max(marginX, node.x));
       node.y = Math.min(height - marginY, Math.max(marginY, node.y));
     }
@@ -386,14 +425,8 @@ function layoutField(
   const cx = width / 2;
   const cy = height / 2;
   // Room outside the ring so a name can sit beside its node instead of on it.
-  const roomX = Math.min(cx, width - cx);
-  const roomY = Math.min(cy, height - cy);
-  const labelPadX = roomX > 180 ? 78 : 40;
-  const labelPadY = roomY > 150 ? 36 : 22;
-  const minDim = Math.max(160, Math.min(width, height) - labelPadY * 2);
-  const nodeScale = Math.min(1.35, Math.max(0.85, minDim / 420));
-  const maxReach = Math.max(72, Math.min(roomX - labelPadX, roomY - labelPadY));
-  const reach = maxReach;
+  const geo = paneGeometry(width, height);
+  const { nodeScale, reach, reachX, reachY } = geo;
   if (parent) {
     const placed = layoutNeighborhood({
       tree,
@@ -402,9 +435,14 @@ function layoutField(
       cx,
       cy,
       reach,
+      reachX,
+      reachY,
       nodeScale,
     });
-    separateNodes(placed.nodes, width, height);
+    separateNodes(placed.nodes, width, height, {
+      x: geo.insetX,
+      y: geo.insetY,
+    });
     return {
       nodes: placed.nodes,
       links: retargetLinks(placed.nodes, placed.links),
@@ -453,9 +491,10 @@ function layoutField(
         ? reach
         : innerRadius +
           ((depth - 1) / Math.max(1, maxDepth - 1)) * (reach - innerRadius);
+    const unit = reach > 0 ? dist / reach : 0;
     return {
-      x: cx + Math.cos(angle) * dist,
-      y: cy + Math.sin(angle) * dist,
+      x: cx + Math.cos(angle) * reachX * unit,
+      y: cy + Math.sin(angle) * reachY * unit,
     };
   };
 
@@ -501,7 +540,7 @@ function layoutField(
     });
   });
 
-  separateNodes(nodes, width, height);
+  separateNodes(nodes, width, height, { x: geo.insetX, y: geo.insetY });
   return { nodes, links: retargetLinks(nodes, links) };
 }
 
@@ -516,6 +555,8 @@ function layoutNeighborhood({
   cx,
   cy,
   reach,
+  reachX = reach,
+  reachY = reach,
   nodeScale,
 }: {
   tree: SpaceNode;
@@ -524,6 +565,8 @@ function layoutNeighborhood({
   cx: number;
   cy: number;
   reach: number;
+  reachX?: number;
+  reachY?: number;
   nodeScale: number;
 }): { nodes: PlacedNode[]; links: PlacedLink[] } {
   const focusR = Math.round(36 * nodeScale);
@@ -577,8 +620,8 @@ function layoutNeighborhood({
         ? gapCenter + Math.PI
         : edge + (span * index) / (satellites.length - 1);
     const at = {
-      x: cx + Math.cos(angle) * reach,
-      y: cy + Math.sin(angle) * reach,
+      x: cx + Math.cos(angle) * reachX,
+      y: cy + Math.sin(angle) * reachY,
     };
     const radius = satellite.role === 'parent' ? satelliteR + 2 : satelliteR;
     nodes.push({
@@ -630,13 +673,9 @@ function layoutPersonField(
 ): { nodes: PlacedNode[]; links: PlacedLink[] } {
   const cx = width / 2;
   const cy = height / 2;
-  const roomX = Math.min(cx, width - cx);
-  const roomY = Math.min(cy, height - cy);
-  const labelPadX = roomX > 180 ? 78 : 40;
-  const labelPadY = roomY > 150 ? 36 : 22;
-  const minDim = Math.max(160, Math.min(width, height) - labelPadY * 2);
-  const nodeScale = Math.min(1.35, Math.max(0.85, minDim / 420));
-  const maxReach = Math.max(72, Math.min(roomX - labelPadX, roomY - labelPadY));
+  const geo = paneGeometry(width, height);
+  const { nodeScale, reachX, reachY } = geo;
+  const maxReach = geo.reach;
   const focusR = Math.round(36 * nodeScale);
   const childR = Math.round(24 * nodeScale);
   const hub: PlacedNode = {
@@ -671,15 +710,15 @@ function layoutPersonField(
       name: space.name,
       slug: space.slug,
       logoUrl: space.logoUrl,
-      x: cx + Math.cos(angle) * ringRadius,
-      y: cy + Math.sin(angle) * ringRadius,
+      x: cx + Math.cos(angle) * reachX * (ringRadius / Math.max(geo.reach, 1)),
+      y: cy + Math.sin(angle) * reachY * (ringRadius / Math.max(geo.reach, 1)),
       r: childR,
       role: 'child',
       hasHiddenChildren: false,
       kind: 'space',
     });
   });
-  separateNodes(nodes, width, height);
+  separateNodes(nodes, width, height, { x: geo.insetX, y: geo.insetY });
   const hubNode = nodes[0] ?? hub;
   const links: PlacedLink[] = nodes.slice(1).map((node, index) => ({
     id: `member-space-${node.id}`,
@@ -1477,7 +1516,11 @@ export function MyceliumEcosystem({
           return (
             <section
               key={lens}
-              className="flex flex-col border border-border !bg-transparent p-3"
+              className={
+                stacked
+                  ? 'flex flex-col border border-border !bg-transparent px-1 py-3'
+                  : 'flex flex-col border border-border !bg-transparent p-3'
+              }
             >
               <div className="flex items-start justify-between gap-2">
                 <h3 className="px-1 pb-2 text-1 tracking-[0.12em] text-neutral-11 uppercase">
@@ -1777,24 +1820,53 @@ export function MyceliumEcosystem({
                               const dy = node.y - originY;
                               const len = Math.hypot(dx, dy) || 1;
                               const outward = node.role !== 'focus';
-                              const labelDistance = node.r + 16;
-                              const labelX = outward
-                                ? node.x + (dx / len) * labelDistance
-                                : node.x;
-                              const labelY = outward
-                                ? node.y + (dy / len) * labelDistance + 4
-                                : node.y + node.r + 18;
-                              const anchor = !outward
-                                ? 'middle'
-                                : dx > node.r * 0.45
-                                ? 'start'
-                                : dx < -node.r * 0.45
-                                ? 'end'
-                                : 'middle';
-                              const name =
-                                node.name.length > 22
-                                  ? `${node.name.slice(0, 21).trimEnd()}…`
-                                  : node.name;
+                              const narrow = size.width < NARROW_PANE;
+                              const hubR = focusNode?.r ?? node.r;
+                              let labelX = node.x;
+                              let labelY = node.y + node.r + 18;
+                              let anchor: 'start' | 'middle' | 'end' = 'middle';
+                              let maxPx = size.width - 16;
+                              if (outward && narrow && Math.abs(dx) > 8) {
+                                // Name sits in the band between the node and the
+                                // pane edge, clear of the hub, so it can use the
+                                // width the ring just opened up.
+                                const towardEnd = dx > 0;
+                                anchor = towardEnd ? 'end' : 'start';
+                                labelX = towardEnd ? size.width - 8 : 8;
+                                labelY =
+                                  dy >= 0
+                                    ? node.y + node.r + 13
+                                    : node.y - node.r - 3;
+                                const hubEdge = towardEnd
+                                  ? originX + hubR + 8
+                                  : originX - hubR - 8;
+                                maxPx = Math.abs(labelX - hubEdge) - node.r;
+                              } else if (outward) {
+                                const labelDistance = node.r + 16;
+                                labelX = node.x + (dx / len) * labelDistance;
+                                labelY =
+                                  node.y + (dy / len) * labelDistance + 4;
+                                anchor =
+                                  dx > node.r * 0.45
+                                    ? 'start'
+                                    : dx < -node.r * 0.45
+                                    ? 'end'
+                                    : 'middle';
+                                maxPx =
+                                  anchor === 'start'
+                                    ? size.width - labelX - 4
+                                    : anchor === 'end'
+                                    ? labelX - 4
+                                    : Math.min(labelX, size.width - labelX) *
+                                        2 -
+                                      8;
+                              } else if (narrow) {
+                                maxPx = Math.min(size.width - 24, 168);
+                              }
+                              labelY = Math.min(
+                                size.height - 16,
+                                Math.max(12, labelY),
+                              );
                               return (
                                 <text
                                   x={labelX}
@@ -1802,7 +1874,11 @@ export function MyceliumEcosystem({
                                   textAnchor={anchor}
                                   className="fill-foreground text-[11px]"
                                 >
-                                  {name}
+                                  {narrow
+                                    ? fitLabel(node.name, maxPx)
+                                    : node.name.length > 22
+                                    ? `${node.name.slice(0, 21).trimEnd()}…`
+                                    : node.name}
                                 </text>
                               );
                             })()}
@@ -1898,7 +1974,14 @@ export function MyceliumEcosystem({
                                   textAnchor="middle"
                                   className="fill-foreground text-[11px]"
                                 >
-                                  {node.label.length > 18
+                                  {size.width < NARROW_PANE
+                                    ? fitLabel(
+                                        node.label,
+                                        Math.min(node.x, size.width - node.x) *
+                                          2 -
+                                          8,
+                                      )
+                                    : node.label.length > 18
                                     ? `${node.label.slice(0, 17).trimEnd()}…`
                                     : node.label}
                                 </text>
