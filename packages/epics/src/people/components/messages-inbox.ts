@@ -13,6 +13,7 @@ export type InboxChannelKind =
   | 'space'
   | 'space-public'
   | 'signal'
+  | 'pipeline'
   | 'quest'
   | 'proposal'
   | 'context'
@@ -26,6 +27,7 @@ export type InboxFilter =
   | 'rooms'
   | 'proposals'
   | 'signals'
+  | 'pipeline'
   | 'quests'
   | 'context'
   | 'ecosystem'
@@ -38,6 +40,7 @@ export const INBOX_FILTERS: readonly InboxFilter[] = [
   'rooms',
   'proposals',
   'signals',
+  'pipeline',
   'quests',
   'context',
   'ecosystem',
@@ -55,6 +58,7 @@ const ROOM_TYPE_KIND: Record<string, InboxChannelKind> = {
   'io.hypha.room.space': 'space',
   'io.hypha.room.space-public': 'space-public',
   'io.hypha.room.signal': 'signal',
+  'io.hypha.room.pipeline': 'pipeline',
   'io.hypha.room.quest': 'quest',
   'io.hypha.room.proposal': 'proposal',
   'io.hypha.room.context': 'context',
@@ -77,6 +81,8 @@ export type InboxPlace = {
   proposalSlug: string | null;
   contextSectionKey: string | null;
   contextSectionTitle: string | null;
+  pipelineTitle: string | null;
+  pipelineDealId: number | null;
 };
 
 export type InboxSpaceLabel = {
@@ -101,6 +107,17 @@ export type InboxSignalLabel = {
   rootTitle: string;
   /** The member is an assignee, so signal messages notify them. */
   notified: boolean;
+};
+
+/** Pipeline item the member can discuss. */
+export type InboxPipelineLabel = {
+  roomId: string;
+  title: string;
+  dealId: number;
+  spaceSlug: string;
+  spaceTitle: string;
+  rootSlug: string;
+  rootTitle: string;
 };
 
 /** Quest channel opened when a Quest proposal passes. */
@@ -142,6 +159,7 @@ export type InboxContext = {
   proposals?: readonly InboxProposalLabel[];
   contexts?: readonly InboxContextSectionLabel[];
   quests?: readonly InboxQuestLabel[];
+  pipelines?: readonly InboxPipelineLabel[];
 };
 
 export type JoinedChannelSnapshot = {
@@ -194,6 +212,7 @@ export function isInboxChannelKind(
     kind === 'space' ||
     kind === 'space-public' ||
     kind === 'signal' ||
+    kind === 'pipeline' ||
     kind === 'quest' ||
     kind === 'proposal' ||
     kind === 'context' ||
@@ -287,6 +306,11 @@ export function channelIsRelevantToMember(
       (section) => section.roomId.trim() === roomId,
     );
   }
+  if (place.kind === 'pipeline') {
+    // The member has already joined this room. It still stays out of the list
+    // until it has a message — see channelRowsFromSnapshots.
+    return true;
+  }
   return false;
 }
 
@@ -354,6 +378,7 @@ export function rowMatchesMobileInboxTab(
     kind === 'space' ||
     kind === 'space-public' ||
     kind === 'signal' ||
+    kind === 'pipeline' ||
     kind === 'quest' ||
     kind === 'proposal' ||
     kind === 'context' ||
@@ -394,6 +419,7 @@ export function rowMatchesInboxFilter(
       kind === 'space' ||
       kind === 'space-public' ||
       kind === 'signal' ||
+      kind === 'pipeline' ||
       kind === 'quest' ||
       kind === 'proposal' ||
       kind === 'context'
@@ -402,10 +428,24 @@ export function rowMatchesInboxFilter(
   if (filter === 'rooms') return kind === 'space' || kind === 'space-public';
   if (filter === 'proposals') return kind === 'proposal';
   if (filter === 'signals') return kind === 'signal';
+  if (filter === 'pipeline') return kind === 'pipeline';
   if (filter === 'quests') return kind === 'quest';
   if (filter === 'context') return kind === 'context';
   if (filter === 'ecosystem') return kind === 'ecosystem';
   return kind === 'network';
+}
+
+/**
+ * Pipeline is a space channel group, but it stays out of the menu until this
+ * member has a pipeline conversation with a message. Empty rooms and a quiet
+ * inbox do not add the group.
+ */
+export function inboxFilterIsListed(
+  filter: InboxFilter,
+  counts: { total: number },
+): boolean {
+  if (filter === 'pipeline') return counts.total > 0;
+  return true;
 }
 
 export function inboxFilterCounts(
@@ -531,6 +571,15 @@ function proposalByRoomId(
   return proposals?.find((proposal) => proposal.roomId.trim() === id) ?? null;
 }
 
+function pipelineByRoomId(
+  pipelines: readonly InboxPipelineLabel[] | undefined,
+  roomId: string,
+) {
+  const id = roomId.trim();
+  if (!id) return null;
+  return pipelines?.find((deal) => deal.roomId.trim() === id) ?? null;
+}
+
 function contextSectionByRoomId(
   contexts: readonly InboxContextSectionLabel[] | undefined,
   roomId: string,
@@ -571,6 +620,7 @@ export function inboxKindForJoinedRoom(input: {
   if (questByRoomId(context.quests, input.roomId)) return 'quest';
   if (proposalByRoomId(context.proposals, input.roomId)) return 'proposal';
   if (contextSectionByRoomId(context.contexts, input.roomId)) return 'context';
+  if (pipelineByRoomId(context.pipelines, input.roomId)) return 'pipeline';
   return null;
 }
 
@@ -602,7 +652,11 @@ export function resolveInboxPlace(
     kind === 'context'
       ? contextSectionByRoomId(context.contexts, snapshot.roomId)
       : null;
-  const owner = signal ?? quest ?? proposal ?? section;
+  const pipeline =
+    kind === 'pipeline'
+      ? pipelineByRoomId(context.pipelines, snapshot.roomId)
+      : null;
+  const owner = signal ?? quest ?? proposal ?? section ?? pipeline;
   const byRoom = spaceByRoomId(context.spaces, snapshot.roomId);
   const bySlug = spaceBySlug(
     context.spaces,
@@ -633,6 +687,11 @@ export function resolveInboxPlace(
     proposalSlug: clean(proposal?.slug),
     contextSectionKey: clean(section?.sectionKey),
     contextSectionTitle: clean(section?.title),
+    pipelineTitle: clean(pipeline?.title),
+    pipelineDealId:
+      pipeline && Number.isInteger(pipeline.dealId) && pipeline.dealId > 0
+        ? pipeline.dealId
+        : null,
   };
 }
 
@@ -670,7 +729,8 @@ export function inboxContextLine(
     place.kind === 'space-public' ||
     place.kind === 'quest' ||
     place.kind === 'proposal' ||
-    place.kind === 'context'
+    place.kind === 'context' ||
+    place.kind === 'pipeline'
   ) {
     const parts = [space, root].filter((part): part is string => Boolean(part));
     return parts.length > 0 ? parts.join(' · ') : null;
@@ -690,6 +750,9 @@ export function channelDisplayName(
   }
   if (place.kind === 'context' && place.contextSectionTitle) {
     return place.contextSectionTitle;
+  }
+  if (place.kind === 'pipeline' && place.pipelineTitle) {
+    return place.pipelineTitle;
   }
   if (place.kind === 'network') {
     const named = snapshot.name.trim();
@@ -747,6 +810,11 @@ export function inboxContextHref(
       proposal,
     )}`;
   }
+  if (place.kind === 'pipeline') {
+    const dealId = place.pipelineDealId;
+    if (!space || dealId == null) return null;
+    return `/${locale}/dho/${space}/pipeline/deal/${dealId}`;
+  }
   if (place.kind === 'context') {
     if (!space) return null;
     const section = place.contextSectionKey?.trim();
@@ -786,6 +854,8 @@ export function directInboxPlace(kind: 'dm' | 'group'): InboxPlace {
     proposalSlug: null,
     contextSectionKey: null,
     contextSectionTitle: null,
+    pipelineTitle: null,
+    pipelineDealId: null,
   };
 }
 

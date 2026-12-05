@@ -11,6 +11,8 @@ export const HYPHA_ROOM_TYPES = {
   group: 'io.hypha.room.group',
   /** Discussion room of one signal (`coherences.room_id`). */
   signal: 'io.hypha.room.signal',
+  /** Discussion room of one pipeline item (`deals.chat_room_id`). */
+  pipeline: 'io.hypha.room.pipeline',
   /** Discussion room of one proposal (`documents.chat_room_id`). */
   proposal: 'io.hypha.room.proposal',
   /** Discussion room of one Space Context section (`space_context_sections.chat_room_id`). */
