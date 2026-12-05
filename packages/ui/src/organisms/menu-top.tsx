@@ -220,6 +220,7 @@ export const MenuTop = ({
     >
       <div
         ref={rowRef}
+        data-menu-top-row=""
         className={clsx(
           'mx-auto flex w-full min-w-0 items-center gap-x-2',
           // Start-align so a tight row cannot shove the logo off the left
@@ -230,12 +231,15 @@ export const MenuTop = ({
       >
         <div
           ref={leadingClusterRef}
-          className="flex shrink-0 items-center gap-1.5 sm:gap-2"
+          data-menu-top-leading=""
+          // The space name may shrink. The logo inside stays shrink-0, and the
+          // trailing cluster is shrink-0, so a long name cannot push the profile out.
+          className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2"
         >
           {leadingAction ? (
             <div
               className={clsx(
-                'flex shrink-0 items-center gap-1.5 sm:gap-2',
+                'flex min-w-0 items-center gap-1.5 sm:gap-2',
                 showLeadingActionOnlyWhenCompact && !isCompact ? 'hidden' : '',
               )}
             >
@@ -317,29 +321,39 @@ export const MenuTop = ({
             desktop action row is hidden by the app layout; `isCompact` still controls
             xl+ when the desktop group is collapsed into this column. */}
         <div
+          data-menu-top-trailing=""
           className={clsx(
-            'ml-auto items-center gap-1.5 max-xl:flex sm:gap-2',
+            'ml-auto shrink-0 items-center gap-1.5 max-xl:flex sm:gap-2',
             isCompact ? 'xl:flex' : 'xl:hidden',
           )}
         >
           {trailingAction ? (
-            <div className="flex shrink-0 items-center">{trailingAction}</div>
+            <div data-menu-top-tools="" className="flex shrink-0 items-center">
+              {trailingAction}
+            </div>
           ) : null}
-          {mobileAction ? (
-            <div className="flex shrink-0 items-center">{mobileAction}</div>
-          ) : null}
-          {showMobileHamburger ? (
-            <button
-              type="button"
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-chrome text-muted-foreground ring-1 ring-border/70 transition-colors hover:bg-muted/80 hover:text-foreground"
-              aria-label={isMobileMenuOpen ? closeMenuLabel : openMenuLabel}
-              aria-expanded={isMobileMenuOpen}
-              aria-controls="mobile-menu"
-              onClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
+          {mobileAction || showMobileHamburger ? (
+            <div
+              data-menu-top-end=""
+              className="relative z-30 flex shrink-0 items-center gap-1.5 sm:gap-2"
             >
-              {!isMobileMenuOpen && <Menu className="craft-icon" />}
-              {isMobileMenuOpen && <RxCross1 className="craft-icon" />}
-            </button>
+              {mobileAction ? (
+                <div className="flex shrink-0 items-center">{mobileAction}</div>
+              ) : null}
+              {showMobileHamburger ? (
+                <button
+                  type="button"
+                  className="flex h-[36px] w-[36px] items-center justify-center rounded-chrome text-muted-foreground ring-1 ring-border/70 transition-colors hover:bg-muted/80 hover:text-foreground"
+                  aria-label={isMobileMenuOpen ? closeMenuLabel : openMenuLabel}
+                  aria-expanded={isMobileMenuOpen}
+                  aria-controls="mobile-menu"
+                  onClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
+                >
+                  {!isMobileMenuOpen && <Menu className="craft-icon" />}
+                  {isMobileMenuOpen && <RxCross1 className="craft-icon" />}
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
 
