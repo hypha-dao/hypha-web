@@ -5372,10 +5372,7 @@
   "Energy": {
     "home": {
       "eyebrow": "Jouw energie · Jouw huis en onze {name}",
-      "title7d": "Wat je huis deze zeven dagen produceerde en verbruikte.",
-      "title30d": "Wat je huis deze 30 dagen produceerde en verbruikte.",
-      "title90d": "Wat je huis deze drie maanden produceerde en verbruikte.",
-      "title12m": "Wat je huis deze twaalf maanden produceerde en verbruikte.",
+      "title": "Wat je huis produceerde en verbruikte.",
       "balance": "Energiebalans",
       "live": "Live",
       "youProduce": "Jij produceert",

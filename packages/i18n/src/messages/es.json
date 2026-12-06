@@ -5380,10 +5380,7 @@
   "Energy": {
     "home": {
       "eyebrow": "Tu energía · Tu hogar y nuestro {name}",
-      "title7d": "Lo que tu hogar produjo y consumió estos siete días.",
-      "title30d": "Lo que tu hogar produjo y consumió estos 30 días.",
-      "title90d": "Lo que tu hogar produjo y consumió en estos tres meses.",
-      "title12m": "Lo que tu hogar produjo y consumió estos doce meses.",
+      "title": "Lo que tu hogar produjo y consumió.",
       "balance": "Balance energético",
       "live": "En vivo",
       "youProduce": "Tú produces",

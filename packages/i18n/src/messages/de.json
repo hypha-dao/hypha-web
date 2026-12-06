@@ -5366,10 +5366,7 @@
   "Energy": {
     "home": {
       "eyebrow": "Deine Energie · Dein Zuhause und unser {name}",
-      "title7d": "Was dein Zuhause in diesen sieben Tagen erzeugt und verbraucht hat.",
-      "title30d": "Was dein Zuhause in diesen 30 Tagen erzeugt und verbraucht hat.",
-      "title90d": "Was dein Zuhause in diesen drei Monaten erzeugt und verbraucht hat.",
-      "title12m": "Was dein Zuhause in diesen zwölf Monaten erzeugt und verbraucht hat.",
+      "title": "Was dein Zuhause erzeugt und verbraucht hat.",
       "balance": "Energiebilanz",
       "live": "Live",
       "youProduce": "Du erzeugst",

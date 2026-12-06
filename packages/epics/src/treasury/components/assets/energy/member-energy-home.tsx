@@ -224,15 +224,6 @@ export function MemberEnergyHome({
     ...seriesStyle(series.key),
   }));
 
-  const titleKey = (
-    {
-      '7d': 'title7d',
-      '30d': 'title30d',
-      '90d': 'title90d',
-      '12m': 'title12m',
-    } as const
-  )[timeframe];
-
   let status: string | null = null;
   if (telemetryLoading) status = tProduction('loadingTelemetry');
   else if (telemetryError) status = tProduction('telemetryError');

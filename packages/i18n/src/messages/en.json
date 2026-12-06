@@ -5402,10 +5402,7 @@
   "Energy": {
     "home": {
       "eyebrow": "Your energy · Your home and our {name}",
-      "title7d": "What your home produced and consumed these seven days.",
-      "title30d": "What your home produced and consumed these 30 days.",
-      "title90d": "What your home produced and consumed these three months.",
-      "title12m": "What your home produced and consumed these twelve months.",
+      "title": "What your home produced and consumed.",
       "balance": "Energy balance",
       "live": "Live",
       "youProduce": "You produce",

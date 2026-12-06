@@ -5371,10 +5371,7 @@
   "Energy": {
     "home": {
       "eyebrow": "Din energi · Ditt hjem og vårt {name}",
-      "title7d": "Det hjemmet ditt produserte og brukte disse sju dagene.",
-      "title30d": "Det hjemmet ditt produserte og brukte disse 30 dagene.",
-      "title90d": "Det hjemmet ditt produserte og brukte disse tre månedene.",
-      "title12m": "Det hjemmet ditt produserte og brukte disse tolv månedene.",
+      "title": "Det hjemmet ditt produserte og brukte.",
       "balance": "Energibalanse",
       "live": "Direkte",
       "youProduce": "Du produserer",
