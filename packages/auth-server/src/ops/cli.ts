@@ -62,7 +62,7 @@ const USAGE = `Usage: ops <command> [options]
 
   add-source   --channel <slug> --level <L0|L1|L2> (--secret-stdin | --secret-env <NAME>)
                [--environment production] [--provider neon] [--region <r>]
-               [--schema-version <v>] [--status active|provisioning] [--tier app|ops]
+               [--schema-version <v>] [--tier app|ops]
   source check --channel <slug> [--environment production]
 
   reconcile [--fix]
@@ -94,7 +94,6 @@ const OPTIONS = {
   provider: { type: 'string' },
   region: { type: 'string' },
   'schema-version': { type: 'string' },
-  status: { type: 'string' },
   tier: { type: 'string' },
   'secret-stdin': { type: 'boolean' },
   'secret-env': { type: 'string' },
@@ -390,7 +389,6 @@ ${USAGE}`);
           provider: v.provider as never,
           region: v.region,
           schemaVersion: v['schema-version'],
-          status: v.status as never,
           tier: v.tier as never,
         });
         emit(

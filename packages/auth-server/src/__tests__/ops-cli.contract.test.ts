@@ -192,6 +192,21 @@ run('ops command line', () => {
     expect(remote.err.join('\n')).not.toContain('pw');
     expect((await exec(['channel', 'create', '--nope'])).code).toBe(64);
     expect((await exec(['bogus', 'thing'])).code).toBe(64);
+    // A source is always added active: there is no way to add one as provisioning.
+    expect(
+      (
+        await exec([
+          'add-source',
+          '--channel',
+          'hypha',
+          '--level',
+          'L1',
+          '--secret-stdin',
+          '--status',
+          'provisioning',
+        ])
+      ).code,
+    ).toBe(64);
   });
 
   it('exits non-zero for refusals: 1 refused, 77 forbidden, 2 drift, 3 failed source check', async () => {
