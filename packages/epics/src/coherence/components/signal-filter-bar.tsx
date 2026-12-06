@@ -18,6 +18,7 @@ import {
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { SpaceMemberSelect } from '../../pipeline/components/space-member-select';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { useDebouncedBoardTitle } from '../lib/use-debounced-board-title';
 import {
   SIGNAL_BOARD_SELECT_TEXT_CLASS,
@@ -43,14 +44,13 @@ export const SignalTitleSearch = React.memo(function SignalTitleSearch({
   });
 
   return (
-    <Input
-      type="search"
+    <ExpandableToolbarSearch
       value={titleInput}
       placeholder={t('filterTitlePlaceholder')}
-      aria-label={t('filterTitle')}
-      onChange={(event) => onTitleChange(event.target.value)}
+      ariaLabel={t('filterTitle')}
+      onChange={onTitleChange}
       rootClassName="min-h-10"
-      className="h-10 min-h-10 min-w-0 flex-1"
+      inputClassName="h-10 min-h-10 min-w-0 flex-1"
     />
   );
 });

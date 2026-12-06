@@ -33,6 +33,7 @@ export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
   showActionButtons = true,
 }) => {
   const tTreasury = useTranslations('TreasuryTab');
+  const tCommon = useTranslations('Common');
   const tProfile = useTranslations('Profile');
   const {
     filteredAssets,
@@ -74,6 +75,7 @@ export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
           hasSearch
           inlineLabel={showActionButtons ? undefined : false}
           searchPlaceholder={tTreasury('searchTokens')}
+          searchCloseLabel={tCommon('close')}
           onChangeSearch={setSearchTerm}
         >
           <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">

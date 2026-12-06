@@ -26,7 +26,7 @@ export function MySpacesControls({
   const tSpaces = useTranslations('Spaces');
 
   return (
-    <div className="flex w-full min-w-0 flex-row items-center gap-3">
+    <div className="relative flex w-full min-w-0 flex-row items-center gap-3">
       <SpaceSearch
         value={query}
         className="min-w-0 flex-1"

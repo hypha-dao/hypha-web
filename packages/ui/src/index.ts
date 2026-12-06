@@ -32,6 +32,7 @@ export * from './floating-notice';
 export * from './form';
 export * from './image';
 export * from './input';
+export * from './expandable-toolbar-search';
 export * from './label';
 export * from './language-select';
 export * from './popover';

@@ -2,15 +2,10 @@
 
 import { type ElementType, type FC } from 'react';
 import Link from 'next/link';
-import {
-  FileText,
-  MessagesSquare,
-  Radio,
-  SearchIcon,
-  Sparkles,
-} from 'lucide-react';
-import { Button, Input } from '@hypha-platform/ui';
+import { FileText, MessagesSquare, Radio, Sparkles } from 'lucide-react';
+import { Button } from '@hypha-platform/ui';
 import { Empty } from '../../common';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate } from '../../common/action-capabilities';
 import React from 'react';
@@ -345,15 +340,13 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
           </h1>
         </div>
       </header>
-      <div className="flex w-full shrink-0 items-center gap-2 lg:gap-3">
-        <Input
-          type="search"
+      <div className="relative flex w-full shrink-0 items-center gap-2 lg:gap-3">
+        <ExpandableToolbarSearch
           value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
+          onChange={setSearchTerm}
           placeholder={t('searchSpaceMemory')}
-          aria-label={t('searchSpaceMemory')}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          className="min-w-0 flex-1"
+          ariaLabel={t('searchSpaceMemory')}
+          inputClassName="min-w-0 flex-1"
         />
         <ActionGate
           kind="create-flow"

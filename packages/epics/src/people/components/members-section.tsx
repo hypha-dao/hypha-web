@@ -10,9 +10,10 @@ import { SpaceMemberInviteButton } from './space-member-invite-button';
 import { useMembersSection } from '../hooks/use-members-section';
 import { ExitSpace, UseMembers, useSpaceMember } from '../../spaces';
 import { Empty } from '../../common';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate } from '../../common/action-capabilities';
-import { Button, Input } from '@hypha-platform/ui';
+import { Button } from '@hypha-platform/ui';
 import {
   useSpaceBySlug,
   useMe,
@@ -22,7 +23,7 @@ import { useAuthentication } from '@hypha-platform/authentication';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Bot, SearchIcon, Users } from 'lucide-react';
+import { Bot, Users } from 'lucide-react';
 import { Tabs, ScrollableTabsList, TabsTrigger } from '@hypha-platform/ui';
 import {
   getAgentAvatarInitials,
@@ -148,17 +149,16 @@ export const MembersSection: FC<MemberSectionProps> = ({
           </ScrollableTabsList>
         </Tabs>
       </div>
-      <div className="flex w-full flex-col gap-3 lg:flex-row lg:items-center">
-        <Input
-          type="search"
+      <div className="relative flex w-full flex-col gap-3 max-sm:flex-row max-sm:items-center max-sm:gap-2 lg:flex-row lg:items-center">
+        <ExpandableToolbarSearch
           placeholder={tMembers('searchMembers')}
-          aria-label={tMembers('searchMembers')}
-          onChange={(event) => onUpdateSearch(event.target.value)}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          className="w-full"
+          ariaLabel={tMembers('searchMembers')}
+          onChange={onUpdateSearch}
           disabled={entityFilter === 'ai'}
+          desktopClassName="hidden w-full min-w-0 sm:block lg:flex-1"
+          inputClassName="w-full"
         />
-        <div className="flex w-full items-center justify-end gap-2 lg:w-auto">
+        <div className="flex w-full items-center justify-end gap-2 max-sm:min-w-0 max-sm:w-auto max-sm:flex-1 lg:w-auto">
           <MemberFeedLayoutToggle
             layout={layout}
             onChange={handleLayoutChange}

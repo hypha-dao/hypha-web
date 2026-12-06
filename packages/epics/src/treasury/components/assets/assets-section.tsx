@@ -8,6 +8,7 @@ import { Button } from '@hypha-platform/ui';
 import { CopyIcon, RadiobuttonIcon } from '@radix-ui/react-icons';
 import Link from 'next/link';
 import { Empty } from '../../../common';
+import { ExpandableToolbarSearch } from '../../../common/expandable-toolbar-search';
 import { SpaceEmptyCard } from '../../../common/space-empty-card';
 import { ActionGate } from '../../../common/action-capabilities';
 import { Input } from '@hypha-platform/ui';
@@ -20,7 +21,7 @@ import {
 } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';
-import { SearchIcon, Wallet } from 'lucide-react';
+import { Wallet } from 'lucide-react';
 import { TreasuryFeedLayoutToggle } from './treasury-feed-layout-toggle';
 import {
   readStoredTreasuryFeedLayout,
@@ -88,80 +89,83 @@ export const AssetsSection: FC<AssetSectionProps> = ({
       <div className="shrink-0 whitespace-nowrap text-4 text-foreground">
         {tTreasury('balance')} | {totalBalance}
       </div>
-      <div className="flex min-w-0 w-full items-center gap-2 lg:min-w-0 lg:flex-1 lg:gap-3">
-        <Input
-          className="min-w-0 flex-1"
-          placeholder={tTreasury('searchTokens')}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-        <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-foreground">
-          <Input
-            type="checkbox"
-            checked={hideSmallBalances}
-            onChange={(e) => setHideSmallBalances(e.target.checked)}
-            className="h-4 w-4 shrink-0 accent-accent-9"
+      <div className="relative flex w-full flex-col gap-3 max-sm:flex-row max-sm:flex-wrap max-sm:items-center lg:contents">
+        <div className="flex min-w-0 w-full items-center gap-2 max-sm:contents lg:min-w-0 lg:flex-1 lg:gap-3">
+          <ExpandableToolbarSearch
+            placeholder={tTreasury('searchTokens')}
+            ariaLabel={tTreasury('searchTokens')}
+            onChange={setSearchTerm}
+            desktopClassName="hidden min-w-0 flex-1 sm:block"
+            inputClassName="min-w-0 flex-1"
           />
-          <span className="whitespace-nowrap">{tTreasury('hideSmall')}</span>
-        </label>
-      </div>
-      <div className="flex w-full items-center justify-end gap-2 lg:w-auto lg:shrink-0">
-        <TreasuryFeedLayoutToggle
-          layout={layout}
-          onChange={handleLayoutChange}
-        />
-        {canLogin ? (
-          <>
-            <ActionGate
-              kind="create-flow"
-              fullAppPath={`${basePath}/create/issue-new-token?hideBack=true`}
-              label={tTreasury('newToken')}
-            >
-              {isDisabled ? (
-                <Button
-                  colorVariant="accent"
-                  variant="outline"
-                  disabled
-                  title={tooltipMessage || ''}
-                >
-                  <RadiobuttonIcon />
-                  {tTreasury('newToken')}
-                </Button>
-              ) : (
-                <Button
-                  asChild
-                  colorVariant="accent"
-                  variant="outline"
-                  title={tooltipMessage || ''}
-                >
-                  <Link
-                    href={`${basePath}/create/issue-new-token?hideBack=true`}
-                    scroll={false}
+          <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-foreground">
+            <Input
+              type="checkbox"
+              checked={hideSmallBalances}
+              onChange={(e) => setHideSmallBalances(e.target.checked)}
+              className="h-4 w-4 shrink-0 accent-accent-9"
+            />
+            <span className="whitespace-nowrap">{tTreasury('hideSmall')}</span>
+          </label>
+        </div>
+        <div className="flex w-full items-center justify-end gap-2 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 lg:w-auto lg:shrink-0">
+          <TreasuryFeedLayoutToggle
+            layout={layout}
+            onChange={handleLayoutChange}
+          />
+          {canLogin ? (
+            <>
+              <ActionGate
+                kind="create-flow"
+                fullAppPath={`${basePath}/create/issue-new-token?hideBack=true`}
+                label={tTreasury('newToken')}
+              >
+                {isDisabled ? (
+                  <Button
+                    colorVariant="accent"
+                    variant="outline"
+                    disabled
+                    title={tooltipMessage || ''}
                   >
                     <RadiobuttonIcon />
                     {tTreasury('newToken')}
-                  </Link>
-                </Button>
-              )}
-            </ActionGate>
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    colorVariant="accent"
+                    variant="outline"
+                    title={tooltipMessage || ''}
+                  >
+                    <Link
+                      href={`${basePath}/create/issue-new-token?hideBack=true`}
+                      scroll={false}
+                    >
+                      <RadiobuttonIcon />
+                      {tTreasury('newToken')}
+                    </Link>
+                  </Button>
+                )}
+              </ActionGate>
 
-            <ActionGate
-              kind="wallet-action"
-              fullAppPath={basePath}
-              label={tTreasury('depositFunds')}
-            >
-              <Button
-                className={cn(isDisabled && 'cursor-not-allowed')}
-                title={tooltipMessage || ''}
-                onClick={fundWallet}
-                disabled={isDisabled}
+              <ActionGate
+                kind="wallet-action"
+                fullAppPath={basePath}
+                label={tTreasury('depositFunds')}
               >
-                <CopyIcon />
-                {tTreasury('depositFunds')}
-              </Button>
-            </ActionGate>
-          </>
-        ) : null}
+                <Button
+                  className={cn(isDisabled && 'cursor-not-allowed')}
+                  title={tooltipMessage || ''}
+                  onClick={fundWallet}
+                  disabled={isDisabled}
+                >
+                  <CopyIcon />
+                  {tTreasury('depositFunds')}
+                </Button>
+              </ActionGate>
+            </>
+          ) : null}
+        </div>
       </div>
     </div>
   );

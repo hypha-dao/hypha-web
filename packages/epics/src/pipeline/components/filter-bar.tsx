@@ -26,6 +26,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import { useLocale, useTranslations } from 'next-intl';
 import { ListFilter, X } from 'lucide-react';
 import { personRosterDisplayLabel } from '../../common/human-chat-panel/build-space-roster-mention-candidates';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import type { UseMembers } from '../../spaces';
 import { CountrySelect } from './country-select';
 import { SpaceMemberSelect } from './space-member-select';
@@ -167,17 +168,15 @@ export function FilterBar({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <Input
-          type="search"
+      <div className="relative flex min-w-0 items-center gap-2">
+        <ExpandableToolbarSearch
+          size="compact"
           rootClassName="min-h-6"
-          className="h-6 min-h-6 min-w-0 flex-1 py-1"
+          inputClassName="h-6 min-h-6 min-w-0 flex-1 py-1"
           placeholder={t('filters.search')}
-          aria-label={t('filters.searchLabel')}
+          ariaLabel={t('filters.searchLabel')}
           value={filters.q ?? ''}
-          onChange={(event) =>
-            onChange({ ...filters, q: event.target.value || undefined })
-          }
+          onChange={(next) => onChange({ ...filters, q: next || undefined })}
         />
         <Popover>
           <PopoverTrigger asChild>
