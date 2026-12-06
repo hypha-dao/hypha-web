@@ -159,6 +159,19 @@ jobs:
       - name: Pull Vercel Environment Information
         run: vercel pull --yes --environment=preview --token=${{ env.VERCEL_TOKEN }}
 
+      - name: Opt in to large Vercel functions
+        run: |
+          set -euo pipefail
+          # The size check reads the Vercel project environment. One function
+          # is just over the 250mb limit, and this project is eligible.
+          if vercel env ls preview --token="${VERCEL_TOKEN}" | grep -q 'VERCEL_SUPPORT_LARGE_FUNCTIONS'; then
+            echo "VERCEL_SUPPORT_LARGE_FUNCTIONS already set for preview"
+          else
+            printf '1' | vercel env add VERCEL_SUPPORT_LARGE_FUNCTIONS preview --token="${VERCEL_TOKEN}" --yes
+          fi
+        env:
+          VERCEL_TOKEN: ${{ env.VERCEL_TOKEN }}
+
       - name: Run Migrations
         if: needs.detect-changes.outputs.has_migrations == 'true'
         env:

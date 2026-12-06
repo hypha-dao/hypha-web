@@ -41,6 +41,17 @@ jobs:
       - name: Pull Vercel Environment Information
         run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
 
+      - name: Opt in to large Vercel functions
+        run: |
+          set -euo pipefail
+          if vercel env ls production --token="${VERCEL_TOKEN}" | grep -q 'VERCEL_SUPPORT_LARGE_FUNCTIONS'; then
+            echo "VERCEL_SUPPORT_LARGE_FUNCTIONS already set for production"
+          else
+            printf '1' | vercel env add VERCEL_SUPPORT_LARGE_FUNCTIONS production --token="${VERCEL_TOKEN}" --yes
+          fi
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
       - name: Build Project Artifacts
         run: |
           # Next.js loads env from apps/web — root .env.local is not picked up by the web build.
