@@ -48,8 +48,8 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
 
   // The home chart already loads its selected period. A second seven-day
   // aggregate at the same time is what made both scans time out. Start 7d
-  // after that scan when the chart is on a longer period, so the network
-  // menu still gets its settled signal.
+  // after the first home period settles, and keep it on when the user
+  // switches periods so the network menu does not lose its settled signal.
   useSpaceEnergyTelemetry('7d', spaceSlug, {
     enabled:
       energyOn &&
@@ -58,6 +58,16 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
         homeTelemetry.settled),
     refreshInterval: 0,
   });
+
+  const onHomeTelemetryActivity = React.useCallback(
+    (activity: HomeTelemetryActivity) => {
+      setHomeTelemetry((previous) => ({
+        period: activity.period,
+        settled: previous.settled || activity.settled,
+      }));
+    },
+    [],
+  );
 
   React.useEffect(() => {
     if (
@@ -99,7 +109,7 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
         <MemberEnergyHome
           spaceSlug={spaceSlug}
           onViewChange={setView}
-          onTelemetryActivity={setHomeTelemetry}
+          onTelemetryActivity={onHomeTelemetryActivity}
         />
       )}
     </div>
