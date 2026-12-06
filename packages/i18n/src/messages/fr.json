@@ -49,6 +49,8 @@
     "invites": "Invitations",
     "inviteBannerTitle": "Tu es invité dans {space}",
     "inviteBannerBody": "Accepte, et une demande d'entrée est envoyée à l'espace.",
+    "inviteBannerSignIn": "Connecte-toi ou commence. Tu pourras accepter l'invitation ensuite.",
+    "inviteBannerFinishAccount": "Termine ton compte. Tu pourras accepter l'invitation ensuite.",
     "inviteAccept": "Accepter",
     "inviteSignIn": "Se connecter pour rejoindre",
     "inviteFinishAccount": "Termine le compte pour rejoindre",

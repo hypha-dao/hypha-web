@@ -49,6 +49,8 @@
     "invites": "Uitnodigingen",
     "inviteBannerTitle": "Je bent uitgenodigd voor {space}",
     "inviteBannerBody": "Accepteer, en een verzoek om lid te worden gaat naar de ruimte.",
+    "inviteBannerSignIn": "Log in of ga aan de slag. Daarna kun je de uitnodiging accepteren.",
+    "inviteBannerFinishAccount": "Maak je account af. Daarna kun je de uitnodiging accepteren.",
     "inviteAccept": "Accepteren",
     "inviteSignIn": "Log in om lid te worden",
     "inviteFinishAccount": "Maak je account af om lid te worden",

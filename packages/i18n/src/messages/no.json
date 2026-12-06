@@ -49,6 +49,8 @@
     "invites": "Invitasjoner",
     "inviteBannerTitle": "Du er invitert til {space}",
     "inviteBannerBody": "Godta, så sendes en forespørsel om å bli med til rommet.",
+    "inviteBannerSignIn": "Logg inn eller kom i gang. Du kan godta invitasjonen etterpå.",
+    "inviteBannerFinishAccount": "Fullfør kontoen. Du kan godta invitasjonen etterpå.",
     "inviteAccept": "Godta",
     "inviteSignIn": "Logg inn for å bli med",
     "inviteFinishAccount": "Fullfør kontoen for å bli med",

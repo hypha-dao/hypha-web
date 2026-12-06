@@ -182,7 +182,9 @@ function ShareLinkInviteArrival({
               {t('inviteBannerTitle', { space: space.title })}
             </p>
             <p className="mt-1 text-1 leading-relaxed text-neutral-11">
-              {t('inviteBannerBody')}
+              {needsAccount
+                ? t('inviteBannerFinishAccount')
+                : t('inviteBannerSignIn')}
             </p>
           </div>
         </div>

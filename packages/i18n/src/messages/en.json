@@ -602,6 +602,8 @@
     "invites": "Invites",
     "inviteBannerTitle": "You are invited to {space}",
     "inviteBannerBody": "Accept, and a join request is submitted to the space.",
+    "inviteBannerSignIn": "Sign in or get started. You can accept the invite after that.",
+    "inviteBannerFinishAccount": "Finish your account. You can accept the invite after that.",
     "inviteAccept": "Accept",
     "inviteSignIn": "Sign in to join",
     "inviteFinishAccount": "Finish account to join",

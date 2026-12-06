@@ -49,6 +49,8 @@
     "invites": "Покани",
     "inviteBannerTitle": "Поканет си во {space}",
     "inviteBannerBody": "Прифати, и барање за пристап се испраќа до просторот.",
+    "inviteBannerSignIn": "Најавете се или започнете. Поканата можете да ја прифатите потоа.",
+    "inviteBannerFinishAccount": "Довршете ја сметката. Поканата можете да ја прифатите потоа.",
     "inviteAccept": "Прифати",
     "inviteSignIn": "Најавете се за да се приклучите",
     "inviteFinishAccount": "Довршете ја сметката за да се приклучите",
