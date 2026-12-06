@@ -65,7 +65,7 @@ export function HomeChartSkeleton({ height = 340 }: { height?: number }) {
           />
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
         {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className="flex items-center gap-2">
             <Wave className="h-2 w-7" />
@@ -87,10 +87,7 @@ export function HomeFiguresSkeleton({
 }) {
   return (
     <div
-      className={cn(
-        'grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border',
-        className,
-      )}
+      className={cn('grid grid-cols-3 divide-x divide-border', className)}
       role="status"
       aria-busy="true"
     >
@@ -98,10 +95,10 @@ export function HomeFiguresSkeleton({
         <div
           key={index}
           className={cn(
-            'min-w-0',
-            index === 0 && 'sm:pr-6',
+            'min-w-0 px-2 text-center sm:text-left',
+            index === 0 && 'sm:pl-0 sm:pr-6',
             index === 1 && 'sm:px-6',
-            index === 2 && 'sm:pl-6',
+            index === 2 && 'sm:pl-6 sm:pr-0',
           )}
         >
           <Wave className="h-3 w-28 max-w-full" delayMs={index * 80} />

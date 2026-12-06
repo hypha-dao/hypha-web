@@ -271,9 +271,9 @@ export function EnergyTimeChart({
           </div>
         ) : null}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
         {series.map((item) => (
-          <div key={item.key} className="flex items-center gap-2">
+          <div key={item.key} className="flex min-w-0 items-center gap-2">
             <svg width="28" height="8" aria-hidden>
               <line
                 x1="0"

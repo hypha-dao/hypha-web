@@ -287,8 +287,8 @@ export function MemberEnergyHome({
         {telemetryLoading ? (
           <HomeFiguresSkeleton />
         ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
-            <div className="min-w-0 sm:pr-6">
+          <div className="grid grid-cols-3 divide-x divide-border">
+            <div className="min-w-0 px-2 text-center sm:pl-0 sm:pr-6 sm:text-left">
               <EnergyFigure
                 label={t('youProduce')}
                 value={formatEnergy(youMake, locale)}
@@ -300,7 +300,7 @@ export function MemberEnergyHome({
                 }
               />
             </div>
-            <div className="min-w-0 sm:px-6">
+            <div className="min-w-0 px-2 text-center sm:px-6 sm:text-left">
               <EnergyFigure
                 label={t('youConsume')}
                 value={formatEnergy(youUse, locale)}
@@ -308,7 +308,7 @@ export function MemberEnergyHome({
                 caption={t('consumedHere', { name: spaceName })}
               />
             </div>
-            <div className="min-w-0 sm:pl-6">
+            <div className="min-w-0 px-2 text-center sm:pl-6 sm:pr-0 sm:text-left">
               <EnergyFigure
                 label={t('youShare')}
                 value={formatEnergy(youShare, locale)}
@@ -337,8 +337,8 @@ export function MemberEnergyHome({
         {telemetryLoading ? (
           <HomeFiguresSkeleton size="small" className="mt-6" />
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
-            <div className="min-w-0 sm:pr-6">
+          <div className="mt-6 grid grid-cols-3 divide-x divide-border">
+            <div className="min-w-0 px-2 text-center sm:pl-0 sm:pr-6 sm:text-left">
               <EnergyFigure
                 label={t('nounProduces', { name: spaceName })}
                 value={formatEnergy(spaceMade, locale)}
@@ -347,7 +347,7 @@ export function MemberEnergyHome({
                 size="small"
               />
             </div>
-            <div className="min-w-0 sm:px-6">
+            <div className="min-w-0 px-2 text-center sm:px-6 sm:text-left">
               <EnergyFigure
                 label={t('nounConsumes', { name: spaceName })}
                 value={formatEnergy(spaceUsed, locale)}
@@ -356,7 +356,7 @@ export function MemberEnergyHome({
                 size="small"
               />
             </div>
-            <div className="min-w-0 sm:pl-6">
+            <div className="min-w-0 px-2 text-center sm:pl-6 sm:pr-0 sm:text-left">
               <EnergyFigure
                 label={batteryKwh > 0 ? t('battery') : t('shared')}
                 value={`${batteryShare}%`}
@@ -371,11 +371,11 @@ export function MemberEnergyHome({
       {telemetryLoading ? (
         <div aria-hidden>
           <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <Wave className="h-5 w-40 max-w-full" />
-              <Wave className="mt-1 h-3 w-32 max-w-full" />
+            <Wave className="h-5 w-40 max-w-full" />
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <Wave className="h-7 w-12" />
+              <Wave className="h-3 w-24" />
             </div>
-            <Wave className="h-7 w-12 shrink-0" />
           </div>
           <div className="mt-4 h-1.5 overflow-hidden bg-foreground/10">
             <Wave className="h-full w-1/3 rounded-none" />
@@ -384,28 +384,28 @@ export function MemberEnergyHome({
       ) : (
         <div>
           <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
+            <p
+              className="m-0 min-w-0 text-[17px] font-normal leading-[1.3] tracking-[-0.01em] text-foreground"
+              style={{ fontFamily: 'var(--font-family-heading)' }}
+            >
+              {batteryKwh > 0
+                ? t('batteryTitle', { name: spaceName })
+                : t('sharedOnward')}
+            </p>
+            <div className="shrink-0 text-right">
               <p
-                className="m-0 text-[17px] font-normal leading-[1.3] tracking-[-0.01em] text-foreground"
-                style={{ fontFamily: 'var(--font-family-heading)' }}
+                className={KPI_SM}
+                style={{
+                  fontFamily: 'var(--font-family-heading)',
+                  color: YOU_PRODUCE,
+                }}
               >
-                {batteryKwh > 0
-                  ? t('batteryTitle', { name: spaceName })
-                  : t('sharedOnward')}
+                {batteryShare}%
               </p>
               <p className="mt-1 text-[13px] text-muted-foreground">
                 {t('youAdded', { value: formatEnergy(youShare, locale) })}
               </p>
             </div>
-            <p
-              className={KPI_SM}
-              style={{
-                fontFamily: 'var(--font-family-heading)',
-                color: YOU_PRODUCE,
-              }}
-            >
-              {batteryShare}%
-            </p>
           </div>
           <div className="mt-4 h-1.5 overflow-hidden bg-foreground/10">
             <div

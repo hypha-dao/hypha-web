@@ -27,12 +27,12 @@ describe('HomeChartSkeleton', () => {
     expect(container.querySelector('.rounded-lg')).toBeNull();
   });
 
-  it('stacks figure lines on a narrow screen instead of cards', () => {
+  it('keeps the three figures in one row on a narrow screen', () => {
     const { container } = render(<HomeFiguresSkeleton />);
     const grid = container.firstElementChild;
 
-    expect(grid?.className).toContain('grid-cols-1');
-    expect(grid?.className).toContain('sm:grid-cols-3');
+    expect(grid?.className).toContain('grid-cols-3');
+    expect(grid?.className).not.toContain('grid-cols-1');
     expect(grid?.querySelector('.craft-card')).toBeNull();
     expect(grid?.querySelectorAll(':scope > div')).toHaveLength(3);
   });
