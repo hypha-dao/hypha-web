@@ -43,6 +43,8 @@ export type ReconcileResult = {
   findings: Finding[];
   fixed: { code: FindingCode; subject: string }[];
   drift: number;
+  /** True when `--fix` committed repairs but the scan after them failed: `findings` is then the first scan minus the repairs. */
+  rescanFailed?: boolean;
 };
 
 type Db = Pick<Tx, 'query'>;
@@ -212,9 +214,11 @@ async function applyFix(
         `select name from as_oauth_client where "clientId" = $1`,
         [finding.subject],
       );
+      // The client may have been deleted since the scan (a DCR purge): then there is nothing to repair.
+      if (!rows[0]) return false;
       const created = await ensureDefaultClientProfile(tx, {
         clientId: finding.subject,
-        name: rows[0]?.name ?? null,
+        name: rows[0].name,
       });
       // A client disabled by hand gets a suspended profile, so the repair adds no new drift.
       if (created) {
@@ -228,9 +232,11 @@ async function applyFix(
     }
     case 'inactive_profile_client_enabled': {
       const { rows } = await tx.query<{ status: 'suspended' | 'revoked' }>(
-        `select status from client_profiles where client_id = $1 for update`,
+        `select status from client_profiles
+          where client_id = $1 and status in ('suspended', 'revoked') for update`,
         [finding.subject],
       );
+      // Re-checked under the lock: a reactivation since the scan means there is nothing to repair.
       if (!rows[0]) return false;
       await setClientState(tx, finding.subject, rows[0].status);
       return true;
@@ -290,6 +296,7 @@ export async function reconcile(
   const before = await scan(ctx.pool, ctx);
   const fixed: ReconcileResult['fixed'] = [];
   let findings = before;
+  let rescanFailed = false;
   if (options.fix && before.some((f) => f.fix && f.severity === 'drift')) {
     const run = randomUUID();
     await inTransaction(ctx, async (tx) => {
@@ -319,11 +326,20 @@ export async function reconcile(
         });
       }
     });
-    findings = await scan(ctx.pool, ctx);
+    // The repairs are committed: a failing rescan must not hide them.
+    try {
+      findings = await scan(ctx.pool, ctx);
+    } catch {
+      rescanFailed = true;
+      findings = before.filter(
+        (f) => !fixed.some((x) => x.code === f.code && x.subject === f.subject),
+      );
+    }
   }
   return {
     findings,
     fixed,
     drift: findings.filter((f) => f.severity === 'drift').length,
+    ...(rescanFailed ? { rescanFailed } : {}),
   };
 }

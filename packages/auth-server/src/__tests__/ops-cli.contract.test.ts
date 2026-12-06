@@ -287,6 +287,8 @@ run('ops command line', () => {
     expect(r.code).toBe(0);
     expect(r.out.split(String.fromCharCode(10))).toHaveLength(1);
     expect(JSON.parse(r.out)).toMatchObject({ channel: 'x1' });
+    // The follow-up report is on stderr, not dropped.
+    expect(r.err).toContain('profile_on_inactive_channel');
   });
 
   it('refuses both owner flags, a host override in the URL, and a remote source check without --yes', async () => {
@@ -320,6 +322,18 @@ run('ops command line', () => {
       ),
     ).toBe(64);
     expect(remote.err.join('\n')).toContain('add --yes');
+  });
+
+  it('refuses an extra word before running anything', async () => {
+    await exec(['channel', 'create', '--slug', 'x1', '--name', 'X']);
+    const r = await exec(['channel', 'revoke', '--slug', 'x1', 'dry-run']);
+    expect(r.code).toBe(64);
+    expect(r.err).toContain('unexpected arguments');
+    expect(
+      (await s.pool.query(`select status from channels where slug = 'x1'`))
+        .rows[0].status,
+    ).toBe('pending');
+    expect((await exec(['reconcile', 'now'])).code).toBe(64);
   });
 
   it('a malformed key variable is a controlled refusal, and source check also ends with the report', async () => {

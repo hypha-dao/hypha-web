@@ -180,6 +180,16 @@ export async function runCli(
       ? positionals[0]
       : `${positionals[0]} ${positionals[1] ?? ''}`.trim();
 
+  // The exact shape: `<group> <verb>`, or `add-source` / `reconcile` alone. An extra word is
+  // refused before anything runs (`channel revoke --slug x dry-run` must not revoke).
+  const words =
+    positionals[0] === 'add-source' || positionals[0] === 'reconcile' ? 1 : 2;
+  if (positionals.length !== words) {
+    io.err(`unexpected arguments: ${positionals.join(' ')}
+
+${USAGE}`);
+    return 64;
+  }
   const databaseUrl =
     env.OPS_DATABASE_URL ??
     (injected?.pool ? 'postgres://localhost/injected' : undefined);
@@ -458,6 +468,8 @@ function printReport(
       r.findings.length - r.drift
     } info${r.fixed.length ? `, ${r.fixed.length} fixed` : ''}`,
   );
+  if (r.rescanFailed)
+    io.out('  warning: repairs were committed, but the scan after them failed');
   for (const f of r.findings)
     io.out(
       `  [${f.severity}] ${f.code} ${f.subject}: ${f.note}${
@@ -470,5 +482,8 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  runCli(process.argv.slice(2)).then((code) => process.exit(code));
+  // exitCode, not process.exit: lets a large report on a pipe flush before the process ends.
+  runCli(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
 }

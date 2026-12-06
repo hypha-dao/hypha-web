@@ -146,7 +146,10 @@ run('reconcile', () => {
       (a) => a.action === 'reconcile.fix',
     );
     expect(rows).toHaveLength(fixed.fixed.length);
-    expect(new Set(rows.map((a) => a.detail.run)).size).toBe(1);
+    const runs = new Set(rows.map((a) => a.detail.run));
+    expect(runs.size).toBe(1);
+    expect(typeof [...runs][0]).toBe('string');
+    expect(String([...runs][0]).length).toBeGreaterThan(0);
     const channelRow = rows.find(
       (a) => a.detail.code === 'revoked_channel_source_not_suspended',
     );

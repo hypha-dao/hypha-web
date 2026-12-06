@@ -450,13 +450,19 @@ run('client commands', () => {
     });
 
     it('rotates a secret client whose auth method was never stored (the library default)', async () => {
-      const made = await create({});
+      const made = await create({ auth: 'secret' });
       await s.pool.query(
         `update as_oauth_client set "tokenEndpointAuthMethod" = null where "clientId" = $1`,
         [made.clientId],
       );
       const rotated = await rotateClient(ctx, { clientId: made.clientId });
       expect(rotated.clientSecret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      // The rotated secret authenticates at the token endpoint (the library's default method).
+      const ok = await connect(made.clientId, {
+        kind: 'basic',
+        secret: rotated.clientSecret!,
+      });
+      expect(ok.token.status).toBe(200);
       await s.pool.query(
         `update as_oauth_client set "tokenEndpointAuthMethod" = 'weird' where "clientId" = $1`,
         [made.clientId],
