@@ -175,7 +175,6 @@ function SpaceMemberCircles({
   people,
   membersHref,
   title,
-  actionsHost = false,
   loading = false,
 }: {
   people: Array<{
@@ -188,9 +187,7 @@ function SpaceMemberCircles({
   }>;
   membersHref: string;
   title: string;
-  /** When the cover is hidden, Invite and the trial label park in this title row. */
-  actionsHost?: boolean;
-  /** Skeleton faces. The actions host stays mounted so an open invite dialog survives. */
+  /** Skeleton faces while the roster is loading. */
   loading?: boolean;
 }) {
   const t = useTranslations('OverviewOps');
@@ -236,85 +233,77 @@ function SpaceMemberCircles({
       ) : (
         <h2 className={SECTION_TITLE}>{title}</h2>
       )}
-      <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        {loading ? (
-          <div
-            className="flex min-w-48 flex-1 flex-nowrap gap-3 overflow-hidden"
-            aria-hidden
-          >
-            {Array.from({ length: 5 }, (_, index) => (
-              <span
-                key={index}
-                className="shrink-0 animate-pulse rounded-full bg-neutral-3"
-                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-              />
-            ))}
-          </div>
-        ) : (
-          <ul
-            ref={listRef}
-            className="flex min-w-48 flex-1 flex-nowrap items-center gap-3 overflow-hidden"
-          >
-            {visible.map((person) => {
-              const name = personLabel(person);
-              const presence = presenceById.get(person.id) ?? 'offline';
-              const around = presence === 'active' || presence === 'idle';
-              const canChat = person.id !== me?.id;
-              return (
-                <li key={person.id} className="flex shrink-0 items-center">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex">
-                        <button
-                          type="button"
-                          disabled={!canChat}
-                          aria-label={name}
-                          className="inline-flex rounded-full disabled:cursor-default"
-                          onClick={() => {
-                            if (!canChat) return;
-                            void openChat(person);
-                          }}
-                        >
-                          <span className="inline-flex rounded-full">
-                            <PersonAvatar
-                              avatarSrc={person.avatarUrl ?? undefined}
-                              userName={name}
-                              size="chat"
-                              shape="circle"
-                              personId={person.id}
-                              presence={presence}
-                            />
-                          </span>
-                        </button>
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">
-                      {around ? `${name}. ${t('connectedNow')}` : name}
-                    </TooltipContent>
-                  </Tooltip>
-                </li>
-              );
-            })}
-            {rest > 0 ? (
-              <li className="shrink-0">
-                <Link
-                  href={membersHref}
-                  className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
-                  style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-                >
-                  +{rest}
-                </Link>
+      {loading ? (
+        <div
+          className="mt-4 flex max-w-full flex-nowrap gap-3 overflow-hidden"
+          aria-hidden
+        >
+          {Array.from({ length: 5 }, (_, index) => (
+            <span
+              key={index}
+              className="shrink-0 animate-pulse rounded-full bg-neutral-3"
+              style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+            />
+          ))}
+        </div>
+      ) : (
+        <ul
+          ref={listRef}
+          className="mt-4 flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
+        >
+          {visible.map((person) => {
+            const name = personLabel(person);
+            const presence = presenceById.get(person.id) ?? 'offline';
+            const around = presence === 'active' || presence === 'idle';
+            const canChat = person.id !== me?.id;
+            return (
+              <li key={person.id} className="flex shrink-0 items-center">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex">
+                      <button
+                        type="button"
+                        disabled={!canChat}
+                        aria-label={name}
+                        className="inline-flex rounded-full disabled:cursor-default"
+                        onClick={() => {
+                          if (!canChat) return;
+                          void openChat(person);
+                        }}
+                      >
+                        <span className="inline-flex rounded-full">
+                          <PersonAvatar
+                            avatarSrc={person.avatarUrl ?? undefined}
+                            userName={name}
+                            size="chat"
+                            shape="circle"
+                            personId={person.id}
+                            presence={presence}
+                          />
+                        </span>
+                      </button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    {around ? `${name}. ${t('connectedNow')}` : name}
+                  </TooltipContent>
+                </Tooltip>
               </li>
-            ) : null}
-          </ul>
-        )}
-        {actionsHost ? (
-          <div
-            data-space-overview-actions=""
-            className="ms-auto flex max-w-full shrink-0 flex-col items-end gap-1.5 [&>:first-child]:me-0"
-          />
-        ) : null}
-      </div>
+            );
+          })}
+          {rest > 0 ? (
+            <li className="shrink-0">
+              <Link
+                href={membersHref}
+                className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
+                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+              >
+                +{rest}
+              </Link>
+            </li>
+          ) : null}
+        </ul>
+      )}
       {notice ? (
         <p className="mt-2 text-1 text-error-11" role="alert">
           {notice}
@@ -866,7 +855,6 @@ export function SpaceDashboard({
           people={membersLoading ? [] : people}
           membersHref={`${home}/members`}
           title={peopleTitle}
-          actionsHost={!showBanner}
           loading={membersLoading}
         />
       );

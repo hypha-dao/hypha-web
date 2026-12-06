@@ -390,8 +390,6 @@ export function DhoStickySpaceChrome({
   const bannerColumnRef = React.useRef<HTMLDivElement>(null);
 
   const [stuck, setStuck] = React.useState(false);
-  const [overviewActionsEl, setOverviewActionsEl] =
-    React.useState<HTMLElement | null>(null);
   const stuckRef = React.useRef(false);
 
   React.useLayoutEffect(() => {
@@ -1524,28 +1522,9 @@ export function DhoStickySpaceChrome({
 
   // Always mounted once the slot exists so the handoff does not wait on a
   // second subscription fetch. Paint is gated in the layout effect above.
-  // With the banner off, the same actions sit beside the dashboard faces.
-  // Other screens have no host, so the cluster is not shown there.
+  // With the cover hidden, Invite, settings, and the trial label live in the
+  // profile menu instead of this bar.
   const actionsPortalTarget = bannerOn ? stickyActionsEl : null;
-
-  React.useLayoutEffect(() => {
-    if (bannerOn) {
-      setOverviewActionsEl(null);
-      return;
-    }
-    const scope = bannerColumnRef.current?.parentElement;
-    if (!scope) return;
-    const sync = () => {
-      const next = scope.querySelector<HTMLElement>(
-        '[data-space-overview-actions]',
-      );
-      setOverviewActionsEl((current) => (current === next ? current : next));
-    };
-    sync();
-    const mo = new MutationObserver(sync);
-    mo.observe(scope, { childList: true, subtree: true });
-    return () => mo.disconnect();
-  }, [bannerOn]);
 
   return (
     <>
@@ -1625,8 +1604,6 @@ export function DhoStickySpaceChrome({
 
       {actionsPortalTarget
         ? createPortal(actionsSlot, actionsPortalTarget)
-        : !bannerOn && overviewActionsEl
-        ? createPortal(actionsSlot, overviewActionsEl)
         : null}
     </>
   );

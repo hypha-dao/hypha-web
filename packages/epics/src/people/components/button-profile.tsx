@@ -54,6 +54,10 @@ import {
   HyphaNetworkFeedbackDialog,
   HyphaNetworkFeedbackMenuItem,
 } from '../../common/hypha-network-feedback-dialog';
+import {
+  SpaceCoverHiddenInviteDialog,
+  SpaceCoverHiddenMenu,
+} from './space-cover-hidden-menu';
 
 export type ButtonProfileProps = {
   address?: string;
@@ -215,7 +219,12 @@ export const ButtonProfile = ({
   };
   const pathname = usePathname();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [networkFeedbackOpen, setNetworkFeedbackOpen] = useState(false);
+  const openInviteFromProfileMenu = useCallback(() => {
+    setProfileMenuOpen(false);
+    window.setTimeout(() => setInviteOpen(true), 200);
+  }, []);
   const openNetworkFeedbackFromProfileMenu = useCallback(() => {
     setProfileMenuOpen(false);
     setNetworkFeedbackOpen(true);
@@ -373,6 +382,11 @@ export const ButtonProfile = ({
                   <EthAddress address={address} onClick={handleAddressCopy} />
                 </div>
               ) : null}
+              <SpaceCoverHiddenMenu
+                surface="menu"
+                itemClassName={menuItemClass}
+                onInvite={openInviteFromProfileMenu}
+              />
               {profileMenuNavItems.length > 0 || showNetworkFeedback ? (
                 <>
                   <DropdownMenuSeparator
@@ -535,6 +549,10 @@ export const ButtonProfile = ({
             open={networkFeedbackOpen}
             onOpenChange={setNetworkFeedbackOpen}
           />
+          <SpaceCoverHiddenInviteDialog
+            open={inviteOpen}
+            onOpenChange={setInviteOpen}
+          />
         </div>
       );
     }
@@ -601,6 +619,12 @@ export const ButtonProfile = ({
                   </div>
                 ) : null}
               </div>
+              <SpaceCoverHiddenMenu
+                surface="sheet"
+                itemClassName={compactSheetItemClass}
+                onInvite={openInviteFromProfileMenu}
+                onNavigate={() => setProfileMenuOpen(false)}
+              />
 
               <div className="flex-1 overflow-y-auto">
                 <div>
@@ -769,6 +793,10 @@ export const ButtonProfile = ({
           open={networkFeedbackOpen}
           onOpenChange={setNetworkFeedbackOpen}
         />
+        <SpaceCoverHiddenInviteDialog
+          open={inviteOpen}
+          onOpenChange={setInviteOpen}
+        />
       </div>
     );
   }
@@ -808,6 +836,12 @@ export const ButtonProfile = ({
                 </div>
               ) : null}
             </div>
+
+            <SpaceCoverHiddenMenu
+              surface="sheet"
+              itemClassName={compactSheetItemClass}
+              onInvite={openInviteFromProfileMenu}
+            />
 
             {visibleNavItems.map((item) => (
               <ButtonNavItem
@@ -953,6 +987,11 @@ export const ButtonProfile = ({
                     <EthAddress address={address} onClick={handleAddressCopy} />
                   </div>
                 ) : null}
+                <SpaceCoverHiddenMenu
+                  surface="menu"
+                  itemClassName={menuItemClass}
+                  onInvite={openInviteFromProfileMenu}
+                />
 
                 {showNetworkFeedback ? (
                   <>
@@ -1087,6 +1126,10 @@ export const ButtonProfile = ({
           <HyphaNetworkFeedbackDialog
             open={networkFeedbackOpen}
             onOpenChange={setNetworkFeedbackOpen}
+          />
+          <SpaceCoverHiddenInviteDialog
+            open={inviteOpen}
+            onOpenChange={setInviteOpen}
           />
         </>
       ) : (

@@ -71,12 +71,20 @@ export function SpaceMemberInviteButton({
   lang,
   web3SpaceId,
   variant = 'default',
+  open: openProp,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   spaceSlug: string;
   lang: string;
   web3SpaceId?: number;
   /** `hero` and `chrome` sit in the space header. `default` is the members screen. */
   variant?: 'default' | 'hero' | 'chrome';
+  /** Controlled dialog. The profile menu opens this after the menu closes. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Dialog only. The profile menu supplies its own row. */
+  hideTrigger?: boolean;
 }) {
   const t = useTranslations('MembersTab');
   const { jwt } = useJwt();
@@ -85,7 +93,12 @@ export function SpaceMemberInviteButton({
   const { isMember, isMemberLoading } = useSpaceMember({
     spaceId: typeof web3SpaceId === 'number' ? web3SpaceId : undefined,
   });
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = openProp ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (openProp === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const [origin, setOrigin] = useState('');
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [copyError, setCopyError] = useState(false);
@@ -242,7 +255,12 @@ export function SpaceMemberInviteButton({
     }
   }
 
-  if (variant !== 'default' && (isMemberLoading || !isMember)) return null;
+  if (
+    (hideTrigger || variant !== 'default') &&
+    (isMemberLoading || !isMember)
+  ) {
+    return null;
+  }
 
   const spaceTitle = space?.title?.trim() || spaceSlug;
   const sharePath = shareInvitePath({
@@ -282,13 +300,15 @@ export function SpaceMemberInviteButton({
 
   return (
     <>
-      <ActionGate
-        kind="member-action"
-        fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
-        label={t('inviteMember')}
-      >
-        {trigger}
-      </ActionGate>
+      {hideTrigger ? null : (
+        <ActionGate
+          kind="member-action"
+          fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
+          label={t('inviteMember')}
+        >
+          {trigger}
+        </ActionGate>
+      )}
       <Dialog open={open} onOpenChange={closeDialog}>
         <DialogContent className="gap-5 sm:max-w-lg">
           <DialogTitle

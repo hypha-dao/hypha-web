@@ -20,7 +20,7 @@ import { SpaceDashboard } from './space-dashboard';
  *
  * Below xl the mobile menu replaces desktop chrome, and sticky settings never
  * paint under md — so overview keeps its own top-right gear while the banner
- * is showing. With the banner off, settings sit beside the community faces.
+ * is showing. With the banner off, settings sit in the profile menu.
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   const lang = useLocale();
