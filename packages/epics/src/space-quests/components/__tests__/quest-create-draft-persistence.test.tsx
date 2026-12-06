@@ -67,7 +67,14 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string) =>
+    ((
+      {
+        'drafts.notSetChat': 'Not set yet — reply in chat or click to edit',
+        'drafts.hintFill':
+          'Fills in live as you chat · click any section to edit',
+      } as Record<string, string>
+    )[key] ?? key),
 }));
 
 vi.mock('wagmi', () => ({

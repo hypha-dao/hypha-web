@@ -58,6 +58,9 @@ vi.mock('next-intl', () => ({
         'drafts.saving': 'Saving…',
         'drafts.savedAuto': 'Draft saved automatically',
         'drafts.retry': "Couldn't save. Retry",
+        'drafts.notSetChat': 'Not set yet — reply in chat or click to edit',
+        'drafts.hintFill':
+          'Fills in live as you chat · click any section to edit',
       } as Record<string, string>
     )[key] ?? key),
 }));
