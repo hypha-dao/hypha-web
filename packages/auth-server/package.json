@@ -6,7 +6,8 @@
   "scripts": {
     "lint": "eslint .",
     "check-types": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "ops": "tsx src/ops/cli.ts"
   },
   "exports": {
     "./server": "./src/server.ts",
@@ -15,6 +16,7 @@
   "dependencies": {
     "@better-auth/cimd": "1.7.25",
     "@better-auth/oauth-provider": "1.7.25",
+    "@hypha-platform/core": "workspace:*",
     "@neondatabase/serverless": "^0.10.4",
     "better-auth": "1.7.25",
     "jose": "^6.2.15",

@@ -11,6 +11,10 @@ import {
   CLIENT_PROFILE_KINDS,
   CLIENT_PROFILE_STATUSES,
   CONTROL_PLANE_AUDIT_ACTIONS,
+  CONTROL_PLANE_SECRET_TIERS,
+  SECRET_KEY_ID_PATTERN,
+  SECRET_PAYLOAD_MAX_LENGTH,
+  SECRET_PAYLOAD_PATTERN,
   HYPHA_CHANNEL_ID,
   HYPHA_CHANNEL_SLUG,
   SOURCE_ENVIRONMENT_PATTERN,
@@ -26,10 +30,20 @@ const MIGRATIONS = path.resolve(
 );
 const TAG = '0108_channels_client_registry';
 const sqlText = readFileSync(path.join(MIGRATIONS, `${TAG}.sql`), 'utf8');
+// 0113 widened the audit action list and added the secrets table.
+const TAG_SECRETS = '0113_control_plane_secrets';
+const secretsSql = readFileSync(
+  path.join(MIGRATIONS, `${TAG_SECRETS}.sql`),
+  'utf8',
+);
 
 /** The values of `CHECK ("<column>" IN (...))` in the named constraint. */
-function checkList(constraint: string, column: string): string[] {
-  const match = sqlText.match(
+function checkList(
+  constraint: string,
+  column: string,
+  source: string = sqlText,
+): string[] {
+  const match = source.match(
     new RegExp(
       `CONSTRAINT "${constraint}" CHECK \\("${column}" IN \\(([^)]*)\\)\\)`,
     ),
@@ -47,9 +61,15 @@ describe('migration 0108 matches the Drizzle schema', () => {
     ['channel_sources_level_check', 'level', CHANNEL_SOURCE_LEVELS],
     ['channel_sources_provider_check', 'provider', CHANNEL_SOURCE_PROVIDERS],
     ['channel_sources_status_check', 'status', CHANNEL_SOURCE_STATUSES],
-    ['control_plane_audit_action_check', 'action', CONTROL_PLANE_AUDIT_ACTIONS],
   ])('%s lists the same values', (constraint, column, values) => {
     expect(checkList(constraint, column)).toEqual([...values]);
+  });
+
+  it('0108 lists the first audit actions, a prefix of the current list', () => {
+    const first = checkList('control_plane_audit_action_check', 'action');
+    expect(first.length).toBeGreaterThan(0);
+    for (const action of first)
+      expect(CONTROL_PLANE_AUDIT_ACTIONS).toContain(action);
   });
 
   it('uses the same slug and environment patterns', () => {
@@ -84,5 +104,36 @@ describe('migration 0108 matches the Drizzle schema', () => {
     for (const bad of ['h', '-hypha', 'Hypha', 'hy_pha', 'a'.repeat(64)]) {
       expect(CHANNEL_SLUG_PATTERN.test(bad)).toBe(false);
     }
+  });
+});
+
+describe('migration 0113 matches the Drizzle schema', () => {
+  it('lists the same audit actions as the schema', () => {
+    expect(
+      checkList('control_plane_audit_action_check', 'action', secretsSql),
+    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+  });
+
+  it('lists the same secret tiers and key id pattern', () => {
+    expect(
+      checkList('control_plane_secrets_tier_check', 'tier', secretsSql),
+    ).toEqual([...CONTROL_PLANE_SECRET_TIERS]);
+    expect(secretsSql).toContain(
+      `"key_id" ~ '${SECRET_KEY_ID_PATTERN.source}'`,
+    );
+  });
+
+  it('has the same payload check as the schema', () => {
+    expect(secretsSql).toContain(
+      `"payload" ~ '${SECRET_PAYLOAD_PATTERN.source}' AND length("payload") <= ${SECRET_PAYLOAD_MAX_LENGTH}`,
+    );
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    const entry = journal.entries.find((item) => item.tag === TAG_SECRETS);
+    expect(entry?.idx).toBe(113);
   });
 });
