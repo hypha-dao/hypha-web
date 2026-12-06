@@ -6617,7 +6617,7 @@
     "addBankBody": "Отвори банкарска сметка и префрли од твојата банка.",
     "cardNeedsWallet": "За оваа опција треба паричник.",
     "withdrawChooseTitle": "Повлечи средства",
-    "withdrawAddressTitle": "На адреса",
+    "withdrawAddressTitle": "До твојот паричник",
     "withdrawAddressBody": "Испрати на Base адреса.",
     "withdrawBankTitle": "На твојата банка",
     "withdrawBankBody": "Отвори банкарска сметка за да примиш трансфер.",
@@ -6650,7 +6650,8 @@
     "loadFailed": "Овој паричник не можеше да се вчита.",
     "catalogueFailed": "Списокот на токени не можеше да се вчита.",
     "retry": "Обиди се повторно",
-    "baseAddress": "Base адреса",
+    "baseAddress": "Адреса на паричник (мрежа Base)",
+    "baseNetworkNote": "Испрати средства само на Base.",
     "baseAddressHint": "Залепи 0x адреса на Base.",
     "invalidAddress": "Внеси Base адреса што започнува со 0x.",
     "useYourAddress": "Користи ја твојата адреса"

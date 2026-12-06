@@ -6635,7 +6635,7 @@
     "addBankBody": "Åpne en bankkonto og overfør fra banken din.",
     "cardNeedsWallet": "Dette valget krever en lommebok.",
     "withdrawChooseTitle": "Ta ut penger",
-    "withdrawAddressTitle": "Til en adresse",
+    "withdrawAddressTitle": "Til lommeboken din",
     "withdrawAddressBody": "Send til en Base-adresse.",
     "withdrawBankTitle": "Til banken din",
     "withdrawBankBody": "Åpne en bankkonto for å motta en overføring.",
@@ -6668,7 +6668,8 @@
     "loadFailed": "Denne lommeboken kunne ikke lastes.",
     "catalogueFailed": "Tokenlisten kunne ikke lastes.",
     "retry": "Prøv igjen",
-    "baseAddress": "Base-adresse",
+    "baseAddress": "Lommebokadresse (Base-nettverket)",
+    "baseNetworkNote": "Sørg for å sende midler på Base.",
     "baseAddressHint": "Lim inn en 0x-adresse på Base.",
     "invalidAddress": "Skriv inn en Base-adresse som starter med 0x.",
     "useYourAddress": "Bruk adressen din"

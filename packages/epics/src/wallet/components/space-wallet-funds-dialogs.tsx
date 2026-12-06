@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Loader2 } from 'lucide-react';
+import { Info, Loader2 } from 'lucide-react';
 import {
   useJwt,
   useMe,
@@ -505,6 +505,12 @@ function WithdrawToAddress() {
         })();
       }}
     >
+      <div className="flex items-center gap-3 border border-warning-6 bg-warning-2 px-3 py-2.5 text-2 text-neutral-12">
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-info-8 text-info-11">
+          <Info className="size-3" strokeWidth={2} aria-hidden />
+        </span>
+        <p>{t('baseNetworkNote')}</p>
+      </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="withdraw-address">{t('baseAddress')}</Label>
         <Input

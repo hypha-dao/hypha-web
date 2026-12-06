@@ -6644,7 +6644,7 @@
     "addBankBody": "Abre una cuenta bancaria y transfiere desde tu banco.",
     "cardNeedsWallet": "Esta opción necesita una cartera.",
     "withdrawChooseTitle": "Retirar fondos",
-    "withdrawAddressTitle": "A una dirección",
+    "withdrawAddressTitle": "A tu cartera",
     "withdrawAddressBody": "Envía a una dirección de Base.",
     "withdrawBankTitle": "A tu banco",
     "withdrawBankBody": "Abre una cuenta bancaria para recibir una transferencia.",
@@ -6677,7 +6677,8 @@
     "loadFailed": "No se ha podido cargar esta cartera.",
     "catalogueFailed": "No se ha podido cargar la lista de tokens.",
     "retry": "Reintentar",
-    "baseAddress": "Dirección de Base",
+    "baseAddress": "Dirección de la cartera (red Base)",
+    "baseNetworkNote": "Asegúrate de enviar fondos en Base.",
     "baseAddressHint": "Pega una dirección 0x en Base.",
     "invalidAddress": "Escribe una dirección de Base que empiece por 0x.",
     "useYourAddress": "Usar tu dirección"

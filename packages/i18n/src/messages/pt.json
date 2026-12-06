@@ -6629,7 +6629,7 @@
     "addBankBody": "Abre uma conta bancária e transfere a partir do teu banco.",
     "cardNeedsWallet": "Esta opção precisa de uma carteira.",
     "withdrawChooseTitle": "Levantar fundos",
-    "withdrawAddressTitle": "Para um endereço",
+    "withdrawAddressTitle": "Para a tua carteira",
     "withdrawAddressBody": "Envia para um endereço na Base.",
     "withdrawBankTitle": "Para o teu banco",
     "withdrawBankBody": "Abre uma conta bancária para receber uma transferência.",
@@ -6662,7 +6662,8 @@
     "loadFailed": "Não foi possível carregar esta carteira.",
     "catalogueFailed": "Não foi possível carregar a lista de tokens.",
     "retry": "Tentar de novo",
-    "baseAddress": "Endereço na Base",
+    "baseAddress": "Endereço da carteira (rede Base)",
+    "baseNetworkNote": "Certifique-se de enviar fundos na Base.",
     "baseAddressHint": "Cola um endereço 0x na Base.",
     "invalidAddress": "Indica um endereço na Base que comece por 0x.",
     "useYourAddress": "Usar o teu endereço"

@@ -6627,7 +6627,7 @@
     "addBankBody": "Ouvrir un compte bancaire et virer depuis votre banque.",
     "cardNeedsWallet": "Un portefeuille est nécessaire pour cette option.",
     "withdrawChooseTitle": "Retirer des fonds",
-    "withdrawAddressTitle": "Vers une adresse",
+    "withdrawAddressTitle": "Vers votre portefeuille",
     "withdrawAddressBody": "Envoyer vers une adresse Base.",
     "withdrawBankTitle": "Vers votre banque",
     "withdrawBankBody": "Ouvrir un compte bancaire pour recevoir un virement.",
@@ -6660,7 +6660,8 @@
     "loadFailed": "Ce portefeuille n’a pas pu être chargé.",
     "catalogueFailed": "La liste des jetons n’a pas pu être chargée.",
     "retry": "Réessayer",
-    "baseAddress": "Adresse Base",
+    "baseAddress": "Adresse du portefeuille (réseau Base)",
+    "baseNetworkNote": "Assurez-vous d'envoyer les fonds sur Base.",
     "baseAddressHint": "Collez une adresse 0x sur Base.",
     "invalidAddress": "Saisissez une adresse Base commençant par 0x.",
     "useYourAddress": "Utiliser votre adresse"

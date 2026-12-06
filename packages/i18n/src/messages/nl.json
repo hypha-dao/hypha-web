@@ -6636,7 +6636,7 @@
     "addBankBody": "Open een bankrekening en maak over vanaf je bank.",
     "cardNeedsWallet": "Voor deze optie heb je een wallet nodig.",
     "withdrawChooseTitle": "Geld opnemen",
-    "withdrawAddressTitle": "Naar een adres",
+    "withdrawAddressTitle": "Naar je wallet",
     "withdrawAddressBody": "Stuur naar een Base-adres.",
     "withdrawBankTitle": "Naar je bank",
     "withdrawBankBody": "Open een bankrekening om een overschrijving te ontvangen.",
@@ -6669,7 +6669,8 @@
     "loadFailed": "Deze wallet kon niet worden geladen.",
     "catalogueFailed": "De tokenlijst kon niet worden geladen.",
     "retry": "Opnieuw proberen",
-    "baseAddress": "Base-adres",
+    "baseAddress": "Walletadres (Base-netwerk)",
+    "baseNetworkNote": "Stuur fondsen alleen op Base.",
     "baseAddressHint": "Plak een 0x-adres op Base.",
     "invalidAddress": "Vul een Base-adres in dat met 0x begint.",
     "useYourAddress": "Gebruik je adres"
