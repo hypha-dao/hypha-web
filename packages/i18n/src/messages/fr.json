@@ -147,6 +147,7 @@
     "sendTokensFailed": "Le transfert n’est pas passé. Tu peux réessayer.",
     "sendTokensNoWallet": "Connecte ton portefeuille pour envoyer des tokens.",
     "sendTokensNone": "Tu n’as pas encore de tokens à envoyer.",
+    "sendTokensScanRejected": "Vous ne détenez pas ce jeton, le code n’a donc pas été utilisé.",
     "sendTokensNoOne": "Personne ici ne peut encore recevoir de tokens.",
     "sendTokensSeeMore": "Plus de destinataires",
     "sendTokensSigning": "Signe dans ton portefeuille",
@@ -6660,6 +6661,8 @@
     "loadFailed": "Ce portefeuille n’a pas pu être chargé.",
     "catalogueFailed": "La liste des jetons n’a pas pu être chargée.",
     "assetsFailed": "Vos fonds n’ont pas pu être chargés.",
+    "billFailed": "La facture n’a pas pu être chargée.",
+    "scanRejected": "Vous ne détenez pas ce jeton, le code n’a donc pas été utilisé.",
     "bankAccountsFailed": "Les comptes bancaires n’ont pas pu être chargés.",
     "bankStatusFailed": "Les informations bancaires n’ont pas pu être chargées.",
     "retry": "Réessayer",
@@ -6676,6 +6679,8 @@
     "missing": "Aucune caméra n’est disponible.",
     "denied": "Autorisez la caméra pour scanner un code.",
     "unread": "Ce code n’est pas une adresse de portefeuille.",
+    "decoderFailed": "Le scanner n’a pas pu démarrer.",
+    "retry": "Réessayer",
     "wrongNetwork": "Ce code n’est pas pour Base.",
     "close": "Fermer"
   }

@@ -147,6 +147,7 @@
     "sendTokensFailed": "Die Übertragung ist nicht durchgegangen. Du kannst es noch einmal versuchen.",
     "sendTokensNoWallet": "Verbinde deine Wallet, um Token zu senden.",
     "sendTokensNone": "Du hast noch keine Token zum Senden.",
+    "sendTokensScanRejected": "Du hältst dieses Token nicht, daher wurde der Code nicht verwendet.",
     "sendTokensNoOne": "Hier kann noch niemand Token empfangen.",
     "sendTokensSeeMore": "Weitere Empfänger",
     "sendTokensSigning": "In der Wallet signieren",
@@ -6663,6 +6664,8 @@
     "loadFailed": "Diese Wallet konnte nicht geladen werden.",
     "catalogueFailed": "Die Tokenliste konnte nicht geladen werden.",
     "assetsFailed": "Deine Mittel konnten nicht geladen werden.",
+    "billFailed": "Die Rechnung konnte nicht geladen werden.",
+    "scanRejected": "Du hältst dieses Token nicht, daher wurde der Code nicht verwendet.",
     "bankAccountsFailed": "Bankkonten konnten nicht geladen werden.",
     "bankStatusFailed": "Bankdaten konnten nicht geladen werden.",
     "retry": "Erneut versuchen",
@@ -6679,6 +6682,8 @@
     "missing": "Keine Kamera verfügbar.",
     "denied": "Erlaube die Kamera, um einen Code zu scannen.",
     "unread": "Das ist keine Wallet-Adresse.",
+    "decoderFailed": "Der Scanner konnte nicht starten.",
+    "retry": "Erneut versuchen",
     "wrongNetwork": "Dieser Code ist nicht für Base.",
     "close": "Schließen"
   }

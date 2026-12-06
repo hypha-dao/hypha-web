@@ -26,6 +26,15 @@ export function WalletQrScanButton({
   const [open, setOpen] = useState(false);
   const pendingCameraRef = useRef<Promise<MediaStream> | null>(null);
 
+  useEffect(() => {
+    const pending = pendingCameraRef;
+    return () => {
+      const request = pending.current;
+      pending.current = null;
+      void request?.then(stop).catch(() => undefined);
+    };
+  }, []);
+
   return (
     <>
       <button
@@ -70,6 +79,8 @@ function WalletQrScanDialog({
   const tRef = useRef(t);
   const [videoReady, setVideoReady] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [canRetry, setCanRetry] = useState(false);
   onScanRef.current = onScan;
   onOpenChangeRef.current = onOpenChange;
   tRef.current = t;
@@ -104,6 +115,7 @@ function WalletQrScanDialog({
     const pending = pendingCameraRef.current ?? captureCamera();
     pendingCameraRef.current = null;
     setMessage(null);
+    setCanRetry(false);
 
     void (async () => {
       try {
@@ -134,7 +146,17 @@ function WalletQrScanDialog({
         stop(session.stream);
         return;
       }
-      const jsQR = (await import('jsqr')).default as JsQr;
+      let jsQR: JsQr;
+      try {
+        jsQR = (await import('jsqr')).default as JsQr;
+      } catch {
+        stop(session.stream);
+        if (!session.cancelled) {
+          setMessage(tRef.current('decoderFailed'));
+          setCanRetry(true);
+        }
+        return;
+      }
       const canvas = document.createElement('canvas');
       const context = canvas.getContext('2d', { willReadFrequently: true });
       let lastScan = 0;
@@ -173,7 +195,7 @@ function WalletQrScanDialog({
       stop(session.stream);
       if (videoRef.current === video) video.srcObject = null;
     };
-  }, [open, videoReady]);
+  }, [attempt, open, videoReady]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -194,6 +216,16 @@ function WalletQrScanDialog({
           <span className="pointer-events-none absolute right-4 bottom-4 size-6 border-r-2 border-b-2 border-white" />
         </div>
         {message ? <p className="text-1 text-neutral-11">{message}</p> : null}
+        {canRetry ? (
+          <Button
+            type="button"
+            variant="outline"
+            colorVariant="neutral"
+            onClick={() => setAttempt((current) => current + 1)}
+          >
+            {t('retry')}
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="outline"

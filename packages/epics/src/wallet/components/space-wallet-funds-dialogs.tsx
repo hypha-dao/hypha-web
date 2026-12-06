@@ -396,6 +396,7 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
                 : t('bankOpen')
               : t('bankContinueVerification')
           }
+          alternateActionLabel={t('bankContinueVerification')}
           primaryActionLoading={creatingCurrency != null}
           onPrimaryAction={() => {
             if (!selected || !selectable) {
@@ -502,7 +503,12 @@ function WithdrawToAddress() {
   const locale = useLocale();
   const { person } = useMe();
   const { jwt } = useJwt();
-  const { assets, isLoading } = useUserAssets({ personSlug: person?.slug });
+  const {
+    assets,
+    isLoading,
+    error: assetsError,
+    manualUpdate: reloadAssets,
+  } = useUserAssets({ personSlug: person?.slug });
   const { transferTokens, isTransferring, transferError } =
     useTransferTokensMutation({ authToken: jwt });
   const ownAddress = person?.address?.trim() ?? '';
@@ -516,6 +522,7 @@ function WithdrawToAddress() {
   const [token, setToken] = useState('');
   const [amount, setAmount] = useState('');
   const [sent, setSent] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const tokenAddress =
     stablecoins.find((asset) => asset.address === token)?.address ??
     stablecoins[0]?.address ??
@@ -533,6 +540,24 @@ function WithdrawToAddress() {
 
   if (sent) {
     return <p className="text-2">{t('withdrawSent')}</p>;
+  }
+
+  if (!isLoading && assetsError && assets.length === 0) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-1 text-neutral-11">{t('assetsFailed')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          colorVariant="neutral"
+          onClick={() => {
+            void reloadAssets();
+          }}
+        >
+          {t('retry')}
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -573,16 +598,20 @@ function WithdrawToAddress() {
           <Label htmlFor="withdraw-address">{t('baseAddress')}</Label>
           <WalletQrScanButton
             onScan={(payment: WalletPaymentQr) => {
-              setRecipient(payment.recipient);
-              const tokenAddress = payment.tokenAddress?.toLowerCase();
-              const matched = tokenAddress
+              const scannedToken = payment.tokenAddress?.toLowerCase();
+              const matched = scannedToken
                 ? stablecoins.find(
-                    (asset) => asset.address?.toLowerCase() === tokenAddress,
+                    (asset) => asset.address?.toLowerCase() === scannedToken,
                   )
                 : undefined;
-              if (tokenAddress && !matched?.address) return;
+              if (scannedToken && !matched?.address) {
+                setScanError(t('scanRejected'));
+                return;
+              }
+              setScanError(null);
+              setRecipient(payment.recipient);
               if (matched?.address) setToken(matched.address);
-              if (payment.amount) setAmount(payment.amount);
+              if (payment.amount != null) setAmount(payment.amount);
             }}
           />
         </div>
@@ -595,7 +624,9 @@ function WithdrawToAddress() {
           placeholder="0x"
           onChange={(event) => setRecipient(event.target.value)}
         />
-        {recipientTrimmed && !recipientValid ? (
+        {scanError ? (
+          <p className="text-1 text-error-11">{scanError}</p>
+        ) : recipientTrimmed && !recipientValid ? (
           <p className="text-1 text-error-11">{t('invalidAddress')}</p>
         ) : (
           <p className="text-1 text-neutral-11">{t('baseAddressHint')}</p>

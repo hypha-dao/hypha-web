@@ -147,6 +147,7 @@
     "sendTokensFailed": "A transferência não foi concluída. Podes tentar de novo.",
     "sendTokensNoWallet": "Liga a tua carteira para enviar tokens.",
     "sendTokensNone": "Ainda não tens tokens para enviar.",
+    "sendTokensScanRejected": "Não tens esse token, por isso o código não foi usado.",
     "sendTokensNoOne": "Ainda ninguém aqui pode receber tokens.",
     "sendTokensSeeMore": "Mais destinatários",
     "sendTokensSigning": "Assina na tua carteira",
@@ -6662,6 +6663,8 @@
     "loadFailed": "Não foi possível carregar esta carteira.",
     "catalogueFailed": "Não foi possível carregar a lista de tokens.",
     "assetsFailed": "Não foi possível carregar os teus fundos.",
+    "billFailed": "Não foi possível carregar a fatura.",
+    "scanRejected": "Não tens esse token, por isso o código não foi usado.",
     "bankAccountsFailed": "Não foi possível carregar as contas bancárias.",
     "bankStatusFailed": "Não foi possível carregar os dados bancários.",
     "retry": "Tentar de novo",
@@ -6678,6 +6681,8 @@
     "missing": "Não há câmara disponível.",
     "denied": "Permite a câmara para digitalizar um código.",
     "unread": "Esse código não é um endereço de carteira.",
+    "decoderFailed": "O leitor não pôde ser iniciado.",
+    "retry": "Tentar de novo",
     "wrongNetwork": "Esse código não é para a Base.",
     "close": "Fechar"
   }

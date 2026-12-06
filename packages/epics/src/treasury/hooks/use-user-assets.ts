@@ -203,9 +203,9 @@ export const useUserAssets = ({
     isLoading:
       (!hasValidData && isLoading) ||
       (Boolean(jwt) && !personSlug && !hasValidData),
-    // A failed refresh must not look like a first-load failure once a payload
-    // is already on screen, including a wallet that really holds nothing.
-    error: hasValidData ? undefined : error,
+    // Keep the last payload on a failed refresh, and still report the error
+    // so the wallet can offer a retry without blanking those balances.
+    error,
     balance: hasValidData ? typedData.balance : 0,
     manualUpdate: async () => {
       await mutate();

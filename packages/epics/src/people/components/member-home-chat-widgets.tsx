@@ -539,6 +539,7 @@ export function MemberHomeSendTokensWidget({
   const [targetId, setTargetId] = useState<string | null>(null);
   const [memoDraft, setMemoDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [fundingKind, setFundingKind] = useState<'funds' | 'hypha' | null>(
     null,
   );
@@ -966,20 +967,24 @@ export function MemberHomeSendTokensWidget({
   }
 
   function applyPaymentQr(payment: WalletPaymentQr) {
-    chooseFromDirectory({ address: payment.recipient });
     const tokenAddress = payment.tokenAddress?.toLowerCase();
     const matched = tokenAddress
       ? tokens.find((token) => token.address?.toLowerCase() === tokenAddress)
       : undefined;
-    if (!matched?.address && !payment.amount) return;
-    if (tokenAddress && !matched?.address) return;
+    if (tokenAddress && !matched?.address) {
+      setScanError(t('sendTokensScanRejected'));
+      return;
+    }
+    setScanError(null);
+    chooseFromDirectory({ address: payment.recipient });
+    if (!matched?.address && payment.amount == null) return;
     setLines((current) =>
       current.map((line, index) => {
         if (index !== 0) return line;
         return {
           ...line,
           tokenAddress: matched?.address ?? line.tokenAddress,
-          amount: payment.amount ?? line.amount,
+          amount: payment.amount != null ? payment.amount : line.amount,
         };
       }),
     );
@@ -1072,6 +1077,9 @@ export function MemberHomeSendTokensWidget({
               </p>
               <WalletQrScanButton onScan={applyPaymentQr} />
             </div>
+            {scanError ? (
+              <p className="mt-2 text-1 text-error-11">{scanError}</p>
+            ) : null}
             {previewTargets.length === 0 ? (
               <p className="mt-2 text-2 text-neutral-11">
                 {people.length === 0 &&

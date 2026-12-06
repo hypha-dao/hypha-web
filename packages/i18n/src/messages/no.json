@@ -147,6 +147,7 @@
     "sendTokensFailed": "Overføringen gikk ikke gjennom. Du kan prøve igjen.",
     "sendTokensNoWallet": "Koble til lommeboken for å sende tokens.",
     "sendTokensNone": "Du har ingen tokens å sende ennå.",
+    "sendTokensScanRejected": "Du har ikke det tokenet, så koden ble ikke brukt.",
     "sendTokensNoOne": "Ingen her kan motta tokens ennå.",
     "sendTokensSeeMore": "Flere mottakere",
     "sendTokensSigning": "Signer i lommeboken",
@@ -6668,6 +6669,8 @@
     "loadFailed": "Denne lommeboken kunne ikke lastes.",
     "catalogueFailed": "Tokenlisten kunne ikke lastes.",
     "assetsFailed": "Midlene dine kunne ikke lastes.",
+    "billFailed": "Regningen kunne ikke lastes.",
+    "scanRejected": "Du har ikke det tokenet, så koden ble ikke brukt.",
     "bankAccountsFailed": "Bankkontoene kunne ikke lastes.",
     "bankStatusFailed": "Bankopplysningene kunne ikke lastes.",
     "retry": "Prøv igjen",
@@ -6684,6 +6687,8 @@
     "missing": "Ingen kamera er tilgjengelig.",
     "denied": "Tillat kameraet for å skanne en kode.",
     "unread": "Den koden er ikke en lommebokadresse.",
+    "decoderFailed": "Skanneren kunne ikke starte.",
+    "retry": "Prøv igjen",
     "wrongNetwork": "Den koden er ikke for Base.",
     "close": "Lukk"
   }

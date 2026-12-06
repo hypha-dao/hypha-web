@@ -147,6 +147,7 @@
     "sendTokensFailed": "De overdracht is niet gelukt. Je kunt het opnieuw proberen.",
     "sendTokensNoWallet": "Verbind je wallet om tokens te sturen.",
     "sendTokensNone": "Je hebt nog geen tokens om te sturen.",
+    "sendTokensScanRejected": "Je hebt dat token niet, dus de code is niet gebruikt.",
     "sendTokensNoOne": "Hier kan nog niemand tokens ontvangen.",
     "sendTokensSeeMore": "Meer ontvangers",
     "sendTokensSigning": "Onderteken in je wallet",
@@ -6669,6 +6670,8 @@
     "loadFailed": "Deze wallet kon niet worden geladen.",
     "catalogueFailed": "De tokenlijst kon niet worden geladen.",
     "assetsFailed": "Je tegoeden konden niet worden geladen.",
+    "billFailed": "De rekening kon niet worden geladen.",
+    "scanRejected": "Je hebt dat token niet, dus de code is niet gebruikt.",
     "bankAccountsFailed": "Bankrekeningen konden niet worden geladen.",
     "bankStatusFailed": "Bankgegevens konden niet worden geladen.",
     "retry": "Opnieuw proberen",
@@ -6685,6 +6688,8 @@
     "missing": "Geen camera beschikbaar.",
     "denied": "Sta de camera toe om een code te scannen.",
     "unread": "Die code is geen walletadres.",
+    "decoderFailed": "De scanner kon niet starten.",
+    "retry": "Opnieuw proberen",
     "wrongNetwork": "Die code is niet voor Base.",
     "close": "Sluiten"
   }

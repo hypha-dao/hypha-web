@@ -162,6 +162,7 @@ function TokenRows({
   holdings: WalletHolding[];
   locale: string;
 }) {
+  const t = useTranslations('SpaceWallet');
   return (
     <ul className="flex flex-col gap-2">
       {tokens.map((token) => (
@@ -170,7 +171,7 @@ function TokenRows({
           className="flex items-baseline justify-between gap-3"
         >
           <span className="min-w-0 truncate text-2">
-            {token.name || token.symbol}
+            {token.name || token.symbol || t('energyCredits')}
           </span>
           <span className="shrink-0 text-2 tabular-nums">
             {formatTokenAmount(balanceOf(holdings, token.address), locale)}
@@ -236,6 +237,7 @@ function PayTreasuryForm({
   const parsed = Number(amount);
   const tooMuch =
     holding != null && Number.isFinite(parsed) && parsed > holding.value;
+  const payable = holding != null && Number.isFinite(parsed) && parsed > 0;
   const ownAddress = person?.address?.trim() ?? '';
 
   if (!/^0x[a-fA-F0-9]{40}$/.test(ownAddress)) {
@@ -251,7 +253,7 @@ function PayTreasuryForm({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!token || !Number.isFinite(parsed) || parsed <= 0 || tooMuch) {
+        if (!payable || tooMuch) {
           return;
         }
         void (async () => {
@@ -312,13 +314,7 @@ function PayTreasuryForm({
       ) : null}
       <Button
         type="submit"
-        disabled={
-          isTransferring ||
-          !token ||
-          !Number.isFinite(parsed) ||
-          parsed <= 0 ||
-          tooMuch
-        }
+        disabled={isTransferring || !payable || tooMuch}
         className="w-full"
       >
         {isTransferring ? t('bankLoading') : t('payWithWallet')}
@@ -366,14 +362,20 @@ function PayInvoiceDialog({
     stablecoins.find((coin) => coin.symbol === 'EURC')?.address ??
     stablecoins[0]?.address ??
     '';
-  const defaultAmount =
+  const euroAmount =
     settleAmount && /^\d+\.\d{2}$/.test(settleAmount) && settleAmount !== '0.00'
       ? settleAmount
       : '';
   const [token, setToken] = useState<string | null>(null);
   const [amount, setAmount] = useState<string | null>(null);
-  const payToken = token ?? defaultToken;
-  const payAmount = amount ?? defaultAmount;
+  // A later refresh can drop the selected coin. Fall back to one the member holds.
+  const payToken =
+    stablecoins.find((coin) => coin.address === token)?.address ?? defaultToken;
+  // The bill is denominated in euros. Prefill that number only for EURC.
+  const paySymbol = stablecoins.find(
+    (coin) => coin.address === payToken,
+  )?.symbol;
+  const payAmount = amount ?? (paySymbol === 'EURC' ? euroAmount : '');
   const treasuryQr = basePaymentQr({
     treasury: treasuryAddress,
     token: payToken,
@@ -513,9 +515,12 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
   } = useUserAssets({
     personSlug: person?.slug,
   });
-  const { communities, isLoading: isBillLoading } = useMemberEnergyCommunities(
-    person?.slug,
-  );
+  const {
+    communities,
+    isLoading: isBillLoading,
+    error: billError,
+    refresh: refreshBill,
+  } = useMemberEnergyCommunities(person?.slug);
   const { formatFromUsd } = useDisplayCurrency();
   const fundAddress = person?.address as `0x${string}` | undefined;
   const { fundWallet } = useFundWallet({
@@ -648,12 +653,21 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           {energyEnabled ? t('energyTitle') : t('tokensTitle')}
         </h1>
       </header>
-      {assetsError && holdings.length === 0 ? (
+      {assetsError ? (
         <WalletNotice
           message={t('assetsFailed')}
           action={t('retry')}
           onAction={() => {
             void reloadAssets();
+          }}
+        />
+      ) : null}
+      {billError ? (
+        <WalletNotice
+          message={t('billFailed')}
+          action={t('retry')}
+          onAction={() => {
+            void refreshBill();
           }}
         />
       ) : null}
