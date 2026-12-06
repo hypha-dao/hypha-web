@@ -10,15 +10,16 @@
 
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 
-export type Timeframe = '7d' | '30d' | '90d' | '12m';
+export type Timeframe = '1d' | '7d' | '30d' | '90d' | '12m';
 
 export { PRODUCTION_DEFAULT_TIMEFRAME };
 
 export const TIMEFRAMES: {
   id: Timeframe;
   points: number;
-  unit: 'day' | 'month';
+  unit: 'hour' | 'day' | 'month';
 }[] = [
+  { id: '1d', points: 24, unit: 'hour' },
   { id: '7d', points: 7, unit: 'day' },
   { id: '30d', points: 30, unit: 'day' },
   { id: '90d', points: 90, unit: 'day' },
@@ -50,8 +51,23 @@ export const timeframeLabels = (
   timeframe: Timeframe,
   locale = 'en',
 ): string[] => {
-  const tf = TIMEFRAMES.find((t) => t.id === timeframe) ?? TIMEFRAMES[1]!;
+  const tf =
+    TIMEFRAMES.find((t) => t.id === timeframe) ??
+    TIMEFRAMES.find((t) => t.id === '30d')!;
   const now = new Date();
+  if (tf.unit === 'hour') {
+    const fmt = new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    return Array.from({ length: tf.points }, (_, i) => {
+      const d = new Date(start);
+      d.setHours(start.getHours() + i);
+      return fmt.format(d);
+    });
+  }
   if (tf.unit === 'month') {
     const fmt = new Intl.DateTimeFormat(locale, { month: 'short' });
     return Array.from({ length: tf.points }, (_, i) => {
@@ -79,8 +95,10 @@ export const buildProductionSeries = (
   sourceLabels: string[],
   timeframe: Timeframe,
 ) => {
-  const tf = TIMEFRAMES.find((t) => t.id === timeframe) ?? TIMEFRAMES[1]!;
-  const scale = tf.unit === 'month' ? 30 : 1;
+  const tf =
+    TIMEFRAMES.find((t) => t.id === timeframe) ??
+    TIMEFRAMES.find((t) => t.id === '30d')!;
+  const scale = tf.unit === 'month' ? 30 : tf.unit === 'hour' ? 1 / 24 : 1;
 
   const perSource = sourceLabels.map((label) => {
     const rand = seeded(hashString(label));
@@ -127,8 +145,10 @@ export const buildGridFlowSeries = (
 
 /** Settled energy (kWh equivalent reconciled) per period. */
 export const buildSettlementSeries = (timeframe: Timeframe) => {
-  const tf = TIMEFRAMES.find((t) => t.id === timeframe) ?? TIMEFRAMES[1]!;
-  const scale = tf.unit === 'month' ? 28 : 1;
+  const tf =
+    TIMEFRAMES.find((t) => t.id === timeframe) ??
+    TIMEFRAMES.find((t) => t.id === '30d')!;
+  const scale = tf.unit === 'month' ? 28 : tf.unit === 'hour' ? 1 / 24 : 1;
   return timeframeLabels(timeframe).map((label, i) => {
     const rand = seeded(hashString(`settle-${timeframe}-${i}`));
     return { label, value: Math.round((10 + rand() * 22) * scale) };

@@ -5513,6 +5513,7 @@
       "total": "Total"
     },
     "timeframes": {
+      "1d": "Aujourd'hui",
       "7d": "7J",
       "30d": "30J",
       "90d": "90J",

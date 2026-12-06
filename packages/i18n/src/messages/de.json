@@ -5516,6 +5516,7 @@
       "total": "Gesamt"
     },
     "timeframes": {
+      "1d": "Heute",
       "7d": "7T",
       "30d": "30T",
       "90d": "90T",

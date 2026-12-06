@@ -5522,6 +5522,7 @@
       "total": "Totaal"
     },
     "timeframes": {
+      "1d": "Vandaag",
       "7d": "7D",
       "30d": "30D",
       "90d": "90D",

@@ -5530,6 +5530,7 @@
       "total": "Total"
     },
     "timeframes": {
+      "1d": "Hoy",
       "7d": "7D",
       "30d": "30D",
       "90d": "90D",
