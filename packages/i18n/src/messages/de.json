@@ -50,6 +50,7 @@
     "inviteBannerTitle": "Du bist eingeladen zu {space}",
     "inviteBannerBody": "Nimm an, und eine Beitrittsanfrage geht an den Space.",
     "inviteAccept": "Annehmen",
+    "inviteSignIn": "Anmelden, um beizutreten",
     "inviteSent": "Anfrage gesendet",
     "inviteUpForVoting": "Deine Einladung in den Space {space} steht in diesem Space zur Abstimmung.",
     "inviteJoined": "Du bist dabei",
@@ -1532,7 +1533,18 @@
     "inviteNotMember": "Nur ein Mitglied dieses Space kann eine Einladung senden.",
     "invitePick": "Wähle jemanden zum Einladen.",
     "inviteTitle": "Jemanden einladen",
-    "inviteNone": "Niemand passt zu diesem Namen."
+    "inviteNone": "Niemand passt zu diesem Namen.",
+    "inviteLinkTitle": "Leute zu {space} einladen",
+    "inviteLinkHelp": "Jeder mit diesem Link kann beitreten. Neue Personen durchlaufen das Onboarding und landen dann in diesem Space mit dem Layout, der Sprache und dem Erscheinungsbild, das du wählst.",
+    "inviteLinkCopy": "Kopieren",
+    "inviteLinkCopied": "Kopiert",
+    "inviteLinkLayout": "Layout",
+    "inviteLinkLanguage": "Sprache",
+    "inviteLinkAppearance": "Erscheinungsbild",
+    "inviteLinkLight": "Hell",
+    "inviteLinkDark": "Dunkel",
+    "inviteExisting": "Oder jemanden einladen, der schon bei Hypha ist",
+    "inviteLinkLabel": "Einladungslink"
   },
   "BankingTab": {
     "title": "Bankdienste",
