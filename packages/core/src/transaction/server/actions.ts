@@ -3,11 +3,12 @@
 import { db } from '@hypha-platform/storage-postgres';
 import { createTransfer } from './mutations';
 import { CreateTransferInput } from '../types';
+import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 
 export async function createTransferAction(
   data: CreateTransferInput,
   { authToken }: { authToken?: string },
 ) {
-  if (!authToken) throw new Error('authToken is required to create transfer');
+  await requireSignedInPerson(authToken, { db });
   return createTransfer({ ...data }, { db });
 }
