@@ -6274,7 +6274,11 @@
       "savedAuto": "Brouillon enregistré automatiquement",
       "notSaved": "Pas encore enregistré",
       "retry": "Enregistrement impossible. Réessayer",
-      "deleteFailed": "Impossible de supprimer ce brouillon. Il est de retour dans la liste."
+      "deleteFailed": "Impossible de supprimer ce brouillon. Il est de retour dans la liste.",
+      "hintFill": "Se remplit en direct pendant la discussion · cliquez sur une section pour la modifier",
+      "hintEdit": "Cliquez sur une section pour la modifier",
+      "notSetChat": "Pas encore défini — répondez dans le chat ou cliquez pour modifier",
+      "notSetEdit": "Pas encore défini — cliquez pour modifier"
     },
     "updates": {
       "before": "Avant",

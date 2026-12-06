@@ -254,12 +254,12 @@ export function SpaceQuestCreateDraft({
   const { closeAiPanel } = useAiPanel();
   const questHelperOn = useQuestHelperEnabled();
   // Without the helper there is no chat to reply in: edit-only guidance.
-  const draftHint = questHelperOn
-    ? 'Fills in live as you chat · click any section to edit'
-    : 'Click any section to edit';
-  const notSetHint = questHelperOn
-    ? 'Not set yet — reply in chat or click to edit'
-    : 'Not set yet — click to edit';
+  const draftHint = tDrafts(
+    questHelperOn ? 'drafts.hintFill' : 'drafts.hintEdit',
+  );
+  const notSetHint = tDrafts(
+    questHelperOn ? 'drafts.notSetChat' : 'drafts.notSetEdit',
+  );
   const {
     open: helperPanelOpen,
     questChatRequested,

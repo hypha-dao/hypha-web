@@ -6283,7 +6283,11 @@
       "savedAuto": "Concept automatisch opgeslagen",
       "notSaved": "Nog niet opgeslagen",
       "retry": "Opslaan mislukt. Opnieuw",
-      "deleteFailed": "Die conceptversie kon niet worden verwijderd. Hij staat weer in de lijst."
+      "deleteFailed": "Die conceptversie kon niet worden verwijderd. Hij staat weer in de lijst.",
+      "hintFill": "Wordt live ingevuld terwijl je chat · klik op een sectie om te bewerken",
+      "hintEdit": "Klik op een sectie om te bewerken",
+      "notSetChat": "Nog niet ingesteld — antwoord in de chat of klik om te bewerken",
+      "notSetEdit": "Nog niet ingesteld — klik om te bewerken"
     },
     "updates": {
       "before": "Voor",

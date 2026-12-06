@@ -6282,7 +6282,11 @@
       "savedAuto": "Utkast lagret automatisk",
       "notSaved": "Ikke lagret ennå",
       "retry": "Kunne ikke lagre. Prøv igjen",
-      "deleteFailed": "Kunne ikke slette det utkastet. Det er tilbake i listen."
+      "deleteFailed": "Kunne ikke slette det utkastet. Det er tilbake i listen.",
+      "hintFill": "Fylles ut live mens du chatter · klikk på en seksjon for å redigere",
+      "hintEdit": "Klikk på en seksjon for å redigere",
+      "notSetChat": "Ikke angitt ennå — svar i chatten eller klikk for å redigere",
+      "notSetEdit": "Ikke angitt ennå — klikk for å redigere"
     },
     "updates": {
       "before": "Før",
