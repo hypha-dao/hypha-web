@@ -1,3 +1,5 @@
+import { RESERVED_QUEST_SLUGS } from './quest';
+
 /**
  * `/api` reads a mapped host may call (A1). Everything else under `/api` is
  * refused on a mapped host: the read-only sections need these and nothing more.
@@ -54,9 +56,15 @@ export const WL_API_READ_ALLOWLIST: readonly string[] = [
   // `authorizeQuestRead` (`checkSpaceAccess`: a private Space needs a member's
   // token), `:slug` is the host's own Space, and the detail is looked up in
   // that Space's quests only. `:questSlug` never takes the names of the draft
-  // routes beside it (see `RESERVED_QUEST_SEGMENTS`).
+  // routes beside it (see `RESERVED_QUEST_SLUGS`).
   '/api/v1/spaces/:slug/quests',
   '/api/v1/spaces/:slug/quests/:questSlug',
+  // The Space's signal-workflow config (domains, statuses): the quests list
+  // and detail request it signed out too, for domain names and the Domain
+  // filter (without it they fall back to the default domains). The handler
+  // runs `checkSpaceAccess` (a private Space needs a member's token); a public
+  // Space's config is readable without one, as on the main app.
+  '/api/v1/spaces/:slug/signal-workflow',
 ];
 
 /**
@@ -74,18 +82,14 @@ export const WL_API_SIGNED_IN_READ_ALLOWLIST: readonly string[] = [
   // From the hooks of the twelve sections, plus calls seen on a real host with
   // login (the first read missed those that fire only once signed in): the
   // profile (`useMe`, used by Banking, Overview, Members), the four Banking
-  // listings (`transfers` also answers `?mode=transfer-options`), the Signal
-  // section's workflow config and the organisation's Spaces. The rest of the
+  // listings (`transfers` also answers `?mode=transfer-options`) and the
+  // organisation's Spaces. (The signal-workflow config moved to the base list.) The rest of the
   // signed-in calls the sections can make stay refused on purpose.
   '/api/v1/people/me',
   '/api/v1/spaces/:slug/banking/bank-customers',
   '/api/v1/spaces/:slug/banking/accounts',
   '/api/v1/spaces/:slug/banking/payout-accounts',
   '/api/v1/spaces/:slug/banking/transfers',
-  // Signal section: the Space's signal-workflow config, requested only when
-  // signed in. The handler runs `checkSpaceAccess` (a private Space needs a
-  // token); a public Space's config is readable without one, as on the main app.
-  '/api/v1/spaces/:slug/signal-workflow',
   // The organisation's Spaces (parent and siblings), used to count membership in
   // any of them as access. The handler checks no token; on a host it returns only
   // the own Space and PUBLIC Spaces (`keepPublicSpaces`, interim until #2652
@@ -134,12 +138,6 @@ export function isApiUploadAllowed(
 }
 
 const PARAM_SEGMENT = /^[A-Za-z0-9_.-]{1,200}$/;
-/**
- * Static routes next to `quests/[questSlug]` that a `:questSlug` must not
- * match: the viewer's drafts (and the draft helper) are not served on a host.
- * Quest slugs never take these values (`RESERVED_QUEST_SLUGS` in core).
- */
-const RESERVED_QUEST_SEGMENTS: readonly string[] = ['drafts', 'draft-assist'];
 /** Document slugs come from `slugify` and may hold a few more characters. */
 const DOCUMENT_SLUG_SEGMENT = /^[A-Za-z0-9_.~+*$()'!:@-]{1,255}$/;
 const ALLOWED_METHODS = new Set(['GET', 'HEAD']);
@@ -164,7 +162,9 @@ function matches(
     if (part === ':documentSlug') return DOCUMENT_SLUG_SEGMENT.test(actual);
     if (part === ':questSlug') {
       return (
-        PARAM_SEGMENT.test(actual) && !RESERVED_QUEST_SEGMENTS.includes(actual)
+        // Static routes beside `quests/[questSlug]` (drafts, draft helper,
+        // create page) are not quest slugs and are not served on a host.
+        PARAM_SEGMENT.test(actual) && !RESERVED_QUEST_SLUGS.includes(actual)
       );
     }
     return part.startsWith(':') ? PARAM_SEGMENT.test(actual) : part === actual;

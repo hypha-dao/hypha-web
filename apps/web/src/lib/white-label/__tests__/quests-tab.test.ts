@@ -80,6 +80,22 @@ describe('quest detail links', () => {
     });
   });
 
+  it('the drafts routes are not quest details: they open the full app', () => {
+    for (const slug of ['drafts', 'draft-assist']) {
+      expect(
+        classifyLink(
+          `/en/dho/space-one/quests/${slug}`,
+          hostCtx(),
+          here,
+          locales,
+        ),
+      ).toEqual({
+        kind: 'external',
+        href: `${app}/en/dho/space-one/quests/${slug}`,
+      });
+    }
+  });
+
   it('settings is not served: it opens the full app', () => {
     expect(
       classifyLink(
@@ -322,6 +338,12 @@ describe('quest reads on a mapped host (allowlist)', () => {
     expect(run('/api/v1/spaces/space-one/quests')).toBe('api-allow');
     expect(run('/api/v1/spaces/space-one/quests/q1')).toBe('api-allow');
     expect(run('/api/v1/spaces/space-one/quests/drafts')).toBe('not-found');
+    // Domain names and the Domain filter, signed out.
+    expect(run('/api/v1/spaces/space-one/signal-workflow')).toBe('api-allow');
+    expect(run('/api/v1/spaces/other/signal-workflow')).toBe('not-found');
+    expect(run('/api/v1/spaces/space-one/signal-workflow', 'POST')).toBe(
+      'not-found',
+    );
     expect(run('/api/v1/spaces/space-one/quests/q1', 'PATCH')).toBe(
       'not-found',
     );
@@ -333,6 +355,9 @@ describe('quest detail pages: what they serve', () => {
     expect(servedQuestSlug('q1')).toBe('q1');
     expect(servedQuestSlug('q%2D1')).toBe('q-1');
     expect(servedQuestSlug('new')).toBeNull();
+    expect(servedQuestSlug('drafts')).toBeNull();
+    expect(servedQuestSlug('draft-assist')).toBeNull();
+    expect(servedQuestSlug('drafts-2')).toBe('drafts-2');
     expect(servedQuestSlug('%20')).toBeNull();
     expect(servedQuestSlug('%E0%A4%A')).toBeNull();
   });

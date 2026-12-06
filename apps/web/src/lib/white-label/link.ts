@@ -1,4 +1,5 @@
 import { EMBED_PREFIX, WL_CLIENT_PARAM, WL_SECTIONS } from './constants';
+import { RESERVED_QUEST_SLUGS } from './quest';
 import { isTabVisible, landingTab } from './tabs';
 import type {
   CreateAction,
@@ -122,11 +123,12 @@ export const WL_SERVED_DETAIL_PATTERNS: readonly (readonly string[])[] = [
 
 /**
  * Values a `:` segment of a served detail never takes: a path with one of them
- * at that position is a page of another kind (`quests/new`, the create flow).
+ * at that position is a page of another kind (`quests/new`, the create flow;
+ * `quests/drafts`, a route that is not served).
  * A `Map`, so only declared sections match (no inherited object keys).
  */
 const DETAIL_RESERVED: ReadonlyMap<string, readonly string[]> = new Map([
-  ['quests', ['new']],
+  ['quests', RESERVED_QUEST_SLUGS],
 ]);
 
 function isServedDetail(

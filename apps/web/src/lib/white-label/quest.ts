@@ -4,9 +4,19 @@
  */
 
 /**
+ * Segments a quest slug never takes (`RESERVED_QUEST_SLUGS` in core): the
+ * create page and the drafts routes beside `quests/[questSlug]`.
+ */
+export const RESERVED_QUEST_SLUGS: readonly string[] = [
+  'new',
+  'drafts',
+  'draft-assist',
+];
+
+/**
  * The quest slug a detail URL names, or `null` when the page is not a served
- * quest detail: a segment that does not decode, an empty one, or `new` (the
- * create page, which is never a quest slug).
+ * quest detail: a segment that does not decode, an empty one, or a reserved
+ * segment (never a quest slug).
  */
 export function servedQuestSlug(raw: string): string | null {
   let slug: string;
@@ -15,7 +25,7 @@ export function servedQuestSlug(raw: string): string | null {
   } catch {
     return null;
   }
-  return slug && slug !== 'new' ? slug : null;
+  return slug && !RESERVED_QUEST_SLUGS.includes(slug) ? slug : null;
 }
 
 /**
