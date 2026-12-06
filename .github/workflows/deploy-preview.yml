@@ -170,6 +170,9 @@ jobs:
       - name: Build Project Artifacts
         env:
           BRANCH_DB_URL: ${{ steps.create-branch.outputs.db_url_with_pooler }}
+          # Uncompressed functions sit just over the 250mb limit. This project
+          # is eligible for the larger-function beta.
+          VERCEL_SUPPORT_LARGE_FUNCTIONS: "1"
         run: |
           # Next.js loads env from apps/web — root .env.local is not picked up by the web build.
           vercel env pull apps/web/.env.local --environment=preview --token=${{ env.VERCEL_TOKEN }}
@@ -180,6 +183,7 @@ jobs:
           # Must match the alias created in the "Alias" step below (pr-<suffix>.preview-app.hypha.earth),
           # otherwise those links fall back to the per-deployment *.vercel.app host (no session there).
           echo "NEXT_PUBLIC_APP_URL=https://pr-${PREVIEW_ALIAS_SUFFIX}.preview-app.hypha.earth" >> apps/web/.env.local
+          echo "VERCEL_SUPPORT_LARGE_FUNCTIONS=1" >> apps/web/.env.local
           vercel build --token=${{ env.VERCEL_TOKEN }}
 
       # Run after `vercel build`: Neon’s schema-diff API often returns HTTP 408 when
@@ -207,6 +211,7 @@ jobs:
         env:
           BRANCH_DB_URL: ${{ steps.create-branch.outputs.db_url_with_pooler }}
           VERCEL_TOKEN: ${{ env.VERCEL_TOKEN }}
+          VERCEL_SUPPORT_LARGE_FUNCTIONS: "1"
         run: |
           set -euo pipefail
           # `vercel deploy` prints progress to stdout; a single-line `echo key=$(...)` into
@@ -219,6 +224,7 @@ jobs:
               vercel deploy --prebuilt --yes \
                 --token="${VERCEL_TOKEN}" \
                 --env "BRANCH_DB_URL=${BRANCH_DB_URL:-}" \
+                --env VERCEL_SUPPORT_LARGE_FUNCTIONS=1 \
                 2>&1
             )"; then
               break

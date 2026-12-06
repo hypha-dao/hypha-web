@@ -45,15 +45,21 @@ jobs:
         run: |
           # Next.js loads env from apps/web — root .env.local is not picked up by the web build.
           vercel env pull apps/web/.env.local --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+          echo "VERCEL_SUPPORT_LARGE_FUNCTIONS=1" >> apps/web/.env.local
           vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
         env:
           PRIVATE_KEY: ${{ secrets.EVM_SC_OWNER_PRIVATE_KEY }}
           DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
           DEFAULT_DB_AUTHENTICATED_URL: ${{ secrets.POSTGRES_AUTHENTICATED_URL }}
           DEFAULT_DB_ANONYMOUS_URL: ${{secrets.POSTGRES_ANONYMOUS_URL}}
+          # Uncompressed functions sit just over the 250mb limit. This project
+          # is eligible for the larger-function beta.
+          VERCEL_SUPPORT_LARGE_FUNCTIONS: "1"
 
       - name: Deploy Project Artifacts to Vercel
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_SUPPORT_LARGE_FUNCTIONS: "1"
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }} --env VERCEL_SUPPORT_LARGE_FUNCTIONS=1
 
       - name: Setup Upterm Session On Failure
         uses: lhotari/action-upterm@v1
