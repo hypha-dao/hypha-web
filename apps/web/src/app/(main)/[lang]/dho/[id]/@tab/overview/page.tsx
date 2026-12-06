@@ -12,7 +12,13 @@ import { SpaceOverviewEntry } from './_components/space-overview-entry';
 
 type PageProps = {
   params: Promise<{ lang: Locale; id: string }>;
-  searchParams: Promise<{ board?: string; invite?: string; layout?: string }>;
+  searchParams: Promise<{
+    board?: string;
+    invite?: string;
+    layout?: string;
+    lang?: string;
+    theme?: string;
+  }>;
 };
 
 export default async function OrganisationPage(props: PageProps) {
@@ -29,16 +35,20 @@ export default async function OrganisationPage(props: PageProps) {
       <Suspense fallback={null}>
         <ApplyAppLayoutFromQuery />
       </Suspense>
+      {searchParams.invite ? (
+        <div className="pt-4">
+          <SpaceInviteArrival
+            lang={params.lang}
+            spaceSlug={id}
+            token={searchParams.invite}
+            layout={searchParams.layout}
+            theme={searchParams.theme}
+            inviteLang={searchParams.lang}
+          />
+        </div>
+      ) : null}
       <SpaceTabAccessWrapper spaceSlug={id}>
         <SpaceOverviewEntry spaceSlug={id} stay={stay}>
-          {searchParams.invite ? (
-            <div className="pt-4">
-              <SpaceInviteArrival
-                lang={params.lang}
-                token={searchParams.invite}
-              />
-            </div>
-          ) : null}
           <SpaceOpsHome spaceSlug={id} />
         </SpaceOverviewEntry>
       </SpaceTabAccessWrapper>

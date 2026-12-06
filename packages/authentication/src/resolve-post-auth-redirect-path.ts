@@ -4,6 +4,7 @@ import {
   clearAuthReturnPath,
   consumeAuthReturnPath,
   pathnameFromAuthReturnValue,
+  localeFromAuthReturnSearch,
   peekAuthReturnPath,
   pickAuthReturnSearch,
   searchFromAuthReturnValue,
@@ -82,11 +83,12 @@ export function resolvePostAuthRedirectPath({
   );
 
   const spaceSlug = getDhoSpaceSlugFromPathname(pathOnly);
-  if (spaceSlug && lang) {
+  const destinationLang = localeFromAuthReturnSearch(preservedSearch) ?? lang;
+  if (spaceSlug && destinationLang) {
     return (
       getDhoSpaceContextPath({
         pathname: pathOnly,
-        lang,
+        lang: destinationLang,
         spaceSlug,
       }) + preservedSearch
     );
@@ -112,6 +114,45 @@ export function resolvePostAuthRedirectPathOrDefault(
   }
 
   return params.baseRedirectPath;
+}
+
+function pathHasInvite(path: string): boolean {
+  const queryIndex = path.indexOf('?');
+  if (queryIndex === -1 || !path.includes('/dho/')) return false;
+  return new URLSearchParams(path.slice(queryIndex + 1)).has('invite');
+}
+
+/**
+ * Finished signup opens Home. A space invite is the one exception: that link
+ * is where they land, with `invite` still on the URL.
+ * Any other stored space is consumed here so Home does not send them back.
+ */
+export function resolveSignupDestination({
+  lang,
+  homePath,
+}: {
+  lang?: string;
+  homePath: string;
+}): string {
+  const returnPath = resolvePostAuthRedirectPath({
+    pathname: '',
+    lang,
+    baseRedirectPath: homePath,
+  });
+  if (returnPath && pathHasInvite(returnPath)) return returnPath;
+  return homePath;
+}
+
+/**
+ * A later replace that only has the path must not drop `invite` from the
+ * space the person is already on.
+ */
+export function keepSpaceInviteSearch(path: string, search: string): string {
+  if (!path || path.includes('?') || !path.includes('/dho/')) return path;
+  const preserved = pickAuthReturnSearch(search);
+  const raw = preserved.startsWith('?') ? preserved.slice(1) : preserved;
+  if (!raw || !new URLSearchParams(raw).has('invite')) return path;
+  return `${path}${preserved}`;
 }
 
 /**

@@ -1522,7 +1522,9 @@ export function DhoStickySpaceChrome({
 
   // Always mounted once the slot exists so the handoff does not wait on a
   // second subscription fetch. Paint is gated in the layout effect above.
-  const actionsPortalTarget = stickyActionsEl;
+  // With the cover hidden, Invite, settings, and the trial label live in the
+  // profile menu instead of this bar.
+  const actionsPortalTarget = bannerOn ? stickyActionsEl : null;
 
   return (
     <>

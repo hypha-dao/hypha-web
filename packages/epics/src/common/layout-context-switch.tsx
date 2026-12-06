@@ -90,6 +90,69 @@ const MODE_ICON: Record<AppLayoutMode, () => ReactNode> = {
   complete: CompleteLayoutIcon,
 };
 
+/** Closed value: icon, name, and the Space / Ecosystem / Network hint. */
+export function LayoutModeValue({ mode }: { mode: AppLayoutMode }) {
+  const t = useTranslations('Navigation');
+  const Icon = MODE_ICON[mode];
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <Icon />
+      <span className="min-w-0 truncate text-left text-2 font-normal">
+        {t(LABEL_KEY[mode])}
+        <span className="ml-1.5 font-normal text-muted-foreground">
+          {t(HINT_KEY[mode])}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** The Focus / Expanded / Complete menu used in the top bar and invite dialog. */
+export function LayoutModeMenuContent({
+  mode,
+  onSelect,
+}: {
+  mode: AppLayoutMode;
+  onSelect: (mode: AppLayoutMode) => void;
+}) {
+  const t = useTranslations('Navigation');
+  return (
+    <>
+      <DropdownMenuLabel className="px-2 py-1.5 text-1 font-medium text-muted-foreground">
+        {t('layoutMenu')}
+      </DropdownMenuLabel>
+      {APP_LAYOUT_MODES.map((item) => {
+        const Icon = MODE_ICON[item];
+        const selected = item === mode;
+        return (
+          <DropdownMenuItem
+            key={item}
+            role="menuitemradio"
+            aria-checked={selected}
+            textValue={`${t(LABEL_KEY[item])} ${t(HINT_KEY[item])}`}
+            className={cn(
+              'min-h-0 gap-2 rounded-md px-2 py-1.5 text-2 leading-tight',
+              selected &&
+                'cursor-default bg-neutral-3/90 text-foreground focus:bg-neutral-3/90 focus:text-foreground data-[highlighted]:bg-neutral-3/90',
+            )}
+            onSelect={() => {
+              if (isAppLayoutMode(item)) onSelect(item);
+            }}
+          >
+            <Icon />
+            <span className="min-w-0 flex-1 truncate text-left text-2 font-normal">
+              {t(LABEL_KEY[item])}
+              <span className="ml-1.5 text-2 font-normal text-muted-foreground">
+                {t(HINT_KEY[item])}
+              </span>
+            </span>
+          </DropdownMenuItem>
+        );
+      })}
+    </>
+  );
+}
+
 /** Top-bar control, beside language, for Focus, Expanded, and Complete. */
 export function LayoutContextSwitch() {
   const t = useTranslations('Navigation');
@@ -134,37 +197,7 @@ export function LayoutContextSwitch() {
           'bg-popover px-1 py-1 text-popover-foreground shadow-xl',
         )}
       >
-        <DropdownMenuLabel className="px-2 py-1.5 text-1 font-medium text-muted-foreground">
-          {t('layoutMenu')}
-        </DropdownMenuLabel>
-        {APP_LAYOUT_MODES.map((item) => {
-          const Icon = MODE_ICON[item];
-          const selected = item === mode;
-          return (
-            <DropdownMenuItem
-              key={item}
-              role="menuitemradio"
-              aria-checked={selected}
-              textValue={`${t(LABEL_KEY[item])} ${t(HINT_KEY[item])}`}
-              className={cn(
-                'min-h-0 gap-2 rounded-md px-2 py-1.5 text-2 leading-tight',
-                selected &&
-                  'cursor-default bg-neutral-3/90 text-foreground focus:bg-neutral-3/90 focus:text-foreground data-[highlighted]:bg-neutral-3/90',
-              )}
-              onSelect={() => {
-                if (isAppLayoutMode(item)) selectMode(item);
-              }}
-            >
-              <Icon />
-              <span className="min-w-0 flex-1 truncate text-left text-2 font-normal">
-                {t(LABEL_KEY[item])}
-                <span className="ml-1.5 text-2 font-normal text-muted-foreground">
-                  {t(HINT_KEY[item])}
-                </span>
-              </span>
-            </DropdownMenuItem>
-          );
-        })}
+        <LayoutModeMenuContent mode={mode} onSelect={selectMode} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
