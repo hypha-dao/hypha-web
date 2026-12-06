@@ -171,13 +171,17 @@ async function scan(
       where ch.status = 'active'
         and not exists (select 1 from channel_sources s
                          where s.channel_id = ch.id and s.source_type = 'postgres'
-                           and s.status = 'active') order by 1`,
+                           and s.status = 'active'
+                           and (s.secret_ref like 'env:%'
+                                or exists (select 1 from control_plane_secrets k
+                                            where 'enc:' || k.id::text = s.secret_ref
+                                              and k.tier = 'app'))) order by 1`,
   ))
     add({
       code: 'active_channel_without_active_source',
       severity: 'drift',
       subject: r.slug,
-      note: 'active channel with no active source (it cannot serve)',
+      note: 'active channel with no active source the request path can read (it cannot serve)',
       fix: null,
     });
 
@@ -216,7 +220,7 @@ async function applyFix(
   switch (finding.code) {
     case 'client_without_profile': {
       const { rows } = await tx.query<{ name: string | null }>(
-        `select name from as_oauth_client where "clientId" = $1`,
+        `select name from as_oauth_client where "clientId" = $1 for share`,
         [finding.subject],
       );
       // The client may have been deleted since the scan (a DCR purge): then there is nothing to repair.

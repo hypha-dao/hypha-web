@@ -303,10 +303,31 @@ export async function checkSource(
     const code = (error as { code?: string }).code ?? 'connect_failed';
     result = { ...base, ok: false, stage: 'connect', code };
   } finally {
-    await client?.end().catch(() => undefined);
+    await closeWithin(client, CHECK_TIMEOUT_MS);
   }
   await recordCheck(ctx, source, result);
   return result;
+}
+
+/** Ends the connection, but waits no longer than the budget: after it the socket is destroyed. */
+async function closeWithin(client: pg.Client | undefined, ms: number) {
+  if (!client) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), ms);
+  });
+  const outcome = await Promise.race([
+    client.end().then(
+      () => 'closed' as const,
+      () => 'closed' as const,
+    ),
+    late,
+  ]);
+  clearTimeout(timer);
+  if (outcome === 'late')
+    (
+      client as unknown as { connection?: { stream?: { destroy(): void } } }
+    ).connection?.stream?.destroy();
 }
 
 async function recordCheck(

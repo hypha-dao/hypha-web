@@ -382,6 +382,21 @@ run('reconcile', () => {
     expect((await reconcile(ctx, { fix: true })).fixed).toEqual([]);
   });
 
+  it('an active channel whose only active source the request path cannot read (ops tier) is reported too', async () => {
+    const before = await s.pool.query(
+      `update control_plane_secrets set tier = 'ops'
+        where 'enc:' || id::text in (select secret_ref from channel_sources
+              where channel_id = (select id from channels where slug = 'argonauts'))
+        returning id`,
+    );
+    // The fixture's source is an encrypted one; if it were env:, there would be nothing to switch.
+    expect(before.rowCount).toBeGreaterThan(0);
+    expect(await only('active_channel_without_active_source')).toMatchObject({
+      subject: 'argonauts',
+      fix: null,
+    });
+  });
+
   it('a client on a pending or suspended channel is information, not drift', async () => {
     await createChannel(ctx, { slug: 'waiting', displayName: 'Waiting' });
     const waiting = await createClient(ctx, {

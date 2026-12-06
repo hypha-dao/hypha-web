@@ -434,7 +434,29 @@ run('channel commands', () => {
       `update as_oauth_client set disabled = false where "clientId" = $1`,
       [client],
     );
+    await s.pool.query(
+      `insert into as_user (id, name, email, "emailVerified") values ($1, 'x', 'x@example.org', true) on conflict do nothing`,
+      [h.PERSON],
+    );
+    await s.pool.query(
+      `insert into as_oauth_refresh_token (id, token, "clientId", "userId", "expiresAt", "createdAt", scopes)
+       values ('rt-half', 'rt-half', $1, $2, now() + interval '1 day', now(), '[]'::jsonb)`,
+      [client, h.PERSON],
+    );
+    await s.pool.query(
+      `insert into as_oauth_access_token (id, token, "clientId", "userId", "refreshId", "expiresAt", "createdAt", scopes)
+       values ('at-half', 'at-half', $1, $2, 'rt-half', now() + interval '1 day', now(), '[]'::jsonb)`,
+      [client, h.PERSON],
+    );
     await revokeChannel(ctx, { slug: 'argonauts' });
+    for (const table of ['as_oauth_access_token', 'as_oauth_refresh_token'])
+      expect(
+        (
+          await s.pool.query(`select 1 from ${table} where "clientId" = $1`, [
+            client,
+          ])
+        ).rowCount,
+      ).toBe(0);
     expect(
       (
         await s.pool.query(
