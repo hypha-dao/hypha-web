@@ -98,7 +98,7 @@ export const AssetsSection: FC<AssetSectionProps> = ({
             desktopClassName="hidden min-w-0 flex-1 sm:block"
             inputClassName="min-w-0 flex-1"
           />
-          <label className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground">
+          <label className="hidden min-w-0 items-center gap-1.5 text-sm text-foreground sm:inline-flex">
             <Input
               type="checkbox"
               checked={hideSmallBalances}
@@ -115,41 +115,43 @@ export const AssetsSection: FC<AssetSectionProps> = ({
           />
           {canLogin ? (
             <>
-              <ActionGate
-                kind="create-flow"
-                fullAppPath={`${basePath}/create/issue-new-token?hideBack=true`}
-                label={tTreasury('newToken')}
-                className="shrink-0"
-              >
-                {isDisabled ? (
-                  <Button
-                    className="shrink-0"
-                    colorVariant="accent"
-                    variant="outline"
-                    disabled
-                    title={tooltipMessage || ''}
-                  >
-                    <RadiobuttonIcon />
-                    {tTreasury('newToken')}
-                  </Button>
-                ) : (
-                  <Button
-                    asChild
-                    className="shrink-0"
-                    colorVariant="accent"
-                    variant="outline"
-                    title={tooltipMessage || ''}
-                  >
-                    <Link
-                      href={`${basePath}/create/issue-new-token?hideBack=true`}
-                      scroll={false}
+              <div className="hidden sm:contents">
+                <ActionGate
+                  kind="create-flow"
+                  fullAppPath={`${basePath}/create/issue-new-token?hideBack=true`}
+                  label={tTreasury('newToken')}
+                  className="shrink-0"
+                >
+                  {isDisabled ? (
+                    <Button
+                      className="shrink-0"
+                      colorVariant="accent"
+                      variant="outline"
+                      disabled
+                      title={tooltipMessage || ''}
                     >
                       <RadiobuttonIcon />
                       {tTreasury('newToken')}
-                    </Link>
-                  </Button>
-                )}
-              </ActionGate>
+                    </Button>
+                  ) : (
+                    <Button
+                      asChild
+                      className="shrink-0"
+                      colorVariant="accent"
+                      variant="outline"
+                      title={tooltipMessage || ''}
+                    >
+                      <Link
+                        href={`${basePath}/create/issue-new-token?hideBack=true`}
+                        scroll={false}
+                      >
+                        <RadiobuttonIcon />
+                        {tTreasury('newToken')}
+                      </Link>
+                    </Button>
+                  )}
+                </ActionGate>
+              </div>
 
               <ActionGate
                 kind="wallet-action"

@@ -166,29 +166,33 @@ export const MembersSection: FC<MemberSectionProps> = ({
             onChange={handleLayoutChange}
           />
           {isMember && spaceSlug ? (
-            <ActionGate
-              kind="member-action"
-              fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
-              label={tMembers('inviteMember')}
-              className="shrink-0"
-            >
-              <div className="shrink-0">
-                <SpaceMemberInviteButton spaceSlug={spaceSlug} lang={lang} />
-              </div>
-            </ActionGate>
+            <div className="hidden sm:contents">
+              <ActionGate
+                kind="member-action"
+                fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
+                label={tMembers('inviteMember')}
+                className="shrink-0"
+              >
+                <div className="shrink-0">
+                  <SpaceMemberInviteButton spaceSlug={spaceSlug} lang={lang} />
+                </div>
+              </ActionGate>
+            </div>
           ) : null}
           {/* No login here (read-only host): nothing to exit or delegate. */}
           {canLogin ? (
-            <ActionGate
-              kind="member-action"
-              fullAppPath={`/${lang}/dho/${spaceSlug ?? ''}/members`}
-              label={tSpaces('exitSpace')}
-              className="shrink-0"
-            >
-              <div className="shrink-0">
-                <ExitSpace web3SpaceId={space?.web3SpaceId as number} />
-              </div>
-            </ActionGate>
+            <div className="hidden sm:contents">
+              <ActionGate
+                kind="member-action"
+                fullAppPath={`/${lang}/dho/${spaceSlug ?? ''}/members`}
+                label={tSpaces('exitSpace')}
+                className="shrink-0"
+              >
+                <div className="shrink-0">
+                  <ExitSpace web3SpaceId={space?.web3SpaceId as number} />
+                </div>
+              </ActionGate>
+            </div>
           ) : null}
           {canLogin && !isDelegate ? (
             <ActionGate
