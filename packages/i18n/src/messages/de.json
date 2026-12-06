@@ -5394,6 +5394,8 @@
       "kwhUnit": "kWh",
       "chartName": "Energie im Zeitverlauf",
       "chartTime": "Zeit",
+      "collectiveEyebrow": "Energie von {name}",
+      "collectiveTitle": "So erzeugt, verbraucht und rechnet {name} Energie ab.",
       "showHome": "Zuhause",
       "showCollective": "Community",
       "viewGroup": "Energieansicht"

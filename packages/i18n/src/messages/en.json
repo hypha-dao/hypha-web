@@ -5430,6 +5430,8 @@
       "kwhUnit": "kWh",
       "chartName": "Energy over time",
       "chartTime": "Time",
+      "collectiveEyebrow": "Our {name}",
+      "collectiveTitle": "How our {name} produces, consumes, and settles energy.",
       "showHome": "Home",
       "showCollective": "Community",
       "viewGroup": "Energy view"

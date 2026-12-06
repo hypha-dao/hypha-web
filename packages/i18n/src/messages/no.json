@@ -5399,6 +5399,8 @@
       "kwhUnit": "kWh",
       "chartName": "Energi over tid",
       "chartTime": "Tid",
+      "collectiveEyebrow": "Energi i {name}",
+      "collectiveTitle": "Slik produserer, forbruker og avregner {name} energi.",
       "showHome": "Hjem",
       "showCollective": "Community",
       "viewGroup": "Energivisning"

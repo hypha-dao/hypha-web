@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
+import { cn } from '@hypha-platform/ui-utils';
 import {
   holdEnergySevenDaySettled,
   shouldHoldSettledForDisabledEnergy,
@@ -14,7 +15,9 @@ import { energySpaceNoun } from './energy-space-noun';
 import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { EnergySectionSkeleton } from './loading-skeletons';
 import {
+  EYEBROW,
   MemberEnergyHome,
+  TITLE,
   type HomeTelemetryActivity,
 } from './member-energy-home';
 
@@ -25,6 +28,7 @@ import {
  */
 export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
+  const t = useTranslations('Energy.home');
   const tSpaces = useTranslations('Spaces');
   const { space } = useSpaceBySlug(spaceSlug);
   const collectiveLabel = energySpaceNoun(space?.screenLayout, locale, {
@@ -77,6 +81,17 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
               onChange={setView}
               collectiveLabel={collectiveLabel}
             />
+          </div>
+          <div className="min-w-0">
+            <p className={EYEBROW}>
+              {t('collectiveEyebrow', { name: collectiveLabel })}
+            </p>
+            <h1
+              className={cn(TITLE, 'mt-2')}
+              style={{ fontFamily: 'var(--font-family-heading)' }}
+            >
+              {t('collectiveTitle', { name: collectiveLabel })}
+            </h1>
           </div>
           <SpaceEnergySection spaceSlug={spaceSlug} />
         </>

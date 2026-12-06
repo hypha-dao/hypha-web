@@ -5408,6 +5408,8 @@
       "kwhUnit": "kWh",
       "chartName": "Energía a lo largo del tiempo",
       "chartTime": "Tiempo",
+      "collectiveEyebrow": "Energía de {name}",
+      "collectiveTitle": "Así produce, consume y liquida la energía {name}.",
       "showHome": "Hogar",
       "showCollective": "Comunidad",
       "viewGroup": "Vista de energía"

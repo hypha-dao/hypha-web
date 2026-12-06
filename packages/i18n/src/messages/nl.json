@@ -5400,6 +5400,8 @@
       "kwhUnit": "kWh",
       "chartName": "Energie in de tijd",
       "chartTime": "Tijd",
+      "collectiveEyebrow": "Energie van {name}",
+      "collectiveTitle": "Zo produceert, verbruikt en verrekent {name} energie.",
       "showHome": "Thuis",
       "showCollective": "Community",
       "viewGroup": "Energieweergave"

@@ -31,9 +31,9 @@ const YOU_CONSUME = '#8fd19a';
 const SPACE_CONSUME = '#3b6cb5';
 const SPACE_PRODUCE = '#8a918c';
 
-const EYEBROW =
+export const EYEBROW =
   'm-0 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase';
-const TITLE =
+export const TITLE =
   'm-0 text-balance text-[22px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground sm:text-[24px]';
 const KPI =
   'm-0 text-[28px] font-light leading-none tracking-normal sm:text-[32px]';

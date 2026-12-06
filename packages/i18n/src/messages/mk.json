@@ -5381,6 +5381,8 @@
       "kwhUnit": "kWh",
       "chartName": "Енергија низ времето",
       "chartTime": "Време",
+      "collectiveEyebrow": "Енергија на {name}",
+      "collectiveTitle": "Како {name} произведува, троши и порамнува енергија.",
       "showHome": "Дом",
       "showCollective": "Заедница",
       "viewGroup": "Енергетски приказ"
