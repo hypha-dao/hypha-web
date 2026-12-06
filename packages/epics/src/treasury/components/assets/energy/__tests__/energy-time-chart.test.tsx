@@ -8,6 +8,8 @@ describe('EnergyTimeChart', () => {
   it('uses a time axis and curves for the four energy series', () => {
     const { container } = render(
       <EnergyTimeChart
+        name="Energy over time"
+        timeHeading="Time"
         labels={['1/12', '2/12', '3/12']}
         series={[
           {
@@ -41,6 +43,10 @@ describe('EnergyTimeChart', () => {
     );
 
     const text = container.textContent ?? '';
+    expect(container.querySelector('svg')?.getAttribute('aria-label')).toBe(
+      'Energy over time',
+    );
+    expect(text).toContain('Time');
     expect(text).toContain('1/12');
     expect(text).toContain('3/12');
     expect(text).toContain('Your consumption');

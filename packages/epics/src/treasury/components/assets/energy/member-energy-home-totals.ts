@@ -43,10 +43,13 @@ const scaleByBps = (values: number[], bps: number) =>
 
 /**
  * Each production reading is scaled by the member's ownership of that source.
- * Named series match the source name. Telemetry names (for example "Solar park")
- * do not match ownership names (for example "School PV"), so those readings are
- * pooled by solar / battery and scaled by the member's share of that kind.
- * Unlabelled series stay in source order.
+ * A named series is scaled by the source of that name, even when other
+ * readings in the same window do not match. Telemetry names (for example
+ * "Solar park") often differ from ownership names (for example "School PV"),
+ * so an unmatched reading is pooled by solar / battery and scaled by the
+ * member's average ownership of that kind. Unlabelled series stay in source
+ * order. A meter with no solar, battery, or other keyword is left out: there
+ * is no source to apply an ownership share to.
  */
 function memberMakeSeries(
   sources: SpaceEnergyResponse['sources'],
@@ -66,29 +69,31 @@ function memberMakeSeries(
   const bpsOf = (sourceId: string | undefined) =>
     sourceId ? ownership.get(sourceId.toLowerCase()) ?? 0 : 0;
 
-  const named =
-    production.length > 0 &&
-    production.every((item) => Boolean(item.label?.trim())) &&
-    production.every((item) => sourceForName(item.label ?? '') !== undefined);
-
-  if (named) {
-    return production.map((item) => {
-      const source = sourceForName(item.label ?? '');
-      return scaleByBps(item.values ?? [], bpsOf(source?.sourceId));
-    });
-  }
-
-  const unlabeled = production.every((item) => !item.label?.trim());
-  if (unlabeled) {
+  if (production.every((item) => !item.label?.trim())) {
     return production.map((item, index) =>
       scaleByBps(item.values ?? [], bpsOf(list[index]?.sourceId)),
     );
   }
 
-  const length = Math.max(0, ...production.map((item) => item.values.length));
+  const exact: number[][] = [];
+  const unmatched: ProductionSeries[] = [];
+  for (const item of production) {
+    const source = item.label?.trim() ? sourceForName(item.label) : undefined;
+    if (source) {
+      exact.push(scaleByBps(item.values ?? [], bpsOf(source.sourceId)));
+    } else {
+      unmatched.push(item);
+    }
+  }
+  if (unmatched.length === 0) return exact;
+
+  // Unmatched meters have no per-source output. Scale each kind by the
+  // member's average ownership of that kind, which equals their share only
+  // when those sources produce about the same amount.
+  const length = Math.max(0, ...unmatched.map((item) => item.values.length));
   const made = Array.from({ length }, () => 0);
   for (const kind of ['solar', 'battery', 'other'] as const) {
-    const meters = production.filter(
+    const meters = unmatched.filter(
       (item) => labelKind(item.label ?? '') === kind,
     );
     const owned = list.filter((source) => sourceKind(source) === kind);
@@ -106,7 +111,7 @@ function memberMakeSeries(
       made[index] = (made[index] ?? 0) + bucket * share;
     }
   }
-  return [made];
+  return [...exact, made];
 }
 
 /**

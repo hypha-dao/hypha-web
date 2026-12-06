@@ -107,6 +107,57 @@ describe('homeTotals', () => {
     expect(home.make).toEqual([29, 56]);
   });
 
+  it('keeps an exact source match when another reading does not match', () => {
+    const member = space.memberDetails?.[0];
+    const home = homeTotals(
+      {
+        ...space,
+        sources: [
+          ...(space.sources ?? []),
+          {
+            sourceId: '0x5555555555555555555555555555555555555555',
+            sourceType: 'SOLAR',
+            sourceLabel: 'Field',
+            sourceDisplayName: 'Field',
+            ownershipToken: '0x6666666666666666666666666666666666666666',
+            basePricePerKwh: '0',
+            active: true,
+          },
+        ],
+        memberDetails: member
+          ? [
+              {
+                ...member,
+                ownerships: [
+                  {
+                    sourceId: '0x1111111111111111111111111111111111111111',
+                    sourceLabel: 'Roof',
+                    ownershipBps: 10000,
+                  },
+                  {
+                    sourceId: '0x3333333333333333333333333333333333333333',
+                    sourceLabel: 'Battery',
+                    ownershipBps: 1000,
+                  },
+                ],
+              },
+            ]
+          : [],
+      },
+      me,
+      [
+        { label: 'Roof', values: [100] },
+        { label: 'Field', values: [900] },
+        { label: 'Battery 1', values: [0] },
+      ],
+      [],
+    );
+
+    // Roof is owned at 100% of this reading. Field is not owned.
+    // Battery 1 does not match a source name and contributes nothing.
+    expect(home.make).toEqual([100]);
+  });
+
   it('pools telemetry meters by solar and battery when names do not match sources', () => {
     const home = homeTotals(
       space,

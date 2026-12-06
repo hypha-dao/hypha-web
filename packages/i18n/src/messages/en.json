@@ -5402,10 +5402,10 @@
   "Energy": {
     "home": {
       "eyebrow": "Your energy · Your home and our {name}",
-      "title7d": "What your home produced and consumed today.",
-      "title30d": "What your home produced and consumed this month.",
+      "title7d": "What your home produced and consumed these seven days.",
+      "title30d": "What your home produced and consumed these 30 days.",
       "title90d": "What your home produced and consumed these three months.",
-      "title12m": "What your home produced and consumed this year.",
+      "title12m": "What your home produced and consumed these twelve months.",
       "balance": "Energy balance",
       "live": "Live",
       "youProduce": "You produce",
@@ -5428,6 +5428,8 @@
       "youAdded": "You added {value} kWh",
       "overThisPeriod": "Over this period",
       "kwhUnit": "kWh",
+      "chartName": "Energy over time",
+      "chartTime": "Time",
       "showHome": "Your home",
       "showCollective": "Collective",
       "viewGroup": "Energy view"

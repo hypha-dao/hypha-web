@@ -13,9 +13,13 @@ import {
 } from './dummy-data';
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
-import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { buildHomeChartSeries, type HomeChartKey } from './home-chart-series';
+import {
+  EnergyChartSkeleton,
+  EnergyStatCardsSkeleton,
+  EnergyTextSkeleton,
+} from './loading-skeletons';
 import { homeTotals } from './member-energy-home-totals';
 import { TimeframeToggle } from './timeframe-toggle';
 
@@ -101,15 +105,7 @@ function EnergyFigure({
   );
 }
 
-export function MemberEnergyHome({
-  spaceSlug,
-  view,
-  onViewChange,
-}: {
-  spaceSlug: string;
-  view: EnergyView;
-  onViewChange: (view: EnergyView) => void;
-}) {
+export function MemberEnergyHome({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
   const t = useTranslations('Energy.home');
   const tSpaces = useTranslations('Spaces');
@@ -182,6 +178,8 @@ export function MemberEnergyHome({
   const batterySeries =
     labelledBattery.length > 0
       ? labelledBattery
+      : live
+      ? []
       : production.filter(
           (_, index) =>
             (data?.sources?.[index]?.sourceType ?? '').toUpperCase() ===
@@ -241,7 +239,6 @@ export function MemberEnergyHome({
           </h1>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <EnergyViewToggle value={view} onChange={onViewChange} />
           <TimeframeToggle value={timeframe} onChange={setTimeframe} />
         </div>
       </div>
@@ -266,111 +263,135 @@ export function MemberEnergyHome({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
-          <div className="min-w-0 sm:pr-6">
-            <EnergyFigure
-              label={t('youProduce')}
-              value={formatEnergy(youMake, locale)}
-              unit={t('kwhUnit')}
-              caption={
-                home.makeIsHome
-                  ? t('fromYourShare')
-                  : t('producedIn', { name: spaceName })
-              }
-            />
+        {telemetryLoading ? (
+          <EnergyStatCardsSkeleton count={3} />
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
+            <div className="min-w-0 sm:pr-6">
+              <EnergyFigure
+                label={t('youProduce')}
+                value={formatEnergy(youMake, locale)}
+                unit={t('kwhUnit')}
+                caption={
+                  home.makeIsHome
+                    ? t('fromYourShare')
+                    : t('producedIn', { name: spaceName })
+                }
+              />
+            </div>
+            <div className="min-w-0 sm:px-6">
+              <EnergyFigure
+                label={t('youConsume')}
+                value={formatEnergy(youUse, locale)}
+                unit={t('kwhUnit')}
+                caption={t('consumedHere', { name: spaceName })}
+              />
+            </div>
+            <div className="min-w-0 sm:pl-6">
+              <EnergyFigure
+                label={t('youShare')}
+                value={formatEnergy(youShare, locale)}
+                unit={t('kwhUnit')}
+                caption={t('passedOn', { name: spaceName })}
+              />
+            </div>
           </div>
-          <div className="min-w-0 sm:px-6">
-            <EnergyFigure
-              label={t('youConsume')}
-              value={formatEnergy(youUse, locale)}
-              unit={t('kwhUnit')}
-              caption={t('consumedHere', { name: spaceName })}
-            />
-          </div>
-          <div className="min-w-0 sm:pl-6">
-            <EnergyFigure
-              label={t('youShare')}
-              value={formatEnergy(youShare, locale)}
-              unit={t('kwhUnit')}
-              caption={t('passedOn', { name: spaceName })}
-            />
-          </div>
-        </div>
+        )}
 
         <div className="mt-6">
-          <EnergyTimeChart
-            series={chartSeries}
-            labels={labels}
-            height={340}
-            valueSuffix={` ${t('kwhUnit')}`}
-          />
+          {telemetryLoading ? (
+            <EnergyChartSkeleton height={340} />
+          ) : (
+            <EnergyTimeChart
+              name={t('chartName')}
+              timeHeading={t('chartTime')}
+              series={chartSeries}
+              labels={labels}
+              height={340}
+              valueSuffix={` ${t('kwhUnit')}`}
+            />
+          )}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
-          <div className="min-w-0 sm:pr-6">
-            <EnergyFigure
-              label={t('nounProduces', { name: spaceName })}
-              value={formatEnergy(spaceMade, locale)}
-              unit={t('kwhUnit')}
-              caption={t('overThisPeriod')}
-              size="small"
-            />
+        {telemetryLoading ? (
+          <div className="mt-6">
+            <EnergyStatCardsSkeleton count={3} />
           </div>
-          <div className="min-w-0 sm:px-6">
-            <EnergyFigure
-              label={t('nounConsumes', { name: spaceName })}
-              value={formatEnergy(spaceUsed, locale)}
-              unit={t('kwhUnit')}
-              caption={t('overThisPeriod')}
-              size="small"
-            />
+        ) : (
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
+            <div className="min-w-0 sm:pr-6">
+              <EnergyFigure
+                label={t('nounProduces', { name: spaceName })}
+                value={formatEnergy(spaceMade, locale)}
+                unit={t('kwhUnit')}
+                caption={t('overThisPeriod')}
+                size="small"
+              />
+            </div>
+            <div className="min-w-0 sm:px-6">
+              <EnergyFigure
+                label={t('nounConsumes', { name: spaceName })}
+                value={formatEnergy(spaceUsed, locale)}
+                unit={t('kwhUnit')}
+                caption={t('overThisPeriod')}
+                size="small"
+              />
+            </div>
+            <div className="min-w-0 sm:pl-6">
+              <EnergyFigure
+                label={batteryKwh > 0 ? t('battery') : t('shared')}
+                value={`${batteryShare}%`}
+                caption={t('overThisPeriod')}
+                size="small"
+              />
+            </div>
           </div>
-          <div className="min-w-0 sm:pl-6">
-            <EnergyFigure
-              label={batteryKwh > 0 ? t('battery') : t('shared')}
-              value={`${batteryShare}%`}
-              caption={t('overThisPeriod')}
-              size="small"
-            />
-          </div>
-        </div>
+        )}
       </div>
 
-      <div>
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
+      {telemetryLoading ? (
+        <div className="flex flex-col gap-3" aria-hidden>
+          <EnergyTextSkeleton className="h-5 w-48" />
+          <EnergyTextSkeleton className="h-4 w-32" />
+          <div className="mt-1 h-1.5 bg-foreground/10" />
+        </div>
+      ) : (
+        <div>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p
+                className="m-0 text-[17px] font-normal leading-[1.3] tracking-[-0.01em] text-foreground"
+                style={{ fontFamily: 'var(--font-family-heading)' }}
+              >
+                {batteryKwh > 0
+                  ? t('batteryTitle', { name: spaceName })
+                  : t('sharedOnward')}
+              </p>
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                {t('youAdded', { value: formatEnergy(youShare, locale) })}
+              </p>
+            </div>
             <p
-              className="m-0 text-[17px] font-normal leading-[1.3] tracking-[-0.01em] text-foreground"
-              style={{ fontFamily: 'var(--font-family-heading)' }}
+              className={KPI_SM}
+              style={{
+                fontFamily: 'var(--font-family-heading)',
+                color: YOU_PRODUCE,
+              }}
             >
-              {batteryKwh > 0
-                ? t('batteryTitle', { name: spaceName })
-                : t('sharedOnward')}
-            </p>
-            <p className="mt-1 text-[13px] text-muted-foreground">
-              {t('youAdded', { value: formatEnergy(youShare, locale) })}
+              {batteryShare}%
             </p>
           </div>
-          <p
-            className={KPI_SM}
-            style={{
-              fontFamily: 'var(--font-family-heading)',
-              color: YOU_PRODUCE,
-            }}
-          >
-            {batteryShare}%
-          </p>
+          <div className="mt-4 h-1.5 overflow-hidden bg-foreground/10">
+            <div
+              className="h-full"
+              style={{
+                width: `${Math.max(0, Math.min(100, batteryShare))}%`,
+                backgroundColor: YOU_PRODUCE,
+              }}
+            />
+          </div>
         </div>
-        <div className="mt-4 h-1.5 overflow-hidden bg-foreground/10">
-          <div
-            className="h-full"
-            style={{
-              width: `${Math.max(0, Math.min(100, batteryShare))}%`,
-              backgroundColor: YOU_PRODUCE,
-            }}
-          />
-        </div>
-      </div>
+      )}
     </section>
   );
 }

@@ -71,12 +71,18 @@ export function EnergyTimeChart({
   labels,
   height = 340,
   valueSuffix = '',
+  name,
+  timeHeading,
 }: {
   series: EnergyTimeSeries[];
   /** Time labels, one per reading. */
   labels: string[];
   height?: number;
   valueSuffix?: string;
+  /** Accessible name for the chart and the data table. */
+  name: string;
+  /** Column heading for the time axis in the data table. */
+  timeHeading: string;
 }) {
   const [hovered, setHovered] = React.useState<number | null>(null);
   const count = labels.length;
@@ -118,6 +124,7 @@ export function EnergyTimeChart({
           className="h-full w-full"
           preserveAspectRatio="xMidYMid meet"
           role="img"
+          aria-label={name}
         >
           {Array.from({ length: 5 }).map((_, index) => {
             const y = PAD_T + (INNER_H * index) / 4;
@@ -276,10 +283,10 @@ export function EnergyTimeChart({
         ))}
       </div>
       <table className="sr-only">
-        <caption>Energy over time</caption>
+        <caption>{name}</caption>
         <thead>
           <tr>
-            <th scope="col">Time</th>
+            <th scope="col">{timeHeading}</th>
             {series.map((item) => (
               <th key={item.key} scope="col">
                 {item.label}

@@ -28,4 +28,18 @@ describe('curvePointsPath', () => {
     expect(path.endsWith('20 2')).toBe(true);
     expect(path.includes('10 8')).toBe(true);
   });
+
+  it('keeps a zero-to-zero interval flat on the baseline', () => {
+    const path = curvePointsPath([
+      { x: 0, y: 248 },
+      { x: 10, y: 248 },
+      { x: 20, y: 16 },
+    ]);
+    const coordinates = path.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+    const ys = coordinates.filter((_, index) => index % 2 === 1);
+
+    expect(Math.max(...ys)).toBe(248);
+    expect(Math.min(...ys)).toBe(16);
+    expect(path).toContain('10 248');
+  });
 });
