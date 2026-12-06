@@ -81,7 +81,7 @@ type HomeConnection = MemberIntelligence['connections'][number];
 type HomeSpace = MemberIntelligence['spaces'][number];
 
 const AMOUNTS = [5, 10, 25, 50, 100] as const;
-const AMOUNT_INPUT = /^\d*\.?\d{0,2}$/;
+const AMOUNT_INPUT = /^\d*\.?\d{0,18}$/;
 /** Two rows of four. Find more holds the rest. */
 const SPACE_PREVIEW = 8;
 /** Quick picks. A wide screen wraps these into rows instead of one strip. */
@@ -532,6 +532,8 @@ export function MemberHomeSendTokensWidget({
   });
   const lineSeq = useRef(1);
   const recipientTouched = useRef(false);
+  // Once the member or a scan picks a token, assets refreshes must not replace it.
+  const tokenChosen = useRef(false);
   const [lines, setLines] = useState<TokenLine[]>([
     { id: 'line-1', tokenAddress: null, amount: '1' },
   ]);
@@ -578,6 +580,7 @@ export function MemberHomeSendTokensWidget({
   }, [assets, hasWallet]);
 
   useEffect(() => {
+    if (tokenChosen.current) return;
     const preferred = initialTokenAddress?.trim().toLowerCase();
     const preferredMatch = preferred
       ? tokens.find((token) => token.address?.toLowerCase() === preferred)
@@ -586,13 +589,7 @@ export function MemberHomeSendTokensWidget({
     const first = preferredMatch ?? tokens[0]?.address;
     if (!first) return;
     setLines((current) => {
-      const currentAddress = current[0]?.tokenAddress?.toLowerCase();
-      if (preferred) {
-        if (currentAddress === preferred) return current;
-        if (!preferredMatch) return current;
-      } else if (current[0]?.tokenAddress) {
-        return current;
-      }
+      if (current[0]?.tokenAddress) return current;
       return current.map((line, index) =>
         index === 0 ? { ...line, tokenAddress: first } : line,
       );
@@ -848,6 +845,7 @@ export function MemberHomeSendTokensWidget({
   });
 
   function updateLine(id: string, patch: Partial<TokenLine>) {
+    if (patch.tokenAddress !== undefined) tokenChosen.current = true;
     setLines((current) =>
       current.map((line) => (line.id === id ? { ...line, ...patch } : line)),
     );
@@ -977,17 +975,17 @@ export function MemberHomeSendTokensWidget({
     }
     setScanError(null);
     chooseFromDirectory({ address: payment.recipient });
+    // Recipient-only codes leave the draft payouts alone.
     if (!matched?.address && payment.amount == null) return;
-    setLines((current) =>
-      current.map((line, index) => {
-        if (index !== 0) return line;
-        return {
-          ...line,
-          tokenAddress: matched?.address ?? line.tokenAddress,
-          amount: payment.amount != null ? payment.amount : line.amount,
-        };
-      }),
-    );
+    tokenChosen.current = true;
+    // A full payment request replaces the draft so other lines are not sent.
+    setLines([
+      {
+        id: 'line-1',
+        tokenAddress: matched?.address ?? null,
+        amount: payment.amount != null ? payment.amount : '1',
+      },
+    ]);
   }
 
   function chooseFromDirectory(choice: Person | Space | { address: string }) {

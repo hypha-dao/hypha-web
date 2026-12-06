@@ -71,6 +71,10 @@ describe('parseWalletPaymentQr', () => {
     ).toBe('1');
   });
 
+  it('rejects a native-value payment that is not an ERC-20 transfer', () => {
+    expect(parseWalletPaymentQr(`ethereum:${USDC}@8453?value=1e18`)).toBeNull();
+  });
+
   it('rejects an amount that would leave a previous draft in place', () => {
     expect(
       parseWalletPaymentQr(

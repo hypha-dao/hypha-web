@@ -382,8 +382,22 @@ function PayInvoiceDialog({
     amount: payAmount,
   });
 
+  function closeInvoice(next: boolean) {
+    if (!next) {
+      setToken(null);
+      setAmount(null);
+    }
+    onOpenChange(next);
+  }
+
+  function changePayToken(next: string) {
+    setToken(next);
+    // An edited amount belongs to the previous token.
+    setAmount(null);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={closeInvoice}>
       <DialogContent className="sm:max-w-md">
         <DialogTitle className="pr-8 text-3">{t('payTitle')}</DialogTitle>
         <p className="text-1 text-neutral-11">
@@ -461,7 +475,7 @@ function PayInvoiceDialog({
                 holdings={holdings}
                 token={payToken}
                 amount={payAmount}
-                onTokenChange={setToken}
+                onTokenChange={changePayToken}
                 onAmountChange={setAmount}
               />
             </>
@@ -475,7 +489,7 @@ function PayInvoiceDialog({
           type="button"
           variant="outline"
           colorVariant="neutral"
-          onClick={() => onOpenChange(false)}
+          onClick={() => closeInvoice(false)}
         >
           {t('cancel')}
         </Button>
@@ -489,7 +503,12 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
   const tTypes = useTranslations('AgreementFlow');
   const locale = useLocale();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuthentication();
-  const { person, isLoading: isPersonLoading } = useMe();
+  const {
+    person,
+    isLoading: isPersonLoading,
+    meError,
+    revalidate: revalidateMe,
+  } = useMe();
   const { space } = useSpaceBySlug(spaceSlug);
   const { spaceDetails, isLoading: isTreasuryLoading } = useSpaceDetailsWeb3Rpc(
     { spaceId: space?.web3SpaceId },
@@ -596,6 +615,18 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
 
   if (!isAuthLoading && !isAuthenticated) {
     return <SpaceAccessDenied userState={UserSpaceState.NOT_LOGGED_IN} />;
+  }
+
+  if (meError && !person?.slug && !isPersonLoading) {
+    return (
+      <WalletNotice
+        message={t('loadFailed')}
+        action={t('retry')}
+        onAction={() => {
+          void revalidateMe();
+        }}
+      />
+    );
   }
 
   if (!person?.slug && !isPersonLoading && !isAuthLoading) {

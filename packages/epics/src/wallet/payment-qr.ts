@@ -42,6 +42,9 @@ export function parseWalletPaymentQr(raw: string): WalletPaymentQr | null {
   const params = new URLSearchParams((match[4] ?? '').replace(/^\?/, ''));
 
   if (!fn) {
+    // A native `value=` payment is not an ERC-20 transfer. Dropping it would
+    // leave a previous token draft pointed at the scanned address.
+    if (params.has('value')) return null;
     return chainId == null
       ? { recipient: target }
       : { recipient: target, chainId };

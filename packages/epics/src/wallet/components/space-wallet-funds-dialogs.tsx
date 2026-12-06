@@ -520,14 +520,18 @@ function WithdrawToAddress() {
   );
   const [recipient, setRecipient] = useState('');
   const [token, setToken] = useState('');
+  const [tokenChosen, setTokenChosen] = useState(false);
   const [amount, setAmount] = useState('');
   const [sent, setSent] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
-  const tokenAddress =
-    stablecoins.find((asset) => asset.address === token)?.address ??
-    stablecoins[0]?.address ??
-    '';
+  // A scanned or picked token must stay selected even if holdings refresh.
+  const tokenAddress = tokenChosen
+    ? token
+    : stablecoins.find((asset) => asset.address === token)?.address ??
+      stablecoins[0]?.address ??
+      '';
   const holding = stablecoins.find((asset) => asset.address === tokenAddress);
+  const tokenAvailable = Boolean(holding);
   const parsed = Number(amount);
   const tooMuch =
     holding != null && Number.isFinite(parsed) && parsed > holding.value;
@@ -568,6 +572,7 @@ function WithdrawToAddress() {
         if (
           !recipientValid ||
           !tokenAddress ||
+          !tokenAvailable ||
           !Number.isFinite(parsed) ||
           parsed <= 0 ||
           tooMuch
@@ -610,7 +615,10 @@ function WithdrawToAddress() {
               }
               setScanError(null);
               setRecipient(payment.recipient);
-              if (matched?.address) setToken(matched.address);
+              if (matched?.address) {
+                setToken(matched.address);
+                setTokenChosen(true);
+              }
               if (payment.amount != null) setAmount(payment.amount);
             }}
           />
@@ -645,8 +653,15 @@ function WithdrawToAddress() {
           <select
             id="withdraw-token"
             className="h-10 border border-border bg-background px-3 text-2"
-            value={tokenAddress}
-            onChange={(event) => setToken(event.target.value)}
+            value={
+              stablecoins.some((asset) => asset.address === tokenAddress)
+                ? tokenAddress
+                : stablecoins[0]?.address ?? ''
+            }
+            onChange={(event) => {
+              setToken(event.target.value);
+              setTokenChosen(true);
+            }}
           >
             {stablecoins.map((asset) => (
               <option key={asset.address} value={asset.address}>
@@ -671,7 +686,9 @@ function WithdrawToAddress() {
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
         />
-        {tooMuch ? (
+        {tokenChosen && tokenAddress && !tokenAvailable ? (
+          <p className="text-1 text-error-11">{t('withdrawTokenGone')}</p>
+        ) : tooMuch ? (
           <p className="text-1 text-error-11">{t('withdrawTooMuch')}</p>
         ) : null}
       </div>
@@ -688,6 +705,7 @@ function WithdrawToAddress() {
           isTransferring ||
           !recipientValid ||
           !tokenAddress ||
+          !tokenAvailable ||
           !Number.isFinite(parsed) ||
           parsed <= 0 ||
           tooMuch
@@ -734,12 +752,11 @@ export function WithdrawFundsDialog({
           />
         </div>
       ) : null}
-      {step === 'address' ? (
-        <div className="flex flex-col gap-4">
-          <BackButton onClick={() => setStep('choose')} />
-          <WithdrawToAddress />
-        </div>
-      ) : null}
+      {/* Keep the address form mounted so a pending transfer is not reset by Back. */}
+      <div className={step === 'address' ? 'flex flex-col gap-4' : 'hidden'}>
+        <BackButton onClick={() => setStep('choose')} />
+        <WithdrawToAddress />
+      </div>
       {step === 'bank' ? (
         <div className="flex flex-col gap-4">
           <BackButton onClick={() => setStep('choose')} />
