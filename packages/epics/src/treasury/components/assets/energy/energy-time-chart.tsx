@@ -40,16 +40,16 @@ const niceMax = (max: number) => {
   return step * pow;
 };
 
-const formatTick = (value: number) => {
+const formatTick = (value: number, locale: string) => {
   if (Math.abs(value) >= 1000) {
-    return `${(value / 1000).toLocaleString(undefined, {
+    return `${(value / 1000).toLocaleString(locale, {
       maximumFractionDigits: 1,
     })}k`;
   }
   if (Math.abs(value) < 10) {
-    return value.toLocaleString(undefined, { maximumFractionDigits: 1 });
+    return value.toLocaleString(locale, { maximumFractionDigits: 1 });
   }
-  return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  return value.toLocaleString(locale, { maximumFractionDigits: 0 });
 };
 
 const labelIndices = (count: number) => {
@@ -81,6 +81,7 @@ export function EnergyTimeChart({
   labels,
   height = 340,
   valueSuffix = '',
+  locale,
   name,
   timeHeading,
 }: {
@@ -89,6 +90,8 @@ export function EnergyTimeChart({
   labels: string[];
   height?: number;
   valueSuffix?: string;
+  /** Locale for axis ticks and tooltip numbers. */
+  locale: string;
   /** Accessible name for the chart and the data table. */
   name: string;
   /** Column heading for the time axis in the data table. */
@@ -102,7 +105,7 @@ export function EnergyTimeChart({
   const yFor = (value: number) => PAD_T + INNER_H - (INNER_H * value) / max;
   const ticks = React.useMemo(() => new Set(labelIndices(count)), [count]);
   const fmt = (value: number) =>
-    `${value.toLocaleString(undefined, {
+    `${value.toLocaleString(locale, {
       maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 1,
     })}${valueSuffix}`;
 
@@ -127,7 +130,11 @@ export function EnergyTimeChart({
     <div className="w-full">
       <div
         className="relative mx-auto w-full"
-        style={{ aspectRatio: `${VIEW_W} / ${VIEW_H}`, maxHeight: height }}
+        style={{
+          aspectRatio: `${VIEW_W} / ${VIEW_H}`,
+          maxHeight: height,
+          maxWidth: `calc(${height}px * ${VIEW_W} / ${VIEW_H})`,
+        }}
       >
         <svg
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
@@ -157,7 +164,7 @@ export function EnergyTimeChart({
                   className="fill-neutral-11"
                   style={{ fontSize: 10 }}
                 >
-                  {formatTick(value)}
+                  {formatTick(value, locale)}
                 </text>
               </g>
             );

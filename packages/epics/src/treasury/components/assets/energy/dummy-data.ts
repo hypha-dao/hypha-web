@@ -59,12 +59,15 @@ export const timeframeLabels = (
     const fmt = new Intl.DateTimeFormat(locale, {
       hour: '2-digit',
       minute: '2-digit',
+      timeZone: 'UTC',
+      hourCycle: 'h23',
     });
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
+    const start = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
     return Array.from({ length: tf.points }, (_, i) => {
       const d = new Date(start);
-      d.setHours(start.getHours() + i);
+      d.setUTCHours(i);
       return fmt.format(d);
     });
   }

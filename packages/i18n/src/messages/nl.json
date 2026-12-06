@@ -5371,7 +5371,7 @@
   },
   "Energy": {
     "home": {
-      "eyebrow": "Jouw energie · Jouw huis en onze {name}",
+      "eyebrow": "Jouw energie · Jouw huis en {name}",
       "title": "Wat je huis produceerde en verbruikte.",
       "balance": "Energiebalans",
       "live": "Live",

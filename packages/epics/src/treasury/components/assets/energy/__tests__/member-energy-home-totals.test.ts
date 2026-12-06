@@ -186,7 +186,57 @@ describe('homeTotals', () => {
 
     expect(home.makeIsHome).toBe(true);
     expect(home.useIsHome).toBe(false);
+    expect(home.makeKnown).toBe(true);
+    expect(home.useKnown).toBe(true);
     expect(home.make).toEqual([22]);
     expect(home.use).toEqual([0]);
+  });
+
+  it('treats a failed ownership read as unknown, not zero ownership', () => {
+    const member = space.memberDetails?.[0];
+    const home = homeTotals(
+      {
+        ...space,
+        memberDetails: member
+          ? [{ ...member, ownerships: [], ownershipsOk: false }]
+          : [],
+      },
+      me,
+      [{ values: [100, 200] }, { values: [40, 60] }],
+      [{ meterId: 10, valuesKwh: [20, 30] }],
+    );
+
+    expect(home.makeKnown).toBe(false);
+    expect(home.makeIsHome).toBe(false);
+    expect(home.paired).toBe(false);
+    expect(home.make).toEqual([0, 0]);
+    expect(home.useKnown).toBe(true);
+    expect(home.use).toEqual([20, 30]);
+  });
+
+  it('treats a failed meter read as unknown and an empty meter list as zero', () => {
+    const member = space.memberDetails?.[0];
+    if (!member) throw new Error('fixture member missing');
+
+    const failed = homeTotals(
+      { ...space, memberDetails: [{ ...member, deviceIds: null }] },
+      me,
+      [{ values: [100] }, { values: [40] }],
+      [{ meterId: 10, valuesKwh: [20] }],
+    );
+    expect(failed.useKnown).toBe(false);
+    expect(failed.useIsHome).toBe(false);
+    expect(failed.use).toEqual([0]);
+    expect(failed.makeKnown).toBe(true);
+
+    const empty = homeTotals(
+      { ...space, memberDetails: [{ ...member, deviceIds: [] }] },
+      me,
+      [{ values: [100] }, { values: [40] }],
+      [{ meterId: 10, valuesKwh: [20] }],
+    );
+    expect(empty.useKnown).toBe(true);
+    expect(empty.useIsHome).toBe(false);
+    expect(empty.use).toEqual([0]);
   });
 });

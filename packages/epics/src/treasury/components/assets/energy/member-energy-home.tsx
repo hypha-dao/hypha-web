@@ -19,6 +19,7 @@ export type HomeTelemetryActivity = {
 };
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
+import { UNAVAILABLE } from './format';
 import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { buildHomeChartSeries, type HomeChartKey } from './home-chart-series';
 import { HomeChartSkeleton, HomeFiguresSkeleton } from './home-chart-skeleton';
@@ -120,7 +121,8 @@ export function MemberEnergyHome({
   const t = useTranslations('Energy.home');
   const tSpaces = useTranslations('Spaces');
   const tProduction = useTranslations('Energy.productionConsumption');
-  const { person } = useMe();
+  const { person, isLoading: profileLoading } = useMe();
+  const profilePending = profileLoading && person === undefined;
   const { space } = useSpaceBySlug(spaceSlug);
   const { data, isLoading } = useSpaceEnergy(spaceSlug);
   const spaceName = energySpaceNoun(space?.screenLayout, locale, {
@@ -134,14 +136,15 @@ export function MemberEnergyHome({
     data: telemetry,
     isLoading: telemetryLoading,
     error: telemetryError,
+    retriesExhausted,
   } = useSpaceEnergyTelemetry(timeframe, spaceSlug);
 
   React.useEffect(() => {
     onTelemetryActivity?.({
       period: timeframe,
-      settled: telemetry !== undefined || Boolean(telemetryError),
+      settled: telemetry !== undefined || retriesExhausted,
     });
-  }, [onTelemetryActivity, telemetry, telemetryError, timeframe]);
+  }, [onTelemetryActivity, retriesExhausted, telemetry, timeframe]);
 
   const sourceLabels = React.useMemo(
     () =>
@@ -182,7 +185,9 @@ export function MemberEnergyHome({
   );
   const youMake = sum(home.make);
   const youUse = sum(home.use);
+  const shareKnown = home.makeKnown && home.useKnown;
   const youShare = home.paired ? Math.max(0, youMake - youUse) : 0;
+  const personalLoading = telemetryLoading || profilePending;
   const spaceMade = live ? telemetry!.totals.producedKwh : sum(spaceProduction);
   const spaceUsed = live
     ? telemetry!.totals.consumedKwh
@@ -216,10 +221,11 @@ export function MemberEnergyHome({
       spaceConsumption: t('nounConsumption', { name: spaceName }),
       spaceProduction: t('nounProduction', { name: spaceName }),
     },
-  }).map((series) => ({
-    ...series,
-    ...seriesStyle(series.key),
-  }));
+  }).flatMap((series) => {
+    if (series.key === 'yourProduction' && !home.makeKnown) return [];
+    if (series.key === 'yourConsumption' && !home.useKnown) return [];
+    return [{ ...series, ...seriesStyle(series.key) }];
+  });
 
   let status: string | null = null;
   if (telemetryLoading) status = tProduction('loadingTelemetry');
@@ -272,17 +278,21 @@ export function MemberEnergyHome({
           )}
         </div>
 
-        {telemetryLoading ? (
+        {personalLoading ? (
           <HomeFiguresSkeleton />
         ) : (
           <div className="grid grid-cols-3 divide-x divide-border">
             <div className="min-w-0 px-2 text-center sm:pl-0 sm:pr-6 sm:text-left">
               <EnergyFigure
                 label={t('youProduce')}
-                value={formatEnergy(youMake, locale)}
-                unit={t('kwhUnit')}
+                value={
+                  home.makeKnown ? formatEnergy(youMake, locale) : UNAVAILABLE
+                }
+                unit={home.makeKnown ? t('kwhUnit') : undefined}
                 caption={
-                  home.makeIsHome
+                  !home.makeKnown
+                    ? undefined
+                    : home.makeIsHome
                     ? t('fromYourShare')
                     : t('producedIn', { name: spaceName })
                 }
@@ -291,27 +301,38 @@ export function MemberEnergyHome({
             <div className="min-w-0 px-2 text-center sm:px-6 sm:text-left">
               <EnergyFigure
                 label={t('youConsume')}
-                value={formatEnergy(youUse, locale)}
-                unit={t('kwhUnit')}
-                caption={t('consumedHere', { name: spaceName })}
+                value={
+                  home.useKnown ? formatEnergy(youUse, locale) : UNAVAILABLE
+                }
+                unit={home.useKnown ? t('kwhUnit') : undefined}
+                caption={
+                  home.useKnown
+                    ? t('consumedHere', { name: spaceName })
+                    : undefined
+                }
               />
             </div>
             <div className="min-w-0 px-2 text-center sm:pl-6 sm:pr-0 sm:text-left">
               <EnergyFigure
                 label={t('youShare')}
-                value={formatEnergy(youShare, locale)}
-                unit={t('kwhUnit')}
-                caption={t('passedOn', { name: spaceName })}
+                value={
+                  shareKnown ? formatEnergy(youShare, locale) : UNAVAILABLE
+                }
+                unit={shareKnown ? t('kwhUnit') : undefined}
+                caption={
+                  shareKnown ? t('passedOn', { name: spaceName }) : undefined
+                }
               />
             </div>
           </div>
         )}
 
         <div className="mt-6">
-          {telemetryLoading ? (
+          {personalLoading ? (
             <HomeChartSkeleton height={340} />
           ) : (
             <EnergyTimeChart
+              locale={locale}
               name={t('chartName')}
               timeHeading={t('chartTime')}
               series={chartSeries}
@@ -391,7 +412,11 @@ export function MemberEnergyHome({
                 {batteryShare}%
               </p>
               <p className="mt-1 text-[13px] text-muted-foreground">
-                {t('youAdded', { value: formatEnergy(youShare, locale) })}
+                {t('youAdded', {
+                  value: shareKnown
+                    ? formatEnergy(youShare, locale)
+                    : UNAVAILABLE,
+                })}
               </p>
             </div>
           </div>

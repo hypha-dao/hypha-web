@@ -3,6 +3,10 @@ import type { SpaceEnergyResponse } from '../../../hooks/use-space-energy';
 export type HomeEnergySeries = {
   makeIsHome: boolean;
   useIsHome: boolean;
+  /** False when the ownership read failed. An empty ownership list is zero. */
+  makeKnown: boolean;
+  /** False when the meter read failed. An empty meter list is zero. */
+  useKnown: boolean;
   paired: boolean;
   make: number[];
   use: number[];
@@ -119,8 +123,9 @@ function memberMakeSeries(
  *
  * Make = ownership share of each production source.
  * Use = meters linked to that member.
- * Never fall back to community totals for "You …" figures — zeros stay zeros
- * until the member's ownership / meters are known.
+ * Never fall back to community totals for "You …" figures. A member with no
+ * ownership or no meters stays at zero. A failed ownership or meter read is
+ * unknown (`makeKnown` / `useKnown` false), not a zero.
  */
 export function homeTotals(
   data: SpaceEnergyResponse,
@@ -149,38 +154,47 @@ export function homeTotals(
     return {
       makeIsHome: false,
       useIsHome: false,
+      makeKnown: true,
+      useKnown: true,
       paired: false,
       make: empty,
       use: empty,
     };
   }
 
+  const makeKnown = member.ownershipsOk !== false;
+  const useKnown = member.deviceIds !== null;
   const ownership = new Map(
     (member.ownerships ?? []).map((item) => [
       item.sourceId.toLowerCase(),
       item.ownershipBps,
     ]),
   );
-  const made = sumBuckets(
-    memberMakeSeries(data.sources, ownership, production).map((values) => ({
-      values,
-    })),
-  );
+  const made = makeKnown
+    ? sumBuckets(
+        memberMakeSeries(data.sources, ownership, production).map((values) => ({
+          values,
+        })),
+      )
+    : empty;
 
   const meterIds = new Set(member.deviceIds ?? []);
-  const usedBuckets = consumptionByMeter.filter((meter) =>
-    meterIds.has(meter.meterId),
-  );
+  const usedBuckets = useKnown
+    ? consumptionByMeter.filter((meter) => meterIds.has(meter.meterId))
+    : [];
   const used = sumBuckets(
     usedBuckets.map((meter) => ({ values: meter.valuesKwh })),
   );
 
-  const hasMake = made.some((value) => value > 0) || ownership.size > 0;
-  const hasUse = usedBuckets.length > 0;
+  const hasMake =
+    makeKnown && (made.some((value) => value > 0) || ownership.size > 0);
+  const hasUse = useKnown && usedBuckets.length > 0;
 
   return {
     makeIsHome: hasMake,
     useIsHome: hasUse,
+    makeKnown,
+    useKnown,
     paired: hasMake && hasUse,
     make: hasMake ? made : empty,
     use: hasUse ? used : empty,

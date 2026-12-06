@@ -8,6 +8,7 @@ describe('EnergyTimeChart', () => {
   it('uses a time axis and curves for the four energy series', () => {
     const { container } = render(
       <EnergyTimeChart
+        locale="en"
         name="Energy over time"
         timeHeading="Time"
         labels={['1/12', '2/12', '3/12']}
