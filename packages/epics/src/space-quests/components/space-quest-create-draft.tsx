@@ -164,6 +164,17 @@ function DraftResumeSkeleton() {
 
 type PendingProposalLink = QuestCreateCheckpoint;
 
+/**
+ * Where the page sends people after Cancel, keep draft and submit. The main
+ * app uses its own paths (the default); a white-label page passes its own
+ * URLs, since `router.push` is not remapped by its link guard.
+ */
+export type SpaceQuestCreateHrefs = {
+  list: string;
+  quest: (questSlug: string) => string;
+  proposal: (agreementSlug: string) => string;
+};
+
 function proposalPageHref(
   locale: string,
   spaceSlug: string,
@@ -208,10 +219,13 @@ export function SpaceQuestCreateDraft({
   spaceSlug,
   resumeDraftId = null,
   startFresh = false,
+  hrefs,
 }: {
   spaceSlug: string;
   resumeDraftId?: number | null;
   startFresh?: boolean;
+  /** Destinations; omitted on the main app (its own paths). */
+  hrefs?: SpaceQuestCreateHrefs;
 }) {
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
   const spaceMemberNames = useMemo(
@@ -219,6 +233,15 @@ export function SpaceQuestCreateDraft({
     [spaceMembers],
   );
   const locale = useLocale();
+  const listHref = hrefs?.list ?? `/${locale}/dho/${spaceSlug}/quests`;
+  const toQuest = (questSlug: string) =>
+    hrefs
+      ? hrefs.quest(questSlug)
+      : questPageHref(locale, spaceSlug, questSlug);
+  const toProposal = (agreementSlug: string) =>
+    hrefs
+      ? hrefs.proposal(agreementSlug)
+      : proposalPageHref(locale, spaceSlug, agreementSlug);
   const tDrafts = useTranslations('SpaceQuests');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const router = useRouter();
@@ -229,6 +252,13 @@ export function SpaceQuestCreateDraft({
   const config = useConfig();
   const { closeAiPanel } = useAiPanel();
   const questHelperOn = useQuestHelperEnabled();
+  // Without the helper there is no chat to reply in: edit-only guidance.
+  const draftHint = questHelperOn
+    ? 'Fills in live as you chat · click any section to edit'
+    : 'Click any section to edit';
+  const notSetHint = questHelperOn
+    ? 'Not set yet — reply in chat or click to edit'
+    : 'Not set yet — click to edit';
   const {
     open: helperPanelOpen,
     questChatRequested,
@@ -979,8 +1009,8 @@ export function SpaceQuestCreateDraft({
       setSpaceQuestDraft(null);
       router.push(
         target.agreementSlug
-          ? proposalPageHref(locale, spaceSlug, target.agreementSlug)
-          : questPageHref(locale, spaceSlug, target.questSlug),
+          ? toProposal(target.agreementSlug)
+          : toQuest(target.questSlug),
       );
     };
 
@@ -1233,9 +1263,9 @@ export function SpaceQuestCreateDraft({
         setProposalLinkError({
           proposalTitle: linkTarget.proposalTitle,
           href: linkTarget.agreementSlug
-            ? proposalPageHref(locale, spaceSlug, linkTarget.agreementSlug)
+            ? toProposal(linkTarget.agreementSlug)
             : null,
-          questHref: questPageHref(locale, spaceSlug, linkTarget.questSlug),
+          questHref: toQuest(linkTarget.questSlug),
           detail,
         });
       } else {
@@ -1330,9 +1360,8 @@ export function SpaceQuestCreateDraft({
   const createProposalBlocked =
     !pendingProposalLink && (!name.trim() || !goal.trim() || proposalOverLimit);
 
-  const questsListHref = `/${locale}/dho/${spaceSlug}/quests`;
   const leaveCreate = () => {
-    router.push(questsListHref);
+    router.push(listHref);
   };
   const requestCancel = () => {
     if (pendingProposalLink) {
@@ -1472,9 +1501,7 @@ export function SpaceQuestCreateDraft({
                     )}
                   </div>
                 )}
-                <p className="text-xs text-neutral-11">
-                  Fills in live as you chat · click any section to edit
-                </p>
+                <p className="text-xs text-neutral-11">{draftHint}</p>
               </div>
               <div className="flex flex-col items-end gap-2">
                 <div className="flex items-center gap-2">
@@ -1653,7 +1680,7 @@ export function SpaceQuestCreateDraft({
                       </p>
                     ) : (
                       <p className="text-[13px] text-neutral-11">
-                        Not set yet — reply in chat or click to edit
+                        {notSetHint}
                       </p>
                     )}
                   </div>
@@ -1684,7 +1711,7 @@ export function SpaceQuestCreateDraft({
                       <span className={LABEL_CLASS}>GOAL</span>
                       <span className="text-xs text-neutral-11">✎</span>
                     </div>
-                    <QuestSectionMarkdown markdown={goal} />
+                    <QuestSectionMarkdown markdown={goal} empty={notSetHint} />
                   </div>
 
                   {/* SCOPE */}
@@ -1715,9 +1742,7 @@ export function SpaceQuestCreateDraft({
                     </div>
                     <div className="w-full space-y-2 text-[13px] text-foreground">
                       {!scopeInPreview && !scopeOutPreview ? (
-                        <span className="text-neutral-11">
-                          Not set yet — reply in chat or click to edit
-                        </span>
+                        <span className="text-neutral-11">{notSetHint}</span>
                       ) : (
                         <>
                           {scopeInPreview ? (
@@ -1773,7 +1798,10 @@ export function SpaceQuestCreateDraft({
                       <span className={LABEL_CLASS}>SUCCESS CRITERIA</span>
                       <span className="text-xs text-neutral-11">✎</span>
                     </div>
-                    <QuestSectionMarkdown markdown={successCriteria} />
+                    <QuestSectionMarkdown
+                      markdown={successCriteria}
+                      empty={notSetHint}
+                    />
                   </div>
 
                   {/* QUEST REWARD (Node 91:2 — inline editable multi-token amount + select + ADD TOKEN) */}
@@ -1835,9 +1863,7 @@ export function SpaceQuestCreateDraft({
                     <div className="w-full space-y-2">
                       {milestones.length === 0 ? (
                         <p className="text-[13px]">
-                          <span className="text-neutral-11">
-                            Not set yet — reply in chat or click to edit
-                          </span>
+                          <span className="text-neutral-11">{notSetHint}</span>
                         </p>
                       ) : null}
                       {milestones.map((m, idx) => (
@@ -1902,6 +1928,7 @@ export function SpaceQuestCreateDraft({
                   </button>
 
                   <QuestDraftParticipantsCard
+                    emptyHint={notSetHint}
                     members={members.map((m) => {
                       const rosterMember = findQuestSpaceMember(spaceMembers, {
                         personId: m.personId,

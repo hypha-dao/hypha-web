@@ -36,3 +36,21 @@ export function servedQuestSlug(raw: string): string | null {
 export function servedQuestTab(raw: string): 'updates' | null {
   return raw === 'updates' ? 'updates' : null;
 }
+
+/**
+ * Where the quest create page sends people (list, a quest, a proposal), as
+ * URLs of this tree. `sectionHref` is the white-label section URL builder.
+ */
+export function questCreateHrefs(sectionHref: (section: string) => string): {
+  list: string;
+  quest: (questSlug: string) => string;
+  proposal: (agreementSlug: string) => string;
+} {
+  return {
+    list: sectionHref('quests'),
+    quest: (questSlug) =>
+      sectionHref(`quests/${encodeURIComponent(questSlug)}`),
+    proposal: (agreementSlug) =>
+      sectionHref(`agreements/proposal/${encodeURIComponent(agreementSlug)}`),
+  };
+}

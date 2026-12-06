@@ -34,6 +34,8 @@ const call = (host: boolean) =>
 
 describe('POST quests/draft-assist and the WHITE_LABEL_QUEST_HELPER switch', () => {
   beforeEach(() => {
+    // Deterministic whatever the shell sets: unset means on.
+    vi.stubEnv('WHITE_LABEL_QUEST_HELPER', '');
     assist.mockReset().mockResolvedValue({ reply: 'ok' });
     authorize.mockReset().mockResolvedValue({
       ok: true,

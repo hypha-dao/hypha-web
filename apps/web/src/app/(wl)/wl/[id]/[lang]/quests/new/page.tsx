@@ -1,11 +1,9 @@
-import {
-  SpaceQuestCreateDraft,
-  SpaceTabAccessWrapper,
-} from '@hypha-platform/epics';
+import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
 
 import { requireCreateAction } from '@web/lib/white-label/require-create-action';
 
 import type { WhiteLabelPageProps } from '../../../../../_lib/space';
+import { WhiteLabelCreateQuest } from './create-quest-client';
 
 type PageProps = WhiteLabelPageProps & {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -37,7 +35,7 @@ export default async function WhiteLabelNewQuestPage(props: PageProps) {
   return (
     <SpaceTabAccessWrapper spaceSlug={slug}>
       <div className="w-full min-w-0 py-4">
-        <SpaceQuestCreateDraft
+        <WhiteLabelCreateQuest
           spaceSlug={slug}
           resumeDraftId={resumeDraftId}
           startFresh={freshParam === '1' && resumeDraftId == null}

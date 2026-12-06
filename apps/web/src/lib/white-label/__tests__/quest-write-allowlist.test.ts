@@ -55,6 +55,7 @@ const WRITES: [string, string][] = [
   ['POST', `${Q}/draft-assist`],
   ['POST', Q],
   ['PATCH', `${Q}/my-quest`],
+  ['DELETE', `${Q}/my-quest`],
 ];
 
 describe('quest write list: a login host whose client lists `quest`', () => {
@@ -80,8 +81,7 @@ describe('quest write list: a login host whose client lists `quest`', () => {
       ['DELETE', Q],
       ['POST', `${Q}/my-quest`],
       ['PUT', `${Q}/my-quest`],
-      // Quest delete and quest updates are not part of this list.
-      ['DELETE', `${Q}/my-quest`],
+      // Quest updates are not part of this list.
       ['POST', `${Q}/my-quest/updates`],
       ['DELETE', `${Q}/my-quest/updates/3`],
     ];
@@ -96,6 +96,11 @@ describe('quest write list: a login host whose client lists `quest`', () => {
     for (const name of ['drafts', 'draft-assist', 'new']) {
       expect(call('quest.example', `${Q}/${name}`, 'PATCH')).toEqual(refused);
     }
+    // `drafts` takes no DELETE (only a numbered draft does).
+    expect(call('quest.example', `${Q}/draft-assist`, 'DELETE')).toEqual(
+      refused,
+    );
+    expect(call('quest.example', `${Q}/new`, 'DELETE')).toEqual(refused);
   });
 
   it('draft ids are digits only', () => {

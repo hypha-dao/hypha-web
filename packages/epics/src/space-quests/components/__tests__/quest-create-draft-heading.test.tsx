@@ -10,8 +10,9 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { requestQuestChat, panel } = vi.hoisted(() => ({
+const { requestQuestChat, panel, push } = vi.hoisted(() => ({
   requestQuestChat: vi.fn(),
+  push: vi.fn(),
   panel: { available: true },
 }));
 
@@ -39,7 +40,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }));
 
 vi.mock('next-intl', () => ({
@@ -123,6 +124,7 @@ beforeEach(() => {
   vi.mocked(saveQuestDraftRequest).mockClear();
   vi.mocked(getQuestDraftRequest).mockReset();
   requestQuestChat.mockClear();
+  push.mockClear();
   panel.available = true;
 });
 
@@ -361,6 +363,7 @@ describe('quest helper switch (white label)', () => {
 
   it('on (or unset): the helper button shows and the helper opens', () => {
     inProvider();
+    expect(screen.getByText(/Fills in live as you chat/)).toBeTruthy();
     expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
     expect(requestQuestChat).toHaveBeenCalled();
   });
@@ -369,8 +372,14 @@ describe('quest helper switch (white label)', () => {
     inProvider(false);
     expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
     expect(requestQuestChat).not.toHaveBeenCalled();
-    // The rest of the create flow is untouched.
+    // The rest of the create flow is untouched; the copy names no chat.
     expect(screen.getByTestId('create-quest-button')).toBeTruthy();
+    expect(screen.getByText('Click any section to edit')).toBeTruthy();
+    expect(screen.queryByText(/as you chat/)).toBeNull();
+    expect(screen.queryByText(/reply in chat/)).toBeNull();
+    expect(
+      screen.getAllByText('Not set yet — click to edit').length,
+    ).toBeGreaterThan(0);
   });
 
   it('no chat panel (a host): the inline helper shows when on, not when off', () => {
@@ -381,5 +390,29 @@ describe('quest helper switch (white label)', () => {
     inProvider(false);
     expect(screen.queryByTestId('inline-quest-helper')).toBeNull();
     expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+  });
+});
+
+describe('quest create destinations', () => {
+  it('main app: Cancel goes to its own quests list', () => {
+    render(<SpaceQuestCreateDraft spaceSlug="sandbox" />);
+    fireEvent.click(screen.getByTestId('cancel-quest-button'));
+    expect(push).toHaveBeenCalledWith('/en/dho/sandbox/quests');
+  });
+
+  it('given hrefs (white label): Cancel goes to the page-given list', () => {
+    render(
+      <SpaceQuestCreateDraft
+        spaceSlug="sandbox"
+        hrefs={{
+          list: '/en/quests',
+          quest: (slug) => `/en/quests/${slug}`,
+          proposal: (slug) => `/en/agreements/proposal/${slug}`,
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('cancel-quest-button'));
+    expect(push).toHaveBeenCalledWith('/en/quests');
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/dho/'));
   });
 });

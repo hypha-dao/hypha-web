@@ -157,8 +157,12 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
   },
   // Submit: create the proposed quest, then link it to its proposal.
   { methods: ['POST'], pattern: '/api/v1/spaces/:slug/quests', needs: 'quest' },
+  // PATCH links the quest to its proposal; DELETE rolls a quest back when the
+  // proposal fails. Both keep the main app's rules in the core: PATCH by
+  // field (members, lead-only fields, archived read-only), DELETE by the
+  // lead or the creator of a still-proposed quest, never once ratified.
   {
-    methods: ['PATCH'],
+    methods: ['PATCH', 'DELETE'],
     pattern: '/api/v1/spaces/:slug/quests/:questSlug',
     needs: 'quest',
   },

@@ -21,6 +21,8 @@ import {
 } from '..';
 import { requireCreateAction } from '../require-create-action';
 import { isQuestHelperOn } from '../quest-helper';
+import { questCreateHrefs } from '../quest';
+import { sectionHref } from '../link';
 
 const AUTH = JSON.stringify({
   privyClientId: 'client-1',
@@ -132,5 +134,46 @@ describe('the helper switch', () => {
     expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: 'on' })).toBe(true);
     expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: 'off' })).toBe(false);
     expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: ' OFF ' })).toBe(false);
+  });
+});
+
+describe('quest create destinations in the tree', () => {
+  const hostCtx: WhiteLabelLinkContext = {
+    mode: 'host',
+    spaceSlug: 's1',
+    lang: 'en',
+    fullAppOrigin: 'https://app.example',
+    createActions: ['quest'],
+  };
+  const embedCtx: WhiteLabelLinkContext = {
+    mode: 'embed',
+    spaceSlug: 's1',
+    lang: 'en',
+  };
+
+  it('host: list, quest and proposal are host URLs, never the main-app shape', () => {
+    const hrefs = questCreateHrefs((section) => sectionHref(hostCtx, section));
+    expect(hrefs.list).toBe('/en/quests');
+    expect(hrefs.quest('my quest')).toBe('/en/quests/my%20quest');
+    expect(hrefs.proposal('abc')).toBe('/en/agreements/proposal/abc');
+    for (const href of [hrefs.list, hrefs.quest('q'), hrefs.proposal('p')]) {
+      expect(href).not.toContain('/dho/');
+    }
+  });
+
+  it('every destination is a served page there (the link guard keeps it in the tree)', () => {
+    const hrefs = questCreateHrefs((section) => sectionHref(hostCtx, section));
+    for (const href of [hrefs.list, hrefs.quest('q'), hrefs.proposal('p')]) {
+      expect(
+        classifyLink(href, hostCtx, 'https://space.partner.example', ['en'])
+          ?.kind,
+        href,
+      ).toBe('internal');
+    }
+  });
+
+  it('frame: the same pages under the embed prefix', () => {
+    const hrefs = questCreateHrefs((section) => sectionHref(embedCtx, section));
+    expect(hrefs.list).toBe('/embed/s1/en/quests');
   });
 });

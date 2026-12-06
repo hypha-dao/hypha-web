@@ -333,9 +333,12 @@ export type QuestDraftParticipantView = {
 export function QuestDraftParticipantsCard({
   members,
   onEdit,
+  emptyHint = 'Not set yet — reply in chat or click to edit',
 }: {
   members: readonly QuestDraftParticipantView[];
   onEdit: () => void;
+  /** Text when no participant is set (without the helper: no chat). */
+  emptyHint?: string;
 }) {
   return (
     <button
@@ -351,9 +354,7 @@ export function QuestDraftParticipantsCard({
       <div className="w-full divide-y divide-border/70">
         {members.length === 0 ? (
           <p className="text-[13px]">
-            <span className="text-neutral-11">
-              Not set yet — reply in chat or click to edit
-            </span>
+            <span className="text-neutral-11">{emptyHint}</span>
           </p>
         ) : null}
         {members.map((member, index) => {
