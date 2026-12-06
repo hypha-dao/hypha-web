@@ -6,6 +6,7 @@ import {
   communityPriceEurosPerKwh,
   energyCreditTokens,
   fiatUsdTotal,
+  basePaymentQr,
   formatTokenAmount,
   groupIssuedTokensByType,
   isFiatStablecoinAddress,
@@ -191,6 +192,23 @@ describe('balances', () => {
         { address: OWNERSHIP, symbol: 'HYPHA', value: 100, usdEqual: 25 },
       ]),
     ).toBe(14.4);
+  });
+
+  it('builds a Base payment QR for the treasury', () => {
+    expect(
+      basePaymentQr({
+        treasury: USDC,
+        token: EURC,
+        amount: '18.40',
+      }),
+    ).toBe(`ethereum:${EURC}@8453/transfer?address=${USDC}&uint256=18400000`);
+    expect(basePaymentQr({ treasury: USDC })).toBe(`ethereum:${USDC}@8453`);
+    expect(
+      basePaymentQr({
+        treasury: '0x0000000000000000000000000000000000000000',
+      }),
+    ).toBeNull();
+    expect(basePaymentQr({ treasury: 'not-an-address' })).toBeNull();
   });
 
   it('keeps small token amounts visible and ordinary amounts short', () => {

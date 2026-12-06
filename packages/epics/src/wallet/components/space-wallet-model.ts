@@ -207,6 +207,41 @@ export function formatTokenAmount(value: number, locale: string) {
   }).format(value);
 }
 
+const BASE_CHAIN_ID = 8453;
+const STABLECOIN_DECIMALS = 6;
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+
+/** Base payment QR: a token transfer when the amount is known, otherwise the treasury. */
+export function basePaymentQr({
+  treasury,
+  token,
+  amount,
+}: {
+  treasury: string | null | undefined;
+  token?: string | null;
+  amount?: string | null;
+}): string | null {
+  const to = (treasury ?? '').trim();
+  if (!isAddress(to) || to.toLowerCase() === ZERO_ADDRESS) return null;
+  const tokenAddress = (token ?? '').trim();
+  const units = stablecoinUnits(amount);
+  if (isAddress(tokenAddress) && units != null && units > 0n) {
+    return `ethereum:${tokenAddress}@${BASE_CHAIN_ID}/transfer?address=${to}&uint256=${units.toString()}`;
+  }
+  return `ethereum:${to}@${BASE_CHAIN_ID}`;
+}
+
+function isAddress(value: string) {
+  return /^0x[a-fA-F0-9]{40}$/.test(value);
+}
+
+function stablecoinUnits(amount: string | null | undefined): bigint | null {
+  const value = (amount ?? '').trim();
+  if (!/^\d+(\.\d{1,6})?$/.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt(`${whole}${fraction.padEnd(STABLECOIN_DECIMALS, '0')}`);
+}
+
 const MAX_COMMUNITY_PRICE_CENTS = 10_000;
 
 /** Euros per kWh from the active source, or null when the price is unusable. */

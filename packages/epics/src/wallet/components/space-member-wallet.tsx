@@ -8,12 +8,21 @@ import { useAuthentication } from '@hypha-platform/authentication';
 import {
   bankQrPayload,
   getEnergyCommunityTokensForSpace,
+  useJwt,
   useMe,
   useSpaceBySlug,
-  walletQrPayload,
+  useSpaceDetailsWeb3Rpc,
+  useTransferTokensMutation,
   type MemberEnergyBankPay,
 } from '@hypha-platform/core/client';
-import { Button, Dialog, DialogContent, DialogTitle } from '@hypha-platform/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  Input,
+  Label,
+} from '@hypha-platform/ui';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
 import { useMemberEnergyCommunities } from '../../people/components/member-home-energy-panel';
 import { SpaceAccessDenied } from '../../spaces/components/space-access-denied';
@@ -33,12 +42,14 @@ import {
 } from './space-wallet-funds-dialogs';
 import {
   balanceOf,
+  basePaymentQr,
   collectSpaceIssuedTokens,
   communityPriceEurosPerKwh,
   energyCreditTokens,
   fiatUsdTotal,
   formatTokenAmount,
   groupIssuedTokensByType,
+  isFiatStablecoinAddress,
   ownershipFigures,
   supplyOf,
   tokensOfType,
@@ -184,6 +195,132 @@ function bankLines(bank: MemberEnergyBankPay | null) {
   ].filter((line): line is string => Boolean(line && line.trim()));
 }
 
+function payableAddress(value: string | null | undefined) {
+  const address = (value ?? '').trim();
+  if (!/^0x[a-fA-F0-9]{40}$/.test(address)) return null;
+  if (address.toLowerCase() === '0x0000000000000000000000000000000000000000') {
+    return null;
+  }
+  return address;
+}
+
+function PayTreasuryForm({
+  treasury,
+  holdings,
+  token,
+  amount,
+  onTokenChange,
+  onAmountChange,
+}: {
+  treasury: string;
+  holdings: WalletHolding[];
+  token: string;
+  amount: string;
+  onTokenChange: (token: string) => void;
+  onAmountChange: (amount: string) => void;
+}) {
+  const t = useTranslations('SpaceWallet');
+  const { person } = useMe();
+  const { jwt } = useJwt();
+  const { transferTokens, isTransferring, transferError } =
+    useTransferTokensMutation({ authToken: jwt });
+  const [sent, setSent] = useState(false);
+  const stablecoins = holdings.filter(
+    (holding) =>
+      holding.address &&
+      holding.value > 0 &&
+      isFiatStablecoinAddress(holding.address),
+  );
+  const holding = stablecoins.find((coin) => coin.address === token);
+  const parsed = Number(amount);
+  const tooMuch =
+    holding != null && Number.isFinite(parsed) && parsed > holding.value;
+  const ownAddress = person?.address?.trim() ?? '';
+
+  if (!/^0x[a-fA-F0-9]{40}$/.test(ownAddress)) {
+    return <p className="text-1 text-neutral-11">{t('cardNeedsWallet')}</p>;
+  }
+
+  if (sent) {
+    return <p className="text-2">{t('payWalletSent')}</p>;
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!token || !Number.isFinite(parsed) || parsed <= 0 || tooMuch) {
+          return;
+        }
+        void (async () => {
+          try {
+            await transferTokens({
+              recipient: treasury,
+              payouts: [{ amount, token }],
+            });
+            setSent(true);
+          } catch {
+            // transferError is shown below.
+          }
+        })();
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="pay-token">{t('token')}</Label>
+        <select
+          id="pay-token"
+          className="h-10 border border-border bg-background px-3 text-2"
+          value={token}
+          onChange={(event) => onTokenChange(event.target.value)}
+        >
+          <option value="">{t('token')}</option>
+          {stablecoins.map((coin) => (
+            <option key={coin.address} value={coin.address}>
+              {coin.symbol} · {coin.value}
+            </option>
+          ))}
+        </select>
+        {stablecoins.length > 0 ? null : (
+          <p className="text-1 text-neutral-11">{t('payNoFunds')}</p>
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="pay-amount">{t('amount')}</Label>
+        <Input
+          id="pay-amount"
+          inputMode="decimal"
+          value={amount}
+          onChange={(event) => onAmountChange(event.target.value)}
+        />
+        {tooMuch ? (
+          <p className="text-1 text-error-11">{t('withdrawTooMuch')}</p>
+        ) : null}
+      </div>
+      {transferError ? (
+        <p className="text-1 text-error-11">
+          {transferError instanceof Error
+            ? transferError.message
+            : t('withdrawFailed')}
+        </p>
+      ) : null}
+      <Button
+        type="submit"
+        disabled={
+          isTransferring ||
+          !token ||
+          !Number.isFinite(parsed) ||
+          parsed <= 0 ||
+          tooMuch
+        }
+        className="w-full"
+      >
+        {isTransferring ? t('bankLoading') : t('payWithWallet')}
+      </Button>
+    </form>
+  );
+}
+
 function PayInvoiceDialog({
   open,
   onOpenChange,
@@ -193,6 +330,8 @@ function PayInvoiceDialog({
   spaceTitle,
   bank,
   treasuryAddress,
+  treasuryLoading,
+  holdings,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -202,16 +341,38 @@ function PayInvoiceDialog({
   spaceTitle: string;
   bank: MemberEnergyBankPay | null;
   treasuryAddress: string | null;
+  treasuryLoading: boolean;
+  holdings: WalletHolding[];
 }) {
   const t = useTranslations('SpaceWallet');
   const lines = bankLines(bank);
-  const treasuryQr = walletQrPayload(treasuryAddress);
   const bankAmount =
     settleAmount && /^\d+\.\d{2}$/.test(settleAmount) ? settleAmount : null;
   const beneficiary = bank?.accountName?.trim() || spaceTitle || 'Space';
   const bankQr = bankQrPayload(bank, bankAmount, beneficiary);
-  const qrValue = treasuryQr ?? bankQr;
-  const qrIsTreasury = Boolean(treasuryQr);
+  const stablecoins = holdings.filter(
+    (holding) =>
+      holding.address &&
+      holding.value > 0 &&
+      isFiatStablecoinAddress(holding.address),
+  );
+  const defaultToken =
+    stablecoins.find((coin) => coin.symbol === 'EURC')?.address ??
+    stablecoins[0]?.address ??
+    '';
+  const defaultAmount =
+    settleAmount && /^\d+\.\d{2}$/.test(settleAmount) && settleAmount !== '0.00'
+      ? settleAmount
+      : '';
+  const [token, setToken] = useState<string | null>(null);
+  const [amount, setAmount] = useState<string | null>(null);
+  const payToken = token ?? defaultToken;
+  const payAmount = amount ?? defaultAmount;
+  const treasuryQr = basePaymentQr({
+    treasury: treasuryAddress,
+    token: payToken,
+    amount: payAmount,
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -244,40 +405,63 @@ function PayInvoiceDialog({
           ) : (
             <p className="text-1 text-neutral-11">{t('bankMissing')}</p>
           )}
+          {!treasuryAddress && !treasuryLoading && bankQr ? (
+            <>
+              <p className="text-1 text-neutral-11">{t('scanHint')}</p>
+              <div className="flex justify-center bg-white p-4">
+                <QRCodeSVG
+                  value={bankQr}
+                  size={180}
+                  bgColor="#ffffff"
+                  fgColor="#111111"
+                  level="M"
+                  title={spaceTitle || t('payTitle')}
+                />
+              </div>
+            </>
+          ) : null}
         </div>
         <div className="flex flex-col gap-2">
           <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
-            {qrIsTreasury ? t('treasury') : t('bankAccount')}
+            {t('treasury')}
           </p>
           {spaceTitle ? (
             <p className="text-2 font-medium">{spaceTitle}</p>
           ) : null}
-          <p className="text-1 text-neutral-11">
-            {qrIsTreasury ? t('treasuryHint') : t('scanHint')}
-          </p>
-          {qrValue ? (
-            <div className="flex justify-center bg-white p-4">
-              <QRCodeSVG
-                value={qrValue}
-                size={180}
-                bgColor="#ffffff"
-                fgColor="#111111"
-                level="M"
-                title={spaceTitle || t('payTitle')}
+          {treasuryAddress && treasuryQr ? (
+            <>
+              <p className="text-1 text-neutral-11">{t('treasuryHint')}</p>
+              <div className="flex justify-center bg-white p-4">
+                <QRCodeSVG
+                  value={treasuryQr}
+                  size={180}
+                  bgColor="#ffffff"
+                  fgColor="#111111"
+                  level="M"
+                  title={spaceTitle || t('payTitle')}
+                />
+              </div>
+              <button
+                type="button"
+                className="break-all text-left text-1 text-neutral-11 underline-offset-2 hover:underline"
+                onClick={() => copyToClipboard(treasuryAddress)}
+              >
+                {treasuryAddress}
+              </button>
+              <PayTreasuryForm
+                treasury={treasuryAddress}
+                holdings={holdings}
+                token={payToken}
+                amount={payAmount}
+                onTokenChange={setToken}
+                onAmountChange={setAmount}
               />
-            </div>
+            </>
+          ) : treasuryLoading ? (
+            <p className="text-1 text-neutral-11">{t('treasuryLoading')}</p>
           ) : (
             <p className="text-1 text-neutral-11">{t('treasuryMissing')}</p>
           )}
-          {qrIsTreasury && treasuryAddress ? (
-            <button
-              type="button"
-              className="break-all text-left text-1 text-neutral-11 underline-offset-2 hover:underline"
-              onClick={() => copyToClipboard(treasuryAddress)}
-            >
-              {treasuryAddress}
-            </button>
-          ) : null}
         </div>
         <Button
           type="button"
@@ -299,6 +483,9 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
   const { isAuthenticated, isLoading: isAuthLoading } = useAuthentication();
   const { person, isLoading: isPersonLoading } = useMe();
   const { space } = useSpaceBySlug(spaceSlug);
+  const { spaceDetails, isLoading: isTreasuryLoading } = useSpaceDetailsWeb3Rpc(
+    { spaceId: space?.web3SpaceId },
+  );
   const {
     data: energy,
     isLoading: isEnergyLoading,
@@ -431,6 +618,12 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
 
   const community =
     communities.find((entry) => entry.spaceSlug === spaceSlug) ?? null;
+  const treasuryAddress =
+    payableAddress(community?.treasuryAddress) ??
+    payableAddress(spaceDetails?.executor) ??
+    null;
+  const treasuryLoading =
+    treasuryAddress == null && space?.web3SpaceId != null && isTreasuryLoading;
   const openFunds = (dialog: 'add' | 'send' | 'withdraw') => () =>
     setFundsDialog(dialog);
 
@@ -468,7 +661,8 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           onWithdraw={openFunds('withdraw')}
           spaceTitle={space?.title || community?.spaceTitle || spaceSlug}
           bank={community?.bank ?? null}
-          treasuryAddress={community?.treasuryAddress ?? null}
+          treasuryAddress={treasuryAddress}
+          treasuryLoading={treasuryLoading}
           payOpen={payOpen}
           onPayOpenChange={setPayOpen}
         />
@@ -529,6 +723,7 @@ function EnergyWallet({
   spaceTitle,
   bank,
   treasuryAddress,
+  treasuryLoading,
   payOpen,
   onPayOpenChange,
 }: {
@@ -546,6 +741,7 @@ function EnergyWallet({
   spaceTitle: string;
   bank: MemberEnergyBankPay | null;
   treasuryAddress: string | null;
+  treasuryLoading: boolean;
   payOpen: boolean;
   onPayOpenChange: (open: boolean) => void;
 }) {
@@ -650,6 +846,8 @@ function EnergyWallet({
         spaceTitle={spaceTitle}
         bank={bank}
         treasuryAddress={treasuryAddress}
+        treasuryLoading={treasuryLoading}
+        holdings={holdings}
       />
     </>
   );
