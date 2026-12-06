@@ -725,8 +725,6 @@ type HumanChatPanelMessageBubbleProps = {
   isActionBarVisible?: boolean;
   onRowPointerEnter?: () => void;
   onRowPointerLeave?: () => void;
-  /** Touch: tap the row to toggle the same action bar used on web. */
-  onRowActivate?: () => void;
   isTouchComposer?: boolean;
   /** Notify when the hover-bar emoji picker opens/closes (parent may lock visibility). */
   onHoverReactPickerOpenChange?: (open: boolean) => void;
@@ -1689,7 +1687,6 @@ export function HumanChatPanelMessageBubble({
   isActionBarVisible = false,
   onRowPointerEnter,
   onRowPointerLeave,
-  onRowActivate,
   isTouchComposer = false,
   onHoverReactPickerOpenChange,
   message,
@@ -2172,28 +2169,6 @@ export function HumanChatPanelMessageBubble({
       )}
       onPointerEnter={onRowPointerEnter}
       onPointerLeave={onRowPointerLeave}
-      onPointerUp={
-        onRowActivate
-          ? (event) => {
-              if (
-                event.pointerType !== 'touch' &&
-                event.pointerType !== 'pen'
-              ) {
-                return;
-              }
-              const target = event.target;
-              if (!(target instanceof Element)) return;
-              if (
-                target.closest(
-                  'button, a, input, textarea, [role="menuitem"], [data-chat-message-actions]',
-                )
-              ) {
-                return;
-              }
-              onRowActivate();
-            }
-          : undefined
-      }
     >
       {replyTo && (
         <ChatReplyConnectorMeasured
@@ -2803,78 +2778,68 @@ export function HumanChatPanelMessageBubble({
         </div>
       </div>
 
-      {/* Discord-style floating bar: compact height, tight to icon row */}
-      <div
-        data-chat-message-actions=""
-        className={cn(
-          'absolute right-3 z-10 flex items-center gap-0 rounded-md border border-border bg-popover px-0 py-0 leading-none text-popover-foreground shadow-md ring-1 ring-black/5 dark:ring-white/10 transition-opacity duration-150',
-          isTouchComposer
-            ? 'top-2 h-9 translate-y-0'
-            : cn(
-                'h-6 -translate-y-1/2',
-                replyTo ? 'top-[calc(1.25rem+0.125rem)]' : 'top-0',
-              ),
-          isActionBarVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
-        )}
-        aria-hidden={!isActionBarVisible}
-      >
-        <HumanChatPanelEmojiPicker
-          open={hoverReactPickerOpen}
-          onOpenChange={(open) => {
-            setHoverReactPickerOpen(open);
-            onHoverReactPickerOpenChange?.(open);
-          }}
-          onEmojiSelect={(native) => {
-            if (onReact) {
-              pushRecentChatReaction(native);
-              void onReact(native);
-            }
-          }}
-          ariaLabel={t('emojiPickerReactToMessage')}
-          align="end"
+      {/* Desktop hover bar. Touch uses a long-press menu so this never outlines the text. */}
+      {isTouchComposer ? null : (
+        <div
+          data-chat-message-actions=""
+          className={cn(
+            'absolute right-3 z-10 flex h-6 -translate-y-1/2 items-center gap-0 rounded-md border border-border bg-popover px-0 py-0 leading-none text-popover-foreground shadow-md ring-1 ring-black/5 transition-opacity duration-150 dark:ring-white/10',
+            replyTo ? 'top-[calc(1.25rem+0.125rem)]' : 'top-0',
+            isActionBarVisible
+              ? 'opacity-100'
+              : 'pointer-events-none opacity-0',
+          )}
+          aria-hidden={!isActionBarVisible}
         >
+          <HumanChatPanelEmojiPicker
+            open={hoverReactPickerOpen}
+            onOpenChange={(open) => {
+              setHoverReactPickerOpen(open);
+              onHoverReactPickerOpenChange?.(open);
+            }}
+            onEmojiSelect={(native) => {
+              if (onReact) {
+                pushRecentChatReaction(native);
+                void onReact(native);
+              }
+            }}
+            ariaLabel={t('emojiPickerReactToMessage')}
+            align="end"
+          >
+            <button
+              type="button"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 [&_svg]:block"
+              aria-label={t('reactButton')}
+              disabled={!canReact}
+              aria-disabled={!canReact}
+              aria-expanded={hoverReactPickerOpen}
+            >
+              <Smile className="h-3 w-3" strokeWidth={2} />
+            </button>
+          </HumanChatPanelEmojiPicker>
           <button
             type="button"
-            className={cn(
-              'flex shrink-0 items-center justify-center rounded-sm p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 [&_svg]:block',
-              isTouchComposer ? 'h-9 w-9' : 'h-6 w-6',
-            )}
-            aria-label={t('reactButton')}
-            disabled={!canReact}
-            aria-disabled={!canReact}
-            aria-expanded={hoverReactPickerOpen}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 [&_svg]:block"
+            aria-label={t('editButton')}
+            disabled={!canEdit}
+            aria-disabled={!canEdit}
+            onClick={onEdit}
           >
-            <Smile className="h-3 w-3" strokeWidth={2} />
+            <Pencil className="h-3 w-3" strokeWidth={2} />
           </button>
-        </HumanChatPanelEmojiPicker>
-        <button
-          type="button"
-          className={cn(
-            'flex shrink-0 items-center justify-center rounded-sm p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 [&_svg]:block',
-            isTouchComposer ? 'h-9 w-9' : 'h-6 w-6',
-          )}
-          aria-label={t('editButton')}
-          disabled={!canEdit}
-          aria-disabled={!canEdit}
-          onClick={onEdit}
-        >
-          <Pencil className="h-3 w-3" strokeWidth={2} />
-        </button>
-        <button
-          type="button"
-          className={cn(
-            'flex shrink-0 items-center justify-center rounded-sm p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 [&_svg]:block',
-            isTouchComposer ? 'h-9 w-9' : 'h-6 w-6',
-          )}
-          aria-label={t('replyButton')}
-          disabled={!canReply}
-          aria-disabled={!canReply}
-          onClick={onReply}
-        >
-          <Reply className="h-3 w-3" strokeWidth={2} />
-        </button>
-        {moreSlot}
-      </div>
+          <button
+            type="button"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 [&_svg]:block"
+            aria-label={t('replyButton')}
+            disabled={!canReply}
+            aria-disabled={!canReply}
+            onClick={onReply}
+          >
+            <Reply className="h-3 w-3" strokeWidth={2} />
+          </button>
+          {moreSlot}
+        </div>
+      )}
     </div>
   );
 
