@@ -37,13 +37,13 @@ const SPACE_CATEGORY_ICONS: Record<MobileInboxTab, ElementType> = {
   channels: Hash,
 };
 
-/** Channels, proposals, signals, pipeline, quests, and context sit under Spaces. */
+/** Channels, proposals, signals, quests, pipeline, and context sit under Spaces. */
 const SPACE_FILTERS: readonly InboxFilter[] = [
   'rooms',
   'proposals',
   'signals',
-  'pipeline',
   'quests',
+  'pipeline',
   'context',
 ];
 
