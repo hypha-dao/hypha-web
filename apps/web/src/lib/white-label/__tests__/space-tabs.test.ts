@@ -17,6 +17,7 @@ import {
 const DEFAULT_ORDER = [
   'overview',
   'energy',
+  'compass',
   'coherence',
   'quests',
   'agreements',
@@ -71,6 +72,7 @@ describe('no client tabs: the Space decides', () => {
       'pipeline',
       'memory',
       'ecosystem-navigation',
+      'compass',
       'quests',
     ]);
   });
@@ -86,9 +88,44 @@ describe('no client tabs: the Space decides', () => {
 
   it('a screen with no white-label page stays out, even when saved', () => {
     const tabs = spaceAllowedTabs({ order: FULL_ORDER });
-    for (const key of ['context', 'wallet', 'messages']) {
+    for (const key of ['wallet', 'messages']) {
       expect(tabs).not.toContain(key);
     }
+  });
+
+  it('compass: the Space screen `context` is the `compass` tab, in its position', () => {
+    const tabs = spaceAllowedTabs({ order: FULL_ORDER });
+    // The tab id is the URL segment; the screen key never reaches the menu.
+    expect(tabs).not.toContain('context');
+    expect(tabs.indexOf('compass')).toBe(
+      tabs.indexOf('ecosystem-navigation') + 1,
+    );
+    expect(spaceAllowedTabs(null).slice(0, 3)).toEqual([
+      'overview',
+      'energy',
+      'compass',
+    ]);
+    // Hidden by the Space under its screen key: gone from the menu and the 404 list.
+    expect(spaceAllowedTabs({ hidden: ['context'] })).not.toContain('compass');
+    expect(
+      isTabVisible(spaceTabs(undefined, { hidden: ['context'] }), 'compass'),
+    ).toBe(false);
+    expect(isTabVisible(spaceTabs(undefined, null), 'compass')).toBe(true);
+    // Hiding `compass` (not a screen key) hides nothing.
+    expect(spaceAllowedTabs({ hidden: ['compass'] })).toContain('compass');
+  });
+
+  it('a client listing compass shows it unless the Space hides it', () => {
+    expect(spaceTabs(['compass', 'members'], null)).toEqual([
+      'compass',
+      'members',
+    ]);
+    expect(spaceTabs(['compass', 'members'], { hidden: ['context'] })).toEqual([
+      'members',
+    ]);
+    // The screen key is not a tab id: a client listing `context` drops it.
+    const raw = ['context', 'members'] as unknown as Tab[];
+    expect(spaceTabs(raw, null)).toEqual(['members']);
   });
 
   it('quests: in the Space position when shown, gone when hidden', () => {
@@ -103,6 +140,7 @@ describe('no client tabs: the Space decides', () => {
       'memory',
       'calendar',
       'ecosystem-navigation',
+      'compass',
       'quests',
     ]);
     // Saved first: first in the menu (the main app fills in the screens a
@@ -212,11 +250,12 @@ describe('landing', () => {
   it('the first tab is not served by the Space: the first one that is', () => {
     const tabs = spaceTabs(undefined, null);
     const available = { ...ALL, energy: false, coherence: false };
-    expect(landingFallback(['energy', ...tabs.slice(2)], available)).toBe(
+    expect(landingFallback(['energy', ...tabs.slice(3)], available)).toBe(
       'quests',
     );
     expect(visibleNavKeys(tabs, available)).toEqual([
       'overview',
+      'compass',
       'quests',
       'agreements',
       'treasury',
@@ -247,7 +286,7 @@ describe('sections that follow a tab', () => {
 
 describe('hiddenMobile: only the mobile menu', () => {
   it('lists the Space mobile-hidden tabs and changes nothing else', () => {
-    const layout = { order: FULL_ORDER, hiddenMobile: ['members', 'context'] };
+    const layout = { order: FULL_ORDER, hiddenMobile: ['members', 'wallet'] };
     expect(mobileHiddenTabs(layout)).toEqual(['members']);
     expect(spaceTabs(undefined, layout)).toContain('members');
     expect(spaceTabs(['members', 'overview'], layout)).toEqual([
@@ -267,7 +306,13 @@ describe('hiddenMobile: only the mobile menu', () => {
     ).toEqual(['memory']);
   });
 
-  it('no saved layout: the main-app default (Memory off on mobile)', () => {
-    expect(mobileHiddenTabs(null)).toEqual(['memory']);
+  it('no saved layout: the main-app default (Compass and Memory off on mobile)', () => {
+    expect(mobileHiddenTabs(null)).toEqual(['compass', 'memory']);
+  });
+
+  it('compass hidden on mobile under its screen key', () => {
+    const layout = { order: FULL_ORDER, hiddenMobile: ['context'] };
+    expect(mobileHiddenTabs(layout)).toEqual(['compass']);
+    expect(spaceTabs(undefined, layout)).toContain('compass');
   });
 });

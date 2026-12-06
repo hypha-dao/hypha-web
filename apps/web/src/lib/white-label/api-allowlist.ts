@@ -1,3 +1,5 @@
+import { isSpaceContextSectionKey } from '@hypha-platform/core/space-context/constants';
+
 import { RESERVED_QUEST_SLUGS } from './quest';
 
 /**
@@ -65,6 +67,14 @@ export const WL_API_READ_ALLOWLIST: readonly string[] = [
   // runs `checkSpaceAccess` (a private Space needs a member's token); a public
   // Space's config is readable without one, as on the main app.
   '/api/v1/spaces/:slug/signal-workflow',
+  // Compass section (#2901): the overview (`context`, which lists the sections)
+  // and one section (official text and shared draft). Both handlers run `authorizeContextRead`
+  // (`checkSpaceAccess`: a private Space needs a member's token), `:slug` is
+  // the host's own Space. `:contextSectionKey` matches only a real section key
+  // (`isSpaceContextSectionKey`), so the static routes beside it (`sections`,
+  // `propose`, write-only) never match.
+  '/api/v1/spaces/:slug/context',
+  '/api/v1/spaces/:slug/context/:contextSectionKey',
 ];
 
 /**
@@ -166,6 +176,11 @@ function matches(
         // create page) are not quest slugs and are not served on a host.
         PARAM_SEGMENT.test(actual) && !RESERVED_QUEST_SLUGS.includes(actual)
       );
+    }
+    if (part === ':contextSectionKey') {
+      // Built-in keys or `custom-…`; the write-only routes beside
+      // `context/[sectionKey]` are not section keys.
+      return PARAM_SEGMENT.test(actual) && isSpaceContextSectionKey(actual);
     }
     return part.startsWith(':') ? PARAM_SEGMENT.test(actual) : part === actual;
   });

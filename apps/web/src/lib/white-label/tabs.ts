@@ -1,6 +1,8 @@
 import {
   normalizeSpaceScreenLayout,
+  SPACE_CONTEXT_PATH_SEGMENT,
   type SpaceScreenLayoutInput,
+  type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
 
 import { WL_TABS } from './constants';
@@ -21,6 +23,35 @@ export function knownTabs(values: readonly unknown[]): Tab[] {
       ),
     ),
   ];
+}
+
+/**
+ * Space screens whose white-label tab has another id. A tab id is its URL
+ * segment (the menu, a client's `tabs`, the 404 and the link guard all compare
+ * URL segments); the Space's screen settings use the screen key. Compass is
+ * stored as `context` and served at `compass`, as in the main app
+ * (`SPACE_CONTEXT_PATH_SEGMENT`). One source for both directions.
+ */
+const TAB_OF_SCREEN: Readonly<Record<string, Tab>> = {
+  context: SPACE_CONTEXT_PATH_SEGMENT,
+};
+
+/** The tab id (URL segment) of a Space screen key; other keys are unchanged. Pure. */
+export function tabOfScreen(key: string): string {
+  return Object.prototype.hasOwnProperty.call(TAB_OF_SCREEN, key)
+    ? (TAB_OF_SCREEN[key] as Tab)
+    : key;
+}
+
+/**
+ * The Space screen key of a tab: what the Space's names and icons are keyed
+ * by. Every tab is a screen except through `TAB_OF_SCREEN`. Pure.
+ */
+export function screenOfTab(tab: Tab): SpaceScreenLayoutKey {
+  const entry = Object.entries(TAB_OF_SCREEN).find(
+    ([, value]) => value === tab,
+  );
+  return (entry ? entry[0] : tab) as SpaceScreenLayoutKey;
 }
 
 /**
@@ -57,7 +88,9 @@ export function spaceAllowedTabs(
 ): Tab[] {
   const { order, hidden } = readLayout(layout);
   const hiddenKeys = new Set<string>(hidden);
-  return knownTabs(order.filter((key) => !hiddenKeys.has(key)));
+  return knownTabs(
+    order.filter((key) => !hiddenKeys.has(key)).map(tabOfScreen),
+  );
 }
 
 /**
@@ -82,7 +115,7 @@ export function spaceTabs(
 export function mobileHiddenTabs(
   layout: SpaceScreenLayoutInput | null | undefined,
 ): Tab[] {
-  return knownTabs(readLayout(layout).hiddenMobile);
+  return knownTabs(readLayout(layout).hiddenMobile.map(tabOfScreen));
 }
 
 /**

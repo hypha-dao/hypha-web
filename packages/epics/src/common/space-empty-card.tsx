@@ -12,7 +12,8 @@ export function SpaceEmptyCard({
 }: {
   icon: LucideIcon;
   title: string;
-  description: string;
+  /** Optional: a card may have only a title. */
+  description?: string;
   action?: ReactNode;
 }) {
   return (
@@ -22,7 +23,7 @@ export function SpaceEmptyCard({
       </div>
       <div className="max-w-md space-y-2">
         <h2 className="craft-page-title text-4 font-medium">{title}</h2>
-        <p className="craft-meta">{description}</p>
+        {description ? <p className="craft-meta">{description}</p> : null}
       </div>
       {action ? (
         <div className="flex flex-wrap items-center justify-center gap-2">

@@ -122,7 +122,10 @@ describe('/api allowlist: signed-in reads, on the real allowlist', () => {
       '/api/v1/people/some-person/spaces',
       '/api/v1/people/some-person/assets',
       '/api/v1/people/search',
-      '/api/v1/spaces/hypha-platform/context',
+      // The Compass reads are on the base list since #2901; their write-only
+      // siblings stay refused.
+      '/api/v1/spaces/hypha-platform/context/sections',
+      '/api/v1/spaces/hypha-platform/context/propose',
       '/api/v1/spaces/hypha-platform/banking',
       '/api/v1/spaces/hypha-platform/banking/sync',
       '/api/v1/spaces/hypha-platform/banking/rails-config',
