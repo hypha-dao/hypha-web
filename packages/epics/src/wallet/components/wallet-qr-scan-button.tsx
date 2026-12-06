@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ScanQrCode } from 'lucide-react';
+import { Scan } from 'lucide-react';
 import { Button, Dialog, DialogContent, DialogTitle } from '@hypha-platform/ui';
 import {
   isBasePaymentQr,
@@ -49,7 +49,7 @@ export function WalletQrScanButton({
           setOpen(true);
         }}
       >
-        <ScanQrCode className="size-8" strokeWidth={1.5} aria-hidden />
+        <Scan className="size-8" strokeWidth={1.5} aria-hidden />
       </button>
       <WalletQrScanDialog
         open={open}
