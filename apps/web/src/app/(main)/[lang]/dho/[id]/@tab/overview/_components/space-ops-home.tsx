@@ -19,7 +19,8 @@ import { SpaceDashboard } from './space-dashboard';
  * flush against the menu.
  *
  * Below xl the mobile menu replaces desktop chrome, and sticky settings never
- * paint under md — so overview keeps its own top-right gear on that range.
+ * paint under md — so overview keeps its own top-right gear while the banner
+ * is showing. With the banner off, settings sit in the profile menu.
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   const lang = useLocale();
@@ -45,14 +46,16 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
         bannerOn ? 'pt-2' : 'pt-4 md:pt-5',
       )}
     >
-      <div className="pointer-events-none absolute top-0 right-0 z-20 xl:hidden">
-        <SpaceSettingsButton
-          lang={lang}
-          spaceSlug={spaceSlug}
-          variant="chrome"
-          className="pointer-events-auto p-1.5"
-        />
-      </div>
+      {bannerOn ? (
+        <div className="pointer-events-none absolute top-0 right-0 z-20 xl:hidden">
+          <SpaceSettingsButton
+            lang={lang}
+            spaceSlug={spaceSlug}
+            variant="chrome"
+            className="pointer-events-auto p-1.5"
+          />
+        </div>
+      ) : null}
       <SpaceDashboard
         spaceSlug={spaceSlug}
         showBanner={bannerOn}

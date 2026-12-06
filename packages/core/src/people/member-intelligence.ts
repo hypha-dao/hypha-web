@@ -217,6 +217,12 @@ export type MemberSpaceInvite = {
   web3SpaceId: number | null;
   spaceSlug: string;
   spaceTitle: string;
+  /** Layout the inviter chose: focus, expanded, or complete. */
+  layout?: string | null;
+  /** Locale the inviter chose. */
+  locale?: string | null;
+  /** Appearance the inviter chose: light or dark. */
+  theme?: string | null;
 };
 
 export type MemberSpaceRow = {

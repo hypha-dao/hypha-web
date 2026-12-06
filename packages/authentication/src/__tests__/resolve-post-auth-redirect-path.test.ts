@@ -8,9 +8,11 @@ import {
   saveAuthReturnPath,
 } from '../auth-return-path';
 import {
+  keepSpaceInviteSearch,
   resolveAccountEntryPath,
   resolvePostAuthRedirectPath,
   resolvePostAuthRedirectPathOrDefault,
+  resolveSignupDestination,
 } from '../resolve-post-auth-redirect-path';
 
 describe('auth-return-path', () => {
@@ -47,10 +49,20 @@ describe('auth-return-path', () => {
     expect(peekAuthReturnPath()).toBe('/en/dho/hypha/coherence');
   });
 
-  it('keeps invite and layout on the stored return path', () => {
+  it('keeps invite, layout, language, and appearance on the stored return path', () => {
     saveAuthReturnPath(
       '/en/dho/hypha/overview',
-      '?invite=invite-token-sentinel&layout=focus&utm=drop',
+      '?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark&utm=drop',
+    );
+    expect(peekAuthReturnPath()).toBe(
+      '/en/dho/hypha/overview?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
+    );
+  });
+
+  it('drops an invite appearance or language that is not a real choice', () => {
+    saveAuthReturnPath(
+      '/en/dho/hypha/overview',
+      '?invite=invite-token-sentinel&layout=focus&lang=xx&theme=blue',
     );
     expect(peekAuthReturnPath()).toBe(
       '/en/dho/hypha/overview?invite=invite-token-sentinel&layout=focus',
@@ -107,6 +119,23 @@ describe('resolvePostAuthRedirectPath', () => {
     ).toBe('/en/dho/hypha/overview');
   });
 
+  it('opens the space in the invite language after signup', () => {
+    saveAuthReturnPath(
+      '/en/dho/hypha/overview',
+      '?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
+    );
+
+    expect(
+      resolvePostAuthRedirectPath({
+        pathname: '/en/profile/signup',
+        lang: 'en',
+        baseRedirectPath: '/my-spaces',
+      }),
+    ).toBe(
+      '/de/dho/hypha/overview?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
+    );
+  });
+
   it('returns invite and layout with the space after signup', () => {
     saveAuthReturnPath(
       '/en/dho/hypha/overview',
@@ -140,6 +169,108 @@ describe('resolvePostAuthRedirectPath', () => {
         baseRedirectPath: '/my-spaces',
       }),
     ).toBe('/my-spaces');
+  });
+
+  it('keeps an invite query when a later replace only has the space path', () => {
+    expect(
+      keepSpaceInviteSearch(
+        '/en/dho/hypha/overview',
+        '?invite=invite-token-sentinel&layout=focus',
+      ),
+    ).toBe('/en/dho/hypha/overview?invite=invite-token-sentinel&layout=focus');
+    expect(
+      keepSpaceInviteSearch(
+        '/en/dho/hypha/overview?invite=invite-token-sentinel',
+        '?invite=other',
+      ),
+    ).toBe('/en/dho/hypha/overview?invite=invite-token-sentinel');
+    expect(
+      keepSpaceInviteSearch('/en/home', '?invite=invite-token-sentinel'),
+    ).toBe('/en/home');
+    expect(keepSpaceInviteSearch('/en/home', '?layout=focus&theme=dark')).toBe(
+      '/en/home',
+    );
+    expect(keepSpaceInviteSearch('/en/home', '')).toBe('/en/home');
+  });
+});
+
+describe('resolveSignupDestination', () => {
+  beforeEach(() => {
+    const session = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => session.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        session.set(key, value);
+      },
+      removeItem: (key: string) => {
+        session.delete(key);
+      },
+      clear: () => session.clear(),
+    });
+    clearAuthReturnPath();
+  });
+
+  it('returns a new account to the space invite they opened', () => {
+    saveAuthReturnPath(
+      '/en/dho/hypha/overview',
+      '?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
+    );
+
+    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
+      '/de/dho/hypha/overview?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
+    );
+    expect(peekAuthReturnPath()).toBeNull();
+  });
+
+  it('opens Home when the stored space link is not an invite', () => {
+    saveAuthReturnPath('/en/dho/hypha/members');
+
+    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
+      '/en/home',
+    );
+    expect(peekAuthReturnPath()).toBeNull();
+  });
+
+  it('opens Home when a space link only carries layout, language, or appearance', () => {
+    saveAuthReturnPath(
+      '/pt/dho/hypha/overview',
+      '?layout=focus&lang=de&theme=dark',
+    );
+
+    expect(resolveSignupDestination({ lang: 'pt', homePath: '/pt/home' })).toBe(
+      '/pt/home',
+    );
+    expect(peekAuthReturnPath()).toBeNull();
+  });
+
+  it('opens Home when the invite query is empty', () => {
+    saveAuthReturnPath('/en/dho/hypha/overview', '?invite=&layout=focus');
+
+    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
+      '/en/home',
+    );
+  });
+
+  it('does not leave a browsed space for Home to reopen', () => {
+    saveAuthReturnPath('/en/dho/hypha/agreements');
+    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
+      '/en/home',
+    );
+
+    expect(
+      resolvePostAuthRedirectPathOrDefault({
+        pathname: '/en/home',
+        lang: 'en',
+        baseRedirectPath: '/en/home',
+      }),
+    ).toBe('/en/home');
+  });
+
+  it('opens Home when nothing was stored', () => {
+    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
+      '/en/home',
+    );
+    expect(peekAuthReturnPath()).toBeNull();
   });
 });
 

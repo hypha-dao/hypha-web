@@ -8,7 +8,7 @@ import { usePeopleFileUploads } from './use-people-file-uploads';
 import type { ProfileFormData } from './profile-form-data';
 import { useSWRConfig } from 'swr';
 import {
-  resolvePostAuthRedirectPath,
+  resolveSignupDestination,
   useAuthentication,
 } from '@hypha-platform/authentication';
 
@@ -49,7 +49,7 @@ export const useCreateProfile = (
   endpoint = '/api/v1/people/create-profile',
 ) => {
   const { jwt } = useJwt();
-  const { getAccessToken, user } = useAuthentication();
+  const { getAccessToken, setLoggingIn, user } = useAuthentication();
   const router = useRouter();
   const params = useParams<{ lang?: string }>();
   const { mutate } = useSWRConfig();
@@ -123,13 +123,11 @@ export const useCreateProfile = (
 
         const lang = params?.lang;
         const homePath = lang ? `/${lang}/home` : '/en/home';
-        // Consume a stored space return so it does not pull a new member
-        // onto a space dashboard. Orientation opens the AI home.
-        resolvePostAuthRedirectPath({
-          pathname:
-            typeof window !== 'undefined' ? window.location.pathname : '',
+        // An invite returns to that space. Every other signup opens Home.
+        // Either way this new account's Home is the AI orientation.
+        const nextPath = resolveSignupDestination({
           lang: typeof lang === 'string' ? lang : undefined,
-          baseRedirectPath: homePath,
+          homePath,
         });
 
         // Prevent post-signup redirect guards from briefly treating the user
@@ -138,7 +136,10 @@ export const useCreateProfile = (
           revalidate: false,
         });
         writeHomeView('ai');
-        router.replace(homePath);
+        // Clear this before navigating. Left set, the space page replaces the
+        // URL with the path alone and an invite banner unmounts.
+        setLoggingIn(false);
+        router.replace(nextPath);
         return createdProfile;
       } catch (err) {
         console.error('Profile creation error:', err);
@@ -155,6 +156,7 @@ export const useCreateProfile = (
       mutate,
       params?.lang,
       router,
+      setLoggingIn,
       upload,
       user?.id,
     ],

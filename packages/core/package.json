@@ -36,6 +36,7 @@
   "exports": {
     "./client": "./src/client.ts",
     "./server": "./src/server.ts",
+    "./space/invite-link": "./src/space/invite-link.ts",
     "./space/screen-layout": "./src/space/screen-layout.ts",
     "./space/space-noun": "./src/space/space-noun.ts",
     "./space/server/actions": "./src/space/server/actions.ts",

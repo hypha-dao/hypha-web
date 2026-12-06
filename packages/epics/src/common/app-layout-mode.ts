@@ -7,6 +7,8 @@ export const APP_LAYOUT_MODE_EVENT = 'hypha:app-layout-mode';
 /** URL query used to open a space already in Focus (e.g. member invites). */
 export const APP_LAYOUT_QUERY_KEY = 'layout';
 
+export { spaceInviteSearchParams } from '@hypha-platform/core/space/invite-link';
+
 /**
  * Phone root bar in Focus holds this many screen tabs when the menu overflows.
  * Menus with at most one more screen (`FOCUS_MOBILE_ROOT_SLOTS + 1`) stay
@@ -28,14 +30,6 @@ export function parseAppLayoutQueryParam(
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return isAppLayoutMode(trimmed) ? trimmed : null;
-}
-
-/** `invite` + Focus so an invite link opens the space in Focus. */
-export function spaceInviteSearchParams(token: string): string {
-  const params = new URLSearchParams();
-  params.set('invite', token);
-  params.set(APP_LAYOUT_QUERY_KEY, 'focus');
-  return params.toString();
 }
 
 export function readAppLayoutMode(): AppLayoutMode {

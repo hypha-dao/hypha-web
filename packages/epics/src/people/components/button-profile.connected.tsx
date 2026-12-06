@@ -24,6 +24,7 @@ import {
 import type { Locale } from '@hypha-platform/i18n';
 import {
   consumeAuthReturnPath,
+  keepSpaceInviteSearch,
   peekAuthReturnPath,
   resolveAccountEntryPath,
   saveAuthReturnPath,
@@ -151,11 +152,14 @@ export const ConnectedButtonProfile = ({
       // Space AI onboarding is not the account entry. A profile goes Home
       // (or back to the space they were already in).
       if (!isInteractiveCreatePath(pathname)) {
-        const nextPath = resolvePostAuthRedirectPathOrDefault({
-          pathname,
-          lang: locale,
-          baseRedirectPath: homePath,
-        });
+        const nextPath = keepSpaceInviteSearch(
+          resolvePostAuthRedirectPathOrDefault({
+            pathname,
+            lang: locale,
+            baseRedirectPath: homePath,
+          }),
+          window.location.search,
+        );
         router.replace(isInteractiveCreatePath(nextPath) ? homePath : nextPath);
       }
       setLoggingIn(false);
@@ -175,11 +179,14 @@ export const ConnectedButtonProfile = ({
       locale != null &&
       (pathname === `/${locale}/home` || pathname === `/${locale}/home/`);
     if (storedSpacePath && onHome) {
-      const nextPath = resolvePostAuthRedirectPathOrDefault({
-        pathname,
-        lang: locale,
-        baseRedirectPath: homePath,
-      });
+      const nextPath = keepSpaceInviteSearch(
+        resolvePostAuthRedirectPathOrDefault({
+          pathname,
+          lang: locale,
+          baseRedirectPath: homePath,
+        }),
+        window.location.search,
+      );
       if (nextPath !== pathname) {
         router.replace(nextPath);
       }
