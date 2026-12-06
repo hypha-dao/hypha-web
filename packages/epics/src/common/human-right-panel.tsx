@@ -6818,6 +6818,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       return t('tabChatSignal');
     }
     if (coherenceChannel === 'quest') return t('tabChatQuest');
+    if (coherenceChannel === 'pipeline') return t('tabChatPipeline');
     if (
       coherenceChannel === 'space-public' ||
       coherencePublic ||

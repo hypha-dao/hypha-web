@@ -4042,6 +4042,7 @@
     "tabChatContext": "Compass",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Quest",
+    "tabChatPipeline": "Opportunity",
     "tabChatEcosystem": "Ecosystem Channel",
     "tabChatNetwork": "Network Channel",
     "tabChatWithMentionCount": "{tabLabel}, {count, plural, one {# unread mention} other {# unread mentions}}",

@@ -3439,6 +3439,7 @@
     "tabChatContext": "Boussole",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Quête",
+    "tabChatPipeline": "Opportunité",
     "tabChatEcosystem": "Canal de l'écosystème",
     "tabChatNetwork": "Canal du réseau",
     "tabChatWithMentionCount": "{tabLabel}, {count, plural, one {# mention non lue} other {# mentions non lues}}",

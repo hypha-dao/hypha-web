@@ -3994,6 +3994,7 @@
     "tabChatContext": "Компас",
     "tabChatSignal": "Сигнал",
     "tabChatQuest": "Мисија",
+    "tabChatPipeline": "Можност",
     "tabChatEcosystem": "Канал на екосистемот",
     "tabChatNetwork": "Канал на мрежата",
     "tabChatWithMentionCount": "{tabLabel}, {count, plural, one {# непрочитано спомнување} other {# непрочитани спомнувања}}",

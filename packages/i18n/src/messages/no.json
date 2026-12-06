@@ -4013,6 +4013,7 @@
     "tabChatContext": "Kompass",
     "tabChatSignal": "Signal",
     "tabChatQuest": "Oppdrag",
+    "tabChatPipeline": "Mulighet",
     "tabChatEcosystem": "Økosystemkanal",
     "tabChatNetwork": "Nettverkskanal",
     "tabChatWithMentionCount": "{tabLabel}, {count, plural, one {# ulest omtale} other {# uleste omtaler}}",
