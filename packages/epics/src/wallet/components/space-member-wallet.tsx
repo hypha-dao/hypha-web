@@ -419,6 +419,14 @@ export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
           issued={issued}
           holdings={holdings}
           locale={locale}
+          fundsLabel={formatFromUsd(fiatUsdTotal(holdings))}
+          onAdd={() => {
+            void fundWallet();
+          }}
+          canAdd={Boolean(fundAddress)}
+          sendHref={sendHref}
+          withdrawHref={withdrawHref}
+          actionClass={actionClass}
           typeLabel={(type, part) =>
             tTypes(
               `plugins.issueNewToken.general.tokenTypeOptions.${type}.${part}` as Parameters<
@@ -494,42 +502,14 @@ function EnergyWallet({
           )}
         </WalletCard>
 
-        <WalletCard label={t('funds')} meta={t('available')}>
-          <Amount value={fundsLabel} hint={t('fundsHint')} />
-          <div className="flex flex-col gap-2">
-            <Button
-              type="button"
-              className="w-full"
-              onClick={onAdd}
-              disabled={!canAdd}
-            >
-              <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
-              {t('addFunds')}
-            </Button>
-            <div className="grid grid-cols-2 gap-2">
-              <Link
-                href={sendHref}
-                className={actionClass}
-                onClick={() => prepareWalletActionNavigation()}
-              >
-                <ArrowUpFromLine
-                  className="size-3.5"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-                {t('sendFunds')}
-              </Link>
-              <Link
-                href={withdrawHref}
-                className={actionClass}
-                onClick={() => prepareWalletActionNavigation()}
-              >
-                <Landmark className="size-3.5" strokeWidth={1.5} aria-hidden />
-                {t('withdrawFunds')}
-              </Link>
-            </div>
-          </div>
-        </WalletCard>
+        <FundsCard
+          fundsLabel={fundsLabel}
+          onAdd={onAdd}
+          canAdd={canAdd}
+          sendHref={sendHref}
+          withdrawHref={withdrawHref}
+          actionClass={actionClass}
+        />
 
         <WalletCard label={t('bill')} meta={t('toSettle')}>
           <Amount
@@ -582,6 +562,63 @@ function EnergyWallet({
         treasuryAddress={treasuryAddress}
       />
     </>
+  );
+}
+
+function FundsCard({
+  fundsLabel,
+  onAdd,
+  canAdd,
+  sendHref,
+  withdrawHref,
+  actionClass,
+}: {
+  fundsLabel: string;
+  onAdd: () => void;
+  canAdd: boolean;
+  sendHref: string;
+  withdrawHref: string;
+  actionClass: string;
+}) {
+  const t = useTranslations('SpaceWallet');
+
+  return (
+    <WalletCard label={t('funds')} meta={t('available')}>
+      <Amount value={fundsLabel} hint={t('fundsHint')} />
+      <div className="flex flex-col gap-2">
+        <Button
+          type="button"
+          className="w-full"
+          onClick={onAdd}
+          disabled={!canAdd}
+        >
+          <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
+          {t('addFunds')}
+        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Link
+            href={sendHref}
+            className={actionClass}
+            onClick={() => prepareWalletActionNavigation()}
+          >
+            <ArrowUpFromLine
+              className="size-3.5"
+              strokeWidth={1.5}
+              aria-hidden
+            />
+            {t('sendFunds')}
+          </Link>
+          <Link
+            href={withdrawHref}
+            className={actionClass}
+            onClick={() => prepareWalletActionNavigation()}
+          >
+            <Landmark className="size-3.5" strokeWidth={1.5} aria-hidden />
+            {t('withdrawFunds')}
+          </Link>
+        </div>
+      </div>
+    </WalletCard>
   );
 }
 
@@ -693,11 +730,23 @@ function TokenTypeWallet({
   issued,
   holdings,
   locale,
+  fundsLabel,
+  onAdd,
+  canAdd,
+  sendHref,
+  withdrawHref,
+  actionClass,
   typeLabel,
 }: {
   issued: WalletTokenRef[];
   holdings: WalletHolding[];
   locale: string;
+  fundsLabel: string;
+  onAdd: () => void;
+  canAdd: boolean;
+  sendHref: string;
+  withdrawHref: string;
+  actionClass: string;
   typeLabel: (
     type: SpaceMemberTokenType,
     part: 'label' | 'description',
@@ -706,22 +755,31 @@ function TokenTypeWallet({
   const t = useTranslations('SpaceWallet');
   const groups = groupIssuedTokensByType(issued);
 
-  if (groups.length === 0) {
-    return <p className="text-2 text-neutral-11">{t('noTokens')}</p>;
-  }
-
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      {groups.map((group) => (
-        <TokenBalanceCard
-          key={group.type}
-          label={typeLabel(group.type, 'label')}
-          hint={typeLabel(group.type, 'description')}
-          tokens={group.tokens}
-          holdings={holdings}
-          locale={locale}
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <FundsCard
+          fundsLabel={fundsLabel}
+          onAdd={onAdd}
+          canAdd={canAdd}
+          sendHref={sendHref}
+          withdrawHref={withdrawHref}
+          actionClass={actionClass}
         />
-      ))}
+        {groups.map((group) => (
+          <TokenBalanceCard
+            key={group.type}
+            label={typeLabel(group.type, 'label')}
+            hint={typeLabel(group.type, 'description')}
+            tokens={group.tokens}
+            holdings={holdings}
+            locale={locale}
+          />
+        ))}
+      </div>
+      {groups.length === 0 ? (
+        <p className="text-2 text-neutral-11">{t('noTokens')}</p>
+      ) : null}
     </div>
   );
 }
