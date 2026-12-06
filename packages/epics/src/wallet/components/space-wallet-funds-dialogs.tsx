@@ -194,13 +194,15 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
   const t = useTranslations('SpaceWallet');
   const { person } = useMe();
   const basePath = `/api/v1/people/${personSlug}/banking`;
-  const { status, isLoading, isRefreshing, refresh } = useBankCustomerStatus({
-    basePath,
-  });
+  const { status, isLoading, isError, isRefreshing, refresh } =
+    useBankCustomerStatus({
+      basePath,
+    });
   const approved = Boolean(status && hasApprovedBankCurrencies(status));
   const {
     accounts,
     isLoading: accountsLoading,
+    error: accountsError,
     refresh: refreshAccounts,
   } = useVirtualAccounts({ basePath, enabled: approved });
   const {
@@ -250,12 +252,31 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
   const legalName = [person?.name, person?.surname].filter(Boolean).join(' ');
   const email = person?.email?.trim() ?? '';
 
-  if (isLoading && status == null) {
+  if (isLoading && status == null && !isError) {
     return (
       <p className="flex items-center gap-2 text-1 text-neutral-11">
         <Loader2 className="size-4 animate-spin" aria-hidden />
         {t('bankLoading')}
       </p>
+    );
+  }
+
+  if (isError && status == null) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-1 text-neutral-11">{t('bankStatusFailed')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          colorVariant="neutral"
+          disabled={isRefreshing}
+          onClick={() => {
+            void refresh();
+          }}
+        >
+          {isRefreshing ? t('bankLoading') : t('bankRefresh')}
+        </Button>
+      </div>
     );
   }
 
@@ -281,6 +302,17 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
           onClick={() => setEditing(true)}
         >
           {t('bankChangeEmail')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          colorVariant="neutral"
+          disabled={isRefreshing}
+          onClick={() => {
+            void refresh();
+          }}
+        >
+          {isRefreshing ? t('bankLoading') : t('bankRefresh')}
         </Button>
       </div>
     );
@@ -321,12 +353,27 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
       <p className="text-1 text-neutral-11">{t('bankReady')}</p>
       {accountsLoading ? (
         <p className="text-1 text-neutral-11">{t('bankLoading')}</p>
+      ) : accountsError && accounts.length === 0 ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-1 text-neutral-11">{t('bankAccountsFailed')}</p>
+          <Button
+            type="button"
+            variant="outline"
+            colorVariant="neutral"
+            onClick={() => {
+              void refreshAccounts();
+            }}
+          >
+            {t('bankRefresh')}
+          </Button>
+        </div>
       ) : (
         accounts.map((account) => (
           <DepositInstructionsPanel key={account.id} account={account} />
         ))
       )}
-      {pickerOptions.length > 0 ? (
+      {accountsError && accounts.length === 0 ? null : pickerOptions.length >
+        0 ? (
         <BankRailActionPicker
           mode="account"
           options={pickerOptions}

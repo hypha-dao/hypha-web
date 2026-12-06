@@ -98,6 +98,7 @@ type AssetsPayload = {
 type UseAssetsReturn = {
   assets: AssetItem[];
   isLoading: boolean;
+  error: unknown;
   balance: number;
   manualUpdate: () => Promise<void>;
 };
@@ -130,7 +131,7 @@ export const useUserAssets = ({
 
   // The JWT resolves before the slug does, so keying on it alone fired a
   // request for `/people/undefined/assets` on every mount.
-  const { data, isLoading, mutate } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     jwt && personSlug ? [endpoint, jwt] : null,
     async ([endpoint, jwt]) => {
       const res = await fetch(endpoint, {
@@ -202,6 +203,9 @@ export const useUserAssets = ({
     isLoading:
       (!hasValidData && isLoading) ||
       (Boolean(jwt) && !personSlug && !hasValidData),
+    // A failed refresh must not look like a first-load failure once a payload
+    // is already on screen, including a wallet that really holds nothing.
+    error: hasValidData ? undefined : error,
     balance: hasValidData ? typedData.balance : 0,
     manualUpdate: async () => {
       await mutate();

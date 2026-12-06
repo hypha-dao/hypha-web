@@ -505,7 +505,12 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
   } = useTokens({
     spaceSlug,
   });
-  const { assets, isLoading: isAssetsLoading } = useUserAssets({
+  const {
+    assets,
+    isLoading: isAssetsLoading,
+    error: assetsError,
+    manualUpdate: reloadAssets,
+  } = useUserAssets({
     personSlug: person?.slug,
   });
   const { communities, isLoading: isBillLoading } = useMemberEnergyCommunities(
@@ -643,6 +648,15 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           {energyEnabled ? t('energyTitle') : t('tokensTitle')}
         </h1>
       </header>
+      {assetsError && holdings.length === 0 ? (
+        <WalletNotice
+          message={t('assetsFailed')}
+          action={t('retry')}
+          onAction={() => {
+            void reloadAssets();
+          }}
+        />
+      ) : null}
       {catalogueError ? (
         <WalletNotice
           message={t('catalogueFailed')}
@@ -659,7 +673,11 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           energyTokenAddress={energy?.activation?.energyTokenAddress}
           sources={energy?.sources}
           locale={locale}
-          fundsLabel={formatFromUsd(fiatUsdTotal(holdings))}
+          fundsLabel={
+            assetsError && holdings.length === 0
+              ? '—'
+              : formatFromUsd(fiatUsdTotal(holdings))
+          }
           billAmount={community?.settleAmount ?? null}
           billLoading={isBillLoading}
           onAdd={openFunds('add')}
@@ -677,7 +695,11 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           issued={issued}
           holdings={holdings}
           locale={locale}
-          fundsLabel={formatFromUsd(fiatUsdTotal(holdings))}
+          fundsLabel={
+            assetsError && holdings.length === 0
+              ? '—'
+              : formatFromUsd(fiatUsdTotal(holdings))
+          }
           onAdd={openFunds('add')}
           onSend={openFunds('send')}
           onWithdraw={openFunds('withdraw')}

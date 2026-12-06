@@ -226,6 +226,9 @@ describe('balances', () => {
     ).toBe(0.1);
     expect(communityPriceEurosPerKwh([])).toBeNull();
     expect(
+      communityPriceEurosPerKwh([{ active: false, basePricePerKwh: '40' }]),
+    ).toBeNull();
+    expect(
       communityPriceEurosPerKwh([{ active: true, basePricePerKwh: '0' }]),
     ).toBeNull();
     expect(

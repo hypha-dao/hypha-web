@@ -252,7 +252,8 @@ export function communityPriceEurosPerKwh(
     | undefined,
 ): number | null {
   if (!sources || sources.length === 0) return null;
-  const source = sources.find((entry) => entry.active) ?? sources[0];
+  const source = sources.find((entry) => entry.active);
+  if (!source) return null;
   const cents = Number(source?.basePricePerKwh);
   if (
     !Number.isFinite(cents) ||
