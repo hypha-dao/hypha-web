@@ -121,8 +121,9 @@ Without the variable, `pnpm test` runs the tests that need no database and skips
 Channels (tenants), their clients and their data sources are managed with one script, `src/ops/cli.ts`
 (functions in `src/ops/`, no HTTP surface). Each command is **one transaction** with its **audit row**
 (`control_plane_audit`, append-only); after every command a read-only `reconcile` runs and prints drift.
-Channel and source commands change nothing the running app does until the resolver (a later change) reads
-these tables. Client commands act on the authorization server at once: `rotate` replaces the credential, `suspend`
+Channel and source commands change nothing about **routing** until the resolver (a later change) reads these
+tables; `channel revoke` still acts at once on its clients (it disables them and deletes their tokens) and suspends
+its sources. Client commands act on the authorization server at once: `rotate` replaces the credential, `suspend`
 disables the client, `revoke` disables it and deletes its tokens. Access tokens already issued stay valid until they
 expire (up to 10 minutes), as with a person disconnecting an app; a code exchange in flight at the moment of a
 revoke is the same case.

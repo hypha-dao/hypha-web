@@ -114,9 +114,10 @@ async function scan(
   const links = await q<{
     client_id: string;
     kind: string;
+    channel_id: string;
     resources: string[] | null;
   }>(
-    `select p.client_id, p.kind,
+    `select p.client_id, p.kind, p.channel_id,
             (select array_agg(l."resourceId") from as_oauth_client_resource l where l."clientId" = p.client_id) as resources
        from client_profiles p
        join as_oauth_client c on c."clientId" = p.client_id
@@ -131,9 +132,13 @@ async function scan(
           severity: 'drift',
           subject: r.client_id,
           note: 'mcp_host client with no link to the MCP resource (it gets no token)',
-          fix: ctx.mcpResources.length
-            ? 'link the configured MCP resource'
-            : null,
+          // Only what applyFix will do: a Hypha client with no link at all.
+          fix:
+            ctx.mcpResources.length &&
+            r.channel_id === HYPHA_CHANNEL_ID &&
+            resources.length === 0
+              ? 'link the configured MCP resource'
+              : null,
         });
     } else if (resources.length === 0) {
       add({

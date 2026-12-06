@@ -27,6 +27,13 @@ run('reconcile', () => {
     const r = await reconcile(ctx, { fix });
     return { codes: r.findings.map((f) => f.code).sort(), result: r };
   };
+  const linksOf = async (clientId: string) =>
+    (
+      await s.pool.query(
+        `select "resourceId" from as_oauth_client_resource where "clientId" = $1 order by 1`,
+        [clientId],
+      )
+    ).rows.map((row) => row.resourceId as string);
   const only = async (code: FindingCode) => {
     const { codes: found, result } = await codes();
     expect(found).toEqual([code]);
@@ -270,9 +277,37 @@ run('reconcile', () => {
       `insert into as_oauth_client_resource (id, "clientId", "resourceId", "createdAt") values ('l1', $1, $2, now())`,
       [cimd, t.API],
     );
-    expect(await only('mcp_host_without_mcp_link')).toMatchObject({
-      subject: cimd,
-    });
+    const finding = await only('mcp_host_without_mcp_link');
+    expect(finding).toMatchObject({ subject: cimd });
+    // It has another link, so --fix offers nothing and leaves the links as they are.
+    expect(finding.fix).toBeNull();
+    const fixed = await reconcile(ctx, { fix: true });
+    expect(fixed.fixed).toEqual([]);
+    expect(await linksOf(cimd)).toEqual([t.API]);
+  });
+
+  it('an mcp_host on another channel with no link at all: reported, no fix offered, links unchanged by --fix', async () => {
+    const other = (
+      await createClient(ctx, {
+        channelSlug: 'argonauts',
+        kind: 'mcp_host',
+        auth: 'public',
+        displayName: 'Their MCP app',
+        redirectUris: [t.REDIRECT],
+        resources: [t.API],
+      })
+    ).clientId;
+    await s.pool.query(
+      `delete from as_oauth_client_resource where "clientId" = $1`,
+      [other],
+    );
+    const { result } = await codes();
+    const finding = result.findings.find((f) => f.subject === other)!;
+    expect(finding).toMatchObject({ code: 'mcp_host_without_mcp_link' });
+    expect(finding.fix).toBeNull();
+    const fixed = await reconcile(ctx, { fix: true });
+    expect(fixed.fixed.map((x) => x.subject)).not.toContain(other);
+    expect(await linksOf(other)).toEqual([]);
   });
 
   it('a revoked channel with a client that is not revoked: reported; --fix revokes the client', async () => {
