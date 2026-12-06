@@ -121,10 +121,19 @@ function showsMobileSpaceSwitcher(pathname: string) {
 const SPACE_NAME_TEXT_CLASS =
   'text-2 font-medium leading-snug tracking-tight text-foreground';
 
-/** Re-measure when the header or the pinned trailing cluster changes width. */
+/** Re-measure when the header, logo, or pinned trailing cluster changes width. */
 function observeSpaceNameChrome(root: HTMLElement, observer: ResizeObserver) {
   const header = root.closest('header');
   if (header instanceof HTMLElement) observer.observe(header);
+  const leading = root.closest('[data-menu-top-leading]');
+  if (leading instanceof HTMLElement) {
+    observer.observe(leading);
+    for (const child of Array.from(leading.children)) {
+      if (child instanceof HTMLElement && !child.contains(root)) {
+        observer.observe(child);
+      }
+    }
+  }
   const trailing = header?.querySelector('[data-menu-top-trailing]');
   if (trailing instanceof HTMLElement) observer.observe(trailing);
 }

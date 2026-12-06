@@ -54,6 +54,7 @@ export function ExpandableToolbarSearch({
   const [uncontrolled, setUncontrolled] = useState(defaultValue);
   const [grown, setGrown] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const desktopInputRef = useRef<HTMLInputElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const openedAtRef = useRef(0);
   const text = value ?? uncontrolled;
@@ -91,13 +92,13 @@ export function ExpandableToolbarSearch({
     onChange(next);
   };
 
-  const reset = (keepOpen: boolean) => {
+  const reset = (keepOpen: boolean, focus?: HTMLInputElement | null) => {
     emit('');
     if (!keepOpen) {
       setOpen(false);
       return;
     }
-    inputRef.current?.focus({ preventScroll: true });
+    (focus ?? inputRef.current)?.focus({ preventScroll: true });
   };
 
   const openField = () => {
@@ -114,6 +115,7 @@ export function ExpandableToolbarSearch({
       {mobileOnly ? null : (
         <div className={cn('relative', desktopClassName)}>
           <Input
+            ref={desktopInputRef}
             type="search"
             value={text}
             disabled={disabled}
@@ -138,7 +140,7 @@ export function ExpandableToolbarSearch({
               aria-label={closeLabel}
               disabled={disabled}
               onPointerDown={(event) => event.preventDefault()}
-              onClick={() => reset(true)}
+              onClick={() => reset(true, desktopInputRef.current)}
             >
               <X className="size-4" aria-hidden />
             </button>

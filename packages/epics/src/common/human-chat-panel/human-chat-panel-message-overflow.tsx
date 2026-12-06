@@ -640,6 +640,7 @@ export function HumanChatPanelMessageOverflow({
   const keepMenuPastOpeningPress = (event: { preventDefault: () => void }) => {
     if (Date.now() - openedAtRef.current < 400) event.preventDefault();
   };
+  const restoreFocusOnCloseRef = useRef(false);
 
   return (
     <>
@@ -685,7 +686,22 @@ export function HumanChatPanelMessageOverflow({
                 reactionPickerOpen &&
                   'w-auto max-w-[min(100vw-2rem,352px)] p-0',
               )}
-              onCloseAutoFocus={(event) => event.preventDefault()}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Escape' ||
+                  event.key === 'Enter' ||
+                  event.key === ' '
+                ) {
+                  restoreFocusOnCloseRef.current = true;
+                }
+              }}
+              onCloseAutoFocus={(event) => {
+                if (restoreFocusOnCloseRef.current) {
+                  restoreFocusOnCloseRef.current = false;
+                  return;
+                }
+                event.preventDefault();
+              }}
               onPointerDownOutside={keepMenuPastOpeningPress}
               onFocusOutside={keepMenuPastOpeningPress}
             >
