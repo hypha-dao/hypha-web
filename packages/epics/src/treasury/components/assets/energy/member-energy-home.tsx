@@ -251,7 +251,7 @@ export function MemberEnergyHome({
           className={cn(TITLE, 'mt-2')}
           style={{ fontFamily: 'var(--font-family-heading)' }}
         >
-          {t(titleKey)}
+          {t('title')}
         </h1>
       </div>
 
