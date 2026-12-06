@@ -114,13 +114,33 @@ export const WL_SERVED_DETAIL_PATTERNS: readonly (readonly string[])[] = [
   ['agreements', 'proposal', ':', 'voters'],
   ['coherence', 'signal', ':'],
   ['pipeline', 'track', ':'],
+  // Quest detail: Overview and Updates. Settings (edit controls only) and the
+  // create page (`quests/new`, see `isCreateFlow`) are not served.
+  ['quests', ':'],
+  ['quests', ':', 'updates'],
 ];
+
+/**
+ * Values a `:` segment of a served detail never takes: a path with one of them
+ * at that position is a page of another kind (`quests/new`, the create flow).
+ */
+const DETAIL_RESERVED: Readonly<Record<string, readonly string[]>> = {
+  quests: ['new'],
+};
 
 function isServedDetail(
   ctx: WhiteLabelLinkContext,
   own: readonly string[],
 ): boolean {
   if ((ctx.detailView ?? 'embedded') !== 'embedded') return false;
+  const [section, slug] = own;
+  if (
+    section !== undefined &&
+    slug !== undefined &&
+    DETAIL_RESERVED[section]?.includes(slug)
+  ) {
+    return false;
+  }
   return WL_SERVED_DETAIL_PATTERNS.some(
     (pattern) =>
       pattern.length === own.length &&
@@ -163,7 +183,9 @@ function mainAppPageOf(
  * proposal (`agreements/select-create-action`, `agreements/create/...`,
  * `treasury/create/...`), New signal, New memory, calendar new and edit. Only
  * that position is read, so a proposal or signal slug that happens to look
- * like one is not a create flow.
+ * like one is not a create flow. Quest slugs sit at that position: under
+ * `quests` only `new` marks one (New quest; see `isCreateFlow`), and `new` is
+ * never a quest slug.
  */
 const CREATE_FLOW_SEGMENTS: readonly string[] = [
   'create',
@@ -214,6 +236,9 @@ export function isCreateFlow(own: readonly string[]): boolean {
   // which may look like a marker. The main-app branch reads it past the slug.
   if (own[0] === 'dho') return false;
   const marker = own[1];
+  // Quest slugs sit where the marker is read: only `quests/new` is a create
+  // flow there (a quest named like another marker is a detail page).
+  if (own[0] === 'quests') return marker === 'new';
   return marker !== undefined && CREATE_FLOW_SEGMENTS.includes(marker);
 }
 

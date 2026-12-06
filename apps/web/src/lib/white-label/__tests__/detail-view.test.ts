@@ -173,12 +173,14 @@ describe('link guard: served detail pages', () => {
   });
   const locales = OPTIONS.locales;
 
-  it('the served patterns: proposal, voters, signal, pipeline track', () => {
+  it('the served patterns: proposal, voters, signal, pipeline track, quest', () => {
     expect(WL_SERVED_DETAIL_PATTERNS).toEqual([
       ['agreements', 'proposal', ':'],
       ['agreements', 'proposal', ':', 'voters'],
       ['coherence', 'signal', ':'],
       ['pipeline', 'track', ':'],
+      ['quests', ':'],
+      ['quests', ':', 'updates'],
     ]);
   });
 

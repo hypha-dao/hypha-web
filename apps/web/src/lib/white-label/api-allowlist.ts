@@ -50,6 +50,13 @@ export const WL_API_READ_ALLOWLIST: readonly string[] = [
   '/api/v1/spaces/:slug/pipeline/config',
   '/api/v1/spaces/:slug/deals',
   '/api/v1/spaces/:slug/energy/telemetry',
+  // Quests section (list and detail, #2895). Both handlers run
+  // `authorizeQuestRead` (`checkSpaceAccess`: a private Space needs a member's
+  // token), `:slug` is the host's own Space, and the detail is looked up in
+  // that Space's quests only. `:questSlug` never takes the names of the draft
+  // routes beside it (see `RESERVED_QUEST_SEGMENTS`).
+  '/api/v1/spaces/:slug/quests',
+  '/api/v1/spaces/:slug/quests/:questSlug',
 ];
 
 /**
@@ -127,6 +134,11 @@ export function isApiUploadAllowed(
 }
 
 const PARAM_SEGMENT = /^[A-Za-z0-9_.-]{1,200}$/;
+/**
+ * Static routes next to `quests/[questSlug]` that a `:questSlug` must not
+ * match: the viewer's drafts (and the draft helper) are not served on a host.
+ */
+const RESERVED_QUEST_SEGMENTS: readonly string[] = ['drafts', 'draft-assist'];
 /** Document slugs come from `slugify` and may hold a few more characters. */
 const DOCUMENT_SLUG_SEGMENT = /^[A-Za-z0-9_.~+*$()'!:@-]{1,255}$/;
 const ALLOWED_METHODS = new Set(['GET', 'HEAD']);
@@ -149,6 +161,11 @@ function matches(
       );
     }
     if (part === ':documentSlug') return DOCUMENT_SLUG_SEGMENT.test(actual);
+    if (part === ':questSlug') {
+      return (
+        PARAM_SEGMENT.test(actual) && !RESERVED_QUEST_SEGMENTS.includes(actual)
+      );
+    }
     return part.startsWith(':') ? PARAM_SEGMENT.test(actual) : part === actual;
   });
 }

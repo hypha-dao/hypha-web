@@ -40,22 +40,40 @@ const host = (extra: string) =>
   )[0];
 
 describe('tabs in the config', () => {
-  it('the tabs are the nav sections in product order, banking is not one', () => {
+  it('the tabs are the nav sections in product order, banking and rewards are not', () => {
     expect(WL_TABS).toEqual([
       'overview',
       'energy',
       'agreements',
+      'quests',
       'members',
       'treasury',
       'coherence',
       'pipeline',
       'memory',
       'calendar',
-      'rewards',
       'ecosystem-navigation',
     ]);
     for (const tab of WL_TABS) expect(WL_SECTIONS).toContain(tab);
     expect(WL_TABS).not.toContain('banking');
+    expect(WL_TABS).not.toContain('rewards');
+    expect(WL_SECTIONS).toContain('rewards');
+  });
+
+  it('a client tabs list with only rewards is not set: all tabs', () => {
+    expect(parseTabs(['rewards'])).toEqual({});
+    expect(parseTabs(['rewards', 'members'])).toEqual({ tabs: ['members'] });
+    expect(readClientTabsHeader('rewards')).toBeUndefined();
+  });
+
+  it('a client can list quests, in its own order', () => {
+    expect(parseTabs(['quests', 'overview'])).toEqual({
+      tabs: ['quests', 'overview'],
+    });
+    expect(readClientTabsHeader('quests,overview')).toEqual([
+      'quests',
+      'overview',
+    ]);
   });
 
   it('absent stays absent (all tabs at resolve time)', () => {
