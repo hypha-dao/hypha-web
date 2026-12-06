@@ -172,6 +172,40 @@ describe('New quest is a create flow (not served in PR 1)', () => {
   });
 });
 
+describe('quest links: encoded segments and odd sections', () => {
+  it('an encoded new is the create flow, as the literal one', () => {
+    for (const href of [
+      '/en/dho/space-one/quests/%6Eew',
+      '/en/quests/%6E%65%77',
+    ]) {
+      expect(classifyLink(href, hostCtx(), here, locales), href).toEqual({
+        kind: 'blocked',
+      });
+    }
+    expect(
+      classifyLink(
+        '/embed/space-one/en/quests/%6Eew',
+        embedCtx(),
+        app,
+        locales,
+      ),
+    ).toEqual({ kind: 'blocked' });
+  });
+
+  it('a section named like an object key decides without throwing', () => {
+    for (const href of [
+      '/en/dho/space-one/constructor/item',
+      '/en/__proto__/x',
+      '/en/toString/x',
+    ]) {
+      expect(() => classifyLink(href, hostCtx(), here, locales)).not.toThrow();
+      expect(classifyLink(href, hostCtx(), here, locales)?.kind, href).toBe(
+        'external',
+      );
+    }
+  });
+});
+
 describe('a client that does not show quests', () => {
   const tabs: Tab[] = ['overview', 'members'];
 

@@ -123,21 +123,23 @@ export const WL_SERVED_DETAIL_PATTERNS: readonly (readonly string[])[] = [
 /**
  * Values a `:` segment of a served detail never takes: a path with one of them
  * at that position is a page of another kind (`quests/new`, the create flow).
+ * A `Map`, so only declared sections match (no inherited object keys).
  */
-const DETAIL_RESERVED: Readonly<Record<string, readonly string[]>> = {
-  quests: ['new'],
-};
+const DETAIL_RESERVED: ReadonlyMap<string, readonly string[]> = new Map([
+  ['quests', ['new']],
+]);
 
 function isServedDetail(
   ctx: WhiteLabelLinkContext,
   own: readonly string[],
 ): boolean {
   if ((ctx.detailView ?? 'embedded') !== 'embedded') return false;
+  // Raw segments here; the pages decode them, so compare decoded (`%6Eew`).
   const [section, slug] = own;
   if (
     section !== undefined &&
     slug !== undefined &&
-    DETAIL_RESERVED[section]?.includes(slug)
+    DETAIL_RESERVED.get(decodeSegment(section))?.includes(decodeSegment(slug))
   ) {
     return false;
   }
@@ -238,7 +240,9 @@ export function isCreateFlow(own: readonly string[]): boolean {
   const marker = own[1];
   // Quest slugs sit where the marker is read: only `quests/new` is a create
   // flow there (a quest named like another marker is a detail page).
-  if (own[0] === 'quests') return marker === 'new';
+  if (own[0] === 'quests') {
+    return marker !== undefined && decodeSegment(marker) === 'new';
+  }
   return marker !== undefined && CREATE_FLOW_SEGMENTS.includes(marker);
 }
 

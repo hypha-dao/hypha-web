@@ -137,6 +137,7 @@ const PARAM_SEGMENT = /^[A-Za-z0-9_.-]{1,200}$/;
 /**
  * Static routes next to `quests/[questSlug]` that a `:questSlug` must not
  * match: the viewer's drafts (and the draft helper) are not served on a host.
+ * Quest slugs never take these values (`RESERVED_QUEST_SLUGS` in core).
  */
 const RESERVED_QUEST_SEGMENTS: readonly string[] = ['drafts', 'draft-assist'];
 /** Document slugs come from `slugify` and may hold a few more characters. */
