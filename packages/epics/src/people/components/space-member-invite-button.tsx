@@ -261,10 +261,8 @@ export function SpaceMemberInviteButton({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          'inline-flex h-8 shrink-0 items-center gap-1.5 px-2 text-1 font-medium me-3',
-          variant === 'hero'
-            ? 'text-white hover:bg-white/10'
-            : 'text-foreground hover:bg-foreground/5',
+          'inline-flex h-4 shrink-0 items-center gap-1.5 bg-transparent p-0 text-1 font-medium leading-4 me-3 transition-opacity hover:opacity-80',
+          variant === 'hero' ? 'text-white' : 'text-foreground',
         )}
       >
         <UserPlus className="size-4" strokeWidth={1.75} aria-hidden />
