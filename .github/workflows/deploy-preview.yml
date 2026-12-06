@@ -162,13 +162,24 @@ jobs:
       - name: Opt in to large Vercel functions
         run: |
           set -euo pipefail
-          # The size check reads the Vercel project environment. One function
-          # is just over the 250mb limit, and this project is eligible.
-          if vercel env ls preview --token="${VERCEL_TOKEN}" | grep -q 'VERCEL_SUPPORT_LARGE_FUNCTIONS'; then
-            echo "VERCEL_SUPPORT_LARGE_FUNCTIONS already set for preview"
-          else
-            printf '1' | vercel env add VERCEL_SUPPORT_LARGE_FUNCTIONS preview --token="${VERCEL_TOKEN}" --yes
+          # The size check reads the Vercel project environment, not the shell
+          # and not `vercel deploy --env`. One function is just over 250mb.
+          project_id="$(node -p "require('./.vercel/project.json').projectId")"
+          org_id="$(node -p "require('./.vercel/project.json').orgId")"
+          status="$(
+            curl -sS -o /tmp/vercel-large-fn.json -w '%{http_code}' \
+              -X POST \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              -H "Content-Type: application/json" \
+              "https://api.vercel.com/v10/projects/${project_id}/env?upsert=true&teamId=${org_id}" \
+              -d '{"type":"encrypted","key":"VERCEL_SUPPORT_LARGE_FUNCTIONS","value":"1","target":["preview"]}'
+          )"
+          if [ "${status}" -lt 200 ] || [ "${status}" -ge 300 ]; then
+            echo "Saving VERCEL_SUPPORT_LARGE_FUNCTIONS failed with HTTP ${status}"
+            cat /tmp/vercel-large-fn.json
+            exit 1
           fi
+          echo "VERCEL_SUPPORT_LARGE_FUNCTIONS=1 saved for preview"
         env:
           VERCEL_TOKEN: ${{ env.VERCEL_TOKEN }}
 
