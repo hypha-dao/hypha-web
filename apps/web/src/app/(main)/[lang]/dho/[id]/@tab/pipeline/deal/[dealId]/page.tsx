@@ -1,8 +1,7 @@
 import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { connectionFor, findSpaceBySlug } from '@hypha-platform/core/server';
 import { getEnableHumanChat } from '@hypha-platform/feature-flags';
 import { Locale } from '@hypha-platform/i18n';
-import { db } from '@hypha-platform/storage-postgres';
 import { notFound, redirect } from 'next/navigation';
 import { getDhoPathOverview } from '../../../overview/constants';
 import { DealDetailClient } from './deal-detail-client';
@@ -19,7 +18,14 @@ export default async function PipelineDealPage({ params }: PageProps) {
   }
 
   const [spaceFromDb, humanChatEnabled] = await Promise.all([
-    findSpaceBySlug({ slug: id }, { db }),
+    findSpaceBySlug(
+      { slug: id },
+      {
+        db: connectionFor({
+          actor: { kind: 'service', name: 'pipeline-deal-page' },
+        }),
+      },
+    ),
     getEnableHumanChat(),
   ]);
   if (!spaceFromDb) notFound();

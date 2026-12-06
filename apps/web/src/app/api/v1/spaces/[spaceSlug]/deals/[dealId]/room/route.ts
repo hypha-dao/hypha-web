@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  findDealById,
-  openDealDiscussionRoom,
-} from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
-import { assertPipelineWriteAccess, resolvePipelineSpace } from '../../_shared';
+  assertPipelineWriteAccess,
+  openPipelineDealDiscussion,
+  resolvePipelineSpace,
+} from '../../_shared';
 
 type Params = { spaceSlug: string; dealId: string };
 
@@ -31,16 +30,16 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid deal id' }, { status: 400 });
     }
 
-    const deal = await findDealById({ id: dealId, spaceId: space.id }, { db });
-    if (!deal) {
+    const opened = await openPipelineDealDiscussion({
+      spaceId: space.id,
+      dealId,
+    });
+    if (!opened.deal) {
       return NextResponse.json({ error: 'Deal not found' }, { status: 404 });
     }
 
-    const room = await openDealDiscussionRoom(
-      { dealId, spaceId: space.id },
-      { db },
-    );
-    if (!room.ok) {
+    const room = opened.room;
+    if (!room || !room.ok) {
       return NextResponse.json(
         { error: 'The discussion room is not available' },
         { status: 503 },
