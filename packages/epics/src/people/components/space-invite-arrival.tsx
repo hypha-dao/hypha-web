@@ -1,11 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useTheme } from 'next-themes';
 import { ExclamationTriangleIcon } from '@radix-ui/react-icons';
 import { Button } from '@hypha-platform/ui';
 import type { Locale } from '@hypha-platform/i18n';
-import { useAuthentication } from '@hypha-platform/authentication';
+import {
+  resolveAccountEntryPath,
+  saveAuthReturnPath,
+  useAuthentication,
+} from '@hypha-platform/authentication';
 import {
   useMe,
   useSpaceBySlug,
@@ -13,11 +18,52 @@ import {
 } from '@hypha-platform/core/client';
 import {
   isSpaceInviteShare,
+  parseSpaceInviteLayout,
+  parseSpaceInviteLocale,
+  parseSpaceInviteTheme,
   SPACE_INVITE_SHARE,
 } from '@hypha-platform/core/space/invite-link';
 
+import { readAppLayoutMode } from '../../common/app-layout-mode';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
+import { useSpaceMember } from '../../spaces';
 import { MemberHomeInviteBanners } from './member-home-invite-banner';
+
+/** URL choices win. After those params are applied and removed, the saved layout and theme remain. */
+function invitePresentation({
+  layout,
+  theme,
+  inviteLang,
+  lang,
+  storedLayout,
+  storedTheme,
+  storedLocale,
+  resolvedTheme,
+}: {
+  layout?: string | null;
+  theme?: string | null;
+  inviteLang?: string | null;
+  lang: string;
+  storedLayout?: string | null;
+  storedTheme?: string | null;
+  storedLocale?: string | null;
+  resolvedTheme?: string | null;
+}): { layout: string; theme: string | null; locale: string } {
+  return {
+    layout:
+      parseSpaceInviteLayout(layout) ??
+      parseSpaceInviteLayout(storedLayout) ??
+      readAppLayoutMode(),
+    theme:
+      parseSpaceInviteTheme(theme) ??
+      parseSpaceInviteTheme(storedTheme) ??
+      parseSpaceInviteTheme(resolvedTheme),
+    locale:
+      parseSpaceInviteLocale(inviteLang) ??
+      parseSpaceInviteLocale(storedLocale) ??
+      lang,
+  };
+}
 
 /**
  * The invite link opens the space with `?invite=`. A personal invite shows
@@ -40,13 +86,36 @@ export function SpaceInviteArrival({
   inviteLang?: string;
 }) {
   const trimmed = token.trim();
+  const { resolvedTheme } = useTheme();
   const { data } = useMemberIntelligence(trimmed || null, {
     enabled: Boolean(trimmed) && !isSpaceInviteShare(trimmed),
   });
 
   const invite = data?.invites?.find((row) => row.token === trimmed);
   if (invite) {
-    return <MemberHomeInviteBanners lang={lang} invites={[invite]} />;
+    const presentation = invitePresentation({
+      layout,
+      theme,
+      inviteLang,
+      lang,
+      storedLayout: invite.layout,
+      storedTheme: invite.theme,
+      storedLocale: invite.locale,
+      resolvedTheme,
+    });
+    return (
+      <MemberHomeInviteBanners
+        lang={lang}
+        invites={[
+          {
+            ...invite,
+            layout: presentation.layout,
+            theme: presentation.theme,
+            locale: presentation.locale,
+          },
+        ]}
+      />
+    );
   }
   if (!isSpaceInviteShare(trimmed)) return null;
 
@@ -75,19 +144,21 @@ function ShareLinkInviteArrival({
   inviteLang?: string;
 }) {
   const t = useTranslations('MemberHome');
+  const router = useRouter();
+  const { resolvedTheme } = useTheme();
   const { isAuthenticated, login } = useAuthentication();
   const { person, isLoading: isPersonLoading } = useMe();
   const { space, isLoading: isSpaceLoading } = useSpaceBySlug(spaceSlug);
-  const [defaults] = useState(() => ({
-    layout: layout ?? null,
-    theme: theme ?? null,
-    locale: inviteLang ?? lang,
-  }));
+  const web3SpaceId = space?.web3SpaceId;
+  const { isMember, isMemberLoading } = useSpaceMember({
+    spaceId: typeof web3SpaceId === 'number' ? web3SpaceId : undefined,
+  });
 
   if (isSpaceLoading || !space) return null;
   if (isAuthenticated && isPersonLoading) return null;
 
   if (!isAuthenticated || !person?.address) {
+    const needsAccount = isAuthenticated && !person;
     return (
       <div className="flex flex-col items-stretch gap-3 border border-border bg-background-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex min-w-0 flex-1 items-start gap-2">
@@ -113,15 +184,34 @@ function ShareLinkInviteArrival({
           type="button"
           className="shrink-0"
           onClick={() => {
-            void login();
+            if (!isAuthenticated) {
+              void login();
+              return;
+            }
+            saveAuthReturnPath(
+              window.location.pathname,
+              window.location.search,
+            );
+            router.push(resolveAccountEntryPath({ lang, hasProfile: false }));
           }}
         >
-          {t('inviteSignIn')}
+          {needsAccount ? t('inviteFinishAccount') : t('inviteSignIn')}
         </Button>
       </div>
     );
   }
 
+  if ((typeof web3SpaceId === 'number' && isMemberLoading) || isMember) {
+    return null;
+  }
+
+  const presentation = invitePresentation({
+    layout,
+    theme,
+    inviteLang,
+    lang,
+    resolvedTheme,
+  });
   const row: MemberSpaceInvite = {
     id: space.id,
     token: SPACE_INVITE_SHARE,
@@ -129,9 +219,9 @@ function ShareLinkInviteArrival({
     web3SpaceId: space.web3SpaceId ?? null,
     spaceSlug: space.slug,
     spaceTitle: space.title,
-    layout: defaults.layout,
-    locale: defaults.locale,
-    theme: defaults.theme,
+    layout: presentation.layout,
+    locale: presentation.locale,
+    theme: presentation.theme,
   };
   return <MemberHomeInviteBanners lang={lang} invites={[row]} />;
 }

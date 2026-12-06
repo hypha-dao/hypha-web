@@ -87,7 +87,8 @@ export function SpaceMemberInviteButton({
   });
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState(false);
   const [layout, setLayout] = useState<SpaceInviteLayout>('focus');
   const [language, setLanguage] = useState<SpaceInviteLocale>('en');
   const [appearance, setAppearance] = useState<SpaceInviteTheme>('dark');
@@ -115,10 +116,10 @@ export function SpaceMemberInviteButton({
   }, [open, lang, resolvedTheme]);
 
   useEffect(() => {
-    if (!copied) return;
-    const handle = window.setTimeout(() => setCopied(false), 2000);
+    if (!copiedUrl) return;
+    const handle = window.setTimeout(() => setCopiedUrl(null), 2000);
     return () => window.clearTimeout(handle);
-  }, [copied]);
+  }, [copiedUrl]);
 
   useEffect(() => {
     if (!open || !jwt || query.trim().length < 2) {
@@ -170,20 +171,24 @@ export function SpaceMemberInviteButton({
     setSearching(false);
     setMessage(null);
     setMessageError(false);
-    setCopied(false);
+    setCopiedUrl(null);
+    setCopyError(false);
   }
 
   function changeDefaults(update: () => void) {
     update();
-    setCopied(false);
+    setCopiedUrl(null);
+    setCopyError(false);
   }
 
   async function copyLink(url: string) {
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
+      setCopiedUrl(url);
+      setCopyError(false);
     } catch {
-      setCopied(false);
+      setCopiedUrl(null);
+      setCopyError(true);
     }
   }
 
@@ -247,6 +252,7 @@ export function SpaceMemberInviteButton({
     theme: appearance,
   });
   const shareUrl = origin ? `${origin}${sharePath}` : '';
+  const copied = copiedUrl != null && copiedUrl === shareUrl;
   const showEmpty =
     !searching && query.trim().length >= 2 && people.length === 0 && !message;
 
@@ -311,6 +317,11 @@ export function SpaceMemberInviteButton({
                 {copied ? t('inviteLinkCopied') : t('inviteLinkCopy')}
               </Button>
             </div>
+          ) : null}
+          {copyError ? (
+            <p className="text-1 text-error-11" role="alert">
+              {t('inviteLinkCopyError')}
+            </p>
           ) : null}
           <div className="grid gap-3 sm:grid-cols-3">
             <InviteField label={t('inviteLinkLayout')}>

@@ -176,6 +176,7 @@ function SpaceMemberCircles({
   membersHref,
   title,
   actionsHost = false,
+  loading = false,
 }: {
   people: Array<{
     id: number;
@@ -189,6 +190,8 @@ function SpaceMemberCircles({
   title: string;
   /** When the cover is hidden, Invite and the trial label park in this title row. */
   actionsHost?: boolean;
+  /** Skeleton faces. The actions host stays mounted so an open invite dialog survives. */
+  loading?: boolean;
 }) {
   const t = useTranslations('OverviewOps');
   const { person: me } = useMe();
@@ -229,7 +232,11 @@ function SpaceMemberCircles({
   return (
     <section aria-label={title} className="min-w-0 max-w-full">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className={cn(SECTION_TITLE, 'shrink-0')}>{title}</h2>
+        {loading ? (
+          <div className="h-7 w-40 bg-neutral-3" aria-hidden />
+        ) : (
+          <h2 className={cn(SECTION_TITLE, 'shrink-0')}>{title}</h2>
+        )}
         {actionsHost ? (
           <div
             data-space-overview-actions=""
@@ -237,62 +244,77 @@ function SpaceMemberCircles({
           />
         ) : null}
       </div>
-      <ul
-        ref={listRef}
-        className="mt-4 flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
-      >
-        {visible.map((person) => {
-          const name = personLabel(person);
-          const presence = presenceById.get(person.id) ?? 'offline';
-          const around = presence === 'active' || presence === 'idle';
-          const canChat = person.id !== me?.id;
-          return (
-            <li key={person.id} className="flex shrink-0 items-center">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex">
-                    <button
-                      type="button"
-                      disabled={!canChat}
-                      aria-label={name}
-                      className="inline-flex rounded-full disabled:cursor-default"
-                      onClick={() => {
-                        if (!canChat) return;
-                        void openChat(person);
-                      }}
-                    >
-                      <span className="inline-flex rounded-full">
-                        <PersonAvatar
-                          avatarSrc={person.avatarUrl ?? undefined}
-                          userName={name}
-                          size="chat"
-                          shape="circle"
-                          personId={person.id}
-                          presence={presence}
-                        />
-                      </span>
-                    </button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="top">
-                  {around ? `${name}. ${t('connectedNow')}` : name}
-                </TooltipContent>
-              </Tooltip>
-            </li>
-          );
-        })}
-        {rest > 0 ? (
-          <li className="shrink-0">
-            <Link
-              href={membersHref}
-              className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
+      {loading ? (
+        <div
+          className="mt-4 flex max-w-full flex-nowrap gap-3 overflow-hidden"
+          aria-hidden
+        >
+          {Array.from({ length: 5 }, (_, index) => (
+            <span
+              key={index}
+              className="shrink-0 animate-pulse rounded-full bg-neutral-3"
               style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-            >
-              +{rest}
-            </Link>
-          </li>
-        ) : null}
-      </ul>
+            />
+          ))}
+        </div>
+      ) : (
+        <ul
+          ref={listRef}
+          className="mt-4 flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
+        >
+          {visible.map((person) => {
+            const name = personLabel(person);
+            const presence = presenceById.get(person.id) ?? 'offline';
+            const around = presence === 'active' || presence === 'idle';
+            const canChat = person.id !== me?.id;
+            return (
+              <li key={person.id} className="flex shrink-0 items-center">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex">
+                      <button
+                        type="button"
+                        disabled={!canChat}
+                        aria-label={name}
+                        className="inline-flex rounded-full disabled:cursor-default"
+                        onClick={() => {
+                          if (!canChat) return;
+                          void openChat(person);
+                        }}
+                      >
+                        <span className="inline-flex rounded-full">
+                          <PersonAvatar
+                            avatarSrc={person.avatarUrl ?? undefined}
+                            userName={name}
+                            size="chat"
+                            shape="circle"
+                            personId={person.id}
+                            presence={presence}
+                          />
+                        </span>
+                      </button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    {around ? `${name}. ${t('connectedNow')}` : name}
+                  </TooltipContent>
+                </Tooltip>
+              </li>
+            );
+          })}
+          {rest > 0 ? (
+            <li className="shrink-0">
+              <Link
+                href={membersHref}
+                className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
+                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+              >
+                +{rest}
+              </Link>
+            </li>
+          ) : null}
+        </ul>
+      )}
       {notice ? (
         <p className="mt-2 text-1 text-error-11" role="alert">
           {notice}
@@ -837,38 +859,15 @@ export function SpaceDashboard({
       const peopleTitle =
         overviewTitle('people') ??
         (noun.kind === 'space' ? t('peopleHere') : noun.peopleHere);
-      if (membersLoading) {
-        return (
-          <section key="people" className="min-w-0 max-w-full" aria-hidden>
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="h-7 w-40 bg-neutral-3" />
-              {!showBanner ? (
-                <div
-                  data-space-overview-actions=""
-                  className="flex min-w-0 items-center justify-end gap-2"
-                />
-              ) : null}
-            </div>
-            <div className="mt-4 flex max-w-full flex-nowrap gap-3 overflow-hidden">
-              {Array.from({ length: 5 }, (_, index) => (
-                <span
-                  key={index}
-                  className="shrink-0 animate-pulse rounded-full bg-neutral-3"
-                  style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-                />
-              ))}
-            </div>
-          </section>
-        );
-      }
-      if (people.length === 0) return null;
+      if (!membersLoading && people.length === 0) return null;
       return (
         <SpaceMemberCircles
           key="people"
-          people={people}
+          people={membersLoading ? [] : people}
           membersHref={`${home}/members`}
           title={peopleTitle}
           actionsHost={!showBanner}
+          loading={membersLoading}
         />
       );
     }
