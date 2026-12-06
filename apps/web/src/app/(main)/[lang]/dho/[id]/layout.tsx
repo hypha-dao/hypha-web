@@ -3,6 +3,7 @@ import {
   SpaceCallJoinHeroBanner,
   SpaceModeLabel,
   SpaceSettingsButton,
+  SpaceMemberInviteButton,
   SubscriptionBadge,
   SpaceAccentPortalBridge,
   SpaceCreatedOnText,
@@ -133,6 +134,12 @@ export default async function DhoLayout({
               defaultLogoSrc={DEFAULT_SPACE_AVATAR_IMAGE}
               actionsSlot={
                 <>
+                  <SpaceMemberInviteButton
+                    spaceSlug={daoSlug}
+                    lang={lang}
+                    web3SpaceId={web3SpaceId}
+                    variant="chrome"
+                  />
                   <SpaceSettingsButton
                     lang={lang}
                     spaceSlug={daoSlug}
@@ -186,6 +193,12 @@ export default async function DhoLayout({
                   revealMetaLabel={tCommon('spaceBannerRevealMeta')}
                   footerTrailing={
                     <>
+                      <SpaceMemberInviteButton
+                        spaceSlug={daoSlug}
+                        lang={lang}
+                        web3SpaceId={web3SpaceId}
+                        variant="hero"
+                      />
                       <SpaceSettingsButton
                         lang={lang}
                         spaceSlug={daoSlug}

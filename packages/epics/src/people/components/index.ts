@@ -10,6 +10,7 @@ export * from './member-spaces';
 export * from './member-space-icons';
 export * from './members-section';
 export * from './space-invite-arrival';
+export * from './space-member-invite-button';
 export * from './person-avatar';
 export {
   presenceRank,

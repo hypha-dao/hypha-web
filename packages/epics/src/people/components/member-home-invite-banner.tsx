@@ -18,6 +18,7 @@ import {
 } from '@hypha-platform/core/client';
 
 import { spaceInviteSearchParams } from '../../common/app-layout-mode';
+import { parseSpaceInviteLocale } from '@hypha-platform/core/space/invite-link';
 import { useInviteStatus } from '../../spaces/hooks/use-invite-status';
 import { useJoinSpace } from '../../spaces/hooks/use-join-space';
 import { requestHomeRefresh } from './member-home-resume';
@@ -91,9 +92,14 @@ function MemberHomeInviteBanner({
     return Date.now() - lastInviteTime < FORTY_EIGHT_HOURS_MS;
   }, [isInviteOnly, inviteRequested, lastInviteTime]);
 
-  const spaceHref = `/${lang}/dho/${
+  const hrefLang = parseSpaceInviteLocale(invite.locale) ?? lang;
+  const spaceHref = `/${hrefLang}/dho/${
     invite.spaceSlug
-  }/overview?${spaceInviteSearchParams(invite.token)}`;
+  }/overview?${spaceInviteSearchParams(invite.token, {
+    layout: invite.layout,
+    lang: hrefLang,
+    theme: invite.theme,
+  })}`;
 
   const accept = useCallback(async () => {
     setErrorLine(null);

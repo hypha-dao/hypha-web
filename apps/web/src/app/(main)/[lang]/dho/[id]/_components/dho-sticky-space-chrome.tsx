@@ -1522,7 +1522,9 @@ export function DhoStickySpaceChrome({
 
   // Always mounted once the slot exists so the handoff does not wait on a
   // second subscription fetch. Paint is gated in the layout effect above.
-  const actionsPortalTarget = stickyActionsEl;
+  // With the banner off there is no sticky row, so the same actions sit in
+  // the page instead of disappearing with the cover.
+  const actionsPortalTarget = bannerOn ? stickyActionsEl : null;
 
   return (
     <>
@@ -1600,9 +1602,13 @@ export function DhoStickySpaceChrome({
         </div>
       </div>
 
-      {actionsPortalTarget
-        ? createPortal(actionsSlot, actionsPortalTarget)
-        : null}
+      {actionsPortalTarget ? (
+        createPortal(actionsSlot, actionsPortalTarget)
+      ) : !bannerOn ? (
+        <div className="flex min-w-0 items-center justify-end overflow-x-auto overscroll-x-contain pb-1 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {actionsSlot}
+        </div>
+      ) : null}
     </>
   );
 }
