@@ -12,6 +12,7 @@ import {
 } from '@hypha-platform/core/client';
 import type { Locale } from '@hypha-platform/i18n';
 import { Button, SidebarContent, SidebarHeader } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
 import { X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -90,6 +91,7 @@ export function SpaceContextChatPanel({
   spaceTitle,
   sectionKey,
   canMutate,
+  readOnly = false,
   onClose,
   onPropose,
 }: {
@@ -97,6 +99,8 @@ export function SpaceContextChatPanel({
   spaceTitle?: string;
   sectionKey: SpaceContextSectionKey;
   canMutate: boolean;
+  /** Reading only (white label): the section without its discussion. */
+  readOnly?: boolean;
   onClose: () => void;
   onPropose: (keys: SpaceContextSectionKey[]) => void;
 }) {
@@ -104,10 +108,16 @@ export function SpaceContextChatPanel({
   const sectionTitle = useSectionTitle(spaceSlug, sectionKey);
 
   return (
-    <aside className="craft-card flex h-full min-h-[40rem] w-full flex-col xl:w-[28rem] xl:shrink-0">
+    <aside
+      className={cn(
+        'craft-card flex h-full w-full flex-col xl:w-[28rem] xl:shrink-0',
+        // The height is for the discussion; reading only has none.
+        !readOnly && 'min-h-[40rem]',
+      )}
+    >
       <header className="flex items-start justify-between gap-3 border-b border-border/70 px-3.5 py-3">
         <div className="min-w-0">
-          <p className="craft-meta">{t('chat.title')}</p>
+          {readOnly ? null : <p className="craft-meta">{t('chat.title')}</p>}
           <h2 className="mt-1 truncate text-3 font-medium [font-family:var(--font-family-heading)] tracking-[-0.03em]">
             {sectionTitle}
           </h2>
@@ -128,6 +138,7 @@ export function SpaceContextChatPanel({
         spaceTitle={spaceTitle}
         sectionKey={sectionKey}
         canMutate={canMutate}
+        readOnly={readOnly}
         onClose={onClose}
         onPropose={onPropose}
       />
@@ -139,7 +150,8 @@ function SpaceContextSectionBody({
   spaceSlug,
   spaceTitle,
   sectionKey,
-  canMutate,
+  canMutate: canMutateProp,
+  readOnly = false,
   onClose,
   onPropose,
 }: {
@@ -147,9 +159,12 @@ function SpaceContextSectionBody({
   spaceTitle?: string;
   sectionKey: SpaceContextSectionKey;
   canMutate: boolean;
+  readOnly?: boolean;
   onClose: () => void;
   onPropose: (keys: SpaceContextSectionKey[]) => void;
 }) {
+  // Reading only: no edit, discard or propose control, and no discussion.
+  const canMutate = canMutateProp && !readOnly;
   const t = useTranslations('SpaceContext');
   const tCoherence = useTranslations('CoherenceTab');
   const { getAccessToken } = useAuthentication();
@@ -259,42 +274,51 @@ function SpaceContextSectionBody({
         />
       ) : null}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-3">
-        {error ? (
-          <p className="text-2 text-neutral-11">{t('chat.loadError')}</p>
-        ) : !canMutate ? (
-          <p className="text-2 text-neutral-11">{t('chat.membersOnly')}</p>
-        ) : !isMatrixAvailable ? (
-          <p className="text-2 text-neutral-11">{t('chat.signInHint')}</p>
-        ) : isLoading || !detail ? (
-          <p className="text-2 text-neutral-11">{t('chat.connecting')}</p>
-        ) : (
-          <MatrixDiscussionThread
-            key={`${spaceSlug}:${sectionKey}`}
-            threadKey={`${spaceSlug}:${sectionKey}`}
-            initialChatRoomId={detail.section.chatRoomId}
-            chatRoomResolved
-            roomTitle={t('chat.roomTitle', {
-              section: sectionTitle,
-              space: spaceTitle?.trim() || spaceSlug,
-            })}
-            roomType={HYPHA_ROOM_TYPES.context}
-            persistRoomId={persistRoomId}
-            spaceSlug={spaceSlug}
-            agent={agent}
-            agentContext={agentContext}
-            onAgentMessage={handleAgentMessage}
-            welcomeText={t('chat.empty', { section: sectionTitle })}
-            welcomeSenderName={t('chat.title')}
-            placeholder={tCoherence('saySomething')}
-            connectingLabel={t('chat.connecting')}
-            unavailableLabel={t('chat.unavailable')}
-            logLabel="SpaceContextChatPanel"
-            messagesClassName="flex min-h-[14rem] flex-1 flex-col"
-            composerClassName="-mx-4 border-t border-border/70"
-          />
-        )}
-      </div>
+      {readOnly ? (
+        // Reading only: no discussion, but a section that fails to load says so.
+        error ? (
+          <p className="px-4 py-3 text-2 text-neutral-11">
+            {t('chat.loadError')}
+          </p>
+        ) : null
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-3">
+          {error ? (
+            <p className="text-2 text-neutral-11">{t('chat.loadError')}</p>
+          ) : !canMutate ? (
+            <p className="text-2 text-neutral-11">{t('chat.membersOnly')}</p>
+          ) : !isMatrixAvailable ? (
+            <p className="text-2 text-neutral-11">{t('chat.signInHint')}</p>
+          ) : isLoading || !detail ? (
+            <p className="text-2 text-neutral-11">{t('chat.connecting')}</p>
+          ) : (
+            <MatrixDiscussionThread
+              key={`${spaceSlug}:${sectionKey}`}
+              threadKey={`${spaceSlug}:${sectionKey}`}
+              initialChatRoomId={detail.section.chatRoomId}
+              chatRoomResolved
+              roomTitle={t('chat.roomTitle', {
+                section: sectionTitle,
+                space: spaceTitle?.trim() || spaceSlug,
+              })}
+              roomType={HYPHA_ROOM_TYPES.context}
+              persistRoomId={persistRoomId}
+              spaceSlug={spaceSlug}
+              agent={agent}
+              agentContext={agentContext}
+              onAgentMessage={handleAgentMessage}
+              welcomeText={t('chat.empty', { section: sectionTitle })}
+              welcomeSenderName={t('chat.title')}
+              placeholder={tCoherence('saySomething')}
+              connectingLabel={t('chat.connecting')}
+              unavailableLabel={t('chat.unavailable')}
+              logLabel="SpaceContextChatPanel"
+              messagesClassName="flex min-h-[14rem] flex-1 flex-col"
+              composerClassName="-mx-4 border-t border-border/70"
+            />
+          )}
+        </div>
+      )}
     </>
   );
 }

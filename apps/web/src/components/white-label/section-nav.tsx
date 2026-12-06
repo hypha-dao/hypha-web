@@ -16,7 +16,7 @@ import {
 
 import { sectionFromPathname, sectionHref } from '@web/lib/white-label/link';
 import { showsTabBar, visibleNavKeys } from '@web/lib/white-label/nav';
-import { mobileHiddenTabs } from '@web/lib/white-label/tabs';
+import { mobileHiddenTabs, screenOfTab } from '@web/lib/white-label/tabs';
 import type { Tab } from '@web/lib/white-label/types';
 import { useWhiteLabel } from './white-label-provider';
 import { useTabAvailability } from './use-tab-availability';
@@ -76,6 +76,8 @@ export function WhiteLabelSectionNav({
       switch (key) {
         case 'overview':
           return t('overview');
+        case 'context':
+          return t('context');
         case 'agreements':
           return t('Agreements');
         case 'quests':
@@ -136,7 +138,10 @@ export function WhiteLabelSectionNav({
     >
       <ul className="flex min-w-max gap-0.5">
         {keys.map((key) => {
-          const Icon = SPACE_SECTION_NAV_ICONS[key];
+          // Names and icons are keyed by the Space's screen key (`context` for
+          // the `compass` tab).
+          const screen = screenOfTab(key);
+          const Icon = SPACE_SECTION_NAV_ICONS[screen];
           const isActive = active === key;
           return (
             <li
@@ -161,7 +166,7 @@ export function WhiteLabelSectionNav({
                 )}
               >
                 <Icon className="craft-icon" strokeWidth={1.25} aria-hidden />
-                {label(key)}
+                {label(screen)}
               </Link>
             </li>
           );

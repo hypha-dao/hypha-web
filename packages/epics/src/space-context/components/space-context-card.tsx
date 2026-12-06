@@ -49,6 +49,7 @@ export function SpaceContextCard({
   selected,
   featured,
   canMutate = false,
+  readOnly = false,
   onOpen,
   onShowDraft,
 }: {
@@ -57,6 +58,8 @@ export function SpaceContextCard({
   selected?: boolean;
   featured?: boolean;
   canMutate?: boolean;
+  /** Reading only (white label): the section opens to read, not to discuss. */
+  readOnly?: boolean;
   onOpen: (key: SpaceContextSectionKey) => void;
   onShowDraft?: (key: SpaceContextSectionKey) => void;
 }) {
@@ -178,7 +181,9 @@ export function SpaceContextCard({
             className={linkClassName}
             onClick={() => onOpen(section.sectionKey)}
           >
-            {t('card.openDiscussion')}
+            {readOnly
+              ? t('card.read', { section: title })
+              : t('card.openDiscussion')}
             <span aria-hidden>→</span>
           </button>
         </div>

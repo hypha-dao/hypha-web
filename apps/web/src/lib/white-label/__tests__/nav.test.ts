@@ -28,6 +28,7 @@ describe('visibleNavKeys', () => {
     // Today\'s menu for a plain Space: energy, signals, pipeline, memory out.
     expect(visibleNavKeys(undefined, NONE)).toEqual([
       'overview',
+      'compass',
       'agreements',
       'quests',
       'members',
@@ -40,7 +41,7 @@ describe('visibleNavKeys', () => {
   it('energy sits second when on, as the menu always had it', () => {
     expect(
       visibleNavKeys(undefined, { ...NONE, energy: true }).slice(0, 3),
-    ).toEqual(['overview', 'energy', 'agreements']);
+    ).toEqual(['overview', 'energy', 'compass']);
   });
 
   it('a client list: its order, only its tabs', () => {

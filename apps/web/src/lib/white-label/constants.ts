@@ -75,6 +75,7 @@ export const WL_SECTIONS = [
   'banking',
   'calendar',
   'coherence',
+  'compass',
   'ecosystem-navigation',
   'energy',
   'members',
@@ -92,11 +93,13 @@ export const WL_SECTIONS = [
  * `banking` and `rewards` are sections but not tabs: Banking is reached from
  * Treasury and Rewards from the Overview dashboard, as in the main app, and
  * each follows its parent (see `isTabVisible`). A client's `tabs` that lists
- * either drops it when parsed.
+ * either drops it when parsed. `compass` is the Space's `context` screen: the
+ * tab id is the URL segment (see `tabOfScreen`).
  */
 export const WL_TABS = [
   'overview',
   'energy',
+  'compass',
   'agreements',
   'quests',
   'members',
