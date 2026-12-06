@@ -174,3 +174,34 @@ before the value is returned. A new client secret is printed once to the termina
 
 **Workflow rules** (which status may follow which, the slug fixed after `pending`, no way back to `pending`, the Hypha
 channel refused for suspend/revoke/rename) live in the commands, with tests; the database holds only data rules.
+
+### Control-plane keys
+
+A channel's database connection string holds a password, so it is stored encrypted. The key that locks and unlocks
+it is a **keyring** in an environment variable. There are two, with different values:
+
+| Variable                 | Locks                                                                 | Set in                                                                                     | Needed                                         |
+| ------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `CONTROL_PLANE_APP_KEYS` | connection strings the running app reads (the default `--tier app`)   | Vercel (Production; each other environment that reads sources gets its own key), and the admin's terminal while running `add-source` or `source check` | before the first `add-source`, and before the app reads encrypted sources |
+| `CONTROL_PLANE_OPS_KEYS` | secrets only the script may read, never the app (`--tier ops`)        | the admin's terminal only, never Vercel                                                    | only for `--tier ops` (not used yet)           |
+
+One app key serves the whole platform (every channel and client), not one per channel. The app key in the admin's
+terminal must be the same value as in Vercel: the script locks with it, the app unlocks with it.
+
+**Create a key** (in your own terminal; the printed line is the whole value):
+
+```powershell
+node -e "console.log('app1:' + require('crypto').randomBytes(32).toString('base64'))"
+```
+
+The part before `:` is the key's name (letters, digits, `-`, `_`, up to 32), a version label: each encrypted secret
+records which key locked it. Use `app1` / `ops1` first, then `app2`, `ops2`, ... for later keys.
+
+**Keep it.** Store the whole line in the team vault, one entry per variable and environment (for example
+`hypha-web · CONTROL_PLANE_APP_KEYS · production`). A lost or replaced key makes every secret it locked
+unreadable; the affected sources then have to be entered again by hand. Never put a key in a file, a ticket or a chat.
+
+**Change a key** by adding a new one in front and keeping the old one after it, comma-separated
+(`app2:...,app1:...`): the first key locks new secrets, every key unlocks. Update Vercel and the vault entry together.
+Remove an old key only when no stored secret uses it any more
+(`select key_id, count(*) from control_plane_secrets group by key_id`).
