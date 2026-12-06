@@ -1,6 +1,7 @@
 import { isSpaceContextSectionKey } from '@hypha-platform/core/space-context/constants';
 
 import { RESERVED_QUEST_SLUGS } from './quest';
+import type { CreateAction } from './types';
 
 /**
  * `/api` reads a mapped host may call (A1). Everything else under `/api` is
@@ -120,6 +121,74 @@ export const WL_API_SIGNED_IN_UPLOAD_ALLOWLIST: readonly string[] = [
 ];
 
 /**
+ * REST writes (and the reads that belong to them) a host with login may call,
+ * by method and path. The only method-scoped write list under `/api`: every
+ * other write a host makes is a Server Action (a page POST) or the upload POST.
+ *
+ * A rule applies only to a host that has login AND whose client enabled the
+ * rule's `createActions` value (so a client without `quest` cannot reach these
+ * even by calling the route directly). `:slug` is pinned to the host's own
+ * Space. The list only makes a route reachable: every handler runs
+ * `authorizeQuestWrite` (a bearer token that verifies, and a member of that
+ * Space) and answers 401 or 403 otherwise.
+ */
+export const WL_API_WRITE_ALLOWLIST: readonly {
+  methods: readonly string[];
+  pattern: string;
+  needs: CreateAction;
+}[] = [
+  // Quest drafts (the viewer's own; the handler scopes them to the person).
+  {
+    methods: ['GET', 'POST'],
+    pattern: '/api/v1/spaces/:slug/quests/drafts',
+    needs: 'quest',
+  },
+  {
+    methods: ['GET', 'DELETE'],
+    pattern: '/api/v1/spaces/:slug/quests/drafts/:draftId',
+    needs: 'quest',
+  },
+  // The draft helper (an LLM call). The route itself refuses a host when the
+  // `WHITE_LABEL_QUEST_HELPER=off` switch is set (see `quest-helper.ts`).
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/draft-assist',
+    needs: 'quest',
+  },
+  // Submit: create the proposed quest, then link it to its proposal.
+  { methods: ['POST'], pattern: '/api/v1/spaces/:slug/quests', needs: 'quest' },
+  {
+    methods: ['PATCH'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug',
+    needs: 'quest',
+  },
+];
+
+/**
+ * Whether a host WITH login may make this REST write. `createActions` is the
+ * client's enabled list (from the host's registration, never the request).
+ * GET and HEAD reads of these paths that are also on a read list stay
+ * allowed there; this only adds the methods listed on the rule.
+ */
+export function isApiWriteAllowed(
+  method: string | undefined,
+  segments: readonly string[],
+  ownSlug: string | undefined,
+  loginEnabled: boolean,
+  createActions: readonly string[] | undefined,
+): boolean {
+  if (!loginEnabled || ownSlug === undefined) return false;
+  const upper = (method ?? 'GET').toUpperCase();
+  const enabled = createActions ?? [];
+  return WL_API_WRITE_ALLOWLIST.some(
+    (rule) =>
+      enabled.includes(rule.needs) &&
+      rule.methods.includes(upper) &&
+      matches(rule.pattern, segments, ownSlug),
+  );
+}
+
+/**
  * The allowlist for one host: the base list, plus the signed-in list when the
  * host has login. `loginEnabled` comes from the host's own registration
  * (resolved server side from config), never from the request.
@@ -169,6 +238,8 @@ function matches(
         PARAM_SEGMENT.test(actual)
       );
     }
+    // A draft id: digits only (`drafts/:draftId`).
+    if (part === ':draftId') return /^[1-9][0-9]{0,15}$/.test(actual);
     if (part === ':documentSlug') return DOCUMENT_SLUG_SEGMENT.test(actual);
     if (part === ':questSlug') {
       return (

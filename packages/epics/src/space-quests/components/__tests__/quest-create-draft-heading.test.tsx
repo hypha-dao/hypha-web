@@ -10,11 +10,13 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { requestQuestChat } = vi.hoisted(() => ({
+const { requestQuestChat, panel } = vi.hoisted(() => ({
   requestQuestChat: vi.fn(),
+  panel: { available: true },
 }));
 
 import { SpaceQuestCreateDraft } from '../space-quest-create-draft';
+import { ActionCapabilitiesProvider } from '../../../common/action-capabilities';
 import {
   getQuestDraftRequest,
   saveQuestDraftRequest,
@@ -90,7 +92,7 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
   useAiPanel: () => ({ closeAiPanel: vi.fn() }),
   useHumanChatPanel: () => ({
     open: false,
-    panelAvailable: true,
+    panelAvailable: panel.available,
     openHumanChatPanel: vi.fn(),
     closeHumanChatPanel: vi.fn(),
     closeCoherenceChat: vi.fn(),
@@ -98,6 +100,10 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
     dismissQuestChat: vi.fn(),
     setSpaceQuestDraft: vi.fn(),
   }),
+}));
+
+vi.mock('../space-quest-chat-panel', () => ({
+  SpaceQuestChatPanel: () => <div data-testid="inline-quest-helper" />,
 }));
 
 vi.mock('../../hooks/use-space-quests', () => ({
@@ -117,6 +123,7 @@ beforeEach(() => {
   vi.mocked(saveQuestDraftRequest).mockClear();
   vi.mocked(getQuestDraftRequest).mockReset();
   requestQuestChat.mockClear();
+  panel.available = true;
 });
 
 afterEach(() => {
@@ -332,5 +339,47 @@ describe('quest create draft heading', () => {
       await new Promise((resolve) => setTimeout(resolve, 900));
     });
     expect(saveQuestDraftRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('quest helper switch (white label)', () => {
+  const inProvider = (questHelper?: boolean) =>
+    render(
+      <ActionCapabilitiesProvider
+        value={{
+          unsupportedActions: 'hide',
+          fullAppOrigin: '',
+          pipelineData: false,
+          voteLive: true,
+          createActions: ['quest'],
+          ...(questHelper === undefined ? {} : { questHelper }),
+        }}
+      >
+        <SpaceQuestCreateDraft spaceSlug="sandbox" />
+      </ActionCapabilitiesProvider>,
+    );
+
+  it('on (or unset): the helper button shows and the helper opens', () => {
+    inProvider();
+    expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
+    expect(requestQuestChat).toHaveBeenCalled();
+  });
+
+  it('off: no helper button, the helper is not opened', () => {
+    inProvider(false);
+    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+    expect(requestQuestChat).not.toHaveBeenCalled();
+    // The rest of the create flow is untouched.
+    expect(screen.getByTestId('create-quest-button')).toBeTruthy();
+  });
+
+  it('no chat panel (a host): the inline helper shows when on, not when off', () => {
+    panel.available = false;
+    inProvider(true);
+    expect(screen.getByTestId('inline-quest-helper')).toBeTruthy();
+    cleanup();
+    inProvider(false);
+    expect(screen.queryByTestId('inline-quest-helper')).toBeNull();
+    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
   });
 });

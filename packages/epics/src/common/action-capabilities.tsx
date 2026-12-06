@@ -40,6 +40,8 @@ export type ActionKind =
   | 'create-agreement'
   /** Propose a contribution (a host with login that lists `contribution`). */
   | 'create-contribution'
+  /** New quest and the viewer's drafts (a host with login that lists `quest`). */
+  | 'create-quest'
   /** New proposal entry and its menu: live when any proposal type is. */
   | 'create-proposal'
   /** Opening a pipeline deal (a link to the deal page of the full app). */
@@ -71,6 +73,11 @@ export type ActionCapabilitiesValue = {
    * full-app link) as before.
    */
   createActions?: readonly string[];
+  /**
+   * The quest draft helper (an LLM call) is on. Absent: on (the switch only
+   * turns it off). Set by the white-label layout from a runtime switch.
+   */
+  questHelper?: boolean;
 };
 
 /** Create kinds and the `createActions` values that make each live. */
@@ -78,6 +85,7 @@ const CREATE_KIND_VALUES: Partial<Record<ActionKind, readonly string[]>> = {
   'create-signal': ['signal'],
   'create-agreement': ['agreement'],
   'create-contribution': ['contribution'],
+  'create-quest': ['quest'],
   'create-proposal': ['agreement', 'contribution'],
 };
 
@@ -115,6 +123,7 @@ export function ActionCapabilitiesProvider({
   children: React.ReactNode;
 }) {
   const { unsupportedActions, fullAppOrigin, pipelineData, voteLive } = value;
+  const questHelper = value.questHelper !== false;
   const createKey = (value.createActions ?? []).join(',');
   const memo = React.useMemo(
     () => ({
@@ -123,8 +132,16 @@ export function ActionCapabilitiesProvider({
       pipelineData,
       voteLive,
       createActions: createKey ? createKey.split(',') : [],
+      questHelper,
     }),
-    [unsupportedActions, fullAppOrigin, pipelineData, voteLive, createKey],
+    [
+      unsupportedActions,
+      fullAppOrigin,
+      pipelineData,
+      voteLive,
+      createKey,
+      questHelper,
+    ],
   );
   return (
     <ActionCapabilitiesContext.Provider value={memo}>
@@ -146,6 +163,11 @@ export function useActionStatus(kind: ActionKind): ActionStatus {
  */
 export function useVoteEnabled(): boolean {
   return React.useContext(ActionCapabilitiesContext)?.voteLive === true;
+}
+
+/** False only where a white-label switch turned the quest helper off. */
+export function useQuestHelperEnabled(): boolean {
+  return React.useContext(ActionCapabilitiesContext)?.questHelper !== false;
 }
 
 /** Full-app URL of a main-app path (`/<lang>/dho/<slug>/...`). */

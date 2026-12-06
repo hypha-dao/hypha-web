@@ -281,6 +281,13 @@ describe('quest list on white label (a capabilities provider)', () => {
     expect(screen.queryByTestId('quest-drafts-list')).toBeNull();
   });
 
+  it('`quest` makes New quest and the drafts live, and only `quest` does', () => {
+    renderIn(capabilities({ createActions: ['quest'] }));
+    expect(screen.getByTestId('new-quest-button')).toBeTruthy();
+    expect(screen.getByTestId('quest-drafts-list')).toBeTruthy();
+    expect(harness.draftsEnabled.every(Boolean)).toBe(true);
+  });
+
   it('full-app: New quest is a link to the full app in a new tab', () => {
     renderIn(capabilities({ unsupportedActions: 'full-app' }));
     expect(screen.queryByTestId('new-quest-button')).toBeNull();

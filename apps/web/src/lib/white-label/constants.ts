@@ -59,7 +59,12 @@ export const WL_REQUEST_HEADERS = [
  * are separate values on purpose: a single `proposal` value would widen for
  * every client when a type is added. New types get new values.
  */
-export const CREATE_ACTIONS = ['signal', 'agreement', 'contribution'] as const;
+export const CREATE_ACTIONS = [
+  'signal',
+  'agreement',
+  'contribution',
+  'quest',
+] as const;
 
 /** Section shown when `/embed/<slug>` or the host root has no section segment. */
 export const LANDING_SECTION = 'overview';

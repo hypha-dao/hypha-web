@@ -73,6 +73,7 @@ import {
   type QuestDraftModelTurn,
   type QuestDraftStateSnapshot,
 } from '../utils/quest-draft-assistant';
+import { useQuestHelperEnabled } from '../../common/action-capabilities';
 import { draftParticipantRoleLabel } from '../utils/quest-draft-member-role';
 import {
   questHelperTypingAfterTurn,
@@ -227,6 +228,7 @@ export function SpaceQuestCreateDraft({
   const { space } = useSpaceBySlug(spaceSlug);
   const config = useConfig();
   const { closeAiPanel } = useAiPanel();
+  const questHelperOn = useQuestHelperEnabled();
   const {
     open: helperPanelOpen,
     questChatRequested,
@@ -754,6 +756,7 @@ export function SpaceQuestCreateDraft({
               QUEST_STEWARD_STEPS[stewardStepIndexRef.current] ?? 'goal';
             const pendingNow = pendingProposalRef.current;
             try {
+              if (!questHelperOn) return null;
               const token = await getAccessToken?.().catch(() => null);
               if (!token || turnGenerationRef.current !== generation) {
                 return null;
@@ -831,6 +834,7 @@ export function SpaceQuestCreateDraft({
       milestones,
       name,
       person?.avatarUrl,
+      questHelperOn,
       rewards,
       scopeIn,
       scopeInMarkdown,
@@ -889,13 +893,16 @@ export function SpaceQuestCreateDraft({
   useEffect(() => {
     if (draftHydrating) return;
     setSpaceQuestDraft(draftChatSession);
-    if (!panelAvailable || openedHelperOnArrivalRef.current) return;
+    if (!questHelperOn || !panelAvailable || openedHelperOnArrivalRef.current) {
+      return;
+    }
     openedHelperOnArrivalRef.current = true;
     requestQuestChat();
   }, [
     draftChatSession,
     draftHydrating,
     panelAvailable,
+    questHelperOn,
     requestQuestChat,
     setSpaceQuestDraft,
   ]);
@@ -1491,15 +1498,17 @@ export function SpaceQuestCreateDraft({
                     {tDrafts('confirm.submit')}
                   </Button>
                 </div>
-                <button
-                  type="button"
-                  onClick={toggleQuestHelper}
-                  data-testid="open-quest-discussion-button"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline"
-                >
-                  Open discussion
-                  <span aria-hidden>→</span>
-                </button>
+                {questHelperOn ? (
+                  <button
+                    type="button"
+                    onClick={toggleQuestHelper}
+                    data-testid="open-quest-discussion-button"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline"
+                  >
+                    Open discussion
+                    <span aria-hidden>→</span>
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -1949,7 +1958,7 @@ export function SpaceQuestCreateDraft({
             )}
           </div>
 
-          {!panelAvailable && helperInlineOpen ? (
+          {questHelperOn && !panelAvailable && helperInlineOpen ? (
             <SpaceQuestChatPanel session={draftChatSession} />
           ) : null}
         </div>
