@@ -6625,15 +6625,15 @@
     "addBankBody": "Abre uma conta bancária e transfere a partir do teu banco.",
     "cardNeedsWallet": "Esta opção precisa de uma carteira.",
     "withdrawChooseTitle": "Levantar fundos",
-    "withdrawAddressTitle": "Para o teu endereço",
-    "withdrawAddressBody": "Envia para o teu próprio endereço.",
+    "withdrawAddressTitle": "Para um endereço",
+    "withdrawAddressBody": "Envia para um endereço na Base.",
     "withdrawBankTitle": "Para o teu banco",
     "withdrawBankBody": "Abre uma conta bancária para receber uma transferência.",
     "yourAddress": "O teu endereço",
     "amount": "Montante",
     "token": "Token",
     "confirmWithdraw": "Levantar",
-    "withdrawSent": "Enviado para o teu endereço.",
+    "withdrawSent": "Enviado.",
     "withdrawFailed": "A transferência não foi concluída.",
     "withdrawTooMuch": "É mais do que tens.",
     "noStablecoins": "Não tens fundos para levantar.",
@@ -6657,6 +6657,10 @@
     "savingsPrice": "Este espaço cobra {price} por kWh.",
     "loadFailed": "Não foi possível carregar esta carteira.",
     "catalogueFailed": "Não foi possível carregar a lista de tokens.",
-    "retry": "Tentar de novo"
+    "retry": "Tentar de novo",
+    "baseAddress": "Endereço na Base",
+    "baseAddressHint": "Cola um endereço 0x na Base.",
+    "invalidAddress": "Indica um endereço na Base que comece por 0x.",
+    "useYourAddress": "Usar o teu endereço"
   }
 }

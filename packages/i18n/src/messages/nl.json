@@ -6632,15 +6632,15 @@
     "addBankBody": "Open een bankrekening en maak over vanaf je bank.",
     "cardNeedsWallet": "Voor deze optie heb je een wallet nodig.",
     "withdrawChooseTitle": "Geld opnemen",
-    "withdrawAddressTitle": "Naar je adres",
-    "withdrawAddressBody": "Stuur naar je eigen walletadres.",
+    "withdrawAddressTitle": "Naar een adres",
+    "withdrawAddressBody": "Stuur naar een Base-adres.",
     "withdrawBankTitle": "Naar je bank",
     "withdrawBankBody": "Open een bankrekening om een overschrijving te ontvangen.",
     "yourAddress": "Jouw adres",
     "amount": "Bedrag",
     "token": "Token",
     "confirmWithdraw": "Opnemen",
-    "withdrawSent": "Naar je adres gestuurd.",
+    "withdrawSent": "Verstuurd.",
     "withdrawFailed": "De overboeking is niet gelukt.",
     "withdrawTooMuch": "Dat is meer dan je hebt.",
     "noStablecoins": "Je hebt geen saldo om op te nemen.",
@@ -6664,6 +6664,10 @@
     "savingsPrice": "Deze space rekent {price} per kWh.",
     "loadFailed": "Deze wallet kon niet worden geladen.",
     "catalogueFailed": "De tokenlijst kon niet worden geladen.",
-    "retry": "Opnieuw proberen"
+    "retry": "Opnieuw proberen",
+    "baseAddress": "Base-adres",
+    "baseAddressHint": "Plak een 0x-adres op Base.",
+    "invalidAddress": "Vul een Base-adres in dat met 0x begint.",
+    "useYourAddress": "Gebruik je adres"
   }
 }

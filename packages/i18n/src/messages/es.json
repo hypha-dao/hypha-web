@@ -6640,15 +6640,15 @@
     "addBankBody": "Abre una cuenta bancaria y transfiere desde tu banco.",
     "cardNeedsWallet": "Esta opción necesita una cartera.",
     "withdrawChooseTitle": "Retirar fondos",
-    "withdrawAddressTitle": "A tu dirección",
-    "withdrawAddressBody": "Envía a tu propia dirección.",
+    "withdrawAddressTitle": "A una dirección",
+    "withdrawAddressBody": "Envía a una dirección de Base.",
     "withdrawBankTitle": "A tu banco",
     "withdrawBankBody": "Abre una cuenta bancaria para recibir una transferencia.",
     "yourAddress": "Tu dirección",
     "amount": "Importe",
     "token": "Token",
     "confirmWithdraw": "Retirar",
-    "withdrawSent": "Enviado a tu dirección.",
+    "withdrawSent": "Enviado.",
     "withdrawFailed": "La transferencia no se completó.",
     "withdrawTooMuch": "Es más de lo que tienes.",
     "noStablecoins": "No tienes fondos para retirar.",
@@ -6672,6 +6672,10 @@
     "savingsPrice": "Este espacio cobra {price} por kWh.",
     "loadFailed": "No se ha podido cargar esta cartera.",
     "catalogueFailed": "No se ha podido cargar la lista de tokens.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "baseAddress": "Dirección de Base",
+    "baseAddressHint": "Pega una dirección 0x en Base.",
+    "invalidAddress": "Escribe una dirección de Base que empiece por 0x.",
+    "useYourAddress": "Usar tu dirección"
   }
 }

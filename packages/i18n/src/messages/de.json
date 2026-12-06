@@ -6626,15 +6626,15 @@
     "addBankBody": "Ein Bankkonto eröffnen und von deiner Bank überweisen.",
     "cardNeedsWallet": "Für diese Option brauchst du eine Wallet.",
     "withdrawChooseTitle": "Geld abheben",
-    "withdrawAddressTitle": "An deine Adresse",
-    "withdrawAddressBody": "An deine eigene Wallet-Adresse senden.",
+    "withdrawAddressTitle": "An eine Adresse",
+    "withdrawAddressBody": "An eine Base-Adresse senden.",
     "withdrawBankTitle": "Auf dein Bankkonto",
     "withdrawBankBody": "Ein Bankkonto eröffnen, um eine Überweisung zu erhalten.",
     "yourAddress": "Deine Adresse",
     "amount": "Betrag",
     "token": "Token",
     "confirmWithdraw": "Abheben",
-    "withdrawSent": "An deine Adresse gesendet.",
+    "withdrawSent": "Gesendet.",
     "withdrawFailed": "Die Überweisung ist nicht durchgegangen.",
     "withdrawTooMuch": "Das ist mehr, als du hast.",
     "noStablecoins": "Du hast kein Guthaben zum Abheben.",
@@ -6658,6 +6658,10 @@
     "savingsPrice": "Dieser Space berechnet {price} pro kWh.",
     "loadFailed": "Diese Wallet konnte nicht geladen werden.",
     "catalogueFailed": "Die Tokenliste konnte nicht geladen werden.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "baseAddress": "Base-Adresse",
+    "baseAddressHint": "Füge eine 0x-Adresse auf Base ein.",
+    "invalidAddress": "Gib eine Base-Adresse ein, die mit 0x beginnt.",
+    "useYourAddress": "Deine Adresse verwenden"
   }
 }

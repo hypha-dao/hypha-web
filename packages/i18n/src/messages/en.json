@@ -6648,15 +6648,15 @@
     "addBankBody": "Open a bank account and transfer from your bank.",
     "cardNeedsWallet": "A wallet is required for this option.",
     "withdrawChooseTitle": "Withdraw funds",
-    "withdrawAddressTitle": "To your address",
-    "withdrawAddressBody": "Send to your own wallet address.",
+    "withdrawAddressTitle": "To an address",
+    "withdrawAddressBody": "Send to a Base address.",
     "withdrawBankTitle": "To your bank",
     "withdrawBankBody": "Open a bank account to receive a transfer.",
     "yourAddress": "Your address",
     "amount": "Amount",
     "token": "Token",
     "confirmWithdraw": "Withdraw",
-    "withdrawSent": "Sent to your address.",
+    "withdrawSent": "Sent.",
     "withdrawFailed": "The transfer did not go through.",
     "withdrawTooMuch": "That is more than you hold.",
     "noStablecoins": "You have no funds to withdraw.",
@@ -6680,6 +6680,10 @@
     "savingsPrice": "This space charges {price} per kWh.",
     "loadFailed": "This wallet could not be loaded.",
     "catalogueFailed": "The token list could not be loaded.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "baseAddress": "Base address",
+    "baseAddressHint": "Paste a 0x address on Base.",
+    "invalidAddress": "Enter a Base address, starting with 0x.",
+    "useYourAddress": "Use your address"
   }
 }

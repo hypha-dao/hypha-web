@@ -17,7 +17,6 @@ import {
   Label,
 } from '@hypha-platform/ui';
 import { MemberHomeSendTokensWidget } from '../../people/components/member-home-chat-widgets';
-import { shortenWalletAddress } from '../../common/wallet-flow-card';
 import { DepositInstructionsPanel } from '../../banking/components/deposit-instructions-fields';
 import { BankRailActionPicker } from '../../banking/components/bank-rail-action-picker';
 import { openBankVerificationFlowLink } from '../../banking/open-bank-verification-tos';
@@ -444,6 +443,8 @@ export function AddFundsDialog({
   );
 }
 
+const BASE_ADDRESS = /^0x[a-fA-F0-9]{40}$/;
+
 function WithdrawToAddress() {
   const t = useTranslations('SpaceWallet');
   const { person } = useMe();
@@ -451,13 +452,14 @@ function WithdrawToAddress() {
   const { assets, isLoading } = useUserAssets({ personSlug: person?.slug });
   const { transferTokens, isTransferring, transferError } =
     useTransferTokensMutation({ authToken: jwt });
-  const address = person?.address?.trim() ?? '';
+  const ownAddress = person?.address?.trim() ?? '';
   const stablecoins = assets.filter(
     (asset) =>
       asset.address &&
       asset.value > 0 &&
       isFiatStablecoinAddress(asset.address),
   );
+  const [recipient, setRecipient] = useState('');
   const [token, setToken] = useState('');
   const [amount, setAmount] = useState('');
   const [sent, setSent] = useState(false);
@@ -465,8 +467,10 @@ function WithdrawToAddress() {
   const parsed = Number(amount);
   const tooMuch =
     holding != null && Number.isFinite(parsed) && parsed > holding.value;
+  const recipientTrimmed = recipient.trim();
+  const recipientValid = BASE_ADDRESS.test(recipientTrimmed);
 
-  if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
+  if (!BASE_ADDRESS.test(ownAddress)) {
     return <p className="text-1 text-neutral-11">{t('cardNeedsWallet')}</p>;
   }
 
@@ -479,13 +483,19 @@ function WithdrawToAddress() {
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!token || !Number.isFinite(parsed) || parsed <= 0 || tooMuch) {
+        if (
+          !recipientValid ||
+          !token ||
+          !Number.isFinite(parsed) ||
+          parsed <= 0 ||
+          tooMuch
+        ) {
           return;
         }
         void (async () => {
           try {
             await transferTokens({
-              recipient: address,
+              recipient: recipientTrimmed,
               payouts: [{ amount, token }],
             });
             setSent(true);
@@ -495,20 +505,29 @@ function WithdrawToAddress() {
         })();
       }}
     >
-      <div className="craft-card flex items-center gap-3 p-3">
-        <input
-          type="radio"
-          name="withdraw-recipient"
-          checked
-          onChange={() => undefined}
-          aria-label={t('yourAddress')}
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="withdraw-address">{t('baseAddress')}</Label>
+        <Input
+          id="withdraw-address"
+          value={recipient}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          placeholder="0x"
+          onChange={(event) => setRecipient(event.target.value)}
         />
-        <span className="flex min-w-0 flex-col">
-          <span className="text-2">{t('yourAddress')}</span>
-          <span className="truncate text-1 text-neutral-11">
-            {shortenWalletAddress(address)}
-          </span>
-        </span>
+        {recipientTrimmed && !recipientValid ? (
+          <p className="text-1 text-error-11">{t('invalidAddress')}</p>
+        ) : (
+          <p className="text-1 text-neutral-11">{t('baseAddressHint')}</p>
+        )}
+        <button
+          type="button"
+          className="self-start text-1 text-neutral-11 underline-offset-2 hover:underline"
+          onClick={() => setRecipient(ownAddress)}
+        >
+          {t('useYourAddress')}
+        </button>
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="withdraw-token">{t('token')}</Label>
@@ -552,6 +571,7 @@ function WithdrawToAddress() {
         type="submit"
         disabled={
           isTransferring ||
+          !recipientValid ||
           !token ||
           !Number.isFinite(parsed) ||
           parsed <= 0 ||

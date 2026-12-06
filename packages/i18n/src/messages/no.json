@@ -6631,15 +6631,15 @@
     "addBankBody": "Åpne en bankkonto og overfør fra banken din.",
     "cardNeedsWallet": "Dette valget krever en lommebok.",
     "withdrawChooseTitle": "Ta ut penger",
-    "withdrawAddressTitle": "Til adressen din",
-    "withdrawAddressBody": "Send til din egen lommebokadresse.",
+    "withdrawAddressTitle": "Til en adresse",
+    "withdrawAddressBody": "Send til en Base-adresse.",
     "withdrawBankTitle": "Til banken din",
     "withdrawBankBody": "Åpne en bankkonto for å motta en overføring.",
     "yourAddress": "Adressen din",
     "amount": "Beløp",
     "token": "Token",
     "confirmWithdraw": "Ta ut",
-    "withdrawSent": "Sendt til adressen din.",
+    "withdrawSent": "Sendt.",
     "withdrawFailed": "Overføringen gikk ikke gjennom.",
     "withdrawTooMuch": "Det er mer enn du har.",
     "noStablecoins": "Du har ingen penger å ta ut.",
@@ -6663,6 +6663,10 @@
     "savingsPrice": "Dette området tar {price} per kWh.",
     "loadFailed": "Denne lommeboken kunne ikke lastes.",
     "catalogueFailed": "Tokenlisten kunne ikke lastes.",
-    "retry": "Prøv igjen"
+    "retry": "Prøv igjen",
+    "baseAddress": "Base-adresse",
+    "baseAddressHint": "Lim inn en 0x-adresse på Base.",
+    "invalidAddress": "Skriv inn en Base-adresse som starter med 0x.",
+    "useYourAddress": "Bruk adressen din"
   }
 }
