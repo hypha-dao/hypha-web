@@ -5381,8 +5381,8 @@
       "kwhUnit": "kWh",
       "chartName": "Енергија низ времето",
       "chartTime": "Време",
-      "showHome": "Твојот дом",
-      "showCollective": "Колектив",
+      "showHome": "Дом",
+      "showCollective": "Заедница",
       "viewGroup": "Енергетски приказ"
     },
     "tabs": {

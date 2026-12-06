@@ -5394,8 +5394,8 @@
       "kwhUnit": "kWh",
       "chartName": "Energie im Zeitverlauf",
       "chartTime": "Zeit",
-      "showHome": "Dein Zuhause",
-      "showCollective": "Kollektiv",
+      "showHome": "Zuhause",
+      "showCollective": "Community",
       "viewGroup": "Energieansicht"
     },
     "tabs": {

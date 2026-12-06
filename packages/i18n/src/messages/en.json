@@ -5430,8 +5430,8 @@
       "kwhUnit": "kWh",
       "chartName": "Energy over time",
       "chartTime": "Time",
-      "showHome": "Your home",
-      "showCollective": "Collective",
+      "showHome": "Home",
+      "showCollective": "Community",
       "viewGroup": "Energy view"
     },
     "tabs": {

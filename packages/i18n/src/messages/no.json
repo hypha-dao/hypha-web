@@ -5399,8 +5399,8 @@
       "kwhUnit": "kWh",
       "chartName": "Energi over tid",
       "chartTime": "Tid",
-      "showHome": "Ditt hjem",
-      "showCollective": "Kollektiv",
+      "showHome": "Hjem",
+      "showCollective": "Community",
       "viewGroup": "Energivisning"
     },
     "tabs": {

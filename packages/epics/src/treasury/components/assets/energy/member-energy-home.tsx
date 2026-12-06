@@ -19,6 +19,7 @@ export type HomeTelemetryActivity = {
 };
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
+import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { buildHomeChartSeries, type HomeChartKey } from './home-chart-series';
 import { HomeChartSkeleton, HomeFiguresSkeleton } from './home-chart-skeleton';
@@ -109,9 +110,11 @@ function EnergyFigure({
 
 export function MemberEnergyHome({
   spaceSlug,
+  onViewChange,
   onTelemetryActivity,
 }: {
   spaceSlug: string;
+  onViewChange: (view: EnergyView) => void;
   onTelemetryActivity?: (activity: HomeTelemetryActivity) => void;
 }) {
   const locale = useLocale();
@@ -243,19 +246,22 @@ export function MemberEnergyHome({
 
   return (
     <section className="flex flex-col gap-4" data-energy-home="">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className={EYEBROW}>{t('eyebrow', { name: spaceName })}</p>
-          <h1
-            className={cn(TITLE, 'mt-2')}
-            style={{ fontFamily: 'var(--font-family-heading)' }}
-          >
-            {t(titleKey)}
-          </h1>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <TimeframeToggle value={timeframe} onChange={setTimeframe} />
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <TimeframeToggle value={timeframe} onChange={setTimeframe} />
+        <EnergyViewToggle
+          value="home"
+          onChange={onViewChange}
+          collectiveLabel={spaceName}
+        />
+      </div>
+      <div className="min-w-0">
+        <p className={EYEBROW}>{t('eyebrow', { name: spaceName })}</p>
+        <h1
+          className={cn(TITLE, 'mt-2')}
+          style={{ fontFamily: 'var(--font-family-heading)' }}
+        >
+          {t(titleKey)}
+        </h1>
       </div>
 
       <div>

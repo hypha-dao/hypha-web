@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useSpaceBySlug } from '@hypha-platform/core/client';
 import {
   holdEnergySevenDaySettled,
   shouldHoldSettledForDisabledEnergy,
@@ -8,6 +10,7 @@ import {
 import { useSpaceEnergy } from '../../../hooks/use-space-energy';
 import { useSpaceEnergyTelemetry } from '../../../hooks/use-space-energy-telemetry';
 import { SpaceEnergySection } from '../space-energy-section';
+import { energySpaceNoun } from './energy-space-noun';
 import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { EnergySectionSkeleton } from './loading-skeletons';
 import {
@@ -16,10 +19,20 @@ import {
 } from './member-energy-home';
 
 /**
- * Home energy over time, with the existing collective dashboard one icon away.
- * The toggle stays mounted across both views so keyboard focus survives the switch.
+ * Home energy over time. On the home chart the view control sits with the
+ * period switch, above the title. On the detailed view it sits above that
+ * dashboard.
  */
 export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
+  const locale = useLocale();
+  const tSpaces = useTranslations('Spaces');
+  const { space } = useSpaceBySlug(spaceSlug);
+  const collectiveLabel = energySpaceNoun(space?.screenLayout, locale, {
+    space: tSpaces('nounSpace'),
+    community: tSpaces('nounCommunity'),
+    organisation: tSpaces('nounOrganisation'),
+    ecosystem: tSpaces('nounEcosystem'),
+  });
   const { data, isLoading, error } = useSpaceEnergy(spaceSlug);
   const [view, setView] = React.useState<EnergyView>('home');
   const [homeTelemetry, setHomeTelemetry] =
@@ -56,14 +69,21 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <EnergyViewToggle value={view} onChange={setView} />
-      </div>
       {view === 'collective' ? (
-        <SpaceEnergySection spaceSlug={spaceSlug} />
+        <>
+          <div className="flex justify-end">
+            <EnergyViewToggle
+              value={view}
+              onChange={setView}
+              collectiveLabel={collectiveLabel}
+            />
+          </div>
+          <SpaceEnergySection spaceSlug={spaceSlug} />
+        </>
       ) : (
         <MemberEnergyHome
           spaceSlug={spaceSlug}
+          onViewChange={setView}
           onTelemetryActivity={setHomeTelemetry}
         />
       )}
