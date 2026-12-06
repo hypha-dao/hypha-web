@@ -219,6 +219,7 @@ export default async function DhoLayout({
                         isArchived={compactBannerSpaceArchived}
                         lang={lang}
                         spaceSlug={daoSlug}
+                        onHeroBackground
                         className={
                           compactBannerSpaceArchived
                             ? '[&_.border-error-8]:rounded-none [&_.border-error-8]:border-error-8! [&_.border-error-8]:bg-transparent [&_.border-error-8]:text-white [&_.border-error-8]:hover:border-error-9! [&_.border-error-8]:hover:bg-transparent'

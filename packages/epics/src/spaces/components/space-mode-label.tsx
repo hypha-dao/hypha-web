@@ -17,23 +17,30 @@ interface SpaceModeLabelProps {
   lang?: string;
   spaceSlug?: string;
   web3SpaceId?: number;
+  /** White label on a cover image. Sticky chrome and a hidden banner stay dark. */
+  onHeroBackground?: boolean;
   className?: string;
 }
+
+const HERO_LABEL_CLASS =
+  '!rounded-none !border-white/70 !bg-transparent !text-white hover:!border-white hover:!bg-transparent hover:!text-white';
 
 const LabelButton = ({
   caption,
   configPath,
   colorVariant = 'accent',
+  className,
 }: {
   caption: string;
   configPath: string;
   colorVariant?: 'accent' | 'error';
+  className?: string;
 }) => {
   const t = useTranslations('Spaces');
   const router = useRouter();
   return (
     <Badge
-      className="flex cursor-pointer"
+      className={clsx('flex cursor-pointer', className)}
       colorVariant={colorVariant}
       variant="outline"
       size={1}
@@ -60,12 +67,14 @@ const LabelButton = ({
 const LabelBadge = ({
   caption,
   colorVariant = 'accent',
+  className,
 }: {
   caption: string;
   colorVariant?: 'accent' | 'error';
+  className?: string;
 }) => (
   <Badge
-    className="flex"
+    className={clsx('flex', className)}
     colorVariant={colorVariant}
     variant="outline"
     size={1}
@@ -79,11 +88,13 @@ const MemberLabel = ({
   web3SpaceId,
   configPath,
   colorVariant = 'accent',
+  className,
 }: {
   caption: string;
   web3SpaceId: number;
   configPath: string;
   colorVariant?: 'accent' | 'error';
+  className?: string;
 }) => {
   const { isMember } = useSpaceMember({ spaceId: web3SpaceId });
   return isMember ? (
@@ -91,9 +102,14 @@ const MemberLabel = ({
       caption={caption}
       configPath={configPath}
       colorVariant={colorVariant}
+      className={className}
     />
   ) : (
-    <LabelBadge caption={caption} colorVariant={colorVariant} />
+    <LabelBadge
+      caption={caption}
+      colorVariant={colorVariant}
+      className={className}
+    />
   );
 };
 
@@ -105,6 +121,7 @@ export const SpaceModeLabel = ({
   lang,
   spaceSlug,
   web3SpaceId,
+  onHeroBackground = false,
   className,
 }: SpaceModeLabelProps) => {
   const t = useTranslations('Spaces');
@@ -126,6 +143,7 @@ export const SpaceModeLabel = ({
     ? t('archived')
     : '';
   const colorVariant = isArchived ? 'error' : 'accent';
+  const labelClassName = onHeroBackground ? HERO_LABEL_CLASS : undefined;
   return (
     <div className={clsx('flex', className)}>
       {isAuthenticated &&
@@ -136,9 +154,14 @@ export const SpaceModeLabel = ({
           web3SpaceId={web3SpaceId as number}
           configPath={resolvedConfigPath}
           colorVariant={colorVariant}
+          className={labelClassName}
         />
       ) : (
-        <LabelBadge caption={caption} colorVariant={colorVariant} />
+        <LabelBadge
+          caption={caption}
+          colorVariant={colorVariant}
+          className={labelClassName}
+        />
       )}
     </div>
   );
