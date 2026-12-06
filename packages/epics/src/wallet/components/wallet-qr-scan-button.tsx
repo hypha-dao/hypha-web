@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Scan } from 'lucide-react';
 import { Button, Dialog, DialogContent, DialogTitle } from '@hypha-platform/ui';
 import {
   isBasePaymentQr,
@@ -49,7 +48,7 @@ export function WalletQrScanButton({
           setOpen(true);
         }}
       >
-        <Scan className="size-8" strokeWidth={1.5} aria-hidden />
+        <QrScanIcon className="size-5" />
       </button>
       <WalletQrScanDialog
         open={open}
@@ -270,6 +269,29 @@ function isBlocked(error: unknown) {
     (error.name === 'NotAllowedError' ||
       error.name === 'PermissionDeniedError' ||
       error.name === 'SecurityError')
+  );
+}
+
+function QrScanIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path
+        d="M9 2.75H5.1A2.35 2.35 0 0 0 2.75 5.1V9M15 2.75h3.9a2.35 2.35 0 0 1 2.35 2.35V9M21.25 15v3.9a2.35 2.35 0 0 1-2.35 2.35H15M9 21.25H5.1a2.35 2.35 0 0 1-2.35-2.35V15"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M6.15 6.05h4.7v4.7h-4.7zm1.15 1.15h2.4v2.4h-2.4zm.5.5h1.4v1.4h-1.4zM6.15 13.25h4.7v4.7h-4.7zm1.15 1.15h2.4v2.4h-2.4zm.5.5h1.4v1.4h-1.4z"
+      />
+      <path
+        fill="currentColor"
+        d="M12.15 6.2h1.55v1.55h-1.55zm1.9 0h1.55v1.55h-1.55zm1.9 0h1.7v1.55h-1.7zM12.15 8.15h1.55v1.55h-1.55zm3.8 0h1.7v1.55h-1.7zM14.05 10.15h1.55v1.55h-1.55zM12.15 13.35h1.55v1.55h-1.55zm3.8 0h1.7v1.55h-1.7zM14.05 15.25h1.55v1.55h-1.55zM12.15 16.4h1.55v1.45h-1.55z"
+      />
+    </svg>
   );
 }
 
