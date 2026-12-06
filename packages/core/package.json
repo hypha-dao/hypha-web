@@ -46,6 +46,7 @@
     "./matrix/server/actions": "./src/matrix/server/actions.ts",
     "./coherence/server/web3": "./src/coherence/server/web3/index.ts",
     "./generated": "./src/generated.ts",
-    "./csp": "./src/common/csp-media-src.ts"
+    "./csp": "./src/common/csp-media-src.ts",
+    "./secrets/server": "./src/secrets/index.ts"
   }
 }

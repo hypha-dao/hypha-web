@@ -115,3 +115,62 @@ Without the variable, `pnpm test` runs the tests that need no database and skips
 - **Client address:** the per-address registration budget uses only Vercel's `x-vercel-forwarded-for` header, and only when `VERCEL` is set. Anywhere else every request counts as one address.
 - **Registration budgets:** both the per-address and the server-wide hourly budgets are reserved in the database (`as_registration_slot`) under an advisory lock, so they are exact across instances and a concurrent burst cannot exceed them. Addresses are stored only as a hash and slots expire after an hour.
 - **Approval is bound to the account shown:** the consent page sends the id of the account it displayed; an approval from a different session (for example after a sign-in in another tab) is refused with `account_changed` before anything is stored. The person is told to sign out first to switch accounts.
+
+## Channel and client ops script
+
+Channels (tenants), their clients and their data sources are managed with one script, `src/ops/cli.ts`
+(functions in `src/ops/`, no HTTP surface). Each command is **one transaction** with its **audit row**
+(`control_plane_audit`, append-only); after every command a read-only `reconcile` runs and prints drift.
+Channel and source commands change nothing about **routing** until the resolver (a later change) reads these
+tables; `channel revoke` still acts at once on its clients (it disables them and deletes their tokens) and suspends
+its sources. Client commands act on the authorization server at once: `rotate` replaces the credential, `suspend`
+disables the client, `revoke` disables it and deletes its tokens. Access tokens already issued stay valid until they
+expire (up to 10 minutes), as with a person disconnecting an app; a code exchange in flight at the moment of a
+revoke is the same case.
+
+```powershell
+$env:OPS_DATABASE_URL = '<the database to act on>'      # required; no fallback to the app's own variables
+npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit codes (`pnpm ops` flattens them to 1): 0 done, 1 refused, 2 drift, 3 source check failed, 64 usage, 77 forbidden
+```
+
+| Command                                                                              | What it does                                                                                                              |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `channel create --slug --name [--owner-person-id]`                                   | A channel in `pending`. Clients may be created on it; nothing is served.                                                  |
+| `channel rename --slug --to`                                                         | Only while `pending`.                                                                                                     |
+| `channel activate --slug`                                                            | `pending` → `active`; needs at least one active source (any environment) with an eligible reference: an `env:` name ending in `_DB_URL` or `_DATABASE_URL`, or an app-tier secret. That is all it checks: it cannot see whether the deployed app holds that variable or key. A source whose key the app never held, or no longer holds, passes activation and fails closed at request time (`keyring_missing`); if a key is removed from the app while its secrets are in use, putting it back fixes it.                                                 |
+| `channel suspend` / `reactivate --slug`                                              | Channel status only (clients untouched). Reactivate needs an active source.                                               |
+| `channel revoke --slug`                                                              | Final. Revokes its clients (as `client revoke`), suspends its sources, keeps the data.                                    |
+| `client create --channel --kind --auth --name --redirect-uri ...`                    | The authorization-server client and its profile, together. See the table below.                                           |
+| `client rotate --client-id [--jwks-file]`                                            | New secret (shown once) or new public key set. Works on a suspended client.                                               |
+| `client suspend` / `reactivate` / `revoke --client-id`                               | Profile and AS client together. Suspend keeps grants and tokens; revoke deletes tokens and is final.                      |
+| `client classify --client-id [--kind] [--name] [--owner-person-id \| --clear-owner]` | Kind, display name and owner of an existing profile (for example the default one written for a metadata-document client). |
+| `add-source --channel --level (--secret-stdin \| --secret-env NAME)`                 | A source row (always `active`) and its encrypted connection string.                                                                         |
+| `source check --channel`                                                             | Reads the secret (audited), connects, reports ok or the failing stage.                                                    |
+| `reconcile`                                                                          | Read-only drift report (exit 2 when there is drift). Each finding says what to do: the script command that puts it right where one exists, otherwise what a person should check. It never repairs anything itself: drift only comes from hand edits or a bug, so each case is looked at. |
+
+**Client types** (`--auth`), all with grants `authorization_code` + `refresh_token` and PKCE required
+(`client_credentials` stays off until the first logged-out v2 route):
+
+| `--auth`      | Token endpoint auth   | Credential                                                  |
+| ------------- | --------------------- | ----------------------------------------------------------- |
+| `secret`      | `client_secret_basic` | 32 random bytes, printed once, stored as the library's hash |
+| `secret-post` | `client_secret_post`  | same                                                        |
+| `jwt`         | `private_key_jwt`     | the client's public key set (`--jwks-file`); no secret      |
+| `public`      | `none`                | none (PKCE only)                                            |
+
+`--kind` is the profile kind (`first_party`, `integrator`, `mcp_host`, `white_label`). Rows written here are marked
+`registered` (like Cursor's hand-set row). Only the Hypha channel has a default MCP resource
+(`AUTH_SERVER_RESOURCES`, for an `mcp_host` client); every other client names its resources with `--resource`.
+
+**Environment (names only):** `OPS_DATABASE_URL` · `CONTROL_PLANE_APP_KEYS` (request-path tier key, also in Vercel) ·
+`CONTROL_PLANE_OPS_KEYS` (ops-only tier key, never in Vercel) · `AUTH_SERVER_RESOURCES` · `OPS_ACTOR` (optional).
+A keyring is `<keyId>:<base64 of 32 bytes>`, comma-separated; the first entry encrypts, all decrypt (add a new
+first entry to rotate). A database that is not on this computer needs `--yes` for a write.
+
+**Secrets:** a source's connection string is read from stdin or a named variable, never an argument; it is stored
+as AES-256-GCM ciphertext in `control_plane_secrets` (the row id and key id are bound into the authenticated data)
+and `channel_sources.secret_ref` only holds `enc:<id>`. Every ops read of a secret writes a `secret.read` audit row
+before the value is returned. A new client secret is printed once to the terminal and never logged or audited.
+
+**Workflow rules** (which status may follow which, the slug fixed after `pending`, no way back to `pending`, the Hypha
+channel refused for suspend/revoke/rename) live in the commands, with tests; the database holds only data rules.

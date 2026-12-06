@@ -8,7 +8,7 @@ import { HYPHA_CHANNEL_ID } from '../client-profiles';
  * Guard (#2781): `client_profiles` rows are written in a few known places only, so every write
  * keeps the profile and the AS client in step: the AS hooks (default profiles of the clients the
  * library registers itself, and the purge of unused registered clients), the backfill migration,
- * and later the ops commands. Reading is not guarded. Tests are not scanned.
+ * and the ops commands (the two ops files below). Reading is not guarded. Tests are not scanned.
  * A new writer must be added here on purpose, with a reason.
  */
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
@@ -17,6 +17,11 @@ const WRITERS = new Set<string>([
   'packages/auth-server/src/client-profiles.ts',
   // AS: the purge deletes the profiles of the registered clients it deletes.
   'packages/auth-server/src/registration.ts',
+  // Ops script: `client create` and `client classify` write the profile with the AS row.
+  'packages/auth-server/src/ops/clients.ts',
+  // Ops script: the one place a client's state changes (client commands, a channel's cascade
+  // revoke), profile and AS row together.
+  'packages/auth-server/src/ops/client-state.ts',
   // Backfill of existing clients.
   'packages/storage-postgres/migrations/0112_backfill_client_links_profiles.sql',
 ]);
