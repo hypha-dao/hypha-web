@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Info, Loader2 } from 'lucide-react';
 import {
   useJwt,
@@ -34,7 +34,10 @@ import {
   useVirtualAccounts,
 } from '../../banking/hooks';
 import { useUserAssets } from '../../treasury/hooks/use-user-assets';
-import { isFiatStablecoinAddress } from './space-wallet-model';
+import {
+  formatTokenAmount,
+  isFiatStablecoinAddress,
+} from './space-wallet-model';
 
 type DialogProps = {
   open: boolean;
@@ -447,6 +450,7 @@ const BASE_ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
 function WithdrawToAddress() {
   const t = useTranslations('SpaceWallet');
+  const locale = useLocale();
   const { person } = useMe();
   const { jwt } = useJwt();
   const { assets, isLoading } = useUserAssets({ personSlug: person?.slug });
@@ -463,7 +467,11 @@ function WithdrawToAddress() {
   const [token, setToken] = useState('');
   const [amount, setAmount] = useState('');
   const [sent, setSent] = useState(false);
-  const holding = stablecoins.find((asset) => asset.address === token);
+  const tokenAddress =
+    stablecoins.find((asset) => asset.address === token)?.address ??
+    stablecoins[0]?.address ??
+    '';
+  const holding = stablecoins.find((asset) => asset.address === tokenAddress);
   const parsed = Number(amount);
   const tooMuch =
     holding != null && Number.isFinite(parsed) && parsed > holding.value;
@@ -485,7 +493,7 @@ function WithdrawToAddress() {
         event.preventDefault();
         if (
           !recipientValid ||
-          !token ||
+          !tokenAddress ||
           !Number.isFinite(parsed) ||
           parsed <= 0 ||
           tooMuch
@@ -496,7 +504,7 @@ function WithdrawToAddress() {
           try {
             await transferTokens({
               recipient: recipientTrimmed,
-              payouts: [{ amount, token }],
+              payouts: [{ amount, token: tokenAddress }],
             });
             setSent(true);
           } catch {
@@ -535,25 +543,30 @@ function WithdrawToAddress() {
           {t('useYourAddress')}
         </button>
       </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="withdraw-token">{t('token')}</Label>
-        <select
-          id="withdraw-token"
-          className="h-10 border border-border bg-background px-3 text-2"
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-        >
-          <option value="">{t('token')}</option>
-          {stablecoins.map((asset) => (
-            <option key={asset.address} value={asset.address}>
-              {asset.symbol} · {asset.value}
-            </option>
-          ))}
-        </select>
-        {isLoading || stablecoins.length > 0 ? null : (
-          <p className="text-1 text-neutral-11">{t('noStablecoins')}</p>
-        )}
-      </div>
+      {stablecoins.length > 1 ? (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="withdraw-token">{t('token')}</Label>
+          <select
+            id="withdraw-token"
+            className="h-10 border border-border bg-background px-3 text-2"
+            value={tokenAddress}
+            onChange={(event) => setToken(event.target.value)}
+          >
+            {stablecoins.map((asset) => (
+              <option key={asset.address} value={asset.address}>
+                {asset.symbol} · {formatTokenAmount(asset.value, locale)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : stablecoins.length === 1 ? (
+        <p className="text-1 text-neutral-11">
+          {stablecoins[0]?.symbol} ·{' '}
+          {formatTokenAmount(stablecoins[0]?.value ?? 0, locale)}
+        </p>
+      ) : isLoading ? null : (
+        <p className="text-1 text-neutral-11">{t('noStablecoins')}</p>
+      )}
       <div className="flex flex-col gap-1">
         <Label htmlFor="withdraw-amount">{t('amount')}</Label>
         <Input
@@ -578,7 +591,7 @@ function WithdrawToAddress() {
         disabled={
           isTransferring ||
           !recipientValid ||
-          !token ||
+          !tokenAddress ||
           !Number.isFinite(parsed) ||
           parsed <= 0 ||
           tooMuch

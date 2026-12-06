@@ -220,6 +220,7 @@ function PayTreasuryForm({
   onAmountChange: (amount: string) => void;
 }) {
   const t = useTranslations('SpaceWallet');
+  const locale = useLocale();
   const { person } = useMe();
   const { jwt } = useJwt();
   const { transferTokens, isTransferring, transferError } =
@@ -266,25 +267,30 @@ function PayTreasuryForm({
         })();
       }}
     >
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="pay-token">{t('token')}</Label>
-        <select
-          id="pay-token"
-          className="h-10 border border-border bg-background px-3 text-2"
-          value={token}
-          onChange={(event) => onTokenChange(event.target.value)}
-        >
-          <option value="">{t('token')}</option>
-          {stablecoins.map((coin) => (
-            <option key={coin.address} value={coin.address}>
-              {coin.symbol} · {coin.value}
-            </option>
-          ))}
-        </select>
-        {stablecoins.length > 0 ? null : (
-          <p className="text-1 text-neutral-11">{t('payNoFunds')}</p>
-        )}
-      </div>
+      {stablecoins.length > 1 ? (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="pay-token">{t('token')}</Label>
+          <select
+            id="pay-token"
+            className="h-10 border border-border bg-background px-3 text-2"
+            value={token}
+            onChange={(event) => onTokenChange(event.target.value)}
+          >
+            {stablecoins.map((coin) => (
+              <option key={coin.address} value={coin.address}>
+                {coin.symbol} · {formatTokenAmount(coin.value, locale)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : stablecoins.length === 1 ? (
+        <p className="text-1 text-neutral-11">
+          {stablecoins[0]?.symbol} ·{' '}
+          {formatTokenAmount(stablecoins[0]?.value ?? 0, locale)}
+        </p>
+      ) : (
+        <p className="text-1 text-neutral-11">{t('payNoFunds')}</p>
+      )}
       <div className="flex flex-col gap-1">
         <Label htmlFor="pay-amount">{t('amount')}</Label>
         <Input
