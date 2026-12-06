@@ -6674,5 +6674,15 @@
     "baseAddressHint": "Plak een 0x-adres op Base.",
     "invalidAddress": "Vul een Base-adres in dat met 0x begint.",
     "useYourAddress": "Gebruik je adres"
+  },
+  "WalletScan": {
+    "button": "QR-code scannen",
+    "title": "Een walletcode scannen",
+    "hint": "Richt de camera op een Base-adres of een betaalcode.",
+    "missing": "Geen camera beschikbaar.",
+    "denied": "Sta de camera toe om een code te scannen.",
+    "unread": "Die code is geen walletadres.",
+    "wrongNetwork": "Die code is niet voor Base.",
+    "close": "Sluiten"
   }
 }

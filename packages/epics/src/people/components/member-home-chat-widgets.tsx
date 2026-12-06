@@ -37,6 +37,8 @@ import {
   HYPHA_TOKEN_ADDRESS,
   isHyphaAsset,
 } from '../../wallet/components/wallet-asset-action';
+import { WalletQrScanButton } from '../../wallet/components/wallet-qr-scan-button';
+import type { WalletPaymentQr } from '../../wallet/payment-qr';
 import type { Locale } from '@hypha-platform/i18n';
 import {
   Button,
@@ -963,6 +965,26 @@ export function MemberHomeSendTokensWidget({
     }
   }
 
+  function applyPaymentQr(payment: WalletPaymentQr) {
+    chooseFromDirectory({ address: payment.recipient });
+    const tokenAddress = payment.tokenAddress?.toLowerCase();
+    const matched = tokenAddress
+      ? tokens.find((token) => token.address?.toLowerCase() === tokenAddress)
+      : undefined;
+    if (!matched?.address && !payment.amount) return;
+    if (tokenAddress && !matched?.address) return;
+    setLines((current) =>
+      current.map((line, index) => {
+        if (index !== 0) return line;
+        return {
+          ...line,
+          tokenAddress: matched?.address ?? line.tokenAddress,
+          amount: payment.amount ?? line.amount,
+        };
+      }),
+    );
+  }
+
   function chooseFromDirectory(choice: Person | Space | { address: string }) {
     recipientTouched.current = true;
     const address = choice.address?.trim() ?? '';
@@ -1044,9 +1066,12 @@ export function MemberHomeSendTokensWidget({
       ) : (
         <div className="flex flex-col gap-5 xl:gap-6">
           <div>
-            <p className="text-[11px] tracking-[0.16em] text-neutral-11 uppercase">
-              {t('sendTokensTo')}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] tracking-[0.16em] text-neutral-11 uppercase">
+                {t('sendTokensTo')}
+              </p>
+              <WalletQrScanButton onScan={applyPaymentQr} />
+            </div>
             {previewTargets.length === 0 ? (
               <p className="mt-2 text-2 text-neutral-11">
                 {people.length === 0 &&

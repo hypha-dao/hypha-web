@@ -6668,5 +6668,15 @@
     "baseAddressHint": "Füge eine 0x-Adresse auf Base ein.",
     "invalidAddress": "Gib eine Base-Adresse ein, die mit 0x beginnt.",
     "useYourAddress": "Deine Adresse verwenden"
+  },
+  "WalletScan": {
+    "button": "QR-Code scannen",
+    "title": "Wallet-Code scannen",
+    "hint": "Richte die Kamera auf eine Base-Adresse oder einen Zahlungscode.",
+    "missing": "Keine Kamera verfügbar.",
+    "denied": "Erlaube die Kamera, um einen Code zu scannen.",
+    "unread": "Das ist keine Wallet-Adresse.",
+    "wrongNetwork": "Dieser Code ist nicht für Base.",
+    "close": "Schließen"
   }
 }

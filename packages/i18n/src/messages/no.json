@@ -6673,5 +6673,15 @@
     "baseAddressHint": "Lim inn en 0x-adresse på Base.",
     "invalidAddress": "Skriv inn en Base-adresse som starter med 0x.",
     "useYourAddress": "Bruk adressen din"
+  },
+  "WalletScan": {
+    "button": "Skann QR-kode",
+    "title": "Skann en lommebokkode",
+    "hint": "Rett kameraet mot en Base-adresse eller en betalingskode.",
+    "missing": "Ingen kamera er tilgjengelig.",
+    "denied": "Tillat kameraet for å skanne en kode.",
+    "unread": "Den koden er ikke en lommebokadresse.",
+    "wrongNetwork": "Den koden er ikke for Base.",
+    "close": "Lukk"
   }
 }

@@ -6667,5 +6667,15 @@
     "baseAddressHint": "Cola um endereço 0x na Base.",
     "invalidAddress": "Indica um endereço na Base que comece por 0x.",
     "useYourAddress": "Usar o teu endereço"
+  },
+  "WalletScan": {
+    "button": "Digitalizar código QR",
+    "title": "Digitalizar um código de carteira",
+    "hint": "Aponta a câmara para um endereço na Base ou um código de pagamento.",
+    "missing": "Não há câmara disponível.",
+    "denied": "Permite a câmara para digitalizar um código.",
+    "unread": "Esse código não é um endereço de carteira.",
+    "wrongNetwork": "Esse código não é para a Base.",
+    "close": "Fechar"
   }
 }

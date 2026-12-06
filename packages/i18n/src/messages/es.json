@@ -6682,5 +6682,15 @@
     "baseAddressHint": "Pega una dirección 0x en Base.",
     "invalidAddress": "Escribe una dirección de Base que empiece por 0x.",
     "useYourAddress": "Usar tu dirección"
+  },
+  "WalletScan": {
+    "button": "Escanear código QR",
+    "title": "Escanear un código de cartera",
+    "hint": "Apunta la cámara a una dirección de Base o a un código de pago.",
+    "missing": "No hay una cámara disponible.",
+    "denied": "Permite la cámara para escanear un código.",
+    "unread": "Ese código no es una dirección de cartera.",
+    "wrongNetwork": "Ese código no es para Base.",
+    "close": "Cerrar"
   }
 }

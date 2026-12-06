@@ -38,6 +38,8 @@ import {
   formatTokenAmount,
   isFiatStablecoinAddress,
 } from './space-wallet-model';
+import { WalletQrScanButton } from './wallet-qr-scan-button';
+import type { WalletPaymentQr } from '../payment-qr';
 
 type DialogProps = {
   open: boolean;
@@ -520,7 +522,23 @@ function WithdrawToAddress() {
         <p>{t('baseNetworkNote')}</p>
       </div>
       <div className="flex flex-col gap-1">
-        <Label htmlFor="withdraw-address">{t('baseAddress')}</Label>
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor="withdraw-address">{t('baseAddress')}</Label>
+          <WalletQrScanButton
+            onScan={(payment: WalletPaymentQr) => {
+              setRecipient(payment.recipient);
+              const tokenAddress = payment.tokenAddress?.toLowerCase();
+              const matched = tokenAddress
+                ? stablecoins.find(
+                    (asset) => asset.address?.toLowerCase() === tokenAddress,
+                  )
+                : undefined;
+              if (tokenAddress && !matched?.address) return;
+              if (matched?.address) setToken(matched.address);
+              if (payment.amount) setAmount(payment.amount);
+            }}
+          />
+        </div>
         <Input
           id="withdraw-address"
           value={recipient}

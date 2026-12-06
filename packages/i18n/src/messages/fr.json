@@ -6665,5 +6665,15 @@
     "baseAddressHint": "Collez une adresse 0x sur Base.",
     "invalidAddress": "Saisissez une adresse Base commençant par 0x.",
     "useYourAddress": "Utiliser votre adresse"
+  },
+  "WalletScan": {
+    "button": "Scanner un QR code",
+    "title": "Scanner un code de portefeuille",
+    "hint": "Pointez la caméra vers une adresse Base ou un code de paiement.",
+    "missing": "Aucune caméra n’est disponible.",
+    "denied": "Autorisez la caméra pour scanner un code.",
+    "unread": "Ce code n’est pas une adresse de portefeuille.",
+    "wrongNetwork": "Ce code n’est pas pour Base.",
+    "close": "Fermer"
   }
 }
