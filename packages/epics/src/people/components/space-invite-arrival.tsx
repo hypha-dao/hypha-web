@@ -24,6 +24,7 @@ import {
   SPACE_INVITE_SHARE,
 } from '@hypha-platform/core/space/invite-link';
 
+import { ActionGate } from '../../common/action-capabilities';
 import { readAppLayoutMode } from '../../common/app-layout-mode';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { useSpaceMember } from '../../spaces';
@@ -144,6 +145,7 @@ function ShareLinkInviteArrival({
   inviteLang?: string;
 }) {
   const t = useTranslations('MemberHome');
+  const tNav = useTranslations('Navigation');
   const router = useRouter();
   const { resolvedTheme } = useTheme();
   const { isAuthenticated, login } = useAuthentication();
@@ -184,23 +186,47 @@ function ShareLinkInviteArrival({
             </p>
           </div>
         </div>
-        <Button
-          type="button"
-          className="shrink-0"
-          onClick={() => {
-            if (!isAuthenticated) {
-              void login();
-              return;
-            }
-            saveAuthReturnPath(
-              window.location.pathname,
-              window.location.search,
-            );
-            router.push(resolveAccountEntryPath({ lang, hasProfile: false }));
-          }}
-        >
-          {needsAccount ? t('inviteFinishAccount') : t('inviteSignIn')}
-        </Button>
+        {needsAccount ? (
+          <Button
+            type="button"
+            className="shrink-0"
+            onClick={() => {
+              saveAuthReturnPath(
+                window.location.pathname,
+                window.location.search,
+              );
+              router.push(resolveAccountEntryPath({ lang, hasProfile: false }));
+            }}
+          >
+            {t('inviteFinishAccount')}
+          </Button>
+        ) : (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void login();
+              }}
+            >
+              {tNav('signIn')}
+            </Button>
+            <ActionGate
+              kind="get-started"
+              fullAppPath={`/${lang}/dho/${spaceSlug}`}
+              label={tNav('getStarted')}
+            >
+              <Button
+                type="button"
+                onClick={() => {
+                  void login();
+                }}
+              >
+                {tNav('getStarted')}
+              </Button>
+            </ActionGate>
+          </div>
+        )}
       </div>
     );
   }
