@@ -149,16 +149,18 @@ export const MembersSection: FC<MemberSectionProps> = ({
           </ScrollableTabsList>
         </Tabs>
       </div>
-      <div className="relative flex w-full flex-col gap-3 max-sm:flex-row max-sm:items-center max-sm:gap-2 lg:flex-row lg:items-center">
-        <ExpandableToolbarSearch
-          placeholder={tMembers('searchMembers')}
-          ariaLabel={tMembers('searchMembers')}
-          onChange={onUpdateSearch}
-          disabled={entityFilter === 'ai'}
-          desktopClassName="hidden w-full min-w-0 sm:block lg:flex-1"
-          inputClassName="w-full"
-        />
-        <div className="flex w-full items-center justify-end gap-2 max-sm:min-w-0 max-sm:w-auto max-sm:flex-1 max-sm:flex-wrap lg:w-auto">
+      <div className="flex w-full min-w-0 flex-col gap-2 lg:flex-row lg:items-center">
+        <div className="relative flex w-full min-w-0 items-center lg:flex-1">
+          <ExpandableToolbarSearch
+            placeholder={tMembers('searchMembers')}
+            ariaLabel={tMembers('searchMembers')}
+            onChange={onUpdateSearch}
+            disabled={entityFilter === 'ai'}
+            desktopClassName="hidden w-full min-w-0 sm:block lg:flex-1"
+            inputClassName="w-full"
+          />
+        </div>
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto lg:shrink-0 lg:flex-nowrap">
           <MemberFeedLayoutToggle
             layout={layout}
             onChange={handleLayoutChange}
@@ -168,8 +170,11 @@ export const MembersSection: FC<MemberSectionProps> = ({
               kind="member-action"
               fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
               label={tMembers('inviteMember')}
+              className="shrink-0"
             >
-              <SpaceMemberInviteButton spaceSlug={spaceSlug} lang={lang} />
+              <div className="shrink-0">
+                <SpaceMemberInviteButton spaceSlug={spaceSlug} lang={lang} />
+              </div>
             </ActionGate>
           ) : null}
           {/* No login here (read-only host): nothing to exit or delegate. */}
@@ -178,8 +183,11 @@ export const MembersSection: FC<MemberSectionProps> = ({
               kind="member-action"
               fullAppPath={`/${lang}/dho/${spaceSlug ?? ''}/members`}
               label={tSpaces('exitSpace')}
+              className="shrink-0"
             >
-              <ExitSpace web3SpaceId={space?.web3SpaceId as number} />
+              <div className="shrink-0">
+                <ExitSpace web3SpaceId={space?.web3SpaceId as number} />
+              </div>
             </ActionGate>
           ) : null}
           {canLogin && !isDelegate ? (
@@ -187,11 +195,14 @@ export const MembersSection: FC<MemberSectionProps> = ({
               kind="member-action"
               fullAppPath={`/${lang}/dho/${spaceSlug ?? ''}/members`}
               label={tMembers('delegateVoting')}
+              className="shrink-0"
             >
               {canDelegateLink ? (
                 <Link
                   title={tooltipMessage || ''}
-                  className={isDisabled ? 'cursor-not-allowed' : ''}
+                  className={
+                    isDisabled ? 'shrink-0 cursor-not-allowed' : 'shrink-0'
+                  }
                   href={`${basePath}/${person!.slug}`}
                   scroll={false}
                 >
@@ -202,7 +213,7 @@ export const MembersSection: FC<MemberSectionProps> = ({
               ) : (
                 <div
                   title={tooltipMessage || ''}
-                  className="cursor-not-allowed"
+                  className="shrink-0 cursor-not-allowed"
                 >
                   <Button disabled={isDisabled || isMemberLoading}>
                     {tMembers('delegateVoting')}
