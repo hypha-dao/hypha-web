@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { parseKeyring } from '@hypha-platform/core/secrets';
+import { parseKeyring } from '@hypha-platform/core/secrets/server';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import type { OpsContext } from '../ops/context';
 import * as h from './harness';

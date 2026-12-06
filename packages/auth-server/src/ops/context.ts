@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import type { AuthDbPool } from '../db';
-import type { Keyrings } from '@hypha-platform/core/secrets';
+import type { Keyrings } from '@hypha-platform/core/secrets/server';
 
 /**
  * What every ops command needs. The commands never read the process environment themselves: the

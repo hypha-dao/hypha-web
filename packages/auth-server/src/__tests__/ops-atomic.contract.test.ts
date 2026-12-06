@@ -155,9 +155,11 @@ run('every command is atomic', () => {
 
   it('reconcile --fix is one transaction too', async () => {
     const { secretClient } = await scenario();
-    await s.pool.query(`delete from client_profiles where client_id = $1`, [
-      secretClient,
-    ]);
+    // A repairable finding: the profile says suspended, the AS client is still enabled.
+    await s.pool.query(
+      `update client_profiles set status = 'suspended' where client_id = $1`,
+      [secretClient],
+    );
     const before = await t.snapshot(s.pool);
     await expect(reconcile(failing, { fix: true })).rejects.toThrow(
       'forced failure',

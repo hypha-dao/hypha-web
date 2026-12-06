@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { userInfo } from 'node:os';
-import { keyringsFromEnv } from '@hypha-platform/core/secrets';
+import { keyringsFromEnv } from '@hypha-platform/core/secrets/server';
 import { defaultClientResources, parseList } from '../config';
 import { createAuthDbPool, type AuthDbPool } from '../db';
 import {
@@ -67,6 +67,8 @@ const USAGE = `Usage: ops <command> [options]
 
   reconcile [--fix]
 
+Exit codes: 0 done, 1 refused, 2 drift, 3 source check failed, 4 repairs committed but the
+            check after them failed, 64 usage, 77 forbidden (Hypha channel)
 Common options: --json, --yes (needed for a database that is not on this computer), --actor <name>
 Environment: OPS_DATABASE_URL (required), CONTROL_PLANE_APP_KEYS, CONTROL_PLANE_OPS_KEYS,
              AUTH_SERVER_RESOURCES, OPS_ACTOR
@@ -140,7 +142,10 @@ function personId(value: string | undefined): number | undefined {
 }
 
 function readJwks(path: string | undefined): unknown {
-  if (!path) return undefined;
+  if (path === undefined) return undefined;
+  // `--jwks-file=` is a mistake, not "no key set": for a secret client it would rotate the secret.
+  if (path === '')
+    throw new OpsError('invalid', '--jwks-file must name a file');
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
@@ -184,7 +189,12 @@ export async function runCli(
   const words =
     positionals[0] === 'add-source' || positionals[0] === 'reconcile' ? 1 : 2;
   if (positionals.length !== words) {
-    io.err(`unexpected arguments: ${positionals.join(' ')}
+    // Only the count: an extra word can be a pasted connection string, and is never echoed.
+    io.err(`unexpected arguments: ${
+      positionals.length > words
+        ? `${positionals.length - words} extra word(s) after the command`
+        : 'the command is incomplete'
+    }
 
 ${USAGE}`);
     return 64;
@@ -416,6 +426,8 @@ ${USAGE}`);
       case 'reconcile': {
         const r = await reconcile(ctx, { fix: !!v.fix });
         printReport(io, r, !!v.json);
+        // Repairs are committed even when the check after them fails; that is its own status.
+        if (r.rescanFailed) return 4;
         return r.drift > 0 ? 2 : 0;
       }
       default:

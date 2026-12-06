@@ -130,14 +130,14 @@ revoke is the same case.
 
 ```powershell
 $env:OPS_DATABASE_URL = '<the database to act on>'      # required; no fallback to the app's own variables
-npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit codes (`pnpm ops` flattens them to 1)
+npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit codes (`pnpm ops` flattens them to 1): 0 done, 1 refused, 2 drift, 3 source check failed, 4 repairs committed but the check after them failed, 64 usage, 77 forbidden
 ```
 
 | Command                                                                              | What it does                                                                                                              |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | `channel create --slug --name [--owner-person-id]`                                   | A channel in `pending`. Clients may be created on it; nothing is served.                                                  |
 | `channel rename --slug --to`                                                         | Only while `pending`.                                                                                                     |
-| `channel activate --slug`                                                            | `pending` → `active`; needs at least one active source (any environment) that the request path can read (an `env:` reference or an app-tier secret). The script does not check that the deployed app still holds the key: if a key is removed from the app while its secrets are in use, requests to that source fail closed (`keyring_missing`) until the key is put back.                                                 |
+| `channel activate --slug`                                                            | `pending` → `active`; needs at least one active source (any environment) with an eligible reference: an `env:` name ending in `_DB_URL` or `_DATABASE_URL`, or an app-tier secret. That is all it checks: it cannot see whether the deployed app holds that variable or key. A source whose key the app never held, or no longer holds, passes activation and fails closed at request time (`keyring_missing`); if a key is removed from the app while its secrets are in use, putting it back fixes it.                                                 |
 | `channel suspend` / `reactivate --slug`                                              | Channel status only (clients untouched). Reactivate needs an active source.                                               |
 | `channel revoke --slug`                                                              | Final. Revokes its clients (as `client revoke`), suspends its sources, keeps the data.                                    |
 | `client create --channel --kind --auth --name --redirect-uri ...`                    | The authorization-server client and its profile, together. See the table below.                                           |
@@ -146,7 +146,7 @@ npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit
 | `client classify --client-id [--kind] [--name] [--owner-person-id \| --clear-owner]` | Kind, display name and owner of an existing profile (for example the default one written for a metadata-document client). |
 | `add-source --channel --level (--secret-stdin \| --secret-env NAME)`                 | A source row (always `active`) and its encrypted connection string.                                                                         |
 | `source check --channel`                                                             | Reads the secret (audited), connects, reports ok or the failing stage.                                                    |
-| `reconcile [--fix]`                                                                  | Drift report (exit 2 when there is drift); `--fix` repairs only what is safe.                                             |
+| `reconcile [--fix]`                                                                  | Drift report (exit 2 when there is drift); `--fix` repairs only what is safe, never guessing the channel or resources of a client the script made. Exit 4: repairs committed, but the check after them failed (run `reconcile` again).                                             |
 
 **Client types** (`--auth`), all with grants `authorization_code` + `refresh_token` and PKCE required
 (`client_credentials` stays off until the first logged-out v2 route):

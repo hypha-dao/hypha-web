@@ -7,7 +7,7 @@ import {
   type EncryptedSecret,
   type SecretStore,
   type SecretTier,
-} from '@hypha-platform/core/secrets';
+} from '@hypha-platform/core/secrets/server';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import {
   ADD_SOURCE_STATUSES,

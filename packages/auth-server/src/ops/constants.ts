@@ -41,3 +41,15 @@ export type AddSourceStatus = (typeof ADD_SOURCE_STATUSES)[number];
 
 /** Display names, as the CHECKs: 1-120 characters after trimming. */
 export const DISPLAY_NAME_MAX = 120;
+
+/**
+ * SQL test, on a `channel_sources` row aliased `s`: a source the request path can read. An `env:`
+ * reference must pass the same name rules as the secret store (`@hypha-platform/core/secrets/server`:
+ * an upper-case name ending in `_DB_URL` or `_DATABASE_URL`); an `enc:` one must be an app-tier
+ * secret. It does not prove the deployed app holds the key or the variable (the script cannot see
+ * them). Used by channel activation and by `reconcile`, so both agree.
+ */
+export const REQUEST_READABLE_SOURCE_SQL = `(
+  (s.secret_ref ~ '^env:[A-Z][A-Z0-9_]{0,127}$' and s.secret_ref ~ '_(DB|DATABASE)_URL$')
+  or exists (select 1 from control_plane_secrets k
+              where 'enc:' || k.id::text = s.secret_ref and k.tier = 'app'))`;

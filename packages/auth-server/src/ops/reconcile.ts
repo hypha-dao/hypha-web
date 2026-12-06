@@ -7,6 +7,24 @@ import {
 import { inTransaction, type OpsContext, type Tx } from './context';
 import { writeAudit } from './audit';
 import { setClientState } from './client-state';
+import { REQUEST_READABLE_SOURCE_SQL } from './constants';
+
+/**
+ * SQL test on a client id (`$X` is substituted): the ops script created it. Every `client create`
+ * writes a `client.create` audit row, and the audit table is append-only. Such a client had an
+ * explicit channel and an explicit resource choice, so reconcile never guesses either for it; the
+ * defaults below are only what the authorization server writes for clients it registers itself.
+ */
+const opsCreated = (column: string) =>
+  `exists (select 1 from control_plane_audit a where a.action = 'client.create' and a.client_id = ${column})`;
+
+async function isOpsCreated(tx: Tx, clientId: string): Promise<boolean> {
+  const { rows } = await tx.query<{ ops: boolean }>(
+    `select ${opsCreated('$1')} as ops`,
+    [clientId],
+  );
+  return rows[0]!.ops;
+}
 
 /**
  * Compares the platform's records with the authorization server's rows (they have no foreign key
@@ -59,16 +77,23 @@ async function scan(
   const q = async <T extends object>(sql: string, values: unknown[] = []) =>
     (await db.query<T>(sql, values)).rows;
 
-  for (const r of await q<{ client_id: string }>(
-    `select c."clientId" as client_id from as_oauth_client c
+  for (const r of await q<{ client_id: string; ops_created: boolean }>(
+    `select c."clientId" as client_id, ${opsCreated(
+      'c."clientId"',
+    )} as ops_created
+       from as_oauth_client c
       where not exists (select 1 from client_profiles p where p.client_id = c."clientId") order by 1`,
   ))
     add({
       code: 'client_without_profile',
       severity: 'drift',
       subject: r.client_id,
-      note: 'authorization-server client with no profile (no channel)',
-      fix: 'write the default mcp_host profile on the Hypha channel',
+      note: r.ops_created
+        ? 'client made by the ops script with no profile: its channel is not guessed, restore it by hand'
+        : 'authorization-server client with no profile (no channel)',
+      fix: r.ops_created
+        ? null
+        : 'write the default mcp_host profile on the Hypha channel',
     });
 
   for (const r of await q<{ client_id: string; status: string }>(
@@ -116,8 +141,11 @@ async function scan(
     kind: string;
     channel_id: string;
     resources: string[] | null;
+    ops_created: boolean;
   }>(
-    `select p.client_id, p.kind, p.channel_id,
+    `select p.client_id, p.kind, p.channel_id, ${opsCreated(
+      'p.client_id',
+    )} as ops_created,
             (select array_agg(l."resourceId") from as_oauth_client_resource l where l."clientId" = p.client_id) as resources
        from client_profiles p
        join as_oauth_client c on c."clientId" = p.client_id
@@ -132,10 +160,11 @@ async function scan(
           severity: 'drift',
           subject: r.client_id,
           note: 'mcp_host client with no link to the MCP resource (it gets no token)',
-          // Only what applyFix will do: a Hypha client with no link at all.
+          // Only what applyFix will do: a Hypha client the AS registered itself, with no link at all.
           fix:
             ctx.mcpResources.length &&
             r.channel_id === HYPHA_CHANNEL_ID &&
+            !r.ops_created &&
             resources.length === 0
               ? 'link the configured MCP resource'
               : null,
@@ -172,10 +201,7 @@ async function scan(
         and not exists (select 1 from channel_sources s
                          where s.channel_id = ch.id and s.source_type = 'postgres'
                            and s.status = 'active'
-                           and (s.secret_ref like 'env:%'
-                                or exists (select 1 from control_plane_secrets k
-                                            where 'enc:' || k.id::text = s.secret_ref
-                                              and k.tier = 'app'))) order by 1`,
+                           and ${REQUEST_READABLE_SOURCE_SQL}) order by 1`,
   ))
     add({
       code: 'active_channel_without_active_source',
@@ -220,11 +246,13 @@ async function applyFix(
   switch (finding.code) {
     case 'client_without_profile': {
       const { rows } = await tx.query<{ name: string | null }>(
-        `select name from as_oauth_client where "clientId" = $1 for share`,
+        `select name from as_oauth_client where "clientId" = $1 for update`,
         [finding.subject],
       );
       // The client may have been deleted since the scan (a DCR purge): then there is nothing to repair.
       if (!rows[0]) return false;
+      // An ops-made client had an explicit channel: never put it on Hypha by default.
+      if (await isOpsCreated(tx, finding.subject)) return false;
       const created = await ensureDefaultClientProfile(tx, {
         clientId: finding.subject,
         name: rows[0].name,
@@ -275,6 +303,8 @@ async function applyFix(
         [finding.subject, HYPHA_CHANNEL_ID],
       );
       if (!stillMcpHost) return false;
+      // An ops-made client chose its resources: zero links is not "the default was lost".
+      if (await isOpsCreated(tx, finding.subject)) return false;
       const { rowCount } = await tx.query(
         `insert into as_oauth_client_resource (id, "clientId", "resourceId", "createdAt")
          select gen_random_uuid()::text, $1, r.identifier, now()

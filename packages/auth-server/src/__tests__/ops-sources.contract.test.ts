@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { parseKeyring } from '@hypha-platform/core/secrets';
+import { parseKeyring } from '@hypha-platform/core/secrets/server';
 import * as h from '../testing/harness';
 import * as t from '../testing/ops';
 import {

@@ -47,6 +47,6 @@
     "./coherence/server/web3": "./src/coherence/server/web3/index.ts",
     "./generated": "./src/generated.ts",
     "./csp": "./src/common/csp-media-src.ts",
-    "./secrets": "./src/secrets/index.ts"
+    "./secrets/server": "./src/secrets/index.ts"
   }
 }

@@ -141,6 +141,20 @@ run('channel commands', () => {
     await withSource('stage-only', { environment: 'staging' });
     await activateChannel(ctx, { slug: 'stage-only' });
     expect(await status('stage-only')).toBe('active');
+    // An env: reference counts only with a name the secret store would resolve.
+    await createChannel(ctx, { slug: 'by-env', displayName: 'By env' });
+    await withSource('by-env');
+    await s.pool.query(
+      `update channel_sources set secret_ref = 'env:NOT_A_DATABASE_SECRET'
+        where channel_id = (select id from channels where slug = 'by-env')`,
+    );
+    await refused(activateChannel(ctx, { slug: 'by-env' }), 'state');
+    await s.pool.query(
+      `update channel_sources set secret_ref = 'env:BY_ENV_DATABASE_URL'
+        where channel_id = (select id from channels where slug = 'by-env')`,
+    );
+    await activateChannel(ctx, { slug: 'by-env' });
+    expect(await status('by-env')).toBe('active');
   });
 
   it('suspend and reactivate change the channel status only', async () => {
@@ -228,55 +242,47 @@ run('channel commands', () => {
       renameChannel(ctx, { slug: 'argonauts-lab', newSlug: 'other' }),
       'state',
     );
+  });
 
-    // Every channel command from every state, each on a fresh channel put in that state: the
-    // allowed ones succeed, the others are refused with `state`, and none returns to `pending`.
-    const allowed = {
-      active: ['suspend', 'revoke'],
-      suspended: ['reactivate', 'revoke'],
-      revoked: [],
-    } as const;
-    for (const state of ['active', 'suspended', 'revoked'] as const) {
-      for (const name of [
-        'activate',
-        'suspend',
-        'reactivate',
-        'rename',
-        'revoke',
-      ] as const) {
-        const slug = `walk-${state}-${name}`;
-        await createChannel(ctx, { slug, displayName: slug });
-        await withSource(slug);
-        await activateChannel(ctx, { slug });
-        if (state !== 'active') await suspendChannel(ctx, { slug });
-        if (state === 'revoked') await revokeChannel(ctx, { slug });
-        const commands = {
-          activate: () => activateChannel(ctx, { slug }),
-          suspend: () => suspendChannel(ctx, { slug }),
-          reactivate: () => reactivateChannel(ctx, { slug }),
-          rename: () => renameChannel(ctx, { slug, newSlug: `${slug}-x` }),
-          revoke: () => revokeChannel(ctx, { slug }),
-        };
-        const destination = {
-          suspend: 'suspended',
-          reactivate: 'active',
-          revoke: 'revoked',
-        } as Record<string, string>;
-        if ((allowed[state] as readonly string[]).includes(name)) {
-          await commands[name]();
-          expect(await status(slug)).toBe(destination[name]);
-        } else {
-          await refused(commands[name](), 'state');
-          expect(await status(slug)).toBe(state); // refused: nothing moved
-        }
-        const now = (
-          await s.pool.query(
-            `select status from channels where slug in ($1, $2)`,
-            [slug, `${slug}-x`],
-          )
-        ).rows[0].status;
-        expect(now).not.toBe('pending');
-      }
+  // Every channel command from every state, each pair its own test on a fresh channel put in that
+  // state: the allowed ones reach their exact destination, the others are refused with `state`
+  // and leave the channel where it was. None of them returns a channel to `pending`.
+  const allowed = {
+    active: ['suspend', 'revoke'],
+    suspended: ['reactivate', 'revoke'],
+    revoked: [],
+  } as const;
+  const destination: Record<string, string> = {
+    suspend: 'suspended',
+    reactivate: 'active',
+    revoke: 'revoked',
+  };
+  const pairs = (['active', 'suspended', 'revoked'] as const).flatMap((state) =>
+    (['activate', 'suspend', 'reactivate', 'rename', 'revoke'] as const).map(
+      (name) => [state, name] as const,
+    ),
+  );
+  it.each(pairs)('lifecycle: %s channel, %s', async (state, name) => {
+    const slug = `walk-${state}-${name}`;
+    await createChannel(ctx, { slug, displayName: slug });
+    await withSource(slug);
+    await activateChannel(ctx, { slug });
+    if (state !== 'active') await suspendChannel(ctx, { slug });
+    if (state === 'revoked') await revokeChannel(ctx, { slug });
+    const commands = {
+      activate: () => activateChannel(ctx, { slug }),
+      suspend: () => suspendChannel(ctx, { slug }),
+      reactivate: () => reactivateChannel(ctx, { slug }),
+      rename: () => renameChannel(ctx, { slug, newSlug: `${slug}-x` }),
+      revoke: () => revokeChannel(ctx, { slug }),
+    };
+    if ((allowed[state] as readonly string[]).includes(name)) {
+      await commands[name]();
+      expect(await status(slug)).toBe(destination[name]);
+    } else {
+      await refused(commands[name](), 'state');
+      expect(await status(slug)).toBe(state); // refused: nothing moved
+      expect(await status(`${slug}-x`)).toBeUndefined();
     }
   });
 
@@ -360,6 +366,8 @@ run('channel commands', () => {
       await s.pool.query(`select "clientId", disabled from as_oauth_client`)
     ).rows;
     expect(disabled.find((r) => r.clientId === a.clientId).disabled).toBe(true);
+    // B has no tokens: it is disabled because it is a client of the channel, not because of them.
+    expect(disabled.find((r) => r.clientId === b.clientId).disabled).toBe(true);
     expect(disabled.find((r) => r.clientId === other.clientId).disabled).toBe(
       false,
     );

@@ -65,6 +65,8 @@ run('ops command line', () => {
   });
 
   it('runs a whole lifecycle; the client secret is printed once, to stdout, and nowhere else', async () => {
+    // The audit table is append-only and survives resets: look only at the rows this test writes.
+    const mark = await t.auditMark(s.pool);
     expect(
       (
         await exec([
@@ -119,12 +121,18 @@ run('ops command line', () => {
     // Not in the audit trail, nor in any later command's output.
     const later = await exec(['client', 'suspend', '--client-id', clientId]);
     expect(later.out + later.err).not.toContain(secret);
-    const audit = JSON.stringify(
-      (await s.pool.query('select * from control_plane_audit')).rows,
+    const rows = await t.auditSince(s.pool, mark);
+    expect(rows.map((r) => r.action)).toEqual(
+      expect.arrayContaining([
+        'channel.create',
+        'client.create',
+        'client.suspend',
+      ]),
     );
+    for (const row of rows) expect(row.actor).toBe('cli-test'); // OPS_ACTOR
+    const audit = JSON.stringify(rows);
     expect(audit).not.toContain(secret);
     expect(audit).not.toContain('cli-pw-4242');
-    expect(audit).toContain('cli-test'); // the actor from OPS_ACTOR
 
     // A suspended client can be rotated (suspend, rotate, reactivate is the response to a leak).
     const rotated = await exec(['client', 'rotate', '--client-id', clientId]);
@@ -344,11 +352,28 @@ run('ops command line', () => {
     const r = await exec(['channel', 'revoke', '--slug', 'x1', 'dry-run']);
     expect(r.code).toBe(64);
     expect(r.err).toContain('unexpected arguments');
+    expect(r.err).not.toContain('dry-run'); // the extra word itself is never echoed
     expect(
       (await s.pool.query(`select status from channels where slug = 'x1'`))
         .rows[0].status,
     ).toBe('pending');
     expect((await exec(['reconcile', 'now'])).code).toBe(64);
+  });
+
+  it('a pasted connection string as an extra word is refused and not echoed; an empty --jwks-file is refused', async () => {
+    const pasted = await exec(['reconcile', CONN]);
+    expect(pasted.code).toBe(64);
+    expect(pasted.err).toContain('1 extra word(s)');
+    expect(pasted.err).not.toContain('cli-pw-4242');
+    const rotate = await exec([
+      'client',
+      'rotate',
+      '--client-id',
+      'whoever',
+      '--jwks-file=',
+    ]);
+    expect(rotate.code).toBe(1);
+    expect(rotate.err).toContain('--jwks-file must name a file');
   });
 
   it('a malformed key variable is a controlled refusal, and source check also ends with the report', async () => {

@@ -3,6 +3,7 @@ import {
   CHANNEL_SLUG_PATTERN,
   DEFAULT_SOURCE_ENVIRONMENT,
   DISPLAY_NAME_MAX,
+  REQUEST_READABLE_SOURCE_SQL,
   type ChannelStatus,
 } from './constants';
 import {
@@ -97,9 +98,7 @@ async function requireActiveSource(
   const { rows } = await tx.query<{ id: string }>(
     `select s.id from channel_sources s
       where s.channel_id = $1 and s.source_type = 'postgres' and s.status = 'active'
-        and (s.secret_ref like 'env:%'
-             or exists (select 1 from control_plane_secrets k
-                         where 'enc:' || k.id::text = s.secret_ref and k.tier = 'app'))
+        and ${REQUEST_READABLE_SOURCE_SQL}
       order by (s.environment = $2) desc, s.environment limit 1`,
     [channelId, DEFAULT_SOURCE_ENVIRONMENT],
   );

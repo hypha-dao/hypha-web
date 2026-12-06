@@ -90,6 +90,67 @@ run('reconcile', () => {
     expect(await t.snapshot(s.pool)).toBe(before); // no audit row for a fix that did nothing
   });
 
+  it('a client the ops script made, without a profile: reported, no fix offered, never put on Hypha by --fix', async () => {
+    await s.pool.query('delete from client_profiles where client_id = $1', [
+      integrator,
+    ]);
+    const f = await only('client_without_profile');
+    expect(f).toMatchObject({ subject: integrator, fix: null });
+    const fixed = await reconcile(ctx, { fix: true });
+    expect(fixed.fixed).toEqual([]);
+    expect(
+      (
+        await s.pool.query(
+          'select 1 from client_profiles where client_id = $1',
+          [integrator],
+        )
+      ).rowCount,
+    ).toBe(0);
+  });
+
+  it('a Hypha mcp_host the ops script made, with no link left: reported, no fix offered, links unchanged by --fix', async () => {
+    const made = (
+      await createClient(ctx, {
+        channelSlug: 'hypha',
+        kind: 'mcp_host',
+        auth: 'public',
+        displayName: 'API only',
+        redirectUris: [t.REDIRECT],
+        resources: [t.API],
+      })
+    ).clientId;
+    // As if its only resource were deleted from the registry (the link cascades away).
+    await s.pool.query(
+      `delete from as_oauth_client_resource where "clientId" = $1`,
+      [made],
+    );
+    const finding = (await reconcile(ctx)).findings.find(
+      (x) => x.subject === made,
+    )!;
+    expect(finding).toMatchObject({
+      code: 'mcp_host_without_mcp_link',
+      fix: null,
+    });
+    const fixed = await reconcile(ctx, { fix: true });
+    expect(fixed.fixed.map((x) => x.subject)).not.toContain(made);
+    expect(await linksOf(made)).toEqual([]);
+  });
+
+  it('an env: reference the secret store would refuse does not count as a readable source', async () => {
+    await s.pool.query(
+      `update channel_sources set secret_ref = 'env:NOT_A_DATABASE_SECRET'
+        where channel_id = (select id from channels where slug = 'argonauts')`,
+    );
+    expect(await only('active_channel_without_active_source')).toMatchObject({
+      subject: 'argonauts',
+    });
+    await s.pool.query(
+      `update channel_sources set secret_ref = 'env:ARGONAUTS_DB_URL'
+        where channel_id = (select id from channels where slug = 'argonauts')`,
+    );
+    expect((await reconcile(ctx)).drift).toBe(0);
+  });
+
   it('a client without a profile: reported; --fix writes the default profile', async () => {
     await s.pool.query('delete from client_profiles where client_id = $1', [
       cimd,
