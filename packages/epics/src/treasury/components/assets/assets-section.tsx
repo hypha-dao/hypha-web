@@ -89,8 +89,8 @@ export const AssetsSection: FC<AssetSectionProps> = ({
       <div className="shrink-0 whitespace-nowrap text-4 text-foreground">
         {tTreasury('balance')} | {totalBalance}
       </div>
-      <div className="relative flex w-full flex-col gap-3 max-sm:flex-row max-sm:flex-wrap max-sm:items-center lg:contents">
-        <div className="flex min-w-0 w-full items-center gap-2 max-sm:contents lg:min-w-0 lg:flex-1 lg:gap-3">
+      <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center lg:contents">
+        <div className="relative flex w-full min-w-0 items-center gap-2 lg:flex-1 lg:gap-3">
           <ExpandableToolbarSearch
             placeholder={tTreasury('searchTokens')}
             ariaLabel={tTreasury('searchTokens')}
@@ -98,17 +98,17 @@ export const AssetsSection: FC<AssetSectionProps> = ({
             desktopClassName="hidden min-w-0 flex-1 sm:block"
             inputClassName="min-w-0 flex-1"
           />
-          <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-foreground">
+          <label className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground">
             <Input
               type="checkbox"
               checked={hideSmallBalances}
               onChange={(e) => setHideSmallBalances(e.target.checked)}
               className="h-4 w-4 shrink-0 accent-accent-9"
             />
-            <span className="whitespace-nowrap">{tTreasury('hideSmall')}</span>
+            <span className="truncate">{tTreasury('hideSmall')}</span>
           </label>
         </div>
-        <div className="flex w-full items-center justify-end gap-2 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 lg:w-auto lg:shrink-0">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto lg:shrink-0 lg:flex-nowrap">
           <TreasuryFeedLayoutToggle
             layout={layout}
             onChange={handleLayoutChange}
@@ -119,9 +119,11 @@ export const AssetsSection: FC<AssetSectionProps> = ({
                 kind="create-flow"
                 fullAppPath={`${basePath}/create/issue-new-token?hideBack=true`}
                 label={tTreasury('newToken')}
+                className="shrink-0"
               >
                 {isDisabled ? (
                   <Button
+                    className="shrink-0"
                     colorVariant="accent"
                     variant="outline"
                     disabled
@@ -133,6 +135,7 @@ export const AssetsSection: FC<AssetSectionProps> = ({
                 ) : (
                   <Button
                     asChild
+                    className="shrink-0"
                     colorVariant="accent"
                     variant="outline"
                     title={tooltipMessage || ''}
@@ -152,9 +155,10 @@ export const AssetsSection: FC<AssetSectionProps> = ({
                 kind="wallet-action"
                 fullAppPath={basePath}
                 label={tTreasury('depositFunds')}
+                className="shrink-0"
               >
                 <Button
-                  className={cn(isDisabled && 'cursor-not-allowed')}
+                  className={cn('shrink-0', isDisabled && 'cursor-not-allowed')}
                   title={tooltipMessage || ''}
                   onClick={fundWallet}
                   disabled={isDisabled}
