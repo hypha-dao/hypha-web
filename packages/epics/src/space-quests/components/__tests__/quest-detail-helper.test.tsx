@@ -585,6 +585,74 @@ describe('saved quest helper entry', () => {
     expect(locked).toHaveProperty('disabled', true);
   });
 
+  it('read-only (white label): no edit controls, no Settings, no discussion', async () => {
+    // Same editor and accepted quest that show every control on the main app.
+    harness.quest = { ...questFixture(), deliverablesEnabled: true };
+    render(
+      <SpaceQuestDetail
+        readOnly
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="overview"
+      />,
+    );
+    expect(screen.getByTestId('quest-detail')).toBeTruthy();
+    expect(screen.getByTestId('quest-overview-deliverables')).toBeTruthy();
+    expect(
+      screen.queryByTestId('quest-overview-deliverables-action'),
+    ).toBeNull();
+    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+    const tabLabels = Array.from(
+      document.querySelectorAll('[data-quest-detail-tabs] a'),
+    ).map((link) => link.textContent);
+    expect(tabLabels.some((label) => label?.startsWith('OVERVIEW'))).toBe(true);
+    expect(tabLabels.some((label) => label?.startsWith('UPDATES'))).toBe(true);
+    expect(tabLabels.some((label) => label?.startsWith('SETTINGS'))).toBe(
+      false,
+    );
+    // The main app opens the room on its own; a read-only delivery never does.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(harness.openCoherenceChat).not.toHaveBeenCalled();
+
+    cleanup();
+    render(
+      <SpaceQuestDetail
+        readOnly
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="updates"
+      />,
+    );
+    expect(screen.queryByTestId('quest-update-composer')).toBeNull();
+    expect(screen.queryByTestId('quest-update-post')).toBeNull();
+
+    cleanup();
+    render(
+      <SpaceQuestDetail
+        readOnly
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="settings"
+      />,
+    );
+    expect(
+      screen.queryByTestId('quest-settings-deliverables-toggle'),
+    ).toBeNull();
+  });
+
+  it('without readOnly the same viewer still edits (main app unchanged)', () => {
+    harness.quest = { ...questFixture(), deliverablesEnabled: true };
+    render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="updates"
+      />,
+    );
+    expect(screen.getByTestId('quest-update-composer')).toBeTruthy();
+    expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
+  });
+
   it('hides Open discussion until the quest is accepted', () => {
     for (const status of [
       'proposed',

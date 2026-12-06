@@ -146,13 +146,18 @@ describe('feed title search', () => {
       resolve(__dirname, '../../components/signal-feed-filters.tsx'),
       'utf8',
     );
-    expect(filtersSource).toContain('data-testid="signal-title-search"');
-    expect(filtersSource).toContain('type="search"');
-    expect(filtersSource).toContain(
-      'leftIcon={<SearchIcon className="text-accent-9" size="16px" />}',
-    );
+    expect(filtersSource).toContain('<ExpandableToolbarSearch');
+    expect(filtersSource).toContain('testId="signal-title-search"');
     expect(filtersSource).toContain('rootClassName="min-w-0 flex-1"');
     expect(filtersSource).not.toContain('sm:max-w-sm');
+    const searchControlSource = readFileSync(
+      resolve(__dirname, '../../../../../ui/src/expandable-toolbar-search.tsx'),
+      'utf8',
+    );
+    expect(searchControlSource).toContain('type="search"');
+    expect(searchControlSource).toContain('data-testid={testId}');
+    expect(searchControlSource).toContain("iconClassName = 'text-accent-9'");
+    expect(searchControlSource).toContain('size="16px"');
     expect(filtersSource).toContain('flex flex-col gap-4');
     expect(filtersSource).toContain('data-testid="signal-stage-tabs"');
     expect(filtersSource).toContain('signalStageOpen');
@@ -162,7 +167,7 @@ describe('feed title search', () => {
     expect(filtersSource).toContain('variant="switch"');
     expect(
       filtersSource.indexOf('data-testid="signal-stage-tabs"'),
-    ).toBeLessThan(filtersSource.indexOf('data-testid="signal-title-search"'));
+    ).toBeLessThan(filtersSource.indexOf('testId="signal-title-search"'));
     expect(filtersSource.indexOf('{leading}')).toBeLessThan(
       filtersSource.indexOf('<SignalFeedSortToggle'),
     );

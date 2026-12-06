@@ -29,10 +29,10 @@ describe('visibleNavKeys', () => {
     expect(visibleNavKeys(undefined, NONE)).toEqual([
       'overview',
       'agreements',
+      'quests',
       'members',
       'treasury',
       'calendar',
-      'rewards',
       'ecosystem-navigation',
     ]);
   });

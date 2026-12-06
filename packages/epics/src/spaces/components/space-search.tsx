@@ -1,6 +1,6 @@
 'use client';
-import { Input, Button } from '@hypha-platform/ui';
-import { SearchIcon } from 'lucide-react';
+import { Button } from '@hypha-platform/ui';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { cn } from '@hypha-platform/ui-utils';
@@ -53,14 +53,14 @@ export const SpaceSearch = ({
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-2', className)}>
-      <Input
-        type="search"
+      <ExpandableToolbarSearch
         placeholder={placeholder ?? t('findASpace')}
-        leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
+        ariaLabel={placeholder ?? t('findASpace')}
         defaultValue={value}
-        onChange={(e) => handleSearch(e.target.value)}
+        onChange={handleSearch}
+        desktopClassName="hidden min-w-0 sm:block"
         rootClassName={spaceToolbarInputRootClassName}
-        className={spaceToolbarInputClassName}
+        inputClassName={spaceToolbarInputClassName}
       />
       {suggestions && (
         <div className="flex items-center justify-center w-full gap-2">

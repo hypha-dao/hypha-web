@@ -515,6 +515,7 @@ function OverviewTab({
   viewer,
   canEditDeliverables,
   onEditDeliverables,
+  readOnly = false,
 }: {
   quest: QuestRecord;
   spaceTokens: readonly ExtendedToken[];
@@ -522,6 +523,8 @@ function OverviewTab({
   viewer: { id: number; name: string; avatarUrl?: string | null } | null;
   canEditDeliverables: boolean;
   onEditDeliverables: () => void;
+  /** Hides the Deliverables action instead of showing it disabled. */
+  readOnly?: boolean;
 }) {
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
@@ -696,16 +699,18 @@ function OverviewTab({
               <h2 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-foreground">
                 Deliverables
               </h2>
-              <Button
-                type="button"
-                variant="outline"
-                colorVariant="neutral"
-                disabled={!canEditDeliverables}
-                data-testid="quest-overview-deliverables-action"
-                onClick={onEditDeliverables}
-              >
-                {quest.deliverables.length === 0 ? 'Add' : 'Edit'}
-              </Button>
+              {readOnly ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  colorVariant="neutral"
+                  disabled={!canEditDeliverables}
+                  data-testid="quest-overview-deliverables-action"
+                  onClick={onEditDeliverables}
+                >
+                  {quest.deliverables.length === 0 ? 'Add' : 'Edit'}
+                </Button>
+              )}
             </div>
             {quest.deliverables.length === 0 ? (
               <p
@@ -1273,10 +1278,16 @@ export function SpaceQuestDetail({
   spaceSlug,
   questSlug,
   tab = 'overview',
+  readOnly = false,
 }: {
   spaceSlug: string;
   questSlug: string;
   tab?: SpaceQuestDetailTab;
+  /**
+   * Reading only (white label): no edit controls, no Settings tab, and no
+   * discussion (a Matrix room the delivery does not reach).
+   */
+  readOnly?: boolean;
 }) {
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
@@ -1371,13 +1382,14 @@ export function SpaceQuestDetail({
     // A failed refresh can keep the previous quest while `error` is set.
     // Recording the slug then blocks the open once the error clears.
     if (error) return;
+    if (readOnly) return;
     // Proposed and rejected quests have no discussion room.
     if (!quest || quest.status === 'proposed') return;
     if (!quest.chatRoomId?.trim()) return;
     if (autoOpenedDiscussionRef.current === quest.slug) return;
     autoOpenedDiscussionRef.current = quest.slug;
     openDiscussionRef.current();
-  }, [error, quest]);
+  }, [error, quest, readOnly]);
   const sendDetailRef = useRef<(overridePrompt?: string) => void>(() => {});
   const triggerDetailSend = useCallback(() => {
     sendDetailRef.current();
@@ -1485,10 +1497,12 @@ export function SpaceQuestDetail({
     );
   }
 
-  const editableStatus = quest.status === 'active' || quest.status === 'paused';
+  const editableStatus =
+    !readOnly && (quest.status === 'active' || quest.status === 'paused');
   const canEdit = editableStatus && canMemberEditQuest(viewer, quest);
   const isLead = editableStatus && isViewerQuestLead(viewer, quest);
-  const canChangeMilestones = canChangeMilestoneStatus(viewer, quest);
+  const canChangeMilestones =
+    !readOnly && canChangeMilestoneStatus(viewer, quest);
   const memberOptions = Array.from(
     new Set([
       ...spaceMembers.map((m) => m.name),
@@ -1810,7 +1824,9 @@ export function SpaceQuestDetail({
     if (!open) setEditingModal(null);
   };
 
-  const tabs = spaceQuestDetailTabLinks(baseHref);
+  const tabs = spaceQuestDetailTabLinks(baseHref).filter(
+    (item) => !readOnly || item.key !== 'settings',
+  );
 
   return (
     <div className="space-y-4" data-testid="quest-detail">
@@ -1866,7 +1882,7 @@ export function SpaceQuestDetail({
         />
       </header>
 
-      {quest.status !== 'proposed' ? (
+      {!readOnly && quest.status !== 'proposed' ? (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -1924,6 +1940,7 @@ export function SpaceQuestDetail({
           spaceMembers={spaceMembers}
           canEditDeliverables={canEdit}
           onEditDeliverables={() => setEditingModal('deliverables')}
+          readOnly={readOnly}
           viewer={
             viewer
               ? {
@@ -1938,7 +1955,7 @@ export function SpaceQuestDetail({
       {tab === 'updates' ? (
         <UpdatesTab quest={quest} canPost={canEdit} onPost={postUpdate} />
       ) : null}
-      {tab === 'settings' ? (
+      {tab === 'settings' && !readOnly ? (
         <SettingsTab
           quest={quest}
           isLead={isLead}

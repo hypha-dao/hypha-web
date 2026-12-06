@@ -485,7 +485,7 @@ export function ExploreSpaces({
 
   const sharedControls = (
     <div className="flex flex-col gap-4">
-      <div className="flex w-full min-w-0 flex-row items-center gap-3">
+      <div className="relative flex w-full min-w-0 flex-row items-center gap-3">
         <SpaceSearch value={query} className="min-w-0 flex-1" />
         <CreateSpaceButton
           lang={lang}

@@ -10,6 +10,10 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SpaceQuestsSection } from '../space-quests-section';
+import {
+  ActionCapabilitiesProvider,
+  type ActionCapabilitiesValue,
+} from '../../../common/action-capabilities';
 
 const harness = vi.hoisted(() => ({
   visible: true,
@@ -26,6 +30,7 @@ const harness = vi.hoisted(() => ({
     },
   ],
   deleteQuestDraftRequest: vi.fn().mockResolvedValue(undefined),
+  draftsEnabled: [] as boolean[],
 }));
 
 vi.mock('next/link', () => ({
@@ -119,10 +124,12 @@ vi.mock('../../hooks/use-space-quests', () => ({
     error: undefined,
     refresh: vi.fn(),
   }),
-  useMyQuestDrafts: () => ({
-    drafts: harness.visible ? harness.drafts : [],
-    visible: harness.visible,
-  }),
+  useMyQuestDrafts: (_slug: string, options?: { enabled?: boolean }) => {
+    const enabled = options?.enabled !== false;
+    harness.draftsEnabled.push(enabled);
+    const visible = enabled && harness.visible;
+    return { drafts: visible ? harness.drafts : [], visible };
+  },
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,
   useQuestSpaceMembers: () => [],
   findQuestSpaceMember: () => null,
@@ -143,6 +150,7 @@ afterEach(() => {
       updatedAt: new Date().toISOString(),
     },
   ];
+  harness.draftsEnabled = [];
   harness.deleteQuestDraftRequest.mockReset();
   harness.deleteQuestDraftRequest.mockResolvedValue(undefined);
 });
@@ -231,5 +239,61 @@ describe('quest list drafts', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
       'empty.title',
     );
+  });
+});
+
+describe('quest list on white label (a capabilities provider)', () => {
+  const capabilities = (
+    extra: Partial<ActionCapabilitiesValue> = {},
+  ): ActionCapabilitiesValue => ({
+    unsupportedActions: 'hide',
+    fullAppOrigin: 'https://app.example',
+    pipelineData: false,
+    voteLive: false,
+    ...extra,
+  });
+  const renderIn = (value: ActionCapabilitiesValue) =>
+    render(
+      <ActionCapabilitiesProvider value={value}>
+        <SpaceQuestsSection spaceSlug="sandbox" />
+      </ActionCapabilitiesProvider>,
+    );
+
+  it('main app: drafts are requested', () => {
+    render(<SpaceQuestsSection spaceSlug="sandbox" />);
+    expect(harness.draftsEnabled.every(Boolean)).toBe(true);
+  });
+
+  it('hide: no New quest and no drafts, not even requested', () => {
+    renderIn(capabilities());
+    expect(screen.queryByTestId('new-quest-button')).toBeNull();
+    expect(screen.queryByText('newQuest')).toBeNull();
+    expect(screen.queryByTestId('quest-drafts-list')).toBeNull();
+    expect(harness.draftsEnabled.length).toBeGreaterThan(0);
+    expect(harness.draftsEnabled.some(Boolean)).toBe(false);
+  });
+
+  it('the create actions a host offers today do not make New quest live', () => {
+    renderIn(
+      capabilities({ createActions: ['signal', 'agreement', 'contribution'] }),
+    );
+    expect(screen.queryByTestId('new-quest-button')).toBeNull();
+    expect(screen.queryByTestId('quest-drafts-list')).toBeNull();
+  });
+
+  it('full-app: New quest is a link to the full app in a new tab', () => {
+    renderIn(capabilities({ unsupportedActions: 'full-app' }));
+    expect(screen.queryByTestId('new-quest-button')).toBeNull();
+    const links = screen
+      .getAllByRole('link')
+      .filter((link) => link.textContent === 'newQuest');
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link.getAttribute('href')).toBe(
+        'https://app.example/en/dho/sandbox/quests/new?fresh=1',
+      );
+      expect(link.getAttribute('target')).toBe('_blank');
+    }
+    expect(screen.queryByTestId('quest-drafts-list')).toBeNull();
   });
 });

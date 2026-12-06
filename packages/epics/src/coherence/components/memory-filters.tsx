@@ -2,10 +2,9 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { SearchIcon } from 'lucide-react';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import {
   Button,
-  Input,
   Tabs,
   ScrollableTabsList,
   TabsTrigger,
@@ -90,15 +89,13 @@ export function MemoryFilters({
         </ScrollableTabsList>
       </Tabs>
 
-      <div className="flex w-full items-center gap-2 lg:gap-3">
-        <Input
-          type="search"
+      <div className="relative flex w-full items-center gap-2 lg:gap-3">
+        <ExpandableToolbarSearch
           value={searchTerm}
-          onChange={(event) => onSearchChange(event.target.value)}
+          onChange={onSearchChange}
           placeholder={t('searchSpaceMemory')}
-          aria-label={t('searchSpaceMemory')}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          className="min-w-0 flex-1"
+          ariaLabel={t('searchSpaceMemory')}
+          inputClassName="min-w-0 flex-1"
         />
         <div className="flex shrink-0 items-center gap-2">
           {canCreateMemory ? (

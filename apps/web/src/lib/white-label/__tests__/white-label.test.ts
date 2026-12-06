@@ -236,6 +236,7 @@ describe('resolve: locale and section-name collisions', () => {
       'members',
       'memory',
       'pipeline',
+      'quests',
       'rewards',
       'treasury',
     ];

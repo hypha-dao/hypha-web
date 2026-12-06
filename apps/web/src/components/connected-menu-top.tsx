@@ -200,7 +200,7 @@ export function ConnectedMenuTop({
   const resolvedLeadingAction =
     spacesRailActive || secondaryLeading ? (
       <div
-        className={`flex items-center gap-1.5 sm:gap-2${
+        className={`flex min-w-0 items-center gap-1.5 sm:gap-2${
           secondaryLeading || onHome ? '' : ' xl:hidden'
         }`}
       >

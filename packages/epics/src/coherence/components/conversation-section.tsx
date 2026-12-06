@@ -10,8 +10,7 @@ import { Empty } from '../../common';
 import { Coherence, DirectionType } from '@hypha-platform/core/client';
 import React from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Input } from '@hypha-platform/ui';
-import { SearchIcon } from 'lucide-react';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { ScreenToolbar } from '../../common/screen-toolbar';
 import { useTranslations } from 'next-intl';
 
@@ -95,13 +94,14 @@ export const ConversationSection: FC<ConversationSectionProps> = ({
   return (
     <div className="flex flex-col justify-around items-center gap-4 w-full">
       <ScreenToolbar
+        rowOnMobile
         center={
           hasSearch ? (
-            <Input
-              type="search"
+            <ExpandableToolbarSearch
               placeholder={t('searchConversation')}
-              onChange={(event) => onUpdateSearch(event.target.value)}
-              leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
+              ariaLabel={t('searchConversation')}
+              onChange={onUpdateSearch}
+              desktopClassName="hidden min-w-0 sm:block"
             />
           ) : null
         }

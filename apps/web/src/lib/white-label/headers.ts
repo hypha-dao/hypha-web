@@ -2,7 +2,6 @@ import {
   CREATE_ACTIONS,
   WL_REQUEST_HEADERS,
   WL_SPACE_HEADER,
-  WL_TABS,
 } from './constants';
 import { knownTabs } from './tabs';
 import type { CreateAction, Tab } from './types';
@@ -95,11 +94,13 @@ export function serializeTabs(tabs: readonly Tab[]): string {
 }
 
 /**
- * Parses the header the layout receives. Fail open, like the config: no
- * header, or one with no known id, is all tabs in product order. The header
- * only drives presentation; the resolver already refused hidden tabs.
+ * The tabs the client lists, from the header the layout receives. `undefined`
+ * when there is none or it has no known id: the client lists none, and the
+ * Space's screen settings decide (see `spaceTabs`).
  */
-export function readTabsHeader(raw: string | null | undefined): Tab[] {
+export function readClientTabsHeader(
+  raw: string | null | undefined,
+): Tab[] | undefined {
   const tabs = raw ? knownTabs(raw.split(',').map((part) => part.trim())) : [];
-  return tabs.length > 0 ? tabs : [...WL_TABS];
+  return tabs.length > 0 ? tabs : undefined;
 }
