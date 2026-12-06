@@ -161,6 +161,8 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
   // proposal fails. Both keep the main app's rules in the core: PATCH by
   // field (members, lead-only fields, archived read-only), DELETE by the
   // lead or the creator of a still-proposed quest, never once ratified.
+  // Wider than the create flow on purpose: hosts match the main app, and the
+  // quest edit screens on a host follow (#2910).
   {
     methods: ['PATCH', 'DELETE'],
     pattern: '/api/v1/spaces/:slug/quests/:questSlug',
@@ -243,7 +245,7 @@ function matches(
       );
     }
     // A draft id: digits only (`drafts/:draftId`).
-    if (part === ':draftId') return /^[1-9][0-9]{0,15}$/.test(actual);
+    if (part === ':draftId') return /^[1-9][0-9]{0,14}$/.test(actual);
     if (part === ':documentSlug') return DOCUMENT_SLUG_SEGMENT.test(actual);
     if (part === ':questSlug') {
       return (

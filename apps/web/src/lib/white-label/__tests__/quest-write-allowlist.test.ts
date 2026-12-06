@@ -103,8 +103,15 @@ describe('quest write list: a login host whose client lists `quest`', () => {
     expect(call('quest.example', `${Q}/new`, 'DELETE')).toEqual(refused);
   });
 
+  it('draft ids are safe integers only (up to 15 digits)', () => {
+    expect(call('quest.example', `${Q}/drafts/123456789012345`, 'GET')).toEqual(
+      allowed,
+    );
+  });
+
   it('draft ids are digits only', () => {
     for (const id of [
+      '1234567890123456',
       'abc',
       '0',
       '01',
@@ -112,6 +119,7 @@ describe('quest write list: a login host whose client lists `quest`', () => {
       '-1',
       '1e3',
       '12345678901234567',
+      '1234567890123456',
     ]) {
       expect(call('quest.example', `${Q}/drafts/${id}`, 'DELETE'), id).toEqual(
         refused,

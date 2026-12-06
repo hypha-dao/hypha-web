@@ -172,7 +172,8 @@ type PendingProposalLink = QuestCreateCheckpoint;
 export type SpaceQuestCreateHrefs = {
   list: string;
   quest: (questSlug: string) => string;
-  proposal: (agreementSlug: string) => string;
+  /** The quest's slug is given too (a fallback when proposals are not shown). */
+  proposal: (agreementSlug: string, questSlug: string) => string;
 };
 
 function proposalPageHref(
@@ -238,9 +239,9 @@ export function SpaceQuestCreateDraft({
     hrefs
       ? hrefs.quest(questSlug)
       : questPageHref(locale, spaceSlug, questSlug);
-  const toProposal = (agreementSlug: string) =>
+  const toProposal = (agreementSlug: string, questSlug: string) =>
     hrefs
-      ? hrefs.proposal(agreementSlug)
+      ? hrefs.proposal(agreementSlug, questSlug)
       : proposalPageHref(locale, spaceSlug, agreementSlug);
   const tDrafts = useTranslations('SpaceQuests');
   const tAgreementFlow = useTranslations('AgreementFlow');
@@ -922,7 +923,8 @@ export function SpaceQuestCreateDraft({
   const openedHelperOnArrivalRef = useRef(false);
   useEffect(() => {
     if (draftHydrating) return;
-    setSpaceQuestDraft(draftChatSession);
+    // Helper off: the shared chat panel gets no quest session to offer.
+    setSpaceQuestDraft(questHelperOn ? draftChatSession : null);
     if (!questHelperOn || !panelAvailable || openedHelperOnArrivalRef.current) {
       return;
     }
@@ -1009,7 +1011,7 @@ export function SpaceQuestCreateDraft({
       setSpaceQuestDraft(null);
       router.push(
         target.agreementSlug
-          ? toProposal(target.agreementSlug)
+          ? toProposal(target.agreementSlug, target.questSlug)
           : toQuest(target.questSlug),
       );
     };
@@ -1263,7 +1265,7 @@ export function SpaceQuestCreateDraft({
         setProposalLinkError({
           proposalTitle: linkTarget.proposalTitle,
           href: linkTarget.agreementSlug
-            ? toProposal(linkTarget.agreementSlug)
+            ? toProposal(linkTarget.agreementSlug, linkTarget.questSlug)
             : null,
           questHref: toQuest(linkTarget.questSlug),
           detail,

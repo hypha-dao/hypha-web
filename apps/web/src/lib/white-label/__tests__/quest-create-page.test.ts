@@ -155,21 +155,54 @@ describe('quest create destinations in the tree', () => {
     const hrefs = questCreateHrefs((section) => sectionHref(hostCtx, section));
     expect(hrefs.list).toBe('/en/quests');
     expect(hrefs.quest('my quest')).toBe('/en/quests/my%20quest');
-    expect(hrefs.proposal('abc')).toBe('/en/agreements/proposal/abc');
-    for (const href of [hrefs.list, hrefs.quest('q'), hrefs.proposal('p')]) {
+    expect(hrefs.proposal('abc', 'q')).toBe('/en/agreements/proposal/abc');
+    for (const href of [
+      hrefs.list,
+      hrefs.quest('q'),
+      hrefs.proposal('p', 'q'),
+    ]) {
       expect(href).not.toContain('/dho/');
     }
   });
 
   it('every destination is a served page there (the link guard keeps it in the tree)', () => {
     const hrefs = questCreateHrefs((section) => sectionHref(hostCtx, section));
-    for (const href of [hrefs.list, hrefs.quest('q'), hrefs.proposal('p')]) {
+    for (const href of [
+      hrefs.list,
+      hrefs.quest('q'),
+      hrefs.proposal('p', 'q'),
+    ]) {
       expect(
         classifyLink(href, hostCtx, 'https://space.partner.example', ['en'])
           ?.kind,
         href,
       ).toBe('internal');
     }
+  });
+
+  it('Agreements not shown (client tabs or the Space): the proposal falls back to the quest', () => {
+    const hidden = questCreateHrefs(
+      (section) => sectionHref(hostCtx, section),
+      {
+        tabs: ['overview', 'quests'],
+      },
+    );
+    expect(hidden.proposal('abc', 'my-quest')).toBe('/en/quests/my-quest');
+    const shown = questCreateHrefs((section) => sectionHref(hostCtx, section), {
+      tabs: ['quests', 'agreements'],
+    });
+    expect(shown.proposal('abc', 'my-quest')).toBe(
+      '/en/agreements/proposal/abc',
+    );
+  });
+
+  it('detailView full-app: every destination is the list (no in-tree detail)', () => {
+    const hrefs = questCreateHrefs((section) => sectionHref(hostCtx, section), {
+      detailView: 'full-app',
+    });
+    expect(hrefs.quest('q')).toBe('/en/quests');
+    expect(hrefs.proposal('p', 'q')).toBe('/en/quests');
+    expect(hrefs.list).toBe('/en/quests');
   });
 
   it('frame: the same pages under the embed prefix', () => {

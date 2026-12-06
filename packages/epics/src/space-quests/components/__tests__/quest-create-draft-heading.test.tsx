@@ -10,11 +10,14 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { requestQuestChat, panel, push } = vi.hoisted(() => ({
-  requestQuestChat: vi.fn(),
-  push: vi.fn(),
-  panel: { available: true },
-}));
+const { requestQuestChat, panel, push, setSpaceQuestDraft } = vi.hoisted(
+  () => ({
+    requestQuestChat: vi.fn(),
+    setSpaceQuestDraft: vi.fn(),
+    push: vi.fn(),
+    panel: { available: true },
+  }),
+);
 
 import { SpaceQuestCreateDraft } from '../space-quest-create-draft';
 import { ActionCapabilitiesProvider } from '../../../common/action-capabilities';
@@ -99,7 +102,7 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
     closeCoherenceChat: vi.fn(),
     requestQuestChat,
     dismissQuestChat: vi.fn(),
-    setSpaceQuestDraft: vi.fn(),
+    setSpaceQuestDraft,
   }),
 }));
 
@@ -125,6 +128,7 @@ beforeEach(() => {
   vi.mocked(getQuestDraftRequest).mockReset();
   requestQuestChat.mockClear();
   push.mockClear();
+  setSpaceQuestDraft.mockClear();
   panel.available = true;
 });
 
@@ -366,12 +370,16 @@ describe('quest helper switch (white label)', () => {
     expect(screen.getByText(/Fills in live as you chat/)).toBeTruthy();
     expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
     expect(requestQuestChat).toHaveBeenCalled();
+    expect(setSpaceQuestDraft.mock.calls.some(([v]) => v !== null)).toBe(true);
   });
 
   it('off: no helper button, the helper is not opened', () => {
     inProvider(false);
     expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
     expect(requestQuestChat).not.toHaveBeenCalled();
+    // The shared chat panel gets no quest session to offer.
+    expect(setSpaceQuestDraft).toHaveBeenCalled();
+    expect(setSpaceQuestDraft.mock.calls.every(([v]) => v === null)).toBe(true);
     // The rest of the create flow is untouched; the copy names no chat.
     expect(screen.getByTestId('create-quest-button')).toBeTruthy();
     expect(screen.getByText('Click any section to edit')).toBeTruthy();

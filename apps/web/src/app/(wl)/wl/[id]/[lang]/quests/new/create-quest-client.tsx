@@ -6,7 +6,10 @@ import {
   type SpaceQuestCreateHrefs,
 } from '@hypha-platform/epics';
 
-import { useWhiteLabelSectionHref } from '@web/components/white-label/white-label-provider';
+import {
+  useWhiteLabel,
+  useWhiteLabelSectionHref,
+} from '@web/components/white-label/white-label-provider';
 import { questCreateHrefs } from '@web/lib/white-label/quest';
 
 /**
@@ -24,9 +27,12 @@ export function WhiteLabelCreateQuest({
   startFresh: boolean;
 }) {
   const sectionHref = useWhiteLabelSectionHref();
+  const ctx = useWhiteLabel();
+  const detailView = ctx?.detailView;
+  const tabs = ctx?.tabs;
   const hrefs = React.useMemo<SpaceQuestCreateHrefs>(
-    () => questCreateHrefs(sectionHref),
-    [sectionHref],
+    () => questCreateHrefs(sectionHref, { detailView, tabs }),
+    [sectionHref, detailView, tabs],
   );
   return (
     <SpaceQuestCreateDraft
