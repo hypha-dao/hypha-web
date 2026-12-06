@@ -1,7 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { Fragment } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { cloneElement, Fragment, isValidElement } from 'react';
 
 import {
   Button,
@@ -110,6 +110,17 @@ const profileMenuWalletClass = cn(
   '[&_button]:hover:bg-muted/80 [&_button]:focus-visible:ring-1 [&_button]:focus-visible:ring-offset-0',
 );
 const profileMenuSeparatorClass = 'my-0 h-px bg-border';
+
+/** Locale rows inside the compact dropdown, so arrow keys can reach them. */
+function languageChoicesInMenu(node: ReactNode) {
+  if (!isValidElement<{ navigation?: 'inline' | 'submenu' }>(node)) {
+    return node;
+  }
+  return cloneElement(
+    node as ReactElement<{ navigation?: 'inline' | 'submenu' }>,
+    { navigation: 'submenu' },
+  );
+}
 const EVM_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
 
 function resolveNavItemIcon(href?: string) {
@@ -458,7 +469,7 @@ export const ButtonProfile = ({
               <DropdownMenuGroup>
                 {profileMenuLanguage ? (
                   <div className="[&_button]:rounded-none">
-                    {profileMenuLanguage}
+                    {languageChoicesInMenu(profileMenuLanguage)}
                   </div>
                 ) : null}
                 {onChangeThemeMode ? (

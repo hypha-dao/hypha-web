@@ -54,6 +54,7 @@ export function ExpandableToolbarSearch({
   const [uncontrolled, setUncontrolled] = useState(defaultValue);
   const [grown, setGrown] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const openedAtRef = useRef(0);
   const text = value ?? uncontrolled;
   const filtering = text.trim().length > 0;
@@ -68,6 +69,18 @@ export function ExpandableToolbarSearch({
       setGrown(true);
     });
     return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (overlayRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [open]);
 
   const emit = (next: string) => {
@@ -115,10 +128,8 @@ export function ExpandableToolbarSearch({
               type="button"
               className="absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-foreground"
               aria-label={closeLabel}
-              onPointerDown={(event) => {
-                event.preventDefault();
-                reset(true);
-              }}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => reset(true)}
             >
               <X className="size-4" aria-hidden />
             </button>
@@ -181,6 +192,7 @@ export function ExpandableToolbarSearch({
         </div>
         {open ? (
           <div
+            ref={overlayRef}
             data-toolbar-search-overlay=""
             className="absolute inset-y-0 left-0 z-20 flex min-w-0 items-center overflow-hidden bg-page-background transition-[width] duration-200 ease-out motion-reduce:transition-none"
             style={{ width: grown ? '100%' : compact ? '1.5rem' : '2.5rem' }}
@@ -233,8 +245,8 @@ export function ExpandableToolbarSearch({
                   compact ? 'h-5 w-5' : 'h-8 w-8',
                 )}
                 aria-label={closeLabel}
-                onPointerDown={(event) => {
-                  event.preventDefault();
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => {
                   if (text.trim()) reset(true);
                   else setOpen(false);
                 }}

@@ -121,6 +121,14 @@ function showsMobileSpaceSwitcher(pathname: string) {
 const SPACE_NAME_TEXT_CLASS =
   'text-2 font-medium leading-snug tracking-tight text-foreground';
 
+/** Re-measure when the header or the pinned trailing cluster changes width. */
+function observeSpaceNameChrome(root: HTMLElement, observer: ResizeObserver) {
+  const header = root.closest('header');
+  if (header instanceof HTMLElement) observer.observe(header);
+  const trailing = header?.querySelector('[data-menu-top-trailing]');
+  if (trailing instanceof HTMLElement) observer.observe(trailing);
+}
+
 /**
  * Room left for an inline name: from the row start to the pinned trailing
  * cluster (menu icons, language, profile), minus anything else in the
@@ -234,9 +242,8 @@ function MemberMobileSpaceSwitcher() {
     };
 
     measure();
-    const header = root.closest('header');
     const observer = new ResizeObserver(measure);
-    if (header) observer.observe(header);
+    observeSpaceNameChrome(root, observer);
     window.addEventListener('resize', measure);
     return () => {
       observer.disconnect();
@@ -284,8 +291,7 @@ function MemberMobileSpaceSwitcher() {
     };
     frame = window.requestAnimationFrame(() => {
       apply();
-      const header = root?.closest('header');
-      if (header) observer.observe(header);
+      if (root) observeSpaceNameChrome(root, observer);
     });
     const observer = new ResizeObserver(apply);
     return () => {
@@ -361,7 +367,7 @@ function MemberMobileSpaceSwitcher() {
   return (
     <div
       ref={rootRef}
-      className={cn(fits ? 'min-w-0 max-w-full' : 'h-9 w-9 shrink-0')}
+      className={cn(fits ? 'min-w-0 max-w-full' : 'h-[36px] w-[36px] shrink-0')}
     >
       <span
         className="pointer-events-none absolute h-0 w-0 overflow-hidden"
@@ -369,7 +375,10 @@ function MemberMobileSpaceSwitcher() {
       >
         <span
           ref={probeRef}
-          className={cn('whitespace-nowrap', SPACE_NAME_TEXT_CLASS)}
+          className={cn(
+            'inline-block w-max whitespace-nowrap',
+            SPACE_NAME_TEXT_CLASS,
+          )}
         >
           {label}
         </span>
@@ -381,8 +390,8 @@ function MemberMobileSpaceSwitcher() {
             className={cn(
               'flex min-w-0 items-center gap-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
               SPACE_NAME_TEXT_CLASS,
-              fits && 'h-9 max-w-full',
-              !fits && !expanded && 'h-9 w-9 justify-center',
+              fits && 'h-[36px] max-w-full',
+              !fits && !expanded && 'h-[36px] w-[36px] justify-center',
               expanded &&
                 'absolute top-0 z-20 box-border overflow-hidden bg-page-background pl-1.5 pr-2 transition-[width] duration-200 ease-out motion-reduce:transition-none',
             )}

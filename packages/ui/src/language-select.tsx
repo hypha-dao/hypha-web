@@ -9,6 +9,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu';
 
@@ -29,6 +32,11 @@ type LanguageSelectProps = {
    * and the choices open under that row.
    */
   variant?: 'header' | 'menu';
+  /**
+   * `submenu` puts the locale choices in the surrounding dropdown so arrow
+   * keys can reach them. `inline` expands them under the row, for the sheet.
+   */
+  navigation?: 'inline' | 'submenu';
 };
 
 /**
@@ -55,21 +63,20 @@ export function LanguageSelect({
   onLocaleChange,
   ariaLabel = 'Select language',
   variant = 'header',
+  navigation = 'inline',
 }: LanguageSelectProps) {
   const currentMeta = locales.find((l) => l.code === currentLocale);
 
   if (variant === 'menu') {
-    return (
-      <LanguageMenu
-        currentLocale={currentLocale}
-        locales={locales}
-        onLocaleChange={onLocaleChange}
-        ariaLabel={ariaLabel}
-        currentShortLabel={
-          currentMeta?.shortLabel ?? currentLocale.toUpperCase()
-        }
-      />
-    );
+    const menuProps = {
+      currentLocale,
+      locales,
+      onLocaleChange,
+      ariaLabel,
+      currentShortLabel: currentMeta?.shortLabel ?? currentLocale.toUpperCase(),
+    };
+    if (navigation === 'submenu') return <LanguageSubmenu {...menuProps} />;
+    return <LanguageMenu {...menuProps} />;
   }
 
   return (
@@ -139,6 +146,74 @@ export function LanguageSelect({
         })}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function LanguageSubmenu({
+  currentLocale,
+  locales,
+  onLocaleChange,
+  ariaLabel,
+  currentShortLabel,
+}: {
+  currentLocale: string;
+  locales: LocaleOption[];
+  onLocaleChange: (locale: string) => void;
+  ariaLabel: string;
+  currentShortLabel: string;
+}) {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger className={cn(menuRowClass, 'rounded-none')}>
+        <Globe className="craft-icon" strokeWidth={1.25} aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{ariaLabel}</span>
+        <span className="text-1 font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          {currentShortLabel}
+        </span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent
+        className="max-h-64 min-w-[12rem] overflow-y-auto p-1"
+        collisionPadding={12}
+      >
+        {locales.map((locale) => {
+          const active = locale.code === currentLocale;
+          return (
+            <DropdownMenuItem
+              key={locale.code}
+              textValue={`${locale.label} ${locale.shortLabel}`}
+              className={cn(
+                menuRowClass,
+                'rounded-none',
+                active && 'bg-muted/60',
+              )}
+              aria-current={active ? 'true' : undefined}
+              onSelect={(event) => {
+                if (active) {
+                  event.preventDefault();
+                  return;
+                }
+                onLocaleChange(locale.code);
+              }}
+            >
+              <span
+                className="flex size-3.5 shrink-0 items-center justify-center"
+                aria-hidden
+              >
+                {active ? (
+                  <Check className="craft-icon" strokeWidth={1.25} />
+                ) : null}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-left">
+                {locale.label}
+              </span>
+              <span className="text-1 text-muted-foreground">
+                {locale.shortLabel}
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }
 
