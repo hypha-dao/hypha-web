@@ -5,6 +5,7 @@ import {
   focusNounTabLabel,
   isAppMenuItemVisible,
   isPathIncludedInAppLayout,
+  layoutModeForViewport,
   parseAppLayoutQueryParam,
   readAppLayoutMode,
   spaceInviteSearchParams,
@@ -95,6 +96,20 @@ describe('spaceInviteSearchParams', () => {
     expect(spaceInviteSearchParams('invite-token-sentinel')).toBe(
       'invite=invite-token-sentinel&layout=focus',
     );
+  });
+});
+
+describe('layoutModeForViewport', () => {
+  it('keeps a phone in Focus without changing the stored choice', () => {
+    expect(layoutModeForViewport('complete', true)).toBe('focus');
+    expect(layoutModeForViewport('expanded', true)).toBe('focus');
+    expect(layoutModeForViewport('focus', true)).toBe('focus');
+  });
+
+  it('keeps the stored choice from iPad width up', () => {
+    expect(layoutModeForViewport('complete', false)).toBe('complete');
+    expect(layoutModeForViewport('expanded', false)).toBe('expanded');
+    expect(layoutModeForViewport('focus', false)).toBe('focus');
   });
 });
 

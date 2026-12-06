@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  useIsMobile,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { APP_CHROME_ICON_TRIGGER } from './chrome-radius';
@@ -156,6 +157,7 @@ export function LayoutModeMenuContent({
 /** Top-bar control, beside language, for Focus, Expanded, and Complete. */
 export function LayoutContextSwitch() {
   const t = useTranslations('Navigation');
+  const isPhone = useIsMobile() === true;
   const lang = useLocale();
   const pathname = usePathname() ?? '';
   const router = useRouter();
@@ -174,31 +176,38 @@ export function LayoutContextSwitch() {
     router.push(spacesTabHref({ lang, membershipSlugs }));
   };
 
+  // Phone stays in Focus. Hide the control before hydration too (`max-md`
+  // matches the phone breakpoint), so it does not flash on a narrow screen.
+  // iPad and desktop keep the menu.
+  if (isPhone) return null;
+
   return (
-    <DropdownMenu modal={true}>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={cn(APP_CHROME_ICON_TRIGGER, 'text-foreground')}
-          title={`${t('layoutMenu')}: ${currentLabel}`}
-          aria-label={`${t('layoutMenu')}, ${currentLabel}`}
+    <div className="max-md:hidden">
+      <DropdownMenu modal={true}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className={cn(APP_CHROME_ICON_TRIGGER, 'text-foreground')}
+            title={`${t('layoutMenu')}: ${currentLabel}`}
+            aria-label={`${t('layoutMenu')}, ${currentLabel}`}
+          >
+            <CurrentIcon />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          side="bottom"
+          sideOffset={6}
+          collisionPadding={12}
+          className={cn(
+            'z-[120]',
+            'min-w-[10.5rem] border border-border/90',
+            'bg-popover px-1 py-1 text-popover-foreground shadow-xl',
+          )}
         >
-          <CurrentIcon />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        side="bottom"
-        sideOffset={6}
-        collisionPadding={12}
-        className={cn(
-          'z-[120]',
-          'min-w-[10.5rem] border border-border/90',
-          'bg-popover px-1 py-1 text-popover-foreground shadow-xl',
-        )}
-      >
-        <LayoutModeMenuContent mode={mode} onSelect={selectMode} />
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <LayoutModeMenuContent mode={mode} onSelect={selectMode} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }

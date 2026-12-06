@@ -24,6 +24,17 @@ export function isAppLayoutMode(value: unknown): value is AppLayoutMode {
   return value === 'focus' || value === 'expanded' || value === 'complete';
 }
 
+/**
+ * Phones stay in Focus. Expanded and Complete are for iPad width and up.
+ * The stored choice is left unchanged, so a wider screen still opens on it.
+ */
+export function layoutModeForViewport(
+  stored: AppLayoutMode,
+  isPhone: boolean,
+): AppLayoutMode {
+  return isPhone ? 'focus' : stored;
+}
+
 export function parseAppLayoutQueryParam(
   value: string | null | undefined,
 ): AppLayoutMode | null {
