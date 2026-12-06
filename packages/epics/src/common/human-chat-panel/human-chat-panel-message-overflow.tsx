@@ -187,6 +187,7 @@ function useMessageLongPress(onLongPress: () => void, enabled: boolean) {
       if (!enabled) return;
       if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
       if (messageLongPressIgnoresTarget(event.target)) return;
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
       heldRef.current = false;
       originRef.current = { x: event.clientX, y: event.clientY };
       timerRef.current = window.setTimeout(() => {
@@ -668,10 +669,11 @@ export function HumanChatPanelMessageOverflow({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                tabIndex={-1}
-                aria-hidden
-                className="pointer-events-none absolute inset-x-4 top-0 h-px overflow-hidden"
-              />
+                aria-label={t('moreButton')}
+                className="pointer-events-none absolute right-2 top-1 z-10 flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground opacity-0 focus-visible:pointer-events-auto focus-visible:bg-popover focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-border"
+              >
+                <MoreHorizontal className="h-4 w-4" aria-hidden />
+              </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="center"

@@ -158,7 +158,7 @@ export const MembersSection: FC<MemberSectionProps> = ({
           desktopClassName="hidden w-full min-w-0 sm:block lg:flex-1"
           inputClassName="w-full"
         />
-        <div className="flex w-full items-center justify-end gap-2 max-sm:min-w-0 max-sm:w-auto max-sm:flex-1 lg:w-auto">
+        <div className="flex w-full items-center justify-end gap-2 max-sm:min-w-0 max-sm:w-auto max-sm:flex-1 max-sm:flex-wrap lg:w-auto">
           <MemberFeedLayoutToggle
             layout={layout}
             onChange={handleLayoutChange}

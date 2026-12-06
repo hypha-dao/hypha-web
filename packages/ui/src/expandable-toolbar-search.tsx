@@ -128,6 +128,7 @@ export function ExpandableToolbarSearch({
               type="button"
               className="absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-foreground"
               aria-label={closeLabel}
+              disabled={disabled}
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => reset(true)}
             >
@@ -177,6 +178,7 @@ export function ExpandableToolbarSearch({
                 compact ? 'w-5' : 'w-8',
               )}
               aria-label={closeLabel}
+              disabled={disabled}
               onPointerDown={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -196,6 +198,18 @@ export function ExpandableToolbarSearch({
             data-toolbar-search-overlay=""
             className="absolute inset-y-0 left-0 z-20 flex min-w-0 items-center overflow-hidden bg-page-background transition-[width] duration-200 ease-out motion-reduce:transition-none"
             style={{ width: grown ? '100%' : compact ? '1.5rem' : '2.5rem' }}
+            onBlur={(event) => {
+              const next = event.relatedTarget;
+              if (next instanceof Node && event.currentTarget.contains(next)) {
+                return;
+              }
+              // The opening tap can blur the field once before the keyboard
+              // settles. A real move to another control still closes it.
+              if (next == null && Date.now() - openedAtRef.current < 400) {
+                return;
+              }
+              setOpen(false);
+            }}
           >
             <div
               className={cn(
@@ -222,17 +236,6 @@ export function ExpandableToolbarSearch({
                   inputClassName,
                 )}
                 onChange={(event) => emit(event.target.value)}
-                onBlur={(event) => {
-                  // The opening tap can blur the field once before the keyboard
-                  // settles. Ignore that, or the bar closes as it appears.
-                  if (Date.now() - openedAtRef.current < 400) return;
-                  const next = event.relatedTarget;
-                  const overlay = event.currentTarget.closest(
-                    '[data-toolbar-search-overlay]',
-                  );
-                  if (next instanceof Node && overlay?.contains(next)) return;
-                  setOpen(false);
-                }}
                 onKeyDown={(event) => {
                   event.stopPropagation();
                   if (event.key === 'Escape') setOpen(false);
@@ -245,6 +248,7 @@ export function ExpandableToolbarSearch({
                   compact ? 'h-5 w-5' : 'h-8 w-8',
                 )}
                 aria-label={closeLabel}
+                disabled={disabled}
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => {
                   if (text.trim()) reset(true);
