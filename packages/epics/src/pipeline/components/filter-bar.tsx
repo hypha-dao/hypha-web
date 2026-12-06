@@ -170,9 +170,6 @@ export function FilterBar({
     <div className="flex min-w-0 flex-col gap-2">
       <div className="relative flex min-w-0 items-center gap-2">
         <ExpandableToolbarSearch
-          size="compact"
-          rootClassName="min-h-6"
-          inputClassName="h-6 min-h-6 min-w-0 flex-1 py-1"
           placeholder={t('filters.search')}
           ariaLabel={t('filters.searchLabel')}
           value={filters.q ?? ''}
@@ -185,7 +182,7 @@ export function FilterBar({
               aria-label={t('filter')}
               title={t('filter')}
               className={cn(
-                'inline-flex h-6 w-6 shrink-0 items-center justify-center border bg-background text-muted-foreground hover:text-foreground',
+                'inline-flex h-10 w-10 min-h-10 min-w-10 shrink-0 items-center justify-center border bg-background text-muted-foreground hover:text-foreground',
                 active
                   ? 'border-foreground text-foreground'
                   : 'border-border/70',
