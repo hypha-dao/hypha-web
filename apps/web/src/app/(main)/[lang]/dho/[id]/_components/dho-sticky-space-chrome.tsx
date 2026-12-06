@@ -392,7 +392,6 @@ export function DhoStickySpaceChrome({
   const [stuck, setStuck] = React.useState(false);
   const [overviewActionsEl, setOverviewActionsEl] =
     React.useState<HTMLElement | null>(null);
-  const [overviewActionsReady, setOverviewActionsReady] = React.useState(false);
   const stuckRef = React.useRef(false);
 
   React.useLayoutEffect(() => {
@@ -1525,27 +1524,22 @@ export function DhoStickySpaceChrome({
 
   // Always mounted once the slot exists so the handoff does not wait on a
   // second subscription fetch. Paint is gated in the layout effect above.
-  // With the banner off, park the same actions in the “In this community”
-  // title. Other tabs have no such section, so the row above the nav remains.
+  // With the banner off, the same actions sit beside the dashboard faces.
+  // Other screens have no host, so the cluster is not shown there.
   const actionsPortalTarget = bannerOn ? stickyActionsEl : null;
 
   React.useLayoutEffect(() => {
     if (bannerOn) {
       setOverviewActionsEl(null);
-      setOverviewActionsReady(false);
       return;
     }
     const scope = bannerColumnRef.current?.parentElement;
-    if (!scope) {
-      setOverviewActionsReady(true);
-      return;
-    }
+    if (!scope) return;
     const sync = () => {
       const next = scope.querySelector<HTMLElement>(
         '[data-space-overview-actions]',
       );
       setOverviewActionsEl((current) => (current === next ? current : next));
-      setOverviewActionsReady(true);
     };
     sync();
     const mo = new MutationObserver(sync);
@@ -1629,15 +1623,11 @@ export function DhoStickySpaceChrome({
         </div>
       </div>
 
-      {actionsPortalTarget ? (
-        createPortal(actionsSlot, actionsPortalTarget)
-      ) : !bannerOn && overviewActionsEl ? (
-        createPortal(actionsSlot, overviewActionsEl)
-      ) : !bannerOn && overviewActionsReady ? (
-        <div className="flex min-w-0 items-center justify-end overflow-x-auto overscroll-x-contain pb-1 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {actionsSlot}
-        </div>
-      ) : null}
+      {actionsPortalTarget
+        ? createPortal(actionsSlot, actionsPortalTarget)
+        : !bannerOn && overviewActionsEl
+        ? createPortal(actionsSlot, overviewActionsEl)
+        : null}
     </>
   );
 }

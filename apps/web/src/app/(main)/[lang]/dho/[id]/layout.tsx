@@ -134,37 +134,40 @@ export default async function DhoLayout({
               defaultLogoSrc={DEFAULT_SPACE_AVATAR_IMAGE}
               actionsSlot={
                 <>
-                  <SpaceMemberInviteButton
-                    spaceSlug={daoSlug}
-                    lang={lang}
-                    web3SpaceId={web3SpaceId}
-                    variant="chrome"
-                  />
-                  <SpaceSettingsButton
-                    lang={lang}
-                    spaceSlug={daoSlug}
-                    variant="chrome"
-                    className="me-3"
-                  />
-                  {web3SpaceId !== undefined && (
-                    <SubscriptionBadge
+                  <div className="me-3 flex items-center gap-2">
+                    <SpaceMemberInviteButton
+                      spaceSlug={daoSlug}
+                      lang={lang}
                       web3SpaceId={web3SpaceId}
-                      className="rounded-none"
+                      variant="chrome"
                     />
-                  )}
-                  <SpaceModeLabel
-                    web3SpaceId={web3SpaceId}
-                    isSandbox={spaceFlags.includes('sandbox')}
-                    isDemo={spaceFlags.includes('demo')}
-                    isArchived={compactBannerSpaceArchived}
-                    lang={lang}
-                    spaceSlug={daoSlug}
-                    className={
-                      compactBannerSpaceArchived
-                        ? '[&_.border-error-8]:rounded-none [&_.border-error-8]:border-error-8! [&_.border-error-8]:bg-transparent [&_.border-error-8]:text-foreground [&_.border-error-8]:hover:border-error-9! [&_.border-error-8]:hover:bg-transparent'
-                        : '[&_.border-accent-8]:rounded-none [&_.border-accent-8]:border-accent-8! [&_.border-accent-8]:bg-transparent [&_.border-accent-8]:text-foreground [&_.border-accent-8]:hover:border-accent-9! [&_.border-accent-8]:hover:bg-transparent'
-                    }
-                  />
+                    <SpaceSettingsButton
+                      lang={lang}
+                      spaceSlug={daoSlug}
+                      variant="chrome"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 empty:hidden">
+                    {web3SpaceId !== undefined && (
+                      <SubscriptionBadge
+                        web3SpaceId={web3SpaceId}
+                        className="rounded-none"
+                      />
+                    )}
+                    <SpaceModeLabel
+                      web3SpaceId={web3SpaceId}
+                      isSandbox={spaceFlags.includes('sandbox')}
+                      isDemo={spaceFlags.includes('demo')}
+                      isArchived={compactBannerSpaceArchived}
+                      lang={lang}
+                      spaceSlug={daoSlug}
+                      className={
+                        compactBannerSpaceArchived
+                          ? '[&_.border-error-8]:rounded-none [&_.border-error-8]:border-error-8! [&_.border-error-8]:bg-transparent [&_.border-error-8]:text-foreground [&_.border-error-8]:hover:border-error-9! [&_.border-error-8]:hover:bg-transparent'
+                          : '[&_.border-accent-8]:rounded-none [&_.border-accent-8]:border-accent-8! [&_.border-accent-8]:bg-transparent [&_.border-accent-8]:text-foreground [&_.border-accent-8]:hover:border-accent-9! [&_.border-accent-8]:hover:bg-transparent'
+                      }
+                    />
+                  </div>
                 </>
               }
               banner={
