@@ -30,6 +30,10 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import { Flag } from 'lucide-react';
 import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
+import {
+  FeedFilterMenu,
+  FeedFilterMenuLabel,
+} from '../../common/feed-filter-menu';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -773,6 +777,51 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           ariaLabel={t('searchPlaceholder')}
           testId="search-quests-input"
         />
+        <FeedFilterMenu
+          label={t('filters.label')}
+          active={personIds.length > 0 || domainSlugs.length > 0}
+          testId="quest-feed-filter-button"
+        >
+          <div className="grid gap-2" data-testid="quest-feed-filters">
+            <FeedFilterMenuLabel>{t('filters.label')}</FeedFilterMenuLabel>
+            <FilterMultiSelect
+              testId="quest-people-pill"
+              placeholder={t('filters.people')}
+              options={people.map((person) => ({
+                value: String(person.personId),
+                label: person.name,
+              }))}
+              value={personIds.map(String)}
+              searchPlaceholder={t('filters.searchPeople')}
+              labels={{
+                close: tCommon('close'),
+                noResults: t('filters.noPeople'),
+              }}
+              onValueChange={(values) =>
+                setPersonIds(
+                  values
+                    .map((value) => Number(value))
+                    .filter((id) => Number.isInteger(id) && id > 0),
+                )
+              }
+            />
+            <FilterMultiSelect
+              testId="quest-domain-pill"
+              placeholder={t('filters.domain')}
+              options={domains.map((domain) => ({
+                value: domain.slug,
+                label: domain.name,
+              }))}
+              value={domainSlugs}
+              searchPlaceholder={tCoherence('filterOptionSearch')}
+              labels={{
+                close: tCommon('close'),
+                noResults: tCoherence('filterNoResults'),
+              }}
+              onValueChange={setDomainSlugs}
+            />
+          </div>
+        </FeedFilterMenu>
         <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
         {canMutate ? (
           <ActionGate
@@ -790,53 +839,6 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
             </Button>
           </ActionGate>
         ) : null}
-      </div>
-
-      <div
-        className="flex flex-wrap items-center gap-x-6 gap-y-2"
-        data-testid="quest-feed-filters"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            {t('filters.label')}
-          </span>
-          <FilterMultiSelect
-            testId="quest-people-pill"
-            placeholder={t('filters.people')}
-            options={people.map((person) => ({
-              value: String(person.personId),
-              label: person.name,
-            }))}
-            value={personIds.map(String)}
-            searchPlaceholder={t('filters.searchPeople')}
-            labels={{
-              close: tCommon('close'),
-              noResults: t('filters.noPeople'),
-            }}
-            onValueChange={(values) =>
-              setPersonIds(
-                values
-                  .map((value) => Number(value))
-                  .filter((id) => Number.isInteger(id) && id > 0),
-              )
-            }
-          />
-          <FilterMultiSelect
-            testId="quest-domain-pill"
-            placeholder={t('filters.domain')}
-            options={domains.map((domain) => ({
-              value: domain.slug,
-              label: domain.name,
-            }))}
-            value={domainSlugs}
-            searchPlaceholder={tCoherence('filterOptionSearch')}
-            labels={{
-              close: tCommon('close'),
-              noResults: tCoherence('filterNoResults'),
-            }}
-            onValueChange={setDomainSlugs}
-          />
-        </div>
       </div>
 
       {draftsVisible && visibleDrafts.length > 0 ? (

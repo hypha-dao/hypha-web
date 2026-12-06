@@ -50,6 +50,8 @@ const COVER_FADE_PX = 24;
 const RESET_TO_TOP_SLACK_PX = 8;
 const HEADER_ACTIONS_SELECTOR = `[${SPACE_HEADER_ACTIONS_ATTR}]`;
 const ACTIONS_ALIGN_EPSILON_PX = 0.5;
+/** Phone only. iPad and web keep the in-column fixed row. */
+const PHONE_STICKY_MQ = '(max-width: 767px)';
 
 /** Right edge of the last control, so gear/pill/mode share one measured edge. */
 function clusterRightPx(el: HTMLElement): number {
@@ -364,12 +366,24 @@ export function DhoStickySpaceChrome({
   const { space: liveSpace } = useSpaceBySlug(spaceSlug ?? '');
   /** Below `xl` matches MobileTabBar — banner can be web-only via showBannerMobile. */
   const [isMobileViewport, setIsMobileViewport] = React.useState(false);
-  React.useEffect(() => {
+  /** Phone sticky bar portals to `body` — set before paint so it does not flash mid-column. */
+  const [phoneSticky, setPhoneSticky] = React.useState(false);
+  const [stickyPortalReady, setStickyPortalReady] = React.useState(false);
+  React.useLayoutEffect(() => {
     const mq = window.matchMedia('(max-width: 1279px)');
-    const apply = () => setIsMobileViewport(mq.matches);
+    const phoneMq = window.matchMedia(PHONE_STICKY_MQ);
+    const apply = () => {
+      setIsMobileViewport(mq.matches);
+      setPhoneSticky(phoneMq.matches);
+    };
     apply();
+    setStickyPortalReady(true);
     mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
+    phoneMq.addEventListener('change', apply);
+    return () => {
+      mq.removeEventListener('change', apply);
+      phoneMq.removeEventListener('change', apply);
+    };
   }, []);
   /** Live layout wins over the SSR snapshot once SWR has the space. */
   const bannerOn = (() => {
@@ -1496,6 +1510,12 @@ export function DhoStickySpaceChrome({
         sticky.style.transform = '';
         return;
       }
+      // On a phone the header cluster wraps and then leaves the screen. Matching
+      // its right edge pulls this copy out of the row and over the page.
+      if (window.matchMedia(PHONE_STICKY_MQ).matches) {
+        sticky.style.transform = '';
+        return;
+      }
       alignStickyActionsToHeader(sticky, header);
     };
 
@@ -1526,69 +1546,82 @@ export function DhoStickySpaceChrome({
   // profile menu instead of this bar.
   const actionsPortalTarget = bannerOn ? stickyActionsEl : null;
 
+  /*
+   * Phone: `overflow-x-clip` on the page canvas makes `position: fixed` stick
+   * to that box, so the row scrolls over the cover and the action cluster
+   * reads as a floating card. Portaling to `body` pins it under the menu.
+   * iPad and web stay in the column, aligned to the header cluster.
+   */
+  const pinPhoneBarToViewport = phoneSticky && stickyPortalReady;
+  const stickyBar = bannerOn ? (
+    <div
+      ref={stickyBarRef}
+      data-space-sticky-bar=""
+      className={cn(
+        /*
+         * Use live panel inset vars (non-animated) so sticky chrome stays physically attached
+         * to panel edges while users drag-resize left/right sidebars.
+         * Mobile shows this one-line row on non-overview tabs (and when the
+         * cover is scrolled past on overview).
+         */
+        'pointer-events-none z-[25] block',
+        pinPhoneBarToViewport
+          ? 'fixed inset-x-0 overflow-hidden'
+          : 'fixed left-[var(--panel-left-inset,var(--sidebar-left-width,0px))] right-[calc(var(--panel-right-inset,var(--sidebar-right-width,0px))+0.25rem)]',
+        /*
+         * Stop 0.25rem short of the column edge — the same width as
+         * `.narrow-scrollbar` — so this bar does not paint over the thumb.
+         * The header hairline is a 1px rule, not a framed border.
+         */
+        'h-[var(--secondary-chrome-actions-row-height,66px)]',
+        'bg-page-background',
+        'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border',
+        /*
+         * Opacity is written from scroll progress so the row fades with the
+         * cover. A translate would slide it out from under the menu and
+         * read as a gap. `opacity-0` covers the first paint only.
+         */
+        'opacity-0',
+        stuck && 'pointer-events-auto',
+      )}
+      style={{ top: 'var(--menu-top-height, 70px)' }}
+      aria-hidden={!stuck}
+    >
+      <Container size="xl" className="flex h-full items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+          <Avatar className={STICKY_SPACE_CHROME_AVATAR_CLASSNAME}>
+            <OptimizedAvatarImage
+              src={logoSrc}
+              alt={logoAlt}
+              pixelSize={44}
+              className="object-cover"
+            />
+          </Avatar>
+          <p
+            className={cn(
+              STICKY_SPACE_CHROME_TITLE_CLASSNAME,
+              'min-w-0 flex-1 truncate text-foreground',
+            )}
+            title={title}
+            aria-hidden
+          >
+            {title}
+          </p>
+        </div>
+        {/* Allow shrink + horizontal scroll so Settings/badges stay reachable on iPad when panels narrow the column */}
+        <div
+          ref={setStickyActionsEl}
+          className="flex min-w-0 shrink items-center gap-2 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        />
+      </Container>
+    </div>
+  ) : null;
+
   return (
     <>
-      {bannerOn ? (
-        <div
-          ref={stickyBarRef}
-          data-space-sticky-bar=""
-          className={cn(
-            /*
-             * Use live panel inset vars (non-animated) so sticky chrome stays physically attached
-             * to panel edges while users drag-resize left/right sidebars.
-             * Mobile shows this one-line row on non-overview tabs (and when the
-             * cover is scrolled past on overview).
-             */
-            'pointer-events-none fixed left-[var(--panel-left-inset,var(--sidebar-left-width,0px))] z-[25] block',
-            /*
-             * Stop 0.25rem short of the column edge — the same width as
-             * `.narrow-scrollbar` — so this bar does not paint over the thumb.
-             * The header hairline is a 1px rule, not a framed border.
-             */
-            'right-[calc(var(--panel-right-inset,var(--sidebar-right-width,0px))+0.25rem)]',
-            'h-[var(--secondary-chrome-actions-row-height,66px)]',
-            'bg-page-background',
-            'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border',
-            /*
-             * Opacity is written from scroll progress so the row fades with the
-             * cover. A translate would slide it out from under the menu and
-             * read as a gap. `opacity-0` covers the first paint only.
-             */
-            'opacity-0',
-            stuck && 'pointer-events-auto',
-          )}
-          style={{ top: 'var(--menu-top-height, 70px)' }}
-          aria-hidden={!stuck}
-        >
-          <Container size="xl" className="flex h-full items-center gap-3">
-            <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-              <Avatar className={STICKY_SPACE_CHROME_AVATAR_CLASSNAME}>
-                <OptimizedAvatarImage
-                  src={logoSrc}
-                  alt={logoAlt}
-                  pixelSize={44}
-                  className="object-cover"
-                />
-              </Avatar>
-              <p
-                className={cn(
-                  STICKY_SPACE_CHROME_TITLE_CLASSNAME,
-                  'min-w-0 flex-1 truncate text-foreground',
-                )}
-                title={title}
-                aria-hidden
-              >
-                {title}
-              </p>
-            </div>
-            {/* Allow shrink + horizontal scroll so Settings/badges stay reachable on iPad when panels narrow the column */}
-            <div
-              ref={setStickyActionsEl}
-              className="flex min-w-0 shrink items-center gap-2 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-            />
-          </Container>
-        </div>
-      ) : null}
+      {pinPhoneBarToViewport && stickyBar
+        ? createPortal(stickyBar, document.body)
+        : stickyBar}
 
       <div ref={bannerColumnRef} className="flex flex-col">
         <div className="relative">
