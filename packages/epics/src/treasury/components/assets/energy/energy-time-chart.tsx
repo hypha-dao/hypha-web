@@ -18,6 +18,16 @@ const PAD_L = 44;
 const PAD_R = 16;
 const PAD_T = 16;
 const PAD_B = 32;
+
+/** Frame shared with the home-chart loading mask so the mask sits on the plot. */
+export const ENERGY_TIME_CHART_FRAME = {
+  width: VIEW_W,
+  height: VIEW_H,
+  padLeft: PAD_L,
+  padRight: PAD_R,
+  padTop: PAD_T,
+  padBottom: PAD_B,
+} as const;
 const INNER_W = VIEW_W - PAD_L - PAD_R;
 const INNER_H = VIEW_H - PAD_T - PAD_B;
 const MAX_X_LABELS = 6;

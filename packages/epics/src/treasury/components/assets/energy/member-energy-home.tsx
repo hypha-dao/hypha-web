@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMe, useSpaceBySlug } from '@hypha-platform/core/client';
+import { Wave } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useSpaceEnergy } from '../../../hooks/use-space-energy';
 import { useSpaceEnergyTelemetry } from '../../../hooks/use-space-energy-telemetry';
@@ -20,11 +21,7 @@ import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { buildHomeChartSeries, type HomeChartKey } from './home-chart-series';
-import {
-  EnergyChartSkeleton,
-  EnergyStatCardsSkeleton,
-  EnergyTextSkeleton,
-} from './loading-skeletons';
+import { HomeChartSkeleton, HomeFiguresSkeleton } from './home-chart-skeleton';
 import { homeTotals } from './member-energy-home-totals';
 import { TimeframeToggle } from './timeframe-toggle';
 
@@ -282,7 +279,7 @@ export function MemberEnergyHome({
         </div>
 
         {telemetryLoading ? (
-          <EnergyStatCardsSkeleton count={3} />
+          <HomeFiguresSkeleton />
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
             <div className="min-w-0 sm:pr-6">
@@ -318,7 +315,7 @@ export function MemberEnergyHome({
 
         <div className="mt-6">
           {telemetryLoading ? (
-            <EnergyChartSkeleton height={340} />
+            <HomeChartSkeleton height={340} />
           ) : (
             <EnergyTimeChart
               name={t('chartName')}
@@ -332,9 +329,7 @@ export function MemberEnergyHome({
         </div>
 
         {telemetryLoading ? (
-          <div className="mt-6">
-            <EnergyStatCardsSkeleton count={3} />
-          </div>
+          <HomeFiguresSkeleton size="small" className="mt-6" />
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
             <div className="min-w-0 sm:pr-6">
@@ -368,10 +363,17 @@ export function MemberEnergyHome({
       </div>
 
       {telemetryLoading ? (
-        <div className="flex flex-col gap-3" aria-hidden>
-          <EnergyTextSkeleton className="h-5 w-48" />
-          <EnergyTextSkeleton className="h-4 w-32" />
-          <div className="mt-1 h-1.5 bg-foreground/10" />
+        <div aria-hidden>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <Wave className="h-5 w-40 max-w-full" />
+              <Wave className="mt-1 h-3 w-32 max-w-full" />
+            </div>
+            <Wave className="h-7 w-12 shrink-0" />
+          </div>
+          <div className="mt-4 h-1.5 overflow-hidden bg-foreground/10">
+            <Wave className="h-full w-1/3 rounded-none" />
+          </div>
         </div>
       ) : (
         <div>
