@@ -7,7 +7,6 @@ import {
   SpaceCreatedOnText,
   isSafeImageUrl,
 } from '@hypha-platform/epics';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
 import {
   DEFAULT_SPACE_AVATAR_IMAGE,
   DEFAULT_SPACE_LEAD_IMAGE,
@@ -18,7 +17,6 @@ import {
   getEnableCoherence,
   getEnableSpaceMemory,
 } from '@hypha-platform/feature-flags';
-import { db } from '@hypha-platform/storage-postgres';
 import { canConvertToBigInt } from '@hypha-platform/ui-utils';
 import { Container } from '@hypha-platform/ui';
 
@@ -27,14 +25,13 @@ import {
   WL_AUTH_HEADER,
   WL_MODE_HEADER,
   WL_SPACE_HEADER,
-  WL_TABS_HEADER,
   authKindFor,
   readAuthConfigHeader,
-  readTabsHeader,
 } from '@web/lib/white-label';
 import { WhiteLabelAuthControl } from '@web/components/white-label/auth-control';
 import { WhiteLabelSectionNav } from '@web/components/white-label/section-nav';
-import { WhiteLabelTabLandingGuard } from '@web/components/white-label/tab-landing-guard';
+import { getWhiteLabelSpace } from '../../../_lib/space';
+import { getSpaceTabs } from '../../../_lib/tabs';
 
 import '@web/app/(main)/[lang]/_shared/space-accent.css';
 
@@ -86,14 +83,12 @@ export default async function WhiteLabelSpaceLayout({
       readAuthConfigHeader(requestHeaders.get(WL_AUTH_HEADER)),
     ) === 'privy';
 
-  // A client that shows one tab shows no bar (decided here for a one-item
-  // list, so there is no flash; the bar also hides itself when only one tab
-  // is left after what the Space can serve).
-  const showTabBar =
-    readTabsHeader(requestHeaders.get(WL_TABS_HEADER)).length > 1;
+  // One tab shown (a client's list, or what the Space leaves) shows no bar
+  // (decided here for a one-item list, so there is no flash; the bar also hides
+  // itself when only one tab is left after what the Space can serve).
+  const showTabBar = (await getSpaceTabs(slug)).length > 1;
 
-  const space = await findSpaceBySlug({ slug }, { db });
-  if (!space) notFound();
+  const space = await getWhiteLabelSpace(slug);
 
   const [tCommon, coherenceEnabled, memoryEnabled, counts] = await Promise.all([
     getTranslations('Common'),
@@ -145,11 +140,6 @@ export default async function WhiteLabelSpaceLayout({
                 />
               </div>
             ) : null}
-            <WhiteLabelTabLandingGuard
-              spaceSlug={slug}
-              coherenceEnabled={coherenceEnabled}
-              memoryEnabled={memoryEnabled}
-            />
             {showAuthControl ? <WhiteLabelAuthControl /> : null}
             {children}
           </Container>
