@@ -67,12 +67,13 @@ function getEnergyDbPool(): Pool | null {
 }
 
 /**
- * Daily sums for one community. The bounds are timestamptz so the scan stays
- * inside the chart window. Rows are not sorted here; the chart buckets them.
+ * Sums for one community. $4 is `day` or `hour`. The bounds are timestamptz
+ * so the scan stays inside the chart window. Rows are not sorted here; the
+ * chart buckets them.
  */
 export const ENERGY_TELEMETRY_AGGREGATE_SQL = `
       select
-        date_trunc('day', interval_start at time zone 'UTC')::text as bucket,
+        date_trunc($4::text, interval_start at time zone 'UTC')::text as bucket,
         case
           when direction = 'production'
             or (direction is null and meter_id in (9001, 9002, 9003))
@@ -126,11 +127,12 @@ async function queryTelemetryWindow(
   communityId: number,
   from: Date,
   to: Date,
+  bucket: 'day' | 'hour',
 ): Promise<EnergyTelemetryAggregateRow[]> {
   const started = Date.now();
   const result = await pool.query<EnergyTelemetryAggregateRow>(
     ENERGY_TELEMETRY_AGGREGATE_SQL,
-    [communityId, from, to],
+    [communityId, from, to, bucket],
   );
   console.info(
     `[energy/telemetry] community ${communityId} ${from.toISOString()}–${to.toISOString()} ${
@@ -157,6 +159,7 @@ async function fillMissingTelemetryDays(
       communityId,
       missing.from,
       missing.to,
+      'day',
     );
     storeTelemetryRowsByDay(
       rows,
@@ -203,6 +206,29 @@ async function queryEnergyTelemetryUncached(input: {
   const pool = getEnergyDbPool();
   if (!pool) {
     return emptyEnergyTelemetryResponse(input.period, input.communityId, false);
+  }
+
+  if (input.period === '1d') {
+    const now = new Date();
+    const from = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const to = new Date(from);
+    to.setUTCDate(to.getUTCDate() + 1);
+    const rows = await queryTelemetryWindow(
+      pool,
+      input.communityId,
+      from,
+      to,
+      'hour',
+    );
+    return assembleEnergyTelemetry({
+      period: input.period,
+      communityId: input.communityId,
+      configured: true,
+      rows,
+      sourceLabels: input.sourceLabels,
+    });
   }
 
   const dayKeys = telemetryPeriodDayKeys(input.period);

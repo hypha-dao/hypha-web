@@ -9,6 +9,12 @@ import {
 } from '../server/telemetry-window';
 
 describe('telemetry window helpers', () => {
+  it('covers only the current UTC day for today', () => {
+    expect(
+      telemetryPeriodDayKeys('1d', new Date('2026-10-29T15:00:00.000Z')),
+    ).toEqual(['2026-10-29']);
+  });
+
   it('lists inclusive UTC days for a 7d period', () => {
     const keys = telemetryPeriodDayKeys(
       '7d',

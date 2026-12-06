@@ -13,6 +13,9 @@ describe('energy telemetry aggregate SQL', () => {
     expect(sql).toContain('interval_start < $3::timestamptz');
     expect(sql).toContain('direction is null');
     expect(sql).toContain('meter_id in (1, 2, 3, 4, 5, 9001, 9002, 9003)');
+    expect(sql).toContain(
+      "date_trunc($4::text, interval_start at time zone 'UTC')",
+    );
     expect(sql).not.toContain('order by');
   });
 });
