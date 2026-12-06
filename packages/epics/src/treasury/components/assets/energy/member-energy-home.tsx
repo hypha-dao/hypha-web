@@ -20,7 +20,6 @@ export type HomeTelemetryActivity = {
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
 import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
-import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { buildHomeChartSeries, type HomeChartKey } from './home-chart-series';
 import { HomeChartSkeleton, HomeFiguresSkeleton } from './home-chart-skeleton';
 import { homeTotals } from './member-energy-home-totals';
@@ -130,9 +129,7 @@ export function MemberEnergyHome({
     organisation: tSpaces('nounOrganisation'),
     ecosystem: tSpaces('nounEcosystem'),
   });
-  const [timeframe, setTimeframe] = React.useState<Timeframe>(
-    PRODUCTION_DEFAULT_TIMEFRAME,
-  );
+  const [timeframe, setTimeframe] = React.useState<Timeframe>('1d');
   const {
     data: telemetry,
     isLoading: telemetryLoading,

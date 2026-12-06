@@ -41,7 +41,7 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
   const [view, setView] = React.useState<EnergyView>('home');
   const [homeTelemetry, setHomeTelemetry] =
     React.useState<HomeTelemetryActivity>({
-      period: '7d',
+      period: '1d',
       settled: false,
     });
   const energyOn = Boolean(data?.enabled && data.overview);
