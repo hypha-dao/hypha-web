@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useIsMobile } from '@hypha-platform/ui';
 import {
   readRecentSpaceSlugs,
   subscribeRecentSpaceSlugs,
 } from './recent-space-history';
 import {
+  layoutModeForViewport,
   readAppLayoutMode,
   subscribeAppLayoutMode,
   type AppLayoutMode,
@@ -18,15 +20,19 @@ function subscribeLayoutMode(onStoreChange: () => void) {
 }
 
 /**
- * Saved layout. Complete on the server; the stored choice on the client so a
- * Focus (or Expanded) pick is still Focus the next time they open the app.
+ * Layout in effect for this screen. Complete on the server; the stored choice
+ * on the client so a Focus (or Expanded) pick is still that choice the next
+ * time they open the app on iPad or desktop. A phone always uses Focus, and
+ * that does not overwrite the stored choice.
  */
 export function useAppLayoutMode(): AppLayoutMode {
-  return useSyncExternalStore(
+  const stored = useSyncExternalStore(
     subscribeLayoutMode,
     readAppLayoutMode,
-    () => 'complete',
+    () => 'complete' as const,
   );
+  const isPhone = useIsMobile() === true;
+  return layoutModeForViewport(stored, isPhone);
 }
 
 /** Last space the member opened. Focus uses it when the current page is not a space. */

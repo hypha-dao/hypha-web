@@ -44,6 +44,7 @@ describe('tabs in the config', () => {
     expect(WL_TABS).toEqual([
       'overview',
       'energy',
+      'compass',
       'agreements',
       'quests',
       'members',
@@ -74,6 +75,17 @@ describe('tabs in the config', () => {
       'quests',
       'overview',
     ]);
+  });
+
+  it('a client can list compass (the URL segment), not the screen key', () => {
+    expect(parseTabs(['compass', 'overview'])).toEqual({
+      tabs: ['compass', 'overview'],
+    });
+    expect(readClientTabsHeader('compass,overview')).toEqual([
+      'compass',
+      'overview',
+    ]);
+    expect(parseTabs(['context', 'overview'])).toEqual({ tabs: ['overview'] });
   });
 
   it('absent stays absent (all tabs at resolve time)', () => {

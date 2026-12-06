@@ -20,6 +20,7 @@ import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActionGate } from '../../common/action-capabilities';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
 import { useSpaceContext } from '../hooks/use-space-context';
@@ -51,14 +52,28 @@ function writeSectionParam(sectionKey: SpaceContextSectionKey | null) {
   window.history.replaceState(window.history.state, '', href);
 }
 
-export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
+export function SpaceContextSection({
+  spaceSlug,
+  readOnly = false,
+}: {
+  spaceSlug: string;
+  /**
+   * Reading only (white label): no discussion or section agent, no editing,
+   * no add section. Submit for voting follows the create capability (hidden,
+   * or a full-app link). The main app leaves it off.
+   */
+  readOnly?: boolean;
+}) {
   const t = useTranslations('SpaceContext');
   const format = useFormatter();
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { space } = useSpaceBySlug(spaceSlug);
-  const { canMutate } = useCanMutateInSpace({ spaceSlug, space });
+  const { canMutate: isMember } = useCanMutateInSpace({ spaceSlug, space });
+  // A signed-in member on a host with login is a member too; read-only still
+  // offers no edit control there (its writes are not served).
+  const canMutate = isMember && !readOnly;
   const { overview, error, isLoading, refresh } = useSpaceContext(spaceSlug);
   const [filter, setFilter] = useState<SpaceContextFilter>('all');
   const {
@@ -194,10 +209,19 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
                   {t('addSection.open')}
                 </Button>
               ) : null}
-              {canMutate && hasEligibleSection ? (
-                <Button type="button" onClick={() => router.push(proposeHref)}>
-                  {t('propose')}
-                </Button>
+              {isMember && hasEligibleSection ? (
+                <ActionGate
+                  kind="create-flow"
+                  fullAppPath={proposeHref}
+                  label={t('propose')}
+                >
+                  <Button
+                    type="button"
+                    onClick={() => router.push(proposeHref)}
+                  >
+                    {t('propose')}
+                  </Button>
+                </ActionGate>
               ) : null}
             </div>
           </div>
@@ -240,6 +264,7 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
                 {sections.length === 0 && item === 'all' ? (
                   <SpaceContextEmpty
                     canMutate={canMutate}
+                    readOnly={readOnly}
                     onStartMission={() => showSection('mission')}
                   />
                 ) : (
@@ -251,6 +276,7 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
                         featured
                         selected={openSection === featured.sectionKey}
                         canMutate={canMutate}
+                        readOnly={readOnly}
                         onOpen={showSection}
                         onShowDraft={setDraftKey}
                       />
@@ -267,6 +293,7 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
                             spaceSlug={spaceSlug}
                             selected={openSection === section.sectionKey}
                             canMutate={canMutate}
+                            readOnly={readOnly}
                             onOpen={showSection}
                             onShowDraft={setDraftKey}
                           />
@@ -317,6 +344,7 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
             spaceTitle={overview.spaceTitle}
             sectionKey={openSection}
             canMutate={canMutate}
+            readOnly={readOnly}
             onClose={hideSection}
             onPropose={proposeSections}
           />
