@@ -151,6 +151,25 @@ export function splitFocusMobileSections<T>(items: readonly T[]): {
   };
 }
 
+/**
+ * Secondary row in Focus.
+ * An open overflow screen keeps the rest of the space menu on that row.
+ * A space screen already on the root bar has no secondary row. Space Messages
+ * must not pick up Messages / Suggestions / Archived — that strip is the
+ * member inbox, and its URL is not a space route.
+ * Off a space, the member strip (inbox, wallet, home) stays.
+ */
+export function focusMobileSecondaryItems<T>(options: {
+  overflowActive: boolean;
+  overflow: readonly T[];
+  onSpaceRoute: boolean;
+  memberStrip: readonly T[];
+}): T[] {
+  if (options.overflowActive) return [...options.overflow];
+  if (options.onSpaceRoute) return [];
+  return [...options.memberStrip];
+}
+
 /** Label for the Focus tab that opens the secondary menu. */
 export function focusNounTabLabel(
   kind: string,
