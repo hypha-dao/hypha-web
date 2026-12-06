@@ -4,6 +4,7 @@ import {
   getSpaceDhoPath,
   resolveMemberCaller,
 } from '@hypha-platform/core/server';
+import { spaceInviteSearchParams } from '@hypha-platform/core/space/invite-link';
 import { routing, type Locale } from '@hypha-platform/i18n';
 import { sendEmailNotifications } from '@hypha-platform/notifications/server';
 import { NextRequest, NextResponse } from 'next/server';
@@ -12,6 +13,8 @@ import { z } from 'zod';
 const inviteBodySchema = z.object({
   personId: z.number().int().positive(),
   lang: z.string().optional(),
+  layout: z.enum(['focus', 'expanded', 'complete']).optional(),
+  theme: z.enum(['light', 'dark']).optional(),
 });
 
 function inviteLocale(value: string | undefined): Locale {
@@ -91,7 +94,11 @@ export async function POST(
         result.invite.spaceSlug,
         'overview',
         lang,
-      )}?invite=${encodeURIComponent(result.invite.token)}&layout=focus`;
+      )}?${spaceInviteSearchParams(result.invite.token, {
+        layout: parsed.data.layout,
+        lang,
+        theme: parsed.data.theme,
+      })}`;
       const url = getAbsoluteAppUrl(path);
       const title = result.invite.spaceTitle
         .replace(/[\r\n]+/g, ' ')

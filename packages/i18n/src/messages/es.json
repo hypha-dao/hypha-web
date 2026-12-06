@@ -50,6 +50,7 @@
     "inviteBannerTitle": "Te invitan a {space}",
     "inviteBannerBody": "Acepta y se envía una solicitud de ingreso al espacio.",
     "inviteAccept": "Aceptar",
+    "inviteSignIn": "Inicia sesión para unirte",
     "inviteSent": "Solicitud enviada",
     "inviteUpForVoting": "Tu invitación al espacio {space} está en votación en ese espacio.",
     "inviteJoined": "Ya estás dentro",
@@ -2326,7 +2327,18 @@
     "inviteNotMember": "Solo un miembro de este espacio puede enviar una invitación.",
     "invitePick": "Elige a alguien para invitar.",
     "inviteTitle": "Invitar a alguien",
-    "inviteNone": "Nadie coincide con ese nombre."
+    "inviteNone": "Nadie coincide con ese nombre.",
+    "inviteLinkTitle": "Invitar personas a {space}",
+    "inviteLinkHelp": "Cualquiera con este enlace puede unirse. Quien sea nuevo pasa por la bienvenida y llega a este espacio con el diseño, el idioma y el modo que elijas.",
+    "inviteLinkCopy": "Copiar",
+    "inviteLinkCopied": "Copiado",
+    "inviteLinkLayout": "Diseño",
+    "inviteLinkLanguage": "Idioma",
+    "inviteLinkAppearance": "Apariencia",
+    "inviteLinkLight": "Claro",
+    "inviteLinkDark": "Oscuro",
+    "inviteExisting": "O invita a alguien que ya está en Hypha",
+    "inviteLinkLabel": "Enlace de invitación"
   },
   "TreasuryTab": {
     "bankingRoutes": "Banca",
