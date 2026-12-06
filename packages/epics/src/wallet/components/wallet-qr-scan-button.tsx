@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ScanLine } from 'lucide-react';
+import { ScanQrCode } from 'lucide-react';
 import { Button, Dialog, DialogContent, DialogTitle } from '@hypha-platform/ui';
 import {
   isBasePaymentQr,
@@ -24,6 +24,7 @@ export function WalletQrScanButton({
 }) {
   const t = useTranslations('WalletScan');
   const [open, setOpen] = useState(false);
+  const pendingCameraRef = useRef<Promise<MediaStream> | null>(null);
 
   return (
     <>
@@ -31,12 +32,22 @@ export function WalletQrScanButton({
         type="button"
         aria-label={t('button')}
         title={t('button')}
-        className="inline-flex size-8 shrink-0 items-center justify-center border border-border text-foreground hover:bg-accent-2"
-        onClick={() => setOpen(true)}
+        className="inline-flex shrink-0 items-center justify-center text-foreground hover:text-neutral-11"
+        onClick={() => {
+          // Ask during the click. The preview mounts a frame later and attaches
+          // this stream; a request started then is no longer a user gesture.
+          pendingCameraRef.current ??= captureCamera();
+          setOpen(true);
+        }}
       >
-        <ScanLine className="size-4" strokeWidth={1.5} aria-hidden />
+        <ScanQrCode className="size-8" strokeWidth={1.5} aria-hidden />
       </button>
-      <WalletQrScanDialog open={open} onOpenChange={setOpen} onScan={onScan} />
+      <WalletQrScanDialog
+        open={open}
+        onOpenChange={setOpen}
+        onScan={onScan}
+        pendingCameraRef={pendingCameraRef}
+      />
     </>
   );
 }
@@ -45,54 +56,84 @@ function WalletQrScanDialog({
   open,
   onOpenChange,
   onScan,
+  pendingCameraRef,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onScan: (payment: WalletPaymentQr) => void;
+  pendingCameraRef: { current: Promise<MediaStream> | null };
 }) {
   const t = useTranslations('WalletScan');
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const onScanRef = useRef(onScan);
+  const onOpenChangeRef = useRef(onOpenChange);
+  const tRef = useRef(t);
+  const [videoReady, setVideoReady] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   onScanRef.current = onScan;
+  onOpenChangeRef.current = onOpenChange;
+  tRef.current = t;
+
+  // The dialog keeps its content unmounted for the commit that sets `open`,
+  // so a camera request in that commit always sees a missing video element.
+  const bindVideo = useCallback((node: HTMLVideoElement | null) => {
+    videoRef.current = node;
+    setVideoReady((ready) => {
+      const next = node != null;
+      return ready === next ? ready : next;
+    });
+  }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (open) return;
+    const pending = pendingCameraRef.current;
+    pendingCameraRef.current = null;
+    void pending?.then(stop).catch(() => undefined);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !videoReady) return;
     const video = videoRef.current;
+    if (!video) return;
+
     const session = {
       cancelled: false,
       frame: 0,
       stream: null as MediaStream | null,
     };
+    const pending = pendingCameraRef.current ?? captureCamera();
+    pendingCameraRef.current = null;
     setMessage(null);
 
-    async function start() {
-      if (!video || !navigator.mediaDevices?.getUserMedia) {
-        setMessage(t('missing'));
+    void (async () => {
+      try {
+        session.stream = await pending;
+      } catch (error) {
+        if (!session.cancelled) {
+          setMessage(
+            isUnavailable(error)
+              ? tRef.current('missing')
+              : tRef.current('denied'),
+          );
+        }
         return;
       }
+      if (session.cancelled || videoRef.current !== video) {
+        stop(session.stream);
+        return;
+      }
+      video.srcObject = session.stream;
       try {
-        session.stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: 'environment' } },
-        });
+        await video.play();
       } catch {
-        try {
-          session.stream = await navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: true,
-          });
-        } catch {
-          if (!session.cancelled) setMessage(t('denied'));
-          return;
-        }
+        stop(session.stream);
+        if (!session.cancelled) setMessage(tRef.current('denied'));
+        return;
       }
       if (session.cancelled) {
         stop(session.stream);
         return;
       }
-      video.srcObject = session.stream;
-      await video.play();
       const jsQR = (await import('jsqr')).default as JsQr;
       const canvas = document.createElement('canvas');
       const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -111,12 +152,12 @@ function WalletQrScanDialog({
           if (code?.data) {
             const payment = parseWalletPaymentQr(code.data);
             if (!payment) {
-              setMessage(t('unread'));
+              setMessage(tRef.current('unread'));
             } else if (!isBasePaymentQr(payment)) {
-              setMessage(t('wrongNetwork'));
+              setMessage(tRef.current('wrongNetwork'));
             } else {
               onScanRef.current(payment);
-              onOpenChange(false);
+              onOpenChangeRef.current(false);
               return;
             }
           }
@@ -124,16 +165,15 @@ function WalletQrScanDialog({
         session.frame = requestAnimationFrame(tick);
       };
       session.frame = requestAnimationFrame(tick);
-    }
+    })();
 
-    void start();
     return () => {
       session.cancelled = true;
       cancelAnimationFrame(session.frame);
       stop(session.stream);
-      if (video) video.srcObject = null;
+      if (videoRef.current === video) video.srcObject = null;
     };
-  }, [open, onOpenChange, t]);
+  }, [open, videoReady]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -142,7 +182,7 @@ function WalletQrScanDialog({
         <p className="text-1 text-neutral-11">{t('hint')}</p>
         <div className="relative aspect-square overflow-hidden bg-black">
           <video
-            ref={videoRef}
+            ref={bindVideo}
             className="h-full w-full object-cover"
             muted
             playsInline
@@ -164,6 +204,40 @@ function WalletQrScanDialog({
         </Button>
       </DialogContent>
     </Dialog>
+  );
+}
+
+async function captureCamera(): Promise<MediaStream> {
+  const devices = navigator.mediaDevices;
+  if (!devices?.getUserMedia) {
+    throw new DOMException('Camera API missing', 'NotSupportedError');
+  }
+  try {
+    return await devices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' } },
+    });
+  } catch (error) {
+    if (isUnavailable(error) || isBlocked(error)) throw error;
+    return devices.getUserMedia({ audio: false, video: true });
+  }
+}
+
+function isUnavailable(error: unknown) {
+  return (
+    error instanceof DOMException &&
+    (error.name === 'NotFoundError' ||
+      error.name === 'DevicesNotFoundError' ||
+      error.name === 'NotSupportedError')
+  );
+}
+
+function isBlocked(error: unknown) {
+  return (
+    error instanceof DOMException &&
+    (error.name === 'NotAllowedError' ||
+      error.name === 'PermissionDeniedError' ||
+      error.name === 'SecurityError')
   );
 }
 

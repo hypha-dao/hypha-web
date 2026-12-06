@@ -42,6 +42,8 @@ export function cspMediaSrcSources({
     "'self'",
     'data:',
     'blob:',
+    // A live camera preview is a mediastream: URL, which media-src blocks otherwise.
+    'mediastream:',
     ...UPLOADTHING_MEDIA_SOURCES,
     ...(matrixOrigin ? [matrixOrigin] : []),
     ...imageHosts.map((host) => `https://${host}`),
