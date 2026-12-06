@@ -16,6 +16,7 @@ import {
 } from '../types';
 import { authorizeSpacePanelInteraction } from './authorize-space-panel-interaction';
 import { findSpaceById } from './queries';
+import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 // TODO: #602 Define RLS Policies for Spaces Table
 import { db } from '@hypha-platform/storage-postgres';
 import { revalidatePath } from 'next/cache';
@@ -24,6 +25,7 @@ export async function createSpaceAction(
   data: CreateSpaceInput,
   { authToken }: { authToken?: string },
 ) {
+  await requireSignedInPerson(authToken, { db });
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
   const { slug } = data;
@@ -36,6 +38,7 @@ export async function updateSpaceBySlugAction(
   data: UpdateSpaceBySlugInput,
   { authToken }: { authToken?: string },
 ) {
+  await requireSignedInPerson(authToken, { db });
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
   const result = await updateSpaceBySlug(data, { db });
@@ -105,6 +108,7 @@ export async function deleteSpaceBySlugAction(
   { slug }: DeleteSpaceBySlugInput,
   { authToken }: { authToken?: string },
 ) {
+  await requireSignedInPerson(authToken, { db });
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
   return deleteSpaceBySlug({ slug }, { db });

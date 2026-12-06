@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { schemaCreateSpaceWeb2 } from '@hypha-platform/core/client';
-import { createSpace } from '@hypha-platform/core/server';
+import {
+  createSpace,
+  requireSignedInPerson,
+  SignedInPersonRequiredError,
+} from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { NextResponse } from 'next/server';
 
@@ -17,8 +21,13 @@ const schemaCreateSpaceApi = z.intersection(
 export async function POST(request: Request) {
   try {
     const authToken = request.headers.get('Authorization')?.split(' ')[1] || '';
-    if (!authToken) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    try {
+      await requireSignedInPerson(authToken, { db });
+    } catch (error) {
+      if (error instanceof SignedInPersonRequiredError) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      throw error;
     }
 
     const body = await request.json();
