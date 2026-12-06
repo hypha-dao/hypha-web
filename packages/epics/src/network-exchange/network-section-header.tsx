@@ -1,8 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Input } from '@hypha-platform/ui';
-import { SearchIcon } from 'lucide-react';
+import { ExpandableToolbarSearch } from '../common/expandable-toolbar-search';
 import { CAPITALS, type CapitalKey } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
 import {
@@ -46,22 +45,22 @@ export function NetworkLiveSearch({
   /** Sits at the end of the search row. Omitted on sections that have no extra control. */
   end?: ReactNode;
 }) {
-  const field = (
-    <Input
-      type="search"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      placeholder={placeholder}
-      aria-label={placeholder}
-      leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-      rootClassName={spaceToolbarInputRootClassName}
-      className={spaceToolbarInputClassName}
-    />
-  );
-  if (!end) return field;
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <div className="min-w-0 flex-1">{field}</div>
+    <div
+      className={cn(
+        'relative flex min-w-0 items-center gap-2',
+        !end && 'w-full',
+      )}
+    >
+      <ExpandableToolbarSearch
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        ariaLabel={placeholder}
+        desktopClassName="hidden min-w-0 flex-1 sm:block"
+        rootClassName={spaceToolbarInputRootClassName}
+        inputClassName={spaceToolbarInputClassName}
+      />
       {end}
     </div>
   );

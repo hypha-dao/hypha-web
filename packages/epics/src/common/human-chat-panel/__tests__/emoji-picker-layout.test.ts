@@ -26,11 +26,10 @@ describe('emoji picker layout', () => {
     expect(picker).toContain('onWheel');
     const overflow = read('human-chat-panel-message-overflow.tsx');
     expect(overflow).toContain('onWheel={(event) => event.stopPropagation()}');
-    expect(overflow).toContain('onEscapeKeyDown={(event) => {');
-    expect(overflow).toContain('event.stopPropagation()');
-    expect(overflow).not.toMatch(
-      /onEscapeKeyDown=\{\(event\) => \{[\s\S]*event\.preventDefault\(\)/,
-    );
+    const escapeAt = overflow.indexOf('onEscapeKeyDown={(event) => {');
+    const escapeHandler = overflow.slice(escapeAt, escapeAt + 160);
+    expect(escapeHandler).toContain('event.stopPropagation()');
+    expect(escapeHandler).not.toContain('preventDefault');
     const chatBar = read('human-chat-panel-chat-bar.tsx');
     expect(chatBar).toContain(
       "e.key === 'Escape' && closeComposerOverlayFromEscape(e)",

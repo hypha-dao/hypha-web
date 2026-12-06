@@ -50,12 +50,12 @@ export function MemberFeedLayoutToggle({
             type="button"
             variant={active ? 'default' : 'outline'}
             colorVariant="neutral"
-            size="sm"
+            size="icon"
             aria-pressed={active}
             aria-label={t(option.labelKey)}
             data-testid={option.testId}
             className={cn(
-              'size-7 min-h-7 min-w-7 shrink-0 gap-0 p-0',
+              'shrink-0',
               active &&
                 '!bg-foreground !text-background hover:!bg-foreground/90',
             )}

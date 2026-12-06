@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SignalFeedFilters } from '../../components/signal-feed-filters';
+
+afterEach(() => {
+  cleanup();
+});
+
+const messages = {
+  Common: { close: 'Close' },
+  CoherenceTab: { searchSignals: 'Search signals' },
+};
+
+function SearchHarness({
+  onTitleQueryChange,
+}: {
+  onTitleQueryChange: (value: string) => void;
+}) {
+  const [titleQuery, setTitleQuery] = useState('');
+  return (
+    <NextIntlClientProvider
+      locale="en"
+      messages={messages}
+      onError={() => {}}
+      getMessageFallback={({ key }) => key}
+    >
+      <SignalFeedFilters
+        stage="open"
+        onStageChange={() => {}}
+        sort="new"
+        onSortChange={() => {}}
+        personIds={[]}
+        people={[]}
+        currentPersonId={null}
+        onPersonChange={() => {}}
+        signalTypes={[]}
+        onTypeChange={() => {}}
+        domainSlugs={[]}
+        domains={[]}
+        onDomainChange={() => {}}
+        titleQuery={titleQuery}
+        onTitleQueryChange={(next) => {
+          setTitleQuery(next);
+          onTitleQueryChange(next);
+        }}
+      />
+    </NextIntlClientProvider>
+  );
+}
+
+describe('signal title search', () => {
+  it('keeps its accessible label and reports what is typed', () => {
+    const onTitleQueryChange = vi.fn();
+    render(<SearchHarness onTitleQueryChange={onTitleQueryChange} />);
+
+    const field = screen.getByRole('searchbox', { name: 'Search signals' });
+    fireEvent.change(field, { target: { value: 'roads' } });
+
+    expect(onTitleQueryChange).toHaveBeenCalledWith('roads');
+  });
+});

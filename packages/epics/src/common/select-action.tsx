@@ -5,8 +5,7 @@ import clsx from 'clsx';
 import Link from 'next/link';
 import React from 'react';
 import { useTranslations } from 'next-intl';
-import { Input } from '@hypha-platform/ui';
-import { Search } from 'lucide-react';
+import { ExpandableToolbarSearch } from './expandable-toolbar-search';
 
 export type ActionProps = {
   title: string;
@@ -101,15 +100,17 @@ export const SelectAction = ({
       </Skeleton>
       {children}
       {searchPlaceholder ? (
-        <Input
-          type="search"
-          value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
-          className="h-10 rounded-none border-border bg-background-2 shadow-none focus-visible:border-foreground focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-background-5"
-          leftIcon={<Search className="text-muted-foreground" size="16px" />}
-        />
+        <div className="relative w-full">
+          <ExpandableToolbarSearch
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder={searchPlaceholder}
+            ariaLabel={searchPlaceholder}
+            desktopClassName="hidden min-w-0 sm:block"
+            iconClassName="text-muted-foreground"
+            inputClassName="h-10 rounded-none border-border bg-background-2 shadow-none focus-visible:border-foreground focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-background-5"
+          />
+        </div>
       ) : null}
       <Separator />
       <div className="flex w-full flex-col gap-6">

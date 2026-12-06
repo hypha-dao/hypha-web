@@ -11,8 +11,7 @@ import {
   useSpaceBySlug,
   useSpaceDetailsWeb3Rpc,
 } from '@hypha-platform/core/client';
-import { Input } from '@hypha-platform/ui';
-import { SearchIcon } from 'lucide-react';
+import { ExpandableToolbarSearch } from '../../../common/expandable-toolbar-search';
 
 type TransactionsSectionProps = {
   spaceSlug?: string;
@@ -43,14 +42,12 @@ export const TransactionsSection: FC<TransactionsSectionProps> = ({
 
   return (
     <div className="flex flex-col w-full justify-center items-center gap-4">
-      <div className="flex w-full justify-end">
-        <Input
-          type="search"
-          aria-label={tTreasury('searchTransactions')}
-          className="w-full xl:w-[22rem]"
+      <div className="relative flex w-full justify-end">
+        <ExpandableToolbarSearch
+          ariaLabel={tTreasury('searchTransactions')}
           placeholder={tTreasury('searchTransactions')}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          onChange={(event) => setSearchTerm(event.target.value)}
+          onChange={setSearchTerm}
+          desktopClassName="hidden w-full min-w-0 sm:block xl:w-[22rem]"
         />
       </div>
 

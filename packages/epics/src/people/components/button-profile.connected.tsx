@@ -51,6 +51,8 @@ type ConnectedButtonProfileProps = {
   resolvePostAuthRedirectPathOrDefault: ResolvePostAuthRedirectPathOrDefault;
   navItems: ButtonNavItemProps[];
   trailingBeforeProfile?: ReactNode;
+  languageSelect?: ReactNode;
+  profileMenuLanguage?: ReactNode;
   showNetworkFeedback?: boolean;
   compact?: boolean;
 };
@@ -63,6 +65,8 @@ export const ConnectedButtonProfile = ({
   resolvePostAuthRedirectPathOrDefault,
   navItems,
   trailingBeforeProfile,
+  languageSelect,
+  profileMenuLanguage,
   showNetworkFeedback,
   compact = false,
 }: ConnectedButtonProfileProps) => {
@@ -292,6 +296,8 @@ export const ConnectedButtonProfile = ({
       navItems={visibleNavItems}
       showNetworkFeedback={showNetworkFeedback}
       trailingBeforeProfile={trailingBeforeProfile}
+      languageSelect={languageSelect}
+      profileMenuLanguage={profileMenuLanguage}
       compact={compact}
     />
   );

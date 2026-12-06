@@ -22,6 +22,7 @@ export const UserTransactionsSection: FC<TransactionsSectionProps> = ({
   tokenFilter,
 }) => {
   const tTreasury = useTranslations('TreasuryTab');
+  const tCommon = useTranslations('Common');
   const {
     transfers,
     activeSort,
@@ -44,6 +45,7 @@ export const UserTransactionsSection: FC<TransactionsSectionProps> = ({
         label={tTreasury('transactions')}
         hasSearch
         searchPlaceholder={tTreasury('searchTransactions')}
+        searchCloseLabel={tCommon('close')}
         onChangeSearch={setSearchTerm}
       />
 

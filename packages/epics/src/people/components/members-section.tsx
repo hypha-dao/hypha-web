@@ -10,9 +10,10 @@ import { SpaceMemberInviteButton } from './space-member-invite-button';
 import { useMembersSection } from '../hooks/use-members-section';
 import { ExitSpace, UseMembers, useSpaceMember } from '../../spaces';
 import { Empty } from '../../common';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate } from '../../common/action-capabilities';
-import { Button, Input } from '@hypha-platform/ui';
+import { Button } from '@hypha-platform/ui';
 import {
   useSpaceBySlug,
   useMe,
@@ -22,7 +23,7 @@ import { useAuthentication } from '@hypha-platform/authentication';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Bot, SearchIcon, Users } from 'lucide-react';
+import { Bot, Users } from 'lucide-react';
 import { Tabs, ScrollableTabsList, TabsTrigger } from '@hypha-platform/ui';
 import {
   getAgentAvatarInitials,
@@ -148,50 +149,62 @@ export const MembersSection: FC<MemberSectionProps> = ({
           </ScrollableTabsList>
         </Tabs>
       </div>
-      <div className="flex w-full flex-col gap-3 lg:flex-row lg:items-center">
-        <Input
-          type="search"
+      <div className="relative flex w-full min-w-0 flex-nowrap items-center gap-2">
+        <ExpandableToolbarSearch
           placeholder={tMembers('searchMembers')}
-          aria-label={tMembers('searchMembers')}
-          onChange={(event) => onUpdateSearch(event.target.value)}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          className="w-full"
+          ariaLabel={tMembers('searchMembers')}
+          onChange={onUpdateSearch}
           disabled={entityFilter === 'ai'}
+          desktopClassName="hidden min-w-0 flex-1 sm:block"
+          inputClassName="min-w-0"
         />
-        <div className="flex w-full items-center justify-end gap-2 lg:w-auto">
+        <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 sm:ml-0">
           <MemberFeedLayoutToggle
             layout={layout}
             onChange={handleLayoutChange}
           />
           {isMember && spaceSlug ? (
-            <ActionGate
-              kind="member-action"
-              fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
-              label={tMembers('inviteMember')}
-            >
-              <SpaceMemberInviteButton spaceSlug={spaceSlug} lang={lang} />
-            </ActionGate>
+            <div className="hidden sm:contents">
+              <ActionGate
+                kind="member-action"
+                fullAppPath={`/${lang}/dho/${spaceSlug}/members`}
+                label={tMembers('inviteMember')}
+                className="shrink-0"
+              >
+                <div className="shrink-0">
+                  <SpaceMemberInviteButton spaceSlug={spaceSlug} lang={lang} />
+                </div>
+              </ActionGate>
+            </div>
           ) : null}
           {/* No login here (read-only host): nothing to exit or delegate. */}
           {canLogin ? (
-            <ActionGate
-              kind="member-action"
-              fullAppPath={`/${lang}/dho/${spaceSlug ?? ''}/members`}
-              label={tSpaces('exitSpace')}
-            >
-              <ExitSpace web3SpaceId={space?.web3SpaceId as number} />
-            </ActionGate>
+            <div className="hidden sm:contents">
+              <ActionGate
+                kind="member-action"
+                fullAppPath={`/${lang}/dho/${spaceSlug ?? ''}/members`}
+                label={tSpaces('exitSpace')}
+                className="shrink-0"
+              >
+                <div className="shrink-0">
+                  <ExitSpace web3SpaceId={space?.web3SpaceId as number} />
+                </div>
+              </ActionGate>
+            </div>
           ) : null}
           {canLogin && !isDelegate ? (
             <ActionGate
               kind="member-action"
               fullAppPath={`/${lang}/dho/${spaceSlug ?? ''}/members`}
               label={tMembers('delegateVoting')}
+              className="shrink-0"
             >
               {canDelegateLink ? (
                 <Link
                   title={tooltipMessage || ''}
-                  className={isDisabled ? 'cursor-not-allowed' : ''}
+                  className={
+                    isDisabled ? 'shrink-0 cursor-not-allowed' : 'shrink-0'
+                  }
                   href={`${basePath}/${person!.slug}`}
                   scroll={false}
                 >
@@ -202,7 +215,7 @@ export const MembersSection: FC<MemberSectionProps> = ({
               ) : (
                 <div
                   title={tooltipMessage || ''}
-                  className="cursor-not-allowed"
+                  className="shrink-0 cursor-not-allowed"
                 >
                   <Button disabled={isDisabled || isMemberLoading}>
                     {tMembers('delegateVoting')}
