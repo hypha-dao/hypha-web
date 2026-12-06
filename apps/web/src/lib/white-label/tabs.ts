@@ -23,7 +23,10 @@ export function knownTabs(values: readonly unknown[]): Tab[] {
   ];
 }
 
-/** Sections that are not menu tabs: each follows the tab it is reached from. */
+/**
+ * Sections that are not tabs (not in `WL_TABS`): each follows the tab it is
+ * reached from.
+ */
 const PARENT_TAB: Readonly<Record<string, Tab>> = {
   banking: 'treasury',
   rewards: 'overview',
@@ -54,9 +57,7 @@ export function spaceAllowedTabs(
 ): Tab[] {
   const { order, hidden } = readLayout(layout);
   const hiddenKeys = new Set<string>(hidden);
-  return knownTabs(order.filter((key) => !hiddenKeys.has(key))).filter(
-    (tab) => !(tab in PARENT_TAB),
-  );
+  return knownTabs(order.filter((key) => !hiddenKeys.has(key)));
 }
 
 /**

@@ -73,6 +73,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { countIncomingUnreadMessages } from '../../common/human-chat-panel/conversation-unread-count';
 import { playMessageReceiveSoundForEvent } from '../../common/human-chat-panel/message-receive-sound';
 import { contentMentionsMatrixUser } from '../../../../core/src/matrix/mentions';
@@ -3425,24 +3426,33 @@ export function MyConnections({
       {section === 'suggestions' ? (
         <section className="flex flex-col gap-3" aria-label={t('reachOut')}>
           <p className="text-2 text-muted-foreground">{t('suggestSentence')}</p>
-          <label className="relative min-w-0 w-full">
-            <span className="sr-only">{t('searchMembers')}</span>
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-9"
-              strokeWidth={1.5}
-              aria-hidden
-            />
-            <input
+          <div className="relative min-w-0 w-full">
+            <label className="relative min-w-0 w-full max-sm:hidden">
+              <span className="sr-only">{t('searchMembers')}</span>
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-9"
+                strokeWidth={1.5}
+                aria-hidden
+              />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') return;
+                  event.stopPropagation();
+                }}
+                placeholder={t('searchMembers')}
+                className="h-10 w-full rounded-none border border-border bg-background pr-3 pl-10 text-2 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-0"
+              />
+            </label>
+            <ExpandableToolbarSearch
+              mobileOnly
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') return;
-                event.stopPropagation();
-              }}
+              onChange={setQuery}
               placeholder={t('searchMembers')}
-              className="h-10 w-full rounded-none border border-border bg-background pr-3 pl-10 text-2 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-0"
+              ariaLabel={t('searchMembers')}
             />
-          </label>
+          </div>
           {searching && needle ? (
             <p className="text-2 text-muted-foreground">{t('loading')}</p>
           ) : suggestionCards.length === 0 ? (
@@ -3571,8 +3581,8 @@ export function MyConnections({
                     }}
                   />
                 ) : null}
-                <div className="flex items-center gap-2">
-                  <label className="relative min-w-0 flex-1">
+                <div className="relative flex items-center gap-2">
+                  <label className="relative min-w-0 flex-1 max-sm:hidden">
                     <span className="sr-only">{t('search')}</span>
                     <Search
                       className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-9"
@@ -3590,6 +3600,13 @@ export function MyConnections({
                       className="h-10 w-full rounded-none border border-border bg-background pr-3 pl-10 text-2 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-0"
                     />
                   </label>
+                  <ExpandableToolbarSearch
+                    mobileOnly
+                    value={query}
+                    onChange={setQuery}
+                    placeholder={t('search')}
+                    ariaLabel={t('search')}
+                  />
                   {section === 'archived' ? null : picking ? (
                     <Button
                       type="button"

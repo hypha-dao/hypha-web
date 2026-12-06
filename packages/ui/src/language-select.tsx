@@ -1,6 +1,7 @@
 'use client';
 
-import { Check, Globe } from 'lucide-react';
+import { useState } from 'react';
+import { Check, ChevronDown, Globe } from 'lucide-react';
 
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -8,6 +9,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu';
 
@@ -22,6 +26,17 @@ type LanguageSelectProps = {
   locales: LocaleOption[];
   onLocaleChange: (locale: string) => void;
   ariaLabel?: string;
+  /**
+   * `header` is the toolbar trigger.
+   * `menu` is a row inside the profile sheet: the icon stays with the menu,
+   * and the choices open under that row.
+   */
+  variant?: 'header' | 'menu';
+  /**
+   * `submenu` puts the locale choices in the surrounding dropdown so arrow
+   * keys can reach them. `inline` expands them under the row, for the sheet.
+   */
+  navigation?: 'inline' | 'submenu';
 };
 
 /**
@@ -39,13 +54,30 @@ const languageTriggerClassName = cn(
   '[&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.25] [&_svg]:text-current',
 );
 
+const menuRowClass =
+  'flex min-h-10 w-full items-center gap-2 px-3 text-left text-2 font-normal leading-5 text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.25] [&_svg]:text-muted-foreground';
+
 export function LanguageSelect({
   currentLocale,
   locales,
   onLocaleChange,
   ariaLabel = 'Select language',
+  variant = 'header',
+  navigation = 'inline',
 }: LanguageSelectProps) {
   const currentMeta = locales.find((l) => l.code === currentLocale);
+
+  if (variant === 'menu') {
+    const menuProps = {
+      currentLocale,
+      locales,
+      onLocaleChange,
+      ariaLabel,
+      currentShortLabel: currentMeta?.shortLabel ?? currentLocale.toUpperCase(),
+    };
+    if (navigation === 'submenu') return <LanguageSubmenu {...menuProps} />;
+    return <LanguageMenu {...menuProps} />;
+  }
 
   return (
     <DropdownMenu modal={true}>
@@ -114,5 +146,148 @@ export function LanguageSelect({
         })}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function LanguageSubmenu({
+  currentLocale,
+  locales,
+  onLocaleChange,
+  ariaLabel,
+  currentShortLabel,
+}: {
+  currentLocale: string;
+  locales: LocaleOption[];
+  onLocaleChange: (locale: string) => void;
+  ariaLabel: string;
+  currentShortLabel: string;
+}) {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger className={cn(menuRowClass, 'rounded-none')}>
+        <Globe className="craft-icon" strokeWidth={1.25} aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{ariaLabel}</span>
+        <span className="text-1 font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          {currentShortLabel}
+        </span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent
+        className="max-h-64 min-w-[12rem] overflow-y-auto p-1"
+        collisionPadding={12}
+      >
+        {locales.map((locale) => {
+          const active = locale.code === currentLocale;
+          return (
+            <DropdownMenuItem
+              key={locale.code}
+              textValue={`${locale.label} ${locale.shortLabel}`}
+              className={cn(
+                menuRowClass,
+                'rounded-none',
+                active && 'bg-muted/60',
+              )}
+              aria-current={active ? 'true' : undefined}
+              onSelect={(event) => {
+                if (active) {
+                  event.preventDefault();
+                  return;
+                }
+                onLocaleChange(locale.code);
+              }}
+            >
+              <span
+                className="flex size-3.5 shrink-0 items-center justify-center"
+                aria-hidden
+              >
+                {active ? (
+                  <Check className="craft-icon" strokeWidth={1.25} />
+                ) : null}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-left">
+                {locale.label}
+              </span>
+              <span className="text-1 text-muted-foreground">
+                {locale.shortLabel}
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+function LanguageMenu({
+  currentLocale,
+  locales,
+  onLocaleChange,
+  ariaLabel,
+  currentShortLabel,
+}: {
+  currentLocale: string;
+  locales: LocaleOption[];
+  onLocaleChange: (locale: string) => void;
+  ariaLabel: string;
+  currentShortLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div>
+      <button
+        type="button"
+        className={menuRowClass}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Globe className="craft-icon" strokeWidth={1.25} aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{ariaLabel}</span>
+        <span className="text-1 font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          {currentShortLabel}
+        </span>
+        <ChevronDown
+          className={cn(
+            'craft-icon transition-transform',
+            open && 'rotate-180',
+          )}
+          strokeWidth={1.25}
+          aria-hidden
+        />
+      </button>
+      {open ? (
+        <div className="max-h-64 overflow-y-auto pb-1">
+          {locales.map((locale) => {
+            const active = locale.code === currentLocale;
+            return (
+              <button
+                key={locale.code}
+                type="button"
+                className={cn(menuRowClass, 'pl-9', active && 'bg-muted/60')}
+                aria-current={active ? 'true' : undefined}
+                onClick={() => {
+                  if (active) return;
+                  onLocaleChange(locale.code);
+                }}
+              >
+                <span
+                  className="flex size-3.5 shrink-0 items-center justify-center"
+                  aria-hidden
+                >
+                  {active ? (
+                    <Check className="craft-icon" strokeWidth={1.25} />
+                  ) : null}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {locale.label}
+                </span>
+                <span className="text-1 text-muted-foreground">
+                  {locale.shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
   );
 }

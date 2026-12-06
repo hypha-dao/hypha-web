@@ -909,17 +909,6 @@ export function HumanChatPanelMessages({
                         );
                       }
                 }
-                onRowActivate={
-                  isTouchComposer
-                    ? () => {
-                        leaveWhileLockedRef.current = null;
-                        setHoverActionMessageId((current) =>
-                          current === msg.id ? null : msg.id,
-                        );
-                        setLockActionMessageId(null);
-                      }
-                    : undefined
-                }
                 onHoverReactPickerOpenChange={(open) => {
                   if (open) {
                     setLockActionMessageId(msg.id);

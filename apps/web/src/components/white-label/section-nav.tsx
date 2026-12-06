@@ -40,7 +40,6 @@ export function WhiteLabelSectionNav({
   const pathname = usePathname() ?? '';
   const t = useTranslations('Common');
   const tNav = useTranslations('SelectNavigationAction');
-  const tTreasury = useTranslations('TreasuryTab');
   const tCoherence = useTranslations('CoherenceTab');
   const { available } = useTabAvailability(spaceSlug, {
     coherenceEnabled,
@@ -93,8 +92,6 @@ export function WhiteLabelSectionNav({
           return t('Pipeline');
         case 'energy':
           return t('Energy');
-        case 'rewards':
-          return tTreasury('rewardsSection.title');
         case 'memory':
           return tCoherence('spaceMemory');
         case 'ecosystem-navigation':

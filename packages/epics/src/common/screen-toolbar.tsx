@@ -8,6 +8,8 @@ type ScreenToolbarProps = {
   center?: ReactNode;
   right?: ReactNode;
   className?: string;
+  /** On a phone, keep the slots in one row so a search icon can cover them. */
+  rowOnMobile?: boolean;
 };
 
 export function ScreenToolbar({
@@ -15,6 +17,7 @@ export function ScreenToolbar({
   center,
   right,
   className,
+  rowOnMobile = false,
 }: ScreenToolbarProps) {
   const hasLeft = Boolean(left);
   const hasCenter = Boolean(center);
@@ -31,11 +34,26 @@ export function ScreenToolbar({
       : 'grid-cols-1';
 
   return (
-    <div className={cn('grid w-full gap-3', layoutClassName, className)}>
+    <div
+      className={cn(
+        'grid w-full gap-3',
+        layoutClassName,
+        rowOnMobile &&
+          'relative max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center',
+        className,
+      )}
+    >
       {hasLeft ? <div className="min-w-0">{left}</div> : null}
       {hasCenter ? <div className="min-w-0">{center}</div> : null}
       {hasRight ? (
-        <div className="justify-self-start lg:justify-self-end">{right}</div>
+        <div
+          className={cn(
+            'justify-self-start lg:justify-self-end',
+            rowOnMobile && 'max-sm:justify-self-end',
+          )}
+        >
+          {right}
+        </div>
       ) : null}
     </div>
   );

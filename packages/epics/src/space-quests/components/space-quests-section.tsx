@@ -22,14 +22,14 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-  Input,
   ScrollableTabsList,
   Skeleton,
   Tabs,
   TabsTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { Flag, SearchIcon } from 'lucide-react';
+import { Flag } from 'lucide-react';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -42,6 +42,7 @@ import {
 import { FilterMultiSelect } from '../../coherence/components/signal-feed-filters';
 import { useSpaceDocumentsWithStatuses } from '../../governance/hooks/use-space-documents-with-statuses';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
+import { ActionGate, useActionStatus } from '../../common/action-capabilities';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import {
   DEFAULT_QUEST_FEED_LAYOUT,
@@ -523,7 +524,12 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const { canMutate } = useCanMutateInSpace({ spaceSlug, space });
   const { overview, isLoading, error, refresh } = useSpaceQuests(spaceSlug);
   const { workflow } = useSignalWorkflow(spaceSlug);
-  const { drafts, visible: draftsVisible } = useMyQuestDrafts(spaceSlug);
+  // Drafts belong to the create flow: where it is not live (white label), they
+  // are neither fetched nor shown. Always live on the main app.
+  const createLive = useActionStatus('create-flow') === 'live';
+  const { drafts, visible: draftsVisible } = useMyQuestDrafts(spaceSlug, {
+    enabled: createLive,
+  });
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
   const [status, setStatus] = useState<QuestListFilter>('proposed');
   const [search, setSearch] = useState('');
@@ -757,28 +763,32 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
       </Tabs>
 
       <div
-        className="flex w-full items-center gap-3"
+        className="relative flex w-full min-w-0 items-center gap-3"
         data-testid="quest-list-toolbar"
       >
-        <Input
-          type="search"
+        <ExpandableToolbarSearch
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
           placeholder={t('searchPlaceholder')}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          rootClassName="min-w-0 flex-1"
-          className="min-w-0"
-          data-testid="search-quests-input"
+          ariaLabel={t('searchPlaceholder')}
+          testId="search-quests-input"
         />
         <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
         {canMutate ? (
-          <Button
-            asChild
-            className="shrink-0 bg-foreground text-background hover:bg-foreground/90"
-            data-testid="new-quest-button"
+          <ActionGate
+            kind="create-flow"
+            fullAppPath={newQuestHref}
+            label={t('newQuest')}
+            className="shrink-0"
           >
-            <Link href={newQuestHref}>{t('newQuest')}</Link>
-          </Button>
+            <Button
+              asChild
+              className="shrink-0 bg-foreground text-background hover:bg-foreground/90"
+              data-testid="new-quest-button"
+            >
+              <Link href={newQuestHref}>{t('newQuest')}</Link>
+            </Button>
+          </ActionGate>
         ) : null}
       </div>
 
@@ -888,12 +898,18 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           description={t('empty.description')}
           action={
             canMutate ? (
-              <Button
-                asChild
-                className="bg-foreground text-background hover:bg-foreground/90"
+              <ActionGate
+                kind="create-flow"
+                fullAppPath={newQuestHref}
+                label={t('newQuest')}
               >
-                <Link href={newQuestHref}>{t('newQuest')}</Link>
-              </Button>
+                <Button
+                  asChild
+                  className="bg-foreground text-background hover:bg-foreground/90"
+                >
+                  <Link href={newQuestHref}>{t('newQuest')}</Link>
+                </Button>
+              </ActionGate>
             ) : null
           }
         />

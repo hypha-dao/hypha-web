@@ -429,9 +429,16 @@ export async function deleteSpaceQuestRequest({
   await revalidateSpaceQuests(spaceSlug);
 }
 
-export function useMyQuestDrafts(spaceSlug: string | undefined) {
+/**
+ * The signed-in viewer's drafts. `enabled: false` (a delivery without the
+ * create flow) fetches nothing and reports the list as not visible.
+ */
+export function useMyQuestDrafts(
+  spaceSlug: string | undefined,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
-  const viewerKey = authLoading ? null : user?.id ?? null;
+  const viewerKey = !enabled || authLoading ? null : user?.id ?? null;
 
   const {
     data,
@@ -459,7 +466,7 @@ export function useMyQuestDrafts(spaceSlug: string | undefined) {
     drafts: data?.drafts ?? [],
     visible: Boolean(viewerKey),
     error,
-    isLoading: authLoading || (Boolean(viewerKey) && isLoading),
+    isLoading: enabled && (authLoading || (Boolean(viewerKey) && isLoading)),
     refresh,
   };
 }

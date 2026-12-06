@@ -80,6 +80,7 @@ export const WL_SECTIONS = [
   'members',
   'memory',
   'pipeline',
+  'quests',
   'rewards',
   'treasury',
 ] as const;
@@ -88,22 +89,22 @@ export const WL_SECTIONS = [
  * The tabs white-label can serve: what a client's `tabs` may list, and the
  * limit of the default menu, which follows the Space's own order and hidden
  * screens (see `spaceTabs`). A tab joins the list when its page is built.
- * `banking` and `rewards` are sections but not menu tabs: Banking is reached
- * from Treasury and Rewards from the Overview dashboard, as in the main app,
- * and each follows its parent (see `isTabVisible`). `rewards` stays listed so a
- * client's config keeps parsing; `spaceTabs` never returns it.
+ * `banking` and `rewards` are sections but not tabs: Banking is reached from
+ * Treasury and Rewards from the Overview dashboard, as in the main app, and
+ * each follows its parent (see `isTabVisible`). A client's `tabs` that lists
+ * either drops it when parsed.
  */
 export const WL_TABS = [
   'overview',
   'energy',
   'agreements',
+  'quests',
   'members',
   'treasury',
   'coherence',
   'pipeline',
   'memory',
   'calendar',
-  'rewards',
   'ecosystem-navigation',
 ] as const;
 

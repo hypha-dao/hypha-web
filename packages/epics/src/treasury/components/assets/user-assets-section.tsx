@@ -1,8 +1,9 @@
 'use client';
 
 import { FC, useCallback, useEffect, useState } from 'react';
-import { SectionFilter, SectionLoadMore } from '@hypha-platform/ui/server';
+import { SectionLoadMore } from '@hypha-platform/ui/server';
 import { Empty } from '../../../common';
+import { ExpandableToolbarSearch } from '../../../common/expandable-toolbar-search';
 import { useUserAssetsSection } from '../../hooks/use-user-assets-section';
 import Link from 'next/link';
 import { AssetsList } from './assets-list';
@@ -61,40 +62,40 @@ export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
 
   return (
     <div className="flex flex-col w-full justify-center items-center gap-4">
-      <div
-        className={`flex w-full flex-col gap-2 ${
-          showActionButtons
-            ? 'md:flex-row md:items-center md:justify-between'
-            : ''
-        }`}
-      >
-        <SectionFilter
-          count={totalBalance || 0}
-          label={tTreasury('balance')}
-          hasSearch
-          inlineLabel={showActionButtons ? undefined : false}
-          searchPlaceholder={tTreasury('searchTokens')}
-          onChangeSearch={setSearchTerm}
-        >
-          <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-            <Checkbox
-              checked={hideSmallBalances}
-              onCheckedChange={(checked) =>
-                setHideSmallBalances(checked === true)
-              }
+      <div className="flex w-full min-w-0 flex-col gap-4">
+        <div className="shrink-0 whitespace-nowrap text-4 capitalize text-foreground">
+          {tTreasury('balance')} | {totalBalance || 0}
+        </div>
+        <div className="flex w-full min-w-0 flex-col gap-2 lg:flex-row lg:items-center">
+          <div className="relative flex w-full min-w-0 flex-1 flex-nowrap items-center gap-2 sm:gap-3">
+            <ExpandableToolbarSearch
+              placeholder={tTreasury('searchTokens')}
+              ariaLabel={tTreasury('searchTokens')}
+              onChange={setSearchTerm}
+              desktopClassName="hidden min-w-0 flex-1 sm:block"
+              inputClassName="min-w-0"
             />
-            <span className="whitespace-nowrap font-sans text-2 font-normal text-neutral-11">
-              {tTreasury('hideSmallBalances')}
-            </span>
-          </label>
-        </SectionFilter>
-        <div className="flex justify-end gap-2">
-          <TreasuryFeedLayoutToggle
-            layout={layout}
-            onChange={handleLayoutChange}
-          />
+            <label className="inline-flex min-w-0 items-center gap-1.5">
+              <Checkbox
+                checked={hideSmallBalances}
+                onCheckedChange={(checked) =>
+                  setHideSmallBalances(checked === true)
+                }
+                className="shrink-0"
+              />
+              <span className="truncate whitespace-nowrap font-sans text-2 font-normal text-neutral-11">
+                {tTreasury('hideSmallBalances')}
+              </span>
+            </label>
+            <div className="ml-auto shrink-0 sm:ml-0">
+              <TreasuryFeedLayoutToggle
+                layout={layout}
+                onChange={handleLayoutChange}
+              />
+            </div>
+          </div>
           {showActionButtons ? (
-            <>
+            <div className="flex flex-wrap items-center justify-end gap-2 lg:shrink-0">
               {isMyProfile ? (
                 <Button asChild>
                   <Link
@@ -128,7 +129,7 @@ export const UserAssetsSection: FC<UserAssetsSectionProps> = ({
               ) : (
                 <Button disabled>{tProfile('actions')}</Button>
               )}
-            </>
+            </div>
           ) : null}
         </div>
       </div>

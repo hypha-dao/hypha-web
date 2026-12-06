@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import type { PointerEvent, ReactNode } from 'react';
 import {
   Copy,
   Link2,
@@ -50,6 +50,11 @@ import { usePathname } from 'next/navigation';
 import { HumanChatPanelEmojiMartSurface } from './human-chat-panel-emoji-mart-surface';
 import type { ChatPanelAttachmentMedia } from './chat-panel-media-types';
 import { buildHyphaChatMessageUrl } from './human-chat-message-link';
+import {
+  MESSAGE_LONG_PRESS_MS,
+  messageLongPressCancelledByMove,
+  messageLongPressIgnoresTarget,
+} from './message-long-press';
 import { touchComposerFromViewportFlags } from './touch-composer-flags';
 
 const RECENT_REACTIONS_STORAGE_KEY = 'hypha-chat-recent-reactions';
@@ -110,7 +115,7 @@ export type HumanChatPanelMessageOverflowProps = {
   onDeleteMessage?: (messageId: string) => void | Promise<void>;
   /** Current Matrix user id; used for delete permission. */
   currentUserId?: string | null;
-  /** Touch: skip hover context-menu and keep the ⋯ menu modal / on-screen. */
+  /** Touch: long-press opens the message menu. No hover bar over the text. */
   isTouchComposer?: boolean;
   /** Message author MXID when known (for delete permission). */
   senderMatrixId?: string;
@@ -159,6 +164,64 @@ function useQuickReactions(): string[] {
     }
     return out.slice(0, 4);
   }, [recent]);
+}
+
+function useMessageLongPress(onLongPress: () => void, enabled: boolean) {
+  const timerRef = useRef<number | null>(null);
+  const originRef = useRef<{ x: number; y: number } | null>(null);
+  const heldRef = useRef(false);
+  const onLongPressRef = useRef(onLongPress);
+  onLongPressRef.current = onLongPress;
+
+  const reset = useCallback(() => {
+    if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+    originRef.current = null;
+    heldRef.current = false;
+  }, []);
+
+  useEffect(() => reset, [reset]);
+
+  const onPointerDown = useCallback(
+    (event: PointerEvent) => {
+      if (!enabled) return;
+      if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+      if (messageLongPressIgnoresTarget(event.target)) return;
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+      heldRef.current = false;
+      originRef.current = { x: event.clientX, y: event.clientY };
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        heldRef.current = true;
+        window.getSelection()?.removeAllRanges();
+      }, MESSAGE_LONG_PRESS_MS);
+    },
+    [enabled],
+  );
+
+  const onPointerMove = useCallback(
+    (event: PointerEvent) => {
+      const origin = originRef.current;
+      if (!origin && !heldRef.current) return;
+      const dx = origin ? event.clientX - origin.x : 0;
+      const dy = origin ? event.clientY - origin.y : 0;
+      if (origin && messageLongPressCancelledByMove(dx, dy)) reset();
+    },
+    [reset],
+  );
+
+  const onPointerUp = useCallback(() => {
+    const held = heldRef.current;
+    reset();
+    if (held) onLongPressRef.current();
+  }, [reset]);
+
+  return {
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel: reset,
+  };
 }
 
 function MenuSections({
@@ -445,6 +508,17 @@ export function HumanChatPanelMessageOverflow({
     }
   }, [canDelete, deleteBusy, messageId, onDeleteMessage, t]);
 
+  const openedAtRef = useRef(0);
+  const openTouchMenu = useCallback(() => {
+    openedAtRef.current = Date.now();
+    window.getSelection()?.removeAllRanges();
+    setDropdownOpen(true);
+  }, []);
+  const longPress = useMessageLongPress(
+    openTouchMenu,
+    touchComposer && !disabled,
+  );
+
   if (disabled) {
     return typeof children === 'function' ? (
       <>{children(null)}</>
@@ -559,12 +633,83 @@ export function HumanChatPanelMessageOverflow({
   );
 
   const rowInner =
-    typeof children === 'function' ? children(moreSlot) : children;
+    typeof children === 'function'
+      ? children(touchComposer ? null : moreSlot)
+      : children;
+
+  const keepMenuPastOpeningPress = (event: { preventDefault: () => void }) => {
+    if (Date.now() - openedAtRef.current < 400) event.preventDefault();
+  };
+  const restoreFocusOnCloseRef = useRef(false);
 
   return (
     <>
       {touchComposer ? (
-        rowInner
+        <div
+          className={cn(
+            'relative touch-pan-y select-none [-webkit-touch-callout:none] [-webkit-user-select:none]',
+            dropdownOpen && 'bg-foreground/[0.06]',
+          )}
+          onPointerDown={longPress.onPointerDown}
+          onPointerMove={longPress.onPointerMove}
+          onPointerUp={longPress.onPointerUp}
+          onPointerCancel={longPress.onPointerCancel}
+          onContextMenu={(event) => {
+            if (messageLongPressIgnoresTarget(event.target)) return;
+            event.preventDefault();
+          }}
+        >
+          <DropdownMenu
+            open={dropdownOpen}
+            onOpenChange={(open) => {
+              setDropdownOpen(open);
+              if (!open) setReactionPickerOpen(false);
+            }}
+            modal
+          >
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={t('moreButton')}
+                className="pointer-events-none absolute right-2 top-1 z-10 flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground opacity-0 focus-visible:pointer-events-auto focus-visible:bg-popover focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-border"
+              >
+                <MoreHorizontal className="h-4 w-4" aria-hidden />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="center"
+              side="top"
+              sideOffset={8}
+              collisionPadding={16}
+              className={cn(
+                'min-w-[220px] p-1 [&_[role=menuitem]]:min-h-11',
+                reactionPickerOpen &&
+                  'w-auto max-w-[min(100vw-2rem,352px)] p-0',
+              )}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Escape' ||
+                  event.key === 'Enter' ||
+                  event.key === ' '
+                ) {
+                  restoreFocusOnCloseRef.current = true;
+                }
+              }}
+              onCloseAutoFocus={(event) => {
+                if (restoreFocusOnCloseRef.current) {
+                  restoreFocusOnCloseRef.current = false;
+                  return;
+                }
+                event.preventDefault();
+              }}
+              onPointerDownOutside={keepMenuPastOpeningPress}
+              onFocusOutside={keepMenuPastOpeningPress}
+            >
+              {dropdownMenu}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {rowInner}
+        </div>
       ) : (
         <ContextMenu>
           <ContextMenuTrigger asChild>{rowInner}</ContextMenuTrigger>

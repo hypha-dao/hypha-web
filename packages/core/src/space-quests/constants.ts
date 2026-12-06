@@ -133,3 +133,14 @@ export function isQuestHealthState(value: unknown): value is QuestHealthState {
     (QUEST_HEALTH_STATES as readonly string[]).includes(value)
   );
 }
+
+/**
+ * Segments a quest slug never takes: static routes beside `quests/[questSlug]`
+ * (the create page, the drafts routes, the draft helper). A quest with one of
+ * these slugs would be shadowed by the route of the same name.
+ */
+export const RESERVED_QUEST_SLUGS: readonly string[] = [
+  'new',
+  'drafts',
+  'draft-assist',
+];

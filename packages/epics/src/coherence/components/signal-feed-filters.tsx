@@ -16,7 +16,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-  Input,
   MultiSelect,
   ScrollableTabsList,
   Tabs,
@@ -25,6 +24,7 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import { useSpaceAccentPortalStyles } from '../../spaces/components/space-accent-portal-context';
 import { signalTypeIcon } from './signal-type-icon';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import {
   SIGNAL_FEED_STAGES,
   type SignalFeedStage,
@@ -352,17 +352,15 @@ export function SignalFeedFilters({
           ))}
         </ScrollableTabsList>
       </Tabs>
-      <div className="flex w-full items-center gap-3">
-        <Input
-          type="search"
+      <div className="relative flex w-full min-w-0 items-center gap-3">
+        <ExpandableToolbarSearch
           value={titleQuery}
           placeholder={t('searchSignals')}
-          aria-label={t('searchSignals')}
-          data-testid="signal-title-search"
-          onChange={(event) => onTitleQueryChange(event.target.value)}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
+          ariaLabel={t('searchSignals')}
+          testId="signal-title-search"
+          onChange={onTitleQueryChange}
           rootClassName="min-w-0 flex-1"
-          className="min-w-0"
+          inputClassName="min-w-0"
         />
         {action}
       </div>

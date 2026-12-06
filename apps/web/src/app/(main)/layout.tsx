@@ -327,16 +327,26 @@ export default async function RootLayout({
                                           ]}
                                           showNetworkFeedback
                                           trailingBeforeProfile={
-                                            <>
-                                              <LayoutContextSwitch />
-                                              {isLanguageSelectVisible ? (
-                                                <ConnectedLanguageSelect
-                                                  selectLanguageLabel={
-                                                    navSelectLanguageLabel
-                                                  }
-                                                />
-                                              ) : null}
-                                            </>
+                                            <LayoutContextSwitch />
+                                          }
+                                          languageSelect={
+                                            isLanguageSelectVisible ? (
+                                              <ConnectedLanguageSelect
+                                                selectLanguageLabel={
+                                                  navSelectLanguageLabel
+                                                }
+                                              />
+                                            ) : null
+                                          }
+                                          profileMenuLanguage={
+                                            isLanguageSelectVisible ? (
+                                              <ConnectedLanguageSelect
+                                                selectLanguageLabel={
+                                                  navSelectLanguageLabel
+                                                }
+                                                variant="menu"
+                                              />
+                                            ) : null
                                           }
                                           compact
                                         />

@@ -9,6 +9,7 @@ import {
   spaceTabs,
   visibleNavKeys,
   type NavAvailability,
+  type Tab,
 } from '..';
 
 // The Space's default order, limited to what white-label serves. Calendar and
@@ -17,6 +18,7 @@ const DEFAULT_ORDER = [
   'overview',
   'energy',
   'coherence',
+  'quests',
   'agreements',
   'treasury',
   'pipeline',
@@ -69,6 +71,7 @@ describe('no client tabs: the Space decides', () => {
       'pipeline',
       'memory',
       'ecosystem-navigation',
+      'quests',
     ]);
   });
 
@@ -83,14 +86,54 @@ describe('no client tabs: the Space decides', () => {
 
   it('a screen with no white-label page stays out, even when saved', () => {
     const tabs = spaceAllowedTabs({ order: FULL_ORDER });
-    for (const key of ['context', 'wallet', 'messages', 'quests']) {
+    for (const key of ['context', 'wallet', 'messages']) {
       expect(tabs).not.toContain(key);
     }
   });
 
+  it('quests: in the Space position when shown, gone when hidden', () => {
+    expect(spaceAllowedTabs({ order: FULL_ORDER })).toEqual([
+      'members',
+      'overview',
+      'agreements',
+      'treasury',
+      'coherence',
+      'energy',
+      'pipeline',
+      'memory',
+      'calendar',
+      'ecosystem-navigation',
+      'quests',
+    ]);
+    // Saved first: first in the menu (the main app fills in the screens a
+    // saved order leaves out).
+    expect(
+      spaceAllowedTabs({ order: ['quests', 'overview', 'members'] }).slice(
+        0,
+        2,
+      ),
+    ).toEqual(['quests', 'overview']);
+    expect(spaceAllowedTabs({ hidden: ['quests'] })).not.toContain('quests');
+    expect(
+      isTabVisible(spaceTabs(undefined, { hidden: ['quests'] }), 'quests'),
+    ).toBe(false);
+  });
+
+  it('a client listing quests shows it unless the Space hides it', () => {
+    expect(spaceTabs(['quests', 'members'], null)).toEqual([
+      'quests',
+      'members',
+    ]);
+    expect(spaceTabs(['quests', 'members'], { hidden: ['quests'] })).toEqual([
+      'members',
+    ]);
+  });
+
   it('rewards is never a menu tab', () => {
     expect(spaceAllowedTabs(null)).not.toContain('rewards');
-    expect(spaceTabs(['rewards', 'overview'], null)).toEqual(['overview']);
+    // `rewards` is no longer a Tab; a raw list (as a stale config) still drops it.
+    const stale = ['rewards', 'overview'] as unknown as Tab[];
+    expect(spaceTabs(stale, null)).toEqual(['overview']);
   });
 
   it('an invalid layout is the default (fail closed to the main-app default)', () => {
@@ -170,10 +213,11 @@ describe('landing', () => {
     const tabs = spaceTabs(undefined, null);
     const available = { ...ALL, energy: false, coherence: false };
     expect(landingFallback(['energy', ...tabs.slice(2)], available)).toBe(
-      'agreements',
+      'quests',
     );
     expect(visibleNavKeys(tabs, available)).toEqual([
       'overview',
+      'quests',
       'agreements',
       'treasury',
       'pipeline',
