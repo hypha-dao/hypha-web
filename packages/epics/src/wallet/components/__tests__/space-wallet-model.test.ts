@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { TOKENS } from '@hypha-platform/core/client';
 import {
   balanceOf,
   collectSpaceIssuedTokens,
+  communityPriceEurosPerKwh,
   energyCreditTokens,
   fiatUsdTotal,
+  formatTokenAmount,
   groupIssuedTokensByType,
+  isFiatStablecoinAddress,
   ownershipFigures,
   tokensOfType,
 } from '../space-wallet-model';
+
+const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const EURC = '0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42';
+const AUDD = '0x449B3317a6d1efb1Bc3ba0700C9EaA4FFFf4Ae65';
 
 const UTILITY = '0x1111111111111111111111111111111111111111';
 const OWNERSHIP = '0x2222222222222222222222222222222222222222';
@@ -15,7 +23,6 @@ const IMPACT = '0x3333333333333333333333333333333333333333';
 const CREDITS = '0x4444444444444444444444444444444444444444';
 const OTHER_SPACE = '0x5555555555555555555555555555555555555555';
 const ENERGY = '0x6666666666666666666666666666666666666666';
-const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 
 describe('collectSpaceIssuedTokens', () => {
   it('keeps tokens this space issued and drops other spaces and stables', () => {
@@ -168,15 +175,57 @@ describe('balances', () => {
     expect(balanceOf([], UTILITY)).toBe(0);
   });
 
-  it('sums only member stablecoins', () => {
+  it('sums only catalogue stablecoin contracts', () => {
     expect(
       fiatUsdTotal([
-        { symbol: 'USDC', value: 10, usdEqual: 10 },
-        { symbol: 'eurc', value: 4, usdEqual: 4.4 },
-        { symbol: 'HYPHA', value: 100, usdEqual: 25 },
-        { symbol: 'AUDD', value: 1, usdEqual: Number.NaN },
+        { address: USDC, symbol: 'USDC', value: 10, usdEqual: 10 },
+        { address: EURC, symbol: 'EURC', value: 4, usdEqual: 4.4 },
+        { address: AUDD, symbol: 'AUDD', value: 1, usdEqual: Number.NaN },
+        {
+          address: UTILITY,
+          symbol: 'USDC',
+          value: 50,
+          usdEqual: 50,
+        },
+        { symbol: 'EURC', value: 4, usdEqual: 4 },
+        { address: OWNERSHIP, symbol: 'HYPHA', value: 100, usdEqual: 25 },
       ]),
     ).toBe(14.4);
+  });
+
+  it('keeps small token amounts visible and ordinary amounts short', () => {
+    expect(formatTokenAmount(0.001, 'en')).toBe('0.001');
+    expect(formatTokenAmount(12.5, 'en')).toBe('12.5');
+    expect(formatTokenAmount(12, 'en')).toBe('12');
+  });
+
+  it('reads a usable community price and rejects a missing or absurd one', () => {
+    expect(
+      communityPriceEurosPerKwh([
+        { active: false, basePricePerKwh: '40' },
+        { active: true, basePricePerKwh: '10' },
+      ]),
+    ).toBe(0.1);
+    expect(communityPriceEurosPerKwh([])).toBeNull();
+    expect(
+      communityPriceEurosPerKwh([{ active: true, basePricePerKwh: '0' }]),
+    ).toBeNull();
+    expect(
+      communityPriceEurosPerKwh([
+        { active: true, basePricePerKwh: '999999999' },
+      ]),
+    ).toBeNull();
+  });
+
+  it('recognises the stablecoins the funds card can move', () => {
+    const catalogue = TOKENS.filter((token) =>
+      ['USDC', 'EURC', 'AUDD'].includes(token.symbol),
+    ).map((token) => token.address);
+    expect(catalogue.map((address) => address.toLowerCase()).sort()).toEqual(
+      [USDC, EURC, AUDD].map((address) => address.toLowerCase()).sort(),
+    );
+    expect(isFiatStablecoinAddress(USDC)).toBe(true);
+    expect(isFiatStablecoinAddress(UTILITY)).toBe(false);
   });
 
   it('turns an ownership balance into a share of supply', () => {

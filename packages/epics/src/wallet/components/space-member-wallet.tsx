@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
 import { ArrowUpFromLine, Landmark, Plus } from 'lucide-react';
@@ -14,28 +13,31 @@ import {
   walletQrPayload,
   type MemberEnergyBankPay,
 } from '@hypha-platform/core/client';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  buttonVariants,
-} from '@hypha-platform/ui';
+import { Button, Dialog, DialogContent, DialogTitle } from '@hypha-platform/ui';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
 import { useMemberEnergyCommunities } from '../../people/components/member-home-energy-panel';
 import { SpaceAccessDenied } from '../../spaces/components/space-access-denied';
 import { UserSpaceState } from '../../spaces/hooks/use-user-space-state.web3.rpc';
 import { useDisplayCurrency } from '../../treasury/hooks/use-display-currency';
 import { useFundWallet } from '../../treasury/hooks/use-fund-wallet';
-import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
+import {
+  useSpaceEnergy,
+  type SpaceEnergySource,
+} from '../../treasury/hooks/use-space-energy';
 import { useTokens } from '../../treasury/hooks/use-tokens';
 import { useUserAssets } from '../../treasury/hooks/use-user-assets';
-import { prepareWalletActionNavigation } from './open-wallet-action';
+import {
+  AddFundsDialog,
+  SendFundsDialog,
+  WithdrawFundsDialog,
+} from './space-wallet-funds-dialogs';
 import {
   balanceOf,
   collectSpaceIssuedTokens,
+  communityPriceEurosPerKwh,
   energyCreditTokens,
   fiatUsdTotal,
+  formatTokenAmount,
   groupIssuedTokensByType,
   ownershipFigures,
   supplyOf,
@@ -49,12 +51,6 @@ type SpaceMemberWalletProps = {
   lang: string;
   spaceSlug: string;
 };
-
-function formatCount(value: number, locale: string) {
-  return new Intl.NumberFormat(locale, {
-    maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
-  }).format(value);
-}
 
 function formatPercent(value: number, locale: string) {
   return `${new Intl.NumberFormat(locale, {
@@ -70,6 +66,30 @@ function formatEuros(amount: string | null, locale: string) {
     style: 'currency',
     currency: 'EUR',
   }).format(value);
+}
+
+function WalletNotice({
+  message,
+  action,
+  onAction,
+}: {
+  message: string;
+  action: string;
+  onAction: () => void;
+}) {
+  return (
+    <div className="craft-card flex flex-col gap-3 p-5">
+      <p className="text-2">{message}</p>
+      <Button
+        type="button"
+        variant="outline"
+        colorVariant="neutral"
+        onClick={onAction}
+      >
+        {action}
+      </Button>
+    </div>
+  );
 }
 
 function WalletCard({
@@ -142,7 +162,7 @@ function TokenRows({
             {token.name || token.symbol}
           </span>
           <span className="shrink-0 text-2 tabular-nums">
-            {formatCount(balanceOf(holdings, token.address), locale)}
+            {formatTokenAmount(balanceOf(holdings, token.address), locale)}
             {token.symbol ? ` ${token.symbol}` : ''}
           </span>
         </li>
@@ -169,6 +189,7 @@ function PayInvoiceDialog({
   onOpenChange,
   amountLabel,
   settleAmount,
+  billLoading,
   spaceTitle,
   bank,
   treasuryAddress,
@@ -177,6 +198,7 @@ function PayInvoiceDialog({
   onOpenChange: (open: boolean) => void;
   amountLabel: string | null;
   settleAmount: string | null;
+  billLoading: boolean;
   spaceTitle: string;
   bank: MemberEnergyBankPay | null;
   treasuryAddress: string | null;
@@ -186,7 +208,8 @@ function PayInvoiceDialog({
   const treasuryQr = walletQrPayload(treasuryAddress);
   const bankAmount =
     settleAmount && /^\d+\.\d{2}$/.test(settleAmount) ? settleAmount : null;
-  const bankQr = bankQrPayload(bank, bankAmount, spaceTitle || 'Space');
+  const beneficiary = bank?.accountName?.trim() || spaceTitle || 'Space';
+  const bankQr = bankQrPayload(bank, bankAmount, beneficiary);
   const qrValue = treasuryQr ?? bankQr;
   const qrIsTreasury = Boolean(treasuryQr);
 
@@ -195,7 +218,13 @@ function PayInvoiceDialog({
       <DialogContent className="sm:max-w-md">
         <DialogTitle className="pr-8 text-3">{t('payTitle')}</DialogTitle>
         <p className="text-1 text-neutral-11">
-          {amountLabel ? t('payDue', { amount: amountLabel }) : t('billClear')}
+          {settleAmount === '0.00'
+            ? t('billClear')
+            : amountLabel
+            ? t('payDue', { amount: amountLabel })
+            : billLoading
+            ? '…'
+            : t('billUnavailable')}
         </p>
         <div className="flex flex-col gap-1">
           <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
@@ -220,6 +249,9 @@ function PayInvoiceDialog({
           <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
             {qrIsTreasury ? t('treasury') : t('bankAccount')}
           </p>
+          {spaceTitle ? (
+            <p className="text-2 font-medium">{spaceTitle}</p>
+          ) : null}
           <p className="text-1 text-neutral-11">
             {qrIsTreasury ? t('treasuryHint') : t('scanHint')}
           </p>
@@ -231,7 +263,7 @@ function PayInvoiceDialog({
                 bgColor="#ffffff"
                 fgColor="#111111"
                 level="M"
-                title={t('payTitle')}
+                title={spaceTitle || t('payTitle')}
               />
             </div>
           ) : (
@@ -260,16 +292,24 @@ function PayInvoiceDialog({
   );
 }
 
-export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
+export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
   const t = useTranslations('SpaceWallet');
   const tTypes = useTranslations('AgreementFlow');
   const locale = useLocale();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuthentication();
   const { person, isLoading: isPersonLoading } = useMe();
   const { space } = useSpaceBySlug(spaceSlug);
-  const { data: energy, isLoading: isEnergyLoading } =
-    useSpaceEnergy(spaceSlug);
-  const { tokens: catalogue, isLoading: isCatalogueLoading } = useTokens({
+  const {
+    data: energy,
+    isLoading: isEnergyLoading,
+    refresh: refreshEnergy,
+  } = useSpaceEnergy(spaceSlug);
+  const {
+    tokens: catalogue,
+    isLoading: isCatalogueLoading,
+    error: catalogueError,
+    revalidateTokens,
+  } = useTokens({
     spaceSlug,
   });
   const { assets, isLoading: isAssetsLoading } = useUserAssets({
@@ -286,6 +326,9 @@ export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
     subtitle: t('fundsHint'),
   });
   const [payOpen, setPayOpen] = useState(false);
+  const [fundsDialog, setFundsDialog] = useState<
+    'add' | 'send' | 'withdraw' | null
+  >(null);
 
   const energyEnabled = energy?.enabled === true;
   const memberTokens = useMemo(
@@ -322,7 +365,7 @@ export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
       collectSpaceIssuedTokens({
         spaceSlug,
         energyTokenAddress: energy?.activation?.energyTokenAddress,
-        catalogue: catalogue.map((token) => ({
+        catalogue: (catalogueError ? [] : catalogue).map((token) => ({
           address: token.address,
           type: token.type,
           name: token.name,
@@ -341,6 +384,7 @@ export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
       }),
     [
       catalogue,
+      catalogueError,
       energy?.activation?.energyTokenAddress,
       memberTokens,
       spaceSlug,
@@ -373,14 +417,22 @@ export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
     );
   }
 
+  if (!energy) {
+    return (
+      <WalletNotice
+        message={t('loadFailed')}
+        action={t('retry')}
+        onAction={() => {
+          void refreshEnergy();
+        }}
+      />
+    );
+  }
+
   const community =
     communities.find((entry) => entry.spaceSlug === spaceSlug) ?? null;
-  const sendHref = `/${lang}/my-wallet/actions/transfer-funds`;
-  const withdrawHref = `/${lang}/my-wallet/actions/redeem-tokens`;
-  const actionClass = cn(
-    buttonVariants({ variant: 'outline', colorVariant: 'neutral' }),
-    'w-full',
-  );
+  const openFunds = (dialog: 'add' | 'send' | 'withdraw') => () =>
+    setFundsDialog(dialog);
 
   return (
     <div className="flex flex-col gap-5">
@@ -392,25 +444,31 @@ export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
           {energyEnabled ? t('energyTitle') : t('tokensTitle')}
         </h1>
       </header>
+      {catalogueError ? (
+        <WalletNotice
+          message={t('catalogueFailed')}
+          action={t('retry')}
+          onAction={() => {
+            void revalidateTokens();
+          }}
+        />
+      ) : null}
       {energyEnabled ? (
         <EnergyWallet
           issued={issued}
           holdings={holdings}
           energyTokenAddress={energy?.activation?.energyTokenAddress}
+          sources={energy?.sources}
           locale={locale}
           fundsLabel={formatFromUsd(fiatUsdTotal(holdings))}
           billAmount={community?.settleAmount ?? null}
           billLoading={isBillLoading}
-          onAdd={() => {
-            void fundWallet();
-          }}
-          canAdd={Boolean(fundAddress)}
-          sendHref={sendHref}
-          withdrawHref={withdrawHref}
-          actionClass={actionClass}
-          spaceTitle={space?.title ?? spaceSlug}
+          onAdd={openFunds('add')}
+          onSend={openFunds('send')}
+          onWithdraw={openFunds('withdraw')}
+          spaceTitle={space?.title || community?.spaceTitle || spaceSlug}
           bank={community?.bank ?? null}
-          treasuryAddress={community?.treasuryAddress ?? space?.address ?? null}
+          treasuryAddress={community?.treasuryAddress ?? null}
           payOpen={payOpen}
           onPayOpenChange={setPayOpen}
         />
@@ -420,13 +478,10 @@ export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
           holdings={holdings}
           locale={locale}
           fundsLabel={formatFromUsd(fiatUsdTotal(holdings))}
-          onAdd={() => {
-            void fundWallet();
-          }}
-          canAdd={Boolean(fundAddress)}
-          sendHref={sendHref}
-          withdrawHref={withdrawHref}
-          actionClass={actionClass}
+          onAdd={openFunds('add')}
+          onSend={openFunds('send')}
+          onWithdraw={openFunds('withdraw')}
+          catalogueFailed={Boolean(catalogueError)}
           typeLabel={(type, part) =>
             tTypes(
               `plugins.issueNewToken.general.tokenTypeOptions.${type}.${part}` as Parameters<
@@ -436,6 +491,25 @@ export function SpaceMemberWallet({ lang, spaceSlug }: SpaceMemberWalletProps) {
           }
         />
       )}
+      <AddFundsDialog
+        open={fundsDialog === 'add'}
+        onOpenChange={(open) => setFundsDialog(open ? 'add' : null)}
+        personSlug={person.slug}
+        canUseCard={Boolean(fundAddress)}
+        onCard={() => {
+          void fundWallet();
+        }}
+      />
+      <SendFundsDialog
+        open={fundsDialog === 'send'}
+        onOpenChange={(open) => setFundsDialog(open ? 'send' : null)}
+        personSlug={person.slug}
+      />
+      <WithdrawFundsDialog
+        open={fundsDialog === 'withdraw'}
+        onOpenChange={(open) => setFundsDialog(open ? 'withdraw' : null)}
+        personSlug={person.slug}
+      />
     </div>
   );
 }
@@ -444,15 +518,14 @@ function EnergyWallet({
   issued,
   holdings,
   energyTokenAddress,
+  sources,
   locale,
   fundsLabel,
   billAmount,
   billLoading,
   onAdd,
-  canAdd,
-  sendHref,
-  withdrawHref,
-  actionClass,
+  onSend,
+  onWithdraw,
   spaceTitle,
   bank,
   treasuryAddress,
@@ -462,15 +535,14 @@ function EnergyWallet({
   issued: WalletTokenRef[];
   holdings: WalletHolding[];
   energyTokenAddress?: string | null;
+  sources?: SpaceEnergySource[];
   locale: string;
   fundsLabel: string;
   billAmount: string | null;
   billLoading: boolean;
   onAdd: () => void;
-  canAdd: boolean;
-  sendHref: string;
-  withdrawHref: string;
-  actionClass: string;
+  onSend: () => void;
+  onWithdraw: () => void;
   spaceTitle: string;
   bank: MemberEnergyBankPay | null;
   treasuryAddress: string | null;
@@ -483,6 +555,16 @@ function EnergyWallet({
   const impact = tokensOfType(issued, 'impact');
   const billLabel = formatEuros(billAmount, locale);
   const billIsClear = billAmount === '0.00';
+  const spacePrice = communityPriceEurosPerKwh(sources);
+  const spacePriceLabel =
+    spacePrice == null
+      ? null
+      : new Intl.NumberFormat(locale, {
+          style: 'currency',
+          currency: 'EUR',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 4,
+        }).format(spacePrice);
 
   return (
     <>
@@ -492,7 +574,7 @@ function EnergyWallet({
             <TokenRows tokens={credits} holdings={holdings} locale={locale} />
           ) : (
             <Amount
-              value={formatCount(
+              value={formatTokenAmount(
                 credits[0] ? balanceOf(holdings, credits[0].address) : 0,
                 locale,
               )}
@@ -505,10 +587,8 @@ function EnergyWallet({
         <FundsCard
           fundsLabel={fundsLabel}
           onAdd={onAdd}
-          canAdd={canAdd}
-          sendHref={sendHref}
-          withdrawHref={withdrawHref}
-          actionClass={actionClass}
+          onSend={onSend}
+          onWithdraw={onWithdraw}
         />
 
         <WalletCard label={t('bill')} meta={t('toSettle')}>
@@ -531,6 +611,15 @@ function EnergyWallet({
           >
             {t('payInvoice')}
           </Button>
+        </WalletCard>
+
+        <WalletCard label={t('savings')} meta={t('thisMonth')}>
+          <Amount value="—" hint={t('savingsUnavailable')} />
+          {spacePriceLabel ? (
+            <p className="text-1 text-neutral-11">
+              {t('savingsPrice', { price: spacePriceLabel })}
+            </p>
+          ) : null}
         </WalletCard>
 
         {impact.length > 0 ? (
@@ -557,6 +646,7 @@ function EnergyWallet({
         onOpenChange={onPayOpenChange}
         amountLabel={billLabel}
         settleAmount={billAmount}
+        billLoading={billLoading}
         spaceTitle={spaceTitle}
         bank={bank}
         treasuryAddress={treasuryAddress}
@@ -568,17 +658,13 @@ function EnergyWallet({
 function FundsCard({
   fundsLabel,
   onAdd,
-  canAdd,
-  sendHref,
-  withdrawHref,
-  actionClass,
+  onSend,
+  onWithdraw,
 }: {
   fundsLabel: string;
   onAdd: () => void;
-  canAdd: boolean;
-  sendHref: string;
-  withdrawHref: string;
-  actionClass: string;
+  onSend: () => void;
+  onWithdraw: () => void;
 }) {
   const t = useTranslations('SpaceWallet');
 
@@ -586,20 +672,17 @@ function FundsCard({
     <WalletCard label={t('funds')} meta={t('available')}>
       <Amount value={fundsLabel} hint={t('fundsHint')} />
       <div className="flex flex-col gap-2">
-        <Button
-          type="button"
-          className="w-full"
-          onClick={onAdd}
-          disabled={!canAdd}
-        >
+        <Button type="button" className="w-full" onClick={onAdd}>
           <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
           {t('addFunds')}
         </Button>
         <div className="grid grid-cols-2 gap-2">
-          <Link
-            href={sendHref}
-            className={actionClass}
-            onClick={() => prepareWalletActionNavigation()}
+          <Button
+            type="button"
+            variant="outline"
+            colorVariant="neutral"
+            className="w-full"
+            onClick={onSend}
           >
             <ArrowUpFromLine
               className="size-3.5"
@@ -607,15 +690,17 @@ function FundsCard({
               aria-hidden
             />
             {t('sendFunds')}
-          </Link>
-          <Link
-            href={withdrawHref}
-            className={actionClass}
-            onClick={() => prepareWalletActionNavigation()}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            colorVariant="neutral"
+            className="w-full"
+            onClick={onWithdraw}
           >
             <Landmark className="size-3.5" strokeWidth={1.5} aria-hidden />
             {t('withdrawFunds')}
-          </Link>
+          </Button>
         </div>
       </div>
     </WalletCard>
@@ -647,7 +732,7 @@ function TokenBalanceCard({
     >
       {single ? (
         <Amount
-          value={formatCount(balanceOf(holdings, single.address), locale)}
+          value={formatTokenAmount(balanceOf(holdings, single.address), locale)}
           symbol={single.symbol}
           hint={hint}
         />
@@ -694,7 +779,7 @@ function OwnershipCard({
       {single && figures ? (
         <div className="flex flex-col gap-1">
           <p className="text-6 font-medium tabular-nums">
-            {formatCount(figures.owned, locale)}
+            {formatTokenAmount(figures.owned, locale)}
           </p>
           {single.symbol ? (
             <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
@@ -704,8 +789,8 @@ function OwnershipCard({
           {figures.total != null ? (
             <p className="text-1 text-neutral-11">
               {t('ownedOf', {
-                owned: formatCount(figures.owned, locale),
-                total: formatCount(figures.total, locale),
+                owned: formatTokenAmount(figures.owned, locale),
+                total: formatTokenAmount(figures.total, locale),
               })}
             </p>
           ) : null}
@@ -732,10 +817,9 @@ function TokenTypeWallet({
   locale,
   fundsLabel,
   onAdd,
-  canAdd,
-  sendHref,
-  withdrawHref,
-  actionClass,
+  onSend,
+  onWithdraw,
+  catalogueFailed,
   typeLabel,
 }: {
   issued: WalletTokenRef[];
@@ -743,10 +827,9 @@ function TokenTypeWallet({
   locale: string;
   fundsLabel: string;
   onAdd: () => void;
-  canAdd: boolean;
-  sendHref: string;
-  withdrawHref: string;
-  actionClass: string;
+  onSend: () => void;
+  onWithdraw: () => void;
+  catalogueFailed: boolean;
   typeLabel: (
     type: SpaceMemberTokenType,
     part: 'label' | 'description',
@@ -761,10 +844,8 @@ function TokenTypeWallet({
         <FundsCard
           fundsLabel={fundsLabel}
           onAdd={onAdd}
-          canAdd={canAdd}
-          sendHref={sendHref}
-          withdrawHref={withdrawHref}
-          actionClass={actionClass}
+          onSend={onSend}
+          onWithdraw={onWithdraw}
         />
         {groups.map((group) => (
           <TokenBalanceCard
@@ -777,7 +858,7 @@ function TokenTypeWallet({
           />
         ))}
       </div>
-      {groups.length === 0 ? (
+      {groups.length === 0 && !catalogueFailed ? (
         <p className="text-2 text-neutral-11">{t('noTokens')}</p>
       ) : null}
     </div>

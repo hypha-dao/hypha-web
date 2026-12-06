@@ -1,0 +1,616 @@
+'use client';
+
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { Loader2 } from 'lucide-react';
+import {
+  useJwt,
+  useMe,
+  useTransferTokensMutation,
+} from '@hypha-platform/core/client';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  Input,
+  Label,
+} from '@hypha-platform/ui';
+import { MemberHomeSendTokensWidget } from '../../people/components/member-home-chat-widgets';
+import { shortenWalletAddress } from '../../common/wallet-flow-card';
+import { DepositInstructionsPanel } from '../../banking/components/deposit-instructions-fields';
+import { BankRailActionPicker } from '../../banking/components/bank-rail-action-picker';
+import { openBankVerificationFlowLink } from '../../banking/open-bank-verification-tos';
+import { getDefaultBankCurrencyCodes } from '../../banking/bank-currency-display';
+import type { BankCurrencyCode } from '../../banking/bank-currency-display';
+import {
+  getAvailableAddAccountRailOptions,
+  hasApprovedBankCurrencies,
+  isBankRailSelectable,
+} from '../../banking/banking-ui';
+import {
+  useBankCustomerStatus,
+  useProvisionVirtualAccount,
+  useRequestBankOnboarding,
+  useVirtualAccounts,
+} from '../../banking/hooks';
+import { useUserAssets } from '../../treasury/hooks/use-user-assets';
+import { isFiatStablecoinAddress } from './space-wallet-model';
+
+type DialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  personSlug: string;
+};
+
+function WalletDialog({
+  open,
+  onOpenChange,
+  title,
+  children,
+  wide,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className={
+          wide
+            ? 'max-h-[85vh] overflow-y-auto sm:max-w-2xl'
+            : 'max-h-[85vh] overflow-y-auto sm:max-w-md'
+        }
+      >
+        <DialogTitle className="pr-8 text-3">{title}</DialogTitle>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Choice({
+  title,
+  body,
+  onClick,
+  disabled,
+}: {
+  title: string;
+  body: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      className="craft-card flex flex-col gap-1 p-4 text-left hover:bg-neutral-2 disabled:cursor-not-allowed disabled:opacity-50"
+      onClick={onClick}
+    >
+      <span className="text-2 font-medium">{title}</span>
+      <span className="text-1 text-neutral-11">{body}</span>
+    </button>
+  );
+}
+
+function BackButton({ onClick }: { onClick: () => void }) {
+  const t = useTranslations('SpaceWallet');
+  return (
+    <button
+      type="button"
+      className="self-start text-1 text-neutral-11 underline-offset-2 hover:underline"
+      onClick={onClick}
+    >
+      {t('back')}
+    </button>
+  );
+}
+
+function BankDetailsForm({
+  personSlug,
+  initialName,
+  initialEmail,
+  onDone,
+}: {
+  personSlug: string;
+  initialName: string;
+  initialEmail: string;
+  onDone: () => void;
+}) {
+  const t = useTranslations('SpaceWallet');
+  const basePath = `/api/v1/people/${personSlug}/banking`;
+  const { refresh } = useBankCustomerStatus({ basePath });
+  const { requestOnboarding, isSubmitting, error } = useRequestBankOnboarding({
+    basePath,
+  });
+  const [name, setName] = useState(initialName);
+  const [email, setEmail] = useState(initialEmail);
+  const missing = !name.trim() || !email.trim();
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (missing) return;
+        void (async () => {
+          try {
+            await requestOnboarding({
+              legalName: name.trim(),
+              contactEmail: email.trim(),
+              requestedRails: getDefaultBankCurrencyCodes(),
+            });
+            const updated = await refresh();
+            openBankVerificationFlowLink(updated ?? undefined);
+            onDone();
+          } catch {
+            // The hook keeps the message.
+          }
+        })();
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="bank-name">{t('bankName')}</Label>
+        <Input
+          id="bank-name"
+          value={name}
+          autoComplete="name"
+          onChange={(event) => setName(event.target.value)}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="bank-email">{t('bankEmail')}</Label>
+        <Input
+          id="bank-email"
+          type="email"
+          value={email}
+          autoComplete="email"
+          onChange={(event) => setEmail(event.target.value)}
+        />
+      </div>
+      {missing ? (
+        <p className="text-1 text-neutral-11">{t('bankMissingName')}</p>
+      ) : null}
+      {error ? <p className="text-1 text-error-11">{error}</p> : null}
+      <Button
+        type="submit"
+        disabled={isSubmitting || missing}
+        className="w-full"
+      >
+        {isSubmitting ? t('bankLoading') : t('bankContinue')}
+      </Button>
+    </form>
+  );
+}
+
+function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
+  const t = useTranslations('SpaceWallet');
+  const { person } = useMe();
+  const basePath = `/api/v1/people/${personSlug}/banking`;
+  const { status, isLoading, isRefreshing, refresh } = useBankCustomerStatus({
+    basePath,
+  });
+  const approved = Boolean(status && hasApprovedBankCurrencies(status));
+  const {
+    accounts,
+    isLoading: accountsLoading,
+    refresh: refreshAccounts,
+  } = useVirtualAccounts({ basePath, enabled: approved });
+  const {
+    createAccount,
+    creatingCurrency,
+    error: createError,
+  } = useProvisionVirtualAccount({ basePath });
+  const [editing, setEditing] = useState(false);
+
+  const options = useMemo(
+    () =>
+      status && approved
+        ? getAvailableAddAccountRailOptions(status, accounts)
+        : [],
+    [accounts, approved, status],
+  );
+  const pickerOptions = useMemo(
+    () =>
+      options.map((option) => ({
+        id: option.railKey,
+        currency: option.currency as BankCurrencyCode,
+        endorsement: option.endorsement,
+        operationalStatus: option.operationalStatus,
+        destinationCurrencies: option.destinationCurrencies,
+        defaultDestinationCurrency: option.defaultDestinationCurrency,
+      })),
+    [options],
+  );
+  const defaultOption =
+    pickerOptions.find((option) =>
+      isBankRailSelectable(option.operationalStatus),
+    ) ?? pickerOptions[0];
+  const defaultId = defaultOption?.id ?? '';
+  const defaultDestination =
+    defaultOption?.defaultDestinationCurrency ??
+    defaultOption?.destinationCurrencies[0] ??
+    'usdc';
+  const [selectedId, setSelectedId] = useState(defaultId);
+  const [destinationCurrency, setDestinationCurrency] =
+    useState(defaultDestination);
+
+  useEffect(() => {
+    setSelectedId(defaultId);
+    setDestinationCurrency(defaultDestination);
+  }, [defaultDestination, defaultId]);
+
+  const legalName = [person?.name, person?.surname].filter(Boolean).join(' ');
+  const email = person?.email?.trim() ?? '';
+
+  if (isLoading && status == null) {
+    return (
+      <p className="flex items-center gap-2 text-1 text-neutral-11">
+        <Loader2 className="size-4 animate-spin" aria-hidden />
+        {t('bankLoading')}
+      </p>
+    );
+  }
+
+  if (!status || editing) {
+    return (
+      <BankDetailsForm
+        personSlug={personSlug}
+        initialName={legalName}
+        initialEmail={email}
+        onDone={() => setEditing(false)}
+      />
+    );
+  }
+
+  if (status.pendingEmailConfirmation) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-2">{t('bankCheckEmail')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          colorVariant="neutral"
+          onClick={() => setEditing(true)}
+        >
+          {t('bankChangeEmail')}
+        </Button>
+      </div>
+    );
+  }
+
+  if (!approved) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-2">{t('bankVerifying')}</p>
+        <Button
+          type="button"
+          onClick={() => openBankVerificationFlowLink(status)}
+        >
+          {t('bankContinueVerification')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          colorVariant="neutral"
+          disabled={isRefreshing}
+          onClick={() => {
+            void refresh();
+          }}
+        >
+          {isRefreshing ? t('bankLoading') : t('bankRefresh')}
+        </Button>
+      </div>
+    );
+  }
+
+  const selected = options.find((option) => option.railKey === selectedId);
+  const selectable = Boolean(
+    selected && isBankRailSelectable(selected.operationalStatus),
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-1 text-neutral-11">{t('bankReady')}</p>
+      {accountsLoading ? (
+        <p className="text-1 text-neutral-11">{t('bankLoading')}</p>
+      ) : (
+        accounts.map((account) => (
+          <DepositInstructionsPanel key={account.id} account={account} />
+        ))
+      )}
+      {pickerOptions.length > 0 ? (
+        <BankRailActionPicker
+          mode="account"
+          options={pickerOptions}
+          selectedId={selectedId}
+          onSelectedIdChange={(id) => {
+            setSelectedId(id);
+            const next = pickerOptions.find((option) => option.id === id);
+            setDestinationCurrency(
+              next?.defaultDestinationCurrency ??
+                next?.destinationCurrencies[0] ??
+                'usdc',
+            );
+          }}
+          destinationCurrency={destinationCurrency}
+          onDestinationCurrencyChange={setDestinationCurrency}
+          primaryActionLabel={
+            selectable
+              ? accounts.length > 0
+                ? t('bankAddCurrency')
+                : t('bankOpen')
+              : t('bankContinueVerification')
+          }
+          primaryActionLoading={creatingCurrency != null}
+          onPrimaryAction={() => {
+            if (!selected || !selectable) {
+              openBankVerificationFlowLink(status);
+              return;
+            }
+            void createAccount(selected.currency as BankCurrencyCode, {
+              destinationCurrency,
+            })
+              .then(() => refreshAccounts())
+              .catch(() => undefined);
+          }}
+        />
+      ) : null}
+      {createError ? (
+        <p className="text-1 text-error-11">{createError}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function SendFundsDialog({
+  open,
+  onOpenChange,
+  personSlug,
+}: DialogProps) {
+  const t = useTranslations('SpaceWallet');
+  const { person } = useMe();
+  const name = [person?.name, person?.surname].filter(Boolean).join(' ');
+
+  return (
+    <WalletDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('sendTitle')}
+      wide
+    >
+      <MemberHomeSendTokensWidget
+        personSlug={personSlug}
+        hasWallet={Boolean(person?.address)}
+        people={[]}
+        spaces={[]}
+        fallbackName={name || personSlug}
+        framed={false}
+      />
+    </WalletDialog>
+  );
+}
+
+export function AddFundsDialog({
+  open,
+  onOpenChange,
+  personSlug,
+  onCard,
+  canUseCard,
+}: DialogProps & { onCard: () => void; canUseCard: boolean }) {
+  const t = useTranslations('SpaceWallet');
+  const [step, setStep] = useState<'choose' | 'bank'>('choose');
+
+  return (
+    <WalletDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setStep('choose');
+        onOpenChange(next);
+      }}
+      title={t('addChooseTitle')}
+      wide={step === 'bank'}
+    >
+      {step === 'choose' ? (
+        <div className="flex flex-col gap-2">
+          <Choice
+            title={t('addCardTitle')}
+            body={t('addCardBody')}
+            disabled={!canUseCard}
+            onClick={() => {
+              onOpenChange(false);
+              window.setTimeout(onCard, 200);
+            }}
+          />
+          {!canUseCard ? (
+            <p className="text-1 text-neutral-11">{t('cardNeedsWallet')}</p>
+          ) : null}
+          <Choice
+            title={t('addBankTitle')}
+            body={t('addBankBody')}
+            onClick={() => setStep('bank')}
+          />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <BackButton onClick={() => setStep('choose')} />
+          <VirtualBankAccountFlow personSlug={personSlug} />
+        </div>
+      )}
+    </WalletDialog>
+  );
+}
+
+function WithdrawToAddress() {
+  const t = useTranslations('SpaceWallet');
+  const { person } = useMe();
+  const { jwt } = useJwt();
+  const { assets, isLoading } = useUserAssets({ personSlug: person?.slug });
+  const { transferTokens, isTransferring, transferError } =
+    useTransferTokensMutation({ authToken: jwt });
+  const address = person?.address?.trim() ?? '';
+  const stablecoins = assets.filter(
+    (asset) =>
+      asset.address &&
+      asset.value > 0 &&
+      isFiatStablecoinAddress(asset.address),
+  );
+  const [token, setToken] = useState('');
+  const [amount, setAmount] = useState('');
+  const [sent, setSent] = useState(false);
+  const holding = stablecoins.find((asset) => asset.address === token);
+  const parsed = Number(amount);
+  const tooMuch =
+    holding != null && Number.isFinite(parsed) && parsed > holding.value;
+
+  if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
+    return <p className="text-1 text-neutral-11">{t('cardNeedsWallet')}</p>;
+  }
+
+  if (sent) {
+    return <p className="text-2">{t('withdrawSent')}</p>;
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!token || !Number.isFinite(parsed) || parsed <= 0 || tooMuch) {
+          return;
+        }
+        void (async () => {
+          try {
+            await transferTokens({
+              recipient: address,
+              payouts: [{ amount, token }],
+            });
+            setSent(true);
+          } catch {
+            // transferError is shown below.
+          }
+        })();
+      }}
+    >
+      <div className="craft-card flex items-center gap-3 p-3">
+        <input
+          type="radio"
+          name="withdraw-recipient"
+          checked
+          onChange={() => undefined}
+          aria-label={t('yourAddress')}
+        />
+        <span className="flex min-w-0 flex-col">
+          <span className="text-2">{t('yourAddress')}</span>
+          <span className="truncate text-1 text-neutral-11">
+            {shortenWalletAddress(address)}
+          </span>
+        </span>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="withdraw-token">{t('token')}</Label>
+        <select
+          id="withdraw-token"
+          className="h-10 border border-border bg-background px-3 text-2"
+          value={token}
+          onChange={(event) => setToken(event.target.value)}
+        >
+          <option value="">{t('token')}</option>
+          {stablecoins.map((asset) => (
+            <option key={asset.address} value={asset.address}>
+              {asset.symbol} · {asset.value}
+            </option>
+          ))}
+        </select>
+        {isLoading || stablecoins.length > 0 ? null : (
+          <p className="text-1 text-neutral-11">{t('noStablecoins')}</p>
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="withdraw-amount">{t('amount')}</Label>
+        <Input
+          id="withdraw-amount"
+          inputMode="decimal"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+        />
+        {tooMuch ? (
+          <p className="text-1 text-error-11">{t('withdrawTooMuch')}</p>
+        ) : null}
+      </div>
+      {transferError ? (
+        <p className="text-1 text-error-11">
+          {transferError instanceof Error
+            ? transferError.message
+            : t('withdrawFailed')}
+        </p>
+      ) : null}
+      <Button
+        type="submit"
+        disabled={
+          isTransferring ||
+          !token ||
+          !Number.isFinite(parsed) ||
+          parsed <= 0 ||
+          tooMuch
+        }
+        className="w-full"
+      >
+        {isTransferring ? t('bankLoading') : t('confirmWithdraw')}
+      </Button>
+    </form>
+  );
+}
+
+export function WithdrawFundsDialog({
+  open,
+  onOpenChange,
+  personSlug,
+}: DialogProps) {
+  const t = useTranslations('SpaceWallet');
+  const [step, setStep] = useState<'choose' | 'address' | 'bank'>('choose');
+
+  return (
+    <WalletDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setStep('choose');
+        onOpenChange(next);
+      }}
+      title={
+        step === 'address' ? t('confirmWithdraw') : t('withdrawChooseTitle')
+      }
+      wide={step === 'bank'}
+    >
+      {step === 'choose' ? (
+        <div className="flex flex-col gap-2">
+          <Choice
+            title={t('withdrawAddressTitle')}
+            body={t('withdrawAddressBody')}
+            onClick={() => setStep('address')}
+          />
+          <Choice
+            title={t('withdrawBankTitle')}
+            body={t('withdrawBankBody')}
+            onClick={() => setStep('bank')}
+          />
+        </div>
+      ) : null}
+      {step === 'address' ? (
+        <div className="flex flex-col gap-4">
+          <BackButton onClick={() => setStep('choose')} />
+          <WithdrawToAddress />
+        </div>
+      ) : null}
+      {step === 'bank' ? (
+        <div className="flex flex-col gap-4">
+          <BackButton onClick={() => setStep('choose')} />
+          <VirtualBankAccountFlow personSlug={personSlug} />
+        </div>
+      ) : null}
+    </WalletDialog>
+  );
+}

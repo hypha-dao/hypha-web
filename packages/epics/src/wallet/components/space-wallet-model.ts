@@ -1,8 +1,9 @@
 /**
  * What the space wallet shows.
  *
- * Savings — the gap between a public energy tariff and the community price —
- * has no price source yet, so the view does not invent that figure.
+ * Savings is the gap between a public energy tariff and this space's price.
+ * The space price is `basePricePerKwh` (euro cents). No public tariff is
+ * available here, so the view shows the card and does not invent the gap.
  */
 
 export const SPACE_MEMBER_TOKEN_TYPES = [
@@ -31,7 +32,15 @@ export type WalletHolding = {
   supplyTotal?: number | null;
 };
 
-const FIAT_STABLECOIN_SYMBOLS = new Set(['USDC', 'EURC', 'AUDD']);
+/**
+ * Catalogue contracts for USDC, EURC, and AUDD (`TOKENS` in core).
+ * A same-ticker token at another address is not member funds.
+ */
+const FIAT_STABLECOIN_ADDRESSES = new Set([
+  '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+  '0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42',
+  '0x449b3317a6d1efb1bc3ba0700c9eaa4ffff4ae65',
+]);
 
 export function normalizeTokenAddress(address: string | null | undefined) {
   return (address ?? '').trim().toLowerCase();
@@ -170,12 +179,52 @@ export function ownershipFigures(
   return { owned, total, percent };
 }
 
+export function isFiatStablecoinAddress(address: string | null | undefined) {
+  return FIAT_STABLECOIN_ADDRESSES.has(normalizeTokenAddress(address));
+}
+
 /** Member stablecoins the existing add, send, and withdraw flows already move. */
 export function fiatUsdTotal(holdings: WalletHolding[]): number {
   return holdings.reduce((sum, holding) => {
-    if (!FIAT_STABLECOIN_SYMBOLS.has(holding.symbol.trim().toUpperCase())) {
+    if (!isFiatStablecoinAddress(holding.address)) {
       return sum;
     }
     return sum + (Number.isFinite(holding.usdEqual) ? holding.usdEqual : 0);
   }, 0);
+}
+
+/** Readable token amounts. Small positives keep enough digits to stay nonzero. */
+export function formatTokenAmount(value: number, locale: string) {
+  if (!Number.isFinite(value)) return '0';
+  const abs = Math.abs(value);
+  if (abs > 0 && abs < 0.01) {
+    return new Intl.NumberFormat(locale, {
+      maximumSignificantDigits: 4,
+    }).format(value);
+  }
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
+  }).format(value);
+}
+
+const MAX_COMMUNITY_PRICE_CENTS = 10_000;
+
+/** Euros per kWh from the active source, or null when the price is unusable. */
+export function communityPriceEurosPerKwh(
+  sources:
+    | Array<{ active?: boolean; basePricePerKwh?: string | null }>
+    | null
+    | undefined,
+): number | null {
+  if (!sources || sources.length === 0) return null;
+  const source = sources.find((entry) => entry.active) ?? sources[0];
+  const cents = Number(source?.basePricePerKwh);
+  if (
+    !Number.isFinite(cents) ||
+    cents <= 0 ||
+    cents > MAX_COMMUNITY_PRICE_CENTS
+  ) {
+    return null;
+  }
+  return cents / 100;
 }
