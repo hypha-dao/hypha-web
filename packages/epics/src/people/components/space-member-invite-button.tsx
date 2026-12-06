@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
-import { Check, UserPlus } from 'lucide-react';
+import { Check, ChevronDown, UserPlus } from 'lucide-react';
 import { localeMetadata } from '@hypha-platform/i18n/client';
 import {
   shareInvitePath,
@@ -18,6 +18,9 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
   Input,
   Select,
   SelectContent,
@@ -27,7 +30,10 @@ import {
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
-import { readAppLayoutMode } from '../../common/app-layout-mode';
+import {
+  LayoutModeMenuContent,
+  LayoutModeValue,
+} from '../../common/layout-context-switch';
 import { ActionGate } from '../../common/action-capabilities';
 import { useSpaceMember } from '../../spaces';
 import { PersonAvatar } from './person-avatar';
@@ -73,7 +79,6 @@ export function SpaceMemberInviteButton({
   variant?: 'default' | 'hero' | 'chrome';
 }) {
   const t = useTranslations('MembersTab');
-  const tNav = useTranslations('Navigation');
   const { jwt } = useJwt();
   const { resolvedTheme } = useTheme();
   const { space } = useSpaceBySlug(spaceSlug);
@@ -101,8 +106,7 @@ export function SpaceMemberInviteButton({
 
   useEffect(() => {
     if (open && !openedRef.current) {
-      const stored = readAppLayoutMode();
-      setLayout(stored);
+      setLayout('focus');
       const nextLang = SPACE_INVITE_LOCALES.find((code) => code === lang);
       setLanguage(nextLang ?? 'en');
       setAppearance(resolvedTheme === 'light' ? 'light' : 'dark');
@@ -310,25 +314,30 @@ export function SpaceMemberInviteButton({
           ) : null}
           <div className="grid gap-3 sm:grid-cols-3">
             <InviteField label={t('inviteLinkLayout')}>
-              <Select
-                value={layout}
-                onValueChange={(value) =>
-                  changeDefaults(() => setLayout(value as SpaceInviteLayout))
-                }
-              >
-                <SelectTrigger aria-label={t('inviteLinkLayout')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="focus">{tNav('layoutFocus')}</SelectItem>
-                  <SelectItem value="expanded">
-                    {tNav('layoutExpanded')}
-                  </SelectItem>
-                  <SelectItem value="complete">
-                    {tNav('layoutComplete')}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t('inviteLinkLayout')}
+                    className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-border bg-neutral-1 px-3 py-2 text-2 focus-visible:border-foreground focus-visible:outline-none data-[state=open]:border-foreground"
+                  >
+                    <LayoutModeValue mode={layout} />
+                    <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  side="bottom"
+                  sideOffset={6}
+                  collisionPadding={12}
+                  className="z-[120] min-w-[10.5rem] border border-border/90 bg-popover px-1 py-1 text-popover-foreground shadow-xl"
+                >
+                  <LayoutModeMenuContent
+                    mode={layout}
+                    onSelect={(item) => changeDefaults(() => setLayout(item))}
+                  />
+                </DropdownMenuContent>
+              </DropdownMenu>
             </InviteField>
             <InviteField label={t('inviteLinkLanguage')}>
               <Select
