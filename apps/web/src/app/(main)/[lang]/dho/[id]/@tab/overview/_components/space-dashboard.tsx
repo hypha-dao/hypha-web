@@ -175,6 +175,7 @@ function SpaceMemberCircles({
   people,
   membersHref,
   title,
+  actionsHost = false,
 }: {
   people: Array<{
     id: number;
@@ -186,6 +187,8 @@ function SpaceMemberCircles({
   }>;
   membersHref: string;
   title: string;
+  /** When the cover is hidden, Invite and the trial label park in this title row. */
+  actionsHost?: boolean;
 }) {
   const t = useTranslations('OverviewOps');
   const { person: me } = useMe();
@@ -225,7 +228,15 @@ function SpaceMemberCircles({
 
   return (
     <section aria-label={title} className="min-w-0 max-w-full">
-      <h2 className={SECTION_TITLE}>{title}</h2>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className={cn(SECTION_TITLE, 'shrink-0')}>{title}</h2>
+        {actionsHost ? (
+          <div
+            data-space-overview-actions=""
+            className="ms-auto flex max-w-full shrink-0 items-center justify-end overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          />
+        ) : null}
+      </div>
       <ul
         ref={listRef}
         className="mt-4 flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
@@ -829,7 +840,15 @@ export function SpaceDashboard({
       if (membersLoading) {
         return (
           <section key="people" className="min-w-0 max-w-full" aria-hidden>
-            <div className="h-7 w-40 bg-neutral-3" />
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="h-7 w-40 bg-neutral-3" />
+              {!showBanner ? (
+                <div
+                  data-space-overview-actions=""
+                  className="flex min-w-0 items-center justify-end gap-2"
+                />
+              ) : null}
+            </div>
             <div className="mt-4 flex max-w-full flex-nowrap gap-3 overflow-hidden">
               {Array.from({ length: 5 }, (_, index) => (
                 <span
@@ -849,6 +868,7 @@ export function SpaceDashboard({
           people={people}
           membersHref={`${home}/members`}
           title={peopleTitle}
+          actionsHost={!showBanner}
         />
       );
     }
