@@ -106,10 +106,17 @@ describe('encrypted secrets', () => {
     );
   });
 
+  it('refuses to encrypt an empty value', () => {
+    expect(codeOf(() => encryptSecret('', 'app', rings))).toBe('secret_empty');
+  });
+
   it('refuses tampering, a copied row, a relabelled key id and a missing keyring', () => {
     const row = encryptSecret(URL_VALUE, 'app', rings);
     const [v, iv, body, tag] = row.payload.split('.');
-    const flipped = `${v}.${iv}.${body!.slice(0, -2)}AA.${tag}`;
+    // Flip one bit of the first ciphertext byte: always a different ciphertext.
+    const bytes = Buffer.from(body!, 'base64url');
+    bytes[0] = bytes[0]! ^ 1;
+    const flipped = `${v}.${iv}.${bytes.toString('base64url')}.${tag}`;
     expect(
       codeOf(() => decryptSecret({ ...row, payload: flipped }, rings)),
     ).toBe('decrypt_failed');

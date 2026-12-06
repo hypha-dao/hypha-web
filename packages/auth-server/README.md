@@ -121,7 +121,11 @@ Without the variable, `pnpm test` runs the tests that need no database and skips
 Channels (tenants), their clients and their data sources are managed with one script, `src/ops/cli.ts`
 (functions in `src/ops/`, no HTTP surface). Each command is **one transaction** with its **audit row**
 (`control_plane_audit`, append-only); after every command a read-only `reconcile` runs and prints drift.
-Nothing here changes what the running app does until the resolver (a later change) reads these tables.
+Channel and source commands change nothing the running app does until the resolver (a later change) reads
+these tables. Client commands act on the authorization server at once: `rotate` replaces the credential, `suspend`
+disables the client, `revoke` disables it and deletes its tokens. Access tokens already issued stay valid until they
+expire (up to 10 minutes), as with a person disconnecting an app; a code exchange in flight at the moment of a
+revoke is the same case.
 
 ```powershell
 $env:OPS_DATABASE_URL = '<the database to act on>'      # required; no fallback to the app's own variables
@@ -132,7 +136,7 @@ npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | `channel create --slug --name [--owner-person-id]`                                   | A channel in `pending`. Clients may be created on it; nothing is served.                                                  |
 | `channel rename --slug --to`                                                         | Only while `pending`.                                                                                                     |
-| `channel activate --slug`                                                            | `pending` → `active`; needs an active `production` source (`--environment` to name another).                              |
+| `channel activate --slug`                                                            | `pending` → `active`; needs at least one active source (any environment).                                                 |
 | `channel suspend` / `reactivate --slug`                                              | Channel status only (clients untouched). Reactivate needs an active source.                                               |
 | `channel revoke --slug`                                                              | Final. Revokes its clients (as `client revoke`), suspends its sources, keeps the data.                                    |
 | `client create --channel --kind --auth --name --redirect-uri ...`                    | The authorization-server client and its profile, together. See the table below.                                           |
@@ -154,8 +158,8 @@ npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit
 | `public`      | `none`                | none (PKCE only)                                            |
 
 `--kind` is the profile kind (`first_party`, `integrator`, `mcp_host`, `white_label`). Rows written here are marked
-`registered` (like Cursor's hand-set row). An `mcp_host` client defaults to the configured MCP resource
-(`AUTH_SERVER_RESOURCES`); any other kind names its resources with `--resource`.
+`registered` (like Cursor's hand-set row). Only the Hypha channel has a default MCP resource
+(`AUTH_SERVER_RESOURCES`, for an `mcp_host` client); every other client names its resources with `--resource`.
 
 **Environment (names only):** `OPS_DATABASE_URL` · `CONTROL_PLANE_APP_KEYS` (request-path tier key, also in Vercel) ·
 `CONTROL_PLANE_OPS_KEYS` (ops-only tier key, never in Vercel) · `AUTH_SERVER_RESOURCES` · `OPS_ACTOR` (optional).

@@ -41,6 +41,7 @@ export type SecretErrorCode =
   | 'env_not_allowed'
   | 'env_missing'
   | 'keyring_missing'
+  | 'secret_empty'
   | 'keyring_invalid'
   | 'not_found'
   | 'decrypt_failed'
@@ -128,6 +129,8 @@ export function encryptSecret(
   keyrings: Keyrings,
   id: string = randomUUID(),
 ): EncryptedSecret {
+  // An empty value would give an empty ciphertext, which neither decrypt nor the table accepts.
+  if (plaintext.length === 0) throw new SecretStoreError('secret_empty');
   const ring = keyrings[tier];
   if (!ring) throw new SecretStoreError('keyring_missing');
   const key = ring.keys.get(ring.currentId)!;

@@ -44,9 +44,9 @@ const USAGE = `Usage: ops <command> [options]
 
   channel create     --slug <slug> --name <name> [--owner-person-id <id>]
   channel rename     --slug <slug> --to <new-slug>            (only while pending)
-  channel activate   --slug <slug> [--environment production] (needs an active source)
+  channel activate   --slug <slug>   (needs an active source)
   channel suspend    --slug <slug>
-  channel reactivate --slug <slug> [--environment production]
+  channel reactivate --slug <slug>   (needs an active source)
   channel revoke     --slug <slug>                            (revokes its clients too)
 
   client create   --channel <slug> --kind <${CLIENT_PROFILE_KINDS.join('|')}>
@@ -215,11 +215,21 @@ export async function runCli(
   // The banner names the host and database only: never the user or password.
   io.err(`target: ${target.hostname}${target.pathname}   actor: ${actor}`);
 
+  let keyrings: ReturnType<typeof keyringsFromEnv>;
+  try {
+    keyrings = keyringsFromEnv(env);
+  } catch {
+    io.err(
+      'CONTROL_PLANE_APP_KEYS or CONTROL_PLANE_OPS_KEYS is malformed: each entry is <keyId>:<base64 of 32 bytes>, key ids unique.',
+    );
+    return 64;
+  }
+  let exitCode = 0;
   const pool = injected?.pool ?? createAuthDbPool(databaseUrl);
   const ctx: OpsContext = {
     pool,
     actor,
-    keyrings: keyringsFromEnv(env),
+    keyrings,
     env,
     mcpResources: defaultClientResources(parseList(env.AUTH_SERVER_RESOURCES)),
     beforeCommit: injected?.beforeCommit,
@@ -252,7 +262,6 @@ export async function runCli(
           command === 'channel activate' ? activateChannel : reactivateChannel;
         const r = await run(ctx, {
           slug: need(v.slug, 'slug'),
-          environment: v.environment,
         });
         emit(r, `channel "${r.slug}" is ${r.status}`);
         break;
@@ -393,7 +402,8 @@ export async function runCli(
                 r.code ?? 'unknown'
               })`,
         );
-        return r.ok ? 0 : 3;
+        exitCode = r.ok ? 0 : 3;
+        break;
       }
       case 'reconcile': {
         const r = await reconcile(ctx, { fix: !!v.fix });
@@ -415,7 +425,7 @@ export async function runCli(
         'warning: the follow-up reconcile could not run; the command itself succeeded.',
       );
     }
-    return 0;
+    return exitCode;
   } catch (error) {
     if (error instanceof OpsError) {
       io.err(`refused (${error.code}): ${error.message}`);

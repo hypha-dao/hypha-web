@@ -241,9 +241,26 @@ run('sources and secrets', () => {
       scheme: 'enc',
     });
     expect(audit[1]!.detail).toMatchObject({ ok: true, stage: 'ok' });
-    expect(JSON.stringify([result, audit])).not.toContain(
-      new URL(h.TEST_DB_URL!).host,
+    // Only the allowed fields, whatever the test database is called.
+    expect(Object.keys(result).sort()).toEqual(
+      ['environment', 'ok', 'sourceId', 'stage'].sort(),
     );
+    expect(Object.keys(audit[1]!.detail as object).sort()).toEqual(
+      ['code', 'environment', 'ok', 'stage'].sort(),
+    );
+  });
+
+  it('a connection string with a malformed escape fails the check cleanly and is audited', async () => {
+    await addSource(ctx, {
+      channelSlug: 'argonauts',
+      secret: 'postgresql://u:bad%ZZpw@127.0.0.1:1/none',
+      level: 'L1',
+    });
+    const result = await checkSource(ctx, { channelSlug: 'argonauts' });
+    expect(result).toMatchObject({ ok: false, stage: 'connect' });
+    const audit = await t.auditSince(s.pool, mark);
+    expect(audit.map((a) => a.action)).toContain('source.check');
+    expect(JSON.stringify([result, audit])).not.toContain('bad%ZZpw');
   });
 
   it('reports a failed connection by stage and code only', async () => {
@@ -286,5 +303,23 @@ run('sources and secrets', () => {
       stage: 'secret',
       code: 'env_missing',
     });
+    // A variable outside the database names is refused even when it has a value, without connecting.
+    await s.pool.query(
+      `update channel_sources set secret_ref = 'env:SOME_API_KEY'
+        where channel_id = (select id from channels where slug = 'hypha')`,
+    );
+    const outside = await checkSource(
+      { ...ctx, env: { SOME_API_KEY: h.TEST_DB_URL } },
+      { channelSlug: 'hypha' },
+    );
+    expect(outside).toMatchObject({
+      ok: false,
+      stage: 'secret',
+      code: 'env_not_allowed',
+    });
+    await s.pool.query(
+      `update channel_sources set secret_ref = 'env:DEFAULT_DB_URL'
+        where channel_id = (select id from channels where slug = 'hypha')`,
+    );
   });
 });

@@ -13,7 +13,7 @@ export const SECRET_KEY_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 /** The payload shape `v1.<iv>.<ciphertext>.<tag>` and its size cap, as the migration's CHECK says. */
 export const SECRET_PAYLOAD_PATTERN =
   /^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-export const SECRET_PAYLOAD_MAX_LENGTH = 8192;
+export const SECRET_PAYLOAD_MAX_LENGTH = 20000;
 
 /**
  * Encrypted secrets of the control plane (#2781, S7): ciphertext only. `channel_sources.secret_ref`

@@ -267,11 +267,14 @@ export async function checkSource(
     await recordCheck(ctx, source, result);
     return result;
   }
-  const client = new pg.Client({
-    connectionString: value,
-    connectionTimeoutMillis: 8000,
-  });
+  let client: pg.Client | undefined;
   try {
+    // Built inside the try: the driver decodes the URL here and throws on a malformed escape.
+    client = new pg.Client({
+      connectionString: value,
+      connectionTimeoutMillis: 8000,
+      query_timeout: 8000,
+    });
     await client.connect();
     await client.query('select 1');
     result = { ...base, ok: true, stage: 'ok' };
@@ -280,7 +283,7 @@ export async function checkSource(
     const code = (error as { code?: string }).code ?? 'connect_failed';
     result = { ...base, ok: false, stage: 'connect', code };
   } finally {
-    await client.end().catch(() => undefined);
+    await client?.end().catch(() => undefined);
   }
   await recordCheck(ctx, source, result);
   return result;

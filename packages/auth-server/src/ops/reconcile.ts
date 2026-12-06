@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { kindOfResource } from '../config';
-import { ensureDefaultClientProfile } from '../client-profiles';
-import { DEFAULT_SOURCE_ENVIRONMENT } from './constants';
+import {
+  ensureDefaultClientProfile,
+  HYPHA_CHANNEL_ID,
+} from '../client-profiles';
 import { inTransaction, type OpsContext, type Tx } from './context';
 import { writeAudit } from './audit';
 import { setClientState } from './client-state';
@@ -162,14 +164,13 @@ async function scan(
       where ch.status = 'active'
         and not exists (select 1 from channel_sources s
                          where s.channel_id = ch.id and s.source_type = 'postgres'
-                           and s.environment = $1 and s.status = 'active') order by 1`,
-    [DEFAULT_SOURCE_ENVIRONMENT],
+                           and s.status = 'active') order by 1`,
   ))
     add({
       code: 'active_channel_without_active_source',
       severity: 'drift',
       subject: r.slug,
-      note: `active channel with no active ${DEFAULT_SOURCE_ENVIRONMENT} source (it cannot serve)`,
+      note: 'active channel with no active source (it cannot serve)',
       fix: null,
     });
 
@@ -227,7 +228,7 @@ async function applyFix(
     }
     case 'inactive_profile_client_enabled': {
       const { rows } = await tx.query<{ status: 'suspended' | 'revoked' }>(
-        `select status from client_profiles where client_id = $1`,
+        `select status from client_profiles where client_id = $1 for update`,
         [finding.subject],
       );
       if (!rows[0]) return false;
@@ -250,12 +251,17 @@ async function applyFix(
     }
     case 'mcp_host_without_mcp_link': {
       if (!ctx.mcpResources.length) return false;
+      // Only a Hypha client with no resource at all (what the hook would have written). A client
+      // someone made with other resources, or for another channel, is never given more access.
       const { rowCount } = await tx.query(
         `insert into as_oauth_client_resource (id, "clientId", "resourceId", "createdAt")
          select gen_random_uuid()::text, $1, r.identifier, now()
-           from as_oauth_resource r where r.identifier = any($2::text[])
+           from as_oauth_resource r
+          where r.identifier = any($2::text[])
+            and not exists (select 1 from as_oauth_client_resource l where l."clientId" = $1)
+            and exists (select 1 from client_profiles p where p.client_id = $1 and p.channel_id = $3)
          on conflict ("clientId", "resourceId") do nothing`,
-        [finding.subject, [...ctx.mcpResources]],
+        [finding.subject, [...ctx.mcpResources], HYPHA_CHANNEL_ID],
       );
       return (rowCount ?? 0) > 0;
     }

@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { validatePublicClientJwks } from '@better-auth/oauth-provider/internal';
+import { withImpliedScopes } from '../auth';
+import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import { AUTH_SERVER_SCOPES } from '../config';
 import { isAcceptableRedirectUri } from '../registration';
 import { REGISTERED_CLIENT_MARKER } from '../consent';
@@ -133,8 +135,9 @@ function validateScopes(scopes: readonly string[] | undefined): string[] {
   for (const scope of requested)
     if (!known.includes(scope))
       throw new OpsError('invalid', `unknown scope "${scope}"`);
-  // The authorize hook always adds offline_access, so the row must be able to carry it.
-  return [...new Set([...requested, 'offline_access'])];
+  // The authorize hook adds offline_access, and spaces:read next to a write scope, to every
+  // request; the row must be able to carry what the hook will add.
+  return [...new Set(withImpliedScopes(requested))];
 }
 
 export type CreateClientInput = {
@@ -203,20 +206,7 @@ export async function createClient(
   const jwks = input.auth === 'jwt' ? parseJwks(input.jwks) : null;
   if (input.auth !== 'jwt' && input.jwks !== undefined)
     throw new OpsError('invalid', 'jwks is only for auth "jwt"');
-  const resources = [
-    ...new Set(
-      input.resources?.length
-        ? input.resources
-        : input.kind === 'mcp_host'
-        ? ctx.mcpResources
-        : [],
-    ),
-  ];
-  if (resources.length === 0)
-    throw new OpsError(
-      'invalid',
-      'name at least one resource the client may use (a client with none gets no token)',
-    );
+  const named = [...new Set(input.resources ?? [])];
   const secret =
     input.auth === 'secret' || input.auth === 'secret-post'
       ? newSecret()
@@ -232,6 +222,18 @@ export async function createClient(
       throw new OpsError(
         'state',
         `channel "${channel.slug}" is ${channel.status}: no new clients`,
+      );
+    // Only the Hypha channel has a default MCP resource. Another channel is reached through its
+    // own resource (K145), so its clients name theirs.
+    const resources = named.length
+      ? named
+      : input.kind === 'mcp_host' && channel.id === HYPHA_CHANNEL_ID
+      ? [...new Set(ctx.mcpResources)]
+      : [];
+    if (resources.length === 0)
+      throw new OpsError(
+        'invalid',
+        'name at least one resource the client may use (a client with none gets no token); only the Hypha channel has a default MCP resource',
       );
     if (input.ownerPersonId != null)
       await requirePerson(tx, input.ownerPersonId);
@@ -488,7 +490,7 @@ export async function classifyClient(
   input: ClassifyInput,
 ): Promise<{ clientId: string; kind: ClientProfileKind; displayName: string }> {
   if (
-    input.kind &&
+    input.kind !== undefined &&
     !(CLIENT_PROFILE_KINDS as readonly string[]).includes(input.kind)
   )
     throw new OpsError(

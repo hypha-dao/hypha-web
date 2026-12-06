@@ -425,6 +425,30 @@ run('client commands', () => {
       await refused(create({ clientId: 'left-over' }), 'conflict');
     });
 
+    it('stores the implied spaces:read next to a write scope, and gives only Hypha a default MCP resource', async () => {
+      const writer = await create({ scopes: ['signals:write'] });
+      expect((await asRow(writer.clientId)).scopes).toEqual(
+        expect.arrayContaining([
+          'signals:write',
+          'spaces:read',
+          'offline_access',
+        ]),
+      );
+      await createChannel(ctx, { slug: 'argonauts', displayName: 'Argonauts' });
+      await refused(
+        create({ channelSlug: 'argonauts', kind: 'mcp_host', resources: [] }),
+        'invalid',
+      );
+      const own = await create({
+        channelSlug: 'argonauts',
+        kind: 'mcp_host',
+        resources: [t.MCP],
+      });
+      expect(own.resources).toEqual([t.MCP]);
+      const hypha = await create({ kind: 'mcp_host', resources: [] });
+      expect(hypha.resources.length).toBeGreaterThan(0);
+    });
+
     it('rotates a secret client whose auth method was never stored (the library default)', async () => {
       const made = await create({});
       await s.pool.query(
@@ -518,6 +542,17 @@ run('client commands', () => {
         kind: 'basic',
         secret: made.clientSecret!,
       });
+      // The exchange worked and left a refresh token: so its deletion below is the revoke's doing.
+      expect(first.token.status).toBe(200);
+      expect(first.token.body.refresh_token).toBeTruthy();
+      expect(
+        (
+          await s.pool.query(
+            `select count(*)::int as n from as_oauth_refresh_token where "clientId" = $1`,
+            [made.clientId],
+          )
+        ).rows[0].n,
+      ).toBeGreaterThan(0);
       await revokeClient(ctx, { clientId: made.clientId });
       expect(await profile(made.clientId)).toMatchObject({ status: 'revoked' });
       expect((await profile(made.clientId)).revoked_at).not.toBeNull();
@@ -642,7 +677,12 @@ run('client commands', () => {
       // Clearing the owner, and a rerun of the hook does not undo the classification.
       await classifyClient(ctx, { clientId: h.CLIENT_ID, ownerPersonId: null });
       expect((await profile(h.CLIENT_ID)).owner_person_id).toBeNull();
-      await h.fullFlow(s, { resource: t.MCP });
+      const again = await h.fullFlow(s, { resource: t.MCP });
+      expect(again.stage).toBe('done');
+      expect(
+        (again as unknown as { token: { res: { status: number } } }).token.res
+          .status,
+      ).toBe(200);
       expect(await profile(h.CLIENT_ID)).toMatchObject({
         kind: 'first_party',
         display_name: 'Cursor',
@@ -657,6 +697,10 @@ run('client commands', () => {
       );
       await refused(
         classifyClient(ctx, { clientId: made.clientId, kind: 'nope' as never }),
+        'invalid',
+      );
+      await refused(
+        classifyClient(ctx, { clientId: made.clientId, kind: '' as never }),
         'invalid',
       );
       await refused(

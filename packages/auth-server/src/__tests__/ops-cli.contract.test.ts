@@ -28,9 +28,13 @@ run('ops command line', () => {
     extraEnv: Record<string, string | undefined> = {},
   ) => {
     const captured = io(stdin);
-    const code = await runCli(args, { ...env, ...extraEnv }, captured.channel, {
-      pool: s.pool,
-    });
+    // --yes: the throwaway database may not be on this computer; the confirmation guard has its own test.
+    const code = await runCli(
+      [...args, '--yes'],
+      { ...env, ...extraEnv },
+      captured.channel,
+      { pool: s.pool },
+    );
     return { code, out: captured.out.join('\n'), err: captured.err.join('\n') };
   };
 
@@ -164,7 +168,10 @@ run('ops command line', () => {
 
   it('prints the banner without credentials, and the usage when asked', async () => {
     const r = await exec(['reconcile']);
-    expect(r.err).toMatch(/target: 127\.0\.0\.1\/ops {3}actor: cli-test/);
+    const target = new URL(h.TEST_DB_URL!);
+    expect(r.err).toContain(
+      `target: ${target.hostname}${target.pathname}   actor: cli-test`,
+    );
     expect(r.err).not.toContain('postgres:');
     expect((await exec(['--help'])).out).toContain('add-source');
   });
@@ -313,6 +320,23 @@ run('ops command line', () => {
       ),
     ).toBe(64);
     expect(remote.err.join('\n')).toContain('add --yes');
+  });
+
+  it('a malformed key variable is a controlled refusal, and source check also ends with the report', async () => {
+    const bad = await exec(['reconcile'], '', {
+      CONTROL_PLANE_APP_KEYS: 'not-a-keyring',
+    });
+    expect(bad.code).toBe(64);
+    expect(bad.err).toContain('malformed');
+    await s.pool.query(
+      `insert into client_profiles (client_id, channel_id, kind, display_name, status) values ('ghost', (select id from channels where slug = 'hypha'), 'mcp_host', 'G', 'active')`,
+    );
+    const check = await exec(['source', 'check', '--channel', 'hypha'], '', {
+      DEFAULT_DB_URL: h.TEST_DB_URL,
+    });
+    expect(check.code).toBe(0);
+    expect(check.out).toContain('reconcile: 1 drift');
+    await s.pool.query(`delete from client_profiles where client_id = 'ghost'`);
   });
 
   it('a command ends with a reconcile report when something is off, and its own exit code is unchanged', async () => {

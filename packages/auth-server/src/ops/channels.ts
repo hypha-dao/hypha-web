@@ -84,22 +84,26 @@ function expectStatus(
     );
 }
 
-/** The channel needs an active source in the environment before it can serve (S15). */
+/**
+ * The channel needs at least one active source before it can serve (S15). Which environment a
+ * request reads is the resolver's choice (PR 4); a sandbox-only channel can be active and fails
+ * closed for requests that name an environment it has no source for.
+ */
 async function requireActiveSource(
   tx: Tx,
   channelId: string,
-  environment: string,
   slug: string,
 ): Promise<string> {
   const { rows } = await tx.query<{ id: string }>(
     `select id from channel_sources
-      where channel_id = $1 and source_type = 'postgres' and environment = $2 and status = 'active'`,
-    [channelId, environment],
+      where channel_id = $1 and source_type = 'postgres' and status = 'active'
+      order by (environment = $2) desc, environment limit 1`,
+    [channelId, DEFAULT_SOURCE_ENVIRONMENT],
   );
   if (!rows[0])
     throw new OpsError(
       'state',
-      `channel "${slug}" has no active ${environment} source: add one with add-source first`,
+      `channel "${slug}" has no active source: add one with add-source first`,
     );
   return rows[0].id;
 }
@@ -182,23 +186,17 @@ export async function renameChannel(
   });
 }
 
-type ActivateInput = { slug: string; environment?: string };
+type ActivateInput = { slug: string };
 
-/** `pending` → `active`, only with an active source in the environment (default production). */
+/** `pending` → `active`, only with an active source. */
 export async function activateChannel(
   ctx: OpsContext,
   input: ActivateInput,
 ): Promise<{ slug: string; status: 'active' }> {
-  const environment = input.environment ?? DEFAULT_SOURCE_ENVIRONMENT;
   return inTransaction(ctx, async (tx) => {
     const channel = await lockChannel(tx, input.slug);
     expectStatus(channel, ['pending'], 'activate');
-    const sourceId = await requireActiveSource(
-      tx,
-      channel.id,
-      environment,
-      channel.slug,
-    );
+    const sourceId = await requireActiveSource(tx, channel.id, channel.slug);
     await tx.query(
       `update channels set status = 'active', updated_at = now() where id = $1`,
       [channel.id],
@@ -207,7 +205,7 @@ export async function activateChannel(
       action: 'channel.activate',
       channelId: channel.id,
       sourceId,
-      detail: { slug: channel.slug, environment },
+      detail: { slug: channel.slug },
     });
     return { slug: channel.slug, status: 'active' as const };
   });
@@ -240,16 +238,10 @@ export async function reactivateChannel(
   ctx: OpsContext,
   input: ActivateInput,
 ): Promise<{ slug: string; status: 'active' }> {
-  const environment = input.environment ?? DEFAULT_SOURCE_ENVIRONMENT;
   return inTransaction(ctx, async (tx) => {
     const channel = await lockChannel(tx, input.slug);
     expectStatus(channel, ['suspended'], 'reactivate');
-    const sourceId = await requireActiveSource(
-      tx,
-      channel.id,
-      environment,
-      channel.slug,
-    );
+    const sourceId = await requireActiveSource(tx, channel.id, channel.slug);
     await tx.query(
       `update channels set status = 'active', updated_at = now() where id = $1`,
       [channel.id],
@@ -258,7 +250,7 @@ export async function reactivateChannel(
       action: 'channel.reactivate',
       channelId: channel.id,
       sourceId,
-      detail: { slug: channel.slug, environment },
+      detail: { slug: channel.slug },
     });
     return { slug: channel.slug, status: 'active' as const };
   });
