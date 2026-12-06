@@ -4,6 +4,7 @@ import * as h from '../testing/harness';
 import * as t from '../testing/ops';
 import {
   OpsError,
+  activateChannel,
   addSource,
   checkSource,
   createChannel,
@@ -253,14 +254,31 @@ run('sources and secrets', () => {
   it('a connection string with a malformed escape fails the check cleanly and is audited', async () => {
     await addSource(ctx, {
       channelSlug: 'argonauts',
-      secret: 'postgresql://u:bad%ZZpw@127.0.0.1:1/none',
+      secret: 'postgresql://u:bad%FFpw@127.0.0.1:1/none',
       level: 'L1',
     });
     const result = await checkSource(ctx, { channelSlug: 'argonauts' });
     expect(result).toMatchObject({ ok: false, stage: 'connect' });
     const audit = await t.auditSince(s.pool, mark);
     expect(audit.map((a) => a.action)).toContain('source.check');
-    expect(JSON.stringify([result, audit])).not.toContain('bad%ZZpw');
+    expect(JSON.stringify([result, audit])).not.toContain('bad%FFpw');
+  });
+
+  it('an ops-tier source does not let a channel go active (the request path cannot read it)', async () => {
+    await addSource(ctx, {
+      channelSlug: 'argonauts',
+      secret: CONN,
+      level: 'L1',
+      tier: 'ops',
+    });
+    await refused(activateChannel(ctx, { slug: 'argonauts' }), 'state');
+    await addSource(ctx, {
+      channelSlug: 'argonauts',
+      secret: CONN,
+      level: 'L1',
+      environment: 'staging',
+    });
+    await activateChannel(ctx, { slug: 'argonauts' });
   });
 
   it('reports a failed connection by stage and code only', async () => {
@@ -271,11 +289,20 @@ run('sources and secrets', () => {
     });
     mark = await t.auditMark(s.pool);
     const result = await checkSource(ctx, { channelSlug: 'argonauts' });
-    expect(result).toMatchObject({ ok: false, stage: 'connect' });
-    expect(result.code).toBeTruthy();
-    expect(
-      JSON.stringify([result, await t.auditSince(s.pool, mark)]),
-    ).not.toContain('topsecretpw');
+    // Only the driver's short code, never its message (which names the address and port).
+    expect(result).toMatchObject({
+      ok: false,
+      stage: 'connect',
+      code: 'ECONNREFUSED',
+    });
+    const after = await t.auditSince(s.pool, mark);
+    expect(after.at(-1)!.detail).toMatchObject({
+      stage: 'connect',
+      code: 'ECONNREFUSED',
+    });
+    const dump = JSON.stringify([result, after]);
+    expect(dump).not.toContain('topsecretpw');
+    expect(dump).not.toContain('127.0.0.1');
     await refused(
       checkSource(ctx, { channelSlug: 'argonauts', environment: 'staging' }),
       'not_found',
@@ -304,22 +331,22 @@ run('sources and secrets', () => {
       code: 'env_missing',
     });
     // A variable outside the database names is refused even when it has a value, without connecting.
-    await s.pool.query(
-      `update channel_sources set secret_ref = 'env:SOME_API_KEY'
-        where channel_id = (select id from channels where slug = 'hypha')`,
-    );
-    const outside = await checkSource(
-      { ...ctx, env: { SOME_API_KEY: h.TEST_DB_URL } },
-      { channelSlug: 'hypha' },
-    );
-    expect(outside).toMatchObject({
-      ok: false,
-      stage: 'secret',
-      code: 'env_not_allowed',
-    });
-    await s.pool.query(
-      `update channel_sources set secret_ref = 'env:DEFAULT_DB_URL'
-        where channel_id = (select id from channels where slug = 'hypha')`,
-    );
+    // Only the production row is changed, and put back whatever the assertions do.
+    const ref = `update channel_sources set secret_ref = $1
+        where environment = 'production' and channel_id = (select id from channels where slug = 'hypha')`;
+    await s.pool.query(ref, ['env:SOME_API_KEY']);
+    try {
+      const outside = await checkSource(
+        { ...ctx, env: { SOME_API_KEY: h.TEST_DB_URL } },
+        { channelSlug: 'hypha' },
+      );
+      expect(outside).toMatchObject({
+        ok: false,
+        stage: 'secret',
+        code: 'env_not_allowed',
+      });
+    } finally {
+      await s.pool.query(ref, ['env:DEFAULT_DB_URL']);
+    }
   });
 });

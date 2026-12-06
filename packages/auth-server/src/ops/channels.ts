@@ -95,15 +95,18 @@ async function requireActiveSource(
   slug: string,
 ): Promise<string> {
   const { rows } = await tx.query<{ id: string }>(
-    `select id from channel_sources
-      where channel_id = $1 and source_type = 'postgres' and status = 'active'
-      order by (environment = $2) desc, environment limit 1`,
+    `select s.id from channel_sources s
+      where s.channel_id = $1 and s.source_type = 'postgres' and s.status = 'active'
+        and (s.secret_ref like 'env:%'
+             or exists (select 1 from control_plane_secrets k
+                         where 'enc:' || k.id::text = s.secret_ref and k.tier = 'app'))
+      order by (s.environment = $2) desc, s.environment limit 1`,
     [channelId, DEFAULT_SOURCE_ENVIRONMENT],
   );
   if (!rows[0])
     throw new OpsError(
       'state',
-      `channel "${slug}" has no active source: add one with add-source first`,
+      `channel "${slug}" has no active source the request path can read (app tier): add one with add-source first`,
     );
   return rows[0].id;
 }
@@ -275,19 +278,29 @@ export async function revokeChannel(
     const channel = await lockChannel(tx, input.slug);
     refuseHypha(channel, 'revoked');
     expectStatus(channel, ['pending', 'active', 'suspended'], 'revoke');
-    const { rows: clients } = await tx.query<{ client_id: string }>(
-      `select client_id from client_profiles
-        where channel_id = $1 and status <> 'revoked' order by client_id for update`,
+    // Every client of the channel, also one whose profile already says revoked: that status is not
+    // proof that the authorization-server side (disabled, tokens) was done.
+    const { rows: clients } = await tx.query<{
+      client_id: string;
+      was_revoked: boolean;
+      enabled: boolean;
+    }>(
+      `select p.client_id, p.status = 'revoked' as was_revoked,
+              coalesce(c.disabled, false) = false as enabled
+         from client_profiles p left join as_oauth_client c on c."clientId" = p.client_id
+        where p.channel_id = $1 order by p.client_id for update of p`,
       [channel.id],
     );
-    for (const { client_id } of clients) {
+    for (const { client_id, was_revoked, enabled } of clients) {
       await setClientState(tx, client_id, 'revoked');
-      await writeAudit(tx, ctx.actor, {
-        action: 'client.revoke',
-        channelId: channel.id,
-        clientId: client_id,
-        detail: { via: 'channel.revoke' },
-      });
+      if (!was_revoked || enabled) {
+        await writeAudit(tx, ctx.actor, {
+          action: 'client.revoke',
+          channelId: channel.id,
+          clientId: client_id,
+          detail: { via: 'channel.revoke' },
+        });
+      }
     }
     const { rowCount: sources } = await tx.query(
       `update channel_sources set status = 'suspended', updated_at = now()

@@ -4,8 +4,19 @@ import { describe, expect, it } from 'vitest';
 import { OpsError, writeAudit } from '../ops';
 import * as c from '../ops/constants';
 import { hashClientSecret } from '../ops';
+import { withoutTimeoutParams } from '../ops/sources';
 
 /** #2781 PR 3: checks that need no database. */
+describe('check timeouts', () => {
+  it('a stored URL cannot replace the check timeouts', () => {
+    const url = withoutTimeoutParams(
+      'postgresql://u:p@h.example/db?query_timeout=600000&sslmode=require&connect_timeout=99',
+    );
+    expect(url).toContain('sslmode=require');
+    expect(url).not.toContain('timeout');
+  });
+});
+
 const SCHEMA = path.resolve(__dirname, '../../../storage-postgres/src/schema');
 const schema = (file: string) => readFileSync(path.join(SCHEMA, file), 'utf8');
 const listOf = (source: string, name: string) => {

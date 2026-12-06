@@ -51,6 +51,23 @@ export type AddSourceInput = {
 
 const POSTGRES_URL = /^postgres(?:ql)?:\/\//;
 
+const CHECK_TIMEOUT_MS = 8000;
+const TIMEOUT_PARAMS = [
+  'connect_timeout',
+  'query_timeout',
+  'statement_timeout',
+  'lock_timeout',
+  'idle_in_transaction_session_timeout',
+  'keepalives_idle',
+];
+
+/** The driver lets URL parameters override the client options: drop the ones that set a timeout. */
+export function withoutTimeoutParams(value: string): string {
+  const url = new URL(value);
+  for (const name of TIMEOUT_PARAMS) url.searchParams.delete(name);
+  return url.toString();
+}
+
 function validateConnectionString(value: string): void {
   let parsed: URL;
   try {
@@ -271,10 +288,13 @@ export async function checkSource(
   try {
     // Built inside the try: the driver decodes the URL here and throws on a malformed escape.
     client = new pg.Client({
-      connectionString: value,
-      connectionTimeoutMillis: 8000,
-      query_timeout: 8000,
+      connectionString: withoutTimeoutParams(value),
+      connectionTimeoutMillis: CHECK_TIMEOUT_MS,
+      query_timeout: CHECK_TIMEOUT_MS,
     });
+    // A dropped socket also emits `error`; without a listener the process would exit before the
+    // failure below is recorded. The query's own rejection carries the result.
+    client.on('error', () => undefined);
     await client.connect();
     await client.query('select 1');
     result = { ...base, ok: true, stage: 'ok' };

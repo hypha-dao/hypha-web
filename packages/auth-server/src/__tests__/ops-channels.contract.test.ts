@@ -257,9 +257,18 @@ run('channel commands', () => {
           rename: () => renameChannel(ctx, { slug, newSlug: `${slug}-x` }),
           revoke: () => revokeChannel(ctx, { slug }),
         };
-        if ((allowed[state] as readonly string[]).includes(name))
+        const destination = {
+          suspend: 'suspended',
+          reactivate: 'active',
+          revoke: 'revoked',
+        } as Record<string, string>;
+        if ((allowed[state] as readonly string[]).includes(name)) {
           await commands[name]();
-        else await refused(commands[name](), 'state');
+          expect(await status(slug)).toBe(destination[name]);
+        } else {
+          await refused(commands[name](), 'state');
+          expect(await status(slug)).toBe(state); // refused: nothing moved
+        }
         const now = (
           await s.pool.query(
             `select status from channels where slug in ($1, $2)`,
@@ -403,5 +412,45 @@ run('channel commands', () => {
     await createChannel(ctx, { slug: 'never-used', displayName: 'Never used' });
     await revokeChannel(ctx, { slug: 'never-used' });
     expect(await status('never-used')).toBe('revoked');
+    const audit = await t.auditSince(s.pool, mark);
+    const row = audit.find((a) => a.action === 'channel.revoke')!;
+    expect(row.channel_id).toBe(
+      (await s.pool.query(`select id from channels where slug = 'never-used'`))
+        .rows[0].id,
+    );
+  });
+
+  it('revoke also finishes the authorization-server side of a client whose profile already says revoked', async () => {
+    await createChannel(ctx, { slug: 'argonauts', displayName: 'Argonauts' });
+    await withSource('argonauts');
+    await activateChannel(ctx, { slug: 'argonauts' });
+    const client = (await clientOn('argonauts')).clientId;
+    // A half-done earlier revoke: profile revoked (with its time), the client still enabled.
+    await s.pool.query(
+      `update client_profiles set status = 'revoked', revoked_at = '2026-01-02T03:04:05Z' where client_id = $1`,
+      [client],
+    );
+    await s.pool.query(
+      `update as_oauth_client set disabled = false where "clientId" = $1`,
+      [client],
+    );
+    await revokeChannel(ctx, { slug: 'argonauts' });
+    expect(
+      (
+        await s.pool.query(
+          `select disabled from as_oauth_client where "clientId" = $1`,
+          [client],
+        )
+      ).rows[0].disabled,
+    ).toBe(true);
+    // The original revocation time is kept.
+    expect(
+      (
+        await s.pool.query(
+          `select revoked_at from client_profiles where client_id = $1`,
+          [client],
+        )
+      ).rows[0].revoked_at.toISOString(),
+    ).toBe('2026-01-02T03:04:05.000Z');
   });
 });

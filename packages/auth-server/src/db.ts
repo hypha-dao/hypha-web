@@ -24,7 +24,7 @@ const timestamptzAsDate = {
  */
 export function createAuthDbPool(connectionString: string): AuthDbPool {
   const host = new URL(connectionString).hostname;
-  if (host === 'localhost' || host === '127.0.0.1') {
+  if (['localhost', '127.0.0.1', '[::1]', '::1'].includes(host)) {
     return new pg.Pool({ connectionString, max: 5 });
   }
   neonConfig.webSocketConstructor = WebSocket;

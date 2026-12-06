@@ -264,15 +264,21 @@ async function applyFix(
       if (!ctx.mcpResources.length) return false;
       // Only a Hypha client with no resource at all (what the hook would have written). A client
       // someone made with other resources, or for another channel, is never given more access.
+      // The profile is locked and re-read: a `client classify` since the scan must prevent the link.
+      const { rowCount: stillMcpHost } = await tx.query(
+        `select 1 from client_profiles
+          where client_id = $1 and channel_id = $2 and kind = 'mcp_host' for update`,
+        [finding.subject, HYPHA_CHANNEL_ID],
+      );
+      if (!stillMcpHost) return false;
       const { rowCount } = await tx.query(
         `insert into as_oauth_client_resource (id, "clientId", "resourceId", "createdAt")
          select gen_random_uuid()::text, $1, r.identifier, now()
            from as_oauth_resource r
           where r.identifier = any($2::text[])
             and not exists (select 1 from as_oauth_client_resource l where l."clientId" = $1)
-            and exists (select 1 from client_profiles p where p.client_id = $1 and p.channel_id = $3)
          on conflict ("clientId", "resourceId") do nothing`,
-        [finding.subject, [...ctx.mcpResources], HYPHA_CHANNEL_ID],
+        [finding.subject, [...ctx.mcpResources]],
       );
       return (rowCount ?? 0) > 0;
     }

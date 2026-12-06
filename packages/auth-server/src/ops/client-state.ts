@@ -23,7 +23,7 @@ export async function setClientState(
 ): Promise<void> {
   await tx.query(
     `update client_profiles
-        set status = $2, revoked_at = case when $2 = 'revoked' then now() else null end, updated_at = now()
+        set status = $2, revoked_at = case when $2 = 'revoked' then coalesce(revoked_at, now()) else null end, updated_at = now()
       where client_id = $1`,
     [clientId, to],
   );
