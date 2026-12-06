@@ -11,6 +11,11 @@ import {
   timeframeLabels,
   type Timeframe,
 } from './dummy-data';
+
+export type HomeTelemetryActivity = {
+  period: Timeframe;
+  settled: boolean;
+};
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
@@ -105,7 +110,13 @@ function EnergyFigure({
   );
 }
 
-export function MemberEnergyHome({ spaceSlug }: { spaceSlug: string }) {
+export function MemberEnergyHome({
+  spaceSlug,
+  onTelemetryActivity,
+}: {
+  spaceSlug: string;
+  onTelemetryActivity?: (activity: HomeTelemetryActivity) => void;
+}) {
   const locale = useLocale();
   const t = useTranslations('Energy.home');
   const tSpaces = useTranslations('Spaces');
@@ -127,6 +138,13 @@ export function MemberEnergyHome({ spaceSlug }: { spaceSlug: string }) {
     isLoading: telemetryLoading,
     error: telemetryError,
   } = useSpaceEnergyTelemetry(timeframe, spaceSlug);
+
+  React.useEffect(() => {
+    onTelemetryActivity?.({
+      period: timeframe,
+      settled: telemetry !== undefined || Boolean(telemetryError),
+    });
+  }, [onTelemetryActivity, telemetry, telemetryError, timeframe]);
 
   const sourceLabels = React.useMemo(
     () =>
