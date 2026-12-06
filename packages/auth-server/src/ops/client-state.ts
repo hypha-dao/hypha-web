@@ -5,7 +5,7 @@ import type { Tx } from './context';
  * The one place that moves a client between `active`, `suspended` and `revoked`: the profile
  * (the platform's record) and the authorization-server row (what the library enforces) change
  * together, in the caller's transaction. Every command that changes a client's state uses it
- * (`client suspend`, `reactivate`, `revoke`, a channel's cascade revoke, `reconcile --fix`).
+ * (`client suspend`, `reactivate`, `revoke`, a channel's cascade revoke).
  *
  * - `active`: profile `active`, AS client enabled.
  * - `suspended`: profile `suspended`, AS client `disabled` (the library refuses a disabled client

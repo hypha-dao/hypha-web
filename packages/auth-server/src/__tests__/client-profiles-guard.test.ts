@@ -20,7 +20,7 @@ const WRITERS = new Set<string>([
   // Ops script: `client create` and `client classify` write the profile with the AS row.
   'packages/auth-server/src/ops/clients.ts',
   // Ops script: the one place a client's state changes (client commands, a channel's cascade
-  // revoke, `reconcile --fix`), profile and AS row together.
+  // revoke), profile and AS row together.
   'packages/auth-server/src/ops/client-state.ts',
   // Backfill of existing clients.
   'packages/storage-postgres/migrations/0112_backfill_client_links_profiles.sql',

@@ -90,7 +90,7 @@ export async function lockProfile(
   if (!rows[0])
     throw new OpsError(
       'not_found',
-      `no profile for client "${clientId}" (a client without one is reported by reconcile; reconcile --fix gives it the default)`,
+      `no profile for client "${clientId}" (a client without one is reported by reconcile)`,
     );
   return rows[0];
 }

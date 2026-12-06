@@ -65,10 +65,9 @@ const USAGE = `Usage: ops <command> [options]
                [--schema-version <v>] [--tier app|ops]
   source check --channel <slug> [--environment production]
 
-  reconcile [--fix]
+  reconcile          (read-only: reports drift, with a hint for each finding)
 
-Exit codes: 0 done, 1 refused, 2 drift, 3 source check failed, 4 repairs committed but the
-            check after them failed, 64 usage, 77 forbidden (Hypha channel)
+Exit codes: 0 done, 1 refused, 2 drift, 3 source check failed, 64 usage, 77 forbidden (Hypha channel)
 Common options: --json, --yes (needed for a database that is not on this computer), --actor <name>
 Environment: OPS_DATABASE_URL (required), CONTROL_PLANE_APP_KEYS, CONTROL_PLANE_OPS_KEYS,
              AUTH_SERVER_RESOURCES, OPS_ACTOR
@@ -99,7 +98,6 @@ const OPTIONS = {
   tier: { type: 'string' },
   'secret-stdin': { type: 'boolean' },
   'secret-env': { type: 'string' },
-  fix: { type: 'boolean' },
   json: { type: 'boolean' },
   yes: { type: 'boolean' },
   actor: { type: 'string' },
@@ -214,7 +212,7 @@ ${USAGE}`);
     return 64;
   }
   // `source check` decrypts a secret and writes audit rows, so it needs --yes on a remote target.
-  const readOnly = command === 'reconcile' && !v.fix;
+  const readOnly = command === 'reconcile';
   // The driver lets a `host` query parameter override the URL's host, so the guard cannot trust it.
   if (target.searchParams.has('host') || target.searchParams.has('hostaddr')) {
     io.err('OPS_DATABASE_URL must not use a host or hostaddr query parameter.');
@@ -424,10 +422,8 @@ ${USAGE}`);
         break;
       }
       case 'reconcile': {
-        const r = await reconcile(ctx, { fix: !!v.fix });
+        const r = await reconcile(ctx);
         printReport(io, r, !!v.json);
-        // Repairs are committed even when the check after them fails; that is its own status.
-        if (r.rescanFailed) return 4;
         return r.drift > 0 ? 2 : 0;
       }
       default:
@@ -476,15 +472,12 @@ function printReport(
   io.out(
     `${trailer ? 'reconcile: ' : ''}${r.drift} drift, ${
       r.findings.length - r.drift
-    } info${r.fixed.length ? `, ${r.fixed.length} fixed` : ''}`,
+    } info`,
   );
-  if (r.rescanFailed)
-    io.out('  warning: repairs were committed, but the scan after them failed');
   for (const f of r.findings)
     io.out(
-      `  [${f.severity}] ${f.code} ${f.subject}: ${f.note}${
-        f.fix ? ` (--fix: ${f.fix})` : ''
-      }`,
+      `  [${f.severity}] ${f.code} ${f.subject}: ${f.note}
+      what to do: ${f.hint}`,
     );
 }
 

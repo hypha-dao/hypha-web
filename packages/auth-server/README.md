@@ -130,7 +130,7 @@ revoke is the same case.
 
 ```powershell
 $env:OPS_DATABASE_URL = '<the database to act on>'      # required; no fallback to the app's own variables
-npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit codes (`pnpm ops` flattens them to 1): 0 done, 1 refused, 2 drift, 3 source check failed, 4 repairs committed but the check after them failed, 64 usage, 77 forbidden
+npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit codes (`pnpm ops` flattens them to 1): 0 done, 1 refused, 2 drift, 3 source check failed, 64 usage, 77 forbidden
 ```
 
 | Command                                                                              | What it does                                                                                                              |
@@ -146,7 +146,7 @@ npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit
 | `client classify --client-id [--kind] [--name] [--owner-person-id \| --clear-owner]` | Kind, display name and owner of an existing profile (for example the default one written for a metadata-document client). |
 | `add-source --channel --level (--secret-stdin \| --secret-env NAME)`                 | A source row (always `active`) and its encrypted connection string.                                                                         |
 | `source check --channel`                                                             | Reads the secret (audited), connects, reports ok or the failing stage.                                                    |
-| `reconcile [--fix]`                                                                  | Drift report (exit 2 when there is drift); `--fix` repairs only what is safe, never guessing the channel or resources of a client the script made. Exit 4: repairs committed, but the check after them failed (run `reconcile` again).                                             |
+| `reconcile`                                                                          | Read-only drift report (exit 2 when there is drift). Each finding says what to do: the script command that puts it right where one exists, otherwise what a person should check. It never repairs anything itself: drift only comes from hand edits or a bug, so each case is looked at. |
 
 **Client types** (`--auth`), all with grants `authorization_code` + `refresh_token` and PKCE required
 (`client_credentials` stays off until the first logged-out v2 route):

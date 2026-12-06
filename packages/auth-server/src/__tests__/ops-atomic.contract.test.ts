@@ -9,7 +9,6 @@ import {
   createClient,
   reactivateChannel,
   reactivateClient,
-  reconcile,
   renameChannel,
   revokeChannel,
   revokeClient,
@@ -150,20 +149,6 @@ run('every command is atomic', () => {
     await expect(
       reactivateChannel(failing, { slug: 'live-one' }),
     ).rejects.toThrow('forced failure');
-    expect(await t.snapshot(s.pool)).toBe(before);
-  });
-
-  it('reconcile --fix is one transaction too', async () => {
-    const { secretClient } = await scenario();
-    // A repairable finding: the profile says suspended, the AS client is still enabled.
-    await s.pool.query(
-      `update client_profiles set status = 'suspended' where client_id = $1`,
-      [secretClient],
-    );
-    const before = await t.snapshot(s.pool);
-    await expect(reconcile(failing, { fix: true })).rejects.toThrow(
-      'forced failure',
-    );
     expect(await t.snapshot(s.pool)).toBe(before);
   });
 

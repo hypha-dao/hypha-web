@@ -19,6 +19,7 @@ export type AuditAction =
   | 'source.add'
   | 'source.check'
   | 'secret.read'
+  // In the schema's list since 0108; nothing writes it (reconcile is read-only).
   | 'reconcile.fix';
 
 export type AuditEntry = {
