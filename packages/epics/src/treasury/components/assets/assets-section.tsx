@@ -85,30 +85,28 @@ export const AssetsSection: FC<AssetSectionProps> = ({
     : '';
 
   const renderFilterAndButtons = () => (
-    <div className="flex w-full flex-col gap-3 lg:flex-row lg:items-center">
+    <div className="flex w-full min-w-0 flex-col gap-3">
       <div className="shrink-0 whitespace-nowrap text-4 text-foreground">
         {tTreasury('balance')} | {totalBalance}
       </div>
-      <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center lg:contents">
-        <div className="relative flex w-full min-w-0 items-center gap-2 lg:flex-1 lg:gap-3">
-          <ExpandableToolbarSearch
-            placeholder={tTreasury('searchTokens')}
-            ariaLabel={tTreasury('searchTokens')}
-            onChange={setSearchTerm}
-            desktopClassName="hidden min-w-0 flex-1 sm:block"
-            inputClassName="min-w-0 flex-1"
+      <div className="relative flex w-full min-w-0 flex-nowrap items-center gap-2">
+        <ExpandableToolbarSearch
+          placeholder={tTreasury('searchTokens')}
+          ariaLabel={tTreasury('searchTokens')}
+          onChange={setSearchTerm}
+          desktopClassName="hidden min-w-0 flex-1 sm:block"
+          inputClassName="min-w-0"
+        />
+        <label className="hidden min-w-0 shrink-0 items-center gap-1.5 text-sm text-foreground sm:inline-flex">
+          <Input
+            type="checkbox"
+            checked={hideSmallBalances}
+            onChange={(e) => setHideSmallBalances(e.target.checked)}
+            className="h-4 w-4 shrink-0 accent-accent-9"
           />
-          <label className="hidden min-w-0 items-center gap-1.5 text-sm text-foreground sm:inline-flex">
-            <Input
-              type="checkbox"
-              checked={hideSmallBalances}
-              onChange={(e) => setHideSmallBalances(e.target.checked)}
-              className="h-4 w-4 shrink-0 accent-accent-9"
-            />
-            <span className="truncate">{tTreasury('hideSmall')}</span>
-          </label>
-        </div>
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto lg:shrink-0 lg:flex-nowrap">
+          <span className="truncate">{tTreasury('hideSmall')}</span>
+        </label>
+        <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 sm:ml-0">
           <TreasuryFeedLayoutToggle
             layout={layout}
             onChange={handleLayoutChange}

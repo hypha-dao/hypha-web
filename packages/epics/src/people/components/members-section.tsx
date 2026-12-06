@@ -149,18 +149,16 @@ export const MembersSection: FC<MemberSectionProps> = ({
           </ScrollableTabsList>
         </Tabs>
       </div>
-      <div className="flex w-full min-w-0 flex-col gap-2 lg:flex-row lg:items-center">
-        <div className="relative flex w-full min-w-0 items-center lg:flex-1">
-          <ExpandableToolbarSearch
-            placeholder={tMembers('searchMembers')}
-            ariaLabel={tMembers('searchMembers')}
-            onChange={onUpdateSearch}
-            disabled={entityFilter === 'ai'}
-            desktopClassName="hidden w-full min-w-0 sm:block lg:flex-1"
-            inputClassName="w-full"
-          />
-        </div>
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto lg:shrink-0 lg:flex-nowrap">
+      <div className="relative flex w-full min-w-0 flex-nowrap items-center gap-2">
+        <ExpandableToolbarSearch
+          placeholder={tMembers('searchMembers')}
+          ariaLabel={tMembers('searchMembers')}
+          onChange={onUpdateSearch}
+          disabled={entityFilter === 'ai'}
+          desktopClassName="hidden min-w-0 flex-1 sm:block"
+          inputClassName="min-w-0"
+        />
+        <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 sm:ml-0">
           <MemberFeedLayoutToggle
             layout={layout}
             onChange={handleLayoutChange}
