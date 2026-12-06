@@ -268,7 +268,7 @@ export function SpaceMemberInviteButton({
         )}
       >
         <UserPlus className="size-4" strokeWidth={1.75} aria-hidden />
-        {t('inviteMember')}
+        <span className="max-sm:sr-only">{t('inviteMember')}</span>
       </button>
     );
 
@@ -291,16 +291,17 @@ export function SpaceMemberInviteButton({
           </DialogTitle>
           <p className="text-1 text-neutral-11">{t('inviteLinkHelp')}</p>
           {shareUrl ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Input
                 readOnly
                 value={shareUrl}
                 aria-label={t('inviteLinkLabel')}
+                className="min-w-0"
                 onFocus={(event) => event.currentTarget.select()}
               />
               <Button
                 type="button"
-                className="shrink-0"
+                className="w-full shrink-0 sm:w-auto"
                 onClick={() => {
                   void copyLink(shareUrl);
                 }}

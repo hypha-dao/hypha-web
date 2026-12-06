@@ -1605,7 +1605,7 @@ export function DhoStickySpaceChrome({
       {actionsPortalTarget ? (
         createPortal(actionsSlot, actionsPortalTarget)
       ) : !bannerOn ? (
-        <div className="flex min-w-0 items-center justify-end overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex min-w-0 items-center justify-end overflow-x-auto overscroll-x-contain pb-1 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {actionsSlot}
         </div>
       ) : null}
