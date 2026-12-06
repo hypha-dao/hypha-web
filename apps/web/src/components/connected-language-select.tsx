@@ -16,10 +16,12 @@ function localeFromPathname(pathname: string): string | null {
 
 type ConnectedLanguageSelectProps = {
   selectLanguageLabel: string;
+  variant?: 'header' | 'menu';
 };
 
 export function ConnectedLanguageSelect({
   selectLanguageLabel,
+  variant = 'header',
 }: ConnectedLanguageSelectProps) {
   const pathname = usePathname();
   const intlLocale = useLocale();
@@ -60,6 +62,7 @@ export function ConnectedLanguageSelect({
       locales={locales}
       onLocaleChange={handleLocaleChange}
       ariaLabel={selectLanguageLabel}
+      variant={variant}
     />
   );
 }

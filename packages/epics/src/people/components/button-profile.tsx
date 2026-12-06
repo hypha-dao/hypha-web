@@ -78,6 +78,13 @@ export type ButtonProfileProps = {
   showNetworkFeedback?: boolean;
   /** Rendered after main nav links and before the profile avatar (desktop) or profile actions (mobile). */
   trailingBeforeProfile?: ReactNode;
+  /**
+   * Toolbar language control. In the compact header this stays hidden once
+   * the person is signed in, and `profileMenuLanguage` takes its place.
+   */
+  languageSelect?: ReactNode;
+  /** Language row inside the phone profile sheet. */
+  profileMenuLanguage?: ReactNode;
   /** Compact toolbar mode: render profile trigger instead of full mobile column menu. */
   compact?: boolean;
 };
@@ -166,6 +173,8 @@ export const ButtonProfile = ({
   resolvedTheme,
   showNetworkFeedback,
   trailingBeforeProfile,
+  languageSelect,
+  profileMenuLanguage,
   compact = false,
 }: ButtonProfileProps) => {
   const t = useTranslations('Navigation');
@@ -247,6 +256,11 @@ export const ButtonProfile = ({
         return !isMobileTabBarNavHref(item.href);
       })
     : profileMenuNavItems;
+  // The compact header cannot spare the language control. Signed-in people
+  // change language from the profile menu. Signed-out people keep it in the
+  // header, because there is no profile menu yet. Hide it while auth is
+  // loading so a signed-in session does not flash the globe and then drop it.
+  const headerLanguage = !isConnected && !isAuthLoading ? languageSelect : null;
 
   useEffect(() => {
     setProfileMenuOpen(false);
@@ -265,6 +279,7 @@ export const ButtonProfile = ({
       return (
         <div className="flex items-center gap-1.5 sm:gap-2">
           {trailingBeforeProfile}
+          {headerLanguage}
           <div
             className="flex h-10 w-10 items-center justify-center"
             role="status"
@@ -282,6 +297,7 @@ export const ButtonProfile = ({
       return (
         <div className="flex items-center gap-1.5 sm:gap-2">
           {trailingBeforeProfile}
+          {headerLanguage}
           <Button className="h-10" onClick={onLogin}>
             {t('signIn')}
           </Button>
@@ -293,6 +309,7 @@ export const ButtonProfile = ({
       return (
         <div className="flex items-center gap-2">
           {trailingBeforeProfile}
+          {headerLanguage}
           <DropdownMenu
             open={profileMenuOpen}
             onOpenChange={setProfileMenuOpen}
@@ -439,6 +456,11 @@ export const ButtonProfile = ({
               )}
               <DropdownMenuSeparator className={profileMenuSeparatorClass} />
               <DropdownMenuGroup>
+                {profileMenuLanguage ? (
+                  <div className="[&_button]:rounded-none">
+                    {profileMenuLanguage}
+                  </div>
+                ) : null}
                 {onChangeThemeMode ? (
                   <DropdownMenuItem
                     className={menuItemClass}
@@ -509,6 +531,7 @@ export const ButtonProfile = ({
     return (
       <div className="flex items-center gap-1.5 sm:gap-2">
         {trailingBeforeProfile}
+        {headerLanguage}
         <Sheet open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
           <button
             type="button"
@@ -652,6 +675,7 @@ export const ButtonProfile = ({
                 <div className="border-t border-border" />
 
                 <div>
+                  {profileMenuLanguage}
                   {onChangeThemeMode ? (
                     <button
                       type="button"
