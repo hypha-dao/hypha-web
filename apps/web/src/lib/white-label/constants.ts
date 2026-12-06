@@ -26,8 +26,19 @@ export const WL_DETAIL_VIEW_HEADER = 'x-hypha-wl-detail-view';
 export const WL_UNSUPPORTED_ACTIONS_HEADER = 'x-hypha-wl-unsupported-actions';
 /** Create flows the host may offer (comma-joined known values), host with login only. */
 export const WL_CREATE_ACTIONS_HEADER = 'x-hypha-wl-create-actions';
-/** Tabs the client shows, in its order (comma-joined known ids). Presentation only. */
+/**
+ * Tabs the client lists, in its order (comma-joined known ids). Absent when the
+ * client lists none: the Space's screen settings decide (see `spaceTabs`).
+ */
 export const WL_TABS_HEADER = 'x-hypha-wl-tabs';
+/** `1` when the request path named no tab (the visitor is on the bare path). */
+export const WL_LANDING_HEADER = 'x-hypha-wl-landing';
+/**
+ * URL fragment the server adds when it sends the bare path to the Space's first
+ * tab: the landing guard then treats that URL as the landing (energy and the
+ * pipeline are only known in the browser) and removes the fragment.
+ */
+export const WL_LANDING_HASH = 'wl-landing';
 /** Set on requests middleware sends to the white-label 404 (see global-not-found). */
 export const WL_NOT_FOUND_HEADER = 'x-hypha-wl-not-found';
 export const WL_REQUEST_HEADERS = [
@@ -39,6 +50,7 @@ export const WL_REQUEST_HEADERS = [
   WL_UNSUPPORTED_ACTIONS_HEADER,
   WL_CREATE_ACTIONS_HEADER,
   WL_TABS_HEADER,
+  WL_LANDING_HEADER,
   WL_NOT_FOUND_HEADER,
 ] as const;
 
@@ -73,10 +85,13 @@ export const WL_SECTIONS = [
 ] as const;
 
 /**
- * The tabs (sections with an item in the Space menu), in the product order:
- * the order of the bar when a client lists none. A client's `tabs` is a list
- * of these, in the client's own order. `banking` is a section but not a tab:
- * it is reached from Treasury and follows it (see `isTabVisible`).
+ * The tabs white-label can serve: what a client's `tabs` may list, and the
+ * limit of the default menu, which follows the Space's own order and hidden
+ * screens (see `spaceTabs`). A tab joins the list when its page is built.
+ * `banking` and `rewards` are sections but not menu tabs: Banking is reached
+ * from Treasury and Rewards from the Overview dashboard, as in the main app,
+ * and each follows its parent (see `isTabVisible`). `rewards` stays listed so a
+ * client's config keeps parsing; `spaceTabs` never returns it.
  */
 export const WL_TABS = [
   'overview',

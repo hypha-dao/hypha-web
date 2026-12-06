@@ -16,6 +16,7 @@ import {
 
 import { sectionFromPathname, sectionHref } from '@web/lib/white-label/link';
 import { showsTabBar, visibleNavKeys } from '@web/lib/white-label/nav';
+import { mobileHiddenTabs } from '@web/lib/white-label/tabs';
 import type { Tab } from '@web/lib/white-label/types';
 import { useWhiteLabel } from './white-label-provider';
 import { useTabAvailability } from './use-tab-availability';
@@ -46,7 +47,8 @@ export function WhiteLabelSectionNav({
     memoryEnabled,
   });
 
-  // The client's tabs in its order, minus what this Space cannot serve.
+  // The tabs the client shows (its own minus what the Space hides, or the
+  // Space's order; set by the layout), minus what this Space cannot serve.
   const clientTabs = ctx?.tabs;
   const tabsKey = clientTabs?.join(',');
   const keys: Tab[] = React.useMemo(
@@ -60,6 +62,9 @@ export function WhiteLabelSectionNav({
       available.memory,
     ],
   );
+
+  // The Space's mobile-hidden screens leave the menu below `xl`, as in the main app.
+  const mobileHidden = mobileHiddenTabs(space?.screenLayout);
 
   // Energy communities open Overview on the energy dashboard; this flag keeps
   // the Space dashboard reachable, as in the main app's menu.
@@ -106,23 +111,43 @@ export function WhiteLabelSectionNav({
     );
   };
 
-  // One visible tab (or none): nothing to choose between, no bar.
+  // One visible tab (or none): nothing to choose between, no bar. Below `xl`
+  // the same rule counts only the tabs the mobile menu keeps.
   if (!ctx || !showsTabBar(keys)) return null;
+  const mobileBar = showsTabBar(
+    keys.filter((key) => !mobileHidden.includes(key)),
+  );
 
   // /embed/<slug>[/<lang>][/<section>] or, on a mapped host, [/<lang>]/<section>.
-  const active = sectionFromPathname(ctx, pathname);
+  // Rewards lives on the Overview dashboard and Banking under Treasury: their
+  // parent stays selected, as in the main app.
+  const current = sectionFromPathname(ctx, pathname);
+  const active =
+    current === 'rewards'
+      ? 'overview'
+      : current === 'banking'
+      ? 'treasury'
+      : current;
 
   return (
     <nav
       aria-label={t('overview')}
-      className="mt-4 w-full min-w-0 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className={cn(
+        'mt-4 w-full min-w-0 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        !mobileBar && 'max-xl:hidden',
+      )}
     >
       <ul className="flex min-w-max gap-0.5">
         {keys.map((key) => {
           const Icon = SPACE_SECTION_NAV_ICONS[key];
           const isActive = active === key;
           return (
-            <li key={key}>
+            <li
+              key={key}
+              className={
+                mobileHidden.includes(key) ? 'max-xl:hidden' : undefined
+              }
+            >
               <Link
                 href={sectionHref(
                   ctx,

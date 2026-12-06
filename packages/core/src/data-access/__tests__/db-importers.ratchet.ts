@@ -63,7 +63,6 @@ export const DB_IMPORTERS: readonly string[] = [
   'apps/web/src/app/(main)/[lang]/profile/[personSlug]/@aside/actions/transfer-funds/page.tsx',
   'apps/web/src/app/(main)/[lang]/profile/[personSlug]/page.tsx',
   'apps/web/src/app/(wl)/_lib/space.ts',
-  'apps/web/src/app/(wl)/wl/[id]/[lang]/layout.tsx',
   'apps/web/src/app/(wl)/wl/[id]/[lang]/pipeline/track/[swimlane]/page.tsx',
   'apps/web/src/app/api/cron/notification-ledger-prune/route.ts',
   'apps/web/src/app/api/cron/notification-reconcile/route.ts',
