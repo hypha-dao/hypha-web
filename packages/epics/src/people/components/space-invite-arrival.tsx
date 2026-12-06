@@ -150,7 +150,11 @@ function ShareLinkInviteArrival({
   const { person, isLoading: isPersonLoading } = useMe();
   const { space, isLoading: isSpaceLoading } = useSpaceBySlug(spaceSlug);
   const web3SpaceId = space?.web3SpaceId;
-  const { isMember, isMemberLoading } = useSpaceMember({
+  const {
+    isMember,
+    isMemberLoading,
+    error: membershipError,
+  } = useSpaceMember({
     spaceId: typeof web3SpaceId === 'number' ? web3SpaceId : undefined,
   });
 
@@ -201,9 +205,14 @@ function ShareLinkInviteArrival({
     );
   }
 
-  if ((typeof web3SpaceId === 'number' && isMemberLoading) || isMember) {
-    return null;
-  }
+  // Accept only after the chain says this person is not a member. A failed
+  // lookup leaves that unknown, so the join action stays hidden.
+  const confirmedNonMember =
+    typeof web3SpaceId === 'number' &&
+    isMember === false &&
+    !isMemberLoading &&
+    !membershipError;
+  if (!confirmedNonMember) return null;
 
   const presentation = invitePresentation({
     layout,
