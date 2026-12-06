@@ -763,7 +763,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
       </Tabs>
 
       <div
-        className="relative flex w-full items-center gap-3"
+        className="relative flex w-full min-w-0 items-center gap-3"
         data-testid="quest-list-toolbar"
       >
         <ExpandableToolbarSearch

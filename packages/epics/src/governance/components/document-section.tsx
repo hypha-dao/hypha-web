@@ -64,7 +64,7 @@ export const DocumentSection: FC<DocumentSectionProps> = ({
 
   return (
     <div className="flex flex-col justify-around items-center gap-4">
-      <div className="relative flex w-full items-center gap-3">
+      <div className="relative flex w-full min-w-0 items-center gap-3">
         {hasSearch ? (
           <ExpandableToolbarSearch
             onChange={onUpdateSearch}

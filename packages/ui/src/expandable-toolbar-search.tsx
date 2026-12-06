@@ -59,6 +59,9 @@ export function ExpandableToolbarSearch({
   const text = value ?? uncontrolled;
   const filtering = text.trim().length > 0;
   const compact = size === 'compact';
+  // `type="search"` draws its own clear control. Ours is the only one.
+  const hideNativeClear =
+    '[&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:hidden';
 
   useEffect(() => {
     if (!open) {
@@ -119,7 +122,12 @@ export function ExpandableToolbarSearch({
             data-testid={testId}
             leftIcon={<SearchIcon className={iconClassName} size="16px" />}
             rootClassName={cn('min-w-0 w-full', rootClassName)}
-            className={cn('min-w-0', filtering && 'pr-12', inputClassName)}
+            className={cn(
+              'min-w-0',
+              hideNativeClear,
+              filtering && 'pr-12',
+              inputClassName,
+            )}
             onChange={(event) => emit(event.target.value)}
             onKeyDown={(event) => event.stopPropagation()}
           />
@@ -137,16 +145,28 @@ export function ExpandableToolbarSearch({
           ) : null}
         </div>
       )}
-      <div className="shrink-0 sm:hidden">
+      <div
+        className={cn(
+          'sm:hidden',
+          // Yield to the buttons beside it. The query ellipsizes first.
+          filtering
+            ? cn(
+                'shrink',
+                compact
+                  ? 'min-w-[3.5rem] max-w-[min(100%,8rem)]'
+                  : 'min-w-[5rem] max-w-[min(100%,11rem)]',
+              )
+            : 'shrink-0',
+        )}
+      >
         <div
           className={cn(
             'flex items-center border border-border disabled:opacity-50',
             compact ? 'h-6' : 'h-10',
             filtering
-              ? 'max-w-[11rem] bg-foreground text-background'
+              ? 'w-full min-w-0 overflow-hidden bg-foreground text-background'
               : 'bg-neutral-1 text-foreground',
             !filtering && (compact ? 'w-6' : 'w-10'),
-            compact && filtering && 'max-w-[8rem]',
           )}
         >
           <button
@@ -232,6 +252,7 @@ export function ExpandableToolbarSearch({
                 )}
                 className={cn(
                   'min-w-0 pr-12',
+                  hideNativeClear,
                   compact && 'h-6 min-h-6 py-0 pr-8',
                   inputClassName,
                 )}
