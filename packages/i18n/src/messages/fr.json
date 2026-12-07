@@ -6489,7 +6489,7 @@
     "button": "Connecter mon agent",
     "buttonAria": "Connecter mon agent IA à Hypha",
     "title": "Connecter mon agent",
-    "subtitle": "Connectez avec un accès en lecture seule ou en écriture, limité aux espaces que vous choisissez.",
+    "subtitle": "Connectez votre agent avec un accès en lecture seule ou en écriture, limité aux espaces que vous choisissez.",
     "info": "Votre appli d’IA lit ce que vous voyez dans Hypha, uniquement après votre approbation. Vous choisissez les espaces. L’écriture est un choix distinct au moment d’approuver ; si vous l’autorisez, l’appli peut écrire sans redemander. Vous pouvez la déconnecter à tout moment dans Gérer les applis connectées.",
     "moreInfo": "Plus d’informations",
     "chooseApp": "Choisissez votre appli d’IA",
