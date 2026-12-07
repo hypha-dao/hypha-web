@@ -136,7 +136,37 @@ type SpaceRow = {
   parentId: number | null;
   chatRoomId: string | null;
   logoUrl: string | null;
+  ecosystemLogoUrlLight: string | null;
+  ecosystemLogoUrlDark: string | null;
 };
+
+/** Same mark order as the home rails: space logo, then ecosystem light/dark. */
+function spaceMarkUrl(space: {
+  logoUrl?: string | null;
+  ecosystemLogoUrlLight?: string | null;
+  ecosystemLogoUrlDark?: string | null;
+}): string | null {
+  for (const candidate of [
+    space.logoUrl,
+    space.ecosystemLogoUrlLight,
+    space.ecosystemLogoUrlDark,
+  ]) {
+    const trimmed = candidate?.trim();
+    if (trimmed) return trimmed;
+  }
+  return null;
+}
+
+const spaceMarkColumns = {
+  id: spaces.id,
+  slug: spaces.slug,
+  title: spaces.title,
+  parentId: spaces.parentId,
+  chatRoomId: spaces.chatRoomId,
+  logoUrl: spaces.logoUrl,
+  ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
+  ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
+} as const;
 
 type SignalRow = {
   roomId: string | null;
@@ -157,7 +187,7 @@ function toNode(space: SpaceRow): MessageInboxSpaceNode | null {
     title,
     parentId: space.parentId,
     chatRoomId: space.chatRoomId?.trim() || null,
-    logoUrl: space.logoUrl?.trim() || null,
+    logoUrl: spaceMarkUrl(space),
   };
 }
 
@@ -215,14 +245,7 @@ async function chainMemberSpaceRows(
   ];
   if (ids.length === 0) return [];
   return db
-    .select({
-      id: spaces.id,
-      slug: spaces.slug,
-      title: spaces.title,
-      parentId: spaces.parentId,
-      chatRoomId: spaces.chatRoomId,
-      logoUrl: spaces.logoUrl,
-    })
+    .select(spaceMarkColumns)
     .from(spaces)
     .where(and(inArray(spaces.web3SpaceId, ids), eq(spaces.isArchived, false)));
 }
@@ -319,14 +342,7 @@ export async function getMessageInboxContext(
   }
   if (extraSpaceIds.size > 0) {
     const extras = await db
-      .select({
-        id: spaces.id,
-        slug: spaces.slug,
-        title: spaces.title,
-        parentId: spaces.parentId,
-        chatRoomId: spaces.chatRoomId,
-        logoUrl: spaces.logoUrl,
-      })
+      .select(spaceMarkColumns)
       .from(spaces)
       .where(inArray(spaces.id, [...extraSpaceIds]));
     for (const space of extras) {
@@ -340,14 +356,7 @@ export async function getMessageInboxContext(
   );
   for (let hop = 0; hop < 8 && pending.length > 0; hop += 1) {
     const rows = await db
-      .select({
-        id: spaces.id,
-        slug: spaces.slug,
-        title: spaces.title,
-        parentId: spaces.parentId,
-        chatRoomId: spaces.chatRoomId,
-        logoUrl: spaces.logoUrl,
-      })
+      .select(spaceMarkColumns)
       .from(spaces)
       .where(inArray(spaces.id, pending));
     pending = [];
@@ -643,6 +652,9 @@ export async function getMessageInboxContext(
   ]);
   const unlabeledJoined = roomsToLabel.filter((id) => !labeledRoomIds.has(id));
   if (unlabeledJoined.length > 0) {
+    // Joined Matrix rooms already prove access — label by room id even when
+    // chain membership missed the space (otherwise pipeline/signal rows keep
+    // the kind glyph instead of the space mark).
     const [joinedSignals, joinedDeals] = await Promise.all([
       db
         .select(signalColumns)
@@ -650,25 +662,18 @@ export async function getMessageInboxContext(
         .where(
           and(openSignalFilter(), inArray(coherences.roomId, unlabeledJoined)),
         ),
-      spaceIds.length === 0
-        ? Promise.resolve([])
-        : db
-            .select({
-              id: deals.id,
-              title: deals.title,
-              chatRoomId: deals.chatRoomId,
-              spaceId: deals.spaceId,
-              spaceSlug: spaces.slug,
-              spaceTitle: spaces.title,
-            })
-            .from(deals)
-            .innerJoin(spaces, eq(spaces.id, deals.spaceId))
-            .where(
-              and(
-                inArray(deals.chatRoomId, unlabeledJoined),
-                inArray(deals.spaceId, spaceIds),
-              ),
-            ),
+      db
+        .select({
+          id: deals.id,
+          title: deals.title,
+          chatRoomId: deals.chatRoomId,
+          spaceId: deals.spaceId,
+          spaceSlug: spaces.slug,
+          spaceTitle: spaces.title,
+        })
+        .from(deals)
+        .innerJoin(spaces, eq(spaces.id, deals.spaceId))
+        .where(inArray(deals.chatRoomId, unlabeledJoined)),
     ]);
 
     const missingSpaceIds = new Set<number>();
@@ -677,16 +682,12 @@ export async function getMessageInboxContext(
         missingSpaceIds.add(row.spaceId);
       }
     }
+    for (const row of joinedDeals) {
+      if (!byId.has(row.spaceId)) missingSpaceIds.add(row.spaceId);
+    }
     if (missingSpaceIds.size > 0) {
       const extras = await db
-        .select({
-          id: spaces.id,
-          slug: spaces.slug,
-          title: spaces.title,
-          parentId: spaces.parentId,
-          chatRoomId: spaces.chatRoomId,
-          logoUrl: spaces.logoUrl,
-        })
+        .select(spaceMarkColumns)
         .from(spaces)
         .where(inArray(spaces.id, [...missingSpaceIds]));
       for (const space of extras) {
