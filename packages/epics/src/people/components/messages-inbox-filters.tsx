@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   MessageSquare,
   MessagesSquare,
+  KanbanSquare,
   Radio,
   Scroll,
   Target,
@@ -22,6 +23,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
+  inboxFilterIsListed,
   MOBILE_INBOX_TABS,
   type InboxFilter,
   type MobileInboxTab,
@@ -35,12 +37,13 @@ const SPACE_CATEGORY_ICONS: Record<MobileInboxTab, ElementType> = {
   channels: Hash,
 };
 
-/** Channels, proposals, signals, quests, and context sit under Spaces. */
+/** Channels, proposals, signals, quests, pipeline, and context sit under Spaces. */
 const SPACE_FILTERS: readonly InboxFilter[] = [
   'rooms',
   'proposals',
   'signals',
   'quests',
+  'pipeline',
   'context',
 ];
 
@@ -66,6 +69,7 @@ const FILTER_ICONS: Record<InboxFilter, ElementType> = {
   rooms: Circle,
   proposals: FileText,
   signals: Radio,
+  pipeline: KanbanSquare,
   quests: Scroll,
   context: Compass,
   ecosystem: Target,
@@ -208,10 +212,12 @@ function FilterRow({
 function SpaceFilters({
   value,
   counts,
+  listedCounts,
   onChange,
 }: {
   value: InboxFilter;
   counts: FilterCounts;
+  listedCounts: FilterCounts;
   onChange: (filter: InboxFilter) => void;
 }) {
   const t = useTranslations('Connections');
@@ -253,7 +259,9 @@ function SpaceFilters({
       />
       {open ? (
         <div id="inbox-space-filters">
-          {SPACE_FILTERS.map((filter) => (
+          {SPACE_FILTERS.filter((filter) =>
+            inboxFilterIsListed(filter, listedCounts[filter]),
+          ).map((filter) => (
             <FilterRow
               key={filter}
               filter={filter}
@@ -433,10 +441,13 @@ export function MessagesInboxMobileTabs({
 export function MessagesInboxFilters({
   value,
   counts,
+  listedCounts = counts,
   onChange,
 }: {
   value: InboxFilter;
   counts: FilterCounts;
+  /** Unsearched totals for which groups stay in the menu. Defaults to `counts`. */
+  listedCounts?: FilterCounts;
   onChange: (filter: InboxFilter) => void;
 }) {
   const t = useTranslations('Connections');
@@ -449,6 +460,7 @@ export function MessagesInboxFilters({
               key={filter}
               value={value}
               counts={counts}
+              listedCounts={listedCounts}
               onChange={onChange}
             />
           ) : (

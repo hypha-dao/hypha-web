@@ -61,4 +61,45 @@ describe('signal title search', () => {
 
     expect(onTitleQueryChange).toHaveBeenCalledWith('roads');
   });
+
+  it('opens the filter menu and reports the selected controls', () => {
+    const onSortChange = vi.fn();
+    const onPersonChange = vi.fn();
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={messages}
+        onError={() => {}}
+        getMessageFallback={({ key }) => key}
+      >
+        <SignalFeedFilters
+          stage="open"
+          onStageChange={() => {}}
+          sort="new"
+          onSortChange={onSortChange}
+          personIds={[]}
+          people={[{ id: 7, label: 'Ada' }]}
+          currentPersonId={null}
+          onPersonChange={onPersonChange}
+          signalTypes={[]}
+          onTypeChange={() => {}}
+          domainSlugs={[]}
+          domains={[{ slug: 'water', name: 'Water' }]}
+          onDomainChange={() => {}}
+          titleQuery=""
+          onTitleQueryChange={() => {}}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.queryByText('signalFilterPeople')).toBeNull();
+    fireEvent.click(screen.getByTestId('signal-feed-filter-button'));
+    expect(screen.getByText('signalFilterPeople')).toBeTruthy();
+    expect(screen.getByText('signalFilterDomain')).toBeTruthy();
+    expect(screen.getByText('signalFilterByType')).toBeTruthy();
+    expect(screen.getByTestId('signal-sort-tabs')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('signal-sort-top-voters'));
+    expect(onSortChange).toHaveBeenCalledWith('top-voters');
+  });
 });

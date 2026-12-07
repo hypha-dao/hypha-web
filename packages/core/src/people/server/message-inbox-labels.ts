@@ -39,6 +39,8 @@ export function labelInboxSpaces(
     return [
       {
         ...node,
+        // Child spaces often store the mark only on the ecosystem root.
+        logoUrl: node.logoUrl?.trim() || root.logoUrl?.trim() || null,
         rootSlug: root.slug,
         rootTitle: root.title,
       },

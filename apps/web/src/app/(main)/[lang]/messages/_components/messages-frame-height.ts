@@ -43,9 +43,9 @@ export function messagesListFrameHeight(input: {
 }
 
 /**
- * The channel menu uses the same cap as the conversation list.
- * It becomes its own scrollport only when the rows are taller than that
- * cap, so a shorter menu does not capture the page wheel.
+ * Whether the channel menu rows are taller than the shared list cap.
+ * The live menu always keeps overflow:auto once capped; this helper is for
+ * tests and call sites that need the comparison without touching the DOM.
  */
 export function messagesChannelMenuOverflows(
   contentHeight: number,
