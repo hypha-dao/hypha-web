@@ -159,12 +159,12 @@ export function splitFocusMobileSections<T>(items: readonly T[]): {
  * member inbox, and its URL is not a space route.
  * Off a space, the member strip (inbox, wallet, home) stays.
  */
-export function focusMobileSecondaryItems<T>(options: {
+export function focusMobileSecondaryItems<TOverflow, TMember>(options: {
   overflowActive: boolean;
-  overflow: readonly T[];
+  overflow: readonly TOverflow[];
   onSpaceRoute: boolean;
-  memberStrip: readonly T[];
-}): T[] {
+  memberStrip: readonly TMember[];
+}): Array<TOverflow | TMember> {
   if (options.overflowActive) return [...options.overflow];
   if (options.onSpaceRoute) return [];
   return [...options.memberStrip];
