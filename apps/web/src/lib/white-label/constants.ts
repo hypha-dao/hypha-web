@@ -119,7 +119,7 @@ export const WL_TABS = [
   'ecosystem-navigation',
 ] as const;
 
-/** Cookie next-intl uses for the chosen locale (read in host mode only). */
+/** Cookie next-intl uses for the chosen locale. */
 export const WL_LOCALE_COOKIE = 'NEXT_LOCALE';
 
 /**

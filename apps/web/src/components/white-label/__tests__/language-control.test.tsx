@@ -55,6 +55,7 @@ describe('WhiteLabelLanguageControl', () => {
   beforeEach(() => {
     assign.mockClear();
     captured = {} as SelectProps;
+    document.cookie = 'NEXT_LOCALE=; Path=/; Max-Age=0';
   });
   afterEach(cleanup);
 
@@ -82,6 +83,7 @@ describe('WhiteLabelLanguageControl', () => {
     at('/en/agreements?x=1');
     render(<WhiteLabelLanguageControl />);
     captured.onLocaleChange('de');
+    expect(document.cookie).toContain('NEXT_LOCALE=de');
     expect(assign).toHaveBeenCalledWith('/de/agreements?x=1');
   });
 
@@ -90,6 +92,7 @@ describe('WhiteLabelLanguageControl', () => {
     at('/embed/s/en/members?client=c1');
     render(<WhiteLabelLanguageControl />);
     captured.onLocaleChange('fr');
+    expect(document.cookie).toContain('NEXT_LOCALE=fr');
     expect(assign).toHaveBeenCalledWith('/embed/s/fr/members?client=c1');
   });
 
@@ -98,6 +101,7 @@ describe('WhiteLabelLanguageControl', () => {
     at('/en/members');
     render(<WhiteLabelLanguageControl />);
     captured.onLocaleChange('en');
+    expect(document.cookie).not.toContain('NEXT_LOCALE=');
     expect(assign).not.toHaveBeenCalled();
   });
 
