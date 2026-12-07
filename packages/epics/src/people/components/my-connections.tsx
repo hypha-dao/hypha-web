@@ -2215,9 +2215,14 @@ export function MyConnections({
       const response = await fetch(`${url}${qs}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!response.ok) return EMPTY_INBOX_CONTEXT;
+      // Keep the last good labels/logos — returning EMPTY on error (or while a
+      // rooms= key change refetches) paints kind glyphs over space marks.
+      if (!response.ok) {
+        throw new Error(`message-inbox-context ${response.status}`);
+      }
       return (await response.json()) as InboxContext;
     },
+    { keepPreviousData: true },
   );
   // Pipeline rooms are typed in Matrix, so they appear in the list before the
   // inbox context returns spaceSlug/dealId. Re-open with that metadata so the

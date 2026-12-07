@@ -686,18 +686,50 @@ export async function getMessageInboxContext(
       if (!byId.has(row.spaceId)) missingSpaceIds.add(row.spaceId);
     }
     if (missingSpaceIds.size > 0) {
+      // Walk parents so backfilled deal/signal spaces inherit the ecosystem
+      // mark — loading the leaf alone leaves logoUrl null and Messages shows
+      // the kind glyph instead of the space icon.
+      const seed = new Map<number, MessageInboxSpaceNode>();
+      for (const space of byId.values()) {
+        seed.set(space.id, {
+          id: space.id,
+          slug: space.slug,
+          title: space.title,
+          parentId: space.parentId,
+          chatRoomId: space.chatRoomId,
+          logoUrl: space.logoUrl,
+        });
+      }
       const extras = await db
         .select(spaceMarkColumns)
         .from(spaces)
         .where(inArray(spaces.id, [...missingSpaceIds]));
       for (const space of extras) {
         const node = toNode(space);
-        if (!node || byId.has(node.id)) continue;
-        const [labeledExtra] = labelInboxSpaces([
-          ...byId.values(),
-          node,
-        ]).filter((row) => row.id === node.id);
-        if (labeledExtra) byId.set(labeledExtra.id, labeledExtra);
+        if (node) seed.set(node.id, node);
+      }
+      let pendingParents = [...seed.values()].flatMap((node) =>
+        node.parentId != null && !seed.has(node.parentId)
+          ? [node.parentId]
+          : [],
+      );
+      for (let hop = 0; hop < 8 && pendingParents.length > 0; hop += 1) {
+        const rows = await db
+          .select(spaceMarkColumns)
+          .from(spaces)
+          .where(inArray(spaces.id, pendingParents));
+        pendingParents = [];
+        for (const row of rows) {
+          const node = toNode(row);
+          if (!node || seed.has(node.id)) continue;
+          seed.set(node.id, node);
+          if (node.parentId != null && !seed.has(node.parentId)) {
+            pendingParents.push(node.parentId);
+          }
+        }
+      }
+      for (const space of labelInboxSpaces([...seed.values()])) {
+        byId.set(space.id, space);
       }
     }
 
