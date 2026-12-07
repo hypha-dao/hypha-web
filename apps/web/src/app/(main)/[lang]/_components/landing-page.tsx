@@ -99,7 +99,7 @@ export function LandingPage({ lang }: { lang: Locale }) {
                 return;
               }
               if (person) {
-                router.push(entryPath({ lang, hasProfile: true }));
+                router.push(entryPath({ lang }));
               }
             }}
           >
