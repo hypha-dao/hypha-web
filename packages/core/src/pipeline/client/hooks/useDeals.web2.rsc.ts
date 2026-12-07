@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback } from 'react';
 import { POLL } from '../../../common/poll-intervals';
 import useSWR, { mutate } from 'swr';
 import useSWRMutation from 'swr/mutation';
@@ -120,6 +121,44 @@ export function useDeals({
     error,
     refresh,
   };
+}
+
+/** The item's discussion room: the stored one, or one linked now if it has none. */
+export async function ensureDealRoom(
+  {
+    spaceSlug,
+    dealId,
+  }: {
+    spaceSlug: string;
+    dealId: number;
+  },
+  getAccessToken: () => Promise<string | null>,
+): Promise<{ roomId: string }> {
+  const response = await fetch(
+    `/api/v1/spaces/${encodeURIComponent(spaceSlug)}/deals/${dealId}/room`,
+    {
+      method: 'POST',
+      headers: await authHeaders(getAccessToken),
+    },
+  );
+  if (!response.ok) {
+    throw new Error('The pipeline discussion room is not available');
+  }
+  const body = (await response.json()) as { roomId?: string };
+  const roomId = body.roomId?.trim() ?? '';
+  if (!roomId) {
+    throw new Error('The pipeline discussion room is not available');
+  }
+  return { roomId };
+}
+
+export function useEnsureDealRoom() {
+  const { getAccessToken } = useAuthentication();
+  return useCallback(
+    (arg: { spaceSlug: string; dealId: number }) =>
+      ensureDealRoom(arg, getAccessToken),
+    [getAccessToken],
+  );
 }
 
 export function useDealMutations(spaceSlug?: string) {

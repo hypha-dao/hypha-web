@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm';
 import {
   coherences,
+  deals,
   documents,
   spaceContextSections,
   spaceQuests,
@@ -42,6 +43,8 @@ export type MessageInboxSignalLabel = {
   spaceTitle: string;
   rootSlug: string;
   rootTitle: string;
+  /** Space mark for Messages — kept on the label so the row does not depend on a separate spaces join. */
+  logoUrl: string | null;
   /** True when this member is an assignee and signal messages notify them. */
   notified: boolean;
 };
@@ -54,6 +57,7 @@ export type MessageInboxProposalLabel = {
   spaceTitle: string;
   rootSlug: string;
   rootTitle: string;
+  logoUrl: string | null;
 };
 
 /** Context section (Mission, Vision, …) whose discussion room exists. */
@@ -65,6 +69,19 @@ export type MessageInboxContextSectionLabel = {
   spaceTitle: string;
   rootSlug: string;
   rootTitle: string;
+  logoUrl: string | null;
+};
+
+/** Pipeline item whose discussion room exists. */
+export type MessageInboxPipelineLabel = {
+  roomId: string;
+  title: string;
+  dealId: number;
+  spaceSlug: string;
+  spaceTitle: string;
+  rootSlug: string;
+  rootTitle: string;
+  logoUrl: string | null;
 };
 
 /** Quest channel opened when the Quest proposal passed. */
@@ -76,6 +93,7 @@ export type MessageInboxQuestLabel = {
   spaceTitle: string;
   rootSlug: string;
   rootTitle: string;
+  logoUrl: string | null;
 };
 
 export type MessageInboxContext = {
@@ -84,15 +102,34 @@ export type MessageInboxContext = {
   proposals: MessageInboxProposalLabel[];
   contexts: MessageInboxContextSectionLabel[];
   quests: MessageInboxQuestLabel[];
+  pipelines: MessageInboxPipelineLabel[];
+  /** Space mark keyed by Matrix room id, including rooms a label missed. */
+  roomLogos: Record<string, string>;
 };
 
 const SIGNAL_LABEL_LIMIT = 400;
 const PROPOSAL_LABEL_LIMIT = 400;
 const CONTEXT_LABEL_LIMIT = 400;
 const QUEST_LABEL_LIMIT = 400;
+const PIPELINE_LABEL_LIMIT = 400;
 /** Every signal that emails or pushes this member. Do not drop one of these. */
 const NOTIFIED_SIGNAL_LIMIT = 1000;
+/** Joined Matrix room ids the client asks to label (logo + context link). */
+const JOINED_ROOM_LABEL_LIMIT = 500;
 const MEMBER_SPACES_TIMEOUT_MS = 8_000;
+
+function uniqueRoomIds(ids: readonly string[] | null | undefined): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of ids ?? []) {
+    const id = raw?.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= JOINED_ROOM_LABEL_LIMIT) break;
+  }
+  return out;
+}
 
 type SpaceRow = {
   id: number;
@@ -101,7 +138,37 @@ type SpaceRow = {
   parentId: number | null;
   chatRoomId: string | null;
   logoUrl: string | null;
+  ecosystemLogoUrlLight: string | null;
+  ecosystemLogoUrlDark: string | null;
 };
+
+/** Same mark order as the home rails: space logo, then ecosystem light/dark. */
+function spaceMarkUrl(space: {
+  logoUrl?: string | null;
+  ecosystemLogoUrlLight?: string | null;
+  ecosystemLogoUrlDark?: string | null;
+}): string | null {
+  for (const candidate of [
+    space.logoUrl,
+    space.ecosystemLogoUrlLight,
+    space.ecosystemLogoUrlDark,
+  ]) {
+    const trimmed = candidate?.trim();
+    if (trimmed) return trimmed;
+  }
+  return null;
+}
+
+const spaceMarkColumns = {
+  id: spaces.id,
+  slug: spaces.slug,
+  title: spaces.title,
+  parentId: spaces.parentId,
+  chatRoomId: spaces.chatRoomId,
+  logoUrl: spaces.logoUrl,
+  ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
+  ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
+} as const;
 
 type SignalRow = {
   roomId: string | null;
@@ -122,7 +189,7 @@ function toNode(space: SpaceRow): MessageInboxSpaceNode | null {
     title,
     parentId: space.parentId,
     chatRoomId: space.chatRoomId?.trim() || null,
-    logoUrl: space.logoUrl?.trim() || null,
+    logoUrl: spaceMarkUrl(space),
   };
 }
 
@@ -180,14 +247,7 @@ async function chainMemberSpaceRows(
   ];
   if (ids.length === 0) return [];
   return db
-    .select({
-      id: spaces.id,
-      slug: spaces.slug,
-      title: spaces.title,
-      parentId: spaces.parentId,
-      chatRoomId: spaces.chatRoomId,
-      logoUrl: spaces.logoUrl,
-    })
+    .select(spaceMarkColumns)
     .from(spaces)
     .where(and(inArray(spaces.web3SpaceId, ids), eq(spaces.isArchived, false)));
 }
@@ -224,9 +284,20 @@ export async function getMessageInboxContext(
   {
     memberId,
     walletAddress: address,
-  }: { memberId: number; walletAddress?: string | null },
+    joinedRoomIds,
+  }: {
+    memberId: number;
+    walletAddress?: string | null;
+    /**
+     * Matrix rooms already on the member's Messages list. Labels for these
+     * are filled in even when they fall outside the recent-signal window, so
+     * the row keeps its space logo and context link.
+     */
+    joinedRoomIds?: readonly string[] | null;
+  },
   { db }: DbConfig,
 ): Promise<MessageInboxContext> {
+  const roomsToLabel = uniqueRoomIds(joinedRoomIds);
   const [memberSpaceRows, notifiedRows] = await Promise.all([
     chainMemberSpaceRows(address, db).catch((error) => {
       console.error(
@@ -273,14 +344,7 @@ export async function getMessageInboxContext(
   }
   if (extraSpaceIds.size > 0) {
     const extras = await db
-      .select({
-        id: spaces.id,
-        slug: spaces.slug,
-        title: spaces.title,
-        parentId: spaces.parentId,
-        chatRoomId: spaces.chatRoomId,
-        logoUrl: spaces.logoUrl,
-      })
+      .select(spaceMarkColumns)
       .from(spaces)
       .where(inArray(spaces.id, [...extraSpaceIds]));
     for (const space of extras) {
@@ -294,14 +358,7 @@ export async function getMessageInboxContext(
   );
   for (let hop = 0; hop < 8 && pending.length > 0; hop += 1) {
     const rows = await db
-      .select({
-        id: spaces.id,
-        slug: spaces.slug,
-        title: spaces.title,
-        parentId: spaces.parentId,
-        chatRoomId: spaces.chatRoomId,
-        logoUrl: spaces.logoUrl,
-      })
+      .select(spaceMarkColumns)
       .from(spaces)
       .where(inArray(spaces.id, pending));
     pending = [];
@@ -395,6 +452,7 @@ export async function getMessageInboxContext(
         spaceTitle: space.title,
         rootSlug: space.rootSlug,
         rootTitle: space.rootTitle,
+        logoUrl: space.logoUrl?.trim() || null,
       },
     ];
   });
@@ -438,6 +496,7 @@ export async function getMessageInboxContext(
         spaceTitle: space.title,
         rootSlug: space.rootSlug,
         rootTitle: space.rootTitle,
+        logoUrl: space.logoUrl?.trim() || null,
       },
     ];
   });
@@ -488,18 +547,204 @@ export async function getMessageInboxContext(
         spaceTitle: space.title,
         rootSlug: space.rootSlug,
         rootTitle: space.rootTitle,
+        logoUrl: space.logoUrl?.trim() || null,
       },
     ];
   });
 
-  const signals = [...signalRows.values()].flatMap((row) => {
-    const roomId = row.roomId?.trim();
-    const slug = row.slug?.trim();
-    const title = row.title?.trim();
-    const space = row.spaceId == null ? null : byId.get(row.spaceId);
-    if (!roomId || !slug || !title || !space) return [];
-    return [
-      {
+  const signals: MessageInboxSignalLabel[] = [...signalRows.values()].flatMap(
+    (row) => {
+      const roomId = row.roomId?.trim();
+      const slug = row.slug?.trim();
+      const title = row.title?.trim();
+      const space = row.spaceId == null ? null : byId.get(row.spaceId);
+      if (!roomId || !slug || !title || !space) return [];
+      return [
+        {
+          roomId,
+          title,
+          type: row.type?.trim() || 'Signal',
+          slug,
+          spaceSlug: space.slug,
+          spaceTitle: space.title,
+          rootSlug: space.rootSlug,
+          rootTitle: space.rootTitle,
+          logoUrl: space.logoUrl?.trim() || null,
+          notified: assigneeIncludes(row.assigneeIds, memberId),
+        },
+      ];
+    },
+  );
+
+  // Same read policy as the deal routes: assignment alone is not enough once
+  // the person has left the space. Keep labels for current members/delegates
+  // of the deal's space only.
+  const involvedDeals =
+    spaceIds.length === 0
+      ? []
+      : await db
+          .select({
+            id: deals.id,
+            title: deals.title,
+            chatRoomId: deals.chatRoomId,
+            spaceId: deals.spaceId,
+            spaceSlug: spaces.slug,
+            spaceTitle: spaces.title,
+          })
+          .from(deals)
+          .innerJoin(spaces, eq(spaces.id, deals.spaceId))
+          .where(
+            and(
+              isNotNull(deals.chatRoomId),
+              inArray(deals.spaceId, spaceIds),
+              or(
+                eq(deals.ownerId, memberId),
+                eq(deals.accountManagerId, memberId),
+                sql`${deals.teamMemberIds} @> ${JSON.stringify([
+                  memberId,
+                ])}::jsonb`,
+              ),
+            ),
+          )
+          .orderBy(desc(deals.updatedAt))
+          .limit(PIPELINE_LABEL_LIMIT);
+
+  const seenPipelineRooms = new Set<string>();
+  const pipelines: MessageInboxPipelineLabel[] = involvedDeals.flatMap(
+    (row) => {
+      const roomId = row.chatRoomId?.trim();
+      const title = row.title?.trim();
+      const spaceSlug = row.spaceSlug?.trim();
+      const spaceTitle = row.spaceTitle?.trim();
+      const space = byId.get(row.spaceId);
+      if (
+        !roomId ||
+        !title ||
+        !spaceSlug ||
+        !spaceTitle ||
+        seenPipelineRooms.has(roomId)
+      ) {
+        return [];
+      }
+      seenPipelineRooms.add(roomId);
+      return [
+        {
+          roomId,
+          title,
+          dealId: row.id,
+          spaceSlug,
+          spaceTitle,
+          rootSlug: space?.rootSlug ?? spaceSlug,
+          rootTitle: space?.rootTitle ?? spaceTitle,
+          logoUrl: space?.logoUrl?.trim() || null,
+        },
+      ];
+    },
+  );
+
+  // Rooms the member already joined can sit outside the recent-label window
+  // (or miss assignee/membership catch-up). Label those by room id so Messages
+  // can show the space mark and open the right context page.
+  const labeledRoomIds = new Set<string>([
+    ...signals.map((row) => row.roomId),
+    ...proposals.map((row) => row.roomId),
+    ...contexts.map((row) => row.roomId),
+    ...quests.map((row) => row.roomId),
+    ...pipelines.map((row) => row.roomId),
+  ]);
+  const unlabeledJoined = roomsToLabel.filter((id) => !labeledRoomIds.has(id));
+  if (unlabeledJoined.length > 0) {
+    // Joined Matrix rooms already prove access — label by room id even when
+    // chain membership missed the space (otherwise pipeline/signal rows keep
+    // the kind glyph instead of the space mark).
+    const [joinedSignals, joinedDeals] = await Promise.all([
+      db
+        .select(signalColumns)
+        .from(coherences)
+        .where(
+          and(openSignalFilter(), inArray(coherences.roomId, unlabeledJoined)),
+        ),
+      db
+        .select({
+          id: deals.id,
+          title: deals.title,
+          chatRoomId: deals.chatRoomId,
+          spaceId: deals.spaceId,
+          spaceSlug: spaces.slug,
+          spaceTitle: spaces.title,
+        })
+        .from(deals)
+        .innerJoin(spaces, eq(spaces.id, deals.spaceId))
+        .where(inArray(deals.chatRoomId, unlabeledJoined)),
+    ]);
+
+    const missingSpaceIds = new Set<number>();
+    for (const row of joinedSignals) {
+      if (row.spaceId != null && !byId.has(row.spaceId)) {
+        missingSpaceIds.add(row.spaceId);
+      }
+    }
+    for (const row of joinedDeals) {
+      if (!byId.has(row.spaceId)) missingSpaceIds.add(row.spaceId);
+    }
+    if (missingSpaceIds.size > 0) {
+      // Walk parents so backfilled deal/signal spaces inherit the ecosystem
+      // mark — loading the leaf alone leaves logoUrl null and Messages shows
+      // the kind glyph instead of the space icon.
+      const seed = new Map<number, MessageInboxSpaceNode>();
+      for (const space of byId.values()) {
+        seed.set(space.id, {
+          id: space.id,
+          slug: space.slug,
+          title: space.title,
+          parentId: space.parentId,
+          chatRoomId: space.chatRoomId,
+          logoUrl: space.logoUrl,
+        });
+      }
+      const extras = await db
+        .select(spaceMarkColumns)
+        .from(spaces)
+        .where(inArray(spaces.id, [...missingSpaceIds]));
+      for (const space of extras) {
+        const node = toNode(space);
+        if (node) seed.set(node.id, node);
+      }
+      let pendingParents = [...seed.values()].flatMap((node) =>
+        node.parentId != null && !seed.has(node.parentId)
+          ? [node.parentId]
+          : [],
+      );
+      for (let hop = 0; hop < 8 && pendingParents.length > 0; hop += 1) {
+        const rows = await db
+          .select(spaceMarkColumns)
+          .from(spaces)
+          .where(inArray(spaces.id, pendingParents));
+        pendingParents = [];
+        for (const row of rows) {
+          const node = toNode(row);
+          if (!node || seed.has(node.id)) continue;
+          seed.set(node.id, node);
+          if (node.parentId != null && !seed.has(node.parentId)) {
+            pendingParents.push(node.parentId);
+          }
+        }
+      }
+      for (const space of labelInboxSpaces([...seed.values()])) {
+        byId.set(space.id, space);
+      }
+    }
+
+    for (const row of joinedSignals) {
+      const roomId = row.roomId?.trim();
+      const slug = row.slug?.trim();
+      const title = row.title?.trim();
+      const space = row.spaceId == null ? null : byId.get(row.spaceId);
+      if (!roomId || !slug || !title || !space || labeledRoomIds.has(roomId)) {
+        continue;
+      }
+      labeledRoomIds.add(roomId);
+      signals.push({
         roomId,
         title,
         type: row.type?.trim() || 'Signal',
@@ -508,10 +753,224 @@ export async function getMessageInboxContext(
         spaceTitle: space.title,
         rootSlug: space.rootSlug,
         rootTitle: space.rootTitle,
+        logoUrl: space.logoUrl?.trim() || null,
         notified: assigneeIncludes(row.assigneeIds, memberId),
-      },
-    ];
+      });
+    }
+
+    for (const row of joinedDeals) {
+      const roomId = row.chatRoomId?.trim();
+      const title = row.title?.trim();
+      const spaceSlug = row.spaceSlug?.trim();
+      const spaceTitle = row.spaceTitle?.trim();
+      const space = byId.get(row.spaceId);
+      if (
+        !roomId ||
+        !title ||
+        !spaceSlug ||
+        !spaceTitle ||
+        labeledRoomIds.has(roomId)
+      ) {
+        continue;
+      }
+      labeledRoomIds.add(roomId);
+      pipelines.push({
+        roomId,
+        title,
+        dealId: row.id,
+        spaceSlug,
+        spaceTitle,
+        rootSlug: space?.rootSlug ?? spaceSlug,
+        rootTitle: space?.rootTitle ?? spaceTitle,
+        logoUrl: space?.logoUrl?.trim() || null,
+      });
+    }
+  }
+
+  // Logos resolve from this list. Include every space a label points at, not
+  // only memberships — an assignee can see a signal outside a membership.
+  const logoSpaceIds = new Set(memberSpaces.map((space) => space.id));
+  const spacesForLogos = [...memberSpaces];
+  for (const label of [
+    ...signals,
+    ...proposals,
+    ...contexts,
+    ...quests,
+    ...pipelines,
+  ]) {
+    const space = spaceBySlugFromLabels(byId, label.spaceSlug);
+    if (!space || logoSpaceIds.has(space.id)) continue;
+    logoSpaceIds.add(space.id);
+    spacesForLogos.push(space);
+  }
+
+  const roomLogos = await logosByJoinedRoom(db, roomsToLabel);
+  const spacesWithRoomLogos = spacesForLogos.map((space) => {
+    const fromRoom = space.chatRoomId
+      ? roomLogos.get(space.chatRoomId.trim())
+      : null;
+    const logo = space.logoUrl?.trim() || fromRoom || null;
+    if (logo === (space.logoUrl ?? null)) return space;
+    return { ...space, logoUrl: logo };
   });
 
-  return { spaces: memberSpaces, signals, proposals, contexts, quests };
+  return {
+    spaces: spacesWithRoomLogos,
+    signals: withRoomLogo(signals, roomLogos),
+    proposals: withRoomLogo(proposals, roomLogos),
+    contexts: withRoomLogo(contexts, roomLogos),
+    quests: withRoomLogo(quests, roomLogos),
+    pipelines: withRoomLogo(pipelines, roomLogos),
+    roomLogos: Object.fromEntries(roomLogos),
+  };
+}
+
+/**
+ * Space mark for each joined room, looked up on the row that owns the room
+ * (deal, signal, proposal, section, quest, or the space itself) and walked
+ * up to the ecosystem logo. Channel labels can miss this; the avatar cannot.
+ */
+function roomLocalpart(roomId: string): string {
+  const colon = roomId.indexOf(':');
+  return colon === -1 ? roomId : roomId.slice(0, colon);
+}
+
+async function logosByJoinedRoom(
+  db: DbConfig['db'],
+  roomIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (roomIds.length === 0) return new Map();
+  const ids = [...roomIds];
+  const locals = [
+    ...new Set(
+      ids.map((id) => roomLocalpart(id)).filter((id) => id.length > 1),
+    ),
+  ];
+  const sameRoom = (column: Parameters<typeof inArray>[0]) =>
+    or(
+      inArray(column, ids),
+      sql`split_part(btrim(${column}), ':', 1) in (${sql.join(
+        locals.map((local) => sql`${local}`),
+        sql`, `,
+      )})`,
+    );
+  const [
+    signalHits,
+    dealHits,
+    proposalHits,
+    sectionHits,
+    questHits,
+    spaceHits,
+  ] = await Promise.all([
+    db
+      .select({ roomId: coherences.roomId, spaceId: coherences.spaceId })
+      .from(coherences)
+      .where(sameRoom(coherences.roomId)),
+    db
+      .select({ roomId: deals.chatRoomId, spaceId: deals.spaceId })
+      .from(deals)
+      .where(sameRoom(deals.chatRoomId)),
+    db
+      .select({ roomId: documents.chatRoomId, spaceId: documents.spaceId })
+      .from(documents)
+      .where(sameRoom(documents.chatRoomId)),
+    db
+      .select({
+        roomId: spaceContextSections.chatRoomId,
+        spaceId: spaceContextSections.spaceId,
+      })
+      .from(spaceContextSections)
+      .where(sameRoom(spaceContextSections.chatRoomId)),
+    db
+      .select({
+        roomId: spaceQuests.chatRoomId,
+        spaceId: spaceQuests.spaceId,
+      })
+      .from(spaceQuests)
+      .where(sameRoom(spaceQuests.chatRoomId)),
+    db
+      .select({ roomId: spaces.chatRoomId, spaceId: spaces.id })
+      .from(spaces)
+      .where(sameRoom(spaces.chatRoomId)),
+  ]);
+
+  const askedByLocal = new Map<string, string[]>();
+  for (const id of ids) {
+    const local = roomLocalpart(id);
+    const list = askedByLocal.get(local) ?? [];
+    list.push(id);
+    askedByLocal.set(local, list);
+  }
+  const roomToSpace = new Map<string, number>();
+  const remember = (roomId: string | null, spaceId: number | null) => {
+    const room = roomId?.trim();
+    if (!room || spaceId == null) return;
+    const local = roomLocalpart(room);
+    const keys = new Set<string>([
+      room,
+      local,
+      ...(askedByLocal.get(local) ?? []),
+    ]);
+    for (const key of keys) {
+      if (!key || roomToSpace.has(key)) continue;
+      roomToSpace.set(key, spaceId);
+    }
+  };
+  for (const row of signalHits) remember(row.roomId, row.spaceId);
+  for (const row of dealHits) remember(row.roomId, row.spaceId);
+  for (const row of proposalHits) remember(row.roomId, row.spaceId);
+  for (const row of sectionHits) remember(row.roomId, row.spaceId);
+  for (const row of questHits) remember(row.roomId, row.spaceId);
+  for (const row of spaceHits) remember(row.roomId, row.spaceId);
+  if (roomToSpace.size === 0) return new Map();
+
+  const seed = new Map<number, MessageInboxSpaceNode>();
+  let pending = [...new Set(roomToSpace.values())];
+  for (let hop = 0; hop < 8 && pending.length > 0; hop += 1) {
+    const rows = await db
+      .select(spaceMarkColumns)
+      .from(spaces)
+      .where(inArray(spaces.id, pending));
+    pending = [];
+    for (const row of rows) {
+      const node = toNode(row);
+      if (!node || seed.has(node.id)) continue;
+      seed.set(node.id, node);
+      if (node.parentId != null && !seed.has(node.parentId)) {
+        pending.push(node.parentId);
+      }
+    }
+  }
+  const labeled = new Map(
+    labelInboxSpaces([...seed.values()]).map((space) => [space.id, space]),
+  );
+  const logos = new Map<string, string>();
+  for (const [room, spaceId] of roomToSpace) {
+    const logo = labeled.get(spaceId)?.logoUrl?.trim();
+    if (logo) logos.set(room, logo);
+  }
+  return logos;
+}
+
+function withRoomLogo<T extends { roomId: string; logoUrl: string | null }>(
+  rows: T[],
+  logos: ReadonlyMap<string, string>,
+): T[] {
+  return rows.map((row) => {
+    const logo = row.logoUrl?.trim() || logos.get(row.roomId.trim()) || null;
+    if (logo === (row.logoUrl ?? null)) return row;
+    return { ...row, logoUrl: logo };
+  });
+}
+
+function spaceBySlugFromLabels(
+  byId: Map<number, MessageInboxSpaceLabel>,
+  slug: string | null | undefined,
+): MessageInboxSpaceLabel | null {
+  const key = slug?.trim().toLowerCase();
+  if (!key) return null;
+  for (const space of byId.values()) {
+    if (space.slug.trim().toLowerCase() === key) return space;
+  }
+  return null;
 }

@@ -70,6 +70,7 @@ import {
   FileText,
   Globe,
   Globe2,
+  KanbanSquare,
   Radio,
   Scroll,
   Search,
@@ -161,6 +162,7 @@ import {
 } from './mobile-messages-scope';
 import {
   channelRowsFromSnapshots,
+  channelDisplayName,
   directInboxPlace,
   inboxCoherenceSlug,
   inboxContextHref,
@@ -173,6 +175,7 @@ import {
   INBOX_LIST_PAGE,
   isInboxFilter,
   peopleInboxKind,
+  resolveInboxPlace,
   rowMatchesInboxFilter,
   rowMatchesMobileInboxTab,
   type InboxChannelKind,
@@ -1571,6 +1574,7 @@ const INBOX_CHANNEL_TYPES = new Set<string>([
   HYPHA_ROOM_TYPES.space,
   HYPHA_ROOM_TYPES.spacePublic,
   HYPHA_ROOM_TYPES.signal,
+  HYPHA_ROOM_TYPES.pipeline,
   HYPHA_ROOM_TYPES.proposal,
   HYPHA_ROOM_TYPES.context,
   HYPHA_ROOM_TYPES.quest,
@@ -1585,6 +1589,8 @@ const EMPTY_INBOX_CONTEXT: InboxContext = {
   signals: [],
   proposals: [],
   contexts: [],
+  quests: [],
+  pipelines: [],
 };
 
 function roomAliases(room: Room): string[] {
@@ -1643,7 +1649,13 @@ function latestChannelMessage(
   mine: boolean;
   ts: number | null;
   sender: string | null;
+  /** Live timeline still has older pages — a blank preview is not “empty”. */
+  hasOlderMessages: boolean;
 } {
+  const liveTimeline = room.getLiveTimeline();
+  const hasOlderMessages =
+    typeof liveTimeline?.getPaginationToken === 'function' &&
+    Boolean(liveTimeline.getPaginationToken(Direction.Backward));
   const events = loadedRoomEvents(room);
   let best: {
     preview: string;
@@ -1684,9 +1696,15 @@ function latestChannelMessage(
       sender,
     };
   }
-  if (best) return best;
+  if (best) return { ...best, hasOlderMessages };
   if (encryptedTs > 0) {
-    return { preview: '', mine: false, ts: encryptedTs, sender: null };
+    return {
+      preview: '',
+      mine: false,
+      ts: encryptedTs,
+      sender: null,
+      hasOlderMessages,
+    };
   }
   const notified =
     typeof room.getUnreadNotificationCount === 'function'
@@ -1702,24 +1720,33 @@ function latestChannelMessage(
       mine: false,
       ts: active > 0 ? active : Date.now(),
       sender: null,
+      hasOlderMessages,
     };
   }
   // A busy room can fill the loaded timeline with joins. The latest message
   // is then older than what is in memory, and a null time would hide it.
-  const timeline = room.getLiveTimeline();
-  const hasOlder =
-    typeof timeline?.getPaginationToken === 'function' &&
-    Boolean(timeline.getPaginationToken(Direction.Backward));
-  if (hasOlder) {
+  if (hasOlderMessages) {
     const active =
       typeof room.getLastActiveTimestamp === 'function'
         ? room.getLastActiveTimestamp()
         : 0;
     if (active > 0) {
-      return { preview: '', mine: false, ts: active, sender: null };
+      return {
+        preview: '',
+        mine: false,
+        ts: active,
+        sender: null,
+        hasOlderMessages,
+      };
     }
   }
-  return { preview: '', mine: false, ts: null, sender: null };
+  return {
+    preview: '',
+    mine: false,
+    ts: null,
+    sender: null,
+    hasOlderMessages,
+  };
 }
 
 function signalMembershipHint(
@@ -1799,6 +1826,7 @@ function joinedChannelSnapshots(client: MatrixClient): JoinedChannelSnapshot[] {
       unread: countIncomingUnreadMessages(room, selfId, isHyphaBot),
       onSignalTeam: signal.onSignalTeam,
       mentioned: signal.mentioned,
+      hasOlderMessages: last.hasOlderMessages,
     });
   }
   snapshots.sort((left, right) => left.roomId.localeCompare(right.roomId));
@@ -1880,7 +1908,8 @@ function sameChannelSnapshots(
       left.unread !== right.unread ||
       left.lastTs !== right.lastTs ||
       left.onSignalTeam !== right.onSignalTeam ||
-      left.mentioned !== right.mentioned
+      left.mentioned !== right.mentioned ||
+      Boolean(left.hasOlderMessages) !== Boolean(right.hasOlderMessages)
     ) {
       return false;
     }
@@ -1971,8 +2000,15 @@ export function MyConnections({
     setConversationBoundLookupToken(jwt);
     if (client && jwt?.trim()) refreshBoundChatRooms(client);
   }, [client, jwt]);
-  const { openCoherenceChat, coherenceRoomId, coherencePeerPerson } =
-    useHumanChatPanel();
+  const {
+    openCoherenceChat,
+    coherenceRoomId,
+    coherencePeerPerson,
+    coherenceChannel,
+    coherenceSpaceSlug,
+    coherenceSlug,
+    coherenceTitle,
+  } = useHumanChatPanel();
   const searchParams = useSearchParams();
   const debugRooms = searchParams.get('debugRooms') === '1';
   const openedDirectChatRef = useRef<string | null>(null);
@@ -2160,18 +2196,86 @@ export function MyConnections({
     homeRaw?.partial && fullError
       ? { ...homeRaw, partial: false }
       : homeRaw ?? null;
+  const joinedChannelRoomKey = useMemo(() => {
+    const ids = channels
+      .map((row) => row.roomId.trim())
+      .filter(Boolean)
+      .sort();
+    return ids.slice(0, 500).join(',');
+  }, [channels]);
   const { data: inboxContext } = useSWR<InboxContext>(
     section === 'messages' && jwt
-      ? ['/api/v1/people/me/message-inbox-context', jwt]
+      ? ['/api/v1/people/me/message-inbox-context', jwt, joinedChannelRoomKey]
       : null,
-    async ([url, token]) => {
+    async ([url, token, rooms]) => {
+      const roomIds =
+        typeof rooms === 'string' && rooms.length > 0 ? rooms.split(',') : [];
       const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}` },
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ rooms: roomIds }),
       });
-      if (!response.ok) return EMPTY_INBOX_CONTEXT;
+      // Keep the last good labels/logos — returning EMPTY on error (or while a
+      // rooms= key change refetches) paints kind glyphs over space marks.
+      if (!response.ok) {
+        throw new Error(`message-inbox-context ${response.status}`);
+      }
       return (await response.json()) as InboxContext;
     },
+    { keepPreviousData: true },
   );
+  // Pipeline rooms are typed in Matrix, so they appear in the list before the
+  // inbox context returns spaceSlug/dealId. Re-open with that metadata so the
+  // composer is not stuck without a space (and join/ensure can run).
+  useEffect(() => {
+    if (section !== 'messages') return;
+    if (coherenceChannel !== 'pipeline') return;
+    const roomId = coherenceRoomId?.trim();
+    if (!roomId || !inboxContext) return;
+    const needsSpace = !coherenceSpaceSlug?.trim();
+    const needsDeal =
+      !coherenceSlug?.trim() ||
+      !Number.isInteger(Number.parseInt(coherenceSlug, 10)) ||
+      Number.parseInt(coherenceSlug, 10) <= 0;
+    if (!needsSpace && !needsDeal) return;
+    const snapshot = channels.find((row) => row.roomId.trim() === roomId);
+    if (!snapshot) return;
+    const place = resolveInboxPlace(snapshot, inboxContext);
+    if (place?.kind !== 'pipeline') return;
+    const spaceSlug = place.spaceSlug?.trim();
+    const dealId = place.pipelineDealId;
+    if (
+      !spaceSlug ||
+      dealId == null ||
+      !Number.isInteger(dealId) ||
+      dealId <= 0
+    ) {
+      return;
+    }
+    openCoherenceChat(
+      roomId,
+      coherenceTitle?.trim() ||
+        channelDisplayName(snapshot, place, t('inbox.networkTitle')),
+      String(dealId),
+      null,
+      spaceSlug,
+      { channel: 'pipeline' },
+    );
+  }, [
+    channels,
+    coherenceChannel,
+    coherenceRoomId,
+    coherenceSlug,
+    coherenceSpaceSlug,
+    coherenceTitle,
+    inboxContext,
+    openCoherenceChat,
+    section,
+    t,
+  ]);
   useEffect(() => {
     try {
       const stored = window.sessionStorage.getItem(INBOX_FILTER_KEY);
@@ -2874,15 +2978,14 @@ export function MyConnections({
     // Search and the group picker still need roomless directory rows.
     const directForList =
       picking || needle.length > 0 ? directAll : directConversations;
-    const channelRows =
+    const channelRowsAll =
       section === 'messages' && !picking
-        ? conversationsMatchingSearch(
+        ? (
             channelRowsFromSnapshots(
               channels,
               inboxContext ?? EMPTY_INBOX_CONTEXT,
               t('inbox.networkTitle'),
-            ) as ConnectionMemberRow[],
-            needle,
+            ) as ConnectionMemberRow[]
           ).map((row) =>
             withSenderName(
               {
@@ -2894,6 +2997,10 @@ export function MyConnections({
             ),
           )
         : [];
+    const channelRows =
+      needle.length > 0
+        ? conversationsMatchingSearch(channelRowsAll, needle)
+        : channelRowsAll;
     const inThisSpace = (row: {
       inbox?: {
         kind: InboxChannelKind;
@@ -2907,6 +3014,7 @@ export function MyConnections({
     const scopedDirectConversations = directConversations.filter(inThisSpace);
     const scopedDirectForList = directForList.filter(inThisSpace);
     const scopedChannelRows = channelRows.filter(inThisSpace);
+    const scopedChannelRowsAll = channelRowsAll.filter(inThisSpace);
     const countedRows = [
       ...scopedDirectConversations.map((row) => ({
         kind: row.inbox?.kind ?? peopleInboxKind(row),
@@ -2916,7 +3024,19 @@ export function MyConnections({
         row.inbox ? [{ kind: row.inbox.kind, unread: row.unread }] : [],
       ),
     ];
+    // Filter menu visibility ignores the search box so a selected group does
+    // not disappear when the query matches none of its conversations.
+    const listedRows = [
+      ...scopedDirectConversations.map((row) => ({
+        kind: row.inbox?.kind ?? peopleInboxKind(row),
+        unread: row.unread,
+      })),
+      ...scopedChannelRowsAll.flatMap((row) =>
+        row.inbox ? [{ kind: row.inbox.kind, unread: row.unread }] : [],
+      ),
+    ];
     const counts = inboxFilterCounts(countedRows);
+    const listedCounts = inboxFilterCounts(listedRows);
     const tabCounts = mobileInboxTabCounts(countedRows);
     // Right-panel dock: always the unified All list (no filter tabs).
     if (embedded && section === 'messages' && !picking) {
@@ -2928,6 +3048,7 @@ export function MyConnections({
           ...scopedChannels,
         ]),
         counts,
+        listedCounts,
         tabCounts,
       };
     }
@@ -2939,6 +3060,7 @@ export function MyConnections({
             ...scopedChannelRows,
           ]),
           counts,
+          listedCounts,
           tabCounts,
         };
       }
@@ -2952,6 +3074,7 @@ export function MyConnections({
             ),
           ),
           counts,
+          listedCounts,
           tabCounts,
         };
       }
@@ -2969,6 +3092,7 @@ export function MyConnections({
           ),
         ),
         counts,
+        listedCounts,
         tabCounts,
       };
     }
@@ -2980,6 +3104,7 @@ export function MyConnections({
             ...channelRows,
           ]),
           counts,
+          listedCounts,
           tabCounts,
         };
       }
@@ -2993,6 +3118,7 @@ export function MyConnections({
             ),
           ),
           counts,
+          listedCounts,
           tabCounts,
         };
       }
@@ -3010,11 +3136,12 @@ export function MyConnections({
           ),
         ),
         counts,
+        listedCounts,
         tabCounts,
       };
     }
     if (section !== 'messages' || picking || inboxFilter === 'direct') {
-      return { rows: scopedDirectForList, counts, tabCounts };
+      return { rows: scopedDirectForList, counts, listedCounts, tabCounts };
     }
     if (inboxFilter === 'all') {
       return {
@@ -3023,6 +3150,7 @@ export function MyConnections({
           ...scopedChannelRows,
         ]),
         counts,
+        listedCounts,
         tabCounts,
       };
     }
@@ -3035,6 +3163,7 @@ export function MyConnections({
         ),
       ),
       counts,
+      listedCounts,
       tabCounts,
     };
   }, [
@@ -3581,8 +3710,9 @@ export function MyConnections({
               className={cn(
                 // Same sticky edge as the conversation list. Page scroll and
                 // the list's own scroll are unchanged. The unread counts stay
-                // in view instead of leaving with the page.
-                'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
+                // in view instead of leaving with the page. Cap + overflow are
+                // a CSS fallback; MessagesViewportLock then matches the list.
+                'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:max-h-[calc(100dvh-var(--menu-top-height,4.5rem)-0.75rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:bg-page-background',
                 // Phone uses MessagesInboxMobileTabs for both inboxes. The
                 // sidebar stays for lg+ only.
                 // The scope control needs both labels on one line. The space
@@ -3617,6 +3747,7 @@ export function MyConnections({
                 <MessagesInboxFilters
                   value={inboxFilter}
                   counts={inboxView.counts}
+                  listedCounts={inboxView.listedCounts}
                   onChange={selectInboxFilter}
                 />
               )}
@@ -4047,6 +4178,7 @@ const CHANNEL_MARK_ICONS: Partial<Record<InboxChannelKind, typeof Circle>> = {
   space: Circle,
   'space-public': Globe,
   signal: Radio,
+  pipeline: KanbanSquare,
   quest: Scroll,
   proposal: FileText,
   context: Compass,
@@ -4080,6 +4212,8 @@ function channelTagKey(kind: InboxChannelKind) {
       return 'inbox.tagSpacePublic';
     case 'signal':
       return 'inbox.tagSignal';
+    case 'pipeline':
+      return 'inbox.tagPipeline';
     case 'quest':
       return 'inbox.tagQuest';
     case 'proposal':
@@ -4269,9 +4403,15 @@ function MemberList({
                           alt=""
                           aria-hidden
                         />
+                      ) : ChannelIcon ? (
+                        // Channel mark while the space logo is missing or still
+                        // catching up — never the legacy Hypha placeholder.
+                        <ChannelIcon
+                          className="size-5 text-muted-foreground"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
                       ) : (
-                        // Quiet mark — never the legacy Hypha placeholder
-                        // (that flashed for a frame when logoUrl was late).
                         <span
                           className="block size-full bg-neutral-5"
                           aria-hidden

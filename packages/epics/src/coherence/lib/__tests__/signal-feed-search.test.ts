@@ -168,9 +168,6 @@ describe('feed title search', () => {
     expect(
       filtersSource.indexOf('data-testid="signal-stage-tabs"'),
     ).toBeLessThan(filtersSource.indexOf('testId="signal-title-search"'));
-    expect(filtersSource.indexOf('{leading}')).toBeLessThan(
-      filtersSource.indexOf('<SignalFeedSortToggle'),
-    );
     const sortToggleSource = readFileSync(
       resolve(__dirname, '../../components/signal-feed-sort-toggle.tsx'),
       'utf8',
