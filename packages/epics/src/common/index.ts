@@ -4,9 +4,12 @@ export { LayoutContextSwitch } from './layout-context-switch';
 export { ApplyAppLayoutFromQuery } from './apply-app-layout-from-query';
 export {
   APP_LAYOUT_QUERY_KEY,
+  FOCUS_MOBILE_ROOT_SLOTS,
+  focusNounTabLabel,
   isPathIncludedInAppLayout,
   parseAppLayoutQueryParam,
   spaceInviteSearchParams,
+  splitFocusMobileSections,
 } from './app-layout-mode';
 export * from './card-button';
 export * from './button-back';

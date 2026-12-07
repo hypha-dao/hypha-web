@@ -22,7 +22,15 @@ import { localeSwitchHref } from '@web/lib/white-label/locale-switch';
  * that language (see `localeSwitchHref`). A later visit with no locale in the
  * path — the host root, or the frame's `/embed/<slug>` — uses the cookie.
  */
-export function WhiteLabelLanguageControl() {
+export function WhiteLabelLanguageControl({
+  variant = 'banner',
+}: {
+  /**
+   * `banner` is the frame's control over the banner image. `menu` is a row in
+   * the host's profile menu (its choices open as a submenu of that menu).
+   */
+  variant?: 'banner' | 'menu';
+} = {}) {
   const ctx = useWhiteLabel();
   const t = useTranslations('Navigation');
   const locales = React.useMemo(
@@ -33,7 +41,8 @@ export function WhiteLabelLanguageControl() {
 
   return (
     <LanguageSelect
-      variant="banner"
+      variant={variant}
+      navigation={variant === 'menu' ? 'submenu' : undefined}
       currentLocale={ctx.lang}
       locales={locales}
       ariaLabel={t('selectLanguage')}
