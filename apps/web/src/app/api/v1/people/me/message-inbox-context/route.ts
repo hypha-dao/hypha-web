@@ -19,10 +19,14 @@ export async function GET(request: NextRequest) {
     if (!caller?.person.id) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
+    const joinedRoomIds =
+      request.nextUrl.searchParams.get('rooms')?.split(',').filter(Boolean) ??
+      [];
     const context = await getMessageInboxContext(
       {
         memberId: caller.person.id,
         walletAddress: caller.person.address,
+        joinedRoomIds,
       },
       { db: caller.db },
     );

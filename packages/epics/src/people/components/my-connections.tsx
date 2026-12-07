@@ -2196,12 +2196,23 @@ export function MyConnections({
     homeRaw?.partial && fullError
       ? { ...homeRaw, partial: false }
       : homeRaw ?? null;
+  const joinedChannelRoomKey = useMemo(() => {
+    const ids = channels
+      .map((row) => row.roomId.trim())
+      .filter(Boolean)
+      .sort();
+    return ids.slice(0, 200).join(',');
+  }, [channels]);
   const { data: inboxContext } = useSWR<InboxContext>(
     section === 'messages' && jwt
-      ? ['/api/v1/people/me/message-inbox-context', jwt]
+      ? ['/api/v1/people/me/message-inbox-context', jwt, joinedChannelRoomKey]
       : null,
-    async ([url, token]) => {
-      const response = await fetch(url, {
+    async ([url, token, rooms]) => {
+      const qs =
+        typeof rooms === 'string' && rooms.length > 0
+          ? `?rooms=${encodeURIComponent(rooms)}`
+          : '';
+      const response = await fetch(`${url}${qs}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) return EMPTY_INBOX_CONTEXT;
@@ -4384,9 +4395,15 @@ function MemberList({
                           alt=""
                           aria-hidden
                         />
+                      ) : ChannelIcon ? (
+                        // Channel mark while the space logo is missing or still
+                        // catching up — never the legacy Hypha placeholder.
+                        <ChannelIcon
+                          className="size-5 text-muted-foreground"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
                       ) : (
-                        // Quiet mark — never the legacy Hypha placeholder
-                        // (that flashed for a frame when logoUrl was late).
                         <span
                           className="block size-full bg-neutral-5"
                           aria-hidden
