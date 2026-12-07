@@ -105,6 +105,8 @@ export type InboxSignalLabel = {
   spaceTitle: string;
   rootSlug: string;
   rootTitle: string;
+  /** Space mark — prefer this over looking up `spaces` by slug. */
+  logoUrl?: string | null;
   /** The member is an assignee, so signal messages notify them. */
   notified: boolean;
 };
@@ -118,6 +120,7 @@ export type InboxPipelineLabel = {
   spaceTitle: string;
   rootSlug: string;
   rootTitle: string;
+  logoUrl?: string | null;
 };
 
 /** Quest channel opened when a Quest proposal passes. */
@@ -129,6 +132,7 @@ export type InboxQuestLabel = {
   spaceTitle: string;
   rootSlug: string;
   rootTitle: string;
+  logoUrl?: string | null;
 };
 
 /** Open proposal (`documents.state = proposal`) the member can vote on. */
@@ -140,6 +144,7 @@ export type InboxProposalLabel = {
   spaceTitle: string;
   rootSlug: string;
   rootTitle: string;
+  logoUrl?: string | null;
 };
 
 /** Context section discussion room in a space the member belongs to. */
@@ -151,6 +156,7 @@ export type InboxContextSectionLabel = {
   spaceTitle: string;
   rootSlug: string;
   rootTitle: string;
+  logoUrl?: string | null;
 };
 
 export type InboxContext = {
