@@ -238,15 +238,9 @@ const nextConfig: NextConfig = {
       // (Neon fetches it there and does not follow redirects). First, so the
       // root redirect below does not apply to this host (#2696).
       buildStaleAliasRedirectRule(NOT_MAPPED_HOST),
-      // Bare host only. `/{lang}` decides last space vs Network in the page,
-      // so a direct /network, /home, or space link is unchanged. Temporary:
-      // a cached permanent redirect would keep sending people to Network.
-      {
-        source: '/',
-        destination: `/${routing.defaultLocale}`,
-        permanent: false,
-        missing: NOT_MAPPED_HOST,
-      },
+      // Do not redirect `/` to `/en` here: that ignored NEXT_LOCALE and always
+      // opened English. next-intl middleware sends `/` to the remembered (or
+      // negotiated) locale; `/{lang}` then picks last space vs Network.
       // The bare space URL lands on the overview tab. Next forwards the query string
       // (`?signal=`, `?msg=`, `?invite=`). Done here rather than with `redirect()` in a
       // `dho/[id]/page.tsx`: a page redirect stays in the layout's `children` slot after a soft
