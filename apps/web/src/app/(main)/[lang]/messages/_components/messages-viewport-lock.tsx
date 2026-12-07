@@ -64,19 +64,75 @@ function clearListFrameHeight(root: HTMLElement) {
   }
 }
 
+function assignPx(
+  style: CSSStyleDeclaration,
+  prop: 'height' | 'maxHeight',
+  px: number,
+) {
+  const next = `${px}px`;
+  if (style[prop] !== next) style[prop] = next;
+}
+
 /**
- * Page still scrolls. The conversation list and the channel menu both stay
- * under the top bar. The list scrolls on its own. The menu scrolls on its
- * own only when it is taller than that same cap, so the unread counts stay
- * on screen. Footer stays below the fold in normal page flow.
+ * Page still scrolls. The conversation list and the channel menu share one
+ * cap, so an expanded Spaces menu scrolls and ends level with the list.
+ * A shorter menu still chains the wheel to the page. Footer stays below the fold.
  */
 export function MessagesViewportLock({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const fit = () => {
-      const root = ref.current;
-      if (!root) return;
+    const rootNode = ref.current;
+    if (!rootNode) return;
+    // Nested fit()/observers must see a definite element — TS does not keep
+    // the null narrow on a const captured from ref.current.
+    const root: HTMLElement = rootNode;
+
+    let frame = 0;
+    let menuWatch: HTMLElement | null = null;
+    let filtersWatch: HTMLElement | null = null;
+    let filtersMutations: MutationObserver | null = null;
+
+    const scheduleFit = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        fit();
+      });
+    };
+
+    const resizeObserver = new ResizeObserver(scheduleFit);
+
+    const watchMenu = (filters: HTMLElement) => {
+      const menu =
+        filters.querySelector('nav > div') ??
+        filters.querySelector('nav') ??
+        filters.firstElementChild;
+      if (!(menu instanceof HTMLElement) || menu === menuWatch) return;
+      if (menuWatch) resizeObserver.unobserve(menuWatch);
+      menuWatch = menu;
+      resizeObserver.observe(menu);
+    };
+
+    const watchFilters = () => {
+      const filters = root.querySelector('[data-messages-filters]');
+      if (!(filters instanceof HTMLElement)) return;
+      if (filters !== filtersWatch) {
+        filtersWatch = filters;
+        filtersMutations?.disconnect();
+        filtersMutations = new MutationObserver(() => {
+          watchMenu(filters);
+          scheduleFit();
+        });
+        filtersMutations.observe(filters, {
+          childList: true,
+          subtree: true,
+        });
+      }
+      watchMenu(filters);
+    };
+
+    function fit() {
       const list = root.querySelector('[data-messages-list-frame]');
       const desktopInbox = window.matchMedia(DESKTOP_INBOX).matches;
       const viewportBottom = messagesVisibleViewportHeight({
@@ -90,45 +146,82 @@ export function MessagesViewportLock({ children }: { children: ReactNode }) {
       if (viewportBottom == null) return;
 
       if (desktopInbox && list instanceof HTMLElement) {
+        const offset = menuOffset();
+        const tabOffset = mobileTabOffset();
         const height = messagesListFrameHeight({
           viewportBottom,
-          menuOffset: menuOffset(),
-          tabOffset: mobileTabOffset(),
+          menuOffset: offset,
+          tabOffset,
         });
-        list.style.height = `${height}px`;
-        list.style.maxHeight = `${height}px`;
-        const filters = root.querySelector('[data-messages-filters]');
+        assignPx(list.style, 'height', height);
+        assignPx(list.style, 'maxHeight', height);
+        watchFilters();
+        const filters = filtersWatch;
         if (filters instanceof HTMLElement) {
-          // Measure the menu itself. The frame's scrollHeight collapses
-          // once max-height is applied, which would hide a tall menu's
-          // overflow and clip the unread counts.
-          const menu =
-            filters.querySelector('nav') ?? filters.firstElementChild;
+          // Same outer height as the list, so the columns end on one line.
+          // Always keep a scrollport once capped: overflow:visible still paints
+          // past max-height, which is how Network ended up clipped with no
+          // scrollbar. Chain-scroll still forwards the wheel when the menu
+          // fits. overscroll contain only when the menu itself scrolls — on a
+          // short menu it would trap the page wheel in Chromium/Firefox.
+          const frameHeight = Math.round(list.getBoundingClientRect().height);
+          const menuHeight = frameHeight > 0 ? frameHeight : height;
+          const box = filters.querySelector('nav > div');
           const contentHeight =
-            menu instanceof HTMLElement
-              ? menu.offsetHeight
+            box instanceof HTMLElement
+              ? box.offsetHeight
               : filters.scrollHeight;
-          // Same cap as the list. A shorter menu stays in the page scroll.
-          // A taller one scrolls inside the cap so its counts cannot be
-          // pushed off screen the way an inflated list used to do.
-          filters.style.maxHeight = `${height}px`;
-          filters.style.minHeight = '0';
-          const overflows = messagesChannelMenuOverflows(contentHeight, height);
-          filters.style.overflowY = overflows ? 'auto' : '';
-          filters.style.overscrollBehavior = overflows ? 'contain' : '';
+          const overflows = messagesChannelMenuOverflows(
+            contentHeight,
+            menuHeight,
+          );
+          const currentCap = Number.parseFloat(filters.style.maxHeight);
+          if (
+            !Number.isFinite(currentCap) ||
+            Math.abs(currentCap - menuHeight) > 1
+          ) {
+            filters.style.maxHeight = `${menuHeight}px`;
+          }
+          if (filters.style.minHeight !== '0') filters.style.minHeight = '0';
+          if (filters.style.overflowY !== 'auto') {
+            filters.style.overflowY = 'auto';
+          }
+          const overscroll = overflows ? 'contain' : '';
+          if (filters.style.overscrollBehavior !== overscroll) {
+            filters.style.overscrollBehavior = overscroll;
+          }
         }
         return;
       }
 
       clearListFrameHeight(root);
-    };
+    }
 
     const onVisible = () => {
       if (!document.hidden) fit();
     };
-    const observer = new ResizeObserver(fit);
+    const mountObserver = new MutationObserver(() => {
+      const before = filtersWatch;
+      watchFilters();
+      const listReady = Boolean(
+        root.querySelector('[data-messages-list-frame]'),
+      );
+      // Messages has both shells; archived has only the list. Keep watching
+      // until the menu exists on Messages so a late filter mount still caps.
+      if (filtersWatch || (listReady && !root.querySelector('nav'))) {
+        mountObserver.disconnect();
+        if (!before && filtersWatch) scheduleFit();
+      } else if (listReady && !before) {
+        scheduleFit();
+      }
+    });
+
     fit();
-    observer.observe(document.documentElement);
+    watchFilters();
+    if (!filtersWatch) {
+      mountObserver.observe(root, { childList: true, subtree: true });
+    }
+    resizeObserver.observe(document.documentElement);
     window.addEventListener('resize', fit);
     window.addEventListener('focus', fit);
     window.addEventListener('pageshow', fit);
@@ -136,14 +229,16 @@ export function MessagesViewportLock({ children }: { children: ReactNode }) {
     window.visualViewport?.addEventListener('resize', fit);
 
     return () => {
-      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      mountObserver.disconnect();
+      filtersMutations?.disconnect();
       window.removeEventListener('resize', fit);
       window.removeEventListener('focus', fit);
       window.removeEventListener('pageshow', fit);
       document.removeEventListener('visibilitychange', onVisible);
       window.visualViewport?.removeEventListener('resize', fit);
-      const frame = ref.current;
-      if (frame) clearListFrameHeight(frame);
+      if (root) clearListFrameHeight(root);
     };
   }, []);
 

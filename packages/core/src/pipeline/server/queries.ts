@@ -80,6 +80,7 @@ export function mapDealRow(row: typeof deals.$inferSelect): Deal {
     callReference: row.callReference,
     programme: row.programme,
     eligibilityNotes: row.eligibilityNotes,
+    chatRoomId: row.chatRoomId?.trim() || null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

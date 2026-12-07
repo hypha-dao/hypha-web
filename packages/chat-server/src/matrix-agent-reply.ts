@@ -264,6 +264,7 @@ export type MatrixAgentRoomContext = {
     | 'proposal'
     | 'signal'
     | 'quest'
+    | 'pipeline'
     | 'space'
     | 'space_context'
     | 'ecosystem'
@@ -277,6 +278,9 @@ export type MatrixAgentRoomContext = {
   signalTitle?: string | null;
   questSlug?: string | null;
   questTitle?: string | null;
+  /** Pipeline deal id (stringified) when `kind` is `pipeline`. */
+  dealId?: string | null;
+  dealTitle?: string | null;
   /** Context section whose agent was mentioned (`space_context` rooms). */
   sectionKey?: string | null;
 };
@@ -324,6 +328,20 @@ function describeRoomContext(
       spaceSlug
         ? `Space slug: ${spaceSlug}. Answer from the message. Look the signal up only when the room text does not already say it.`
         : 'Space slug is unknown — answer from the room and the signal title only.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+  if (kind === 'pipeline') {
+    const title = context?.dealTitle?.trim();
+    const dealId = context?.dealId?.trim();
+    return [
+      'You are in a pipeline opportunity discussion.',
+      title ? `Opportunity title: ${title}` : null,
+      dealId ? `Deal id: ${dealId}` : null,
+      spaceSlug
+        ? `Space slug: ${spaceSlug}. Answer from the message and room history. Do not look this up as a signal.`
+        : 'Space slug is unknown — answer from the room and the opportunity title only. Do not look this up as a signal.',
     ]
       .filter(Boolean)
       .join(' ');

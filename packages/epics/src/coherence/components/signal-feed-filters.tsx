@@ -26,6 +26,10 @@ import { useSpaceAccentPortalStyles } from '../../spaces/components/space-accent
 import { signalTypeIcon } from './signal-type-icon';
 import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import {
+  FeedFilterMenu,
+  FeedFilterMenuLabel,
+} from '../../common/feed-filter-menu';
+import {
   SIGNAL_FEED_STAGES,
   type SignalFeedStage,
 } from '../lib/signal-feed-stage';
@@ -316,6 +320,11 @@ export function SignalFeedFilters({
       })),
     [domains],
   );
+  const filtersActive =
+    sort !== 'new' ||
+    personIds.length > 0 ||
+    signalTypes.length > 0 ||
+    domainSlugs.length > 0;
 
   return (
     <div className={cn('flex flex-col gap-4', className)}>
@@ -362,60 +371,62 @@ export function SignalFeedFilters({
           rootClassName="min-w-0 flex-1"
           inputClassName="min-w-0"
         />
+        <FeedFilterMenu
+          label={t('signalFilters')}
+          active={filtersActive}
+          testId="signal-feed-filter-button"
+        >
+          <div className="grid gap-3">
+            {leading}
+            <div className="grid gap-2">
+              <FeedFilterMenuLabel>{t('signalSortBy')}</FeedFilterMenuLabel>
+              <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
+            </div>
+            <div className="grid gap-2">
+              <FeedFilterMenuLabel>{t('signalFilters')}</FeedFilterMenuLabel>
+              <FilterMultiSelect
+                testId="signal-people-pill"
+                placeholder={t('signalFilterPeople')}
+                options={peopleOptions}
+                value={personIds.map(String)}
+                searchPlaceholder={t('signalFilterSearchPeople')}
+                labels={selectLabels}
+                onValueChange={(values) =>
+                  onPersonChange(
+                    values
+                      .map((value) => Number(value))
+                      .filter((id) => Number.isInteger(id) && id > 0),
+                  )
+                }
+              />
+              <FilterMultiSelect
+                testId="signal-domain-pill"
+                placeholder={t('signalFilterDomain')}
+                options={domainOptions}
+                value={[...domainSlugs]}
+                searchPlaceholder={t('filterOptionSearch')}
+                labels={selectLabels}
+                onValueChange={(values) => onDomainChange(values)}
+              />
+              <FilterMultiSelect
+                testId="signal-type-pill"
+                placeholder={t('signalFilterByType')}
+                options={typeOptions}
+                value={[...signalTypes]}
+                searchPlaceholder={t('filterOptionSearch')}
+                labels={selectLabels}
+                onValueChange={(values) =>
+                  onTypeChange(
+                    COHERENCE_OVERVIEW_TYPES.filter((type) =>
+                      values.includes(type),
+                    ),
+                  )
+                }
+              />
+            </div>
+          </div>
+        </FeedFilterMenu>
         {action}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {leading}
-          <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            {t('signalSortBy')}
-          </span>
-          <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-1 font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            {t('signalFilters')}
-          </span>
-          <FilterMultiSelect
-            testId="signal-people-pill"
-            placeholder={t('signalFilterPeople')}
-            options={peopleOptions}
-            value={personIds.map(String)}
-            searchPlaceholder={t('signalFilterSearchPeople')}
-            labels={selectLabels}
-            onValueChange={(values) =>
-              onPersonChange(
-                values
-                  .map((value) => Number(value))
-                  .filter((id) => Number.isInteger(id) && id > 0),
-              )
-            }
-          />
-          <FilterMultiSelect
-            testId="signal-domain-pill"
-            placeholder={t('signalFilterDomain')}
-            options={domainOptions}
-            value={[...domainSlugs]}
-            searchPlaceholder={t('filterOptionSearch')}
-            labels={selectLabels}
-            onValueChange={(values) => onDomainChange(values)}
-          />
-          <FilterMultiSelect
-            testId="signal-type-pill"
-            placeholder={t('signalFilterByType')}
-            options={typeOptions}
-            value={[...signalTypes]}
-            searchPlaceholder={t('filterOptionSearch')}
-            labels={selectLabels}
-            onValueChange={(values) =>
-              onTypeChange(
-                COHERENCE_OVERVIEW_TYPES.filter((type) =>
-                  values.includes(type),
-                ),
-              )
-            }
-          />
-        </div>
       </div>
     </div>
   );

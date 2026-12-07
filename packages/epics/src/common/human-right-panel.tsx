@@ -43,6 +43,7 @@ import {
   useMatrix,
   waitForAcceptedPublicRoomId,
   useCoherenceMutationsWeb2Rsc,
+  useEnsureDealRoom,
   useHookRegistry,
   useJwt,
   useMatrixUserIdsByPrivySubs,
@@ -1284,6 +1285,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     coherencePeerPerson,
     coherenceChannel,
     coherenceContextSectionKey,
+    coherenceOpenNonce,
     open,
     closeCoherenceChat,
     openCoherenceChat,
@@ -1424,6 +1426,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     });
   const { updateSpaceBySlug } = useSpaceMutationsWeb2Rsc(authToken);
   const { ensureSignalRoom } = useCoherenceMutationsWeb2Rsc(authToken);
+  const ensureDealRoom = useEnsureDealRoom();
 
   const hasSpaceActivityAccess = checkAccess(
     spaceActivityAccess,
@@ -1437,14 +1440,17 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     !isDiscoverabilityLoading &&
     !hasSpaceActivityAccess;
   // Dashboard chat has no space. Membership still gates space / ecosystem /
-  // signal rooms. Public channels (network connect) stay open to visitors.
+  // signal / pipeline rooms once we know which space they belong to. Skip the
+  // gate while `spaceSlug` is still missing (Messages can open a typed channel
+  // before inbox context fills the slug) — fail open so the composer is not
+  // locked empty. Network stays open to visitors.
   const blockSpaceChatForMembership =
     !isDirectConversation &&
     !coherencePublic &&
     coherenceChannel !== 'network' &&
     !(mode === 'space' && spaceRoom === 'public') &&
     (mode === 'space' || mode === 'coherence') &&
-    Boolean(mode === 'coherence' || spaceSlug?.trim()) &&
+    Boolean(spaceSlug?.trim()) &&
     (isUserSpaceStateLoading || !isSpaceMember);
   const showMembershipAccessGate =
     blockSpaceChatForMembership && !isUserSpaceStateLoading;
@@ -1455,6 +1461,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   updateSpaceBySlugRef.current = updateSpaceBySlug;
   const ensureSignalRoomRef = useRef(ensureSignalRoom);
   ensureSignalRoomRef.current = ensureSignalRoom;
+  const ensureDealRoomRef = useRef(ensureDealRoom);
+  ensureDealRoomRef.current = ensureDealRoom;
   const {
     open: sidebarOpen,
     isMobile: isSidebarMobile,
@@ -1649,6 +1657,23 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       ),
     [],
   );
+
+  /** The pipeline item's room: the stored one, or one the server links now. */
+  const getDealRoom = useCallback((spaceSlug: string, dealId: number) => {
+    const key = `${spaceSlug.trim()}:${dealId}`;
+    return shareSignalRoomRequest(
+      signalRoomInFlightRef.current,
+      key,
+      () =>
+        openSignalRoom({
+          slug: String(dealId),
+          ensure: () => ensureDealRoomRef.current({ spaceSlug, dealId }),
+          join: (id) => matrixRef.current.joinRoom(id),
+          hasRoom: (id) => Boolean(matrixRef.current.client?.getRoom(id)),
+        }),
+      COHERENCE_ROOM_JOIN_TIMEOUT_MS,
+    );
+  }, []);
 
   useEffect(() => {
     setMentionDisplayOverride({});
@@ -2144,6 +2169,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   /** Leave signal/coherence chat without the deep-link effect re-opening from `?signal=`. */
   const exitCoherenceChat = useCallback(() => {
     signalDeepLinkEpochRef.current += 1;
+    // Drop any in-flight room open so a late resolve cannot reopen the panel.
+    joinEpochRef.current += 1;
     setSignalDeepLinkNotice(null);
     setIsJoining(false);
 
@@ -3888,6 +3915,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     };
   }, [closeCoherenceChat]);
 
+  // A new discussion selected during the 320 ms dismiss delay must keep the
+  // panel — cancel the pending closeCoherenceChat before it fires.
+  useEffect(() => {
+    if (mode !== 'coherence') return;
+    if (signalDismissTimerRef.current == null) return;
+    window.clearTimeout(signalDismissTimerRef.current);
+    signalDismissTimerRef.current = null;
+    signalDismissUntilClosedRef.current = false;
+  }, [mode, coherenceOpenNonce, coherenceSlug, coherenceChannel]);
+
   // Track previous sidebar open state to detect close events
   const prevSidebarOpenRef = useRef(sidebarOpen);
   const prevChatModeRef = useRef(mode);
@@ -4575,6 +4612,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           !targetRoomId &&
           openingSpaceSlug &&
           coherenceChannel !== 'quest' &&
+          coherenceChannel !== 'pipeline' &&
           !signalThreadJoin
         ) {
           targetRoomId =
@@ -4592,6 +4630,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           openingSpaceSlug &&
           !coherencePublic &&
           coherenceChannel !== 'quest' &&
+          coherenceChannel !== 'pipeline' &&
           !signalThreadJoin
         ) {
           if (blockSpaceChatForMembership) {
@@ -4636,6 +4675,41 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
               );
             }
           }
+        } else if (coherenceChannel === 'pipeline') {
+          // Always go through the server open so teammates are invited even when
+          // the deal already has a stored room id on this client.
+          const dealId = Number.parseInt(coherenceSlug?.trim() ?? '', 10);
+          if (
+            !openingSpaceSlug ||
+            !Number.isInteger(dealId) ||
+            dealId <= 0 ||
+            blockSpaceChatForMembership
+          ) {
+            setIsJoining(false);
+            return;
+          }
+          const isCurrent = () =>
+            !cancelled && joinEpochRef.current === joinEpoch;
+          if (targetRoomId) {
+            const openedRoomId = await getDealRoom(openingSpaceSlug, dealId);
+            if (!isCurrent()) return;
+            targetRoomId = openedRoomId;
+          } else {
+            targetRoomId = await openSignalThreadRoom({
+              open: () => getDealRoom(openingSpaceSlug, dealId),
+              isCurrent,
+              onOpened: (openedRoomId) =>
+                openCoherenceChat(
+                  openedRoomId,
+                  coherenceTitle || '',
+                  String(dealId),
+                  coherenceDescription,
+                  openingSpaceSlug,
+                  { channel: 'pipeline' },
+                ),
+            });
+          }
+          if (!targetRoomId) return;
         } else if (!targetRoomId) {
           // If no room exists yet, only create one when we can link it back
           if (
@@ -4769,8 +4843,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     isMatrixAuthenticated,
     blockSpaceChatForMembership,
     getSignalRoom,
+    getDealRoom,
     revealRoomTimeline,
     coherenceChannel,
+    coherenceOpenNonce,
   ]);
 
   // Register listener for incoming messages
@@ -5192,6 +5268,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       !slug ||
       mode !== 'coherence' ||
       coherenceChannel === 'quest' ||
+      coherenceChannel === 'pipeline' ||
       typeof window === 'undefined'
     ) {
       return;
@@ -6586,6 +6663,13 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                   questSlug: coherenceSlug,
                   questTitle: coherenceTitle,
                 }
+              : coherenceChannel === 'pipeline'
+              ? {
+                  kind: 'pipeline',
+                  spaceSlug,
+                  dealId: coherenceSlug,
+                  dealTitle: coherenceTitle,
+                }
               : mode === 'coherence' && coherenceSlug?.trim()
               ? {
                   kind: 'signal',
@@ -6775,6 +6859,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       return t('tabChatSignal');
     }
     if (coherenceChannel === 'quest') return t('tabChatQuest');
+    if (coherenceChannel === 'pipeline') return t('tabChatPipeline');
     if (
       coherenceChannel === 'space-public' ||
       coherencePublic ||
@@ -7647,10 +7732,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
               </>
             )}
           </SidebarContent>
+          {/*
+            Messages can paint a channel thread (incl. pipeline) from room id +
+            channel tag before the inbox context supplies `spaceSlug`. The
+            timeline already allows that; the composer must too — same as
+            Network, which never has a space slug.
+          */}
           {(Boolean(spaceSlug?.trim()) ||
             isDirectConversation ||
             isNetworkSpaceChat ||
-            coherenceChannel === 'network') &&
+            Boolean(coherenceChannel)) &&
             !showAuthPrompt &&
             !blockSpaceChatForActivityAccess && (
               <SidebarFooter
