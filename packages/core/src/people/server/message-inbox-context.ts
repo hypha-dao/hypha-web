@@ -830,6 +830,11 @@ export async function getMessageInboxContext(
  * (deal, signal, proposal, section, quest, or the space itself) and walked
  * up to the ecosystem logo. Channel labels can miss this; the avatar cannot.
  */
+function roomLocalpart(roomId: string): string {
+  const colon = roomId.indexOf(':');
+  return colon === -1 ? roomId : roomId.slice(0, colon);
+}
+
 async function logosByJoinedRoom(
   db: DbConfig['db'],
   roomIds: readonly string[],
@@ -837,7 +842,9 @@ async function logosByJoinedRoom(
   if (roomIds.length === 0) return new Map();
   const ids = [...roomIds];
   const locals = [
-    ...new Set(ids.map((id) => id.split(':')[0]).filter((id) => id.length > 1)),
+    ...new Set(
+      ids.map((id) => roomLocalpart(id)).filter((id) => id.length > 1),
+    ),
   ];
   const sameRoom = (column: Parameters<typeof inArray>[0]) =>
     or(
@@ -889,7 +896,7 @@ async function logosByJoinedRoom(
 
   const askedByLocal = new Map<string, string[]>();
   for (const id of ids) {
-    const local = id.split(':')[0];
+    const local = roomLocalpart(id);
     const list = askedByLocal.get(local) ?? [];
     list.push(id);
     askedByLocal.set(local, list);
@@ -898,10 +905,11 @@ async function logosByJoinedRoom(
   const remember = (roomId: string | null, spaceId: number | null) => {
     const room = roomId?.trim();
     if (!room || spaceId == null) return;
+    const local = roomLocalpart(room);
     const keys = new Set<string>([
       room,
-      room.split(':')[0],
-      ...(askedByLocal.get(room.split(':')[0]) ?? []),
+      local,
+      ...(askedByLocal.get(local) ?? []),
     ]);
     for (const key of keys) {
       if (!key || roomToSpace.has(key)) continue;
