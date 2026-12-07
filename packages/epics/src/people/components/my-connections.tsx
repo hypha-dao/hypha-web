@@ -57,6 +57,10 @@ import {
   POLL,
 } from '@hypha-platform/core/client';
 import { listBoundChatRoomIdsAmongAction } from '@hypha-platform/core/matrix/server/actions';
+import {
+  resolveSpaceNounLabel,
+  sanitizeSpaceNoun,
+} from '@hypha-platform/core/space/screen-layout';
 import { Badge, Button, Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
@@ -80,7 +84,7 @@ import { playMessageReceiveSoundForEvent } from '../../common/human-chat-panel/m
 import { contentMentionsMatrixUser } from '../../../../core/src/matrix/mentions';
 import { useEnergyGatedSWRKey } from '../../common/use-after-idle';
 import { useAppLayoutMode } from '../../common/use-app-layout-mode';
-import { useSpaceNoun } from '../../spaces/hooks/use-space-noun';
+import { messagesScopeSpaceLabel } from './messages-scope-label';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { scrollMainColumnTo } from '../../common/main-column-scroll';
 import { useChainScrollAtEdge } from '../../common/chain-scroll-at-edge';
@@ -2032,27 +2036,32 @@ export function MyConnections({
   const [spaceTab, setSpaceTab] = useState<MobileInboxTab>('all');
   const spaceInbox = Boolean(spaceSlug?.trim());
   const { space: scopeSpace } = useSpaceBySlug(spaceSlug?.trim() ?? '');
-  const spaceNoun = useSpaceNoun(spaceInbox ? scopeSpace : null);
-  // Default Space keeps the catalogue phrase. Preset and custom wording
-  // come from the same catalogues, so every locale has its own label.
-  const customNoun = spaceNoun.singular.trim();
-  const scopeSpaceLabel =
-    spaceNoun.kind === 'community'
-      ? t('inbox.scopeCommunity')
-      : spaceNoun.kind === 'organisation'
-      ? t('inbox.scopeOrganisation')
-      : spaceNoun.kind === 'ecosystem'
-      ? t('inbox.scopeEcosystem')
-      : spaceNoun.kind === 'other' &&
-        customNoun &&
-        customNoun !== 'space' &&
-        customNoun !== 'espace'
-      ? t('inbox.scopeCustom', {
-          noun:
-            customNoun.charAt(0).toLocaleUpperCase(locale) +
-            customNoun.slice(1),
+  const storedNoun = sanitizeSpaceNoun(
+    spaceInbox ? scopeSpace?.screenLayout?.noun : null,
+  );
+  // Empty string marks a missing custom word. A saved word is kept even
+  // when it is spelled "space" or "espace".
+  const customWord =
+    storedNoun.kind === 'other'
+      ? resolveSpaceNounLabel(storedNoun, locale, {
+          space: '',
+          community: '',
+          organisation: '',
+          ecosystem: '',
         })
-      : t('inbox.scopeSpace');
+      : '';
+  const scopeSpaceLabel = messagesScopeSpaceLabel({
+    kind: storedNoun.kind,
+    customWord,
+    locale,
+    labels: {
+      space: t('inbox.scopeSpace'),
+      community: t('inbox.scopeCommunity'),
+      organisation: t('inbox.scopeOrganisation'),
+      ecosystem: t('inbox.scopeEcosystem'),
+      custom: (noun) => t('inbox.scopeCustom', { noun }),
+    },
+  });
   const messagesScope = useMobileMessagesScope();
   const layoutMode = useAppLayoutMode();
   const [isLargeInbox, setIsLargeInbox] = useState(false);
