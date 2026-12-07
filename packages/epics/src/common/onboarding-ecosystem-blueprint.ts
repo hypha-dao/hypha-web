@@ -6,6 +6,7 @@ import {
   getPostOnboardingContinuationPrompt,
   ONBOARDING_HERO_SOURCE,
 } from './ai-onboarding-context';
+import { isOnboardingWalletHandoffSlugComplete } from './onboarding-wallet-handoff';
 
 export type EcosystemBlueprintEntry = {
   key: string;
@@ -130,7 +131,7 @@ export function extractEcosystemBlueprintFromMessages(
 
 type CreatedEcosystemSpace = {
   slug: string;
-  role?: string;
+  title?: string;
 };
 
 function collectCreatedEcosystemSpaces(
@@ -149,6 +150,7 @@ function collectCreatedEcosystemSpaces(
             requires_wallet_signature?: boolean;
             create_payload?: {
               slug?: string;
+              title?: string;
               parent_space_slug?: string | null;
             };
           }
@@ -160,7 +162,16 @@ function collectCreatedEcosystemSpaces(
       if (!output.create_payload?.parent_space_slug?.trim()) continue;
       const slug = output.create_payload.slug?.trim();
       if (!slug) continue;
-      created.push({ slug });
+      // The tool output only means the wallet signature can start; count the
+      // space once the wallet flow has finished for this slug.
+      if (!isOnboardingWalletHandoffSlugComplete(slug)) continue;
+      created.push({
+        slug,
+        title:
+          typeof output.create_payload.title === 'string'
+            ? output.create_payload.title
+            : undefined,
+      });
     }
   }
   return created;
@@ -198,16 +209,16 @@ export function mergeEcosystemBlueprintWithCreatedSpaces(
       return { ...entry, status: 'created' as const };
     }
 
-    const byRole = entry.role
+    const entryTitle = entry.title.trim().toLowerCase();
+    const byTitle = entryTitle
       ? createdSpaces.find(
           (space) =>
             !usedSlugs.has(space.slug) &&
-            space.role === entry.role &&
-            entry.role !== 'other',
+            space.title?.trim().toLowerCase() === entryTitle,
         )
       : undefined;
-    if (byRole) {
-      usedSlugs.add(byRole.slug);
+    if (byTitle) {
+      usedSlugs.add(byTitle.slug);
       return { ...entry, status: 'created' as const };
     }
 

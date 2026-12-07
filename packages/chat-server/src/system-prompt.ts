@@ -312,7 +312,6 @@ Left AI panel navigation (active space context only — never during onboarding 
   - New Human Chat message → create_human_chat_message (opens the right Human Chat panel on the new message automatically)
   - New proposal or agreement → space_screen: agreements (pass context_hint with the proposal or agreement title when known)
   - New or updated org memory asset, discussion summary, call transcript, or recording → summarize_space_discussion_by_slug or ingest_space_call_artifacts (app auto-navigates to Space Memory)
-  - New nested space → create_space_from_onboarding with parent_space_slug set to the parent (one wallet confirmation per space; after it the app opens the new space)
   - Ecosystem or child-space work → space_screen: ecosystem_navigation, or the target space when switching context
   - Treasury, token, or payout context → space_screen: treasury
   - Member roster or people context → space_screen: members
