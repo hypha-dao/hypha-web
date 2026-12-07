@@ -5,6 +5,10 @@ import React from 'react';
 import { useSetActiveWallet } from '@privy-io/wagmi';
 import { useRouter } from 'next/navigation';
 import { saveAuthReturnPath } from './auth-return-path';
+import {
+  clearPendingLoginEntry,
+  markPendingLoginEntry,
+} from './pending-login-entry';
 import { clearOnboardingWalletSessionActive } from './onboarding-wallet-session';
 import { AnonymousAuthContext, useAnonymousAuthentication } from './anonymous';
 
@@ -66,6 +70,7 @@ function usePrivyAuthentication() {
   const login = React.useCallback(async (): Promise<void> => {
     if (typeof window !== 'undefined') {
       saveAuthReturnPath(window.location.pathname, window.location.search);
+      markPendingLoginEntry();
     }
     openLoginModal();
     setLoggingIn(true);
@@ -74,6 +79,7 @@ function usePrivyAuthentication() {
   const logout = React.useCallback(
     async (redirect: boolean = true): Promise<void> => {
       clearOnboardingWalletSessionActive();
+      clearPendingLoginEntry();
       privyLogout();
       if (redirect) {
         router.push('/network');

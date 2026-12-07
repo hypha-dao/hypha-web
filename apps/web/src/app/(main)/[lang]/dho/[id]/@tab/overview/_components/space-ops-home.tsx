@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useLocale } from 'next-intl';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
-import { SpaceSettingsButton } from '@hypha-platform/epics';
 import { cn } from '@hypha-platform/ui-utils';
 import { SpaceDashboard } from './space-dashboard';
 
@@ -16,14 +14,10 @@ import { SpaceDashboard } from './space-dashboard';
  *
  * Top padding stays tight under the sticky chrome so columns meet the banner
  * hairline. A small inset remains when the banner is off so titles are not
- * flush against the menu.
- *
- * Below xl the mobile menu replaces desktop chrome, and sticky settings never
- * paint under md — so overview keeps its own top-right gear while the banner
- * is showing. With the banner off, settings sit in the profile menu.
+ * flush against the menu. Settings live on the banner / sticky chrome (or the
+ * profile menu when the banner is off) — not again on the first dashboard tile.
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
-  const lang = useLocale();
   const { space } = useSpaceBySlug(spaceSlug);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
@@ -46,16 +40,6 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
         bannerOn ? 'pt-2' : 'pt-4 md:pt-5',
       )}
     >
-      {bannerOn ? (
-        <div className="pointer-events-none absolute top-0 right-0 z-20 xl:hidden">
-          <SpaceSettingsButton
-            lang={lang}
-            spaceSlug={spaceSlug}
-            variant="chrome"
-            className="pointer-events-auto p-1.5"
-          />
-        </div>
-      ) : null}
       <SpaceDashboard
         spaceSlug={spaceSlug}
         showBanner={bannerOn}

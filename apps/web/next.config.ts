@@ -29,8 +29,8 @@ const LOCALES = routing.locales;
 
 /**
  * Hostnames mapped to a Space (white-label host delivery). A config redirect
- * runs before middleware, so the two root redirects below must skip these
- * hosts: their root is the Space, not the network page. Read at build time, like
+ * runs before middleware, so the root redirect below must skip these
+ * hosts: their root is the Space, not the app entry. Read at build time, like
  * every env change on Vercel (it applies to a new deployment).
  */
 const MAPPED_HOSTNAMES = [
@@ -236,20 +236,11 @@ const nextConfig: NextConfig = {
     return [
       // The stale Vercel alias moves to the canonical host, except the JWKS path
       // (Neon fetches it there and does not follow redirects). First, so the
-      // root redirects below do not apply to this host (#2696).
+      // root redirect below does not apply to this host (#2696).
       buildStaleAliasRedirectRule(NOT_MAPPED_HOST),
-      {
-        source: '/',
-        destination: `/${routing.defaultLocale}/network`,
-        permanent: true,
-        missing: NOT_MAPPED_HOST,
-      },
-      {
-        source: `/:lang(${LOCALES.join('|')})`,
-        destination: '/:lang/network',
-        permanent: true,
-        missing: NOT_MAPPED_HOST,
-      },
+      // Do not redirect `/` to `/en` here: that ignored NEXT_LOCALE and always
+      // opened English. next-intl middleware sends `/` to the remembered (or
+      // negotiated) locale; `/{lang}` then picks last space vs Network.
       // The bare space URL lands on the overview tab. Next forwards the query string
       // (`?signal=`, `?msg=`, `?invite=`). Done here rather than with `redirect()` in a
       // `dho/[id]/page.tsx`: a page redirect stays in the layout's `children` slot after a soft

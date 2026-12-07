@@ -187,6 +187,8 @@ const SWR_CALLERS = [
   'packages/epics/src/people/components/button-profile.connected.tsx',
   // Focus/Expanded layout switch → last visited space (same spacesTabHref).
   'packages/epics/src/common/layout-context-switch.tsx',
+  // App root → last space, else first membership (membershipSlugs).
+  'apps/web/src/app/(main)/[lang]/_components/root-entry-redirect.tsx',
   'packages/epics/src/common/human-right-panel.tsx',
   'packages/epics/src/spaces/components/space-attention.tsx',
   'packages/epics/src/people/components/member-spaces-entry.tsx',

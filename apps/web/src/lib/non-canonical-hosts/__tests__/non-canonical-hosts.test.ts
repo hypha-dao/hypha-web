@@ -179,7 +179,14 @@ describe('non-canonical hosts: wiring in next.config.ts', () => {
   it('puts the alias redirect before the other redirects', () => {
     const redirects = nextConfig.slice(nextConfig.indexOf('redirects: async'));
     expect(redirects.indexOf('buildStaleAliasRedirectRule')).toBeLessThan(
-      redirects.indexOf("source: '/'"),
+      redirects.indexOf('source: `/:lang'),
+    );
+  });
+
+  it('does not hardcode / to the default locale (NEXT_LOCALE must win)', () => {
+    const redirects = nextConfig.slice(nextConfig.indexOf('redirects: async'));
+    expect(redirects).not.toMatch(
+      /source:\s*['"]\/['"][\s\S]*?destination:\s*`\/\$\{routing\.defaultLocale\}`/,
     );
   });
 });

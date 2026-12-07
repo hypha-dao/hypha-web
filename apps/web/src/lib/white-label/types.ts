@@ -120,7 +120,7 @@ export type ResolveOptions = {
    * embedding page's origin.
    */
   referer?: string | null;
-  /** Value of the locale cookie. Read in host mode only (first party there). */
+  /** Value of the locale cookie. Used when the path names no locale. */
   localeCookie?: string | null;
   /** HTTP method; the `/api` allowlist of a mapped host is GET and HEAD only. */
   method?: string;

@@ -1,3 +1,9 @@
+import {
+  clearRecentSpaceHistory,
+  readLastActiveSpaceSlug,
+  readRecentSpaceSlugs,
+} from './recent-space-history';
+
 export const APP_NAV_COUNT_KEY = 'appNavCount';
 
 const LAST_SPACE_SCREEN_KEY = 'hypha.lastSpaceScreen';
@@ -153,7 +159,7 @@ export function navigateToLastSpaceScreen(options: {
   return plan;
 }
 
-/** Slug from the last real space screen, if session storage has one. */
+/** Slug from the last real space screen in this tab, if session storage has one. */
 export function lastVisitedSpaceSlug(): string | null {
   const stored = readStoredSpaceScreen();
   if (!stored) return null;
@@ -161,19 +167,95 @@ export function lastVisitedSpaceSlug(): string | null {
   return match?.[1] ?? null;
 }
 
+/** Same charset as `spaceSlugSchema` — reject path segments like `../network`. */
+const SPACE_SLUG = /^[a-z0-9'-]+$/;
+
+function spaceHref(lang: string, slug: string): string | null {
+  if (!SPACE_SLUG.test(slug)) return null;
+  return `/${lang}/dho/${slug}`;
+}
+
+function spaceSlugCandidates(currentSlug?: string | null): string[] {
+  return [
+    currentSlug,
+    readLastActiveSpaceSlug(),
+    lastVisitedSpaceSlug(),
+    ...readRecentSpaceSlugs(),
+  ].filter(
+    (slug): slug is string => typeof slug === 'string' && SPACE_SLUG.test(slug),
+  );
+}
+
 /**
- * Spaces tab target: last visited membership, else first membership,
- * else the create/join list.
+ * The space to reopen: the one on screen, then the one last opened
+ * (kept after leaving it), then this tab's last screen, then the visit history.
+ * The history still has the real space when an older visit cleared the
+ * last-opened mark on the way out.
+ */
+export function preferredSpaceSlug(currentSlug?: string | null): string | null {
+  return spaceSlugCandidates(currentSlug)[0] ?? null;
+}
+
+/**
+ * Drop stored last-space marks (local + this tab). Signed-out entry already
+ * ignores visit history; prefer that over clearing so a later sign-in can
+ * still reopen the last space.
+ */
+export function clearLastVisitedSpaceState(): void {
+  clearRecentSpaceHistory();
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(LAST_SPACE_SCREEN_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+/**
+ * Where `app.hypha.earth` and `/{lang}` land: last space opened (signed-in
+ * only), else the first membership, else Network. Other addresses are not
+ * rewritten.
+ */
+export function rootEntryPath(
+  lang: string,
+  options?: {
+    membershipSlugs?: readonly string[];
+    /** When false, skip visit history (signed-out entry). Default true. */
+    includeVisitHistory?: boolean;
+  },
+): string {
+  if (options?.includeVisitHistory !== false) {
+    const visited = preferredSpaceSlug();
+    const visitedHref = visited ? spaceHref(lang, visited) : null;
+    if (visitedHref) return `${visitedHref}/overview`;
+  }
+
+  const firstMembership = (options?.membershipSlugs ?? []).find((slug) =>
+    SPACE_SLUG.test(slug),
+  );
+  if (firstMembership) {
+    return `/${lang}/dho/${firstMembership}/overview`;
+  }
+
+  return `/${lang}/network`;
+}
+
+/**
+ * Spaces tab target: the space on screen or last opened, when it is still a
+ * membership; else the first membership; else the create/join list.
  */
 export function spacesTabHref(input: {
   lang: string;
   membershipSlugs: readonly string[];
+  /** Space open now, so the tab does not lag one visit behind storage. */
+  currentSlug?: string | null;
 }): string {
-  const { lang, membershipSlugs } = input;
+  const { lang, membershipSlugs, currentSlug } = input;
   if (membershipSlugs.length === 0) return `/${lang}/my-spaces`;
-  const last = lastVisitedSpaceSlug();
-  if (last && membershipSlugs.includes(last)) {
-    return `/${lang}/dho/${last}`;
+  for (const slug of spaceSlugCandidates(currentSlug)) {
+    if (!membershipSlugs.includes(slug)) continue;
+    const href = spaceHref(lang, slug);
+    if (href) return href;
   }
   return `/${lang}/dho/${membershipSlugs[0]}`;
 }

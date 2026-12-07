@@ -22,6 +22,7 @@ import {
   type AppLayoutMode,
 } from './app-layout-mode';
 import { spacesTabHref } from './app-navigation-session';
+import { getDhoSpaceSlugFromPathname } from './get-dho-space-slug-from-pathname';
 import { useMemberIntelligence } from './member-intelligence-swr';
 import { useAppLayoutMode } from './use-app-layout-mode';
 
@@ -173,7 +174,13 @@ export function LayoutContextSwitch() {
     writeAppLayoutMode(item);
     if (isPathIncludedInAppLayout(item, pathname)) return;
     // Same destination as the Spaces app-menu item.
-    router.push(spacesTabHref({ lang, membershipSlugs }));
+    router.push(
+      spacesTabHref({
+        lang,
+        membershipSlugs,
+        currentSlug: getDhoSpaceSlugFromPathname(pathname),
+      }),
+    );
   };
 
   // Phone stays in Focus. Hide the control before hydration too (`max-md`
