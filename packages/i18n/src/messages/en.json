@@ -6515,7 +6515,7 @@
     "button": "Connect my agent",
     "buttonAria": "Connect my AI agent to Hypha",
     "title": "Connect my agent",
-    "subtitle": "Starts read-only. Writing is a separate choice when you approve.",
+    "subtitle": "Connect with read-only or write access, limited to the spaces you choose.",
     "info": "Your AI app reads what you can see in Hypha, only after you approve it. You choose the spaces. Writing is a separate choice when you approve; if you allow it, the app can write without asking again. You can disconnect it any time under Manage connected apps.",
     "moreInfo": "More information",
     "chooseApp": "Choose your AI app",
