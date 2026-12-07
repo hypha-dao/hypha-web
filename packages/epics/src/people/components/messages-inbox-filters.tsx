@@ -361,11 +361,11 @@ export function MobileMessagesScopeChoice({
             data-testid={`messages-scope-${option.value}`}
             onClick={() => onChange(option.value)}
             className={cn(
-              'min-w-0 flex-1 px-2 py-2 text-2 text-foreground',
+              'flex-1 px-3 py-2 text-center text-2 leading-5 text-balance text-foreground',
               selected ? 'bg-background font-medium' : 'bg-transparent',
             )}
           >
-            <span className="block truncate">{option.label}</span>
+            {option.label}
           </button>
         );
       })}

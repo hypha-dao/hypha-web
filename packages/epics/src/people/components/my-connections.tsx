@@ -3551,7 +3551,9 @@ export function MyConnections({
                 'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
                 // Phone uses MessagesInboxMobileTabs for both inboxes. The
                 // sidebar stays for lg+ only.
-                listSpaceSlug
+                // The scope control needs both labels on one line. The space
+                // menu alone is narrower; widen it while that control is showing.
+                listSpaceSlug && !scopeApplies
                   ? 'hidden lg:block lg:w-56'
                   : 'hidden lg:block lg:w-80',
               )}
