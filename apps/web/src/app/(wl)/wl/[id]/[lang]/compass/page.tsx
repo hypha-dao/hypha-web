@@ -1,20 +1,19 @@
 import { notFound } from 'next/navigation';
-import {
-  SpaceContextSection,
-  SpaceTabAccessWrapper,
-} from '@hypha-platform/epics';
+import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
 
 import {
   getWhiteLabelSpace,
   type WhiteLabelPageProps,
 } from '../../../../_lib/space';
+import { WhiteLabelCompassSection } from './compass-section-client';
 
 /**
- * The Space's Compass sections, read-only: cards, filters, the official text
- * and the shared draft. No discussion (Matrix is not mounted here), no section
- * agent, no editing; Submit for voting follows the delivery's create
- * capability (hidden, or a full-app link). Data from the Space's `context`
- * routes, which check access.
+ * The Space's Compass sections: cards, filters, the official text and the
+ * shared draft. No discussion (Matrix is not mounted here) and no section
+ * agent. Editing, add section and Submit for voting follow the client's
+ * `compass` capability (a host with login): without it the page reads only,
+ * and Submit for voting is hidden or a full-app link. Data from the Space's
+ * `context` routes, which check access.
  */
 export default async function WhiteLabelCompassPage(
   props: WhiteLabelPageProps,
@@ -27,7 +26,7 @@ export default async function WhiteLabelCompassPage(
   return (
     <SpaceTabAccessWrapper spaceId={web3SpaceId} spaceSlug={slug}>
       <div className="w-full min-w-0 py-4">
-        <SpaceContextSection readOnly spaceSlug={slug} />
+        <WhiteLabelCompassSection spaceSlug={slug} />
       </div>
     </SpaceTabAccessWrapper>
   );

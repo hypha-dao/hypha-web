@@ -11,7 +11,12 @@ export function SpaceContextEmpty({
   onStartMission,
 }: {
   canMutate: boolean;
-  /** Reading only (white label): the description promises discussion and agents. */
+  /**
+   * Reading only (white label): no description (it promises discussion and
+   * agents) and no start mission, also where the client enabled `compass`:
+   * starting the mission opens its discussion, which a host does not mount.
+   * There a member restores sections with Add section instead.
+   */
   readOnly?: boolean;
   onStartMission: () => void;
 }) {
@@ -23,7 +28,7 @@ export function SpaceContextEmpty({
       title={t('empty.title')}
       description={readOnly ? undefined : t('empty.description')}
       action={
-        canMutate ? (
+        canMutate && !readOnly ? (
           <Button type="button" onClick={onStartMission}>
             {t('empty.startMission')}
           </Button>

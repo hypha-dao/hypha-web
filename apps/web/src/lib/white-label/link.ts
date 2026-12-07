@@ -216,6 +216,8 @@ const WL_SERVED_CREATE: readonly {
   },
   { path: ['agreements', 'create'], needs: ['agreement'] },
   { path: ['quests', 'new'], needs: ['quest'] },
+  // Compass ratify proposal (an overlay over Compass, as in the main app).
+  { path: ['compass', 'create'], needs: ['compass'] },
   {
     path: ['agreements', 'create', 'propose-contribution'],
     needs: ['contribution'],
@@ -227,10 +229,11 @@ function isServedCreate(
   own: readonly string[],
 ): boolean {
   const enabled = ctx.createActions ?? [];
+  // Raw segments here; the pages decode them, so compare decoded (`%63reate`).
   return WL_SERVED_CREATE.some(
     (page) =>
       page.path.length === own.length &&
-      page.path.every((part, i) => part === own[i]) &&
+      page.path.every((part, i) => part === decodeSegment(own[i] ?? '')) &&
       page.needs.some((need) => enabled.includes(need)),
   );
 }
@@ -246,7 +249,10 @@ export function isCreateFlow(own: readonly string[]): boolean {
   if (own[0] === 'quests') {
     return marker !== undefined && decodeSegment(marker) === 'new';
   }
-  return marker !== undefined && CREATE_FLOW_SEGMENTS.includes(marker);
+  // Decoded, as the pages see it: `%63reate` is still a create flow.
+  return (
+    marker !== undefined && CREATE_FLOW_SEGMENTS.includes(decodeSegment(marker))
+  );
 }
 
 /**

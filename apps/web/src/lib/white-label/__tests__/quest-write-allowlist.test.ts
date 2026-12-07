@@ -213,10 +213,11 @@ describe('isApiWriteAllowed: fails closed', () => {
     );
   });
 
-  it('every rule is quest-scoped and under the quests of the own Space', () => {
+  it('every quest route is quest-scoped, and only quest routes are', () => {
     for (const rule of WL_API_WRITE_ALLOWLIST) {
-      expect(rule.needs).toBe('quest');
-      expect(rule.pattern.startsWith('/api/v1/spaces/:slug/quests')).toBe(true);
+      expect(rule.needs === 'quest').toBe(
+        rule.pattern.startsWith('/api/v1/spaces/:slug/quests'),
+      );
     }
   });
 });

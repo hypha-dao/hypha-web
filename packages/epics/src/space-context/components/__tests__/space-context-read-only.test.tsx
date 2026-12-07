@@ -179,16 +179,24 @@ const HOST_HIDE: ActionCapabilitiesValue = {
   fullAppOrigin: 'https://app.example',
   pipelineData: true,
   voteLive: true,
-  // Every create action a client can enable: none serves Compass in PR 1.
-  createActions: ['signal', 'agreement', 'contribution'],
+  // Every create action a client can enable except `compass`: none of them
+  // serves Compass writes.
+  createActions: ['signal', 'agreement', 'contribution', 'quest'],
 };
 const HOST_FULL_APP: ActionCapabilitiesValue = {
   ...HOST_HIDE,
   unsupportedActions: 'full-app',
 };
+const HOST_COMPASS: ActionCapabilitiesValue = {
+  ...HOST_HIDE,
+  createActions: ['compass'],
+};
 
 function renderSection(
-  props: { readOnly?: boolean },
+  props: {
+    readOnly?: boolean;
+    proposeHref?: (keys: string[]) => string;
+  },
   capabilities?: ActionCapabilitiesValue,
 ) {
   const node = <SpaceContextSection spaceSlug="sandbox" {...props} />;
@@ -322,6 +330,25 @@ describe('Compass read-only (white label)', () => {
     expect(screen.queryByRole('link', { name: 'propose' })).toBeNull();
   });
 
+  it('without a provider, readOnly stays display-only (no capability says otherwise)', () => {
+    harness.sections = [section({ pendingChange: 'add' })];
+    renderSection({ readOnly: true });
+    expect(screen.queryByText('addSection.open')).toBeNull();
+    expect(screen.queryByLabelText('reader.suggestRemoval')).toBeNull();
+    fireEvent.click(screen.getByText('card.read Vision'));
+    expect(screen.queryByText('chat.propose')).toBeNull();
+    expect(screen.queryByText('reader.withdrawAddition')).toBeNull();
+    fireEvent.click(screen.getByText('chat.showDraft'));
+    expect(screen.queryByText('draft.edit')).toBeNull();
+  });
+
+  it('a suggested addition offers no withdraw without `compass`', () => {
+    harness.sections = [section({ pendingChange: 'add' })];
+    renderSection({ readOnly: true }, HOST_HIDE);
+    fireEvent.click(screen.getByText('card.read Vision'));
+    expect(screen.queryByText('reader.withdrawAddition')).toBeNull();
+  });
+
   it('a proposal link stays (the served proposal detail)', () => {
     harness.sections = [section({ status: 'rejected', proposalSlug: 'p-1' })];
     renderSection({ readOnly: true }, HOST_HIDE);
@@ -330,5 +357,72 @@ describe('Compass read-only (white label)', () => {
         .getByRole('link', { name: /card.viewProposal/ })
         .getAttribute('href'),
     ).toBe('/en/dho/sandbox/agreements/proposal/p-1');
+  });
+});
+
+describe('Compass on a host whose client lists `compass` (white label)', () => {
+  const wlPropose = (keys: string[]) =>
+    keys.length
+      ? `/en/compass/create?sections=${keys.join(',')}`
+      : '/en/compass/create';
+
+  it('a member can add, suggest removal, edit the draft and propose, without a discussion', () => {
+    harness.sections = [section({})];
+    renderSection({ readOnly: true, proposeHref: wlPropose }, HOST_COMPASS);
+    expect(screen.getByText('addSection.open')).toBeTruthy();
+    expect(screen.getByLabelText('reader.suggestRemoval')).toBeTruthy();
+    // Submit for voting goes to the tree's own overlay, not the main-app URL.
+    fireEvent.click(screen.getByRole('button', { name: 'propose' }));
+    expect(harness.push).toHaveBeenCalledWith('/en/compass/create');
+    fireEvent.click(screen.getByText('card.read Vision'));
+    const panel = screen.getByRole('complementary');
+    // No discussion and no section agent (D5): reading-only panel header.
+    expect(within(panel).queryByTestId('matrix-thread')).toBeNull();
+    expect(within(panel).queryByText('chat.title')).toBeNull();
+    expect(within(panel).queryByText('chat.membersOnly')).toBeNull();
+    // The panel's Submit for voting preselects the section.
+    fireEvent.click(within(panel).getByText('chat.propose'));
+    expect(harness.push).toHaveBeenLastCalledWith(
+      '/en/compass/create?sections=vision',
+    );
+    // Editing is the draft dialog.
+    fireEvent.click(within(panel).getByText('chat.showDraft'));
+    expect(screen.getByText('draft.edit')).toBeTruthy();
+  });
+
+  it('a suggested addition can be withdrawn', () => {
+    harness.sections = [section({ pendingChange: 'add' })];
+    renderSection({ readOnly: true, proposeHref: wlPropose }, HOST_COMPASS);
+    fireEvent.click(screen.getByText('card.read Vision'));
+    expect(screen.getByText('reader.withdrawAddition')).toBeTruthy();
+  });
+
+  it('an empty Compass: add section, but no start mission (it needs the discussion)', () => {
+    renderSection({ readOnly: true, proposeHref: wlPropose }, HOST_COMPASS);
+    expect(screen.getByText('addSection.open')).toBeTruthy();
+    expect(screen.queryByText('empty.startMission')).toBeNull();
+    expect(screen.queryByText('empty.description')).toBeNull();
+  });
+
+  it('a visitor who is not a member gets no edit control', () => {
+    harness.canMutate = false;
+    harness.sections = [section({ pendingChange: 'add' })];
+    renderSection({ readOnly: true, proposeHref: wlPropose }, HOST_COMPASS);
+    expect(screen.queryByText('addSection.open')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'propose' })).toBeNull();
+    expect(screen.queryByLabelText('reader.suggestRemoval')).toBeNull();
+    fireEvent.click(screen.getByText('card.read Vision'));
+    expect(screen.queryByText('chat.propose')).toBeNull();
+    expect(screen.queryByText('reader.withdrawAddition')).toBeNull();
+    fireEvent.click(screen.getByText('chat.showDraft'));
+    expect(screen.queryByText('draft.edit')).toBeNull();
+  });
+
+  it('a section on voting cannot be changed', () => {
+    harness.sections = [section({ status: 'proposed', proposalSlug: 'p-1' })];
+    renderSection({ readOnly: true, proposeHref: wlPropose }, HOST_COMPASS);
+    expect(screen.queryByLabelText('reader.suggestRemoval')).toBeNull();
+    fireEvent.click(screen.getByText('card.read Vision'));
+    expect(screen.queryByText('chat.propose')).toBeNull();
   });
 });

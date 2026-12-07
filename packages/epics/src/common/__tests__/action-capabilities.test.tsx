@@ -134,6 +134,7 @@ describe('create capabilities', () => {
     'create-agreement',
     'create-contribution',
     'create-quest',
+    'compass-write',
     'create-proposal',
   ];
 
@@ -168,12 +169,21 @@ describe('create capabilities', () => {
     ]);
     // `quest` is not a proposal type: it never lights the proposal menu.
     expect(only(['quest'])).toEqual(['create-quest']);
-    expect(only(['proposal', 'Signal', ''])).toEqual([]);
+    // `compass` covers Compass writes and its ratify proposal only: it does
+    // not light the proposal menu (that is agreements and contributions).
+    expect(only(['compass'])).toEqual(['compass-write']);
+    expect(only(['proposal', 'Signal', 'context', ''])).toEqual([]);
   });
 
   it('does not make the other create flows live (memory, tokens, calendar)', () => {
     const all = value({
-      createActions: ['signal', 'agreement', 'contribution', 'quest'],
+      createActions: [
+        'signal',
+        'agreement',
+        'contribution',
+        'quest',
+        'compass',
+      ],
     });
     for (const kind of ['create-flow', 'calendar-write', 'claim'] as const) {
       expect(resolveActionStatus(all, kind), kind).toBe('hidden');
