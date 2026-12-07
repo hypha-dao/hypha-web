@@ -1,33 +1,46 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  nestedWalletCreateScope,
   shouldShowCreateSpaceWalletError,
+  walletCreateScope,
 } from '../onboarding-wallet-handoff';
 
-const scope = nestedWalletCreateScope('space-ai-acme', 'acme');
+const nestedScope = walletCreateScope('space-ai-acme', 'acme');
+const rootScope = walletCreateScope('network-ai', null);
 
 describe('shouldShowCreateSpaceWalletError', () => {
   it('shows a failed nested create after the root exists, even with no orchestrator error', () => {
     expect(
       shouldShowCreateSpaceWalletError({
         isError: false,
-        nestedError: { scope },
-        currentScope: scope,
+        attempt: { scope: nestedScope, nestedFailed: true },
+        currentScope: nestedScope,
         createdSpaceSlug: 'acme',
         currentSpaceSlugComplete: true,
       }),
     ).toBe(true);
   });
 
-  it('hides a nested error once the chat or root changes', () => {
+  it('hides a nested failure once the chat or root changes', () => {
     expect(
       shouldShowCreateSpaceWalletError({
         isError: false,
-        nestedError: { scope },
-        currentScope: nestedWalletCreateScope('space-ai-other', 'other'),
+        attempt: { scope: nestedScope, nestedFailed: true },
+        currentScope: walletCreateScope('space-ai-other', 'other'),
         createdSpaceSlug: 'other',
         currentSpaceSlugComplete: true,
+      }),
+    ).toBe(false);
+  });
+
+  it('hides the orchestrator error when the attempt rejects after navigating to a fresh context', () => {
+    expect(
+      shouldShowCreateSpaceWalletError({
+        isError: true,
+        attempt: { scope: nestedScope, nestedFailed: true },
+        currentScope: rootScope,
+        createdSpaceSlug: null,
+        currentSpaceSlugComplete: false,
       }),
     ).toBe(false);
   });
@@ -36,8 +49,8 @@ describe('shouldShowCreateSpaceWalletError', () => {
     expect(
       shouldShowCreateSpaceWalletError({
         isError: true,
-        nestedError: null,
-        currentScope: scope,
+        attempt: { scope: rootScope, nestedFailed: false },
+        currentScope: nestedScope,
         createdSpaceSlug: 'acme',
         currentSpaceSlugComplete: false,
       }),
@@ -48,11 +61,23 @@ describe('shouldShowCreateSpaceWalletError', () => {
     expect(
       shouldShowCreateSpaceWalletError({
         isError: true,
-        nestedError: null,
-        currentScope: nestedWalletCreateScope('network-ai', null),
+        attempt: { scope: rootScope, nestedFailed: false },
+        currentScope: rootScope,
         createdSpaceSlug: null,
         currentSpaceSlugComplete: false,
       }),
     ).toBe(true);
+  });
+
+  it('shows nothing when no create was attempted', () => {
+    expect(
+      shouldShowCreateSpaceWalletError({
+        isError: true,
+        attempt: null,
+        currentScope: rootScope,
+        createdSpaceSlug: null,
+        currentSpaceSlugComplete: false,
+      }),
+    ).toBe(false);
   });
 });

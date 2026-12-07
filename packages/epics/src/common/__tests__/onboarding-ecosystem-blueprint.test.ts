@@ -222,4 +222,27 @@ describe('onboarding-ecosystem-blueprint', () => {
     expect(merged[1]?.createdSlug).toBe('acme-hub-two');
     expect(merged[0]?.createdSlug).toBeUndefined();
   });
+  it('ignores a nested space created under another root after a context switch', () => {
+    completedSlugs.add('acme-community-hub');
+    const otherRootContext = {
+      ...contextWithBlueprint('planned'),
+      createdSpaceSlug: 'beta',
+      ecosystemRootSlug: 'beta',
+    } as OnboardingConversationContext;
+    // The old messages still hold the create made under root "acme".
+    const resolved = resolveEcosystemBlueprintForContext(
+      otherRootContext,
+      nestedCreateMessages('Acme Community Hub', 'acme-community-hub'),
+    );
+    expect(resolved?.[0]?.status).toBe('planned');
+  });
+
+  it('counts a nested space created under the current root', () => {
+    completedSlugs.add('acme-community-hub');
+    const resolved = resolveEcosystemBlueprintForContext(
+      contextWithBlueprint('planned'),
+      nestedCreateMessages('Acme Community Hub', 'acme-community-hub'),
+    );
+    expect(resolved?.[0]?.status).toBe('created');
+  });
 });

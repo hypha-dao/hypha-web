@@ -139,7 +139,9 @@ type CreatedEcosystemSpace = {
 
 function collectCreatedEcosystemSpaces(
   messages: MessageWithParts[],
+  rootSlug?: string | null,
 ): CreatedEcosystemSpace[] {
+  const root = rootSlug?.trim();
   const created: CreatedEcosystemSpace[] = [];
   for (const message of messages) {
     for (const part of message.parts ?? []) {
@@ -161,9 +163,11 @@ function collectCreatedEcosystemSpaces(
       if (output?.ok !== true || output.requires_wallet_signature !== true) {
         continue;
       }
-      // Only nested creates count; the root has no parent.
-      if (!output.create_payload?.parent_space_slug?.trim()) continue;
-      const slug = output.create_payload.slug?.trim();
+      // Only nested creates count; the root has no parent. When the root is
+      // known, only spaces created under it count.
+      const parent = output.create_payload?.parent_space_slug?.trim();
+      if (!parent || (root && parent !== root)) continue;
+      const slug = output.create_payload?.slug?.trim();
       if (!slug) continue;
       // The tool output only means the wallet signature can start; count the
       // space once the wallet flow has finished for this slug.
@@ -171,7 +175,7 @@ function collectCreatedEcosystemSpaces(
       created.push({
         slug,
         title:
-          typeof output.create_payload.title === 'string'
+          typeof output.create_payload?.title === 'string'
             ? output.create_payload.title
             : undefined,
       });
@@ -194,8 +198,12 @@ function matchesBlueprintKey(slug: string, key: string): boolean {
 export function mergeEcosystemBlueprintWithCreatedSpaces(
   blueprint: EcosystemBlueprintEntry[],
   messages: MessageWithParts[],
+  rootSlug?: string | null,
 ): EcosystemBlueprintEntry[] {
-  return applyCreatedSpaces(blueprint, collectCreatedEcosystemSpaces(messages));
+  return applyCreatedSpaces(
+    blueprint,
+    collectCreatedEcosystemSpaces(messages, rootSlug),
+  );
 }
 
 /** Mark the blueprint node for a nested space whose wallet flow has finished. */
@@ -297,7 +305,9 @@ export function resolveEcosystemBlueprintForContext(
       })
     : stored;
   if (!base?.length) return undefined;
-  return mergeEcosystemBlueprintWithCreatedSpaces(base, messages);
+  const rootSlug =
+    context?.ecosystemRootSlug?.trim() || context?.createdSpaceSlug?.trim();
+  return mergeEcosystemBlueprintWithCreatedSpaces(base, messages, rootSlug);
 }
 
 /** Sync blueprint from chat tool output into onboarding context when it changes. */

@@ -187,7 +187,7 @@ import {
 import {
   isOnboardingWalletHandoffPayloadHandled,
   isOnboardingWalletHandoffSlugComplete,
-  nestedWalletCreateScope,
+  walletCreateScope,
   shouldShowCreateSpaceWalletError,
   markOnboardingWalletHandoffPayloadHandled,
   markOnboardingWalletHandoffSlugComplete,
@@ -650,8 +650,12 @@ export function AiLeftPanel({
   // Slugs of nested spaces created through the wallet flow in this panel.
   // Their completion must not run the root-space handoff.
   const nestedWalletCreateSlugsRef = useRef<Set<string>>(new Set());
-  const [nestedWalletCreateError, setNestedWalletCreateError] = useState<{
+  // The latest wallet create attempt, so its error shows only where it started.
+  const walletCreateAttemptIdRef = useRef(0);
+  const [walletCreateAttempt, setWalletCreateAttempt] = useState<{
+    id: number;
     scope: string;
+    nestedFailed: boolean;
   } | null>(null);
   const transferredMobilizedAgentsSlugRef = useRef<string | null>(null);
   const lastAutoNavigationKeyRef = useRef<string | null>(null);
@@ -678,16 +682,17 @@ export function AiLeftPanel({
     isError: isCreateSpaceWithWalletFlowError,
     errors: createSpaceWithWalletFlowErrors,
   } = useCreateSpaceOrchestrator({ authToken: jwt, config });
-  const currentNestedWalletCreateScope = nestedWalletCreateScope(
+  const currentWalletCreateScope = walletCreateScope(
     spaceChatId,
     onboardingContext?.createdSpaceSlug,
   );
   const showNestedWalletCreateError =
-    nestedWalletCreateError?.scope === currentNestedWalletCreateScope;
+    walletCreateAttempt?.nestedFailed === true &&
+    walletCreateAttempt.scope === currentWalletCreateScope;
   const showCreateSpaceWithWalletFlowError = shouldShowCreateSpaceWalletError({
     isError: isCreateSpaceWithWalletFlowError,
-    nestedError: nestedWalletCreateError,
-    currentScope: currentNestedWalletCreateScope,
+    attempt: walletCreateAttempt,
+    currentScope: currentWalletCreateScope,
     createdSpaceSlug: onboardingContext?.createdSpaceSlug,
     currentSpaceSlugComplete: Boolean(
       spaceSlug?.trim() &&
@@ -2328,11 +2333,17 @@ export function AiLeftPanel({
     }
 
     const isNestedCreate = payloadParentId != null;
-    const createScope = nestedWalletCreateScope(spaceChatId, rootSlug);
+    const createScope = walletCreateScope(spaceChatId, rootSlug);
     if (isNestedCreate && payloadSlug) {
       nestedWalletCreateSlugsRef.current.add(payloadSlug);
     }
-    setNestedWalletCreateError(null);
+    walletCreateAttemptIdRef.current += 1;
+    const attemptId = walletCreateAttemptIdRef.current;
+    setWalletCreateAttempt({
+      id: attemptId,
+      scope: createScope,
+      nestedFailed: false,
+    });
 
     aiWalletCreateInFlightRef.current = true;
     void (async () => {
@@ -2385,7 +2396,11 @@ export function AiLeftPanel({
           // The orchestrator can throw without filling its error list (for
           // example when the receipt has no SpaceCreated event).
           // The technical detail stays in the log below.
-          setNestedWalletCreateError({ scope: createScope });
+          setWalletCreateAttempt((current) =>
+            current?.id === attemptId
+              ? { ...current, nestedFailed: true }
+              : current,
+          );
         }
         console.error(
           '[AiLeftPanel] wallet-based onboarding space creation failed:',
