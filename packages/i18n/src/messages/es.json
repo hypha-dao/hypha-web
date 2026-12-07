@@ -1502,6 +1502,7 @@
     "openProfileMenu": "Abrir menú de perfil",
     "closeMenu": "Cerrar menú",
     "selectLanguage": "Seleccionar idioma",
+    "languageContentNote": "Solo cambian las etiquetas y los mensajes de la aplicación. El contenido propio de un Space se mantiene en el idioma en que fue escrito.",
     "layoutMenu": "Vista",
     "layoutFocus": "Enfoque",
     "layoutExpanded": "Ampliada",

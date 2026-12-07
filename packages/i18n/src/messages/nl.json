@@ -722,6 +722,7 @@
     "openProfileMenu": "Profielmenu openen",
     "closeMenu": "Menu sluiten",
     "selectLanguage": "Selecteer taal",
+    "languageContentNote": "Alleen de labels en meldingen van de app veranderen. De eigen inhoud van een Space blijft in de taal waarin die is geschreven.",
     "layoutMenu": "Weergave",
     "layoutFocus": "Focus",
     "layoutExpanded": "Uitgebreid",

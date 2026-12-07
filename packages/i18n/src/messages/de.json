@@ -722,6 +722,7 @@
     "openProfileMenu": "Profilmenü öffnen",
     "closeMenu": "Menü schließen",
     "selectLanguage": "Sprache auswählen",
+    "languageContentNote": "Nur die Beschriftungen und Meldungen der App ändern sich. Die Inhalte eines Space bleiben in der Sprache, in der sie verfasst wurden.",
     "layoutMenu": "Ansicht",
     "layoutFocus": "Fokus",
     "layoutExpanded": "Erweitert",
