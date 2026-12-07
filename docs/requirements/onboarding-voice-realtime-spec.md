@@ -160,7 +160,6 @@ Minimum tool set for parity with V1 voice + chat onboarding:
 | `propose_organisation_blueprint` | Ecosystem path |
 | `generate_space_visual_assets` | After user confirms generation |
 | `create_space_from_onboarding` | Execute phase |
-| `create_ecosystem_space` | Child spaces post-root |
 | `get_space_by_slug` | Post-create / transparency reads |
 | `create_space_setup_proposal` | Existing-space transparency |
 | `update_space_settings` | DB metadata only |

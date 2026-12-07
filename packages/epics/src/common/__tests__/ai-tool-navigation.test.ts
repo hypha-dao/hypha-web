@@ -164,40 +164,6 @@ describe('findLatestAiPanelNavigationTarget', () => {
 
     expect(target?.href).toBe('/en/dho/football-ecosystem/memory');
   });
-
-  it('routes to new space overview after create_ecosystem_space', () => {
-    const target = findLatestAiPanelNavigationTarget(
-      [
-        {
-          id: 'assistant-3',
-          role: 'assistant',
-          parts: [
-            {
-              type: 'tool-create_ecosystem_space',
-              state: 'output-available',
-              output: {
-                ok: true,
-                space: {
-                  slug: 'youth-program',
-                  title: 'Youth Program',
-                },
-                navigation: {
-                  kind: 'internal',
-                  href: '/en/dho/youth-program/overview',
-                  label: 'Open Youth Program',
-                  screen: 'overview',
-                  space_slug: 'youth-program',
-                },
-              },
-            },
-          ],
-        },
-      ],
-      ['create_ecosystem_space'],
-    );
-
-    expect(target?.href).toBe('/en/dho/youth-program/overview');
-  });
 });
 
 describe('shouldSkipStaleOverviewAutoNavigation', () => {

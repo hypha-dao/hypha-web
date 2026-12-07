@@ -181,7 +181,6 @@ export const DB_IMPORTERS: readonly string[] = [
   'apps/web/src/utils/fetch-users-members.ts',
   'packages/chat-server/src/matrix-space-context-agent.ts',
   'packages/chat-server/src/quest-draft-assist.ts',
-  'packages/chat-server/src/tools/create-ecosystem-space.ts',
   'packages/chat-server/src/tools/create-human-chat-message.ts',
   'packages/chat-server/src/tools/create-space-from-onboarding.ts',
   'packages/chat-server/src/tools/create-space-setup-proposal.ts',

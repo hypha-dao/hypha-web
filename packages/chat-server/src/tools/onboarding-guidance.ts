@@ -399,7 +399,7 @@ function getCreateSpaceGuidance(
         'Before activation, transparency, entry, location, or visuals: call get_network_ecosystem_patterns (public, non-sandbox examples) then propose_organisation_blueprint and get blueprint confirmation. Store the blueprint in memory for left panel handover.',
         'Pass suggested_categories from onboarding_guidance into create tools—never group ids or labels.',
         'Complete logo and hero banner (upload or generate_space_visual_assets with user confirmation) before create_space_from_onboarding or wallet signing.',
-        'Create ONLY the root space with create_space_from_onboarding and wallet signing—never call create_ecosystem_space during onboarding.',
+        'Create ONLY the root space with create_space_from_onboarding and wallet signing; nested spaces come later in the left AI panel.',
         'After the root exists, continue in the left AI panel (execute phase): create each nested space on-chain with create_space_from_onboarding (parent_space_slug) one at a time—never skip this phase.',
       ],
       suggested_tools: [
@@ -409,7 +409,6 @@ function getCreateSpaceGuidance(
         'propose_organisation_blueprint',
         'generate_space_visual_assets',
         'create_space_from_onboarding',
-        'create_ecosystem_space',
         'mcp_navigation',
       ],
     };
@@ -674,7 +673,7 @@ export function createOnboardingGuidanceTool(locale?: string | null) {
         nextStep?.field === 'functional_domains'
           ? 'Ask only the next_question in one warm sentence. If they say propose for me or similar, accept that and move on—do not ask for a domain list again.'
           : nextStep?.field === 'ecosystem_blueprint_proposed'
-          ? 'In this turn you MUST call get_network_ecosystem_patterns then propose_organisation_blueprint. If the user asked for internet or external research, call web_search and search_spaces first. Present 3–4 nested spaces as a warm prose overview (not a numbered checklist), then ask if the direction feels right. Plan only—do not call create_ecosystem_space. If network patterns are empty or degraded, still propose a blueprint from purpose and web research—never say technical issue. Pass functional_domains from known_answers when available.'
+          ? 'In this turn you MUST call get_network_ecosystem_patterns then propose_organisation_blueprint. If the user asked for internet or external research, call web_search and search_spaces first. Present 3–4 nested spaces as a warm prose overview (not a numbered checklist), then ask if the direction feels right. Plan only—do not create any space in this turn. If network patterns are empty or degraded, still propose a blueprint from purpose and web research—never say technical issue. Pass functional_domains from known_answers when available.'
           : nextStep?.field === 'ecosystem_blueprint_confirmed'
           ? 'Ask only the next_question. The user is confirming the proposed nested-space plan before activation and visuals—not creating any spaces yet. Only the root will be created during onboarding; nested spaces wait for the left panel handover.'
           : null;

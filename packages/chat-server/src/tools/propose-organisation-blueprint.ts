@@ -56,7 +56,7 @@ export function createProposeOrganisationBlueprintTool() {
           confirmation_token: 'confirm-ecosystem-blueprint',
           blueprint,
           next_step:
-            'Present the proposed nested spaces clearly. After confirmation, create ONLY the root with create_space_from_onboarding. Nested spaces are created later in the left AI panel with create_ecosystem_space—one at a time.',
+            'Present the proposed nested spaces clearly. After confirmation, create ONLY the root with create_space_from_onboarding. Nested spaces are created later in the left AI panel with create_space_from_onboarding and parent_space_slug set to the root—one at a time, each with one wallet confirmation.',
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';

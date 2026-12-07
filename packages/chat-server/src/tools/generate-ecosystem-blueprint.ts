@@ -128,7 +128,7 @@ export function createGenerateEcosystemBlueprintTool() {
           })),
         },
         next_step:
-          'Review the blueprint nodes. Confirm the blueprint, then create spaces one by one with create_ecosystem_space.',
+          'Review the blueprint nodes. Confirm the blueprint, then create each nested space one at a time with create_space_from_onboarding, setting parent_space_slug to the parent. Each nested space asks the user for one wallet confirmation.',
       };
     },
   } satisfies ChatRouteTool<typeof inputSchema>;

@@ -161,7 +161,6 @@ export { createHumanChatMessageTool } from './create-human-chat-message';
 export { createCreateSpaceFromOnboardingTool } from './create-space-from-onboarding';
 export { createUpdateSpaceSettingsTool } from './update-space-settings';
 export { createCreateSpaceSetupProposalTool } from './create-space-setup-proposal';
-export { createCreateEcosystemSpaceTool } from './create-ecosystem-space';
 export { createGenerateEcosystemBlueprintTool } from './generate-ecosystem-blueprint';
 export { createGetNetworkEcosystemPatternsTool } from './get-network-ecosystem-patterns';
 export { createProposeOrganisationBlueprintTool } from './propose-organisation-blueprint';
