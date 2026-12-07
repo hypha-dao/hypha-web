@@ -57,13 +57,16 @@ export const WL_REQUEST_HEADERS = [
 /**
  * Create flows a client may enable on a host with login. Two proposal types
  * are separate values on purpose: a single `proposal` value would widen for
- * every client when a type is added. New types get new values.
+ * every client when a type is added. New types get new values. `compass`
+ * covers the Compass section writes (edit a draft, suggest or withdraw a
+ * section, suggest a removal) and its ratify proposal.
  */
 export const CREATE_ACTIONS = [
   'signal',
   'agreement',
   'contribution',
   'quest',
+  'compass',
 ] as const;
 
 /** Section shown when `/embed/<slug>` or the host root has no section segment. */

@@ -126,11 +126,11 @@ export const WL_API_SIGNED_IN_UPLOAD_ALLOWLIST: readonly string[] = [
  * other write a host makes is a Server Action (a page POST) or the upload POST.
  *
  * A rule applies only to a host that has login AND whose client enabled the
- * rule's `createActions` value (so a client without `quest` cannot reach these
- * even by calling the route directly). `:slug` is pinned to the host's own
- * Space. The list only makes a route reachable: every handler runs
- * `authorizeQuestWrite` (a bearer token that verifies, and a member of that
- * Space) and answers 401 or 403 otherwise.
+ * rule's `createActions` value (so a client without `quest` or `compass`
+ * cannot reach that value's routes even by calling them directly). `:slug` is
+ * pinned to the host's own Space. The list only makes a route reachable: every
+ * handler runs `authorizeQuestWrite` or `authorizeContextWrite` (a bearer token
+ * that verifies, and a member of that Space) and answers 401 or 403 otherwise.
  */
 export const WL_API_WRITE_ALLOWLIST: readonly {
   methods: readonly string[];
@@ -167,6 +167,30 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
     methods: ['PATCH', 'DELETE'],
     pattern: '/api/v1/spaces/:slug/quests/:questSlug',
     needs: 'quest',
+  },
+  // Compass (#2901). PATCH: save a section's draft, suggest or cancel its
+  // removal (the main app also stores the discussion room here; the route
+  // refuses that from a host, which mounts no discussion). DELETE: withdraw
+  // a suggested section that is not
+  // on voting (the core refuses anything else). `:contextSectionKey` is a
+  // real section key only, so `sections` and `propose` never match it.
+  {
+    methods: ['PATCH', 'DELETE'],
+    pattern: '/api/v1/spaces/:slug/context/:contextSectionKey',
+    needs: 'compass',
+  },
+  // Suggest a new section (or restoring a removed one).
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/context/sections',
+    needs: 'compass',
+  },
+  // Link the chosen sections to the ratify proposal just created (the
+  // proposal is the Space's own document; the core checks it).
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/context/propose',
+    needs: 'compass',
   },
 ];
 

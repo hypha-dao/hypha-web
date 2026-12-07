@@ -27,6 +27,7 @@ import {
   MemoryProse,
 } from '../../coherence/components/memory-prose';
 import { getProposalPath } from '../../common/get-path-function';
+import { useCompassEditable } from '../hooks/use-compass-editable';
 import {
   revalidateSpaceContext,
   setSpaceContextRemovalSuggestedRequest,
@@ -91,8 +92,10 @@ export function SpaceContextCard({
     onOpen(section.sectionKey);
   };
 
+  // Reading only: no removal suggestion unless the delivery enabled `compass`.
+  const editable = useCompassEditable(canMutate, readOnly);
   const canSuggestRemoval =
-    canMutate &&
+    editable &&
     section.status !== 'proposed' &&
     section.pendingChange !== 'add';
 

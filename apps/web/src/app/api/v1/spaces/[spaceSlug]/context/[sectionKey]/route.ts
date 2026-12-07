@@ -10,6 +10,7 @@ import {
   syncSpaceContextProposalStatuses,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
+import { WL_SPACE_HEADER } from '@web/lib/white-label/constants';
 import {
   authorizeContextRead,
   authorizeContextWrite,
@@ -75,6 +76,15 @@ export async function PATCH(
     }
 
     const { chatRoomId, markdown, pendingChange } = parsed.data;
+    // A request through a white-label host carries the Space header (set by
+    // middleware, never by the caller). A host mounts no section discussion,
+    // so it never stores (or repoints) the discussion room.
+    if (chatRoomId && request.headers.get(WL_SPACE_HEADER)) {
+      return NextResponse.json(
+        { error: 'The section discussion is not available here.' },
+        { status: 400 },
+      );
+    }
     if (pendingChange !== undefined && markdown != null) {
       return NextResponse.json(
         { error: 'Send a removal suggestion and a draft as separate requests' },

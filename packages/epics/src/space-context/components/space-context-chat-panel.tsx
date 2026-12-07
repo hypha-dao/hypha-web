@@ -29,6 +29,7 @@ import {
   useSpaceContextSection,
 } from '../hooks/use-space-context';
 import { useSpaceContextSectionAgent } from '../hooks/use-space-context-section-agent';
+import { useCompassEditable } from '../hooks/use-compass-editable';
 import { spaceContextProposeHref } from './propose-href';
 import { MemoryProse } from '../../coherence/components/memory-prose';
 import { sectionNotice } from './space-context-card';
@@ -163,8 +164,9 @@ function SpaceContextSectionBody({
   onClose: () => void;
   onPropose: (keys: SpaceContextSectionKey[]) => void;
 }) {
-  // Reading only: no edit, discard or propose control, and no discussion.
-  const canMutate = canMutateProp && !readOnly;
+  // Reading only: no discussion (nor its section agent). No edit, withdraw or
+  // propose control either, unless the delivery enabled `compass`.
+  const canMutate = useCompassEditable(canMutateProp, readOnly);
   const t = useTranslations('SpaceContext');
   const tCoherence = useTranslations('CoherenceTab');
   const { getAccessToken } = useAuthentication();

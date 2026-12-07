@@ -23,6 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionGate } from '../../common/action-capabilities';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
+import { useCompassEditable } from '../hooks/use-compass-editable';
 import { useSpaceContext } from '../hooks/use-space-context';
 import { SpaceContextAddSectionDialog } from './space-context-add-section-dialog';
 import { SpaceContextCard } from './space-context-card';
@@ -55,14 +56,22 @@ function writeSectionParam(sectionKey: SpaceContextSectionKey | null) {
 export function SpaceContextSection({
   spaceSlug,
   readOnly = false,
+  proposeHref: proposeHrefFor,
 }: {
   spaceSlug: string;
   /**
-   * Reading only (white label): no discussion or section agent, no editing,
-   * no add section. Submit for voting follows the create capability (hidden,
-   * or a full-app link). The main app leaves it off.
+   * Reading only (white label): no discussion or section agent. Editing, add
+   * section and Submit for voting follow the `compass-write` capability: off
+   * (hidden, or a full-app link for Submit for voting) unless the delivery
+   * enabled them. The main app leaves it off.
    */
   readOnly?: boolean;
+  /**
+   * Where Submit for voting goes, for the chosen sections (none: all). The
+   * main app's ratify page by default; a white-label tree passes its own URL
+   * (`router.push` is not remapped by its link guard).
+   */
+  proposeHref?: (sectionKeys: SpaceContextSectionKey[]) => string;
 }) {
   const t = useTranslations('SpaceContext');
   const format = useFormatter();
@@ -71,9 +80,9 @@ export function SpaceContextSection({
   const searchParams = useSearchParams();
   const { space } = useSpaceBySlug(spaceSlug);
   const { canMutate: isMember } = useCanMutateInSpace({ spaceSlug, space });
-  // A signed-in member on a host with login is a member too; read-only still
-  // offers no edit control there (its writes are not served).
-  const canMutate = isMember && !readOnly;
+  // A signed-in member on a host with login is a member too; read-only offers
+  // no edit control there unless the client enabled `compass`.
+  const canMutate = useCompassEditable(isMember, readOnly);
   const { overview, error, isLoading, refresh } = useSpaceContext(spaceSlug);
   const [filter, setFilter] = useState<SpaceContextFilter>('all');
   const {
@@ -151,9 +160,14 @@ export function SpaceContextSection({
   const draftSection =
     sections.find((section) => section.sectionKey === draftKey) ?? null;
 
-  const proposeHref = spaceContextProposeHref(locale, spaceSlug);
+  // The full-app link (ActionGate) is always the main app's page.
+  const fullAppProposeHref = spaceContextProposeHref(locale, spaceSlug);
+  const proposeTarget = (keys: SpaceContextSectionKey[]) =>
+    proposeHrefFor
+      ? proposeHrefFor(keys)
+      : spaceContextProposeHref(locale, spaceSlug, keys);
   const proposeSections = (keys: SpaceContextSectionKey[]) => {
-    router.push(spaceContextProposeHref(locale, spaceSlug, keys));
+    router.push(proposeTarget(keys));
   };
 
   if (isLoading) {
@@ -211,14 +225,11 @@ export function SpaceContextSection({
               ) : null}
               {isMember && hasEligibleSection ? (
                 <ActionGate
-                  kind="create-flow"
-                  fullAppPath={proposeHref}
+                  kind="compass-write"
+                  fullAppPath={fullAppProposeHref}
                   label={t('propose')}
                 >
-                  <Button
-                    type="button"
-                    onClick={() => router.push(proposeHref)}
-                  >
+                  <Button type="button" onClick={() => proposeSections([])}>
                     {t('propose')}
                   </Button>
                 </ActionGate>
