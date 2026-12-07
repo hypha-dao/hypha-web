@@ -88,10 +88,17 @@ export function negotiateLocale(
   return null;
 }
 
+/** A saved language, when the cookie names one of the supported locales. */
+function savedLocale(options: ResolveOptions): string | null {
+  const cookie = options.localeCookie;
+  if (cookie && options.locales.includes(cookie)) return cookie;
+  return null;
+}
+
 /**
  * Locale for a request that is not served (the white-label 404 page): the
  * locale segment when present (after the slug under `/embed`, first on a
- * mapped host), else the cookie (host only), else the browser language.
+ * mapped host), else the saved language, else the browser language.
  */
 export function localeForPath(
   path: string,
@@ -103,12 +110,8 @@ export function localeForPath(
   if (candidate !== undefined && options.locales.includes(candidate)) {
     return candidate;
   }
-  if (hostMode && options.localeCookie) {
-    if (options.locales.includes(options.localeCookie)) {
-      return options.localeCookie;
-    }
-  }
   return (
+    savedLocale(options) ??
     negotiateLocale(options.acceptLanguage, options.locales) ??
     options.defaultLocale
   );
@@ -224,7 +227,7 @@ function findMappedHost(
  * `/<locale>/<section>` are rewritten to the internal `/wl/<slug>/<locale>/...`
  * tree the iframe delivery uses. The first segment is a locale or a section,
  * never a Space slug, and the two sets are disjoint (tested), so it is
- * unambiguous. Locale: path, then cookie (first party here), then
+ * unambiguous. Locale: path, then the saved language, then
  * `Accept-Language`, then the default.
  */
 function resolveMappedHost(
@@ -283,13 +286,7 @@ function resolveMappedHost(
     localeFromPath = true;
     rest.shift();
   }
-  if (
-    locale === null &&
-    options.localeCookie &&
-    options.locales.includes(options.localeCookie)
-  ) {
-    locale = options.localeCookie;
-  }
+  locale ??= savedLocale(options);
   locale ??=
     negotiateLocale(options.acceptLanguage, options.locales) ??
     options.defaultLocale;
@@ -418,7 +415,8 @@ export function resolve(
     locale = candidate;
     rest.shift();
   }
-  // No locale in the path: the browser's language, then the default.
+  // No locale in the path: the saved language, then the browser, then the default.
+  locale ??= savedLocale(options);
   locale ??=
     negotiateLocale(options.acceptLanguage, options.locales) ??
     options.defaultLocale;

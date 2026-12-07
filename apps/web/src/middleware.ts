@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { middleware as i18nMiddleware, routing } from '@hypha-platform/i18n';
+import { LOCALE_COOKIE_MAX_AGE } from '@hypha-platform/i18n/locale-cookie';
 import {
   cspImageSrcSources,
   cspMediaSrcSources,
@@ -256,13 +257,13 @@ export function middleware(request: NextRequest) {
         ? HOST_FRAMING
         : embedFraming(decision.framingOrigins);
     const rewrite = NextResponse.rewrite(url, { request: { headers } });
-    // The locale may come from Accept-Language (and, on a host, the cookie):
-    // caches must not share it.
+    // The locale may come from Accept-Language or the saved-language cookie:
+    // caches must not share it. The frame also varies on Referer (client guess).
     rewrite.headers.append(
       'Vary',
       decision.mode === 'host'
         ? 'Accept-Language, Cookie'
-        : 'Accept-Language, Referer',
+        : 'Accept-Language, Cookie, Referer',
     );
     if (
       decision.mode === 'host' &&
@@ -274,7 +275,7 @@ export function middleware(request: NextRequest) {
         path: '/',
         sameSite: 'lax',
         secure: request.nextUrl.protocol === 'https:',
-        maxAge: 60 * 60 * 24 * 365,
+        maxAge: LOCALE_COOKIE_MAX_AGE,
       });
     }
     return applyFramingHeaders(

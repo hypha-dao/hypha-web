@@ -18,6 +18,7 @@ import {
   routing,
   type Locale,
 } from '@hypha-platform/i18n/client';
+import { rememberLocale } from '@hypha-platform/i18n/locale-cookie';
 import { cn } from '@hypha-platform/ui-utils';
 
 import { RoleGlyph } from './person-badges';
@@ -532,6 +533,7 @@ function SignupLanguageSelect() {
   function handleLocaleChange(nextLocale: string) {
     if (nextLocale === urlLocale) return;
     setPendingLocale(nextLocale);
+    rememberLocale(nextLocale);
     const newPathname = pathname.replace(
       new RegExp(`^/${urlLocale}(?=/|$)`),
       `/${nextLocale}`,
