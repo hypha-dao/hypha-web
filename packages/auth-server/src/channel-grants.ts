@@ -58,7 +58,11 @@ export const clientScopesSql = (vocab: string) =>
  * default for clients the library registers itself (metadata document, dynamic registration). The
  * ceiling is the client's scopes. A client whose scopes do not include `spaces:read` gets none
  * (the ceiling must hold it; such a client cannot read anything either way). Never loosens or
- * re-activates an existing grant. Returns true when a row was written.
+ * re-activates an existing grant (a revoked row stays revoked). Returns true when a row was written.
+ *
+ * Also run on demand when a token or a consent finds no grant row at all for the client's own
+ * channel (`healOwnChannelGrant`): a client registered by the previous version, between migration
+ * 0115 and the deploy, then gets the grant the migration's backfill would have given it.
  */
 export async function ensureOwnChannelGrant(
   db: GrantDb,
@@ -70,7 +74,7 @@ export async function ensureOwnChannelGrant(
        from client_profiles p
        join as_oauth_client c on c."clientId" = p.client_id
        cross join lateral (select ${clientScopesSql('$2')} as ceiling) x
-      where p.client_id = $1 and 'spaces:read' = any(x.ceiling)
+      where p.client_id = $1 and p.status <> 'revoked' and 'spaces:read' = any(x.ceiling)
      on conflict (channel_id, client_id) do nothing`,
     [clientId, GRANT_CEILING_SCOPES],
   );
@@ -96,6 +100,9 @@ export async function linkClientFromGrants(
        join as_oauth_resource r on r.identifier = $2 || '/mcp/' || ch.slug
        join as_oauth_client c on c."clientId" = g.client_id
       where g.client_id = $1 and g.status = 'active'
+      -- Waits for a revoke of the grant in progress, then reads its status again: a revoked
+      -- grant never gets its link back.
+      for share of g
      on conflict ("clientId", "resourceId") do nothing`,
     [clientId, origin],
   );
@@ -114,11 +121,69 @@ export type TokenGrantVerdict =
         | 'above_ceiling';
     };
 
+type RequestGrantRow = {
+  channel_id: string;
+  slug: string;
+  status: string;
+  scope_ceiling: string[];
+  own: boolean;
+};
+
 /**
- * Whether a token for these resources and scopes may be issued to the client: one MCP resource at
- * most (D7), the channel it names (or the client's own channel for the API resource) has an active
- * grant for the client, and every scope is within the grant's ceiling. Read live (no cache), at the
- * code exchange and at every refresh. It can only refuse: the issued scopes come from the library.
+ * The grant row a set of resources is under, whatever its status: the channel the MCP resources
+ * name (the legacy `/mcp` and `/mcp/hypha` both name Hypha), else the client's own channel. MCP
+ * resources of two channels are refused (D7); an MCP resource together with a non-MCP resource
+ * (the API, on the client's own channel) only when both are on the same channel. The consent page,
+ * the approval and the token check all use it, so a page is never offered for a set the token step
+ * refuses.
+ */
+async function requestGrant(
+  db: GrantDb,
+  clientId: string,
+  requested: readonly string[],
+): Promise<
+  | { ok: true; row: RequestGrantRow | undefined; slug: string | null }
+  | {
+      ok: false;
+      reason: 'two_mcp_resources' | 'mixed_channels' | 'no_active_grant';
+    }
+> {
+  const resources = [...new Set(requested)];
+  const mcp = resources.filter((r) => kindOfResource(r) === 'mcp');
+  const slugs = [...new Set(mcp.map((r) => channelSlugOfResource(r)))];
+  if (slugs.length > 1) return { ok: false, reason: 'two_mcp_resources' };
+  const slug = slugs[0] ?? null;
+  const needsOwnChannel =
+    resources.length === 0 || mcp.length < resources.length;
+  const { rows } = await db.query<RequestGrantRow>(
+    `select g.channel_id, ch.slug, g.status, g.scope_ceiling,
+            exists (select 1 from client_profiles p
+                     where p.client_id = g.client_id and p.channel_id = g.channel_id) as own
+       from channel_client_grants g
+       join channels ch on ch.id = g.channel_id
+      where g.client_id = $1
+        and (ch.slug = $2
+             or ($3 and exists (select 1 from client_profiles p
+                                 where p.client_id = g.client_id and p.channel_id = g.channel_id)))`,
+    [clientId, slug, needsOwnChannel],
+  );
+  const bySlug = slug ? rows.find((r) => r.slug === slug) : undefined;
+  const own = needsOwnChannel ? rows.find((r) => r.own) : undefined;
+  if (slug && needsOwnChannel) {
+    // An MCP resource and the API resource together: both must be on the same channel.
+    if (!bySlug || !own) return { ok: false, reason: 'no_active_grant' };
+    if (bySlug.channel_id !== own.channel_id)
+      return { ok: false, reason: 'mixed_channels' };
+  }
+  return { ok: true, row: bySlug ?? own, slug };
+}
+
+/**
+ * Whether a token for these resources and scopes may be issued to the client: MCP resources of one
+ * channel at most (D7), the channel they name (or the client's own channel for the API resource)
+ * has an active grant for the client, and every scope is within the grant's ceiling. Read live (no
+ * cache), at the code exchange and at every refresh. It can only refuse: the issued scopes come
+ * from the library.
  */
 export async function checkTokenGrant(
   db: GrantDb,
@@ -128,48 +193,34 @@ export async function checkTokenGrant(
     scopes: readonly string[];
   },
 ): Promise<TokenGrantVerdict> {
-  const resources = [...new Set(input.resources)];
-  const mcp = resources.filter((r) => kindOfResource(r) === 'mcp');
-  if (mcp.length > 1) return { ok: false, reason: 'two_mcp_resources' };
-  const slug = mcp[0] ? channelSlugOfResource(mcp[0]) : null;
-  const needsOwnChannel =
-    resources.length === 0 || mcp.length < resources.length;
-  const { rows } = await db.query<{
-    channel_id: string;
-    status: string;
-    scope_ceiling: string[];
-    by_slug: boolean;
-    own: boolean;
-  }>(
-    `select g.channel_id, g.status, g.scope_ceiling,
-            coalesce(ch.slug = $2, false) as by_slug,
-            exists (select 1 from client_profiles p
-                     where p.client_id = g.client_id and p.channel_id = g.channel_id) as own
-       from channel_client_grants g
-       join channels ch on ch.id = g.channel_id
-      where g.client_id = $1
-        and (ch.slug = $2
-             or ($3 and exists (select 1 from client_profiles p
-                                 where p.client_id = g.client_id and p.channel_id = g.channel_id)))`,
-    [input.clientId, slug, needsOwnChannel],
-  );
-  const bySlug = slug ? rows.find((r) => r.by_slug) : undefined;
-  const own = needsOwnChannel ? rows.find((r) => r.own) : undefined;
-  if (slug && needsOwnChannel) {
-    // An MCP resource and the API resource together: both must be on the same channel.
-    if (!bySlug || !own) return { ok: false, reason: 'no_active_grant' };
-    if (bySlug.channel_id !== own.channel_id)
-      return { ok: false, reason: 'mixed_channels' };
-  }
-  const grant = bySlug ?? own;
+  const found = await requestGrant(db, input.clientId, input.resources);
+  if (!found.ok) return found;
+  const grant = found.row;
   if (!grant)
-    return { ok: false, reason: slug ? 'no_active_grant' : 'no_channel' };
+    return { ok: false, reason: found.slug ? 'no_active_grant' : 'no_channel' };
   if (grant.status !== 'active')
     return { ok: false, reason: 'no_active_grant' };
   const ceiling = new Set(grant.scope_ceiling);
   if (input.scopes.some((scope) => !ceiling.has(scope)))
     return { ok: false, reason: 'above_ceiling' };
   return { ok: true, channelId: grant.channel_id };
+}
+
+/**
+ * Runs a grant lookup; when it finds nothing for a client with no grant row on its own channel at
+ * all, gives the client its default own-channel grant (`ensureOwnChannelGrant`, which never
+ * loosens or re-activates a row) and looks again. Returns the first result otherwise.
+ */
+export async function healOwnChannelGrant<T>(
+  db: GrantDb,
+  clientId: string,
+  lookup: () => Promise<T>,
+  missing: (result: T) => boolean,
+): Promise<T> {
+  const first = await lookup();
+  if (!missing(first)) return first;
+  if (!(await ensureOwnChannelGrant(db, clientId))) return first;
+  return lookup();
 }
 
 /** The grant a consent page or an approval works under: the channel of the requested resources. */
@@ -182,8 +233,10 @@ export type ConsentGrant = {
 };
 
 /**
- * The grant for an authorization request: the channel its MCP resource names, else the client's
- * own channel. Null when the request names two MCP resources or there is no grant row at all.
+ * The grant for an authorization request, by the same rule as the token check (`requestGrant`).
+ * Null when the token check would refuse the resource set whatever the grant's status (MCP
+ * resources of two channels, an MCP resource with the API resource of another channel) or there is
+ * no grant row at all (after giving a client with none on its own channel its default one).
  */
 export async function grantForRequest(
   db: GrantDb,
@@ -191,29 +244,14 @@ export async function grantForRequest(
   resources: readonly string[],
   hyphaChannelId: string,
 ): Promise<ConsentGrant | null> {
-  const mcp = [...new Set(resources)].filter(
-    (r) => kindOfResource(r) === 'mcp',
+  const found = await healOwnChannelGrant(
+    db,
+    clientId,
+    () => requestGrant(db, clientId, resources),
+    (r) => (r.ok ? !r.row : r.reason === 'no_active_grant'),
   );
-  if (mcp.length > 1) return null;
-  const slug = mcp[0] ? channelSlugOfResource(mcp[0]) : null;
-  const { rows } = await db.query<{
-    channel_id: string;
-    slug: string;
-    status: string;
-    scope_ceiling: string[];
-  }>(
-    slug
-      ? `select g.channel_id, ch.slug, g.status, g.scope_ceiling
-           from channel_client_grants g join channels ch on ch.id = g.channel_id
-          where g.client_id = $1 and ch.slug = $2`
-      : `select g.channel_id, ch.slug, g.status, g.scope_ceiling
-           from channel_client_grants g join channels ch on ch.id = g.channel_id
-           join client_profiles p on p.client_id = g.client_id and p.channel_id = g.channel_id
-          where g.client_id = $1`,
-    slug ? [clientId, slug] : [clientId],
-  );
-  const row = rows[0];
-  if (!row) return null;
+  if (!found.ok || !found.row) return null;
+  const row = found.row;
   return {
     channelId: row.channel_id,
     slug: row.slug,

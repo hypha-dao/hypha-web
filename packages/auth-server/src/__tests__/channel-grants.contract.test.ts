@@ -12,11 +12,13 @@ import {
   addSource,
   approveGrant,
   createChannel,
+  createClient,
   createGrant,
   reactivateChannel,
   reactivateGrant,
   reconcile,
   revokeChannel,
+  revokeClient,
   revokeGrant,
   suspendChannel,
   suspendGrant,
@@ -520,6 +522,155 @@ run('channel grants and channel MCP resources', () => {
     });
   });
 
+  describe('own channel, API resource and the consent page agree with the token check', () => {
+    beforeEach(async () => {
+      await activateChannel(ctx, { slug: 'amsterdam' });
+    });
+    const linkApi = () =>
+      s.pool.query(
+        `insert into as_oauth_client_resource (id, "clientId", "resourceId", "createdAt")
+         values (gen_random_uuid()::text, $1, $2, now()) on conflict do nothing`,
+        [APP, t.API],
+      );
+    const consentRows = () =>
+      q<{ scopes: string[]; resources: string[] }>(
+        `select scopes, resources from as_oauth_consent where "clientId" = $1`,
+        [APP],
+      );
+
+    it('narrowing the own-channel ceiling narrows an API consent too, so the page is shown again', async () => {
+      await linkApi();
+      const r = await connect(
+        t.API,
+        'spaces:read agreements:vote offline_access',
+      );
+      expect(r.token?.status).toBe(200);
+      expect((await consentRows())[0]!.scopes).toContain('agreements:vote');
+      await updateGrantCeiling(ctx, {
+        channelSlug: 'hypha',
+        clientId: APP,
+        scopes: ['spaces:read'],
+      });
+      expect((await consentRows())[0]!.scopes).not.toContain('agreements:vote');
+    });
+
+    it('revoking the own-channel grant takes the API resource away too', async () => {
+      await linkApi();
+      expect((await connect(t.API)).token?.status).toBe(200);
+      await revokeGrant(ctx, { channelSlug: 'hypha', clientId: APP });
+      expect(await linksOf()).not.toContain(t.API);
+      for (const row of await consentRows())
+        expect(row.resources).not.toContain(t.API);
+    });
+
+    it('no page for an MCP resource with the API resource of another channel; the legacy /mcp and /mcp/hypha are one channel', async () => {
+      await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
+      const { checkTokenGrant, grantForRequest } = await import(
+        '../channel-grants'
+      );
+      const { namesSeveralMcpResources } = await import('../auth');
+      expect(
+        await grantForRequest(s.pool, APP, [AMS, t.API], HYPHA_CHANNEL_ID),
+      ).toBeNull();
+      expect(
+        await checkTokenGrant(s.pool, {
+          clientId: APP,
+          resources: [AMS, t.API],
+          scopes: ['spaces:read'],
+        }),
+      ).toEqual({ ok: false, reason: 'mixed_channels' });
+      expect(
+        (await grantForRequest(s.pool, APP, [AMS], HYPHA_CHANNEL_ID))?.slug,
+      ).toBe('amsterdam');
+      expect(namesSeveralMcpResources([t.MCP, t.MCP_HYPHA])).toBe(false);
+      expect(namesSeveralMcpResources([t.MCP, AMS])).toBe(true);
+      expect(
+        await checkTokenGrant(s.pool, {
+          clientId: APP,
+          resources: [t.MCP, t.MCP_HYPHA],
+          scopes: ['spaces:read'],
+        }),
+      ).toEqual({ ok: true, channelId: HYPHA_CHANNEL_ID });
+    });
+
+    it('a client without a grant row on its own channel (registered by the previous version) gets one at its first token; a revoked one stays revoked', async () => {
+      await s.pool.query(
+        `delete from channel_client_grants where client_id = $1`,
+        [APP],
+      );
+      expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
+      expect(await grantOf('hypha')).toEqual({
+        status: 'active',
+        scope_ceiling: ALL,
+      });
+      await s.pool.query(
+        `update channel_client_grants set status = 'revoked' where client_id = $1`,
+        [APP],
+      );
+      const { grantForRequest } = await import('../channel-grants');
+      expect(
+        (await grantForRequest(s.pool, APP, [t.MCP_HYPHA], HYPHA_CHANNEL_ID))
+          ?.status,
+      ).toBe('revoked');
+    });
+
+    it('client revoke revokes its grants on every channel', async () => {
+      await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
+      await revokeClient(ctx, { clientId: APP });
+      expect((await grantOf('hypha'))?.status).toBe('revoked');
+      expect((await grantOf('amsterdam'))?.status).toBe('revoked');
+    });
+
+    it('client create keeps a grant made for it before, and refuses a client that could never be granted', async () => {
+      const PRE = 'pre-granted-app';
+      await createGrant(ctx, {
+        channelSlug: 'hypha',
+        clientId: PRE,
+        scopes: ['spaces:read'],
+        pending: true,
+      });
+      const base = {
+        channelSlug: 'hypha',
+        kind: 'integrator' as const,
+        auth: 'public' as const,
+        displayName: 'Pre-granted app',
+        redirectUris: [CB],
+        resources: [t.MCP_HYPHA],
+      };
+      await expect(
+        createClient(ctx, {
+          ...base,
+          clientId: 'never-granted',
+          scopes: ['agreements:vote'],
+        }),
+      ).rejects.toMatchObject({ code: 'invalid' });
+      await createClient(ctx, { ...base, clientId: PRE });
+      expect(await grantOf('hypha', PRE)).toEqual({
+        status: 'pending',
+        scope_ceiling: ['spaces:read', 'offline_access'],
+      });
+    });
+
+    it('the connected-apps page works on the app\'s channel; another channel than Hypha stays on "all"', async () => {
+      await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
+      expect((await connect(AMS)).token?.status).toBe(200);
+      const { changeConnectedAppSpaces, listConnectedApps } = await import(
+        '../connected-apps'
+      );
+      const [app] = await listConnectedApps(s.pool, h.PERSON);
+      expect(app).toMatchObject({ spaces: 'all', spacesEditable: false });
+      await expect(
+        changeConnectedAppSpaces(s.pool, h.PERSON, app!.id, [1]),
+      ).rejects.toMatchObject({ code: 'unknown_space' });
+      expect(
+        await readGrant(s.pool, h.PERSON, APP, HYPHA_CHANNEL_ID),
+      ).toBeNull();
+      expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
+      const [hypha] = await listConnectedApps(s.pool, h.PERSON);
+      expect(hypha).toMatchObject({ spacesEditable: true });
+    });
+  });
+
   describe('reconcile', () => {
     it('reports a grant without its link, a link without a grant, an enabled row of a suspended channel and a wide ceiling; writes nothing', async () => {
       await activateChannel(ctx, { slug: 'amsterdam' });
@@ -539,6 +690,7 @@ run('channel grants and channel MCP resources', () => {
       );
       const before = await t.snapshot(s.pool);
       const codes = (await reconcile(ctx)).findings.map((f) => f.code).sort();
+      expect(await t.snapshot(s.pool)).toEqual(before);
       expect(codes).toEqual(
         [
           'active_grant_without_link',
@@ -553,10 +705,11 @@ run('channel grants and channel MCP resources', () => {
       await s.pool.query(
         `update channels set status = 'suspended' where slug = 'amsterdam'`,
       );
+      const beforeMore = await t.snapshot(s.pool);
       const more = (await reconcile(ctx)).findings.map((f) => f.code);
+      expect(await t.snapshot(s.pool)).toEqual(beforeMore);
       expect(more).toContain('mcp_link_without_grant');
       expect(more).toContain('inactive_channel_resource_enabled');
-      expect(await t.snapshot(s.pool)).not.toBe(before);
     });
   });
 

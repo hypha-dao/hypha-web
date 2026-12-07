@@ -116,6 +116,7 @@ export default async function ConnectedAppsPage({
         copyKey: describeScope(scope).key,
       })),
       reads: app.scopes.includes('spaces:read'),
+      spacesEditable: app.spacesEditable,
       // Any scope that acts in the chosen spaces (signals, quests) gives the picker its write title.
       writes: app.scopes.some((scope) =>
         (SCOPES_REQUIRING_SPACES_READ as readonly string[]).includes(scope),

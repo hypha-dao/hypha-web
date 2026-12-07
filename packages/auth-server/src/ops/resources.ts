@@ -3,6 +3,7 @@ import {
   channelResourceIdentifier,
   channelSlugOfResource,
   isHyphaMcpResource,
+  kindOfResource,
   mcpOrigin,
 } from '../config';
 import { OpsError, type OpsContext, type Tx } from './context';
@@ -50,6 +51,30 @@ export async function channelResourceIdentifiers(
   return rows
     .map((row) => row.identifier)
     .filter((identifier) => channelSlugOfResource(identifier) === slug);
+}
+
+/**
+ * Every resource a client's grant on a channel covers: the channel's MCP resource rows and, when
+ * the channel is the client's own (its profile's), the API resources too (a token for the API
+ * resource is on the client's own channel, see `checkTokenGrant`).
+ */
+export async function grantResourceIdentifiers(
+  tx: Tx,
+  input: { clientId: string; channelId: string; slug: string },
+): Promise<string[]> {
+  const identifiers = await channelResourceIdentifiers(tx, input.slug);
+  const { rows: own } = await tx.query(
+    `select 1 from client_profiles where client_id = $1 and channel_id = $2`,
+    [input.clientId, input.channelId],
+  );
+  if (!own.length) return identifiers;
+  const { rows } = await tx.query<{ identifier: string }>(
+    `select identifier from as_oauth_resource order by identifier`,
+  );
+  const api = rows
+    .map((row) => row.identifier)
+    .filter((identifier) => kindOfResource(identifier) === 'api');
+  return [...identifiers, ...api];
 }
 
 export type ResourceChange = 'created' | 'enabled' | 'disabled';
@@ -123,15 +148,16 @@ export async function linkClientToChannel(
 
 /**
  * Takes a client's access to one channel away, for a grant that is revoked: its links to the
- * channel's resources, its refresh and access tokens for them, those resources in each person's
- * consent (a consent left with no resource is deleted, so the app is asked again), and the people's
- * space grants on that channel. Other channels are untouched.
+ * resources the grant covers (`grantResourceIdentifiers`: on the client's own channel, the API
+ * resources too), its refresh and access tokens for them, those resources in each person's consent
+ * (a consent left with no resource is deleted, so the app is asked again), and the people's space
+ * grants on that channel. Other channels are untouched.
  */
 export async function dropChannelAccess(
   tx: Tx,
   input: { clientId: string; channelId: string; slug: string },
 ): Promise<{ links: number; refreshRows: number; consents: number }> {
-  const identifiers = await channelResourceIdentifiers(tx, input.slug);
+  const identifiers = await grantResourceIdentifiers(tx, input);
   let links = 0;
   let refreshRows = 0;
   let consents = 0;

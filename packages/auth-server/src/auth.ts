@@ -23,6 +23,7 @@ import {
   AUTH_SERVER_LOGIN_PATH,
   AUTH_SERVER_SCOPES,
   CLIENT_REGISTRATION_CEILING_SCOPES,
+  channelSlugOfResource,
   declaredResources,
   defaultClientResources,
   kindOfResource,
@@ -45,6 +46,7 @@ import { ensureDefaultClientProfile } from './client-profiles';
 import {
   checkTokenGrant,
   ensureOwnChannelGrant,
+  healOwnChannelGrant,
   linkClientFromGrants,
   syncChannelResourceScopes,
 } from './channel-grants';
@@ -154,11 +156,17 @@ export function resourceParams(value: unknown): string[] {
   );
 }
 
-/** True when an authorize request names more than one MCP resource. */
+/**
+ * True when an authorize request names MCP resources of more than one channel (the legacy `/mcp`
+ * and `/mcp/hypha` are both Hypha's, so asking for both is one channel).
+ */
 export function namesSeveralMcpResources(value: unknown): boolean {
   return (
-    new Set(resourceParams(value).filter((r) => kindOfResource(r) === 'mcp'))
-      .size > 1
+    new Set(
+      resourceParams(value)
+        .filter((r) => kindOfResource(r) === 'mcp')
+        .map((r) => channelSlugOfResource(r)),
+    ).size > 1
   );
 }
 
@@ -246,7 +254,7 @@ export function createAuthServer(
 
   // Channel resource rows live only in the database (the ops script writes them), so the seed
   // below never updates them: bring their allowed scopes in line with the MCP write switch once per
-  // server start. Never blocks start-up; a failure is logged loudly.
+  // server start. The request handler waits for it before serving; a failure is logged loudly.
   const channelResourceSync = syncChannelResourceScopes(pool, config).catch(
     () => {
       redactingLog(
@@ -370,11 +378,22 @@ export function createAuthServer(
                 // client, with every scope within its ceiling. Read live at the code exchange and
                 // at every refresh, so a suspended or revoked grant stops the next refresh. It
                 // can only refuse (the issued scopes are the library's).
-                const verdict = await checkTokenGrant(pool, {
-                  clientId: client.clientId,
-                  resources: resources ?? [],
-                  scopes: scopes ?? [],
-                });
+                // A client registered by the previous version (between migration 0115 and the
+                // deploy) has no grant row yet: it gets its default own-channel grant here.
+                const verdict = await healOwnChannelGrant(
+                  pool,
+                  client.clientId,
+                  () =>
+                    checkTokenGrant(pool, {
+                      clientId: client.clientId,
+                      resources: resources ?? [],
+                      scopes: scopes ?? [],
+                    }),
+                  (v) =>
+                    !v.ok &&
+                    (v.reason === 'no_channel' ||
+                      v.reason === 'no_active_grant'),
+                );
                 if (!verdict.ok) {
                   redactingLog('warn', `token refused: ${verdict.reason}`);
                   throw new APIError('BAD_REQUEST', NOT_GRANTED);

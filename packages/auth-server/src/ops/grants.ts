@@ -7,8 +7,8 @@ import { OpsError, inTransaction, type OpsContext, type Tx } from './context';
 import { writeAudit } from './audit';
 import { lockChannel, requirePerson, type ChannelRow } from './channels';
 import {
-  channelResourceIdentifiers,
   dropChannelAccess,
+  grantResourceIdentifiers,
   linkClientToChannel,
 } from './resources';
 
@@ -316,7 +316,13 @@ export async function updateGrantCeiling(
     const dropped = grant.scope_ceiling.filter((s) => !ceiling.includes(s));
     let consentsNarrowed = 0;
     if (dropped.length) {
-      const identifiers = await channelResourceIdentifiers(tx, channel.slug);
+      // The consents for every resource the grant covers: on the client's own channel the API
+      // resources too, or an API consent would keep the dropped scopes and skip the page.
+      const identifiers = await grantResourceIdentifiers(tx, {
+        clientId: grant.client_id,
+        channelId: channel.id,
+        slug: channel.slug,
+      });
       if (identifiers.length)
         consentsNarrowed =
           (
@@ -469,9 +475,21 @@ export async function revokeGrant(
   });
 }
 
+/** `client create` refuses a client that could never be granted (see `createGrant`). */
+export function requireGrantableScopes(scopes: readonly string[]): void {
+  if (!scopes.includes('spaces:read'))
+    throw new OpsError(
+      'invalid',
+      'the scopes must include spaces:read: a client without it cannot be granted on any channel',
+    );
+}
+
 /**
  * The grant a new client gets on its own channel (`client create`), in the caller's transaction:
- * active, the ceiling being the client's scopes. Audited as `grant.create` via `client.create`.
+ * active, the ceiling being the client's scopes. A grant the channel already made for this client
+ * id before it existed (`grant create` for a client not known yet) is kept as it is: its ceiling
+ * must be within the new client's scopes, and its status is not changed. A revoked one is
+ * replaced, as `grant create` does. Audited as `grant.create` via `client.create`.
  */
 export async function createOwnChannelGrantIn(
   ctx: OpsContext,
@@ -480,6 +498,20 @@ export async function createOwnChannelGrantIn(
   clientId: string,
   scopes: readonly string[],
 ): Promise<void> {
+  requireGrantableScopes(scopes);
+  const { rows: existing } = await tx.query<GrantRow>(
+    `select id, channel_id, client_id, scope_ceiling, status from channel_client_grants
+      where channel_id = $1 and client_id = $2 for update`,
+    [channel.id, clientId],
+  );
+  if (existing[0] && existing[0].status !== 'revoked') {
+    withinClient(existing[0].scope_ceiling, scopes);
+    return;
+  }
+  if (existing[0])
+    await tx.query(`delete from channel_client_grants where id = $1`, [
+      existing[0].id,
+    ]);
   const ceiling = validateCeiling(scopes, scopes);
   const { rows } = await tx.query<{ id: string }>(
     `insert into channel_client_grants (channel_id, client_id, scope_ceiling, status)
@@ -496,6 +528,7 @@ export async function createOwnChannelGrantIn(
       status: 'active',
       ceiling,
       via: 'client.create',
+      ...(existing[0] ? { replacesRevokedGrant: existing[0].id } : {}),
     },
   });
 }

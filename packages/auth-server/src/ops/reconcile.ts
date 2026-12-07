@@ -235,7 +235,13 @@ async function scan(db: Db): Promise<Finding[]> {
   for (const r of await q<{ slug: string }>(
     `select ch.slug from channels ch where ch.status = 'active' and not ${channelRow(
       true,
-    )} order by 1`,
+    )}
+        -- Hypha's row is declared next to a legacy /mcp: without one there is no MCP host to
+        -- connect to (a local or API-only setup), so nothing is missing.
+        and (ch.slug <> 'hypha'
+             or exists (select 1 from as_oauth_resource r
+                         where r.identifier ~* '^https?://[^/?#]+/mcp([?][^#]*)?$'))
+      order by 1`,
   ))
     add({
       code: 'active_channel_without_resource',
@@ -286,11 +292,18 @@ async function scan(db: Db): Promise<Finding[]> {
        join channels ch on ch.id = g.channel_id
        join as_oauth_client c on c."clientId" = g.client_id
       where g.status = 'active'
-        -- A grant on another channel than the client's own: its link is what lets the client in
-        -- (a client's own channel links are set when it is made, checked by mcp_host_without_mcp_link).
+        -- A grant on another channel than the client's own: its link is what lets the client in.
+        -- On its own channel only an mcp_host needs the channel's MCP resource (an API
+        -- integrator may have only the API resource).
         and not exists (select 1 from client_profiles p
                          where p.client_id = g.client_id
-                           and (p.status = 'revoked' or p.channel_id = g.channel_id))
+                           and (p.status = 'revoked'
+                                or (p.channel_id = g.channel_id
+                                    and (p.kind <> 'mcp_host'
+                                         -- No MCP link at all: mcp_host_without_mcp_link says so.
+                                         or not exists (select 1 from as_oauth_client_resource l2
+                                                         where l2."clientId" = g.client_id
+                                                           and l2."resourceId" ~* '/mcp(/[a-z0-9-]+)?([?][^#]*)?$')))))
         and exists (select 1 from as_oauth_resource r
                      where r.identifier ~ '${MCP_CHANNEL_RESOURCE_SQL_PATTERN}' and r.identifier like '%/mcp/' || ch.slug)
         and not exists (select 1 from as_oauth_client_resource l
@@ -303,8 +316,8 @@ async function scan(db: Db): Promise<Finding[]> {
       code: 'active_grant_without_link',
       severity: 'drift',
       subject: r.client_id,
-      note: `active grant on channel "${r.slug}" (not its own) but no link to its MCP resource (the client is refused there)`,
-      hint: `grant suspend --channel ${r.slug} --client-id ${r.client_id}, then grant reactivate (makes the link again)`,
+      note: `active grant on channel "${r.slug}" but no link to its MCP resource (the client is refused there)`,
+      hint: `grant suspend --channel ${r.slug} --client-id ${r.client_id}, then grant reactivate --channel ${r.slug} --client-id ${r.client_id} (makes the link again)`,
     });
 
   for (const r of await q<{

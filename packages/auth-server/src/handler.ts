@@ -110,6 +110,10 @@ export function createAuthServerHandler(
     let server: AuthServer | undefined;
     try {
       server = getServer(config);
+      // The start-up sync of channel resource scopes must commit before a request can read them
+      // (a write switch turned off must not leave a write scope on a channel row). Resolves at
+      // once after the first request; never rejects.
+      await server.channelResourceSync;
       const rel = url.pathname.slice(AUTH_SERVER_API_BASE_PATH.length);
       if (
         rel === CONNECTED_APPS_DISCONNECT_PATH ||

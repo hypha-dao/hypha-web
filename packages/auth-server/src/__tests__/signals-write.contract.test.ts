@@ -231,6 +231,12 @@ run(
          on conflict (identifier) do update set "allowedScopes" = excluded."allowedScopes"`,
         [channelRow],
       );
+      // The instances below re-seed the shared resource rows; put them back afterwards so the
+      // next test starts from the writes-enabled rows of `on`.
+      const { rows: saved } = await on.pool.query<{
+        identifier: string;
+        allowedScopes: unknown;
+      }>(`select identifier, "allowedScopes" from as_oauth_resource`);
       try {
         const withWrites = await h.makeServer(
           {
@@ -273,6 +279,11 @@ run(
         );
         expect(await again.channelResourceSync).toBe(0);
       } finally {
+        for (const row of saved)
+          await on.pool.query(
+            `update as_oauth_resource set "allowedScopes" = $2::jsonb where identifier = $1`,
+            [row.identifier, JSON.stringify(row.allowedScopes)],
+          );
         await on.pool.query(
           'delete from as_oauth_resource where identifier = $1',
           [channelRow],
@@ -285,6 +296,10 @@ run(
         on,
         'spaces:read signals:write',
         'spaces:read signals:write offline_access',
+      );
+      // Starts from a token that holds the write scope, so the drop below is a real one.
+      expect(String(decodeJwt(r.token!.body.access_token).scope)).toContain(
+        'signals:write',
       );
       const rt = r.token!.body.refresh_token as string;
       expect(rt).toBeTruthy();

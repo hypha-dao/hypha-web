@@ -10,7 +10,7 @@ import { HYPHA_CHANNEL_ID } from '../client-profiles';
  * Guard (#2781 PR 3b): `channel_client_grants` rows are written in a few known places only, so a
  * grant and the client's resource links stay in step: the AS hooks (the own-channel grant of the
  * clients the library registers itself, and the purge of unused registered clients), the ops
- * grant commands, and migration 0115 (table and backfill). Reading is not guarded. Tests and the
+ * grant commands and client revoke, and migration 0115 (table and backfill). Reading is not guarded. Tests and the
  * test harness are not scanned. A new writer must be added here on purpose, with a reason.
  */
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
@@ -21,6 +21,8 @@ const WRITERS = new Set<string>([
   'packages/auth-server/src/registration.ts',
   // Ops script: every grant command, and the grants a channel revoke or client create makes.
   'packages/auth-server/src/ops/grants.ts',
+  // Ops script: a revoked client's grants are revoked with it, on every channel.
+  'packages/auth-server/src/ops/client-state.ts',
   // The table, and the backfill of one grant per existing client.
   'packages/storage-postgres/migrations/0115_channel_client_grants.sql',
 ]);

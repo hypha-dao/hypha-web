@@ -35,6 +35,8 @@ export type AppView = {
   iconPath: string | null;
   scopes: { scope: string; copyKey: ScopeCopyKey }[];
   reads: boolean;
+  /** Whether "Change spaces" is offered (only for an app on the Hypha channel until PR 4). */
+  spacesEditable: boolean;
   writes: boolean;
   spaces: 'all' | { id: number; title: string }[] | null;
   connectedOn: string;
@@ -314,7 +316,7 @@ function AppCard({
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {app.reads ? (
+          {app.reads && app.spacesEditable ? (
             <Button variant="outline" onClick={startEditing}>
               {t('apps.changeSpaces')}
             </Button>

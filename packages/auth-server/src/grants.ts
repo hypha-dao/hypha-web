@@ -143,7 +143,12 @@ export async function replaceGrantIn(
   }
 }
 
-/** Replaces the stored grant for the person, client and channel in one transaction. `null` removes it. */
+/**
+ * Replaces the stored grant for the person, client and channel in one transaction. `null` removes
+ * it. The channel's grant for the client is read with a share lock and must be active: a revoke in
+ * progress either finishes first (nothing is written, this throws) or waits for this commit and
+ * then deletes what was written, so a revoked channel grant never keeps a space choice.
+ */
 export async function writeGrant(
   pool: AuthDbPool,
   personId: string,
@@ -154,6 +159,12 @@ export async function writeGrant(
   const client = await pool.connect();
   try {
     await client.query('begin');
+    const { rows } = await client.query(
+      `select 1 from channel_client_grants
+        where channel_id = $1 and client_id = $2 and status = 'active' for share`,
+      [channelId, clientId],
+    );
+    if (!rows.length) throw new Error('channel grant not active');
     await replaceGrantIn(client, personId, clientId, channelId, value);
     await client.query('commit');
   } catch (error) {

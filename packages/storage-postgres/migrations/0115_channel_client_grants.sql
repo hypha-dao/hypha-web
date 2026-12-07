@@ -13,12 +13,14 @@
 --    a. the Hypha channel's MCP resource <origin>/mcp/hypha next to each legacy <origin>/mcp row;
 --    b. every client linked to a legacy /mcp resource is linked to /mcp/hypha too;
 --    c. a consent that covers a legacy /mcp resource covers /mcp/hypha too (no new approval page);
---    d. one grant per existing client profile on its own channel, the ceiling being the client's scopes
---       (plus any scope its live refresh tokens carry, so no live connection is cut).
+--    d. one grant per existing client profile on its own channel, the ceiling being the client's scopes (the
+--       library refuses a refresh whose scopes the client row lacks, so no live connection needs more). A client
+--       the previous version registers after this runs gets the same grant at its next token or consent.
 --    Migration 0112 is not changed: its exact-/mcp pattern must never match a channel resource.
--- Rollback: DROP TABLE channel_client_grants; restore the 0113 audit list; re-key as_client_grant(_space) on
---   (userId, clientId[, spaceId]) after deleting non-Hypha rows; DROP the channel_id columns. The /mcp/hypha
---   rows, links and consent entries are harmless while the code does not use them.
+-- Rollback: DROP TABLE channel_client_grants; re-key as_client_grant(_space) on (userId, clientId[, spaceId])
+--   after deleting non-Hypha rows; DROP the channel_id columns. Keep the widened audit list: audit rows of the
+--   new actions may exist, and older code writes only actions it contains. The /mcp/hypha rows, links and
+--   consent entries are harmless while the code does not use them.
 -- Hand-authored (repo convention: IF NOT EXISTS; drizzle-kit generate/migrate/push are not used for authoring).
 
 CREATE TABLE IF NOT EXISTS "channel_client_grants" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid(), "channel_id" uuid NOT NULL REFERENCES "channels" ("id") ON DELETE RESTRICT, "client_id" text NOT NULL, "scope_ceiling" text[] NOT NULL, "status" text NOT NULL DEFAULT 'pending', "requested_by_person_id" integer REFERENCES "people" ("id") ON DELETE SET NULL, "approved_by_person_id" integer REFERENCES "people" ("id") ON DELETE SET NULL, "note" text, "created_at" timestamptz NOT NULL DEFAULT now(), "updated_at" timestamptz NOT NULL DEFAULT now(), "revoked_at" timestamptz, CONSTRAINT "channel_client_grants_channel_client_unique" UNIQUE ("channel_id", "client_id"), CONSTRAINT "channel_client_grants_client_id_check" CHECK (length("client_id") BETWEEN 1 AND 255), CONSTRAINT "channel_client_grants_status_check" CHECK ("status" IN ('pending', 'active', 'suspended', 'revoked')), CONSTRAINT "channel_client_grants_scope_ceiling_check" CHECK (cardinality("scope_ceiling") > 0 AND 'spaces:read' = ANY ("scope_ceiling") AND "scope_ceiling" <@ ARRAY['spaces:read', 'agreements:vote', 'signals:write', 'quests:write', 'offline_access']::text[]), CONSTRAINT "channel_client_grants_note_check" CHECK ("note" IS NULL OR length("note") <= 500));
@@ -88,9 +90,8 @@ FROM (
 WHERE c."id" = x."id";
 --> statement-breakpoint
 -- 4d. One grant per client profile on its own channel: active (revoked for a revoked profile), the ceiling
--- being the client's scopes within the vocabulary (all of it for a row without scopes, the library's rule)
--- plus any scope a live refresh token of the client carries. A client whose ceiling would lack spaces:read
--- gets none (reported by reconcile).
+-- being the client's scopes within the vocabulary (all of it for a row without scopes, the library's rule).
+-- A client whose ceiling would lack spaces:read gets none (reported by reconcile).
 INSERT INTO "channel_client_grants" ("channel_id", "client_id", "scope_ceiling", "status", "revoked_at")
 SELECT p."channel_id", p."client_id", x."ceiling",
   CASE WHEN p."status" = 'revoked' THEN 'revoked' ELSE 'active' END,
@@ -101,9 +102,6 @@ CROSS JOIN LATERAL (SELECT ARRAY(
   SELECT t."v" FROM unnest(ARRAY['spaces:read', 'agreements:vote', 'signals:write', 'quests:write', 'offline_access']::text[]) WITH ORDINALITY AS t("v", "i")
   WHERE c."scopes" IS NULL
      OR (jsonb_typeof(c."scopes") = 'array' AND c."scopes" ? t."v")
-     OR EXISTS (SELECT 1 FROM "as_oauth_refresh_token" rt
-                WHERE rt."clientId" = c."clientId" AND rt."revoked" IS NULL AND rt."expiresAt" > now()
-                  AND jsonb_typeof(rt."scopes") = 'array' AND rt."scopes" ? t."v")
   ORDER BY t."i") AS "ceiling") x
 WHERE 'spaces:read' = ANY (x."ceiling")
 ON CONFLICT ("channel_id", "client_id") DO NOTHING;
