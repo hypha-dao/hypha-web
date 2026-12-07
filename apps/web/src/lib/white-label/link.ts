@@ -215,6 +215,7 @@ const WL_SERVED_CREATE: readonly {
     needs: ['agreement', 'contribution'],
   },
   { path: ['agreements', 'create'], needs: ['agreement'] },
+  { path: ['quests', 'new'], needs: ['quest'] },
   {
     path: ['agreements', 'create', 'propose-contribution'],
     needs: ['contribution'],

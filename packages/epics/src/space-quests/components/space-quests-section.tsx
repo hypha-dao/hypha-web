@@ -526,7 +526,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const { workflow } = useSignalWorkflow(spaceSlug);
   // Drafts belong to the create flow: where it is not live (white label), they
   // are neither fetched nor shown. Always live on the main app.
-  const createLive = useActionStatus('create-flow') === 'live';
+  const createLive = useActionStatus('create-quest') === 'live';
   const { drafts, visible: draftsVisible } = useMyQuestDrafts(spaceSlug, {
     enabled: createLive,
   });
@@ -776,7 +776,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
         {canMutate ? (
           <ActionGate
-            kind="create-flow"
+            kind="create-quest"
             fullAppPath={newQuestHref}
             label={t('newQuest')}
             className="shrink-0"
@@ -899,7 +899,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
           action={
             canMutate ? (
               <ActionGate
-                kind="create-flow"
+                kind="create-quest"
                 fullAppPath={newQuestHref}
                 label={t('newQuest')}
               >

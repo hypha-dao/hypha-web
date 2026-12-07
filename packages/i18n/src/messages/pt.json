@@ -6276,7 +6276,11 @@
       "savedAuto": "Rascunho guardado automaticamente",
       "notSaved": "Ainda não guardado",
       "retry": "Não foi possível guardar. Tentar de novo",
-      "deleteFailed": "Não foi possível apagar esse rascunho. Ele voltou para a lista."
+      "deleteFailed": "Não foi possível apagar esse rascunho. Ele voltou para a lista.",
+      "hintFill": "Preenche em tempo real enquanto você conversa · clique em qualquer seção para editar",
+      "hintEdit": "Clique em qualquer seção para editar",
+      "notSetChat": "Ainda não definido — responda no chat ou clique para editar",
+      "notSetEdit": "Ainda não definido — clique para editar"
     },
     "updates": {
       "before": "Antes",

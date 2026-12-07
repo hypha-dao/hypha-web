@@ -9,6 +9,7 @@ import {
   apiAllowlistFor,
   isApiReadAllowed,
   isApiUploadAllowed,
+  isApiWriteAllowed,
 } from './api-allowlist';
 import { isValidSlug, normaliseFramingOrigin, normaliseHost } from './config';
 import type {
@@ -248,7 +249,18 @@ function resolveMappedHost(
       record.spaceSlug,
       allowlist,
     ) ||
-      isApiUploadAllowed(options.method, segments, Boolean(record.authConfig))
+      isApiUploadAllowed(
+        options.method,
+        segments,
+        Boolean(record.authConfig),
+      ) ||
+      isApiWriteAllowed(
+        options.method,
+        segments,
+        record.spaceSlug,
+        Boolean(record.authConfig),
+        client.createActions,
+      )
       ? { kind: 'api-allow', spaceSlug: record.spaceSlug }
       : { kind: 'not-found', reason: 'api-not-allowed' };
   }

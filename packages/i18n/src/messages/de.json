@@ -6277,7 +6277,11 @@
       "savedAuto": "Entwurf automatisch gespeichert",
       "notSaved": "Noch nicht gespeichert",
       "retry": "Speichern fehlgeschlagen. Erneut versuchen",
-      "deleteFailed": "Der Entwurf konnte nicht gelöscht werden. Er ist wieder in der Liste."
+      "deleteFailed": "Der Entwurf konnte nicht gelöscht werden. Er ist wieder in der Liste.",
+      "hintFill": "Wird live beim Chatten ausgefüllt · auf einen Abschnitt klicken, um ihn zu bearbeiten",
+      "hintEdit": "Auf einen Abschnitt klicken, um ihn zu bearbeiten",
+      "notSetChat": "Noch nicht festgelegt — im Chat antworten oder zum Bearbeiten klicken",
+      "notSetEdit": "Noch nicht festgelegt — zum Bearbeiten klicken"
     },
     "updates": {
       "before": "Vorher",

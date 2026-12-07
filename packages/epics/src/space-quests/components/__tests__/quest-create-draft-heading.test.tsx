@@ -10,11 +10,17 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { requestQuestChat } = vi.hoisted(() => ({
-  requestQuestChat: vi.fn(),
-}));
+const { requestQuestChat, panel, push, setSpaceQuestDraft } = vi.hoisted(
+  () => ({
+    requestQuestChat: vi.fn(),
+    setSpaceQuestDraft: vi.fn(),
+    push: vi.fn(),
+    panel: { available: true },
+  }),
+);
 
 import { SpaceQuestCreateDraft } from '../space-quest-create-draft';
+import { ActionCapabilitiesProvider } from '../../../common/action-capabilities';
 import {
   getQuestDraftRequest,
   saveQuestDraftRequest,
@@ -37,7 +43,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }));
 
 vi.mock('next-intl', () => ({
@@ -50,6 +56,11 @@ vi.mock('next-intl', () => ({
         'drafts.savedAuto': 'Draft saved automatically',
         'drafts.retry': "Couldn't save. Retry",
         'confirm.submit': 'Submit for voting',
+        'drafts.hintFill':
+          'Fills in live as you chat · click any section to edit',
+        'drafts.hintEdit': 'Click any section to edit',
+        'drafts.notSetChat': 'Not set yet — reply in chat or click to edit',
+        'drafts.notSetEdit': 'Not set yet — click to edit',
       } as Record<string, string>
     )[key] ?? key),
 }));
@@ -90,14 +101,18 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
   useAiPanel: () => ({ closeAiPanel: vi.fn() }),
   useHumanChatPanel: () => ({
     open: false,
-    panelAvailable: true,
+    panelAvailable: panel.available,
     openHumanChatPanel: vi.fn(),
     closeHumanChatPanel: vi.fn(),
     closeCoherenceChat: vi.fn(),
     requestQuestChat,
     dismissQuestChat: vi.fn(),
-    setSpaceQuestDraft: vi.fn(),
+    setSpaceQuestDraft,
   }),
+}));
+
+vi.mock('../space-quest-chat-panel', () => ({
+  SpaceQuestChatPanel: () => <div data-testid="inline-quest-helper" />,
 }));
 
 vi.mock('../../hooks/use-space-quests', () => ({
@@ -117,6 +132,9 @@ beforeEach(() => {
   vi.mocked(saveQuestDraftRequest).mockClear();
   vi.mocked(getQuestDraftRequest).mockReset();
   requestQuestChat.mockClear();
+  push.mockClear();
+  setSpaceQuestDraft.mockClear();
+  panel.available = true;
 });
 
 afterEach(() => {
@@ -332,5 +350,82 @@ describe('quest create draft heading', () => {
       await new Promise((resolve) => setTimeout(resolve, 900));
     });
     expect(saveQuestDraftRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('quest helper switch (white label)', () => {
+  const inProvider = (questHelper?: boolean) =>
+    render(
+      <ActionCapabilitiesProvider
+        value={{
+          unsupportedActions: 'hide',
+          fullAppOrigin: '',
+          pipelineData: false,
+          voteLive: true,
+          createActions: ['quest'],
+          ...(questHelper === undefined ? {} : { questHelper }),
+        }}
+      >
+        <SpaceQuestCreateDraft spaceSlug="sandbox" />
+      </ActionCapabilitiesProvider>,
+    );
+
+  it('on (or unset): the helper button shows and the helper opens', () => {
+    inProvider();
+    expect(screen.getByText(/Fills in live as you chat/)).toBeTruthy();
+    expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
+    expect(requestQuestChat).toHaveBeenCalled();
+    expect(setSpaceQuestDraft.mock.calls.some(([v]) => v !== null)).toBe(true);
+  });
+
+  it('off: no helper button, the helper is not opened', () => {
+    inProvider(false);
+    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+    expect(requestQuestChat).not.toHaveBeenCalled();
+    // The shared chat panel gets no quest session to offer.
+    expect(setSpaceQuestDraft).toHaveBeenCalled();
+    expect(setSpaceQuestDraft.mock.calls.every(([v]) => v === null)).toBe(true);
+    // The rest of the create flow is untouched; the copy names no chat.
+    expect(screen.getByTestId('create-quest-button')).toBeTruthy();
+    expect(screen.getByText('Click any section to edit')).toBeTruthy();
+    expect(screen.queryByText(/as you chat/)).toBeNull();
+    expect(screen.queryByText(/reply in chat/)).toBeNull();
+    expect(
+      screen.getAllByText('Not set yet — click to edit').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('no chat panel (a host): the inline helper shows when on, not when off', () => {
+    panel.available = false;
+    inProvider(true);
+    expect(screen.getByTestId('inline-quest-helper')).toBeTruthy();
+    cleanup();
+    inProvider(false);
+    expect(screen.queryByTestId('inline-quest-helper')).toBeNull();
+    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+  });
+});
+
+describe('quest create destinations', () => {
+  it('main app: Cancel goes to its own quests list', () => {
+    render(<SpaceQuestCreateDraft spaceSlug="sandbox" />);
+    fireEvent.click(screen.getByTestId('cancel-quest-button'));
+    expect(push).toHaveBeenCalledWith('/en/dho/sandbox/quests');
+  });
+
+  it('given hrefs (white label): Cancel goes to the page-given list', () => {
+    render(
+      <SpaceQuestCreateDraft
+        spaceSlug="sandbox"
+        hrefs={{
+          list: '/en/quests',
+          quest: (slug) => `/en/quests/${slug}`,
+          proposal: (slug) => `/en/agreements/proposal/${slug}`,
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('cancel-quest-button'));
+    expect(push).toHaveBeenCalledWith('/en/quests');
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/dho/'));
   });
 });

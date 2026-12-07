@@ -45,6 +45,7 @@ import {
   type WhiteLabelLinkContext,
   type WhiteLabelMode,
 } from '@web/lib/white-label';
+import { isQuestHelperOn } from '@web/lib/white-label/quest-helper';
 
 import '@hypha-platform/ui-utils/global.css';
 import './wl-overlay.css';
@@ -183,6 +184,9 @@ export default async function WhiteLabelRootLayout({
                       voteLive:
                         authKindFor(whiteLabelMode, authConfig) === 'privy',
                       createActions,
+                      // Runtime switch (env), read per request: turns the
+                      // quest helper off on hosts without a rebuild.
+                      questHelper: isQuestHelperOn(),
                     }}
                   >
                     {/* Context providers the shared sections read. Matrix, chat

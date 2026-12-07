@@ -40,7 +40,12 @@ describe('createActions in the config', () => {
     const value = ',"createActions":["signal","agreement","signal"]';
     expect(embed(value)?.createActions).toEqual(['signal', 'agreement']);
     expect(host(value)?.createActions).toEqual(['signal', 'agreement']);
-    expect(CREATE_ACTIONS).toEqual(['signal', 'agreement', 'contribution']);
+    expect(CREATE_ACTIONS).toEqual([
+      'signal',
+      'agreement',
+      'contribution',
+      'quest',
+    ]);
   });
 
   it('drops unknown and non-string entries, never widens', () => {

@@ -6299,7 +6299,11 @@
       "savedAuto": "Draft saved automatically",
       "notSaved": "Not saved yet",
       "retry": "Couldn't save. Retry",
-      "deleteFailed": "Could not delete that draft. It is back in your list."
+      "deleteFailed": "Could not delete that draft. It is back in your list.",
+      "hintFill": "Fills in live as you chat · click any section to edit",
+      "hintEdit": "Click any section to edit",
+      "notSetChat": "Not set yet — reply in chat or click to edit",
+      "notSetEdit": "Not set yet — click to edit"
     },
     "updates": {
       "before": "Before",
