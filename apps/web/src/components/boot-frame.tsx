@@ -27,6 +27,8 @@ import {
   type BootSpaceBrand,
 } from '@web/components/boot-space-brand';
 import { resolveBootSurface } from '@web/components/boot-surface';
+import { isStoredThemeDark } from '@web/components/boot-theme';
+import { cn } from '@hypha-platform/ui-utils';
 
 /** A stuck chunk or a hung request must not leave the frame up forever. */
 const BOOT_LIMIT_MS = 20_000;
@@ -42,7 +44,7 @@ function formatSpaceLabel(template: string, name: string): string {
  * is ready. Leaving the screen, or a later visit, does not bring it back.
  *
  * The mark follows the URL: root → Hypha wordmark; `/dho/[slug]` → space logo.
- * Colours follow the saved theme (next-themes / `.dark` on html).
+ * Colours follow the saved theme (`localStorage.theme` / `.dark`).
  */
 export function BootFrame({
   rootLabel,
@@ -59,6 +61,8 @@ export function BootFrame({
   const openingPath = useRef<string | null>(null);
   if (openingPath.current == null && pathname) openingPath.current = pathname;
   const [showThisVisit] = useState(() => !isBootDismissed());
+  // Head bootstrap + this class: ThemeProvider's script arrives too late in the tree.
+  const [dark] = useState(() => isStoredThemeDark());
   if (typeof window !== 'undefined') noteBootPath(pathname);
 
   const surface = resolveBootSurface(openingPath.current ?? pathname);
@@ -131,7 +135,12 @@ export function BootFrame({
       aria-live="polite"
       aria-busy="true"
       data-boot-surface={surface.kind}
-      className="fixed inset-0 z-[80] flex flex-col items-center justify-center gap-7 bg-page-background text-foreground"
+      data-boot-theme={dark ? 'dark' : 'light'}
+      suppressHydrationWarning
+      className={cn(
+        'fixed inset-0 z-[80] flex flex-col items-center justify-center gap-7 bg-page-background text-foreground',
+        dark && 'dark',
+      )}
     >
       {surface.kind === 'space' ? (
         <BootSpaceMark slug={surface.slug} onBrand={onSpaceBrand} />

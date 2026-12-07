@@ -1,8 +1,12 @@
+import { THEME_BOOTSTRAP_SCRIPT } from '../theme/bootstrap-script';
+
 export const Html: React.FC<{
   children: React.ReactNode;
   className?: string;
   lang?: string;
-}> = ({ children, className, lang = 'en' }) => {
+  /** CSP nonce for the theme bootstrap script (auth pages). */
+  nonce?: string;
+}> = ({ children, className, lang = 'en', nonce }) => {
   return (
     <html lang={lang} suppressHydrationWarning className={className}>
       <head>
@@ -15,6 +19,15 @@ export const Html: React.FC<{
           rel="icon"
           href="https://hypha.earth/wp-content/uploads/2023/07/cropped-favicon-192x192.png"
           sizes="192x192"
+        />
+        {/*
+          Runs before body parse/paint. ThemeProvider's own script sits later
+          in the tree (after AuthProvider), so the opening splash would
+          otherwise flash light even when localStorage theme is dark.
+        */}
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }}
         />
       </head>
       <body className="flex flex-col w-full h-screen justify-between">

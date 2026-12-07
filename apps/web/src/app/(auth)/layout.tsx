@@ -47,7 +47,7 @@ export default async function AuthServerLayout({
   // The page's policy allows inline scripts only with this nonce (src/lib/auth-pages-middleware.ts).
   const nonce = headerStore.get(NONCE_HEADER) ?? undefined;
   return (
-    <Html lang={locale} className={hyphaFontVariables}>
+    <Html lang={locale} className={hyphaFontVariables} nonce={nonce}>
       <AuthProvider config={{ appId: process.env.NEXT_PUBLIC_PRIVY_APP_ID! }}>
         <ThemeProvider
           nonce={nonce}
