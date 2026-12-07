@@ -9,6 +9,7 @@ import {
   parseAppLayoutQueryParam,
   readAppLayoutMode,
   spaceInviteSearchParams,
+  focusMobileSecondaryItems,
   splitFocusMobileSections,
   writeAppLayoutMode,
 } from '../app-layout-mode';
@@ -254,6 +255,48 @@ const nounLabels = {
   ecosystem: 'Ecosystem',
   other: 'Other',
 };
+
+describe('focusMobileSecondaryItems', () => {
+  const overflow = [{ key: 'agreements' }, { key: 'members' }];
+  const memberStrip = [
+    { key: 'messages' },
+    { key: 'suggestions' },
+    { key: 'archived' },
+  ];
+
+  it('keeps overflow screens while one of them is open', () => {
+    expect(
+      focusMobileSecondaryItems({
+        overflowActive: true,
+        overflow,
+        onSpaceRoute: true,
+        memberStrip,
+      }),
+    ).toEqual(overflow);
+  });
+
+  it('hides the member strip on a space screen, including Messages', () => {
+    expect(
+      focusMobileSecondaryItems({
+        overflowActive: false,
+        overflow,
+        onSpaceRoute: true,
+        memberStrip,
+      }),
+    ).toEqual([]);
+  });
+
+  it('keeps the member inbox strip outside a space', () => {
+    expect(
+      focusMobileSecondaryItems({
+        overflowActive: false,
+        overflow,
+        onSpaceRoute: false,
+        memberStrip,
+      }),
+    ).toEqual(memberStrip);
+  });
+});
 
 describe('focusNounTabLabel', () => {
   it('uses the space naming choice', () => {

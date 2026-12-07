@@ -107,10 +107,13 @@ export const BankRailActionPicker: FC<BankRailActionPickerProps> = ({
         </p>
         <div className="flex flex-col gap-2">
           {options.map((option) => {
+            // Pending rails stay selectable when verification is the alternate
+            // action, so the member can reach "Continue verification".
             const rowDisabled =
               disabled ||
               primaryActionLoading ||
-              !isBankRailSelectable(option.operationalStatus);
+              (!isBankRailSelectable(option.operationalStatus) &&
+                !alternateActionLabel);
 
             return (
               <BankDepositRailOptionRow

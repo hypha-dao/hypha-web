@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMessagesSectionNavItems,
   isMessagesSectionNavActive,
+  isMessagesSectionPath,
 } from '../messages-section-nav';
 
 describe('messages section nav', () => {
@@ -13,6 +14,13 @@ describe('messages section nav', () => {
       ['suggestions', '/en/messages/suggestions'],
       ['archived', '/en/messages/archived'],
     ]);
+  });
+
+  it('stays off a space Messages screen', () => {
+    expect(isMessagesSectionPath('/en/messages')).toBe(true);
+    expect(isMessagesSectionPath('/en/messages/suggestions')).toBe(true);
+    expect(isMessagesSectionPath('/en/connections')).toBe(true);
+    expect(isMessagesSectionPath('/en/dho/hypha/messages')).toBe(false);
   });
 
   it('does not treat /archived as the Messages tab', () => {

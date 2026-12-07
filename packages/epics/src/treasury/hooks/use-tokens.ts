@@ -66,7 +66,7 @@ export function readAssetsWithoutBalancesPage(
 export function useTokens({ spaceSlug }: { spaceSlug: string }) {
   const { getAccessToken } = useAuthentication();
 
-  const { data, isLoading, mutate } = useSWR(
+  const { data, isLoading, mutate, error } = useSWR(
     spaceSlug ? [spaceSlug, 'assets-without-balances'] : null,
     async ([slug]: [string]) => {
       const token = await getAccessToken();
@@ -109,6 +109,7 @@ export function useTokens({ spaceSlug }: { spaceSlug: string }) {
   return {
     tokens,
     isLoading,
+    error,
     revalidateTokens: mutate,
   };
 }

@@ -34,6 +34,7 @@ import type { Locale } from '@hypha-platform/i18n';
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
+  focusMobileSecondaryItems,
   focusNounTabLabel,
   isAppMenuItemVisible,
   splitFocusMobileSections,
@@ -62,6 +63,7 @@ import {
 import {
   buildMessagesSectionNavItems,
   isMessagesSectionNavActive,
+  isMessagesSectionPath,
 } from './messages-section-nav';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
@@ -327,10 +329,9 @@ export function MobileTabBar({
 
   const dashboardActive = !createOpen && onHome && homeView !== 'energy';
   const energyActive = !createOpen && onHome && homeView === 'energy';
-  const connectionsActive =
-    !createOpen &&
-    (segmentActive(pathname, 'messages') ||
-      segmentActive(pathname, 'connections'));
+  // Member inbox only. A space Messages screen (`/dho/{slug}/messages`)
+  // shares the segment and must not light this strip or the app Messages tab.
+  const connectionsActive = !createOpen && isMessagesSectionPath(pathname);
   const spacesActive =
     !createOpen &&
     (segmentActive(pathname, 'my-spaces') || segmentActive(pathname, 'dho'));
@@ -430,14 +431,18 @@ export function MobileTabBar({
     walletHref,
   ]);
 
-  // Focus overflow screens stay on the space-name secondary row.
+  // Focus: overflow screens on the space-name row. A space screen on the
+  // root bar has no secondary row.
   // Expanded: space sections only — no home / energy / wallet / messages strip.
   // Complete: member-area secondaries when present, otherwise space sections.
   const secondLevel: StripItem[] =
     layoutMode === 'focus'
-      ? focusMoreActive
-        ? focusMenu?.more ?? []
-        : memberSecondaryStrip
+      ? focusMobileSecondaryItems({
+          overflowActive: focusMoreActive,
+          overflow: focusMenu?.more ?? [],
+          onSpaceRoute: Boolean(routeSpaceSlug),
+          memberStrip: memberSecondaryStrip,
+        })
       : layoutMode === 'expanded'
       ? spaceMenu
       : memberSecondaryStrip.length > 0

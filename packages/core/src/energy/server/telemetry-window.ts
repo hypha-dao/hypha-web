@@ -41,6 +41,12 @@ export function telemetryPeriodDayKeys(
 ): string[] {
   const cfg = ENERGY_TELEMETRY_PERIOD_CONFIG[period];
   const from = new Date(now.getTime());
+  if (cfg.unit === 'hour') {
+    const start = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    return [utcDayKey(start)];
+  }
   if (cfg.unit === 'month') {
     from.setUTCMonth(from.getUTCMonth() - cfg.points);
   } else if (cfg.unit === 'week') {

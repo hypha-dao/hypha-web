@@ -56,6 +56,8 @@ function getEnergyDbPool(): Pool | null {
       connectionTimeoutMillis: 15_000,
       statement_timeout: 65_000,
       query_timeout: 70_000,
+      // Bucket timestamps are UTC. A session zone would shift date_trunc.
+      options: '-c timezone=UTC',
     });
     energyDbPool.on('error', (error) => {
       console.warn('[energy/telemetry] pool error', error);
@@ -64,9 +66,14 @@ function getEnergyDbPool(): Pool | null {
   return energyDbPool;
 }
 
-const AGGREGATE_SQL = `
+/**
+ * Sums for one community. $4 is `day` or `hour`. The bounds are timestamptz
+ * so the scan stays inside the chart window. Rows are not sorted here; the
+ * chart buckets them.
+ */
+export const ENERGY_TELEMETRY_AGGREGATE_SQL = `
       select
-        date_trunc('day', interval_start at time zone 'UTC')::text as bucket,
+        date_trunc($4::text, interval_start at time zone 'UTC')::text as bucket,
         case
           when direction = 'production'
             or (direction is null and meter_id in (9001, 9002, 9003))
@@ -89,20 +96,16 @@ const AGGREGATE_SQL = `
         ) as last_reading
       from accounting.interval_readings
       where community_id = $1
-        and interval_start >= $2
-        and interval_start < $3
+        and interval_start >= $2::timestamptz
+        and interval_start < $3::timestamptz
         and (
           direction in ('consumption', 'production', 'import', 'export')
           or (
             direction is null
-            and (
-              meter_id between 1 and 5
-              or meter_id in (9001, 9002, 9003)
-            )
+            and meter_id in (1, 2, 3, 4, 5, 9001, 9002, 9003)
           )
         )
       group by 1, 2, 3
-      order by 1 asc
     `;
 
 function dayCacheKey(communityId: number, dayKey: string) {
@@ -124,13 +127,13 @@ async function queryTelemetryWindow(
   communityId: number,
   from: Date,
   to: Date,
+  bucket: 'day' | 'hour',
 ): Promise<EnergyTelemetryAggregateRow[]> {
   const started = Date.now();
-  const result = await pool.query<EnergyTelemetryAggregateRow>(AGGREGATE_SQL, [
-    communityId,
-    from.toISOString(),
-    to.toISOString(),
-  ]);
+  const result = await pool.query<EnergyTelemetryAggregateRow>(
+    ENERGY_TELEMETRY_AGGREGATE_SQL,
+    [communityId, from, to, bucket],
+  );
   console.info(
     `[energy/telemetry] community ${communityId} ${from.toISOString()}–${to.toISOString()} ${
       result.rowCount
@@ -156,6 +159,7 @@ async function fillMissingTelemetryDays(
       communityId,
       missing.from,
       missing.to,
+      'day',
     );
     storeTelemetryRowsByDay(
       rows,
@@ -202,6 +206,29 @@ async function queryEnergyTelemetryUncached(input: {
   const pool = getEnergyDbPool();
   if (!pool) {
     return emptyEnergyTelemetryResponse(input.period, input.communityId, false);
+  }
+
+  if (input.period === '1d') {
+    const now = new Date();
+    const from = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const to = new Date(from);
+    to.setUTCDate(to.getUTCDate() + 1);
+    const rows = await queryTelemetryWindow(
+      pool,
+      input.communityId,
+      from,
+      to,
+      'hour',
+    );
+    return assembleEnergyTelemetry({
+      period: input.period,
+      communityId: input.communityId,
+      configured: true,
+      rows,
+      sourceLabels: input.sourceLabels,
+    });
   }
 
   const dayKeys = telemetryPeriodDayKeys(input.period);

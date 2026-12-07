@@ -220,7 +220,7 @@ export function useMemberEnergyCommunities(
   const endpoint = personSlug
     ? `/api/v1/people/${personSlug}/energy/home`
     : null;
-  const { data, isLoading } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     jwt && endpoint ? [endpoint, jwt] : null,
     async ([path, token]) => {
       const response = await fetch(path, {
@@ -238,6 +238,8 @@ export function useMemberEnergyCommunities(
   return {
     communities: data?.communities ?? [],
     isLoading: Boolean(endpoint && jwt && isLoading && data == null),
+    error,
+    refresh: () => mutate(),
   };
 }
 

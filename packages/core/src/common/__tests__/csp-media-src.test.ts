@@ -17,7 +17,7 @@ const SOURCES = cspMediaSrcSources({
 describe('cspMediaSrcSources', () => {
   it('lists the media-src sources the middleware sends', () => {
     expect(SOURCES.join(' ')).toBe(
-      "'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io https://matrix.hypha.earth https://images.example.org https://cdn.example.net",
+      "'self' data: blob: mediastream: https://*.ufs.sh https://utfs.io https://*.utfs.io https://matrix.hypha.earth https://images.example.org https://cdn.example.net",
     );
   });
 
@@ -25,7 +25,7 @@ describe('cspMediaSrcSources', () => {
     expect(
       cspMediaSrcSources({ imageHosts: [], matrixOrigin: '' }).join(' '),
     ).toBe(
-      "'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io",
+      "'self' data: blob: mediastream: https://*.ufs.sh https://utfs.io https://*.utfs.io",
     );
   });
 });
