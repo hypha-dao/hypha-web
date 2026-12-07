@@ -86,7 +86,11 @@ function isObject(value: unknown): value is Messages {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Namespaces the root chrome reads before a page's full catalog streams in. */
+/**
+ * Namespaces the root chrome reads before a page's full catalog streams in.
+ * MobileTabBar (outside PageMessageScope) needs Spaces + SelectNavigationAction;
+ * a missing namespace throws and the root error boundary paints maintenance.
+ */
 const SHELL_MESSAGE_NAMESPACES = [
   'Boot',
   'Navigation',
@@ -104,6 +108,8 @@ const SHELL_MESSAGE_NAMESPACES = [
   'TreasuryTab',
   'StaleDeployment',
   'NotificationCentre',
+  'Spaces',
+  'SelectNavigationAction',
 ] as const;
 
 export function pickShellMessages(messages: Messages): Messages {
