@@ -183,6 +183,26 @@ function spaceSlugCandidates(currentSlug?: string | null): string[] {
 }
 
 /**
+ * The space to reopen: the one on screen, then the one last opened
+ * (kept after leaving it), then this tab's last screen, then the visit history.
+ * The history still has the real space when an older visit cleared the
+ * last-opened mark on the way out.
+ */
+export function preferredSpaceSlug(currentSlug?: string | null): string | null {
+  return spaceSlugCandidates(currentSlug)[0] ?? null;
+}
+
+/**
+ * Where `app.hypha.earth` and `/{lang}` land. A real last space, otherwise
+ * Network. Other addresses are not rewritten.
+ */
+export function rootEntryPath(lang: string): string {
+  const slug = preferredSpaceSlug();
+  const href = slug ? spaceHref(lang, slug) : null;
+  return href ? `${href}/overview` : `/${lang}/network`;
+}
+
+/**
  * Spaces tab target: the space on screen or last opened, when it is still a
  * membership; else the first membership; else the create/join list.
  */

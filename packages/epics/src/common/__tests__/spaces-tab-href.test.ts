@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   lastVisitedSpaceSlug,
+  rootEntryPath,
   spacesTabHref,
 } from '../app-navigation-session';
 import {
@@ -113,23 +114,39 @@ describe('lastVisitedSpaceSlug', () => {
   });
 });
 
-describe('last opened space for Spaces', () => {
+describe('rootEntryPath', () => {
   beforeEach(installLocalStorage);
   afterEach(() => {
     window.sessionStorage.clear();
     window.localStorage.clear();
   });
 
+  it('opens Network when no space has been opened', () => {
+    expect(rootEntryPath('en')).toBe('/en/network');
+    expect(rootEntryPath('pt')).toBe('/pt/network');
+  });
+
+  it('opens the space last opened, not the first membership', () => {
+    syncRecentSpacesForActiveSlug('hypha');
+    expect(rootEntryPath('de')).toBe('/de/dho/hypha/overview');
+  });
+
   it('keeps that space after the member leaves it', () => {
     syncRecentSpacesForActiveSlug('hypha');
     syncRecentSpacesForActiveSlug(null);
     expect(readLastActiveSpaceSlug()).toBe('hypha');
+    expect(rootEntryPath('en')).toBe('/en/dho/hypha/overview');
     expect(
       spacesTabHref({
         lang: 'en',
         membershipSlugs: ['commercial-energy-hub-demo', 'hypha'],
       }),
     ).toBe('/en/dho/hypha');
+  });
+
+  it('ignores a stored slug that is not a space id', () => {
+    window.localStorage.setItem('hypha:last-active-space-slug', '../network');
+    expect(rootEntryPath('en')).toBe('/en/network');
   });
 
   it('uses the visit history when the last-opened mark was cleared', () => {
@@ -137,6 +154,7 @@ describe('last opened space for Spaces', () => {
       'hypha:recent-space-slugs',
       JSON.stringify(['hypha', 'alpha']),
     );
+    expect(rootEntryPath('en')).toBe('/en/dho/hypha/overview');
     expect(
       spacesTabHref({
         lang: 'en',
@@ -145,11 +163,12 @@ describe('last opened space for Spaces', () => {
     ).toBe('/en/dho/hypha');
   });
 
-  it('skips a visited public space for a membership', () => {
+  it('opens a visited public space, and Spaces skips it for a membership', () => {
     window.localStorage.setItem(
       'hypha:recent-space-slugs',
       JSON.stringify(['public-space', 'hypha']),
     );
+    expect(rootEntryPath('en')).toBe('/en/dho/public-space/overview');
     expect(
       spacesTabHref({
         lang: 'en',
