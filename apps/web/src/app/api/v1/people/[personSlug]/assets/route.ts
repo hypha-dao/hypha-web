@@ -482,7 +482,7 @@ export async function GET(
             slug: '',
             supply: totalSupply
               ? {
-                  total: Number(totalSupply / 10n ** BigInt(displayDecimals)),
+                  total: unitsFromRaw(totalSupply, displayDecimals),
                 }
               : undefined,
             space: meta.space

@@ -1,13 +1,10 @@
 import {
-  MyWalletDashboard,
+  SpaceMemberWallet,
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
 import { getSpaceBySlug } from '@hypha-platform/core/server';
 import { Locale } from '@hypha-platform/i18n';
-import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-
-import { TabScreenTitle } from '../_components/tab-screen-title';
 
 type PageProps = {
   params: Promise<{ lang: Locale; id: string }>;
@@ -18,7 +15,6 @@ export default async function SpaceWalletPage(props: PageProps) {
   const { lang, id } = params;
   const spaceFromDb = await getSpaceBySlug({ slug: id });
   if (!spaceFromDb) notFound();
-  const t = await getTranslations('Navigation');
 
   return (
     <SpaceTabAccessWrapper
@@ -26,8 +22,7 @@ export default async function SpaceWalletPage(props: PageProps) {
       spaceSlug={id}
     >
       <div className="flex flex-col gap-4 py-4">
-        <TabScreenTitle title={t('myWallet')} />
-        <MyWalletDashboard lang={lang} spaceSlug={id} />
+        <SpaceMemberWallet lang={lang} spaceSlug={id} />
       </div>
     </SpaceTabAccessWrapper>
   );

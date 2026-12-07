@@ -98,6 +98,11 @@ type AssetsPayload = {
 type UseAssetsReturn = {
   assets: AssetItem[];
   isLoading: boolean;
+  error: unknown;
+  /** The latest response was missing an upstream source such as Alchemy. */
+  incomplete: boolean;
+  /** A complete wallet for this person has been seen in this session. */
+  hasCompleteSnapshot: boolean;
   balance: number;
   manualUpdate: () => Promise<void>;
 };
@@ -130,7 +135,7 @@ export const useUserAssets = ({
 
   // The JWT resolves before the slug does, so keying on it alone fired a
   // request for `/people/undefined/assets` on every mount.
-  const { data, isLoading, mutate } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     jwt && personSlug ? [endpoint, jwt] : null,
     async ([endpoint, jwt]) => {
       const res = await fetch(endpoint, {
@@ -167,7 +172,10 @@ export const useUserAssets = ({
             ', ',
           )}); keeping previous wallet`,
         );
-        return previousComplete;
+        return {
+          ...previousComplete,
+          incompleteSources: payload.incompleteSources,
+        };
       }
       return payload;
     },
@@ -202,6 +210,13 @@ export const useUserAssets = ({
     isLoading:
       (!hasValidData && isLoading) ||
       (Boolean(jwt) && !personSlug && !hasValidData),
+    // Keep the last payload on a failed refresh, and still report the error
+    // so the wallet can offer a retry without blanking those balances.
+    error,
+    incomplete: Boolean(hasValidData && !isCompletePayload(typedData)),
+    hasCompleteSnapshot: Boolean(
+      personSlug && completeWalletBySlug.has(personSlug),
+    ),
     balance: hasValidData ? typedData.balance : 0,
     manualUpdate: async () => {
       await mutate();

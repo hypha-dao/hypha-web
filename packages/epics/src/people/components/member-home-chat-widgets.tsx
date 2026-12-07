@@ -37,6 +37,8 @@ import {
   HYPHA_TOKEN_ADDRESS,
   isHyphaAsset,
 } from '../../wallet/components/wallet-asset-action';
+import { WalletQrScanButton } from '../../wallet/components/wallet-qr-scan-button';
+import type { WalletPaymentQr } from '../../wallet/payment-qr';
 import type { Locale } from '@hypha-platform/i18n';
 import {
   Button,
@@ -54,6 +56,7 @@ import {
   shortenWalletAddress,
   WalletHoldingLine,
 } from '../../common/wallet-flow-card';
+import { resolveTokenDecimals } from '../../governance/utils/token-decimals';
 
 import { Recipient } from '../../agreements/plugins/components/common/recipient';
 import { useFundWallet, useUserAssets } from '../../treasury/hooks';
@@ -79,7 +82,7 @@ type HomeConnection = MemberIntelligence['connections'][number];
 type HomeSpace = MemberIntelligence['spaces'][number];
 
 const AMOUNTS = [5, 10, 25, 50, 100] as const;
-const AMOUNT_INPUT = /^\d*\.?\d{0,2}$/;
+const AMOUNT_INPUT = /^\d*\.?\d{0,18}$/;
 /** Two rows of four. Find more holds the rest. */
 const SPACE_PREVIEW = 8;
 /** Quick picks. A wide screen wraps these into rows instead of one strip. */
@@ -127,8 +130,9 @@ function personName(
 }
 
 function formatAmount(value: number) {
+  if (!Number.isFinite(value)) return '0';
   return new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 18,
   }).format(value);
 }
 
@@ -530,6 +534,8 @@ export function MemberHomeSendTokensWidget({
   });
   const lineSeq = useRef(1);
   const recipientTouched = useRef(false);
+  // Once the member or a scan picks a token, assets refreshes must not replace it.
+  const tokenChosen = useRef(false);
   const [lines, setLines] = useState<TokenLine[]>([
     { id: 'line-1', tokenAddress: null, amount: '1' },
   ]);
@@ -537,6 +543,7 @@ export function MemberHomeSendTokensWidget({
   const [targetId, setTargetId] = useState<string | null>(null);
   const [memoDraft, setMemoDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [fundingKind, setFundingKind] = useState<'funds' | 'hypha' | null>(
     null,
   );
@@ -575,6 +582,7 @@ export function MemberHomeSendTokensWidget({
   }, [assets, hasWallet]);
 
   useEffect(() => {
+    if (tokenChosen.current) return;
     const preferred = initialTokenAddress?.trim().toLowerCase();
     const preferredMatch = preferred
       ? tokens.find((token) => token.address?.toLowerCase() === preferred)
@@ -584,12 +592,10 @@ export function MemberHomeSendTokensWidget({
     if (!first) return;
     setLines((current) => {
       const currentAddress = current[0]?.tokenAddress?.toLowerCase();
-      if (preferred) {
-        if (currentAddress === preferred) return current;
-        if (!preferredMatch) return current;
-      } else if (current[0]?.tokenAddress) {
-        return current;
-      }
+      // A requested token replaces the HYPHA placeholder once assets load.
+      // A token the member already picked is left alone via tokenChosen.
+      if (!preferred && currentAddress) return current;
+      if (preferred && currentAddress === first.toLowerCase()) return current;
       return current.map((line, index) =>
         index === 0 ? { ...line, tokenAddress: first } : line,
       );
@@ -841,10 +847,19 @@ export function MemberHomeSendTokensWidget({
     const token = tokens.find((item) => item.address === line.tokenAddress);
     const amount = Number(line.amount);
     if (!token?.address || !(amount > 0)) return [];
+    const fraction = line.amount.split('.')[1] ?? '';
+    if (fraction.length > resolveTokenDecimals(token.address)) return [];
     return [{ line, token, amount }];
+  });
+  const amountTooFine = lines.some((line) => {
+    const token = tokens.find((item) => item.address === line.tokenAddress);
+    if (!token?.address || !(Number(line.amount) > 0)) return false;
+    const fraction = line.amount.split('.')[1] ?? '';
+    return fraction.length > resolveTokenDecimals(token.address);
   });
 
   function updateLine(id: string, patch: Partial<TokenLine>) {
+    if (patch.tokenAddress !== undefined) tokenChosen.current = true;
     setLines((current) =>
       current.map((line) => (line.id === id ? { ...line, ...patch } : line)),
     );
@@ -963,6 +978,30 @@ export function MemberHomeSendTokensWidget({
     }
   }
 
+  function applyPaymentQr(payment: WalletPaymentQr) {
+    const tokenAddress = payment.tokenAddress?.toLowerCase();
+    const matched = tokenAddress
+      ? tokens.find((token) => token.address?.toLowerCase() === tokenAddress)
+      : undefined;
+    if (tokenAddress && !matched?.address) {
+      setScanError(t('sendTokensScanRejected'));
+      return;
+    }
+    setScanError(null);
+    chooseFromDirectory({ address: payment.recipient });
+    // Recipient-only codes leave the draft payouts alone.
+    if (!matched?.address && payment.amount == null) return;
+    tokenChosen.current = true;
+    // A full payment request replaces the draft so other lines are not sent.
+    setLines([
+      {
+        id: 'line-1',
+        tokenAddress: matched?.address ?? null,
+        amount: payment.amount != null ? payment.amount : '1',
+      },
+    ]);
+  }
+
   function chooseFromDirectory(choice: Person | Space | { address: string }) {
     recipientTouched.current = true;
     const address = choice.address?.trim() ?? '';
@@ -1044,9 +1083,15 @@ export function MemberHomeSendTokensWidget({
       ) : (
         <div className="flex flex-col gap-5 xl:gap-6">
           <div>
-            <p className="text-[11px] tracking-[0.16em] text-neutral-11 uppercase">
-              {t('sendTokensTo')}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] tracking-[0.16em] text-neutral-11 uppercase">
+                {t('sendTokensTo')}
+              </p>
+              <WalletQrScanButton onScan={applyPaymentQr} />
+            </div>
+            {scanError ? (
+              <p className="mt-2 text-1 text-error-11">{scanError}</p>
+            ) : null}
             {previewTargets.length === 0 ? (
               <p className="mt-2 text-2 text-neutral-11">
                 {people.length === 0 &&
@@ -1378,11 +1423,16 @@ export function MemberHomeSendTokensWidget({
                   name: shortenWalletAddress(target.name),
                 })
               : t('sendTokensSend', {
-                  amount: formatAmount(readyLines[0]?.amount ?? 0),
+                  amount: readyLines[0]?.line.amount ?? '0',
                   symbol: readyLines[0]?.token.symbol ?? '',
                   name: shortenWalletAddress(target.name),
                 })}
           </Button>
+          {amountTooFine ? (
+            <p className="text-2 text-foreground" role="alert">
+              {t('sendTokensAmountTooFine')}
+            </p>
+          ) : null}
           {error === 'insufficient' ? (
             <p className="text-2 text-foreground" role="alert">
               {t('sendTokensInsufficient')}{' '}
