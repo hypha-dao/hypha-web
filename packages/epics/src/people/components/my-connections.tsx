@@ -144,8 +144,14 @@ import {
 import {
   MessagesInboxFilters,
   MessagesInboxMobileTabs,
+  MobileMessagesScopeChoice,
   SpaceInboxCategories,
 } from './messages-inbox-filters';
+import {
+  messagesListSpaceSlug,
+  useMobileMessagesScope,
+  writeMobileMessagesScope,
+} from './mobile-messages-scope';
 import {
   channelRowsFromSnapshots,
   directInboxPlace,
@@ -2022,14 +2028,27 @@ export function MyConnections({
   const [mobileTab, setMobileTab] = useState<MobileInboxTab>('all');
   const [spaceTab, setSpaceTab] = useState<MobileInboxTab>('all');
   const spaceInbox = Boolean(spaceSlug?.trim());
+  const messagesScope = useMobileMessagesScope();
   const [isLargeInbox, setIsLargeInbox] = useState(false);
+  const [inboxLayoutReady, setInboxLayoutReady] = useState(false);
   useLayoutEffect(() => {
     const media = window.matchMedia('(min-width: 64rem)');
-    const apply = () => setIsLargeInbox(media.matches);
+    const apply = () => {
+      setIsLargeInbox(media.matches);
+      setInboxLayoutReady(true);
+    };
     apply();
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);
   }, []);
+  // Stacked messages layout (under lg): the space screen and the side panel
+  // share one scope. Wider screens stay on this space.
+  const narrowMessages = inboxLayoutReady && !isLargeInbox;
+  const listSpaceSlug = messagesListSpaceSlug({
+    spaceSlug,
+    scope: messagesScope,
+    narrow: narrowMessages,
+  });
   const [inboxVisibleCount, setInboxVisibleCount] = useState(INBOX_LIST_PAGE);
   /** Below the side-by-side layout, a channel tap replaces the menu with its messages. */
   const [inboxChannelOpen, setInboxChannelOpen] = useState(false);
@@ -2846,8 +2865,9 @@ export function MyConnections({
         ecosystemSlug?: string | null;
       } | null;
     }) =>
-      !spaceSlug ||
-      (row.inbox != null && memberConversationInSpace(row.inbox, spaceSlug));
+      !listSpaceSlug ||
+      (row.inbox != null &&
+        memberConversationInSpace(row.inbox, listSpaceSlug));
     const scopedDirectConversations = directConversations.filter(inThisSpace);
     const scopedDirectForList = directForList.filter(inThisSpace);
     const scopedChannelRows = channelRows.filter(inThisSpace);
@@ -2864,8 +2884,8 @@ export function MyConnections({
     const tabCounts = mobileInboxTabCounts(countedRows);
     // Right-panel dock: always the unified All list (no filter tabs).
     if (embedded && section === 'messages' && !picking) {
-      const scopedDirect = spaceSlug ? scopedDirectForList : directForList;
-      const scopedChannels = spaceSlug ? scopedChannelRows : channelRows;
+      const scopedDirect = listSpaceSlug ? scopedDirectForList : directForList;
+      const scopedChannels = listSpaceSlug ? scopedChannelRows : channelRows;
       return {
         rows: sortConversationsByLastMessage([
           ...scopedDirect,
@@ -2875,7 +2895,7 @@ export function MyConnections({
         tabCounts,
       };
     }
-    if (spaceSlug && section === 'messages' && !picking) {
+    if (listSpaceSlug && section === 'messages' && !picking) {
       if (spaceTab === 'all') {
         return {
           rows: sortConversationsByLastMessage([
@@ -2988,8 +3008,8 @@ export function MyConnections({
     inboxContext,
     inboxFilter,
     isLargeInbox,
+    listSpaceSlug,
     mobileTab,
-    spaceSlug,
     spaceTab,
     inboxMentionNames,
     needle,
@@ -3107,7 +3127,7 @@ export function MyConnections({
         !needle &&
         section !== 'archived' &&
         (picking ||
-          (spaceSlug
+          (listSpaceSlug
             ? spaceTab === 'all' || spaceTab === 'direct'
             : isLargeInbox
             ? inboxFilter === 'all' || inboxFilter === 'direct'
@@ -3567,12 +3587,21 @@ export function MyConnections({
               )}
             >
               <div className="flex shrink-0 flex-col gap-3">
+                {section === 'messages' &&
+                !picking &&
+                spaceInbox &&
+                narrowMessages ? (
+                  <MobileMessagesScopeChoice
+                    value={messagesScope}
+                    onChange={writeMobileMessagesScope}
+                  />
+                ) : null}
                 {section === 'messages' && !picking && !embedded ? (
                   <MessagesInboxMobileTabs
-                    value={spaceInbox ? spaceTab : mobileTab}
+                    value={listSpaceSlug ? spaceTab : mobileTab}
                     counts={inboxView.tabCounts}
                     onChange={(next) => {
-                      if (spaceInbox) {
+                      if (listSpaceSlug) {
                         setSpaceTab(next);
                       } else {
                         setMobileTab(next);
@@ -3794,7 +3823,7 @@ export function MyConnections({
                         ? t('noMembersMatchSearch')
                         : t('noMatches')
                       : showChannelTags &&
-                        (spaceInbox
+                        (listSpaceSlug
                           ? spaceTab !== 'direct'
                           : isLargeInbox
                           ? inboxFilter !== 'direct'

@@ -209,6 +209,8 @@
       "tagEcosystem": "Ecosystem Channel",
       "tagNetwork": "Network Channel",
       "filterLabel": "Message filters",
+      "scopeLabel": "Which messages to show",
+      "scopeSpace": "Space messages",
       "openContext": "Open {name}",
       "empty": "Nothing in this filter yet."
     },

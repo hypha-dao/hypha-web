@@ -821,6 +821,8 @@
       "tagEcosystem": "Ökosystem-Kanal",
       "tagNetwork": "Netzwerk-Kanal",
       "filterLabel": "Nachrichtenfilter",
+      "scopeLabel": "Welche Nachrichten angezeigt werden",
+      "scopeSpace": "Space-Nachrichten",
       "openContext": "{name} öffnen",
       "empty": "In diesem Filter ist noch nichts."
     },
