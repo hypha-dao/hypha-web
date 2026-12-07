@@ -8,8 +8,10 @@ import {
 type Params = { spaceSlug: string; dealId: string };
 
 function parseDealId(raw: string): number | null {
-  const id = Number.parseInt(raw, 10);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  const value = raw.trim();
+  if (!/^\d+$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 /** Opens the item's discussion room, creating and linking it when it has none. */

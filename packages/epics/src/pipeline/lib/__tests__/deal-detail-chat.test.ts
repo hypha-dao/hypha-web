@@ -27,5 +27,13 @@ describe('shouldClosePipelineDetailChat', () => {
         dealId: 42,
       }),
     ).toBe(false);
+    expect(
+      shouldClosePipelineDetailChat({
+        mode: 'coherence',
+        channel: 'pipeline',
+        chatSlug: '43',
+        dealId: 42,
+      }),
+    ).toBe(false);
   });
 });

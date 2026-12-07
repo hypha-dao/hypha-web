@@ -212,10 +212,12 @@ function FilterRow({
 function SpaceFilters({
   value,
   counts,
+  listedCounts,
   onChange,
 }: {
   value: InboxFilter;
   counts: FilterCounts;
+  listedCounts: FilterCounts;
   onChange: (filter: InboxFilter) => void;
 }) {
   const t = useTranslations('Connections');
@@ -258,7 +260,7 @@ function SpaceFilters({
       {open ? (
         <div id="inbox-space-filters">
           {SPACE_FILTERS.filter((filter) =>
-            inboxFilterIsListed(filter, counts[filter]),
+            inboxFilterIsListed(filter, listedCounts[filter]),
           ).map((filter) => (
             <FilterRow
               key={filter}
@@ -439,10 +441,13 @@ export function MessagesInboxMobileTabs({
 export function MessagesInboxFilters({
   value,
   counts,
+  listedCounts = counts,
   onChange,
 }: {
   value: InboxFilter;
   counts: FilterCounts;
+  /** Unsearched totals for which groups stay in the menu. Defaults to `counts`. */
+  listedCounts?: FilterCounts;
   onChange: (filter: InboxFilter) => void;
 }) {
   const t = useTranslations('Connections');
@@ -455,6 +460,7 @@ export function MessagesInboxFilters({
               key={filter}
               value={value}
               counts={counts}
+              listedCounts={listedCounts}
               onChange={onChange}
             />
           ) : (

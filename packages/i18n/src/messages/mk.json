@@ -5757,8 +5757,8 @@
     "laneExpand": "Отвори категорија",
     "backToBoard": "Назад кон табла",
     "discussion": "Дискусија",
-    "detailPrevious": "Претходен {item}",
-    "detailNext": "Следен {item}",
+    "detailPrevious": "Назад: {item}",
+    "detailNext": "Напред: {item}",
     "trackTitle": "{swimlane} трака",
     "summary": {
       "deals": "Можности",

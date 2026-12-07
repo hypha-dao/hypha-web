@@ -5769,8 +5769,8 @@
     "laneExpand": "Expandir categoria",
     "backToBoard": "Voltar ao quadro",
     "discussion": "Discussão",
-    "detailPrevious": "{item} anterior",
-    "detailNext": "Próximo {item}",
+    "detailPrevious": "Anterior: {item}",
+    "detailNext": "Seguinte: {item}",
     "trackTitle": "Faixa {swimlane}",
     "summary": {
       "deals": "Oportunidades",

@@ -2876,15 +2876,14 @@ export function MyConnections({
     // Search and the group picker still need roomless directory rows.
     const directForList =
       picking || needle.length > 0 ? directAll : directConversations;
-    const channelRows =
+    const channelRowsAll =
       section === 'messages' && !picking
-        ? conversationsMatchingSearch(
+        ? (
             channelRowsFromSnapshots(
               channels,
               inboxContext ?? EMPTY_INBOX_CONTEXT,
               t('inbox.networkTitle'),
-            ) as ConnectionMemberRow[],
-            needle,
+            ) as ConnectionMemberRow[]
           ).map((row) =>
             withSenderName(
               {
@@ -2896,6 +2895,10 @@ export function MyConnections({
             ),
           )
         : [];
+    const channelRows =
+      needle.length > 0
+        ? conversationsMatchingSearch(channelRowsAll, needle)
+        : channelRowsAll;
     const inThisSpace = (row: {
       inbox?: {
         kind: InboxChannelKind;
@@ -2909,6 +2912,7 @@ export function MyConnections({
     const scopedDirectConversations = directConversations.filter(inThisSpace);
     const scopedDirectForList = directForList.filter(inThisSpace);
     const scopedChannelRows = channelRows.filter(inThisSpace);
+    const scopedChannelRowsAll = channelRowsAll.filter(inThisSpace);
     const countedRows = [
       ...scopedDirectConversations.map((row) => ({
         kind: row.inbox?.kind ?? peopleInboxKind(row),
@@ -2918,7 +2922,19 @@ export function MyConnections({
         row.inbox ? [{ kind: row.inbox.kind, unread: row.unread }] : [],
       ),
     ];
+    // Filter menu visibility ignores the search box so a selected group does
+    // not disappear when the query matches none of its conversations.
+    const listedRows = [
+      ...scopedDirectConversations.map((row) => ({
+        kind: row.inbox?.kind ?? peopleInboxKind(row),
+        unread: row.unread,
+      })),
+      ...scopedChannelRowsAll.flatMap((row) =>
+        row.inbox ? [{ kind: row.inbox.kind, unread: row.unread }] : [],
+      ),
+    ];
     const counts = inboxFilterCounts(countedRows);
+    const listedCounts = inboxFilterCounts(listedRows);
     const tabCounts = mobileInboxTabCounts(countedRows);
     // Right-panel dock: always the unified All list (no filter tabs).
     if (embedded && section === 'messages' && !picking) {
@@ -2930,6 +2946,7 @@ export function MyConnections({
           ...scopedChannels,
         ]),
         counts,
+        listedCounts,
         tabCounts,
       };
     }
@@ -2941,6 +2958,7 @@ export function MyConnections({
             ...scopedChannelRows,
           ]),
           counts,
+          listedCounts,
           tabCounts,
         };
       }
@@ -2954,6 +2972,7 @@ export function MyConnections({
             ),
           ),
           counts,
+          listedCounts,
           tabCounts,
         };
       }
@@ -2971,6 +2990,7 @@ export function MyConnections({
           ),
         ),
         counts,
+        listedCounts,
         tabCounts,
       };
     }
@@ -2982,6 +3002,7 @@ export function MyConnections({
             ...channelRows,
           ]),
           counts,
+          listedCounts,
           tabCounts,
         };
       }
@@ -2995,6 +3016,7 @@ export function MyConnections({
             ),
           ),
           counts,
+          listedCounts,
           tabCounts,
         };
       }
@@ -3012,11 +3034,12 @@ export function MyConnections({
           ),
         ),
         counts,
+        listedCounts,
         tabCounts,
       };
     }
     if (section !== 'messages' || picking || inboxFilter === 'direct') {
-      return { rows: scopedDirectForList, counts, tabCounts };
+      return { rows: scopedDirectForList, counts, listedCounts, tabCounts };
     }
     if (inboxFilter === 'all') {
       return {
@@ -3025,6 +3048,7 @@ export function MyConnections({
           ...scopedChannelRows,
         ]),
         counts,
+        listedCounts,
         tabCounts,
       };
     }
@@ -3037,6 +3061,7 @@ export function MyConnections({
         ),
       ),
       counts,
+      listedCounts,
       tabCounts,
     };
   }, [
@@ -3619,6 +3644,7 @@ export function MyConnections({
                 <MessagesInboxFilters
                   value={inboxFilter}
                   counts={inboxView.counts}
+                  listedCounts={inboxView.listedCounts}
                   onChange={selectInboxFilter}
                 />
               )}

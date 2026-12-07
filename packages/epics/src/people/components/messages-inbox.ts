@@ -975,9 +975,15 @@ export function channelRowsFromSnapshots(
     // creates its room before anyone speaks, and empty rooms would flood the
     // inbox. Other channels stay hidden until they have a message in the last
     // three months.
-    if (place.kind === 'proposal' || place.kind === 'context') {
+    if (
+      place.kind === 'proposal' ||
+      place.kind === 'context' ||
+      place.kind === 'pipeline'
+    ) {
       // Blank preview with unread still belongs in the inbox — the member has
-      // something to open even when the last line has not loaded yet.
+      // something to open even when the last line has not loaded yet. Pipeline
+      // also needs a loaded message (or unread): a recent-activity timestamp
+      // alone can come from membership events with no message.
       if (!snapshot.preview.trim() && snapshot.unread <= 0) continue;
     } else if (
       place.kind !== 'signal' &&

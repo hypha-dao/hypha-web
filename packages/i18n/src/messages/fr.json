@@ -5767,8 +5767,8 @@
     "laneExpand": "Développer la catégorie",
     "backToBoard": "Retour au tableau",
     "discussion": "Discussion",
-    "detailPrevious": "{item} précédent",
-    "detailNext": "{item} suivant",
+    "detailPrevious": "Précédent : {item}",
+    "detailNext": "Suivant : {item}",
     "trackTitle": "Piste {swimlane}",
     "summary": {
       "deals": "Opportunités",

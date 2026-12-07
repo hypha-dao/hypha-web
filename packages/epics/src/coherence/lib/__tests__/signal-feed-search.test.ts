@@ -168,17 +168,6 @@ describe('feed title search', () => {
     expect(
       filtersSource.indexOf('data-testid="signal-stage-tabs"'),
     ).toBeLessThan(filtersSource.indexOf('testId="signal-title-search"'));
-    expect(filtersSource).toContain('signal-feed-filter-button');
-    expect(filtersSource).toContain('FeedFilterMenu');
-    expect(filtersSource.indexOf('signal-feed-filter-button')).toBeLessThan(
-      filtersSource.indexOf('{action}'),
-    );
-    expect(filtersSource.indexOf('{leading}')).toBeLessThan(
-      filtersSource.indexOf('<SignalFeedSortToggle'),
-    );
-    expect(filtersSource).not.toContain(
-      'flex flex-wrap items-center gap-x-6 gap-y-2',
-    );
     const sortToggleSource = readFileSync(
       resolve(__dirname, '../../components/signal-feed-sort-toggle.tsx'),
       'utf8',

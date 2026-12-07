@@ -527,30 +527,38 @@ export async function getMessageInboxContext(
     ];
   });
 
-  const involvedDeals = await db
-    .select({
-      id: deals.id,
-      title: deals.title,
-      chatRoomId: deals.chatRoomId,
-      spaceId: deals.spaceId,
-      spaceSlug: spaces.slug,
-      spaceTitle: spaces.title,
-    })
-    .from(deals)
-    .innerJoin(spaces, eq(spaces.id, deals.spaceId))
-    .where(
-      and(
-        isNotNull(deals.chatRoomId),
-        or(
-          eq(deals.ownerId, memberId),
-          eq(deals.accountManagerId, memberId),
-          sql`${deals.teamMemberIds} @> ${JSON.stringify([memberId])}::jsonb`,
-          spaceIds.length > 0 ? inArray(deals.spaceId, spaceIds) : sql`false`,
-        ),
-      ),
-    )
-    .orderBy(desc(deals.updatedAt))
-    .limit(PIPELINE_LABEL_LIMIT);
+  // Same read policy as the deal routes: assignment alone is not enough once
+  // the person has left the space. Keep labels for current members/delegates
+  // of the deal's space only.
+  const involvedDeals =
+    spaceIds.length === 0
+      ? []
+      : await db
+          .select({
+            id: deals.id,
+            title: deals.title,
+            chatRoomId: deals.chatRoomId,
+            spaceId: deals.spaceId,
+            spaceSlug: spaces.slug,
+            spaceTitle: spaces.title,
+          })
+          .from(deals)
+          .innerJoin(spaces, eq(spaces.id, deals.spaceId))
+          .where(
+            and(
+              isNotNull(deals.chatRoomId),
+              inArray(deals.spaceId, spaceIds),
+              or(
+                eq(deals.ownerId, memberId),
+                eq(deals.accountManagerId, memberId),
+                sql`${deals.teamMemberIds} @> ${JSON.stringify([
+                  memberId,
+                ])}::jsonb`,
+              ),
+            ),
+          )
+          .orderBy(desc(deals.updatedAt))
+          .limit(PIPELINE_LABEL_LIMIT);
 
   const seenPipelineRooms = new Set<string>();
   const pipelines = involvedDeals.flatMap((row) => {

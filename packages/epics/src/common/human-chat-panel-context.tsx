@@ -175,6 +175,11 @@ export type HumanChatPanelContextValue = {
   coherenceChannel: CoherenceOpenedChannel | null;
   /** Set with `coherenceChannel: 'context'` for a Context section room. */
   coherenceContextSectionKey: SpaceContextSectionKey | null;
+  /**
+   * Bumps on every `openCoherenceChat` call so a reselection after a failed
+   * join restarts the room open without remounting the panel.
+   */
+  coherenceOpenNonce: number;
   openCoherenceChat: (
     roomId: string | null,
     title: string,
@@ -224,6 +229,7 @@ const HumanChatPanelContext = createContext<HumanChatPanelContextValue>({
   coherencePeerPerson: null,
   coherenceChannel: null,
   coherenceContextSectionKey: null,
+  coherenceOpenNonce: 0,
   openCoherenceChat: () => {},
   closeCoherenceChat: () => {},
   panelAvailable: false,
@@ -271,6 +277,7 @@ export function HumanChatPanelProvider({
     useState<CoherenceOpenedChannel | null>(null);
   const [coherenceContextSectionKey, setCoherenceContextSectionKey] =
     useState<SpaceContextSectionKey | null>(null);
+  const [coherenceOpenNonce, setCoherenceOpenNonce] = useState(0);
   const [unreadMentionCount, setUnreadMentionCountState] = useState(0);
   const [focusedSpaceChat, setFocusedSpaceChatState] =
     useState<FocusedSpaceChat | null>(null);
@@ -335,13 +342,25 @@ export function HumanChatPanelProvider({
       spaceSlug?: string | null,
       options?: OpenCoherenceChatOptions,
     ) => {
-      setCoherenceRoomId(roomId);
+      const nextSlug = slug;
+      const nextChannel = options?.channel ?? null;
+      const nextRoom = roomId?.trim() || null;
+      const sameTarget =
+        (coherenceSlug ?? '') === nextSlug && coherenceChannel === nextChannel;
+      // Filling in a room id after create is not a new open. Reselecting the
+      // same item (retry after failure) is, and must bump the open nonce.
+      const onlyLinkedRoom =
+        sameTarget && !coherenceRoomId && Boolean(nextRoom);
+      if (!onlyLinkedRoom) {
+        setCoherenceOpenNonce((n) => n + 1);
+      }
+      setCoherenceRoomId(nextRoom);
       setCoherenceTitle(title);
       setCoherenceSlug(slug);
       setCoherenceDescription(description?.trim() ? description.trim() : null);
       setCoherenceSpaceSlug(spaceSlug?.trim() ? spaceSlug.trim() : null);
       setCoherencePublic(Boolean(options?.public));
-      setCoherenceChannel(options?.channel ?? null);
+      setCoherenceChannel(nextChannel);
       setCoherenceContextSectionKey(
         options?.channel === 'context'
           ? options.contextSectionKey ?? null
@@ -369,7 +388,7 @@ export function HumanChatPanelProvider({
       // Idempotently open the sidebar — avoids race condition with toggle()
       setOpen(true);
     },
-    [setOpen],
+    [coherenceChannel, coherenceRoomId, coherenceSlug, setOpen],
   );
 
   const closeCoherenceChat = useCallback(() => {
@@ -442,6 +461,7 @@ export function HumanChatPanelProvider({
         coherencePeerPerson,
         coherenceChannel,
         coherenceContextSectionKey,
+        coherenceOpenNonce,
         openCoherenceChat,
         closeCoherenceChat,
         panelAvailable,

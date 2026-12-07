@@ -1285,6 +1285,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     coherencePeerPerson,
     coherenceChannel,
     coherenceContextSectionKey,
+    coherenceOpenNonce,
     open,
     closeCoherenceChat,
     openCoherenceChat,
@@ -1656,12 +1657,19 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
 
   /** The pipeline item's room: the stored one, or one the server links now. */
   const getDealRoom = useCallback((spaceSlug: string, dealId: number) => {
-    return openSignalRoom({
-      slug: String(dealId),
-      ensure: () => ensureDealRoomRef.current({ spaceSlug, dealId }),
-      join: (id) => matrixRef.current.joinRoom(id),
-      hasRoom: (id) => Boolean(matrixRef.current.client?.getRoom(id)),
-    });
+    const key = `${spaceSlug.trim()}:${dealId}`;
+    return shareSignalRoomRequest(
+      signalRoomInFlightRef.current,
+      key,
+      () =>
+        openSignalRoom({
+          slug: String(dealId),
+          ensure: () => ensureDealRoomRef.current({ spaceSlug, dealId }),
+          join: (id) => matrixRef.current.joinRoom(id),
+          hasRoom: (id) => Boolean(matrixRef.current.client?.getRoom(id)),
+        }),
+      COHERENCE_ROOM_JOIN_TIMEOUT_MS,
+    );
   }, []);
 
   useEffect(() => {
@@ -2158,6 +2166,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   /** Leave signal/coherence chat without the deep-link effect re-opening from `?signal=`. */
   const exitCoherenceChat = useCallback(() => {
     signalDeepLinkEpochRef.current += 1;
+    // Drop any in-flight room open so a late resolve cannot reopen the panel.
+    joinEpochRef.current += 1;
     setSignalDeepLinkNotice(null);
     setIsJoining(false);
 
@@ -4652,7 +4662,9 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
               );
             }
           }
-        } else if (!targetRoomId && coherenceChannel === 'pipeline') {
+        } else if (coherenceChannel === 'pipeline') {
+          // Always go through the server open so teammates are invited even when
+          // the deal already has a stored room id on this client.
           const dealId = Number.parseInt(coherenceSlug?.trim() ?? '', 10);
           if (
             !openingSpaceSlug ||
@@ -4663,27 +4675,34 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
             setIsJoining(false);
             return;
           }
-          targetRoomId = await openSignalThreadRoom({
-            open: () => getDealRoom(openingSpaceSlug, dealId),
-            isCurrent: () => !cancelled && joinEpochRef.current === joinEpoch,
-            onOpened: (openedRoomId) =>
-              openCoherenceChat(
-                openedRoomId,
-                coherenceTitle || '',
-                String(dealId),
-                coherenceDescription,
-                openingSpaceSlug,
-                { channel: 'pipeline' },
-              ),
-          });
+          const isCurrent = () =>
+            !cancelled && joinEpochRef.current === joinEpoch;
+          if (targetRoomId) {
+            const openedRoomId = await getDealRoom(openingSpaceSlug, dealId);
+            if (!isCurrent()) return;
+            targetRoomId = openedRoomId;
+          } else {
+            targetRoomId = await openSignalThreadRoom({
+              open: () => getDealRoom(openingSpaceSlug, dealId),
+              isCurrent,
+              onOpened: (openedRoomId) =>
+                openCoherenceChat(
+                  openedRoomId,
+                  coherenceTitle || '',
+                  String(dealId),
+                  coherenceDescription,
+                  openingSpaceSlug,
+                  { channel: 'pipeline' },
+                ),
+            });
+          }
           if (!targetRoomId) return;
         } else if (!targetRoomId) {
           // If no room exists yet, only create one when we can link it back
           if (
             !coherenceSlug ||
             blockSpaceChatForMembership ||
-            coherenceChannel === 'quest' ||
-            coherenceChannel === 'pipeline'
+            coherenceChannel === 'quest'
           ) {
             // Cannot persist without a slug — skip room creation (quest rooms are server-provisioned)
             setIsJoining(false);
@@ -4814,6 +4833,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     getDealRoom,
     revealRoomTimeline,
     coherenceChannel,
+    coherenceOpenNonce,
   ]);
 
   // Register listener for incoming messages

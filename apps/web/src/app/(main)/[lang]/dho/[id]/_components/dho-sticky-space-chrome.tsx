@@ -1619,7 +1619,9 @@ export function DhoStickySpaceChrome({
 
   return (
     <>
-      {pinPhoneBarToViewport && stickyBar
+      {/* Always portal once ready so rotating the phone does not remount the
+          actions row (Invite dialog state would reset). Positioning stays CSS. */}
+      {stickyBar && stickyPortalReady
         ? createPortal(stickyBar, document.body)
         : stickyBar}
 

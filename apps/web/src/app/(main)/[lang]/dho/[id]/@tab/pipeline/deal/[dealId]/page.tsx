@@ -1,4 +1,4 @@
-import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
+import { SpaceMemberAsideGuard } from '@hypha-platform/epics';
 import { connectionFor, findSpaceBySlug } from '@hypha-platform/core/server';
 import { getEnableHumanChat } from '@hypha-platform/feature-flags';
 import { Locale } from '@hypha-platform/i18n';
@@ -10,10 +10,17 @@ type PageProps = {
   params: Promise<{ lang: Locale; id: string; dealId: string }>;
 };
 
+function parseDealId(raw: string): number | null {
+  const value = raw.trim();
+  if (!/^\d+$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 export default async function PipelineDealPage({ params }: PageProps) {
   const { lang, id, dealId: dealIdRaw } = await params;
-  const dealId = Number.parseInt(dealIdRaw, 10);
-  if (!Number.isInteger(dealId) || dealId <= 0) {
+  const dealId = parseDealId(dealIdRaw);
+  if (!dealId) {
     notFound();
   }
 
@@ -34,9 +41,10 @@ export default async function PipelineDealPage({ params }: PageProps) {
   }
 
   return (
-    <SpaceTabAccessWrapper
+    <SpaceMemberAsideGuard
       spaceId={spaceFromDb.web3SpaceId ?? undefined}
       spaceSlug={id}
+      space={spaceFromDb}
     >
       <DealDetailClient
         lang={lang}
@@ -44,6 +52,6 @@ export default async function PipelineDealPage({ params }: PageProps) {
         dealId={dealId}
         humanChatEnabled={humanChatEnabled}
       />
-    </SpaceTabAccessWrapper>
+    </SpaceMemberAsideGuard>
   );
 }

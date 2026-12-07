@@ -5770,8 +5770,8 @@
     "laneExpand": "Kategorie ausklappen",
     "backToBoard": "Zurück zum Board",
     "discussion": "Diskussion",
-    "detailPrevious": "Vorherige {item}",
-    "detailNext": "Nächste {item}",
+    "detailPrevious": "Zurück: {item}",
+    "detailNext": "Weiter: {item}",
     "trackTitle": "{swimlane}-Track",
     "summary": {
       "deals": "Opportunities",
