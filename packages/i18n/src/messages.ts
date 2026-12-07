@@ -110,6 +110,8 @@ const SHELL_MESSAGE_NAMESPACES = [
   'NotificationCentre',
   'Spaces',
   'SelectNavigationAction',
+  // Deferred AI panel mounts in the shell chrome, outside PageMessageScope.
+  'ModalAside',
 ] as const;
 
 export function pickShellMessages(messages: Messages): Messages {
