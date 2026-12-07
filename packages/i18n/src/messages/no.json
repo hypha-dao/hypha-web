@@ -721,6 +721,7 @@
     "openProfileMenu": "Åpne profilmeny",
     "closeMenu": "Lukk meny",
     "selectLanguage": "Velg språk",
+    "languageContentNote": "Bare appens etiketter og meldinger endres. Innholdet i en Space blir stående på språket det er skrevet på.",
     "layoutMenu": "Visning",
     "layoutFocus": "Fokus",
     "layoutExpanded": "Utvidet",

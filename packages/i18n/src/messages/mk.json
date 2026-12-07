@@ -722,6 +722,7 @@
     "openProfileMenu": "Отвори мени на профилот",
     "closeMenu": "Затвори мени",
     "selectLanguage": "Избери јазик",
+    "languageContentNote": "Се менуваат само ознаките и пораките на апликацијата. Содржината на еден Space останува на јазикот на кој е напишана.",
     "layoutMenu": "Приказ",
     "layoutFocus": "Фокус",
     "layoutExpanded": "Проширено",

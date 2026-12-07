@@ -28,7 +28,8 @@ import {
   authKindFor,
   readAuthConfigHeader,
 } from '@web/lib/white-label';
-import { WhiteLabelAuthControl } from '@web/components/white-label/auth-control';
+import { WhiteLabelHeaderControls } from '@web/components/white-label/header-controls';
+import { WhiteLabelSignOutReload } from '@web/components/white-label/auth-control';
 import { WhiteLabelSectionNav } from '@web/components/white-label/section-nav';
 import { getWhiteLabelSpace } from '../../../_lib/space';
 import { getSpaceTabs } from '../../../_lib/tabs';
@@ -121,8 +122,11 @@ export default async function WhiteLabelSpaceLayout({
               defaultLeadImageSrc={DEFAULT_SPACE_LEAD_IMAGE}
               memberCount={counts.members}
               agreementCount={counts.agreements}
-              // Room for the sign in / out icon at the top right (login hosts).
-              className={showAuthControl ? 'pr-14 md:pr-28' : undefined}
+              // Language and account controls: inside the banner, in its own
+              // column next to the title (no offsets, no padding for room).
+              headerTrailing={
+                <WhiteLabelHeaderControls showAuthControl={showAuthControl} />
+              }
               createdOnText={<SpaceCreatedOnText createdAt={space.createdAt} />}
               membersLabel={tCommon('Members')}
               agreementsLabel={tCommon('Agreements')}
@@ -140,7 +144,7 @@ export default async function WhiteLabelSpaceLayout({
                 />
               </div>
             ) : null}
-            {showAuthControl ? <WhiteLabelAuthControl /> : null}
+            {showAuthControl ? <WhiteLabelSignOutReload /> : null}
             {children}
           </Container>
         </div>

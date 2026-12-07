@@ -13,6 +13,7 @@ import {
   type CompactSpaceBannerWithStatsProps,
 } from '@hypha-platform/epics';
 import React from 'react';
+import { cn } from '@hypha-platform/ui-utils';
 
 export type LiveSpaceHeroBannerProps = Omit<
   CompactSpaceBannerWithStatsProps,
@@ -33,6 +34,13 @@ export type LiveSpaceHeroBannerProps = Omit<
   children?: React.ReactNode;
   /** False hides the photo and name. The space colour still comes from the images. */
   showBanner?: boolean;
+  /**
+   * White-label controls (account, language). Drawn inside the banner's top
+   * right corner; when the Space hides the banner (everywhere, or below `xl`)
+   * they sit in a plain right-aligned row instead, so they never float over
+   * other content. Unset in the main app.
+   */
+  headerTrailing?: React.ReactNode;
 };
 
 function resolveSafeImageUrl(
@@ -58,6 +66,7 @@ export function LiveSpaceHero({
   beforeBanner,
   children,
   showBanner = true,
+  headerTrailing,
   logoAlt: _logoAlt,
   ...bannerRest
 }: LiveSpaceHeroBannerProps) {
@@ -90,6 +99,19 @@ export function LiveSpaceHero({
       className="pt-0"
     >
       {beforeBanner}
+      {headerTrailing && (!bannerOnWeb || !bannerOnMobile) ? (
+        <div
+          className={cn(
+            'flex min-h-10 justify-end',
+            bannerOnWeb && 'xl:hidden',
+          )}
+        >
+          {/* No image behind: a dark chip keeps the white controls readable. */}
+          <div className="rounded-full bg-neutral-12/75 dark:bg-neutral-3/90">
+            {headerTrailing}
+          </div>
+        </div>
+      ) : null}
       {bannerOnWeb ? (
         <div className={bannerOnMobile ? undefined : 'max-xl:hidden'}>
           <CompactSpaceBanner
@@ -102,6 +124,13 @@ export function LiveSpaceHero({
             logoAlt={resolvedTitle}
             links={resolvedLinks}
             leadImageUrl={resolvedLeadImageUrl}
+            headerTrailing={
+              bannerOnMobile ? (
+                headerTrailing
+              ) : headerTrailing ? (
+                <div className="max-xl:hidden">{headerTrailing}</div>
+              ) : undefined
+            }
           />
         </div>
       ) : null}
