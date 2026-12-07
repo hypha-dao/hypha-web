@@ -3870,6 +3870,7 @@
     "showLess": "Vis mindre",
     "streamError": "Det oppstod en feil under genereringen av svaret.",
     "walletAgreementError": "Vi kunne ikke publisere forslaget på kjeden. Sjekk lommeboktilkoblingen din og prøv igjen.",
+    "nestedSpaceWalletError": "Vi kunne ikke opprette dette nestede rommet på kjeden. Sjekk lommeboken din og be meg prøve igjen.",
     "assistantExpiredSubtitle": "Ditt Hypha Network-bidrag utløp {expiredElapsed}. Reaktiver rommet ditt før du bruker Hypha AI.",
     "attachment": "Vedlegg",
     "welcomeSpecialistsHint": "Aktive spesialister vises også under Medlemmer > AI-agenter.",

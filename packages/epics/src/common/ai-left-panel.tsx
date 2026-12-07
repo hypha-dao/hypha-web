@@ -187,6 +187,7 @@ import {
 import {
   isOnboardingWalletHandoffPayloadHandled,
   isOnboardingWalletHandoffSlugComplete,
+  nestedWalletCreateScope,
   shouldShowCreateSpaceWalletError,
   markOnboardingWalletHandoffPayloadHandled,
   markOnboardingWalletHandoffSlugComplete,
@@ -650,7 +651,7 @@ export function AiLeftPanel({
   // Their completion must not run the root-space handoff.
   const nestedWalletCreateSlugsRef = useRef<Set<string>>(new Set());
   const [nestedWalletCreateError, setNestedWalletCreateError] = useState<{
-    message: string;
+    scope: string;
   } | null>(null);
   const transferredMobilizedAgentsSlugRef = useRef<string | null>(null);
   const lastAutoNavigationKeyRef = useRef<string | null>(null);
@@ -677,9 +678,16 @@ export function AiLeftPanel({
     isError: isCreateSpaceWithWalletFlowError,
     errors: createSpaceWithWalletFlowErrors,
   } = useCreateSpaceOrchestrator({ authToken: jwt, config });
+  const currentNestedWalletCreateScope = nestedWalletCreateScope(
+    spaceChatId,
+    onboardingContext?.createdSpaceSlug,
+  );
+  const showNestedWalletCreateError =
+    nestedWalletCreateError?.scope === currentNestedWalletCreateScope;
   const showCreateSpaceWithWalletFlowError = shouldShowCreateSpaceWalletError({
     isError: isCreateSpaceWithWalletFlowError,
     nestedError: nestedWalletCreateError,
+    currentScope: currentNestedWalletCreateScope,
     createdSpaceSlug: onboardingContext?.createdSpaceSlug,
     currentSpaceSlugComplete: Boolean(
       spaceSlug?.trim() &&
@@ -2320,6 +2328,7 @@ export function AiLeftPanel({
     }
 
     const isNestedCreate = payloadParentId != null;
+    const createScope = nestedWalletCreateScope(spaceChatId, rootSlug);
     if (isNestedCreate && payloadSlug) {
       nestedWalletCreateSlugsRef.current.add(payloadSlug);
     }
@@ -2358,7 +2367,10 @@ export function AiLeftPanel({
         }
         if (isNestedCreate && payloadSlug) {
           setOnboardingContext((current) => {
-            if (!current) return current;
+            // Only the context that started this create may record it.
+            if (!current || current.createdSpaceSlug?.trim() !== rootSlug) {
+              return current;
+            }
             const next = markEcosystemBlueprintNodeCreated(current, {
               slug: payloadSlug,
               title: normalizedTitle,
@@ -2372,10 +2384,8 @@ export function AiLeftPanel({
         if (isNestedCreate) {
           // The orchestrator can throw without filling its error list (for
           // example when the receipt has no SpaceCreated event).
-          setNestedWalletCreateError({
-            message:
-              walletFlowError instanceof Error ? walletFlowError.message : '',
-          });
+          // The technical detail stays in the log below.
+          setNestedWalletCreateError({ scope: createScope });
         }
         console.error(
           '[AiLeftPanel] wallet-based onboarding space creation failed:',
@@ -2390,6 +2400,7 @@ export function AiLeftPanel({
     createSpaceWithWalletFlow,
     messages,
     onboardingContext,
+    spaceChatId,
     spaceSlug,
     walletCreatedSpace?.slug,
   ]);
@@ -3840,17 +3851,17 @@ export function AiLeftPanel({
             className="mx-3 mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
           >
             <div>{t('streamError')}</div>
-            {createSpaceWithWalletFlowErrors.length > 0 ? (
+            {showNestedWalletCreateError ? (
+              <div className="mt-1 text-xs opacity-90">
+                {t('nestedSpaceWalletError')}
+              </div>
+            ) : createSpaceWithWalletFlowErrors.length > 0 ? (
               <div className="mt-1 whitespace-pre-wrap break-words font-mono text-xs opacity-90">
                 {createSpaceWithWalletFlowErrors
                   .map((item) =>
                     item instanceof Error ? item.message : String(item),
                   )
                   .join('\n')}
-              </div>
-            ) : nestedWalletCreateError?.message ? (
-              <div className="mt-1 whitespace-pre-wrap break-words font-mono text-xs opacity-90">
-                {nestedWalletCreateError.message}
               </div>
             ) : null}
           </div>

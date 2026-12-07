@@ -3291,6 +3291,7 @@
     "toolError": "Erro: {message}",
     "streamError": "Ocorreu um erro ao gerar a resposta.",
     "walletAgreementError": "Não foi possível publicar a proposta on-chain. Verifique a sua wallet e tente novamente.",
+    "nestedSpaceWalletError": "Não foi possível criar este espaço aninhado on-chain. Verifique a sua wallet e peça-me para tentar novamente.",
     "assistantExpiredSubtitle": "A sua contribuição para a rede Hypha expirou há {expiredElapsed}. Reative o seu espaço antes de usar a Hypha AI.",
     "attachment": "Anexo",
     "pendingAction": "Ação pendente",

@@ -234,29 +234,38 @@ function applyCreatedSpaces(
     );
   };
 
-  // 1. Nodes already created keep their space, so one space never completes
-  //    a second node on a later sync.
+  // Order matters so one space never completes two nodes across syncs and an
+  // exact key match is never lost to a title match:
+  // 1. created nodes keep the space they recorded;
+  // 2. exact key matches, older created nodes (no recorded slug) first;
+  // 3. title matches, older created nodes first.
   for (const entry of blueprint) {
-    if (entry.status !== 'created') continue;
-    const space = entry.createdSlug
-      ? createdSpaces.find((item) => item.slug === entry.createdSlug)
-      : byKey(entry) ?? byTitle(entry);
-    if (space) usedSlugs.add(space.slug);
+    if (entry.status !== 'created' || !entry.createdSlug) continue;
+    if (createdSpaces.some((item) => item.slug === entry.createdSlug)) {
+      usedSlugs.add(entry.createdSlug);
+    }
   }
 
   const assigned = new Map<number, string>();
-  // 2. Exact key matches first, 3. then titles for the remaining nodes.
+  const isLegacyCreated = (entry: EcosystemBlueprintEntry) =>
+    entry.status === 'created' && !entry.createdSlug;
   for (const match of [byKey, byTitle]) {
-    blueprint.forEach((entry, index) => {
-      if (entry.status === 'created' || assigned.has(index)) return;
-      const space = match(entry);
-      if (!space) return;
-      usedSlugs.add(space.slug);
-      assigned.set(index, space.slug);
-    });
+    for (const legacyPass of [true, false]) {
+      blueprint.forEach((entry, index) => {
+        if (assigned.has(index)) return;
+        if (legacyPass ? !isLegacyCreated(entry) : entry.status === 'created') {
+          return;
+        }
+        const space = match(entry);
+        if (!space) return;
+        usedSlugs.add(space.slug);
+        // Older created nodes only reserve their space; they stay as they are.
+        assigned.set(index, legacyPass ? '' : space.slug);
+      });
+    }
   }
 
-  if (assigned.size === 0) return blueprint;
+  if (![...assigned.values()].some(Boolean)) return blueprint;
   return blueprint.map((entry, index) => {
     const slug = assigned.get(index);
     return slug

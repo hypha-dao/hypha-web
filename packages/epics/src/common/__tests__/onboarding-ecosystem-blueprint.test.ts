@@ -204,4 +204,22 @@ describe('onboarding-ecosystem-blueprint', () => {
     );
     expect(merged.map((entry) => entry.status)).toEqual(['planned', 'created']);
   });
+  it('gives an exact key match priority over an older created node matching by title', () => {
+    completedSlugs.add('acme-hub-two');
+    const merged = mergeEcosystemBlueprintWithCreatedSpaces(
+      [
+        {
+          ...plannedNode,
+          key: 'acme-hub-one',
+          title: 'Community Hub',
+          status: 'created',
+        },
+        { ...plannedNode, key: 'acme-hub-two', title: 'Community Hub' },
+      ],
+      nestedCreateMessages('Community Hub', 'acme-hub-two'),
+    );
+    expect(merged[1]?.status).toBe('created');
+    expect(merged[1]?.createdSlug).toBe('acme-hub-two');
+    expect(merged[0]?.createdSlug).toBeUndefined();
+  });
 });

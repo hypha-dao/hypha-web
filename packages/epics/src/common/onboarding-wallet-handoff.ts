@@ -65,17 +65,27 @@ export function markOnboardingWalletHandoffPayloadHandled(
   writeStringSet(HANDLED_PAYLOADS_KEY, next);
 }
 
+/** Where a nested space create started: the panel chat and the root space. */
+export function nestedWalletCreateScope(
+  chatId: string,
+  rootSlug?: string | null,
+): string {
+  return `${chatId}|${rootSlug?.trim() ?? ''}`;
+}
+
 /**
  * The space-creation wallet error stays hidden once the root space exists,
- * unless the failed operation was a nested space.
+ * unless the failed operation was a nested space started in the current
+ * chat and root.
  */
 export function shouldShowCreateSpaceWalletError(args: {
   isError: boolean;
-  nestedError: { message: string } | null;
+  nestedError: { scope: string } | null;
+  currentScope: string;
   createdSpaceSlug?: string | null;
   currentSpaceSlugComplete: boolean;
 }): boolean {
-  if (args.nestedError) return true;
+  if (args.nestedError?.scope === args.currentScope) return true;
   return (
     args.isError &&
     !args.createdSpaceSlug?.trim() &&

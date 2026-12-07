@@ -3871,6 +3871,7 @@
     "showLess": "Laat minder zien",
     "streamError": "Er is een fout opgetreden bij het genereren van het antwoord.",
     "walletAgreementError": "We konden het voorstel niet online publiceren. Controleer uw portemonnee-verbinding en probeer het opnieuw.",
+    "nestedSpaceWalletError": "We konden deze geneste ruimte niet on-chain aanmaken. Controleer uw portemonnee en vraag me het opnieuw te proberen.",
     "assistantExpiredSubtitle": "Uw Hypha Network-bijdrage is verlopen {expiredElapsed}. Activeer uw ruimte opnieuw voordat u Hypha AI gebruikt.",
     "attachment": "Bijlage",
     "welcomeSpecialistsHint": "Actieve specialisten verschijnen ook onder Leden > AI-agenten.",
