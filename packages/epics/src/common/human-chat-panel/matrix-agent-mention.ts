@@ -108,6 +108,7 @@ export type MatrixAgentRoomContext = {
     | 'proposal'
     | 'signal'
     | 'quest'
+    | 'pipeline'
     | 'space'
     | 'space_context'
     | 'ecosystem'
@@ -121,6 +122,9 @@ export type MatrixAgentRoomContext = {
   signalTitle?: string | null;
   questSlug?: string | null;
   questTitle?: string | null;
+  /** Pipeline deal id (stringified) when `kind` is `pipeline`. */
+  dealId?: string | null;
+  dealTitle?: string | null;
   /** Context section whose agent was mentioned (`space_context` rooms). */
   sectionKey?: string | null;
 };

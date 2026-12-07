@@ -177,6 +177,11 @@ export type JoinedChannelSnapshot = {
   onSignalTeam?: boolean;
   /** A loaded message in this room @-mentions the member. */
   mentioned?: boolean;
+  /**
+   * The live timeline still has older pages. A blank preview then means the
+   * message is not loaded yet — not that the room is empty.
+   */
+  hasOlderMessages?: boolean;
 };
 
 /** Channels with no message in this window stay out of the inbox. */
@@ -982,9 +987,16 @@ export function channelRowsFromSnapshots(
     ) {
       // Blank preview with unread still belongs in the inbox — the member has
       // something to open even when the last line has not loaded yet. Pipeline
-      // also needs a loaded message (or unread): a recent-activity timestamp
-      // alone can come from membership events with no message.
-      if (!snapshot.preview.trim() && snapshot.unread <= 0) continue;
+      // also needs a loaded message, unread, or older scrollback still to
+      // fetch: a recent-activity timestamp alone can come from membership
+      // events with no message.
+      if (
+        !snapshot.preview.trim() &&
+        snapshot.unread <= 0 &&
+        !snapshot.hasOlderMessages
+      ) {
+        continue;
+      }
     } else if (
       place.kind !== 'signal' &&
       place.kind !== 'quest' &&

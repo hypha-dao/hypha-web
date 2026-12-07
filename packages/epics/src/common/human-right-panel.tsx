@@ -3912,6 +3912,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     };
   }, [closeCoherenceChat]);
 
+  // A new discussion selected during the 320 ms dismiss delay must keep the
+  // panel — cancel the pending closeCoherenceChat before it fires.
+  useEffect(() => {
+    if (mode !== 'coherence') return;
+    if (signalDismissTimerRef.current == null) return;
+    window.clearTimeout(signalDismissTimerRef.current);
+    signalDismissTimerRef.current = null;
+    signalDismissUntilClosedRef.current = false;
+  }, [mode, coherenceOpenNonce, coherenceSlug, coherenceChannel]);
+
   // Track previous sidebar open state to detect close events
   const prevSidebarOpenRef = useRef(sidebarOpen);
   const prevChatModeRef = useRef(mode);
@@ -5255,6 +5265,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       !slug ||
       mode !== 'coherence' ||
       coherenceChannel === 'quest' ||
+      coherenceChannel === 'pipeline' ||
       typeof window === 'undefined'
     ) {
       return;
@@ -6648,6 +6659,13 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                   spaceSlug,
                   questSlug: coherenceSlug,
                   questTitle: coherenceTitle,
+                }
+              : coherenceChannel === 'pipeline'
+              ? {
+                  kind: 'pipeline',
+                  spaceSlug,
+                  dealId: coherenceSlug,
+                  dealTitle: coherenceTitle,
                 }
               : mode === 'coherence' && coherenceSlug?.trim()
               ? {

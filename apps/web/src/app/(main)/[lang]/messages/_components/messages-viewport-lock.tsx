@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import {
+  messagesChannelMenuOverflows,
   messagesListFrameHeight,
   messagesVisibleViewportHeight,
 } from './messages-frame-height';
@@ -161,9 +162,19 @@ export function MessagesViewportLock({ children }: { children: ReactNode }) {
           // Always keep a scrollport once capped: overflow:visible still paints
           // past max-height, which is how Network ended up clipped with no
           // scrollbar. Chain-scroll still forwards the wheel when the menu
-          // fits (scrollHeight ≈ clientHeight).
+          // fits. overscroll contain only when the menu itself scrolls — on a
+          // short menu it would trap the page wheel in Chromium/Firefox.
           const frameHeight = Math.round(list.getBoundingClientRect().height);
           const menuHeight = frameHeight > 0 ? frameHeight : height;
+          const box = filters.querySelector('nav > div');
+          const contentHeight =
+            box instanceof HTMLElement
+              ? box.offsetHeight
+              : filters.scrollHeight;
+          const overflows = messagesChannelMenuOverflows(
+            contentHeight,
+            menuHeight,
+          );
           const currentCap = Number.parseFloat(filters.style.maxHeight);
           if (
             !Number.isFinite(currentCap) ||
@@ -175,8 +186,9 @@ export function MessagesViewportLock({ children }: { children: ReactNode }) {
           if (filters.style.overflowY !== 'auto') {
             filters.style.overflowY = 'auto';
           }
-          if (filters.style.overscrollBehavior !== 'contain') {
-            filters.style.overscrollBehavior = 'contain';
+          const overscroll = overflows ? 'contain' : '';
+          if (filters.style.overscrollBehavior !== overscroll) {
+            filters.style.overscrollBehavior = overscroll;
           }
         }
         return;

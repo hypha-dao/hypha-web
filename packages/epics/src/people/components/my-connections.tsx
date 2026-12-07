@@ -1645,7 +1645,13 @@ function latestChannelMessage(
   mine: boolean;
   ts: number | null;
   sender: string | null;
+  /** Live timeline still has older pages — a blank preview is not “empty”. */
+  hasOlderMessages: boolean;
 } {
+  const liveTimeline = room.getLiveTimeline();
+  const hasOlderMessages =
+    typeof liveTimeline?.getPaginationToken === 'function' &&
+    Boolean(liveTimeline.getPaginationToken(Direction.Backward));
   const events = loadedRoomEvents(room);
   let best: {
     preview: string;
@@ -1686,9 +1692,15 @@ function latestChannelMessage(
       sender,
     };
   }
-  if (best) return best;
+  if (best) return { ...best, hasOlderMessages };
   if (encryptedTs > 0) {
-    return { preview: '', mine: false, ts: encryptedTs, sender: null };
+    return {
+      preview: '',
+      mine: false,
+      ts: encryptedTs,
+      sender: null,
+      hasOlderMessages,
+    };
   }
   const notified =
     typeof room.getUnreadNotificationCount === 'function'
@@ -1704,24 +1716,33 @@ function latestChannelMessage(
       mine: false,
       ts: active > 0 ? active : Date.now(),
       sender: null,
+      hasOlderMessages,
     };
   }
   // A busy room can fill the loaded timeline with joins. The latest message
   // is then older than what is in memory, and a null time would hide it.
-  const timeline = room.getLiveTimeline();
-  const hasOlder =
-    typeof timeline?.getPaginationToken === 'function' &&
-    Boolean(timeline.getPaginationToken(Direction.Backward));
-  if (hasOlder) {
+  if (hasOlderMessages) {
     const active =
       typeof room.getLastActiveTimestamp === 'function'
         ? room.getLastActiveTimestamp()
         : 0;
     if (active > 0) {
-      return { preview: '', mine: false, ts: active, sender: null };
+      return {
+        preview: '',
+        mine: false,
+        ts: active,
+        sender: null,
+        hasOlderMessages,
+      };
     }
   }
-  return { preview: '', mine: false, ts: null, sender: null };
+  return {
+    preview: '',
+    mine: false,
+    ts: null,
+    sender: null,
+    hasOlderMessages,
+  };
 }
 
 function signalMembershipHint(
@@ -1801,6 +1822,7 @@ function joinedChannelSnapshots(client: MatrixClient): JoinedChannelSnapshot[] {
       unread: countIncomingUnreadMessages(room, selfId, isHyphaBot),
       onSignalTeam: signal.onSignalTeam,
       mentioned: signal.mentioned,
+      hasOlderMessages: last.hasOlderMessages,
     });
   }
   snapshots.sort((left, right) => left.roomId.localeCompare(right.roomId));
@@ -1882,7 +1904,8 @@ function sameChannelSnapshots(
       left.unread !== right.unread ||
       left.lastTs !== right.lastTs ||
       left.onSignalTeam !== right.onSignalTeam ||
-      left.mentioned !== right.mentioned
+      left.mentioned !== right.mentioned ||
+      Boolean(left.hasOlderMessages) !== Boolean(right.hasOlderMessages)
     ) {
       return false;
     }
