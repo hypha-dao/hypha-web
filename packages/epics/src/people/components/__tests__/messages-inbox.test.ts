@@ -372,6 +372,37 @@ describe('messages inbox filters', () => {
     );
   });
 
+  it('uses the room logo when the channel label missed the space mark', () => {
+    const now = Date.UTC(2026, 5, 1);
+    const recent = now - 60_000;
+    const [row] = channelRowsFromSnapshots(
+      [
+        {
+          roomId: '!deal:hs',
+          roomType: 'io.hypha.room.pipeline',
+          name: 'Mariahoeve',
+          aliases: [],
+          preview: 'test',
+          mine: true,
+          lastTs: recent,
+          unread: 0,
+        },
+      ],
+      {
+        spaces: [],
+        signals: [],
+        proposals: [],
+        contexts: [],
+        quests: [],
+        pipelines: [],
+        roomLogos: { '!deal:hs': 'https://example.com/hypha.png' },
+      },
+      'Network',
+      now,
+    );
+    expect(row?.logoUrl).toBe('https://example.com/hypha.png');
+  });
+
   it('lists a pipeline conversation only after it has a message', () => {
     expect(inboxKindForRoomType('io.hypha.room.pipeline')).toBe('pipeline');
     expect(rowMatchesInboxFilter('pipeline', 'pipeline')).toBe(true);

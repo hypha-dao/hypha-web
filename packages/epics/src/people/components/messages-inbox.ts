@@ -168,6 +168,8 @@ export type InboxContext = {
   contexts?: readonly InboxContextSectionLabel[];
   quests?: readonly InboxQuestLabel[];
   pipelines?: readonly InboxPipelineLabel[];
+  /** Space mark keyed by Matrix room id. Used when the channel label has none. */
+  roomLogos?: Readonly<Record<string, string>>;
 };
 
 export type JoinedChannelSnapshot = {
@@ -982,12 +984,15 @@ export function channelRowsFromSnapshots(
 ): InboxChannelRow[] {
   const rows: InboxChannelRow[] = [];
   const listed = snapshotsWithListedQuests(snapshots, context);
-  const logoBySlug = new Map(
-    context.spaces.map((space) => [
-      space.slug.trim().toLowerCase(),
-      space.logoUrl?.trim() || null,
-    ]),
-  );
+  const logoBySlug = new Map<string, string>();
+  for (const space of context.spaces) {
+    const logo = space.logoUrl?.trim();
+    if (!logo) continue;
+    const slug = space.slug.trim().toLowerCase();
+    if (slug && !logoBySlug.has(slug)) logoBySlug.set(slug, logo);
+    const root = space.rootSlug.trim().toLowerCase();
+    if (root && !logoBySlug.has(root)) logoBySlug.set(root, logo);
+  }
   const seen = new Set<string>();
   let networkSlot: {
     index: number;
@@ -1075,6 +1080,7 @@ export function channelRowsFromSnapshots(
     // lookup alone misses labeled rows when that space is not in `spaces`.
     const logoUrl =
       place.logoUrl?.trim() ||
+      context.roomLogos?.[roomId]?.trim() ||
       (spaceSlug ? logoBySlug.get(spaceSlug) : null) ||
       (ecosystemSlug ? logoBySlug.get(ecosystemSlug) : null) ||
       null;
