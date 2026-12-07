@@ -21,8 +21,11 @@ import {
 import { WhiteLabelHeaderControls } from '../header-controls';
 
 const slot = (c: HTMLElement) =>
-  (c.querySelector('[aria-hidden="true"], button:not([data-testid])') as HTMLElement)
-    ?.className;
+  (
+    c.querySelector(
+      '[aria-hidden="true"], button:not([data-testid])',
+    ) as HTMLElement
+  )?.className;
 
 describe('white-label header controls', () => {
   afterEach(cleanup);

@@ -97,30 +97,36 @@ describe('localeSwitchHref: frame', () => {
 });
 
 describe('localeSwitchHref: round trip through the resolver', () => {
-  it.each(LOCALES)('host: /%s reaches the same section, cookie set from the path', (next) => {
-    for (const section of WL_SECTIONS) {
-      const href = to(hostCtx, `/en/${section}`, next);
-      expect(resolve(HOST, href, CONFIG, OPTIONS)).toMatchObject({
+  it.each(LOCALES)(
+    'host: /%s reaches the same section, cookie set from the path',
+    (next) => {
+      for (const section of WL_SECTIONS) {
+        const href = to(hostCtx, `/en/${section}`, next);
+        expect(resolve(HOST, href, CONFIG, OPTIONS)).toMatchObject({
+          kind: 'rewrite',
+          mode: 'host',
+          locale: next,
+          localeFromPath: true,
+          pathname: `/wl/space-one/${next}/${section}`,
+        });
+      }
+    },
+  );
+  it.each(LOCALES)(
+    'frame: /embed/.../%s reaches the same section, no cookie path',
+    (next) => {
+      const href = to(embedCtx, '/embed/space-one/en/members', next);
+      const decision = resolve('app.example', href, CONFIG, OPTIONS);
+      expect(decision).toMatchObject({
         kind: 'rewrite',
-        mode: 'host',
+        mode: 'embed',
         locale: next,
-        localeFromPath: true,
-        pathname: `/wl/space-one/${next}/${section}`,
+        pathname: `/wl/space-one/${next}/members`,
       });
-    }
-  });
-  it.each(LOCALES)('frame: /embed/.../%s reaches the same section, no cookie path', (next) => {
-    const href = to(embedCtx, '/embed/space-one/en/members', next);
-    const decision = resolve('app.example', href, CONFIG, OPTIONS);
-    expect(decision).toMatchObject({
-      kind: 'rewrite',
-      mode: 'embed',
-      locale: next,
-      pathname: `/wl/space-one/${next}/members`,
-    });
-    // The middleware sets the cookie for a host decision only.
-    expect(decision).not.toHaveProperty('localeFromPath', true);
-  });
+      // The middleware sets the cookie for a host decision only.
+      expect(decision).not.toHaveProperty('localeFromPath', true);
+    },
+  );
   it('a host cookie does not override a path locale, and a bare path follows the cookie', () => {
     expect(
       resolve(HOST, '/pt/members', CONFIG, { ...OPTIONS, localeCookie: 'de' }),

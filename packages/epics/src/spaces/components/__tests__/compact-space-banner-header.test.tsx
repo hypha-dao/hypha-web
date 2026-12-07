@@ -42,7 +42,10 @@ describe('CompactSpaceBanner headerTrailing', () => {
     expect(row.contains(title)).toBe(true);
     expect(column.parentElement).toBe(row);
     expect(row.className).toContain('items-start');
-    expect((title.closest('.min-w-0.flex-1.self-center') as HTMLElement)?.parentElement).toBe(row);
+    expect(
+      (title.closest('.min-w-0.flex-1.self-center') as HTMLElement)
+        ?.parentElement,
+    ).toBe(row);
     expect(column.className).toContain('shrink-0');
     expect(column.className).not.toMatch(/\babsolute\b/);
   });

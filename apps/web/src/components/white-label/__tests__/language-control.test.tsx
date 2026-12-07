@@ -64,9 +64,16 @@ describe('WhiteLabelLanguageControl', () => {
     expect(screen.getByLabelText('selectLanguage')).toBeTruthy();
     expect(captured.variant).toBe('banner');
     expect(captured.currentLocale).toBe('pt');
-    expect(captured.locales.map((l) => l.code).sort()).toEqual(
-      ['de', 'en', 'es', 'fr', 'mk', 'nl', 'no', 'pt'],
-    );
+    expect(captured.locales.map((l) => l.code).sort()).toEqual([
+      'de',
+      'en',
+      'es',
+      'fr',
+      'mk',
+      'nl',
+      'no',
+      'pt',
+    ]);
     expect(captured.footerNote).toBe('languageContentNote');
   });
 

@@ -38,7 +38,9 @@ export function localeSwitchHref(
   if (ctx.mode !== 'host' && prefix[0] !== EMBED_PREFIX) {
     // Not a path of this delivery: the Space's own root in the frame (a bare
     // `/<locale>` would be the main app's home).
-    return `/${EMBED_PREFIX}/${encodeURIComponent(ctx.spaceSlug)}/${nextLocale}${search}`;
+    return `/${EMBED_PREFIX}/${encodeURIComponent(
+      ctx.spaceSlug,
+    )}/${nextLocale}${search}`;
   }
   const rest = all.slice(prefix.length);
   if (rest[0] !== undefined && locales.includes(decoded(rest[0]))) rest.shift();
