@@ -5400,6 +5400,39 @@
     "close": "Close"
   },
   "Energy": {
+    "home": {
+      "eyebrow": "Your energy · Your home and our {name}",
+      "title": "What your home produced and consumed.",
+      "balance": "Energy balance",
+      "live": "Live",
+      "youProduce": "You produce",
+      "youConsume": "You consume",
+      "youShare": "You share",
+      "fromYourShare": "From your share of local sources",
+      "producedIn": "Produced in this {name}",
+      "consumedHere": "Consumed in this {name}",
+      "passedOn": "Passed on from this {name}",
+      "yourProduction": "Your production",
+      "yourConsumption": "Your consumption",
+      "nounProduction": "{name} production",
+      "nounConsumption": "{name} consumption",
+      "nounProduces": "Our {name} produces",
+      "nounConsumes": "Our {name} consumes",
+      "battery": "Battery",
+      "shared": "Shared",
+      "batteryTitle": "{name} battery",
+      "sharedOnward": "Shared with nearby homes",
+      "youAdded": "You added {value} kWh",
+      "overThisPeriod": "Over this period",
+      "kwhUnit": "kWh",
+      "chartName": "Energy over time",
+      "chartTime": "Time",
+      "collectiveEyebrow": "Our {name}",
+      "collectiveTitle": "How our {name} produces, consumes, and settles energy.",
+      "showHome": "Home",
+      "showCollective": "Community",
+      "viewGroup": "Energy view"
+    },
     "tabs": {
       "overview": "Overview",
       "flows": "Production & consumption",
@@ -5519,6 +5552,7 @@
       "total": "Total"
     },
     "timeframes": {
+      "1d": "Today",
       "7d": "7D",
       "30d": "30D",
       "90d": "90D",

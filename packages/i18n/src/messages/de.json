@@ -5364,6 +5364,39 @@
     "close": "Schließen"
   },
   "Energy": {
+    "home": {
+      "eyebrow": "Deine Energie · Dein Zuhause und unser {name}",
+      "title": "Was dein Zuhause erzeugt und verbraucht hat.",
+      "balance": "Energiebilanz",
+      "live": "Live",
+      "youProduce": "Du erzeugst",
+      "youConsume": "Du verbrauchst",
+      "youShare": "Du teilst",
+      "fromYourShare": "Aus deinem Anteil lokaler Quellen",
+      "producedIn": "Erzeugt in {name}",
+      "consumedHere": "Verbraucht in {name}",
+      "passedOn": "Weitergegeben von {name}",
+      "yourProduction": "Deine Erzeugung",
+      "yourConsumption": "Dein Verbrauch",
+      "nounProduction": "{name}-Erzeugung",
+      "nounConsumption": "{name}-Verbrauch",
+      "nounProduces": "{name} erzeugt",
+      "nounConsumes": "{name} verbraucht",
+      "battery": "Batterie",
+      "shared": "Geteilt",
+      "batteryTitle": "{name}-Batterie",
+      "sharedOnward": "Geteilt mit Häusern in der Nähe",
+      "youAdded": "Du hast {value} kWh hinzugefügt",
+      "overThisPeriod": "In diesem Zeitraum",
+      "kwhUnit": "kWh",
+      "chartName": "Energie im Zeitverlauf",
+      "chartTime": "Zeit",
+      "collectiveEyebrow": "Energie von {name}",
+      "collectiveTitle": "So erzeugt, verbraucht und rechnet {name} Energie ab.",
+      "showHome": "Zuhause",
+      "showCollective": "Community",
+      "viewGroup": "Energieansicht"
+    },
     "tabs": {
       "overview": "Übersicht",
       "flows": "Produktion & Verbrauch",
@@ -5483,6 +5516,7 @@
       "total": "Gesamt"
     },
     "timeframes": {
+      "1d": "Heute",
       "7d": "7T",
       "30d": "30T",
       "90d": "90T",

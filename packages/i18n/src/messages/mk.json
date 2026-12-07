@@ -5351,6 +5351,39 @@
     "close": "Затвори"
   },
   "Energy": {
+    "home": {
+      "eyebrow": "Твојата енергија · Твојот дом и нашиот {name}",
+      "title": "Што твојот дом произведе и потроши.",
+      "balance": "Енергетски биланс",
+      "live": "Во живо",
+      "youProduce": "Ти произведуваш",
+      "youConsume": "Ти трошиш",
+      "youShare": "Ти споделуваш",
+      "fromYourShare": "Од твојот дел од локалните извори",
+      "producedIn": "Произведено во {name}",
+      "consumedHere": "Потрошено во {name}",
+      "passedOn": "Пренесено од {name}",
+      "yourProduction": "Твое производство",
+      "yourConsumption": "Твоја потрошувачка",
+      "nounProduction": "Производство на {name}",
+      "nounConsumption": "Потрошувачка на {name}",
+      "nounProduces": "{name} произведува",
+      "nounConsumes": "{name} троши",
+      "battery": "Батерија",
+      "shared": "Споделено",
+      "batteryTitle": "Батерија на {name}",
+      "sharedOnward": "Споделено со блиски домови",
+      "youAdded": "Додаде {value} kWh",
+      "overThisPeriod": "Во овој период",
+      "kwhUnit": "kWh",
+      "chartName": "Енергија низ времето",
+      "chartTime": "Време",
+      "collectiveEyebrow": "Енергија на {name}",
+      "collectiveTitle": "Како {name} произведува, троши и порамнува енергија.",
+      "showHome": "Дом",
+      "showCollective": "Заедница",
+      "viewGroup": "Енергетски приказ"
+    },
     "tabs": {
       "overview": "Преглед",
       "flows": "Производство и потрошувачка",
@@ -5470,6 +5503,7 @@
       "total": "Вкупно"
     },
     "timeframes": {
+      "1d": "Денес",
       "7d": "7Д",
       "30d": "30Д",
       "90d": "90Д",

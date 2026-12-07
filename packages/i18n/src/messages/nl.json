@@ -5370,6 +5370,39 @@
     "close": "Sluiten"
   },
   "Energy": {
+    "home": {
+      "eyebrow": "Jouw energie · Jouw huis en {name}",
+      "title": "Wat je huis produceerde en verbruikte.",
+      "balance": "Energiebalans",
+      "live": "Live",
+      "youProduce": "Jij produceert",
+      "youConsume": "Jij verbruikt",
+      "youShare": "Jij deelt",
+      "fromYourShare": "Uit jouw aandeel van lokale bronnen",
+      "producedIn": "Geproduceerd in {name}",
+      "consumedHere": "Verbruikt in {name}",
+      "passedOn": "Doorgegeven vanuit {name}",
+      "yourProduction": "Jouw productie",
+      "yourConsumption": "Jouw verbruik",
+      "nounProduction": "{name}-productie",
+      "nounConsumption": "{name}-verbruik",
+      "nounProduces": "{name} produceert",
+      "nounConsumes": "{name} verbruikt",
+      "battery": "Batterij",
+      "shared": "Gedeeld",
+      "batteryTitle": "{name}-batterij",
+      "sharedOnward": "Gedeeld met huizen in de buurt",
+      "youAdded": "Je voegde {value} kWh toe",
+      "overThisPeriod": "In deze periode",
+      "kwhUnit": "kWh",
+      "chartName": "Energie in de tijd",
+      "chartTime": "Tijd",
+      "collectiveEyebrow": "Energie van {name}",
+      "collectiveTitle": "Zo produceert, verbruikt en verrekent {name} energie.",
+      "showHome": "Thuis",
+      "showCollective": "Community",
+      "viewGroup": "Energieweergave"
+    },
     "tabs": {
       "overview": "Overzicht",
       "flows": "Productie & consumptie",
@@ -5489,6 +5522,7 @@
       "total": "Totaal"
     },
     "timeframes": {
+      "1d": "Vandaag",
       "7d": "7D",
       "30d": "30D",
       "90d": "90D",

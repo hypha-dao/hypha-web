@@ -1,0 +1,242 @@
+import { describe, expect, it } from 'vitest';
+
+import { homeTotals } from '../member-energy-home-totals';
+import type { SpaceEnergyResponse } from '../../../../hooks/use-space-energy';
+
+const space = {
+  enabled: true,
+  overview: {
+    memberCount: 2,
+    sourceCount: 2,
+    communityFeeBps: null,
+    aggregatorFeeBps: null,
+    gridBalance: null,
+    settledBalance: null,
+    contractStablecoinBalance: null,
+    zeroSumOk: null,
+    zeroSumDelta: null,
+  },
+  sources: [
+    {
+      sourceId: '0x1111111111111111111111111111111111111111',
+      sourceType: 'SOLAR',
+      sourceLabel: 'Roof',
+      sourceDisplayName: 'Roof',
+      ownershipToken: '0x2222222222222222222222222222222222222222',
+      basePricePerKwh: '0',
+      active: true,
+    },
+    {
+      sourceId: '0x3333333333333333333333333333333333333333',
+      sourceType: 'BATTERY',
+      sourceLabel: 'Battery',
+      sourceDisplayName: 'Battery',
+      ownershipToken: '0x4444444444444444444444444444444444444444',
+      basePricePerKwh: '0',
+      active: true,
+    },
+  ],
+  memberDetails: [
+    {
+      address: '0xAaaAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaA',
+      energyCreditBalance: null,
+      debtInStablecoin: null,
+      creditInStablecoin: null,
+      ownerships: [
+        {
+          sourceId: '0x1111111111111111111111111111111111111111',
+          sourceLabel: 'Roof',
+          ownershipBps: 2500,
+        },
+        {
+          sourceId: '0x3333333333333333333333333333333333333333',
+          sourceLabel: 'Battery',
+          ownershipBps: 1000,
+        },
+      ],
+      deviceIds: [10],
+    },
+  ],
+} as SpaceEnergyResponse;
+
+const me = '0xAaaAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaA';
+const other = '0xBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+describe('homeTotals', () => {
+  it('scales production by the member ownership share', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [{ values: [100, 200] }, { values: [40, 60] }],
+      [{ meterId: 10, valuesKwh: [20, 30] }],
+    );
+
+    expect(home.makeIsHome).toBe(true);
+    expect(home.useIsHome).toBe(true);
+    expect(home.paired).toBe(true);
+    // 25% of solar + 10% of battery
+    expect(home.make).toEqual([29, 56]);
+    expect(home.use).toEqual([20, 30]);
+  });
+
+  it('does not fall back to community totals without a member match', () => {
+    const home = homeTotals(
+      space,
+      other,
+      [{ values: [100, 200] }, { values: [40, 60] }],
+      [{ meterId: 10, valuesKwh: [20, 30] }],
+    );
+
+    expect(home.makeIsHome).toBe(false);
+    expect(home.useIsHome).toBe(false);
+    expect(home.make).toEqual([0, 0]);
+    expect(home.use).toEqual([0, 0]);
+  });
+
+  it('matches a reading to the source with the same name, not the same index', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [
+        { label: 'Battery', values: [40, 60] },
+        { label: 'Roof', values: [100, 200] },
+      ],
+      [],
+    );
+
+    expect(home.make).toEqual([29, 56]);
+  });
+
+  it('keeps an exact source match when another reading does not match', () => {
+    const member = space.memberDetails?.[0];
+    const home = homeTotals(
+      {
+        ...space,
+        sources: [
+          ...(space.sources ?? []),
+          {
+            sourceId: '0x5555555555555555555555555555555555555555',
+            sourceType: 'SOLAR',
+            sourceLabel: 'Field',
+            sourceDisplayName: 'Field',
+            ownershipToken: '0x6666666666666666666666666666666666666666',
+            basePricePerKwh: '0',
+            active: true,
+          },
+        ],
+        memberDetails: member
+          ? [
+              {
+                ...member,
+                ownerships: [
+                  {
+                    sourceId: '0x1111111111111111111111111111111111111111',
+                    sourceLabel: 'Roof',
+                    ownershipBps: 10000,
+                  },
+                  {
+                    sourceId: '0x3333333333333333333333333333333333333333',
+                    sourceLabel: 'Battery',
+                    ownershipBps: 1000,
+                  },
+                ],
+              },
+            ]
+          : [],
+      },
+      me,
+      [
+        { label: 'Roof', values: [100] },
+        { label: 'Field', values: [900] },
+        { label: 'Battery 1', values: [0] },
+      ],
+      [],
+    );
+
+    // Roof is owned at 100% of this reading. Field is not owned.
+    // Battery 1 does not match a source name and contributes nothing.
+    expect(home.make).toEqual([100]);
+  });
+
+  it('pools telemetry meters by solar and battery when names do not match sources', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [
+        { label: 'Solar park', values: [100, 200] },
+        { label: 'Battery 1', values: [40, 60] },
+        { label: 'Battery 2', values: [10, 20] },
+      ],
+      [{ meterId: 10, valuesKwh: [20, 30] }],
+    );
+
+    // Solar source is 25% of the only solar-kind source (Roof).
+    // Battery source is 10% of Battery 1 + Battery 2.
+    expect(home.make).toEqual([30, 58]);
+    expect(home.use).toEqual([20, 30]);
+  });
+
+  it('still computes ownership when meter readings are missing', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [{ values: [80] }, { values: [20] }],
+      [],
+    );
+
+    expect(home.makeIsHome).toBe(true);
+    expect(home.useIsHome).toBe(false);
+    expect(home.makeKnown).toBe(true);
+    expect(home.useKnown).toBe(true);
+    expect(home.make).toEqual([22]);
+    expect(home.use).toEqual([0]);
+  });
+
+  it('treats a failed ownership read as unknown, not zero ownership', () => {
+    const member = space.memberDetails?.[0];
+    const home = homeTotals(
+      {
+        ...space,
+        memberDetails: member
+          ? [{ ...member, ownerships: [], ownershipsOk: false }]
+          : [],
+      },
+      me,
+      [{ values: [100, 200] }, { values: [40, 60] }],
+      [{ meterId: 10, valuesKwh: [20, 30] }],
+    );
+
+    expect(home.makeKnown).toBe(false);
+    expect(home.makeIsHome).toBe(false);
+    expect(home.paired).toBe(false);
+    expect(home.make).toEqual([0, 0]);
+    expect(home.useKnown).toBe(true);
+    expect(home.use).toEqual([20, 30]);
+  });
+
+  it('treats a failed meter read as unknown and an empty meter list as zero', () => {
+    const member = space.memberDetails?.[0];
+    if (!member) throw new Error('fixture member missing');
+
+    const failed = homeTotals(
+      { ...space, memberDetails: [{ ...member, deviceIds: null }] },
+      me,
+      [{ values: [100] }, { values: [40] }],
+      [{ meterId: 10, valuesKwh: [20] }],
+    );
+    expect(failed.useKnown).toBe(false);
+    expect(failed.useIsHome).toBe(false);
+    expect(failed.use).toEqual([0]);
+    expect(failed.makeKnown).toBe(true);
+
+    const empty = homeTotals(
+      { ...space, memberDetails: [{ ...member, deviceIds: [] }] },
+      me,
+      [{ values: [100] }, { values: [40] }],
+      [{ meterId: 10, valuesKwh: [20] }],
+    );
+    expect(empty.useKnown).toBe(true);
+    expect(empty.useIsHome).toBe(false);
+    expect(empty.use).toEqual([0]);
+  });
+});

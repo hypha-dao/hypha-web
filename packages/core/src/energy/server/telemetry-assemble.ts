@@ -20,8 +20,13 @@ export type EnergyTelemetryAggregateRow = {
 
 export const ENERGY_TELEMETRY_PERIOD_CONFIG: Record<
   EnergyTelemetryPeriod,
-  { points: number; unit: 'day' | 'week' | 'month'; intervalSql: string }
+  {
+    points: number;
+    unit: 'hour' | 'day' | 'week' | 'month';
+    intervalSql: string;
+  }
 > = {
+  '1d': { points: 24, unit: 'hour', intervalSql: "interval '1 day'" },
   '7d': { points: 7, unit: 'day', intervalSql: "interval '7 days'" },
   '30d': { points: 30, unit: 'day', intervalSql: "interval '30 days'" },
   '90d': { points: 90, unit: 'day', intervalSql: "interval '90 days'" },
@@ -76,6 +81,19 @@ export function buildEnergyTelemetryBucketKeys(
   const keys: string[] = [];
   const labels: string[] = [];
 
+  if (cfg.unit === 'hour') {
+    const day = new Date(
+      Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()),
+    );
+    for (let hour = 0; hour < cfg.points; hour++) {
+      const d = new Date(day);
+      d.setUTCHours(hour);
+      keys.push(d.toISOString().slice(0, 13));
+      labels.push(`${String(hour).padStart(2, '0')}:00`);
+    }
+    return { keys, labels };
+  }
+
   if (cfg.unit === 'month') {
     for (let i = cfg.points - 1; i >= 0; i--) {
       const d = new Date(
@@ -120,10 +138,19 @@ function utcMondayKey(bucketIso: string): string {
   return monday.toISOString().slice(0, 10);
 }
 
+function hourKeyFromBucket(bucketIso: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2})/.exec(bucketIso);
+  if (match) return `${match[1]}T${match[2]}`;
+  const parsed = new Date(bucketIso);
+  if (Number.isNaN(parsed.getTime())) return bucketIso.slice(0, 13);
+  return parsed.toISOString().slice(0, 13);
+}
+
 function bucketKeyFromRow(
   bucketIso: string,
-  unit: 'day' | 'week' | 'month',
+  unit: 'hour' | 'day' | 'week' | 'month',
 ): string {
+  if (unit === 'hour') return hourKeyFromBucket(bucketIso);
   if (unit === 'month') return bucketIso.slice(0, 7);
   if (unit === 'week') return utcMondayKey(bucketIso);
   return bucketIso.slice(0, 10);

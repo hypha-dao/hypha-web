@@ -5363,6 +5363,39 @@
     "close": "Fechar"
   },
   "Energy": {
+    "home": {
+      "eyebrow": "A sua energia · A sua casa e o nosso {name}",
+      "title": "O que a sua casa produziu e consumiu.",
+      "balance": "Balanço energético",
+      "live": "Em direto",
+      "youProduce": "Você produz",
+      "youConsume": "Você consome",
+      "youShare": "Você partilha",
+      "fromYourShare": "Da sua parte das fontes locais",
+      "producedIn": "Produzido em {name}",
+      "consumedHere": "Consumido em {name}",
+      "passedOn": "Passado a partir de {name}",
+      "yourProduction": "A sua produção",
+      "yourConsumption": "O seu consumo",
+      "nounProduction": "Produção de {name}",
+      "nounConsumption": "Consumo de {name}",
+      "nounProduces": "{name} produz",
+      "nounConsumes": "{name} consome",
+      "battery": "Bateria",
+      "shared": "Partilhado",
+      "batteryTitle": "Bateria de {name}",
+      "sharedOnward": "Partilhado com casas próximas",
+      "youAdded": "Adicionou {value} kWh",
+      "overThisPeriod": "Neste período",
+      "kwhUnit": "kWh",
+      "chartName": "Energia ao longo do tempo",
+      "chartTime": "Tempo",
+      "collectiveEyebrow": "Energia de {name}",
+      "collectiveTitle": "Como {name} produz, consome e liquida energia.",
+      "showHome": "Casa",
+      "showCollective": "Comunidade",
+      "viewGroup": "Vista de energia"
+    },
     "tabs": {
       "overview": "Visão geral",
       "flows": "Produção e consumo",
@@ -5482,6 +5515,7 @@
       "total": "Total"
     },
     "timeframes": {
+      "1d": "Hoje",
       "7d": "7D",
       "30d": "30D",
       "90d": "90D",

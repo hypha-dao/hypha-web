@@ -5369,6 +5369,39 @@
     "close": "Lukk"
   },
   "Energy": {
+    "home": {
+      "eyebrow": "Din energi · Ditt hjem og vårt {name}",
+      "title": "Det hjemmet ditt produserte og brukte.",
+      "balance": "Energibalanse",
+      "live": "Direkte",
+      "youProduce": "Du produserer",
+      "youConsume": "Du bruker",
+      "youShare": "Du deler",
+      "fromYourShare": "Fra din andel av lokale kilder",
+      "producedIn": "Produsert i {name}",
+      "consumedHere": "Brukt i {name}",
+      "passedOn": "Videreformidlet fra {name}",
+      "yourProduction": "Din produksjon",
+      "yourConsumption": "Ditt forbruk",
+      "nounProduction": "{name}-produksjon",
+      "nounConsumption": "{name}-forbruk",
+      "nounProduces": "{name} produserer",
+      "nounConsumes": "{name} bruker",
+      "battery": "Batteri",
+      "shared": "Delt",
+      "batteryTitle": "{name}-batteri",
+      "sharedOnward": "Delt med hjem i nærheten",
+      "youAdded": "Du la til {value} kWh",
+      "overThisPeriod": "I denne perioden",
+      "kwhUnit": "kWh",
+      "chartName": "Energi over tid",
+      "chartTime": "Tid",
+      "collectiveEyebrow": "Energi i {name}",
+      "collectiveTitle": "Slik produserer, forbruker og avregner {name} energi.",
+      "showHome": "Hjem",
+      "showCollective": "Community",
+      "viewGroup": "Energivisning"
+    },
     "tabs": {
       "overview": "Oversikt",
       "flows": "Produksjon og forbruk",
@@ -5488,6 +5521,7 @@
       "total": "Totalt"
     },
     "timeframes": {
+      "1d": "I dag",
       "7d": "7D",
       "30d": "30D",
       "90d": "90D",
