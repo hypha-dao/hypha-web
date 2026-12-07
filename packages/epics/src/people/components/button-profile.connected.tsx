@@ -35,7 +35,10 @@ import {
 } from '../../common/get-path-function';
 import { ButtonNavItemProps } from '@hypha-platform/ui';
 import { useTheme } from 'next-themes';
-import { spacesTabHref } from '../../common/app-navigation-session';
+import {
+  clearLastVisitedSpaceState,
+  spacesTabHref,
+} from '../../common/app-navigation-session';
 import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import {
@@ -223,6 +226,7 @@ export const ConnectedButtonProfile = ({
   const [loggingOut, setLoggingOut] = useState(false);
   const handleLogout = useCallback(() => {
     setLoggingOut(true);
+    clearLastVisitedSpaceState();
     logout();
   }, [logout]);
 

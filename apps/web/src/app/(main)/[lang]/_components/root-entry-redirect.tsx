@@ -11,9 +11,9 @@ import {
 } from '@hypha-platform/epics';
 
 /**
- * `app.hypha.earth` and `/{lang}` only. Opens the last space opened, else the
- * first membership, else Network. Covers the shell while deciding so the
- * footer does not flash on an empty page.
+ * `app.hypha.earth` and `/{lang}` only. Opens the last space opened while
+ * signed in, else the first membership, else Network. Visit history from a
+ * prior signed-in session is ignored when signed out.
  */
 export function RootEntryRedirect({ lang }: { lang: string }) {
   const router = useRouter();
@@ -33,7 +33,7 @@ export function RootEntryRedirect({ lang }: { lang: string }) {
     [membership?.spaces],
   );
 
-  const hasVisitedSpace = preferredSpaceSlug() != null;
+  const hasVisitedSpace = isAuthenticated && preferredSpaceSlug() != null;
   // Authenticated + no JWT yet: useMemberIntelligence has a null key and
   // reports isLoading=false. Wait for the token (or its failure) before
   // treating memberships as ready, or a one-shot replace lands on Network.
@@ -48,8 +48,13 @@ export function RootEntryRedirect({ lang }: { lang: string }) {
 
   useLayoutEffect(() => {
     if (!membershipsReady) return;
-    router.replace(rootEntryPath(lang, { membershipSlugs }));
-  }, [lang, membershipSlugs, membershipsReady, router]);
+    router.replace(
+      rootEntryPath(lang, {
+        membershipSlugs: isAuthenticated ? membershipSlugs : [],
+        includeVisitHistory: isAuthenticated,
+      }),
+    );
+  }, [isAuthenticated, lang, membershipSlugs, membershipsReady, router]);
 
   return (
     <div

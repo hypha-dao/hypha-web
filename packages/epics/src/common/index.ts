@@ -31,6 +31,7 @@ export {
   readRecentSpaceSlugs,
   recordRecentSpaceVisit,
   subscribeRecentSpaceSlugs,
+  clearRecentSpaceHistory,
   syncRecentSpacesForActiveSlug,
   writeRecentSpaceSlugs,
 } from './recent-space-history';

@@ -144,6 +144,12 @@ export function readLastActiveSpaceSlug(): string | null {
   }
 }
 
+/** Drop visit history so a signed-out session cannot reopen a signed-in space. */
+export function clearRecentSpaceHistory(): void {
+  writeLastActiveSpaceSlug(null);
+  writeRecentSpaceSlugs([]);
+}
+
 function writeLastActiveSpaceSlug(slug?: string | null): void {
   if (typeof window === 'undefined') return;
   const normalized = normalizeSlug(slug);

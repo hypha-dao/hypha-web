@@ -126,6 +126,16 @@ describe('rootEntryPath', () => {
     expect(rootEntryPath('pt')).toBe('/pt/network');
   });
 
+  it('ignores visit history when signed out', () => {
+    syncRecentSpacesForActiveSlug('hypha');
+    expect(
+      rootEntryPath('en', {
+        includeVisitHistory: false,
+        membershipSlugs: [],
+      }),
+    ).toBe('/en/network');
+  });
+
   it('opens the first membership when no space has been opened', () => {
     expect(
       rootEntryPath('en', {

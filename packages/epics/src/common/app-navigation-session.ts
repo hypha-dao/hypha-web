@@ -1,4 +1,5 @@
 import {
+  clearRecentSpaceHistory,
   readLastActiveSpaceSlug,
   readRecentSpaceSlugs,
 } from './recent-space-history';
@@ -196,16 +197,37 @@ export function preferredSpaceSlug(currentSlug?: string | null): string | null {
 }
 
 /**
- * Where `app.hypha.earth` and `/{lang}` land: last space opened, else the
- * first membership, else Network. Other addresses are not rewritten.
+ * Drop stored last-space marks (local + this tab). Call on logout so the next
+ * signed-out visit does not reopen a space from the previous session.
+ */
+export function clearLastVisitedSpaceState(): void {
+  clearRecentSpaceHistory();
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(LAST_SPACE_SCREEN_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+/**
+ * Where `app.hypha.earth` and `/{lang}` land: last space opened (signed-in
+ * only), else the first membership, else Network. Other addresses are not
+ * rewritten.
  */
 export function rootEntryPath(
   lang: string,
-  options?: { membershipSlugs?: readonly string[] },
+  options?: {
+    membershipSlugs?: readonly string[];
+    /** When false, skip visit history (signed-out entry). Default true. */
+    includeVisitHistory?: boolean;
+  },
 ): string {
-  const visited = preferredSpaceSlug();
-  const visitedHref = visited ? spaceHref(lang, visited) : null;
-  if (visitedHref) return `${visitedHref}/overview`;
+  if (options?.includeVisitHistory !== false) {
+    const visited = preferredSpaceSlug();
+    const visitedHref = visited ? spaceHref(lang, visited) : null;
+    if (visitedHref) return `${visitedHref}/overview`;
+  }
 
   const firstMembership = (options?.membershipSlugs ?? []).find((slug) =>
     SPACE_SLUG.test(slug),
