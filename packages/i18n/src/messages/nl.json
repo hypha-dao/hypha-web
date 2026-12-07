@@ -821,6 +821,12 @@
       "tagEcosystem": "Ecosysteemkanaal",
       "tagNetwork": "Netwerkkanaal",
       "filterLabel": "Berichtfilters",
+      "scopeLabel": "Welke berichten getoond worden",
+      "scopeSpace": "Berichten van deze ruimte",
+      "scopeCommunity": "Berichten van de community",
+      "scopeOrganisation": "Berichten van de organisatie",
+      "scopeEcosystem": "Berichten van het ecosysteem",
+      "scopeCustom": "Berichten — {noun}",
       "openContext": "Open {name}",
       "empty": "Nog niets in dit filter."
     },

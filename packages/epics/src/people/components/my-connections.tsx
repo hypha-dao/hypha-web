@@ -50,12 +50,17 @@ import {
   visibleMatrixMemberName,
   useJwt,
   useMatrix,
+  useSpaceBySlug,
   useMatrixUserIdsByPersonIds,
   usePeopleBySubs,
   type MemberIntelligence,
   POLL,
 } from '@hypha-platform/core/client';
 import { listBoundChatRoomIdsAmongAction } from '@hypha-platform/core/matrix/server/actions';
+import {
+  resolveSpaceNounLabel,
+  sanitizeSpaceNoun,
+} from '@hypha-platform/core/space/screen-layout';
 import { Badge, Button, Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
@@ -78,6 +83,8 @@ import { countIncomingUnreadMessages } from '../../common/human-chat-panel/conve
 import { playMessageReceiveSoundForEvent } from '../../common/human-chat-panel/message-receive-sound';
 import { contentMentionsMatrixUser } from '../../../../core/src/matrix/mentions';
 import { useEnergyGatedSWRKey } from '../../common/use-after-idle';
+import { useAppLayoutMode } from '../../common/use-app-layout-mode';
+import { messagesScopeSpaceLabel } from './messages-scope-label';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { scrollMainColumnTo } from '../../common/main-column-scroll';
 import { useChainScrollAtEdge } from '../../common/chain-scroll-at-edge';
@@ -144,8 +151,14 @@ import {
 import {
   MessagesInboxFilters,
   MessagesInboxMobileTabs,
+  MobileMessagesScopeChoice,
   SpaceInboxCategories,
 } from './messages-inbox-filters';
+import {
+  messagesListSpaceSlug,
+  useMobileMessagesScope,
+  writeMobileMessagesScope,
+} from './mobile-messages-scope';
 import {
   channelRowsFromSnapshots,
   directInboxPlace,
@@ -2022,14 +2035,56 @@ export function MyConnections({
   const [mobileTab, setMobileTab] = useState<MobileInboxTab>('all');
   const [spaceTab, setSpaceTab] = useState<MobileInboxTab>('all');
   const spaceInbox = Boolean(spaceSlug?.trim());
+  const { space: scopeSpace } = useSpaceBySlug(spaceSlug?.trim() ?? '');
+  const storedNoun = sanitizeSpaceNoun(
+    spaceInbox ? scopeSpace?.screenLayout?.noun : null,
+  );
+  // Empty string marks a missing custom word. A saved word is kept even
+  // when it is spelled "space" or "espace".
+  const customWord =
+    storedNoun.kind === 'other'
+      ? resolveSpaceNounLabel(storedNoun, locale, {
+          space: '',
+          community: '',
+          organisation: '',
+          ecosystem: '',
+        })
+      : '';
+  const scopeSpaceLabel = messagesScopeSpaceLabel({
+    kind: storedNoun.kind,
+    customWord,
+    locale,
+    labels: {
+      space: t('inbox.scopeSpace'),
+      community: t('inbox.scopeCommunity'),
+      organisation: t('inbox.scopeOrganisation'),
+      ecosystem: t('inbox.scopeEcosystem'),
+      custom: (noun) => t('inbox.scopeCustom', { noun }),
+    },
+  });
+  const messagesScope = useMobileMessagesScope();
+  const layoutMode = useAppLayoutMode();
   const [isLargeInbox, setIsLargeInbox] = useState(false);
+  const [inboxLayoutReady, setInboxLayoutReady] = useState(false);
   useLayoutEffect(() => {
     const media = window.matchMedia('(min-width: 64rem)');
-    const apply = () => setIsLargeInbox(media.matches);
+    const apply = () => {
+      setIsLargeInbox(media.matches);
+      setInboxLayoutReady(true);
+    };
     apply();
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);
   }, []);
+  // Phone, and Focus on iPad and web: the space screen and the side panel
+  // share one scope. Expanded and Complete on a wide screen stay on this space.
+  const scopeApplies =
+    inboxLayoutReady && (!isLargeInbox || layoutMode === 'focus');
+  const listSpaceSlug = messagesListSpaceSlug({
+    spaceSlug,
+    scope: messagesScope,
+    choiceApplies: scopeApplies,
+  });
   const [inboxVisibleCount, setInboxVisibleCount] = useState(INBOX_LIST_PAGE);
   /** Below the side-by-side layout, a channel tap replaces the menu with its messages. */
   const [inboxChannelOpen, setInboxChannelOpen] = useState(false);
@@ -2846,8 +2901,9 @@ export function MyConnections({
         ecosystemSlug?: string | null;
       } | null;
     }) =>
-      !spaceSlug ||
-      (row.inbox != null && memberConversationInSpace(row.inbox, spaceSlug));
+      !listSpaceSlug ||
+      (row.inbox != null &&
+        memberConversationInSpace(row.inbox, listSpaceSlug));
     const scopedDirectConversations = directConversations.filter(inThisSpace);
     const scopedDirectForList = directForList.filter(inThisSpace);
     const scopedChannelRows = channelRows.filter(inThisSpace);
@@ -2864,8 +2920,8 @@ export function MyConnections({
     const tabCounts = mobileInboxTabCounts(countedRows);
     // Right-panel dock: always the unified All list (no filter tabs).
     if (embedded && section === 'messages' && !picking) {
-      const scopedDirect = spaceSlug ? scopedDirectForList : directForList;
-      const scopedChannels = spaceSlug ? scopedChannelRows : channelRows;
+      const scopedDirect = listSpaceSlug ? scopedDirectForList : directForList;
+      const scopedChannels = listSpaceSlug ? scopedChannelRows : channelRows;
       return {
         rows: sortConversationsByLastMessage([
           ...scopedDirect,
@@ -2875,7 +2931,7 @@ export function MyConnections({
         tabCounts,
       };
     }
-    if (spaceSlug && section === 'messages' && !picking) {
+    if (listSpaceSlug && section === 'messages' && !picking) {
       if (spaceTab === 'all') {
         return {
           rows: sortConversationsByLastMessage([
@@ -2988,8 +3044,8 @@ export function MyConnections({
     inboxContext,
     inboxFilter,
     isLargeInbox,
+    listSpaceSlug,
     mobileTab,
-    spaceSlug,
     spaceTab,
     inboxMentionNames,
     needle,
@@ -3107,7 +3163,7 @@ export function MyConnections({
         !needle &&
         section !== 'archived' &&
         (picking ||
-          (spaceSlug
+          (listSpaceSlug
             ? spaceTab === 'all' || spaceTab === 'direct'
             : isLargeInbox
             ? inboxFilter === 'all' || inboxFilter === 'direct'
@@ -3135,19 +3191,20 @@ export function MyConnections({
     section,
     shownRows,
   ]);
+  const headingTab = listSpaceSlug ? spaceTab : mobileTab;
   const listTitle =
     section === 'archived'
       ? t('tabs.archived')
       : section === 'messages' && !picking
-      ? embedded || (!isLargeInbox && mobileTab === 'all')
+      ? embedded || (!isLargeInbox && headingTab === 'all')
         ? t('inbox.allTitle')
         : isLargeInbox
         ? t(`inbox.${inboxFilter}Title`)
-        : mobileTab === 'groups'
+        : headingTab === 'groups'
         ? t('groups')
-        : mobileTab === 'channels'
+        : headingTab === 'channels'
         ? t('inbox.roomsTitle')
-        : mobileTab === 'direct'
+        : headingTab === 'direct'
         ? t('inbox.directTitle')
         : t('inbox.allTitle')
       : t('people');
@@ -3528,12 +3585,26 @@ export function MyConnections({
                 'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
                 // Phone uses MessagesInboxMobileTabs for both inboxes. The
                 // sidebar stays for lg+ only.
-                spaceInbox
+                // The scope control needs both labels on one line. The space
+                // menu alone is narrower; widen it while that control is showing.
+                listSpaceSlug && !scopeApplies
                   ? 'hidden lg:block lg:w-56'
                   : 'hidden lg:block lg:w-80',
               )}
             >
-              {spaceInbox ? (
+              {section === 'messages' &&
+              !picking &&
+              spaceInbox &&
+              scopeApplies ? (
+                <div className="mb-3">
+                  <MobileMessagesScopeChoice
+                    value={messagesScope}
+                    onChange={writeMobileMessagesScope}
+                    spaceLabel={scopeSpaceLabel}
+                  />
+                </div>
+              ) : null}
+              {listSpaceSlug ? (
                 <SpaceInboxCategories
                   value={spaceTab}
                   counts={inboxView.tabCounts}
@@ -3567,12 +3638,23 @@ export function MyConnections({
               )}
             >
               <div className="flex shrink-0 flex-col gap-3">
+                {section === 'messages' &&
+                !picking &&
+                spaceInbox &&
+                scopeApplies &&
+                (embedded || !isLargeInbox) ? (
+                  <MobileMessagesScopeChoice
+                    value={messagesScope}
+                    onChange={writeMobileMessagesScope}
+                    spaceLabel={scopeSpaceLabel}
+                  />
+                ) : null}
                 {section === 'messages' && !picking && !embedded ? (
                   <MessagesInboxMobileTabs
-                    value={spaceInbox ? spaceTab : mobileTab}
+                    value={listSpaceSlug ? spaceTab : mobileTab}
                     counts={inboxView.tabCounts}
                     onChange={(next) => {
-                      if (spaceInbox) {
+                      if (listSpaceSlug) {
                         setSpaceTab(next);
                       } else {
                         setMobileTab(next);
@@ -3794,7 +3876,7 @@ export function MyConnections({
                         ? t('noMembersMatchSearch')
                         : t('noMatches')
                       : showChannelTags &&
-                        (spaceInbox
+                        (listSpaceSlug
                           ? spaceTab !== 'direct'
                           : isLargeInbox
                           ? inboxFilter !== 'direct'
