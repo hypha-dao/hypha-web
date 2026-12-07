@@ -33,6 +33,16 @@ export async function setClientState(
     [clientId, to !== 'active'],
   );
   if (to === 'revoked') {
+    // Its channel grants end with it, on every channel (as migration 0115 marks a revoked
+    // client's grant). Links, consents and space grants stay: the client is disabled for good.
+    // Grant rows before token rows, the order `grant revoke` locks them in, so the two never
+    // deadlock.
+    await tx.query(
+      `update channel_client_grants
+          set status = 'revoked', revoked_at = coalesce(revoked_at, now()), updated_at = now()
+        where client_id = $1 and status <> 'revoked'`,
+      [clientId],
+    );
     // Access tokens reference their refresh token; both are keyed by client.
     await tx.query(`delete from as_oauth_access_token where "clientId" = $1`, [
       clientId,
@@ -40,13 +50,5 @@ export async function setClientState(
     await tx.query(`delete from as_oauth_refresh_token where "clientId" = $1`, [
       clientId,
     ]);
-    // Its channel grants end with it, on every channel (as migration 0115 marks a revoked
-    // client's grant). Links, consents and space grants stay: the client is disabled for good.
-    await tx.query(
-      `update channel_client_grants
-          set status = 'revoked', revoked_at = coalesce(revoked_at, now()), updated_at = now()
-        where client_id = $1 and status <> 'revoked'`,
-      [clientId],
-    );
   }
 }

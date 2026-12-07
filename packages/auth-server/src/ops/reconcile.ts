@@ -236,11 +236,13 @@ async function scan(db: Db): Promise<Finding[]> {
     `select ch.slug from channels ch where ch.status = 'active' and not ${channelRow(
       true,
     )}
-        -- Hypha's row is declared next to a legacy /mcp: without one there is no MCP host to
-        -- connect to (a local or API-only setup), so nothing is missing.
+        -- Hypha's row is declared next to a legacy /mcp: with neither a legacy row nor a
+        -- /mcp/hypha row (enabled or not) there is no MCP host to connect to (a local or
+        -- API-only setup), so nothing is missing.
         and (ch.slug <> 'hypha'
              or exists (select 1 from as_oauth_resource r
-                         where r.identifier ~* '^https?://[^/?#]+/mcp([?][^#]*)?$'))
+                         where r.identifier ~* '^https?://[^/?#]+/mcp([?][^#]*)?$')
+             or ${channelRow(false)})
       order by 1`,
   ))
     add({
@@ -306,10 +308,11 @@ async function scan(db: Db): Promise<Finding[]> {
                                                            and l2."resourceId" ~* '/mcp(/[a-z0-9-]+)?([?][^#]*)?$')))))
         and exists (select 1 from as_oauth_resource r
                      where r.identifier ~ '${MCP_CHANNEL_RESOURCE_SQL_PATTERN}' and r.identifier like '%/mcp/' || ch.slug)
+        -- A link to any resource of the channel counts (for Hypha the legacy /mcp too).
         and not exists (select 1 from as_oauth_client_resource l
                          join as_oauth_resource r on r.identifier = l."resourceId"
                         where l."clientId" = g.client_id
-                          and r.identifier ~ '${MCP_CHANNEL_RESOURCE_SQL_PATTERN}' and r.identifier like '%/mcp/' || ch.slug)
+                          and ${slugOfResourceSql('r.identifier')} = ch.slug)
       order by 1, 2`,
   ))
     add({
@@ -324,8 +327,12 @@ async function scan(db: Db): Promise<Finding[]> {
     client_id: string;
     resource: string;
     slug: string;
+    pending: boolean;
   }>(
-    `select l."clientId" as client_id, l."resourceId" as resource, x.slug
+    `select l."clientId" as client_id, l."resourceId" as resource, x.slug,
+            exists (select 1 from channel_client_grants g join channels ch on ch.id = g.channel_id
+                     where g.client_id = l."clientId" and ch.slug = x.slug
+                       and g.status = 'pending') as pending
        from as_oauth_client_resource l
        cross join lateral (select ${slugOfResourceSql(
          'l."resourceId"',
@@ -342,8 +349,14 @@ async function scan(db: Db): Promise<Finding[]> {
       code: 'mcp_link_without_grant',
       severity: 'drift',
       subject: r.client_id,
-      note: `linked to the MCP resource of channel "${r.slug}" without an active or suspended grant there (${r.resource})`,
-      hint: `if the channel should allow it: grant create --channel ${r.slug} --client-id ${r.client_id}; if not, remove the link by hand`,
+      note: `linked to the MCP resource of channel "${
+        r.slug
+      }" without an active or suspended grant there (${r.resource})${
+        r.pending ? '; its grant there is pending' : ''
+      }`,
+      hint: r.pending
+        ? `if the channel should allow it: grant approve --channel ${r.slug} --client-id ${r.client_id}; if not, remove the link by hand (a pending grant has no link)`
+        : `if the channel should allow it: grant create --channel ${r.slug} --client-id ${r.client_id}; if not, remove the link by hand`,
     });
 
   for (const r of await q<{ client_id: string; slug: string }>(
@@ -389,6 +402,9 @@ async function scan(db: Db): Promise<Finding[]> {
       where not exists (select 1 from channel_client_grants g
                          where g.client_id = sg."clientId" and g.channel_id = sg.channel_id
                            and g.status in ('active', 'suspended'))
+        -- A revoked client keeps its space choices on purpose (client revoke): not drift.
+        and not exists (select 1 from client_profiles p
+                         where p.client_id = sg."clientId" and p.status = 'revoked')
       group by 1, 2 order by 1, 2`,
   ))
     add({

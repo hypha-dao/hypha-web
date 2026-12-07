@@ -614,11 +614,25 @@ run('channel grants and channel MCP resources', () => {
       ).toBe('revoked');
     });
 
-    it('client revoke revokes its grants on every channel', async () => {
+    it('client revoke revokes its grants on every channel; its kept space choices are not drift', async () => {
       await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
+      expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
       await revokeClient(ctx, { clientId: APP });
       expect((await grantOf('hypha'))?.status).toBe('revoked');
       expect((await grantOf('amsterdam'))?.status).toBe('revoked');
+      expect((await reconcile(ctx)).findings.map((f) => f.code)).not.toContain(
+        'space_grant_without_channel_grant',
+      );
+    });
+
+    it('a Hypha mcp_host linked to the legacy /mcp only is not missing its own-channel link', async () => {
+      await s.pool.query(
+        `delete from as_oauth_client_resource where "clientId" = $1 and "resourceId" = $2`,
+        [APP, t.MCP_HYPHA],
+      );
+      expect((await reconcile(ctx)).findings.map((f) => f.code)).not.toContain(
+        'active_grant_without_link',
+      );
     });
 
     it('client create keeps a grant made for it before, and refuses a client that could never be granted', async () => {
@@ -668,6 +682,14 @@ run('channel grants and channel MCP resources', () => {
       expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
       const [hypha] = await listConnectedApps(s.pool, h.PERSON);
       expect(hypha).toMatchObject({ spacesEditable: true });
+      // Approving on Amsterdam again replaces the consent's resources; the Hypha choice the
+      // person still holds stays on the page, editable.
+      expect((await connect(AMS)).token?.status).toBe(200);
+      const [again] = await listConnectedApps(s.pool, h.PERSON);
+      expect(again).toMatchObject({ spacesEditable: true });
+      expect(
+        await changeConnectedAppSpaces(s.pool, h.PERSON, again!.id, 'all'),
+      ).toBe('ok');
     });
   });
 

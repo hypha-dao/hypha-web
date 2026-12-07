@@ -219,7 +219,8 @@ export async function healOwnChannelGrant<T>(
 ): Promise<T> {
   const first = await lookup();
   if (!missing(first)) return first;
-  if (!(await ensureOwnChannelGrant(db, clientId))) return first;
+  await ensureOwnChannelGrant(db, clientId);
+  // Look again whatever the insert did: a concurrent request may have written the row first.
   return lookup();
 }
 

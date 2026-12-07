@@ -138,7 +138,15 @@ export async function listConnectedApps(
       clientDiscoveryId: r.clientDiscoveryId,
       registration: r.registration,
     });
-    const channelId = channels[i]!;
+    // A Hypha choice the person still holds stays on the page even when the consent's last
+    // approval was on another channel (the library keeps one consent row per app): it is the one
+    // that can be edited, and the other channel can only be "all" until PR 4.
+    const consentChannel = channels[i]!;
+    const channelId = grants.rows.some(
+      (g) => g.clientId === r.clientId && g.channelId === HYPHA_CHANNEL_ID,
+    )
+      ? HYPHA_CHANNEL_ID
+      : consentChannel;
     const mode = grants.rows.find(
       (g) => g.clientId === r.clientId && g.channelId === channelId,
     )?.mode;
@@ -283,7 +291,14 @@ export async function changeConnectedAppSpaces(
     if (!asArray(row.scopes).includes('spaces:read')) return 'no_read_scope';
     // The grant on the app's channel, the one its tokens read. Only Hypha's Spaces can be
     // chosen one by one until PR 4 (as on the consent page).
-    const [channelId] = await consentChannels(tx, [row]);
+    // Same channel as the list shows: a Hypha choice the person still holds, else the consent's.
+    const { rows: hyphaChoice } = await tx.query(
+      'select 1 from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
+      [personId, row.clientId, HYPHA_CHANNEL_ID],
+    );
+    const channelId = hyphaChoice.length
+      ? HYPHA_CHANNEL_ID
+      : (await consentChannels(tx, [row]))[0];
     if (value !== 'all' && channelId !== HYPHA_CHANNEL_ID)
       throw new GrantError('unknown_space');
     await replaceGrantIn(tx, personId, row.clientId, channelId!, value);
