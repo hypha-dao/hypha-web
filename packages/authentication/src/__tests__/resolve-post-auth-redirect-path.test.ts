@@ -9,6 +9,7 @@ import {
 } from '../auth-return-path';
 import {
   keepSpaceInviteSearch,
+  accountLoginEntryPath,
   resolveAccountEntryPath,
   resolvePostAuthRedirectPath,
   resolvePostAuthRedirectPathOrDefault,
@@ -288,5 +289,30 @@ describe('resolveAccountEntryPath', () => {
     expect(resolveAccountEntryPath({ lang: 'en', hasProfile: true })).toBe(
       '/en/home',
     );
+  });
+});
+
+describe('accountLoginEntryPath', () => {
+  it('opens the bare locale so the app root can pick last space or Network', () => {
+    expect(accountLoginEntryPath('en')).toBe('/en');
+    expect(accountLoginEntryPath('de')).toBe('/de');
+    expect(accountLoginEntryPath()).toBe('/');
+  });
+
+  it('is the post-login fallback outside a space, not Home', () => {
+    expect(
+      resolvePostAuthRedirectPathOrDefault({
+        pathname: '/en/network',
+        lang: 'en',
+        baseRedirectPath: accountLoginEntryPath('en'),
+      }),
+    ).toBe('/en');
+    expect(
+      resolvePostAuthRedirectPathOrDefault({
+        pathname: '/pt/home',
+        lang: 'pt',
+        baseRedirectPath: accountLoginEntryPath('pt'),
+      }),
+    ).toBe('/pt');
   });
 });

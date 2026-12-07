@@ -79,10 +79,7 @@ import {
   shouldShowMessagesNav,
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
-import {
-  clearLastVisitedSpaceState,
-  spacesTabHref,
-} from '../../common/app-navigation-session';
+import { spacesTabHref } from '../../common/app-navigation-session';
 
 const OPEN_MOBILE_CREATE = 'hypha:open-mobile-create';
 
@@ -519,10 +516,7 @@ export function MobileTabBar({
               <button
                 type="button"
                 className="flex w-full items-center px-3 py-3 text-left text-2 text-error-11 hover:bg-accent-2"
-                onClick={() => {
-                  clearLastVisitedSpaceState();
-                  logout();
-                }}
+                onClick={() => logout()}
               >
                 {t('logout')}
               </button>

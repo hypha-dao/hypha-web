@@ -197,8 +197,9 @@ export function preferredSpaceSlug(currentSlug?: string | null): string | null {
 }
 
 /**
- * Drop stored last-space marks (local + this tab). Call on logout so the next
- * signed-out visit does not reopen a space from the previous session.
+ * Drop stored last-space marks (local + this tab). Signed-out entry already
+ * ignores visit history; prefer that over clearing so a later sign-in can
+ * still reopen the last space.
  */
 export function clearLastVisitedSpaceState(): void {
   clearRecentSpaceHistory();

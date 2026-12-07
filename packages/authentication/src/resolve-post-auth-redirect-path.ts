@@ -157,7 +157,9 @@ export function keepSpaceInviteSearch(path: string, search: string): string {
 
 /**
  * Authenticated entry. A Privy session with no `people` row opens the welcome
- * flow. A session that already has a profile opens Home.
+ * flow. A session that already has a profile opens Home (signup completion and
+ * explicit home links). Returning sign-in from a non-space page uses
+ * {@link accountLoginEntryPath} instead — last space → membership → Network.
  * Never `/interactive-create` (space AI) and never `/my-spaces`.
  */
 export function resolveAccountEntryPath({
@@ -168,6 +170,15 @@ export function resolveAccountEntryPath({
   hasProfile: boolean;
 }): string {
   return hasProfile ? accountHomePath(lang) : accountSignupPath(lang);
+}
+
+/**
+ * Where a returning sign-in lands when there is no space/invite return path.
+ * Bare `/{lang}` runs the app-root entry (last space → membership → Network).
+ * Space links and invites still win via the auth return path.
+ */
+export function accountLoginEntryPath(lang?: string): string {
+  return lang ? `/${lang}` : '/';
 }
 
 function accountHomePath(lang?: string): string {

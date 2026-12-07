@@ -23,6 +23,7 @@ import {
 } from 'react';
 import type { Locale } from '@hypha-platform/i18n';
 import {
+  accountLoginEntryPath,
   consumeAuthReturnPath,
   keepSpaceInviteSearch,
   peekAuthReturnPath,
@@ -35,10 +36,7 @@ import {
 } from '../../common/get-path-function';
 import { ButtonNavItemProps } from '@hypha-platform/ui';
 import { useTheme } from 'next-themes';
-import {
-  clearLastVisitedSpaceState,
-  spacesTabHref,
-} from '../../common/app-navigation-session';
+import { spacesTabHref } from '../../common/app-navigation-session';
 import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import {
@@ -153,14 +151,15 @@ export const ConnectedButtonProfile = ({
       pathname !== newUserRedirectPath &&
       pathname !== signupPath
     ) {
-      // Space AI onboarding is not the account entry. A profile goes Home
-      // (or back to the space they were already in).
+      // Space AI onboarding is not the account entry. A space/invite return
+      // path wins; otherwise bare /{lang} runs last space → membership →
+      // Network. Signup completion still uses Home via resolveSignupDestination.
       if (!isInteractiveCreatePath(pathname)) {
         const nextPath = keepSpaceInviteSearch(
           resolvePostAuthRedirectPathOrDefault({
             pathname,
             lang: locale,
-            baseRedirectPath: homePath,
+            baseRedirectPath: accountLoginEntryPath(locale),
           }),
           window.location.search,
         );
@@ -226,7 +225,6 @@ export const ConnectedButtonProfile = ({
   const [loggingOut, setLoggingOut] = useState(false);
   const handleLogout = useCallback(() => {
     setLoggingOut(true);
-    clearLastVisitedSpaceState();
     logout();
   }, [logout]);
 
