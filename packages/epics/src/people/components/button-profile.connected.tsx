@@ -153,7 +153,7 @@ export const ConnectedButtonProfile = ({
     ) {
       // Space AI onboarding is not the account entry. A space/invite return
       // path wins; otherwise bare /{lang} runs last space → membership →
-      // Network. Signup completion still uses Home via resolveSignupDestination.
+      // Network (same entry as finished signup without a space return).
       if (!isInteractiveCreatePath(pathname)) {
         const nextPath = keepSpaceInviteSearch(
           resolvePostAuthRedirectPathOrDefault({

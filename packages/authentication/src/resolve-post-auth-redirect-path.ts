@@ -116,12 +116,6 @@ export function resolvePostAuthRedirectPathOrDefault(
   return params.baseRedirectPath;
 }
 
-function pathHasInvite(path: string): boolean {
-  const queryIndex = path.indexOf('?');
-  if (queryIndex === -1 || !path.includes('/dho/')) return false;
-  return new URLSearchParams(path.slice(queryIndex + 1)).has('invite');
-}
-
 /**
  * Finished signup destination (phone Focus included):
  * 1. Stored space/invite return path — always followed (`saveAuthReturnPath`
