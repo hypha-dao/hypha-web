@@ -482,6 +482,39 @@ describe('locale negotiation (no locale in the path)', () => {
       pathname: '/wl/space-one/de/members',
     });
   });
+
+  it('a saved language wins over the browser when the path has none', () => {
+    expect(
+      resolve('h', '/embed/space-one', CONFIG, {
+        ...OPTIONS,
+        acceptLanguage: 'de',
+        localeCookie: 'pt',
+      }),
+    ).toMatchObject({
+      locale: 'pt',
+      pathname: '/wl/space-one/pt/overview',
+    });
+  });
+
+  it('a locale in the path wins over the saved language', () => {
+    expect(
+      resolve('h', '/embed/space-one/de/members', CONFIG, {
+        ...OPTIONS,
+        localeCookie: 'pt',
+        acceptLanguage: 'fr',
+      }),
+    ).toMatchObject({ locale: 'de', pathname: '/wl/space-one/de/members' });
+  });
+
+  it('an unknown saved language is ignored', () => {
+    expect(
+      resolve('h', '/embed/space-one', CONFIG, {
+        ...OPTIONS,
+        acceptLanguage: 'fr',
+        localeCookie: 'not-a-locale',
+      }),
+    ).toMatchObject({ locale: 'fr' });
+  });
 });
 
 describe('review follow-ups', () => {
@@ -535,5 +568,11 @@ describe('review follow-ups', () => {
     expect(localeForPath('/embed/unknown/pt/overview', options)).toBe('pt');
     expect(localeForPath('/embed/unknown/overview', options)).toBe('de');
     expect(localeForPath('/embed/unknown', { ...OPTIONS })).toBe('en');
+    expect(
+      localeForPath('/embed/unknown/overview', {
+        ...options,
+        localeCookie: 'pt',
+      }),
+    ).toBe('pt');
   });
 });

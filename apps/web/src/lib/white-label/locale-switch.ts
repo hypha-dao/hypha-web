@@ -13,13 +13,15 @@ function decoded(segment: string): string {
  * Browser URL of the page the visitor is on, in another language: the same
  * Space, section and detail path, the same query. Pure.
  *
- * - Host: `[/<locale>]/<rest>` becomes `/<next>/<rest>`; the resolver sets the
- *   locale cookie when it sees a locale in the path (first party), so the
- *   choice persists across pages and reloads.
+ * - Host: `[/<locale>]/<rest>` becomes `/<next>/<rest>`. The language control
+ *   stores the locale cookie, and the middleware stores it again when the path
+ *   carries a locale, so a later visit to the host root keeps the choice.
  * - Frame: `/embed/<slug>[/<locale>]/<rest>` becomes
- *   `/embed/<slug>/<next>/<rest>`; no cookie, the path carries the language
- *   (the query keeps the selected client: the one the server chose, also when
- *   it came from the embedding page and not the URL, as in-frame links do).
+ *   `/embed/<slug>/<next>/<rest>`. The path carries the language for this
+ *   page; the same cookie is stored so a later visit to `/embed/<slug>` (no
+ *   locale) keeps it. The query keeps the selected client: the one the server
+ *   chose, also when it came from the embedding page and not the URL, as
+ *   in-frame links do.
  *
  * A leading segment counts as the locale only when it decodes to a supported
  * code (as the resolver does, so `%70t` is the locale `pt`, not a section).

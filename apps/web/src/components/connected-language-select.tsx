@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { LanguageSelect } from '@hypha-platform/ui';
 import { routing, localeMetadata } from '@hypha-platform/i18n/client';
+import { rememberLocale } from '@hypha-platform/i18n/locale-cookie';
 
 function localeFromPathname(pathname: string): string | null {
   const first = pathname.split('/').filter(Boolean)[0];
@@ -47,9 +48,10 @@ export function ConnectedLanguageSelect({
     if (nextLocale === urlLocale) return;
 
     setPendingLocale(nextLocale);
+    rememberLocale(nextLocale);
 
     // Swap only the leading /<locale> segment and do a full navigation
-    // so the middleware processes the request and sets the NEXT_LOCALE cookie
+    // so the middleware sees the choice and keeps the NEXT_LOCALE cookie.
     const newPathname = pathname.replace(
       new RegExp(`^/${urlLocale}(?=/|$)`),
       `/${nextLocale}`,

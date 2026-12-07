@@ -319,7 +319,11 @@ export function MobileTabBar({
   const membershipSlugs = memberSpaces
     .map((space) => space.slug?.trim())
     .filter((slug): slug is string => Boolean(slug));
-  const spacesHref = spacesTabHref({ lang, membershipSlugs });
+  const spacesHref = spacesTabHref({
+    lang,
+    membershipSlugs,
+    currentSlug: getDhoSpaceSlugFromPathname(pathname),
+  });
   const spacesLabel = singleSpace ? t('space') : t('mySpaces');
   const walletHref = `/${lang}/my-wallet`;
   const networkHref = `/${lang}/network`;

@@ -26,6 +26,7 @@ import {
   type InboxFilter,
   type MobileInboxTab,
 } from './messages-inbox';
+import { type MobileMessagesScope } from './mobile-messages-scope';
 
 const SPACE_CATEGORY_ICONS: Record<MobileInboxTab, ElementType> = {
   all: MessagesSquare,
@@ -320,6 +321,54 @@ export function SpaceInboxCategories({
                 {count}
               </span>
             ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * All messages or this space's messages. Shown on the space messages screen
+ * and in the chat side panel, in Focus on iPad and web as well as on a phone,
+ * so both lists follow the same choice.
+ */
+export function MobileMessagesScopeChoice({
+  value,
+  onChange,
+  spaceLabel,
+}: {
+  value: MobileMessagesScope;
+  onChange: (scope: MobileMessagesScope) => void;
+  /** This space's wording, such as "Community messages". */
+  spaceLabel?: string;
+}) {
+  const t = useTranslations('Connections');
+  const options: Array<{ value: MobileMessagesScope; label: string }> = [
+    { value: 'space', label: spaceLabel?.trim() || t('inbox.scopeSpace') },
+    { value: 'all', label: t('inbox.allTitle') },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label={t('inbox.scopeLabel')}
+      className="flex w-full border border-border bg-neutral-3"
+    >
+      {options.map((option) => {
+        const selected = value === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            data-testid={`messages-scope-${option.value}`}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'flex-1 px-3 py-2 text-center text-2 leading-5 text-balance text-foreground',
+              selected ? 'bg-background font-medium' : 'bg-transparent',
+            )}
+          >
+            {option.label}
           </button>
         );
       })}

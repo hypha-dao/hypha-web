@@ -116,31 +116,29 @@ export function resolvePostAuthRedirectPathOrDefault(
   return params.baseRedirectPath;
 }
 
-function pathHasInvite(path: string): boolean {
-  const queryIndex = path.indexOf('?');
-  if (queryIndex === -1 || !path.includes('/dho/')) return false;
-  return new URLSearchParams(path.slice(queryIndex + 1)).has('invite');
-}
-
 /**
- * Finished signup opens Home. A space invite is the one exception: that link
- * is where they land, with `invite` still on the URL.
- * Any other stored space is consumed here so Home does not send them back.
+ * Finished signup destination (phone Focus included):
+ * 1. Stored space/invite return path — always followed (`saveAuthReturnPath`
+ *    only stores `/dho/...`, so invites and plain space links both win).
+ * 2. Otherwise bare `/{lang}` (last space → membership → Network), not Home.
  */
 export function resolveSignupDestination({
   lang,
-  homePath,
+  homePath: _homePath,
 }: {
   lang?: string;
-  homePath: string;
+  /** Kept for callers; unused. Entry path replaced Home. */
+  homePath?: string;
 }): string {
+  const entryPath = accountLoginEntryPath(lang);
   const returnPath = resolvePostAuthRedirectPath({
     pathname: '',
     lang,
-    baseRedirectPath: homePath,
+    baseRedirectPath: entryPath,
   });
-  if (returnPath && pathHasInvite(returnPath)) return returnPath;
-  return homePath;
+  // Only DHO paths are ever stored; follow every one (invite or space link).
+  if (returnPath) return returnPath;
+  return entryPath;
 }
 
 /**
@@ -157,7 +155,9 @@ export function keepSpaceInviteSearch(path: string, search: string): string {
 
 /**
  * Authenticated entry. A Privy session with no `people` row opens the welcome
- * flow. A session that already has a profile opens Home.
+ * flow. A session that already has a profile opens Home (explicit home links).
+ * Returning sign-in and finished signup (when no space/invite return) use
+ * {@link accountLoginEntryPath} — last space → membership → Network.
  * Never `/interactive-create` (space AI) and never `/my-spaces`.
  */
 export function resolveAccountEntryPath({
@@ -168,6 +168,15 @@ export function resolveAccountEntryPath({
   hasProfile: boolean;
 }): string {
   return hasProfile ? accountHomePath(lang) : accountSignupPath(lang);
+}
+
+/**
+ * Where a returning sign-in lands when there is no space/invite return path.
+ * Bare `/{lang}` runs the app-root entry (last space → membership → Network).
+ * Space links and invites still win via the auth return path.
+ */
+export function accountLoginEntryPath(lang?: string): string {
+  return lang ? `/${lang}` : '/';
 }
 
 function accountHomePath(lang?: string): string {

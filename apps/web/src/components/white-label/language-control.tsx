@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useTranslations } from 'next-intl';
 import { LanguageSelect } from '@hypha-platform/ui';
 import { routing, localeMetadata } from '@hypha-platform/i18n/client';
+import { rememberLocale } from '@hypha-platform/i18n/locale-cookie';
 import { useWhiteLabel } from './white-label-provider';
 import { localeSwitchHref } from '@web/lib/white-label/locale-switch';
 
@@ -17,9 +18,9 @@ import { localeSwitchHref } from '@web/lib/white-label/locale-switch';
  * or the browser. It shares the presentational `LanguageSelect`, with the
  * active language taken from the server-resolved page language.
  *
- * Choosing a language is a full navigation to the same page in the new
- * language (see `localeSwitchHref`), so the middleware resolves it: on a host
- * it sets the locale cookie; in the frame the path alone carries it.
+ * Choosing a language stores `NEXT_LOCALE` and navigates to the same page in
+ * that language (see `localeSwitchHref`). A later visit with no locale in the
+ * path — the host root, or the frame's `/embed/<slug>` — uses the cookie.
  */
 export function WhiteLabelLanguageControl() {
   const ctx = useWhiteLabel();
@@ -39,6 +40,7 @@ export function WhiteLabelLanguageControl() {
       footerNote={t('languageContentNote')}
       onLocaleChange={(next) => {
         if (next === ctx.lang) return;
+        rememberLocale(next);
         window.location.assign(
           localeSwitchHref(
             ctx,

@@ -132,7 +132,8 @@ export function subscribeRecentSpaceSlugs(
   };
 }
 
-function readLastActiveSpaceSlug(): string | null {
+/** Space the member last opened. Kept after they leave it. */
+export function readLastActiveSpaceSlug(): string | null {
   if (typeof window === 'undefined') return null;
   try {
     return normalizeSlug(
@@ -141,6 +142,12 @@ function readLastActiveSpaceSlug(): string | null {
   } catch {
     return null;
   }
+}
+
+/** Drop visit history so a signed-out session cannot reopen a signed-in space. */
+export function clearRecentSpaceHistory(): void {
+  writeLastActiveSpaceSlug(null);
+  writeRecentSpaceSlugs([]);
 }
 
 function writeLastActiveSpaceSlug(slug?: string | null): void {
@@ -169,8 +176,9 @@ export function syncRecentSpacesForActiveSlug(
   const active = normalizeSlug(activeSlug);
   const previousActive = readLastActiveSpaceSlug();
 
+  // Leaving a space must keep the last one. Clearing it made Spaces and the
+  // app root fall through to the first membership instead of the space opened.
   if (!active) {
-    writeLastActiveSpaceSlug(null);
     return readRecentSpaceSlugs();
   }
 

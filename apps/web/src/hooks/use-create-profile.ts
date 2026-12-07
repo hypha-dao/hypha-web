@@ -122,12 +122,10 @@ export const useCreateProfile = (
         }
 
         const lang = params?.lang;
-        const homePath = lang ? `/${lang}/home` : '/en/home';
-        // An invite returns to that space. Every other signup opens Home.
-        // Either way this new account's Home is the AI orientation.
+        // Space/invite return path wins. Otherwise /{lang} (last space →
+        // membership → Network) so phone Focus is not left on Home.
         const nextPath = resolveSignupDestination({
           lang: typeof lang === 'string' ? lang : undefined,
-          homePath,
         });
 
         // Prevent post-signup redirect guards from briefly treating the user
