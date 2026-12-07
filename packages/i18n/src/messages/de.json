@@ -6485,7 +6485,7 @@
     "button": "Meinen Agenten verbinden",
     "buttonAria": "Meinen KI-Agenten mit Hypha verbinden",
     "title": "Meinen Agenten verbinden",
-    "subtitle": "Startet nur lesend. Schreiben ist beim Freigeben eine eigene Entscheidung.",
+    "subtitle": "Verbinde mit reinem Lesezugriff oder mit Schreibzugriff, begrenzt auf die Spaces deiner Wahl.",
     "info": "Deine KI-App liest, was du in Hypha siehst, erst nach deiner Freigabe. Du wählst die Spaces. Schreiben ist eine separate Entscheidung bei der Freigabe; erlaubst du es, kann die App schreiben, ohne erneut zu fragen. Du kannst die Verbindung jederzeit unter Verbundene Apps verwalten trennen.",
     "moreInfo": "Mehr Informationen",
     "chooseApp": "Wähle deine KI-App",

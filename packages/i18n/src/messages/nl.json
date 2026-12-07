@@ -6491,7 +6491,7 @@
     "button": "Verbind mijn agent",
     "buttonAria": "Verbind mijn AI-agent met Hypha",
     "title": "Verbind mijn agent",
-    "subtitle": "Begint alleen-lezen. Schrijven is een aparte keuze bij het goedkeuren.",
+    "subtitle": "Verbind met alleen-lezen of schrijftoegang, beperkt tot de spaces die je kiest.",
     "info": "Je AI-app leest wat jij in Hypha ziet, pas nadat je hem goedkeurt. Jij kiest de spaces. Schrijven is een aparte keuze bij het goedkeuren; als je het toestaat, kan de app schrijven zonder opnieuw te vragen. Je kunt de app altijd loskoppelen via Verbonden apps beheren.",
     "moreInfo": "Meer informatie",
     "chooseApp": "Kies je AI-app",

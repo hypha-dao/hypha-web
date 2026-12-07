@@ -6484,7 +6484,7 @@
     "button": "Conectar meu agente",
     "buttonAria": "Conectar meu agente de IA ao Hypha",
     "title": "Conectar meu agente",
-    "subtitle": "Começa somente leitura. Escrever é uma escolha separada ao aprovar.",
+    "subtitle": "Conecte com acesso somente leitura ou de escrita, limitado aos espaços que você escolher.",
     "info": "Seu app de IA lê o que você vê no Hypha, só depois que você o aprova. Você escolhe os espaços. Escrever é uma escolha à parte ao aprovar; se você permitir, o app pode escrever sem perguntar de novo. Você pode desconectá-lo quando quiser em Gerenciar apps conectados.",
     "moreInfo": "Mais informações",
     "chooseApp": "Escolha seu app de IA",
