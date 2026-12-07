@@ -22,6 +22,7 @@ import {
   mobileInboxTabCounts,
   rowMatchesMobileInboxTab,
   type InboxContext,
+  type InboxPlace,
 } from '../messages-inbox';
 
 const context: InboxContext = {
@@ -556,6 +557,7 @@ describe('messages inbox context', () => {
           kind: 'proposal',
           spaceTitle: 'Hypha Platform',
           spaceSlug: 'hypha-platform',
+          logoUrl: null,
           ecosystemTitle: 'Hypha',
           ecosystemSlug: 'hypha',
           signalTitle: null,
@@ -1199,9 +1201,10 @@ describe('messages inbox context', () => {
 });
 
 describe('inboxContextHref', () => {
-  const place = {
+  const place: Omit<InboxPlace, 'kind'> = {
     spaceTitle: 'Hypha Platform',
     spaceSlug: 'hypha-platform',
+    logoUrl: null,
     ecosystemTitle: 'Hypha',
     ecosystemSlug: 'hypha',
     signalTitle: 'Roadmap page',
