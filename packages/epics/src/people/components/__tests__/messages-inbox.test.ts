@@ -325,6 +325,50 @@ describe('messages inbox filters', () => {
     expect(inboxFilterCounts([{ kind: 'pipeline', unread: 1 }]).spaces).toEqual(
       { total: 1, unread: 1 },
     );
+
+    // Logo must come from the pipeline label even when `spaces` is empty —
+    // otherwise Hypha Energy opportunities render a blank circle.
+    const logoFromLabel = channelRowsFromSnapshots(
+      [
+        {
+          roomId: '!deal:hs',
+          roomType: 'io.hypha.room.pipeline',
+          name: 'Acme room',
+          aliases: [],
+          preview: 'Can we move this forward?',
+          mine: false,
+          lastTs: recent,
+          unread: 1,
+        },
+      ],
+      {
+        spaces: [],
+        signals: [],
+        proposals: [],
+        contexts: [],
+        quests: [],
+        pipelines: [
+          {
+            roomId: '!deal:hs',
+            title: 'Acme',
+            dealId: 42,
+            spaceSlug: 'hypha-energy',
+            spaceTitle: 'Hypha Energy',
+            rootSlug: 'hypha',
+            rootTitle: 'Hypha',
+            logoUrl: 'https://example.com/hypha-energy.png',
+          },
+        ],
+      },
+      'Network',
+      now,
+    );
+    expect(logoFromLabel[0]?.logoUrl).toBe(
+      'https://example.com/hypha-energy.png',
+    );
+    expect(logoFromLabel[0]?.inbox.logoUrl).toBe(
+      'https://example.com/hypha-energy.png',
+    );
   });
 
   it('lists a pipeline conversation only after it has a message', () => {

@@ -70,6 +70,8 @@ export type InboxPlace = {
   kind: InboxChannelKind;
   spaceTitle: string | null;
   spaceSlug: string | null;
+  /** Space mark from the channel label when the spaces list lookup would miss. */
+  logoUrl: string | null;
   ecosystemTitle: string | null;
   ecosystemSlug: string | null;
   signalTitle: string | null;
@@ -684,10 +686,19 @@ export function resolveInboxPlace(
     clean(alias?.ecosystemSlug as string | undefined);
   const ecosystemTitle =
     clean(owner?.rootTitle) ?? clean(space?.rootTitle) ?? null;
+  const ownerLogo = clean(
+    signal?.logoUrl ??
+      quest?.logoUrl ??
+      proposal?.logoUrl ??
+      section?.logoUrl ??
+      pipeline?.logoUrl ??
+      null,
+  );
   return {
     kind,
     spaceTitle: clean(owner?.spaceTitle) ?? clean(space?.title),
     spaceSlug: clean(owner?.spaceSlug) ?? clean(space?.slug),
+    logoUrl: ownerLogo ?? clean(space?.logoUrl),
     ecosystemTitle,
     ecosystemSlug,
     signalTitle: clean(signal?.title),
@@ -867,6 +878,7 @@ export function directInboxPlace(kind: 'dm' | 'group'): InboxPlace {
     kind,
     spaceTitle: null,
     spaceSlug: null,
+    logoUrl: null,
     ecosystemTitle: null,
     ecosystemSlug: null,
     signalTitle: null,
@@ -1059,11 +1071,12 @@ export function channelRowsFromSnapshots(
     ].filter((value): value is string => Boolean(value));
     const spaceSlug = place.spaceSlug?.trim().toLowerCase() ?? '';
     const ecosystemSlug = place.ecosystemSlug?.trim().toLowerCase() ?? '';
-    // Signal / proposal / room rows need the parent space mark. Ecosystem
-    // channels often only carry the root slug.
+    // Prefer the logo on the place (from the channel label). A spaces-list
+    // lookup alone misses labeled rows when that space is not in `spaces`.
     const logoUrl =
-      (spaceSlug ? logoBySlug.get(spaceSlug) : null) ??
-      (ecosystemSlug ? logoBySlug.get(ecosystemSlug) : null) ??
+      place.logoUrl?.trim() ||
+      (spaceSlug ? logoBySlug.get(spaceSlug) : null) ||
+      (ecosystemSlug ? logoBySlug.get(ecosystemSlug) : null) ||
       null;
     rows.push({
       person: {
