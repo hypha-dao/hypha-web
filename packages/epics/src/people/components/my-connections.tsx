@@ -2201,19 +2201,22 @@ export function MyConnections({
       .map((row) => row.roomId.trim())
       .filter(Boolean)
       .sort();
-    return ids.slice(0, 200).join(',');
+    return ids.slice(0, 500).join(',');
   }, [channels]);
   const { data: inboxContext } = useSWR<InboxContext>(
     section === 'messages' && jwt
       ? ['/api/v1/people/me/message-inbox-context', jwt, joinedChannelRoomKey]
       : null,
     async ([url, token, rooms]) => {
-      const qs =
-        typeof rooms === 'string' && rooms.length > 0
-          ? `?rooms=${encodeURIComponent(rooms)}`
-          : '';
-      const response = await fetch(`${url}${qs}`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const roomIds =
+        typeof rooms === 'string' && rooms.length > 0 ? rooms.split(',') : [];
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ rooms: roomIds }),
       });
       // Keep the last good labels/logos — returning EMPTY on error (or while a
       // rooms= key change refetches) paints kind glyphs over space marks.

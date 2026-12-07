@@ -1078,9 +1078,11 @@ export function channelRowsFromSnapshots(
     const ecosystemSlug = place.ecosystemSlug?.trim().toLowerCase() ?? '';
     // Prefer the logo on the place (from the channel label). A spaces-list
     // lookup alone misses labeled rows when that space is not in `spaces`.
+    const roomLocal = roomId.split(':')[0];
     const logoUrl =
       place.logoUrl?.trim() ||
       context.roomLogos?.[roomId]?.trim() ||
+      (roomLocal ? context.roomLogos?.[roomLocal]?.trim() : null) ||
       (spaceSlug ? logoBySlug.get(spaceSlug) : null) ||
       (ecosystemSlug ? logoBySlug.get(ecosystemSlug) : null) ||
       null;

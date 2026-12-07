@@ -115,7 +115,7 @@ const PIPELINE_LABEL_LIMIT = 400;
 /** Every signal that emails or pushes this member. Do not drop one of these. */
 const NOTIFIED_SIGNAL_LIMIT = 1000;
 /** Joined Matrix room ids the client asks to label (logo + context link). */
-const JOINED_ROOM_LABEL_LIMIT = 200;
+const JOINED_ROOM_LABEL_LIMIT = 500;
 const MEMBER_SPACES_TIMEOUT_MS = 8_000;
 
 function uniqueRoomIds(ids: readonly string[] | null | undefined): string[] {
@@ -836,6 +836,17 @@ async function logosByJoinedRoom(
 ): Promise<Map<string, string>> {
   if (roomIds.length === 0) return new Map();
   const ids = [...roomIds];
+  const locals = [
+    ...new Set(ids.map((id) => id.split(':')[0]).filter((id) => id.length > 1)),
+  ];
+  const sameRoom = (column: Parameters<typeof inArray>[0]) =>
+    or(
+      inArray(column, ids),
+      sql`split_part(btrim(${column}), ':', 1) in (${sql.join(
+        locals.map((local) => sql`${local}`),
+        sql`, `,
+      )})`,
+    );
   const [
     signalHits,
     dealHits,
@@ -847,40 +858,55 @@ async function logosByJoinedRoom(
     db
       .select({ roomId: coherences.roomId, spaceId: coherences.spaceId })
       .from(coherences)
-      .where(inArray(coherences.roomId, ids)),
+      .where(sameRoom(coherences.roomId)),
     db
       .select({ roomId: deals.chatRoomId, spaceId: deals.spaceId })
       .from(deals)
-      .where(inArray(deals.chatRoomId, ids)),
+      .where(sameRoom(deals.chatRoomId)),
     db
       .select({ roomId: documents.chatRoomId, spaceId: documents.spaceId })
       .from(documents)
-      .where(inArray(documents.chatRoomId, ids)),
+      .where(sameRoom(documents.chatRoomId)),
     db
       .select({
         roomId: spaceContextSections.chatRoomId,
         spaceId: spaceContextSections.spaceId,
       })
       .from(spaceContextSections)
-      .where(inArray(spaceContextSections.chatRoomId, ids)),
+      .where(sameRoom(spaceContextSections.chatRoomId)),
     db
       .select({
         roomId: spaceQuests.chatRoomId,
         spaceId: spaceQuests.spaceId,
       })
       .from(spaceQuests)
-      .where(inArray(spaceQuests.chatRoomId, ids)),
+      .where(sameRoom(spaceQuests.chatRoomId)),
     db
       .select({ roomId: spaces.chatRoomId, spaceId: spaces.id })
       .from(spaces)
-      .where(inArray(spaces.chatRoomId, ids)),
+      .where(sameRoom(spaces.chatRoomId)),
   ]);
 
+  const askedByLocal = new Map<string, string[]>();
+  for (const id of ids) {
+    const local = id.split(':')[0];
+    const list = askedByLocal.get(local) ?? [];
+    list.push(id);
+    askedByLocal.set(local, list);
+  }
   const roomToSpace = new Map<string, number>();
   const remember = (roomId: string | null, spaceId: number | null) => {
     const room = roomId?.trim();
-    if (!room || spaceId == null || roomToSpace.has(room)) return;
-    roomToSpace.set(room, spaceId);
+    if (!room || spaceId == null) return;
+    const keys = new Set<string>([
+      room,
+      room.split(':')[0],
+      ...(askedByLocal.get(room.split(':')[0]) ?? []),
+    ]);
+    for (const key of keys) {
+      if (!key || roomToSpace.has(key)) continue;
+      roomToSpace.set(key, spaceId);
+    }
   };
   for (const row of signalHits) remember(row.roomId, row.spaceId);
   for (const row of dealHits) remember(row.roomId, row.spaceId);
