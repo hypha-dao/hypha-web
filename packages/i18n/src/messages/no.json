@@ -6497,7 +6497,7 @@
     "button": "Koble til agenten min",
     "buttonAria": "Koble AI-agenten min til Hypha",
     "title": "Koble til agenten min",
-    "subtitle": "Starter skrivebeskyttet. Skriving er et eget valg når du godkjenner.",
+    "subtitle": "Koble til med skrivebeskyttet tilgang eller skrivetilgang, begrenset til områdene du velger.",
     "info": "AI-appen din leser det du ser i Hypha, først etter at du har godkjent den. Du velger områdene (spaces). Skriving er et eget valg når du godkjenner; hvis du tillater det, kan appen skrive uten å spørre igjen. Du kan koble den fra når som helst under Administrer tilkoblede apper.",
     "moreInfo": "Mer informasjon",
     "chooseApp": "Velg AI-appen din",
