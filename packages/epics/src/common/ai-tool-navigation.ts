@@ -38,7 +38,6 @@ const NAVIGATION_TOOL_PRIORITY = [
   'create_space_signal_by_slug',
   'relay_ecosystem_signal',
   'create_human_chat_message',
-  'create_ecosystem_space',
   'summarize_space_discussion_by_slug',
   'ingest_space_call_artifacts',
   'prepare_governance_proposal',
@@ -184,21 +183,6 @@ function parseNavigationTarget(args: {
         : '';
     if (spaceSlug) {
       href = `/en/dho/${spaceSlug}/memory`;
-    }
-  }
-
-  if (
-    !href &&
-    args.output?.ok === true &&
-    args.toolName === 'create_ecosystem_space' &&
-    args.output.requires_confirmation !== true &&
-    args.output.space &&
-    typeof args.output.space === 'object'
-  ) {
-    const space = args.output.space as { slug?: string };
-    const spaceSlug = space.slug?.trim();
-    if (spaceSlug) {
-      href = `/en/dho/${spaceSlug}/overview`;
     }
   }
 

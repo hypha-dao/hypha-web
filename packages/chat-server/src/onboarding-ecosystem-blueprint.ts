@@ -54,7 +54,7 @@ export function buildEcosystemExecutePhaseDirective(
     walletSessionActive
       ? '- Wallet/2FA session is active: after the user confirms, call create_space_from_onboarding without dry_run in the same turn. The app submits the on-chain transaction using their active session—never ask them to sign or check their wallet again unless creation fails.'
       : '- First on-chain sign in this browser session may require wallet/2FA; after that, confirm-only creates use the active session.',
-    '- ONE nested space per turn: propose name, role, and purpose in warm prose, get reaction, then create_space_from_onboarding with parent_space_slug. Never dump a numbered list of all pending spaces.',
+    '- ONE nested space per turn: propose name, role, and purpose in warm prose, get reaction, then create_space_from_onboarding with parent_space_slug. Call create_space_from_onboarding at most once per reply, even when the user asks for several: create the first, then name the next one with its details and ask them to confirm it once the wallet confirmation is done. Never dump a numbered list of all pending spaces.',
   ];
 
   if (pending.length > 0) {

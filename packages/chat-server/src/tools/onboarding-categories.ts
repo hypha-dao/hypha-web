@@ -21,7 +21,7 @@ export const SPACE_CATEGORY_GROUP_LABELS = SPACE_CATEGORY_GROUP_CATALOG.map(
   (group) => group.label,
 );
 
-/** Category slugs accepted by create_space_from_onboarding and create_ecosystem_space. */
+/** Category slugs accepted by create_space_from_onboarding. */
 export const ONBOARDING_CATEGORY_SLUGS = [
   'art',
   'events',
@@ -193,7 +193,7 @@ export const ONBOARDING_CATEGORY_USER_FACING_INSTRUCTION = `Space category tags 
 )}. When mentioning categories in chat, use those exact group labels only. Never slug names (biodiversity, innovation), never invented tags (Climate, Creativity, Ideation), and never ask users to pick tags.`;
 
 export const ONBOARDING_CATEGORY_TOOL_INSTRUCTION =
-  'For create_space_from_onboarding and create_ecosystem_space, pass suggested_categories from onboarding_guidance exactly (internal slugs). Do not pass group labels or invented tokens—the server normalizes silently.';
+  'For create_space_from_onboarding, pass suggested_categories from onboarding_guidance exactly (internal slugs). Do not pass group labels or invented tokens—the server normalizes silently.';
 
 export const ONBOARDING_CATEGORY_USAGE_INSTRUCTION = `${ONBOARDING_CATEGORY_USER_FACING_INSTRUCTION} ${ONBOARDING_CATEGORY_TOOL_INSTRUCTION}`;
 

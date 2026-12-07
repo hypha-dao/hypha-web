@@ -182,10 +182,13 @@ import {
 import {
   preparePostRootOnboardingHandoff,
   syncEcosystemBlueprintInContext,
+  markEcosystemBlueprintNodeCreated,
 } from './onboarding-ecosystem-blueprint';
 import {
   isOnboardingWalletHandoffPayloadHandled,
   isOnboardingWalletHandoffSlugComplete,
+  walletCreateScope,
+  shouldShowCreateSpaceWalletError,
   markOnboardingWalletHandoffPayloadHandled,
   markOnboardingWalletHandoffSlugComplete,
   markOnboardingWalletSessionActive,
@@ -644,6 +647,16 @@ export function AiLeftPanel({
   const pendingSeedPromptRef = useRef<string | null>(null);
   const pendingSeedAttachmentsRef = useRef<File[]>([]);
   const lastAutoTransitionSpaceSlugRef = useRef<string | null>(null);
+  // Slugs of nested spaces created through the wallet flow in this panel.
+  // Their completion must not run the root-space handoff.
+  const nestedWalletCreateSlugsRef = useRef<Set<string>>(new Set());
+  // The latest wallet create attempt, so its error shows only where it started.
+  const walletCreateAttemptIdRef = useRef(0);
+  const [walletCreateAttempt, setWalletCreateAttempt] = useState<{
+    id: number;
+    scope: string;
+    nestedFailed: boolean;
+  } | null>(null);
   const transferredMobilizedAgentsSlugRef = useRef<string | null>(null);
   const lastAutoNavigationKeyRef = useRef<string | null>(null);
   /** True only after this page load has started an AI turn. */
@@ -669,13 +682,23 @@ export function AiLeftPanel({
     isError: isCreateSpaceWithWalletFlowError,
     errors: createSpaceWithWalletFlowErrors,
   } = useCreateSpaceOrchestrator({ authToken: jwt, config });
-  const showCreateSpaceWithWalletFlowError =
-    isCreateSpaceWithWalletFlowError &&
-    !onboardingContext?.createdSpaceSlug?.trim() &&
-    !(
+  const currentWalletCreateScope = walletCreateScope(
+    spaceChatId,
+    onboardingContext?.createdSpaceSlug,
+  );
+  const showNestedWalletCreateError =
+    walletCreateAttempt?.nestedFailed === true &&
+    walletCreateAttempt.scope === currentWalletCreateScope;
+  const showCreateSpaceWithWalletFlowError = shouldShowCreateSpaceWalletError({
+    isError: isCreateSpaceWithWalletFlowError,
+    attempt: walletCreateAttempt,
+    currentScope: currentWalletCreateScope,
+    createdSpaceSlug: onboardingContext?.createdSpaceSlug,
+    currentSpaceSlugComplete: Boolean(
       spaceSlug?.trim() &&
-      isOnboardingWalletHandoffSlugComplete(spaceSlug.trim())
-    );
+        isOnboardingWalletHandoffSlugComplete(spaceSlug.trim()),
+    ),
+  });
   const {
     createAgreement: createAgreementWithWalletFlow,
     isError: isCreateAgreementWithWalletFlowError,
@@ -1991,7 +2014,6 @@ export function AiLeftPanel({
       'create_human_chat_message',
       'create_space_signal_by_slug',
       'relay_ecosystem_signal',
-      'create_ecosystem_space',
       'summarize_space_discussion_by_slug',
       'ingest_space_call_artifacts',
     ]);
@@ -2101,6 +2123,11 @@ export function AiLeftPanel({
         ? walletCreatedSpace.slug.trim()
         : '';
     if (!slug) return;
+    if (nestedWalletCreateSlugsRef.current.has(slug)) {
+      // Nested space: the root and the conversation stay as they are.
+      lastAutoTransitionSpaceSlugRef.current = slug;
+      return;
+    }
     if (
       isPostCreateOnboardingPhase(onboardingContext) &&
       (onboardingContext.createdSpaceSlug?.trim() === slug ||
@@ -2305,6 +2332,19 @@ export function AiLeftPanel({
       saveOnboardingConversationContext(executeContext);
     }
 
+    const isNestedCreate = payloadParentId != null;
+    const createScope = walletCreateScope(spaceChatId, rootSlug);
+    if (isNestedCreate && payloadSlug) {
+      nestedWalletCreateSlugsRef.current.add(payloadSlug);
+    }
+    walletCreateAttemptIdRef.current += 1;
+    const attemptId = walletCreateAttemptIdRef.current;
+    setWalletCreateAttempt({
+      id: attemptId,
+      scope: createScope,
+      nestedFailed: false,
+    });
+
     aiWalletCreateInFlightRef.current = true;
     void (async () => {
       try {
@@ -2336,7 +2376,32 @@ export function AiLeftPanel({
         if (payloadSlug) {
           completeOnboardingWalletHandoff(payloadSlug);
         }
+        if (isNestedCreate && payloadSlug) {
+          setOnboardingContext((current) => {
+            // Only the context that started this create may record it.
+            if (!current || current.createdSpaceSlug?.trim() !== rootSlug) {
+              return current;
+            }
+            const next = markEcosystemBlueprintNodeCreated(current, {
+              slug: payloadSlug,
+              title: normalizedTitle,
+            });
+            if (!next) return current;
+            saveOnboardingConversationContext(next);
+            return next;
+          });
+        }
       } catch (walletFlowError) {
+        if (isNestedCreate) {
+          // The orchestrator can throw without filling its error list (for
+          // example when the receipt has no SpaceCreated event).
+          // The technical detail stays in the log below.
+          setWalletCreateAttempt((current) =>
+            current?.id === attemptId
+              ? { ...current, nestedFailed: true }
+              : current,
+          );
+        }
         console.error(
           '[AiLeftPanel] wallet-based onboarding space creation failed:',
           walletFlowError,
@@ -2350,6 +2415,7 @@ export function AiLeftPanel({
     createSpaceWithWalletFlow,
     messages,
     onboardingContext,
+    spaceChatId,
     spaceSlug,
     walletCreatedSpace?.slug,
   ]);
@@ -3800,7 +3866,11 @@ export function AiLeftPanel({
             className="mx-3 mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
           >
             <div>{t('streamError')}</div>
-            {createSpaceWithWalletFlowErrors.length > 0 ? (
+            {showNestedWalletCreateError ? (
+              <div className="mt-1 text-xs opacity-90">
+                {t('nestedSpaceWalletError')}
+              </div>
+            ) : createSpaceWithWalletFlowErrors.length > 0 ? (
               <div className="mt-1 whitespace-pre-wrap break-words font-mono text-xs opacity-90">
                 {createSpaceWithWalletFlowErrors
                   .map((item) =>
