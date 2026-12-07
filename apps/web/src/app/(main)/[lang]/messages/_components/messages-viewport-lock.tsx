@@ -3,7 +3,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import {
-  messagesChannelMenuOverflows,
   messagesListFrameHeight,
   messagesVisibleViewportHeight,
 } from './messages-frame-height';
@@ -74,27 +73,9 @@ function assignPx(
 }
 
 /**
- * Row stack inside the menu. The frame's own scrollHeight collapses once
- * max-height is applied, which would hide the overflow after Spaces opens.
- */
-function readMenuContentHeight(filters: HTMLElement): number {
-  const box = filters.querySelector('nav > div');
-  if (!(box instanceof HTMLElement)) return filters.scrollHeight;
-  let total = 0;
-  for (const child of box.children) {
-    if (child instanceof HTMLElement) total += child.offsetHeight;
-  }
-  const styles = getComputedStyle(box);
-  total +=
-    (Number.parseFloat(styles.borderTopWidth) || 0) +
-    (Number.parseFloat(styles.borderBottomWidth) || 0);
-  return total;
-}
-
-/**
  * Page still scrolls. The conversation list and the channel menu share one
  * cap, so an expanded Spaces menu scrolls and ends level with the list.
- * A shorter menu stays in the page scroll. Footer stays below the fold.
+ * A shorter menu still chains the wheel to the page. Footer stays below the fold.
  */
 export function MessagesViewportLock({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -174,10 +155,12 @@ export function MessagesViewportLock({ children }: { children: ReactNode }) {
         const filters = filtersWatch;
         if (filters instanceof HTMLElement) {
           // Same outer height as the list, so the columns end on one line.
-          // A short menu does not stretch; Spaces scrolls once it is taller.
+          // Always keep a scrollport once capped: overflow:visible still paints
+          // past max-height, which is how Network ended up clipped with no
+          // scrollbar. Chain-scroll still forwards the wheel when the menu
+          // fits (scrollHeight ≈ clientHeight).
           const frameHeight = Math.round(list.getBoundingClientRect().height);
           const menuHeight = frameHeight > 0 ? frameHeight : height;
-          const contentHeight = readMenuContentHeight(filters);
           const currentCap = Number.parseFloat(filters.style.maxHeight);
           if (
             !Number.isFinite(currentCap) ||
@@ -186,17 +169,11 @@ export function MessagesViewportLock({ children }: { children: ReactNode }) {
             filters.style.maxHeight = `${menuHeight}px`;
           }
           if (filters.style.minHeight !== '0') filters.style.minHeight = '0';
-          const overflows = messagesChannelMenuOverflows(
-            contentHeight,
-            menuHeight,
-          );
-          const overflowY = overflows ? 'auto' : '';
-          if (filters.style.overflowY !== overflowY) {
-            filters.style.overflowY = overflowY;
+          if (filters.style.overflowY !== 'auto') {
+            filters.style.overflowY = 'auto';
           }
-          const overscroll = overflows ? 'contain' : '';
-          if (filters.style.overscrollBehavior !== overscroll) {
-            filters.style.overscrollBehavior = overscroll;
+          if (filters.style.overscrollBehavior !== 'contain') {
+            filters.style.overscrollBehavior = 'contain';
           }
         }
         return;
@@ -211,11 +188,16 @@ export function MessagesViewportLock({ children }: { children: ReactNode }) {
     const mountObserver = new MutationObserver(() => {
       const before = filtersWatch;
       watchFilters();
-      // Archived has a list and no menu. Stop watching once that shell exists
-      // so later conversation rows do not keep measuring the page.
-      if (filtersWatch || root.querySelector('[data-messages-list-frame]')) {
+      const listReady = Boolean(
+        root.querySelector('[data-messages-list-frame]'),
+      );
+      // Messages has both shells; archived has only the list. Keep watching
+      // until the menu exists on Messages so a late filter mount still caps.
+      if (filtersWatch || (listReady && !root.querySelector('nav'))) {
         mountObserver.disconnect();
         if (!before && filtersWatch) scheduleFit();
+      } else if (listReady && !before) {
+        scheduleFit();
       }
     });
 

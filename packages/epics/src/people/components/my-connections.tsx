@@ -3608,8 +3608,9 @@ export function MyConnections({
               className={cn(
                 // Same sticky edge as the conversation list. Page scroll and
                 // the list's own scroll are unchanged. The unread counts stay
-                // in view instead of leaving with the page.
-                'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
+                // in view instead of leaving with the page. Cap + overflow are
+                // a CSS fallback; MessagesViewportLock then matches the list.
+                'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:max-h-[calc(100dvh-var(--menu-top-height,4.5rem)-0.75rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:bg-page-background',
                 // Phone uses MessagesInboxMobileTabs for both inboxes. The
                 // sidebar stays for lg+ only.
                 // The scope control needs both labels on one line. The space
