@@ -81,8 +81,11 @@ export function MessagesViewportLock({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const root = ref.current;
-    if (!root) return;
+    const rootNode = ref.current;
+    if (!rootNode) return;
+    // Nested fit()/observers must see a definite element — TS does not keep
+    // the null narrow on a const captured from ref.current.
+    const root: HTMLElement = rootNode;
 
     let frame = 0;
     let menuWatch: HTMLElement | null = null;
