@@ -1,7 +1,6 @@
 import type { CreateSpaceFromOnboardingInput } from './create-space-from-onboarding';
 import { createUpdateSpaceSettingsTool } from './update-space-settings';
 import { createCreateSpaceSetupProposalTool } from './create-space-setup-proposal';
-import { createCreateEcosystemSpaceTool } from './create-ecosystem-space';
 import { createGenerateEcosystemBlueprintTool } from './generate-ecosystem-blueprint';
 import { createGetNetworkEcosystemPatternsTool } from './get-network-ecosystem-patterns';
 import { createProposeOrganisationBlueprintTool } from './propose-organisation-blueprint';
@@ -493,10 +492,6 @@ export function createOnboardingToolSet(
   );
   const createSpaceSetupProposalTool =
     createCreateSpaceSetupProposalTool(authToken);
-  const createEcosystemSpaceTool = createCreateEcosystemSpaceTool(
-    authToken,
-    locale,
-  );
   const generateEcosystemBlueprintTool = createGenerateEcosystemBlueprintTool();
   const onboardingGuidanceTool = createOnboardingGuidanceTool(locale);
   const onboardingGuidanceWithContext = {
@@ -637,13 +632,6 @@ export function createOnboardingToolSet(
       'generate_ecosystem_blueprint',
       generateEcosystemBlueprintTool,
     );
-    tools.create_ecosystem_space = safeChatTool('create_ecosystem_space', {
-      ...createEcosystemSpaceTool,
-      execute: async (args) =>
-        createEcosystemSpaceTool.execute(
-          withInjectedOnboardingContext(args, onboardingInjectionContext),
-        ),
-    });
   }
 
   return tools;

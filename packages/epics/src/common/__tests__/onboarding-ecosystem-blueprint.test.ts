@@ -55,13 +55,14 @@ describe('onboarding-ecosystem-blueprint', () => {
         {
           parts: [
             {
-              type: 'tool-create_ecosystem_space',
+              type: 'tool-create_space_from_onboarding',
               state: 'output-available',
               output: {
                 ok: true,
-                space: {
+                requires_wallet_signature: true,
+                create_payload: {
                   slug: 'acme-community',
-                  role_in_ecosystem: 'community_hub',
+                  parent_space_slug: 'acme',
                 },
               },
             },

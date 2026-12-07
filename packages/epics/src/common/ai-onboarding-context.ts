@@ -773,7 +773,7 @@ export function getPostOnboardingContinuationPrompt(
       }" (${first.role.replace(
         /_/g,
         ' ',
-      )}). Propose it warmly in one short message, get my confirmation, then create it with create_ecosystem_space under the root. Work through remaining nested spaces one by one—do not restart discovery or list every space as a numbered checklist.`;
+      )}). Propose it warmly in one short message, get my confirmation, then create it with create_space_from_onboarding, setting parent_space_slug to the root slug. Each nested space asks for one wallet confirmation. Work through remaining nested spaces one by one—do not restart discovery or list every space as a numbered checklist.`;
     }
     return `Our root space ${rootLabel}. Propose the first nested space that would complete this organisation based on our onboarding conversation—one clear role and purpose. We'll create nested spaces one at a time in the left panel. Do not list multiple spaces as a numbered checklist.`;
   }

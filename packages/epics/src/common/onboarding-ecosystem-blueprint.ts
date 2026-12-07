@@ -141,24 +141,26 @@ function collectCreatedEcosystemSpaces(
     for (const part of message.parts ?? []) {
       if (!part || typeof part !== 'object') continue;
       const type = typeof part.type === 'string' ? part.type : '';
-      if (type !== 'tool-create_ecosystem_space') continue;
+      if (type !== 'tool-create_space_from_onboarding') continue;
       if (!isCompletedToolPart(part.state)) continue;
       const output = part.output as
         | {
             ok?: boolean;
-            space?: { slug?: string; role_in_ecosystem?: string };
+            requires_wallet_signature?: boolean;
+            create_payload?: {
+              slug?: string;
+              parent_space_slug?: string | null;
+            };
           }
         | undefined;
-      if (output?.ok !== true) continue;
-      const slug = output.space?.slug?.trim();
+      if (output?.ok !== true || output.requires_wallet_signature !== true) {
+        continue;
+      }
+      // Only nested creates count; the root has no parent.
+      if (!output.create_payload?.parent_space_slug?.trim()) continue;
+      const slug = output.create_payload.slug?.trim();
       if (!slug) continue;
-      created.push({
-        slug,
-        role:
-          typeof output.space?.role_in_ecosystem === 'string'
-            ? output.space.role_in_ecosystem
-            : undefined,
-      });
+      created.push({ slug });
     }
   }
   return created;
