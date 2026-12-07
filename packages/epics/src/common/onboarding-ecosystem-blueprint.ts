@@ -139,9 +139,11 @@ type CreatedEcosystemSpace = {
 
 function collectCreatedEcosystemSpaces(
   messages: MessageWithParts[],
-  rootSlug?: string | null,
+  rootSlug: string | null | undefined,
 ): CreatedEcosystemSpace[] {
+  // Nested spaces belong to a root; without one nothing in chat counts.
   const root = rootSlug?.trim();
+  if (!root) return [];
   const created: CreatedEcosystemSpace[] = [];
   for (const message of messages) {
     for (const part of message.parts ?? []) {
@@ -163,10 +165,9 @@ function collectCreatedEcosystemSpaces(
       if (output?.ok !== true || output.requires_wallet_signature !== true) {
         continue;
       }
-      // Only nested creates count; the root has no parent. When the root is
-      // known, only spaces created under it count.
+      // Only spaces created under the current root count.
       const parent = output.create_payload?.parent_space_slug?.trim();
-      if (!parent || (root && parent !== root)) continue;
+      if (parent !== root) continue;
       const slug = output.create_payload?.slug?.trim();
       if (!slug) continue;
       // The tool output only means the wallet signature can start; count the
@@ -198,7 +199,7 @@ function matchesBlueprintKey(slug: string, key: string): boolean {
 export function mergeEcosystemBlueprintWithCreatedSpaces(
   blueprint: EcosystemBlueprintEntry[],
   messages: MessageWithParts[],
-  rootSlug?: string | null,
+  rootSlug: string | null | undefined,
 ): EcosystemBlueprintEntry[] {
   return applyCreatedSpaces(
     blueprint,

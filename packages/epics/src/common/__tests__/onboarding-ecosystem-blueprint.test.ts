@@ -83,6 +83,7 @@ describe('onboarding-ecosystem-blueprint', () => {
           ],
         },
       ],
+      'acme',
     );
 
     expect(merged[0]?.status).toBe('created');
@@ -114,6 +115,7 @@ describe('onboarding-ecosystem-blueprint', () => {
     const merged = mergeEcosystemBlueprintWithCreatedSpaces(
       [plannedNode],
       nestedCreateMessages('Acme Community Hub', 'acme-community-hub'),
+      'acme',
     );
     expect(merged[0]?.status).toBe('planned');
   });
@@ -123,6 +125,7 @@ describe('onboarding-ecosystem-blueprint', () => {
     const merged = mergeEcosystemBlueprintWithCreatedSpaces(
       [plannedNode],
       nestedCreateMessages('Acme Community Hub', 'acme-community-hub'),
+      'acme',
     );
     expect(merged[0]?.status).toBe('created');
   });
@@ -185,8 +188,16 @@ describe('onboarding-ecosystem-blueprint', () => {
       'Acme Community Hub',
       'acme-community-hub',
     );
-    const first = mergeEcosystemBlueprintWithCreatedSpaces(twoNodes, messages);
-    const replay = mergeEcosystemBlueprintWithCreatedSpaces(first, messages);
+    const first = mergeEcosystemBlueprintWithCreatedSpaces(
+      twoNodes,
+      messages,
+      'acme',
+    );
+    const replay = mergeEcosystemBlueprintWithCreatedSpaces(
+      first,
+      messages,
+      'acme',
+    );
     expect(replay.filter((entry) => entry.status === 'created')).toHaveLength(
       1,
     );
@@ -201,6 +212,7 @@ describe('onboarding-ecosystem-blueprint', () => {
         { ...plannedNode, key: 'acme-community', title: 'Community Hub' },
       ],
       nestedCreateMessages('Community Hub', 'acme-community'),
+      'acme',
     );
     expect(merged.map((entry) => entry.status)).toEqual(['planned', 'created']);
   });
@@ -217,6 +229,7 @@ describe('onboarding-ecosystem-blueprint', () => {
         { ...plannedNode, key: 'acme-hub-two', title: 'Community Hub' },
       ],
       nestedCreateMessages('Community Hub', 'acme-hub-two'),
+      'acme',
     );
     expect(merged[1]?.status).toBe('created');
     expect(merged[1]?.createdSlug).toBe('acme-hub-two');
@@ -232,6 +245,21 @@ describe('onboarding-ecosystem-blueprint', () => {
     // The old messages still hold the create made under root "acme".
     const resolved = resolveEcosystemBlueprintForContext(
       otherRootContext,
+      nestedCreateMessages('Acme Community Hub', 'acme-community-hub'),
+    );
+    expect(resolved?.[0]?.status).toBe('planned');
+  });
+
+  it('ignores nested spaces after a switch to a context without a root yet', () => {
+    completedSlugs.add('acme-community-hub');
+    const rootlessContext = {
+      ...contextWithBlueprint('planned'),
+      createdSpaceSlug: undefined,
+      ecosystemRootSlug: undefined,
+    } as OnboardingConversationContext;
+    // The old messages still hold the create made under root "acme".
+    const resolved = resolveEcosystemBlueprintForContext(
+      rootlessContext,
       nestedCreateMessages('Acme Community Hub', 'acme-community-hub'),
     );
     expect(resolved?.[0]?.status).toBe('planned');
