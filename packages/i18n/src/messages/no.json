@@ -822,6 +822,10 @@
       "filterLabel": "Meldingsfiltre",
       "scopeLabel": "Hvilke meldinger som vises",
       "scopeSpace": "Meldinger i rommet",
+      "scopeCommunity": "Community-meldinger",
+      "scopeOrganisation": "Organisasjonsmeldinger",
+      "scopeEcosystem": "Økosystemmeldinger",
+      "scopeCustom": "{noun}-meldinger",
       "openContext": "Åpne {name}",
       "empty": "Ingenting i dette filteret ennå."
     },

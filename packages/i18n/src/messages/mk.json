@@ -823,6 +823,10 @@
       "filterLabel": "Филтри за пораки",
       "scopeLabel": "Кои пораки да се прикажат",
       "scopeSpace": "Пораки од просторот",
+      "scopeCommunity": "Пораки од заедницата",
+      "scopeOrganisation": "Пораки од организацијата",
+      "scopeEcosystem": "Пораки од екосистемот",
+      "scopeCustom": "Пораки — {noun}",
       "openContext": "Отвори {name}",
       "empty": "Сè уште нема ништо во овој филтер."
     },

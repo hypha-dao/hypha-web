@@ -2033,12 +2033,26 @@ export function MyConnections({
   const spaceInbox = Boolean(spaceSlug?.trim());
   const { space: scopeSpace } = useSpaceBySlug(spaceSlug?.trim() ?? '');
   const spaceNoun = useSpaceNoun(spaceInbox ? scopeSpace : null);
-  // Default Space keeps the catalogue phrase. Any other wording choice
-  // replaces it, including a custom word.
+  // Default Space keeps the catalogue phrase. Preset and custom wording
+  // come from the same catalogues, so every locale has its own label.
+  const customNoun = spaceNoun.singular.trim();
   const scopeSpaceLabel =
-    spaceNoun.kind === 'space'
-      ? t('inbox.scopeSpace')
-      : spaceNoun.messagesTitle;
+    spaceNoun.kind === 'community'
+      ? t('inbox.scopeCommunity')
+      : spaceNoun.kind === 'organisation'
+      ? t('inbox.scopeOrganisation')
+      : spaceNoun.kind === 'ecosystem'
+      ? t('inbox.scopeEcosystem')
+      : spaceNoun.kind === 'other' &&
+        customNoun &&
+        customNoun !== 'space' &&
+        customNoun !== 'espace'
+      ? t('inbox.scopeCustom', {
+          noun:
+            customNoun.charAt(0).toLocaleUpperCase(locale) +
+            customNoun.slice(1),
+        })
+      : t('inbox.scopeSpace');
   const messagesScope = useMobileMessagesScope();
   const layoutMode = useAppLayoutMode();
   const [isLargeInbox, setIsLargeInbox] = useState(false);
@@ -3168,19 +3182,20 @@ export function MyConnections({
     section,
     shownRows,
   ]);
+  const headingTab = listSpaceSlug ? spaceTab : mobileTab;
   const listTitle =
     section === 'archived'
       ? t('tabs.archived')
       : section === 'messages' && !picking
-      ? embedded || (!isLargeInbox && mobileTab === 'all')
+      ? embedded || (!isLargeInbox && headingTab === 'all')
         ? t('inbox.allTitle')
         : isLargeInbox
         ? t(`inbox.${inboxFilter}Title`)
-        : mobileTab === 'groups'
+        : headingTab === 'groups'
         ? t('groups')
-        : mobileTab === 'channels'
+        : headingTab === 'channels'
         ? t('inbox.roomsTitle')
-        : mobileTab === 'direct'
+        : headingTab === 'direct'
         ? t('inbox.directTitle')
         : t('inbox.allTitle')
       : t('people');

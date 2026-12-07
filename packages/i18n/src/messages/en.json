@@ -211,6 +211,10 @@
       "filterLabel": "Message filters",
       "scopeLabel": "Which messages to show",
       "scopeSpace": "Space messages",
+      "scopeCommunity": "Community messages",
+      "scopeOrganisation": "Organisation messages",
+      "scopeEcosystem": "Ecosystem messages",
+      "scopeCustom": "{noun} messages",
       "openContext": "Open {name}",
       "empty": "Nothing in this filter yet."
     },

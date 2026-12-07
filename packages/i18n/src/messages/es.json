@@ -1603,6 +1603,10 @@
       "filterLabel": "Filtros de mensajes",
       "scopeLabel": "Qué mensajes mostrar",
       "scopeSpace": "Mensajes del espacio",
+      "scopeCommunity": "Mensajes de la comunidad",
+      "scopeOrganisation": "Mensajes de la organización",
+      "scopeEcosystem": "Mensajes del ecosistema",
+      "scopeCustom": "Mensajes de {noun}",
       "openContext": "Abrir {name}",
       "empty": "Nada en este filtro todavía."
     },

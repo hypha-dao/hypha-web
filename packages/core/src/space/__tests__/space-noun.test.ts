@@ -33,20 +33,6 @@ describe('resolveSpaceNounCopy', () => {
     const copy = resolveSpaceNounCopy({ kind: 'community' }, 'fr');
     expect(copy.peopleHere).toBe('Dans cette communauté');
     expect(copy.aroundTitle).toBe('Autour de la communauté.');
-    expect(copy.messagesTitle).toBe('Messages de la communauté');
-  });
-
-  it('names messages after the chosen word', () => {
-    expect(resolveSpaceNounCopy({ kind: 'space' }, 'en').messagesTitle).toBe(
-      'Space messages',
-    );
-    expect(
-      resolveSpaceNounCopy({ kind: 'organisation' }, 'en').messagesTitle,
-    ).toBe('Organisation messages');
-    expect(
-      resolveSpaceNounCopy({ kind: 'other', custom: { en: 'circle' } }, 'en')
-        .messagesTitle,
-    ).toBe('Circle messages');
   });
 
   it('falls blank other back to the space preset', () => {

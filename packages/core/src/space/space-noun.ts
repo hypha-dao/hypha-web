@@ -71,8 +71,6 @@ export type SpaceNounCopy = {
   peopleHere: string;
   aroundTitle: string;
   aroundEyebrow: string;
-  /** Scope control: "Community messages", "Messages de la communauté". */
-  messagesTitle: string;
   yourSpace: string;
   askSpaceEyebrow: string;
   nowEyebrow: string;
@@ -94,7 +92,6 @@ const EN_PRESET: Record<Exclude<SpaceNounKind, 'other'>, PresetCopy> = {
     peopleHere: 'In this space',
     aroundTitle: 'Around the space.',
     aroundEyebrow: 'Space signals',
-    messagesTitle: 'Space messages',
     yourSpace: 'Your space',
     askSpaceEyebrow: '{name} · Your space guide',
     nowEyebrow: 'This space',
@@ -110,7 +107,6 @@ const EN_PRESET: Record<Exclude<SpaceNounKind, 'other'>, PresetCopy> = {
     peopleHere: 'In this community',
     aroundTitle: 'Around the community.',
     aroundEyebrow: 'Community signals',
-    messagesTitle: 'Community messages',
     yourSpace: 'Your community',
     askSpaceEyebrow: '{name} · Your community guide',
     nowEyebrow: 'This community',
@@ -126,7 +122,6 @@ const EN_PRESET: Record<Exclude<SpaceNounKind, 'other'>, PresetCopy> = {
     peopleHere: 'In this organisation',
     aroundTitle: 'Around the organisation.',
     aroundEyebrow: 'Organisation signals',
-    messagesTitle: 'Organisation messages',
     yourSpace: 'Your organisation',
     askSpaceEyebrow: '{name} · Your organisation guide',
     nowEyebrow: 'This organisation',
@@ -142,7 +137,6 @@ const EN_PRESET: Record<Exclude<SpaceNounKind, 'other'>, PresetCopy> = {
     peopleHere: 'In this ecosystem',
     aroundTitle: 'Around the ecosystem.',
     aroundEyebrow: 'Ecosystem signals',
-    messagesTitle: 'Ecosystem messages',
     yourSpace: 'Your ecosystem',
     askSpaceEyebrow: '{name} · Your ecosystem guide',
     nowEyebrow: 'This ecosystem',
@@ -162,7 +156,6 @@ const FR_PRESET: Record<Exclude<SpaceNounKind, 'other'>, PresetCopy> = {
     peopleHere: 'Dans cet espace',
     aroundTitle: "Autour de l'espace.",
     aroundEyebrow: "Signaux de l'espace",
-    messagesTitle: "Messages de l'espace",
     yourSpace: 'Votre espace',
     askSpaceEyebrow: "{name} · Votre guide d'espace",
     nowEyebrow: 'Cet espace',
@@ -178,7 +171,6 @@ const FR_PRESET: Record<Exclude<SpaceNounKind, 'other'>, PresetCopy> = {
     peopleHere: 'Dans cette communauté',
     aroundTitle: 'Autour de la communauté.',
     aroundEyebrow: 'Signaux de la communauté',
-    messagesTitle: 'Messages de la communauté',
     yourSpace: 'Votre communauté',
     askSpaceEyebrow: '{name} · Votre guide de communauté',
     nowEyebrow: 'Cette communauté',
@@ -194,7 +186,6 @@ const FR_PRESET: Record<Exclude<SpaceNounKind, 'other'>, PresetCopy> = {
     peopleHere: 'Dans cette organisation',
     aroundTitle: "Autour de l'organisation.",
     aroundEyebrow: "Signaux de l'organisation",
-    messagesTitle: "Messages de l'organisation",
     yourSpace: 'Votre organisation',
     askSpaceEyebrow: "{name} · Votre guide d'organisation",
     nowEyebrow: 'Cette organisation',
@@ -210,7 +201,6 @@ const FR_PRESET: Record<Exclude<SpaceNounKind, 'other'>, PresetCopy> = {
     peopleHere: 'Dans cet écosystème',
     aroundTitle: "Autour de l'écosystème.",
     aroundEyebrow: "Signaux de l'écosystème",
-    messagesTitle: "Messages de l'écosystème",
     yourSpace: 'Votre écosystème',
     askSpaceEyebrow: "{name} · Votre guide d'écosystème",
     nowEyebrow: 'Cet écosystème',
@@ -246,7 +236,6 @@ function otherCopy(locale: string, word: string): PresetCopy {
       peopleHere: `Dans ${cet} ${w}`,
       aroundTitle: `Autour ${de}${w}.`,
       aroundEyebrow: `Signaux ${de}${w}`,
-      messagesTitle: `Messages ${de}${w}`,
       yourSpace: `Votre ${w}`,
       askSpaceEyebrow: `{name} · Votre guide ${de}${w}`,
       nowEyebrow: `${cet.charAt(0).toUpperCase()}${cet.slice(1)} ${w}`,
@@ -263,7 +252,6 @@ function otherCopy(locale: string, word: string): PresetCopy {
     peopleHere: `In this ${w}`,
     aroundTitle: `Around the ${w}.`,
     aroundEyebrow: `${w.charAt(0).toUpperCase()}${w.slice(1)} signals`,
-    messagesTitle: `${w.charAt(0).toUpperCase()}${w.slice(1)} messages`,
     yourSpace: `Your ${w}`,
     askSpaceEyebrow: `{name} · Your ${w} guide`,
     nowEyebrow: `This ${w}`,

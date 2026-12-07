@@ -823,6 +823,10 @@
       "filterLabel": "Filtres des messages",
       "scopeLabel": "Quels messages afficher",
       "scopeSpace": "Messages de l'espace",
+      "scopeCommunity": "Messages de la communauté",
+      "scopeOrganisation": "Messages de l'organisation",
+      "scopeEcosystem": "Messages de l'écosystème",
+      "scopeCustom": "Messages — {noun}",
       "openContext": "Ouvrir {name}",
       "empty": "Rien dans ce filtre pour le moment."
     },
