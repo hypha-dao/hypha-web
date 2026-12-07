@@ -5,7 +5,10 @@ import {
   DEFAULT_SPACE_LEAD_IMAGE,
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
-import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
+import {
+  spaceScreenShowsBanner,
+  type SpaceScreenLayoutInput,
+} from '@hypha-platform/core/space/screen-layout';
 import {
   CompactSpaceBanner,
   SpaceAccentFromImages,
@@ -41,6 +44,12 @@ export type LiveSpaceHeroBannerProps = Omit<
    * other content. Unset in the main app.
    */
   headerTrailing?: React.ReactNode;
+  /**
+   * The Space's screen layout as the server read it: decides where the banner
+   * (and `headerTrailing`) sits until the live record loads, so nothing moves
+   * on a cold load. Unset in the main app (the banner shows until then).
+   */
+  initialScreenLayout?: SpaceScreenLayoutInput | null;
 };
 
 function resolveSafeImageUrl(
@@ -67,6 +76,7 @@ export function LiveSpaceHero({
   children,
   showBanner = true,
   headerTrailing,
+  initialScreenLayout,
   logoAlt: _logoAlt,
   ...bannerRest
 }: LiveSpaceHeroBannerProps) {
@@ -84,7 +94,10 @@ export function LiveSpaceHero({
     liveSpace?.leadImage ?? leadImageUrl,
     DEFAULT_SPACE_LEAD_IMAGE,
   );
-  const layout = liveSpace?.screenLayout;
+  const layout =
+    liveSpace?.screenLayout !== undefined
+      ? liveSpace.screenLayout
+      : initialScreenLayout;
   const bannerOnWeb =
     layout !== undefined ? spaceScreenShowsBanner(layout) : showBanner;
   const bannerOnMobile =

@@ -124,6 +124,7 @@ export default async function WhiteLabelSpaceLayout({
               agreementCount={counts.agreements}
               // Language and account controls: inside the banner, in its own
               // column next to the title (no offsets, no padding for room).
+              initialScreenLayout={space.screenLayout}
               headerTrailing={
                 <WhiteLabelHeaderControls showAuthControl={showAuthControl} />
               }

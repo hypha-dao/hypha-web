@@ -43,7 +43,7 @@ const embedCtx: Extract<WhiteLabelLinkContext, { mode: 'embed' }> = {
 };
 
 const to = (
-  ctx: Pick<WhiteLabelLinkContext, 'mode' | 'spaceSlug'>,
+  ctx: WhiteLabelLinkContext,
   path: string,
   next: string,
   search = '',
@@ -88,6 +88,18 @@ describe('localeSwitchHref: frame', () => {
       '/embed/space-one/pt/treasury',
     );
     expect(to(embedCtx, '/embed/space-one', 'de')).toBe('/embed/space-one/de');
+  });
+  it('keeps the client the server selected when the URL has none (chosen from the embedding page)', () => {
+    const withSelected = { ...embedCtx, clientId: 'c2' };
+    expect(to(withSelected, '/embed/space-one/en/members', 'pt')).toBe(
+      '/embed/space-one/pt/members?client=c2',
+    );
+    expect(
+      to(withSelected, '/embed/space-one/en/members', 'pt', '?client=c2&x=1'),
+    ).toBe('/embed/space-one/pt/members?client=c2&x=1');
+  });
+  it('a host never gets a client query', () => {
+    expect(to(hostCtx, '/en/members', 'pt', '?x=1')).toBe('/pt/members?x=1');
   });
   it('an unexpected path stays in the frame (the Space root, never the main-app home)', () => {
     expect(to(embedCtx, '/somewhere/else', 'pt', '?client=c1')).toBe(

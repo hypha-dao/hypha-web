@@ -1,5 +1,5 @@
 import { EMBED_PREFIX } from './constants';
-import type { WhiteLabelLinkContext } from './link';
+import { withClient, type WhiteLabelLinkContext } from './link';
 
 function decoded(segment: string): string {
   try {
@@ -18,7 +18,8 @@ function decoded(segment: string): string {
  *   choice persists across pages and reloads.
  * - Frame: `/embed/<slug>[/<locale>]/<rest>` becomes
  *   `/embed/<slug>/<next>/<rest>`; no cookie, the path carries the language
- *   (the query keeps the selected client).
+ *   (the query keeps the selected client: the one the server chose, also when
+ *   it came from the embedding page and not the URL, as in-frame links do).
  *
  * A leading segment counts as the locale only when it decodes to a supported
  * code (as the resolver does, so `%70t` is the locale `pt`, not a section).
@@ -27,12 +28,13 @@ function decoded(segment: string): string {
  * The result never leaves the page's own origin.
  */
 export function localeSwitchHref(
-  ctx: Pick<WhiteLabelLinkContext, 'mode' | 'spaceSlug'>,
+  ctx: WhiteLabelLinkContext,
   pathname: string,
   search: string,
   nextLocale: string,
   locales: readonly string[],
 ): string {
+  search = withClient(ctx, search);
   const all = pathname.split('/').filter(Boolean);
   const prefix = ctx.mode === 'host' ? [] : all.slice(0, 2);
   if (ctx.mode !== 'host' && prefix[0] !== EMBED_PREFIX) {
