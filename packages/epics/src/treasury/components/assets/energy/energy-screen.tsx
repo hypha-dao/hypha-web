@@ -22,9 +22,8 @@ import {
 } from './member-energy-home';
 
 /**
- * Home energy over time. On the home chart the view control sits with the
- * period switch, above the title. On the detailed view it sits above that
- * dashboard.
+ * Home energy over time. The member / collective icons sit on the title row;
+ * the period switch sits under the title on the home chart.
  */
 export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
@@ -85,23 +84,23 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
     <div className="flex flex-col gap-4">
       {view === 'collective' ? (
         <>
-          <div className="flex justify-end">
-            <EnergyViewToggle
-              value={view}
-              onChange={setView}
-              collectiveLabel={collectiveLabel}
-            />
-          </div>
-          <div className="min-w-0">
+          <div>
             <p className={EYEBROW}>
               {t('collectiveEyebrow', { name: collectiveLabel })}
             </p>
-            <h1
-              className={cn(TITLE, 'mt-2')}
-              style={{ fontFamily: 'var(--font-family-heading)' }}
-            >
-              {t('collectiveTitle', { name: collectiveLabel })}
-            </h1>
+            <div className="mt-2 flex items-start justify-between gap-3">
+              <h1
+                className={cn(TITLE, 'min-w-0')}
+                style={{ fontFamily: 'var(--font-family-heading)' }}
+              >
+                {t('collectiveTitle', { name: collectiveLabel })}
+              </h1>
+              <EnergyViewToggle
+                value={view}
+                onChange={setView}
+                collectiveLabel={collectiveLabel}
+              />
+            </div>
           </div>
           <SpaceEnergySection spaceSlug={spaceSlug} />
         </>

@@ -240,22 +240,24 @@ export function MemberEnergyHome({
 
   return (
     <section className="flex flex-col gap-4" data-energy-home="">
-      <div className="flex items-center justify-between gap-3">
-        <TimeframeToggle value={timeframe} onChange={setTimeframe} />
-        <EnergyViewToggle
-          value="home"
-          onChange={onViewChange}
-          collectiveLabel={spaceName}
-        />
-      </div>
-      <div className="min-w-0">
+      <div>
         <p className={EYEBROW}>{t('eyebrow', { name: spaceName })}</p>
-        <h1
-          className={cn(TITLE, 'mt-2')}
-          style={{ fontFamily: 'var(--font-family-heading)' }}
-        >
-          {t('title')}
-        </h1>
+        <div className="mt-2 flex items-start justify-between gap-3">
+          <h1
+            className={cn(TITLE, 'min-w-0')}
+            style={{ fontFamily: 'var(--font-family-heading)' }}
+          >
+            {t('title')}
+          </h1>
+          <EnergyViewToggle
+            value="home"
+            onChange={onViewChange}
+            collectiveLabel={spaceName}
+          />
+        </div>
+        <div className="mt-3">
+          <TimeframeToggle value={timeframe} onChange={setTimeframe} />
+        </div>
       </div>
 
       <div>
