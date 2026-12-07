@@ -6027,6 +6027,140 @@
     "ecosystemEmpty": "Noch keine weiteren Spaces.",
     "tokenHoldingsTitle": "Bestände"
   },
+  "SpaceTitles": {
+    "agreements": {
+      "eyebrow": "Space-Entscheidungen",
+      "detail": "Worüber wir abstimmen",
+      "title": "Offene Abstimmungen und bisherige Ergebnisse."
+    },
+    "members": {
+      "eyebrow": "Mitglieder",
+      "detail": "Menschen in diesem Space",
+      "title": "Wer hier mit uns ist."
+    },
+    "treasury": {
+      "eyebrow": "Space-Kasse",
+      "detail": "Gemeinsames Geld und Ausgaben",
+      "title": "Ressourcen, die wir teilen."
+    },
+    "wallet": {
+      "eyebrow": "Deine Wallet",
+      "detail": "Guthaben und Auszahlungen",
+      "title": "Deine Guthaben und Mittel."
+    },
+    "messages": {
+      "eyebrow": "Nachrichten",
+      "detail": "Chats und Kanäle",
+      "title": "Deine Gespräche."
+    },
+    "signals": {
+      "eyebrow": "Signale",
+      "detail": "Neuigkeiten aus dem Space",
+      "title": "Das Neueste aus dem Space."
+    },
+    "calendar": {
+      "eyebrow": "Kalender",
+      "detail": "Zeit, die wir teilen",
+      "title": "Was als Nächstes ansteht."
+    },
+    "quests": {
+      "eyebrow": "Quests",
+      "detail": "Arbeit, die wir übernommen haben",
+      "title": "Woran wir bauen."
+    },
+    "pipeline": {
+      "eyebrow": "Pipeline",
+      "detail": "Laufende Vorgänge",
+      "title": "Arbeit, die sich bewegt."
+    },
+    "energy": {
+      "eyebrow": "Energie",
+      "detail": "Wie wir Energie teilen",
+      "title": "Energie in diesem Space."
+    },
+    "compass": {
+      "eyebrow": "Kompass",
+      "detail": "Was uns leitet",
+      "title": "Wohin wir gehen."
+    },
+    "ecosystem": {
+      "eyebrow": "Ökosystem",
+      "detail": "Spaces um uns herum",
+      "title": "Wie wir verbunden sind."
+    },
+    "memory": {
+      "eyebrow": "Gedächtnis",
+      "detail": "Was dieser Space behält",
+      "title": "Woran wir uns erinnern."
+    },
+    "rewards": {
+      "eyebrow": "Belohnungen",
+      "detail": "Wartendes Guthaben",
+      "title": "Bereit zum Einlösen."
+    },
+    "dashboard": {
+      "people": {
+        "eyebrow": "Menschen",
+        "detail": "Wer hier dazugehört",
+        "title": "Die Menschen bei uns."
+      },
+      "around": {
+        "eyebrow": "Rundherum",
+        "detail": "Was der Space sagt",
+        "title": "Rund um den Space."
+      },
+      "ask": {
+        "eyebrow": "Fragen",
+        "detail": "Ein Guide für diesen Space",
+        "title": "Frag diesen Space."
+      },
+      "needs": {
+        "eyebrow": "Braucht dich",
+        "detail": "Wartet auf jemanden",
+        "title": "Was dich braucht."
+      },
+      "signals": {
+        "eyebrow": "Signale",
+        "detail": "Neuigkeiten aus dem Space",
+        "title": "Das Neueste aus dem Space."
+      },
+      "quarter": {
+        "eyebrow": "Dieses Quartal",
+        "detail": "Wie es uns geht",
+        "title": "Die Form dieses Quartals."
+      },
+      "activity": {
+        "eyebrow": "Aktivität",
+        "detail": "Was gerade passiert ist",
+        "title": "Die letzten Entscheidungen."
+      },
+      "calendar": {
+        "eyebrow": "Kalender",
+        "detail": "Zeit, die vor uns liegt",
+        "title": "Was als Nächstes ansteht."
+      },
+      "governance": {
+        "eyebrow": "Governance",
+        "detail": "Wie wir entscheiden",
+        "title": "Entscheidungen über die Zeit."
+      },
+      "ecosystem": {
+        "eyebrow": "Ökosystem",
+        "detail": "Spaces neben uns",
+        "title": "Wie wir verbunden sind."
+      },
+      "treasury": {
+        "eyebrow": "Kasse",
+        "detail": "Gemeinsames Geld",
+        "title": "Ressourcen, die wir teilen."
+      },
+      "holdings": {
+        "eyebrow": "Bestände",
+        "detail": "Wer was hält",
+        "title": "Wie das Eigentum sitzt."
+      }
+    }
+  },
   "Landing": {
     "brand": "Hypha",
     "headline": "Spaces, die gemeinsam entscheiden, finanzieren und wachsen.",

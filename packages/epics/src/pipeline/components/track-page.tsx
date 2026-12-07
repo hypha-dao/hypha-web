@@ -15,6 +15,7 @@ import {
   type PipelineSwimlane,
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
+import { SpaceScreenTitle } from '../../common/space-screen-heading';
 import { useTranslations } from 'next-intl';
 import { Download } from 'lucide-react';
 import { DealCreateFab } from './deal-create-fab';
@@ -117,9 +118,11 @@ export function TrackPage({
           >
             ← {t('backToBoard')}
           </Link>
-          <h1 className="craft-page-title text-6 font-medium">
-            {t('trackTitle', { swimlane: trackName })}
-          </h1>
+          <SpaceScreenTitle
+            spaceSlug={spaceSlug}
+            screen="pipeline"
+            title={trackName}
+          />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button

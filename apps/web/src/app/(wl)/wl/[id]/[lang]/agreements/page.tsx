@@ -1,5 +1,4 @@
 import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
 import {
   DocumentsSections,
   SpaceTabAccessWrapper,
@@ -17,7 +16,6 @@ export default async function WhiteLabelAgreementsPage(
   props: WhiteLabelPageProps,
 ) {
   const { id: slug, lang } = await props.params;
-  const tCommon = await getTranslations('Common');
   const space = await getWhiteLabelSpace(slug);
   const web3SpaceId = space.web3SpaceId;
   if (web3SpaceId == null) notFound();
@@ -26,7 +24,8 @@ export default async function WhiteLabelAgreementsPage(
     <SpaceTabAccessWrapper spaceId={web3SpaceId} spaceSlug={slug}>
       <div className="flex flex-col gap-4 py-4">
         <TabScreenTitle
-          title={tCommon('Agreements')}
+          spaceSlug={slug}
+          screen="agreements"
           count={space.documentCount ?? null}
           lang={lang}
         />

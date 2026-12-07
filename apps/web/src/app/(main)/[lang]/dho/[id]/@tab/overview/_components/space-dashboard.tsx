@@ -37,6 +37,8 @@ import {
   SignalCategoryTag,
   SpaceAttention,
   SpaceOverviewLead,
+  SpaceScreenHeading,
+  type DashboardTitleSection,
   fillSpaceNounTemplate,
   useSpaceDocumentsWithStatuses,
   useSpaceNoun,
@@ -175,6 +177,8 @@ function SpaceMemberCircles({
   people,
   membersHref,
   title,
+  eyebrow,
+  detail,
   loading = false,
 }: {
   people: Array<{
@@ -187,6 +191,8 @@ function SpaceMemberCircles({
   }>;
   membersHref: string;
   title: string;
+  eyebrow: string;
+  detail: string;
   /** Skeleton faces while the roster is loading. */
   loading?: boolean;
 }) {
@@ -231,7 +237,13 @@ function SpaceMemberCircles({
       {loading ? (
         <div className="h-7 w-40 bg-neutral-3" aria-hidden />
       ) : (
-        <h2 className={SECTION_TITLE}>{title}</h2>
+        <SpaceScreenHeading
+          as="h2"
+          icon="people"
+          eyebrow={eyebrow}
+          detail={detail}
+          title={title}
+        />
       )}
       {loading ? (
         <div
@@ -438,18 +450,22 @@ function FeaturedSignalCard({
   );
 }
 
-const SECTION_TITLE = 'craft-page-title min-w-0 text-6 font-medium';
-
 function Panel({
   title,
   href,
   openLabel,
+  eyebrow,
+  detail,
+  icon,
   children,
   className,
 }: {
   title: string;
   href: string;
   openLabel: string;
+  eyebrow: string;
+  detail: string;
+  icon: DashboardTitleSection;
   children: ReactNode;
   className?: string;
   /** Kept so existing call sites still compile. Sections stay open. */
@@ -457,15 +473,21 @@ function Panel({
 }) {
   return (
     <section className={`flex min-w-0 flex-col gap-4 ${className ?? ''}`}>
-      <div className="flex w-full shrink-0 flex-wrap items-end justify-between gap-3">
-        <h2 className={SECTION_TITLE}>{title}</h2>
-        <Link
-          href={href}
-          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {openLabel}
-        </Link>
-      </div>
+      <SpaceScreenHeading
+        as="h2"
+        icon={icon}
+        eyebrow={eyebrow}
+        detail={detail}
+        title={title}
+        actions={
+          <Link
+            href={href}
+            className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {openLabel}
+          </Link>
+        }
+      />
       <div className="min-w-0">{children}</div>
     </section>
   );
@@ -501,8 +523,13 @@ export function SpaceDashboard({
   const locale = useLocale();
   const format = useFormatter();
   const t = useTranslations('OverviewOps');
-  const tCommon = useTranslations('Common');
-  const tNav = useTranslations('SelectNavigationAction');
+  const tTitles = useTranslations('SpaceTitles');
+  const dash = (section: DashboardTitleSection) => ({
+    icon: section,
+    eyebrow: tTitles(`dashboard.${section}.eyebrow`),
+    detail: tTitles(`dashboard.${section}.detail`),
+    sentence: tTitles(`dashboard.${section}.title`),
+  });
   const tCoherence = useTranslations('CoherenceTab');
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
@@ -845,9 +872,8 @@ export function SpaceDashboard({
     placement: 'main' | 'rail' = 'main',
   ): ReactNode => {
     if (section === 'people') {
-      const peopleTitle =
-        overviewTitle('people') ??
-        (noun.kind === 'space' ? t('peopleHere') : noun.peopleHere);
+      const peopleCopy = dash('people');
+      const peopleTitle = overviewTitle('people') ?? peopleCopy.sentence;
       if (!membersLoading && people.length === 0) return null;
       return (
         <SpaceMemberCircles
@@ -855,6 +881,8 @@ export function SpaceDashboard({
           people={membersLoading ? [] : people}
           membersHref={`${home}/members`}
           title={peopleTitle}
+          eyebrow={peopleCopy.eyebrow}
+          detail={peopleCopy.detail}
           loading={membersLoading}
         />
       );
@@ -896,17 +924,21 @@ export function SpaceDashboard({
     if (section === 'signals' && showSignals) {
       return (
         <section key="signals" className="min-w-0">
-          <div className="flex w-full flex-wrap items-end justify-between gap-3">
-            <h2 className={SECTION_TITLE}>
-              {overviewTitle('signals') ?? t('signalsTitle')}
-            </h2>
-            <Link
-              href={`${home}/coherence`}
-              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t('open')}
-            </Link>
-          </div>
+          <SpaceScreenHeading
+            as="h2"
+            icon="signals"
+            eyebrow={dash('signals').eyebrow}
+            detail={dash('signals').detail}
+            title={overviewTitle('signals') ?? dash('signals').sentence}
+            actions={
+              <Link
+                href={`${home}/coherence`}
+                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {t('open')}
+              </Link>
+            }
+          />
           <div className="mt-3 min-w-0 border border-border !bg-transparent">
             {signalsLoading && featuredSignals.length === 0 ? (
               <div className="flex flex-col divide-y divide-border">
@@ -950,7 +982,10 @@ export function SpaceDashboard({
       return (
         <SignalHeatMaps
           key="quarter"
-          title={overviewTitle('quarter') ?? t('insightsTitle')}
+          title={overviewTitle('quarter') ?? dash('quarter').sentence}
+          eyebrow={dash('quarter').eyebrow}
+          detail={dash('quarter').detail}
+          icon="quarter"
           href={`${home}/coherence`}
           openLabel={t('open')}
           signals={openSignals}
@@ -965,17 +1000,21 @@ export function SpaceDashboard({
     if (section === 'activity') {
       return (
         <section key="activity" className="min-w-0">
-          <div className="flex w-full flex-wrap items-end justify-between gap-3">
-            <h2 className={SECTION_TITLE}>
-              {overviewTitle('activity') ?? t('lastActivityTitle')}
-            </h2>
-            <Link
-              href={`${home}/agreements`}
-              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t('open')}
-            </Link>
-          </div>
+          <SpaceScreenHeading
+            as="h2"
+            icon="activity"
+            eyebrow={dash('activity').eyebrow}
+            detail={dash('activity').detail}
+            title={overviewTitle('activity') ?? dash('activity').sentence}
+            actions={
+              <Link
+                href={`${home}/agreements`}
+                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {t('open')}
+              </Link>
+            }
+          />
           <div className="mt-3">
             {updatesLoading ? (
               <RowsSkeleton />
@@ -1008,7 +1047,10 @@ export function SpaceDashboard({
         <OverviewMonth
           key="calendar"
           spaceSlug={spaceSlug}
-          title={overviewTitle('calendar') ?? tCommon('Calendar')}
+          title={overviewTitle('calendar') ?? dash('calendar').sentence}
+          eyebrow={dash('calendar').eyebrow}
+          detail={dash('calendar').detail}
+          icon="calendar"
           href={`${home}/calendar`}
           openLabel={t('open')}
         />
@@ -1019,7 +1061,10 @@ export function SpaceDashboard({
         <Panel
           key="governance"
           bare
-          title={overviewTitle('governance') ?? t('governanceTitle')}
+          icon="governance"
+          eyebrow={dash('governance').eyebrow}
+          detail={dash('governance').detail}
+          title={overviewTitle('governance') ?? dash('governance').sentence}
           href={`${home}/agreements`}
           openLabel={t('open')}
         >
@@ -1031,7 +1076,10 @@ export function SpaceDashboard({
       return (
         <Panel
           key="ecosystem"
-          title={overviewTitle('ecosystem') ?? tNav('ecosystem')}
+          icon="ecosystem"
+          eyebrow={dash('ecosystem').eyebrow}
+          detail={dash('ecosystem').detail}
+          title={overviewTitle('ecosystem') ?? dash('ecosystem').sentence}
           href={`${home}/ecosystem-navigation`}
           openLabel={t('open')}
         >
@@ -1047,7 +1095,10 @@ export function SpaceDashboard({
       return (
         <OverviewTreasuryStrip
           key={placement === 'rail' ? 'treasury-rail' : 'treasury'}
-          title={overviewTitle('treasury') ?? t('treasuryTitle')}
+          title={overviewTitle('treasury') ?? dash('treasury').sentence}
+          eyebrow={dash('treasury').eyebrow}
+          detail={dash('treasury').detail}
+          icon="treasury"
           href={`${home}/treasury`}
           openLabel={t('open')}
           balance={treasuryBalance}
@@ -1062,8 +1113,9 @@ export function SpaceDashboard({
       );
     }
     if (section === 'token-holdings') {
+      const holdings = dash('holdings');
       const holdingsTitle =
-        overviewTitle('token-holdings') ?? t('tokenHoldingsTitle');
+        overviewTitle('token-holdings') ?? holdings.sentence;
       return (
         <SpaceTokenHolderDiagrams
           key="token-holdings"
@@ -1072,26 +1124,28 @@ export function SpaceDashboard({
           stacked={placement === 'rail'}
           showExport={false}
           sectionHeader={
-            <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
-              <h2
-                id="space-overview-token-holdings-title"
-                className={SECTION_TITLE}
-              >
-                {holdingsTitle}
-              </h2>
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                <ExportTokenHoldersButton
-                  spaceSlug={spaceSlug}
-                  getAccessToken={getAccessToken}
-                />
-                <Link
-                  href={`${home}/treasury`}
-                  className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  {t('open')}
-                </Link>
-              </div>
-            </div>
+            <SpaceScreenHeading
+              as="h2"
+              icon="holdings"
+              eyebrow={holdings.eyebrow}
+              detail={holdings.detail}
+              title={holdingsTitle}
+              titleId="space-overview-token-holdings-title"
+              actions={
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  <ExportTokenHoldersButton
+                    spaceSlug={spaceSlug}
+                    getAccessToken={getAccessToken}
+                  />
+                  <Link
+                    href={`${home}/treasury`}
+                    className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    {t('open')}
+                  </Link>
+                </div>
+              }
+            />
           }
         />
       );

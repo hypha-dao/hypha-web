@@ -2,8 +2,6 @@ import { POLL } from '@hypha-platform/core/client';
 import { Locale } from '@hypha-platform/i18n';
 import { MembersSection, SpaceTabAccessWrapper } from '@hypha-platform/epics';
 import { getSpaceBySlug } from '@hypha-platform/core/server';
-import { getTranslations } from 'next-intl/server';
-
 import { useMembers } from '@web/hooks/use-members';
 
 import { getDhoPathMembers } from './constants';
@@ -15,7 +13,6 @@ type PageProps = {
 
 export default async function MembershipPage(props: PageProps) {
   const params = await props.params;
-  const tCommon = await getTranslations('Common');
 
   const { lang, id } = params;
 
@@ -28,7 +25,8 @@ export default async function MembershipPage(props: PageProps) {
     <SpaceTabAccessWrapper spaceId={web3SpaceId as number} spaceSlug={id}>
       <div className="flex flex-col gap-4 py-4">
         <TabScreenTitle
-          title={tCommon('Members')}
+          spaceSlug={id}
+          screen="members"
           count={spaceFromDb?.memberCount ?? null}
           lang={lang}
         />

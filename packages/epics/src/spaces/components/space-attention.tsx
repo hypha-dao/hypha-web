@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
   listSpaceAttentionLead,
-  useSpaceBySlug,
   type MemberHomeThreadItem,
   POLL,
 } from '@hypha-platform/core/client';
@@ -13,8 +12,8 @@ import type { Locale } from '@hypha-platform/i18n';
 
 import { getProposalPath, getSignalPath } from '../../common/get-path-function';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
+import { SpaceScreenHeading } from '../../common/space-screen-heading';
 import { HOME_REFRESH_EVENT } from '../../people/components/member-home-resume';
-import { useSpaceNoun } from '../hooks/use-space-noun';
 
 function stripTags(value: string) {
   let out = '';
@@ -69,9 +68,8 @@ export function SpaceAttention({
   title?: string;
 }) {
   const t = useTranslations('OverviewOps');
+  const tTitles = useTranslations('SpaceTitles');
   const tCoherence = useTranslations('CoherenceTab');
-  const { space } = useSpaceBySlug(spaceSlug);
-  const noun = useSpaceNoun(space);
   const { data, isLoading, mutate } = useMemberIntelligence(null, {
     // Votes and signal status changes land elsewhere; keep this tile fresh.
     revalidateOnFocus: false,
@@ -107,12 +105,13 @@ export function SpaceAttention({
 
   return (
     <section>
-      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-        {noun.kind === 'space' ? t('nowEyebrow') : noun.nowEyebrow}
-      </p>
-      <h2 className="craft-page-title mt-2 min-w-0 text-6 font-medium">
-        {title?.trim() || t('nowTitle')}
-      </h2>
+      <SpaceScreenHeading
+        as="h2"
+        icon="needs"
+        eyebrow={tTitles('dashboard.needs.eyebrow')}
+        detail={tTitles('dashboard.needs.detail')}
+        title={title?.trim() || tTitles('dashboard.needs.title')}
+      />
       <div className="mt-4 flex min-w-0 flex-col gap-4">
         {intro ? (
           <div className="min-w-0 border border-border bg-transparent px-4 py-4 sm:px-5 sm:py-5">
