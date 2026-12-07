@@ -166,7 +166,8 @@ export function lastVisitedSpaceSlug(): string | null {
   return match?.[1] ?? null;
 }
 
-const SPACE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Same charset as `spaceSlugSchema` — reject path segments like `../network`. */
+const SPACE_SLUG = /^[a-z0-9'-]+$/;
 
 function spaceHref(lang: string, slug: string): string | null {
   if (!SPACE_SLUG.test(slug)) return null;

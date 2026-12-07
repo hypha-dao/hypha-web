@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthentication } from '@hypha-platform/authentication';
+import { useJwt } from '@hypha-platform/core/client';
 import {
   preferredSpaceSlug,
   rootEntryPath,
@@ -17,8 +18,12 @@ import {
 export function RootEntryRedirect({ lang }: { lang: string }) {
   const router = useRouter();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuthentication();
-  const { data: membership, isLoading: isMembershipLoading } =
-    useMemberIntelligence();
+  const { jwt, isLoadingJwt } = useJwt();
+  const {
+    data: membership,
+    error: membershipError,
+    isLoading: isMembershipLoading,
+  } = useMemberIntelligence();
 
   const membershipSlugs = useMemo(
     () =>
@@ -29,9 +34,17 @@ export function RootEntryRedirect({ lang }: { lang: string }) {
   );
 
   const hasVisitedSpace = preferredSpaceSlug() != null;
+  // Authenticated + no JWT yet: useMemberIntelligence has a null key and
+  // reports isLoading=false. Wait for the token (or its failure) before
+  // treating memberships as ready, or a one-shot replace lands on Network.
   const membershipsReady =
     hasVisitedSpace ||
-    (!isAuthLoading && (!isAuthenticated || !isMembershipLoading));
+    (!isAuthLoading &&
+      (!isAuthenticated ||
+        (!isLoadingJwt &&
+          (!jwt ||
+            (!isMembershipLoading &&
+              (membership !== undefined || Boolean(membershipError)))))));
 
   useLayoutEffect(() => {
     if (!membershipsReady) return;

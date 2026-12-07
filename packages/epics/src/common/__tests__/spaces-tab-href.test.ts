@@ -161,6 +161,18 @@ describe('rootEntryPath', () => {
     expect(rootEntryPath('en')).toBe('/en/network');
   });
 
+  it('accepts slugs that space creation allows, including double hyphens', () => {
+    window.localStorage.setItem('hypha:last-active-space-slug', 'alpha--beta');
+    expect(rootEntryPath('en')).toBe('/en/dho/alpha--beta/overview');
+    expect(
+      spacesTabHref({
+        lang: 'en',
+        membershipSlugs: ['hypha', 'alpha--beta'],
+        currentSlug: null,
+      }),
+    ).toBe('/en/dho/alpha--beta');
+  });
+
   it('uses the visit history when the last-opened mark was cleared', () => {
     window.localStorage.setItem(
       'hypha:recent-space-slugs',
