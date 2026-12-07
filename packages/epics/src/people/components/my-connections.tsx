@@ -50,6 +50,7 @@ import {
   visibleMatrixMemberName,
   useJwt,
   useMatrix,
+  useSpaceBySlug,
   useMatrixUserIdsByPersonIds,
   usePeopleBySubs,
   type MemberIntelligence,
@@ -79,6 +80,7 @@ import { playMessageReceiveSoundForEvent } from '../../common/human-chat-panel/m
 import { contentMentionsMatrixUser } from '../../../../core/src/matrix/mentions';
 import { useEnergyGatedSWRKey } from '../../common/use-after-idle';
 import { useAppLayoutMode } from '../../common/use-app-layout-mode';
+import { useSpaceNoun } from '../../spaces/hooks/use-space-noun';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { scrollMainColumnTo } from '../../common/main-column-scroll';
 import { useChainScrollAtEdge } from '../../common/chain-scroll-at-edge';
@@ -2029,6 +2031,14 @@ export function MyConnections({
   const [mobileTab, setMobileTab] = useState<MobileInboxTab>('all');
   const [spaceTab, setSpaceTab] = useState<MobileInboxTab>('all');
   const spaceInbox = Boolean(spaceSlug?.trim());
+  const { space: scopeSpace } = useSpaceBySlug(spaceSlug?.trim() ?? '');
+  const spaceNoun = useSpaceNoun(spaceInbox ? scopeSpace : null);
+  // Default Space keeps the catalogue phrase. Any other wording choice
+  // replaces it, including a custom word.
+  const scopeSpaceLabel =
+    spaceNoun.kind === 'space'
+      ? t('inbox.scopeSpace')
+      : spaceNoun.messagesTitle;
   const messagesScope = useMobileMessagesScope();
   const layoutMode = useAppLayoutMode();
   const [isLargeInbox, setIsLargeInbox] = useState(false);
@@ -3566,6 +3576,7 @@ export function MyConnections({
                   <MobileMessagesScopeChoice
                     value={messagesScope}
                     onChange={writeMobileMessagesScope}
+                    spaceLabel={scopeSpaceLabel}
                   />
                 </div>
               ) : null}
@@ -3611,6 +3622,7 @@ export function MyConnections({
                   <MobileMessagesScopeChoice
                     value={messagesScope}
                     onChange={writeMobileMessagesScope}
+                    spaceLabel={scopeSpaceLabel}
                   />
                 ) : null}
                 {section === 'messages' && !picking && !embedded ? (

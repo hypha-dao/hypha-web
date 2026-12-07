@@ -336,13 +336,16 @@ export function SpaceInboxCategories({
 export function MobileMessagesScopeChoice({
   value,
   onChange,
+  spaceLabel,
 }: {
   value: MobileMessagesScope;
   onChange: (scope: MobileMessagesScope) => void;
+  /** This space's wording, such as "Community messages". */
+  spaceLabel?: string;
 }) {
   const t = useTranslations('Connections');
   const options: Array<{ value: MobileMessagesScope; label: string }> = [
-    { value: 'space', label: t('inbox.scopeSpace') },
+    { value: 'space', label: spaceLabel?.trim() || t('inbox.scopeSpace') },
     { value: 'all', label: t('inbox.allTitle') },
   ];
   return (
