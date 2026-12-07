@@ -1,3 +1,8 @@
+import {
+  readLastActiveSpaceSlug,
+  readRecentSpaceSlugs,
+} from './recent-space-history';
+
 export const APP_NAV_COUNT_KEY = 'appNavCount';
 
 const LAST_SPACE_SCREEN_KEY = 'hypha.lastSpaceScreen';
@@ -153,7 +158,7 @@ export function navigateToLastSpaceScreen(options: {
   return plan;
 }
 
-/** Slug from the last real space screen, if session storage has one. */
+/** Slug from the last real space screen in this tab, if session storage has one. */
 export function lastVisitedSpaceSlug(): string | null {
   const stored = readStoredSpaceScreen();
   if (!stored) return null;
@@ -161,19 +166,38 @@ export function lastVisitedSpaceSlug(): string | null {
   return match?.[1] ?? null;
 }
 
+const SPACE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function spaceHref(lang: string, slug: string): string | null {
+  if (!SPACE_SLUG.test(slug)) return null;
+  return `/${lang}/dho/${slug}`;
+}
+
+function spaceSlugCandidates(currentSlug?: string | null): string[] {
+  return [
+    currentSlug,
+    readLastActiveSpaceSlug(),
+    lastVisitedSpaceSlug(),
+    ...readRecentSpaceSlugs(),
+  ].filter((slug): slug is string => Boolean(slug) && SPACE_SLUG.test(slug));
+}
+
 /**
- * Spaces tab target: last visited membership, else first membership,
- * else the create/join list.
+ * Spaces tab target: the space on screen or last opened, when it is still a
+ * membership; else the first membership; else the create/join list.
  */
 export function spacesTabHref(input: {
   lang: string;
   membershipSlugs: readonly string[];
+  /** Space open now, so the tab does not lag one visit behind storage. */
+  currentSlug?: string | null;
 }): string {
-  const { lang, membershipSlugs } = input;
+  const { lang, membershipSlugs, currentSlug } = input;
   if (membershipSlugs.length === 0) return `/${lang}/my-spaces`;
-  const last = lastVisitedSpaceSlug();
-  if (last && membershipSlugs.includes(last)) {
-    return `/${lang}/dho/${last}`;
+  for (const slug of spaceSlugCandidates(currentSlug)) {
+    if (!membershipSlugs.includes(slug)) continue;
+    const href = spaceHref(lang, slug);
+    if (href) return href;
   }
   return `/${lang}/dho/${membershipSlugs[0]}`;
 }
