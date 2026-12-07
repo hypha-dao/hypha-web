@@ -195,13 +195,25 @@ export function preferredSpaceSlug(currentSlug?: string | null): string | null {
 }
 
 /**
- * Where `app.hypha.earth` and `/{lang}` land. A real last space, otherwise
- * Network. Other addresses are not rewritten.
+ * Where `app.hypha.earth` and `/{lang}` land: last space opened, else the
+ * first membership, else Network. Other addresses are not rewritten.
  */
-export function rootEntryPath(lang: string): string {
-  const slug = preferredSpaceSlug();
-  const href = slug ? spaceHref(lang, slug) : null;
-  return href ? `${href}/overview` : `/${lang}/network`;
+export function rootEntryPath(
+  lang: string,
+  options?: { membershipSlugs?: readonly string[] },
+): string {
+  const visited = preferredSpaceSlug();
+  const visitedHref = visited ? spaceHref(lang, visited) : null;
+  if (visitedHref) return `${visitedHref}/overview`;
+
+  const firstMembership = (options?.membershipSlugs ?? []).find((slug) =>
+    SPACE_SLUG.test(slug),
+  );
+  if (firstMembership) {
+    return `/${lang}/dho/${firstMembership}/overview`;
+  }
+
+  return `/${lang}/network`;
 }
 
 /**

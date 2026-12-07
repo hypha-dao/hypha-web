@@ -121,14 +121,26 @@ describe('rootEntryPath', () => {
     window.localStorage.clear();
   });
 
-  it('opens Network when no space has been opened', () => {
+  it('opens Network when no space has been opened and there are no memberships', () => {
     expect(rootEntryPath('en')).toBe('/en/network');
     expect(rootEntryPath('pt')).toBe('/pt/network');
   });
 
+  it('opens the first membership when no space has been opened', () => {
+    expect(
+      rootEntryPath('en', {
+        membershipSlugs: ['commercial-energy-hub-demo', 'hypha'],
+      }),
+    ).toBe('/en/dho/commercial-energy-hub-demo/overview');
+  });
+
   it('opens the space last opened, not the first membership', () => {
     syncRecentSpacesForActiveSlug('hypha');
-    expect(rootEntryPath('de')).toBe('/de/dho/hypha/overview');
+    expect(
+      rootEntryPath('de', {
+        membershipSlugs: ['commercial-energy-hub-demo', 'hypha'],
+      }),
+    ).toBe('/de/dho/hypha/overview');
   });
 
   it('keeps that space after the member leaves it', () => {
