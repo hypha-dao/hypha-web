@@ -1440,14 +1440,17 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     !isDiscoverabilityLoading &&
     !hasSpaceActivityAccess;
   // Dashboard chat has no space. Membership still gates space / ecosystem /
-  // signal rooms. Public channels (network connect) stay open to visitors.
+  // signal / pipeline rooms once we know which space they belong to. Skip the
+  // gate while `spaceSlug` is still missing (Messages can open a typed channel
+  // before inbox context fills the slug) — fail open so the composer is not
+  // locked empty. Network stays open to visitors.
   const blockSpaceChatForMembership =
     !isDirectConversation &&
     !coherencePublic &&
     coherenceChannel !== 'network' &&
     !(mode === 'space' && spaceRoom === 'public') &&
     (mode === 'space' || mode === 'coherence') &&
-    Boolean(mode === 'coherence' || spaceSlug?.trim()) &&
+    Boolean(spaceSlug?.trim()) &&
     (isUserSpaceStateLoading || !isSpaceMember);
   const showMembershipAccessGate =
     blockSpaceChatForMembership && !isUserSpaceStateLoading;
@@ -7729,10 +7732,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
               </>
             )}
           </SidebarContent>
+          {/*
+            Messages can paint a channel thread (incl. pipeline) from room id +
+            channel tag before the inbox context supplies `spaceSlug`. The
+            timeline already allows that; the composer must too — same as
+            Network, which never has a space slug.
+          */}
           {(Boolean(spaceSlug?.trim()) ||
             isDirectConversation ||
             isNetworkSpaceChat ||
-            coherenceChannel === 'network') &&
+            Boolean(coherenceChannel)) &&
             !showAuthPrompt &&
             !blockSpaceChatForActivityAccess && (
               <SidebarFooter

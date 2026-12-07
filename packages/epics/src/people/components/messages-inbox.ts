@@ -193,6 +193,7 @@ const EMPTY_CONTEXT: InboxContext = {
   proposals: [],
   contexts: [],
   quests: [],
+  pipelines: [],
 };
 
 export function isInboxFilter(
@@ -702,15 +703,27 @@ export function resolveInboxPlace(
 
 /**
  * Slug the chat panel needs to open this channel as its own thread.
- * Signals use `signalSlug` and quests use `questSlug`. Every other channel,
- * including proposals, opens by room id. A slug on those rows is written to
- * `?signal=` and the deep link then replaces the room.
+ * Signals use `signalSlug`, quests use `questSlug`, and pipeline uses the
+ * deal id (join/ensure + agent context). Other channels open by room id —
+ * a slug on those rows is written to `?signal=` and would replace the room.
+ * Pipeline does not sync `?signal=` (`channelSyncsSignalQuery`).
  */
 export function inboxCoherenceSlug(
-  place: Pick<InboxPlace, 'kind' | 'signalSlug' | 'questSlug'>,
+  place: Pick<
+    InboxPlace,
+    'kind' | 'signalSlug' | 'questSlug' | 'pipelineDealId'
+  >,
 ): string {
   if (place.kind === 'signal') return place.signalSlug?.trim() ?? '';
   if (place.kind === 'quest') return place.questSlug?.trim() ?? '';
+  if (
+    place.kind === 'pipeline' &&
+    place.pipelineDealId != null &&
+    Number.isInteger(place.pipelineDealId) &&
+    place.pipelineDealId > 0
+  ) {
+    return String(place.pipelineDealId);
+  }
   return '';
 }
 

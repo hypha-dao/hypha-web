@@ -162,6 +162,7 @@ import {
 } from './mobile-messages-scope';
 import {
   channelRowsFromSnapshots,
+  channelDisplayName,
   directInboxPlace,
   inboxCoherenceSlug,
   inboxContextHref,
@@ -174,6 +175,7 @@ import {
   INBOX_LIST_PAGE,
   isInboxFilter,
   peopleInboxKind,
+  resolveInboxPlace,
   rowMatchesInboxFilter,
   rowMatchesMobileInboxTab,
   type InboxChannelKind,
@@ -1587,6 +1589,8 @@ const EMPTY_INBOX_CONTEXT: InboxContext = {
   signals: [],
   proposals: [],
   contexts: [],
+  quests: [],
+  pipelines: [],
 };
 
 function roomAliases(room: Room): string[] {
@@ -1996,8 +2000,15 @@ export function MyConnections({
     setConversationBoundLookupToken(jwt);
     if (client && jwt?.trim()) refreshBoundChatRooms(client);
   }, [client, jwt]);
-  const { openCoherenceChat, coherenceRoomId, coherencePeerPerson } =
-    useHumanChatPanel();
+  const {
+    openCoherenceChat,
+    coherenceRoomId,
+    coherencePeerPerson,
+    coherenceChannel,
+    coherenceSpaceSlug,
+    coherenceSlug,
+    coherenceTitle,
+  } = useHumanChatPanel();
   const searchParams = useSearchParams();
   const debugRooms = searchParams.get('debugRooms') === '1';
   const openedDirectChatRef = useRef<string | null>(null);
@@ -2197,6 +2208,55 @@ export function MyConnections({
       return (await response.json()) as InboxContext;
     },
   );
+  // Pipeline rooms are typed in Matrix, so they appear in the list before the
+  // inbox context returns spaceSlug/dealId. Re-open with that metadata so the
+  // composer is not stuck without a space (and join/ensure can run).
+  useEffect(() => {
+    if (section !== 'messages') return;
+    if (coherenceChannel !== 'pipeline') return;
+    const roomId = coherenceRoomId?.trim();
+    if (!roomId || !inboxContext) return;
+    const needsSpace = !coherenceSpaceSlug?.trim();
+    const needsDeal =
+      !coherenceSlug?.trim() ||
+      !Number.isInteger(Number.parseInt(coherenceSlug, 10)) ||
+      Number.parseInt(coherenceSlug, 10) <= 0;
+    if (!needsSpace && !needsDeal) return;
+    const snapshot = channels.find((row) => row.roomId.trim() === roomId);
+    if (!snapshot) return;
+    const place = resolveInboxPlace(snapshot, inboxContext);
+    if (place?.kind !== 'pipeline') return;
+    const spaceSlug = place.spaceSlug?.trim();
+    const dealId = place.pipelineDealId;
+    if (
+      !spaceSlug ||
+      dealId == null ||
+      !Number.isInteger(dealId) ||
+      dealId <= 0
+    ) {
+      return;
+    }
+    openCoherenceChat(
+      roomId,
+      coherenceTitle?.trim() ||
+        channelDisplayName(snapshot, place, t('inbox.networkTitle')),
+      String(dealId),
+      null,
+      spaceSlug,
+      { channel: 'pipeline' },
+    );
+  }, [
+    channels,
+    coherenceChannel,
+    coherenceRoomId,
+    coherenceSlug,
+    coherenceSpaceSlug,
+    coherenceTitle,
+    inboxContext,
+    openCoherenceChat,
+    section,
+    t,
+  ]);
   useEffect(() => {
     try {
       const stored = window.sessionStorage.getItem(INBOX_FILTER_KEY);

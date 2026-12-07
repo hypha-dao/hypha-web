@@ -317,6 +317,8 @@ describe('messages inbox filters', () => {
     expect(spoken[0]?.name).toBe('Acme');
     expect(spoken[0]?.inbox.kind).toBe('pipeline');
     expect(spoken[0]?.inbox.pipelineDealId).toBe(42);
+    expect(spoken[0]?.inbox.spaceSlug).toBe('hypha-platform');
+    expect(inboxCoherenceSlug(spoken[0]!.inbox)).toBe('42');
     expect(
       inboxFilterCounts([{ kind: 'pipeline', unread: 1 }]).pipeline,
     ).toEqual({ total: 1, unread: 1 });
@@ -1213,7 +1215,7 @@ describe('inboxContextHref', () => {
     expect(inboxContextHref('en', { ...place, kind: 'pipeline' })).toBe(
       '/en/dho/hypha-platform/pipeline/deal/42',
     );
-    expect(inboxCoherenceSlug({ ...place, kind: 'pipeline' })).toBe('');
+    expect(inboxCoherenceSlug({ ...place, kind: 'pipeline' })).toBe('42');
   });
 
   it('keeps direct and groups, and only this space’s channels', () => {
