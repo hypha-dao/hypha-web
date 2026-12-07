@@ -112,6 +112,7 @@
     "openProfileMenu": "Open profile menu",
     "closeMenu": "Close menu",
     "selectLanguage": "Select language",
+    "languageContentNote": "Only the app's labels and messages change. A Space's own content stays in the language it was written in.",
     "layoutMenu": "Layout",
     "layoutFocus": "Focus",
     "layoutExpanded": "Expanded",

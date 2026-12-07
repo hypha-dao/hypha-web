@@ -61,6 +61,13 @@ type CompactSpaceBannerCommon = {
   /** Localized label for revealing secondary meta (links / stats). */
   revealMetaLabel?: string;
   footerTrailing?: React.ReactNode;
+  /**
+   * Controls for the top right corner of the banner (the white-label account
+   * and language controls). They take their own column next to the identity
+   * row, so the title wraps before them and they never overlap it. Absent in
+   * the main app: the row is then unchanged.
+   */
+  headerTrailing?: React.ReactNode;
   className?: string;
 };
 
@@ -102,6 +109,7 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
     descriptionLabel,
     revealMetaLabel = 'Details',
     footerTrailing,
+    headerTrailing,
     className,
   } = props;
   const showSpaceStats = isSpaceWithStats(props);
@@ -235,8 +243,18 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
           Identity row: left-aligned; vertically centered in the lead plate
           (not horizontally centered). Links live in progressive disclosure.
         */}
-        <div className="flex min-h-[5.5rem] flex-col justify-center md:min-h-[6.5rem]">
-          <div className="flex flex-wrap items-center gap-3 md:gap-4">
+        <div
+          className={cn(
+            'flex min-h-[5.5rem] md:min-h-[6.5rem]',
+            headerTrailing ? 'items-start gap-2' : 'flex-col justify-center',
+          )}
+        >
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-3 md:gap-4',
+              headerTrailing && 'min-w-0 flex-1 self-center',
+            )}
+          >
             <Avatar className={COMPACT_SPACE_BANNER_AVATAR_CLASSNAME}>
               <OptimizedAvatarImage
                 src={safeLogoSrc}
@@ -258,6 +276,11 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
               </h1>
             </div>
           </div>
+          {headerTrailing ? (
+            <div className="-mr-2 -mt-2 flex shrink-0 items-center md:-mr-3 md:-mt-3">
+              {headerTrailing}
+            </div>
+          ) : null}
         </div>
 
         {/* Same horizontal origin as avatar — not nested in title column */}
