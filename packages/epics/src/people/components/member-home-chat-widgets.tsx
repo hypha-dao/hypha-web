@@ -56,6 +56,7 @@ import {
   shortenWalletAddress,
   WalletHoldingLine,
 } from '../../common/wallet-flow-card';
+import { resolveTokenDecimals } from '../../governance/utils/token-decimals';
 
 import { Recipient } from '../../agreements/plugins/components/common/recipient';
 import { useFundWallet, useUserAssets } from '../../treasury/hooks';
@@ -129,8 +130,9 @@ function personName(
 }
 
 function formatAmount(value: number) {
+  if (!Number.isFinite(value)) return '0';
   return new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 18,
   }).format(value);
 }
 
@@ -589,7 +591,11 @@ export function MemberHomeSendTokensWidget({
     const first = preferredMatch ?? tokens[0]?.address;
     if (!first) return;
     setLines((current) => {
-      if (current[0]?.tokenAddress) return current;
+      const currentAddress = current[0]?.tokenAddress?.toLowerCase();
+      // A requested token replaces the HYPHA placeholder once assets load.
+      // A token the member already picked is left alone via tokenChosen.
+      if (!preferred && currentAddress) return current;
+      if (preferred && currentAddress === first.toLowerCase()) return current;
       return current.map((line, index) =>
         index === 0 ? { ...line, tokenAddress: first } : line,
       );
@@ -841,7 +847,15 @@ export function MemberHomeSendTokensWidget({
     const token = tokens.find((item) => item.address === line.tokenAddress);
     const amount = Number(line.amount);
     if (!token?.address || !(amount > 0)) return [];
+    const fraction = line.amount.split('.')[1] ?? '';
+    if (fraction.length > resolveTokenDecimals(token.address)) return [];
     return [{ line, token, amount }];
+  });
+  const amountTooFine = lines.some((line) => {
+    const token = tokens.find((item) => item.address === line.tokenAddress);
+    if (!token?.address || !(Number(line.amount) > 0)) return false;
+    const fraction = line.amount.split('.')[1] ?? '';
+    return fraction.length > resolveTokenDecimals(token.address);
   });
 
   function updateLine(id: string, patch: Partial<TokenLine>) {
@@ -1409,11 +1423,16 @@ export function MemberHomeSendTokensWidget({
                   name: shortenWalletAddress(target.name),
                 })
               : t('sendTokensSend', {
-                  amount: formatAmount(readyLines[0]?.amount ?? 0),
+                  amount: readyLines[0]?.line.amount ?? '0',
                   symbol: readyLines[0]?.token.symbol ?? '',
                   name: shortenWalletAddress(target.name),
                 })}
           </Button>
+          {amountTooFine ? (
+            <p className="text-2 text-foreground" role="alert">
+              {t('sendTokensAmountTooFine')}
+            </p>
+          ) : null}
           {error === 'insufficient' ? (
             <p className="text-2 text-foreground" role="alert">
               {t('sendTokensInsufficient')}{' '}

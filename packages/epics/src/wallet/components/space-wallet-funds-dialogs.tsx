@@ -498,7 +498,11 @@ export function AddFundsDialog({
 
 const BASE_ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
-function WithdrawToAddress() {
+function WithdrawToAddress({
+  onTransferringChange,
+}: {
+  onTransferringChange?: (pending: boolean) => void;
+}) {
   const t = useTranslations('SpaceWallet');
   const locale = useLocale();
   const { person } = useMe();
@@ -532,11 +536,20 @@ function WithdrawToAddress() {
       '';
   const holding = stablecoins.find((asset) => asset.address === tokenAddress);
   const tokenAvailable = Boolean(holding);
+  const chosenMissing = tokenChosen && Boolean(tokenAddress) && !tokenAvailable;
+  const showTokenSelect = stablecoins.length > 1 || chosenMissing;
   const parsed = Number(amount);
   const tooMuch =
     holding != null && Number.isFinite(parsed) && parsed > holding.value;
   const recipientTrimmed = recipient.trim();
   const recipientValid = BASE_ADDRESS.test(recipientTrimmed);
+
+  useEffect(() => {
+    onTransferringChange?.(isTransferring);
+    return () => {
+      onTransferringChange?.(false);
+    };
+  }, [isTransferring, onTransferringChange]);
 
   if (!BASE_ADDRESS.test(ownAddress)) {
     return <p className="text-1 text-neutral-11">{t('cardNeedsWallet')}</p>;
@@ -647,28 +660,32 @@ function WithdrawToAddress() {
           {t('useYourAddress')}
         </button>
       </div>
-      {stablecoins.length > 1 ? (
+      {showTokenSelect ? (
         <div className="flex flex-col gap-1">
           <Label htmlFor="withdraw-token">{t('token')}</Label>
           <select
             id="withdraw-token"
             className="h-10 border border-border bg-background px-3 text-2"
-            value={
-              stablecoins.some((asset) => asset.address === tokenAddress)
-                ? tokenAddress
-                : stablecoins[0]?.address ?? ''
-            }
+            value={tokenAvailable ? tokenAddress : ''}
             onChange={(event) => {
               setToken(event.target.value);
               setTokenChosen(true);
             }}
           >
+            {chosenMissing ? (
+              <option value="" disabled>
+                {t('withdrawTokenGone')}
+              </option>
+            ) : null}
             {stablecoins.map((asset) => (
               <option key={asset.address} value={asset.address}>
                 {asset.symbol} · {formatTokenAmount(asset.value, locale)}
               </option>
             ))}
           </select>
+          {chosenMissing ? (
+            <p className="text-1 text-error-11">{t('withdrawTokenGone')}</p>
+          ) : null}
         </div>
       ) : stablecoins.length === 1 ? (
         <p className="text-1 text-neutral-11">
@@ -684,11 +701,9 @@ function WithdrawToAddress() {
           id="withdraw-amount"
           inputMode="decimal"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onChange={(event) => setAmount(event.target.value.replace(',', '.'))}
         />
-        {tokenChosen && tokenAddress && !tokenAvailable ? (
-          <p className="text-1 text-error-11">{t('withdrawTokenGone')}</p>
-        ) : tooMuch ? (
+        {chosenMissing ? null : tooMuch ? (
           <p className="text-1 text-error-11">{t('withdrawTooMuch')}</p>
         ) : null}
       </div>
@@ -725,11 +740,15 @@ export function WithdrawFundsDialog({
 }: DialogProps) {
   const t = useTranslations('SpaceWallet');
   const [step, setStep] = useState<'choose' | 'address' | 'bank'>('choose');
+  const [transferPending, setTransferPending] = useState(false);
 
   return (
     <WalletDialog
       open={open}
       onOpenChange={(next) => {
+        // Closing while a wallet signature is in flight would remount the form
+        // and let a second submit race the first writeContract.
+        if (!next && transferPending) return;
         if (!next) setStep('choose');
         onOpenChange(next);
       }}
@@ -754,8 +773,13 @@ export function WithdrawFundsDialog({
       ) : null}
       {/* Keep the address form mounted so a pending transfer is not reset by Back. */}
       <div className={step === 'address' ? 'flex flex-col gap-4' : 'hidden'}>
-        <BackButton onClick={() => setStep('choose')} />
-        <WithdrawToAddress />
+        <BackButton
+          onClick={() => {
+            if (transferPending) return;
+            setStep('choose');
+          }}
+        />
+        <WithdrawToAddress onTransferringChange={setTransferPending} />
       </div>
       {step === 'bank' ? (
         <div className="flex flex-col gap-4">

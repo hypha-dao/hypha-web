@@ -158,6 +158,7 @@
     "sendTokensAmount": "Betrag",
     "sendTokensArrivedMany": "{count} Token sind bei {name}",
     "sendTokensInsufficient": "Das ist mehr, als du senden kannst.",
+    "sendTokensAmountTooFine": "Dieser Betrag hat zu viele Nachkommastellen für dieses Token.",
     "sendTokensTopUp": "Konto aufladen",
     "quickCreateTitle": "Erstellen",
     "quickCreateSignal": "Signal",

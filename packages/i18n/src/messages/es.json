@@ -158,6 +158,7 @@
     "sendTokensAmount": "Cantidad",
     "sendTokensArrivedMany": "{count} tokens están con {name}",
     "sendTokensInsufficient": "Es más de lo que puedes enviar.",
+    "sendTokensAmountTooFine": "Esa cantidad tiene demasiados decimales para este token.",
     "sendTokensTopUp": "Recarga tu cuenta",
     "quickCreateTitle": "Crear",
     "quickCreateSignal": "Señal",

@@ -99,6 +99,10 @@ type UseAssetsReturn = {
   assets: AssetItem[];
   isLoading: boolean;
   error: unknown;
+  /** The latest response was missing an upstream source such as Alchemy. */
+  incomplete: boolean;
+  /** A complete wallet for this person has been seen in this session. */
+  hasCompleteSnapshot: boolean;
   balance: number;
   manualUpdate: () => Promise<void>;
 };
@@ -168,7 +172,10 @@ export const useUserAssets = ({
             ', ',
           )}); keeping previous wallet`,
         );
-        return previousComplete;
+        return {
+          ...previousComplete,
+          incompleteSources: payload.incompleteSources,
+        };
       }
       return payload;
     },
@@ -206,6 +213,10 @@ export const useUserAssets = ({
     // Keep the last payload on a failed refresh, and still report the error
     // so the wallet can offer a retry without blanking those balances.
     error,
+    incomplete: Boolean(hasValidData && !isCompletePayload(typedData)),
+    hasCompleteSnapshot: Boolean(
+      personSlug && completeWalletBySlug.has(personSlug),
+    ),
     balance: hasValidData ? typedData.balance : 0,
     manualUpdate: async () => {
       await mutate();

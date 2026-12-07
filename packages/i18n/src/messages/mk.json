@@ -158,6 +158,7 @@
     "sendTokensAmount": "Износ",
     "sendTokensArrivedMany": "{count} токени се кај {name}",
     "sendTokensInsufficient": "Тоа е повеќе отколку што можеш да испратиш.",
+    "sendTokensAmountTooFine": "Тој износ има премногу децимали за овој токен.",
     "sendTokensTopUp": "Дополни ја сметката",
     "quickCreateTitle": "Создај",
     "quickCreateSignal": "Сигнал",

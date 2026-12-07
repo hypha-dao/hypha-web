@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
 import { ArrowUpFromLine, Landmark, Plus } from 'lucide-react';
@@ -299,7 +299,9 @@ function PayTreasuryForm({
           id="pay-amount"
           inputMode="decimal"
           value={amount}
-          onChange={(event) => onAmountChange(event.target.value)}
+          onChange={(event) =>
+            onAmountChange(event.target.value.replace(',', '.'))
+          }
         />
         {tooMuch ? (
           <p className="text-1 text-error-11">{t('withdrawTooMuch')}</p>
@@ -381,6 +383,13 @@ function PayInvoiceDialog({
     token: payToken,
     amount: payAmount,
   });
+
+  // Drop an edited amount that belonged to a coin holdings no longer include.
+  useEffect(() => {
+    if (token == null) return;
+    if (stablecoins.some((coin) => coin.address === token)) return;
+    setAmount(null);
+  }, [token, stablecoins]);
 
   function closeInvoice(next: boolean) {
     if (!next) {
@@ -530,10 +539,15 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
     assets,
     isLoading: isAssetsLoading,
     error: assetsError,
+    incomplete: assetsIncomplete,
+    hasCompleteSnapshot,
     manualUpdate: reloadAssets,
   } = useUserAssets({
     personSlug: person?.slug,
   });
+  const fundsUnavailable =
+    (Boolean(assetsError) && assets.length === 0) ||
+    (assetsIncomplete && !hasCompleteSnapshot);
   const {
     communities,
     isLoading: isBillLoading,
@@ -684,7 +698,7 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           {energyEnabled ? t('energyTitle') : t('tokensTitle')}
         </h1>
       </header>
-      {assetsError ? (
+      {assetsError || assetsIncomplete ? (
         <WalletNotice
           message={t('assetsFailed')}
           action={t('retry')}
@@ -719,9 +733,7 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           sources={energy?.sources}
           locale={locale}
           fundsLabel={
-            assetsError && holdings.length === 0
-              ? '—'
-              : formatFromUsd(fiatUsdTotal(holdings))
+            fundsUnavailable ? '—' : formatFromUsd(fiatUsdTotal(holdings))
           }
           billAmount={community?.settleAmount ?? null}
           billLoading={isBillLoading}
@@ -741,9 +753,7 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           holdings={holdings}
           locale={locale}
           fundsLabel={
-            assetsError && holdings.length === 0
-              ? '—'
-              : formatFromUsd(fiatUsdTotal(holdings))
+            fundsUnavailable ? '—' : formatFromUsd(fiatUsdTotal(holdings))
           }
           onAdd={openFunds('add')}
           onSend={openFunds('send')}

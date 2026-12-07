@@ -158,6 +158,7 @@
     "sendTokensAmount": "Bedrag",
     "sendTokensArrivedMany": "{count} tokens zijn bij {name}",
     "sendTokensInsufficient": "Dat is meer dan je kunt sturen.",
+    "sendTokensAmountTooFine": "Dat bedrag heeft te veel decimalen voor dit token.",
     "sendTokensTopUp": "Vul je account aan",
     "quickCreateTitle": "Maken",
     "quickCreateSignal": "Signaal",

@@ -158,6 +158,7 @@
     "sendTokensAmount": "Montant",
     "sendTokensArrivedMany": "{count} jetons sont chez {name}",
     "sendTokensInsufficient": "C'est plus que ce que tu peux envoyer.",
+    "sendTokensAmountTooFine": "Ce montant a trop de décimales pour ce jeton.",
     "sendTokensTopUp": "Recharger le compte",
     "quickCreateTitle": "Créer",
     "quickCreateSignal": "Signal",

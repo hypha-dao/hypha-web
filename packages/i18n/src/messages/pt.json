@@ -158,6 +158,7 @@
     "sendTokensAmount": "Quantia",
     "sendTokensArrivedMany": "{count} tokens estão com {name}",
     "sendTokensInsufficient": "Isso é mais do que podes enviar.",
+    "sendTokensAmountTooFine": "Esse montante tem demasiadas casas decimais para este token.",
     "sendTokensTopUp": "Carrega a tua conta",
     "quickCreateTitle": "Criar",
     "quickCreateSignal": "Sinal",

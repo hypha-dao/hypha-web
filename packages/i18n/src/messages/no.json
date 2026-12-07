@@ -158,6 +158,7 @@
     "sendTokensAmount": "Beløp",
     "sendTokensArrivedMany": "{count} tokens er hos {name}",
     "sendTokensInsufficient": "Det er mer enn du kan sende.",
+    "sendTokensAmountTooFine": "Beløpet har for mange desimaler for denne tokenen.",
     "sendTokensTopUp": "Fyll på kontoen",
     "quickCreateTitle": "Opprett",
     "quickCreateSignal": "Signal",
