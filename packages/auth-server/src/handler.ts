@@ -15,7 +15,11 @@ import { redactingLog } from './redact';
 import { corsPreflight, withCors } from './cors';
 import { authServerErrorPage } from './error-page';
 import { guardRegistration, narrowRegisteredClient } from './registration';
-import { ensureDefaultClientProfile } from './client-profiles';
+import {
+  HYPHA_CHANNEL_ID,
+  ensureDefaultClientProfile,
+} from './client-profiles';
+import { ensureOwnChannelGrant, grantForRequest } from './channel-grants';
 import { logOnboardingStep, onboardingStepOf } from './onboarding-log';
 import { createHash } from 'node:crypto';
 import { verifyOAuthQueryParams } from '@better-auth/oauth-provider';
@@ -364,12 +368,15 @@ async function handleRegistration(
   if (typeof body.client_id === 'string') {
     await narrowRegisteredClient(server.pool, body.client_id, verdict.scopes);
     body.scope = verdict.scopes.join(' ');
-    // Its profile on the Hypha channel. A failure is logged, not answered: the client exists
-    // either way, and one without a profile is reported by the reconcile check.
+    // Its profile and its grant on the Hypha channel. A failure is logged, not answered: the
+    // client exists either way, and one without a profile or grant is reported by reconcile.
     await ensureDefaultClientProfile(server.pool, {
       clientId: body.client_id,
       name: typeof body.client_name === 'string' ? body.client_name : null,
     }).catch(() => redactingLog('error', 'client profile write failed'));
+    await ensureOwnChannelGrant(server.pool, body.client_id).catch(() =>
+      redactingLog('error', 'client channel grant write failed'),
+    );
   }
   const headers = new Headers(res.headers);
   headers.delete('content-length');
@@ -425,6 +432,7 @@ async function handleConsent(
   let pending: {
     personId: string;
     clientId: string;
+    channelId: string;
     value: GrantValue;
   } | null = null;
   if (body.accept === true) {
@@ -464,14 +472,35 @@ async function handleConsent(
     );
     if (approved.some((scope) => !kindAllows.includes(scope)))
       return refuse(400, 'invalid_scope');
+    // The channel of the signed request must allow the client, within its ceiling (the page only
+    // offers that; this refuses a forged approval before the library stores a consent).
+    const grant = await grantForRequest(
+      server.pool,
+      clientId,
+      new URLSearchParams(oauthQuery).getAll('resource'),
+      HYPHA_CHANNEL_ID,
+    );
+    if (!grant || grant.status !== 'active')
+      return refuse(403, 'access_denied');
+    if (approved.some((scope) => !grant.ceiling.includes(scope)))
+      return refuse(400, 'invalid_scope');
     try {
       const value = parseGrantInput(spaceGrants);
+      // Only the Hypha channel's Spaces can be checked here; on another channel only "all" can
+      // be chosen until its Spaces can be read (PR 4).
+      if (value !== 'all' && !grant.isHypha)
+        throw new GrantError('unknown_space');
       if (value !== 'all') await assertSpacesExist(server.pool, value);
       // Without the read scope there is nothing to limit, and an existing refresh token may
       // still carry it: leave the stored grant alone rather than replace it.
       const approvesRead = approved.includes('spaces:read');
       if (approvesRead)
-        pending = { personId: session.user.id, clientId, value };
+        pending = {
+          personId: session.user.id,
+          clientId,
+          channelId: grant.channelId,
+          value,
+        };
     } catch (error) {
       if (error instanceof GrantError) return refuse(400, error.code);
       throw error;
@@ -493,6 +522,7 @@ async function handleConsent(
         server.pool,
         pending.personId,
         pending.clientId,
+        pending.channelId,
         pending.value,
       );
     } catch {

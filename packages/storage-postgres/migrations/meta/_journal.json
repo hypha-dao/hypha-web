@@ -806,6 +806,13 @@
       "when": 1796496078069,
       "tag": "0114_deal_chat_room",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796496078070,
+      "tag": "0115_channel_client_grants",
+      "breakpoints": true
     }
   ]
 }

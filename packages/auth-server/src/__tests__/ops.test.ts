@@ -66,6 +66,7 @@ describe('ops constants mirror the schema', () => {
     for (const file of [
       'channels.ts',
       'clients.ts',
+      'grants.ts',
       'sources.ts',
       'reconcile.ts',
     ])
@@ -78,6 +79,22 @@ describe('ops constants mirror the schema', () => {
       'utf8',
     ).matchAll(/'(client\.[a-z]+)'/g))
       used.add(m[1]!);
+    // Grant audits name their action by a variable in places, and channel revoke passes its own.
+    for (const file of ['grants.ts', 'channels.ts'])
+      for (const m of readFileSync(path.join(opsDir, file), 'utf8').matchAll(
+        /'((?:grant|channel)\.[a-z]+)'/g,
+      ))
+        used.add(m[1]!);
+    for (const action of [
+      'channel.resource',
+      'grant.create',
+      'grant.approve',
+      'grant.ceiling',
+      'grant.suspend',
+      'grant.reactivate',
+      'grant.revoke',
+    ])
+      expect(used, action).toContain(action);
     expect(used.size).toBeGreaterThan(10);
     for (const action of used) expect(allowed, action).toContain(action);
     const typed = readFileSync(path.join(opsDir, 'audit.ts'), 'utf8');

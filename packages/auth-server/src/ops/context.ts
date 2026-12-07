@@ -15,8 +15,16 @@ export type OpsContext = {
   keyrings: Keyrings;
   /** For `env:` secret references. */
   env: Record<string, string | undefined>;
-  /** The configured MCP resource identifiers: the default links of an `mcp_host` client. */
+  /**
+   * The Hypha channel's MCP resource identifiers (the default links of an `mcp_host` client on
+   * Hypha); their origin is the MCP host every channel's resource `<origin>/mcp/<slug>` uses.
+   */
   mcpResources: readonly string[];
+  /**
+   * `MCP_WRITES_ENABLED`, for the allowed scopes of a channel resource row the script creates.
+   * Off unless set; the server's start-up sync brings every channel row in line either way.
+   */
+  mcpWritesEnabled?: boolean;
   /**
    * Test seam: runs inside every command's transaction after its last statement and before the
    * commit. A test throws here to prove a failure leaves nothing behind.

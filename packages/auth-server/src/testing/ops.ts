@@ -6,6 +6,8 @@ import * as h from './harness';
 
 /** Test fixtures for the ops commands (#2781 PR 3). Only for tests: nothing here is production code. */
 export const MCP = 'https://resource.example.com/mcp';
+/** The Hypha channel's MCP resource next to the legacy `/mcp` (the server declares it; 0115 creates it). */
+export const MCP_HYPHA = `${MCP}/hypha`;
 export const API = h.RESOURCE;
 export const REDIRECT = 'https://ops-test.example.com/callback';
 export const SCOPE = 'spaces:read offline_access';
@@ -25,7 +27,7 @@ export function opsContext(
     actor: 'test-ops',
     keyrings: testKeyrings(),
     env: {},
-    mcpResources: [MCP],
+    mcpResources: [MCP, MCP_HYPHA],
     ...over,
   };
 }
@@ -56,6 +58,22 @@ export async function snapshot(pool: h.Harness['pool']): Promise<string> {
     [
       'as_oauth_client',
       `select "clientId", name, disabled, "clientSecret", jwks, scopes, "tokenEndpointAuthMethod" from as_oauth_client order by "clientId"`,
+    ],
+    [
+      'channel_client_grants',
+      'select id, channel_id, client_id, scope_ceiling, status, note, revoked_at is null as live from channel_client_grants order by id',
+    ],
+    [
+      'as_oauth_resource',
+      'select identifier, disabled, "allowedScopes" from as_oauth_resource order by identifier',
+    ],
+    [
+      'as_oauth_consent',
+      'select id, "clientId", resources, scopes from as_oauth_consent order by id',
+    ],
+    [
+      'as_client_grant',
+      'select "userId", "clientId", channel_id, mode from as_client_grant order by 1, 2, 3',
     ],
     [
       'as_oauth_client_resource',
@@ -94,9 +112,13 @@ export async function resetOps(s: h.Harness) {
   );
   await s.pool.query(
     'delete from as_oauth_resource where identifier <> all($1::text[])',
-    [[API, MCP]],
+    [[API, MCP, MCP_HYPHA]],
   );
-  for (const identifier of [API, MCP])
+  await s.pool.query(
+    'update as_oauth_resource set disabled = false where identifier = any($1::text[])',
+    [[API, MCP, MCP_HYPHA]],
+  );
+  for (const identifier of [API, MCP, MCP_HYPHA])
     await s.pool.query(
       `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1) on conflict (identifier) do nothing`,
       [identifier],

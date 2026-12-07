@@ -20,11 +20,13 @@ import {
 import { writeAudit } from './audit';
 import { lockChannel, requirePerson, validateDisplayName } from './channels';
 import { setClientState } from './client-state';
+import { createOwnChannelGrantIn } from './grants';
 
 /**
  * Client commands (#2781). A client is one authorization-server OAuth app (`client_id`); the AS
  * row says how it authenticates and where it may send people back, the profile says which channel
- * it belongs to and what kind of client it is. Both are written here in one transaction.
+ * it belongs to and what kind of client it is, and its grant on that channel says up to which
+ * scopes the channel allows it (PR 3b). All are written here in one transaction.
  *
  * Client types (`auth`), all with the same grants: `authorization_code` and `refresh_token`
  * (`client_credentials` is off until the first logged-out v2 route, R3), PKCE always required:
@@ -307,6 +309,8 @@ export async function createClient(
         );
       throw error;
     }
+    // Every client has a grant on its own channel (K148 D5), its ceiling being the client's scopes.
+    await createOwnChannelGrantIn(ctx, tx, channel, clientId, scopes);
     await writeAudit(tx, ctx.actor, {
       action: 'client.create',
       channelId: channel.id,

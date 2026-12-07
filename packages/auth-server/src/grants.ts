@@ -63,36 +63,45 @@ export function parseGrantClaim(raw: unknown): GrantValue | null {
 
 type Snapshot = GrantValue | null;
 
-/** What is stored now for the pair; null when there is no grant row. */
+/*
+ * Space grants are kept per channel (#2781 PR 3b, K148 D9): the same app on two channels has two
+ * choices, and space ids are only unique within one channel's database. `channelId` is the channel
+ * of the resource the token or the approval is for; it is never inferred.
+ */
+
+/** What is stored now for the person, client and channel; null when there is no grant row. */
 export async function readGrant(
   pool: Pick<AuthDbPool, 'query'>,
   personId: string,
   clientId: string,
+  channelId: string,
 ): Promise<Snapshot> {
   const head = await pool.query<{ mode: string }>(
-    'select mode from as_client_grant where "userId" = $1 and "clientId" = $2',
-    [personId, clientId],
+    'select mode from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
+    [personId, clientId, channelId],
   );
   const mode = head.rows[0]?.mode;
   if (!mode) return null;
   if (mode === 'all') return 'all';
   const rows = await pool.query<{ spaceId: number }>(
-    'select "spaceId" from as_client_grant_space where "userId" = $1 and "clientId" = $2 order by "spaceId"',
-    [personId, clientId],
+    'select "spaceId" from as_client_grant_space where "userId" = $1 and "clientId" = $2 and channel_id = $3 order by "spaceId"',
+    [personId, clientId, channelId],
   );
   return rows.rows.map((r) => r.spaceId);
 }
 
 /**
- * The claim for a token: the stored grant, or an empty list when the pair has none (nothing is
- * granted; never "all"). Throws when a stored list is over the cap so no oversized claim is minted.
+ * The claim for a token: the stored grant on the token's channel, or an empty list when there is
+ * none (nothing is granted; never "all"). Throws when a stored list is over the cap so no
+ * oversized claim is minted.
  */
 export async function grantClaimFor(
   pool: Pick<AuthDbPool, 'query'>,
   personId: string,
   clientId: string,
+  channelId: string,
 ): Promise<GrantValue> {
-  const grant = await readGrant(pool, personId, clientId);
+  const grant = await readGrant(pool, personId, clientId, channelId);
   if (grant === null) return [];
   if (grant !== 'all' && grant.length > MAX_SPACE_GRANTS)
     throw new GrantError('too_many_spaces');
@@ -100,44 +109,52 @@ export async function grantClaimFor(
 }
 
 /**
- * Replaces the stored grant for the pair inside a transaction the caller has opened (`tx` is a
- * connection in a transaction). `null` removes it.
+ * Replaces the stored grant for the person, client and channel inside a transaction the caller
+ * has opened (`tx` is a connection in a transaction). `null` removes it.
  */
 export async function replaceGrantIn(
   tx: Pick<AuthDbPool, 'query'>,
   personId: string,
   clientId: string,
+  channelId: string,
   value: Snapshot,
 ): Promise<void> {
   await tx.query(
-    'delete from as_client_grant where "userId" = $1 and "clientId" = $2',
-    [personId, clientId],
+    'delete from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
+    [personId, clientId, channelId],
   );
   if (value === null) return;
   await tx.query(
-    `insert into as_client_grant ("userId", "clientId", mode, level) values ($1, $2, $3, $4)`,
-    [personId, clientId, value === 'all' ? 'all' : 'spaces', GRANT_LEVEL_READ],
+    `insert into as_client_grant ("userId", "clientId", channel_id, mode, level) values ($1, $2, $3, $4, $5)`,
+    [
+      personId,
+      clientId,
+      channelId,
+      value === 'all' ? 'all' : 'spaces',
+      GRANT_LEVEL_READ,
+    ],
   );
   if (value !== 'all') {
     await tx.query(
-      `insert into as_client_grant_space ("userId", "clientId", "spaceId", level)
-       select $1, $2, s, $4 from unnest($3::int[]) as s`,
-      [personId, clientId, value, GRANT_LEVEL_READ],
+      `insert into as_client_grant_space ("userId", "clientId", channel_id, "spaceId", level)
+       select $1, $2, $3, s, $5 from unnest($4::int[]) as s`,
+      [personId, clientId, channelId, value, GRANT_LEVEL_READ],
     );
   }
 }
 
-/** Replaces the stored grant for the pair in one transaction. `null` removes it. */
+/** Replaces the stored grant for the person, client and channel in one transaction. `null` removes it. */
 export async function writeGrant(
   pool: AuthDbPool,
   personId: string,
   clientId: string,
+  channelId: string,
   value: Snapshot,
 ): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query('begin');
-    await replaceGrantIn(client, personId, clientId, value);
+    await replaceGrantIn(client, personId, clientId, channelId, value);
     await client.query('commit');
   } catch (error) {
     await client.query('rollback').catch(() => undefined);
@@ -181,7 +198,12 @@ export function initialSpaceChoice(
   };
 }
 
-/** Every listed space must exist; a grant for an unknown id is refused. */
+/**
+ * Every listed space must exist; a grant for an unknown id is refused. Only for the Hypha
+ * channel, whose Spaces are in this database (the foreign key of `as_client_grant_space` holds the
+ * same rule); an explicit list on another channel is refused before this (`handler.ts`) until its
+ * Spaces can be read (PR 4).
+ */
 export async function assertSpacesExist(
   pool: Pick<AuthDbPool, 'query'>,
   ids: number[],

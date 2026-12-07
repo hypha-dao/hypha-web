@@ -50,7 +50,8 @@ run('reconcile', () => {
         AUTH_SERVER_SECRET: SECRET,
         AUTH_SERVER_RESOURCES: `${t.API},${t.MCP}`,
       },
-      { clientDefaultResources: [t.MCP] },
+      // The production default: the Hypha channel's MCP resources.
+      { clientDefaultResources: undefined },
     );
     await h.seedPeople(s.pool, [h.PERSON]);
   });
@@ -199,6 +200,11 @@ run('reconcile', () => {
     await s.pool.query(
       `update channels set status = 'revoked', revoked_at = now() where slug = 'argonauts'`,
     );
+    // As the channel commands do: its MCP resource row is disabled with it.
+    await s.pool.query(
+      `update as_oauth_resource set disabled = true where identifier = $1`,
+      [`${t.MCP}/argonauts`],
+    );
     await s.pool.query(
       `update channel_sources set status = 'suspended' where channel_id = (select id from channels where slug = 'argonauts')`,
     );
@@ -231,6 +237,11 @@ run('reconcile', () => {
     );
     await s.pool.query(
       `update channels set status = 'revoked', revoked_at = now() where slug = 'argonauts'`,
+    );
+    // As the channel commands do: its MCP resource row is disabled with it.
+    await s.pool.query(
+      `update as_oauth_resource set disabled = true where identifier = $1`,
+      [`${t.MCP}/argonauts`],
     );
     expect(await only('revoked_channel_source_not_suspended')).toMatchObject({
       subject: 'argonauts',
@@ -299,6 +310,11 @@ run('reconcile', () => {
     ]);
     await s.pool.query(
       `update channels set status = 'suspended' where slug = 'argonauts'`,
+    );
+    // As the channel commands do: its MCP resource row is disabled with it.
+    await s.pool.query(
+      `update as_oauth_resource set disabled = true where identifier = $1`,
+      [`${t.MCP}/argonauts`],
     );
     r = await reconcile(ctx);
     expect(r.drift).toBe(0);

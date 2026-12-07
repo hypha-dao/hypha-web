@@ -15,7 +15,11 @@ import { purgeUnusedRegisteredClients } from '../registration';
 const run = h.TEST_DB_URL ? describe : describe.skip;
 const SECRET = 'client-resources-test-secret-'.padEnd(48, 'x');
 const MCP = 'https://resource.example.com/mcp';
+/** The Hypha channel's MCP resource the server declares next to the legacy `/mcp` (PR 3b). */
+const MCP_HYPHA = `${MCP}/hypha`;
 const API = h.RESOURCE;
+/** A new client's default links: the Hypha channel's MCP resources (sorted as `links` returns them). */
+const DEFAULT_LINKS = [MCP, MCP_HYPHA].sort();
 
 const BACKFILL = readFileSync(
   path.resolve(
@@ -63,10 +67,15 @@ run('per-client resources, default profiles and the caller claim', () => {
   beforeEach(async () => {
     await h.resetAsTables(s.pool);
     await s.pool.query('delete from client_profiles');
-    // Resource rows other suites seeded: production has one MCP resource.
+    // Resource rows other suites seeded: production has the Hypha channel's MCP resources only
+    // (the legacy /mcp and /mcp/hypha, which the server declares and migration 0115 creates).
     await s.pool.query(
       'delete from as_oauth_resource where identifier <> all($1::text[])',
-      [[API, MCP]],
+      [[API, MCP, MCP_HYPHA]],
+    );
+    await s.pool.query(
+      `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1) on conflict do nothing`,
+      [MCP_HYPHA],
     );
   });
   afterAll(async () => {
@@ -74,10 +83,10 @@ run('per-client resources, default profiles and the caller claim', () => {
     await s.pool.end();
   });
 
-  it('a metadata-document client is linked to the MCP resource only and gets its default profile', async () => {
+  it('a metadata-document client is linked to the Hypha MCP resources only and gets its default profile', async () => {
     const f = await h.fullFlow(s, { resource: MCP });
     expect(f.stage).toBe('done');
-    expect(await links(h.CLIENT_ID)).toEqual([MCP]);
+    expect((await links(h.CLIENT_ID)).sort()).toEqual(DEFAULT_LINKS);
     expect(await profile(h.CLIENT_ID)).toEqual({
       channel_id: HYPHA_CHANNEL_ID,
       kind: 'mcp_host',
@@ -210,6 +219,9 @@ run('per-client resources, default profiles and the caller claim', () => {
     expect((await links('query-client')).sort()).toEqual(
       [MCP, withQuery, upperScheme].sort(),
     );
+    // #2781 PR 3b: 0112's exact-/mcp pattern never matches a channel resource (/mcp/hypha, which
+    // exists here, or /mcp/other): channel links come from grants only.
+    expect(await links('query-client')).not.toContain(MCP_HYPHA);
   });
 
   it('the backfill links every kind of client: a hand-registered one (like Cursor) and metadata-document ones (like ChatGPT, Claude Code)', async () => {
@@ -263,7 +275,7 @@ run('per-client resources, default profiles and the caller claim', () => {
     expect((await profile(h.CLIENT_ID))?.kind).toBe('mcp_host');
   });
 
-  it('dynamic registration writes the profile and links the MCP resource; the purge removes both', async () => {
+  it('dynamic registration writes the profile and links the Hypha MCP resources; the purge removes both', async () => {
     const res = await s.appHandler(
       h.req('/api/auth/oauth2/register', {
         method: 'POST',
@@ -278,7 +290,7 @@ run('per-client resources, default profiles and the caller claim', () => {
     const { client_id: clientId } = (await res.json()) as {
       client_id: string;
     };
-    expect(await links(clientId)).toEqual([MCP]);
+    expect((await links(clientId)).sort()).toEqual(DEFAULT_LINKS);
     expect(await profile(clientId)).toMatchObject({
       channel_id: HYPHA_CHANNEL_ID,
       kind: 'mcp_host',

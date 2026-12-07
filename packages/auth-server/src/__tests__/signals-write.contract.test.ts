@@ -223,6 +223,63 @@ run(
       );
     });
 
+    it("boot sync: a channel's MCP resource row (database only) follows the switch at server start", async () => {
+      const channelRow = `${MCP}/sync-probe`;
+      await on.pool.query(
+        `insert into as_oauth_resource (id, identifier, name, "allowedScopes", "createdAt", "updatedAt")
+         values ($1, $1, $1, '["spaces:read","offline_access"]'::jsonb, now(), now())
+         on conflict (identifier) do update set "allowedScopes" = excluded."allowedScopes"`,
+        [channelRow],
+      );
+      try {
+        const withWrites = await h.makeServer(
+          {
+            AUTH_SERVER_SECRET: SECRET,
+            AUTH_SERVER_RESOURCES: RESOURCES,
+            MCP_WRITES_ENABLED: 'true',
+          },
+          { pool: on.pool },
+        );
+        expect(await withWrites.channelResourceSync).toBeGreaterThanOrEqual(1);
+        // Let this instance's own seed finish too (two configs share one database here only).
+        await withWrites.handler(
+          h.req('/.well-known/oauth-authorization-server'),
+        );
+        expect(await resourceRow(on.pool, channelRow)).toEqual(
+          await resourceRow(on.pool, MCP),
+        );
+        expect(await resourceRow(on.pool, channelRow)).toContain(
+          'signals:write',
+        );
+        const withoutWrites = await h.makeServer(
+          { AUTH_SERVER_SECRET: SECRET, AUTH_SERVER_RESOURCES: RESOURCES },
+          { pool: on.pool },
+        );
+        expect(await withoutWrites.channelResourceSync).toBeGreaterThanOrEqual(
+          1,
+        );
+        // Let this instance's own seed finish too (two configs share one database here only).
+        await withoutWrites.handler(
+          h.req('/.well-known/oauth-authorization-server'),
+        );
+        expect(await resourceRow(on.pool, channelRow)).toEqual([
+          'spaces:read',
+          'offline_access',
+        ]);
+        // Idempotent: nothing to change at the next start.
+        const again = await h.makeServer(
+          { AUTH_SERVER_SECRET: SECRET, AUTH_SERVER_RESOURCES: RESOURCES },
+          { pool: on.pool },
+        );
+        expect(await again.channelResourceSync).toBe(0);
+      } finally {
+        await on.pool.query(
+          'delete from as_oauth_resource where identifier = $1',
+          [channelRow],
+        );
+      }
+    });
+
     it('switching writes off: not offered, not issued, and the next refresh drops it', async () => {
       const r = await connect(
         on,

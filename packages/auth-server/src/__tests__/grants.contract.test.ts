@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createLocalJWKSet, decodeJwt } from 'jose';
 import * as h from '../testing/harness';
+import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import { verifyAccessToken } from '../verify';
 import { disconnectApp } from '../connected-apps';
 import { readGrant, SPACE_GRANTS_CLAIM, MAX_SPACE_GRANTS } from '../grants';
@@ -64,7 +65,9 @@ run(
     it('"all" is stored as one header row and minted as the string "all"', async () => {
       const f = await h.fullFlow(s, { spaceGrants: 'all' });
       expect(f.stage).toBe('done');
-      expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toBe('all');
+      expect(
+        await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+      ).toBe('all');
       expect(decodeJwt(f.token!.body.access_token)[SPACE_GRANTS_CLAIM]).toBe(
         'all',
       );
@@ -76,7 +79,9 @@ run(
     it('a list is stored per space and minted as the ids; the verifier returns them', async () => {
       const f = await h.fullFlow(s, { spaceGrants: [spaceA] });
       expect(f.stage).toBe('done');
-      expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toEqual([spaceA]);
+      expect(
+        await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+      ).toEqual([spaceA]);
       expect(decodeJwt(f.token!.body.access_token)[SPACE_GRANTS_CLAIM]).toEqual(
         [spaceA],
       );
@@ -130,7 +135,9 @@ run(
         const f = await h.fullFlow(s, { spaceGrants: grants });
         expect(f.stage).toBe('consent');
         expect(f.consent!.res.status).toBe(400);
-        expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toBeNull();
+        expect(
+          await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+        ).toBeNull();
       },
     );
 
@@ -154,7 +161,9 @@ run(
         [spaceB],
       );
       expect(c.res.status).toBeGreaterThanOrEqual(400);
-      expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toEqual([spaceA]);
+      expect(
+        await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+      ).toEqual([spaceA]);
     });
 
     it('the choice is not read from an unsigned query', async () => {
@@ -181,13 +190,17 @@ run(
         }),
       );
       expect(res.status).toBe(400);
-      expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toEqual([spaceA]);
+      expect(
+        await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+      ).toEqual([spaceA]);
     });
 
     it('disconnecting an app removes its grants with the consent and tokens', async () => {
       await h.fullFlow(s, { spaceGrants: [spaceA, spaceB] });
       await disconnectApp(s.pool, h.PERSON, h.CLIENT_ID);
-      expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toBeNull();
+      expect(
+        await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+      ).toBeNull();
       const { rows } = await s.pool.query(
         'select count(*)::int as n from as_client_grant_space',
       );
@@ -201,7 +214,9 @@ run(
       );
       await h.fullFlow(s, { spaceGrants: [spaceA, rows[0].id] });
       await s.pool.query('delete from spaces where id = $1', [rows[0].id]);
-      expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toEqual([spaceA]);
+      expect(
+        await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+      ).toEqual([spaceA]);
     });
 
     /** A new authorization by the same person and app, up to the consent view (or the callback). */

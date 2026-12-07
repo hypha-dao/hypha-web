@@ -2,6 +2,15 @@ import type { AuthDbPool } from './db';
 import { classifyClient, type ClientKind } from './consent';
 import { replaceGrantIn, type GrantValue } from './grants';
 import { clientIconPath } from './client-icon';
+import { HYPHA_CHANNEL_ID } from './client-profiles';
+
+/**
+ * The channel whose space grants this page shows and changes. Space grants are kept per channel
+ * (#2781 PR 3b); the page's picker lists the Hypha channel's Spaces, so it works on that channel's
+ * grant. The rule per app (the app's own channel, K119) comes with PR 4. A disconnect removes the
+ * app's grants on every channel.
+ */
+const PAGE_CHANNEL_ID = HYPHA_CHANNEL_ID;
 
 /** One space an app may use, as the connected-apps page names it. */
 export type ConnectedAppSpace = { id: number; title: string; slug: string };
@@ -52,9 +61,10 @@ export async function listConnectedApps(
        from as_oauth_consent c
        left join as_oauth_client cl on cl."clientId" = c."clientId"
        left join as_client_grant g on g."userId" = c."userId" and g."clientId" = c."clientId"
+                                  and g.channel_id = $2
       where c."userId" = $1
       order by c."createdAt" desc`,
-    [personId],
+    [personId, PAGE_CHANNEL_ID],
   );
   const explicit = await pool.query<{
     clientId: string;
@@ -65,9 +75,9 @@ export async function listConnectedApps(
     `select gs."clientId" as "clientId", s.id as id, s.title as title, s.slug as slug
        from as_client_grant_space gs
        join spaces s on s.id = gs."spaceId"
-      where gs."userId" = $1
+      where gs."userId" = $1 and gs.channel_id = $2
       order by s.title, s.id`,
-    [personId],
+    [personId, PAGE_CHANNEL_ID],
   );
   const spacesByClient = new Map<string, ConnectedAppSpace[]>();
   for (const row of explicit.rows) {
@@ -214,7 +224,7 @@ export async function changeConnectedAppSpaces(
     const row = rows[0];
     if (!row) return 'not_found';
     if (!asArray(row.scopes).includes('spaces:read')) return 'no_read_scope';
-    await replaceGrantIn(tx, personId, row.clientId, value);
+    await replaceGrantIn(tx, personId, row.clientId, PAGE_CHANNEL_ID, value);
     return 'ok';
   });
 }
