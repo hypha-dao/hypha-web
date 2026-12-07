@@ -179,7 +179,9 @@ function spaceSlugCandidates(currentSlug?: string | null): string[] {
     readLastActiveSpaceSlug(),
     lastVisitedSpaceSlug(),
     ...readRecentSpaceSlugs(),
-  ].filter((slug): slug is string => Boolean(slug) && SPACE_SLUG.test(slug));
+  ].filter(
+    (slug): slug is string => typeof slug === 'string' && SPACE_SLUG.test(slug),
+  );
 }
 
 /**
