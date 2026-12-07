@@ -175,4 +175,33 @@ describe('onboarding-ecosystem-blueprint', () => {
     );
     expect(resolved?.[0]?.status).toBe('created');
   });
+  it('does not let one created space complete a second node on a later sync', () => {
+    completedSlugs.add('acme-community-hub');
+    const twoNodes = [
+      { ...plannedNode, key: 'acme-hub-one' },
+      { ...plannedNode, key: 'acme-hub-two' },
+    ];
+    const messages = nestedCreateMessages(
+      'Acme Community Hub',
+      'acme-community-hub',
+    );
+    const first = mergeEcosystemBlueprintWithCreatedSpaces(twoNodes, messages);
+    const replay = mergeEcosystemBlueprintWithCreatedSpaces(first, messages);
+    expect(replay.filter((entry) => entry.status === 'created')).toHaveLength(
+      1,
+    );
+    expect(replay[0]?.createdSlug).toBe('acme-community-hub');
+  });
+
+  it('gives a space to the node whose key matches before title matches', () => {
+    completedSlugs.add('acme-community');
+    const merged = mergeEcosystemBlueprintWithCreatedSpaces(
+      [
+        { ...plannedNode, key: 'community-alternate', title: 'Community Hub' },
+        { ...plannedNode, key: 'acme-community', title: 'Community Hub' },
+      ],
+      nestedCreateMessages('Community Hub', 'acme-community'),
+    );
+    expect(merged.map((entry) => entry.status)).toEqual(['planned', 'created']);
+  });
 });

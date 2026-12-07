@@ -64,3 +64,21 @@ export function markOnboardingWalletHandoffPayloadHandled(
   next.add(normalized);
   writeStringSet(HANDLED_PAYLOADS_KEY, next);
 }
+
+/**
+ * The space-creation wallet error stays hidden once the root space exists,
+ * unless the failed operation was a nested space.
+ */
+export function shouldShowCreateSpaceWalletError(args: {
+  isError: boolean;
+  nestedError: { message: string } | null;
+  createdSpaceSlug?: string | null;
+  currentSpaceSlugComplete: boolean;
+}): boolean {
+  if (args.nestedError) return true;
+  return (
+    args.isError &&
+    !args.createdSpaceSlug?.trim() &&
+    !args.currentSpaceSlugComplete
+  );
+}

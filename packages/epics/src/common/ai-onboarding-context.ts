@@ -114,6 +114,7 @@ export type OnboardingConversationContext = {
       role: string;
       title: string;
       status: 'planned' | 'confirmed' | 'created';
+      createdSlug?: string;
     }>;
   };
   lastUserText?: string;

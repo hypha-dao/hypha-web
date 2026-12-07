@@ -13,6 +13,8 @@ export type EcosystemBlueprintEntry = {
   role: string;
   title: string;
   status: 'planned' | 'confirmed' | 'created';
+  /** Slug of the nested space that completed this node. */
+  createdSlug?: string;
 };
 
 type MessagePart = {
@@ -101,7 +103,8 @@ function blueprintEntriesEqual(
       entry.key === other?.key &&
       entry.role === other?.role &&
       entry.title === other?.title &&
-      entry.status === other?.status
+      entry.status === other?.status &&
+      entry.createdSlug === other?.createdSlug
     );
   });
 }
@@ -218,33 +221,47 @@ function applyCreatedSpaces(
   if (createdSpaces.length === 0) return blueprint;
 
   const usedSlugs = new Set<string>();
-  return blueprint.map((entry) => {
-    if (entry.status === 'created') return entry;
-
-    const byKey = createdSpaces.find(
-      (space) =>
-        !usedSlugs.has(space.slug) &&
-        matchesBlueprintKey(space.slug, entry.key),
+  const unused = (space: CreatedEcosystemSpace) => !usedSlugs.has(space.slug);
+  const byKey = (entry: EcosystemBlueprintEntry) =>
+    createdSpaces.find(
+      (space) => unused(space) && matchesBlueprintKey(space.slug, entry.key),
     );
-    if (byKey) {
-      usedSlugs.add(byKey.slug);
-      return { ...entry, status: 'created' as const };
-    }
+  const byTitle = (entry: EcosystemBlueprintEntry) => {
+    const title = entry.title.trim().toLowerCase();
+    if (!title) return undefined;
+    return createdSpaces.find(
+      (space) => unused(space) && space.title?.trim().toLowerCase() === title,
+    );
+  };
 
-    const entryTitle = entry.title.trim().toLowerCase();
-    const byTitle = entryTitle
-      ? createdSpaces.find(
-          (space) =>
-            !usedSlugs.has(space.slug) &&
-            space.title?.trim().toLowerCase() === entryTitle,
-        )
-      : undefined;
-    if (byTitle) {
-      usedSlugs.add(byTitle.slug);
-      return { ...entry, status: 'created' as const };
-    }
+  // 1. Nodes already created keep their space, so one space never completes
+  //    a second node on a later sync.
+  for (const entry of blueprint) {
+    if (entry.status !== 'created') continue;
+    const space = entry.createdSlug
+      ? createdSpaces.find((item) => item.slug === entry.createdSlug)
+      : byKey(entry) ?? byTitle(entry);
+    if (space) usedSlugs.add(space.slug);
+  }
 
-    return entry;
+  const assigned = new Map<number, string>();
+  // 2. Exact key matches first, 3. then titles for the remaining nodes.
+  for (const match of [byKey, byTitle]) {
+    blueprint.forEach((entry, index) => {
+      if (entry.status === 'created' || assigned.has(index)) return;
+      const space = match(entry);
+      if (!space) return;
+      usedSlugs.add(space.slug);
+      assigned.set(index, space.slug);
+    });
+  }
+
+  if (assigned.size === 0) return blueprint;
+  return blueprint.map((entry, index) => {
+    const slug = assigned.get(index);
+    return slug
+      ? { ...entry, status: 'created' as const, createdSlug: slug }
+      : entry;
   });
 }
 
@@ -257,13 +274,18 @@ export function resolveEcosystemBlueprintForContext(
   // A blueprint re-read from chat starts as planned; keep nodes already
   // recorded as created in the context.
   const base = extracted
-    ? extracted.map((entry) =>
-        stored?.some(
-          (prev) => prev.key === entry.key && prev.status === 'created',
-        )
-          ? { ...entry, status: 'created' as const }
-          : entry,
-      )
+    ? extracted.map((entry) => {
+        const prev = stored?.find(
+          (item) => item.key === entry.key && item.status === 'created',
+        );
+        return prev
+          ? {
+              ...entry,
+              status: 'created' as const,
+              ...(prev.createdSlug ? { createdSlug: prev.createdSlug } : {}),
+            }
+          : entry;
+      })
     : stored;
   if (!base?.length) return undefined;
   return mergeEcosystemBlueprintWithCreatedSpaces(base, messages);

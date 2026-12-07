@@ -187,6 +187,7 @@ import {
 import {
   isOnboardingWalletHandoffPayloadHandled,
   isOnboardingWalletHandoffSlugComplete,
+  shouldShowCreateSpaceWalletError,
   markOnboardingWalletHandoffPayloadHandled,
   markOnboardingWalletHandoffSlugComplete,
   markOnboardingWalletSessionActive,
@@ -648,8 +649,9 @@ export function AiLeftPanel({
   // Slugs of nested spaces created through the wallet flow in this panel.
   // Their completion must not run the root-space handoff.
   const nestedWalletCreateSlugsRef = useRef<Set<string>>(new Set());
-  const [nestedWalletCreateFailed, setNestedWalletCreateFailed] =
-    useState(false);
+  const [nestedWalletCreateError, setNestedWalletCreateError] = useState<{
+    message: string;
+  } | null>(null);
   const transferredMobilizedAgentsSlugRef = useRef<string | null>(null);
   const lastAutoNavigationKeyRef = useRef<string | null>(null);
   /** True only after this page load has started an AI turn. */
@@ -675,14 +677,15 @@ export function AiLeftPanel({
     isError: isCreateSpaceWithWalletFlowError,
     errors: createSpaceWithWalletFlowErrors,
   } = useCreateSpaceOrchestrator({ authToken: jwt, config });
-  const showCreateSpaceWithWalletFlowError =
-    isCreateSpaceWithWalletFlowError &&
-    (nestedWalletCreateFailed ||
-      (!onboardingContext?.createdSpaceSlug?.trim() &&
-        !(
-          spaceSlug?.trim() &&
-          isOnboardingWalletHandoffSlugComplete(spaceSlug.trim())
-        )));
+  const showCreateSpaceWithWalletFlowError = shouldShowCreateSpaceWalletError({
+    isError: isCreateSpaceWithWalletFlowError,
+    nestedError: nestedWalletCreateError,
+    createdSpaceSlug: onboardingContext?.createdSpaceSlug,
+    currentSpaceSlugComplete: Boolean(
+      spaceSlug?.trim() &&
+        isOnboardingWalletHandoffSlugComplete(spaceSlug.trim()),
+    ),
+  });
   const {
     createAgreement: createAgreementWithWalletFlow,
     isError: isCreateAgreementWithWalletFlowError,
@@ -2320,7 +2323,7 @@ export function AiLeftPanel({
     if (isNestedCreate && payloadSlug) {
       nestedWalletCreateSlugsRef.current.add(payloadSlug);
     }
-    setNestedWalletCreateFailed(false);
+    setNestedWalletCreateError(null);
 
     aiWalletCreateInFlightRef.current = true;
     void (async () => {
@@ -2366,7 +2369,14 @@ export function AiLeftPanel({
           });
         }
       } catch (walletFlowError) {
-        if (isNestedCreate) setNestedWalletCreateFailed(true);
+        if (isNestedCreate) {
+          // The orchestrator can throw without filling its error list (for
+          // example when the receipt has no SpaceCreated event).
+          setNestedWalletCreateError({
+            message:
+              walletFlowError instanceof Error ? walletFlowError.message : '',
+          });
+        }
         console.error(
           '[AiLeftPanel] wallet-based onboarding space creation failed:',
           walletFlowError,
@@ -3837,6 +3847,10 @@ export function AiLeftPanel({
                     item instanceof Error ? item.message : String(item),
                   )
                   .join('\n')}
+              </div>
+            ) : nestedWalletCreateError?.message ? (
+              <div className="mt-1 whitespace-pre-wrap break-words font-mono text-xs opacity-90">
+                {nestedWalletCreateError.message}
               </div>
             ) : null}
           </div>

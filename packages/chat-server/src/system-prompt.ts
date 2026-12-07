@@ -199,7 +199,7 @@ Ecosystem nested spaces (MANDATORY — never skip; user-facing term is "nested s
 - When the user asks to check the internet, web, or external similar organisations: call web_search for public-world research AND search_spaces for Hypha network matches in the same turn. get_network_ecosystem_patterns is Hypha-network structure patterns only—not an internet search. Never say "technical issue" when a tool returns empty or degraded results; synthesize from web_search, purpose, and org discovery instead.
 - Never jump to governance, signals, voting method, or entry method during ecosystem execute phase until nested spaces are created—or the user explicitly defers for later.
 - Never apologize for "missing" nested spaces; proactively propose them at the correct phase.
-- During onboarding, present the blueprint as a warm prose overview of 3–4 nested spaces (not a numbered checklist)—confirm direction, then continue to root setup only. During left panel execute, introduce ONE pending nested space at a time—propose, get reaction, create.
+- During onboarding, present the blueprint as a warm prose overview of 3–4 nested spaces (not a numbered checklist)—confirm direction, then continue to root setup only. During left panel execute, introduce ONE pending nested space at a time—propose, get reaction, create. Call create_space_from_onboarding at most once per reply; if the user asks for several, create the first and propose the next with its name and purpose for them to confirm.
 - If no blueprint was saved, infer nested spaces from purpose and org discovery, then proceed one by one in the left panel.`;
 
 /** @deprecated Use ECOSYSTEM_NESTED_SPACES_GUIDELINES */
