@@ -217,60 +217,43 @@ describe('resolveSignupDestination', () => {
       '?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
     );
 
-    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
+    expect(resolveSignupDestination({ lang: 'en' })).toBe(
       '/de/dho/hypha/overview?invite=invite-token-sentinel&layout=focus&lang=de&theme=dark',
     );
     expect(peekAuthReturnPath()).toBeNull();
   });
 
-  it('opens Home when the stored space link is not an invite', () => {
+  it('returns a new account to the space link they opened (not only invites)', () => {
     saveAuthReturnPath('/en/dho/hypha/members');
 
-    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
-      '/en/home',
+    expect(resolveSignupDestination({ lang: 'en' })).toBe(
+      '/en/dho/hypha/members',
     );
     expect(peekAuthReturnPath()).toBeNull();
   });
 
-  it('opens Home when a space link only carries layout, language, or appearance', () => {
+  it('keeps layout, language, and appearance on a space link after signup', () => {
     saveAuthReturnPath(
       '/pt/dho/hypha/overview',
       '?layout=focus&lang=de&theme=dark',
     );
 
-    expect(resolveSignupDestination({ lang: 'pt', homePath: '/pt/home' })).toBe(
-      '/pt/home',
+    expect(resolveSignupDestination({ lang: 'pt' })).toBe(
+      '/de/dho/hypha/overview?layout=focus&lang=de&theme=dark',
     );
     expect(peekAuthReturnPath()).toBeNull();
   });
 
-  it('opens Home when the invite query is empty', () => {
+  it('still returns to the space when the invite query is empty', () => {
     saveAuthReturnPath('/en/dho/hypha/overview', '?invite=&layout=focus');
 
-    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
-      '/en/home',
+    expect(resolveSignupDestination({ lang: 'en' })).toBe(
+      '/en/dho/hypha/overview?layout=focus',
     );
   });
 
-  it('does not leave a browsed space for Home to reopen', () => {
-    saveAuthReturnPath('/en/dho/hypha/agreements');
-    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
-      '/en/home',
-    );
-
-    expect(
-      resolvePostAuthRedirectPathOrDefault({
-        pathname: '/en/home',
-        lang: 'en',
-        baseRedirectPath: '/en/home',
-      }),
-    ).toBe('/en/home');
-  });
-
-  it('opens Home when nothing was stored', () => {
-    expect(resolveSignupDestination({ lang: 'en', homePath: '/en/home' })).toBe(
-      '/en/home',
-    );
+  it('opens the app entry when nothing was stored (phone Focus safe)', () => {
+    expect(resolveSignupDestination({ lang: 'en' })).toBe('/en');
     expect(peekAuthReturnPath()).toBeNull();
   });
 });
