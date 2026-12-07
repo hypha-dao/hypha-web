@@ -7,10 +7,7 @@ import { Suspense } from 'react';
 import { hyphaFontVariables } from '@web/lib/hypha-fonts';
 
 import { getLocale, getTranslations } from 'next-intl/server';
-import {
-  getLocaleMessagesSync,
-  pickShellMessages,
-} from '@hypha-platform/i18n/messages';
+import { getLocaleMessagesSync } from '@hypha-platform/i18n/messages';
 
 import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { AuthProvider } from '@hypha-platform/authentication';
@@ -249,9 +246,10 @@ export default async function RootLayout({
     );
   }
 
-  const shellMessages = pickShellMessages(
-    getLocaleMessagesSync(locale).messages,
-  );
+  // Full catalog at the root: MobileTabBar, deferred panels, and space chrome
+  // all sit outside PageMessageScope. A trimmed shell left Spaces missing and
+  // painted the maintenance error page on every space visit.
+  const messages = getLocaleMessagesSync(locale).messages;
   const bootGates = ['fonts', 'page', 'notifications'];
   if (aiChatEnabled) bootGates.push('ai-panel');
   if (humanChatEnabled) {
@@ -282,7 +280,7 @@ export default async function RootLayout({
           >
             <ThemeStorageNormalize />
             <AppNavigationSessionCounter />
-            <LocalizedIntlProvider locale={locale} messages={shellMessages}>
+            <LocalizedIntlProvider locale={locale} messages={messages}>
               <PrefetchMainTabs locale={locale} />
               <StaleDeploymentNotice />
               <TooltipProvider>

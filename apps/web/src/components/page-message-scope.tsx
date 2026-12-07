@@ -1,24 +1,21 @@
-import { loadLocaleMessages } from '@hypha-platform/i18n/messages';
-
 import { BootGate } from './boot-gate';
-import { LocalizedIntlProvider } from './localized-intl-provider';
 
 /**
- * Full catalog for the page only. The root chrome keeps the smaller shell set
- * and can paint before this boundary resolves.
+ * Marks the page gate once the route segment has committed. Message catalogs
+ * now live on the root LocalizedIntlProvider — chrome (MobileTabBar, deferred
+ * panels) and page content share one tree, so a trimmed shell cannot omit
+ * namespaces the tab bar reads.
  */
 export async function PageMessageScope({
-  locale,
   children,
 }: {
   locale: string;
   children: React.ReactNode;
 }) {
-  const { messages } = await loadLocaleMessages(locale);
   return (
-    <LocalizedIntlProvider locale={locale} messages={messages}>
+    <>
       <BootGate id="page" />
       {children}
-    </LocalizedIntlProvider>
+    </>
   );
 }
