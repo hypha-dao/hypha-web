@@ -1,6 +1,7 @@
 {
   "Boot": {
-    "opening": "Се отвора Hypha"
+    "opening": "Се отвора Hypha",
+    "openingSpace": "Се отвора {name}"
   },
   "StaleDeployment": {
     "reloadingTitle": "Работевме овде!",

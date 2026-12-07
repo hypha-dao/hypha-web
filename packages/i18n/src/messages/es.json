@@ -1,6 +1,7 @@
 {
   "Boot": {
-    "opening": "Abriendo Hypha"
+    "opening": "Abriendo Hypha",
+    "openingSpace": "Abriendo {name}"
   },
   "StaleDeployment": {
     "reloadingTitle": "¡Hemos estado trabajando por aquí!",

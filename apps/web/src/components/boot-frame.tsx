@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -20,21 +21,38 @@ import {
   noteBootPath,
   subscribeBootReady,
 } from '@hypha-platform/epics/boot-ready';
+import { BootRootMark, BootSpaceMark } from '@web/components/boot-frame-mark';
+import {
+  readBootSpaceBrand,
+  type BootSpaceBrand,
+} from '@web/components/boot-space-brand';
+import { resolveBootSurface } from '@web/components/boot-surface';
 
 /** A stuck chunk or a hung request must not leave the frame up forever. */
 const BOOT_LIMIT_MS = 20_000;
 /** Let the bar reach the end before the frame leaves. */
 const FINISH_MS = 280;
 
+function formatSpaceLabel(template: string, name: string): string {
+  return template.replace(/\{name\}/g, name);
+}
+
 /**
  * Brand frame painted with the first HTML. It stays until that first screen
  * is ready. Leaving the screen, or a later visit, does not bring it back.
+ *
+ * The mark follows the URL: root → Hypha wordmark; `/dho/[slug]` → space logo.
+ * Colours follow the saved theme (next-themes / `.dark` on html).
  */
 export function BootFrame({
-  label,
+  rootLabel,
+  spaceLabelTemplate,
   gates,
 }: {
-  label: string;
+  /** Root splash copy, e.g. "Opening Hypha". */
+  rootLabel: string;
+  /** Space splash copy with `{name}`, e.g. "Opening {name}". */
+  spaceLabelTemplate: string;
   gates: readonly string[];
 }) {
   const pathname = usePathname() ?? '';
@@ -42,6 +60,14 @@ export function BootFrame({
   if (openingPath.current == null && pathname) openingPath.current = pathname;
   const [showThisVisit] = useState(() => !isBootDismissed());
   if (typeof window !== 'undefined') noteBootPath(pathname);
+
+  const surface = resolveBootSurface(openingPath.current ?? pathname);
+  const [spaceBrand, setSpaceBrand] = useState<BootSpaceBrand | null>(() =>
+    surface.kind === 'space' ? readBootSpaceBrand(surface.slug) : null,
+  );
+  const onSpaceBrand = useCallback((brand: BootSpaceBrand | null) => {
+    setSpaceBrand(brand);
+  }, []);
 
   const version = useSyncExternalStore(
     subscribeBootReady,
@@ -91,58 +117,37 @@ export function BootFrame({
     ? '100%'
     : `${Math.round((holds > 0 ? Math.min(fraction, 0.92) : fraction) * 100)}%`;
 
+  const label =
+    surface.kind === 'space'
+      ? formatSpaceLabel(
+          spaceLabelTemplate,
+          spaceBrand?.title?.trim() || surface.slug,
+        )
+      : rootLabel;
+
   return (
     <div
       role="status"
       aria-live="polite"
       aria-busy="true"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 80,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 28,
-        background: '#f7f6f3',
-        color: '#1c1917',
-      }}
+      data-boot-surface={surface.kind}
+      className="fixed inset-0 z-[80] flex flex-col items-center justify-center gap-7 bg-page-background text-foreground"
     >
-      <img
-        src="/brand/hypha-logo-black.png"
-        alt=""
-        width={132}
-        height={36}
-        style={{ width: 132, height: 'auto' }}
-      />
+      {surface.kind === 'space' ? (
+        <BootSpaceMark slug={surface.slug} onBrand={onSpaceBrand} />
+      ) : (
+        <BootRootMark />
+      )}
       <p
-        style={{
-          margin: 0,
-          fontSize: 15,
-          letterSpacing: '0.04em',
-          fontFamily: 'inherit',
-        }}
+        className="m-0 text-[15px] tracking-[0.04em]"
+        style={{ fontFamily: 'inherit' }}
       >
         {label}
       </p>
-      <div
-        style={{
-          width: 168,
-          height: 2,
-          borderRadius: 999,
-          background: 'rgba(28, 25, 23, 0.12)',
-          overflow: 'hidden',
-        }}
-      >
+      <div className="h-0.5 w-[168px] overflow-hidden rounded-full bg-foreground/12">
         <div
-          style={{
-            height: '100%',
-            width,
-            borderRadius: 999,
-            background: '#1c1917',
-            transition: 'width 240ms ease-out',
-          }}
+          className="h-full rounded-full bg-foreground transition-[width] duration-[240ms] ease-out"
+          style={{ width }}
         />
       </div>
     </div>

@@ -141,7 +141,8 @@ export default async function RootLayout({
   let footerLicensingPolicyLabel = 'Licensing Policy';
   let footerTermsAndConditionsLabel = 'Terms and Conditions';
   let footerPrivacyPolicyLabel = 'Privacy Policy';
-  let bootLabel = 'Opening Hypha';
+  let bootRootLabel = 'Opening Hypha';
+  let bootSpaceLabelTemplate = 'Opening {name}';
 
   const [
     languageSelectResult,
@@ -179,7 +180,9 @@ export default async function RootLayout({
   }
 
   if (bootTranslationsResult.status === 'fulfilled') {
-    bootLabel = bootTranslationsResult.value('opening');
+    const tBoot = bootTranslationsResult.value;
+    bootRootLabel = tBoot('opening');
+    bootSpaceLabelTemplate = tBoot('openingSpace');
   } else {
     console.error(
       '[app/layout] Failed to resolve Boot translations',
@@ -257,7 +260,11 @@ export default async function RootLayout({
 
   return (
     <Html lang={locale} className={hyphaFontVariables}>
-      <BootFrame label={bootLabel} gates={bootGates} />
+      <BootFrame
+        rootLabel={bootRootLabel}
+        spaceLabelTemplate={bootSpaceLabelTemplate}
+        gates={bootGates}
+      />
       <ScrollUp />
       <SeamlessScrollPolyfill />
       <AuthProvider
