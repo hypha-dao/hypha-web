@@ -8,8 +8,11 @@ vi.mock('../onboarding-wallet-handoff', () => ({
 
 import {
   extractEcosystemBlueprintFromMessages,
+  markEcosystemBlueprintNodeCreated,
   mergeEcosystemBlueprintWithCreatedSpaces,
+  resolveEcosystemBlueprintForContext,
 } from '../onboarding-ecosystem-blueprint';
+import type { OnboardingConversationContext } from '../ai-onboarding-context';
 
 describe('onboarding-ecosystem-blueprint', () => {
   beforeEach(() => {
@@ -122,5 +125,54 @@ describe('onboarding-ecosystem-blueprint', () => {
       nestedCreateMessages('Acme Community Hub', 'acme-community-hub'),
     );
     expect(merged[0]?.status).toBe('created');
+  });
+  const contextWithBlueprint = (
+    status: 'planned' | 'created',
+  ): OnboardingConversationContext =>
+    ({
+      setupJourney: 'ecosystem',
+      createdSpaceSlug: 'acme',
+      ecosystemRootSlug: 'acme',
+      setupPlan: { ecosystemBlueprint: [{ ...plannedNode, status }] },
+    } as OnboardingConversationContext);
+
+  it('marks the matching node created and keeps the root fields', () => {
+    const next = markEcosystemBlueprintNodeCreated(
+      contextWithBlueprint('planned'),
+      { slug: 'acme-community-hub', title: 'Acme Community Hub' },
+    );
+    expect(next?.setupPlan?.ecosystemBlueprint?.[0]?.status).toBe('created');
+    expect(next?.createdSpaceSlug).toBe('acme');
+    expect(next?.ecosystemRootSlug).toBe('acme');
+  });
+
+  it('returns null when no node matches the created space', () => {
+    expect(
+      markEcosystemBlueprintNodeCreated(contextWithBlueprint('planned'), {
+        slug: 'other-space',
+        title: 'Other Space',
+      }),
+    ).toBeNull();
+  });
+
+  it('keeps nodes recorded as created when the blueprint is re-read from chat', () => {
+    const resolved = resolveEcosystemBlueprintForContext(
+      contextWithBlueprint('created'),
+      [
+        {
+          parts: [
+            {
+              type: 'tool-propose_organisation_blueprint',
+              state: 'output-available',
+              output: {
+                ok: true,
+                blueprint: { nodes: [{ ...plannedNode }] },
+              },
+            },
+          ],
+        },
+      ],
+    );
+    expect(resolved?.[0]?.status).toBe('created');
   });
 });

@@ -182,6 +182,7 @@ import {
 import {
   preparePostRootOnboardingHandoff,
   syncEcosystemBlueprintInContext,
+  markEcosystemBlueprintNodeCreated,
 } from './onboarding-ecosystem-blueprint';
 import {
   isOnboardingWalletHandoffPayloadHandled,
@@ -644,6 +645,11 @@ export function AiLeftPanel({
   const pendingSeedPromptRef = useRef<string | null>(null);
   const pendingSeedAttachmentsRef = useRef<File[]>([]);
   const lastAutoTransitionSpaceSlugRef = useRef<string | null>(null);
+  // Slugs of nested spaces created through the wallet flow in this panel.
+  // Their completion must not run the root-space handoff.
+  const nestedWalletCreateSlugsRef = useRef<Set<string>>(new Set());
+  const [nestedWalletCreateFailed, setNestedWalletCreateFailed] =
+    useState(false);
   const transferredMobilizedAgentsSlugRef = useRef<string | null>(null);
   const lastAutoNavigationKeyRef = useRef<string | null>(null);
   /** True only after this page load has started an AI turn. */
@@ -671,11 +677,12 @@ export function AiLeftPanel({
   } = useCreateSpaceOrchestrator({ authToken: jwt, config });
   const showCreateSpaceWithWalletFlowError =
     isCreateSpaceWithWalletFlowError &&
-    !onboardingContext?.createdSpaceSlug?.trim() &&
-    !(
-      spaceSlug?.trim() &&
-      isOnboardingWalletHandoffSlugComplete(spaceSlug.trim())
-    );
+    (nestedWalletCreateFailed ||
+      (!onboardingContext?.createdSpaceSlug?.trim() &&
+        !(
+          spaceSlug?.trim() &&
+          isOnboardingWalletHandoffSlugComplete(spaceSlug.trim())
+        )));
   const {
     createAgreement: createAgreementWithWalletFlow,
     isError: isCreateAgreementWithWalletFlowError,
@@ -2100,6 +2107,11 @@ export function AiLeftPanel({
         ? walletCreatedSpace.slug.trim()
         : '';
     if (!slug) return;
+    if (nestedWalletCreateSlugsRef.current.has(slug)) {
+      // Nested space: the root and the conversation stay as they are.
+      lastAutoTransitionSpaceSlugRef.current = slug;
+      return;
+    }
     if (
       isPostCreateOnboardingPhase(onboardingContext) &&
       (onboardingContext.createdSpaceSlug?.trim() === slug ||
@@ -2304,6 +2316,12 @@ export function AiLeftPanel({
       saveOnboardingConversationContext(executeContext);
     }
 
+    const isNestedCreate = payloadParentId != null;
+    if (isNestedCreate && payloadSlug) {
+      nestedWalletCreateSlugsRef.current.add(payloadSlug);
+    }
+    setNestedWalletCreateFailed(false);
+
     aiWalletCreateInFlightRef.current = true;
     void (async () => {
       try {
@@ -2335,7 +2353,20 @@ export function AiLeftPanel({
         if (payloadSlug) {
           completeOnboardingWalletHandoff(payloadSlug);
         }
+        if (isNestedCreate && payloadSlug) {
+          setOnboardingContext((current) => {
+            if (!current) return current;
+            const next = markEcosystemBlueprintNodeCreated(current, {
+              slug: payloadSlug,
+              title: normalizedTitle,
+            });
+            if (!next) return current;
+            saveOnboardingConversationContext(next);
+            return next;
+          });
+        }
       } catch (walletFlowError) {
+        if (isNestedCreate) setNestedWalletCreateFailed(true);
         console.error(
           '[AiLeftPanel] wallet-based onboarding space creation failed:',
           walletFlowError,

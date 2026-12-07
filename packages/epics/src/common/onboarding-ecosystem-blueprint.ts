@@ -192,7 +192,29 @@ export function mergeEcosystemBlueprintWithCreatedSpaces(
   blueprint: EcosystemBlueprintEntry[],
   messages: MessageWithParts[],
 ): EcosystemBlueprintEntry[] {
-  const createdSpaces = collectCreatedEcosystemSpaces(messages);
+  return applyCreatedSpaces(blueprint, collectCreatedEcosystemSpaces(messages));
+}
+
+/** Mark the blueprint node for a nested space whose wallet flow has finished. */
+export function markEcosystemBlueprintNodeCreated(
+  context: OnboardingConversationContext,
+  space: { slug: string; title?: string },
+): OnboardingConversationContext | null {
+  const blueprint = context.setupPlan?.ecosystemBlueprint;
+  const slug = space.slug.trim();
+  if (!blueprint?.length || !slug) return null;
+  const next = applyCreatedSpaces(blueprint, [{ slug, title: space.title }]);
+  if (blueprintEntriesEqual(blueprint, next)) return null;
+  return {
+    ...context,
+    setupPlan: { ...context.setupPlan, ecosystemBlueprint: next },
+  };
+}
+
+function applyCreatedSpaces(
+  blueprint: EcosystemBlueprintEntry[],
+  createdSpaces: CreatedEcosystemSpace[],
+): EcosystemBlueprintEntry[] {
   if (createdSpaces.length === 0) return blueprint;
 
   const usedSlugs = new Set<string>();
@@ -231,7 +253,18 @@ export function resolveEcosystemBlueprintForContext(
   messages: MessageWithParts[],
 ): EcosystemBlueprintEntry[] | undefined {
   const extracted = extractEcosystemBlueprintFromMessages(messages);
-  const base = extracted ?? context?.setupPlan?.ecosystemBlueprint;
+  const stored = context?.setupPlan?.ecosystemBlueprint;
+  // A blueprint re-read from chat starts as planned; keep nodes already
+  // recorded as created in the context.
+  const base = extracted
+    ? extracted.map((entry) =>
+        stored?.some(
+          (prev) => prev.key === entry.key && prev.status === 'created',
+        )
+          ? { ...entry, status: 'created' as const }
+          : entry,
+      )
+    : stored;
   if (!base?.length) return undefined;
   return mergeEcosystemBlueprintWithCreatedSpaces(base, messages);
 }

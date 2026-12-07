@@ -128,6 +128,7 @@ export {
   preparePostRootOnboardingHandoff,
   resolveEcosystemBlueprintForContext,
   syncEcosystemBlueprintInContext,
+  markEcosystemBlueprintNodeCreated,
   type EcosystemBlueprintEntry,
 } from './onboarding-ecosystem-blueprint';
 export {
