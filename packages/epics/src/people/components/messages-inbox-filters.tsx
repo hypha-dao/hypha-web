@@ -330,7 +330,8 @@ export function SpaceInboxCategories({
 
 /**
  * All messages or this space's messages. Shown on the space messages screen
- * and in the chat side panel so both lists follow the same choice.
+ * and in the chat side panel, in Focus on iPad and web as well as on a phone,
+ * so both lists follow the same choice.
  */
 export function MobileMessagesScopeChoice({
   value,

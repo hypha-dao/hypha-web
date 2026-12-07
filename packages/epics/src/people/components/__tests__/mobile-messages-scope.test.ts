@@ -15,7 +15,7 @@ describe('messagesListSpaceSlug', () => {
       messagesListSpaceSlug({
         spaceSlug: 'hypha-platform',
         scope: 'all',
-        narrow: false,
+        choiceApplies: false,
       }),
     ).toBe('hypha-platform');
   });
@@ -25,7 +25,7 @@ describe('messagesListSpaceSlug', () => {
       messagesListSpaceSlug({
         spaceSlug: ' hypha-platform ',
         scope: 'space',
-        narrow: true,
+        choiceApplies: true,
       }),
     ).toBe('hypha-platform');
   });
@@ -35,7 +35,7 @@ describe('messagesListSpaceSlug', () => {
       messagesListSpaceSlug({
         spaceSlug: 'hypha-platform',
         scope: 'all',
-        narrow: true,
+        choiceApplies: true,
       }),
     ).toBeUndefined();
   });
@@ -45,7 +45,7 @@ describe('messagesListSpaceSlug', () => {
       messagesListSpaceSlug({
         spaceSlug: '  ',
         scope: 'space',
-        narrow: true,
+        choiceApplies: true,
       }),
     ).toBeUndefined();
   });

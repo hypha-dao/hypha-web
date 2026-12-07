@@ -78,6 +78,7 @@ import { countIncomingUnreadMessages } from '../../common/human-chat-panel/conve
 import { playMessageReceiveSoundForEvent } from '../../common/human-chat-panel/message-receive-sound';
 import { contentMentionsMatrixUser } from '../../../../core/src/matrix/mentions';
 import { useEnergyGatedSWRKey } from '../../common/use-after-idle';
+import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { scrollMainColumnTo } from '../../common/main-column-scroll';
 import { useChainScrollAtEdge } from '../../common/chain-scroll-at-edge';
@@ -2029,6 +2030,7 @@ export function MyConnections({
   const [spaceTab, setSpaceTab] = useState<MobileInboxTab>('all');
   const spaceInbox = Boolean(spaceSlug?.trim());
   const messagesScope = useMobileMessagesScope();
+  const layoutMode = useAppLayoutMode();
   const [isLargeInbox, setIsLargeInbox] = useState(false);
   const [inboxLayoutReady, setInboxLayoutReady] = useState(false);
   useLayoutEffect(() => {
@@ -2041,13 +2043,14 @@ export function MyConnections({
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);
   }, []);
-  // Stacked messages layout (under lg): the space screen and the side panel
-  // share one scope. Wider screens stay on this space.
-  const narrowMessages = inboxLayoutReady && !isLargeInbox;
+  // Phone, and Focus on iPad and web: the space screen and the side panel
+  // share one scope. Expanded and Complete on a wide screen stay on this space.
+  const scopeApplies =
+    inboxLayoutReady && (!isLargeInbox || layoutMode === 'focus');
   const listSpaceSlug = messagesListSpaceSlug({
     spaceSlug,
     scope: messagesScope,
-    narrow: narrowMessages,
+    choiceApplies: scopeApplies,
   });
   const [inboxVisibleCount, setInboxVisibleCount] = useState(INBOX_LIST_PAGE);
   /** Below the side-by-side layout, a channel tap replaces the menu with its messages. */
@@ -3548,12 +3551,23 @@ export function MyConnections({
                 'narrow-scrollbar w-full shrink-0 lg:sticky lg:top-[calc(var(--menu-top-height,4.5rem)+0.75rem)] lg:z-10 lg:flex-none lg:self-start lg:min-h-0 lg:bg-page-background',
                 // Phone uses MessagesInboxMobileTabs for both inboxes. The
                 // sidebar stays for lg+ only.
-                spaceInbox
+                listSpaceSlug
                   ? 'hidden lg:block lg:w-56'
                   : 'hidden lg:block lg:w-80',
               )}
             >
-              {spaceInbox ? (
+              {section === 'messages' &&
+              !picking &&
+              spaceInbox &&
+              scopeApplies ? (
+                <div className="mb-3">
+                  <MobileMessagesScopeChoice
+                    value={messagesScope}
+                    onChange={writeMobileMessagesScope}
+                  />
+                </div>
+              ) : null}
+              {listSpaceSlug ? (
                 <SpaceInboxCategories
                   value={spaceTab}
                   counts={inboxView.tabCounts}
@@ -3590,7 +3604,8 @@ export function MyConnections({
                 {section === 'messages' &&
                 !picking &&
                 spaceInbox &&
-                narrowMessages ? (
+                scopeApplies &&
+                (embedded || !isLargeInbox) ? (
                   <MobileMessagesScopeChoice
                     value={messagesScope}
                     onChange={writeMobileMessagesScope}

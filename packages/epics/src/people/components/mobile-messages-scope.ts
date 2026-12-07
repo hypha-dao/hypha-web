@@ -3,10 +3,10 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Phone and narrow-layout choice for a space: every conversation, or only
- * that space. One plain localStorage string (`all` or `space`) so the space
- * messages screen and the chat side panel stay on the same scope. Not a
- * database column and not a JSON document.
+ * Choice for a space in Focus, and on the narrow messages layout: every
+ * conversation, or only that space. One plain localStorage string (`all` or
+ * `space`) so the space messages screen and the chat side panel stay on the
+ * same scope. Not a database column and not a JSON document.
  */
 export const MOBILE_MESSAGES_SCOPE_KEY = 'hypha.mobile-messages-scope';
 export const MOBILE_MESSAGES_SCOPE_EVENT = 'hypha:mobile-messages-scope';
@@ -64,18 +64,18 @@ export function subscribeMobileMessagesScope(
 }
 
 /**
- * Slug the list should keep. Wider than the stacked messages layout always
- * stays on the space. On that narrow layout the saved choice applies, and
- * `all` drops the slug so the menu and the side panel both show every message.
+ * Slug the list should keep. When the choice applies (Focus, or the narrow
+ * messages layout), `all` drops the slug so the menu and the side panel both
+ * show every message. Otherwise the list stays on this space.
  */
 export function messagesListSpaceSlug(input: {
   spaceSlug?: string | null;
   scope: MobileMessagesScope;
-  narrow: boolean;
+  choiceApplies: boolean;
 }): string | undefined {
   const slug = input.spaceSlug?.trim();
   if (!slug) return undefined;
-  if (!input.narrow) return slug;
+  if (!input.choiceApplies) return slug;
   return input.scope === 'space' ? slug : undefined;
 }
 
