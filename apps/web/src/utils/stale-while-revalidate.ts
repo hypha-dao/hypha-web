@@ -218,10 +218,7 @@ export async function readStaleWhileRevalidate<T>(
       shared &&
       (!isWithinMaxStale(shared) || !valueIsUsable(shared))
     ) {
-      dropRejected(
-        shared,
-        !isWithinMaxStale(shared) ? 'max-stale' : 'unusable',
-      );
+      dropRejected(shared);
       entry = localEntries.get(key) ?? entry;
     }
   }
@@ -230,10 +227,7 @@ export async function readStaleWhileRevalidate<T>(
     entry = await waitForLoadElsewhere(key, coalesce.waitMs);
     if (entry) {
       if (!isWithinMaxStale(entry) || !valueIsUsable(entry)) {
-        dropRejected(
-          entry,
-          !isWithinMaxStale(entry) ? 'max-stale' : 'unusable',
-        );
+        dropRejected(entry);
         entry = localEntries.get(key);
       } else {
         localEntries.set(key, entry);
