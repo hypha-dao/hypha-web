@@ -403,6 +403,8 @@ describe('quest detail pages: what they serve', () => {
     expect(servedQuestTab('settings')).toBeNull();
     expect(servedQuestTab('settings', false)).toBeNull();
     expect(servedQuestTab('settings', true)).toBe('settings');
+    expect(servedQuestTab('%73ettings', true)).toBe('settings');
+    expect(servedQuestTab('%E0%A4%A', true)).toBeNull();
     expect(servedQuestTab('updates', true)).toBe('updates');
     for (const tab of ['overview', 'participants', 'members', 'Settings']) {
       expect(servedQuestTab(tab, true), tab).toBeNull();

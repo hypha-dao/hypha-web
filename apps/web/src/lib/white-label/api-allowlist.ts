@@ -158,8 +158,8 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
     pattern: '/api/v1/spaces/:slug/quests/drafts/:draftId',
     needs: 'quest',
   },
-  // The draft helper (an LLM call). The route itself refuses a host when the
-  // `WHITE_LABEL_QUEST_HELPER=off` switch is set (see `quest-helper.ts`).
+  // The draft helper (an LLM call). The route itself refuses a host unless the
+  // `WHITE_LABEL_QUEST_HELPER=on` switch is set (see `quest-helper.ts`).
   {
     methods: ['POST'],
     pattern: '/api/v1/spaces/:slug/quests/draft-assist',

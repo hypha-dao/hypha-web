@@ -19,7 +19,12 @@ vi.mock('../../../app/(wl)/wl/[id]/[lang]/quests/quest-detail-client', () => ({
   WhiteLabelQuestDetail: () => null,
 }));
 
-import { WL_AUTH_HEADER, WL_CREATE_ACTIONS_HEADER, WL_MODE_HEADER } from '..';
+import {
+  WL_AUTH_HEADER,
+  WL_CREATE_ACTIONS_HEADER,
+  WL_DETAIL_VIEW_HEADER,
+  WL_MODE_HEADER,
+} from '..';
 import WhiteLabelQuestTabPage from '../../../app/(wl)/wl/[id]/[lang]/quests/[questSlug]/[questTab]/page';
 
 const AUTH = JSON.stringify({
@@ -42,8 +47,25 @@ describe('the quest Settings page gate (server side)', () => {
       [WL_MODE_HEADER]: 'host',
       [WL_AUTH_HEADER]: AUTH,
       [WL_CREATE_ACTIONS_HEADER]: 'quest',
+      [WL_DETAIL_VIEW_HEADER]: 'embedded',
     });
     await expect(page('settings')).resolves.toBeTruthy();
+    // Encoded, as the link guard reads it.
+    await expect(page('%73ettings')).resolves.toBeTruthy();
+  });
+
+  it('404s when the client does not serve details embedded', async () => {
+    for (const detail of ['full-app', 'x', undefined]) {
+      set({
+        [WL_MODE_HEADER]: 'host',
+        [WL_AUTH_HEADER]: AUTH,
+        [WL_CREATE_ACTIONS_HEADER]: 'quest',
+        ...(detail ? { [WL_DETAIL_VIEW_HEADER]: detail } : {}),
+      });
+      await expect(page('settings'), String(detail)).rejects.toThrow(
+        'NOT_FOUND',
+      );
+    }
   });
 
   it('404s without `quest`, without login, on a read-only host and in the frame', async () => {
@@ -80,6 +102,7 @@ describe('the quest Settings page gate (server side)', () => {
       [WL_MODE_HEADER]: 'host',
       [WL_AUTH_HEADER]: AUTH,
       [WL_CREATE_ACTIONS_HEADER]: 'quest',
+      [WL_DETAIL_VIEW_HEADER]: 'embedded',
     });
     await expect(page('settings', 'new')).rejects.toThrow('NOT_FOUND');
     await expect(page('settings', 'drafts')).rejects.toThrow('NOT_FOUND');

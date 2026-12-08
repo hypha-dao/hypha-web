@@ -17,8 +17,8 @@ import { questDetailHrefs } from '@web/lib/white-label/quest';
  * Client side of the quest detail pages. Editing navigates with `router`
  * (after a save from Settings, after a delete), which the link guard does not
  * remap, so its destinations are this tree's URLs. Edit controls and the
- * Settings tab come from the capabilities (see `SpaceQuestDetail`); the pages
- * still pass `readOnly`, which keeps the discussion (Matrix) out.
+ * Settings tab come from the capabilities (see `SpaceQuestDetail`); this
+ * component always passes `readOnly`, which keeps the discussion (Matrix) out.
  */
 export function WhiteLabelQuestDetail({
   spaceSlug,

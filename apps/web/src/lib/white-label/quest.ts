@@ -41,8 +41,15 @@ export function servedQuestTab(
   raw: string,
   settingsServed = false,
 ): 'updates' | 'settings' | null {
-  if (raw === 'updates') return 'updates';
-  return raw === 'settings' && settingsServed ? 'settings' : null;
+  // Decoded, as the link guard compares (`%73ettings`).
+  let tab: string;
+  try {
+    tab = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  if (tab === 'updates') return 'updates';
+  return tab === 'settings' && settingsServed ? 'settings' : null;
 }
 
 /**
