@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Ctx = {
@@ -18,39 +24,102 @@ let available = {
   pipeline: false,
   memory: false,
 };
+let settled = { energy: true, pipeline: true };
+/** `null`: the client fetch has not returned the Space yet. */
+let fetched: { screenLayout: Record<string, unknown> | null } | null = null;
+let desktop = true;
 
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
 vi.mock('next-intl', () => ({ useTranslations: () => (k: string) => k }));
 vi.mock('../white-label-provider', () => ({ useWhiteLabel: () => ctx }));
 vi.mock('../use-tab-availability', () => ({
-  useTabAvailability: () => ({
-    available,
-    settled: { energy: true, pipeline: true },
-  }),
+  useTabAvailability: () => ({ available, settled }),
 }));
 vi.mock('@hypha-platform/core/client', () => ({
-  useSpaceBySlug: () => ({ space: { screenLayout } }),
+  useSpaceBySlug: () => ({
+    space: fetched === null ? { screenLayout } : fetched,
+  }),
 }));
-vi.mock('@hypha-platform/ui', () => ({
-  Avatar: ({ children }: { children: React.ReactNode }) => (
-    <span>{children}</span>
-  ),
-  // The real bar measures itself; the shell only needs its slots.
-  MenuTop: ({
-    logoNode,
-    logoHref,
-    trailingAction,
-  }: {
-    logoNode: React.ReactNode;
-    logoHref: string;
-    trailingAction: React.ReactNode;
-  }) => (
-    <header data-testid="top-bar">
-      <a href={logoHref}>{logoNode}</a>
-      {trailingAction}
-    </header>
-  ),
-}));
+vi.mock('@hypha-platform/ui', () => {
+  const Pass = ({ children }: { children?: React.ReactNode }) => (
+    <>{children}</>
+  );
+  return {
+    Avatar: ({ children }: { children: React.ReactNode }) => (
+      <span>{children}</span>
+    ),
+    // The real bar measures itself; the shell only needs its slots.
+    MenuTop: ({
+      logoNode,
+      logoHref,
+      trailingAction,
+    }: {
+      logoNode: React.ReactNode;
+      logoHref: string;
+      trailingAction: React.ReactNode;
+    }) => (
+      <header data-testid="top-bar">
+        <a href={logoHref} data-testid="logo">
+          {logoNode}
+        </a>
+        {trailingAction}
+      </header>
+    ),
+    // The shared sidebar: its own breakpoint rules are tested in packages/ui;
+    // here, what the shell hands it.
+    SidebarProvider: ({
+      children,
+      open,
+      defaultOpen: _d,
+      onOpenChange: _o,
+      ...rest
+    }: {
+      children: React.ReactNode;
+      open?: boolean;
+      defaultOpen?: boolean;
+      onOpenChange?: unknown;
+    } & Record<string, unknown>) => (
+      <div {...rest} data-open={String(open)}>
+        {children}
+      </div>
+    ),
+    Sidebar: ({
+      children,
+      collapsible,
+      side,
+      variant: _v,
+      ...rest
+    }: {
+      children: React.ReactNode;
+      collapsible?: string;
+      side?: string;
+      variant?: string;
+    } & Record<string, unknown>) => (
+      <aside {...rest} data-collapsible-mode={collapsible} data-side={side}>
+        {children}
+      </aside>
+    ),
+    SidebarHeader: ({
+      children,
+      className: _c,
+      style: _s,
+    }: {
+      children: React.ReactNode;
+      className?: string;
+      style?: unknown;
+    }) => <div>{children}</div>,
+    SidebarContent: Pass,
+    SidebarGroup: Pass,
+    SidebarGroupContent: Pass,
+    SidebarMenu: ({ children }: { children: React.ReactNode }) => (
+      <ul>{children}</ul>
+    ),
+    SidebarMenuItem: ({ children }: { children: React.ReactNode }) => (
+      <li>{children}</li>
+    ),
+    SidebarMenuButton: Pass,
+  };
+});
 vi.mock('@hypha-platform/epics', async () => {
   const layout = await import(
     '../../../../../../packages/epics/src/common/app-layout-mode'
@@ -72,13 +141,11 @@ vi.mock('@hypha-platform/epics', async () => {
   };
 });
 vi.mock('../profile-menu', () => ({
-  WhiteLabelProfileMenu: ({
+  WhiteLabelTopBarControls: ({
     showAuthControl,
   }: {
     showAuthControl: boolean;
-  }) => (
-    <button type="button" data-testid="profile" data-auth={showAuthControl} />
-  ),
+  }) => <div data-testid="controls" data-auth={showAuthControl} />,
 }));
 
 import { WhiteLabelHostShell } from '../host-shell';
@@ -117,27 +184,96 @@ describe('white-label host shell', () => {
       pipeline: false,
       memory: false,
     };
+    settled = { energy: true, pipeline: true };
+    fetched = null;
+    desktop = true;
+    window.matchMedia = ((query: string) => ({
+      matches: desktop,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    document.documentElement.style.removeProperty('--sidebar-left-width');
+  });
 
-  it('draws the top bar with the Space name (not Hypha), the profile menu, the sidebar and the bottom bar', () => {
+  it('draws the top bar with the Space name (not Hypha), its controls, the sidebar and the bottom bar', () => {
     const { container } = render(shell());
     const top = screen.getByTestId('top-bar');
     expect(within(top).getByText('Acme Space')).toBeTruthy();
     expect(top.textContent).not.toMatch(/hypha/i);
-    expect(within(top).getByTestId('profile')).toBeTruthy();
+    expect(within(top).getByTestId('controls')).toBeTruthy();
     expect(container.querySelector('[data-wl-sidebar]')).not.toBeNull();
     expect(container.querySelector('[data-wl-bottom-bar]')).not.toBeNull();
     expect(screen.getByText('page')).toBeTruthy();
   });
 
-  it('the sidebar and the bottom bar are shown by the xl breakpoint, as in the main app', () => {
+  it("the sidebar is the main app's shared one (icon rail, left), and the bottom bar is below xl", () => {
     const { container } = render(shell());
     const side = container.querySelector('[data-wl-sidebar]') as HTMLElement;
     const bar = container.querySelector('[data-wl-bottom-bar]') as HTMLElement;
-    expect(side.className).toMatch(/\bhidden\b/);
-    expect(side.className).toMatch(/\bxl:flex\b/);
+    // `collapsible="icon"`: the shared Sidebar draws the full-height 72px rail
+    // from xl and hides it below xl (the main app's Focus rule).
+    expect(side.dataset.collapsibleMode).toBe('icon');
+    expect(side.dataset.side).toBe('left');
     expect(bar.className).toMatch(/\bxl:hidden\b/);
+    const shellEl = container.querySelector(
+      '[data-wl-host-shell]',
+    ) as HTMLElement;
+    expect(shellEl.style.getPropertyValue('--sidebar-width-icon')).toBe('72px');
+    expect(shellEl.style.getPropertyValue('--sidebar-width')).toBe('320px');
+  });
+
+  it("the Space's logo expands the rail to the labelled menu and collapses it again", () => {
+    const { container } = render(shell());
+    const side = container.querySelector('[data-wl-sidebar]') as HTMLElement;
+    const shellEl = container.querySelector(
+      '[data-wl-host-shell]',
+    ) as HTMLElement;
+    const toggle = () =>
+      side.querySelector('[data-wl-menu-toggle]') as HTMLButtonElement;
+    expect(shellEl.dataset.open).toBe('false');
+    expect(within(side).queryByText('Members')).toBeNull();
+    expect(
+      document.documentElement.style.getPropertyValue('--sidebar-left-width'),
+    ).toBe('72px');
+    expect(toggle().getAttribute('aria-label')).toBe('openMenu');
+
+    fireEvent.click(toggle());
+    expect(shellEl.dataset.open).toBe('true');
+    expect(within(side).getByText('Members')).toBeTruthy();
+    expect(within(side).getByText('Acme Space')).toBeTruthy();
+    expect(
+      document.documentElement.style.getPropertyValue('--sidebar-left-width'),
+    ).toBe('320px');
+
+    fireEvent.click(toggle());
+    expect(shellEl.dataset.open).toBe('false');
+  });
+
+  it('below xl: no left chrome width and the menu cannot be open', () => {
+    desktop = false;
+    const { container } = render(shell());
+    const shellEl = container.querySelector(
+      '[data-wl-host-shell]',
+    ) as HTMLElement;
+    fireEvent.click(
+      container.querySelector('[data-wl-menu-toggle]') as HTMLButtonElement,
+    );
+    expect(shellEl.dataset.open).toBe('false');
+    expect(
+      document.documentElement.style.getPropertyValue('--sidebar-left-width'),
+    ).toBe('0px');
+  });
+
+  it('both menus are labelled as the Space navigation', () => {
+    const { container } = render(shell());
+    const labels = Array.from(container.querySelectorAll('nav')).map((n) =>
+      n.getAttribute('aria-label'),
+    );
+    expect(labels).toEqual(['spaceNavigation', 'spaceNavigation']);
   });
 
   it('the sidebar lists the same screens as the layers feed (no client tabs: product order minus unavailable)', () => {
@@ -208,6 +344,9 @@ describe('white-label host shell', () => {
     const hrefs = Array.from(container.querySelectorAll('a')).map((a) =>
       a.getAttribute('href'),
     );
+    expect(screen.getByTestId('logo').getAttribute('href')).toBe(
+      '/en/overview',
+    );
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
       expect(href).toMatch(/^\/en(\/|$)/);
@@ -233,11 +372,72 @@ describe('white-label host shell', () => {
     expect(screen.getByTestId('top-bar')).toBeTruthy();
   });
 
-  it('hands the login setting to the profile menu', () => {
+  it('hands the login setting to the top-bar controls', () => {
     render(shell({ showAuthControl: true }));
-    expect(screen.getByTestId('profile').getAttribute('data-auth')).toBe(
+    expect(screen.getByTestId('controls').getAttribute('data-auth')).toBe(
       'true',
     );
+  });
+
+  it('on an overflow screen only that screen is the current page (not also the Space-name tab)', () => {
+    ctx.tabs = [
+      'overview',
+      'members',
+      'calendar',
+      'quests',
+      'agreements',
+      'treasury',
+    ];
+    pathname = '/en/treasury';
+    const { container } = render(shell());
+    const bar = container.querySelector('[data-wl-bottom-bar]') as HTMLElement;
+    const current = bar.querySelectorAll('[aria-current="page"]');
+    expect(current).toHaveLength(1);
+    expect(current[0]?.getAttribute('href')).toBe('/en/treasury');
+  });
+
+  it('energy community: the logo opens the same Overview as the menu (the Space dashboard)', () => {
+    available.energy = true;
+    const { container } = render(shell());
+    const side = container.querySelector('[data-wl-sidebar]') as HTMLElement;
+    const overview = within(side).getByLabelText('overview');
+    expect(overview.getAttribute('href')).toMatch(/^\/en\/overview\?/);
+    expect(screen.getByTestId('logo').getAttribute('href')).toBe(
+      overview.getAttribute('href'),
+    );
+  });
+
+  it('while energy and pipeline load, the rail keeps its place; it hides only once the final list has one screen', () => {
+    ctx.tabs = ['overview', 'energy'];
+    settled = { energy: false, pipeline: true };
+    let r = render(shell());
+    expect(r.container.querySelector('[data-wl-sidebar]')).not.toBeNull();
+    cleanup();
+
+    settled = { energy: true, pipeline: true };
+    r = render(shell());
+    expect(r.container.querySelector('[data-wl-sidebar]')).toBeNull();
+    cleanup();
+
+    available.energy = true;
+    r = render(shell());
+    expect(r.container.querySelector('[data-wl-sidebar]')).not.toBeNull();
+  });
+
+  it("before the Space's fetch returns, the server's screen layout already shapes the phone menu and names", () => {
+    ctx.tabs = ['overview', 'members', 'calendar'];
+    // Not fetched yet: the client has no layout for the Space.
+    screenLayout = null;
+    const { container } = render(
+      shell({
+        initialScreenLayout: {
+          hiddenMobile: ['members'],
+          noun: { kind: 'community' },
+        } as never,
+      }),
+    );
+    const bar = container.querySelector('[data-wl-bottom-bar]') as HTMLElement;
+    expect(labelsIn(bar)).toEqual(['overview', 'Calendar']);
   });
 
   it('the frame keeps its bare tab row and draws no shell', () => {

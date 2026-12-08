@@ -124,7 +124,7 @@ export default async function WhiteLabelSpaceLayout({
       initialScreenLayout={space.screenLayout}
       // The frame's language control sits inside the banner, in its own column
       // next to the title (no offsets, no padding for room). A host has its
-      // controls in the top bar's profile menu: a plain banner.
+      // controls in the top bar: a plain banner.
       headerTrailing={isHost ? undefined : <WhiteLabelHeaderControls />}
       createdOnText={<SpaceCreatedOnText createdAt={space.createdAt} />}
       membersLabel={tCommon('Members')}
@@ -145,6 +145,7 @@ export default async function WhiteLabelSpaceLayout({
           spaceSlug={slug}
           title={space.title}
           logoUrl={logo}
+          initialScreenLayout={space.screenLayout}
           showAuthControl={showAuthControl}
           hasMenu={showTabBar}
           coherenceEnabled={coherenceEnabled}

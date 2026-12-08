@@ -5,6 +5,7 @@ import type { ComponentType } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
+import type { SpaceScreenLayoutInput } from '@hypha-platform/core/space/screen-layout';
 import {
   SPACE_DASHBOARD_BOARD_PARAM,
   SPACE_DASHBOARD_BOARD_VALUE,
@@ -40,18 +41,25 @@ export type WhiteLabelMenuItem = {
  * Space's order, set by the layout) minus what this Space cannot serve, named
  * and ordered by the Space's screen layout, with hrefs from `sectionHref`.
  * Nothing here decides how the menu looks.
+ *
+ * `initialScreenLayout` is the Space's layout as the server read it: used until
+ * the client fetch has it, so names, order and phone-hidden screens are right
+ * from the first paint. `settled` is true once the tabs that need a client
+ * fetch (energy, pipeline) are known: until then the list can still grow.
  */
 export function useWhiteLabelMenuItems(
   spaceSlug: string,
   flags: { coherenceEnabled: boolean; memoryEnabled: boolean },
-): { items: WhiteLabelMenuItem[]; ready: boolean } {
+  initialScreenLayout?: SpaceScreenLayoutInput | null,
+): { items: WhiteLabelMenuItem[]; ready: boolean; settled: boolean } {
   const ctx = useWhiteLabel();
   const { space } = useSpaceBySlug(spaceSlug);
+  const screenLayout = space?.screenLayout ?? initialScreenLayout ?? undefined;
   const pathname = usePathname() ?? '';
   const t = useTranslations('Common');
   const tNav = useTranslations('SelectNavigationAction');
   const tCoherence = useTranslations('CoherenceTab');
-  const { available } = useTabAvailability(spaceSlug, flags);
+  const { available, settled } = useTabAvailability(spaceSlug, flags);
 
   const clientTabs = ctx?.tabs;
   const tabsKey = clientTabs?.join(',');
@@ -67,9 +75,9 @@ export function useWhiteLabelMenuItems(
     ],
   );
 
-  if (!ctx) return { items: [], ready: false };
+  if (!ctx) return { items: [], ready: false, settled: false };
 
-  const mobileHidden = mobileHiddenTabs(space?.screenLayout);
+  const mobileHidden = mobileHiddenTabs(screenLayout);
 
   // Energy communities open Overview on the energy dashboard; this flag keeps
   // the Space dashboard reachable, as in the main app's menu.
@@ -108,7 +116,7 @@ export function useWhiteLabelMenuItems(
           return key;
       }
     })();
-    return namedSpaceScreen(key, fallback, space?.screenLayout, ctx.lang);
+    return namedSpaceScreen(key, fallback, screenLayout, ctx.lang);
   };
 
   // Rewards lives on the Overview dashboard and Banking under Treasury: their
@@ -134,5 +142,9 @@ export function useWhiteLabelMenuItems(
       Icon: SPACE_SECTION_NAV_ICONS[screen],
     };
   });
-  return { items, ready: true };
+  return {
+    items,
+    ready: true,
+    settled: settled.energy && settled.pipeline,
+  };
 }

@@ -25,12 +25,22 @@ vi.mock('@hypha-platform/core/client', () => ({
 }));
 vi.mock('@hypha-platform/epics', () => ({
   APP_CHROME_AVATAR_TRIGGER: 'avatar-trigger',
+  APP_CHROME_ICON_TRIGGER: 'icon-trigger',
   PersonAvatar: ({ avatarSrc }: { avatarSrc?: string }) => (
     <img alt="me" src={avatarSrc} />
   ),
 }));
 // The menu's content is drawn open: this tests what it holds, not Radix.
 vi.mock('@hypha-platform/ui', () => ({
+  Button: ({
+    children,
+    onClick,
+    ...rest
+  }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+    <button type="button" onClick={onClick} {...rest}>
+      {children}
+    </button>
+  ),
   DropdownMenu: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   ),
@@ -59,13 +69,22 @@ vi.mock('../language-control', () => ({
   ),
 }));
 
-import { WhiteLabelProfileMenu } from '../profile-menu';
+import { WhiteLabelTopBarControls } from '../profile-menu';
 
-const items = () => screen.queryAllByRole('menuitem').map((b) => b.textContent);
-const trigger = () =>
-  document.querySelector('[data-wl-profile-trigger]') as HTMLElement;
+const menuItems = () =>
+  screen.queryAllByRole('menuitem').map((b) => b.textContent);
+const q = (selector: string) =>
+  document.querySelector(selector) as HTMLElement | null;
+/** The controls in order, by their marker (language first). */
+const order = () =>
+  Array.from(
+    q('[data-wl-top-bar-controls]')?.children ?? [],
+    (el) =>
+      (el as HTMLElement).dataset.testid ??
+      Object.keys((el as HTMLElement).dataset).join(','),
+  );
 
-describe('white-label profile menu', () => {
+describe('white-label top-bar controls', () => {
   beforeEach(() => {
     auth = { isAuthenticated: false, isLoading: false };
     theme = 'light';
@@ -73,61 +92,58 @@ describe('white-label profile menu', () => {
   });
   afterEach(cleanup);
 
-  it('read-only host (no login): language and theme only, no sign in or out', () => {
-    render(<WhiteLabelProfileMenu showAuthControl={false} />);
+  it('read-only host (no login): the language button, then a theme button; no account', () => {
+    render(<WhiteLabelTopBarControls showAuthControl={false} />);
     expect(screen.getByTestId('language').getAttribute('data-variant')).toBe(
-      'menu',
+      'header',
     );
-    expect(items()).toEqual(['switchToDarkMode']);
+    expect(order()).toEqual(['language', 'wlThemeToggle']);
+    expect(q('[data-wl-sign-in]')).toBeNull();
+    expect(q('[data-wl-profile-trigger]')).toBeNull();
     expect(meRead).not.toHaveBeenCalled();
   });
 
-  it('login host, signed out: Sign in, language, theme; sign in calls login', () => {
-    render(<WhiteLabelProfileMenu showAuthControl />);
-    expect(items()).toEqual(['signIn', 'switchToDarkMode']);
-    expect(screen.getByTestId('language')).toBeTruthy();
+  it('login host, signed out: language, theme, Sign in; sign in calls login', () => {
+    render(<WhiteLabelTopBarControls showAuthControl />);
+    expect(order()).toEqual(['language', 'wlThemeToggle', 'wlSignIn']);
     fireEvent.click(screen.getByText('signIn'));
     expect(login).toHaveBeenCalled();
     expect(meRead).not.toHaveBeenCalled();
   });
 
-  it('login host, signed in: the profile picture, sign out stays on the host', () => {
+  it('login host, signed in: language, then the profile picture; its menu holds theme and sign out', () => {
     auth = { isAuthenticated: true, isLoading: false };
-    render(<WhiteLabelProfileMenu showAuthControl />);
+    render(<WhiteLabelTopBarControls showAuthControl />);
+    expect(order()[0]).toBe('language');
+    expect(q('[data-wl-profile-trigger]')).not.toBeNull();
+    expect(q('[data-wl-theme-toggle]')).toBeNull();
     expect(screen.getByAltText('me').getAttribute('src')).toBe('/me.png');
-    expect(items()).toEqual(['switchToDarkMode', 'logout']);
+    expect(menuItems()).toEqual(['switchToDarkMode', 'logout']);
     fireEvent.click(screen.getByText('logout'));
     // `false`: no redirect to the main app's network page.
     expect(logout).toHaveBeenCalledWith(false);
   });
 
-  it('theme row switches both ways', () => {
-    render(<WhiteLabelProfileMenu showAuthControl={false} />);
-    fireEvent.click(screen.getByText('switchToDarkMode'));
+  it('theme switches both ways (button and menu row)', () => {
+    render(<WhiteLabelTopBarControls showAuthControl={false} />);
+    fireEvent.click(q('[data-wl-theme-toggle]')!);
     expect(setTheme).toHaveBeenCalledWith('dark');
     cleanup();
     theme = 'dark';
-    render(<WhiteLabelProfileMenu showAuthControl={false} />);
+    auth = { isAuthenticated: true, isLoading: false };
+    render(<WhiteLabelTopBarControls showAuthControl />);
     fireEvent.click(screen.getByText('switchToLightMode'));
     expect(setTheme).toHaveBeenCalledWith('light');
   });
 
-  it('while the sign-in state loads: no sign in / out rows and the same trigger size, so nothing shifts', () => {
+  it('while the sign-in state loads: a 36px placeholder where the profile picture goes, no sign in / out', () => {
     auth = { isAuthenticated: false, isLoading: true };
-    render(<WhiteLabelProfileMenu showAuthControl />);
-    expect(items()).toEqual(['switchToDarkMode']);
-    const loading = trigger().className;
-    cleanup();
-    auth = { isAuthenticated: false, isLoading: false };
-    render(<WhiteLabelProfileMenu showAuthControl />);
-    const out = trigger().className;
-    cleanup();
-    auth = { isAuthenticated: true, isLoading: false };
-    render(<WhiteLabelProfileMenu showAuthControl />);
-    const inn = trigger().className;
-    // One footprint (the box comes from the shared 36px chrome class) in all states.
-    for (const cls of [loading, out, inn])
-      expect(cls).toContain('avatar-trigger');
-    expect(loading).toBe(out);
+    render(<WhiteLabelTopBarControls showAuthControl />);
+    const slot = q('[data-wl-account-loading]');
+    expect(slot?.className).toContain('h-[36px]');
+    expect(slot?.className).toContain('w-[36px]');
+    expect(q('[data-wl-sign-in]')).toBeNull();
+    expect(q('[data-wl-profile-trigger]')).toBeNull();
+    expect(meRead).not.toHaveBeenCalled();
   });
 });

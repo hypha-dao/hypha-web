@@ -9,8 +9,8 @@ import { useWhiteLabel } from './white-label-provider';
 import { localeSwitchHref } from '@web/lib/white-label/locale-switch';
 
 /**
- * Language choice of a white-label page, in the Space header next to the
- * account control, on a host and in the frame (read-only ones too).
+ * Language choice of a white-label page: in the frame over the banner, on a
+ * host in the top bar (read-only ones too).
  *
  * Not `ConnectedLanguageSelect`: that one swaps a leading `/<locale>` of a
  * main-app path, which is wrong under `/embed/<slug>` and on a host, and its
@@ -26,10 +26,10 @@ export function WhiteLabelLanguageControl({
   variant = 'banner',
 }: {
   /**
-   * `banner` is the frame's control over the banner image. `menu` is a row in
-   * the host's profile menu (its choices open as a submenu of that menu).
+   * `banner` is the frame's control over the banner image. `header` is the
+   * host's top-bar button, the main app's language button.
    */
-  variant?: 'banner' | 'menu';
+  variant?: 'banner' | 'header';
 } = {}) {
   const ctx = useWhiteLabel();
   const t = useTranslations('Navigation');
@@ -42,7 +42,6 @@ export function WhiteLabelLanguageControl({
   return (
     <LanguageSelect
       variant={variant}
-      navigation={variant === 'menu' ? 'submenu' : undefined}
       currentLocale={ctx.lang}
       locales={locales}
       ariaLabel={t('selectLanguage')}
