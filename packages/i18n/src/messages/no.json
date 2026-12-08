@@ -5768,6 +5768,8 @@
     "notFound": "{item} ble ikke funnet",
     "saving": "Lagre…",
     "saved": "Lagret",
+    "edit": "Rediger",
+    "save": "Lagre",
     "cancel": "Avbryt",
     "delete": "Slett {item}",
     "exportXlsx": "Eksporter XLSX",

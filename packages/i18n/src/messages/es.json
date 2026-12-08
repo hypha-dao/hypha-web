@@ -5777,6 +5777,8 @@
     "notFound": "No se encontró {item}",
     "saving": "Guardando…",
     "saved": "Guardado",
+    "edit": "Editar",
+    "save": "Guardar",
     "cancel": "Cancelar",
     "delete": "Eliminar {item}",
     "exportXlsx": "Exportar XLSX",

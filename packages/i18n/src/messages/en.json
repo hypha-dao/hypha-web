@@ -5799,6 +5799,8 @@
     "notFound": "{item} not found",
     "saving": "Saving…",
     "saved": "Saved",
+    "edit": "Edit",
+    "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete {item}",
     "exportXlsx": "Export XLSX",

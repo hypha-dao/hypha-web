@@ -5760,6 +5760,8 @@
     "notFound": "{item} introuvable",
     "saving": "Enregistrement…",
     "saved": "Enregistré",
+    "edit": "Modifier",
+    "save": "Enregistrer",
     "cancel": "Annuler",
     "delete": "Supprimer {item}",
     "exportXlsx": "Exporter XLSX",

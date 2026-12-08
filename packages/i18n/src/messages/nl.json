@@ -5769,6 +5769,8 @@
     "notFound": "{item} niet gevonden",
     "saving": "Opslaan…",
     "saved": "Opgeslagen",
+    "edit": "Bewerken",
+    "save": "Opslaan",
     "cancel": "Annuleren",
     "delete": "{item} verwijderen",
     "exportXlsx": "Exporteer XLSX",

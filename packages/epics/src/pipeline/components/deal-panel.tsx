@@ -410,7 +410,9 @@ export function DealPanel({
       </Field>
       <Field label={t('fields.notes')}>
         <Textarea
+          key={`notes-${deal.id}-${deal.notes ?? ''}`}
           defaultValue={deal.notes ?? ''}
+          data-testid="deal-panel-notes"
           onBlur={(e) => {
             const notes = e.target.value.trim() || null;
             if (notes !== deal.notes) schedule({ notes });

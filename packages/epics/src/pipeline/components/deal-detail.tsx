@@ -4,13 +4,15 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  useDealMutations,
   useDeals,
   usePipelineConfig,
   type Deal,
 } from '@hypha-platform/core/client';
 import { Locale } from '@hypha-platform/i18n';
-import { Button, Skeleton } from '@hypha-platform/ui';
+import { Button, Skeleton, Textarea } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
+import { Pencil } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { RecordPager } from '../../common/record-pager';
@@ -27,7 +29,131 @@ type DealDetailProps = {
   dealId: number;
   useMembers: UseMembers;
   humanChatEnabled?: boolean;
+  /**
+   * Display only: hide the description edit control. Default off, so the
+   * main app is unchanged. Matches IntegratedBoard / KanbanBoard.
+   */
+  readOnly?: boolean;
 };
+
+type DealDescriptionProps = {
+  notes: string | null;
+  readOnly?: boolean;
+  onSave: (notes: string | null) => Promise<unknown>;
+};
+
+function DealDescription({
+  notes,
+  readOnly = false,
+  onSave,
+}: DealDescriptionProps) {
+  const t = useTranslations('Pipeline');
+  const [editing, setEditing] = React.useState(false);
+  const [draft, setDraft] = React.useState(notes ?? '');
+  const [saving, setSaving] = React.useState(false);
+  const display = notes?.trim() ?? '';
+
+  React.useEffect(() => {
+    if (!editing) {
+      setDraft(notes ?? '');
+    }
+  }, [editing, notes]);
+
+  const save = React.useCallback(async () => {
+    const next = draft.trim() || null;
+    setSaving(true);
+    try {
+      if (next !== notes) {
+        await onSave(next);
+      }
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  }, [draft, notes, onSave]);
+
+  if (readOnly) {
+    if (!display) return null;
+    return (
+      <p
+        className="m-0 max-w-[72ch] whitespace-pre-wrap text-2 leading-[1.7] text-foreground/90"
+        data-testid="deal-description"
+      >
+        {display}
+      </p>
+    );
+  }
+
+  if (editing) {
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        <Textarea
+          value={draft}
+          aria-label={t('fields.notes')}
+          onChange={(event) => setDraft(event.target.value)}
+          data-testid="deal-description-editor"
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            colorVariant="neutral"
+            size="sm"
+            disabled={saving}
+            onClick={() => {
+              void save();
+            }}
+            data-testid="deal-description-save"
+          >
+            {t('save')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            colorVariant="neutral"
+            size="sm"
+            disabled={saving}
+            onClick={() => {
+              setDraft(notes ?? '');
+              setEditing(false);
+            }}
+            data-testid="deal-description-cancel"
+          >
+            {t('cancel')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex max-w-[72ch] min-w-0 items-start gap-3">
+      {display ? (
+        <p
+          className="m-0 min-w-0 flex-1 whitespace-pre-wrap text-2 leading-[1.7] text-foreground/90"
+          data-testid="deal-description"
+        >
+          {display}
+        </p>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        colorVariant="neutral"
+        size="sm"
+        className="shrink-0"
+        onClick={() => {
+          setDraft(notes ?? '');
+          setEditing(true);
+        }}
+        data-testid="deal-edit-description"
+      >
+        <Pencil className="size-3" aria-hidden />
+        {t('edit')}
+      </Button>
+    </div>
+  );
+}
 
 function dealPath(lang: string, spaceSlug: string, dealId: number) {
   return `/${lang}/dho/${spaceSlug}/pipeline/deal/${dealId}`;
@@ -43,11 +169,13 @@ export function DealDetail({
   dealId,
   useMembers,
   humanChatEnabled = true,
+  readOnly = false,
 }: DealDetailProps) {
   const t = useTranslations('Pipeline');
   const format = useFormatter();
   const router = useRouter();
   const { deals, isLoading, error, refresh } = useDeals({ spaceSlug });
+  const { patchDeal } = useDealMutations(spaceSlug);
   const { tracks, stages, itemSingular } = usePipelineConfig(spaceSlug);
   const deal = deals.find((item) => item.id === dealId) ?? null;
   const {
@@ -185,7 +313,6 @@ export function DealDetail({
   const stage =
     stages.find((item) => item.slug === deal.pipelineStatus)?.name ??
     deal.pipelineStatus;
-  const notes = deal.notes?.trim() ?? '';
   const value = `${deal.currency}${format.number(deal.value)}`;
 
   return (
@@ -229,11 +356,11 @@ export function DealDetail({
             <span className="capitalize">{deal.priority}</span>
           </p>
         </header>
-        {notes ? (
-          <p className="m-0 max-w-[72ch] whitespace-pre-wrap text-2 leading-[1.7] text-foreground/90">
-            {notes}
-          </p>
-        ) : null}
+        <DealDescription
+          notes={deal.notes}
+          readOnly={readOnly}
+          onSave={(notes) => patchDeal(deal.id, { notes })}
+        />
         <Link
           href={boardHref}
           className={cn(

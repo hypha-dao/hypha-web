@@ -5763,6 +5763,8 @@
     "notFound": "{item} nicht gefunden",
     "saving": "Speichern…",
     "saved": "Gespeichert",
+    "edit": "Bearbeiten",
+    "save": "Speichern",
     "cancel": "Abbrechen",
     "delete": "{item} löschen",
     "exportXlsx": "XLSX exportieren",

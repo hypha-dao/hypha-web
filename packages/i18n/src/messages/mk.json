@@ -5750,6 +5750,8 @@
     "notFound": "Не е пронајдено: {item}",
     "saving": "Се зачувува…",
     "saved": "Зачувано",
+    "edit": "Уреди",
+    "save": "Зачувај",
     "cancel": "Откажи",
     "delete": "Избриши {item}",
     "exportXlsx": "Извези XLSX",
