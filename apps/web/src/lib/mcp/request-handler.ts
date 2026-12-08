@@ -67,7 +67,7 @@ const SERVED_CHANNELS: ReadonlySet<string> = new Set([HYPHA_CHANNEL_SLUG]);
 
 /** The params of a dynamic route (a promise in Next 15). */
 type ChannelRouteContext = {
-  params: Promise<{ channel: string }> | { channel: string };
+  params: Promise<{ channel: string }>;
 };
 
 /** The "temporarily unavailable" answer: server off, kill switch, or not yet enabled (E8). */
