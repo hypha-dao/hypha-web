@@ -108,9 +108,11 @@ function EnergyFigure({
 function QuietStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 text-center sm:text-left">
-      <p className="m-0 truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className="m-0 text-[11px] leading-snug text-muted-foreground text-balance">
+        {label}
+      </p>
       <p
-        className="mt-0.5 m-0 truncate text-[15px] font-medium leading-none tracking-[-0.01em] text-foreground sm:text-[16px]"
+        className="mt-1.5 m-0 truncate text-[15px] font-medium leading-none tracking-[-0.01em] text-foreground sm:text-[16px]"
         style={{ fontFamily: 'var(--font-family-heading)' }}
       >
         {value}
@@ -154,7 +156,9 @@ export function MemberEnergyHome({
   React.useEffect(() => {
     onTelemetryActivity?.({
       period: timeframe,
-      settled: telemetry !== undefined || retriesExhausted,
+      settled:
+        (telemetry !== undefined && telemetry.period === timeframe) ||
+        retriesExhausted,
     });
   }, [onTelemetryActivity, retriesExhausted, telemetry, timeframe]);
 
@@ -174,38 +178,49 @@ export function MemberEnergyHome({
       ),
     [sourceLabels, tProduction, timeframe],
   );
+  // keepPreviousData can still hold the prior period. Only paint live series
+  // when the payload matches the selected tab — otherwise the axis stayed on
+  // yesterday's window and the toggle looked broken.
+  const matchingTelemetry =
+    telemetry?.period === timeframe ? telemetry : undefined;
   const live = Boolean(
-    telemetry?.enabled &&
-      telemetry.configured &&
+    matchingTelemetry?.enabled &&
+      matchingTelemetry.configured &&
       !telemetryError &&
-      telemetry.dataFrom,
+      matchingTelemetry.dataFrom,
   );
-  const labels = live ? telemetry!.labels : timeframeLabels(timeframe, locale);
+  const labels = live
+    ? matchingTelemetry!.labels
+    : timeframeLabels(timeframe, locale);
   const production = live
-    ? telemetry!.productionBySource.map((source) => ({
+    ? matchingTelemetry!.productionBySource.map((source) => ({
         label: source.label,
         values: source.valuesKwh,
       }))
     : dummy.perSource;
-  const spaceConsumption = live ? telemetry!.consumptionKwh : dummy.consumption;
+  const spaceConsumption = live
+    ? matchingTelemetry!.consumptionKwh
+    : dummy.consumption;
   const spaceProduction = bucketSum(production);
   const home = homeTotals(
     data ?? { enabled: false },
     person?.address,
     production,
-    live ? telemetry!.consumptionByMeter : [],
+    live ? matchingTelemetry!.consumptionByMeter : [],
   );
   const youMake = sum(home.make);
   const youUse = sum(home.use);
   const shareKnown = home.makeKnown && home.useKnown;
   const youShare = home.paired ? Math.max(0, youMake - youUse) : 0;
-  // Telemetry is the slow Azure aggregate. Do not block the whole home shell
-  // on /me — space lines can paint as soon as telemetry (or keepPreviousData)
-  // is ready; personal lines show unavailable until the profile arrives.
+  // Skeleton only on the first cold load. Period switches reshape the chart
+  // from placeholder labels immediately while the next aggregate loads.
   const personalLoading = telemetryLoading && telemetry === undefined;
-  const spaceMade = live ? telemetry!.totals.producedKwh : sum(spaceProduction);
+  const awaitingPeriod = Boolean(!live && !telemetryError && telemetryLoading);
+  const spaceMade = live
+    ? matchingTelemetry!.totals.producedKwh
+    : sum(spaceProduction);
   const spaceUsed = live
-    ? telemetry!.totals.consumedKwh
+    ? matchingTelemetry!.totals.consumedKwh
     : sum(spaceConsumption);
   const labelledBattery = production.filter((series) =>
     (series.label ?? '').toLowerCase().includes('battery'),
@@ -243,21 +258,25 @@ export function MemberEnergyHome({
   });
 
   let status: string | null = null;
-  if (telemetryLoading) status = tProduction('loadingTelemetry');
+  if (awaitingPeriod) status = tProduction('loadingTelemetry');
   else if (telemetryError) status = tProduction('telemetryError');
-  else if (!telemetry?.configured) status = tProduction('dbNotConfigured');
-  else if (telemetry?.enabled && !telemetry?.dataFrom) {
+  else if (!matchingTelemetry?.configured && !telemetry?.configured) {
+    status = tProduction('dbNotConfigured');
+  } else if (matchingTelemetry?.enabled && !matchingTelemetry?.dataFrom) {
     status = tProduction('noReadings');
   } else if (!live) status = tProduction('placeholderTelemetry');
 
   if (!isLoading && (!data?.enabled || !data.overview)) return null;
   if (isLoading || !data?.overview) return null;
 
-  const chartHeight = isMobile ? 220 : 320;
+  const chartHeight = isMobile ? 280 : 340;
 
   return (
-    <section className="flex flex-col gap-5 sm:gap-6" data-energy-home="">
-      <header className="flex flex-col gap-3">
+    <section
+      className="flex flex-col gap-7 sm:gap-8 pb-4 sm:pb-2"
+      data-energy-home=""
+    >
+      <header className="flex flex-col gap-4">
         <p className={cn(EYEBROW, 'hidden sm:block')}>
           {t('eyebrow', { name: spaceName })}
         </p>
@@ -365,7 +384,7 @@ export function MemberEnergyHome({
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-3 border-t border-border/60 pt-4">
+        <div className="grid grid-cols-3 gap-3 border-t border-border/60 pt-5 sm:pt-4">
           <QuietStat
             label={t('nounProduces', { name: spaceName })}
             value={`${formatEnergy(spaceMade, locale)} ${t('kwhUnit')}`}
@@ -387,12 +406,12 @@ export function MemberEnergyHome({
             <Wave className="h-5 w-40 max-w-full" />
             <Wave className="h-7 w-12 shrink-0" />
           </div>
-          <div className="mt-3 h-1 overflow-hidden bg-foreground/10">
+          <div className="mt-4 h-1 overflow-hidden bg-foreground/10">
             <Wave className="h-full w-1/3 rounded-none" />
           </div>
         </div>
       ) : (
-        <div>
+        <div className="pt-1">
           <div className="flex items-end justify-between gap-4">
             <p
               className="m-0 min-w-0 text-[15px] font-normal leading-snug tracking-[-0.01em] text-foreground sm:text-[17px] sm:leading-[1.3]"
@@ -410,7 +429,7 @@ export function MemberEnergyHome({
               })}
             </p>
           </div>
-          <div className="mt-3 h-1 overflow-hidden bg-foreground/10">
+          <div className="mt-4 h-1 overflow-hidden bg-foreground/10">
             <div
               className="h-full transition-[width] duration-500 ease-out"
               style={{

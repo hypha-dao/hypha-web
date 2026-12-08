@@ -54,6 +54,14 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
     if (view === 'collective') setVisitedCollective(true);
   }, [view]);
 
+  // Start today's aggregate while the space config skeleton is still up so
+  // MemberEnergyHome can hit a warm SWR/inflight entry instead of waiting
+  // serially behind useSpaceEnergy.
+  useSpaceEnergyTelemetry('1d', spaceSlug, {
+    enabled: Boolean(spaceSlug?.trim()) && (isLoading || energyOn),
+    refreshInterval: 0,
+  });
+
   // The home chart already loads its selected period. A second seven-day
   // aggregate at the same time is what made both scans time out. Start 7d
   // after the first home period settles, and keep it on when the user
@@ -101,14 +109,19 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
         />
       </div>
       {showCollective ? (
-        <div className={cn(view !== 'collective' && 'hidden')}>
-          <div>
-            <p className={EYEBROW}>
+        <div
+          className={cn(
+            'flex flex-col gap-5 sm:gap-6',
+            view !== 'collective' && 'hidden',
+          )}
+        >
+          <header className="flex flex-col gap-3">
+            <p className={cn(EYEBROW, 'hidden sm:block')}>
               {t('collectiveEyebrow', { name: collectiveLabel })}
             </p>
-            <div className="mt-2 flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3">
               <h1
-                className={cn(TITLE, 'min-w-0')}
+                className={cn(TITLE, 'min-w-0 flex-1')}
                 style={{ fontFamily: 'var(--font-family-heading)' }}
               >
                 {t('collectiveTitle', { name: collectiveLabel })}
@@ -119,7 +132,7 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
                 collectiveLabel={collectiveLabel}
               />
             </div>
-          </div>
+          </header>
           <SpaceEnergySection spaceSlug={spaceSlug} />
         </div>
       ) : null}

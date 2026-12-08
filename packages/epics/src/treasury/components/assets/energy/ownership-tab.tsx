@@ -76,7 +76,11 @@ const useSourceProduction = (
   } = useSpaceEnergyTelemetry(period, spaceSlug, { enabled });
 
   const live = Boolean(
-    telemetry?.enabled && telemetry.configured && !error && telemetry.dataFrom,
+    telemetry?.period === period &&
+      telemetry.enabled &&
+      telemetry.configured &&
+      !error &&
+      telemetry.dataFrom,
   );
 
   return React.useMemo(() => {
