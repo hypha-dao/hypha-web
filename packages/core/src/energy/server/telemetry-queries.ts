@@ -12,10 +12,12 @@ import {
 import type { EnergyTelemetryResponse } from './telemetry-types';
 import {
   missingTelemetryRange,
+  nextUtcDayKey,
   storeTelemetryRowsByDay,
   telemetryPeriodDayKeys,
   utcDayKey,
   utcDayKeysInRange,
+  utcDayStart,
 } from './telemetry-window';
 import { createTtlCache } from './ttl-cache';
 
@@ -31,7 +33,7 @@ const telemetryDayCache = createTtlCache<EnergyTelemetryAggregateRow[]>(
   ENERGY_TELEMETRY_DAY_TTL_MS,
 );
 
-const communityWindowLoads = new Map<number, Promise<void>>();
+const communityWindowLoads = new Map<number, Promise<boolean>>();
 
 let energyDbPool: Pool | undefined;
 
@@ -121,6 +123,14 @@ function dayCacheKey(communityId: number, dayKey: string) {
   return `${communityId}:${dayKey}`;
 }
 
+/** Azure connect/query cutoffs and cancelled statements. Callers retry these. */
+export function isTransientEnergyDbError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /timeout|timed out|canceling statement|ECONNRESET|ETIMEDOUT|Connection terminated/i.test(
+    message,
+  );
+}
+
 function isRecentEmptyDay(day: string, now = new Date()): boolean {
   const today = utcDayKey(now);
   const yesterdayDate = new Date(now);
@@ -181,48 +191,63 @@ async function fillMissingTelemetryDays(
   dayKeys: string[],
   settledEmptyDays: Set<string> = new Set(),
 ): Promise<void> {
-  const run = async () => {
+  const run = async (): Promise<boolean> => {
     const missing = missingTelemetryRange(
       dayKeys,
       cachedDaysFor(communityId, dayKeys, settledEmptyDays),
     );
-    if (!missing) return;
+    if (!missing) return false;
 
+    // One UTC day per query. A 7d scan that hits the statement timeout used
+    // to fail the whole request and leave the chart on example data; days
+    // that already returned stay cached and the chart can paint them.
     const rangeDays = utcDayKeysInRange(missing.from, missing.to);
-    const rows = await queryTelemetryWindow(
-      pool,
-      communityId,
-      missing.from,
-      missing.to,
-      'day',
-    );
-    storeTelemetryRowsByDay(
-      rows,
-      (day, dayRows) => {
-        telemetryDayCache.set(dayCacheKey(communityId, day), dayRows);
-      },
-      rangeDays,
-    );
-    // Successful scan settles empty recent days for this fill only — stops
-    // recursion while leaving them refreshable on the next request.
     for (const day of rangeDays) {
+      if (cachedDaysFor(communityId, [day], settledEmptyDays).has(day)) {
+        continue;
+      }
+      const from = utcDayStart(day);
+      const to = utcDayStart(nextUtcDayKey(day));
+      let rows: EnergyTelemetryAggregateRow[];
+      try {
+        rows = await queryTelemetryWindow(pool, communityId, from, to, 'day');
+      } catch (error) {
+        const haveDays =
+          cachedDaysFor(communityId, dayKeys, settledEmptyDays).size > 0;
+        if (!isTransientEnergyDbError(error) || !haveDays) throw error;
+        console.warn(
+          `[energy/telemetry] community ${communityId} stopped at ${day} after a transient error; serving days already loaded`,
+        );
+        return true;
+      }
+      storeTelemetryRowsByDay(
+        rows,
+        (dayKey, dayRows) => {
+          telemetryDayCache.set(dayCacheKey(communityId, dayKey), dayRows);
+        },
+        [day],
+      );
       const dayRows = telemetryDayCache.get(dayCacheKey(communityId, day));
       if (dayRows && dayRows.length === 0 && isRecentEmptyDay(day)) {
         settledEmptyDays.add(day);
       }
     }
+    return false;
   };
 
   const previous = communityWindowLoads.get(communityId);
   const chained = previous ? previous.then(run, run) : run();
   communityWindowLoads.set(communityId, chained);
+  let stopped = false;
   try {
-    await chained;
+    stopped = await chained;
   } finally {
     if (communityWindowLoads.get(communityId) === chained) {
       communityWindowLoads.delete(communityId);
     }
   }
+
+  if (stopped) return;
 
   if (
     missingTelemetryRange(

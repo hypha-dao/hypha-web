@@ -4,6 +4,7 @@ import {
   findEnergyCommunityBySpaceId,
   fetchEnergyTelemetry,
   isEnergyDbConfigured,
+  isTransientEnergyDbError,
   parseEnergyTelemetryPeriod,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -126,12 +127,8 @@ export async function GET(
     }
     // Azure connect/query cutoffs and cancelled statements are transient —
     // surface 503 so the client retries instead of treating it as a hard fail.
-    const message = error instanceof Error ? error.message : String(error);
-    if (
-      /timeout|timed out|canceling statement|ECONNRESET|ETIMEDOUT|Connection terminated/i.test(
-        message,
-      )
-    ) {
+    if (isTransientEnergyDbError(error)) {
+      const message = error instanceof Error ? error.message : String(error);
       console.warn('[spaces/energy/telemetry] transient:', message);
       return NextResponse.json(
         { error: 'Energy telemetry is still loading.' },
