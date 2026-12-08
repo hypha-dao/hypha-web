@@ -4998,6 +4998,8 @@
       "sofProcedure": "Questionnaire sur la source des fonds",
       "sofProcedureLink": "Remplir le questionnaire",
       "sofProcedureHint": "Cette étape nécessite un questionnaire sur la source des fonds. Cliquez sur le lien pour le remplir dans le portail de vérification Bridge.",
+      "verificationLinkFailed": "Impossible d'ouvrir la vérification. Veuillez réessayer.",
+      "sofNothingOutstanding": "Plus rien à soumettre. Le statut est en cours de mise à jour ; actualisez dans un instant.",
       "uboPendingTitle": "Vérification UBO en attente",
       "uboPendingDescription": "{count, plural, one {# personne associée doit encore} other {# personnes associées doivent encore}} fournir des informations supplémentaires.",
       "uboPendingTooltip": "Bridge envoie directement les e-mails de vérification aux personnes associées. Demandez-leur de vérifier leur boîte de réception (et les spams) pour un e-mail de Bridge ou Persona.",

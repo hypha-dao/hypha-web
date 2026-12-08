@@ -1919,6 +1919,8 @@
       "sofProcedure": "Fragebogen zur Mittelherkunft",
       "sofProcedureLink": "Fragebogen ausfüllen",
       "sofProcedureHint": "Dieser Schritt erfordert einen Fragebogen zur Mittelherkunft. Klicken Sie auf den Link, um ihn im Bridge-Verifizierungsportal auszufüllen.",
+      "verificationLinkFailed": "Die Verifizierung konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
+      "sofNothingOutstanding": "Es gibt nichts mehr einzureichen. Der Status wird aktualisiert; aktualisieren Sie gleich.",
       "uboPendingTitle": "UBO-Verifizierung ausstehend",
       "uboPendingDescription": "{count, plural, one {# assoziierte Person muss noch} other {# assoziierte Personen müssen noch}} zusätzliche Informationen bereitstellen.",
       "uboPendingTooltip": "Bridge sendet Verifizierungs-E-Mails direkt an die assoziierten Personen. Bitten Sie sie, ihren Posteingang (und Spam-Ordner) auf eine E-Mail von Bridge oder Persona zu überprüfen.",

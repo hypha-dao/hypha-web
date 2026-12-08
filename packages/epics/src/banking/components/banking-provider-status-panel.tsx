@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useCallback } from 'react';
+import { FC, useCallback, useRef, useState } from 'react';
 import { Info, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -143,6 +143,7 @@ function ProcedureRow({
   ownerContext,
   onRequestLink,
   isRequestingLink = false,
+  actionNotice,
 }: {
   kind: 'tos' | 'kyc' | 'sof';
   title: string;
@@ -155,6 +156,8 @@ function ProcedureRow({
   /** When set, the action requests a fresh link on click instead of linking to a stored URL. */
   onRequestLink?: () => void;
   isRequestingLink?: boolean;
+  /** Short message under the action (error or "nothing outstanding"). */
+  actionNotice?: { text: string; isError?: boolean } | null;
 }) {
   const statusLabel = procedure.isComplete
     ? tAdvanced('stepCompleted')
@@ -208,6 +211,17 @@ function ProcedureRow({
           )}
         </div>
       ) : null}
+      {actionNotice ? (
+        <p
+          className={cn(
+            'mt-2 text-1',
+            actionNotice.isError ? 'text-destructive' : 'text-muted-foreground',
+          )}
+          role={actionNotice.isError ? 'alert' : undefined}
+        >
+          {actionNotice.text}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -260,12 +274,26 @@ function EndorsementValidationsList({
   const { requestEndorsementKyc, isLoading: isVerifying } =
     useRequestEndorsementKyc({ spaceSlug, basePath });
 
+  const verifyInFlight = useRef(false);
+  const [verifyFailed, setVerifyFailed] = useState(false);
+
   const handleVerify = useCallback(
     async (endorsement: string) => {
-      await openRequestedKycLink(async () => {
-        const { kycLinkUrl } = await requestEndorsementKyc(endorsement);
-        return kycLinkUrl;
-      });
+      // Synchronous guard: a double click must not open two tabs or fetch two single-use links.
+      if (verifyInFlight.current) return;
+      verifyInFlight.current = true;
+      setVerifyFailed(false);
+      try {
+        await openRequestedKycLink(async () => {
+          const { kycLinkUrl } = await requestEndorsementKyc(endorsement);
+          return kycLinkUrl;
+        });
+      } catch {
+        setVerifyFailed(true);
+        return;
+      } finally {
+        verifyInFlight.current = false;
+      }
       onOpenGear?.();
       await onRefreshStatus();
     },
@@ -357,6 +385,11 @@ function EndorsementValidationsList({
           </div>
         ))}
       </dl>
+      {verifyFailed ? (
+        <p className="mt-2 text-1 text-destructive" role="alert">
+          {tAdvanced('verificationLinkFailed')}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -430,14 +463,35 @@ function ProviderValidationsSection({
 
   // The link is requested on click (dedicated=true), never prefetched with the status.
   // An empty url means nothing is outstanding: refresh status instead of opening a tab.
+  // `base` is the endorsement Bridge adds to every customer, and SoF shows up on it whenever it
+  // is outstanding anywhere (sandbox, 2026-12-08), so it is the one to request.
+  const sofInFlight = useRef(false);
+  const [sofNotice, setSofNotice] = useState<
+    'failed' | 'nothing_outstanding' | null
+  >(null);
+
   const handleRequestSof = useCallback(async () => {
-    await openRequestedKycLink(async () => {
-      const { kycLinkUrl } = await requestEndorsementKyc(
-        'base',
-        'source_of_funds',
-      );
-      return kycLinkUrl;
-    });
+    // Synchronous guard: a double click must not open two tabs or fetch two single-use links.
+    if (sofInFlight.current) return;
+    sofInFlight.current = true;
+    setSofNotice(null);
+    try {
+      const result = await openRequestedKycLink(async () => {
+        const { kycLinkUrl } = await requestEndorsementKyc(
+          'base',
+          'source_of_funds',
+        );
+        return kycLinkUrl;
+      });
+      if (result === 'nothing_outstanding') {
+        setSofNotice('nothing_outstanding');
+      }
+    } catch {
+      setSofNotice('failed');
+      return;
+    } finally {
+      sofInFlight.current = false;
+    }
     await onRefreshStatus();
   }, [onRefreshStatus, requestEndorsementKyc]);
 
@@ -502,7 +556,19 @@ function ProviderValidationsSection({
                 tAdvanced={tAdvanced}
                 ownerContext={ownerContext}
                 onRequestLink={() => void handleRequestSof()}
-                isRequestingLink={isRequestingSof}
+                isRequestingLink={
+                  isRequestingSof || sofNotice === 'nothing_outstanding'
+                }
+                actionNotice={
+                  sofNotice === 'failed'
+                    ? {
+                        text: tAdvanced('verificationLinkFailed'),
+                        isError: true,
+                      }
+                    : sofNotice === 'nothing_outstanding'
+                    ? { text: tAdvanced('sofNothingOutstanding') }
+                    : null
+                }
               />
             ) : null}
           </>

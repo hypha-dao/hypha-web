@@ -1824,6 +1824,8 @@
       "sofProcedure": "Spørreskjema om midlenes opprinnelse",
       "sofProcedureLink": "Fullfør spørreskjemaet",
       "sofProcedureHint": "Dette trinnet krever et spørreskjema om midlenes opprinnelse. Klikk på lenken for å fullføre det i Bridge-verifiseringsportalen.",
+      "verificationLinkFailed": "Vi kunne ikke åpne verifiseringen. Prøv igjen.",
+      "sofNothingOutstanding": "Det er ikke mer å sende inn. Statusen oppdateres; oppdater om et øyeblikk.",
       "uboPendingTitle": "UBO-verifisering venter",
       "uboPendingDescription": "{count, plural, one {# tilknyttet person må fortsatt} other {# tilknyttede personer må fortsatt}} oppgi mer informasjon.",
       "uboPendingTooltip": "Bridge sender verifiserings-e-poster direkte til tilknyttede personer. Be dem sjekke innboksen (og søppelpostmappen) etter en e-post fra Bridge eller Persona.",
