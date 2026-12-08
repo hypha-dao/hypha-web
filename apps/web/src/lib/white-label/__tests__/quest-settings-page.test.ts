@@ -85,7 +85,9 @@ describe('the quest Settings page gate (server side)', () => {
       {},
     ];
     for (const entries of cases) {
-      set(entries);
+      // Details embedded in every case, so only the login and capability
+      // gate (the page's `requireCreateAction`) can reject it.
+      set({ ...entries, [WL_DETAIL_VIEW_HEADER]: 'embedded' });
       await expect(page('settings'), JSON.stringify(entries)).rejects.toThrow(
         'NOT_FOUND',
       );
