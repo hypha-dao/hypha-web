@@ -197,6 +197,14 @@ describe('feed title search', () => {
     expect(filtersSource).toContain("t('signalFilterByType')");
     expect(filtersSource).toContain('labelTrigger');
     expect(filtersSource).toContain('modalPopover={isMobile}');
+    const chipsSource = readFileSync(
+      resolve(__dirname, '../../../../../ui/src/chips.tsx'),
+      'utf8',
+    );
+    expect(chipsSource).toContain('modalPopover &&');
+    expect(chipsSource).toContain("modalPopover ? 'z-[60]'");
+    expect(chipsSource).not.toContain('onClick={handleTogglePopover}');
+    expect(chipsSource).not.toContain('handleTogglePopover');
     expect(filtersSource).toContain('person.id === currentPersonId');
     expect(filtersSource).not.toContain('data-testid="signal-creator-mine"');
     expect(filtersSource).not.toContain("t('signalFilterMine')");

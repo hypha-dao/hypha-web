@@ -407,10 +407,6 @@ export const MultiSelect = React.forwardRef<
       onValueChange([]);
     };
 
-    const handleTogglePopover = () => {
-      setIsPopoverOpen((prev) => !prev);
-    };
-
     const clearExtraOptions = () => {
       const newSelectedValues = selectedValues.slice(0, maxCount);
       setSelectedValues(newSelectedValues);
@@ -794,7 +790,6 @@ export const MultiSelect = React.forwardRef<
               colorVariant="neutral"
               ref={ref}
               {...props}
-              onClick={handleTogglePopover}
               className={cn(
                 'flex h-auto min-h-11 w-full min-w-0 items-center justify-between overflow-hidden rounded-md border p-1 [&_svg]:pointer-events-auto',
                 textClassName,
@@ -909,21 +904,22 @@ export const MultiSelect = React.forwardRef<
           ref={popoverContentRef}
           id={listboxId}
           role="listbox"
-          // Phones: pin to the viewport bottom so nested filter lists match
-          // the feed filter sheet. Wider layouts keep the anchored popover.
+          // Nested filter sheets (modalPopover on phones): pin to the viewport
+          // bottom. Other MultiSelects keep the anchored popover.
           side="bottom"
-          align={isMobile ? 'center' : 'start'}
-          sideOffset={isMobile ? 0 : 4}
-          avoidCollisions={!isMobile}
+          align={modalPopover && isMobile ? 'center' : 'start'}
+          sideOffset={modalPopover && isMobile ? 0 : 4}
+          avoidCollisions={!(modalPopover && isMobile)}
           className={cn(
             // Above Sheet/Dialog (z-50) when nested in FeedFilterMenu.
-            modalPopover || isMobile ? 'z-[60]' : null,
+            modalPopover ? 'z-[60]' : null,
             labelTrigger
               ? 'w-64 p-0'
               : uiStyle === 'tag-picker'
               ? 'w-[var(--radix-popover-anchor-width,var(--radix-popover-trigger-width))] p-0'
               : 'w-[var(--radix-popover-trigger-width)] p-0',
-            isMobile &&
+            modalPopover &&
+              isMobile &&
               'data-[side=bottom]:!fixed data-[side=bottom]:!inset-x-0 data-[side=bottom]:!bottom-0 data-[side=bottom]:!top-auto data-[side=bottom]:!left-0 data-[side=bottom]:!right-0 data-[side=bottom]:!w-full data-[side=bottom]:!max-w-none data-[side=bottom]:!translate-x-0 data-[side=bottom]:!translate-y-0 data-[side=bottom]:rounded-none data-[side=bottom]:border-x-0 data-[side=bottom]:border-b-0 data-[side=bottom]:pb-[max(0.75rem,env(safe-area-inset-bottom))]',
           )}
           onOpenAutoFocus={(event) => {
