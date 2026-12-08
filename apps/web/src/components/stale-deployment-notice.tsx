@@ -8,8 +8,8 @@ import {
   refreshNow,
   useStaleDeploymentStatus,
   workInProgress,
-} from '@hypha-platform/core/client';
-import { isProposalCreateFormPath } from '@hypha-platform/epics';
+} from '@hypha-platform/core/stale-deployment';
+import { isProposalCreateFormPath } from '@hypha-platform/epics/proposal-form-path';
 
 /**
  * Shown when this tab runs an older build than the server (a Server Action

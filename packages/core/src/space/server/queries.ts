@@ -14,10 +14,7 @@ import {
   spaces,
 } from '@hypha-platform/storage-postgres';
 import { DbConfig } from '@hypha-platform/core/server';
-import {
-  PaginationParams,
-  PaginatedResponse,
-} from '@hypha-platform/core/client';
+import type { PaginatedResponse, PaginationParams } from '../../common/types';
 import type { Space } from '../types';
 import { mapDbSpaceToSpace } from './map-db-space';
 

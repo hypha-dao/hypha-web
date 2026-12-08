@@ -179,56 +179,60 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
     return (
       <Card
         className={cn(
-          'craft-card-interactive group flex h-full w-full flex-row items-start gap-3 p-3',
+          'craft-card-interactive group flex h-full w-full flex-col gap-3 p-3 sm:flex-row sm:items-start',
         )}
         data-document-layout="list"
       >
-        <Skeleton
-          loading={isLoading}
-          className="shrink-0 overflow-hidden rounded-none"
-          height={`${LIST_THUMB_PX}px`}
-          width={`${LIST_THUMB_PX}px`}
-        >
-          <Image
-            className="size-14 shrink-0 rounded-none object-cover"
-            src={leadImage || '/placeholder/document-lead-image.webp'}
-            alt={title || ''}
-            width={LIST_THUMB_PX}
-            height={LIST_THUMB_PX}
-          />
-        </Skeleton>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          {(badges?.length ?? 0) > 0 || isLoading ? (
-            <BadgesList
-              isLoading={isLoading}
-              badges={(badges ?? []).slice(0, 2)}
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <Skeleton
+            loading={isLoading}
+            className="shrink-0 overflow-hidden rounded-none"
+            height={`${LIST_THUMB_PX}px`}
+            width={`${LIST_THUMB_PX}px`}
+          >
+            <Image
+              className="size-14 shrink-0 rounded-none object-cover"
+              src={leadImage || '/placeholder/document-lead-image.webp'}
+              alt={title || ''}
+              width={LIST_THUMB_PX}
+              height={LIST_THUMB_PX}
             />
-          ) : null}
-          <Skeleton width="160px" height="18px" loading={isLoading}>
-            <CardTitle className="line-clamp-1 text-2 font-medium tracking-tight">
-              {title}
-            </CardTitle>
           </Skeleton>
-          <PersonLabel isLoading={isLoading} creator={creator} />
-          {descriptionPreview ? (
-            <Skeleton width="200px" height="16px" loading={isLoading}>
-              <p className="craft-meta line-clamp-1 w-full">
-                {descriptionPreview}
-              </p>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {(badges?.length ?? 0) > 0 || isLoading ? (
+              <BadgesList
+                isLoading={isLoading}
+                badges={(badges ?? []).slice(0, 2)}
+              />
+            ) : null}
+            <Skeleton width="160px" height="18px" loading={isLoading}>
+              <CardTitle className="line-clamp-2 text-2 font-medium tracking-tight sm:line-clamp-1">
+                {title}
+              </CardTitle>
             </Skeleton>
-          ) : null}
-          {dateLabel || isLoading || isLoadingEvents ? (
-            <Skeleton
-              width="140px"
-              height="16px"
-              loading={isLoading || isLoadingEvents}
-            >
-              {dateLabel ? <p className="craft-meta m-0">{dateLabel}</p> : null}
-            </Skeleton>
-          ) : null}
+            <PersonLabel isLoading={isLoading} creator={creator} />
+            {descriptionPreview ? (
+              <Skeleton width="200px" height="16px" loading={isLoading}>
+                <p className="craft-meta line-clamp-1 w-full">
+                  {descriptionPreview}
+                </p>
+              </Skeleton>
+            ) : null}
+            {dateLabel || isLoading || isLoadingEvents ? (
+              <Skeleton
+                width="140px"
+                height="16px"
+                loading={isLoading || isLoadingEvents}
+              >
+                {dateLabel ? (
+                  <p className="craft-meta m-0">{dateLabel}</p>
+                ) : null}
+              </Skeleton>
+            ) : null}
+          </div>
         </div>
         {interactions ? (
-          <div className="flex shrink-0 self-center [&_button]:w-auto">
+          <div className="flex w-full shrink-0 items-center sm:w-auto sm:self-center [&_button]:h-8 [&_button]:w-full sm:[&_button]:w-auto">
             {interactions}
           </div>
         ) : null}
@@ -305,7 +309,9 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
           </Skeleton>
         </div>
         {interactions ? (
-          <div className="mt-auto pt-1">{interactions}</div>
+          <div className="mt-auto pt-2 [&_button]:h-8 [&_button]:max-h-8 [&_button]:w-full">
+            {interactions}
+          </div>
         ) : null}
       </CardContent>
     </Card>

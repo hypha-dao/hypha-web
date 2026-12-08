@@ -1,8 +1,8 @@
 'use client';
 
-import { Person } from '@hypha-platform/core/client';
+import type { Person } from '@hypha-platform/core/person-types';
 import React from 'react';
-import OneSignal from 'react-onesignal';
+import { getOneSignalSdk } from './onesignal-sdk';
 import {
   isTagDisabled,
   SubscriptionTag,
@@ -82,6 +82,7 @@ export function isTagEnabled(
  * in to OneSignal. Independent of this browser's push permission (#2549 D25).
  */
 export async function isEnrolled() {
+  const OneSignal = getOneSignalSdk();
   if (!OneSignal) {
     return false;
   }
@@ -99,6 +100,7 @@ export async function isEnrolled() {
 
 /** Device-level push state: this browser's permission is granted and its subscription is opted in. */
 export function isPushActive() {
+  const OneSignal = getOneSignalSdk();
   if (!OneSignal) {
     return false;
   }
@@ -206,8 +208,9 @@ export const useNotifications = ({
       // Enrolment is account-level: a declined browser prompt, or a browser where the SDK
       // can't run, must not block it (email still works) - push just stays off here.
       if (initialized) {
+        const OneSignal = getOneSignalSdk();
         try {
-          await OneSignal.Slidedown.promptPush({ force: true });
+          await OneSignal?.Slidedown.promptPush({ force: true });
         } catch (promptErr) {
           console.warn('Push prompt declined:', promptErr);
         }
@@ -231,6 +234,8 @@ export const useNotifications = ({
       return false;
     }
     setError(null);
+    const OneSignal = getOneSignalSdk();
+    if (!OneSignal) return false;
     try {
       if (!OneSignal.Notifications.permission) {
         await OneSignal.Slidedown.promptPush({ force: true });
@@ -278,17 +283,20 @@ export const useNotifications = ({
         // available). The user-level `push` tag is left alone so the user's other devices keep
         // receiving; switching on clears any earlier `disabled` marker.
         if (initialized) {
-          if (configuration.browserNotifications) {
-            if (
-              OneSignal.Notifications.permission &&
-              !OneSignal.User.PushSubscription.optedIn
-            ) {
-              await OneSignal.User.PushSubscription.optIn();
+          const OneSignal = getOneSignalSdk();
+          if (OneSignal) {
+            if (configuration.browserNotifications) {
+              if (
+                OneSignal.Notifications.permission &&
+                !OneSignal.User.PushSubscription.optedIn
+              ) {
+                await OneSignal.User.PushSubscription.optIn();
+              }
+            } else if (OneSignal.User.PushSubscription.optedIn) {
+              await OneSignal.User.PushSubscription.optOut();
             }
-          } else if (OneSignal.User.PushSubscription.optedIn) {
-            await OneSignal.User.PushSubscription.optOut();
+            setPushActive(isPushActive());
           }
-          setPushActive(isPushActive());
         }
 
         applyPreferences(

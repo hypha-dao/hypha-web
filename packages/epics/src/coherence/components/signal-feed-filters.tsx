@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { ChevronDown, SearchIcon } from 'lucide-react';
+import { ChevronDown, SearchIcon, X } from 'lucide-react';
 import {
   COHERENCE_OVERVIEW_TYPES,
   type CoherenceOverviewType,
@@ -20,10 +20,11 @@ import {
   ScrollableTabsList,
   Tabs,
   TabsTrigger,
+  useIsMobile,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useSpaceAccentPortalStyles } from '../../spaces/components/space-accent-portal-context';
-import { signalTypeIcon } from './signal-type-icon';
+import { signalTypeIcon, SignalTypeIcon } from './signal-type-icon';
 import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import {
   FeedFilterMenu,
@@ -69,6 +70,7 @@ export function FilterPill<T extends string>({
   searchEmptyLabel,
 }: FilterPillProps<T>) {
   const portalStyle = useSpaceAccentPortalStyles();
+  const isMobile = useIsMobile() ?? false;
   const searchRef = React.useRef<HTMLInputElement>(null);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -117,13 +119,17 @@ export function FilterPill<T extends string>({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align="start"
-        sideOffset={6}
+        align={isMobile ? 'center' : 'start'}
+        side="bottom"
+        sideOffset={isMobile ? 0 : 6}
+        avoidCollisions={!isMobile}
         className={cn(
           MENU_CLASS,
           searchable
             ? 'flex max-h-80 min-w-64 flex-col overflow-hidden'
             : 'max-h-72 overflow-y-auto',
+          isMobile &&
+            'data-[side=bottom]:!fixed data-[side=bottom]:!inset-x-0 data-[side=bottom]:!bottom-0 data-[side=bottom]:!top-auto data-[side=bottom]:!left-0 data-[side=bottom]:!right-0 data-[side=bottom]:!w-full data-[side=bottom]:!max-w-none data-[side=bottom]:!translate-x-0 data-[side=bottom]:!translate-y-0 data-[side=bottom]:rounded-none data-[side=bottom]:border-x-0 data-[side=bottom]:border-b-0 data-[side=bottom]:pb-[max(0.75rem,env(safe-area-inset-bottom))]',
         )}
         style={portalStyle}
         data-space-accent-scope
@@ -207,9 +213,13 @@ export function FilterMultiSelect({
   searchPlaceholder: string;
   labels: { close: string; noResults: string };
 }) {
+  const isMobile = useIsMobile() ?? false;
   return (
     <MultiSelect
       labelTrigger
+      // Mobile FeedFilterMenu uses a Sheet (dialog). Non-modal popovers
+      // portal outside that layer and never receive pointer events.
+      modalPopover={isMobile}
       data-testid={testId}
       options={[...options]}
       value={[...value]}
@@ -219,6 +229,7 @@ export function FilterMultiSelect({
       searchPlaceholder={searchPlaceholder}
       labels={labels}
       onValueChange={onValueChange}
+      className="w-full max-w-full shrink justify-between"
     />
   );
 }
@@ -245,6 +256,8 @@ export type SignalFeedFiltersProps = {
   onDomainChange: (domainSlugs: string[]) => void;
   titleQuery: string;
   onTitleQueryChange: (titleQuery: string) => void;
+  /** Clears creator, domain, and type filters together. */
+  onClearFilters?: () => void;
   /** Signals in each stage, before the selected tab. Omitted while the list is loading. */
   stageCounts?: Partial<Record<SignalFeedStage, number>>;
   /** Sits at the end of the search row, the same slot as Agreements. */
@@ -253,6 +266,33 @@ export type SignalFeedFiltersProps = {
   leading?: React.ReactNode;
   className?: string;
 };
+
+function FilterChip({
+  label,
+  type,
+  onRemove,
+}: {
+  label: string;
+  type?: string;
+  onRemove: () => void;
+}) {
+  const t = useTranslations('CoherenceTab');
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={t('removeFilter', { label })}
+      data-testid="signal-filter-chip"
+      className="inline-flex h-8 max-w-full items-center gap-1.5 border border-border bg-background px-2 text-1 text-foreground hover:border-foreground"
+    >
+      {type ? (
+        <SignalTypeIcon type={type} className="size-3.5 shrink-0" />
+      ) : null}
+      <span className="min-w-0 truncate">{label}</span>
+      <X className="size-3 shrink-0" strokeWidth={1.25} aria-hidden />
+    </button>
+  );
+}
 
 /**
  * Sort is one control. Creator (author), domain, and signal type are filters.
@@ -274,6 +314,7 @@ export function SignalFeedFilters({
   onDomainChange,
   titleQuery,
   onTitleQueryChange,
+  onClearFilters,
   stageCounts,
   action,
   leading,
@@ -282,6 +323,7 @@ export function SignalFeedFilters({
   const t = useTranslations('CoherenceTab');
   const tCommon = useTranslations('Common');
   const format = useFormatter();
+  const isMobile = useIsMobile() ?? false;
   const selectLabels = React.useMemo(
     () => ({
       close: tCommon('close'),
@@ -321,13 +363,78 @@ export function SignalFeedFilters({
     [domains],
   );
   const filtersActive =
-    sort !== 'new' ||
-    personIds.length > 0 ||
-    signalTypes.length > 0 ||
-    domainSlugs.length > 0;
+    personIds.length > 0 || signalTypes.length > 0 || domainSlugs.length > 0;
+
+  const clearFilters = React.useCallback(() => {
+    if (onClearFilters) {
+      onClearFilters();
+      return;
+    }
+    onPersonChange([]);
+    onTypeChange([]);
+    onDomainChange([]);
+  }, [onClearFilters, onDomainChange, onPersonChange, onTypeChange]);
+
+  const filterControls = (
+    <div className="grid w-full min-w-0 max-w-full gap-3">
+      {leading}
+      <div className="grid w-full min-w-0 max-w-full gap-2 [&>*]:min-w-0 [&>*]:max-w-full">
+        <FeedFilterMenuLabel>{t('signalFilters')}</FeedFilterMenuLabel>
+        <FilterMultiSelect
+          testId="signal-people-pill"
+          placeholder={t('signalFilterPeople')}
+          options={peopleOptions}
+          value={personIds.map(String)}
+          searchPlaceholder={t('signalFilterSearchPeople')}
+          labels={selectLabels}
+          onValueChange={(values) =>
+            onPersonChange(
+              values
+                .map((value) => Number(value))
+                .filter((id) => Number.isInteger(id) && id > 0),
+            )
+          }
+        />
+        <FilterMultiSelect
+          testId="signal-domain-pill"
+          placeholder={t('signalFilterDomain')}
+          options={domainOptions}
+          value={[...domainSlugs]}
+          searchPlaceholder={t('filterOptionSearch')}
+          labels={selectLabels}
+          onValueChange={(values) => onDomainChange(values)}
+        />
+        <FilterMultiSelect
+          testId="signal-type-pill"
+          placeholder={t('signalFilterByType')}
+          options={typeOptions}
+          value={[...signalTypes]}
+          searchPlaceholder={t('filterOptionSearch')}
+          labels={selectLabels}
+          onValueChange={(values) =>
+            onTypeChange(
+              COHERENCE_OVERVIEW_TYPES.filter((type) => values.includes(type)),
+            )
+          }
+        />
+      </div>
+      {filtersActive ? (
+        <div className="flex justify-end border-t border-border pt-2">
+          <button
+            type="button"
+            data-testid="signal-filters-clear"
+            onClick={clearFilters}
+            className="text-1 text-muted-foreground hover:text-foreground"
+          >
+            {t('filtersClear')}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
 
   return (
-    <div className={cn('flex flex-col gap-4', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-4', className)}>
       <Tabs
         value={stage}
         onValueChange={(value) => {
@@ -335,7 +442,7 @@ export function SignalFeedFilters({
             onStageChange(value as SignalFeedStage);
           }
         }}
-        className="w-full"
+        className="w-full min-w-0"
       >
         <ScrollableTabsList
           triggerVariant="switch"
@@ -361,72 +468,82 @@ export function SignalFeedFilters({
           ))}
         </ScrollableTabsList>
       </Tabs>
-      <div className="relative flex w-full min-w-0 items-center gap-3">
-        <ExpandableToolbarSearch
-          value={titleQuery}
-          placeholder={t('searchSignals')}
-          ariaLabel={t('searchSignals')}
-          testId="signal-title-search"
-          onChange={onTitleQueryChange}
-          rootClassName="min-w-0 flex-1"
-          inputClassName="min-w-0"
-        />
-        <FeedFilterMenu
-          label={t('signalFilters')}
-          active={filtersActive}
-          testId="signal-feed-filter-button"
-        >
-          <div className="grid gap-3">
-            {leading}
-            <div className="grid gap-2">
-              <FeedFilterMenuLabel>{t('signalSortBy')}</FeedFilterMenuLabel>
-              <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
-            </div>
-            <div className="grid gap-2">
-              <FeedFilterMenuLabel>{t('signalFilters')}</FeedFilterMenuLabel>
-              <FilterMultiSelect
-                testId="signal-people-pill"
-                placeholder={t('signalFilterPeople')}
-                options={peopleOptions}
-                value={personIds.map(String)}
-                searchPlaceholder={t('signalFilterSearchPeople')}
-                labels={selectLabels}
-                onValueChange={(values) =>
-                  onPersonChange(
-                    values
-                      .map((value) => Number(value))
-                      .filter((id) => Number.isInteger(id) && id > 0),
-                  )
+      <div className="flex w-full min-w-0 flex-col gap-2">
+        <div className="relative flex w-full min-w-0 items-center gap-2 sm:gap-3">
+          <ExpandableToolbarSearch
+            value={titleQuery}
+            placeholder={t('searchSignals')}
+            ariaLabel={t('searchSignals')}
+            testId="signal-title-search"
+            onChange={onTitleQueryChange}
+            rootClassName="min-w-0 flex-1"
+            inputClassName="min-w-0"
+          />
+          <FeedFilterMenu
+            label={t('signalFilters')}
+            active={filtersActive}
+            testId="signal-feed-filter-button"
+          >
+            {filterControls}
+          </FeedFilterMenu>
+          {action}
+        </div>
+        {/* Sort sits under search — three equal boxes, no section label. */}
+        <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
+        {/* Desktop / left-menu layouts: selected filters sit under the search row. */}
+        {!isMobile && filtersActive ? (
+          <div
+            data-testid="signal-filter-chips"
+            className="flex min-w-0 flex-wrap items-center gap-2"
+          >
+            {personIds.map((id) => {
+              const person = people.find((entry) => entry.id === id);
+              const label = person?.label ?? String(id);
+              return (
+                <FilterChip
+                  key={`person-${id}`}
+                  label={label}
+                  onRemove={() =>
+                    onPersonChange(personIds.filter((value) => value !== id))
+                  }
+                />
+              );
+            })}
+            {domainSlugs.map((slug) => {
+              const domain = domains.find((entry) => entry.slug === slug);
+              const label = domain?.name ?? slug;
+              return (
+                <FilterChip
+                  key={`domain-${slug}`}
+                  label={label}
+                  onRemove={() =>
+                    onDomainChange(
+                      domainSlugs.filter((value) => value !== slug),
+                    )
+                  }
+                />
+              );
+            })}
+            {signalTypes.map((type) => (
+              <FilterChip
+                key={`type-${type}`}
+                type={type}
+                label={t(`types.${type}`)}
+                onRemove={() =>
+                  onTypeChange(signalTypes.filter((value) => value !== type))
                 }
               />
-              <FilterMultiSelect
-                testId="signal-domain-pill"
-                placeholder={t('signalFilterDomain')}
-                options={domainOptions}
-                value={[...domainSlugs]}
-                searchPlaceholder={t('filterOptionSearch')}
-                labels={selectLabels}
-                onValueChange={(values) => onDomainChange(values)}
-              />
-              <FilterMultiSelect
-                testId="signal-type-pill"
-                placeholder={t('signalFilterByType')}
-                options={typeOptions}
-                value={[...signalTypes]}
-                searchPlaceholder={t('filterOptionSearch')}
-                labels={selectLabels}
-                onValueChange={(values) =>
-                  onTypeChange(
-                    COHERENCE_OVERVIEW_TYPES.filter((type) =>
-                      values.includes(type),
-                    ),
-                  )
-                }
-              />
-            </div>
+            ))}
+            <button
+              type="button"
+              data-testid="signal-filters-clear-chips"
+              onClick={clearFilters}
+              className="h-8 px-2 text-1 text-muted-foreground hover:text-foreground"
+            >
+              {t('filtersClear')}
+            </button>
           </div>
-        </FeedFilterMenu>
-        {action}
+        ) : null}
       </div>
     </div>
   );

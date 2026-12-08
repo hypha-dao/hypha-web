@@ -216,6 +216,8 @@ jobs:
           deploy_output=""
           for attempt in 1 2 3; do
             if deploy_output="$(
+              # --archive=tgz uploads one tarball so we stay under Vercel file
+              # upload limits (api-upload-paid / "Too many requests").
               vercel deploy --prebuilt --archive=tgz --yes \
                 --token="${VERCEL_TOKEN}" \
                 --env "BRANCH_DB_URL=${BRANCH_DB_URL:-}" \

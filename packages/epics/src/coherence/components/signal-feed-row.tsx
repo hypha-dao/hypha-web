@@ -121,10 +121,37 @@ export function SignalFeedRow({
       data-testid="signal-card"
       data-signal-slug={signal.slug ?? undefined}
       data-signal-layout="list"
-      className="@container craft-card-interactive relative flex flex-col px-3.5 py-3.5"
+      className="@container craft-card-interactive relative flex flex-col gap-2 px-3.5 py-3.5"
     >
-      <div className="flex min-w-0 items-center gap-4 md:gap-5">
-        <div className="relative z-10 w-[56px] shrink-0">
+      {/* Full card width — keeps long domain names off the title column. */}
+      <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <SignalTypeBadge type={signal.type} />
+        <SignalDomainControl
+          spaceSlug={spaceSlug}
+          signalSlug={signal.slug}
+          board={signal.board}
+          editable={canEditDomain}
+          refresh={refresh}
+          className="min-w-0 max-w-full basis-[min(100%,16rem)]"
+        />
+        {creatorDisplayName || created ? (
+          <span className="inline-flex min-w-0 max-w-full items-center gap-x-1.5 text-[12px] text-muted-foreground">
+            {creatorDisplayName ? (
+              <span className="truncate">{creatorDisplayName}</span>
+            ) : null}
+            {creatorDisplayName && created ? <span aria-hidden>·</span> : null}
+            {created ? <span className="shrink-0">{created}</span> : null}
+          </span>
+        ) : null}
+      </div>
+
+      {/*
+        Compact Reddit-style row: slim vote column beside title/snippet,
+        small thumb aligned to the title — not a tall image that stretches
+        the row past the text.
+      */}
+      <div className="flex min-w-0 items-start gap-2.5 md:gap-3.5">
+        <div className="relative z-10 w-10 shrink-0 pt-0.5">
           <ActionGate kind="upvote" fullAppPath="" label={null}>
             <SignalUpvoteButton
               slug={signal.slug}
@@ -144,66 +171,50 @@ export function SignalFeedRow({
             />
           </ActionGate>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="mb-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <SignalTypeBadge type={signal.type} />
-            <SignalDomainControl
-              spaceSlug={spaceSlug}
-              signalSlug={signal.slug}
-              board={signal.board}
-              editable={canEditDomain}
-              refresh={refresh}
-            />
-            {creatorDisplayName || created ? (
-              <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] text-muted-foreground">
-                {creatorDisplayName ? (
-                  <span className="truncate">{creatorDisplayName}</span>
-                ) : null}
-                {creatorDisplayName && created ? (
-                  <span aria-hidden>·</span>
-                ) : null}
-                {created ? <span className="shrink-0">{created}</span> : null}
-              </span>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h3 className="m-0 line-clamp-2 text-[16px] font-medium leading-snug tracking-[-0.01em] text-foreground md:text-[17px]">
+              <Link
+                href={href}
+                className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+              >
+                {signal.title}
+              </Link>
+            </h3>
+            {about ? (
+              <p className="mb-0 line-clamp-2 text-1 leading-relaxed text-muted-foreground">
+                {about}
+              </p>
             ) : null}
-          </div>
-          <h3 className="m-0 truncate text-[18px] font-medium leading-snug tracking-[-0.01em] text-foreground">
-            <Link
-              href={href}
-              className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+            <div
+              data-testid="signal-card-meta"
+              className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-muted-foreground"
             >
-              {signal.title}
-            </Link>
-          </h3>
-          {about ? (
-            <p className="mb-0 mt-1 line-clamp-2 max-w-[52ch] text-1 leading-relaxed text-muted-foreground">
-              {about}
-            </p>
-          ) : null}
-          <div
-            data-testid="signal-card-meta"
-            className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-1 text-muted-foreground"
-          >
-            {lastReply ? (
-              <span className="inline-flex items-center gap-1.5">
-                <MessageSquare className="craft-icon-sm" aria-hidden />
-                {lastReply}
+              {lastReply ? (
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <MessageSquare
+                    className="craft-icon-sm shrink-0"
+                    aria-hidden
+                  />
+                  <span className="truncate">{lastReply}</span>
+                </span>
+              ) : null}
+              <span className={cn('shrink-0 tabular-nums')}>
+                {t('signalCommentsCount', { count: comments })}
               </span>
-            ) : null}
-            <span className={cn('tabular-nums')}>
-              {t('signalCommentsCount', { count: comments })}
-            </span>
-            <SignalMediaChips counts={media} />
+              <SignalMediaChips counts={media} />
+            </div>
           </div>
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={image}
+              alt=""
+              data-testid="signal-card-image"
+              className="mt-0.5 h-14 w-14 shrink-0 object-cover md:h-16 md:w-16"
+            />
+          ) : null}
         </div>
-        {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={image}
-            alt=""
-            data-testid="signal-card-image"
-            className="h-[120px] w-[120px] shrink-0 object-cover max-md:h-[88px] max-md:w-[88px]"
-          />
-        ) : null}
       </div>
     </article>
   );

@@ -13,6 +13,10 @@ import {
 } from './format';
 import type { EnergyTabProps } from './energy-tab-props';
 import { energyAvatarLoading } from './energy-tab-props';
+import {
+  EnergyListRevealButton,
+  useEnergyListReveal,
+} from './energy-list-reveal';
 
 /** `null` amounts failed to load on-chain; they are not zero. */
 type Row = {
@@ -81,6 +85,7 @@ export const CreditsTab = ({ data, people, peopleLoading }: EnergyTabProps) => {
     rows.sort(sortRows);
     return rows;
   }, [details]);
+  const memberList = useEnergyListReveal(rows);
 
   const gridToSettleMicro =
     gridBalanceInternal > 0n
@@ -92,7 +97,9 @@ export const CreditsTab = ({ data, people, peopleLoading }: EnergyTabProps) => {
       : 0n;
 
   const rosterUnavailableMessage = (
-    <p className="text-2 text-neutral-11">{tShared('memberListUnavailable')}</p>
+    <p className="text-2 text-muted-foreground">
+      {tShared('memberListUnavailable')}
+    </p>
   );
 
   if (rosterUnavailable && !gridOperator) {
@@ -100,7 +107,7 @@ export const CreditsTab = ({ data, people, peopleLoading }: EnergyTabProps) => {
   }
 
   if (!details.length && !gridOperator) {
-    return <p className="text-2 text-neutral-11">{t('noBalances')}</p>;
+    return <p className="text-2 text-muted-foreground">{t('noBalances')}</p>;
   }
 
   // A partial sum would understate what is owed, so any missing amount (or
@@ -118,20 +125,26 @@ export const CreditsTab = ({ data, people, peopleLoading }: EnergyTabProps) => {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="craft-card p-4">
-          <p className="text-1 text-neutral-11">{t('outstandingToSettle')}</p>
+        <div className="craft-card border-border/50 p-3 sm:p-4">
+          <p className="craft-meta">{t('outstandingToSettle')}</p>
           <p
-            className="mt-1 text-5 font-semibold"
-            style={{ color: ENERGY_PALETTE[4] }}
+            className="mt-1 text-[22px] font-light leading-none sm:text-5 sm:font-semibold"
+            style={{
+              color: ENERGY_PALETTE[4],
+              fontFamily: 'var(--font-family-heading)',
+            }}
           >
             {formatStablecoinMicro(totalToSettle?.toString())}
           </p>
         </div>
-        <div className="craft-card p-4">
-          <p className="text-1 text-neutral-11">{t('claimableCredit')}</p>
+        <div className="craft-card border-border/50 p-3 sm:p-4">
+          <p className="craft-meta">{t('claimableCredit')}</p>
           <p
-            className="mt-1 text-5 font-semibold"
-            style={{ color: ENERGY_PALETTE[1] }}
+            className="mt-1 text-[22px] font-light leading-none sm:text-5 sm:font-semibold"
+            style={{
+              color: ENERGY_PALETTE[1],
+              fontFamily: 'var(--font-family-heading)',
+            }}
           >
             {formatStablecoinMicro(totalCredit?.toString())}
           </p>
@@ -187,8 +200,8 @@ export const CreditsTab = ({ data, people, peopleLoading }: EnergyTabProps) => {
           <CardHeader>
             <CardTitle>{t('memberSettlement')}</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {rows.map((row) => {
+          <CardContent className="flex flex-col gap-2.5 sm:gap-3">
+            {memberList.visible.map((row) => {
               const display = resolveEnergyParticipantDisplay(
                 row.address,
                 people,
@@ -213,17 +226,17 @@ export const CreditsTab = ({ data, people, peopleLoading }: EnergyTabProps) => {
                       participantProfiles,
                     )}
                     right={
-                      <div className="text-right">
+                      <div className="min-w-0 text-right">
                         {row.toSettleMicro === null ||
                         row.creditMicro === null ? (
-                          <p className="font-medium text-neutral-11">
+                          <p className="truncate text-[13px] font-medium text-muted-foreground">
                             {UNAVAILABLE}
                           </p>
                         ) : (
                           <>
                             {row.toSettleMicro > 0n ? (
                               <p
-                                className="font-medium"
+                                className="truncate text-[13px] font-medium leading-snug"
                                 style={{ color: ENERGY_PALETTE[4] }}
                               >
                                 {t('toSettle', {
@@ -233,7 +246,7 @@ export const CreditsTab = ({ data, people, peopleLoading }: EnergyTabProps) => {
                             ) : null}
                             {row.creditMicro > 0n ? (
                               <p
-                                className="font-medium"
+                                className="truncate text-[13px] font-medium leading-snug"
                                 style={{ color: ENERGY_PALETTE[1] }}
                               >
                                 {t('receivable', {
@@ -243,7 +256,7 @@ export const CreditsTab = ({ data, people, peopleLoading }: EnergyTabProps) => {
                             ) : null}
                             {row.toSettleMicro === 0n &&
                             row.creditMicro === 0n ? (
-                              <p className="font-medium text-neutral-11">
+                              <p className="truncate text-[13px] font-medium text-muted-foreground">
                                 {t('zeroEurc')}
                               </p>
                             ) : null}
@@ -255,7 +268,16 @@ export const CreditsTab = ({ data, people, peopleLoading }: EnergyTabProps) => {
                 </div>
               );
             })}
-            <p className="text-1 text-neutral-11">{t('balancesHint')}</p>
+            {memberList.canToggle ? (
+              <EnergyListRevealButton
+                hidden={memberList.hidden}
+                expanded={memberList.expanded}
+                onToggle={memberList.toggle}
+              />
+            ) : null}
+            <p className="text-[12px] text-muted-foreground">
+              {t('balancesHint')}
+            </p>
           </CardContent>
         </Card>
       ) : null}

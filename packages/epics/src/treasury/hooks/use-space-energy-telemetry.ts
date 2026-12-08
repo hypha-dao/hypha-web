@@ -218,7 +218,13 @@ export const useSpaceEnergyTelemetry = (
     setRetriesExhausted(false);
   }, [endpoint]);
 
-  const { data, isLoading, isValidating, error, mutate } = useSWR(
+  const {
+    data,
+    isLoading: swrLoading,
+    isValidating,
+    error,
+    mutate,
+  } = useSWR(
     endpoint ? ([endpoint, period] as const) : null,
     async (key: readonly [string, TelemetryPeriod]) => {
       const [path] = key;
@@ -229,6 +235,10 @@ export const useSpaceEnergyTelemetry = (
     },
     {
       refreshInterval,
+      // Period toggles keep the last payload in SWR while the next aggregate
+      // loads. Callers must only treat it as live when `data.period` matches
+      // the requested period — otherwise the home chart looked stuck.
+      keepPreviousData: true,
       shouldRetryOnError: isRetryableTelemetryError,
       onErrorRetry: (_retryError, key, _config, revalidate, retryOptions) => {
         if (retryOptions.retryCount > TELEMETRY_MAX_RETRIES) {
@@ -250,10 +260,11 @@ export const useSpaceEnergyTelemetry = (
   // so it reads as loading rather than as a failure.
   const cancelled = error instanceof EnergyTelemetryCancelledError;
   const visibleError = cancelled ? undefined : error;
+  const dataMatchesPeriod = data !== undefined && data.period === period;
 
   React.useEffect(() => {
-    if (data !== undefined) setRetriesExhausted(false);
-  }, [data]);
+    if (dataMatchesPeriod) setRetriesExhausted(false);
+  }, [dataMatchesPeriod]);
 
   React.useEffect(() => {
     if (visibleError && !isRetryableTelemetryError(visibleError)) {
@@ -269,16 +280,16 @@ export const useSpaceEnergyTelemetry = (
 
   React.useEffect(() => {
     if (period !== '7d') return;
-    if (data === undefined && !retriesGaveUp) return;
+    if (!dataMatchesPeriod && !retriesGaveUp) return;
     return holdEnergySevenDaySettled();
-  }, [period, data, retriesGaveUp]);
+  }, [period, dataMatchesPeriod, retriesGaveUp]);
 
   return {
     data,
     isLoading:
       !visibleError &&
-      data === undefined &&
-      (isLoading || isValidating || cancelled),
+      !dataMatchesPeriod &&
+      (swrLoading || isValidating || cancelled),
     error: visibleError,
     retriesExhausted: retriesGaveUp,
     refresh: mutate,

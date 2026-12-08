@@ -3,8 +3,8 @@
 import {
   geocodeResponseSchema,
   parseCoordinateInput,
-  useMe,
-} from '@hypha-platform/core/client';
+} from '@hypha-platform/core/network-directory';
+import { useMe } from '@hypha-platform/core/use-me';
 import React from 'react';
 
 import { DEFAULT_MAP_CENTER } from '../lib/globe-rotation';

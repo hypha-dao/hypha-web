@@ -91,7 +91,10 @@ describe('upvote cell shared by the list and the detail', () => {
     expect(imageAt).toBeGreaterThan(metaAt);
     expect(feedRowSource).toContain('layout="stack"');
     expect(feedRowSource).toContain('signalListImage');
-    expect(feedRowSource).not.toContain('flex items-start gap-4');
+    // Slim vote column + compact thumb beside the title block.
+    expect(feedRowSource).toContain('w-10 shrink-0');
+    expect(feedRowSource).toContain('h-14 w-14');
+    expect(feedRowSource).toContain('items-start gap-2.5');
     expect(feedRowSource).toContain('@container');
     const pageTitleAt = pageSource.indexOf('{signal.title}');
     const pageButtonAt = pageSource.indexOf('<SignalUpvoteButton');
@@ -158,7 +161,7 @@ describe('feed title search', () => {
     expect(searchControlSource).toContain('data-testid={testId}');
     expect(searchControlSource).toContain("iconClassName = 'text-accent-9'");
     expect(searchControlSource).toContain('size="16px"');
-    expect(filtersSource).toContain('flex flex-col gap-4');
+    expect(filtersSource).toContain('flex min-w-0 flex-col gap-4');
     expect(filtersSource).toContain('data-testid="signal-stage-tabs"');
     expect(filtersSource).toContain('signalStageOpen');
     expect(filtersSource).toContain('signalStageDiscussion');
@@ -173,10 +176,18 @@ describe('feed title search', () => {
       'utf8',
     );
     expect(sortToggleSource).toContain('data-testid="signal-sort-tabs"');
+    expect(sortToggleSource).toContain('grid-cols-3');
+    expect(sortToggleSource).toContain('md:flex md:w-auto');
+    expect(sortToggleSource).toContain('md:w-auto md:flex-none');
     expect(sortToggleSource).toContain('h-7 min-h-0');
     expect(sortToggleSource).toContain(
       '!bg-foreground !text-background hover:!bg-foreground/90',
     );
+    expect(filtersSource).toContain('<SignalFeedSortToggle');
+    expect(filtersSource).not.toContain("t('signalSortBy')");
+    expect(filtersSource).toContain('filtersClear');
+    expect(filtersSource).toContain('signal-filter-chips');
+    expect(filtersSource).toContain('onClearFilters');
     expect(feedSource).toContain('readStoredSignalFeedSort');
     expect(feedSource).toContain('writeStoredSignalFeedSort');
     expect(feedSource).toContain('readStoredSignalFeedStage');
@@ -187,6 +198,22 @@ describe('feed title search', () => {
     expect(filtersSource).toContain("t('signalFilterDomain')");
     expect(filtersSource).toContain("t('signalFilterByType')");
     expect(filtersSource).toContain('labelTrigger');
+    expect(filtersSource).toContain('modalPopover={isMobile}');
+    const chipsSource = readFileSync(
+      resolve(__dirname, '../../../../../ui/src/chips.tsx'),
+      'utf8',
+    );
+    expect(chipsSource).toContain('modalPopover &&');
+    expect(chipsSource).toContain("modalPopover ? 'z-[60]'");
+    expect(chipsSource).toContain('data-feed-filter-sheet');
+    expect(chipsSource).toContain('nestedDialogContainer');
+    expect(chipsSource).not.toContain('onClick={handleTogglePopover}');
+    expect(chipsSource).not.toContain('handleTogglePopover');
+    const feedFilterMenuSource = readFileSync(
+      resolve(__dirname, '../../../common/feed-filter-menu.tsx'),
+      'utf8',
+    );
+    expect(feedFilterMenuSource).toContain('data-feed-filter-sheet');
     expect(filtersSource).toContain('person.id === currentPersonId');
     expect(filtersSource).not.toContain('data-testid="signal-creator-mine"');
     expect(filtersSource).not.toContain("t('signalFilterMine')");

@@ -1,6 +1,7 @@
 'use client';
 
-import { determineEnvironment, useJwt } from '@hypha-platform/core/client';
+import { determineEnvironment } from '@hypha-platform/core/determine-environment';
+import { useJwt } from '@hypha-platform/core/use-jwt';
 import React from 'react';
 import useSWR from 'swr';
 

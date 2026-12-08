@@ -79,8 +79,7 @@ export function useWhiteLabelMenuItems(
 
   const mobileHidden = mobileHiddenTabs(screenLayout);
 
-  // Energy communities open Overview on the energy dashboard; this flag keeps
-  // the Space dashboard reachable, as in the main app's menu.
+  // Keep Overview query parity with the main app menu for energy communities.
   const overviewSearch = keys.includes('energy')
     ? `?${SPACE_DASHBOARD_BOARD_PARAM}=${SPACE_DASHBOARD_BOARD_VALUE}`
     : '';

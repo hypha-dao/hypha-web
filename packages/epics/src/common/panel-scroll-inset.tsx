@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { SidebarInset } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { HYPHA_SCREEN_SHARE_MAIN_CONTENT_ID } from '@hypha-platform/core/client';
+import { HYPHA_SCREEN_SHARE_MAIN_CONTENT_ID } from '@hypha-platform/core/screenshare-capture';
 import { setMainColumnScrollRoot } from './main-column-scroll';
 
 export type PanelScrollInsetProps = Omit<

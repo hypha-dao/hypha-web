@@ -99,7 +99,9 @@ describe('chat panel open from Messages', () => {
     expect(source).toContain("searchParams?.get('signal')");
     expect(source).toContain('getDhoSpaceSlugFromPathname(pathname)');
     expect(source).toContain("spaceChatDeepLink === 'network'");
-    expect(source).toContain("spaceChatDeepLink === 'messages'");
+    expect(source).toContain("spaceChatDeepLink === 'space'");
+    expect(source).toContain("spaceChatDeepLink === 'ecosystem'");
+    expect(source).toContain("spaceChatDeepLink === 'public'");
     expect(source).toContain('isNetworkPath(pathname)');
     expect(source).toMatch(/opensSignal[\s\S]*openHumanChatPanel\(/);
     expect(source).toContain('<HumanChatDeepLinkOpener />');

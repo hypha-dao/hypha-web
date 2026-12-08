@@ -213,7 +213,10 @@ export const BarChart = ({
     <div className={cn('w-full', className)}>
       <div
         className="relative mx-auto w-full"
-        style={{ aspectRatio: `${VIEW_W} / ${VIEW_H}`, maxHeight: height }}
+        style={{
+          aspectRatio: `${VIEW_W} / ${VIEW_H}`,
+          maxWidth: `min(100%, calc(${height}px * ${VIEW_W} / ${VIEW_H}))`,
+        }}
       >
         <svg
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}

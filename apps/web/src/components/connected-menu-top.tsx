@@ -5,23 +5,27 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Logo, MenuTop } from '@hypha-platform/ui';
+import { getDhoSpaceSlugFromPathname } from '@hypha-platform/epics/space-slug-from-path';
+import { getRootSpace } from '@hypha-platform/epics/get-root-space';
+import { isSafeImageUrl } from '@hypha-platform/epics/safe-image-url';
+import { toNextImageOptimizerSrc } from '@hypha-platform/epics/optimize-remote-image';
+import { AiPanelTrigger } from '@hypha-platform/epics/panel-layout';
+import { useAiPanel } from '@hypha-platform/epics/panel-context';
+import { ConnectAgentButton } from '@hypha-platform/epics/connect-agent-button';
+import { useConnectAgentAvailability } from '@hypha-platform/epics/connect-agent-availability';
 import {
-  getDhoSpaceSlugFromPathname,
-  getRootSpace,
-  isSafeImageUrl,
-  toNextImageOptimizerSrc,
-  AiPanelTrigger,
-  ConnectAgentButton,
-  useConnectAgentAvailability,
   SpacesRailTopToggle,
   useSpacesRailControl,
+} from '@hypha-platform/epics/spaces-rail';
+import {
   isConnectionsPath,
   isMemberHomePath,
   isMyWalletPath,
   isNetworkPath,
-} from '@hypha-platform/epics';
+} from '@hypha-platform/epics/route-paths';
 import useSWR from 'swr';
-import { fetchJson, type Space } from '@hypha-platform/core/client';
+import { fetchJson } from '@hypha-platform/core/fetch-json';
+import type { Space } from '@hypha-platform/core/space-types';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';

@@ -424,6 +424,26 @@ export function mobileInboxTabCounts(
   return counts;
 }
 
+/**
+ * Totals for the Everywhere / this-space scope control. `space` is how many
+ * of `rows` belong to `spaceSlug`; `all` is the full list length.
+ */
+export function messagesScopeCounts(
+  rows: readonly {
+    kind: InboxChannelKind;
+    spaceSlug?: string | null;
+    ecosystemSlug?: string | null;
+  }[],
+  spaceSlug: string,
+): { all: number; space: number } {
+  const wanted = spaceSlug.trim();
+  let space = 0;
+  for (const row of rows) {
+    if (wanted && memberConversationInSpace(row, wanted)) space += 1;
+  }
+  return { all: rows.length, space };
+}
+
 export function rowMatchesInboxFilter(
   kind: InboxChannelKind,
   filter: InboxFilter,

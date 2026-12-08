@@ -131,9 +131,11 @@ export function EnergyTimeChart({
       <div
         className="relative mx-auto w-full"
         style={{
+          // Cap width from the intended height so aspect-ratio can resolve
+          // height. Pairing w-full with maxHeight alone leaves a wide short
+          // box; the SVG then letterboxes into a tiny unreadable plot.
           aspectRatio: `${VIEW_W} / ${VIEW_H}`,
-          maxHeight: height,
-          maxWidth: `calc(${height}px * ${VIEW_W} / ${VIEW_H})`,
+          maxWidth: `min(100%, calc(${height}px * ${VIEW_W} / ${VIEW_H}))`,
         }}
       >
         <svg
@@ -278,22 +280,24 @@ export function EnergyTimeChart({
           </div>
         ) : null}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
         {series.map((item) => (
-          <div key={item.key} className="flex min-w-0 items-center gap-2">
-            <svg width="28" height="8" aria-hidden>
+          <div key={item.key} className="flex min-w-0 items-center gap-1.5">
+            <svg width="22" height="8" aria-hidden className="shrink-0">
               <line
                 x1="0"
                 y1="4"
-                x2="28"
+                x2="22"
                 y2="4"
                 stroke={item.color}
                 strokeWidth={item.dots ? 2 : 1.5}
                 strokeDasharray={item.dash}
               />
-              <circle cx="14" cy="4" r="2.5" fill={item.color} />
+              {item.dots ? (
+                <circle cx="11" cy="4" r="2.25" fill={item.color} />
+              ) : null}
             </svg>
-            <span className="text-[11px] tracking-[0.12em] text-muted-foreground uppercase">
+            <span className="truncate text-[12px] leading-none text-muted-foreground">
               {item.label}
             </span>
           </div>

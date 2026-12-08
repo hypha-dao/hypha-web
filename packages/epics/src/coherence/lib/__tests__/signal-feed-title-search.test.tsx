@@ -2,8 +2,38 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignalFeedFilters } from '../../components/signal-feed-filters';
+
+beforeEach(() => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+  if (!('ResizeObserver' in globalThis)) {
+    class ResizeObserverStub {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      writable: true,
+      configurable: true,
+      value: ResizeObserverStub,
+    });
+  }
+  Element.prototype.scrollIntoView = vi.fn();
+});
 
 afterEach(() => {
   cleanup();
@@ -11,7 +41,12 @@ afterEach(() => {
 
 const messages = {
   Common: { close: 'Close' },
-  CoherenceTab: { searchSignals: 'Search signals' },
+  CoherenceTab: {
+    searchSignals: 'Search signals',
+    signalFilterSearchPeople: 'Search people',
+    filterOptionSearch: 'Search',
+    filterNoResults: 'No results',
+  },
 };
 
 function SearchHarness({
@@ -92,14 +127,22 @@ describe('signal title search', () => {
       </NextIntlClientProvider>,
     );
 
+    // Sort sits under the search row, not inside the filter sheet.
+    expect(screen.getByTestId('signal-sort-tabs')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('signal-sort-top-voters'));
+    expect(onSortChange).toHaveBeenCalledWith('top-voters');
+
     expect(screen.queryByText('signalFilterPeople')).toBeNull();
     fireEvent.click(screen.getByTestId('signal-feed-filter-button'));
     expect(screen.getByText('signalFilterPeople')).toBeTruthy();
     expect(screen.getByText('signalFilterDomain')).toBeTruthy();
     expect(screen.getByText('signalFilterByType')).toBeTruthy();
-    expect(screen.getByTestId('signal-sort-tabs')).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId('signal-sort-top-voters'));
-    expect(onSortChange).toHaveBeenCalledWith('top-voters');
+    // Nested MultiSelect stays usable: pick a creator without the menu collapsing.
+    fireEvent.click(screen.getByTestId('signal-people-pill'));
+    expect(screen.getByText('Ada')).toBeTruthy();
+    fireEvent.click(screen.getByText('Ada'));
+    expect(onPersonChange).toHaveBeenCalledWith([7]);
+    expect(screen.getByText('signalFilterDomain')).toBeTruthy();
   });
 });

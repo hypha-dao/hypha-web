@@ -56,9 +56,12 @@ export function RootEntryRedirect({ lang }: { lang: string }) {
     );
   }, [isAuthenticated, lang, membershipSlugs, membershipsReady, router]);
 
+  // Sit under the boot frame (z-[80]) so the branded splash stays visible
+  // while memberships resolve — same first paint as the shell perf work,
+  // without short-circuiting signed-in users to /home.
   return (
     <div
-      className="fixed inset-0 z-[9999] bg-background"
+      className="fixed inset-0 z-[70] bg-page-background"
       aria-busy="true"
       aria-live="polite"
     />

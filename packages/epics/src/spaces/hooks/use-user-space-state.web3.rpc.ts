@@ -3,29 +3,23 @@
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useSpaceMember } from './use-space-member';
 import { useMemberWeb3SpaceIds } from './use-member-web3-space-ids';
+import { useIsDelegate } from '@hypha-platform/core/use-is-delegate';
+import { useSpaceDetailsWeb3Rpc } from '@hypha-platform/core/use-space-details';
+import { useSpaceBySlug } from '@hypha-platform/core/space-by-slug';
+import type { Space } from '@hypha-platform/core/space-types';
+import { useOrganisationSpacesBySingleSlug } from '@hypha-platform/core/organisation-spaces';
 import {
-  useIsDelegate,
-  useSpaceDetailsWeb3Rpc,
-} from '@hypha-platform/core/client';
-import {
-  useSpaceBySlug,
-  Space,
-  useOrganisationSpacesBySingleSlug,
-  publicClient,
-  isMember as isMemberConfig,
   getDelegatesForSpace,
   getDelegators,
   getSpaceDetails,
-} from '@hypha-platform/core/client';
+  isMember as isMemberConfig,
+  publicClient,
+} from '@hypha-platform/core/space-chain';
+import { UserSpaceState } from '../user-space-state';
 import { useMemo } from 'react';
 import useSWR from 'swr';
 
-export enum UserSpaceState {
-  NOT_LOGGED_IN = 'NOT_LOGGED_IN',
-  LOGGED_IN = 'LOGGED_IN',
-  LOGGED_IN_ORG = 'LOGGED_IN_ORG',
-  LOGGED_IN_SPACE = 'LOGGED_IN_SPACE',
-}
+export { UserSpaceState };
 
 export function useUserSpaceState({
   spaceId,

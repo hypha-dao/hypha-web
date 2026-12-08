@@ -1,4 +1,4 @@
-import { NetworkDirectoryMask } from '@hypha-platform/epics';
+import { NetworkDirectoryMask } from '@hypha-platform/epics/network-directory-mask';
 
 import { NetworkPageTitle } from './network-page-title';
 

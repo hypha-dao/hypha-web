@@ -42,37 +42,56 @@ export const CoherenceTypeButton = ({
   })(colorVariant);
   return (
     <CardButton
-      className={cn('p-3', className)}
+      className={cn('relative p-2.5 md:p-3', className)}
       selected={selected}
       colorVariant={colorVariant}
       onClick={onClick}
+      title={description}
       {...rest}
     >
-      <div className="flex w-full flex-row items-start gap-3">
+      <div className="flex w-full min-w-0 flex-row items-center gap-2.5 md:items-start md:gap-3">
         <div
           className={cn(
-            'flex h-8 w-8 shrink-0 items-center justify-center',
+            'flex size-7 shrink-0 items-center justify-center md:size-8',
             textColor,
           )}
         >
-          <DynamicIcon name={icon} size={20} />
+          <DynamicIcon
+            name={icon}
+            size={20}
+            className="size-[18px] md:size-5"
+          />
         </div>
-        <div className="flex flex-col">
-          <span className={cn('text-2 font-medium', textColor)}>{title}</span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pr-4 md:pr-0">
           <span
-            className={
-              colorVariant === 'subtle'
-                ? 'text-1 text-muted-foreground'
-                : 'text-1 text-neutral-11'
-            }
+            className={cn(
+              'truncate text-[13px] font-medium leading-tight md:text-2',
+              textColor,
+            )}
           >
-            <span>{description}</span>
+            {title}
+          </span>
+          <span
+            className={cn(
+              'hidden text-1 leading-snug md:block',
+              colorVariant === 'subtle'
+                ? 'text-muted-foreground'
+                : 'text-neutral-11',
+            )}
+          >
+            {description}
           </span>
         </div>
-        <div className="ml-auto">
-          {selected && <CheckIcon className={cn('h-4 w-4', textColor)} />}
-        </div>
       </div>
+      {selected ? (
+        <CheckIcon
+          className={cn(
+            'absolute right-2 top-2 size-3.5 md:right-2.5 md:top-2.5 md:size-4',
+            textColor,
+          )}
+          aria-hidden
+        />
+      ) : null}
     </CardButton>
   );
 };

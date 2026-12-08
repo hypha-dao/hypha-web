@@ -2,13 +2,11 @@ import { Suspense } from 'react';
 import { Locale } from '@hypha-platform/i18n';
 import {
   ApplyAppLayoutFromQuery,
-  SPACE_DASHBOARD_BOARD_VALUE,
   SpaceInviteArrival,
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
 
 import { SpaceOpsHome } from './_components/space-ops-home';
-import { SpaceOverviewEntry } from './_components/space-overview-entry';
 
 type PageProps = {
   params: Promise<{ lang: Locale; id: string }>;
@@ -26,9 +24,6 @@ export default async function OrganisationPage(props: PageProps) {
   const searchParams = await props.searchParams;
 
   const { id } = params;
-  const stay =
-    searchParams.board === SPACE_DASHBOARD_BOARD_VALUE ||
-    Boolean(searchParams.invite);
 
   return (
     <>
@@ -48,9 +43,7 @@ export default async function OrganisationPage(props: PageProps) {
         </div>
       ) : null}
       <SpaceTabAccessWrapper spaceSlug={id}>
-        <SpaceOverviewEntry spaceSlug={id} stay={stay}>
-          <SpaceOpsHome spaceSlug={id} />
-        </SpaceOverviewEntry>
+        <SpaceOpsHome spaceSlug={id} />
       </SpaceTabAccessWrapper>
     </>
   );

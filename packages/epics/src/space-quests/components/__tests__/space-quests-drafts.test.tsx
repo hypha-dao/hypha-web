@@ -8,12 +8,30 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpaceQuestsSection } from '../space-quests-section';
 import {
   ActionCapabilitiesProvider,
   type ActionCapabilitiesValue,
 } from '../../../common/action-capabilities';
+
+beforeEach(() => {
+  // FeedFilterMenu → Sheet → useIsMobile
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+});
 
 const harness = vi.hoisted(() => ({
   visible: true,

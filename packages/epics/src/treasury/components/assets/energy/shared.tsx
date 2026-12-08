@@ -14,7 +14,7 @@ import { AnimatedSourceIcon } from './animated-source-icons';
 export const GridOperatorCard = ({ right }: { right?: React.ReactNode }) => {
   const t = useTranslations('Energy.shared');
   return (
-    <div className="craft-card flex items-center gap-3 p-3">
+    <div className="craft-card flex items-center gap-2.5 border-border/50 p-2.5 sm:gap-3 sm:p-3">
       <span
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
         style={{
@@ -30,7 +30,11 @@ export const GridOperatorCard = ({ right }: { right?: React.ReactNode }) => {
         </p>
         <p className="craft-meta truncate">{t('gridOperatorSubtitle')}</p>
       </div>
-      {right ? <div className="shrink-0 text-right">{right}</div> : null}
+      {right ? (
+        <div className="min-w-0 max-w-[46%] shrink-0 text-right sm:max-w-[42%]">
+          {right}
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -48,20 +52,23 @@ export const StatCard = ({
   accent?: string;
   icon?: React.ReactNode;
 }) => (
-  <div className="craft-card relative overflow-hidden p-3.5">
+  <div className="craft-card relative overflow-hidden border-border/50 p-3 sm:p-3.5">
     <span
-      className="absolute inset-x-0 top-0 h-0.5"
+      className="absolute inset-x-0 top-0 h-px"
       style={{ backgroundColor: accent }}
     />
     <div className="flex items-start justify-between gap-2">
       <p className="craft-meta">{label}</p>
       {icon ? (
-        <span style={{ color: accent }} className="opacity-80">
+        <span style={{ color: accent }} className="opacity-70">
           {icon}
         </span>
       ) : null}
     </div>
-    <p className="mt-1 text-4 font-semibold tracking-tight text-foreground">
+    <p
+      className="mt-1 text-[22px] font-light leading-none tracking-normal text-foreground sm:text-4 sm:font-semibold sm:tracking-tight"
+      style={{ fontFamily: 'var(--font-family-heading)' }}
+    >
       {value}
     </p>
     {hint ? <p className="craft-meta mt-0.5">{hint}</p> : null}
@@ -91,7 +98,7 @@ export const EnergyPersonCard = ({
     displayNameProp ?? personDisplayName(person) ?? shortAddr(address);
   const avatarSrc = avatarUrlProp ?? person?.avatarUrl ?? undefined;
   return (
-    <div className="craft-card flex items-center gap-3 p-3">
+    <div className="craft-card flex items-center gap-2.5 border-border/50 p-2.5 sm:gap-3 sm:p-3">
       <PersonAvatar
         avatarSrc={avatarSrc}
         userName={name}
@@ -110,7 +117,11 @@ export const EnergyPersonCard = ({
           </p>
         )}
       </div>
-      {right ? <div className="shrink-0 text-right">{right}</div> : null}
+      {right ? (
+        <div className="min-w-0 max-w-[46%] shrink-0 text-right sm:max-w-[42%]">
+          {right}
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -136,7 +147,7 @@ export const SourceCard = ({
       ? t('sourceTypeBattery')
       : type;
   return (
-    <div className="craft-card flex items-center gap-3 p-3">
+    <div className="craft-card flex items-center gap-2.5 border-border/50 p-2.5 sm:gap-3 sm:p-3">
       <AnimatedSourceIcon type={type} accent={accent} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-2 font-medium tracking-tight text-foreground">
@@ -144,15 +155,15 @@ export const SourceCard = ({
         </p>
         <p className="craft-meta">{typeLabel}</p>
       </div>
-      <div className="shrink-0 text-right">
+      <div className="min-w-0 shrink-0 text-right">
         <p className="craft-meta">{t('basePerKwh')}</p>
-        <p className="text-2 font-medium text-foreground">{basePrice}</p>
+        <p className="text-2 font-medium tabular-nums text-foreground">
+          {basePrice}
+        </p>
         <span
           className={cn(
-            'mt-0.5 inline-block rounded-md border border-border/70 px-1.5 py-0.5 text-[10px] font-medium',
-            active
-              ? 'bg-success-3 text-success-11'
-              : 'bg-muted/40 text-muted-foreground',
+            'mt-0.5 inline-block px-0 text-[11px] font-medium',
+            active ? 'text-success-11' : 'text-muted-foreground',
           )}
         >
           {active ? t('active') : t('inactive')}
@@ -171,11 +182,18 @@ export const SectionTitle = ({
   description?: string;
   right?: React.ReactNode;
 }) => (
-  <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-    <div>
-      <h3 className="text-3 font-medium text-foreground">{title}</h3>
+  <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
+    <div className="min-w-0">
+      <h3
+        className="text-[17px] font-medium leading-snug tracking-[-0.01em] text-foreground sm:text-3"
+        style={{ fontFamily: 'var(--font-family-heading)' }}
+      >
+        {title}
+      </h3>
       {description ? (
-        <p className="text-1 text-neutral-11">{description}</p>
+        <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground sm:text-1">
+          {description}
+        </p>
       ) : null}
     </div>
     {right ? <div className="shrink-0">{right}</div> : null}

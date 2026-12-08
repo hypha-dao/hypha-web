@@ -12,3 +12,4 @@ export * from './allowed-spaces';
 export * from './abis/space-token-purchase';
 
 export * from '../server/extract-revert-reason';
+export * from './is-user-rejected-request';

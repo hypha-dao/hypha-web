@@ -37,7 +37,7 @@ export function SignalTypePickerGrid({
 }) {
   return (
     <span
-      className="grid w-full grid-cols-2 gap-2"
+      className="grid w-full grid-cols-2 gap-1.5 md:gap-2"
       data-testid="signal-type-grid"
     >
       {options.map((option) => (

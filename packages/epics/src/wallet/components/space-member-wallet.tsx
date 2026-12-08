@@ -522,11 +522,7 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
   const { spaceDetails, isLoading: isTreasuryLoading } = useSpaceDetailsWeb3Rpc(
     { spaceId: space?.web3SpaceId },
   );
-  const {
-    data: energy,
-    isLoading: isEnergyLoading,
-    refresh: refreshEnergy,
-  } = useSpaceEnergy(spaceSlug);
+  const { data: energy } = useSpaceEnergy(spaceSlug);
   const {
     tokens: catalogue,
     isLoading: isCatalogueLoading,
@@ -647,12 +643,9 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
     return <SpaceAccessDenied userState={UserSpaceState.NOT_LOGGED_IN} />;
   }
 
-  const waiting =
-    isAuthLoading ||
-    isPersonLoading ||
-    isEnergyLoading ||
-    isCatalogueLoading ||
-    (Boolean(person?.slug) && isAssetsLoading);
+  // Auth + identity only. Energy, catalogue, and assets stream in so the
+  // header and Funds card can paint without waiting on the energy route.
+  const waiting = isAuthLoading || isPersonLoading;
 
   if (waiting || !person?.slug) {
     return (
@@ -662,18 +655,6 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
         <div className="craft-card h-40 animate-pulse bg-neutral-3" />
         <div className="craft-card h-40 animate-pulse bg-neutral-3" />
       </div>
-    );
-  }
-
-  if (!energy) {
-    return (
-      <WalletNotice
-        message={t('loadFailed')}
-        action={t('retry')}
-        onAction={() => {
-          void refreshEnergy();
-        }}
-      />
     );
   }
 
@@ -687,6 +668,13 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
     treasuryAddress == null && space?.web3SpaceId != null && isTreasuryLoading;
   const openFunds = (dialog: 'add' | 'send' | 'withdraw') => () =>
     setFundsDialog(dialog);
+  const assetsPending =
+    Boolean(person.slug) && isAssetsLoading && !hasCompleteSnapshot;
+  const fundsLabel = assetsPending
+    ? '…'
+    : fundsUnavailable
+    ? '—'
+    : formatFromUsd(fiatUsdTotal(holdings));
 
   return (
     <div className="flex flex-col gap-5">
@@ -732,9 +720,7 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           energyTokenAddress={energy?.activation?.energyTokenAddress}
           sources={energy?.sources}
           locale={locale}
-          fundsLabel={
-            fundsUnavailable ? '—' : formatFromUsd(fiatUsdTotal(holdings))
-          }
+          fundsLabel={fundsLabel}
           billAmount={community?.settleAmount ?? null}
           billLoading={isBillLoading}
           onAdd={openFunds('add')}
@@ -752,12 +738,11 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           issued={issued}
           holdings={holdings}
           locale={locale}
-          fundsLabel={
-            fundsUnavailable ? '—' : formatFromUsd(fiatUsdTotal(holdings))
-          }
+          fundsLabel={fundsLabel}
           onAdd={openFunds('add')}
           onSend={openFunds('send')}
           onWithdraw={openFunds('withdraw')}
+          catalogueLoading={isCatalogueLoading}
           catalogueFailed={Boolean(catalogueError)}
           typeLabel={(type, part) =>
             tTypes(
@@ -1100,6 +1085,7 @@ function TokenTypeWallet({
   onAdd,
   onSend,
   onWithdraw,
+  catalogueLoading,
   catalogueFailed,
   typeLabel,
 }: {
@@ -1110,6 +1096,7 @@ function TokenTypeWallet({
   onAdd: () => void;
   onSend: () => void;
   onWithdraw: () => void;
+  catalogueLoading?: boolean;
   catalogueFailed: boolean;
   typeLabel: (
     type: SpaceMemberTokenType,
@@ -1138,8 +1125,11 @@ function TokenTypeWallet({
             locale={locale}
           />
         ))}
+        {catalogueLoading && groups.length === 0 ? (
+          <div className="craft-card h-40 animate-pulse bg-neutral-3" />
+        ) : null}
       </div>
-      {groups.length === 0 && !catalogueFailed ? (
+      {groups.length === 0 && !catalogueFailed && !catalogueLoading ? (
         <p className="text-2 text-neutral-11">{t('noTokens')}</p>
       ) : null}
     </div>

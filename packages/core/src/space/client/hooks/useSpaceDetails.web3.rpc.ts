@@ -1,8 +1,8 @@
 'use client';
 
-import { publicClient } from '@hypha-platform/core/client';
+import { publicClient } from '../../../common/web3/public-client';
 import useSWR from 'swr';
-import { getSpaceDetails } from '../web3';
+import { getSpaceDetails } from '../../shared/web3/get-space-details';
 import React from 'react';
 
 export const useSpaceDetailsWeb3Rpc = ({

@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { messagesScopeSpaceLabel } from '../messages-scope-label';
 
 const labels = {
-  space: 'Space-Nachrichten',
-  community: 'Community-Nachrichten',
-  organisation: 'Organisations-Nachrichten',
-  ecosystem: 'Ökosystem-Nachrichten',
-  custom: (noun: string) => `${noun}-Nachrichten`,
+  space: 'Dieser Space',
+  community: 'Diese Community',
+  organisation: 'Diese Organisation',
+  ecosystem: 'Dieses Ökosystem',
+  custom: (noun: string) => `Dieser ${noun}`,
 };
 
 describe('messagesScopeSpaceLabel', () => {
@@ -19,7 +19,7 @@ describe('messagesScopeSpaceLabel', () => {
         locale: 'de',
         labels,
       }),
-    ).toBe('Space-Nachrichten');
+    ).toBe('Dieser Space');
     expect(
       messagesScopeSpaceLabel({
         kind: 'other',
@@ -27,7 +27,7 @@ describe('messagesScopeSpaceLabel', () => {
         locale: 'de',
         labels,
       }),
-    ).toBe('Space-Nachrichten');
+    ).toBe('Dieser Space');
   });
 
   it('keeps a custom word that matches a preset spelling', () => {
@@ -38,15 +38,15 @@ describe('messagesScopeSpaceLabel', () => {
         locale: 'de',
         labels,
       }),
-    ).toBe('Espace-Nachrichten');
+    ).toBe('Dieser Espace');
     expect(
       messagesScopeSpaceLabel({
         kind: 'other',
         customWord: 'space',
         locale: 'en',
-        labels: { ...labels, custom: (noun) => `${noun} messages` },
+        labels: { ...labels, custom: (noun) => `This ${noun}` },
       }),
-    ).toBe('Space messages');
+    ).toBe('This Space');
   });
 
   it('uses the preset catalogue for community', () => {
@@ -57,6 +57,6 @@ describe('messagesScopeSpaceLabel', () => {
         locale: 'de',
         labels,
       }),
-    ).toBe('Community-Nachrichten');
+    ).toBe('Diese Community');
   });
 });

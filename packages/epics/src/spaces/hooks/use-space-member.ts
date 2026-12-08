@@ -4,7 +4,7 @@ import { useAuthentication } from '@hypha-platform/authentication';
 import {
   isMember as isMemberConfig,
   publicClient,
-} from '@hypha-platform/core/client';
+} from '@hypha-platform/core/space-chain';
 import useSWR from 'swr';
 
 export const useSpaceMember = ({

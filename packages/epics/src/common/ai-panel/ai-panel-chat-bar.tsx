@@ -138,6 +138,11 @@ type AiPanelChatBarProps = {
   topRule?: boolean;
   /** Square box around the field, with a line between the text and the tools. */
   framed?: boolean;
+  /**
+   * When chips sit directly above a framed field (Ask page), drop the root
+   * top padding so the gap matches overview (`pb-2` on the chip row only).
+   */
+  flushTop?: boolean;
   sendAriaLabel?: string;
   /** Sits in the toolbar immediately after the microphone. */
   accessory?: ReactNode;
@@ -314,6 +319,7 @@ export function AiPanelChatBar({
   variant = 'panel',
   topRule = true,
   framed = false,
+  flushTop = false,
   sendAriaLabel,
   accessory,
   conversationMicrophone,
@@ -681,7 +687,7 @@ export function AiPanelChatBar({
     <div
       className={cn(
         framed
-          ? CHAT_COMPOSER_ROOT_CLASS
+          ? cn(CHAT_COMPOSER_ROOT_CLASS, flushTop && 'pt-0')
           : 'flex w-full min-w-0 flex-shrink-0 flex-col bg-transparent',
         !framed && !isHero && 'px-3 pb-2 pt-2',
         !framed &&

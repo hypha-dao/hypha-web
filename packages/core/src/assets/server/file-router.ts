@@ -1,9 +1,9 @@
 import { createUploadthing, type FileRouter } from 'uploadthing/next';
 import { UploadThingError } from 'uploadthing/server';
 import { NextRequest } from 'next/server';
+import { sql } from 'drizzle-orm';
 
-import { getDb } from '@hypha-platform/core/server';
-import { verifyAuth } from '@hypha-platform/core/server';
+import { getDb } from '../../common/server/get-db';
 import { CALL_RECORDING_UPLOADTHING_MAX_FILE_SIZE } from './call-recording-storage';
 import { logCallRecordingUploadFailure } from './call-recording-upload-log';
 import {
@@ -16,8 +16,14 @@ const f = createUploadthing();
 
 const getAuthenticatedUser = async (req: NextRequest) => {
   const authToken = req.headers.get('Authorization')?.split(' ')[1];
-  const isValidAuthToken = await verifyAuth({ db: getDb({ authToken }) });
-  return isValidAuthToken;
+  try {
+    const { rows } = await getDb({ authToken }).execute(
+      sql<{ user_id: string }>`SELECT user_id from auth.user_id()`,
+    );
+    return Boolean(rows[0]?.user_id);
+  } catch {
+    return false;
+  }
 };
 
 const SVG_FALLBACK_MIME_TYPES = new Set([

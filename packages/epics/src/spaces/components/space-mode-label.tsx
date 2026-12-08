@@ -4,7 +4,7 @@ import { useAuthentication } from '@hypha-platform/authentication';
 import { Badge } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
 import clsx from 'clsx';
-import { useSpaceMember } from '../hooks';
+import { useSpaceMember } from '../hooks/use-space-member';
 import { usePathname, useRouter } from 'next/navigation';
 import { spaceConfigurationHref } from '../../common/app-navigation-session';
 

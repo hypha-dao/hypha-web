@@ -98,20 +98,21 @@ export function healthBadgeMeta(state: QuestHealthState): {
   switch (state) {
     case 'at_risk':
       return {
-        dotClass: 'bg-[#d99a1e]',
-        textClass: 'text-[#d99a1e]',
+        dotClass: 'bg-warning-9',
+        textClass: 'text-warning-11',
         label: 'At risk',
       };
     case 'off_track':
       return {
-        dotClass: 'bg-[#d2463c]',
-        textClass: 'text-[#d2463c]',
+        // error-11 / error-9 stay clear without the harsh custom coral red.
+        dotClass: 'bg-error-9',
+        textClass: 'text-error-11',
         label: 'Off track',
       };
     default:
       return {
-        dotClass: 'bg-[#2e9e5b]',
-        textClass: 'text-[#2e9e5b]',
+        dotClass: 'bg-success-9',
+        textClass: 'text-success-11',
         label: 'On track',
       };
   }
@@ -292,16 +293,16 @@ export function QuestCard({
       href={href}
       data-testid={`quest-card-${quest.slug}`}
       className={cn(
-        'craft-card-interactive group flex h-full min-w-0 w-full max-w-full flex-col gap-2.5 p-3.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        'craft-card-interactive group flex h-full min-w-0 w-full max-w-full flex-col gap-2 border-border/50 p-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:gap-2.5 sm:p-3.5',
         className,
       )}
     >
-      <div className="flex h-8 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden">
+      <div className="flex h-7 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden sm:h-8">
         <QuestStatusBadge quest={quest} />
         {showQuestHealthTag(quest) ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
             <span
-              className={cn('size-2 shrink-0 rounded-full', health.dotClass)}
+              className={cn('size-1.5 shrink-0 rounded-full', health.dotClass)}
               aria-hidden
             />
             <span className={health.textClass}>{health.label}</span>
@@ -311,18 +312,19 @@ export function QuestCard({
 
       <h2
         data-testid={`quest-card-title-${quest.slug}`}
-        className="line-clamp-2 h-[2lh] shrink-0 break-words font-display text-4 font-medium leading-tight tracking-tight text-foreground [overflow-wrap:anywhere]"
+        className="line-clamp-2 h-[2lh] shrink-0 break-words text-[17px] font-medium leading-snug tracking-[-0.01em] text-foreground [overflow-wrap:anywhere] sm:text-4 sm:leading-tight sm:tracking-tight"
+        style={{ fontFamily: 'var(--font-family-heading)' }}
       >
         {quest.name}
       </h2>
       {domain ? (
         <span
-          className="inline-flex h-5 shrink-0 items-center gap-1.5 text-xs text-neutral-11"
+          className="inline-flex h-5 shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground"
           data-testid={`quest-card-domain-${quest.slug}`}
         >
           <span
             className={cn(
-              'size-2 shrink-0 rounded-full',
+              'size-1.5 shrink-0 rounded-full',
               questDomainDotClass(domain.color),
             )}
             aria-hidden
@@ -332,7 +334,7 @@ export function QuestCard({
       ) : null}
       <p
         data-testid={`quest-card-goal-${quest.slug}`}
-        className="line-clamp-2 h-[2lh] shrink-0 break-words text-[13px] leading-relaxed text-neutral-11 [overflow-wrap:anywhere]"
+        className="line-clamp-2 h-[2lh] shrink-0 break-words text-[12px] leading-snug text-muted-foreground [overflow-wrap:anywhere] sm:text-[13px] sm:leading-relaxed"
       >
         {goalPlain}
       </p>
@@ -354,18 +356,18 @@ export function QuestCard({
                 className="h-5 w-5"
               />
             ) : (
-              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-[9px] font-bold text-background">
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground/90 text-[9px] font-medium text-background">
                 {leadInitial}
               </span>
             )}
-            <span className="min-w-0 truncate text-xs font-medium text-foreground">
+            <span className="min-w-0 truncate text-[12px] font-medium text-foreground">
               {leadName}
             </span>
           </>
         ) : null}
       </div>
       <p
-        className="flex h-5 min-w-0 shrink-0 items-center truncate text-xs font-medium text-neutral-11"
+        className="flex h-5 min-w-0 shrink-0 items-center truncate text-[12px] text-muted-foreground"
         data-testid={`quest-card-target-${quest.slug}`}
       >
         {targetLabel ?? ''}
@@ -375,22 +377,22 @@ export function QuestCard({
         className="flex shrink-0 items-center gap-2.5"
         data-testid={`quest-card-progress-${quest.slug}`}
       >
-        <div className="h-1.5 flex-1 overflow-hidden bg-neutral-4">
+        <div className="h-1 flex-1 overflow-hidden bg-foreground/10">
           <div
-            className="h-full bg-foreground transition-[width]"
+            className="h-full bg-foreground/70 transition-[width]"
             style={{ width: `${progress.percent}%` }}
           />
         </div>
-        <span className="shrink-0 text-xs font-semibold text-foreground">
+        <span className="shrink-0 text-[12px] font-medium tabular-nums text-foreground">
           {progress.label}
         </span>
       </div>
 
       <div
-        className="mt-auto shrink-0 border-t border-border pt-2.5"
+        className="mt-auto shrink-0 border-t border-border/50 pt-2"
         data-testid={`quest-card-footer-${quest.slug}`}
       >
-        <p className="line-clamp-2 h-[2lh] break-words text-xs leading-relaxed text-neutral-11 [overflow-wrap:anywhere]">
+        <p className="line-clamp-2 h-[2lh] break-words text-[12px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
           {latestCardUpdateLine(quest, t('activity.proposalRejected'))}
         </p>
       </div>
@@ -426,18 +428,18 @@ export function QuestRow({
       href={href}
       data-testid={`quest-row-${quest.slug}`}
       className={cn(
-        'craft-card-interactive group flex min-w-0 flex-col gap-1.5 px-3.5 py-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        'craft-card-interactive group flex min-w-0 flex-col gap-1.5 border-border/50 px-3 py-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:px-3.5 sm:py-3',
         className,
       )}
     >
-      <div className="flex min-w-0 items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center justify-between gap-2 sm:gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <QuestStatusBadge quest={quest} />
           {domain ? (
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-neutral-11">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
               <span
                 className={cn(
-                  'size-2 shrink-0 rounded-full',
+                  'size-1.5 shrink-0 rounded-full',
                   questDomainDotClass(domain.color),
                 )}
                 aria-hidden
@@ -447,24 +449,27 @@ export function QuestRow({
           ) : null}
         </div>
         {showQuestHealthTag(quest) ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
             <span
-              className={cn('size-2 shrink-0 rounded-full', health.dotClass)}
+              className={cn('size-1.5 shrink-0 rounded-full', health.dotClass)}
               aria-hidden
             />
             <span className={health.textClass}>{health.label}</span>
           </span>
         ) : null}
       </div>
-      <h2 className="truncate font-display text-4 font-medium leading-tight tracking-tight text-foreground">
+      <h2
+        className="line-clamp-2 text-[17px] font-medium leading-snug tracking-[-0.01em] text-foreground sm:truncate sm:text-4 sm:leading-tight sm:tracking-tight"
+        style={{ fontFamily: 'var(--font-family-heading)' }}
+      >
         {quest.name}
       </h2>
       {goalPlain ? (
-        <p className="truncate text-[13px] leading-relaxed text-neutral-11">
+        <p className="line-clamp-1 text-[12px] leading-snug text-muted-foreground sm:truncate sm:text-[13px] sm:leading-relaxed">
           {goalPlain}
         </p>
       ) : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-11">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
         {leadName ? (
           <span
             className="inline-flex min-w-0 items-center gap-1.5"
@@ -481,7 +486,7 @@ export function QuestRow({
                 className="h-5 w-5"
               />
             ) : (
-              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-[9px] font-bold text-background">
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground/90 text-[9px] font-medium text-background">
                 {leadInitial}
               </span>
             )}
@@ -491,14 +496,14 @@ export function QuestRow({
           </span>
         ) : null}
         {targetLabel ? <span className="shrink-0">{targetLabel}</span> : null}
-        <span className="inline-flex shrink-0 items-center gap-2 sm:ml-auto">
-          <span className="h-1.5 w-16 overflow-hidden bg-neutral-4">
+        <span className="inline-flex w-full shrink-0 items-center gap-2 sm:ml-auto sm:w-auto">
+          <span className="h-1 min-w-0 flex-1 overflow-hidden bg-foreground/10 sm:w-16 sm:flex-none">
             <span
-              className="block h-full bg-foreground"
+              className="block h-full bg-foreground/70"
               style={{ width: `${progress.percent}%` }}
             />
           </span>
-          <span className="font-semibold text-foreground">
+          <span className="font-medium tabular-nums text-foreground">
             {progress.label}
           </span>
         </span>

@@ -2,6 +2,7 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import { cloneElement, Fragment, isValidElement } from 'react';
+import dynamic from 'next/dynamic';
 
 import {
   Button,
@@ -35,8 +36,7 @@ import {
 } from 'lucide-react';
 import { ButtonNavItem, ButtonNavItemProps } from '@hypha-platform/ui';
 import Link from 'next/link';
-import { Person } from '@hypha-platform/core/client';
-import { useMessagesScreenCount } from './my-connections';
+import type { Person } from '@hypha-platform/core/person-types';
 import { usePrivy, useMfaEnrollment } from '@privy-io/react-auth';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
@@ -49,7 +49,7 @@ import {
 import { APP_CHROME_AVATAR_TRIGGER } from '../../common/chrome-radius';
 import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import { useCompactPanelsMode, useIsMobile } from '@hypha-platform/ui';
-import { useFundWallet } from '../../treasury/hooks';
+import { useFundWallet } from '../../treasury/hooks/use-fund-wallet';
 import {
   HyphaNetworkFeedbackDialog,
   HyphaNetworkFeedbackMenuItem,
@@ -58,6 +58,12 @@ import {
   SpaceCoverHiddenInviteDialog,
   SpaceCoverHiddenMenu,
 } from './space-cover-hidden-menu';
+
+const MessagesCountBridge = dynamic(
+  () =>
+    import('./messages-count-bridge').then((mod) => mod.MessagesCountBridge),
+  { ssr: false },
+);
 
 export type ButtonProfileProps = {
   address?: string;
@@ -207,7 +213,7 @@ export const ButtonProfile = ({
     : visibleNavItems;
   const tCommon = useTranslations('Common');
   const tConnections = useTranslations('Connections');
-  const messagesOnScreen = useMessagesScreenCount();
+  const [messagesOnScreen, setMessagesOnScreen] = useState(0);
   const messageBadge = (href?: string) =>
     href?.includes('/messages') || href?.includes('/connections')
       ? messagesOnScreen
@@ -328,6 +334,7 @@ export const ButtonProfile = ({
     if (!useSheetProfileMenu) {
       return (
         <div className="flex items-center gap-2">
+          <MessagesCountBridge onCount={setMessagesOnScreen} />
           {trailingBeforeProfile}
           {headerLanguage}
           <DropdownMenu
@@ -491,22 +498,22 @@ export const ButtonProfile = ({
                     className={menuItemClass}
                     onClick={onChangeThemeMode}
                   >
+                    <Repeat className="craft-icon" aria-hidden />
                     <span className="flex-1">
                       {resolvedTheme === 'dark'
                         ? t('switchToLightMode')
                         : t('switchToDarkMode')}
                     </span>
-                    <Repeat className="craft-icon" aria-hidden />
                   </DropdownMenuItem>
                 ) : null}
                 <DropdownMenuItem
                   className={menuItemClass}
                   onClick={showMfaEnrollmentModal}
                 >
+                  <Shield className="craft-icon" aria-hidden />
                   <span className="flex-1">
                     {hasMfaMethods ? t('updateMfa') : t('protectMfa')}
                   </span>
-                  <Shield className="craft-icon" aria-hidden />
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               {onDelete ? (
@@ -522,8 +529,8 @@ export const ButtonProfile = ({
                     )}
                     disabled
                   >
-                    <span className="flex-1">{t('delete')}</span>
                     <TrashIcon className="craft-icon" aria-hidden />
+                    <span className="flex-1">{t('delete')}</span>
                   </DropdownMenuItem>
                 </>
               ) : null}
@@ -536,12 +543,12 @@ export const ButtonProfile = ({
                   'text-error-11 focus:bg-error-3 focus:text-error-12 data-[highlighted]:bg-error-3',
                 )}
               >
-                <span className="flex-1">{t('logout')}</span>
                 {loggingOut ? (
                   <Loader2 className="craft-icon animate-spin" aria-hidden />
                 ) : (
                   <LogOutIcon className="craft-icon" aria-hidden />
                 )}
+                <span className="flex-1">{t('logout')}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -561,6 +568,7 @@ export const ButtonProfile = ({
       <div className="flex items-center gap-1.5 sm:gap-2">
         {trailingBeforeProfile}
         {headerLanguage}
+        <MessagesCountBridge onCount={setMessagesOnScreen} />
         <Sheet open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
           <button
             type="button"
@@ -720,12 +728,12 @@ export const ButtonProfile = ({
                         onChangeThemeMode();
                       }}
                     >
+                      <Repeat className="craft-icon text-muted-foreground" />
                       <span className="flex-1">
                         {resolvedTheme === 'dark'
                           ? t('switchToLightMode')
                           : t('switchToDarkMode')}
                       </span>
-                      <Repeat className="craft-icon text-muted-foreground" />
                     </button>
                   ) : null}
 
@@ -737,10 +745,10 @@ export const ButtonProfile = ({
                       showMfaEnrollmentModal();
                     }}
                   >
+                    <Shield className="craft-icon text-muted-foreground" />
                     <span className="flex-1">
                       {hasMfaMethods ? t('updateMfa') : t('protectMfa')}
                     </span>
-                    <Shield className="craft-icon text-muted-foreground" />
                   </button>
                 </div>
 
@@ -760,8 +768,8 @@ export const ButtonProfile = ({
                       }}
                       disabled
                     >
-                      <span className="flex-1">{t('delete')}</span>
                       <TrashIcon className="craft-icon text-error-11" />
+                      <span className="flex-1">{t('delete')}</span>
                     </button>
                   ) : null}
 
@@ -777,12 +785,12 @@ export const ButtonProfile = ({
                     }}
                     disabled={loggingOut}
                   >
-                    <span className="flex-1">{t('logout')}</span>
                     {loggingOut ? (
                       <Loader2 className="craft-icon animate-spin text-error-11" />
                     ) : (
                       <LogOutIcon className="craft-icon text-error-11" />
                     )}
+                    <span className="flex-1">{t('logout')}</span>
                   </button>
                 </div>
               </div>
@@ -803,6 +811,7 @@ export const ButtonProfile = ({
 
   return (
     <div>
+      <MessagesCountBridge onCount={setMessagesOnScreen} />
       {isConnected ? (
         <>
           {/* Mobile */}
@@ -1065,22 +1074,22 @@ export const ButtonProfile = ({
                       className={menuItemClass}
                       onClick={onChangeThemeMode}
                     >
+                      <Repeat className="craft-icon" aria-hidden />
                       <span className="flex-1">
                         {resolvedTheme === 'dark'
                           ? t('switchToLightMode')
                           : t('switchToDarkMode')}
                       </span>
-                      <Repeat className="craft-icon" aria-hidden />
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem
                     className={menuItemClass}
                     onClick={showMfaEnrollmentModal}
                   >
+                    <Shield className="craft-icon" aria-hidden />
                     <span className="flex-1">
                       {hasMfaMethods ? t('updateMfa') : t('protectMfa')}
                     </span>
-                    <Shield className="craft-icon" aria-hidden />
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
 
@@ -1097,8 +1106,8 @@ export const ButtonProfile = ({
                       )}
                       disabled
                     >
-                      <span className="flex-1">{t('delete')}</span>
                       <TrashIcon className="craft-icon" aria-hidden />
+                      <span className="flex-1">{t('delete')}</span>
                     </DropdownMenuItem>
                   </>
                 ) : null}
@@ -1113,12 +1122,12 @@ export const ButtonProfile = ({
                     'text-error-11 focus:bg-error-3 focus:text-error-12 data-[highlighted]:bg-error-3',
                   )}
                 >
-                  <span className="flex-1">{t('logout')}</span>
                   {loggingOut ? (
                     <Loader2 className="craft-icon animate-spin" aria-hidden />
                   ) : (
                     <LogOutIcon className="craft-icon" aria-hidden />
                   )}
+                  <span className="flex-1">{t('logout')}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

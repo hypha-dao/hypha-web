@@ -1,6 +1,6 @@
 'use client';
 
-import type { SpaceContextSectionKey } from '@hypha-platform/core/client';
+import type { SpaceContextSectionKey } from '@hypha-platform/core/space-context';
 import {
   createContext,
   useCallback,

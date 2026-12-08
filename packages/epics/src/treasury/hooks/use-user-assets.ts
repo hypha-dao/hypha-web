@@ -2,7 +2,8 @@
 
 import React from 'react';
 import useSWR from 'swr';
-import { useJwt, POLL } from '@hypha-platform/core/client';
+import { useJwt } from '@hypha-platform/core/use-jwt';
+import { POLL } from '@hypha-platform/core/poll';
 
 type OneChartPoint = {
   month: string;

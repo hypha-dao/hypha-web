@@ -307,7 +307,8 @@ export function AiPanelMessages({
             <AiPanelSuggestions
               items={suggestionItems}
               onSelect={onSuggestionSelect}
-              variant="cards"
+              variant="tags"
+              chipLayout="wrap"
             />
             <p className="px-1 text-xs leading-relaxed text-muted-foreground">
               {t('welcomeSpecialistsHint')}

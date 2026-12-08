@@ -19,6 +19,7 @@ import {
   resolveInboxPlace,
   rowMatchesInboxFilter,
   memberConversationInSpace,
+  messagesScopeCounts,
   mobileInboxTabCounts,
   rowMatchesMobileInboxTab,
   type InboxContext,
@@ -119,6 +120,21 @@ describe('messages inbox filters', () => {
         { kind: 'network' },
       ]),
     ).toEqual({ all: 12, direct: 2, groups: 1, channels: 9 });
+  });
+
+  it('counts Everywhere vs this-space for the scope control', () => {
+    expect(
+      messagesScopeCounts(
+        [
+          { kind: 'dm', spaceSlug: null },
+          { kind: 'group', spaceSlug: 'hypha' },
+          { kind: 'space', spaceSlug: 'hypha' },
+          { kind: 'space', spaceSlug: 'other' },
+          { kind: 'network', spaceSlug: null },
+        ],
+        'hypha',
+      ),
+    ).toEqual({ all: 5, space: 3 });
   });
 
   it('treats proposal rooms as their own messages channel', () => {

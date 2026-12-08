@@ -49,6 +49,7 @@ import {
   configureMatrixGlobalLogger,
 } from '../matrix-client-logger';
 import { isTransientMatrixNetworkError } from '../matrix-network-errors';
+import { publishMatrixValue } from './matrix-context';
 
 import { isScreenshareTakeoverEvent } from '../hooks/screenshare-takeover';
 import { isHiddenHumanChatRoomMessage } from '../../human-chat-timeline-message';
@@ -336,6 +337,24 @@ function getEventIdFromSendResponse(response: unknown): string | undefined {
   return typeof eventId === 'string' && eventId.trim() ? eventId : undefined;
 }
 
+function isMatrixHttpUnauthorized(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const status = (err as { httpStatus?: unknown }).httpStatus;
+  return status === 401;
+}
+
+/** One rejected presence read must not fan out into a request per room member. */
+const ROOM_MEMBER_PRESENCE_PAUSE_MS = 2 * 60 * 1000;
+let roomMemberPresencePausedUntil = 0;
+
+function roomMemberPresenceReadsPaused(now = Date.now()): boolean {
+  return now < roomMemberPresencePausedUntil;
+}
+
+function pauseRoomMemberPresenceReads(now = Date.now()): void {
+  roomMemberPresencePausedUntil = now + ROOM_MEMBER_PRESENCE_PAUSE_MS;
+}
+
 function isMatrixUnknownTokenError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const e = err as {
@@ -530,7 +549,7 @@ export type LoadRoomHistoryResult = {
   addedEvents: number;
 };
 
-interface MatrixContextType {
+export interface MatrixContextType {
   client: MatrixSdk.MatrixClient | null;
   isMatrixAvailable: boolean;
   isAuthenticated: boolean;
@@ -607,13 +626,16 @@ interface MatrixContextType {
   sessionRefreshFailedDuringCall: boolean;
 }
 
-const MatrixContext = React.createContext<MatrixContextType | null>(null);
-
 interface MatrixProviderProps {
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  /** Publish the session without wrapping the tree (loaded after first paint). */
+  headless?: boolean;
 }
 
-export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
+export const MatrixProvider: React.FC<MatrixProviderProps> = ({
+  children,
+  headless = false,
+}) => {
   React.useEffect(() => {
     configureMatrixGlobalLogger();
   }, []);
@@ -633,6 +655,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
   >(null);
   const clientRef = React.useRef<MatrixSdk.MatrixClient | null>(null);
   const sessionRecoveryPromiseRef = React.useRef<Promise<boolean> | null>(null);
+  const lastSessionRecoveryAtRef = React.useRef(0);
   const syncRecoveryPromiseRef = React.useRef<Promise<boolean> | null>(null);
   const connectionRetryPromiseRef = React.useRef<Promise<void> | null>(null);
   const [connectionRetryFailed, setConnectionRetryFailed] =
@@ -1072,7 +1095,20 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
         setConnectionRetryFailed(false);
       }
       if (state !== MatrixSdk.SyncState.Error) return;
-      if (isMatrixUnknownTokenError(data?.error)) {
+      if (
+        isMatrixUnknownTokenError(data?.error) ||
+        isMatrixHttpUnauthorized(data?.error)
+      ) {
+        const now = Date.now();
+        if (now - lastSessionRecoveryAtRef.current < 15_000) {
+          try {
+            client.stopClient();
+          } catch {
+            // A rejected token must not keep syncing.
+          }
+          return;
+        }
+        lastSessionRecoveryAtRef.current = now;
         void recoverMatrixSession();
         return;
       }
@@ -2256,25 +2292,62 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
 
       const room = client.getRoom(roomId);
       const members = room ? room.getJoinedMembers() : null;
-      const memberObjects =
-        members?.map(async (member) => {
-          try {
-            const status = await client.getPresence(member.userId);
-            /** `currently_active` is often unset; `presence: online` means the user is connected. */
-            const online =
-              status.presence === 'online' || Boolean(status.currently_active);
-            return {
-              userId: member.userId,
-              presence: online,
-            } as ChatMember;
-          } catch {
-            return {
-              userId: member.userId,
-              presence: false,
-            } as ChatMember;
+      if (!members?.length) return [];
+      if (roomMemberPresenceReadsPaused()) {
+        return members.map((member) => ({
+          userId: member.userId,
+          presence: false,
+        }));
+      }
+
+      const readMember = async (member: {
+        userId: string;
+      }): Promise<ChatMember> => {
+        try {
+          const status = await client.getPresence(member.userId);
+          /** `currently_active` is often unset; `presence: online` means the user is connected. */
+          const online =
+            status.presence === 'online' || Boolean(status.currently_active);
+          return { userId: member.userId, presence: online };
+        } catch (error) {
+          if (isMatrixHttpUnauthorized(error)) {
+            throw error;
           }
-        }) ?? null;
-      return memberObjects ? await Promise.all(memberObjects) : [];
+          return { userId: member.userId, presence: false };
+        }
+      };
+
+      const [head, ...tail] = members;
+      if (!head) return [];
+      let presenceUnauthorized = false;
+      let headMember: ChatMember;
+      try {
+        headMember = await readMember(head);
+      } catch {
+        presenceUnauthorized = true;
+        pauseRoomMemberPresenceReads();
+        headMember = { userId: head.userId, presence: false };
+      }
+      if (presenceUnauthorized) {
+        return [
+          headMember,
+          ...tail.map((member) => ({
+            userId: member.userId,
+            presence: false,
+          })),
+        ];
+      }
+      const rest = await Promise.all(
+        tail.map(async (member) => {
+          try {
+            return await readMember(member);
+          } catch {
+            pauseRoomMemberPresenceReads();
+            return { userId: member.userId, presence: false };
+          }
+        }),
+      );
+      return [headMember, ...rest];
     },
     [client],
   );
@@ -2638,72 +2711,14 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({ children }) => {
     refreshSession: recoverMatrixSession,
     sessionRefreshFailedDuringCall,
   };
-  return (
-    <MatrixContext.Provider value={value}>{children}</MatrixContext.Provider>
-  );
+  React.useEffect(() => {
+    publishMatrixValue(value);
+  });
+  if (headless) return null;
+  return children;
 };
 
-const noopMatrixContext: MatrixContextType = {
-  client: null,
-  isMatrixAvailable: false,
-  isAuthenticated: false,
-  isConnecting: false,
-  connectionStatus: 'connected',
-  retryMatrixConnection: async () => {},
-  connectionRetryFailed: false,
-  createRoom: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  ensureDirectRoom: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  ensureRoomMembers: async (_roomId, matrixUserIds) => [...matrixUserIds],
-  ensureNetworkRoom: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  ensureEcosystemRoom: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  ensurePublicRoom: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  sendMessage: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  editRoomMessage: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  redactRoomEvent: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  toggleReaction: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  getRoomMessages: () => null,
-  loadRoomHistory: async () => ({ hasMoreOlder: false, addedEvents: 0 }),
-  joinRoom: async (): Promise<string> => {
-    throw new Error('Matrix unavailable');
-  },
-  registerRoomListener: () => {},
-  unregisterRoomListener: () => {},
-  registeredRoomListeners: [],
-  getPinnedMessageIds: () => [],
-  togglePinnedMessage: async () => {},
-  getRoomMembers: async () => [],
-  markRoomRead: async () => {
-    throw new Error('Matrix unavailable');
-  },
-  refreshSession: async () => false,
-  sessionRefreshFailedDuringCall: false,
-};
-
-export const useMatrix = () => {
-  const context = React.useContext(MatrixContext);
-  if (!context) {
-    return noopMatrixContext;
-  }
-  return context;
-};
+export { useMatrix } from './matrix-context';
 
 export const RoomEvent = MatrixSdk.RoomEvent;
 export const EventType = MatrixSdk.EventType;
