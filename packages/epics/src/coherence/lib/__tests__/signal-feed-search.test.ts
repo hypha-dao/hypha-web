@@ -177,6 +177,8 @@ describe('feed title search', () => {
     );
     expect(sortToggleSource).toContain('data-testid="signal-sort-tabs"');
     expect(sortToggleSource).toContain('grid-cols-3');
+    expect(sortToggleSource).toContain('md:flex md:w-auto');
+    expect(sortToggleSource).toContain('md:w-auto md:flex-none');
     expect(sortToggleSource).toContain('h-7 min-h-0');
     expect(sortToggleSource).toContain(
       '!bg-foreground !text-background hover:!bg-foreground/90',

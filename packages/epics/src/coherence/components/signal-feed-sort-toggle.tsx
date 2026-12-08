@@ -30,7 +30,7 @@ export function SignalFeedSortToggle({
       role="group"
       aria-label={t('signalSortBy')}
       data-testid="signal-sort-tabs"
-      className="grid w-full min-w-0 max-w-full grid-cols-3 gap-1"
+      className="grid w-full min-w-0 max-w-full grid-cols-3 gap-1 md:flex md:w-auto md:max-w-none"
     >
       {SIGNAL_SORTS.map((value) => {
         const active = sort === value;
@@ -44,7 +44,7 @@ export function SignalFeedSortToggle({
             aria-pressed={active}
             data-testid={`signal-sort-${value}`}
             className={cn(
-              'h-7 min-h-0 w-full min-w-0 px-1 py-0 text-[10px] tracking-wide sm:px-2 sm:text-1',
+              'h-7 min-h-0 w-full min-w-0 px-1 py-0 text-[10px] tracking-wide md:w-auto md:flex-none md:px-2.5 md:text-1',
               active &&
                 '!bg-foreground !text-background hover:!bg-foreground/90',
             )}
