@@ -183,11 +183,16 @@ function isBridgeKycLinkRecord(
 
 export type BridgeGetCustomerKycLinkOptions = {
   endorsement?: string;
+  /**
+   * Documented `dedicated=true`: the hosted flow only asks for what the customer still owes.
+   * The returned `url` is an empty string when nothing is outstanding.
+   */
+  dedicated?: boolean;
   /** Must match the email used when the Bridge customer was created. */
   email?: string;
 };
 
-function buildCustomerKycLinkQuery(
+export function buildCustomerKycLinkQuery(
   options?: BridgeGetCustomerKycLinkOptions,
 ): string {
   if (!options) {
@@ -197,6 +202,9 @@ function buildCustomerKycLinkQuery(
   const params = new URLSearchParams();
   if (options.endorsement) {
     params.set('endorsement', options.endorsement);
+  }
+  if (options.dedicated) {
+    params.set('dedicated', 'true');
   }
   if (options.email) {
     params.set('email', options.email);
@@ -220,6 +228,7 @@ export function normalizeBridgeCustomerKycLinkResponse(
 
   if (typeof parsed === 'object' && parsed !== null) {
     const record = parsed as Record<string, unknown>;
+    // An empty string is meaningful: with `dedicated=true` it means nothing is outstanding.
     const link =
       typeof record.url === 'string'
         ? record.url
@@ -227,7 +236,7 @@ export function normalizeBridgeCustomerKycLinkResponse(
         ? record.kyc_link
         : null;
 
-    if (link) {
+    if (link !== null) {
       return {
         id:
           typeof record.id === 'string' &&

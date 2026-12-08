@@ -78,6 +78,7 @@ const optionalOnboardingFields = {
 export const schemaRequestEndorsementKyc = z
   .object({
     endorsement: z.string().trim().min(1),
+    purpose: z.enum(['endorsement', 'source_of_funds']).optional(),
   })
   .strict();
 

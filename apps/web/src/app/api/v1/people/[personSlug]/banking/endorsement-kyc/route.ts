@@ -47,6 +47,7 @@ export async function POST(
         personSlug,
         authToken: authResult.authToken,
         endorsement: parsed.data.endorsement,
+        purpose: parsed.data.purpose,
       },
       { db },
     );
