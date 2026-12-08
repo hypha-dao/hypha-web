@@ -108,6 +108,9 @@ export async function GET(
       maxStaleMs: TELEMETRY_MAX_STALE_MS,
       ttlSeconds: TELEMETRY_CACHE_TTL_SECONDS,
       load: () => fetchEnergyTelemetry({ communityId, period }),
+      // Partial fills keep day-cache progress but must not pin incomplete
+      // totals in the shared aggregate cache.
+      shouldStore: (value) => value.partial !== true,
       // Parallel cold aggregates slow each other down past the query timeout,
       // so one instance per region queries Azure and the rest wait for it.
       coalesce: { waitMs: 55_000, lockSeconds: maxDuration },
@@ -115,7 +118,9 @@ export async function GET(
 
     return NextResponse.json(telemetry, {
       headers: {
-        'Cache-Control': 'private, max-age=30, stale-while-revalidate=60',
+        'Cache-Control': telemetry.partial
+          ? 'private, max-age=0, must-revalidate'
+          : 'private, max-age=30, stale-while-revalidate=60',
       },
     });
   } catch (error) {

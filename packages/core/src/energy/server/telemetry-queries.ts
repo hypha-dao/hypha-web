@@ -33,7 +33,15 @@ const telemetryDayCache = createTtlCache<EnergyTelemetryAggregateRow[]>(
   ENERGY_TELEMETRY_DAY_TTL_MS,
 );
 
-const communityWindowLoads = new Map<number, Promise<void>>();
+const communityWindowLoads = new Map<number, Promise<boolean>>();
+
+/**
+ * Leave headroom under the 90s route / 85s client budgets. Past this we stop
+ * scanning and return whatever days are already cached as `partial`.
+ */
+const TELEMETRY_FILL_BUDGET_MS = 50_000;
+/** Azure day scans: a few days per query balances timeout risk vs latency. */
+const TELEMETRY_FILL_DAY_CHUNK = 3;
 
 let energyDbPool: Pool | undefined;
 
@@ -185,37 +193,53 @@ async function queryTelemetryWindow(
   return result.rows;
 }
 
+/**
+ * Loads missing UTC days into the day cache. Returns `true` when the window
+ * is still incomplete (budget/timeout) so the caller can assemble a partial
+ * response without storing it as a complete aggregate.
+ */
 async function fillMissingTelemetryDays(
   pool: Pool,
   communityId: number,
   dayKeys: string[],
   settledEmptyDays: Set<string> = new Set(),
-): Promise<void> {
-  const run = async () => {
+  deadlineMs = Date.now() + TELEMETRY_FILL_BUDGET_MS,
+): Promise<boolean> {
+  const run = async (): Promise<boolean> => {
     const missing = missingTelemetryRange(
       dayKeys,
       cachedDaysFor(communityId, dayKeys, settledEmptyDays),
     );
-    if (!missing) return;
+    if (!missing) return false;
 
-    // One UTC day per query. Days that return stay in the day cache; a
-    // mid-fill timeout rethrows so the assembled period is not cached as
-    // complete zeros for the missing days. The next retry only scans gaps.
-    const rangeDays = utcDayKeysInRange(missing.from, missing.to);
-    for (const day of rangeDays) {
-      if (cachedDaysFor(communityId, [day], settledEmptyDays).has(day)) {
-        continue;
+    const rangeDays = utcDayKeysInRange(missing.from, missing.to).filter(
+      (day) => !cachedDaysFor(communityId, [day], settledEmptyDays).has(day),
+    );
+
+    for (let i = 0; i < rangeDays.length; i += TELEMETRY_FILL_DAY_CHUNK) {
+      if (Date.now() >= deadlineMs) {
+        console.warn(
+          `[energy/telemetry] community ${communityId} hit fill budget with ${
+            rangeDays.length - i
+          } day(s) left; serving partial`,
+        );
+        return true;
       }
-      const from = utcDayStart(day);
-      const to = utcDayStart(nextUtcDayKey(day));
+
+      const chunk = rangeDays.slice(i, i + TELEMETRY_FILL_DAY_CHUNK);
+      const from = utcDayStart(chunk[0]!);
+      const to = utcDayStart(nextUtcDayKey(chunk[chunk.length - 1]!));
       let rows: EnergyTelemetryAggregateRow[];
       try {
         rows = await queryTelemetryWindow(pool, communityId, from, to, 'day');
       } catch (error) {
-        if (isTransientEnergyDbError(error)) {
+        const haveDays =
+          cachedDaysFor(communityId, dayKeys, settledEmptyDays).size > 0;
+        if (isTransientEnergyDbError(error) && haveDays) {
           console.warn(
-            `[energy/telemetry] community ${communityId} stopped at ${day} after a transient error; keeping loaded days for retry`,
+            `[energy/telemetry] community ${communityId} stopped at ${chunk[0]} after a transient error; serving partial`,
           );
+          return true;
         }
         throw error;
       }
@@ -224,25 +248,38 @@ async function fillMissingTelemetryDays(
         (dayKey, dayRows) => {
           telemetryDayCache.set(dayCacheKey(communityId, dayKey), dayRows);
         },
-        [day],
+        chunk,
       );
-      const dayRows = telemetryDayCache.get(dayCacheKey(communityId, day));
-      if (dayRows && dayRows.length === 0 && isRecentEmptyDay(day)) {
-        settledEmptyDays.add(day);
+      for (const day of chunk) {
+        const dayRows = telemetryDayCache.get(dayCacheKey(communityId, day));
+        if (dayRows && dayRows.length === 0 && isRecentEmptyDay(day)) {
+          settledEmptyDays.add(day);
+        }
       }
     }
+    return false;
   };
 
   const previous = communityWindowLoads.get(communityId);
-  const chained = previous ? previous.then(run, run) : run();
+  // Always run after the prior community fill settles — periods share this
+  // queue, and an incomplete 7d must not skip a later 30d scan.
+  const chained = previous
+    ? previous.then(
+        () => run(),
+        () => run(),
+      )
+    : run();
   communityWindowLoads.set(communityId, chained);
+  let incomplete = false;
   try {
-    await chained;
+    incomplete = await chained;
   } finally {
     if (communityWindowLoads.get(communityId) === chained) {
       communityWindowLoads.delete(communityId);
     }
   }
+
+  if (incomplete) return true;
 
   if (
     missingTelemetryRange(
@@ -250,13 +287,15 @@ async function fillMissingTelemetryDays(
       cachedDaysFor(communityId, dayKeys, settledEmptyDays),
     )
   ) {
-    await fillMissingTelemetryDays(
+    return fillMissingTelemetryDays(
       pool,
       communityId,
       dayKeys,
       settledEmptyDays,
+      deadlineMs,
     );
   }
+  return false;
 }
 
 function rowsForDays(
@@ -305,15 +344,20 @@ async function queryEnergyTelemetryUncached(input: {
   }
 
   const dayKeys = telemetryPeriodDayKeys(input.period);
-  await fillMissingTelemetryDays(pool, input.communityId, dayKeys);
+  const incomplete = await fillMissingTelemetryDays(
+    pool,
+    input.communityId,
+    dayKeys,
+  );
 
-  return assembleEnergyTelemetry({
+  const telemetry = assembleEnergyTelemetry({
     period: input.period,
     communityId: input.communityId,
     configured: true,
     rows: rowsForDays(input.communityId, dayKeys),
     sourceLabels: input.sourceLabels,
   });
+  return incomplete ? { ...telemetry, partial: true } : telemetry;
 }
 
 export async function fetchEnergyTelemetry(input: {
@@ -327,12 +371,15 @@ export async function fetchEnergyTelemetry(input: {
   }
 
   const cacheKey = `${input.communityId}:${period}`;
-  const telemetry = await telemetryCache.getOrLoad(cacheKey, () =>
-    queryEnergyTelemetryUncached({
-      communityId: input.communityId,
-      period,
-      sourceLabels: input.sourceLabels,
-    }),
+  const telemetry = await telemetryCache.getOrLoad(
+    cacheKey,
+    () =>
+      queryEnergyTelemetryUncached({
+        communityId: input.communityId,
+        period,
+        sourceLabels: input.sourceLabels,
+      }),
+    (value) => value.partial !== true,
   );
   return structuredClone(telemetry);
 }

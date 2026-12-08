@@ -225,15 +225,16 @@ export function MemberEnergyHome({
   const youUse = sum(home.use);
   const shareKnown = home.makeKnown && home.useKnown;
   const youShare = home.paired ? Math.max(0, youMake - youUse) : 0;
-  // A cold 7d aggregate often 503s once, then succeeds on retry. Until those
-  // retries are exhausted, keep the skeleton — the error copy plus example
-  // charts was what showed up on the phone before the data arrived.
+  // Skeleton only while this period has nothing to paint. Retries keep the
+  // loading copy (not example charts) until they give up; a partial payload
+  // with dataFrom still counts as live so the chart can land.
   const retryingTelemetry = Boolean(telemetryError) && !retriesExhausted;
   const personalLoading =
-    (telemetryLoading || retryingTelemetry) &&
-    (telemetry === undefined || !matchingTelemetry);
+    !matchingTelemetry && (telemetryLoading || retryingTelemetry);
   const awaitingPeriod = Boolean(
-    !live && (retryingTelemetry || (!telemetryError && telemetryLoading)),
+    !live &&
+      !matchingTelemetry &&
+      (retryingTelemetry || (!telemetryError && telemetryLoading)),
   );
   const spaceMade = live
     ? matchingTelemetry!.totals.producedKwh
