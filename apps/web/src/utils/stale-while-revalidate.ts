@@ -131,11 +131,14 @@ function refresh<T>({
 }
 
 /**
- * Waits while another instance is loading `key` and resolves with its stored
- * entry; `undefined` means nothing was loading. Throws
- * `StaleWhileRevalidateBusyError` when that load is still running after
- * `waitMs` or ended without storing, so callers retry later instead of all
+ * Waits while another instance is loading `key` and resolves with a usable
+ * stored entry; `undefined` means nothing was loading or the load finished
+ * without a usable store. Throws `StaleWhileRevalidateBusyError` when that
+ * load is still running after `waitMs`, so callers retry later instead of all
  * starting the same load at once.
+ *
+ * Rejected/stale shared entries are skipped while the load is still marked —
+ * returning them early made the caller start a second cold load.
  *
  * Best effort: the runtime cache has no create-if-absent write, so instances
  * that check within the same moment can both miss the marker and both load.
@@ -144,18 +147,22 @@ function refresh<T>({
 async function waitForLoadElsewhere(
   key: string,
   waitMs: number,
+  isAcceptable: (entry: Entry<unknown>) => boolean,
 ): Promise<Entry<unknown> | undefined> {
   if (!(await isLoadingElsewhere(key))) return undefined;
   const deadline = Date.now() + waitMs;
   do {
     const entry = await readShared(key);
-    if (entry) return entry;
+    if (entry && isAcceptable(entry)) return entry;
     if (Date.now() >= deadline) break;
     await new Promise((resolve) => setTimeout(resolve, LOADING_POLL_MS));
   } while (await isLoadingElsewhere(key));
   const entry = await readShared(key);
-  if (entry) return entry;
-  throw new StaleWhileRevalidateBusyError(key);
+  if (entry && isAcceptable(entry)) return entry;
+  if (await isLoadingElsewhere(key)) {
+    throw new StaleWhileRevalidateBusyError(key);
+  }
+  return undefined;
 }
 
 /**
@@ -224,15 +231,12 @@ export async function readStaleWhileRevalidate<T>(
   }
 
   if (!entry && coalesce && !refreshing.has(key)) {
-    entry = await waitForLoadElsewhere(key, coalesce.waitMs);
-    if (entry) {
-      if (!isWithinMaxStale(entry) || !valueIsUsable(entry)) {
-        dropRejected(entry);
-        entry = localEntries.get(key);
-      } else {
-        localEntries.set(key, entry);
-      }
-    }
+    entry = await waitForLoadElsewhere(
+      key,
+      coalesce.waitMs,
+      (candidate) => isWithinMaxStale(candidate) && valueIsUsable(candidate),
+    );
+    if (entry) localEntries.set(key, entry);
   }
 
   if (!entry) {
