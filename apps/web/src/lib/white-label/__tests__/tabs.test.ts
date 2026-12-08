@@ -54,6 +54,7 @@ describe('tabs in the config', () => {
       'memory',
       'calendar',
       'ecosystem-navigation',
+      'wallet',
     ]);
     for (const tab of WL_TABS) expect(WL_SECTIONS).toContain(tab);
     expect(WL_TABS).not.toContain('banking');

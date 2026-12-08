@@ -58,6 +58,7 @@ export function useWhiteLabelMenuItems(
   const pathname = usePathname() ?? '';
   const t = useTranslations('Common');
   const tNav = useTranslations('SelectNavigationAction');
+  const tNavigation = useTranslations('Navigation');
   const tCoherence = useTranslations('CoherenceTab');
   const { available, settled } = useTabAvailability(spaceSlug, flags);
 
@@ -97,6 +98,8 @@ export function useWhiteLabelMenuItems(
           return t('quests');
         case 'members':
           return t('Members');
+        case 'wallet':
+          return tNavigation('myWallet');
         case 'treasury':
           return t('Treasury');
         case 'calendar':

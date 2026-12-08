@@ -1,5 +1,6 @@
 import { isSpaceContextSectionKey } from '@hypha-platform/core/space-context/constants';
 
+import { RESERVED_PERSON_SLUGS } from './person';
 import { RESERVED_QUEST_SLUGS } from './quest';
 import type { CreateAction } from './types';
 
@@ -106,6 +107,15 @@ export const WL_API_SIGNED_IN_READ_ALLOWLIST: readonly string[] = [
   // the own Space and PUBLIC Spaces (`keepPublicSpaces`, interim until #2652
   // enforces visibility on the route for everyone). The main app is unchanged.
   '/api/v1/spaces/:slug/organisation',
+  // The Wallet tab (#2939): the visitor's own balances of the tokens, and the
+  // energy bill. Both handlers answer a host request (the Space header set by
+  // middleware) only when the token's person is `:personSlug`: another
+  // person's slug is a 403. On a host the energy home also lists the host's
+  // own Space only, without bank details. A request without the header (the
+  // main app) is answered as before. `:personSlug` never takes the names of the static
+  // routes beside it (see `RESERVED_PERSON_SLUGS`).
+  '/api/v1/people/:personSlug/assets',
+  '/api/v1/people/:personSlug/energy/home',
 ];
 
 /**
@@ -247,6 +257,10 @@ export function isApiUploadAllowed(
 }
 
 const PARAM_SEGMENT = /^[A-Za-z0-9_.-]{1,200}$/;
+// Stored person slugs come from free-text nicknames, so they may hold non-ASCII
+// letters; separators, control characters and dot segments are still refused.
+// eslint-disable-next-line no-control-regex
+const PERSON_SEGMENT = /^[^/\\\x00-\x1f\x7f]{1,200}$/;
 /** Document slugs come from `slugify` and may hold a few more characters. */
 const DOCUMENT_SLUG_SEGMENT = /^[A-Za-z0-9_.~+*$()'!:@-]{1,255}$/;
 const ALLOWED_METHODS = new Set(['GET', 'HEAD']);
@@ -276,6 +290,14 @@ function matches(
         // Static routes beside `quests/[questSlug]` (drafts, draft helper,
         // create page) are not quest slugs and are not served on a host.
         PARAM_SEGMENT.test(actual) && !RESERVED_QUEST_SLUGS.includes(actual)
+      );
+    }
+    if (part === ':personSlug') {
+      return (
+        PERSON_SEGMENT.test(actual) &&
+        actual !== '.' &&
+        actual !== '..' &&
+        !RESERVED_PERSON_SLUGS.includes(actual)
       );
     }
     if (part === ':contextSectionKey') {

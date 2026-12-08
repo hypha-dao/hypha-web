@@ -32,6 +32,7 @@ import { hasEmojiOrLink, tryDecodeUriPart } from '@hypha-platform/ui-utils';
 import { ProfileRouteParams } from '@hypha-platform/epics';
 import { web3Client } from '@hypha-platform/core/server';
 import { erc20Abi } from 'viem';
+import { refuseOtherPersonOnMappedHost } from '@web/lib/white-label/person-self-check';
 
 type HoldingRead = {
   /** Null when balanceOf failed. The row stays at zero, matching the old per-token catch. */
@@ -127,6 +128,15 @@ export async function GET(
   if (!authToken) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+
+  // A request from a mapped host reads its own person only; the main app
+  // (no Space header) is unchanged.
+  const otherPerson = await refuseOtherPersonOnMappedHost(
+    request,
+    personSlug,
+    authToken,
+  );
+  if (otherPerson) return otherPerson;
 
   try {
     const person = await findPersonBySlug(

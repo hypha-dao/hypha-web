@@ -92,6 +92,7 @@ export const WL_SECTIONS = [
   'quests',
   'rewards',
   'treasury',
+  'wallet',
 ] as const;
 
 /**
@@ -102,7 +103,9 @@ export const WL_SECTIONS = [
  * Treasury and Rewards from the Overview dashboard, as in the main app, and
  * each follows its parent (see `isTabVisible`). A client's `tabs` that lists
  * either drops it when parsed. `compass` is the Space's `context` screen: the
- * tab id is the URL segment (see `tabOfScreen`).
+ * tab id is the URL segment (see `tabOfScreen`). `wallet` is the Space's
+ * Wallet screen under the same key and segment; it needs login (see
+ * `WL_LOGIN_ONLY_TABS`).
  */
 export const WL_TABS = [
   'overview',
@@ -117,7 +120,15 @@ export const WL_TABS = [
   'memory',
   'calendar',
   'ecosystem-navigation',
+  'wallet',
 ] as const;
+
+/**
+ * Tabs served only on a host with login: the page reads the signed-in
+ * visitor's own data. Everywhere else (a read-only host, the frame) they are
+ * the white-label 404 and out of the menu. See `withoutLoginOnlyTabs`.
+ */
+export const WL_LOGIN_ONLY_TABS: readonly string[] = ['wallet'];
 
 /** Cookie next-intl uses for the chosen locale. */
 export const WL_LOCALE_COOKIE = 'NEXT_LOCALE';

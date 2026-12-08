@@ -120,7 +120,8 @@ describe('/api allowlist: signed-in reads, on the real allowlist', () => {
       '/api/v1/people/me/intelligence',
       '/api/v1/people/me/message-inbox-context',
       '/api/v1/people/some-person/spaces',
-      '/api/v1/people/some-person/assets',
+      '/api/v1/people/some-person/banking/accounts',
+      '/api/v1/people/some-person/transactions',
       '/api/v1/people/search',
       // The Compass reads are on the base list since #2901; their write-only
       // siblings stay refused.

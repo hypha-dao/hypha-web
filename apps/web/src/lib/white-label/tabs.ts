@@ -5,7 +5,7 @@ import {
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
 
-import { WL_TABS } from './constants';
+import { WL_LOGIN_ONLY_TABS, WL_TABS } from './constants';
 import type { Tab } from './types';
 
 const KNOWN: readonly string[] = WL_TABS;
@@ -108,6 +108,20 @@ export function spaceTabs(
 }
 
 /**
+ * The tabs a request may show: without login (a read-only host, the frame) the
+ * tabs that read the visitor's own data are left out, so the menu, the landing
+ * and the 404 of the section layouts all follow one list. Pure.
+ */
+export function withoutLoginOnlyTabs(
+  tabs: readonly Tab[],
+  login: boolean,
+): Tab[] {
+  return login
+    ? [...tabs]
+    : tabs.filter((tab) => !WL_LOGIN_ONLY_TABS.includes(tab));
+}
+
+/**
  * Tabs the Space leaves out of its mobile menu (`hiddenMobile`, below the `xl`
  * width as in the main app). They stay in the desktop menu and reachable by
  * URL. Applies to every client. Pure.
@@ -133,7 +147,16 @@ export function isTabVisible(
   return (tabs as readonly string[]).includes(tab);
 }
 
-/** The landing tab: the first listed (the first in product order for all). */
+/**
+ * The landing tab: the first listed (the first in product order for all),
+ * skipping tabs that need a signed-in visitor (Wallet): the landing is for
+ * everyone, signed in or not. Only a list of nothing else lands on one.
+ */
 export function landingTab(tabs: readonly Tab[] | undefined): Tab {
-  return tabs?.[0] ?? WL_TABS[0];
+  const list = tabs ?? WL_TABS;
+  return (
+    list.find((tab) => !WL_LOGIN_ONLY_TABS.includes(tab)) ??
+    list[0] ??
+    WL_TABS[0]
+  );
 }
