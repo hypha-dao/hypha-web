@@ -33,11 +33,36 @@ export function servedQuestSlug(raw: string): string | null {
 
 /**
  * The tab a `[questTab]` segment names when it is served here, or `null` (the
- * 404). Overview is the bare detail URL; Settings (edit controls only) is not
- * served.
+ * 404). Overview is the bare detail URL; Updates is always served; Settings
+ * (edit controls only) only where the client enabled quest editing
+ * (`settingsServed`, from the request's create actions, never the URL).
  */
-export function servedQuestTab(raw: string): 'updates' | null {
-  return raw === 'updates' ? 'updates' : null;
+export function servedQuestTab(
+  raw: string,
+  settingsServed = false,
+): 'updates' | 'settings' | null {
+  if (raw === 'updates') return 'updates';
+  return raw === 'settings' && settingsServed ? 'settings' : null;
+}
+
+/**
+ * Where the quest detail navigates in code (after a save from Settings, after
+ * a delete), as URLs of this tree. A client that opens details in the full app
+ * (`detailView`) goes to the list.
+ */
+export function questDetailHrefs(
+  sectionHref: (section: string) => string,
+  questSlug: string,
+  { detailView = 'embedded' }: { detailView?: DetailView } = {},
+): { list: string; quest: string } {
+  const list = sectionHref('quests');
+  return {
+    list,
+    quest:
+      detailView === 'embedded'
+        ? sectionHref(`quests/${encodeURIComponent(questSlug)}`)
+        : list,
+  };
 }
 
 /**

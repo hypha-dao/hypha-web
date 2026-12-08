@@ -1,7 +1,10 @@
 import { notFound } from 'next/navigation';
-import { SpaceQuestDetail, SpaceTabAccessWrapper } from '@hypha-platform/epics';
+import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
 
 import { servedQuestSlug, servedQuestTab } from '@web/lib/white-label/quest';
+import { requireCreateAction } from '@web/lib/white-label/require-create-action';
+
+import { WhiteLabelQuestDetail } from '../../quest-detail-client';
 
 type PageProps = {
   params: Promise<{
@@ -13,20 +16,23 @@ type PageProps = {
 };
 
 /**
- * Quest tabs served here: Updates only. Settings is edit controls only and is
- * not served; any other tab is the white-label 404.
+ * Quest tabs served here: Updates, and Settings (edit controls) only on a host
+ * with login whose client enabled `quest` (checked here on the server, not
+ * only in the client; otherwise the white-label 404). Any other tab is the
+ * 404. Who may edit is decided by the write routes.
  */
 export default async function WhiteLabelQuestTabPage(props: PageProps) {
   const { id: slug, questSlug: raw, questTab } = await props.params;
   const questSlug = servedQuestSlug(raw);
-  const tab = servedQuestTab(questTab);
-  if (!questSlug || !tab) notFound();
+  if (!questSlug) notFound();
+  if (questTab === 'settings') await requireCreateAction('quest');
+  const tab = servedQuestTab(questTab, true);
+  if (!tab) notFound();
 
   return (
     <SpaceTabAccessWrapper spaceSlug={slug}>
       <div className="w-full min-w-0 py-4">
-        <SpaceQuestDetail
-          readOnly
+        <WhiteLabelQuestDetail
           spaceSlug={slug}
           questSlug={questSlug}
           tab={tab}
