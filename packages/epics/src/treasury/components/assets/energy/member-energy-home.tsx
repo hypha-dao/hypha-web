@@ -225,9 +225,10 @@ export function MemberEnergyHome({
   const youUse = sum(home.use);
   const shareKnown = home.makeKnown && home.useKnown;
   const youShare = home.paired ? Math.max(0, youMake - youUse) : 0;
-  // Skeleton only on the first cold load. Period switches reshape the chart
-  // from placeholder labels immediately while the next aggregate loads.
-  const personalLoading = telemetryLoading && telemetry === undefined;
+  // Skeleton on cold load and on period switches (keepPreviousData can still
+  // hold 7d while Today is fetching — paint a skeleton, not dummy readings).
+  const personalLoading =
+    telemetryLoading && (telemetry === undefined || !matchingTelemetry);
   const awaitingPeriod = Boolean(!live && !telemetryError && telemetryLoading);
   const spaceMade = live
     ? matchingTelemetry!.totals.producedKwh
