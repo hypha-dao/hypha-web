@@ -164,6 +164,28 @@ export type GrantResult = {
 };
 
 /**
+ * After a grant's transaction commits, links the client again. A client the authorization server
+ * registered while that transaction ran was not visible to it, and the registration hook could not
+ * see the uncommitted grant, so neither made the link; whichever runs last does. Idempotent, best
+ * effort (the next metadata refresh links it too).
+ */
+async function linkAfterCommit(
+  ctx: OpsContext,
+  slug: string,
+  clientId: string,
+): Promise<void> {
+  const client = await ctx.pool.connect().catch(() => null);
+  if (!client) return;
+  try {
+    await linkClientToChannel(client, clientId, slug);
+  } catch {
+    // Best effort; see above.
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * Allows a client on a channel. The client may not be known to the authorization server yet (a
  * metadata-document client before its first connection): its link is then made when it first
  * connects (`onClientCreated`), and the ceiling must be named. A revoked grant is replaced by a new
@@ -175,7 +197,7 @@ export async function createGrant(
 ): Promise<GrantResult> {
   const clientId = validateClientId(input.clientId);
   const note = validateNote(input.note);
-  return inTransaction(ctx, async (tx) => {
+  const result = await inTransaction(ctx, async (tx) => {
     const channel = await lockChannel(tx, input.channelSlug);
     if (channel.status === 'revoked')
       throw new OpsError('state', `channel "${channel.slug}" is revoked`);
@@ -246,6 +268,9 @@ export async function createGrant(
     });
     return { channel: channel.slug, clientId, status, ceiling, linked };
   });
+  if (result.status === 'active')
+    await linkAfterCommit(ctx, result.channel, clientId);
+  return result;
 }
 
 /** `pending` → `active`, with its link. */
@@ -257,7 +282,7 @@ export async function approveGrant(
     approvedByPersonId?: number | null;
   },
 ): Promise<GrantResult> {
-  return inTransaction(ctx, async (tx) => {
+  const result = await inTransaction(ctx, async (tx) => {
     const channel = await lockChannel(tx, input.channelSlug);
     if (channel.status === 'revoked')
       throw new OpsError('state', `channel "${channel.slug}" is revoked`);
@@ -280,11 +305,13 @@ export async function approveGrant(
     return {
       channel: channel.slug,
       clientId: grant.client_id,
-      status: 'active',
+      status: 'active' as const,
       ceiling: grant.scope_ceiling,
       linked,
     };
   });
+  await linkAfterCommit(ctx, result.channel, result.clientId);
+  return result;
 }
 
 /**
@@ -392,7 +419,7 @@ export async function reactivateGrant(
   ctx: OpsContext,
   input: { channelSlug: string; clientId: string },
 ): Promise<GrantResult> {
-  return inTransaction(ctx, async (tx) => {
+  const result = await inTransaction(ctx, async (tx) => {
     const channel = await lockChannel(tx, input.channelSlug);
     if (channel.status === 'revoked')
       throw new OpsError('state', `channel "${channel.slug}" is revoked`);
@@ -413,11 +440,13 @@ export async function reactivateGrant(
     return {
       channel: channel.slug,
       clientId: grant.client_id,
-      status: 'active',
+      status: 'active' as const,
       ceiling: grant.scope_ceiling,
       linked,
     };
   });
+  await linkAfterCommit(ctx, result.channel, result.clientId);
+  return result;
 }
 
 /** Revokes a grant in the caller's transaction (also used by a channel's cascade revoke). */

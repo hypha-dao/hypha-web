@@ -169,7 +169,9 @@ export function cleanRegistrationBody(
       );
   }
   // The authorize hook always adds offline_access, so a registered client must be able to carry it.
-  const scopes = [...new Set([...requested, 'offline_access'])];
+  // Every client needs spaces:read for its channel grant (whose ceiling always holds it): without
+  // it the client would be registered but never granted. The person still approves each scope.
+  const scopes = [...new Set([...requested, 'spaces:read', 'offline_access'])];
 
   const body: Json = {
     redirect_uris: uris,

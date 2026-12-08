@@ -1,6 +1,6 @@
 import type { AuthDbPool } from './db';
 import { classifyClient, type ClientKind } from './consent';
-import { GrantError, replaceGrantIn, type GrantValue } from './grants';
+import { replaceGrantIn, type GrantValue } from './grants';
 import { clientIconPath } from './client-icon';
 import { HYPHA_CHANNEL_ID } from './client-profiles';
 import { channelSlugOfResource, kindOfResource } from './config';
@@ -67,8 +67,8 @@ export type ConnectedApp = {
    */
   spacesEditable: boolean;
   /**
-   * Whether the app reads spaces on the channel shown: the consent holds `spaces:read`, or the
-   * shown choice is a Hypha one kept from an earlier approval (which had it).
+   * Whether the app reads spaces on the channel shown: the consent holds `spaces:read`, or a
+   * choice is stored on that channel (only an approval with `spaces:read` stores one).
    */
   readsSpaces: boolean;
   connectedAt: Date;
@@ -175,12 +175,10 @@ export async function listConnectedApps(
           ? spacesByClient.get(key(r.clientId, channelId)) ?? []
           : null,
       spacesEditable: channelId === HYPHA_CHANNEL_ID,
-      // A retained Hypha choice was stored by an approval that had spaces:read, and that
-      // connection's tokens may still carry it, even when the last approval (on another
-      // channel) left it out.
+      // A stored choice on the shown channel was written by an approval that had spaces:read,
+      // and that connection's tokens may still carry it, even when the last approval left it out.
       readsSpaces:
-        asArray(r.scopes).includes('spaces:read') ||
-        channelId !== consentChannel,
+        asArray(r.scopes).includes('spaces:read') || mode !== undefined,
       connectedAt: r.connectedAt,
       lastActiveAt: r.lastActiveAt ?? null,
     };
@@ -271,7 +269,11 @@ export async function disconnectConnectedApp(
   });
 }
 
-export type ChangeSpacesResult = 'ok' | 'not_found' | 'no_read_scope';
+export type ChangeSpacesResult =
+  | 'ok'
+  | 'not_found'
+  | 'no_read_scope'
+  | 'not_editable';
 
 /**
  * Changes which spaces a connected app may use, without disconnecting it. The new choice
@@ -306,17 +308,16 @@ export async function changeConnectedAppSpaces(
       'select 1 from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
       [personId, row.clientId, HYPHA_CHANNEL_ID],
     );
-    const consentChannel = (await consentChannels(tx, [row]))[0]!;
-    const channelId = hyphaChoice.length ? HYPHA_CHANNEL_ID : consentChannel;
-    // As `readsSpaces` in the list: a kept Hypha choice came from an approval with spaces:read.
-    if (
-      !asArray(row.scopes).includes('spaces:read') &&
-      channelId === consentChannel
-    )
-      return 'no_read_scope';
-    if (value !== 'all' && channelId !== HYPHA_CHANNEL_ID)
-      throw new GrantError('unknown_space');
-    await replaceGrantIn(tx, personId, row.clientId, channelId, value);
+    // The page offers the change only for a Hypha choice (`spacesEditable`). When the target is
+    // not Hypha any more (the Hypha grant was revoked after the page loaded), nothing is written:
+    // the person edited a choice that is gone, and the page asks to reload.
+    if (!hyphaChoice.length) {
+      const [consentChannel] = await consentChannels(tx, [row]);
+      if (consentChannel !== HYPHA_CHANNEL_ID) return 'not_editable';
+      // As `readsSpaces` in the list: no stored choice, so the consent must hold the read scope.
+      if (!asArray(row.scopes).includes('spaces:read')) return 'no_read_scope';
+    }
+    await replaceGrantIn(tx, personId, row.clientId, HYPHA_CHANNEL_ID, value);
     return 'ok';
   });
 }

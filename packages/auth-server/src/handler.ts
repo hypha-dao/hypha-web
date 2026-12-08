@@ -114,46 +114,44 @@ export function createAuthServerHandler(
       // (a write switch turned off must not leave a write scope on a channel row). Resolves at
       // once after a success; after a failure it is tried again here. While it fails with writes
       // off nothing is served (a stale row could offer a write scope); with writes on a stale
-      // row can only lack them, so the request goes on.
-      if (
+      // row can only lack them, so the request goes on. The refusal is logged and answered with
+      // CORS like any other answer.
+      const unsynced =
         (await server.ensureChannelResourceSync()) < 0 &&
-        !config.mcpWritesEnabled
-      )
-        return new Response(
-          JSON.stringify({ error: 'temporarily_unavailable' }),
-          {
+        !config.mcpWritesEnabled;
+      const rel = url.pathname.slice(AUTH_SERVER_API_BASE_PATH.length);
+      if (
+        !unsynced &&
+        (rel === CONNECTED_APPS_DISCONNECT_PATH ||
+          rel === CONNECTED_APPS_SPACES_PATH)
+      ) {
+        return await handleConnectedApps(server, config, request, rel);
+      }
+      const response = unsynced
+        ? new Response(JSON.stringify({ error: 'temporarily_unavailable' }), {
             status: 503,
             headers: {
               'content-type': 'application/json',
               'cache-control': 'no-store',
               'retry-after': '5',
             },
-          },
-        );
-      const rel = url.pathname.slice(AUTH_SERVER_API_BASE_PATH.length);
-      if (
-        rel === CONNECTED_APPS_DISCONNECT_PATH ||
-        rel === CONNECTED_APPS_SPACES_PATH
-      ) {
-        return await handleConnectedApps(server, config, request, rel);
-      }
-      const response =
-        url.pathname === WELL_KNOWN
-          ? await metadataWithoutDisabledEndpoints(
-              server,
-              request,
-              config.dcrEnabled,
-            )
-          : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/register`
-          ? await handleRegistration(server, request)
-          : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/consent`
-          ? await handleConsent(server, request)
-          : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/token`
-          ? await refuseTokenOfDisconnectedApp(
-              server,
-              await server.auth.handler(request),
-            )
-          : await server.auth.handler(request);
+          })
+        : url.pathname === WELL_KNOWN
+        ? await metadataWithoutDisabledEndpoints(
+            server,
+            request,
+            config.dcrEnabled,
+          )
+        : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/register`
+        ? await handleRegistration(server, request)
+        : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/consent`
+        ? await handleConsent(server, request)
+        : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/token`
+        ? await refuseTokenOfDisconnectedApp(
+            server,
+            await server.auth.handler(request),
+          )
+        : await server.auth.handler(request);
       if (step && requestCopy)
         await logOnboardingStep({
           step,
@@ -368,6 +366,8 @@ async function handleConnectedApps(
     if (result === 'not_found') return answer(404, { error: 'not_found' });
     if (result === 'no_read_scope')
       return answer(400, { error: 'invalid_request' });
+    // The choice the page showed is gone (see `changeConnectedAppSpaces`): reload the page.
+    if (result === 'not_editable') return answer(409, { error: 'app_changed' });
     return answer(200, { ok: true });
   } catch (error) {
     if (error instanceof GrantError) return answer(400, { error: error.code });

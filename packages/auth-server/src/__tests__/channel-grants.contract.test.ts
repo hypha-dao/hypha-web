@@ -237,6 +237,34 @@ run('channel grants and channel MCP resources', () => {
       expect((await reconcile(ctx)).drift).toBe(0);
     });
 
+    it("a new channel row takes its allowed scopes from the server's Hypha row, not the script's switch", async () => {
+      // The running server has writes on (its seed wrote them to the Hypha rows); the script
+      // runs without MCP_WRITES_ENABLED.
+      const withWrites = [
+        'spaces:read',
+        'signals:write',
+        'quests:write',
+        'offline_access',
+      ];
+      const before = (await resourceRow(t.MCP_HYPHA))!.allowedScopes;
+      await s.pool.query(
+        `update as_oauth_resource set "allowedScopes" = $2::jsonb where identifier = $1`,
+        [t.MCP_HYPHA, JSON.stringify(withWrites)],
+      );
+      try {
+        await activateChannel(
+          { ...ctx, mcpWritesEnabled: false },
+          { slug: 'amsterdam' },
+        );
+        expect((await resourceRow(AMS))!.allowedScopes).toEqual(withWrites);
+      } finally {
+        await s.pool.query(
+          `update as_oauth_resource set "allowedScopes" = $2::jsonb where identifier = $1`,
+          [t.MCP_HYPHA, JSON.stringify(before)],
+        );
+      }
+    });
+
     it('the Hypha channel keeps its resources and its clients (migration and seed made /mcp/hypha)', async () => {
       expect((await resourceRow(t.MCP_HYPHA))!.disabled).toBeFalsy();
       expect(await linksOf()).toEqual([t.MCP, t.MCP_HYPHA].sort());
@@ -304,11 +332,8 @@ run('channel grants and channel MCP resources', () => {
         clientId: APP,
         scopes: ['spaces:read'],
       });
-      const view = async () => {
-        const f = await start(
-          [AMS],
-          'spaces:read agreements:vote offline_access',
-        );
+      const view = async (scope = READ) => {
+        const f = await start([AMS], scope);
         if ('refused' in f) throw new Error(JSON.stringify(f.refused));
         return loadConsentRequest(
           s,
@@ -316,14 +341,41 @@ run('channel grants and channel MCP resources', () => {
           f.next.search,
         );
       };
-      const page = await view();
-      expect(page!.scopes.map((x) => x.scope ?? x).sort()).not.toContain(
-        'agreements:vote',
-      );
-      expect(page!.channel).toMatchObject({
-        slug: 'amsterdam',
-        isHypha: false,
-      });
+      // With MCP writes on, the resource allows signals:write: only the grant's ceiling
+      // (spaces:read) can take it off the page. The shared resource rows are put back after.
+      const { rows: savedRows } = await s.pool.query<{
+        identifier: string;
+        allowedScopes: unknown;
+      }>(`select identifier, "allowedScopes" from as_oauth_resource`);
+      const readOnly = s;
+      try {
+        s = await h.makeServer(
+          {
+            AUTH_SERVER_SECRET: SECRET,
+            AUTH_SERVER_RESOURCES: `${t.API},${t.MCP}`,
+            MCP_WRITES_ENABLED: 'true',
+          },
+          { pool: readOnly.pool },
+        );
+        await s.channelResourceSync;
+        await s.handler(h.req('/.well-known/oauth-authorization-server'));
+        const page = await view('spaces:read signals:write offline_access');
+        expect(page!.scopes.map((x) => x.scope ?? x).sort()).toEqual([
+          'offline_access',
+          'spaces:read',
+        ]);
+        expect(page!.channel).toMatchObject({
+          slug: 'amsterdam',
+          isHypha: false,
+        });
+      } finally {
+        s = readOnly;
+        for (const row of savedRows)
+          await s.pool.query(
+            `update as_oauth_resource set "allowedScopes" = $2::jsonb where identifier = $1`,
+            [row.identifier, JSON.stringify(row.allowedScopes)],
+          );
+      }
       await suspendGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
       expect(await view()).toBeNull();
     });
@@ -673,9 +725,10 @@ run('channel grants and channel MCP resources', () => {
       );
       const [app] = await listConnectedApps(s.pool, h.PERSON);
       expect(app).toMatchObject({ spaces: 'all', spacesEditable: false });
-      await expect(
-        changeConnectedAppSpaces(s.pool, h.PERSON, app!.id, [1]),
-      ).rejects.toMatchObject({ code: 'unknown_space' });
+      // Not offered on the page; a save anyway writes nothing.
+      expect(
+        await changeConnectedAppSpaces(s.pool, h.PERSON, app!.id, [1]),
+      ).toBe('not_editable');
       expect(
         await readGrant(s.pool, h.PERSON, APP, HYPHA_CHANNEL_ID),
       ).toBeNull();
@@ -705,6 +758,40 @@ run('channel grants and channel MCP resources', () => {
       expect(
         await changeConnectedAppSpaces(s.pool, h.PERSON, noRead!.id, 'all'),
       ).toBe('ok');
+      // Then Hypha again without spaces:read: the stored Hypha choice stays readable and editable.
+      expect((await connect(t.MCP_HYPHA, 'offline_access')).token?.status).toBe(
+        200,
+      );
+      const [hyphaNoRead] = await listConnectedApps(s.pool, h.PERSON);
+      expect(hyphaNoRead!.scopes).not.toContain('spaces:read');
+      expect(hyphaNoRead).toMatchObject({
+        spacesEditable: true,
+        readsSpaces: true,
+      });
+      expect(
+        await changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          hyphaNoRead!.id,
+          'all',
+        ),
+      ).toBe('ok');
+      // Last approval on Amsterdam, page showing the Hypha choice; the Hypha grant is revoked
+      // after the page loaded: the save writes nothing and asks to reload.
+      expect((await connect(AMS, 'offline_access')).token?.status).toBe(200);
+      const [shown] = await listConnectedApps(s.pool, h.PERSON);
+      expect(shown).toMatchObject({ spacesEditable: true });
+      await revokeGrant(ctx, { channelSlug: 'hypha', clientId: APP });
+      expect(
+        await changeConnectedAppSpaces(s.pool, h.PERSON, shown!.id, 'all'),
+      ).toBe('not_editable');
+      const amsterdamId = (
+        await q<{ id: string }>(
+          `select id from channels where slug = 'amsterdam'`,
+        )
+      )[0]!.id;
+      // Amsterdam's own choice ("all", from the first approval) is untouched.
+      expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toBe('all');
     });
   });
 

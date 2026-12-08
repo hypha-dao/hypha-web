@@ -412,7 +412,7 @@ async function scan(db: Db): Promise<Finding[]> {
       severity: 'drift',
       subject: r.client_id,
       note: `${r.n} person(s) hold space grants for it on channel "${r.slug}", which does not allow it`,
-      hint: 'grant revoke removes them; otherwise delete those as_client_grant rows by hand',
+      hint: `delete those as_client_grant rows by hand (client "${r.client_id}", channel "${r.slug}"; their space rows go with them). If the channel should allow the client instead: grant create --channel ${r.slug} --client-id ${r.client_id} (grant approve if its grant there is pending)`,
     });
 
   return findings;

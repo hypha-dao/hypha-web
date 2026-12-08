@@ -92,9 +92,26 @@ export async function ensureChannelResource(
     await mcpOriginFor(ctx, tx),
     slug,
   );
-  const allowedScopes = allowedScopesForResource(identifier, {
-    mcpWritesEnabled: ctx.mcpWritesEnabled ?? false,
-  });
+  // The running server keeps Hypha's MCP rows in line with its own write switch (seed and boot
+  // sync), and every channel row has the same list: copy it, so a script run without
+  // MCP_WRITES_ENABLED in its environment cannot make a read-only row while the server accepts
+  // writes. The script's own switch only applies when the server has written no such row yet.
+  const { rows: hypha } = await tx.query<{ allowedScopes: unknown }>(
+    `select "allowedScopes" from as_oauth_resource
+      where identifier = any($1::text[]) and jsonb_typeof("allowedScopes") = 'array'
+      order by identifier desc limit 1`,
+    [
+      [
+        channelResourceIdentifier(new URL(identifier).origin, 'hypha'),
+        `${new URL(identifier).origin}/mcp`,
+      ],
+    ],
+  );
+  const allowedScopes = hypha[0]
+    ? hypha[0].allowedScopes
+    : allowedScopesForResource(identifier, {
+        mcpWritesEnabled: ctx.mcpWritesEnabled ?? false,
+      });
   const { rows } = await tx.query<{ inserted: boolean }>(
     `insert into as_oauth_resource (id, identifier, name, "allowedScopes", disabled, "createdAt", "updatedAt")
      values (gen_random_uuid()::text, $1, $1, $2::jsonb, false, now(), now())
