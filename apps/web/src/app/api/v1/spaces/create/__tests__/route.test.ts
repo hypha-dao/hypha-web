@@ -117,6 +117,15 @@ describe('POST /api/v1/spaces/create', () => {
     expect(mocks.createVerifiedSpace).not.toHaveBeenCalled();
   });
 
+  it('maps a session problem found during verification to 401', async () => {
+    mocks.requireSignedInPerson.mockResolvedValue({ id: 7 });
+    mocks.createVerifiedSpace.mockRejectedValue(
+      new SignedInPersonRequiredError('no_session'),
+    );
+    const response = await post({ Authorization: 'Bearer token' });
+    expect(response.status).toBe(401);
+  });
+
   it.each([
     ['SPACE_IDENTITY_CONFLICT', 409],
     ['SPACE_IDENTITY_REFUSED', 422],

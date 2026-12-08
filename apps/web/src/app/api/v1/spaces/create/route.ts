@@ -43,6 +43,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json(space);
   } catch (error) {
+    if (error instanceof SignedInPersonRequiredError) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     if (isSpaceIdentityConflictError(error)) {
       return NextResponse.json(
         { error: error.message, code: error.code },

@@ -3,6 +3,7 @@ import 'server-only';
 import { eq, or, sql } from 'drizzle-orm';
 import { spaces } from '@hypha-platform/storage-postgres';
 import type { DatabaseInstance } from '../../common/server/types';
+import { SignedInPersonRequiredError } from '../../people/server/require-signed-in-person';
 import { verifyPrivyAuthToken } from '../../common/server/verify-privy-auth-token';
 import { findPrivySmartWalletAddress } from '../../common/server/privy-smart-wallet';
 import { web3Client } from '../../common/server/web3-rpc/client';
@@ -69,9 +70,10 @@ export async function verifySpaceIdentityOnCreate(
   }
 
   // `person.sub` is not set on the signed-in person: the verified token carries the account id.
-  const verified = await verifyPrivyAuthToken(authToken);
+  // The token was verified a moment ago, so a failure here is a session problem, not a retry.
+  const verified = await verifyPrivyAuthToken(authToken.trim());
   if (!verified.ok) {
-    throw new SpaceIdentityUnavailableError();
+    throw new SignedInPersonRequiredError('no_session');
   }
   const wallet = await findPrivySmartWalletAddress(verified.userId);
   if (!wallet.ok) {

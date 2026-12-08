@@ -33,6 +33,7 @@ vi.mock('drizzle-orm', () => ({
 }));
 
 import { createVerifiedSpace } from '../create-verified-space';
+import { SignedInPersonRequiredError } from '../../../people/server/require-signed-in-person';
 import {
   SpaceIdentityConflictError,
   SpaceIdentityRefusedError,
@@ -98,11 +99,16 @@ describe('createVerifiedSpace', () => {
     expect(mocks.createSpace).not.toHaveBeenCalled();
   });
 
-  it('reports a failed second token check as retryable and writes nothing', async () => {
+  it('rejects a failed second token check as a session problem and writes nothing', async () => {
     mocks.verifyPrivyAuthToken.mockResolvedValue({ ok: false, reason: 'x' });
-    await expect(run()).rejects.toBeInstanceOf(SpaceIdentityUnavailableError);
+    await expect(run()).rejects.toBeInstanceOf(SignedInPersonRequiredError);
     expect(mocks.findPrivySmartWalletAddress).not.toHaveBeenCalled();
     expect(mocks.createSpace).not.toHaveBeenCalled();
+  });
+
+  it('verifies the token without surrounding whitespace', async () => {
+    await createVerifiedSpace(input as never, { db, authToken: ' token\n' });
+    expect(mocks.verifyPrivyAuthToken).toHaveBeenCalledWith('token');
   });
 
   it('refuses an address that is not the executor of the id', async () => {
