@@ -3046,14 +3046,16 @@ export function MyConnections({
     const listedCounts = inboxFilterCounts(listedRows);
     const tabCounts = mobileInboxTabCounts(countedRows);
     // Scope totals ignore the current Everywhere/this-space choice so both
-    // sides of the control stay filled while you switch.
+    // sides of the control stay filled while you switch. Use the unfiltered
+    // channel list so search does not shrink the scope numbers (same idea as
+    // listedRows for category badges).
     const scopeCountRows = [
       ...directConversations.map((row) => ({
         kind: row.inbox?.kind ?? peopleInboxKind(row),
         spaceSlug: row.inbox?.spaceSlug,
         ecosystemSlug: row.inbox?.ecosystemSlug,
       })),
-      ...channelRows.flatMap((row) =>
+      ...channelRowsAll.flatMap((row) =>
         row.inbox
           ? [
               {

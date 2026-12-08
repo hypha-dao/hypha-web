@@ -118,4 +118,12 @@ describe('group picker chips and radio', () => {
     expect(source).toContain('<MemberHomeMark className="h-6 w-6" />');
     expect(source).not.toContain('absolute right-0 bottom-0');
   });
+
+  it('keeps Everywhere / This Space totals stable while searching', () => {
+    const scopeAt = source.indexOf('const scopeCountRows = [');
+    const scopeBlock = source.slice(scopeAt, scopeAt + 700);
+    expect(scopeAt).toBeGreaterThan(-1);
+    expect(scopeBlock).toContain('...channelRowsAll.flatMap');
+    expect(scopeBlock).not.toContain('...channelRows.flatMap');
+  });
 });
