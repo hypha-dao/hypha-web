@@ -337,7 +337,7 @@ export function SpaceInboxCategories({
 }
 
 /**
- * All messages or this space's messages. Shown on the space messages screen
+ * Everywhere or this space's messages. Shown on the space messages screen
  * and in the chat side panel, in Focus on iPad and web as well as on a phone,
  * so both lists follow the same choice.
  */
@@ -345,11 +345,13 @@ export function MobileMessagesScopeChoice({
   value,
   onChange,
   spaceLabel,
+  counts,
 }: {
   value: MobileMessagesScope;
   onChange: (scope: MobileMessagesScope) => void;
-  /** This space's wording, such as "Community messages". */
+  /** This space's wording, such as "This Community". */
   spaceLabel?: string;
+  counts: Record<MobileMessagesScope, number>;
 }) {
   const t = useTranslations('Connections');
   const options: Array<{ value: MobileMessagesScope; label: string }> = [
@@ -364,19 +366,26 @@ export function MobileMessagesScopeChoice({
     >
       {options.map((option) => {
         const selected = value === option.value;
+        const count = counts[option.value];
         return (
           <button
             key={option.value}
             type="button"
             aria-pressed={selected}
+            aria-label={`${option.label}, ${count}`}
             data-testid={`messages-scope-${option.value}`}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex-1 px-3 py-2 text-center text-2 leading-5 text-balance text-foreground',
+              'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-2 py-2 text-2 text-foreground',
               selected ? 'bg-background font-medium' : 'bg-transparent',
             )}
           >
-            {option.label}
+            <span className="max-w-full text-balance text-center leading-tight">
+              {option.label}
+            </span>
+            <span className="text-1 leading-none text-muted-foreground tabular-nums">
+              {count}
+            </span>
           </button>
         );
       })}

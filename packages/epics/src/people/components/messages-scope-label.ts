@@ -1,7 +1,7 @@
 import type { SpaceNounKind } from '@hypha-platform/core/space/screen-layout';
 
 /**
- * Label for the space side of the messages scope control.
+ * Label for the space side of the messages scope control ("This Space", etc.).
  * A blank Other falls back to the Space catalogue phrase. A saved custom
  * word is shown as typed, including the words "space" and "espace".
  */
