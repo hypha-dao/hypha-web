@@ -9,7 +9,6 @@ import {
   writeBootSpaceBrand,
   type BootSpaceBrand,
 } from '@web/components/boot-space-brand';
-import { cn } from '@hypha-platform/ui-utils';
 
 /** Root splash — Hypha wordmark. Follows light/dark via `.dark` on html. */
 export function BootRootMark() {
@@ -33,25 +32,17 @@ export function BootRootMark() {
   );
 }
 
-function SpaceMonogram({
-  label,
-  loading,
-}: {
-  label: string;
-  loading?: boolean;
-}) {
-  const letter = label.trim().charAt(0).toUpperCase() || '·';
+/** Quiet ring spinner while the space mark is still resolving. */
+function SpaceMarkLoader() {
   return (
     <span
-      className={cn(
-        'flex size-[88px] items-center justify-center rounded-full',
-        'bg-foreground/[0.06] text-[28px] font-medium tracking-[0.04em] text-foreground/85',
-        'ring-1 ring-foreground/14',
-        loading && 'animate-pulse',
-      )}
+      className="flex size-[72px] items-center justify-center rounded-full ring-1 ring-foreground/12"
       aria-hidden
     >
-      {letter}
+      <span
+        className="size-6 animate-spin rounded-full border-[1.5px] border-foreground/15 border-t-foreground/70"
+        style={{ animationDuration: '0.75s' }}
+      />
     </span>
   );
 }
@@ -59,7 +50,7 @@ function SpaceMonogram({
 /**
  * Space splash — circular space logo. Uses the cached brand first, then a
  * quiet fetch if this visit is the first time we have seen the slug.
- * Never paints the legacy Hypha placeholder glyph.
+ * Never paints the legacy Hypha placeholder glyph or a letter monogram.
  */
 export function BootSpaceMark({
   slug,
@@ -118,35 +109,21 @@ export function BootSpaceMark({
     setLogoFailed(false);
   }, [brand?.logoUrl]);
 
-  const displayName = bootSpaceDisplayName(brand?.title, slug);
   const logoSrc = bootSpaceLogoForSplash(brand?.logoUrl);
   const showLogo = Boolean(logoSrc && !logoFailed);
 
-  return (
-    <div className="relative flex size-[112px] items-center justify-center">
-      <span
-        className="pointer-events-none absolute inset-[-28%] rounded-full bg-foreground/[0.05] blur-2xl"
-        aria-hidden
+  if (showLogo && logoSrc) {
+    return (
+      <img
+        src={logoSrc}
+        alt=""
+        width={72}
+        height={72}
+        onError={() => setLogoFailed(true)}
+        className="size-[72px] rounded-full object-cover ring-1 ring-foreground/12"
       />
-      <span
-        className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-foreground/[0.08]"
-        aria-hidden
-      />
-      {showLogo && logoSrc ? (
-        <img
-          src={logoSrc}
-          alt=""
-          width={88}
-          height={88}
-          onError={() => setLogoFailed(true)}
-          className={cn(
-            'relative size-[88px] rounded-full object-cover',
-            'ring-1 ring-foreground/16 shadow-[0_0_48px_-12px] shadow-foreground/25',
-          )}
-        />
-      ) : (
-        <SpaceMonogram label={displayName} loading={!brand} />
-      )}
-    </div>
-  );
+    );
+  }
+
+  return <SpaceMarkLoader />;
 }

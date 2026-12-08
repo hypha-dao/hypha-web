@@ -40,6 +40,41 @@ function formatSpaceLabel(template: string, name: string): string {
   return template.replace(/\{name\}/g, name);
 }
 
+/** Space copy: "Opening" above a compact wrapping name (matches bar width). */
+function SpaceOpeningLabel({
+  template,
+  name,
+}: {
+  template: string;
+  name: string;
+}) {
+  const token = '{name}';
+  const index = template.indexOf(token);
+  const labelClass =
+    'm-0 w-[168px] text-center text-[15px] leading-snug tracking-[0.04em]';
+
+  if (index === -1) {
+    return (
+      <p className={labelClass} style={{ fontFamily: 'inherit' }}>
+        {formatSpaceLabel(template, name)}
+      </p>
+    );
+  }
+
+  const before = template.slice(0, index).trim();
+  const after = template.slice(index + token.length).trim();
+
+  return (
+    <p className={labelClass} style={{ fontFamily: 'inherit' }}>
+      {before ? (
+        <span className="block text-foreground/70">{before}</span>
+      ) : null}
+      <span className="block break-words text-balance">{name}</span>
+      {after ? <span className="block text-foreground/70">{after}</span> : null}
+    </p>
+  );
+}
+
 /**
  * Brand frame painted with the first HTML. It stays until that first screen
  * is ready. Leaving the screen, or a later visit, does not bring it back.
@@ -122,14 +157,10 @@ export function BootFrame({
     ? '100%'
     : `${Math.round((holds > 0 ? Math.min(fraction, 0.92) : fraction) * 100)}%`;
 
-  const label =
-    surface.kind === 'space'
-      ? formatSpaceLabel(
-          spaceLabelTemplate,
-          bootSpaceDisplayName(spaceBrand?.title, surface.slug),
-        )
-      : rootLabel;
   const isSpace = surface.kind === 'space';
+  const spaceName = isSpace
+    ? bootSpaceDisplayName(spaceBrand?.title, surface.slug)
+    : '';
 
   return (
     <div
@@ -140,49 +171,30 @@ export function BootFrame({
       data-boot-theme={dark ? 'dark' : 'light'}
       suppressHydrationWarning
       className={cn(
-        'fixed inset-0 z-[80] flex flex-col items-center justify-center bg-page-background text-foreground',
+        'fixed inset-0 z-[80] flex flex-col items-center justify-center gap-7 bg-page-background text-foreground',
         dark && 'dark',
       )}
     >
       {isSpace ? (
-        <div
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-          aria-hidden
-        >
-          <div className="absolute left-1/2 top-[44%] size-[min(72vw,28rem)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/[0.035] blur-3xl" />
-        </div>
-      ) : null}
-      <div
-        className={cn(
-          'relative flex flex-col items-center',
-          isSpace ? 'gap-8' : 'gap-7',
-        )}
-      >
-        {isSpace ? (
-          <BootSpaceMark slug={surface.slug} onBrand={onSpaceBrand} />
-        ) : (
-          <BootRootMark />
-        )}
+        <BootSpaceMark slug={surface.slug} onBrand={onSpaceBrand} />
+      ) : (
+        <BootRootMark />
+      )}
+      {isSpace ? (
+        <SpaceOpeningLabel template={spaceLabelTemplate} name={spaceName} />
+      ) : (
         <p
-          className={cn(
-            'm-0 max-w-[min(20rem,calc(100vw-3rem))] truncate text-center tracking-[0.04em]',
-            isSpace ? 'text-[16px] text-foreground/90' : 'text-[15px]',
-          )}
+          className="m-0 text-[15px] tracking-[0.04em]"
           style={{ fontFamily: 'inherit' }}
         >
-          {label}
+          {rootLabel}
         </p>
+      )}
+      <div className="h-0.5 w-[168px] overflow-hidden rounded-full bg-foreground/12">
         <div
-          className={cn(
-            'overflow-hidden rounded-full bg-foreground/12',
-            isSpace ? 'h-[2px] w-[196px]' : 'h-0.5 w-[168px]',
-          )}
-        >
-          <div
-            className="h-full rounded-full bg-foreground transition-[width] duration-[240ms] ease-out"
-            style={{ width }}
-          />
-        </div>
+          className="h-full rounded-full bg-foreground transition-[width] duration-[240ms] ease-out"
+          style={{ width }}
+        />
       </div>
     </div>
   );

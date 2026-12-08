@@ -30,7 +30,7 @@ export function isLegacySpaceAvatarUrl(
   );
 }
 
-/** Logo safe to show on the splash, or null → monogram. */
+/** Logo safe to show on the splash, or null → loader until dismiss. */
 export function bootSpaceLogoForSplash(
   url: string | null | undefined,
 ): string | null {
