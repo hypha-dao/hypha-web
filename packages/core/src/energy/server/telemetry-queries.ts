@@ -121,19 +121,35 @@ function dayCacheKey(communityId: number, dayKey: string) {
   return `${communityId}:${dayKey}`;
 }
 
-function cachedDaysFor(communityId: number, dayKeys: string[]): Set<string> {
-  const cached = new Set<string>();
-  const today = utcDayKey(new Date());
-  const yesterdayDate = new Date();
+function isRecentEmptyDay(day: string, now = new Date()): boolean {
+  const today = utcDayKey(now);
+  const yesterdayDate = new Date(now);
   yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
-  const yesterday = utcDayKey(yesterdayDate);
+  return day === today || day === utcDayKey(yesterdayDate);
+}
+
+/**
+ * Days present in the process cache. Empty today/yesterday stay "missing"
+ * until the current fill successfully queries them (`settledEmptyDays`), so
+ * a later request can still refresh the tail without this fill looping.
+ */
+function cachedDaysFor(
+  communityId: number,
+  dayKeys: string[],
+  settledEmptyDays: ReadonlySet<string> = new Set(),
+): Set<string> {
+  const cached = new Set<string>();
 
   for (const day of dayKeys) {
     const rows = telemetryDayCache.get(dayCacheKey(communityId, day));
     if (!rows) continue;
-    // Empty recent days are often a race with ingest or a timed-out tail
-    // fill — do not treat them as settled or the chart freezes early.
-    if (rows.length === 0 && (day === today || day === yesterday)) continue;
+    if (
+      rows.length === 0 &&
+      isRecentEmptyDay(day) &&
+      !settledEmptyDays.has(day)
+    ) {
+      continue;
+    }
     cached.add(day);
   }
   return cached;
@@ -163,14 +179,16 @@ async function fillMissingTelemetryDays(
   pool: Pool,
   communityId: number,
   dayKeys: string[],
+  settledEmptyDays: Set<string> = new Set(),
 ): Promise<void> {
   const run = async () => {
     const missing = missingTelemetryRange(
       dayKeys,
-      cachedDaysFor(communityId, dayKeys),
+      cachedDaysFor(communityId, dayKeys, settledEmptyDays),
     );
     if (!missing) return;
 
+    const rangeDays = utcDayKeysInRange(missing.from, missing.to);
     const rows = await queryTelemetryWindow(
       pool,
       communityId,
@@ -183,8 +201,16 @@ async function fillMissingTelemetryDays(
       (day, dayRows) => {
         telemetryDayCache.set(dayCacheKey(communityId, day), dayRows);
       },
-      utcDayKeysInRange(missing.from, missing.to),
+      rangeDays,
     );
+    // Successful scan settles empty recent days for this fill only — stops
+    // recursion while leaving them refreshable on the next request.
+    for (const day of rangeDays) {
+      const dayRows = telemetryDayCache.get(dayCacheKey(communityId, day));
+      if (dayRows && dayRows.length === 0 && isRecentEmptyDay(day)) {
+        settledEmptyDays.add(day);
+      }
+    }
   };
 
   const previous = communityWindowLoads.get(communityId);
@@ -198,8 +224,18 @@ async function fillMissingTelemetryDays(
     }
   }
 
-  if (missingTelemetryRange(dayKeys, cachedDaysFor(communityId, dayKeys))) {
-    await fillMissingTelemetryDays(pool, communityId, dayKeys);
+  if (
+    missingTelemetryRange(
+      dayKeys,
+      cachedDaysFor(communityId, dayKeys, settledEmptyDays),
+    )
+  ) {
+    await fillMissingTelemetryDays(
+      pool,
+      communityId,
+      dayKeys,
+      settledEmptyDays,
+    );
   }
 }
 

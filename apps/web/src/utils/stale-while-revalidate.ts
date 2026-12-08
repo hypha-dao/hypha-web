@@ -177,8 +177,22 @@ export async function readStaleWhileRevalidate<T>(
   const valueIsUsable = (entry: Entry<unknown>) =>
     !isUsable || isUsable(entry.value as T);
 
-  const dropEntry = (reason: 'ttl' | 'max-stale' | 'unusable') => {
-    localEntries.delete(key);
+  /**
+   * Drop only the rejected generation. A concurrent refresh may have stored a
+   * newer local/shared value while we awaited `readShared`; never wipe that.
+   * Shared delete is skipped when local already holds something newer — the
+   * runtime cache has no conditional delete.
+   */
+  const dropRejected = (
+    rejected: Entry<unknown>,
+    reason: 'max-stale' | 'unusable',
+  ) => {
+    const localNow = localEntries.get(key);
+    if (localNow && localNow.storedAt === rejected.storedAt) {
+      localEntries.delete(key);
+    }
+    const afterLocal = localEntries.get(key);
+    if (afterLocal && afterLocal.storedAt > rejected.storedAt) return;
     void sharedCache.delete(key).catch((error: unknown) => {
       console.warn('[swr-cache] delete %s (%s) failed', key, reason, error);
     });
@@ -192,8 +206,12 @@ export async function readStaleWhileRevalidate<T>(
     entry = undefined;
   }
   if (entry && (!isWithinMaxStale(entry) || !valueIsUsable(entry))) {
-    dropEntry(!isWithinMaxStale(entry) ? 'max-stale' : 'unusable');
-    entry = undefined;
+    const rejected = entry;
+    dropRejected(
+      rejected,
+      !isWithinMaxStale(rejected) ? 'max-stale' : 'unusable',
+    );
+    entry = localEntries.get(key);
   }
   if (!entry || !isFresh(entry)) {
     const shared = await readShared(
@@ -212,7 +230,11 @@ export async function readStaleWhileRevalidate<T>(
       shared &&
       (!isWithinMaxStale(shared) || !valueIsUsable(shared))
     ) {
-      dropEntry(!isWithinMaxStale(shared) ? 'max-stale' : 'unusable');
+      dropRejected(
+        shared,
+        !isWithinMaxStale(shared) ? 'max-stale' : 'unusable',
+      );
+      entry = localEntries.get(key) ?? entry;
     }
   }
 
@@ -220,8 +242,11 @@ export async function readStaleWhileRevalidate<T>(
     entry = await waitForLoadElsewhere(key, coalesce.waitMs);
     if (entry) {
       if (!isWithinMaxStale(entry) || !valueIsUsable(entry)) {
-        dropEntry(!isWithinMaxStale(entry) ? 'max-stale' : 'unusable');
-        entry = undefined;
+        dropRejected(
+          entry,
+          !isWithinMaxStale(entry) ? 'max-stale' : 'unusable',
+        );
+        entry = localEntries.get(key);
       } else {
         localEntries.set(key, entry);
       }
