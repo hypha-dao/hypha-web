@@ -33,7 +33,7 @@ const telemetryDayCache = createTtlCache<EnergyTelemetryAggregateRow[]>(
   ENERGY_TELEMETRY_DAY_TTL_MS,
 );
 
-const communityWindowLoads = new Map<number, Promise<boolean>>();
+const communityWindowLoads = new Map<number, Promise<void>>();
 
 let energyDbPool: Pool | undefined;
 
@@ -191,16 +191,16 @@ async function fillMissingTelemetryDays(
   dayKeys: string[],
   settledEmptyDays: Set<string> = new Set(),
 ): Promise<void> {
-  const run = async (): Promise<boolean> => {
+  const run = async () => {
     const missing = missingTelemetryRange(
       dayKeys,
       cachedDaysFor(communityId, dayKeys, settledEmptyDays),
     );
-    if (!missing) return false;
+    if (!missing) return;
 
-    // One UTC day per query. A 7d scan that hits the statement timeout used
-    // to fail the whole request and leave the chart on example data; days
-    // that already returned stay cached and the chart can paint them.
+    // One UTC day per query. Days that return stay in the day cache; a
+    // mid-fill timeout rethrows so the assembled period is not cached as
+    // complete zeros for the missing days. The next retry only scans gaps.
     const rangeDays = utcDayKeysInRange(missing.from, missing.to);
     for (const day of rangeDays) {
       if (cachedDaysFor(communityId, [day], settledEmptyDays).has(day)) {
@@ -212,13 +212,12 @@ async function fillMissingTelemetryDays(
       try {
         rows = await queryTelemetryWindow(pool, communityId, from, to, 'day');
       } catch (error) {
-        const haveDays =
-          cachedDaysFor(communityId, dayKeys, settledEmptyDays).size > 0;
-        if (!isTransientEnergyDbError(error) || !haveDays) throw error;
-        console.warn(
-          `[energy/telemetry] community ${communityId} stopped at ${day} after a transient error; serving days already loaded`,
-        );
-        return true;
+        if (isTransientEnergyDbError(error)) {
+          console.warn(
+            `[energy/telemetry] community ${communityId} stopped at ${day} after a transient error; keeping loaded days for retry`,
+          );
+        }
+        throw error;
       }
       storeTelemetryRowsByDay(
         rows,
@@ -232,22 +231,18 @@ async function fillMissingTelemetryDays(
         settledEmptyDays.add(day);
       }
     }
-    return false;
   };
 
   const previous = communityWindowLoads.get(communityId);
   const chained = previous ? previous.then(run, run) : run();
   communityWindowLoads.set(communityId, chained);
-  let stopped = false;
   try {
-    stopped = await chained;
+    await chained;
   } finally {
     if (communityWindowLoads.get(communityId) === chained) {
       communityWindowLoads.delete(communityId);
     }
   }
-
-  if (stopped) return;
 
   if (
     missingTelemetryRange(
