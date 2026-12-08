@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { readBootSpaceBrand, writeBootSpaceBrand } from '../boot-space-brand';
+import {
+  bootSpaceDisplayName,
+  bootSpaceLogoForSplash,
+  isLegacySpaceAvatarUrl,
+  LEGACY_SPACE_AVATAR_PATH,
+  readBootSpaceBrand,
+  writeBootSpaceBrand,
+} from '../boot-space-brand';
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -46,5 +53,51 @@ describe('boot space brand cache', () => {
     });
 
     expect(readBootSpaceBrand('beta')).toBeNull();
+  });
+
+  it('strips the legacy Hypha placeholder from stored and read logos', () => {
+    writeBootSpaceBrand({
+      slug: 'el-antipartido',
+      title: 'El Antipartido',
+      logoUrl: LEGACY_SPACE_AVATAR_PATH,
+    });
+
+    expect(readBootSpaceBrand('el-antipartido')).toEqual({
+      slug: 'el-antipartido',
+      title: 'El Antipartido',
+      logoUrl: '',
+    });
+  });
+
+  it('treats a previously cached legacy logo as absent on read', () => {
+    window.localStorage.setItem(
+      'hypha:boot-space-brand:v1',
+      JSON.stringify({
+        slug: 'el-antipartido',
+        title: 'El Antipartido',
+        logoUrl: LEGACY_SPACE_AVATAR_PATH,
+      }),
+    );
+
+    expect(readBootSpaceBrand('el-antipartido')?.logoUrl).toBe('');
+  });
+});
+
+describe('legacy space avatar helpers', () => {
+  it('detects the platform placeholder path', () => {
+    expect(isLegacySpaceAvatarUrl(LEGACY_SPACE_AVATAR_PATH)).toBe(true);
+    expect(isLegacySpaceAvatarUrl('')).toBe(true);
+    expect(isLegacySpaceAvatarUrl(null)).toBe(true);
+    expect(bootSpaceLogoForSplash(LEGACY_SPACE_AVATAR_PATH)).toBeNull();
+    expect(bootSpaceLogoForSplash('https://cdn.example/mark.png')).toBe(
+      'https://cdn.example/mark.png',
+    );
+  });
+
+  it('humanizes a slug until the real title arrives', () => {
+    expect(bootSpaceDisplayName(null, 'el-antipartido')).toBe('El Antipartido');
+    expect(bootSpaceDisplayName('  El Antipartido  ', 'el-antipartido')).toBe(
+      'El Antipartido',
+    );
   });
 });

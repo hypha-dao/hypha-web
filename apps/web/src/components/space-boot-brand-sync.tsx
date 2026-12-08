@@ -2,7 +2,10 @@
 
 import { useEffect } from 'react';
 
-import { writeBootSpaceBrand } from '@web/components/boot-space-brand';
+import {
+  bootSpaceLogoForSplash,
+  writeBootSpaceBrand,
+} from '@web/components/boot-space-brand';
 
 /** Remembers this space's mark so the next opening splash can show it. */
 export function SpaceBootBrandSync({
@@ -15,7 +18,12 @@ export function SpaceBootBrandSync({
   logoUrl: string;
 }) {
   useEffect(() => {
-    writeBootSpaceBrand({ slug, title, logoUrl });
+    writeBootSpaceBrand({
+      slug,
+      title,
+      // Strip the legacy Hypha placeholder so the next splash never flashes it.
+      logoUrl: bootSpaceLogoForSplash(logoUrl) ?? '',
+    });
   }, [logoUrl, slug, title]);
 
   return null;

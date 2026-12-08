@@ -23,6 +23,7 @@ import {
 } from '@hypha-platform/epics/boot-ready';
 import { BootRootMark, BootSpaceMark } from '@web/components/boot-frame-mark';
 import {
+  bootSpaceDisplayName,
   readBootSpaceBrand,
   type BootSpaceBrand,
 } from '@web/components/boot-space-brand';
@@ -125,9 +126,10 @@ export function BootFrame({
     surface.kind === 'space'
       ? formatSpaceLabel(
           spaceLabelTemplate,
-          spaceBrand?.title?.trim() || surface.slug,
+          bootSpaceDisplayName(spaceBrand?.title, surface.slug),
         )
       : rootLabel;
+  const isSpace = surface.kind === 'space';
 
   return (
     <div
@@ -138,26 +140,49 @@ export function BootFrame({
       data-boot-theme={dark ? 'dark' : 'light'}
       suppressHydrationWarning
       className={cn(
-        'fixed inset-0 z-[80] flex flex-col items-center justify-center gap-7 bg-page-background text-foreground',
+        'fixed inset-0 z-[80] flex flex-col items-center justify-center bg-page-background text-foreground',
         dark && 'dark',
       )}
     >
-      {surface.kind === 'space' ? (
-        <BootSpaceMark slug={surface.slug} onBrand={onSpaceBrand} />
-      ) : (
-        <BootRootMark />
-      )}
-      <p
-        className="m-0 text-[15px] tracking-[0.04em]"
-        style={{ fontFamily: 'inherit' }}
-      >
-        {label}
-      </p>
-      <div className="h-0.5 w-[168px] overflow-hidden rounded-full bg-foreground/12">
+      {isSpace ? (
         <div
-          className="h-full rounded-full bg-foreground transition-[width] duration-[240ms] ease-out"
-          style={{ width }}
-        />
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+          aria-hidden
+        >
+          <div className="absolute left-1/2 top-[44%] size-[min(72vw,28rem)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/[0.035] blur-3xl" />
+        </div>
+      ) : null}
+      <div
+        className={cn(
+          'relative flex flex-col items-center',
+          isSpace ? 'gap-8' : 'gap-7',
+        )}
+      >
+        {isSpace ? (
+          <BootSpaceMark slug={surface.slug} onBrand={onSpaceBrand} />
+        ) : (
+          <BootRootMark />
+        )}
+        <p
+          className={cn(
+            'm-0 max-w-[min(20rem,calc(100vw-3rem))] truncate text-center tracking-[0.04em]',
+            isSpace ? 'text-[16px] text-foreground/90' : 'text-[15px]',
+          )}
+          style={{ fontFamily: 'inherit' }}
+        >
+          {label}
+        </p>
+        <div
+          className={cn(
+            'overflow-hidden rounded-full bg-foreground/12',
+            isSpace ? 'h-[2px] w-[196px]' : 'h-0.5 w-[168px]',
+          )}
+        >
+          <div
+            className="h-full rounded-full bg-foreground transition-[width] duration-[240ms] ease-out"
+            style={{ width }}
+          />
+        </div>
       </div>
     </div>
   );
