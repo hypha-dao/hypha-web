@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { useAuthentication } from '@hypha-platform/authentication';
 
-import type { BankCustomerPublicStatus } from './types';
+import type { BankCustomerPublicStatus, BankKycLinkPurpose } from './types';
 import { resolveBankingBasePath } from './banking-endpoints';
 
 export type RequestEndorsementKycResult = {
@@ -29,7 +29,7 @@ export function useRequestEndorsementKyc({
   const requestEndorsementKyc = useCallback(
     async (
       endorsement: string,
-      purpose?: 'endorsement' | 'source_of_funds',
+      purpose?: BankKycLinkPurpose,
     ): Promise<RequestEndorsementKycResult> => {
       setIsLoading(true);
       setError(null);

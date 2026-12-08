@@ -132,6 +132,26 @@ describe('bridgeGetCustomerKycLink — dedicated links', () => {
     expect(link.kyc_link).toBe(url);
   });
 
+  it('rejects an empty url when the link is not dedicated', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ url: '' }),
+    });
+
+    await expect(
+      bridgeGetCustomerKycLink('cust_1', { endorsement: 'sepa' }),
+    ).rejects.toThrow(/empty customer KYC link/);
+  });
+
+  it('prefers a non-empty kyc_link over an empty url', () => {
+    const normalized = normalizeBridgeCustomerKycLinkResponse(
+      { url: '', kyc_link: 'https://bridge.example/verify?a=1' },
+      { customerId: 'cust_1', existingKycLinkId: 'link_1' },
+    );
+    expect(normalized.kyc_link).toBe('https://bridge.example/verify?a=1');
+  });
+
   it('keeps an empty url (nothing outstanding) instead of throwing', () => {
     const normalized = normalizeBridgeCustomerKycLinkResponse(
       { url: '' },

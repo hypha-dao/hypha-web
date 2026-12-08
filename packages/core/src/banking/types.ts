@@ -110,7 +110,11 @@ export type PersonalBankOnboardingResult = {
  * What a click-time Bridge KYC link is for. `source_of_funds` uses `dedicated=true`, so the hosted
  * flow only asks for what the customer still owes (empty url when nothing is outstanding).
  */
-export type BankKycLinkPurpose = 'endorsement' | 'source_of_funds';
+export const BANK_KYC_LINK_PURPOSES = [
+  'endorsement',
+  'source_of_funds',
+] as const;
+export type BankKycLinkPurpose = (typeof BANK_KYC_LINK_PURPOSES)[number];
 
 export type RequestPersonalEndorsementKycInput = {
   personSlug: string;

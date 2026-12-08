@@ -228,13 +228,14 @@ export function normalizeBridgeCustomerKycLinkResponse(
 
   if (typeof parsed === 'object' && parsed !== null) {
     const record = parsed as Record<string, unknown>;
-    // An empty string is meaningful: with `dedicated=true` it means nothing is outstanding.
+    // Prefer a non-empty link. An empty string is kept only when that is all Bridge sent:
+    // with `dedicated=true` it means nothing is outstanding.
+    const candidates = [record.url, record.kyc_link].filter(
+      (value): value is string => typeof value === 'string',
+    );
     const link =
-      typeof record.url === 'string'
-        ? record.url
-        : typeof record.kyc_link === 'string'
-        ? record.kyc_link
-        : null;
+      candidates.find((value) => value.length > 0) ??
+      (candidates.length > 0 ? '' : null);
 
     if (link !== null) {
       return {
@@ -502,10 +503,17 @@ export async function bridgeGetCustomerKycLink(
     { method: 'GET' },
   );
 
-  return normalizeBridgeCustomerKycLinkResponse(parsed, {
+  const link = normalizeBridgeCustomerKycLinkResponse(parsed, {
     customerId,
     existingKycLinkId: fallback?.existingKycLinkId ?? customerId,
   });
+
+  // Only a dedicated link may be empty (nothing outstanding). Anywhere else it is an error.
+  if (!link.kyc_link && !options?.dedicated) {
+    throw new Error('Bridge API returned an empty customer KYC link');
+  }
+
+  return link;
 }
 
 export async function bridgeGetCustomer(

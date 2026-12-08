@@ -11,17 +11,19 @@ type FakeWindow = {
 describe('openRequestedKycLink', () => {
   let popup: FakeWindow;
   let open: ReturnType<typeof vi.fn<unknown[], FakeWindow | null>>;
+  let assign: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     popup = { opener: {}, location: { href: 'about:blank' }, close: vi.fn() };
     open = vi.fn<unknown[], FakeWindow | null>(() => popup);
-    vi.stubGlobal('window', { open });
+    assign = vi.fn();
+    vi.stubGlobal('window', { open, location: { assign } });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('opens the tab synchronously, before the request resolves', async () => {
+  it('opens the tab synchronously, then navigates it to the url as returned', async () => {
     let resolve!: (url: string) => void;
     const request = vi.fn(() => new Promise<string>((r) => (resolve = r)));
 
@@ -29,13 +31,10 @@ describe('openRequestedKycLink', () => {
     expect(open).toHaveBeenCalledTimes(1);
     expect(popup.location.href).toBe('about:blank');
 
-    resolve('https://bridge.example/hosted/link/Ab_1?x=%2F');
-    await expect(pending).resolves.toBe(
-      'https://bridge.example/hosted/link/Ab_1?x=%2F',
-    );
-    expect(popup.location.href).toBe(
-      'https://bridge.example/hosted/link/Ab_1?x=%2F',
-    );
+    const url = 'https://bridge.example/hosted/link/Ab_1?x=%2F';
+    resolve(url);
+    await expect(pending).resolves.toBe('opened');
+    expect(popup.location.href).toBe(url);
     expect(popup.opener).toBeNull();
   });
 
@@ -48,19 +47,20 @@ describe('openRequestedKycLink', () => {
     expect(popup.close).toHaveBeenCalled();
   });
 
-  it('closes the tab and returns empty for an empty url', async () => {
-    await expect(openRequestedKycLink(async () => '')).resolves.toBe('');
+  it('closes the tab for an empty url (nothing outstanding)', async () => {
+    await expect(openRequestedKycLink(async () => '')).resolves.toBe(
+      'nothing_outstanding',
+    );
     expect(popup.close).toHaveBeenCalled();
     expect(popup.location.href).toBe('about:blank');
   });
 
-  it('falls back to window.open when the popup was blocked', async () => {
+  it('navigates the current tab when the popup was blocked', async () => {
     open.mockReturnValueOnce(null);
-    await openRequestedKycLink(async () => 'https://bridge.example/x');
-    expect(open).toHaveBeenLastCalledWith(
-      'https://bridge.example/x',
-      '_blank',
-      'noopener,noreferrer',
-    );
+    await expect(
+      openRequestedKycLink(async () => 'https://bridge.example/x'),
+    ).resolves.toBe('opened_in_same_tab');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith('https://bridge.example/x');
   });
 });
