@@ -393,7 +393,7 @@ describe('links from the wallet', () => {
       const decision = classifyLink(href, host(), here, locales);
       expect(decision?.kind, href).toBe('external');
       if (decision?.kind === 'external') {
-        expect(decision.href.startsWith(app), href).toBe(true);
+        expect(new URL(decision.href).origin, href).toBe(app);
       }
     }
   });
