@@ -982,7 +982,7 @@ describe('saved quest helper entry', () => {
       'On track',
     );
     expect(health.textContent).not.toMatch(/healthy/i);
-    expect(health.innerHTML).toContain('#2e9e5b');
+    expect(health.innerHTML).toContain('text-success-11');
     expect(
       screen.getByTestId('quest-health-marker').getAttribute('data-marker'),
     ).toBe('80');
@@ -1002,7 +1002,7 @@ describe('saved quest helper entry', () => {
       'On track',
     );
     expect(health.textContent).not.toMatch(/healthy/i);
-    expect(health.innerHTML).toContain('#d2463c');
+    expect(health.innerHTML).toContain('text-error-11');
     expect(
       screen.getByTestId('quest-health-marker').getAttribute('data-marker'),
     ).toBe('15');
