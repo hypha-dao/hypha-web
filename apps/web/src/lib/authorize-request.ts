@@ -20,6 +20,13 @@ export type Surface = {
   audience: string;
   /** The scope the token must carry. */
   scope: string;
+  /**
+   * The channel slug this surface serves (#2781, K145): the one in the URL the request came to,
+   * equal to the channel named by `audience`. Set by the edge before this helper runs; the
+   * grant check and the data source per request (PR 4) read it from here. Not used for any
+   * decision yet.
+   */
+  channel?: string;
   /** Protected-resource metadata URL (RFC 9728), added to every 401 challenge. */
   resourceMetadataUrl?: string;
   /**

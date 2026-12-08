@@ -8,6 +8,7 @@ import {
   createSignal,
   determineEnvironment,
   failure,
+  findChannelBySlug,
   getAbsoluteAppUrl,
   getMyMembership,
   getMyVote,
@@ -91,8 +92,8 @@ const getQuestUpdateLimiter = () =>
  * the request. Null when the host is not a known one (then nobody has a link here).
  */
 function matrixEnvironment() {
-  const audience = getMcpConfig().active?.audience;
-  return (audience && determineEnvironment(audience)) || null;
+  const origin = getMcpConfig().active?.origin;
+  return (origin && determineEnvironment(origin)) || null;
 }
 
 /**
@@ -129,6 +130,7 @@ const notAllowed = (): Failure =>
 export const mcpHandlers = createMcpRequestHandlers({
   getConfig: getMcpConfig,
   resolve: (claims) => resolveCaller(claims),
+  findChannel: (slug) => findChannelBySlug(slug),
   features: {
     listSpaces: (input, caller) => listSpaces(input, { actor: caller }),
     getSpace: (input, caller) => getSpace(input, { actor: caller }),

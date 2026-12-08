@@ -6,13 +6,33 @@
  *   clear "temporarily unavailable" answer (E8).
  * - Production only: on Vercel any `VERCEL_ENV` other than `production` is off (Preview shares
  *   production Privy and data, D44).
- * - The resource URL is the entry of `AUTH_SERVER_RESOURCES` that ends in `/mcp` (frozen
- *   before the first run, D45); the server answers on that host only and the access token must
- *   have been issued for exactly that string.
+ * - `MCP_LEGACY_PATH_ENABLED`: the legacy `/mcp` path (the Hypha channel's, before channels had
+ *   their own URL). On unless exactly "false"; setting it to "false" retires the path with a
+ *   deploy and no code change (it then answers a plain 404). Removing `/mcp` from
+ *   `AUTH_SERVER_RESOURCES` turns it off as well (with its row disabled on the authorization
+ *   server's side).
+ * - The MCP host is that of the MCP resources in `AUTH_SERVER_RESOURCES` (frozen before the first
+ *   run, D45); the server answers on that host only. Every channel is served at
+ *   `<origin>/mcp/<channel slug>` (K145, K148) and the access token must have been issued for
+ *   exactly that URL; the legacy `/mcp` keeps its own, for Hypha.
  */
+import {
+  channelResourceIdentifier,
+  isHyphaMcpResource,
+  mcpOrigin,
+} from '@hypha-platform/auth-server/server';
+
 export const MCP_SCOPE = 'spaces:read';
 export const MCP_DEFAULT_HOST = 'mcp.hypha.earth';
 export const MCP_METADATA_PATH = '/.well-known/oauth-protected-resource/mcp';
+
+/** What one MCP URL tells the client and the guard: who the token is for and where to discover it. */
+export type McpSurfaceConfig = {
+  /** The URL itself: the token's audience and the metadata's `resource`. */
+  audience: string;
+  resourceMetadataUrl: string;
+  scopesSupported: readonly string[];
+};
 
 type Env = Record<string, string | undefined>;
 
@@ -42,11 +62,20 @@ export type McpConfig = {
   host: string;
   /** Present when the server is on. */
   active: {
-    audience: string;
+    origin: string;
     issuer: string;
-    resourceMetadataUrl: string;
     allowedPersonIds: ReadonlySet<string>;
+    /** The legacy `/mcp` surface (Hypha's, during the cut-over). */
+    audience: string;
+    resourceMetadataUrl: string;
     scopesSupported: readonly string[];
+    /**
+     * The legacy `/mcp` path answers only while this is true: `/mcp` is in
+     * `AUTH_SERVER_RESOURCES` and `MCP_LEGACY_PATH_ENABLED` is not "false".
+     */
+    legacyEnabled: boolean;
+    /** The surface of a channel: `<origin>/mcp/<slug>`, its metadata URL and its allowed scopes. */
+    forChannel(slug: string): McpSurfaceConfig;
     /** Write tools are listed and callable (with the write scope) only while this is true. */
     writesEnabled: boolean;
   } | null;
@@ -54,15 +83,32 @@ export type McpConfig = {
   reason?: string;
 };
 
+/** The path of a channel's metadata document: the MCP path appended to the well-known prefix. */
+export const channelMetadataUrl = (origin: string, slug: string) =>
+  `${origin}${MCP_METADATA_PATH}/${slug}`;
+
+const urlOf = (identifier: string): URL | null => {
+  try {
+    return new URL(identifier);
+  } catch {
+    return null;
+  }
+};
+
 export function loadMcpConfig(env: Env, as: AuthServerView): McpConfig {
-  const audience = as.enabled
-    ? as.resources.find((r) => r.endsWith('/mcp'))
+  // The MCP host: that of Hypha's own MCP resource (`/mcp` or `/mcp/hypha`), else of any MCP
+  // resource, so retiring `/mcp` from the list does not switch the server off.
+  const hyphaEntry = as.enabled
+    ? as.resources.find(isHyphaMcpResource)
     : undefined;
+  const configuredOrigin = as.enabled
+    ? (hyphaEntry && urlOf(hyphaEntry)?.origin) || mcpOrigin(as.resources)
+    : null;
   let host = MCP_DEFAULT_HOST;
   let origin = `https://${MCP_DEFAULT_HOST}`;
-  if (audience) {
+  if (configuredOrigin) {
     try {
-      const url = new URL(audience);
+      const url = new URL(configuredOrigin);
       host = url.host;
       origin = url.origin;
     } catch {
@@ -78,21 +124,40 @@ export function loadMcpConfig(env: Env, as: AuthServerView): McpConfig {
     return off('not a production deployment');
   }
   if (!as.enabled) return off('the authorization server is off');
-  if (!audience) return off('AUTH_SERVER_RESOURCES has no /mcp resource');
+  if (!configuredOrigin)
+    return off('AUTH_SERVER_RESOURCES has no MCP resource');
   try {
-    new URL(audience);
+    new URL(configuredOrigin);
   } catch {
-    return off('the /mcp resource is not a valid URL');
+    return off('the MCP resource is not a valid URL');
   }
+  // The legacy `/mcp` entry on this origin, as configured: a token's audience is compared as a
+  // string. Without one, the legacy path is off (its resource is retired on the AS side).
+  const legacyResource = as.resources.find((r) => {
+    const url = urlOf(r);
+    return url?.origin === origin && url.pathname === '/mcp';
+  });
+  const audience = legacyResource ?? `${origin}/mcp`;
 
   return {
     host,
     active: {
-      audience,
+      origin,
       issuer: as.issuer,
-      resourceMetadataUrl: `${origin}${MCP_METADATA_PATH}`,
       allowedPersonIds: as.allowedPersonIds,
+      audience,
+      resourceMetadataUrl: `${origin}${MCP_METADATA_PATH}`,
       scopesSupported: [...as.scopesForResource(audience)],
+      legacyEnabled:
+        legacyResource !== undefined && env.MCP_LEGACY_PATH_ENABLED !== 'false',
+      forChannel: (slug) => {
+        const url = channelResourceIdentifier(origin, slug);
+        return {
+          audience: url,
+          resourceMetadataUrl: channelMetadataUrl(origin, slug),
+          scopesSupported: [...as.scopesForResource(url)],
+        };
+      },
       writesEnabled: as.writesEnabled,
     },
   };
