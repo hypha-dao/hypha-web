@@ -91,7 +91,7 @@ describe('upvote cell shared by the list and the detail', () => {
     expect(imageAt).toBeGreaterThan(metaAt);
     expect(feedRowSource).toContain('layout="stack"');
     expect(feedRowSource).toContain('signalListImage');
-    expect(feedRowSource).not.toContain('flex items-start gap-4');
+    expect(feedRowSource).toContain('items-start gap-3');
     expect(feedRowSource).toContain('@container');
     const pageTitleAt = pageSource.indexOf('{signal.title}');
     const pageButtonAt = pageSource.indexOf('<SignalUpvoteButton');
@@ -173,10 +173,14 @@ describe('feed title search', () => {
       'utf8',
     );
     expect(sortToggleSource).toContain('data-testid="signal-sort-tabs"');
+    expect(sortToggleSource).toContain('flex-nowrap');
     expect(sortToggleSource).toContain('h-7 min-h-0');
     expect(sortToggleSource).toContain(
       '!bg-foreground !text-background hover:!bg-foreground/90',
     );
+    expect(filtersSource).toContain('filtersClear');
+    expect(filtersSource).toContain('signal-filter-chips');
+    expect(filtersSource).toContain('onClearFilters');
     expect(feedSource).toContain('readStoredSignalFeedSort');
     expect(feedSource).toContain('writeStoredSignalFeedSort');
     expect(feedSource).toContain('readStoredSignalFeedStage');

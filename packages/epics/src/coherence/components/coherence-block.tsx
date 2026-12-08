@@ -54,6 +54,12 @@ import {
   writeStoredSignalFeedSort,
 } from '../lib/signal-feed-sort';
 import {
+  clearStoredSignalFeedFilters,
+  readStoredSignalFeedFilters,
+  writeStoredSignalFeedFilters,
+  type StoredSignalFeedFilters,
+} from '../lib/signal-feed-filters-storage';
+import {
   DEFAULT_SIGNAL_FEED_STAGE,
   leadSignalFeedStage,
   parseSignalFeedStage,
@@ -209,17 +215,34 @@ export function CoherenceBlock({
   const personQuery = searchParams.get(SIGNAL_PERSON_QUERY_KEY);
   const typeQuery = searchParams.get(SIGNAL_TYPE_QUERY_KEY);
   const domainQuery = searchParams.get(SIGNAL_DOMAIN_QUERY_KEY);
+  const [storedFilters, setStoredFilters] =
+    React.useState<StoredSignalFeedFilters>({
+      personIds: [],
+      types: [],
+      domains: [],
+    });
+  React.useLayoutEffect(() => {
+    setStoredFilters(readStoredSignalFeedFilters(spaceSlug));
+  }, [spaceSlug]);
+  // Shared links keep URL filters. Otherwise restore this space's last choice.
   const personIds = React.useMemo(
-    () => parsePersonIds(personQuery),
-    [personQuery],
+    () =>
+      personQuery === null
+        ? storedFilters.personIds
+        : parsePersonIds(personQuery),
+    [personQuery, storedFilters.personIds],
   );
   const signalTypes = React.useMemo(
-    () => parseOverviewTypes(typeQuery),
-    [typeQuery],
+    () =>
+      typeQuery === null ? storedFilters.types : parseOverviewTypes(typeQuery),
+    [storedFilters.types, typeQuery],
   );
   const domainSlugs = React.useMemo(
-    () => parseDomainSlugs(domainQuery),
-    [domainQuery],
+    () =>
+      domainQuery === null
+        ? storedFilters.domains
+        : parseDomainSlugs(domainQuery),
+    [domainQuery, storedFilters.domains],
   );
   const { workflow } = useSignalWorkflow(spaceSlug);
   const workflowConfig = workflow ?? DEFAULT_SIGNAL_WORKFLOW;
@@ -294,21 +317,61 @@ export function CoherenceBlock({
     },
     [replaceQuery, spaceSlug],
   );
+  const persistFilters = React.useCallback(
+    (next: StoredSignalFeedFilters) => {
+      setStoredFilters(next);
+      writeStoredSignalFeedFilters(spaceSlug, next);
+    },
+    [spaceSlug],
+  );
   const handlePersonChange = React.useCallback(
-    (next: readonly number[]) =>
-      replaceQuery(SIGNAL_PERSON_QUERY_KEY, next.join(','), ''),
-    [replaceQuery],
+    (next: readonly number[]) => {
+      const personIdsNext = [...next];
+      persistFilters({
+        personIds: personIdsNext,
+        types: signalTypes,
+        domains: domainSlugs,
+      });
+      replaceQuery(SIGNAL_PERSON_QUERY_KEY, personIdsNext.join(','), '');
+    },
+    [domainSlugs, persistFilters, replaceQuery, signalTypes],
   );
   const handleTypeChange = React.useCallback(
-    (next: readonly CoherenceOverviewType[]) =>
-      replaceQuery(SIGNAL_TYPE_QUERY_KEY, next.join(','), ''),
-    [replaceQuery],
+    (next: readonly CoherenceOverviewType[]) => {
+      const typesNext = [...next];
+      persistFilters({
+        personIds,
+        types: typesNext,
+        domains: domainSlugs,
+      });
+      replaceQuery(SIGNAL_TYPE_QUERY_KEY, typesNext.join(','), '');
+    },
+    [domainSlugs, persistFilters, personIds, replaceQuery],
   );
   const handleDomainChange = React.useCallback(
-    (next: readonly string[]) =>
-      replaceQuery(SIGNAL_DOMAIN_QUERY_KEY, next.join(','), ''),
-    [replaceQuery],
+    (next: readonly string[]) => {
+      const domainsNext = [...next];
+      persistFilters({
+        personIds,
+        types: signalTypes,
+        domains: domainsNext,
+      });
+      replaceQuery(SIGNAL_DOMAIN_QUERY_KEY, domainsNext.join(','), '');
+    },
+    [persistFilters, personIds, replaceQuery, signalTypes],
   );
+  const handleClearFilters = React.useCallback(() => {
+    clearStoredSignalFeedFilters(spaceSlug);
+    setStoredFilters({ personIds: [], types: [], domains: [] });
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete(SIGNAL_PERSON_QUERY_KEY);
+    params.delete(SIGNAL_TYPE_QUERY_KEY);
+    params.delete(SIGNAL_DOMAIN_QUERY_KEY);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  }, [pathname, router, searchParams, spaceSlug]);
   const titleQuery = searchParams.get(SIGNAL_TITLE_QUERY_KEY) ?? '';
   const handleTitleCommit = React.useCallback(
     (next: string) => replaceQuery(SIGNAL_TITLE_QUERY_KEY, next, ''),
@@ -458,6 +521,7 @@ export function CoherenceBlock({
         domainSlugs={domainSlugs}
         domains={domains}
         onDomainChange={handleDomainChange}
+        onClearFilters={handleClearFilters}
         titleQuery={titleInput}
         onTitleQueryChange={onTitleChange}
         stageCounts={signals ? stageCounts : undefined}
