@@ -431,7 +431,6 @@ export function SignalUpvoteButton({
                   </span>
                 </div>
                 <Slider
-                  density="compact"
                   min={1}
                   max={100}
                   step={1}
@@ -447,6 +446,7 @@ export function SignalUpvoteButton({
                     variant="outline"
                     colorVariant="neutral"
                     size="sm"
+                    className="!h-8 !min-h-0 !py-0"
                     disabled={isMutating}
                     data-testid="signal-vote-cancel"
                     onClick={() => setAllocationDirection(null)}
@@ -455,8 +455,10 @@ export function SignalUpvoteButton({
                   </Button>
                   <Button
                     type="button"
-                    colorVariant="accent"
+                    variant="default"
+                    colorVariant="neutral"
                     size="sm"
+                    className="!h-8 !min-h-0 !bg-foreground !py-0 !text-background hover:!bg-foreground/90"
                     disabled={isMutating}
                     data-testid="signal-vote-confirm"
                     onClick={handleConfirmAllocation}
@@ -470,7 +472,7 @@ export function SignalUpvoteButton({
                     variant="ghost"
                     colorVariant="neutral"
                     size="sm"
-                    className="w-full text-muted-foreground hover:text-foreground"
+                    className="!h-8 !min-h-0 w-full !py-0 text-muted-foreground hover:text-foreground"
                     disabled={isMutating}
                     onClick={() => void handleRemove()}
                   >
