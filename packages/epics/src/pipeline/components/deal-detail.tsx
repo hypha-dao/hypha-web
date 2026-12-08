@@ -142,7 +142,7 @@ function DealDescription({
   }
 
   return (
-    <div className="flex w-full min-w-0 items-start justify-between gap-3">
+    <div className="flex w-full min-w-0 items-center gap-3">
       {display ? (
         <p
           className="m-0 min-w-0 flex-1 whitespace-pre-wrap text-2 leading-[1.7] text-foreground/90"
@@ -150,13 +150,15 @@ function DealDescription({
         >
           {display}
         </p>
-      ) : null}
+      ) : (
+        <div className="min-w-0 flex-1" aria-hidden />
+      )}
       <Button
         type="button"
         variant="outline"
         colorVariant="neutral"
         size="sm"
-        className="shrink-0"
+        className="ml-auto shrink-0 self-start"
         onClick={() => {
           setDraft(notes ?? '');
           setEditing(true);

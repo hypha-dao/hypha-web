@@ -119,13 +119,31 @@ describe('DealDetail description edit', () => {
   it('shows an Edit button for an editable deal', () => {
     const { getByTestId, getByText } = renderDetail();
     expect(getByText('notes-sentinel-alpha')).toBeTruthy();
-    expect(getByTestId('deal-edit-description')).toBeTruthy();
+    const description = getByTestId('deal-description');
+    expect(description.className).toContain('flex-1');
+    expect(description.className).toContain('min-w-0');
+    const button = getByTestId('deal-edit-description');
+    expect(button.className).toContain('ml-auto');
+    expect(button.className).toContain('shrink-0');
+    expect(button.className).toContain('self-start');
+    expect(button.parentElement?.className).toContain('items-center');
   });
 
   it('shows the Edit button when the deal has no notes', () => {
     const { getByTestId, queryByTestId } = renderDetail({ notes: null });
     expect(queryByTestId('deal-description')).toBeNull();
-    expect(getByTestId('deal-edit-description')).toBeTruthy();
+    const button = getByTestId('deal-edit-description');
+    expect(button.className).toContain('ml-auto');
+    expect(button.className).toContain('shrink-0');
+    expect(button.className).toContain('self-start');
+    const row = button.parentElement;
+    expect(row?.className).toContain('flex');
+    expect(row?.className).toContain('w-full');
+    expect(row?.className).toContain('items-center');
+    const spacer = row?.firstElementChild;
+    expect(spacer).not.toBe(button);
+    expect(spacer?.className).toContain('flex-1');
+    expect(spacer?.className).toContain('min-w-0');
   });
 
   it('hides the Edit button when the pipeline is read-only', () => {
