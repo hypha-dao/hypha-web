@@ -20,6 +20,18 @@ beforeEach(() => {
       dispatchEvent: vi.fn(),
     })),
   });
+  if (!('ResizeObserver' in globalThis)) {
+    class ResizeObserverStub {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      writable: true,
+      configurable: true,
+      value: ResizeObserverStub,
+    });
+  }
 });
 
 afterEach(() => {
@@ -109,14 +121,15 @@ describe('signal title search', () => {
       </NextIntlClientProvider>,
     );
 
+    // Sort sits under the search row, not inside the filter sheet.
+    expect(screen.getByTestId('signal-sort-tabs')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('signal-sort-top-voters'));
+    expect(onSortChange).toHaveBeenCalledWith('top-voters');
+
     expect(screen.queryByText('signalFilterPeople')).toBeNull();
     fireEvent.click(screen.getByTestId('signal-feed-filter-button'));
     expect(screen.getByText('signalFilterPeople')).toBeTruthy();
     expect(screen.getByText('signalFilterDomain')).toBeTruthy();
     expect(screen.getByText('signalFilterByType')).toBeTruthy();
-    expect(screen.getByTestId('signal-sort-tabs')).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId('signal-sort-top-voters'));
-    expect(onSortChange).toHaveBeenCalledWith('top-voters');
   });
 });

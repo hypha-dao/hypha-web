@@ -30,7 +30,14 @@ function keepNestedMenuOpen(event: {
   if (!(target instanceof Element)) return;
   if (
     target.closest(
-      '[data-radix-popper-content-wrapper], [data-radix-dialog-content], [role="listbox"]',
+      [
+        '[data-radix-popper-content-wrapper]',
+        '[data-radix-dialog-content]',
+        '[data-radix-popover-content]',
+        '[role="listbox"]',
+        '[cmdk-root]',
+        '[cmdk-list]',
+      ].join(', '),
     )
   ) {
     event.preventDefault();
@@ -106,16 +113,19 @@ export function FeedFilterMenu({
           side="bottom"
           showClose
           closeLabel={label}
-          className="flex max-h-[85dvh] flex-col gap-0 rounded-none border-border bg-background p-0 text-foreground shadow-none"
+          className="flex w-full max-w-none max-h-[85dvh] flex-col gap-0 overflow-x-hidden rounded-none border-border bg-background p-0 text-foreground shadow-none inset-x-0"
           onInteractOutside={keepNestedMenuOpen}
+          onPointerDownOutside={keepNestedMenuOpen}
           onFocusOutside={keepNestedMenuOpen}
         >
-          <SheetHeader className="border-b border-border px-4 py-3 text-left">
+          <SheetHeader className="shrink-0 border-b border-border px-4 py-3 pe-12 text-left">
             <SheetTitle className="text-2 font-medium uppercase tracking-[0.12em]">
               {label}
             </SheetTitle>
           </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+          <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {children}
+          </div>
         </SheetContent>
       </Sheet>
     );
@@ -129,6 +139,7 @@ export function FeedFilterMenu({
         sideOffset={6}
         className="w-[min(20rem,calc(100vw-2rem))] rounded-none border-border bg-background p-3 text-foreground shadow-none"
         onInteractOutside={keepNestedMenuOpen}
+        onPointerDownOutside={keepNestedMenuOpen}
         onFocusOutside={keepNestedMenuOpen}
       >
         {children}

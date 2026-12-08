@@ -213,9 +213,13 @@ export function FilterMultiSelect({
   searchPlaceholder: string;
   labels: { close: string; noResults: string };
 }) {
+  const isMobile = useIsMobile() ?? false;
   return (
     <MultiSelect
       labelTrigger
+      // Mobile FeedFilterMenu uses a Sheet (dialog). Non-modal popovers
+      // portal outside that layer and never receive pointer events.
+      modalPopover={isMobile}
       data-testid={testId}
       options={[...options]}
       value={[...value]}
@@ -225,6 +229,7 @@ export function FilterMultiSelect({
       searchPlaceholder={searchPlaceholder}
       labels={labels}
       onValueChange={onValueChange}
+      className="w-full max-w-full shrink justify-between"
     />
   );
 }
@@ -371,13 +376,9 @@ export function SignalFeedFilters({
   }, [onClearFilters, onDomainChange, onPersonChange, onTypeChange]);
 
   const filterControls = (
-    <div className="grid gap-3">
+    <div className="grid w-full min-w-0 max-w-full gap-3">
       {leading}
-      <div className="grid gap-2">
-        <FeedFilterMenuLabel>{t('signalSortBy')}</FeedFilterMenuLabel>
-        <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
-      </div>
-      <div className="grid gap-2">
+      <div className="grid w-full min-w-0 max-w-full gap-2 [&>*]:min-w-0 [&>*]:max-w-full">
         <FeedFilterMenuLabel>{t('signalFilters')}</FeedFilterMenuLabel>
         <FilterMultiSelect
           testId="signal-people-pill"
@@ -433,7 +434,7 @@ export function SignalFeedFilters({
   );
 
   return (
-    <div className={cn('flex flex-col gap-4', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-4', className)}>
       <Tabs
         value={stage}
         onValueChange={(value) => {
@@ -441,7 +442,7 @@ export function SignalFeedFilters({
             onStageChange(value as SignalFeedStage);
           }
         }}
-        className="w-full"
+        className="w-full min-w-0"
       >
         <ScrollableTabsList
           triggerVariant="switch"
@@ -468,7 +469,7 @@ export function SignalFeedFilters({
         </ScrollableTabsList>
       </Tabs>
       <div className="flex w-full min-w-0 flex-col gap-2">
-        <div className="relative flex w-full min-w-0 items-center gap-3">
+        <div className="relative flex w-full min-w-0 items-center gap-2 sm:gap-3">
           <ExpandableToolbarSearch
             value={titleQuery}
             placeholder={t('searchSignals')}
@@ -487,6 +488,8 @@ export function SignalFeedFilters({
           </FeedFilterMenu>
           {action}
         </div>
+        {/* Sort sits under search — three equal boxes, no section label. */}
+        <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
         {/* Desktop / left-menu layouts: selected filters sit under the search row. */}
         {!isMobile && filtersActive ? (
           <div

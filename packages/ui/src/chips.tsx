@@ -772,7 +772,6 @@ export const MultiSelect = React.forwardRef<
               variant="outline"
               ref={ref}
               {...props}
-              onClick={handleTogglePopover}
               className={cn(
                 'w-auto max-w-[16rem] shrink-0',
                 selectedValues.length > 0 &&
@@ -917,6 +916,8 @@ export const MultiSelect = React.forwardRef<
           sideOffset={isMobile ? 0 : 4}
           avoidCollisions={!isMobile}
           className={cn(
+            // Above Sheet/Dialog (z-50) when nested in FeedFilterMenu.
+            modalPopover || isMobile ? 'z-[60]' : null,
             labelTrigger
               ? 'w-64 p-0'
               : uiStyle === 'tag-picker'

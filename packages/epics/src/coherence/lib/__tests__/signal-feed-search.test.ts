@@ -161,7 +161,7 @@ describe('feed title search', () => {
     expect(searchControlSource).toContain('data-testid={testId}');
     expect(searchControlSource).toContain("iconClassName = 'text-accent-9'");
     expect(searchControlSource).toContain('size="16px"');
-    expect(filtersSource).toContain('flex flex-col gap-4');
+    expect(filtersSource).toContain('flex min-w-0 flex-col gap-4');
     expect(filtersSource).toContain('data-testid="signal-stage-tabs"');
     expect(filtersSource).toContain('signalStageOpen');
     expect(filtersSource).toContain('signalStageDiscussion');
@@ -176,11 +176,13 @@ describe('feed title search', () => {
       'utf8',
     );
     expect(sortToggleSource).toContain('data-testid="signal-sort-tabs"');
-    expect(sortToggleSource).toContain('flex-nowrap');
+    expect(sortToggleSource).toContain('grid-cols-3');
     expect(sortToggleSource).toContain('h-7 min-h-0');
     expect(sortToggleSource).toContain(
       '!bg-foreground !text-background hover:!bg-foreground/90',
     );
+    expect(filtersSource).toContain('<SignalFeedSortToggle');
+    expect(filtersSource).not.toContain("t('signalSortBy')");
     expect(filtersSource).toContain('filtersClear');
     expect(filtersSource).toContain('signal-filter-chips');
     expect(filtersSource).toContain('onClearFilters');
@@ -194,6 +196,7 @@ describe('feed title search', () => {
     expect(filtersSource).toContain("t('signalFilterDomain')");
     expect(filtersSource).toContain("t('signalFilterByType')");
     expect(filtersSource).toContain('labelTrigger');
+    expect(filtersSource).toContain('modalPopover={isMobile}');
     expect(filtersSource).toContain('person.id === currentPersonId');
     expect(filtersSource).not.toContain('data-testid="signal-creator-mine"');
     expect(filtersSource).not.toContain("t('signalFilterMine')");
