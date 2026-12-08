@@ -47,7 +47,10 @@ export function formatEnergyAxisLabels(
     });
   }
   if (unit === 'month') {
-    const fmt = new Intl.DateTimeFormat(locale, { month: 'short' });
+    const fmt = new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      timeZone: 'UTC',
+    });
     return labels.map((label) => {
       const date = new Date(
         /^\d{4}-\d{2}$/.test(label) ? `${label}-01T12:00:00.000Z` : label,
@@ -55,9 +58,12 @@ export function formatEnergyAxisLabels(
       return Number.isNaN(date.getTime()) ? label : fmt.format(date);
     });
   }
+  // Day/week buckets are UTC calendar dates; format in UTC so e.g. Auckland
+  // does not shift `2026-03-05` noon UTC onto the next local day.
   const fmt = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'numeric',
+    timeZone: 'UTC',
   });
   return labels.map((label) => {
     const date = new Date(
