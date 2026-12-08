@@ -11,6 +11,7 @@ describe('EnergyTimeChart', () => {
         locale="en"
         name="Energy over time"
         timeHeading="Time"
+        valueSuffix=" kWh"
         labels={['1/12', '2/12', '3/12']}
         series={[
           {

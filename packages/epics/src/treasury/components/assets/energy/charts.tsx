@@ -24,7 +24,8 @@ export type ChartSeries = {
 
 const VIEW_W = 720;
 const VIEW_H = 260;
-const PAD_L = 44;
+/** Room for tick + unit (e.g. "10 kWh"). */
+const PAD_L = 56;
 const PAD_R = 16;
 const PAD_T = 16;
 const PAD_B = 30;
@@ -92,7 +93,13 @@ const Legend = ({ series }: { series: ChartSeries[] }) => (
   </div>
 );
 
-const GridLines = ({ max }: { max: number }) => {
+const GridLines = ({
+  max,
+  valueSuffix = '',
+}: {
+  max: number;
+  valueSuffix?: string;
+}) => {
   const rows = 4;
   return (
     <g>
@@ -117,7 +124,7 @@ const GridLines = ({ max }: { max: number }) => {
               className="fill-neutral-11"
               style={{ fontSize: 10 }}
             >
-              {formatTick(value)}
+              {`${formatTick(value)}${valueSuffix}`}
             </text>
           </g>
         );
@@ -240,7 +247,7 @@ export const BarChart = ({
             ))}
           </defs>
 
-          <GridLines max={max} />
+          <GridLines max={max} valueSuffix={valueSuffix} />
 
           {/* Bars */}
           {labels.map((_, i) => {
