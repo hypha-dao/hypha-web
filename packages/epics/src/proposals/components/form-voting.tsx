@@ -553,14 +553,14 @@ export const FormVoting = ({
           </span>
         </div>
       ) : null}
-      <div className="flex items-end justify-between">
+      <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
         <Skeleton
           width="100%"
           height="28px"
           loading={isLoading}
-          className="rounded-lg"
+          className="min-w-0 rounded-lg"
         >
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             <Skeleton
               loading={isLoading}
               width={120}
@@ -568,9 +568,9 @@ export const FormVoting = ({
               className="rounded-lg"
             >
               {hideDurationData ? null : Number(duration) === 0 ? (
-                <div className="flex gap-2 h-fit items-center">
+                <div className="flex h-fit min-w-0 items-center gap-2">
                   <Image
-                    className="max-w-[24px] max-h-[24px] min-w-[24px] min-h-[24px]"
+                    className="max-h-[24px] max-w-[24px] min-h-[24px] min-w-[24px]"
                     width={24}
                     height={24}
                     src={
@@ -580,11 +580,11 @@ export const FormVoting = ({
                     }
                     alt={tProposalDetails('voting.proposalVotingIconAlt')}
                   />
-                  <div className="flex flex-col">
-                    <span className="text-1 text-accent-11 text-nowrap font-medium">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="text-1 font-medium text-accent-11">
                       {tProposalDetails('voting.autoExecution')}
                     </span>
-                    <span className="text-[9px] text-accent-11 text-nowrap font-medium">
+                    <span className="text-[9px] font-medium text-accent-11">
                       {spaceDetails?.quorum}%{' '}
                       {tProposalDetails('labels.quorum')} |{' '}
                       {spaceDetails?.unity}% {tProposalDetails('labels.unity')}
@@ -592,9 +592,9 @@ export const FormVoting = ({
                   </div>
                 </div>
               ) : (
-                <div className="flex gap-2 h-fit items-center">
+                <div className="flex h-fit min-w-0 items-center gap-2">
                   <Image
-                    className="max-w-[24px] max-h-[24px] min-w-[24px] min-h-[24px]"
+                    className="max-h-[24px] max-w-[24px] min-h-[24px] min-w-[24px]"
                     width={24}
                     height={24}
                     src={
@@ -604,8 +604,8 @@ export const FormVoting = ({
                     }
                     alt={tProposalDetails('voting.proposalVotingIconAlt')}
                   />
-                  <div className="flex flex-col">
-                    <span className="text-1 text-accent-11 text-nowrap font-medium">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="text-1 font-medium text-accent-11">
                       {tProposalDetails('voting.toVote', {
                         duration: (() => {
                           const { unit, count } = getDurationParts(
@@ -618,7 +618,7 @@ export const FormVoting = ({
                         })(),
                       })}
                     </span>
-                    <span className="text-[9px] text-accent-11 text-nowrap font-medium">
+                    <span className="text-[9px] font-medium text-accent-11">
                       {spaceDetails?.quorum}%{' '}
                       {tProposalDetails('labels.quorum')} |{' '}
                       {spaceDetails?.unity}% {tProposalDetails('labels.unity')}
@@ -627,7 +627,7 @@ export const FormVoting = ({
                 </div>
               )}
             </Skeleton>
-            <div className="text-1">
+            <div className="text-1 min-w-0 text-pretty">
               {formatTimeRemaining(
                 endTime,
                 tProposalDetails,
@@ -637,44 +637,44 @@ export const FormVoting = ({
               )}
             </div>
           </div>
-          {!canAct ||
-          isVoteFinalized(executed, expired, proposalStatus) ? null : (
-            <div className="flex flex-col gap-2 items-end">
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  colorVariant="accent"
-                  className="active:bg-accent-9"
-                  onClick={handleReject}
-                  disabled={isRejectDisabled}
-                  title={tooltipMessage}
-                >
-                  {labels.reject}
-                </Button>
-                <Button
-                  variant="outline"
-                  colorVariant="accent"
-                  className="active:bg-accent-9"
-                  onClick={handleAccept}
-                  disabled={isAcceptDisabled}
-                  title={tooltipMessage}
-                >
-                  {labels.accept}
-                </Button>
-              </div>
-              {showVotedMessage && (
-                <div className="text-2 text-neutral-10">
-                  {tProposalDetails('voting.youVoted', {
-                    vote:
-                      voteText === 'yes'
-                        ? tProposalDetails('voting.voteValueYes')
-                        : tProposalDetails('voting.voteValueNo'),
-                  })}
-                </div>
-              )}
-            </div>
-          )}
         </Skeleton>
+        {!canAct ||
+        isVoteFinalized(executed, expired, proposalStatus) ? null : (
+          <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:max-w-[min(100%,22rem)] sm:items-end">
+            <div className="grid w-full grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                colorVariant="accent"
+                className="h-auto min-h-10 min-w-0 whitespace-normal px-2 text-center text-balance leading-tight active:bg-accent-9 sm:px-4"
+                onClick={handleReject}
+                disabled={isRejectDisabled}
+                title={tooltipMessage || labels.reject}
+              >
+                {labels.reject}
+              </Button>
+              <Button
+                variant="outline"
+                colorVariant="accent"
+                className="h-auto min-h-10 min-w-0 whitespace-normal px-2 text-center text-balance leading-tight active:bg-accent-9 sm:px-4"
+                onClick={handleAccept}
+                disabled={isAcceptDisabled}
+                title={tooltipMessage || labels.accept}
+              >
+                {labels.accept}
+              </Button>
+            </div>
+            {showVotedMessage && (
+              <div className="text-2 text-neutral-10">
+                {tProposalDetails('voting.youVoted', {
+                  vote:
+                    voteText === 'yes'
+                      ? tProposalDetails('voting.voteValueYes')
+                      : tProposalDetails('voting.voteValueNo'),
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {canAct && showWithdrawBlock && (
         <WithdrawResubmitBanner
