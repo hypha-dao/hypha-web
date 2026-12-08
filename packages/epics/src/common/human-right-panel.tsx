@@ -43,6 +43,7 @@ import {
   useMatrix,
   waitForAcceptedPublicRoomId,
   useCoherenceMutationsWeb2Rsc,
+  useDeals,
   useEnsureDealRoom,
   useHookRegistry,
   useJwt,
@@ -248,7 +249,11 @@ import {
   matrixAgentSkills,
   withMatrixAgentMention,
 } from './human-chat-panel/matrix-agent-mention';
-import { buildSpaceRosterMentionCandidates } from './human-chat-panel/build-space-roster-mention-candidates';
+import {
+  buildSpaceRosterMentionCandidates,
+  mentionCandidatesForPersonTeam,
+} from './human-chat-panel/build-space-roster-mention-candidates';
+import { dealChatTeamPersonIds } from '../pipeline/lib/deal-detail-chat';
 import {
   directConversationEmptyWelcomeKey,
   directConversationWelcomeName,
@@ -1344,6 +1349,28 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     : coherencePublic
     ? coherenceSpaceSlug?.trim() || routeSpaceSlug || undefined
     : routeSpaceSlug || coherenceSpaceSlug?.trim() || undefined;
+  const isPipelineThread = coherenceChannel === 'pipeline';
+  const pipelineDealId = Number.parseInt(coherenceSlug?.trim() ?? '', 10);
+  const { deals: pipelineDeals } = useDeals({
+    spaceSlug:
+      isPipelineThread && Number.isInteger(pipelineDealId) && pipelineDealId > 0
+        ? spaceSlug
+        : undefined,
+  });
+  const pipelineDeal = useMemo(() => {
+    if (
+      !isPipelineThread ||
+      !Number.isInteger(pipelineDealId) ||
+      pipelineDealId <= 0
+    ) {
+      return null;
+    }
+    return pipelineDeals.find((item) => item.id === pipelineDealId) ?? null;
+  }, [isPipelineThread, pipelineDealId, pipelineDeals]);
+  const pipelineTeamPersonIds = useMemo(
+    () => (pipelineDeal ? dealChatTeamPersonIds(pipelineDeal) : []),
+    [pipelineDeal],
+  );
   const [spaceRoom, setSpaceRoom] = useState<
     'messages' | 'space' | 'ecosystem' | 'public'
   >('messages');
@@ -2765,20 +2792,27 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       personIds: directoryPersonIds,
     });
   const roomMemberMxids = useMemo(() => {
-    if (!isDirectConversation || !client || !roomId) return [];
+    if ((!isDirectConversation && !isPipelineThread) || !client || !roomId)
+      return [];
     const room = client.getRoom(roomId);
     if (!room) return [];
     return room
       .getMembers()
       .map((member) => member.userId?.trim())
       .filter((id): id is string => Boolean(id));
-  }, [client, isDirectConversation, mentionMembershipEpoch, roomId]);
+  }, [
+    client,
+    isDirectConversation,
+    isPipelineThread,
+    mentionMembershipEpoch,
+    roomId,
+  ]);
   const roomMemberSubs = useMemo(
     () => uniqueCanonicalPrivySubsFromMxids(roomMemberMxids),
     [roomMemberMxids],
   );
   const { peopleBySub: roomPeopleBySub } = usePeopleBySubs({
-    subs: isDirectConversation ? roomMemberSubs : [],
+    subs: isDirectConversation || isPipelineThread ? roomMemberSubs : [],
   });
   const roomPersonByMxid = useMemo(() => {
     const byMxid = new Map<
@@ -2838,11 +2872,15 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     [spaceMembers],
   );
   const rosterPersonIds = useMemo(
-    () =>
-      spaceMembers
-        .map((p) => p.id)
-        .filter((id): id is number => Number.isFinite(id) && id > 0),
-    [spaceMembers],
+    () => [
+      ...new Set([
+        ...spaceMembers
+          .map((p) => p.id)
+          .filter((id): id is number => Number.isFinite(id) && id > 0),
+        ...pipelineTeamPersonIds,
+      ]),
+    ],
+    [pipelineTeamPersonIds, spaceMembers],
   );
 
   const { subToMatrixUserId } = useMatrixUserIdsByPrivySubs({
@@ -3046,21 +3084,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     ],
   );
 
-  const mentionCandidateRoomIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (roomId?.trim()) {
-      ids.add(roomId.trim());
-    }
-    if (mode === 'coherence' && space?.chatRoomId?.trim()) {
-      ids.add(space.chatRoomId.trim());
-    }
-    return [...ids];
-  }, [roomId, mode, space?.chatRoomId]);
-
   const rawMentionCandidates = useMemo((): ChatMentionCandidate[] => {
-    // PM / group chat: only people actually in this Matrix room — never the
-    // space roster (that wrongly lets you @ people who are not in the DM).
-    if (isDirectConversation) {
+    const roomMemberCandidates = (): ChatMentionCandidate[] => {
       if (!client || !roomId) return [];
       const room = client.getRoom(roomId);
       if (!room) return [];
@@ -3082,12 +3107,30 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           slug: profile?.slug,
         });
       }
+      return list;
+    };
+    // PM / group chat: only people actually in this Matrix room — never the
+    // space roster (that wrongly lets you @ people who are not in the DM).
+    if (isDirectConversation) {
+      const list = roomMemberCandidates();
       list.sort((left, right) =>
         left.displayLabel.localeCompare(right.displayLabel, undefined, {
           sensitivity: 'base',
         }),
       );
       return list;
+    }
+    // Pipeline thread: the card team, not the whole space roster. Room
+    // members (join/invite) fill in people the roster has not mapped yet.
+    if (isPipelineThread) {
+      return mentionCandidatesForPersonTeam({
+        spaceMembers,
+        teamPersonIds: pipelineTeamPersonIds,
+        personIdToMatrixUserId,
+        extraCandidates: roomMemberCandidates(),
+        currentUserId,
+        unknownLabel: t('unknownMember'),
+      });
     }
     const candidates = buildSpaceRosterMentionCandidates({
       spaceMembers,
@@ -3101,6 +3144,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     currentUserId,
     directoryLabelByMxid,
     isDirectConversation,
+    isPipelineThread,
+    pipelineTeamPersonIds,
     roomPersonByMxid,
     mentionMembershipEpoch,
     personIdToMatrixUserId,
@@ -3709,7 +3754,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   /** `@` when there is anyone to mention (joined members and/or roster-linked MXIDs). */
   const mentionPickerEnabled = mentionCandidates.length > 0;
   useEffect(() => {
-    if (!isDirectConversation || !client || !roomId) return;
+    if ((!isDirectConversation && !isPipelineThread) || !client || !roomId)
+      return;
     const room = client.getRoom(roomId);
     if (!room) return;
     let cancelled = false;
@@ -3719,14 +3765,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [client, isDirectConversation, roomId]);
+  }, [client, isDirectConversation, isPipelineThread, roomId]);
 
   useEffect(() => {
     if (!client || !roomId) return;
     const room = client.getRoom(roomId);
     if (!room) return;
     const parentRoomId =
-      mode === 'coherence' ? space?.chatRoomId?.trim() : undefined;
+      mode === 'coherence' && !isPipelineThread
+        ? space?.chatRoomId?.trim()
+        : undefined;
 
     const bumpMembership = (...args: unknown[]) => {
       const state = args[1] as { roomId?: string } | undefined;
@@ -3743,7 +3791,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       client.off(RoomStateEvent.Members, bumpMembership);
       client.off(RoomStateEvent.NewMember, bumpMembership);
     };
-  }, [client, mode, roomId, space?.chatRoomId]);
+  }, [client, isPipelineThread, mode, roomId, space?.chatRoomId]);
 
   const resolveMemberLabelRef = useRef(resolveMemberLabel);
   resolveMemberLabelRef.current = resolveMemberLabel;

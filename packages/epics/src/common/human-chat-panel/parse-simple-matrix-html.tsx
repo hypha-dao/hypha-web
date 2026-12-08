@@ -17,7 +17,20 @@ export type SimpleHtmlNode =
   | { type: 'blockquote'; children: SimpleHtmlNode[] }
   | { type: 'heading'; level: 1 | 2 | 3 | 4; children: SimpleHtmlNode[] }
   | { type: 'ul'; items: SimpleHtmlNode[][] }
-  | { type: 'ol'; items: SimpleHtmlNode[][] };
+  | { type: 'ol'; items: SimpleHtmlNode[][] }
+  | { type: 'a'; href: string; children: SimpleHtmlNode[] };
+
+function safeHttpHref(raw: string | null): string | null {
+  const href = raw?.trim() ?? '';
+  if (!href) return null;
+  try {
+    const url = new URL(href);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Minimal HTML → nodes for safe React rendering (subset from Matrix formatted_body).
@@ -104,6 +117,11 @@ export function parseSimpleMatrixHtml(html: string): SimpleHtmlNode[] {
           return [{ type: 'spoiler', children: childNodes }];
         }
         return childNodes;
+      }
+      case 'a': {
+        const href = safeHttpHref(el.getAttribute('href'));
+        if (!href) return childNodes;
+        return [{ type: 'a', href, children: childNodes }];
       }
       case 'p':
       case 'div':
@@ -205,6 +223,18 @@ export function renderSimpleHtmlNodes(
           <del key={k} className="line-through opacity-90">
             {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
           </del>
+        );
+      case 'a':
+        return (
+          <a
+            key={k}
+            href={n.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all font-medium text-primary underline decoration-primary/35 underline-offset-2 hover:decoration-primary/70"
+          >
+            {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
+          </a>
         );
       case 'spoiler':
         return (

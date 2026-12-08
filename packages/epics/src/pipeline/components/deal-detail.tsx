@@ -15,6 +15,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { RecordPager } from '../../common/record-pager';
 import type { UseMembers } from '../../spaces';
+import { SignalDescriptionBody } from '../../coherence/components/signal-description-body';
 import { shouldClosePipelineDetailChat } from '../lib/deal-detail-chat';
 import { DealPanel } from './deal-panel';
 
@@ -230,9 +231,9 @@ export function DealDetail({
           </p>
         </header>
         {notes ? (
-          <p className="m-0 max-w-[72ch] whitespace-pre-wrap text-2 leading-[1.7] text-foreground/90">
-            {notes}
-          </p>
+          <div data-testid="deal-description">
+            <SignalDescriptionBody source={notes} />
+          </div>
         ) : null}
         <Link
           href={boardHref}

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { shouldClosePipelineDetailChat } from '../deal-detail-chat';
+import {
+  dealChatTeamPersonIds,
+  shouldClosePipelineDetailChat,
+} from '../deal-detail-chat';
 
 describe('shouldClosePipelineDetailChat', () => {
   it('closes only the discussion opened for this item', () => {
@@ -35,5 +38,17 @@ describe('shouldClosePipelineDetailChat', () => {
         dealId: 42,
       }),
     ).toBe(false);
+  });
+});
+
+describe('dealChatTeamPersonIds', () => {
+  it('is the owner, account manager, and teammates', () => {
+    expect(
+      dealChatTeamPersonIds({
+        ownerId: 7,
+        accountManagerId: 8,
+        teamMemberIds: [9, 8],
+      }),
+    ).toEqual([7, 8, 9]);
   });
 });

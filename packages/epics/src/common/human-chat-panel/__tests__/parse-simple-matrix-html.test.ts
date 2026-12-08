@@ -16,4 +16,23 @@ describe('parseSimpleMatrixHtml', () => {
       ]),
     );
   });
+
+  it('keeps http(s) links and drops javascript hrefs', () => {
+    const nodes = parseSimpleMatrixHtml(
+      '<a href="https://example.com/chat-sentinel">brief</a><a href="javascript:alert(1)">nope</a>',
+    );
+    expect(nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'a',
+          href: 'https://example.com/chat-sentinel',
+        }),
+      ]),
+    );
+    expect(
+      nodes.some(
+        (node) => node.type === 'a' && node.href.startsWith('javascript:'),
+      ),
+    ).toBe(false);
+  });
 });

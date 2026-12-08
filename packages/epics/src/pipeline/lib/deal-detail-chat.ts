@@ -13,3 +13,18 @@ export function shouldClosePipelineDetailChat(args: {
   if (args.channel !== 'pipeline') return false;
   return (args.chatSlug?.trim() ?? '') === String(args.dealId);
 }
+
+/** Owner, account manager, and teammates who can interact in the item's room. */
+export function dealChatTeamPersonIds(deal: {
+  ownerId: number;
+  accountManagerId: number | null;
+  teamMemberIds: readonly number[];
+}): number[] {
+  return [
+    ...new Set(
+      [deal.ownerId, deal.accountManagerId ?? 0, ...deal.teamMemberIds].filter(
+        (id) => Number.isInteger(id) && id > 0,
+      ),
+    ),
+  ];
+}
