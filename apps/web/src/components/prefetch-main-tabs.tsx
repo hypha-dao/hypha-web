@@ -45,7 +45,11 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
     const hrefs = [
       ...MAIN_TABS.map((tab) => `/${locale}/${tab}`),
       ...(spaceSlug
-        ? [`/${locale}/dho/${spaceSlug}`, `/${locale}/dho/${spaceSlug}/energy`]
+        ? [
+            `/${locale}/dho/${spaceSlug}`,
+            `/${locale}/dho/${spaceSlug}/wallet`,
+            `/${locale}/dho/${spaceSlug}/energy`,
+          ]
         : [`/${locale}/my-spaces`]),
     ];
     for (const href of hrefs) {
