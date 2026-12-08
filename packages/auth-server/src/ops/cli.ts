@@ -271,6 +271,12 @@ ${USAGE}`);
   };
   const emit = (result: unknown, text: string) =>
     io.out(v.json ? JSON.stringify(result) : text);
+  // The command succeeded, but the client is not linked yet (`linkAfterCommit`); in --json as
+  // linkRetryFailed.
+  const linkRetryWarning = (r: object) =>
+    'linkRetryFailed' in r && r.linkRetryFailed
+      ? '\nwarning: linking the client to the channel failed after commit; it is linked again when the client next connects'
+      : '';
 
   try {
     switch (command) {
@@ -419,7 +425,7 @@ ${USAGE}`);
           r,
           `grant of "${r.clientId}" on channel "${r.channel}": ${
             r.status
-          }, ceiling ${r.ceiling.join(' ')}`,
+          }, ceiling ${r.ceiling.join(' ')}${linkRetryWarning(r)}`,
         );
         break;
       }
@@ -455,7 +461,7 @@ ${USAGE}`);
           r,
           `grant of "${r.clientId}" on channel "${r.channel}": ${
             r.status
-          }, ceiling ${r.ceiling.join(' ')}`,
+          }, ceiling ${r.ceiling.join(' ')}${linkRetryWarning(r)}`,
         );
         break;
       }

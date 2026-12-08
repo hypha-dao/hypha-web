@@ -7,6 +7,7 @@ import * as t from '../testing/ops';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import { loadConsentRequest } from '../consent';
 import { readGrant } from '../grants';
+import { linkAfterCommit } from '../ops/grants';
 import {
   activateChannel,
   addSource,
@@ -81,6 +82,21 @@ run('channel grants and channel MCP resources', () => {
         [clientId],
       )
     ).map((r) => r.resourceId);
+  /**
+   * Barrier for the concurrency tests: resolves once another session is blocked on a lock of the
+   * given type ('advisory' or 'transactionid' for a row lock), so the interleaving is certain.
+   */
+  const lockWaiter = async (locktype: 'advisory' | 'transactionid') => {
+    for (let i = 0; i < 500; i++) {
+      const rows = await q(
+        `select 1 from pg_locks where locktype = $1 and not granted`,
+        [locktype],
+      );
+      if (rows.length) return;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error(`no session waited on a ${locktype} lock`);
+  };
   const grantOf = async (slug: string, clientId = APP) =>
     (
       await q<{ status: string; scope_ceiling: string[] }>(
@@ -291,7 +307,7 @@ run('channel grants and channel MCP resources', () => {
           { ...ctx, mcpWritesEnabled: false },
           { slug: 'amsterdam' },
         );
-        await new Promise((r) => setTimeout(r, 200));
+        await lockWaiter('advisory');
         expect(await resourceRow(AMS)).toBeNull();
         await sync.query('commit');
         sync.release();
@@ -309,10 +325,12 @@ run('channel grants and channel MCP resources', () => {
         await reactivateChannel(
           {
             ...ctx,
-            beforeCommit: () => {
+            // The row is written and the lock held: commit only once the sync waits on it.
+            beforeCommit: async () => {
               later = syncChannelResourceScopes(s.pool, {
                 mcpWritesEnabled: false,
               });
+              await lockWaiter('advisory');
             },
           },
           { slug: 'amsterdam' },
@@ -566,13 +584,82 @@ run('channel grants and channel MCP resources', () => {
       expect((await connect(AMS)).token?.status).toBe(200);
     });
 
-    it('the link made again after a grant command never brings back the link of a revoked grant', async () => {
-      await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
-      expect(await linksOf()).toContain(AMS);
-      await revokeGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
-      const { linkAfterCommit } = await import('../ops/grants');
-      expect(await linkAfterCommit(ctx, 'amsterdam', APP)).toBe(true);
-      expect(await linksOf()).not.toContain(AMS);
+    it('a client registered while its grant is being written is linked once the grant commits', async () => {
+      const late = 'https://late.example.com/client.json';
+      const { linkClientFromGrants } = await import('../channel-grants');
+      let fromRegistration: number | undefined;
+      await createGrant(
+        {
+          ...ctx,
+          // Inside the grant's transaction: the client registers on another connection and its
+          // hook looks for grants, which it cannot see yet.
+          beforeCommit: async () => {
+            await s.pool.query(
+              `insert into as_oauth_client (id, "clientId", "redirectUris", "createdAt", "updatedAt")
+               values ('late1', $1, '[]', now(), now())`,
+              [late],
+            );
+            fromRegistration = await linkClientFromGrants(
+              s.pool,
+              late,
+              new URL(t.MCP).origin,
+            );
+          },
+        },
+        { channelSlug: 'amsterdam', clientId: late, scopes: ['spaces:read'] },
+      );
+      expect(fromRegistration).toBe(0);
+      expect(await linksOf(late)).toEqual([AMS]);
+    });
+
+    describe('the link made again after a grant command, against a revoke', () => {
+      const target = { channelSlug: 'amsterdam', clientId: APP };
+      const unlinked = async () => {
+        await createGrant(ctx, target);
+        await s.pool.query(
+          `delete from as_oauth_client_resource where "clientId" = $1 and "resourceId" = $2`,
+          [APP, AMS],
+        );
+      };
+
+      it('revoke committed first: nothing is linked', async () => {
+        await unlinked();
+        await revokeGrant(ctx, target);
+        expect(await linkAfterCommit(ctx, 'amsterdam', APP)).toBe(true);
+        expect(await linksOf()).not.toContain(AMS);
+      });
+
+      it('revoke in progress: the relink waits, then links nothing', async () => {
+        await unlinked();
+        let relink: Promise<boolean> | undefined;
+        await revokeGrant(
+          {
+            ...ctx,
+            beforeCommit: async () => {
+              relink = linkAfterCommit(ctx, 'amsterdam', APP);
+              await lockWaiter('transactionid');
+            },
+          },
+          target,
+        );
+        expect(await relink).toBe(true);
+        expect(await linksOf()).not.toContain(AMS);
+      });
+
+      it('relink in progress: the revoke waits, then removes the link', async () => {
+        await unlinked();
+        let revoking: Promise<unknown> | undefined;
+        expect(
+          await linkAfterCommit(ctx, 'amsterdam', APP, {
+            beforeCommit: async () => {
+              revoking = revokeGrant(ctx, target);
+              await lockWaiter('transactionid');
+            },
+          }),
+        ).toBe(true);
+        await revoking;
+        expect(await linksOf()).not.toContain(AMS);
+      });
     });
 
     it('a grant made before the client exists is linked at its first connection', async () => {

@@ -177,17 +177,22 @@ export async function linkAfterCommit(
   ctx: OpsContext,
   slug: string,
   clientId: string,
+  /** For tests: runs inside the transaction, after the link, before commit. */
+  hooks: { beforeCommit?: () => void | Promise<void> } = {},
 ): Promise<boolean> {
   try {
-    await inTransaction({ ...ctx, beforeCommit: undefined }, async (tx) => {
-      const { rows } = await tx.query(
-        `select 1 from channel_client_grants g join channels ch on ch.id = g.channel_id
+    await inTransaction(
+      { ...ctx, beforeCommit: hooks.beforeCommit },
+      async (tx) => {
+        const { rows } = await tx.query(
+          `select 1 from channel_client_grants g join channels ch on ch.id = g.channel_id
           where ch.slug = $1 and g.client_id = $2 and g.status = 'active'
           for share of g`,
-        [slug, clientId],
-      );
-      if (rows.length) await linkClientToChannel(tx, clientId, slug);
-    });
+          [slug, clientId],
+        );
+        if (rows.length) await linkClientToChannel(tx, clientId, slug);
+      },
+    );
     return true;
   } catch {
     return false;
