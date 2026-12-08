@@ -170,6 +170,7 @@ import {
   inboxContextLine,
   inboxFilterCounts,
   memberConversationInSpace,
+  messagesScopeCounts,
   mobileInboxTabCounts,
   isInboxDirectConversation,
   inboxListWindow,
@@ -3044,6 +3045,30 @@ export function MyConnections({
     const counts = inboxFilterCounts(countedRows);
     const listedCounts = inboxFilterCounts(listedRows);
     const tabCounts = mobileInboxTabCounts(countedRows);
+    // Scope totals ignore the current Everywhere/this-space choice so both
+    // sides of the control stay filled while you switch.
+    const scopeCountRows = [
+      ...directConversations.map((row) => ({
+        kind: row.inbox?.kind ?? peopleInboxKind(row),
+        spaceSlug: row.inbox?.spaceSlug,
+        ecosystemSlug: row.inbox?.ecosystemSlug,
+      })),
+      ...channelRows.flatMap((row) =>
+        row.inbox
+          ? [
+              {
+                kind: row.inbox.kind,
+                spaceSlug: row.inbox.spaceSlug,
+                ecosystemSlug: row.inbox.ecosystemSlug,
+              },
+            ]
+          : [],
+      ),
+    ];
+    const scopeCounts = messagesScopeCounts(
+      scopeCountRows,
+      spaceSlug?.trim() ?? '',
+    );
     // Right-panel dock: always the unified All list (no filter tabs).
     if (embedded && section === 'messages' && !picking) {
       const scopedDirect = listSpaceSlug ? scopedDirectForList : directForList;
@@ -3056,6 +3081,7 @@ export function MyConnections({
         counts,
         listedCounts,
         tabCounts,
+        scopeCounts,
       };
     }
     if (listSpaceSlug && section === 'messages' && !picking) {
@@ -3068,6 +3094,7 @@ export function MyConnections({
           counts,
           listedCounts,
           tabCounts,
+          scopeCounts,
         };
       }
       if (spaceTab === 'channels') {
@@ -3082,6 +3109,7 @@ export function MyConnections({
           counts,
           listedCounts,
           tabCounts,
+          scopeCounts,
         };
       }
       const peopleRows =
@@ -3100,6 +3128,7 @@ export function MyConnections({
         counts,
         listedCounts,
         tabCounts,
+        scopeCounts,
       };
     }
     if (section === 'messages' && !picking && !isLargeInbox) {
@@ -3112,6 +3141,7 @@ export function MyConnections({
           counts,
           listedCounts,
           tabCounts,
+          scopeCounts,
         };
       }
       if (mobileTab === 'channels') {
@@ -3126,6 +3156,7 @@ export function MyConnections({
           counts,
           listedCounts,
           tabCounts,
+          scopeCounts,
         };
       }
       const peopleRows =
@@ -3144,10 +3175,17 @@ export function MyConnections({
         counts,
         listedCounts,
         tabCounts,
+        scopeCounts,
       };
     }
     if (section !== 'messages' || picking || inboxFilter === 'direct') {
-      return { rows: scopedDirectForList, counts, listedCounts, tabCounts };
+      return {
+        rows: scopedDirectForList,
+        counts,
+        listedCounts,
+        tabCounts,
+        scopeCounts,
+      };
     }
     if (inboxFilter === 'all') {
       return {
@@ -3158,6 +3196,7 @@ export function MyConnections({
         counts,
         listedCounts,
         tabCounts,
+        scopeCounts,
       };
     }
     return {
@@ -3171,6 +3210,7 @@ export function MyConnections({
       counts,
       listedCounts,
       tabCounts,
+      scopeCounts,
     };
   }, [
     channels,
@@ -3188,6 +3228,7 @@ export function MyConnections({
     peopleBySub,
     picking,
     section,
+    spaceSlug,
     t,
   ]);
   function selectInboxFilter(next: InboxFilter) {
@@ -3737,6 +3778,7 @@ export function MyConnections({
                     value={messagesScope}
                     onChange={writeMobileMessagesScope}
                     spaceLabel={scopeSpaceLabel}
+                    counts={inboxView.scopeCounts}
                   />
                 </div>
               ) : null}
@@ -3784,6 +3826,7 @@ export function MyConnections({
                     value={messagesScope}
                     onChange={writeMobileMessagesScope}
                     spaceLabel={scopeSpaceLabel}
+                    counts={inboxView.scopeCounts}
                   />
                 ) : null}
                 {section === 'messages' && !picking && !embedded ? (
