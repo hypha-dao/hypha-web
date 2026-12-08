@@ -694,8 +694,13 @@ export function RichTextEditor({
     editorProps,
     onUpdate: ({ editor: ed }) => {
       const next = ed.getMarkdown();
-      lastEmittedMarkdown.current = next;
-      onChangeRef.current?.(next);
+      // TipTap can emit `update` without a document change (e.g. setEditable).
+      // Skip identical markdown so RHF `mode: 'onChange'` forms do not validate
+      // an empty description on mount and show errors before the user types.
+      if (next !== lastEmittedMarkdown.current) {
+        lastEmittedMarkdown.current = next;
+        onChangeRef.current?.(next);
+      }
       const { from } = ed.state.selection;
       const textBefore = ed.state.doc.textBetween(
         Math.max(0, from - 40),
@@ -716,7 +721,8 @@ export function RichTextEditor({
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(editable);
+    // Second arg false: do not emit `update` (would re-push markdown into forms).
+    editor.setEditable(editable, false);
   }, [editor, editable]);
 
   useEffect(() => {
