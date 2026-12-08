@@ -101,11 +101,12 @@
 
 /*
  * Shared quiet wash (TopLevelPageMyceliumWash): Home and Space Overview only.
- * Soft enough for type. Revert with the layout mount.
+ * Light keeps a whisper of threads so the page stays clean; dark can hold
+ * a bit more field. Revert with the layout mount.
  */
 .member-home-banner--subtle .member-home-banner-image {
-  opacity: 0.22;
-  filter: grayscale(1) invert(1) contrast(1.02) brightness(1.1);
+  opacity: 0.1;
+  filter: grayscale(1) invert(1) contrast(0.96) brightness(1.16);
 }
 
 :is(.dark, .dark-theme, [data-theme='dark'])
@@ -117,10 +118,10 @@
 
 .member-home-banner--subtle .member-home-banner-veil {
   background: radial-gradient(
-    ellipse 88% 78% at 50% 42%,
-    oklch(from var(--hypha-paper) l c h / 0.78),
-    oklch(from var(--hypha-paper) l c h / 0.48) 55%,
-    oklch(from var(--hypha-paper) l c h / 0.22)
+    ellipse 92% 82% at 50% 42%,
+    oklch(from var(--hypha-paper) l c h / 0.9),
+    oklch(from var(--hypha-paper) l c h / 0.7) 52%,
+    oklch(from var(--hypha-paper) l c h / 0.48)
   );
 }
 
@@ -139,10 +140,10 @@
 .member-home-banner--under-plate.member-home-banner--subtle
   .member-home-banner-veil {
   background: radial-gradient(
-    ellipse 90% 80% at 50% 58%,
-    oklch(from var(--hypha-paper) l c h / 0.72),
-    oklch(from var(--hypha-paper) l c h / 0.42) 58%,
-    oklch(from var(--hypha-paper) l c h / 0.2)
+    ellipse 92% 84% at 50% 58%,
+    oklch(from var(--hypha-paper) l c h / 0.86),
+    oklch(from var(--hypha-paper) l c h / 0.64) 55%,
+    oklch(from var(--hypha-paper) l c h / 0.42)
   );
 }
 
