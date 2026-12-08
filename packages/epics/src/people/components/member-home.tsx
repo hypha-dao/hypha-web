@@ -44,6 +44,7 @@ import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-dis
 
 import { requestMemberHomeAsk } from './member-home-ask';
 import type { MemberHomeOpenChat } from './member-home-people';
+import { createQueuedPersonAction } from './queued-person-action';
 import { rememberSignalThreadRooms } from './member-connections';
 import {
   HOME_QUEUE_EVENT,
@@ -190,6 +191,18 @@ function sameHomeQueueMemory(
   );
 }
 
+function useQueuedPersonAction() {
+  const queueRef = useRef<ReturnType<typeof createQueuedPersonAction> | null>(
+    null,
+  );
+  if (!queueRef.current) {
+    queueRef.current = createQueuedPersonAction();
+  }
+  const queue = queueRef.current;
+  useEffect(() => () => queue.cancel(), [queue]);
+  return queue;
+}
+
 export function MemberHome({
   lang,
   intelligence,
@@ -210,31 +223,17 @@ export function MemberHome({
       root.style.overflowY = previousOverflow;
     };
   }, []);
-  const openChatRef = useRef<MemberHomeOpenChat>(async () => false);
-
-  const onOpenChatReady = useCallback((openChat: MemberHomeOpenChat) => {
-    openChatRef.current = openChat;
-  }, []);
-  const openChat = useCallback<MemberHomeOpenChat>(
-    (person) => openChatRef.current(person),
-    [],
-  );
-  const openCallRef = useRef<MemberHomeOpenChat>(async () => false);
-  const onOpenCallReady = useCallback((openCall: MemberHomeOpenChat) => {
-    openCallRef.current = openCall;
-  }, []);
-  const openCall = useCallback<MemberHomeOpenChat>(
-    (person) => openCallRef.current(person),
-    [],
-  );
-  const openVideoRef = useRef<MemberHomeOpenChat>(async () => false);
-  const onOpenVideoReady = useCallback((openVideo: MemberHomeOpenChat) => {
-    openVideoRef.current = openVideo;
-  }, []);
-  const openVideo = useCallback<MemberHomeOpenChat>(
-    (person) => openVideoRef.current(person),
-    [],
-  );
+  // The chat chunk can paint person cards before the people chunk registers
+  // these handlers. Hold the tap and run it once the real handler is in place.
+  const openChatQueue = useQueuedPersonAction();
+  const openCallQueue = useQueuedPersonAction();
+  const openVideoQueue = useQueuedPersonAction();
+  const onOpenChatReady = openChatQueue.register;
+  const openChat = openChatQueue.invoke;
+  const onOpenCallReady = openCallQueue.register;
+  const openCall = openCallQueue.invoke;
+  const onOpenVideoReady = openVideoQueue.register;
+  const openVideo = openVideoQueue.invoke;
   const [chatNotice, setChatNotice] = useState<string | null>(null);
   const memberFallback = t('fallbackMember');
   const home = isLoading || !intelligence ? null : intelligence;
