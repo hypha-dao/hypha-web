@@ -28,11 +28,8 @@ export function SpaceOverviewEntry({
     if (energyPath !== pathname) router.replace(energyPath);
   }, [energyHome, pathname, router]);
 
-  // The energy check used to hide the whole overview until it finished, so
-  // opening a space painted the hero and an empty body. Known energy
-  // communities are redirected on the server. Until this client check resolves,
-  // keep the overview on screen.
-  if (energyHome) return null;
-
+  // Keep overview painted while replace runs. Returning null here left a hole
+  // in the Suspense tree during soft navigations (React #318) after the Spaces
+  // tab remounts on Focus → Complete.
   return children;
 }

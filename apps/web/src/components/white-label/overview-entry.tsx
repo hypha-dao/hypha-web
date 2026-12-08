@@ -35,7 +35,6 @@ export function WhiteLabelOverviewEntry({
     if (energyHome) router.replace(sectionHref('energy'));
   }, [energyHome, router, sectionHref]);
 
-  // Same as the main overview: an in-flight energy check must not blank the page.
-  if (energyHome) return null;
+  // Keep overview painted while replace runs — same as the main app entry.
   return children;
 }

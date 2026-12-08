@@ -692,7 +692,10 @@ export function MobileTabBar({
                 href={spacesHref}
                 label={spacesLabel}
                 active={spacesActive}
-                prefetch={toLinkPrefetch(prefetchNav)}
+                // Bare space-root and overview hops can soft-navigate through
+                // an energy redirect. Prefetching that on Focus → Complete was
+                // crashing the messages screen (React #318).
+                prefetch={false}
                 onClick={() => setCreateOpen(false)}
                 icon={<LayoutGrid className={iconClass} strokeWidth={1.25} />}
               />

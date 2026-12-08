@@ -241,8 +241,28 @@ export function rootEntryPath(
 }
 
 /**
- * Spaces tab target: the space on screen or last opened, when it is still a
- * membership; else the first membership; else the create/join list.
+ * Last real screen for this slug in the current tab, rewritten to `lang`.
+ * Settings overlays are skipped so Spaces does not reopen configuration.
+ */
+function lastSpaceScreenHref(lang: string, slug: string): string | null {
+  const stored = readStoredSpaceScreen();
+  if (!stored?.path) return null;
+  const pathOnly = stored.path.split('?')[0];
+  if (isSpaceSettingsOverlay(pathOnly)) return null;
+  const match = pathOnly.match(/^\/([^/]+)\/dho\/([^/]+)(?:\/|$)/);
+  if (!match || match[2] !== slug) return null;
+  if (match[1] === lang) return pathOnly;
+  return pathOnly.replace(`/${match[1]}/`, `/${lang}/`);
+}
+
+/**
+ * Spaces tab target: the last real screen for the space on screen or last
+ * opened (when still a membership); else that space's overview; else the
+ * create/join list.
+ *
+ * Prefer a concrete tab over bare `/dho/{slug}` so Focus → Complete does not
+ * prefetch the overview→energy redirect chain that was crashing the client
+ * (React #318) when the Spaces tab remounted.
  */
 export function spacesTabHref(input: {
   lang: string;
@@ -254,8 +274,10 @@ export function spacesTabHref(input: {
   if (membershipSlugs.length === 0) return `/${lang}/my-spaces`;
   for (const slug of spaceSlugCandidates(currentSlug)) {
     if (!membershipSlugs.includes(slug)) continue;
+    const screen = lastSpaceScreenHref(lang, slug);
+    if (screen) return screen;
     const href = spaceHref(lang, slug);
-    if (href) return href;
+    if (href) return `${href}/overview`;
   }
-  return `/${lang}/dho/${membershipSlugs[0]}`;
+  return `/${lang}/dho/${membershipSlugs[0]}/overview`;
 }
