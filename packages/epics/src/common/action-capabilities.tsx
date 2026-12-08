@@ -80,8 +80,9 @@ export type ActionCapabilitiesValue = {
    */
   createActions?: readonly string[];
   /**
-   * The quest draft helper (an LLM call) is on. Absent: on (the switch only
-   * turns it off). Set by the white-label layout from a runtime switch.
+   * The quest draft helper (an LLM call) is on. Absent: on (the main app has
+   * no provider and never reads it). The white-label layout sets it from a
+   * runtime switch that is off unless opted in.
    */
   questHelper?: boolean;
 };
@@ -183,6 +184,26 @@ export function useCompassWriteEnabled(): boolean {
   return (
     value != null && resolveActionStatus(value, 'compass-write') === 'live'
   );
+}
+
+/**
+ * True only inside a white-label tree whose client enabled `quest` (a host
+ * with login). Without a provider it is false, like `useCompassWriteEnabled`:
+ * the quest detail's `readOnly` is lifted for edit only where a capability
+ * says so (the main app does not pass `readOnly` at all).
+ */
+export function useQuestEditEnabled(): boolean {
+  const value = React.useContext(ActionCapabilitiesContext);
+  return value != null && resolveActionStatus(value, 'create-quest') === 'live';
+}
+
+/**
+ * Whether the Space assistant ("Ask") may appear: always in the main app
+ * (no provider), never in a white-label tree, which mounts none of the AI
+ * panel's shell.
+ */
+export function useAiAskEnabled(): boolean {
+  return React.useContext(ActionCapabilitiesContext) == null;
 }
 
 /** False only where a white-label switch turned the quest helper off. */

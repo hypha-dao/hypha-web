@@ -184,8 +184,8 @@ export default async function WhiteLabelRootLayout({
                       voteLive:
                         authKindFor(whiteLabelMode, authConfig) === 'privy',
                       createActions,
-                      // Runtime switch (env), read per request: turns the
-                      // quest helper off on hosts without a rebuild.
+                      // Runtime switch (env), read per request: the quest
+                      // helper is on only with the opt-in value (off by default).
                       questHelper: isQuestHelperOn(),
                     }}
                   >
