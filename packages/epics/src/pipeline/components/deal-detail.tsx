@@ -86,7 +86,7 @@ function DealDescription({
 
   if (editing) {
     return (
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex w-full min-w-0 flex-col gap-2">
         <Textarea
           value={draft}
           aria-label={t('fields.notes')}
@@ -128,7 +128,7 @@ function DealDescription({
   }
 
   return (
-    <div className="flex max-w-[72ch] min-w-0 items-start gap-3">
+    <div className="flex w-full min-w-0 items-start justify-between gap-3">
       {display ? (
         <p
           className="m-0 min-w-0 flex-1 whitespace-pre-wrap text-2 leading-[1.7] text-foreground/90"
