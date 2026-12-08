@@ -192,7 +192,7 @@ export function SignalAllocationVoters({
   if (voters.length === 0) {
     return (
       <p
-        className="m-0 text-1 text-muted-foreground"
+        className="m-0 text-[12px] leading-snug text-muted-foreground"
         data-testid="signal-allocation-empty"
       >
         {t('noVotesYet')}

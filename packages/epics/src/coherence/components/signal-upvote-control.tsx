@@ -355,13 +355,13 @@ export function SignalUpvoteControl({
           <PopoverContent
             align="start"
             sideOffset={8}
-            className="w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border/90 bg-background-2 p-0 shadow-md"
+            className="w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-none border border-border/50 bg-background-2 p-0 shadow-none"
             style={spaceAccentPortalStyle}
             data-space-accent-scope
             onClick={stopPropagation}
           >
             <div className="flex flex-col">
-              <div className="flex flex-col gap-2 px-4 py-3.5">
+              <div className="flex flex-col gap-2 px-3 py-3 sm:px-4 sm:py-3.5">
                 <SignalVoteTotals
                   summary={summary}
                   totalLabel={totalLabel}
@@ -371,20 +371,21 @@ export function SignalUpvoteControl({
 
               {canVote ? (
                 <>
-                  <Separator className="bg-border/70" />
-                  <div className="flex flex-col gap-4 px-4 py-4">
+                  <Separator className="bg-border/50" />
+                  <div className="flex flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-4 sm:py-4">
                     <div className="flex flex-col gap-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-1 font-medium text-foreground">
+                        <span className="text-[12px] font-medium text-foreground sm:text-1">
                           {direction === 'down'
                             ? t('downvoteWithVotingPower')
                             : t('yourVotingPowerShare')}
                         </span>
-                        <span className="text-1 font-semibold tabular-nums text-accent-11">
+                        <span className="text-[12px] tabular-nums text-muted-foreground sm:text-1">
                           {percent}%
                         </span>
                       </div>
                       <Slider
+                        density="compact"
                         min={1}
                         max={100}
                         step={1}
