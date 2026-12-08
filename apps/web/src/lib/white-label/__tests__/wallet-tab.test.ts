@@ -260,8 +260,10 @@ describe('the two reads on the signed-in list', () => {
       ['people', 'edit-profile', 'assets'],
       ['people', 'search', 'assets'],
       ['people', 'search', 'energy', 'home'],
-      ['people', 'a%2Fb', 'assets'],
-      ['people', 'a b', 'assets'],
+      ['people', 'a/b', 'assets'],
+      ['people', 'a\\b', 'assets'],
+      ['people', '.', 'assets'],
+      ['people', '..', 'assets'],
       ['people', 'x'.repeat(201), 'assets'],
     ]) {
       expect(ok(['api', 'v1', ...rest]), rest.join('/')).toBe(false);
@@ -337,6 +339,17 @@ describe('through the resolver: a mapped host', () => {
         kind: 'not-found',
         reason: 'api-not-allowed',
       });
+    }
+  });
+
+  it('a stored slug with non-ASCII letters (a free-text nickname) reaches both', () => {
+    for (const slug of ['j%C3%B3se', 'ana-mar%C3%ADa']) {
+      for (const tail of ['assets', 'energy/home']) {
+        expect(
+          call('login.example', `/api/v1/people/${slug}/${tail}`).kind,
+          `${slug}/${tail}`,
+        ).toBe('api-allow');
+      }
     }
   });
 

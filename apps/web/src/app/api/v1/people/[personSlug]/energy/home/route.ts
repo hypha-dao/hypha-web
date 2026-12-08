@@ -94,12 +94,14 @@ async function loadCommunity({
   mapping,
   space,
   proxy,
+  includeBank,
 }: {
   appDb: AppDb;
   memberAddress: `0x${string}`;
   mapping: EnergyMapping;
   space: SpaceRow;
   proxy: `0x${string}`;
+  includeBank: boolean;
 }): Promise<MemberEnergyHomeCommunity | null> {
   if (!space.slug) return null;
 
@@ -186,6 +188,8 @@ async function loadCommunity({
       }
     })(),
     (async () => {
+      // A host response drops `bank`, so skip the lookup there.
+      if (!includeBank) return null;
       try {
         const customer = await findBankCustomerBySpaceAndProvider(
           { spaceId: space.id, provider: DEFAULT_BANK_PROVIDER },
@@ -331,6 +335,7 @@ export async function GET(
                 mapping,
                 space,
                 proxy,
+                includeBank: hostSpaceSlug == null,
               }),
             deadlineAt,
             null,

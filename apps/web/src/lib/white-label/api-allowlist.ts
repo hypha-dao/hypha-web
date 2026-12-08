@@ -257,6 +257,10 @@ export function isApiUploadAllowed(
 }
 
 const PARAM_SEGMENT = /^[A-Za-z0-9_.-]{1,200}$/;
+// Stored person slugs come from free-text nicknames, so they may hold non-ASCII
+// letters; separators, control characters and dot segments are still refused.
+// eslint-disable-next-line no-control-regex
+const PERSON_SEGMENT = /^[^/\\\x00-\x1f\x7f]{1,200}$/;
 /** Document slugs come from `slugify` and may hold a few more characters. */
 const DOCUMENT_SLUG_SEGMENT = /^[A-Za-z0-9_.~+*$()'!:@-]{1,255}$/;
 const ALLOWED_METHODS = new Set(['GET', 'HEAD']);
@@ -290,7 +294,10 @@ function matches(
     }
     if (part === ':personSlug') {
       return (
-        PARAM_SEGMENT.test(actual) && !RESERVED_PERSON_SLUGS.includes(actual)
+        PERSON_SEGMENT.test(actual) &&
+        actual !== '.' &&
+        actual !== '..' &&
+        !RESERVED_PERSON_SLUGS.includes(actual)
       );
     }
     if (part === ':contextSectionKey') {
