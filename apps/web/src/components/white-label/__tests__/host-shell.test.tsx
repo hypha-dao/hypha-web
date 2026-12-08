@@ -396,6 +396,31 @@ describe('white-label host shell', () => {
     expect(current[0]?.getAttribute('href')).toBe('/en/treasury');
   });
 
+  it('the logo opens Overview even when the client lists another screen first; the first screen when Overview is left out', () => {
+    ctx.tabs = ['members', 'overview', 'calendar'];
+    let r = render(shell());
+    expect(screen.getByTestId('logo').getAttribute('href')).toBe(
+      '/en/overview',
+    );
+    cleanup();
+    ctx.tabs = ['members', 'calendar'];
+    r = render(shell());
+    expect(screen.getByTestId('logo').getAttribute('href')).toBe('/en/members');
+    r.unmount();
+  });
+
+  it('the Space name is capped to leave room for the controls (more on a host with Sign in)', () => {
+    const width = (auth: boolean) => {
+      const { unmount } = render(shell({ showAuthControl: auth }));
+      const el = screen.getByText('Acme Space');
+      const max = (el as HTMLElement).style.maxWidth;
+      unmount();
+      return max;
+    };
+    expect(width(false)).toContain('100vw - 12rem');
+    expect(width(true)).toContain('100vw - 18rem');
+  });
+
   it('energy community: the logo opens the same Overview as the menu (the Space dashboard)', () => {
     available.energy = true;
     const { container } = render(shell());

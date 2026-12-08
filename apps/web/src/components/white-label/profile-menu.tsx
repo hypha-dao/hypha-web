@@ -76,10 +76,19 @@ function ThemeButton() {
 }
 
 /**
- * A host with login. While the sign-in state loads, a 36px placeholder holds
- * the place of the profile picture (the signed-in case, the common one on a
- * return visit), so the language button does not move when it settles.
+ * The signed-out footprint, in px: the theme button, the gap between controls
+ * (`gap-2`) and a Sign in button of fixed width. While the sign-in state loads
+ * a placeholder of the same width holds the place, so a signed-out visitor
+ * (most visitors of a partner host) sees nothing move. As in the main app,
+ * which also shows a fixed-width loader before its Sign in buttons. A
+ * signed-in visitor gets one small step (the picture is narrower).
+ * Inline sizes: the shared stylesheet is not generated from classes that only
+ * `apps/web` uses.
  */
+const SIGN_IN_WIDTH_PX = 88;
+const SIGNED_OUT_WIDTH_PX = 36 + 8 + SIGN_IN_WIDTH_PX;
+
+/** A host with login: loading, signed in, or signed out. */
 function AccountControl() {
   const t = useTranslations('Navigation');
   const { isAuthenticated, isLoading, login } = useAuthentication();
@@ -89,7 +98,8 @@ function AccountControl() {
       <span
         aria-hidden
         data-wl-account-loading
-        className="block h-[36px] w-[36px] shrink-0"
+        className="block h-[36px] shrink-0"
+        style={{ width: SIGNED_OUT_WIDTH_PX }}
       />
     );
   }
@@ -97,7 +107,11 @@ function AccountControl() {
   return (
     <>
       <ThemeButton />
-      <Button onClick={() => void login()} data-wl-sign-in>
+      <Button
+        onClick={() => void login()}
+        data-wl-sign-in
+        style={{ width: SIGN_IN_WIDTH_PX }}
+      >
         {t('signIn')}
       </Button>
     </>

@@ -146,7 +146,10 @@ export function WhiteLabelHostShell({
   const mobileOn = hasMenu && showsTabBar(mobileItems.map((item) => item.key));
   // The labelled menu exists only with the rail (from `xl`).
   const open = railOn && desktop && expanded;
-  const homeHref = items[0]?.href ?? '#';
+  // The logo opens Overview (with the energy query, when the menu has it), or
+  // the first screen when the client leaves Overview out.
+  const homeHref =
+    (items.find((item) => item.key === 'overview') ?? items[0])?.href ?? '#';
 
   // Overlays and dialogs place themselves beside the left chrome through
   // `--sidebar-left-width`, as in the main app.
@@ -194,6 +197,7 @@ export function WhiteLabelHostShell({
                 logoUrl={logoUrl}
                 // From `xl` the logo is at the top of the rail.
                 logoInRail={railOn}
+                withSignIn={showAuthControl}
               />
             }
             trailingAction={
@@ -240,23 +244,40 @@ function SpaceLogo({ logoUrl, size = 36 }: { logoUrl: string; size?: number }) {
   );
 }
 
+/**
+ * Width left for the Space name on a narrow screen: the page padding, the logo,
+ * the gaps and the trailing controls (language, theme, and Sign in on a host
+ * with login), in rem. `MenuTop` keeps the logo link from shrinking, so the
+ * name is capped here to stay clear of the controls. An estimate with a floor,
+ * not a measurement: a long name truncates early rather than run under them.
+ */
+const TITLE_RESERVED_REM = { readOnly: 12, withSignIn: 18 };
+
 /** The Space's own logo and name where the main app shows its wordmark. */
 function SpaceMark({
   title,
   logoUrl,
   logoInRail,
+  withSignIn,
 }: {
   title: string;
   logoUrl: string;
   logoInRail: boolean;
+  withSignIn: boolean;
 }) {
+  const reserved = withSignIn
+    ? TITLE_RESERVED_REM.withSignIn
+    : TITLE_RESERVED_REM.readOnly;
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span className={cn('shrink-0', logoInRail && 'xl:hidden')}>
         <SpaceLogo logoUrl={logoUrl} />
       </span>
       <span
-        className="min-w-0 max-w-[min(14rem,60vw)] truncate text-3 font-medium tracking-tight text-foreground"
+        className="min-w-0 truncate text-3 font-medium tracking-tight text-foreground"
+        style={{
+          maxWidth: `min(14rem, max(3rem, calc(100vw - ${reserved}rem)))`,
+        }}
         title={title}
       >
         {title}

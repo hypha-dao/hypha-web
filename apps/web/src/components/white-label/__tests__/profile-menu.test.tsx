@@ -136,14 +136,23 @@ describe('white-label top-bar controls', () => {
     expect(setTheme).toHaveBeenCalledWith('light');
   });
 
-  it('while the sign-in state loads: a 36px placeholder where the profile picture goes, no sign in / out', () => {
+  it('while the sign-in state loads: a placeholder as wide as the signed-out controls, so a signed-out visitor sees no shift', () => {
     auth = { isAuthenticated: false, isLoading: true };
     render(<WhiteLabelTopBarControls showAuthControl />);
-    const slot = q('[data-wl-account-loading]');
-    expect(slot?.className).toContain('h-[36px]');
-    expect(slot?.className).toContain('w-[36px]');
+    const slot = q('[data-wl-account-loading]') as HTMLElement;
+    expect(slot.className).toContain('h-[36px]');
     expect(q('[data-wl-sign-in]')).toBeNull();
     expect(q('[data-wl-profile-trigger]')).toBeNull();
     expect(meRead).not.toHaveBeenCalled();
+    const loadingWidth = Number.parseInt(slot.style.width, 10);
+    cleanup();
+
+    // Loading -> signed out: the theme button (36) + gap (8) + Sign in.
+    auth = { isAuthenticated: false, isLoading: false };
+    render(<WhiteLabelTopBarControls showAuthControl />);
+    const signIn = q('[data-wl-sign-in]') as HTMLElement;
+    const theme = q('[data-wl-theme-toggle]') as HTMLElement;
+    expect(theme).not.toBeNull();
+    expect(36 + 8 + Number.parseInt(signIn.style.width, 10)).toBe(loadingWidth);
   });
 });
