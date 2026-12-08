@@ -148,6 +148,11 @@ function withoutFixedSpaceIdentity<T extends UpdateSpaceInput>(input: T): T {
   return rest;
 }
 
+/** Drizzle rejects an empty `set`: with nothing to write, the update is skipped. */
+function hasPatchValues(patch: object): boolean {
+  return Object.values(patch).some((value) => value !== undefined);
+}
+
 async function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
   const normalized = withNormalizedScreenLayout(
     withoutFixedSpaceIdentity(input),
@@ -190,11 +195,13 @@ export const updateSpaceBySlug = async (
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
   const patch = await prepareSpaceUpdate(spaceFields);
   await rejectReplacementSpaceSlug(db, { lookupSlug: slug, patch });
-  const [updatedSpace] = await db
-    .update(spaces)
-    .set(patch)
-    .where(eq(spaces.slug, slug))
-    .returning();
+  const [updatedSpace] = hasPatchValues(patch)
+    ? await db
+        .update(spaces)
+        .set(patch)
+        .where(eq(spaces.slug, slug))
+        .returning()
+    : await db.select().from(spaces).where(eq(spaces.slug, slug)).limit(1);
 
   if (!updatedSpace) {
     throw new Error('Failed to update space');
@@ -225,11 +232,9 @@ export const updateSpaceById = async (
       throw new Error('Failed to update space: not found');
     }
 
-    const [updatedSpace] = await tx
-      .update(spaces)
-      .set(patch)
-      .where(eq(spaces.id, id))
-      .returning();
+    const [updatedSpace] = hasPatchValues(patch)
+      ? await tx.update(spaces).set(patch).where(eq(spaces.id, id)).returning()
+      : [originalSpace];
 
     if (!updatedSpace) {
       throw new Error('Failed to update space');
@@ -324,11 +329,9 @@ export const updateSpaceConfigurationById = async (
         .where(eq(spaces.id, nextParentId));
     }
 
-    const [updatedSpace] = await tx
-      .update(spaces)
-      .set(patch)
-      .where(eq(spaces.id, id))
-      .returning();
+    const [updatedSpace] = hasPatchValues(patch)
+      ? await tx.update(spaces).set(patch).where(eq(spaces.id, id)).returning()
+      : [originalSpace];
 
     if (!updatedSpace) {
       throw new Error('Failed to update space');

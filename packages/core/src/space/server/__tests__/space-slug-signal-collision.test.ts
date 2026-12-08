@@ -5,7 +5,11 @@ import {
   rejectReplacementSpaceSlug,
   rejectSpaceSlugMatchingSignal,
 } from '../assert-space-slug-signal';
-import { updateSpaceBySlug, updateSpaceConfigurationById } from '../mutations';
+import {
+  updateSpaceById,
+  updateSpaceBySlug,
+  updateSpaceConfigurationById,
+} from '../mutations';
 
 type SpaceRow = {
   id: number;
@@ -224,6 +228,18 @@ describe('updateSpaceBySlug', () => {
     expect(signalReadCount()).toBe(0);
   });
 
+  it('skips the write when only the on-chain id and address are sent', async () => {
+    const { db, updates } = mockDb({ space: garden });
+
+    const updated = await updateSpaceBySlug(
+      { slug: 'garden', web3SpaceId: 5, address: '0x01' } as never,
+      { db: db as never },
+    );
+
+    expect(updated).toEqual(garden);
+    expect(updates).toEqual([]);
+  });
+
   it('never writes the on-chain id or address', async () => {
     const { db, updates } = mockDb({ space: garden });
 
@@ -238,5 +254,33 @@ describe('updateSpaceBySlug', () => {
     );
 
     expect(updates).toEqual([{ title: 'Garden' }]);
+  });
+});
+
+describe('updates with nothing left to write', () => {
+  const onlyFixedFields = { web3SpaceId: 5, address: '0x01' };
+
+  it('updateSpaceById returns the space unchanged and writes nothing', async () => {
+    const { db, updates } = mockDb({ space: garden });
+
+    const result = await updateSpaceById(
+      { id: garden.id, ...onlyFixedFields } as never,
+      { db: db as never },
+    );
+
+    expect(result.updatedSpace).toEqual(garden);
+    expect(updates).toEqual([]);
+  });
+
+  it('updateSpaceConfigurationById returns the space unchanged and writes nothing', async () => {
+    const { db, updates } = mockDb({ space: garden });
+
+    const result = await updateSpaceConfigurationById(
+      { id: garden.id, ...onlyFixedFields } as never,
+      { db: db as never },
+    );
+
+    expect(result.updatedSpace).toEqual(garden);
+    expect(updates).toEqual([]);
   });
 });
