@@ -108,22 +108,26 @@ export const buildProductionSeries = (
   const tf =
     TIMEFRAMES.find((t) => t.id === timeframe) ??
     TIMEFRAMES.find((t) => t.id === '30d')!;
+  // Match timeframeLabels: 1d stops at the current UTC hour.
+  const points =
+    tf.unit === 'hour'
+      ? Math.min(tf.points, new Date().getUTCHours() + 1)
+      : tf.points;
   const scale = tf.unit === 'month' ? 30 : tf.unit === 'hour' ? 1 / 24 : 1;
 
   const perSource = sourceLabels.map((label) => {
     const rand = seeded(hashString(label));
     const base = 18 + rand() * 26; // baseline kWh / day for this source
-    const values = Array.from({ length: tf.points }, (_, i) => {
+    const values = Array.from({ length: points }, (_, i) => {
       // gentle weekly/seasonal wave + per-point noise
-      const wave =
-        Math.sin((i / tf.points) * Math.PI * 2 + rand() * 6) * 0.35 + 1;
+      const wave = Math.sin((i / points) * Math.PI * 2 + rand() * 6) * 0.35 + 1;
       const noise = 0.8 + rand() * 0.5;
       return Math.round(base * wave * noise * scale);
     });
     return { label, values };
   });
 
-  const consumption = Array.from({ length: tf.points }, (_, i) => {
+  const consumption = Array.from({ length: points }, (_, i) => {
     const total = perSource.reduce((sum, s) => sum + (s.values[i] ?? 0), 0);
     const rand = seeded(hashString(`consumption-${i}`));
     // community consumes 70-105% of what it produces
