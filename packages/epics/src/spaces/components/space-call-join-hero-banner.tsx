@@ -56,6 +56,8 @@ export function SpaceCallJoinHeroBanner({
 
   useEffect(() => {
     if (!canonicalRoomId || !slug) return;
+    // Idle stub or deferred dock: never call an unbound method (throws → (main) error).
+    if (typeof bindRoomContext !== 'function') return;
     bindRoomContext(canonicalRoomId, slug, authToken?.trim() || null);
   }, [authToken, bindRoomContext, canonicalRoomId, slug]);
 
