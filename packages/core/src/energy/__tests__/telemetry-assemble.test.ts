@@ -47,7 +47,7 @@ describe('assembleEnergyTelemetry', () => {
     expect(telemetry.totals.consumedKwh).toBe(5);
     expect(telemetry.dataFrom).toBe('2026-10-28T00:00:00.000Z');
     expect(telemetry.dataTo).toBe('2026-10-29T00:00:00.000Z');
-    expect(telemetry.labels.at(-1)).toBe('29/10');
+    expect(telemetry.labels.at(-1)).toBe('2026-10-29');
   });
 
   it('keeps the rolling window on the clock when readings lag', () => {
@@ -67,7 +67,7 @@ describe('assembleEnergyTelemetry', () => {
       ],
     });
 
-    expect(telemetry.labels.at(-1)).toBe('8/12');
+    expect(telemetry.labels.at(-1)).toBe('2026-12-08');
     expect(telemetry.labels).toHaveLength(7);
     expect(telemetry.dataTo).toBe('2026-12-05T20:00:00.000Z');
     expect(telemetry.consumptionKwh.at(-1)).toBe(0);
@@ -118,12 +118,12 @@ describe('assembleEnergyTelemetry', () => {
     });
 
     const monday = telemetry.labels[telemetry.labels.length - 1];
-    expect(monday).toBe('26/10');
+    expect(monday).toBe('2026-10-26');
     const last = telemetry.consumptionKwh[telemetry.consumptionKwh.length - 1];
     expect(last).toBe(3);
   });
 
-  it('places today on the hour of that UTC day', () => {
+  it('places today on the hour of that UTC day up to now', () => {
     const telemetry = assembleEnergyTelemetry({
       period: '1d',
       communityId: 2,
@@ -139,9 +139,10 @@ describe('assembleEnergyTelemetry', () => {
       ],
     });
 
-    expect(telemetry.labels).toHaveLength(24);
-    expect(telemetry.labels[0]).toBe('00:00');
-    expect(telemetry.labels[15]).toBe('15:00');
+    // now is 18:00 UTC → hours 00..18 (19 points), no future hours.
+    expect(telemetry.labels).toHaveLength(19);
+    expect(telemetry.labels[0]).toBe('2026-10-29T00');
+    expect(telemetry.labels[15]).toBe('2026-10-29T15');
     expect(telemetry.consumptionKwh[15]).toBe(1.5);
     expect(telemetry.consumptionKwh[14]).toBe(0);
   });

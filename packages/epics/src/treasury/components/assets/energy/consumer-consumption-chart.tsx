@@ -12,6 +12,7 @@ import {
   type Granularity,
 } from './granularity';
 import { GranularityToggle } from './granularity-toggle';
+import { energyAxisUnitForPeriod, formatEnergyAxisLabels } from './format';
 import { EnergyChartSkeleton, EnergyTextSkeleton } from './loading-skeletons';
 
 export const ConsumerConsumptionChart = ({

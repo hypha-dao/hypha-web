@@ -7,12 +7,12 @@ describe('timeframeLabels', () => {
     vi.useRealTimers();
   });
 
-  it('labels today as 24 distinct UTC hours, including the spring-forward hour', () => {
+  it('labels today through the current UTC hour only, including spring-forward', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-03-08T15:00:00.000Z'));
 
     const labels = timeframeLabels('1d', 'en-GB');
-    const utcHours = Array.from({ length: 24 }, (_, hour) =>
+    const utcHours = Array.from({ length: 16 }, (_, hour) =>
       new Intl.DateTimeFormat('en-GB', {
         hour: '2-digit',
         minute: '2-digit',
@@ -22,9 +22,10 @@ describe('timeframeLabels', () => {
     );
 
     expect(labels).toEqual(utcHours);
-    expect(new Set(labels).size).toBe(24);
+    expect(new Set(labels).size).toBe(16);
     expect(labels[0]).toBe('00:00');
     expect(labels[2]).toBe('02:00');
     expect(labels[3]).toBe('03:00');
+    expect(labels.at(-1)).toBe('15:00');
   });
 });

@@ -47,31 +47,6 @@ function whToKwh(wh: number): number {
   return Math.round((wh / 1000) * 100) / 100;
 }
 
-function formatDayLabel(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
-}
-
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-function formatMonthLabel(iso: string): string {
-  const d = new Date(iso);
-  return MONTHS[d.getUTCMonth()] ?? iso;
-}
-
 export function buildEnergyTelemetryBucketKeys(
   period: EnergyTelemetryPeriod,
   dataTo: Date | null,
@@ -85,11 +60,21 @@ export function buildEnergyTelemetryBucketKeys(
     const day = new Date(
       Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()),
     );
-    for (let hour = 0; hour < cfg.points; hour++) {
+    // Do not paint future hours on "today" — stop at the current UTC hour.
+    const lastHour =
+      end.getUTCFullYear() === day.getUTCFullYear() &&
+      end.getUTCMonth() === day.getUTCMonth() &&
+      end.getUTCDate() === day.getUTCDate()
+        ? end.getUTCHours()
+        : cfg.points - 1;
+    const hourCount = Math.min(cfg.points, lastHour + 1);
+    for (let hour = 0; hour < hourCount; hour++) {
       const d = new Date(day);
       d.setUTCHours(hour);
-      keys.push(d.toISOString().slice(0, 13));
-      labels.push(`${String(hour).padStart(2, '0')}:00`);
+      // ISO hour key; client formats for the device locale.
+      const key = d.toISOString().slice(0, 13);
+      keys.push(key);
+      labels.push(key);
     }
     return { keys, labels };
   }
@@ -99,8 +84,10 @@ export function buildEnergyTelemetryBucketKeys(
       const d = new Date(
         Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - i, 1),
       );
-      keys.push(d.toISOString().slice(0, 7));
-      labels.push(formatMonthLabel(d.toISOString()));
+      // YYYY-MM — client formats for the device locale.
+      const key = d.toISOString().slice(0, 7);
+      keys.push(key);
+      labels.push(key);
     }
     return { keys, labels };
   }
@@ -112,8 +99,9 @@ export function buildEnergyTelemetryBucketKeys(
     for (let i = cfg.points - 1; i >= 0; i--) {
       const d = new Date(monday);
       d.setUTCDate(monday.getUTCDate() - i * 7);
-      keys.push(d.toISOString().slice(0, 10));
-      labels.push(formatDayLabel(d.toISOString()));
+      const key = d.toISOString().slice(0, 10);
+      keys.push(key);
+      labels.push(key);
     }
     return { keys, labels };
   }
@@ -122,8 +110,9 @@ export function buildEnergyTelemetryBucketKeys(
     const d = new Date(end);
     d.setUTCDate(end.getUTCDate() - i);
     d.setUTCHours(0, 0, 0, 0);
-    keys.push(d.toISOString().slice(0, 10));
-    labels.push(formatDayLabel(d.toISOString()));
+    const key = d.toISOString().slice(0, 10);
+    keys.push(key);
+    labels.push(key);
   }
   return { keys, labels };
 }

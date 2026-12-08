@@ -49,14 +49,19 @@ export const hashString = (value: string) => {
 
 export const timeframeLabels = (
   timeframe: Timeframe,
-  locale = 'en',
+  locale?: string,
 ): string[] => {
   const tf =
     TIMEFRAMES.find((t) => t.id === timeframe) ??
     TIMEFRAMES.find((t) => t.id === '30d')!;
   const now = new Date();
+  const resolvedLocale =
+    locale ??
+    (typeof navigator !== 'undefined'
+      ? navigator.language || navigator.languages?.[0]
+      : undefined);
   if (tf.unit === 'hour') {
-    const fmt = new Intl.DateTimeFormat(locale, {
+    const fmt = new Intl.DateTimeFormat(resolvedLocale, {
       hour: '2-digit',
       minute: '2-digit',
       timeZone: 'UTC',
@@ -65,14 +70,16 @@ export const timeframeLabels = (
     const start = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
     );
-    return Array.from({ length: tf.points }, (_, i) => {
+    // Match live telemetry: do not invent hours after "now".
+    const hourCount = Math.min(tf.points, now.getUTCHours() + 1);
+    return Array.from({ length: hourCount }, (_, i) => {
       const d = new Date(start);
       d.setUTCHours(i);
       return fmt.format(d);
     });
   }
   if (tf.unit === 'month') {
-    const fmt = new Intl.DateTimeFormat(locale, { month: 'short' });
+    const fmt = new Intl.DateTimeFormat(resolvedLocale, { month: 'short' });
     return Array.from({ length: tf.points }, (_, i) => {
       const d = new Date(
         now.getFullYear(),
@@ -82,7 +89,7 @@ export const timeframeLabels = (
       return fmt.format(d);
     });
   }
-  const fmt = new Intl.DateTimeFormat(locale, {
+  const fmt = new Intl.DateTimeFormat(resolvedLocale, {
     day: 'numeric',
     month: 'numeric',
   });

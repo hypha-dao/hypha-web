@@ -16,7 +16,13 @@ import {
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { TimeframeToggle } from './timeframe-toggle';
 import { StatCard } from './shared';
-import { readableSourceMetadataLabel, sourceCardLabel } from './format';
+import {
+  energyAxisUnitForPeriod,
+  formatEnergyAxisLabels,
+  formatEnergyDate,
+  readableSourceMetadataLabel,
+  sourceCardLabel,
+} from './format';
 import { EnergyLoadingStatus } from './energy-loading-status';
 import {
   EnergyChartSkeleton,
@@ -80,9 +86,14 @@ export const ProductionConsumptionTab = ({
       telemetry.dataFrom,
   );
 
-  const labels = useLiveTelemetry
-    ? telemetry!.labels
-    : timeframeLabels(timeframe, locale);
+  const labels = React.useMemo(() => {
+    const raw = useLiveTelemetry
+      ? telemetry!.labels
+      : timeframeLabels(timeframe, locale);
+    return useLiveTelemetry
+      ? formatEnergyAxisLabels(raw, energyAxisUnitForPeriod(timeframe), locale)
+      : raw;
+  }, [locale, telemetry, timeframe, useLiveTelemetry]);
   // Prefer readable on-chain metadata (e.g. "School PV") over telemetry meter
   // labels. Skip generated sourceCardLabel fallbacks ("Source 1"). Match by
   // index: production series are sorted by meter id / activation order.
@@ -168,8 +179,8 @@ export const ProductionConsumptionTab = ({
     if (telemetryError) return t('telemetryError');
     if (!telemetry?.configured) return t('dbNotConfigured');
     if (useLiveTelemetry && telemetry?.dataFrom && telemetry?.dataTo) {
-      const from = new Date(telemetry.dataFrom).toLocaleDateString(locale);
-      const to = new Date(telemetry.dataTo).toLocaleDateString(locale);
+      const from = formatEnergyDate(telemetry.dataFrom, locale);
+      const to = formatEnergyDate(telemetry.dataTo, locale);
       return t('liveDataRange', { from, to });
     }
     if (telemetry?.enabled && !telemetry?.dataFrom) return t('noReadings');

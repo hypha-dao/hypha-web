@@ -19,7 +19,11 @@ export type HomeTelemetryActivity = {
 };
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
-import { UNAVAILABLE } from './format';
+import {
+  energyAxisUnitForPeriod,
+  formatEnergyAxisLabels,
+  UNAVAILABLE,
+} from './format';
 import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { buildHomeChartSeries, type HomeChartKey } from './home-chart-series';
 import { HomeChartSkeleton, HomeFiguresSkeleton } from './home-chart-skeleton';
@@ -193,9 +197,14 @@ export function MemberEnergyHome({
       !telemetryError &&
       matchingTelemetry.dataFrom,
   );
-  const labels = live
-    ? matchingTelemetry!.labels
-    : timeframeLabels(timeframe, locale);
+  const labels = React.useMemo(() => {
+    const raw = live
+      ? matchingTelemetry!.labels
+      : timeframeLabels(timeframe, locale);
+    return live
+      ? formatEnergyAxisLabels(raw, energyAxisUnitForPeriod(timeframe), locale)
+      : raw;
+  }, [live, locale, matchingTelemetry, timeframe]);
   const production = live
     ? matchingTelemetry!.productionBySource.map((source) => ({
         label: source.label,
