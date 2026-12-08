@@ -48,14 +48,30 @@ export const ConsumerConsumptionChart = ({
       const values = telemetry!.labels.map((_, i) =>
         matched.reduce((acc, series) => acc + (series.valuesKwh[i] ?? 0), 0),
       );
-      return { labels: telemetry!.labels, values, isPlaceholder: false };
+      return {
+        labels: formatEnergyAxisLabels(
+          telemetry!.labels,
+          energyAxisUnitForPeriod(cfg.period),
+          locale,
+        ),
+        values,
+        isPlaceholder: false,
+      };
     }
     return {
       labels: granularityLabels(granularity, locale),
       values: buildMemberConsumptionSeries(address, granularity),
       isPlaceholder: true,
     };
-  }, [useLiveTelemetry, telemetry, deviceIds, address, granularity, locale]);
+  }, [
+    useLiveTelemetry,
+    telemetry,
+    deviceIds,
+    address,
+    granularity,
+    locale,
+    cfg.period,
+  ]);
 
   const total = values.reduce((a, b) => a + b, 0);
 
