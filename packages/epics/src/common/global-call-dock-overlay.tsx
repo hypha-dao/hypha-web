@@ -73,7 +73,7 @@ import {
 import { useCallMemberLabelResolver } from './human-chat-panel/use-call-member-label-resolver';
 import type { UseMembers } from '../spaces';
 import { resolveSignalThreadByMatrixRoom } from './human-chat-panel/resolve-signal-thread-by-matrix-room';
-import { useGlobalCallDock } from './global-call-dock-context';
+import { useGlobalCallDock } from './global-call-dock-api';
 import { toCallBackgroundEffectControl } from './human-chat-panel/human-chat-panel-call-background-effect-menu';
 import { toCallCameraDeviceControl } from './human-chat-panel/human-chat-panel-call-camera-menu';
 import {

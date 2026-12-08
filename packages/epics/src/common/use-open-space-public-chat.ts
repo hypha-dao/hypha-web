@@ -1,10 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import {
-  useMatrix,
-  waitForAcceptedPublicRoomId,
-} from '@hypha-platform/core/client';
+import { useMatrix } from '@hypha-platform/core/matrix-context';
+import { waitForAcceptedPublicRoomId } from '@hypha-platform/core/public-room-id';
 
 import { useHumanChatPanel } from './human-chat-panel-context';
 

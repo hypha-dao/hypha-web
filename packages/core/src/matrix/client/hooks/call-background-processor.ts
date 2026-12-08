@@ -54,6 +54,8 @@ type TrackProcessorsModule = typeof import('@livekit/track-processors');
 let trackProcessorsModule: Promise<TrackProcessorsModule> | null = null;
 
 function loadTrackProcessors(): Promise<TrackProcessorsModule> {
+  // Dynamic so MediaPipe stays off the first load. The specifier must stay
+  // resolvable: Turbopack fails the page if this import cannot be found.
   trackProcessorsModule ??= import('@livekit/track-processors').catch((err) => {
     trackProcessorsModule = null;
     throw err;

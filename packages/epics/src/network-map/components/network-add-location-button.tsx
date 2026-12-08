@@ -1,7 +1,11 @@
 'use client';
 
-import { Address, Space, isSpaceArchived } from '@hypha-platform/core/client';
-import { useMe } from '@hypha-platform/core/client';
+import {
+  isSpaceArchived,
+  type Address,
+  type Space,
+} from '@hypha-platform/core/network-directory';
+import { useMe } from '@hypha-platform/core/use-me';
 import { Locale } from '@hypha-platform/i18n';
 import {
   Button,

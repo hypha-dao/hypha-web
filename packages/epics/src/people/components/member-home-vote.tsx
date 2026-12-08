@@ -74,13 +74,13 @@ export function MemberHomeVote({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid min-w-0 grid-cols-2 gap-2">
       <Button
         type="button"
         variant={choice === 'no' ? 'outline' : 'default'}
         colorVariant={choice === 'no' ? 'neutral' : 'accent'}
         className={cn(
-          'h-12 uppercase tracking-[0.12em]',
+          'h-auto min-h-12 min-w-0 whitespace-normal px-2 text-center text-balance leading-tight uppercase tracking-[0.12em]',
           choice === 'yes' && 'ring-1 ring-foreground',
         )}
         disabled={isVoting || (choice != null && choice !== 'yes')}
@@ -95,7 +95,7 @@ export function MemberHomeVote({
         variant={choice === 'no' ? 'default' : 'outline'}
         colorVariant={choice === 'no' ? 'accent' : 'neutral'}
         className={cn(
-          'h-12 uppercase tracking-[0.12em]',
+          'h-auto min-h-12 min-w-0 whitespace-normal px-2 text-center text-balance leading-tight uppercase tracking-[0.12em]',
           choice === 'no' && 'ring-1 ring-foreground',
         )}
         disabled={isVoting || (choice != null && choice !== 'no')}

@@ -1,4 +1,8 @@
 {
+  "Boot": {
+    "opening": "Hypha wird geöffnet",
+    "openingSpace": "{name} wird geöffnet"
+  },
   "StaleDeployment": {
     "reloadingTitle": "Hier wurde gearbeitet!",
     "reloading": "Einen Moment, wir frischen die Seite auf…",
@@ -825,11 +829,12 @@
       "tagNetwork": "Netzwerk-Kanal",
       "filterLabel": "Nachrichtenfilter",
       "scopeLabel": "Welche Nachrichten angezeigt werden",
-      "scopeSpace": "Space-Nachrichten",
-      "scopeCommunity": "Community-Nachrichten",
-      "scopeOrganisation": "Organisations-Nachrichten",
-      "scopeEcosystem": "Ökosystem-Nachrichten",
-      "scopeCustom": "{noun}-Nachrichten",
+      "scopeAll": "Überall",
+      "scopeSpace": "Dieser Space",
+      "scopeCommunity": "Diese Community",
+      "scopeOrganisation": "Diese Organisation",
+      "scopeEcosystem": "Dieses Ökosystem",
+      "scopeCustom": "Dieser {noun}",
       "openContext": "{name} öffnen",
       "empty": "In diesem Filter ist noch nichts."
     },
@@ -5128,8 +5133,8 @@
     "signalLoadRetry": "Erneut versuchen",
     "signalSortBy": "Sortierreihenfolge",
     "signalSortNew": "Neueste",
-    "signalSortTopVoters": "Top nach Unterstützern",
-    "signalSortTopPower": "Top nach Stimmkraft",
+    "signalSortTopVoters": "Nach Unterstützern",
+    "signalSortTopPower": "Nach Stimmkraft",
     "signalFilters": "Filter",
     "signalFilterPeople": "Nach Ersteller",
     "signalFilterCreator": "Ersteller",
@@ -5393,8 +5398,8 @@
       "yourConsumption": "Dein Verbrauch",
       "nounProduction": "{name}-Erzeugung",
       "nounConsumption": "{name}-Verbrauch",
-      "nounProduces": "{name} erzeugt",
-      "nounConsumes": "{name} verbraucht",
+      "nounProduces": "Erzeugt",
+      "nounConsumes": "Verbraucht",
       "battery": "Batterie",
       "shared": "Geteilt",
       "batteryTitle": "{name}-Batterie",
@@ -5405,7 +5410,7 @@
       "chartName": "Energie im Zeitverlauf",
       "chartTime": "Zeit",
       "collectiveEyebrow": "Energie von {name}",
-      "collectiveTitle": "So erzeugt, verbraucht und rechnet {name} Energie ab.",
+      "collectiveTitle": "Was unser {name} erzeugt und verbraucht.",
       "showHome": "Zuhause",
       "showCollective": "Community",
       "viewGroup": "Energieansicht"
@@ -5446,12 +5451,12 @@
       "balancesHint": "Salden spiegeln live On-Chain-Energieguthaben aus dem PPA-Vertrag wider. „Zu begleichen“ ist ausstehende Schuld; „Forderung“ ist beanspruchbar, sobald EURC eingezahlt wurde."
     },
     "productionConsumption": {
-      "loadingTelemetry": "Intervall-Telemetrie wird geladen…",
-      "telemetryError": "Telemetrie konnte nicht geladen werden — Platzhalter-Diagramme werden angezeigt.",
-      "dbNotConfigured": "Azure-Energiedatenbank ist nicht konfiguriert (ENERGY_DB_*-Umgebungsvariablen). Platzhalter-Diagramme werden angezeigt.",
+      "loadingTelemetry": "Energiedaten werden geladen…",
+      "telemetryError": "Energiedaten konnten nicht geladen werden — Beispieldiagramme werden angezeigt.",
+      "dbNotConfigured": "Energiedaten sind noch nicht verfügbar — Beispieldiagramme werden angezeigt.",
       "liveDataRange": "Gemeinsame Verbrauchs- und Produktionsdaten der gesamten Gemeinschaft ({from} – {to}).",
-      "noReadings": "Für diese Gemeinschaft liegen noch keine Intervallmesswerte vor — Platzhalter-Diagramme werden angezeigt.",
-      "placeholderTelemetry": "Platzhalter-Telemetrie — Produktions- und Verbrauchsmesswerte werden über die Zähler-API gestreamt.",
+      "noReadings": "Für diese Gemeinschaft liegen noch keine Messwerte vor — Beispieldiagramme werden angezeigt.",
+      "placeholderTelemetry": "Beispieldiagramme, bis Live-Messwerte eintreffen.",
       "totalProduced": "Gesamt produziert",
       "totalConsumed": "Gesamt verbraucht",
       "netSurplus": "Nettoüberschuss",
@@ -5523,7 +5528,9 @@
       "meterCount": "{count, plural, one {# Zähler} other {# Zähler}}",
       "liveMeterData": "Live-Intervalldaten über {count, plural, one {# Zähler} other {# Zähler}}.",
       "sourceTypeSolar": "Solar",
-      "sourceTypeBattery": "Batterie"
+      "sourceTypeBattery": "Batterie",
+      "showMoreCount": "{count} weitere anzeigen",
+      "showLess": "Weniger anzeigen"
     },
     "charts": {
       "total": "Gesamt"

@@ -2,9 +2,27 @@
 
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuestRecord } from '@hypha-platform/core/client';
 import { SpaceQuestsSection } from '../space-quests-section';
+
+beforeEach(() => {
+  // FeedFilterMenu → Sheet → useIsMobile
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+});
 
 function quest(
   partial: Partial<QuestRecord> & Pick<QuestRecord, 'slug' | 'name' | 'status'>,

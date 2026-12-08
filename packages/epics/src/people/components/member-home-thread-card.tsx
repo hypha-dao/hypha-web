@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,8 +12,8 @@ import {
   memberHomeThreadItemKey,
   type MemberHomeSignalCta,
   type MemberHomeThreadItem,
-} from '@hypha-platform/core/client';
-import type { MemberIntelligence } from '@hypha-platform/core/client';
+} from '@hypha-platform/core/member-home-thread';
+import type { MemberIntelligence } from '@hypha-platform/core/member-intelligence';
 import type { Locale } from '@hypha-platform/i18n';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -29,10 +30,17 @@ import {
   readHomeActed,
   rememberHomeAction,
 } from './member-home-resume';
-import { MemberHomeProposalBody } from './member-home-proposal-body';
 import { PersonAvatar } from './person-avatar';
 import { SentTick } from './member-home-sent-tick';
 import './member-home-banner.css';
+
+const MemberHomeProposalBody = dynamic(
+  () =>
+    import('./member-home-proposal-body').then(
+      (mod) => mod.MemberHomeProposalBody,
+    ),
+  { ssr: false },
+);
 
 /** The tick mark finishes just after 900ms. Let it sit, then ask for the next item. */
 const TICK_THEN_NEXT_MS = 1100;

@@ -102,7 +102,7 @@ const StackVoteArrow = React.forwardRef<HTMLButtonElement, VoteArrowProps>(
         aria-expanded={allocates ? expanded : undefined}
         disabled={disabled}
         className={cn(
-          'grid h-[22px] w-full place-items-center rounded-none border-0 bg-transparent p-0 text-foreground opacity-70 transition-opacity hover:opacity-100',
+          'grid h-[18px] w-full place-items-center rounded-none border-0 bg-transparent p-0 text-foreground opacity-70 transition-opacity hover:opacity-100',
           active && 'opacity-100',
           'disabled:opacity-40',
         )}
@@ -111,7 +111,7 @@ const StackVoteArrow = React.forwardRef<HTMLButtonElement, VoteArrowProps>(
           onClick();
         }}
       >
-        <Icon className="size-4" strokeWidth={1.5} aria-hidden />
+        <Icon className="size-3.5" strokeWidth={1.75} aria-hidden />
       </button>
     );
   },
@@ -198,7 +198,7 @@ export function SignalUpvoteCellChrome({
       className={cn(
         'rounded-none bg-transparent tabular-nums leading-none',
         layout === 'stack'
-          ? 'grid h-[22px] w-full place-items-center px-1 text-center text-[13px] font-bold leading-none text-foreground'
+          ? 'grid h-[18px] w-full place-items-center px-0.5 text-center text-[12px] font-semibold leading-none text-foreground'
           : 'min-w-4 px-1.5 text-1 font-medium',
         layout === 'stack'
           ? null
@@ -245,7 +245,7 @@ export function SignalUpvoteCellChrome({
       className={cn(
         'inline-flex rounded-none border bg-transparent',
         layout === 'stack'
-          ? 'w-[56px] min-w-[56px] flex-col items-stretch overflow-hidden border-border py-0.5'
+          ? 'w-10 min-w-10 flex-col items-stretch overflow-hidden border-border/80 py-0.5'
           : 'h-7 items-center px-0.5',
         layout === 'stack'
           ? null

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { UserIcon, UsersIcon } from 'lucide-react';
+import { HousePlug, UsersIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -49,8 +49,9 @@ function ViewOption({
 }
 
 /**
- * Home (one person) and collective (two people) view switch. Labels sit under
- * the icons so the control can sit on the title row without adding height above it.
+ * Home (house + plug) and collective (people) view switch. HousePlug reads as
+ * a home without matching the app Home / space overview `House` mark.
+ * Labels sit under the icons so the control can sit on the title row.
  */
 export function EnergyViewToggle({
   value,
@@ -74,7 +75,7 @@ export function EnergyViewToggle({
         active={value === 'home'}
         label={t('showHome')}
         onClick={() => onChange('home')}
-        icon={<UserIcon size={20} strokeWidth={1.75} />}
+        icon={<HousePlug size={20} strokeWidth={1.75} />}
       />
       <ViewOption
         active={value === 'collective'}

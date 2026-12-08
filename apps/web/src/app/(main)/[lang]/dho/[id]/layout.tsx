@@ -29,6 +29,7 @@ import { DhoStickySpaceChrome } from './_components/dho-sticky-space-chrome';
 import { SpaceMainNav } from './_components/space-main-nav';
 import { SpaceActivityGatedBanners } from './_components/space-activity-gated-banners';
 import { SpaceMembershipCtaUnderHero } from './_components/space-membership-cta-under-hero';
+import { SpaceBootBrandSync } from '@web/components/space-boot-brand-sync';
 
 function sizedHeroBannerPreload(href: string) {
   if (!href || href === DEFAULT_SPACE_LEAD_IMAGE || isLikelyGifSrc(href)) {
@@ -121,6 +122,11 @@ export default async function DhoLayout({
             stays 1200 (same as default md), so desktop is unchanged.
           */}
           <Container size="xl" className="relative z-[1]">
+            <SpaceBootBrandSync
+              slug={daoSlug}
+              title={spaceFromDb.title}
+              logoUrl={accentLogoHref}
+            />
             {/* React 19+: link rel="preload" is hoisted to document head.
                 Sized /_next/image URL only — never the UploadThing original. */}
             {showSpaceBanner

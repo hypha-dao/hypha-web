@@ -808,6 +808,9 @@ importers:
       '@hypha-platform/ui-utils':
         specifier: workspace:*
         version: link:../../packages/ui-utils
+      '@livekit/track-processors':
+        specifier: 0.8.3
+        version: 0.8.3(@types/dom-mediacapture-transform@0.1.12)(livekit-client@2.20.0(@types/dom-mediacapture-record@1.0.22))
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0

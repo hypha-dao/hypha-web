@@ -1,6 +1,6 @@
 'use client';
 
-import { Space } from '@hypha-platform/core/client';
+import type { Space } from '../../types';
 import React from 'react';
 import useSWR from 'swr';
 import { fetchJson } from '../../../common/fetch-json';

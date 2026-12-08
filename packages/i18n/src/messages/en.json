@@ -1,4 +1,8 @@
 {
+  "Boot": {
+    "opening": "Opening Hypha",
+    "openingSpace": "Opening {name}"
+  },
   "StaleDeployment": {
     "reloadingTitle": "We’ve been working here!",
     "reloading": "Just a moment while we freshen up the page…",
@@ -177,7 +181,7 @@
     "loadMoreFailed": "The rest of the list did not load. You can try again.",
     "archivedEmpty": "Archived groups show up here.",
     "inbox": {
-      "allTitle": "All messages",
+      "allTitle": "All Messages",
       "tabAll": "All",
       "allBody": "Unified inbox across all contexts",
       "directTitle": "Direct",
@@ -213,11 +217,12 @@
       "tagNetwork": "Network Channel",
       "filterLabel": "Message filters",
       "scopeLabel": "Which messages to show",
-      "scopeSpace": "Space messages",
-      "scopeCommunity": "Community messages",
-      "scopeOrganisation": "Organisation messages",
-      "scopeEcosystem": "Ecosystem messages",
-      "scopeCustom": "{noun} messages",
+      "scopeAll": "Everywhere",
+      "scopeSpace": "This Space",
+      "scopeCommunity": "This Community",
+      "scopeOrganisation": "This Organisation",
+      "scopeEcosystem": "This Ecosystem",
+      "scopeCustom": "This {noun}",
       "openContext": "Open {name}",
       "empty": "Nothing in this filter yet."
     },
@@ -5160,8 +5165,8 @@
     "signalLoadRetry": "Retry",
     "signalSortBy": "Sort order",
     "signalSortNew": "Newest",
-    "signalSortTopVoters": "Top by voters",
-    "signalSortTopPower": "Top by voting power",
+    "signalSortTopVoters": "By voters",
+    "signalSortTopPower": "By voting power",
     "signalFilters": "Filter",
     "signalFilterPeople": "By creator",
     "signalFilterCreator": "Creator",
@@ -5429,8 +5434,8 @@
       "yourConsumption": "Your consumption",
       "nounProduction": "{name} production",
       "nounConsumption": "{name} consumption",
-      "nounProduces": "Our {name} produces",
-      "nounConsumes": "Our {name} consumes",
+      "nounProduces": "Produces",
+      "nounConsumes": "Consumes",
       "battery": "Battery",
       "shared": "Shared",
       "batteryTitle": "{name} battery",
@@ -5441,7 +5446,7 @@
       "chartName": "Energy over time",
       "chartTime": "Time",
       "collectiveEyebrow": "Our {name}",
-      "collectiveTitle": "How our {name} produces, consumes, and settles energy.",
+      "collectiveTitle": "What our {name} produces and consumes.",
       "showHome": "Home",
       "showCollective": "Community",
       "viewGroup": "Energy view"
@@ -5482,12 +5487,12 @@
       "balancesHint": "Balances reflect live on-chain energy credits from the PPA contract. “To settle” is outstanding debt; “receivable” is claimable once EURC is deposited."
     },
     "productionConsumption": {
-      "loadingTelemetry": "Loading interval telemetry…",
-      "telemetryError": "Could not load telemetry — showing placeholder charts.",
-      "dbNotConfigured": "Azure energy DB is not configured (ENERGY_DB_* env vars). Showing placeholder charts.",
+      "loadingTelemetry": "Loading energy data…",
+      "telemetryError": "Could not load energy data — showing example charts.",
+      "dbNotConfigured": "Energy readings are not available yet — showing example charts.",
       "liveDataRange": "Collective consumption and production data of the whole community ({from} – {to}).",
-      "noReadings": "No interval readings yet for this community — showing placeholder charts.",
-      "placeholderTelemetry": "Placeholder telemetry — production & consumption readings will stream from the metering API.",
+      "noReadings": "No readings yet for this community — showing example charts.",
+      "placeholderTelemetry": "Showing example charts until live readings arrive.",
       "totalProduced": "Total produced",
       "totalConsumed": "Total consumed",
       "netSurplus": "Net surplus",
@@ -5559,7 +5564,9 @@
       "meterCount": "{count, plural, one {# meter} other {# meters}}",
       "liveMeterData": "Live interval data across {count, plural, one {# meter} other {# meters}}.",
       "sourceTypeSolar": "Solar",
-      "sourceTypeBattery": "Battery"
+      "sourceTypeBattery": "Battery",
+      "showMoreCount": "Show {count} more",
+      "showLess": "Show less"
     },
     "charts": {
       "total": "Total"

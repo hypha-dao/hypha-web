@@ -2,7 +2,10 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
-import { APP_NAV_COUNT_KEY, noteSpaceScreenVisit } from '@hypha-platform/epics';
+import {
+  APP_NAV_COUNT_KEY,
+  noteSpaceScreenVisit,
+} from '@hypha-platform/epics/app-nav';
 
 export function AppNavigationSessionCounter() {
   const pathname = usePathname();

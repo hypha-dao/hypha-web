@@ -33,12 +33,12 @@
     "balancesHint": "Salden spiegeln live On-Chain-Energieguthaben aus dem PPA-Vertrag wider. „Zu begleichen“ ist ausstehende Schuld; „Forderung“ ist beanspruchbar, sobald EURC eingezahlt wurde."
   },
   "productionConsumption": {
-    "loadingTelemetry": "Intervall-Telemetrie wird geladen…",
-    "telemetryError": "Telemetrie konnte nicht geladen werden — Platzhalter-Diagramme werden angezeigt.",
-    "dbNotConfigured": "Azure-Energiedatenbank ist nicht konfiguriert (ENERGY_DB_*-Umgebungsvariablen). Platzhalter-Diagramme werden angezeigt.",
+    "loadingTelemetry": "Energiedaten werden geladen…",
+    "telemetryError": "Energiedaten konnten nicht geladen werden — Beispieldiagramme werden angezeigt.",
+    "dbNotConfigured": "Energiedaten sind noch nicht verfügbar — Beispieldiagramme werden angezeigt.",
     "liveDataRange": "Gemeinsame Verbrauchs- und Produktionsdaten der gesamten Gemeinschaft ({from} – {to}).",
-    "noReadings": "Für diese Gemeinschaft liegen noch keine Intervallmesswerte vor — Platzhalter-Diagramme werden angezeigt.",
-    "placeholderTelemetry": "Platzhalter-Telemetrie — Produktions- und Verbrauchsmesswerte werden über die Zähler-API gestreamt.",
+    "noReadings": "Für diese Gemeinschaft liegen noch keine Messwerte vor — Beispieldiagramme werden angezeigt.",
+    "placeholderTelemetry": "Beispieldiagramme, bis Live-Messwerte eintreffen.",
     "totalProduced": "Gesamt produziert",
     "totalConsumed": "Gesamt verbraucht",
     "netSurplus": "Nettoüberschuss",

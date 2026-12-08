@@ -83,6 +83,7 @@ import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search'
 import { countIncomingUnreadMessages } from '../../common/human-chat-panel/conversation-unread-count';
 import { playMessageReceiveSoundForEvent } from '../../common/human-chat-panel/message-receive-sound';
 import { contentMentionsMatrixUser } from '../../../../core/src/matrix/mentions';
+import { useBootHold } from '../../common/use-boot-hold';
 import { useEnergyGatedSWRKey } from '../../common/use-after-idle';
 import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import { messagesScopeSpaceLabel } from './messages-scope-label';
@@ -169,6 +170,7 @@ import {
   inboxContextLine,
   inboxFilterCounts,
   memberConversationInSpace,
+  messagesScopeCounts,
   mobileInboxTabCounts,
   isInboxDirectConversation,
   inboxListWindow,
@@ -2729,6 +2731,11 @@ export function MyConnections({
   }, [dataReady, isMatrixAvailable]);
   const listLoading =
     !listSettled && !dataReady && rows.length === 0 && channels.length === 0;
+  const messagesHolding =
+    section === 'messages' &&
+    listLoading &&
+    (isAuthLoading || isLoadingJwt || isAuthenticated || isConnecting);
+  useBootHold('messages-list', messagesHolding);
   useEffect(() => {
     if (!listSettled || !inboxAccountId || !client) return;
     if (restoredInboxAccount.current !== inboxAccountId) return;
@@ -3038,6 +3045,32 @@ export function MyConnections({
     const counts = inboxFilterCounts(countedRows);
     const listedCounts = inboxFilterCounts(listedRows);
     const tabCounts = mobileInboxTabCounts(countedRows);
+    // Scope totals ignore the current Everywhere/this-space choice so both
+    // sides of the control stay filled while you switch. Use the unfiltered
+    // channel list so search does not shrink the scope numbers (same idea as
+    // listedRows for category badges).
+    const scopeCountRows = [
+      ...directConversations.map((row) => ({
+        kind: row.inbox?.kind ?? peopleInboxKind(row),
+        spaceSlug: row.inbox?.spaceSlug,
+        ecosystemSlug: row.inbox?.ecosystemSlug,
+      })),
+      ...channelRowsAll.flatMap((row) =>
+        row.inbox
+          ? [
+              {
+                kind: row.inbox.kind,
+                spaceSlug: row.inbox.spaceSlug,
+                ecosystemSlug: row.inbox.ecosystemSlug,
+              },
+            ]
+          : [],
+      ),
+    ];
+    const scopeCounts = messagesScopeCounts(
+      scopeCountRows,
+      spaceSlug?.trim() ?? '',
+    );
     // Right-panel dock: always the unified All list (no filter tabs).
     if (embedded && section === 'messages' && !picking) {
       const scopedDirect = listSpaceSlug ? scopedDirectForList : directForList;
@@ -3050,6 +3083,7 @@ export function MyConnections({
         counts,
         listedCounts,
         tabCounts,
+        scopeCounts,
       };
     }
     if (listSpaceSlug && section === 'messages' && !picking) {
@@ -3062,6 +3096,7 @@ export function MyConnections({
           counts,
           listedCounts,
           tabCounts,
+          scopeCounts,
         };
       }
       if (spaceTab === 'channels') {
@@ -3076,6 +3111,7 @@ export function MyConnections({
           counts,
           listedCounts,
           tabCounts,
+          scopeCounts,
         };
       }
       const peopleRows =
@@ -3094,6 +3130,7 @@ export function MyConnections({
         counts,
         listedCounts,
         tabCounts,
+        scopeCounts,
       };
     }
     if (section === 'messages' && !picking && !isLargeInbox) {
@@ -3106,6 +3143,7 @@ export function MyConnections({
           counts,
           listedCounts,
           tabCounts,
+          scopeCounts,
         };
       }
       if (mobileTab === 'channels') {
@@ -3120,6 +3158,7 @@ export function MyConnections({
           counts,
           listedCounts,
           tabCounts,
+          scopeCounts,
         };
       }
       const peopleRows =
@@ -3138,10 +3177,17 @@ export function MyConnections({
         counts,
         listedCounts,
         tabCounts,
+        scopeCounts,
       };
     }
     if (section !== 'messages' || picking || inboxFilter === 'direct') {
-      return { rows: scopedDirectForList, counts, listedCounts, tabCounts };
+      return {
+        rows: scopedDirectForList,
+        counts,
+        listedCounts,
+        tabCounts,
+        scopeCounts,
+      };
     }
     if (inboxFilter === 'all') {
       return {
@@ -3152,6 +3198,7 @@ export function MyConnections({
         counts,
         listedCounts,
         tabCounts,
+        scopeCounts,
       };
     }
     return {
@@ -3165,6 +3212,7 @@ export function MyConnections({
       counts,
       listedCounts,
       tabCounts,
+      scopeCounts,
     };
   }, [
     channels,
@@ -3182,6 +3230,7 @@ export function MyConnections({
     peopleBySub,
     picking,
     section,
+    spaceSlug,
     t,
   ]);
   function selectInboxFilter(next: InboxFilter) {
@@ -3731,6 +3780,7 @@ export function MyConnections({
                     value={messagesScope}
                     onChange={writeMobileMessagesScope}
                     spaceLabel={scopeSpaceLabel}
+                    counts={inboxView.scopeCounts}
                   />
                 </div>
               ) : null}
@@ -3778,6 +3828,7 @@ export function MyConnections({
                     value={messagesScope}
                     onChange={writeMobileMessagesScope}
                     spaceLabel={scopeSpaceLabel}
+                    counts={inboxView.scopeCounts}
                   />
                 ) : null}
                 {section === 'messages' && !picking && !embedded ? (

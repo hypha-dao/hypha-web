@@ -3,7 +3,12 @@
 import * as React from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@hypha-platform/ui';
+import {
+  ScrollableTabsList,
+  Tabs,
+  TabsContent,
+  TabsTrigger,
+} from '@hypha-platform/ui';
 import { UsersIcon, ZapIcon, CoinsIcon } from 'lucide-react';
 import { useSpaceEnergy } from '../../hooks/use-space-energy';
 import { StatCard } from './energy/shared';
@@ -139,8 +144,8 @@ export const SpaceEnergySection = ({ spaceSlug }: SpaceEnergySectionProps) => {
     : overview.memberCount;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="flex flex-col gap-5 sm:gap-6">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
         <StatCard
           label={tOverview('statConsumers')}
           value={data.memberAddressesOk === false ? UNAVAILABLE : consumerCount}
@@ -162,13 +167,13 @@ export const SpaceEnergySection = ({ spaceSlug }: SpaceEnergySectionProps) => {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList triggerVariant="switch" className="flex w-full flex-wrap">
+        <ScrollableTabsList triggerVariant="switch">
           {TAB_VALUES.map((value) => (
             <TabsTrigger key={value} value={value} variant="switch">
               {t(value)}
             </TabsTrigger>
           ))}
-        </TabsList>
+        </ScrollableTabsList>
 
         <TabsContent value="overview" className="mt-6">
           <EnergyOverviewTab

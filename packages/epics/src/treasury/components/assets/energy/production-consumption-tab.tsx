@@ -17,6 +17,7 @@ import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { TimeframeToggle } from './timeframe-toggle';
 import { StatCard } from './shared';
 import { readableSourceMetadataLabel, sourceCardLabel } from './format';
+import { EnergyLoadingStatus } from './energy-loading-status';
 import {
   EnergyChartSkeleton,
   EnergyStatCardsSkeleton,
@@ -189,9 +190,11 @@ export const ProductionConsumptionTab = ({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {telemetryLoading ? (
-          <EnergyTextSkeleton className="w-48" />
+          <EnergyLoadingStatus label={t('loadingTelemetry')} />
         ) : (
-          <p className="text-1 text-neutral-11">{statusMessage}</p>
+          <p className="text-[12px] leading-snug text-muted-foreground">
+            {statusMessage}
+          </p>
         )}
         <TimeframeToggle value={timeframe} onChange={setTimeframe} />
       </div>
@@ -296,7 +299,9 @@ export const ProductionConsumptionTab = ({
                 mode="grouped"
                 valueSuffix={kwhSuffix}
               />
-              <p className="text-1 text-neutral-11">{t('gridFlowsHint')}</p>
+              <p className="text-[12px] text-muted-foreground">
+                {t('gridFlowsHint')}
+              </p>
             </>
           )}
         </CardContent>

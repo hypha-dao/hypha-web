@@ -1,6 +1,6 @@
 'use client';
 
-import { useNetworkGlobeReady } from '@hypha-platform/epics';
+import { useNetworkGlobeReady } from '@hypha-platform/epics/network-globe-ready';
 import { Footer, type FooterProps } from '@hypha-platform/ui';
 import { usePathname, useSearchParams } from 'next/navigation';
 

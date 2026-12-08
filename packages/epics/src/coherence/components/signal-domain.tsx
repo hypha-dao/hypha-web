@@ -239,12 +239,12 @@ export function SignalDomainSelect({
         className={cn(
           'rounded-none',
           appearance === 'quiet'
-            ? 'h-7 w-auto gap-1.5 border-transparent bg-transparent px-1.5 text-1 shadow-none hover:bg-foreground/5'
+            ? 'h-7 w-auto max-w-full min-w-0 gap-1.5 border-transparent bg-transparent px-1.5 text-1 shadow-none hover:bg-foreground/5 [&>span]:min-w-0 [&>span]:truncate'
             : 'h-10',
           className,
         )}
       >
-        <span className="inline-flex min-w-0 items-center gap-1.5">
+        <span className="inline-flex min-w-0 items-center gap-1.5 overflow-hidden">
           <SignalDomainDot color={selected.color} />
           <SelectValue />
         </span>
@@ -316,7 +316,7 @@ export function SignalDomainControl({
 
   return (
     <div
-      className="relative z-10"
+      className={cn('relative z-10 min-w-0 max-w-full', className)}
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
@@ -326,7 +326,6 @@ export function SignalDomainControl({
         boards={choices}
         disabled={saving}
         appearance={appearance}
-        className={className}
         ariaLabel={t('signalFormBoard')}
         onChange={(next) => {
           const signalSlugTrimmed = signalSlug?.trim();

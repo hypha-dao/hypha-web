@@ -25,8 +25,7 @@ export function HomeChartSkeleton({ height = 340 }: { height?: number }) {
         data-home-chart-frame=""
         style={{
           aspectRatio: `${frame.width} / ${frame.height}`,
-          maxHeight: height,
-          maxWidth: `calc(${height}px * ${frame.width} / ${frame.height})`,
+          maxWidth: `min(100%, calc(${height}px * ${frame.width} / ${frame.height}))`,
         }}
       >
         <div
@@ -65,11 +64,11 @@ export function HomeChartSkeleton({ height = 340 }: { height?: number }) {
           />
         ))}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
         {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <Wave className="h-2 w-7" />
-            <Wave className="h-3 w-24 max-w-full" />
+          <div key={index} className="flex items-center gap-1.5">
+            <Wave className="h-2 w-5" />
+            <Wave className="h-3 w-20 max-w-full" />
           </div>
         ))}
       </div>
@@ -77,7 +76,7 @@ export function HomeChartSkeleton({ height = 340 }: { height?: number }) {
   );
 }
 
-/** Matches the home figures: label, value, caption. No card chrome. */
+/** Matches the home figures: label + value (caption only from sm). */
 export function HomeFiguresSkeleton({
   size = 'large',
   className,
@@ -87,7 +86,10 @@ export function HomeFiguresSkeleton({
 }) {
   return (
     <div
-      className={cn('grid grid-cols-3 divide-x divide-border', className)}
+      className={cn(
+        'grid grid-cols-3 gap-3 sm:gap-0 sm:divide-x sm:divide-border',
+        className,
+      )}
       role="status"
       aria-busy="true"
     >
@@ -95,22 +97,27 @@ export function HomeFiguresSkeleton({
         <div
           key={index}
           className={cn(
-            'min-w-0 px-2 text-center sm:text-left',
-            index === 0 && 'sm:pl-0 sm:pr-6',
+            'min-w-0 text-center sm:text-left',
+            index === 0 && 'sm:pr-6',
             index === 1 && 'sm:px-6',
-            index === 2 && 'sm:pl-6 sm:pr-0',
+            index === 2 && 'sm:pl-6',
           )}
         >
-          <Wave className="h-3 w-28 max-w-full" delayMs={index * 80} />
+          <Wave
+            className="mx-auto h-3 w-24 max-w-full sm:mx-0"
+            delayMs={index * 80}
+          />
           <Wave
             className={cn(
-              'max-w-full',
-              size === 'small' ? 'mt-1 h-7 w-16' : 'mt-1.5 h-8 w-24',
+              'mx-auto max-w-full sm:mx-0',
+              size === 'small'
+                ? 'mt-1 h-6 w-14'
+                : 'mt-1.5 h-7 w-20 sm:h-8 sm:w-24',
             )}
             delayMs={index * 80 + 40}
           />
           <Wave
-            className="mt-2 h-3 w-40 max-w-full"
+            className="mt-1.5 hidden h-3 w-36 max-w-full sm:block"
             delayMs={index * 80 + 80}
           />
         </div>

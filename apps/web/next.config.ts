@@ -110,6 +110,12 @@ const nextConfig: NextConfig = {
       static: 300,
     },
     globalNotFound: true,
+    optimizePackageImports: [
+      '@hypha-platform/epics',
+      '@hypha-platform/core',
+      '@hypha-platform/ui',
+      'lucide-react',
+    ],
   },
   webpack: (config) => {
     // Single module path for matrix-js-sdk (require.resolve from apps/web needs

@@ -1,13 +1,11 @@
 'use client';
 
-import {
-  Empty,
-  SpaceCardContainer,
-  CreateSpaceButton,
-} from '@hypha-platform/epics';
+import { Empty } from '../../common/empty';
+import { SpaceCardContainer } from './space-card.container';
+import { CreateSpaceButton } from './create-space-button';
 import Link from 'next/link';
 import { Locale } from '@hypha-platform/i18n';
-import { Space } from '@hypha-platform/core/server';
+import type { Space } from '@hypha-platform/core/space-types';
 import { Button } from '@hypha-platform/ui';
 import { GlobeIcon } from '@radix-ui/react-icons';
 import { useSpaceCardList } from '../hooks/use-space-card-list';

@@ -409,19 +409,29 @@ export function SignalUpvoteButton({
               sideOffset={6}
               collisionPadding={12}
               data-testid="signal-vote-allocation"
-              className="w-[min(18rem,calc(100vw-2rem))] rounded-none border border-border/80 bg-background-2 p-3 shadow-md"
+              className="w-[min(18rem,calc(100vw-2rem))] rounded-none border border-border/50 bg-background-2 p-3 shadow-none"
               style={spaceAccentPortalStyle}
               data-space-accent-scope
               onClick={stopPropagation}
             >
               <div className="flex flex-col gap-3">
-                <p
-                  className="m-0 text-2 font-semibold tabular-nums text-foreground"
-                  data-testid="signal-vote-amount"
-                >
-                  {chosenAmount ?? '—'}
-                </p>
+                <div className="flex items-baseline justify-between gap-3">
+                  <p
+                    className="m-0 text-[22px] font-light leading-none tracking-normal tabular-nums text-foreground"
+                    style={{ fontFamily: 'var(--font-family-heading)' }}
+                    data-testid="signal-vote-amount"
+                  >
+                    {chosenAmount ?? '—'}
+                  </p>
+                  <span
+                    className="shrink-0 text-[12px] tabular-nums text-muted-foreground"
+                    data-testid="signal-vote-share"
+                  >
+                    {percent}%
+                  </span>
+                </div>
                 <Slider
+                  density="compact"
                   min={1}
                   max={100}
                   step={1}
@@ -477,8 +487,9 @@ export function SignalUpvoteButton({
                     {error}
                   </p>
                 ) : null}
-                <Separator className="bg-border/70" />
-                <SignalAllocationVoters summary={summary} />
+                <div className="border-t border-border/50 pt-2.5">
+                  <SignalAllocationVoters summary={summary} />
+                </div>
               </div>
             </PopoverContent>
           ) : undefined

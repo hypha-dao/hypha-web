@@ -43,13 +43,26 @@ describe('spacesTabHref', () => {
     );
   });
 
-  it('opens the only membership', () => {
+  it('opens the only membership on overview when no screen was stored', () => {
     expect(spacesTabHref({ lang: 'en', membershipSlugs: ['hypha'] })).toBe(
-      '/en/dho/hypha',
+      '/en/dho/hypha/overview',
     );
   });
 
-  it('prefers the last visited membership when still a member', () => {
+  it('reopens the last real screen for a membership', () => {
+    window.sessionStorage.setItem(
+      'hypha.lastSpaceScreen',
+      JSON.stringify({ path: '/en/dho/alpha/messages' }),
+    );
+    expect(
+      spacesTabHref({
+        lang: 'en',
+        membershipSlugs: ['hypha', 'alpha', 'beta'],
+      }),
+    ).toBe('/en/dho/alpha/messages');
+  });
+
+  it('prefers the last visited membership overview when still a member', () => {
     window.sessionStorage.setItem(
       'hypha.lastSpaceScreen',
       JSON.stringify({ path: '/en/dho/alpha/overview' }),
@@ -59,7 +72,7 @@ describe('spacesTabHref', () => {
         lang: 'en',
         membershipSlugs: ['hypha', 'alpha', 'beta'],
       }),
-    ).toBe('/en/dho/alpha');
+    ).toBe('/en/dho/alpha/overview');
   });
 
   it('prefers the space last opened over the first membership', () => {
@@ -69,7 +82,7 @@ describe('spacesTabHref', () => {
         lang: 'en',
         membershipSlugs: ['commercial-energy-hub-demo', 'alpha', 'hypha'],
       }),
-    ).toBe('/en/dho/alpha');
+    ).toBe('/en/dho/alpha/overview');
   });
 
   it('the space on screen wins over a stored one', () => {
@@ -80,7 +93,7 @@ describe('spacesTabHref', () => {
         membershipSlugs: ['commercial-energy-hub-demo', 'alpha', 'beta'],
         currentSlug: 'beta',
       }),
-    ).toBe('/en/dho/beta');
+    ).toBe('/en/dho/beta/overview');
   });
 
   it('skips a last visit that is not a membership', () => {
@@ -93,7 +106,20 @@ describe('spacesTabHref', () => {
         lang: 'fr',
         membershipSlugs: ['hypha', 'alpha'],
       }),
-    ).toBe('/fr/dho/hypha');
+    ).toBe('/fr/dho/hypha/overview');
+  });
+
+  it('rewrites a stored screen to the active locale', () => {
+    window.sessionStorage.setItem(
+      'hypha.lastSpaceScreen',
+      JSON.stringify({ path: '/en/dho/alpha/messages' }),
+    );
+    expect(
+      spacesTabHref({
+        lang: 'pt',
+        membershipSlugs: ['alpha'],
+      }),
+    ).toBe('/pt/dho/alpha/messages');
   });
 });
 
@@ -163,7 +189,7 @@ describe('rootEntryPath', () => {
         lang: 'en',
         membershipSlugs: ['commercial-energy-hub-demo', 'hypha'],
       }),
-    ).toBe('/en/dho/hypha');
+    ).toBe('/en/dho/hypha/overview');
   });
 
   it('ignores a stored slug that is not a space id', () => {
@@ -180,7 +206,7 @@ describe('rootEntryPath', () => {
         membershipSlugs: ['hypha', 'alpha--beta'],
         currentSlug: null,
       }),
-    ).toBe('/en/dho/alpha--beta');
+    ).toBe('/en/dho/alpha--beta/overview');
   });
 
   it('uses the visit history when the last-opened mark was cleared', () => {
@@ -194,7 +220,7 @@ describe('rootEntryPath', () => {
         lang: 'en',
         membershipSlugs: ['commercial-energy-hub-demo', 'hypha'],
       }),
-    ).toBe('/en/dho/hypha');
+    ).toBe('/en/dho/hypha/overview');
   });
 
   it('opens a visited public space, and Spaces skips it for a membership', () => {
@@ -208,6 +234,6 @@ describe('rootEntryPath', () => {
         lang: 'en',
         membershipSlugs: ['commercial-energy-hub-demo', 'hypha'],
       }),
-    ).toBe('/en/dho/hypha');
+    ).toBe('/en/dho/hypha/overview');
   });
 });

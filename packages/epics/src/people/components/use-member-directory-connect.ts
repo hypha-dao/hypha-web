@@ -8,7 +8,7 @@ import {
   useMatrixUserIdsByPersonIds,
 } from '@hypha-platform/core/client';
 
-import { useGlobalCallDock } from '../../common/global-call-dock-context';
+import { useGlobalCallDock } from '../../common/global-call-dock-api';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import {
   noticeKeyForOpenPersonRoomError,

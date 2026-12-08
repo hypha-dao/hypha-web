@@ -8,7 +8,7 @@ import {
   resolvePostAuthRedirectPathOrDefault,
   useAuthentication,
 } from '@hypha-platform/authentication';
-import { useMe } from '@hypha-platform/core/client';
+import { useMe } from '@hypha-platform/core/use-me';
 import { Locale } from '@hypha-platform/i18n';
 import { Button } from '@hypha-platform/ui';
 import { useRouter } from 'next/navigation';

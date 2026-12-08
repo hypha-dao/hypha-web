@@ -1,9 +1,7 @@
 'use client';
 
-import {
-  publicClient,
-  getDelegatesForSpace,
-} from '@hypha-platform/core/client';
+import { publicClient } from '../../../common/web3/public-client';
+import { getDelegatesForSpace } from '../web3/dao-space-factory/get-delegates-for-space';
 import useSWR from 'swr';
 
 export const useDelegatesForSpaces = ({ spaceId }: { spaceId?: bigint }) => {

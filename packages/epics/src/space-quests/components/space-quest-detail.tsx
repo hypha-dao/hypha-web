@@ -287,7 +287,7 @@ function HealthScale({
   const atEnd = clamped >= 100;
   return (
     <div className="space-y-1.5">
-      <div className="relative h-2 w-full bg-gradient-to-r from-[#d2463c] via-[#d99a1e] to-[#2e9e5b]">
+      <div className="relative h-2 w-full bg-gradient-to-r from-error-9 via-warning-9 to-success-9">
         <span
           data-testid="quest-health-marker"
           data-marker={clamped}

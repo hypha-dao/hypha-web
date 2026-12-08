@@ -153,9 +153,10 @@ describe('SignalUpvoteButton', () => {
 
     fireEvent.click(view.getByTestId('signal-vote-up'));
     expect(calls.upvote).not.toHaveBeenCalled();
+    // Amount is the primary figure; share % is quiet secondary meta only.
     expect(view.queryByTestId('signal-vote-percent')).toBeNull();
-    expect(view.queryByText(/%/)).toBeNull();
     expect(view.getByTestId('signal-vote-amount').textContent).toBe('4');
+    expect(view.getByTestId('signal-vote-share').textContent).toBe('100%');
     expect(view.getByTestId('signal-allocation-voters').textContent).toContain(
       'Ada',
     );

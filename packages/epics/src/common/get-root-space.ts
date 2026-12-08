@@ -1,4 +1,4 @@
-import { Space } from '@hypha-platform/core/client';
+import type { Space } from '@hypha-platform/core/space-types';
 
 export function getRootSpace(
   activeSpace?: Space,

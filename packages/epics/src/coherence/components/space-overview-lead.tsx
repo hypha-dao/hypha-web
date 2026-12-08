@@ -28,7 +28,7 @@ import { signalListImage } from '../utils/signal-media';
 import { SignalUpvoteButton } from './signal-upvote-button';
 
 const EYEBROW =
-  'inline-flex max-w-full items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground';
+  'flex min-w-0 max-w-full items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground';
 const TITLE = 'craft-page-title min-w-0 text-6 font-medium';
 const CARD_WIDTH =
   'w-[min(22rem,calc((100%-2rem)/2.2))] max-md:w-[78%] min-w-[14rem]';
@@ -189,8 +189,8 @@ export function SpaceOverviewLead({
       data-space-overview-around=""
     >
       <header className="flex w-full flex-col items-start gap-2 text-left">
-        <div className="flex w-full items-center justify-between gap-4">
-          <p className={EYEBROW}>
+        <div className="flex w-full min-w-0 items-center gap-2 sm:gap-4">
+          <p className={cn(EYEBROW, 'flex-1')}>
             <span className="size-3.5 shrink-0 overflow-hidden rounded-full bg-foreground/10">
               <OptimizedAvatarImage
                 src={spaceMarkUrl ?? undefined}
@@ -209,7 +209,7 @@ export function SpaceOverviewLead({
             </span>
             <span className="min-w-0 truncate">{spaceTitle}</span>
           </p>
-          <p className={EYEBROW}>
+          <p className={cn(EYEBROW, 'max-w-[45%] shrink-0 sm:max-w-[40%]')}>
             <Radio
               className="size-3.5 shrink-0"
               strokeWidth={1.5}

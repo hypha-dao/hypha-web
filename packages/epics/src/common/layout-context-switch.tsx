@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Earth } from 'lucide-react';
+import { Check, Earth } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -70,13 +70,14 @@ function FocusLayoutIcon() {
   );
 }
 
-/** Concentric target — Expanded / Ecosystem. */
+/** Concentric rings — Expanded / Ecosystem (stroke only; a filled centre
+ * read as a selected radio next to Focus’s empty circle). */
 function ExpandedLayoutIcon() {
   return (
     <LayoutIcon>
       <circle cx="12" cy="12" r="9" />
       <circle cx="12" cy="12" r="5.5" />
-      <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="2" />
     </LayoutIcon>
   );
 }
@@ -133,21 +134,31 @@ export function LayoutModeMenuContent({
             aria-checked={selected}
             textValue={`${t(LABEL_KEY[item])} ${t(HINT_KEY[item])}`}
             className={cn(
-              'min-h-0 gap-2 rounded-md px-2 py-1.5 text-2 leading-tight',
-              selected &&
-                'cursor-default bg-neutral-3/90 text-foreground focus:bg-neutral-3/90 focus:text-foreground data-[highlighted]:bg-neutral-3/90',
+              'min-h-0 justify-between gap-2 rounded-md px-2 py-1.5 text-2 leading-tight',
+              selected
+                ? 'cursor-default bg-accent font-medium text-accent-foreground focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground [&_svg]:text-foreground'
+                : 'font-normal',
             )}
             onSelect={() => {
               if (isAppLayoutMode(item)) onSelect(item);
             }}
           >
-            <Icon />
-            <span className="min-w-0 flex-1 truncate text-left text-2 font-normal">
-              {t(LABEL_KEY[item])}
-              <span className="ml-1.5 text-2 font-normal text-muted-foreground">
-                {t(HINT_KEY[item])}
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <Icon />
+              <span className="min-w-0 truncate text-left text-2">
+                {t(LABEL_KEY[item])}
+                <span className="ml-1.5 text-2 font-normal text-muted-foreground">
+                  {t(HINT_KEY[item])}
+                </span>
               </span>
             </span>
+            <Check
+              className={cn(
+                'size-3.5 shrink-0',
+                selected ? 'opacity-100' : 'opacity-0',
+              )}
+              aria-hidden
+            />
           </DropdownMenuItem>
         );
       })}
