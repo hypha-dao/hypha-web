@@ -205,8 +205,15 @@ describe('feed title search', () => {
     );
     expect(chipsSource).toContain('modalPopover &&');
     expect(chipsSource).toContain("modalPopover ? 'z-[60]'");
+    expect(chipsSource).toContain('data-feed-filter-sheet');
+    expect(chipsSource).toContain('nestedDialogContainer');
     expect(chipsSource).not.toContain('onClick={handleTogglePopover}');
     expect(chipsSource).not.toContain('handleTogglePopover');
+    const feedFilterMenuSource = readFileSync(
+      resolve(__dirname, '../../../common/feed-filter-menu.tsx'),
+      'utf8',
+    );
+    expect(feedFilterMenuSource).toContain('data-feed-filter-sheet');
     expect(filtersSource).toContain('person.id === currentPersonId');
     expect(filtersSource).not.toContain('data-testid="signal-creator-mine"');
     expect(filtersSource).not.toContain("t('signalFilterMine')");

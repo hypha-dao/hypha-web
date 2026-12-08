@@ -113,6 +113,7 @@ export function FeedFilterMenu({
           side="bottom"
           showClose
           closeLabel={label}
+          data-feed-filter-sheet=""
           className="flex w-full max-w-none max-h-[85dvh] flex-col gap-0 overflow-x-hidden rounded-none border-border bg-background p-0 text-foreground shadow-none inset-x-0"
           onInteractOutside={keepNestedMenuOpen}
           onPointerDownOutside={keepNestedMenuOpen}

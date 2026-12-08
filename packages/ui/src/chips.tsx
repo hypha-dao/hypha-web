@@ -413,6 +413,24 @@ export const MultiSelect = React.forwardRef<
       onValueChange(newSelectedValues);
     };
 
+    // Nested inside a Sheet/Dialog: portal into that layer so the list is not
+    // stuck under body { pointer-events: none }. Prefer the feed filter sheet.
+    const nestedDialogContainer =
+      modalPopover && typeof document !== 'undefined'
+        ? document.querySelector<HTMLElement>('[data-feed-filter-sheet]') ??
+          document.querySelector<HTMLElement>('[data-radix-dialog-content]')
+        : null;
+
+    React.useEffect(() => {
+      if (!modalPopover || !isPopoverOpen || nestedDialogContainer) return;
+      // Fallback when no dialog host is found: Dialog still disables body hits.
+      const previous = document.body.style.pointerEvents;
+      document.body.style.pointerEvents = 'auto';
+      return () => {
+        document.body.style.pointerEvents = previous;
+      };
+    }, [modalPopover, isPopoverOpen, nestedDialogContainer]);
+
     const toggleAll = () => {
       const selectableValues = options
         .filter(
@@ -904,6 +922,7 @@ export const MultiSelect = React.forwardRef<
           ref={popoverContentRef}
           id={listboxId}
           role="listbox"
+          container={nestedDialogContainer}
           // Nested filter sheets (modalPopover on phones): pin to the viewport
           // bottom. Other MultiSelects keep the anchored popover.
           side="bottom"
@@ -911,7 +930,7 @@ export const MultiSelect = React.forwardRef<
           sideOffset={modalPopover && isMobile ? 0 : 4}
           avoidCollisions={!(modalPopover && isMobile)}
           className={cn(
-            // Above Sheet/Dialog (z-50) when nested in FeedFilterMenu.
+            // Above Sheet/Dialog chrome when nested in FeedFilterMenu.
             modalPopover ? 'z-[60]' : null,
             labelTrigger
               ? 'w-64 p-0'
