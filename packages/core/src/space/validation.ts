@@ -301,8 +301,13 @@ export const createSpaceFiles = {
 };
 
 export const schemaCreateSpaceFiles = z.object(createSpaceFiles);
+// The on-chain id and the wallet address are set at creation and never updated.
+const updatableSpaceWeb2Props = z
+  .object(createSpaceWeb2Props)
+  .omit({ web3SpaceId: true, address: true }).shape;
+
 export const updateSpaceProps = {
-  ...createSpaceWeb2Props,
+  ...updatableSpaceWeb2Props,
   logoUrl: z
     .string()
     .url('A space icon must be a valid URL')
@@ -337,6 +342,14 @@ export const updateSpaceProps = {
 export const schemaUpdateSpace = z
   .object(updateSpaceProps)
   .superRefine(refineSpaceLocationCoords);
+
+// The update by slug links a chat room to a space. The slug only selects the
+// row: it is matched as stored, not checked against the rule for new slugs, so
+// spaces with an older slug format stay updatable.
+export const schemaUpdateSpaceBySlug = z.object({
+  slug: z.string().trim().min(1),
+  chatRoomId: updateSpaceProps.chatRoomId,
+});
 
 export const schemaCreateSpaceFields = z.object({
   ...createSpaceWeb2Props,

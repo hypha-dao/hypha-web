@@ -223,4 +223,20 @@ describe('updateSpaceBySlug', () => {
     expect(updates).toEqual([{ title: 'Garden' }]);
     expect(signalReadCount()).toBe(0);
   });
+
+  it('never writes the on-chain id or address', async () => {
+    const { db, updates } = mockDb({ space: garden });
+
+    await updateSpaceBySlug(
+      {
+        slug: 'garden',
+        title: 'Garden',
+        web3SpaceId: 5,
+        address: '0x0000000000000000000000000000000000000001',
+      } as never,
+      { db: db as never },
+    );
+
+    expect(updates).toEqual([{ title: 'Garden' }]);
+  });
 });

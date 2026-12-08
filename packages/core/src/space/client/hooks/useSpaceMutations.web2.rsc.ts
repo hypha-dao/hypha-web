@@ -4,13 +4,11 @@ import useSWRMutation from 'swr/mutation';
 
 import {
   CreateSpaceInput,
-  DeleteSpaceBySlugInput,
   UpdateSpaceByIdInput,
   UpdateSpaceBySlugInput,
 } from '../../types';
 import {
   createSpaceAction,
-  deleteSpaceBySlugAction,
   updateSpaceBySlugAction,
 } from '@hypha-platform/core/space/server/actions';
 
@@ -138,18 +136,6 @@ export const useSpaceMutationsWeb2Rsc = (authToken?: string | null) => {
       patchSpaceViaApi(authToken, 'configuration', arg),
   );
 
-  const {
-    trigger: deleteSpaceBySlugMutation,
-    reset: resetDeleteSpaceBySlugMutation,
-    isMutating: isDeletingSpace,
-    error: errorDeleteSpaceBySlugMutation,
-    data: isSpaceDeleted,
-  } = useSWRMutation(
-    authToken ? [authToken, 'deleteSpace'] : null,
-    async ([authToken], { arg }: { arg: DeleteSpaceBySlugInput }) =>
-      await deleteSpaceBySlugAction(arg, { authToken }),
-  );
-
   return {
     createSpace: createSpaceMutation,
     resetCreateSpaceMutation,
@@ -174,11 +160,5 @@ export const useSpaceMutationsWeb2Rsc = (authToken?: string | null) => {
     isUpdatingSpaceConfigurationById,
     errorUpdateSpaceConfigurationByIdMutation,
     updatedSpaceConfigurationById,
-
-    deleteSpaceBySlug: deleteSpaceBySlugMutation,
-    resetDeleteSpaceBySlugMutation,
-    isDeletingSpace,
-    isSpaceDeleted,
-    errorDeleteSpaceBySlugMutation,
   };
 };

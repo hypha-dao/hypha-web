@@ -90,8 +90,6 @@ export interface UpdateSpaceInput {
   leadImage?: string | null;
   slug?: string;
   parentId?: number | null;
-  web3SpaceId?: number;
-  address?: string;
   latitude?: number | null;
   longitude?: number | null;
   locationLabel?: string | null;
@@ -121,4 +119,3 @@ export interface SpaceListOptions {
   };
 }
 
-export type DeleteSpaceBySlugInput = { slug: string };

@@ -5,10 +5,6 @@ const mocks = vi.hoisted(() => ({
   findPersonBySub: vi.fn(),
   createSpace: vi.fn(),
   updateSpaceBySlug: vi.fn(),
-  deleteSpaceBySlug: vi.fn(),
-  updateSpaceById: vi.fn(),
-  updateSpaceConfigurationById: vi.fn(),
-  findSpaceById: vi.fn(),
   authorizeSpacePanelInteraction: vi.fn(),
 }));
 
@@ -24,20 +20,12 @@ vi.mock('../../../people/server/queries', () => ({
 vi.mock('../mutations', () => ({
   createSpace: mocks.createSpace,
   updateSpaceBySlug: mocks.updateSpaceBySlug,
-  deleteSpaceBySlug: mocks.deleteSpaceBySlug,
-  updateSpaceById: mocks.updateSpaceById,
-  updateSpaceConfigurationById: mocks.updateSpaceConfigurationById,
 }));
-vi.mock('../queries', () => ({ findSpaceById: mocks.findSpaceById }));
 vi.mock('../authorize-space-panel-interaction', () => ({
   authorizeSpacePanelInteraction: mocks.authorizeSpacePanelInteraction,
 }));
 
-import {
-  createSpaceAction,
-  deleteSpaceBySlugAction,
-  updateSpaceBySlugAction,
-} from '../actions';
+import { createSpaceAction, updateSpaceBySlugAction } from '../actions';
 import { describeSessionGuard } from '../../../people/server/__tests__/describe-session-guard';
 
 const db = { name: 'db' };
@@ -47,15 +35,14 @@ describeSessionGuard(
   {
     verifyPrivyAuthToken: mocks.verifyPrivyAuthToken,
     findPersonBySub: mocks.findPersonBySub,
-    dataAccess: [
-      mocks.createSpace,
-      mocks.updateSpaceBySlug,
-      mocks.deleteSpaceBySlug,
-      mocks.updateSpaceById,
-      mocks.updateSpaceConfigurationById,
-      mocks.findSpaceById,
-    ],
-    reset: () => vi.clearAllMocks(),
+    dataAccess: [mocks.createSpace, mocks.updateSpaceBySlug],
+    reset: () => {
+      vi.clearAllMocks();
+      mocks.authorizeSpacePanelInteraction.mockResolvedValue({
+        authorized: true,
+        person: { id: 7 },
+      });
+    },
   },
   [
     {
@@ -68,23 +55,18 @@ describeSessionGuard(
     {
       name: 'updateSpaceBySlugAction',
       call: (authToken) =>
-        updateSpaceBySlugAction({ slug: 'garden', title: 'Orchard' } as never, {
-          authToken,
-        }),
+        updateSpaceBySlugAction(
+          { slug: 'garden', chatRoomId: '!room:example.org' },
+          {
+            authToken,
+          },
+        ),
       write: mocks.updateSpaceBySlug,
       expectWrite: (write) =>
         expect(write).toHaveBeenCalledWith(
-          { slug: 'garden', title: 'Orchard' },
+          { slug: 'garden', chatRoomId: '!room:example.org' },
           { db },
         ),
-    },
-    {
-      name: 'deleteSpaceBySlugAction',
-      call: (authToken) =>
-        deleteSpaceBySlugAction({ slug: 'garden' }, { authToken }),
-      write: mocks.deleteSpaceBySlug,
-      expectWrite: (write) =>
-        expect(write).toHaveBeenCalledWith({ slug: 'garden' }, { db }),
     },
   ],
 );

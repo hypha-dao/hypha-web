@@ -140,8 +140,18 @@ function withNormalizedScreenLayout<T extends UpdateSpaceInput>(
   };
 }
 
+/** The on-chain id and address are fixed at creation: never part of an update. */
+function withoutFixedSpaceIdentity<T extends UpdateSpaceInput>(input: T): T {
+  const rest = { ...input } as T & { web3SpaceId?: unknown; address?: unknown };
+  delete rest.web3SpaceId;
+  delete rest.address;
+  return rest;
+}
+
 async function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
-  const normalized = withNormalizedScreenLayout(input);
+  const normalized = withNormalizedScreenLayout(
+    withoutFixedSpaceIdentity(input),
+  );
   const layout = normalized.screenLayout;
   const hasScreenLabels = Boolean(
     layout && Object.keys(layout.labels).length > 0,
@@ -330,28 +340,4 @@ export const updateSpaceConfigurationById = async (
     await writeSpaceCapitals(db, id, capitals);
   }
   return result;
-};
-
-/**
- * Delete a space by slug
- *
- * @param slug - The slug of the space to delete
- * @param db - Database instance
- * @returns Boolean indicating if the deletion was successful
- */
-export const deleteSpaceBySlug = async (
-  { slug }: { slug: string },
-  { db }: { db: DatabaseInstance },
-): Promise<boolean> => {
-  try {
-    const result = await db
-      .delete(spaces)
-      .where(eq(spaces.slug, slug))
-      .returning();
-
-    return result.length > 0;
-  } catch (error) {
-    // Silent failure with return value
-    return false;
-  }
 };

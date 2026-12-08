@@ -1,21 +1,10 @@
 'use server';
 
 // TODO: #602 Define RLS Policies for Spaces Table
-import {
-  createSpace,
-  deleteSpaceBySlug,
-  updateSpaceById,
-  updateSpaceBySlug,
-  updateSpaceConfigurationById,
-} from './mutations';
-import {
-  CreateSpaceInput,
-  DeleteSpaceBySlugInput,
-  UpdateSpaceByIdInput,
-  UpdateSpaceBySlugInput,
-} from '../types';
+import { createSpace, updateSpaceBySlug } from './mutations';
+import { CreateSpaceInput, UpdateSpaceBySlugInput } from '../types';
+import { schemaUpdateSpaceBySlug } from '../validation';
 import { authorizeSpacePanelInteraction } from './authorize-space-panel-interaction';
-import { findSpaceById } from './queries';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 // TODO: #602 Define RLS Policies for Spaces Table
 import { db } from '@hypha-platform/storage-postgres';
@@ -39,77 +28,22 @@ export async function updateSpaceBySlugAction(
   { authToken }: { authToken?: string },
 ) {
   await requireSignedInPerson(authToken, { db });
-  // TODO: #602 Define RLS Policies for Spaces Table
-  // const db = getDb({ authToken });
-  const result = await updateSpaceBySlug(data, { db });
 
-  const { slug } = data;
-  revalidatePath(`/[lang]/dho/${slug}`, 'layout');
-
-  return result;
-}
-
-export async function updateSpaceByIdAction(
-  data: UpdateSpaceByIdInput,
-  { authToken }: { authToken?: string },
-) {
-  // TODO: #602 Define RLS Policies for Spaces Table
-  // const db = getDb({ authToken });
-  const { originalSpace, updatedSpace } = await updateSpaceById(data, { db });
-
-  const { slug: originalSlug } = originalSpace;
-  revalidatePath(`/[lang]/dho/${originalSlug}`, 'layout');
-  const { slug: updatedSlug } = updatedSpace;
-  if (originalSlug !== updatedSlug) {
-    revalidatePath(`/[lang]/dho/${updatedSlug}`, 'layout');
-  }
-
-  return updatedSpace;
-}
-
-export async function updateSpaceConfigurationByIdAction(
-  data: UpdateSpaceByIdInput,
-  { authToken }: { authToken?: string },
-) {
-  if (!authToken) {
-    throw new Error('authToken is required to update space configuration');
-  }
-
-  const space = await findSpaceById({ id: data.id }, { db });
-  if (!space) {
-    throw new Error('Space not found');
-  }
+  const input = schemaUpdateSpaceBySlug.parse(data);
 
   const interactionAuth = await authorizeSpacePanelInteraction({
-    spaceSlug: space.slug,
-    authToken,
+    spaceSlug: input.slug,
+    authToken: authToken as string,
   });
   if (!interactionAuth.authorized) {
     throw new Error(interactionAuth.message);
   }
 
-  // TODO: #602 switch to getDb({ authToken }) once spaces RLS policies exist.
-  const { originalSpace, updatedSpace } = await updateSpaceConfigurationById(
-    data,
-    { db },
-  );
-
-  const { slug: originalSlug } = originalSpace;
-  revalidatePath(`/[lang]/dho/${originalSlug}`, 'layout');
-  const { slug: updatedSlug } = updatedSpace;
-  if (originalSlug !== updatedSlug) {
-    revalidatePath(`/[lang]/dho/${updatedSlug}`, 'layout');
-  }
-
-  return updatedSpace;
-}
-
-export async function deleteSpaceBySlugAction(
-  { slug }: DeleteSpaceBySlugInput,
-  { authToken }: { authToken?: string },
-) {
-  await requireSignedInPerson(authToken, { db });
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
-  return deleteSpaceBySlug({ slug }, { db });
+  const result = await updateSpaceBySlug(input, { db });
+
+  revalidatePath(`/[lang]/dho/${input.slug}`, 'layout');
+
+  return result;
 }

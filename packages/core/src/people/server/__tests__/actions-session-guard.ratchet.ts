@@ -50,6 +50,4 @@ export const UNGUARDED_ACTIONS: readonly string[] = [
   'schedule/server/actions.ts::createScheduledItemAction',
   'schedule/server/actions.ts::updateScheduledItemAction',
   'schedule/server/actions.ts::deleteScheduledItemAction',
-  'space/server/actions.ts::updateSpaceByIdAction',
-  'space/server/actions.ts::updateSpaceConfigurationByIdAction',
 ];
