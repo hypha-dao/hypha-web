@@ -265,6 +265,71 @@ run('channel grants and channel MCP resources', () => {
       }
     });
 
+    it('activation and the boot sync never leave a channel row on the other list, in either order', async () => {
+      const { CHANNEL_RESOURCE_LOCK, syncChannelResourceScopes } = await import(
+        '../channel-grants'
+      );
+      const before = (await resourceRow(t.MCP_HYPHA))!.allowedScopes;
+      const withWrites = [
+        'spaces:read',
+        'signals:write',
+        'quests:write',
+        'offline_access',
+      ];
+      try {
+        // A sync in progress (writes on) holds the lock: activation waits, then copies its list.
+        const sync = await s.pool.connect();
+        await sync.query('begin');
+        await sync.query('select pg_advisory_xact_lock($1)', [
+          CHANNEL_RESOURCE_LOCK,
+        ]);
+        await sync.query(
+          `update as_oauth_resource set "allowedScopes" = $2::jsonb where identifier = $1`,
+          [t.MCP_HYPHA, JSON.stringify(withWrites)],
+        );
+        const activating = activateChannel(
+          { ...ctx, mcpWritesEnabled: false },
+          { slug: 'amsterdam' },
+        );
+        await new Promise((r) => setTimeout(r, 200));
+        expect(await resourceRow(AMS)).toBeNull();
+        await sync.query('commit');
+        sync.release();
+        await activating;
+        expect((await resourceRow(AMS))!.allowedScopes).toEqual(withWrites);
+
+        // The script first (it writes the row again on reactivation), a sync (writes off)
+        // starting before it commits: the sync waits, then updates the new row too.
+        await suspendChannel(ctx, { slug: 'amsterdam' });
+        await s.pool.query(
+          `delete from as_oauth_resource where identifier = $1`,
+          [AMS],
+        );
+        let later: Promise<number> | undefined;
+        await reactivateChannel(
+          {
+            ...ctx,
+            beforeCommit: () => {
+              later = syncChannelResourceScopes(s.pool, {
+                mcpWritesEnabled: false,
+              });
+            },
+          },
+          { slug: 'amsterdam' },
+        );
+        expect(await later).toBeGreaterThanOrEqual(1);
+        expect((await resourceRow(AMS))!.allowedScopes).toEqual([
+          'spaces:read',
+          'offline_access',
+        ]);
+      } finally {
+        await s.pool.query(
+          `update as_oauth_resource set "allowedScopes" = $2::jsonb where identifier = $1`,
+          [t.MCP_HYPHA, JSON.stringify(before)],
+        );
+      }
+    });
+
     it('the Hypha channel keeps its resources and its clients (migration and seed made /mcp/hypha)', async () => {
       expect((await resourceRow(t.MCP_HYPHA))!.disabled).toBeFalsy();
       expect(await linksOf()).toEqual([t.MCP, t.MCP_HYPHA].sort());
@@ -499,6 +564,15 @@ run('channel grants and channel MCP resources', () => {
       expect((await connect(AMS)).refused?.error).toBe('invalid_target');
       await approveGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
       expect((await connect(AMS)).token?.status).toBe(200);
+    });
+
+    it('the link made again after a grant command never brings back the link of a revoked grant', async () => {
+      await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
+      expect(await linksOf()).toContain(AMS);
+      await revokeGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
+      const { linkAfterCommit } = await import('../ops/grants');
+      expect(await linkAfterCommit(ctx, 'amsterdam', APP)).toBe(true);
+      expect(await linksOf()).not.toContain(AMS);
     });
 
     it('a grant made before the client exists is linked at its first connection', async () => {

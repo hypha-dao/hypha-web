@@ -161,27 +161,36 @@ export type GrantResult = {
   ceiling: string[];
   /** Resource identifiers the client was newly linked to. */
   linked?: string[];
+  /** The link made again after commit failed (the command succeeded; see `linkAfterCommit`). */
+  linkRetryFailed?: true;
 };
 
 /**
  * After a grant's transaction commits, links the client again. A client the authorization server
  * registered while that transaction ran was not visible to it, and the registration hook could not
- * see the uncommitted grant, so neither made the link; whichever runs last does. Idempotent, best
- * effort (the next metadata refresh links it too).
+ * see the uncommitted grant, so neither made the link; whichever runs last does. Only while the
+ * grant is still active, read with a share lock: a revoke in progress finishes first (no link), or
+ * waits for this one and then removes the link. Idempotent. Returns false when it failed (the
+ * command still succeeded; the next metadata refresh of the client links it too).
  */
-async function linkAfterCommit(
+export async function linkAfterCommit(
   ctx: OpsContext,
   slug: string,
   clientId: string,
-): Promise<void> {
-  const client = await ctx.pool.connect().catch(() => null);
-  if (!client) return;
+): Promise<boolean> {
   try {
-    await linkClientToChannel(client, clientId, slug);
+    await inTransaction({ ...ctx, beforeCommit: undefined }, async (tx) => {
+      const { rows } = await tx.query(
+        `select 1 from channel_client_grants g join channels ch on ch.id = g.channel_id
+          where ch.slug = $1 and g.client_id = $2 and g.status = 'active'
+          for share of g`,
+        [slug, clientId],
+      );
+      if (rows.length) await linkClientToChannel(tx, clientId, slug);
+    });
+    return true;
   } catch {
-    // Best effort; see above.
-  } finally {
-    client.release();
+    return false;
   }
 }
 
@@ -268,8 +277,11 @@ export async function createGrant(
     });
     return { channel: channel.slug, clientId, status, ceiling, linked };
   });
-  if (result.status === 'active')
-    await linkAfterCommit(ctx, result.channel, clientId);
+  if (
+    result.status === 'active' &&
+    !(await linkAfterCommit(ctx, result.channel, clientId))
+  )
+    return { ...result, linkRetryFailed: true };
   return result;
 }
 
@@ -310,7 +322,8 @@ export async function approveGrant(
       linked,
     };
   });
-  await linkAfterCommit(ctx, result.channel, result.clientId);
+  if (!(await linkAfterCommit(ctx, result.channel, result.clientId)))
+    return { ...result, linkRetryFailed: true as const };
   return result;
 }
 
@@ -445,7 +458,8 @@ export async function reactivateGrant(
       linked,
     };
   });
-  await linkAfterCommit(ctx, result.channel, result.clientId);
+  if (!(await linkAfterCommit(ctx, result.channel, result.clientId)))
+    return { ...result, linkRetryFailed: true as const };
   return result;
 }
 

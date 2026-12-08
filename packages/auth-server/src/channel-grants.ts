@@ -266,20 +266,44 @@ export async function grantForRequest(
  * Boot sync (K147 finding): the server's seed rewrites only the resources named in its
  * configuration, so a change of the MCP write switch would not reach a channel's resource row,
  * which only the database holds. Rewrites `allowedScopes` of every row in the channel shape from
- * the MCP kind's list (the same for every channel), in one idempotent statement. Returns the
- * number of rows changed.
+ * the MCP kind's list (the same for every channel), idempotent. Returns the number of rows
+ * changed.
+ *
+ * Runs under `CHANNEL_RESOURCE_LOCK`, as does the script when it writes a channel row
+ * (`ensureChannelResource`, which copies the scopes of the Hypha row). The update starts after the
+ * lock is held, so it sees a row the script committed meanwhile; the script, waiting for a sync in
+ * progress, copies the scopes the sync wrote. Either way no channel row keeps the other list.
  */
 export async function syncChannelResourceScopes(
-  db: GrantDb,
+  pool: { connect(): Promise<GrantDb & { release(): void }> },
   options: { mcpWritesEnabled: boolean },
 ): Promise<number> {
   const scopes = scopesForResourceKind('mcp', options);
-  const { rowCount } = await db.query(
-    `update as_oauth_resource
-        set "allowedScopes" = $1::jsonb, "updatedAt" = now()
-      where identifier ~ $2
-        and "allowedScopes" is distinct from $1::jsonb`,
-    [JSON.stringify(scopes), MCP_CHANNEL_RESOURCE_SQL_PATTERN],
-  );
-  return rowCount ?? 0;
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query('select pg_advisory_xact_lock($1)', [
+      CHANNEL_RESOURCE_LOCK,
+    ]);
+    const { rowCount } = await client.query(
+      `update as_oauth_resource
+          set "allowedScopes" = $1::jsonb, "updatedAt" = now()
+        where identifier ~ $2
+          and "allowedScopes" is distinct from $1::jsonb`,
+      [JSON.stringify(scopes), MCP_CHANNEL_RESOURCE_SQL_PATTERN],
+    );
+    await client.query('commit');
+    return rowCount ?? 0;
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
+
+/**
+ * Transaction-level advisory lock key shared by the boot sync and the script's channel-row writes
+ * (see `syncChannelResourceScopes`). An arbitrary constant, used for nothing else.
+ */
+export const CHANNEL_RESOURCE_LOCK = 27810147;

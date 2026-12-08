@@ -6,6 +6,7 @@ import {
   kindOfResource,
   mcpOrigin,
 } from '../config';
+import { CHANNEL_RESOURCE_LOCK } from '../channel-grants';
 import { OpsError, type OpsContext, type Tx } from './context';
 
 /**
@@ -96,6 +97,9 @@ export async function ensureChannelResource(
   // sync), and every channel row has the same list: copy it, so a script run without
   // MCP_WRITES_ENABLED in its environment cannot make a read-only row while the server accepts
   // writes. The script's own switch only applies when the server has written no such row yet.
+  // Under the boot sync's lock, held to commit: a sync in progress finishes first, and one that
+  // starts later sees this row (see `syncChannelResourceScopes`).
+  await tx.query('select pg_advisory_xact_lock($1)', [CHANNEL_RESOURCE_LOCK]);
   const { rows: hypha } = await tx.query<{ allowedScopes: unknown }>(
     `select "allowedScopes" from as_oauth_resource
       where identifier = any($1::text[]) and jsonb_typeof("allowedScopes") = 'array'
