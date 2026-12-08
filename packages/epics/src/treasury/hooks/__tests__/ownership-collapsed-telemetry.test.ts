@@ -107,11 +107,13 @@ describe('ownership collapsed telemetry', () => {
 
   it('lets the earned-from-source line wrap at narrow viewports', () => {
     expect(ownershipTab).toMatch(
-      /<p className="min-w-0 break-words text-1 text-neutral-11">\s*\{t\('earnedFromSource'/,
+      /<p className="craft-meta min-w-0 break-words">\s*\{t\('earnedFromSource'/,
     );
     expect(ownershipTab).not.toMatch(
-      /<p className="truncate text-1 text-neutral-11">\s*\{t\('earnedFromSource'/,
+      /<p className="truncate[^"]*">\s*\{t\('earnedFromSource'/,
     );
-    expect(ownershipTab).toContain('truncate font-medium text-foreground');
+    expect(ownershipTab).toContain(
+      'truncate text-2 font-medium tracking-tight text-foreground',
+    );
   });
 });

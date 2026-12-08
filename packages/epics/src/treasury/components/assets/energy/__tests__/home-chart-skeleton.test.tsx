@@ -15,7 +15,12 @@ describe('HomeChartSkeleton', () => {
     expect(box?.getAttribute('style')).toContain(
       `aspect-ratio: ${frame.width} / ${frame.height}`,
     );
-    expect(box?.getAttribute('style')).toContain('max-height: 340px');
+    // Cap width from intended height so aspect-ratio can resolve; maxHeight
+    // alone letterboxes the SVG into a tiny plot on wide parents.
+    expect(box?.getAttribute('style')).toContain(
+      `max-width: min(100%, calc(340px * ${frame.width} / ${frame.height}))`,
+    );
+    expect(box?.getAttribute('style')).not.toContain('max-height:');
     expect(plot?.getAttribute('style')).toContain(
       `left: ${(frame.padLeft / frame.width) * 100}%`,
     );
