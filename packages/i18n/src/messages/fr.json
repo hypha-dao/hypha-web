@@ -5524,7 +5524,9 @@
       "meterCount": "{count, plural, one {# compteur} other {# compteurs}}",
       "liveMeterData": "Données en direct par intervalle sur {count, plural, one {# compteur} other {# compteurs}}.",
       "sourceTypeSolar": "Solaire",
-      "sourceTypeBattery": "Batterie"
+      "sourceTypeBattery": "Batterie",
+      "showMoreCount": "Afficher {count} de plus",
+      "showLess": "Afficher moins"
     },
     "charts": {
       "total": "Total"

@@ -5533,7 +5533,9 @@
       "meterCount": "{count, plural, one {# meter} other {# meters}}",
       "liveMeterData": "Live intervalgegevens over {count, plural, one {# meter} other {# meters}}.",
       "sourceTypeSolar": "Zonne",
-      "sourceTypeBattery": "Batterij"
+      "sourceTypeBattery": "Batterij",
+      "showMoreCount": "Toon {count} meer",
+      "showLess": "Toon minder"
     },
     "charts": {
       "total": "Totaal"

@@ -5514,7 +5514,9 @@
       "meterCount": "{count, plural, one {# бројач} other {# бројачи}}",
       "liveMeterData": "Живи интервални податоци низ {count, plural, one {# бројач} other {# бројачи}}.",
       "sourceTypeSolar": "Соларно",
-      "sourceTypeBattery": "Батерија"
+      "sourceTypeBattery": "Батерија",
+      "showMoreCount": "Прикажи уште {count}",
+      "showLess": "Прикажи помалку"
     },
     "charts": {
       "total": "Вкупно"

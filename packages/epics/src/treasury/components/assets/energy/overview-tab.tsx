@@ -14,6 +14,10 @@ import {
 } from './format';
 import type { EnergyTabProps } from './energy-tab-props';
 import { energyAvatarLoading } from './energy-tab-props';
+import {
+  EnergyListRevealButton,
+  useEnergyListReveal,
+} from './energy-list-reveal';
 
 export const EnergyOverviewTab = ({
   spaceSlug,
@@ -49,6 +53,8 @@ export const EnergyOverviewTab = ({
       }),
     [data.members, deviceIdsByAddress],
   );
+  const consumerList = useEnergyListReveal(consumers);
+  const sourceList = useEnergyListReveal(sources);
 
   const participantProfiles = data.participantProfiles;
   const sourceFallback = tShared('source');
@@ -58,14 +64,14 @@ export const EnergyOverviewTab = ({
   };
 
   return (
-    <div className="flex flex-col gap-8">
-      <section className="flex flex-col gap-4">
+    <div className="flex flex-col gap-7 sm:gap-8">
+      <section className="flex flex-col gap-3 sm:gap-4">
         <SectionTitle
           title={t('consumersTitle')}
           description={t('consumersDescription')}
           right={
             consumersUnavailable ? null : (
-              <span className="flex items-center gap-1.5 text-1 text-neutral-11">
+              <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
                 <UsersIcon size={14} />
                 {t('consumerCount', { count: consumers.length })}
               </span>
@@ -73,53 +79,64 @@ export const EnergyOverviewTab = ({
           }
         />
         {consumersUnavailable ? (
-          <p className="text-2 text-neutral-11">{t('consumersUnavailable')}</p>
+          <p className="text-2 text-muted-foreground">
+            {t('consumersUnavailable')}
+          </p>
         ) : consumers.length ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {consumers.map((address, index) => {
-              const display = resolveEnergyParticipantDisplay(
-                address,
-                people,
-                participantProfiles,
-              );
-              return (
-                <ConsumerConsumptionCard
-                  key={address}
-                  spaceSlug={spaceSlug}
-                  address={address}
-                  displayName={display.displayName}
-                  avatarUrl={display.avatarUrl}
-                  personId={resolveEnergyPersonId(
-                    address,
-                    people,
-                    participantProfiles,
-                  )}
-                  subtitle={display.subtitle}
-                  isLoading={energyAvatarLoading(
-                    address,
-                    peopleLoading,
-                    participantProfiles,
-                  )}
-                  deviceIds={
-                    deviceIdsByAddress.get(address.toLowerCase()) ?? null
-                  }
-                  priority={index < 3}
-                />
-              );
-            })}
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {consumerList.visible.map((address, index) => {
+                const display = resolveEnergyParticipantDisplay(
+                  address,
+                  people,
+                  participantProfiles,
+                );
+                return (
+                  <ConsumerConsumptionCard
+                    key={address}
+                    spaceSlug={spaceSlug}
+                    address={address}
+                    displayName={display.displayName}
+                    avatarUrl={display.avatarUrl}
+                    personId={resolveEnergyPersonId(
+                      address,
+                      people,
+                      participantProfiles,
+                    )}
+                    subtitle={display.subtitle}
+                    isLoading={energyAvatarLoading(
+                      address,
+                      peopleLoading,
+                      participantProfiles,
+                    )}
+                    deviceIds={
+                      deviceIdsByAddress.get(address.toLowerCase()) ?? null
+                    }
+                    priority={index < 3}
+                  />
+                );
+              })}
+            </div>
+            {consumerList.canToggle ? (
+              <EnergyListRevealButton
+                hidden={consumerList.hidden}
+                expanded={consumerList.expanded}
+                onToggle={consumerList.toggle}
+              />
+            ) : null}
           </div>
         ) : (
-          <p className="text-2 text-neutral-11">{t('noConsumers')}</p>
+          <p className="text-2 text-muted-foreground">{t('noConsumers')}</p>
         )}
       </section>
 
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-3 sm:gap-4">
         <SectionTitle
           title={t('sourcesTitle')}
           description={t('sourcesDescription')}
           right={
             sourcesUnavailable ? null : (
-              <span className="flex items-center gap-1.5 text-1 text-neutral-11">
+              <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
                 <ZapIcon size={14} />
                 {t('sourceCount', { count: sources.length })}
               </span>
@@ -127,27 +144,46 @@ export const EnergyOverviewTab = ({
           }
         />
         {sourcesUnavailable ? (
-          <p className="text-2 text-neutral-11">{t('sourcesUnavailable')}</p>
+          <p className="text-2 text-muted-foreground">
+            {t('sourcesUnavailable')}
+          </p>
         ) : sources.length ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {sources.map((source, index) => (
-              <SourceCard
-                key={source.sourceId}
-                label={sourceCardLabel(
-                  source,
-                  index,
-                  sourceFallback,
-                  sourceTypeLabels,
-                )}
-                type={source.sourceType}
-                basePrice={formatEnergyPricePerKwh(source.basePricePerKwh)}
-                active={source.active}
-                accent={ENERGY_PALETTE[index % ENERGY_PALETTE.length]!}
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {sourceList.visible.map((source, index) => {
+                const originalIndex = sources.indexOf(source);
+                return (
+                  <SourceCard
+                    key={source.sourceId}
+                    label={sourceCardLabel(
+                      source,
+                      originalIndex >= 0 ? originalIndex : index,
+                      sourceFallback,
+                      sourceTypeLabels,
+                    )}
+                    type={source.sourceType}
+                    basePrice={formatEnergyPricePerKwh(source.basePricePerKwh)}
+                    active={source.active}
+                    accent={
+                      ENERGY_PALETTE[
+                        (originalIndex >= 0 ? originalIndex : index) %
+                          ENERGY_PALETTE.length
+                      ]!
+                    }
+                  />
+                );
+              })}
+            </div>
+            {sourceList.canToggle ? (
+              <EnergyListRevealButton
+                hidden={sourceList.hidden}
+                expanded={sourceList.expanded}
+                onToggle={sourceList.toggle}
               />
-            ))}
+            ) : null}
           </div>
         ) : (
-          <p className="text-2 text-neutral-11">{t('noSources')}</p>
+          <p className="text-2 text-muted-foreground">{t('noSources')}</p>
         )}
       </section>
     </div>

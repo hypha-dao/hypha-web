@@ -5563,7 +5563,9 @@
       "meterCount": "{count, plural, one {# meter} other {# meters}}",
       "liveMeterData": "Live interval data across {count, plural, one {# meter} other {# meters}}.",
       "sourceTypeSolar": "Solar",
-      "sourceTypeBattery": "Battery"
+      "sourceTypeBattery": "Battery",
+      "showMoreCount": "Show {count} more",
+      "showLess": "Show less"
     },
     "charts": {
       "total": "Total"

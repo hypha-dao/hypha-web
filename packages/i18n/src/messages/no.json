@@ -5532,7 +5532,9 @@
       "meterCount": "{count, plural, one {# måler} other {# målere}}",
       "liveMeterData": "Intervalldata i sanntid fra {count, plural, one {# måler} other {# målere}}.",
       "sourceTypeSolar": "Sol",
-      "sourceTypeBattery": "Batteri"
+      "sourceTypeBattery": "Batteri",
+      "showMoreCount": "Vis {count} til",
+      "showLess": "Vis mindre"
     },
     "charts": {
       "total": "Totalt"

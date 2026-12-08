@@ -32,6 +32,10 @@ import {
 import { GranularityToggle } from './granularity-toggle';
 import type { EnergyTabProps } from './energy-tab-props';
 import { energyAvatarLoading } from './energy-tab-props';
+import {
+  EnergyListRevealButton,
+  useEnergyListReveal,
+} from './energy-list-reveal';
 import { EnergyChartSkeleton, EnergyTextSkeleton } from './loading-skeletons';
 
 type Owner = { address: string; bps: number };
@@ -249,10 +253,10 @@ const OwnerEarningsRow = ({
   const [expanded, setExpanded] = React.useState(false);
 
   return (
-    <div className="craft-card">
+    <div className="craft-card border-border/50">
       <button
         type="button"
-        className="flex w-full items-center gap-3 p-3 text-left"
+        className="flex w-full items-center gap-2.5 p-2.5 text-left sm:gap-3 sm:p-3"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
@@ -265,13 +269,15 @@ const OwnerEarningsRow = ({
           personId={personId}
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-foreground">{displayName}</p>
+          <p className="truncate text-2 font-medium tracking-tight text-foreground">
+            {displayName}
+          </p>
           {earningsUnavailable || totalEarned === null ? (
-            <p className="truncate text-1 text-neutral-11">{UNAVAILABLE}</p>
+            <p className="craft-meta truncate">{UNAVAILABLE}</p>
           ) : earningsLoading ? (
             <EnergyTextSkeleton className="mt-1 w-48" />
           ) : (
-            <p className="min-w-0 break-words text-1 text-neutral-11">
+            <p className="craft-meta min-w-0 break-words">
               {t('earnedFromSource', {
                 prefix: totalIsPlaceholder ? '≈ ' : '',
                 amount: formatEarnings(totalEarned),
@@ -288,7 +294,7 @@ const OwnerEarningsRow = ({
         <ChevronDownIcon
           size={16}
           className={cn(
-            'shrink-0 text-neutral-11 transition-transform duration-200',
+            'shrink-0 text-muted-foreground transition-transform duration-200',
             expanded && 'rotate-180',
           )}
           aria-hidden
@@ -296,7 +302,7 @@ const OwnerEarningsRow = ({
       </button>
       {expanded ? (
         earningsUnavailable ? (
-          <p className="border-t border-border px-3 pb-3 pt-3 text-1 text-neutral-11">
+          <p className="border-t border-border/50 px-3 pb-3 pt-3 text-[12px] text-muted-foreground">
             {t('earningsUnavailable')}
           </p>
         ) : (
@@ -341,6 +347,7 @@ const SourceOwnershipCard = ({
     !earningsUnavailable,
   );
   const totalProductionKwh = production.values.reduce((a, b) => a + b, 0);
+  const ownerList = useEnergyListReveal(group.owners);
 
   return (
     <Card>
@@ -354,7 +361,7 @@ const SourceOwnershipCard = ({
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        {group.owners.map((owner) => {
+        {ownerList.visible.map((owner) => {
           const display = resolveEnergyParticipantDisplay(
             owner.address,
             people,
@@ -392,12 +399,21 @@ const SourceOwnershipCard = ({
             />
           );
         })}
+        {ownerList.canToggle ? (
+          <EnergyListRevealButton
+            hidden={ownerList.hidden}
+            expanded={ownerList.expanded}
+            onToggle={ownerList.toggle}
+          />
+        ) : null}
         {earningsUnavailable ? (
-          <p className="text-1 text-neutral-11">{t('earningsUnavailable')}</p>
+          <p className="text-[12px] text-muted-foreground">
+            {t('earningsUnavailable')}
+          </p>
         ) : production.isLoading ? (
           <EnergyTextSkeleton className="w-64" />
         ) : (
-          <p className="text-1 text-neutral-11">
+          <p className="text-[12px] text-muted-foreground">
             {t('earningsHint', {
               dataType: production.isPlaceholder ? t('placeholder') : t('live'),
             })}
@@ -484,10 +500,11 @@ export const OwnershipTab = ({
   }, [details, sourceMeta, tShared]);
 
   const participantProfiles = data.participantProfiles;
+  const groupList = useEnergyListReveal(groups);
 
   if (data.memberAddressesOk === false) {
     return (
-      <p className="text-2 text-neutral-11">
+      <p className="text-2 text-muted-foreground">
         {tShared('memberListUnavailable')}
       </p>
     );
@@ -496,28 +513,42 @@ export const OwnershipTab = ({
   // An empty or partial grouping would misstate who owns the sources.
   if (details.some((member) => member.ownershipsOk === false)) {
     return (
-      <p className="text-2 text-neutral-11">{t('ownershipUnavailable')}</p>
+      <p className="text-2 text-muted-foreground">
+        {t('ownershipUnavailable')}
+      </p>
     );
   }
 
   if (!groups.length) {
-    return <p className="text-2 text-neutral-11">{t('noOwnership')}</p>;
+    return <p className="text-2 text-muted-foreground">{t('noOwnership')}</p>;
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      {groups.map((group, index) => (
-        <SourceOwnershipCard
-          key={group.sourceId}
-          spaceSlug={spaceSlug}
-          group={group}
-          accent={ENERGY_PALETTE[index % ENERGY_PALETTE.length]!}
-          people={people}
-          participantProfiles={participantProfiles}
-          peopleLoading={peopleLoading}
-          earningsUnavailable={group.basePricePerKwh === null}
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {groupList.visible.map((group) => {
+          const index = groups.indexOf(group);
+          return (
+            <SourceOwnershipCard
+              key={group.sourceId}
+              spaceSlug={spaceSlug}
+              group={group}
+              accent={ENERGY_PALETTE[index % ENERGY_PALETTE.length]!}
+              people={people}
+              participantProfiles={participantProfiles}
+              peopleLoading={peopleLoading}
+              earningsUnavailable={group.basePricePerKwh === null}
+            />
+          );
+        })}
+      </div>
+      {groupList.canToggle ? (
+        <EnergyListRevealButton
+          hidden={groupList.hidden}
+          expanded={groupList.expanded}
+          onToggle={groupList.toggle}
         />
-      ))}
+      ) : null}
     </div>
   );
 };
