@@ -12,7 +12,7 @@ import { getAuthServer } from '../_lib/server';
 import { AuthIntlProvider, authTranslator, loadAuthIntl } from '../_lib/intl';
 import { AuthCard, AuthFrame, AuthStatus } from '../_lib/frame';
 import { ConsentForm } from './consent-form';
-import { loadPickerSpaces } from './own-spaces';
+import { reachableSpacesForChannel } from './own-spaces';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Hypha - Approve app' };
@@ -90,13 +90,10 @@ export default async function AuthServerConsentPage({
     );
   }
   // Only for an app that asks to read spaces; the read can fail, then only "all" is offered. The
-  // picker lists the Spaces of the request's channel: only the Hypha channel's can be read here
-  // for now, so another channel's list is empty (only "all" can be chosen) until PR 4.
+  // picker lists the Spaces of the request's channel, read from that channel's own source.
   const asksToRead = request.scopes.some((s) => s.scope === 'spaces:read');
   const pickerSpaces = asksToRead
-    ? request.channel.isHypha
-      ? await loadPickerSpaces(request.person.id)
-      : []
+    ? await reachableSpacesForChannel(request.person.id, request.channel.id)
     : null;
   // An app that is already connected opens the picker on the spaces it has now, so approving a
   // new scope without touching the picker never widens what it may read.

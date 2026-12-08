@@ -1,6 +1,14 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import type { VerifiedClaims } from '@hypha-platform/core/server';
-import { HYPHA_CHANNEL_SLUG } from '@hypha-platform/auth-server/server';
+import type {
+  ChannelAccess,
+  ChannelAccessInput,
+  ServedChannel,
+  VerifiedClaims,
+} from '@hypha-platform/core/server';
+import {
+  HYPHA_CHANNEL_SLUG,
+  MCP_CHANNEL_PATH,
+} from '@hypha-platform/auth-server/server';
 import { mcpRoute } from './headers';
 import {
   consoleLogger,
@@ -15,6 +23,7 @@ import {
   authorizeRequest,
   type AuthorizeDeps,
   type RateSlot,
+  type ResolvedChannel,
   type ResolveResult,
   type Surface,
 } from '../authorize-request';
@@ -23,12 +32,22 @@ import { MCP_SCOPE, type McpConfig, type McpSurfaceConfig } from './config';
 export type McpRequestDeps = {
   getConfig(): McpConfig;
   resolve(claims: VerifiedClaims): Promise<ResolveResult>;
-  features: McpFeatures;
   /**
-   * The channel row of a slug (status as stored), or null. Read again on every channel request:
-   * one read on the unique slug index (the answer for a suspended channel must not outlive it).
+   * The channel check of `authorizeRequest` (#2781 PR 4): channel, grant (channel, client) and
+   * source, as stored now, on every request; opens the channel's source for the request.
    */
-  findChannel(slug: string): Promise<{ status: string } | null>;
+  resolveChannel(input: ChannelAccessInput): Promise<ChannelAccess>;
+  /** The feature functions, bound to the channel the request resolved to (its data source). */
+  featuresFor(channel: ResolvedChannel): McpFeatures;
+  /**
+   * The channel a URL names, when it is served (active, an active main source, its MCP resource
+   * row registered and enabled), or null. Read again on every request, before any token is read:
+   * the answer for a suspended channel must not outlive it.
+   */
+  findServedChannel(input: {
+    slug: string;
+    resource: string;
+  }): Promise<ServedChannel | null>;
   spaceUrl(slug: string): string;
   proposalUrl(spaceSlug: string, proposalSlug: string): string;
   signalUrl(spaceSlug: string, signalSlug: string): string;
@@ -54,16 +73,17 @@ const json = (
     headers: { 'content-type': 'application/json', ...headers },
   });
 
-/** One body for every 404 of the MCP URLs: a made-up, inactive or not-yet-served channel look alike. */
+/** One body for every 404 of the MCP URLs: a made-up, inactive or unserved channel look alike. */
 const notFound = () => new Response('Not found', { status: 404 });
 
 /**
- * The channels this server answers for. Until the per-request data source exists (#2781 PR 4),
- * every tool reads Hypha's own database, so serving another channel would show it Hypha's data.
- * PR 4 lifts this: it replaces the set with "the channel is active and has an active source",
- * resolved per request, and removes this constant.
+ * The features of a refused request: never called (every tool answers with the refusal before it
+ * would call one), and failing if they were, so a refused request can never reach any data.
  */
-const SERVED_CHANNELS: ReadonlySet<string> = new Set([HYPHA_CHANNEL_SLUG]);
+const refusedFeatures = new Proxy({} as McpFeatures, {
+  get: () => () =>
+    Promise.reject(new Error('a refused request runs no feature')),
+});
 
 /** The params of a dynamic route (a promise in Next 15). */
 type ChannelRouteContext = {
@@ -175,7 +195,9 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
   /**
    * Entry conditions, the same for the MCP and its metadata, for the legacy URL (`slug` absent)
    * and for a channel's: the host, the switches, then which channel. All of it before any token is
-   * read, so nothing about a channel is learned from the auth answers.
+   * read, so nothing about a channel is learned from the auth answers. A channel is served when it
+   * is active, has an active main source, and its MCP resource row (the URL's own) is registered
+   * and enabled: disabling that row turns MCP off for the channel (K152), with no other flag.
    */
   const gate = async (request: Request, slug?: string): Promise<Gate> => {
     const config = deps.getConfig();
@@ -187,10 +209,14 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
 
     if (slug === undefined) {
       // The legacy `/mcp` is Hypha's, while it is on (configured, `MCP_LEGACY_PATH_ENABLED`), and
-      // follows Hypha's channel row like `/mcp/hypha`: a suspended Hypha stops both.
+      // follows Hypha's channel like `/mcp/hypha`: a suspended Hypha stops both. Its own resource
+      // row is its switch.
       if (!active.legacyEnabled) return { response: notFound() };
-      const hypha = await deps.findChannel(HYPHA_CHANNEL_SLUG);
-      if (hypha?.status !== 'active') return { response: notFound() };
+      const hypha = await deps.findServedChannel({
+        slug: HYPHA_CHANNEL_SLUG,
+        resource: active.audience,
+      });
+      if (!hypha) return { response: notFound() };
       return {
         active,
         channel: HYPHA_CHANNEL_SLUG,
@@ -201,12 +227,17 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
         },
       };
     }
-    // A channel is served only if it is one of the served ones AND its row is active. Unknown,
-    // not active and not served yet all answer the same 404 (no way to probe which exist).
-    if (!SERVED_CHANNELS.has(slug)) return { response: notFound() };
-    const row = await deps.findChannel(slug);
-    if (row?.status !== 'active') return { response: notFound() };
-    return { active, channel: slug, surface: active.forChannel(slug) };
+    // Unknown, not active, without a source and MCP switched off all answer the same 404 (no way
+    // to probe which exist). A slug outside the channel slug shape is never looked up.
+    // (`MCP_CHANNEL_PATH` holds the `channels_slug_check` shape, as the authorization server.)
+    if (!MCP_CHANNEL_PATH.test(`/mcp/${slug}`)) return { response: notFound() };
+    const surface = active.forChannel(slug);
+    const served = await deps.findServedChannel({
+      slug,
+      resource: surface.audience,
+    });
+    if (!served) return { response: notFound() };
+    return { active, channel: slug, surface };
   };
 
   const serveMcp = async (
@@ -227,6 +258,7 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
       audience: target.audience,
       scope: MCP_SCOPE,
       channel,
+      allowedScopes: target.scopesSupported,
       resourceMetadataUrl: target.resourceMetadataUrl,
     };
     const authorized = await authorizeRequest(request, surface, {
@@ -236,6 +268,7 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
       },
       keys: deps.keys,
       resolve: deps.resolve,
+      resolveChannel: deps.resolveChannel,
       slot: deps.slot,
     });
     if (!authorized.ok) return authorized.response;
@@ -272,11 +305,18 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
       }
     }
 
+    const { access } = authorized;
+    // The tools read and write in the channel the request resolved to; a refused request calls no
+    // feature (every tool answers with the refusal), so it gets no channel.
+    const features: McpFeatures =
+      access.kind === 'caller'
+        ? deps.featuresFor(access.channel)
+        : refusedFeatures;
     const handler = createMcpHandler(
       () =>
         createHyphaMcpServer({
-          access: authorized.access,
-          features: deps.features,
+          access,
+          features,
           spaceUrl: deps.spaceUrl,
           proposalUrl: deps.proposalUrl,
           signalUrl: deps.signalUrl,

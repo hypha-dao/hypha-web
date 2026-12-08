@@ -46,6 +46,9 @@ import { MatrixRequestError } from '../../matrix/server/room-session';
 import { stripMatrixReplyFallback } from '../../matrix/rich-reply';
 import { mcpClientOrigin } from '../../origin';
 
+/** Any channel: the data modules are faked, so the id only has to be present. */
+const TEST_CHANNEL_ID = 'test-channel';
+
 const ROOM = '!room:matrix.example';
 const ME = '@prod_privy_did_privy_me:matrix.example';
 const ANA = '@prod_privy_did_privy_ana:matrix.example';
@@ -81,7 +84,7 @@ const run = (input: Record<string, unknown> = {}, c = caller()) =>
       text: 'I agree',
       ...input,
     } as never,
-    { actor: c, origin },
+    { actor: c, origin, channelId: TEST_CHANNEL_ID },
     { rateLimiter: { take }, environment: 'production', now: () => NOW },
   );
 
@@ -327,6 +330,7 @@ describe('commentSignal: refusals', () => {
       {
         actor: caller(),
         origin: mcpClientOrigin({ clientId: 'other', clientName: null }),
+        channelId: TEST_CHANNEL_ID,
       },
       { rateLimiter: { take }, environment: 'production' },
     );

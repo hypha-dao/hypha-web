@@ -1,13 +1,16 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   authorizeRequest,
+  CHANNEL_REFUSAL_MESSAGES,
   createRateSlot,
+  effectiveScopes,
   type AuthorizeDeps,
   type Surface,
 } from '../authorize-request';
 import { TEST_ISSUER, TEST_PERSON, createTestIssuer } from './test-issuer';
 
 const AUDIENCE = 'https://mcp.example.com/mcp';
+const HYPHA_ID = '8bab779e-6b85-41e9-b62b-b39bfcebebc5';
 const surface: Surface = {
   audience: AUDIENCE,
   scope: 'spaces:read',
@@ -39,6 +42,15 @@ function deps(over: Partial<AuthorizeDeps> = {}) {
         caller: { kind: 'user', person: { id: 1 }, address: '0x1', via: {} },
       } as never;
     },
+    resolveChannel: async () => {
+      order.push('channel');
+      return {
+        ok: true,
+        channelId: HYPHA_ID,
+        slug: 'hypha',
+        ceiling: ['spaces:read', 'offline_access'],
+      };
+    },
     slot: {
       take: () => {
         order.push('slot');
@@ -59,7 +71,7 @@ describe('authorizeRequest: guard, then resolver, then rate slot', () => {
       d,
     );
     expect(r.ok && r.access.kind).toBe('caller');
-    expect(order).toEqual(['resolver', 'slot']);
+    expect(order).toEqual(['channel', 'resolver', 'slot']);
   });
 
   it.each([['no token', undefined, 401, 'invalid_request']])(
@@ -146,7 +158,7 @@ describe('authorizeRequest: guard, then resolver, then rate slot', () => {
         refusal: { code: 'no_profile', message: 'No profile.' },
       },
     });
-    expect(order).toEqual([]);
+    expect(order).toEqual(['channel']);
   });
 
   it('a tripped limit is a refusal with retry info', async () => {
@@ -248,4 +260,251 @@ describe('authorizeRequest: the space grants of the token reach the resolver', (
       expect(seen).toBeUndefined();
     },
   );
+});
+
+describe('authorizeRequest: the caller claim is required (#2781 PR 4)', () => {
+  it('a token without the claim is not accepted: 401 invalid_token, nothing else runs', async () => {
+    const { deps: d, order } = deps();
+    const r = await authorizeRequest(
+      request(await issuer.sign(AUDIENCE, { extra: { caller: undefined } })),
+      surface,
+      d,
+    );
+    expect(r.ok === false && r.response.status).toBe(401);
+    expect(
+      r.ok === false && r.response.headers.get('www-authenticate'),
+    ).toContain(`error="invalid_token"`);
+    expect(
+      r.ok === false && r.response.headers.get('www-authenticate'),
+    ).toContain(`resource_metadata="${surface.resourceMetadataUrl}"`);
+    expect(order).toEqual([]);
+  });
+
+  it.each([['robot'], [''], [42], [['person']]])(
+    'a value outside the closed list (%j) is the same 401',
+    async (value) => {
+      const { deps: d, order } = deps();
+      const r = await authorizeRequest(
+        request(await issuer.sign(AUDIENCE, { extra: { caller: value } })),
+        surface,
+        d,
+      );
+      expect(r.ok === false && r.response.status).toBe(401);
+      expect(order).toEqual([]);
+    },
+  );
+
+  it("a client's own machine token (service) has no route: a plain refusal, no data read", async () => {
+    const { deps: d, order } = deps();
+    const r = await authorizeRequest(
+      request(await issuer.sign(AUDIENCE, { extra: { caller: 'service' } })),
+      surface,
+      d,
+    );
+    expect(r).toMatchObject({
+      ok: true,
+      access: { kind: 'refused', refusal: { code: 'person_required' } },
+    });
+    expect(order).toEqual([]);
+  });
+});
+
+describe("authorizeRequest: the channel and the client's grant, on every request (#2781 PR 4)", () => {
+  const CHANNEL_AUDIENCE = 'https://mcp.example.com/mcp/amsterdam';
+  const channelSurface: Surface = {
+    audience: CHANNEL_AUDIENCE,
+    scope: 'spaces:read',
+    channel: 'amsterdam',
+    allowedScopes: ['spaces:read', 'offline_access', 'signals:write'],
+    resourceMetadataUrl:
+      'https://mcp.example.com/.well-known/oauth-protected-resource/mcp/amsterdam',
+  };
+  const channelRequest = (token: string) =>
+    new Request(CHANNEL_AUDIENCE, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+  it("asks for the URL's channel with the client and the channels the token names, and hands the channel on", async () => {
+    const seen: unknown[] = [];
+    const { deps: d } = deps({
+      resolveChannel: async (input) => {
+        seen.push(input);
+        return {
+          ok: true,
+          channelId: 'amsterdam-id',
+          slug: 'amsterdam',
+          ceiling: ['spaces:read'],
+        };
+      },
+    });
+    const r = await authorizeRequest(
+      channelRequest(await issuer.sign(CHANNEL_AUDIENCE)),
+      channelSurface,
+      d,
+    );
+    expect(seen).toEqual([
+      {
+        clientId: 'https://client.example.com/cimd.json',
+        channelSlug: 'amsterdam',
+        audienceChannels: ['amsterdam'],
+      },
+    ]);
+    expect(r).toMatchObject({
+      ok: true,
+      access: {
+        kind: 'caller',
+        channel: { id: 'amsterdam-id', slug: 'amsterdam' },
+      },
+    });
+  });
+
+  it('a surface with no channel (the API) asks for the client\'s own channel; a non-MCP resource names "own"', async () => {
+    const seen: unknown[] = [];
+    const { deps: d } = deps({
+      resolveChannel: async (input) => {
+        seen.push(input);
+        return {
+          ok: true,
+          channelId: HYPHA_ID,
+          slug: 'hypha',
+          ceiling: ['spaces:read'],
+        };
+      },
+    });
+    const api = 'https://app.example.com/api/v2';
+    await authorizeRequest(
+      new Request(api, {
+        headers: { authorization: `Bearer ${await issuer.sign(api)}` },
+      }),
+      { audience: api, scope: 'spaces:read' },
+      d,
+    );
+    expect(seen).toEqual([
+      expect.objectContaining({ channelSlug: null, audienceChannels: [null] }),
+    ]);
+  });
+
+  it.each([
+    ['channel_inactive'],
+    ['grant_missing'],
+    ['grant_inactive'],
+    ['source_unavailable'],
+  ] as const)(
+    '%s: a plain refusal the model shows (what the person can do), no slot taken',
+    async (code) => {
+      const { deps: d, order } = deps({
+        resolveChannel: async () => {
+          order.push('channel');
+          return { ok: false, code };
+        },
+      });
+      const r = await authorizeRequest(
+        channelRequest(await issuer.sign(CHANNEL_AUDIENCE)),
+        channelSurface,
+        d,
+      );
+      expect(r).toMatchObject({
+        ok: true,
+        access: {
+          kind: 'refused',
+          refusal: { code, message: CHANNEL_REFUSAL_MESSAGES[code] },
+        },
+      });
+      expect(order).not.toContain('slot');
+    },
+  );
+
+  it('every refusal text says "app" and "substrate" for people, never the code names', () => {
+    for (const [code, text] of Object.entries(CHANNEL_REFUSAL_MESSAGES)) {
+      expect(text).not.toMatch(/channel|client|grant/i);
+      if (code !== 'person_required') expect(text).toMatch(/substrate/);
+    }
+  });
+
+  it('a channel refusal wins over a missing profile (the channel is checked first)', async () => {
+    const { deps: d } = deps({
+      resolveChannel: async () => ({ ok: false, code: 'grant_inactive' }),
+      resolve: async () => ({ ok: false, code: 'no_profile', message: 'x' }),
+    });
+    const r = await authorizeRequest(
+      channelRequest(await issuer.sign(CHANNEL_AUDIENCE)),
+      channelSurface,
+      d,
+    );
+    expect(r).toMatchObject({
+      access: { refusal: { code: 'grant_inactive' } },
+    });
+  });
+
+  it('resources of two channels in one token are not accepted: 401 invalid_token', async () => {
+    const { deps: d } = deps({
+      resolveChannel: async () => ({ ok: false, code: 'mixed_channels' }),
+    });
+    const r = await authorizeRequest(
+      channelRequest(await issuer.sign(CHANNEL_AUDIENCE)),
+      channelSurface,
+      d,
+    );
+    expect(r.ok === false && r.response.status).toBe(401);
+    expect(
+      r.ok === false && r.response.headers.get('www-authenticate'),
+    ).toContain('invalid_token');
+  });
+
+  it('a surface whose channel is not the one its audience names is refused (wiring error), before any read', async () => {
+    const { deps: d, order } = deps();
+    const r = await authorizeRequest(
+      channelRequest(await issuer.sign(CHANNEL_AUDIENCE)),
+      { ...channelSurface, channel: 'hypha' },
+      d,
+    );
+    expect(r.ok === false && r.response.status).toBe(401);
+    expect(order).toEqual([]);
+  });
+
+  it("the request uses only the token's scopes within the grant's ceiling and the resource's allowed scopes", async () => {
+    const { deps: d } = deps({
+      resolve: async (claims) =>
+        ({
+          ok: true,
+          caller: {
+            kind: 'user',
+            person: { id: 1 },
+            address: null,
+            via: { clientId: claims.clientId, scopes: claims.scopes },
+          },
+        } as never),
+      resolveChannel: async () => ({
+        ok: true,
+        channelId: 'amsterdam-id',
+        slug: 'amsterdam',
+        // The ceiling was lowered after the token was issued: signals:write is no longer used.
+        ceiling: ['spaces:read', 'offline_access', 'quests:write'],
+      }),
+    });
+    const r = await authorizeRequest(
+      channelRequest(
+        await issuer.sign(CHANNEL_AUDIENCE, {
+          scope: 'spaces:read offline_access signals:write quests:write',
+        }),
+      ),
+      channelSurface,
+      d,
+    );
+    expect(r.ok && r.access.kind === 'caller' && r.access.caller.via).toEqual(
+      expect.objectContaining({ scopes: ['spaces:read', 'offline_access'] }),
+    );
+  });
+
+  it('effectiveScopes: token ∩ ceiling ∩ allowed, in the token order; no allowed list = no resource limit', () => {
+    expect(
+      effectiveScopes(['a', 'b', 'c'], ['c', 'b'], ['b', 'c', 'd']),
+    ).toEqual(['b', 'c']);
+    expect(effectiveScopes(['a', 'b'], ['a', 'b'], undefined)).toEqual([
+      'a',
+      'b',
+    ]);
+    expect(effectiveScopes(['a'], [], undefined)).toEqual([]);
+  });
 });

@@ -7,15 +7,7 @@ import invariant from 'tiny-invariant';
 
 type Database = NeonHttpDatabase<typeof schema>;
 
-function createDb() {
-  const connectionString =
-    process.env.BRANCH_DB_URL || process.env.DEFAULT_DB_URL;
-
-  invariant(
-    connectionString,
-    'db connectionString (BRANCH_DB_URL or DEFAULT_DB_URL) is not set',
-  );
-
+function configureDriver(connectionString: string) {
   if (connectionString.includes('localhost')) {
     neonConfig.wsProxy = (host) => `${host}:5433/v1`;
     neonConfig.useSecureWebSocket = false;
@@ -25,9 +17,34 @@ function createDb() {
     neonConfig.webSocketConstructor = WebSocket;
     neonConfig.poolQueryViaFetch = true;
   }
+}
 
+function createDb() {
+  const connectionString =
+    process.env.BRANCH_DB_URL || process.env.DEFAULT_DB_URL;
+
+  invariant(
+    connectionString,
+    'db connectionString (BRANCH_DB_URL or DEFAULT_DB_URL) is not set',
+  );
+
+  configureDriver(connectionString);
   const pool = new Pool({ connectionString });
   return drizzle(pool, { schema });
+}
+
+/**
+ * A database of the same shape as `db` on another connection string (#2781 PR 4): a channel's
+ * own source. The caller owns it and closes it with `close()`; `max` keeps the pool small (many
+ * channels can be open on one server instance).
+ */
+export function createDatabase(
+  connectionString: string,
+  options: { max: number },
+): { database: AppDatabase; close: () => Promise<void> } {
+  configureDriver(connectionString);
+  const pool = new Pool({ connectionString, max: options.max });
+  return { database: drizzle(pool, { schema }), close: () => pool.end() };
 }
 
 type AppDatabase = ReturnType<typeof createDb>;
@@ -52,4 +69,4 @@ export const db: AppDatabase = new Proxy({} as AppDatabase, {
   },
 });
 
-export type { Database };
+export type { AppDatabase, Database };

@@ -18,7 +18,7 @@ vi.mock('../channel-grants', async (importOriginal) => ({
 }));
 vi.mock('../grants', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  assertSpacesExist: async () => undefined,
+  assertChannelSpacesExist: async () => undefined,
   writeGrant: async () => {
     throw new Error('database unavailable');
   },

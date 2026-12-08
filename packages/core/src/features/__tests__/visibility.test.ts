@@ -171,6 +171,9 @@ import { getSignal } from '../get-signal';
 import { listQuests } from '../list-quests';
 import { getQuest } from '../get-quest';
 
+/** Any channel: the data modules are faked, so the id only has to be present. */
+const TEST_CHANNEL_ID = 'test-channel';
+
 const ADDR = '0xabc0000000000000000000000000000000000001' as const;
 const via = (spaceGrants: number[] | null = null) => ({
   clientId: 'https://client.example/cimd.json',
@@ -245,7 +248,10 @@ beforeEach(() => {
 });
 
 const listed = async (caller: unknown, input = {}) => {
-  const r = await listSpaces(input, { actor: caller as never });
+  const r = await listSpaces(input, {
+    actor: caller as never,
+    channelId: TEST_CHANNEL_ID,
+  });
   if (!r.ok) throw new Error(`unexpected failure ${r.code}`);
   return r.data;
 };
@@ -327,7 +333,10 @@ describe('visibility: list spaces', () => {
 
   it('fails closed when the access levels cannot be read', async () => {
     chain.readSpaceVisibilityBatch.mockRejectedValue(new Error('rpc'));
-    const r = await listSpaces({}, { actor: mcpUser() });
+    const r = await listSpaces(
+      {},
+      { actor: mcpUser(), channelId: TEST_CHANNEL_ID },
+    );
     expect(r).toMatchObject({ ok: false, code: 'access_check_failed' });
   });
 
@@ -453,7 +462,10 @@ describe('visibility: list spaces', () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
       chain.readMemberSpaceIds.mockRejectedValue(new Error('rpc'));
       expect(
-        await listSpaces({ mine: true }, { actor: mcpUser() }),
+        await listSpaces(
+          { mine: true },
+          { actor: mcpUser(), channelId: TEST_CHANNEL_ID },
+        ),
       ).toMatchObject({ ok: false, code: 'access_check_failed' });
     });
 
@@ -466,13 +478,21 @@ describe('visibility: list spaces', () => {
       );
       chain.readDelegatorsBatch.mockResolvedValue(new Map());
       const strict = { mine: true, authoritative: true };
-      expect(await listSpaces(strict, { actor: mcpUser() })).toMatchObject({
+      expect(
+        await listSpaces(strict, {
+          actor: mcpUser(),
+          channelId: TEST_CHANNEL_ID,
+        }),
+      ).toMatchObject({
         ok: false,
         code: 'access_check_failed',
       });
       // authoritative is its own switch: it fails the plain list too
       expect(
-        await listSpaces({ authoritative: true }, { actor: mcpUser() }),
+        await listSpaces(
+          { authoritative: true },
+          { actor: mcpUser(), channelId: TEST_CHANNEL_ID },
+        ),
       ).toMatchObject({ ok: false, code: 'access_check_failed' });
       // without it, mine filters what could be read (the filter and the guarantee are separate)
       expect(await slugsOf(mcpUser(), { mine: true })).toEqual(['s1']);
@@ -497,7 +517,10 @@ describe('visibility: list spaces', () => {
 
     it('needs a verified user with a wallet address', async () => {
       expect(
-        await listSpaces({ mine: true }, { actor: { kind: 'guest' } as never }),
+        await listSpaces(
+          { mine: true },
+          { actor: { kind: 'guest' } as never, channelId: TEST_CHANNEL_ID },
+        ),
       ).toMatchObject({ ok: false, code: 'unauthenticated' });
       const noAddress = {
         kind: 'user',
@@ -506,7 +529,10 @@ describe('visibility: list spaces', () => {
         via: via(),
       } as never;
       expect(
-        await listSpaces({ mine: true }, { actor: noAddress }),
+        await listSpaces(
+          { mine: true },
+          { actor: noAddress, channelId: TEST_CHANNEL_ID },
+        ),
       ).toMatchObject({ ok: false, code: 'invalid_identity' });
     });
 
@@ -529,7 +555,10 @@ describe('visibility: list spaces', () => {
 
 describe('visibility: get my membership', () => {
   const ask = (slug: string, caller: unknown) =>
-    getMyMembership({ spaceSlug: slug }, { actor: caller as never });
+    getMyMembership(
+      { spaceSlug: slug },
+      { actor: caller as never, channelId: TEST_CHANNEL_ID },
+    );
 
   it('a member of a space-level space: true (grant-aware caller passes the matrix)', async () => {
     isOnChainMemberOrDelegate.mockResolvedValue(true);
@@ -602,7 +631,10 @@ describe('visibility: get my membership', () => {
 
 describe('visibility: get space', () => {
   const ask = (slug: string, caller: unknown, blocks = {}) =>
-    getSpace({ slug, with: blocks }, { actor: caller as never });
+    getSpace(
+      { slug, with: blocks },
+      { actor: caller as never, channelId: TEST_CHANNEL_ID },
+    );
   const ALL = { governance: true, visibility: true, counts: true };
 
   it('lists the signal boards of the checked space: in order, default flagged, archived left out, no statuses', async () => {
@@ -841,7 +873,7 @@ describe('visibility: list proposals', () => {
   ) =>
     listProposals(
       { spaceSlug: slug, paging: { offset: 0, limit: 20 }, ...extra },
-      { actor: caller as never },
+      { actor: caller as never, channelId: TEST_CHANNEL_ID },
     );
 
   beforeEach(() => {
@@ -1026,7 +1058,10 @@ describe('visibility: list proposals', () => {
 describe('visibility: get my vote', () => {
   const OTHER_VOTER = '0xdddd000000000000000000000000000000000009';
   const ask = (slug: string, caller: unknown, documentSlug = 'prop') =>
-    getMyVote({ spaceSlug: slug, documentSlug }, { actor: caller as never });
+    getMyVote(
+      { spaceSlug: slug, documentSlug },
+      { actor: caller as never, channelId: TEST_CHANNEL_ID },
+    );
 
   beforeEach(() => {
     voteRefs.bySpaceAndSlug = new Map([
@@ -1275,7 +1310,7 @@ describe('visibility: list signals', () => {
   ) =>
     listSignals(
       { spaceSlug: slug, paging: { offset: 0, limit: 20 }, ...extra },
-      { actor: caller as never },
+      { actor: caller as never, channelId: TEST_CHANNEL_ID },
     );
 
   beforeEach(() => {
@@ -1549,7 +1584,7 @@ describe('visibility: list signals', () => {
     const askWithEnv = (extra: Record<string, unknown>) =>
       listSignals(
         { spaceSlug: 's1', paging: { offset: 0, limit: 20 }, ...extra },
-        { actor: mcpUser() },
+        { actor: mcpUser(), channelId: TEST_CHANNEL_ID },
         { environment: 'production' },
       );
 
@@ -1687,7 +1722,7 @@ describe('visibility: get signal', () => {
   const ask = (space: string, signal: string, caller: unknown) =>
     getSignal(
       { spaceSlug: space, signalSlug: signal },
-      { actor: caller as never },
+      { actor: caller as never, channelId: TEST_CHANNEL_ID },
     );
 
   beforeEach(() => {
@@ -1865,7 +1900,7 @@ describe('visibility: list quests', () => {
   ) =>
     listQuests(
       { spaceSlug: slug, paging: { offset: 0, limit: 20 }, ...extra },
-      { actor: caller as never },
+      { actor: caller as never, channelId: TEST_CHANNEL_ID },
     );
   const slugsOf = async (
     slug: string,
@@ -2208,7 +2243,7 @@ describe('visibility: list quests', () => {
     ) =>
       getQuest(
         { spaceSlug: space, questSlug: slug, updates },
-        { actor: caller as never },
+        { actor: caller as never, channelId: TEST_CHANNEL_ID },
       );
 
     beforeEach(() => {

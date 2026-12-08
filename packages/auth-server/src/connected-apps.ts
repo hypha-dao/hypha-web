@@ -8,8 +8,8 @@ import { channelSlugOfResource, kindOfResource } from './config';
 /**
  * Space grants are kept per channel (#2781 PR 3b). An app's channel is the one its consent's MCP
  * resource names (as its tokens are), else the app's own channel (a token for the API resource).
- * The page shows and changes the grant on that channel. The picker lists the Hypha channel's
- * Spaces, so an app on another channel can only be "all" until PR 4 reads that channel's Spaces.
+ * The page shows and changes the grant on that channel, with the Spaces of that channel (PR 4: the
+ * app lists them from the channel's own source, and checks a new choice against it).
  * A disconnect removes the app's grants on every channel.
  */
 async function consentChannels(
@@ -43,8 +43,16 @@ async function consentChannels(
   });
 }
 
-/** One space an app may use, as the connected-apps page names it. */
-export type ConnectedAppSpace = { id: number; title: string; slug: string };
+/**
+ * One space an app may use, as the connected-apps page names it. Title and slug are read here only
+ * for the Hypha channel (its Spaces are in this database); for another channel they are null and
+ * the page names the Space from that channel's own list.
+ */
+export type ConnectedAppSpace = {
+  id: number;
+  title: string | null;
+  slug: string | null;
+};
 
 export type ConnectedApp = {
   /**
@@ -61,9 +69,11 @@ export type ConnectedApp = {
   scopes: string[];
   /** 'all', the spaces of an explicit grant, or null when the app has no grant (reads nothing). */
   spaces: 'all' | ConnectedAppSpace[] | null;
+  /** The channel whose grant the page shows and changes (see `appChannel`). */
+  channelId: string;
   /**
-   * Whether the page can change the app's spaces: only on the Hypha channel, whose Spaces the
-   * picker lists (an app on another channel stays on "all" until PR 4).
+   * Whether the page can change the app's spaces: on every channel since PR 4 (the page lists the
+   * Spaces of the app's channel; when they cannot be read it offers "all my spaces" only).
    */
   spacesEditable: boolean;
   /**
@@ -75,6 +85,16 @@ export type ConnectedApp = {
   /** When the app last got a token (every refresh writes a new refresh token row). */
   lastActiveAt: Date | null;
 };
+
+/**
+ * The channel whose grant the page shows and changes for one app: a Hypha choice the person still
+ * holds stays on the page even when the consent's last approval was on another channel (the
+ * library keeps one consent row per app), else the consent's channel. The same rule for the list
+ * and the change, so a change lands where the page showed it.
+ */
+function appChannel(consentChannel: string, holdsHyphaChoice: boolean) {
+  return holdsHyphaChoice ? HYPHA_CHANNEL_ID : consentChannel;
+}
 
 const asArray = (value: unknown): string[] =>
   Array.isArray(value)
@@ -118,16 +138,18 @@ export async function listConnectedApps(
     clientId: string;
     channelId: string;
     id: number;
-    title: string;
-    slug: string;
+    title: string | null;
+    slug: string | null;
   }>(
-    `select gs."clientId" as "clientId", gs.channel_id as "channelId", s.id as id,
+    // Hypha's Spaces are in this database; another channel's ids are named by the page. A Hypha id
+    // that names no Space any more (no foreign key since PR 4) is left out, as before.
+    `select gs."clientId" as "clientId", gs.channel_id as "channelId", gs."spaceId" as id,
             s.title as title, s.slug as slug
        from as_client_grant_space gs
-       join spaces s on s.id = gs."spaceId"
-      where gs."userId" = $1
-      order by s.title, s.id`,
-    [personId],
+       left join spaces s on s.id = gs."spaceId" and gs.channel_id = $2
+      where gs."userId" = $1 and (gs.channel_id <> $2 or s.id is not null)
+      order by s.title nulls last, gs."spaceId"`,
+    [personId, HYPHA_CHANNEL_ID],
   );
   const key = (clientId: string, channelId: string) =>
     `${channelId}\u0000${clientId}`;
@@ -143,15 +165,12 @@ export async function listConnectedApps(
       clientDiscoveryId: r.clientDiscoveryId,
       registration: r.registration,
     });
-    // A Hypha choice the person still holds stays on the page even when the consent's last
-    // approval was on another channel (the library keeps one consent row per app): it is the one
-    // that can be edited, and the other channel can only be "all" until PR 4.
-    const consentChannel = channels[i]!;
-    const channelId = grants.rows.some(
-      (g) => g.clientId === r.clientId && g.channelId === HYPHA_CHANNEL_ID,
-    )
-      ? HYPHA_CHANNEL_ID
-      : consentChannel;
+    const channelId = appChannel(
+      channels[i]!,
+      grants.rows.some(
+        (g) => g.clientId === r.clientId && g.channelId === HYPHA_CHANNEL_ID,
+      ),
+    );
     const mode = grants.rows.find(
       (g) => g.clientId === r.clientId && g.channelId === channelId,
     )?.mode;
@@ -174,7 +193,8 @@ export async function listConnectedApps(
           : mode === 'spaces'
           ? spacesByClient.get(key(r.clientId, channelId)) ?? []
           : null,
-      spacesEditable: channelId === HYPHA_CHANNEL_ID,
+      channelId,
+      spacesEditable: true,
       // A stored choice on the shown channel was written by an approval that had spaces:read,
       // and that connection's tokens may still carry it, even when the last approval left it out.
       readsSpaces:
@@ -289,6 +309,17 @@ export async function changeConnectedAppSpaces(
   personId: string,
   appId: string,
   value: GrantValue,
+  /**
+   * Checks an explicit list against the Spaces of the app's channel before it is stored; throws
+   * `GrantError('unknown_space')` to refuse (see `assertChannelSpacesExist`).
+   */
+  checkSpaces: (channelId: string, ids: number[]) => Promise<void>,
+  /**
+   * The channel the page showed for the app (`ConnectedApp.channelId`). When the app's channel is
+   * another one now (for example the Hypha choice was revoked after the page loaded), nothing is
+   * written (`not_editable`): the person edited a choice that is gone, and the page asks to reload.
+   */
+  expectedChannelId?: string,
 ): Promise<ChangeSpacesResult> {
   return inTransaction(pool, async (tx) => {
     const { rows } = await tx.query<{
@@ -302,22 +333,26 @@ export async function changeConnectedAppSpaces(
     const row = rows[0];
     if (!row) return 'not_found';
     // The grant on the app's channel, the one its tokens read; the same channel as the list
-    // shows: a Hypha choice the person still holds, else the consent's. Only Hypha's Spaces can
-    // be chosen one by one until PR 4 (as on the consent page).
+    // shows (`appChannel`).
     const { rows: hyphaChoice } = await tx.query(
       'select 1 from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
       [personId, row.clientId, HYPHA_CHANNEL_ID],
     );
-    // The page offers the change only for a Hypha choice (`spacesEditable`). When the target is
-    // not Hypha any more (the Hypha grant was revoked after the page loaded), nothing is written:
-    // the person edited a choice that is gone, and the page asks to reload.
-    if (!hyphaChoice.length) {
-      const [consentChannel] = await consentChannels(tx, [row]);
-      if (consentChannel !== HYPHA_CHANNEL_ID) return 'not_editable';
+    const [consentChannel] = await consentChannels(tx, [row]);
+    const channelId = appChannel(consentChannel!, hyphaChoice.length > 0);
+    if (expectedChannelId !== undefined && expectedChannelId !== channelId)
+      return 'not_editable';
+    if (channelId !== HYPHA_CHANNEL_ID || !hyphaChoice.length) {
+      const { rows: stored } = await tx.query(
+        'select 1 from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
+        [personId, row.clientId, channelId],
+      );
       // As `readsSpaces` in the list: no stored choice, so the consent must hold the read scope.
-      if (!asArray(row.scopes).includes('spaces:read')) return 'no_read_scope';
+      if (!stored.length && !asArray(row.scopes).includes('spaces:read'))
+        return 'no_read_scope';
     }
-    await replaceGrantIn(tx, personId, row.clientId, HYPHA_CHANNEL_ID, value);
+    if (value !== 'all') await checkSpaces(channelId, value);
+    await replaceGrantIn(tx, personId, row.clientId, channelId, value);
     return 'ok';
   });
 }

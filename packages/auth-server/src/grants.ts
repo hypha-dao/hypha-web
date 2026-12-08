@@ -1,4 +1,5 @@
 import type { AuthDbPool } from './db';
+import { HYPHA_CHANNEL_ID } from './client-profiles';
 
 /**
  * Per-space grants (#2610 G2a). What a person lets one AI client read, stored per person and
@@ -83,9 +84,16 @@ export async function readGrant(
   const mode = head.rows[0]?.mode;
   if (!mode) return null;
   if (mode === 'all') return 'all';
+  // The space rows have no foreign key to `spaces` since #2781 PR 4 (another channel's Spaces live
+  // in its own database). For the Hypha channel a deleted Space is left out here, as the dropped
+  // cascade did: it is never shown or minted. Another channel's ids are checked against its source
+  // when they are stored.
   const rows = await pool.query<{ spaceId: number }>(
-    'select "spaceId" from as_client_grant_space where "userId" = $1 and "clientId" = $2 and channel_id = $3 order by "spaceId"',
-    [personId, clientId, channelId],
+    `select gs."spaceId" from as_client_grant_space gs
+      where gs."userId" = $1 and gs."clientId" = $2 and gs.channel_id = $3
+        and (gs.channel_id <> $4::uuid or exists (select 1 from spaces s where s.id = gs."spaceId"))
+      order by gs."spaceId"`,
+    [personId, clientId, channelId, HYPHA_CHANNEL_ID],
   );
   return rows.rows.map((r) => r.spaceId);
 }
@@ -210,10 +218,8 @@ export function initialSpaceChoice(
 }
 
 /**
- * Every listed space must exist; a grant for an unknown id is refused. Only for the Hypha
- * channel, whose Spaces are in this database (the foreign key of `as_client_grant_space` holds the
- * same rule); an explicit list on another channel is refused before this (`handler.ts`) until its
- * Spaces can be read (PR 4).
+ * Every listed space must exist in this database; a grant for an unknown id is refused. The Hypha
+ * channel's check (its Spaces are here); see `assertChannelSpacesExist` for any channel.
  */
 export async function assertSpacesExist(
   pool: Pick<AuthDbPool, 'query'>,
@@ -224,4 +230,28 @@ export async function assertSpacesExist(
     [ids],
   );
   if ((rows[0]?.n ?? 0) !== ids.length) throw new GrantError('unknown_space');
+}
+
+/**
+ * Every listed Space must exist in the channel's own data (#2781 PR 4: the grant table has no
+ * foreign key to a Space, since a channel's Spaces may live in another database). The Hypha
+ * channel is checked in this database; another channel through `check`, which reads the channel's
+ * source. Without `check`, or when it cannot tell, the list is refused.
+ */
+export async function assertChannelSpacesExist(
+  pool: Pick<AuthDbPool, 'query'>,
+  channelId: string,
+  ids: number[],
+  check:
+    | ((channelId: string, ids: readonly number[]) => Promise<boolean>)
+    | undefined,
+): Promise<void> {
+  if (channelId === HYPHA_CHANNEL_ID) return assertSpacesExist(pool, ids);
+  let found = false;
+  try {
+    found = check ? await check(channelId, ids) : false;
+  } catch {
+    found = false;
+  }
+  if (!found) throw new GrantError('unknown_space');
 }

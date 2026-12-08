@@ -1,17 +1,27 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
 const listSpaces = vi.fn();
+const openChannelSource = vi.fn();
 vi.mock('@hypha-platform/core/server', () => ({
   resolveCaller: async () => ({ ok: true, caller: { kind: 'user' } }),
   listSpaces: (...args: unknown[]) => listSpaces(...args),
+  openChannelSource: (...args: unknown[]) => openChannelSource(...args),
 }));
 
-import { loadPickerSpaces } from '../own-spaces';
+import { reachableSpacesForChannel } from '../own-spaces';
 
-describe('loadPickerSpaces', () => {
-  it('lists sub-spaces too', async () => {
+const HYPHA = '8bab779e-6b85-41e9-b62b-b39bfcebebc5';
+const AMSTERDAM = '11111111-1111-4111-8111-111111111111';
+
+describe('reachableSpacesForChannel', () => {
+  beforeEach(() => {
+    listSpaces.mockReset();
+    openChannelSource.mockReset().mockResolvedValue(true);
+  });
+
+  it("lists the channel's Spaces, sub-spaces too, read in that channel", async () => {
     listSpaces.mockResolvedValue({
       ok: true,
       data: {
@@ -33,10 +43,11 @@ describe('loadPickerSpaces', () => {
         ],
       },
     });
-    const result = await loadPickerSpaces('did:privy:a');
+    const result = await reachableSpacesForChannel('did:privy:a', HYPHA);
+    expect(openChannelSource).toHaveBeenCalledWith(HYPHA);
     expect(listSpaces).toHaveBeenCalledWith(
       expect.objectContaining({ mine: true, parentOnly: false }),
-      { actor: { kind: 'user' } },
+      { actor: { kind: 'user' }, channelId: HYPHA },
     );
     expect(result).toEqual([
       {
@@ -54,8 +65,27 @@ describe('loadPickerSpaces', () => {
     ]);
   });
 
+  it("another channel's list comes from that channel (its id reaches the data layer)", async () => {
+    listSpaces.mockResolvedValue({ ok: true, data: { items: [] } });
+    expect(await reachableSpacesForChannel('did:privy:a', AMSTERDAM)).toEqual(
+      [],
+    );
+    expect(openChannelSource).toHaveBeenCalledWith(AMSTERDAM);
+    expect(listSpaces.mock.calls[0]![1]).toMatchObject({
+      channelId: AMSTERDAM,
+    });
+  });
+
+  it("gives null, listing nothing, when the channel's source cannot be reached", async () => {
+    openChannelSource.mockResolvedValue(false);
+    expect(
+      await reachableSpacesForChannel('did:privy:a', AMSTERDAM),
+    ).toBeNull();
+    expect(listSpaces).not.toHaveBeenCalled();
+  });
+
   it('gives null when the list cannot be read', async () => {
     listSpaces.mockResolvedValue({ ok: false });
-    expect(await loadPickerSpaces('did:privy:a')).toBeNull();
+    expect(await reachableSpacesForChannel('did:privy:a', HYPHA)).toBeNull();
   });
 });

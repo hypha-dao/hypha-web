@@ -207,7 +207,7 @@ run(
       expect(rows[0].n).toBe(0);
     });
 
-    it('deleting a space removes it from every grant', async () => {
+    it('deleting a space removes it from every grant (left out when read, PR 4)', async () => {
       const { rows } = await s.pool.query(
         `insert into spaces (title, slug) values ('g2a-temp', 'g2a-temp')
        on conflict (slug) do update set title = excluded.title returning id`,

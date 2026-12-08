@@ -61,6 +61,8 @@ export type SpacesListV2 = {
 export async function buildSpacesListV2(
   query: SpacesListQuery,
   caller: V2Caller,
+  /** The channel the edge resolved for the request (#2781 PR 4). */
+  channelId: string,
 ): Promise<{ ok: true; body: SpacesListV2 } | V2BadRequest | V2Failure> {
   const include = parseInclude(query.include, SPACES_LIST_INCLUDE_BLOCKS);
   if (!include.ok) return badInclude(include.unknown, include.allowed);
@@ -84,7 +86,7 @@ export async function buildSpacesListV2(
         visibility: include.blocks.has('visibility'),
       },
     },
-    { actor: caller },
+    { actor: caller, channelId },
   );
   if (!r.ok) return toV2Failure(r);
 

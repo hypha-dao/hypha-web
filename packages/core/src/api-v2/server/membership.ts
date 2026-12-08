@@ -15,11 +15,14 @@ export type MyMembershipV2 = MyMembership;
 export async function buildMyMembershipV2({
   spaceSlug,
   caller,
+  channelId,
 }: {
   spaceSlug: string;
   caller: V2Caller;
+  /** The channel the edge resolved for the request (#2781 PR 4). */
+  channelId: string;
 }): Promise<{ ok: true; body: MyMembershipV2 } | V2Failure> {
-  const r = await getMyMembership({ spaceSlug }, { actor: caller });
+  const r = await getMyMembership({ spaceSlug }, { actor: caller, channelId });
   if (!r.ok) return toV2Failure(r);
   return { ok: true, body: r.data };
 }

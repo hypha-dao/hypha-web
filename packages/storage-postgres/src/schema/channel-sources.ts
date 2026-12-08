@@ -35,11 +35,21 @@ export type SecretRefScheme = (typeof SECRET_REF_SCHEMES)[number];
 
 export const DEFAULT_SOURCE_ENVIRONMENT = 'production';
 
+/**
+ * What a source is for (#2781 PR 4, K146): `main` holds the channel's data and is the one the
+ * request resolver reads; another purpose (for example `matrix`) is a further database of the same
+ * channel. A format, not a closed list (as `environment`).
+ */
+export const MAIN_SOURCE_PURPOSE = 'main';
+
+/** A purpose name: lowercase, starts with a letter, at most 32 characters. */
+export const SOURCE_PURPOSE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+
 /** An environment name: lowercase, starts with a letter, at most 32 characters. */
 export const SOURCE_ENVIRONMENT_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 
 /**
- * Where a channel's data lives (#2781): one row per channel, source type and environment.
+ * Where a channel's data lives (#2781): one row per channel, source type, purpose and environment.
  * `secret_ref` says where the connection secret is kept (a scheme and a name); the secret
  * itself is never stored here, and a CHECK refuses anything that looks like a connection URL.
  * RLS is on with no policies: never member-facing.
@@ -55,6 +65,7 @@ export const channelSources = pgTable(
     environment: text('environment')
       .notNull()
       .default(DEFAULT_SOURCE_ENVIRONMENT),
+    purpose: text('purpose').notNull().default(MAIN_SOURCE_PURPOSE),
     level: text('level').$type<ChannelSourceLevel>().notNull(),
     provider: text('provider').$type<ChannelSourceProvider>().notNull(),
     region: text('region'),
@@ -72,10 +83,15 @@ export const channelSources = pgTable(
       .defaultNow(),
   },
   (table) => [
-    unique('channel_sources_channel_type_environment_unique').on(
+    unique('channel_sources_channel_type_purpose_environment_unique').on(
       table.channelId,
       table.sourceType,
+      table.purpose,
       table.environment,
+    ),
+    check(
+      'channel_sources_purpose_check',
+      sql`${table.purpose} ~ ${sql.raw(`'${SOURCE_PURPOSE_PATTERN.source}'`)}`,
     ),
     check(
       'channel_sources_source_type_check',

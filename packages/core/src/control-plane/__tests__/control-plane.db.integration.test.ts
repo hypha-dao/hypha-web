@@ -20,6 +20,11 @@ const MIGRATION = path.resolve(
   __dirname,
   '../../../../storage-postgres/migrations/0108_channels_client_registry.sql',
 );
+/** The source purpose column (#2781 PR 4): the `channel_sources` statements of migration 0116. */
+const PURPOSE_MIGRATION = path.resolve(
+  __dirname,
+  '../../../../storage-postgres/migrations/0116_channel_source_purpose.sql',
+);
 const PREFIX = `cp-${Date.now()}`;
 
 describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
@@ -34,8 +39,13 @@ describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
     .split('--> statement-breakpoint')
     .map((statement) => statement.trim())
     .filter(Boolean);
+  const purposeStatements = readFileSync(PURPOSE_MIGRATION, 'utf8')
+    .split('--> statement-breakpoint')
+    .map((statement) => statement.replace(/^--.*$/gm, '').trim())
+    .filter((statement) => statement.includes('"channel_sources"'));
   const migrate = async () => {
     for (const statement of statements) await pool.query(statement);
+    for (const statement of purposeStatements) await pool.query(statement);
   };
   const count = async (table: string) =>
     Number(

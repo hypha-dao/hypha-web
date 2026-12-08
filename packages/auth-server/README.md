@@ -121,9 +121,11 @@ Without the variable, `pnpm test` runs the tests that need no database and skips
 Channels (tenants), their clients and their data sources are managed with one script, `src/ops/cli.ts`
 (functions in `src/ops/`, no HTTP surface). Each command is **one transaction** with its **audit row**
 (`control_plane_audit`, append-only); after every command a read-only `reconcile` runs and prints drift.
-Channel and source commands change nothing about **routing** until the resolver (a later change) reads these
-tables; `channel revoke` still acts at once on its clients (it disables them and deletes their tokens) and suspends
-its sources. Client commands act on the authorization server at once: `rotate` replaces the credential, `suspend`
+Every request reads the channel, the grant and the source **again** (no cache), so channel, grant and source
+commands act on the next request: a suspended channel or grant is refused at once (an access token already issued is
+refused too, since the request checks the grant itself). `channel revoke` also disables its clients, deletes their
+tokens and suspends its sources. A request reads the channel's **main** source (`--purpose main`, the default) of the
+production environment. Client commands act on the authorization server at once: `rotate` replaces the credential, `suspend`
 disables the client, `revoke` disables it and deletes its tokens. Access tokens already issued stay valid until they
 expire (up to 10 minutes), as with a person disconnecting an app; a code exchange in flight at the moment of a
 revoke is the same case.
@@ -133,20 +135,20 @@ $env:OPS_DATABASE_URL = '<the database to act on>'      # required; no fallback 
 npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit codes (`pnpm ops` flattens them to 1): 0 done, 1 refused, 2 drift, 3 source check failed, 64 usage, 77 forbidden
 ```
 
-| Command                                                                              | What it does                                                                                                              |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `channel create --slug --name [--owner-person-id]`                                   | A channel in `pending`. Clients may be created on it; nothing is served.                                                  |
-| `channel rename --slug --to`                                                         | Only while `pending`.                                                                                                     |
-| `channel activate --slug`                                                            | `pending` → `active`; needs at least one active source (any environment) with an eligible reference: an `env:` name ending in `_DB_URL` or `_DATABASE_URL`, or an app-tier secret. That is all it checks: it cannot see whether the deployed app holds that variable or key. A source whose key the app never held, or no longer holds, passes activation and fails closed at request time (`keyring_missing`); if a key is removed from the app while its secrets are in use, putting it back fixes it.                                                 |
-| `channel suspend` / `reactivate --slug`                                              | Channel status only (clients untouched). Reactivate needs an active source.                                               |
-| `channel revoke --slug`                                                              | Final. Revokes its clients (as `client revoke`), suspends its sources, keeps the data.                                    |
-| `client create --channel --kind --auth --name --redirect-uri ...`                    | The authorization-server client and its profile, together. See the table below.                                           |
-| `client rotate --client-id [--jwks-file]`                                            | New secret (shown once) or new public key set. Works on a suspended client.                                               |
-| `client suspend` / `reactivate` / `revoke --client-id`                               | Profile and AS client together. Suspend keeps grants and tokens; revoke deletes tokens and is final.                      |
-| `client classify --client-id [--kind] [--name] [--owner-person-id \| --clear-owner]` | Kind, display name and owner of an existing profile (for example the default one written for a metadata-document client). |
-| `add-source --channel --level (--secret-stdin \| --secret-env NAME)`                 | A source row (always `active`) and its encrypted connection string.                                                                         |
-| `source check --channel`                                                             | Reads the secret (audited), connects, reports ok or the failing stage.                                                    |
-| `reconcile`                                                                          | Read-only drift report (exit 2 when there is drift). Each finding says what to do: the script command that puts it right where one exists, otherwise what a person should check. It never repairs anything itself: drift only comes from hand edits or a bug, so each case is looked at. |
+| Command                                                                               | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `channel create --slug --name [--owner-person-id]`                                    | A channel in `pending`. Clients may be created on it; nothing is served.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `channel rename --slug --to`                                                          | Only while `pending`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `channel activate --slug`                                                             | `pending` → `active`; needs at least one active source (any environment) with an eligible reference: an `env:` name ending in `_DB_URL` or `_DATABASE_URL`, or an app-tier secret. That is all it checks: it cannot see whether the deployed app holds that variable or key. A source whose key the app never held, or no longer holds, passes activation and fails closed at request time (`keyring_missing`); if a key is removed from the app while its secrets are in use, putting it back fixes it. |
+| `channel suspend` / `reactivate --slug`                                               | Channel status only (clients untouched). Reactivate needs an active source.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `channel revoke --slug`                                                               | Final. Revokes its clients (as `client revoke`), suspends its sources, keeps the data.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `client create --channel --kind --auth --name --redirect-uri ...`                     | The authorization-server client and its profile, together. See the table below.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `client rotate --client-id [--jwks-file]`                                             | New secret (shown once) or new public key set. Works on a suspended client.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `client suspend` / `reactivate` / `revoke --client-id`                                | Profile and AS client together. Suspend keeps grants and tokens; revoke deletes tokens and is final.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `client classify --client-id [--kind] [--name] [--owner-person-id \| --clear-owner]`  | Kind, display name and owner of an existing profile (for example the default one written for a metadata-document client).                                                                                                                                                                                                                                                                                                                                                                                |
+| `add-source --channel --level (--secret-stdin \| --secret-env NAME) [--purpose main]` | A source row (always `active`) and its encrypted connection string. `--purpose` names what it is for (`main`, the one requests read, or e.g. `matrix`); one per channel, purpose and environment.                                                                                                                                                                                                                                                                                                        |
+| `source check --channel`                                                              | Reads the secret (audited), connects, reports ok or the failing stage.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `reconcile`                                                                           | Read-only drift report (exit 2 when there is drift). Each finding says what to do: the script command that puts it right where one exists, otherwise what a person should check. It never repairs anything itself: drift only comes from hand edits or a bug, so each case is looked at.                                                                                                                                                                                                                 |
 
 **Client types** (`--auth`), all with grants `authorization_code` + `refresh_token` and PKCE required
 (`client_credentials` stays off until the first logged-out v2 route):
@@ -174,3 +176,52 @@ before the value is returned. A new client secret is printed once to the termina
 
 **Workflow rules** (which status may follow which, the slug fixed after `pending`, no way back to `pending`, the Hypha
 channel refused for suspend/revoke/rename) live in the commands, with tests; the database holds only data rules.
+
+### Control-plane keys
+
+A channel's database connection string holds a password, so it is stored encrypted. The key that locks and unlocks
+it is a **keyring** in an environment variable. There are two, with different values:
+
+| Variable                 | Locks                                                               | Set in                                                                                                                                                 | Needed                                                                    |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `CONTROL_PLANE_APP_KEYS` | connection strings the running app reads (the default `--tier app`) | Vercel (Production; each other environment that reads sources gets its own key), and the admin's terminal while running `add-source` or `source check` | before the first `add-source`, and before the app reads encrypted sources |
+| `CONTROL_PLANE_OPS_KEYS` | secrets only the script may read, never the app (`--tier ops`)      | the admin's terminal only, never Vercel                                                                                                                | only for `--tier ops` (not used yet)                                      |
+
+One app key serves the whole platform (every channel and client), not one per channel. The app key in the admin's
+terminal must be the same value as in Vercel: the script locks with it, the app unlocks with it.
+
+**Create a key** (in your own terminal; the printed line is the whole value):
+
+```powershell
+node -e "console.log('app1:' + require('crypto').randomBytes(32).toString('base64'))"
+```
+
+The part before `:` is the key's name (letters, digits, `-`, `_`, up to 32), a version label: each encrypted secret
+records which key locked it. Use `app1` / `ops1` first, then `app2`, `ops2`, ... for later keys.
+
+**Keep it.** Store the whole line in the team vault, one entry per variable and environment (for example
+`hypha-web · CONTROL_PLANE_APP_KEYS · production`). A lost or replaced key makes every secret it locked
+unreadable; the affected sources then have to be entered again by hand. Never put a key in a file, a ticket or a chat.
+
+**Change a key** by adding a new one in front and keeping the old one after it, comma-separated
+(`app2:...,app1:...`): the first key locks new secrets, every key unlocks. Update Vercel and the vault entry together.
+Remove an old key only when no stored secret uses it any more
+(`select key_id, count(*) from control_plane_secrets group by key_id`).
+
+### A read-only role for `reconcile`
+
+`reconcile` runs in a read-only transaction, so the database refuses any write it might attempt. As a second guard,
+run it with a role that can only read. The control-plane tables have row level security with no policies, so the
+role needs `BYPASSRLS` to see their rows (where the database provider does not let the owner give it, a `FOR SELECT`
+policy for the role on each control-plane table does the same). Create it once per database, as the database owner,
+with a password from the vault (never in a file, a ticket or a chat):
+
+```sql
+CREATE ROLE hypha_reconcile LOGIN PASSWORD '<from the vault>' BYPASSRLS;
+GRANT USAGE ON SCHEMA public TO hypha_reconcile;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO hypha_reconcile;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO hypha_reconcile;
+```
+
+Then set `OPS_DATABASE_URL` to a connection string with that role for `reconcile` only; every other command needs the
+owner role.

@@ -74,9 +74,9 @@ const USAGE = `Usage: ops <command> [options]
   grant suspend|reactivate|revoke --channel <slug> --client-id <id>
 
   add-source   --channel <slug> --level <L0|L1|L2> (--secret-stdin | --secret-env <NAME>)
-               [--environment production] [--provider neon] [--region <r>]
+               [--environment production] [--purpose main] [--provider neon] [--region <r>]
                [--schema-version <v>] [--tier app|ops]
-  source check --channel <slug> [--environment production]
+  source check --channel <slug> [--environment production] [--purpose main]
 
   reconcile          (read-only: reports drift, with a hint for each finding)
 
@@ -91,6 +91,7 @@ const OPTIONS = {
   name: { type: 'string' },
   to: { type: 'string' },
   environment: { type: 'string' },
+  purpose: { type: 'string' },
   channel: { type: 'string' },
   kind: { type: 'string' },
   auth: { type: 'string' },
@@ -481,6 +482,7 @@ ${USAGE}`);
           secret,
           level: need(v.level, 'level') as never,
           environment: v.environment,
+          purpose: v.purpose,
           provider: v.provider as never,
           region: v.region,
           schemaVersion: v['schema-version'],
@@ -496,6 +498,7 @@ ${USAGE}`);
         const r = await checkSource(ctx, {
           channelSlug: need(v.channel, 'channel'),
           environment: v.environment,
+          purpose: v.purpose,
         });
         emit(
           r,

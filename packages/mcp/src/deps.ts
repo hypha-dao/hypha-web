@@ -43,8 +43,20 @@ import type {
  */
 export type UserCaller = Extract<Caller, { kind: 'user' }>;
 
+/**
+ * A request the edge let through the token check but that cannot act: shown to the model as a tool
+ * error with the edge's plain wording (what the person can do). The channel codes come from the
+ * per-request channel check (#2781 PR 4): user-facing words say "app" and "substrate" (K153).
+ */
 export type Refusal = {
-  code: 'no_profile' | 'rate_limited';
+  code:
+    | 'no_profile'
+    | 'rate_limited'
+    | 'person_required'
+    | 'channel_inactive'
+    | 'grant_missing'
+    | 'grant_inactive'
+    | 'source_unavailable';
   message: string;
   retryAfterSeconds?: number;
 };

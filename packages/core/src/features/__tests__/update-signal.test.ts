@@ -30,6 +30,9 @@ vi.mock('../../coherence/server/web3/get-member-voting-power', () => ({
 import { updateSignal } from '../update-signal';
 import { mcpClientOrigin } from '../../origin';
 
+/** Any channel: the data modules are faked, so the id only has to be present. */
+const TEST_CHANNEL_ID = 'test-channel';
+
 const caller = (personId = 7) =>
   ({
     kind: 'user',
@@ -44,6 +47,7 @@ const caller = (personId = 7) =>
   } as never);
 const ctx = (c = caller()) => ({
   actor: c,
+  channelId: TEST_CHANNEL_ID,
   origin: mcpClientOrigin({
     clientId: 'https://client.example/meta.json',
     clientName: 'Example AI',

@@ -7,6 +7,7 @@ import {
   type AuthServerConfig,
   type AuthServerDisabled,
 } from '@hypha-platform/auth-server/server';
+import { spacesExistInChannel } from '@hypha-platform/core/server';
 
 /**
  * The one place that wires the authorization server into the app. Configuration is read once
@@ -21,7 +22,9 @@ export function getAuthServerConfig(): AuthServerConfig | AuthServerDisabled {
 }
 
 export function getAuthServer(cfg: AuthServerConfig): AuthServer {
-  return (server ??= createAuthServer(cfg));
+  // A Space list on another channel than Hypha is checked against that channel's own source
+  // (#2781 PR 4); Hypha's in the authorization server's own database.
+  return (server ??= createAuthServer(cfg, { spacesExistInChannel }));
 }
 
 export const handleAuthServerRequest = createAuthServerHandler(
