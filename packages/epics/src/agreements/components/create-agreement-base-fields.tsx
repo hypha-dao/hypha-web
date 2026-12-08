@@ -684,6 +684,7 @@ export function CreateAgreementBaseFields({
                       <RichTextEditor
                         editorRef={null}
                         bordered={false}
+                        compactToolbar
                         markdown={descriptionValue}
                         translation={translateEditor}
                         placeholder={contentPlaceholder}

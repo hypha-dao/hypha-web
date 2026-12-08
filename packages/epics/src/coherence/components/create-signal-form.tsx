@@ -1139,6 +1139,7 @@ export const CreateSignalForm = ({
                           <RichTextEditor
                             editorRef={null}
                             bordered={false}
+                            compactToolbar
                             className="signal-description-editor"
                             markdown={descriptionValue}
                             translation={translateEditor}
