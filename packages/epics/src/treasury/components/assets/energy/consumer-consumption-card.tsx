@@ -44,10 +44,12 @@ export const ConsumerConsumptionCard = ({
   const [expanded, setExpanded] = React.useState(false);
 
   return (
-    <div className={cn('craft-card', expanded && 'col-span-full')}>
+    <div
+      className={cn('craft-card border-border/50', expanded && 'col-span-full')}
+    >
       <button
         type="button"
-        className="flex w-full items-center gap-3 p-3 text-left"
+        className="flex w-full items-center gap-2.5 p-2.5 text-left sm:gap-3 sm:p-3"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
@@ -61,15 +63,17 @@ export const ConsumerConsumptionCard = ({
           priority={priority}
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-foreground">{displayName}</p>
-          <p className="truncate text-1 text-neutral-11">
+          <p className="truncate text-2 font-medium tracking-tight text-foreground">
+            {displayName}
+          </p>
+          <p className="craft-meta truncate">
             {subtitle ?? shortAddr(address)}
           </p>
         </div>
         <ChevronDownIcon
           size={16}
           className={cn(
-            'shrink-0 text-neutral-11 transition-transform duration-200',
+            'shrink-0 text-muted-foreground transition-transform duration-200',
             expanded && 'rotate-180',
           )}
           aria-hidden
