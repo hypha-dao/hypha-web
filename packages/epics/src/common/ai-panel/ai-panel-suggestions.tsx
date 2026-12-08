@@ -16,10 +16,15 @@ type AiPanelSuggestionsProps = {
   onSelect: (prompt: string) => void;
   variant?: 'cards' | 'tags';
   /**
-   * Page embed padding. Tags always stay one horizontal row (scroll sideways)
-   * so they read as chips, not a stack of buttons on phones.
+   * Page embed padding above the composer. Does not change chip flow —
+   * use `chipLayout` for scroll vs wrap.
    */
   wrap?: boolean;
+  /**
+   * `scroll` — one horizontal row (composer chips).
+   * `wrap` — wrapping tag cloud (welcome empty state on mobile).
+   */
+  chipLayout?: 'scroll' | 'wrap';
 };
 
 export function AiPanelSuggestions({
@@ -27,19 +32,28 @@ export function AiPanelSuggestions({
   onSelect,
   variant = 'cards',
   wrap = false,
+  chipLayout = 'scroll',
 }: AiPanelSuggestionsProps) {
   if (items.length === 0) return null;
 
   if (variant === 'tags') {
+    const wrapping = chipLayout === 'wrap';
     return (
       <div
         className={cn(
           'bg-transparent',
-          wrap ? 'px-4 pt-1.5 pb-1.5' : 'px-6 pt-2 pb-1',
+          wrap ? 'px-4 pt-1.5 pb-1.5' : wrapping ? 'pt-1' : 'px-6 pt-2 pb-1',
         )}
         data-testid="ai-panel-suggestion-tags"
       >
-        <div className="narrow-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto">
+        <div
+          className={cn(
+            'flex gap-1.5',
+            wrapping
+              ? 'flex-wrap'
+              : 'narrow-scrollbar flex-nowrap overflow-x-auto',
+          )}
+        >
           {items.map((item) => (
             <button
               key={item.id}
@@ -47,8 +61,9 @@ export function AiPanelSuggestions({
               title={item.prompt}
               onClick={() => onSelect(item.prompt)}
               className={cn(
-                'inline-flex max-w-[11rem] shrink-0 items-center gap-1 rounded-none border border-border/70 bg-transparent px-2 py-1 text-[11px] font-medium leading-none text-foreground',
+                'inline-flex shrink-0 items-center gap-1 rounded-none border border-border/60 bg-transparent px-2 py-1 text-[11px] font-medium leading-none text-foreground',
                 'hover:border-foreground/40 hover:bg-foreground/5',
+                wrapping ? 'max-w-full' : 'max-w-[11rem]',
               )}
             >
               <Hash
@@ -56,7 +71,9 @@ export function AiPanelSuggestions({
                 strokeWidth={2}
                 aria-hidden
               />
-              <span className="min-w-0 truncate">{item.tagLabel}</span>
+              <span className={cn('min-w-0', !wrapping && 'truncate')}>
+                {item.tagLabel}
+              </span>
             </button>
           ))}
         </div>
@@ -66,7 +83,7 @@ export function AiPanelSuggestions({
 
   return (
     <div
-      className="grid grid-cols-1 gap-2 pt-3"
+      className="grid grid-cols-1 gap-2 pt-3 sm:grid-cols-2"
       data-testid="ai-panel-suggestion-cards"
     >
       {items.map((item) => (
