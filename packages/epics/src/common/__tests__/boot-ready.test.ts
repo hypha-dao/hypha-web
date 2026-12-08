@@ -38,12 +38,13 @@ describe('boot ready', () => {
     expect(isBootSettled(GATES)).toBe(true);
   });
 
-  it('closes once the person leaves the opening screen', () => {
-    noteBootPath('/en/dho/el-antipartido/messages');
-    holdBoot('messages-list');
+  it('keeps the splash up when the opening path redirects', () => {
+    noteBootPath('/en');
+    holdBoot('root-entry');
     expect(isBootDismissed()).toBe(false);
-    noteBootPath('/en/dho/el-antipartido/members');
-    expect(isBootDismissed()).toBe(true);
+    noteBootPath('/en/dho/hypha-energy');
+    expect(isBootDismissed()).toBe(false);
+    expect(bootHoldCount()).toBe(1);
   });
 
   it('ignores a second report of the same gate', () => {

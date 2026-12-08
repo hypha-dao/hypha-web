@@ -2,6 +2,10 @@
  * First-load gate. The opening frame stays until every required piece has
  * reported in, and until any screen that is still fetching has released its
  * hold. A hold is a screen that mounted and is not ready yet.
+ *
+ * Path changes during the opening visit (e.g. `/{lang}` → space redirect)
+ * must **not** dismiss the frame — that left a white/frozen gap on mobile
+ * before the destination had painted.
  */
 const ready = new Set<string>();
 const holds = new Set<string>();
@@ -63,7 +67,7 @@ export function isBootSettled(ids: readonly string[]) {
   return ids.every((id) => ready.has(id)) && holds.size === 0;
 }
 
-/** The opening frame has finished, or the person has left the first screen. */
+/** True after the opening frame has finished its exit animation. */
 export function isBootDismissed() {
   return dismissed;
 }
@@ -73,16 +77,16 @@ export function dismissBoot() {
 }
 
 /**
- * Remember the first screen. A later path means navigation, and the opening
- * frame must not cover that screen.
+ * Remember the first path for diagnostics. Redirects and soft navigations
+ * during boot must keep the splash until gates settle — do not dismiss here.
  */
 export function noteBootPath(path: string) {
   if (!path) return;
-  if (openingPath == null) {
-    openingPath = path;
-    return;
-  }
-  if (openingPath !== path) dismissed = true;
+  if (openingPath == null) openingPath = path;
+}
+
+export function getBootOpeningPath() {
+  return openingPath;
 }
 
 export function resetBootReadyForTests() {

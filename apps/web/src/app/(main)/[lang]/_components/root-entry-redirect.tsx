@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useJwt } from '@hypha-platform/core/client';
+import { useBootHold } from '@hypha-platform/epics/boot-hold';
 import {
   preferredSpaceSlug,
   rootEntryPath,
@@ -45,6 +46,10 @@ export function RootEntryRedirect({ lang }: { lang: string }) {
           (!jwt ||
             (!isMembershipLoading &&
               (membership !== undefined || Boolean(membershipError)))))));
+
+  // Keep the splash until this redirect unmounts — otherwise fonts/page can
+  // settle on `/{lang}` and lift the frame onto a blank underlay.
+  useBootHold('root-entry', true);
 
   useLayoutEffect(() => {
     if (!membershipsReady) return;
