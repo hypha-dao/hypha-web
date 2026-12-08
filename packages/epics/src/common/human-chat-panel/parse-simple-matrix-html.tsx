@@ -25,7 +25,15 @@ function safeHttpHref(raw: string | null): string | null {
   if (!href) return null;
   try {
     const url = new URL(href);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    const protocol = url.protocol.toLowerCase();
+    if (
+      protocol === 'javascript:' ||
+      protocol === 'data:' ||
+      protocol === 'vbscript:'
+    ) {
+      return null;
+    }
+    if (protocol !== 'http:' && protocol !== 'https:') return null;
     return url.href;
   } catch {
     return null;

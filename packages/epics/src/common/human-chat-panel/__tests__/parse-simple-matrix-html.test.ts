@@ -17,22 +17,21 @@ describe('parseSimpleMatrixHtml', () => {
     );
   });
 
-  it('keeps http(s) links and drops javascript hrefs', () => {
+  it('keeps http(s) links and drops javascript, data, and vbscript hrefs', () => {
     const nodes = parseSimpleMatrixHtml(
-      '<a href="https://example.com/chat-sentinel">brief</a><a href="javascript:alert(1)">nope</a>',
+      [
+        '<a href="https://example.com/chat-sentinel">brief</a>',
+        '<a href="javascript:alert(1)">nope</a>',
+        '<a href="data:text/html,hi">data</a>',
+        '<a href="vbscript:msgbox(1)">vb</a>',
+      ].join(''),
     );
-    expect(nodes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          type: 'a',
-          href: 'https://example.com/chat-sentinel',
-        }),
-      ]),
-    );
-    expect(
-      nodes.some(
-        (node) => node.type === 'a' && node.href.startsWith('javascript:'),
-      ),
-    ).toBe(false);
+    const hrefs = nodes
+      .filter(
+        (node): node is Extract<(typeof nodes)[number], { type: 'a' }> =>
+          node.type === 'a',
+      )
+      .map((node) => node.href);
+    expect(hrefs).toEqual(['https://example.com/chat-sentinel']);
   });
 });
