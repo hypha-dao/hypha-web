@@ -229,6 +229,8 @@ export const useSpaceEnergyTelemetry = (
     },
     {
       refreshInterval,
+      // Period toggles keep the last chart up while the next aggregate loads.
+      keepPreviousData: true,
       shouldRetryOnError: isRetryableTelemetryError,
       onErrorRetry: (_retryError, key, _config, revalidate, retryOptions) => {
         if (retryOptions.retryCount > TELEMETRY_MAX_RETRIES) {

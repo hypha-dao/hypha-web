@@ -22,8 +22,12 @@ import {
 } from './member-energy-home';
 
 /**
- * Home energy over time. The member / collective icons sit on the title row;
+ * Home energy over time. The home / collective icons sit on the title row;
  * the period switch sits under the title on the home chart.
+ *
+ * Both views stay mounted after first open so telemetry SWR cache and the
+ * home period toggle survive switches — remounting was aborting the Azure
+ * scan and painting skeletons again.
  */
 export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
@@ -38,12 +42,17 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
   });
   const { data, isLoading, error } = useSpaceEnergy(spaceSlug);
   const [view, setView] = React.useState<EnergyView>('home');
+  const [visitedCollective, setVisitedCollective] = React.useState(false);
   const [homeTelemetry, setHomeTelemetry] =
     React.useState<HomeTelemetryActivity>({
       period: '1d',
       settled: false,
     });
   const energyOn = Boolean(data?.enabled && data.overview);
+
+  React.useEffect(() => {
+    if (view === 'collective') setVisitedCollective(true);
+  }, [view]);
 
   // The home chart already loads its selected period. A second seven-day
   // aggregate at the same time is what made both scans time out. Start 7d
@@ -80,10 +89,19 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
   if (!isLoading && (!data?.enabled || !data.overview)) return null;
   if (isLoading || !data?.overview) return <EnergySectionSkeleton />;
 
+  const showCollective = view === 'collective' || visitedCollective;
+
   return (
     <div className="flex flex-col gap-4">
-      {view === 'collective' ? (
-        <>
+      <div className={cn(view !== 'home' && 'hidden')}>
+        <MemberEnergyHome
+          spaceSlug={spaceSlug}
+          onViewChange={setView}
+          onTelemetryActivity={onHomeTelemetryActivity}
+        />
+      </div>
+      {showCollective ? (
+        <div className={cn(view !== 'collective' && 'hidden')}>
           <div>
             <p className={EYEBROW}>
               {t('collectiveEyebrow', { name: collectiveLabel })}
@@ -103,14 +121,8 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
             </div>
           </div>
           <SpaceEnergySection spaceSlug={spaceSlug} />
-        </>
-      ) : (
-        <MemberEnergyHome
-          spaceSlug={spaceSlug}
-          onViewChange={setView}
-          onTelemetryActivity={onHomeTelemetryActivity}
-        />
-      )}
+        </div>
+      ) : null}
     </div>
   );
 }

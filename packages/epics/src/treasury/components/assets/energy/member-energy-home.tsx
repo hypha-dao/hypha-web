@@ -121,9 +121,9 @@ export function MemberEnergyHome({
   const t = useTranslations('Energy.home');
   const tSpaces = useTranslations('Spaces');
   const tProduction = useTranslations('Energy.productionConsumption');
-  const { person, isLoading: profileLoading } = useMe();
-  const profilePending = profileLoading && person === undefined;
+  const { person } = useMe();
   const { space } = useSpaceBySlug(spaceSlug);
+  // Shared with EnergyScreen / collective — SWR cache, no second network trip.
   const { data, isLoading } = useSpaceEnergy(spaceSlug);
   const spaceName = energySpaceNoun(space?.screenLayout, locale, {
     space: tSpaces('nounSpace'),
@@ -187,7 +187,10 @@ export function MemberEnergyHome({
   const youUse = sum(home.use);
   const shareKnown = home.makeKnown && home.useKnown;
   const youShare = home.paired ? Math.max(0, youMake - youUse) : 0;
-  const personalLoading = telemetryLoading || profilePending;
+  // Telemetry is the slow Azure aggregate. Do not block the whole home shell
+  // on /me — space lines can paint as soon as telemetry (or keepPreviousData)
+  // is ready; personal lines show unavailable until the profile arrives.
+  const personalLoading = telemetryLoading && telemetry === undefined;
   const spaceMade = live ? telemetry!.totals.producedKwh : sum(spaceProduction);
   const spaceUsed = live
     ? telemetry!.totals.consumedKwh
