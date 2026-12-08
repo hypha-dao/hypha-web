@@ -31,6 +31,7 @@ import {
 import { WhiteLabelHeaderControls } from '@web/components/white-label/header-controls';
 import { WhiteLabelSignOutReload } from '@web/components/white-label/auth-control';
 import { WhiteLabelSectionNav } from '@web/components/white-label/section-nav';
+import { WhiteLabelHostShell } from '@web/components/white-label/host-shell';
 import { getWhiteLabelSpace } from '../../../_lib/space';
 import { getSpaceTabs } from '../../../_lib/tabs';
 
@@ -105,37 +106,69 @@ export default async function WhiteLabelSpaceLayout({
   const logo =
     rawLogo && isSafeImageUrl(rawLogo) ? rawLogo : DEFAULT_SPACE_AVATAR_IMAGE;
 
+  const isHost = requestHeaders.get(WL_MODE_HEADER) === 'host';
+
+  const hero = (
+    <LiveSpaceHero
+      spaceSlug={slug}
+      title={space.title}
+      description={space.description}
+      logoUrl={logo}
+      logoAlt={space.title}
+      defaultLogoSrc={DEFAULT_SPACE_AVATAR_IMAGE}
+      links={space.links}
+      leadImageUrl={leadImage}
+      defaultLeadImageSrc={DEFAULT_SPACE_LEAD_IMAGE}
+      memberCount={counts.members}
+      agreementCount={counts.agreements}
+      initialScreenLayout={space.screenLayout}
+      // The frame's language control sits inside the banner, in its own column
+      // next to the title (no offsets, no padding for room). A host has its
+      // controls in the top bar: a plain banner.
+      headerTrailing={isHost ? undefined : <WhiteLabelHeaderControls />}
+      createdOnText={<SpaceCreatedOnText createdAt={space.createdAt} />}
+      membersLabel={tCommon('Members')}
+      agreementsLabel={tCommon('Agreements')}
+      descriptionLabel={tCommon('spaceBannerDescriptionAria', {
+        title: space.title,
+      })}
+      revealMetaLabel={tCommon('spaceBannerRevealMeta')}
+    />
+  );
+
+  // A host: the main app's Focus chrome (top bar, sidebar, phone bottom bar)
+  // replaces the tab row. The frame keeps its bare view.
+  if (isHost) {
+    return (
+      <SpaceAccentPortalBridge>
+        <WhiteLabelHostShell
+          spaceSlug={slug}
+          title={space.title}
+          logoUrl={logo}
+          initialScreenLayout={space.screenLayout}
+          showAuthControl={showAuthControl}
+          hasMenu={showTabBar}
+          coherenceEnabled={coherenceEnabled}
+          memoryEnabled={memoryEnabled}
+        >
+          <div className="mt-[2px] min-w-0 md:mt-[6px]">
+            <Container className="relative z-[1]">
+              {hero}
+              {showAuthControl ? <WhiteLabelSignOutReload /> : null}
+              {children}
+            </Container>
+          </div>
+        </WhiteLabelHostShell>
+      </SpaceAccentPortalBridge>
+    );
+  }
+
   return (
     <SpaceAccentPortalBridge>
       <div className="flex w-full min-w-0">
         <div className="mt-[2px] min-w-0 flex-1 md:mt-[6px]">
           <Container className="relative z-[1]">
-            <LiveSpaceHero
-              spaceSlug={slug}
-              title={space.title}
-              description={space.description}
-              logoUrl={logo}
-              logoAlt={space.title}
-              defaultLogoSrc={DEFAULT_SPACE_AVATAR_IMAGE}
-              links={space.links}
-              leadImageUrl={leadImage}
-              defaultLeadImageSrc={DEFAULT_SPACE_LEAD_IMAGE}
-              memberCount={counts.members}
-              agreementCount={counts.agreements}
-              // Language and account controls: inside the banner, in its own
-              // column next to the title (no offsets, no padding for room).
-              initialScreenLayout={space.screenLayout}
-              headerTrailing={
-                <WhiteLabelHeaderControls showAuthControl={showAuthControl} />
-              }
-              createdOnText={<SpaceCreatedOnText createdAt={space.createdAt} />}
-              membersLabel={tCommon('Members')}
-              agreementsLabel={tCommon('Agreements')}
-              descriptionLabel={tCommon('spaceBannerDescriptionAria', {
-                title: space.title,
-              })}
-              revealMetaLabel={tCommon('spaceBannerRevealMeta')}
-            />
+            {hero}
             {showTabBar ? (
               <div className="w-full min-w-0">
                 <WhiteLabelSectionNav
