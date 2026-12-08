@@ -25,6 +25,7 @@ import { buildHomeChartSeries, type HomeChartKey } from './home-chart-series';
 import { HomeChartSkeleton, HomeFiguresSkeleton } from './home-chart-skeleton';
 import { homeTotals } from './member-energy-home-totals';
 import { EnergyLoadingStatus } from './energy-loading-status';
+import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { TimeframeToggle } from './timeframe-toggle';
 
 const YOU_PRODUCE = '#3cae4a';
@@ -146,7 +147,9 @@ export function MemberEnergyHome({
     organisation: tSpaces('nounOrganisation'),
     ecosystem: tSpaces('nounEcosystem'),
   });
-  const [timeframe, setTimeframe] = React.useState<Timeframe>('1d');
+  const [timeframe, setTimeframe] = React.useState<Timeframe>(
+    PRODUCTION_DEFAULT_TIMEFRAME,
+  );
   const {
     data: telemetry,
     isLoading: telemetryLoading,

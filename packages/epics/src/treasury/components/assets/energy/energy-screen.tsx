@@ -11,6 +11,7 @@ import {
 import { useSpaceEnergy } from '../../../hooks/use-space-energy';
 import { useSpaceEnergyTelemetry } from '../../../hooks/use-space-energy-telemetry';
 import { SpaceEnergySection } from '../space-energy-section';
+import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { EnergySectionSkeleton } from './loading-skeletons';
@@ -45,7 +46,7 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
   const [visitedCollective, setVisitedCollective] = React.useState(false);
   const [homeTelemetry, setHomeTelemetry] =
     React.useState<HomeTelemetryActivity>({
-      period: '1d',
+      period: PRODUCTION_DEFAULT_TIMEFRAME,
       settled: false,
     });
   const energyOn = Boolean(data?.enabled && data.overview);
@@ -54,24 +55,20 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
     if (view === 'collective') setVisitedCollective(true);
   }, [view]);
 
-  // Start today's aggregate while the space config skeleton is still up so
-  // MemberEnergyHome can hit a warm SWR/inflight entry instead of waiting
-  // serially behind useSpaceEnergy.
-  useSpaceEnergyTelemetry('1d', spaceSlug, {
+  // Home and Flows both default to 7d (day-bucket cache). Start that scan
+  // while the space config skeleton is still up so MemberEnergyHome hits a
+  // warm SWR/inflight entry instead of waiting serially behind useSpaceEnergy.
+  useSpaceEnergyTelemetry(PRODUCTION_DEFAULT_TIMEFRAME, spaceSlug, {
     enabled: Boolean(spaceSlug?.trim()) && (isLoading || energyOn),
     refreshInterval: 0,
   });
 
-  // The home chart already loads its selected period. A second seven-day
-  // aggregate at the same time is what made both scans time out. Start 7d
-  // after the first home period settles, and keep it on when the user
-  // switches periods so the network menu does not lose its settled signal.
-  useSpaceEnergyTelemetry('7d', spaceSlug, {
+  // Hourly 1d is a separate Azure path and used to stall when it raced the
+  // default period. Prefetch it after 7d settles, or immediately if the
+  // user switches Home to Today.
+  useSpaceEnergyTelemetry('1d', spaceSlug, {
     enabled:
-      energyOn &&
-      (view !== 'home' ||
-        homeTelemetry.period === '7d' ||
-        homeTelemetry.settled),
+      energyOn && (homeTelemetry.period === '1d' || homeTelemetry.settled),
     refreshInterval: 0,
   });
 
