@@ -24,6 +24,7 @@ import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { buildHomeChartSeries, type HomeChartKey } from './home-chart-series';
 import { HomeChartSkeleton, HomeFiguresSkeleton } from './home-chart-skeleton';
 import { homeTotals } from './member-energy-home-totals';
+import { EnergyLoadingStatus } from './energy-loading-status';
 import { TimeframeToggle } from './timeframe-toggle';
 
 const YOU_PRODUCE = '#3cae4a';
@@ -294,7 +295,9 @@ export function MemberEnergyHome({
           />
         </div>
         <TimeframeToggle value={timeframe} onChange={setTimeframe} />
-        {status ? (
+        {awaitingPeriod && status ? (
+          <EnergyLoadingStatus label={status} />
+        ) : status ? (
           <p className="m-0 text-[12px] leading-snug text-muted-foreground">
             {status}
           </p>
