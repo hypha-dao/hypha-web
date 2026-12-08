@@ -66,6 +66,11 @@ export type ConnectedApp = {
    * picker lists (an app on another channel stays on "all" until PR 4).
    */
   spacesEditable: boolean;
+  /**
+   * Whether the app reads spaces on the channel shown: the consent holds `spaces:read`, or the
+   * shown choice is a Hypha one kept from an earlier approval (which had it).
+   */
+  readsSpaces: boolean;
   connectedAt: Date;
   /** When the app last got a token (every refresh writes a new refresh token row). */
   lastActiveAt: Date | null;
@@ -170,6 +175,12 @@ export async function listConnectedApps(
           ? spacesByClient.get(key(r.clientId, channelId)) ?? []
           : null,
       spacesEditable: channelId === HYPHA_CHANNEL_ID,
+      // A retained Hypha choice was stored by an approval that had spaces:read, and that
+      // connection's tokens may still carry it, even when the last approval (on another
+      // channel) left it out.
+      readsSpaces:
+        asArray(r.scopes).includes('spaces:read') ||
+        channelId !== consentChannel,
       connectedAt: r.connectedAt,
       lastActiveAt: r.lastActiveAt ?? null,
     };
@@ -288,20 +299,24 @@ export async function changeConnectedAppSpaces(
     );
     const row = rows[0];
     if (!row) return 'not_found';
-    if (!asArray(row.scopes).includes('spaces:read')) return 'no_read_scope';
-    // The grant on the app's channel, the one its tokens read. Only Hypha's Spaces can be
-    // chosen one by one until PR 4 (as on the consent page).
-    // Same channel as the list shows: a Hypha choice the person still holds, else the consent's.
+    // The grant on the app's channel, the one its tokens read; the same channel as the list
+    // shows: a Hypha choice the person still holds, else the consent's. Only Hypha's Spaces can
+    // be chosen one by one until PR 4 (as on the consent page).
     const { rows: hyphaChoice } = await tx.query(
       'select 1 from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
       [personId, row.clientId, HYPHA_CHANNEL_ID],
     );
-    const channelId = hyphaChoice.length
-      ? HYPHA_CHANNEL_ID
-      : (await consentChannels(tx, [row]))[0];
+    const consentChannel = (await consentChannels(tx, [row]))[0]!;
+    const channelId = hyphaChoice.length ? HYPHA_CHANNEL_ID : consentChannel;
+    // As `readsSpaces` in the list: a kept Hypha choice came from an approval with spaces:read.
+    if (
+      !asArray(row.scopes).includes('spaces:read') &&
+      channelId === consentChannel
+    )
+      return 'no_read_scope';
     if (value !== 'all' && channelId !== HYPHA_CHANNEL_ID)
       throw new GrantError('unknown_space');
-    await replaceGrantIn(tx, personId, row.clientId, channelId!, value);
+    await replaceGrantIn(tx, personId, row.clientId, channelId, value);
     return 'ok';
   });
 }

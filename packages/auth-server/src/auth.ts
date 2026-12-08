@@ -209,6 +209,30 @@ export function withImpliedScopes(scopes: readonly string[]): string[] {
   return out;
 }
 
+/**
+ * Runs `attempt` once now; `ensure()` returns its result, or after a failure (-1, `onFailure`
+ * called) starts a new attempt, so a transient error heals at the next caller. Concurrent callers
+ * share one attempt. Never rejects.
+ */
+export function retryUntilSuccess(
+  attempt: () => Promise<number>,
+  onFailure: () => void,
+): { first: Promise<number>; ensure: () => Promise<number> } {
+  let current: Promise<number>;
+  let failed = false;
+  const run = () => {
+    failed = false;
+    current = attempt().catch(() => {
+      failed = true;
+      onFailure();
+      return -1;
+    });
+    return current;
+  };
+  const first = run();
+  return { first, ensure: () => (failed ? run() : current) };
+}
+
 export function createAuthServer(
   config: AuthServerConfig,
   deps: AuthServerDeps = {},
@@ -254,15 +278,17 @@ export function createAuthServer(
 
   // Channel resource rows live only in the database (the ops script writes them), so the seed
   // below never updates them: bring their allowed scopes in line with the MCP write switch once per
-  // server start. The request handler waits for it before serving; a failure is logged loudly.
-  const channelResourceSync = syncChannelResourceScopes(pool, config).catch(
-    () => {
+  // server start. The request handler waits for it before serving (`ensureChannelResourceSync`):
+  // after a failure each request tries again, and while it keeps failing with writes off the
+  // handler refuses to serve (a row could still offer a write scope). With writes on a stale row
+  // can only lack write scopes, so requests are served.
+  const channelResourceSync = retryUntilSuccess(
+    () => syncChannelResourceScopes(pool, config),
+    () =>
       redactingLog(
         'error',
-        'channel resource scope sync failed: channel MCP resources may not follow MCP_WRITES_ENABLED until the next start',
-      );
-      return -1;
-    },
+        'channel resource scope sync failed: retried at the next request',
+      ),
   );
 
   const auth = betterAuth({
@@ -629,8 +655,10 @@ export function createAuthServer(
     auth,
     pool,
     config,
-    /** The start-up sync of channel resource rows (tests await it); never rejects. */
-    channelResourceSync,
+    /** The start-up sync of channel resource rows (tests await it); never rejects, -1 on failure. */
+    channelResourceSync: channelResourceSync.first,
+    /** The sync's result, trying again when the last attempt failed; never rejects. */
+    ensureChannelResourceSync: channelResourceSync.ensure,
   };
 }
 

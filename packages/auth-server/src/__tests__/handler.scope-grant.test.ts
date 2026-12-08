@@ -63,6 +63,7 @@ const approve = async (
           : [],
       }),
     },
+    ensureChannelResourceSync: async () => 0,
     auth: {
       handler: async () =>
         new Response(JSON.stringify({ url: 'http://app/cb?code=c' }), {

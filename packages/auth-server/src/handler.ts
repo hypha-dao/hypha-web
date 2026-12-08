@@ -112,8 +112,24 @@ export function createAuthServerHandler(
       server = getServer(config);
       // The start-up sync of channel resource scopes must commit before a request can read them
       // (a write switch turned off must not leave a write scope on a channel row). Resolves at
-      // once after the first request; never rejects.
-      await server.channelResourceSync;
+      // once after a success; after a failure it is tried again here. While it fails with writes
+      // off nothing is served (a stale row could offer a write scope); with writes on a stale
+      // row can only lack them, so the request goes on.
+      if (
+        (await server.ensureChannelResourceSync()) < 0 &&
+        !config.mcpWritesEnabled
+      )
+        return new Response(
+          JSON.stringify({ error: 'temporarily_unavailable' }),
+          {
+            status: 503,
+            headers: {
+              'content-type': 'application/json',
+              'cache-control': 'no-store',
+              'retry-after': '5',
+            },
+          },
+        );
       const rel = url.pathname.slice(AUTH_SERVER_API_BASE_PATH.length);
       if (
         rel === CONNECTED_APPS_DISCONNECT_PATH ||

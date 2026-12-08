@@ -82,7 +82,7 @@ export default async function ConnectedAppsPage({
   }
 
   const apps = await listConnectedApps(server.pool, personId);
-  const anyReads = apps.some((app) => app.scopes.includes('spaces:read'));
+  const anyReads = apps.some((app) => app.readsSpaces);
   const pickerSpaces = anyReads ? await loadPickerSpaces(personId) : null;
   const pickerIds = pickerSpaces ? pickerSpaces.map((space) => space.id) : null;
   const date = new Intl.DateTimeFormat(intl.locale, {
@@ -115,7 +115,7 @@ export default async function ConnectedAppsPage({
         scope,
         copyKey: describeScope(scope).key,
       })),
-      reads: app.scopes.includes('spaces:read'),
+      reads: app.readsSpaces,
       spacesEditable: app.spacesEditable,
       // Any scope that acts in the chosen spaces (signals, quests) gives the picker its write title.
       writes: app.scopes.some((scope) =>

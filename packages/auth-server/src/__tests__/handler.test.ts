@@ -57,6 +57,43 @@ describe('handler error path', () => {
   });
 });
 
+describe('channel resource sync gate', () => {
+  const server = (sync: number, served: Request[]) =>
+    ({
+      ensureChannelResourceSync: async () => sync,
+      auth: {
+        handler: async (r: Request) => {
+          served.push(r);
+          return new Response('{}', { status: 200 });
+        },
+      },
+    } as never);
+  const token = () =>
+    new Request('http://auth.localhost:3000/api/auth/oauth2/token', {
+      method: 'POST',
+      headers: { host: 'auth.localhost:3000' },
+    });
+
+  it('while the sync fails with MCP writes off nothing is served; with writes on the request goes on', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const served: Request[] = [];
+    const off = createAuthServerHandler(
+      () => ({ ...config, mcpWritesEnabled: false }),
+      () => server(-1, served),
+    );
+    const refused = await off(token());
+    expect(refused.status).toBe(503);
+    expect(await refused.json()).toEqual({ error: 'temporarily_unavailable' });
+    expect(served).toHaveLength(0);
+    const on = createAuthServerHandler(
+      () => ({ ...config, mcpWritesEnabled: true }),
+      () => server(-1, served),
+    );
+    expect((await on(token())).status).not.toBe(503);
+    expect(served).toHaveLength(1);
+  });
+});
+
 describe('discovery HEAD and consent binding', () => {
   const fakeServer = (opts: {
     handler: (r: Request) => Promise<Response>;
@@ -73,6 +110,7 @@ describe('discovery HEAD and consent binding', () => {
           throw new Error('database used');
         },
       },
+      ensureChannelResourceSync: async () => 0,
       auth: {
         handler: opts.handler,
         api: {
@@ -203,6 +241,7 @@ describe('connected-apps actions are refused before the database is touched', ()
           throw new Error('database used');
         },
       },
+      ensureChannelResourceSync: async () => 0,
       auth: {
         handler: async () => {
           throw new Error('library used');

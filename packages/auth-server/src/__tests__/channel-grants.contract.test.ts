@@ -690,6 +690,21 @@ run('channel grants and channel MCP resources', () => {
       expect(
         await changeConnectedAppSpaces(s.pool, h.PERSON, again!.id, 'all'),
       ).toBe('ok');
+      // Approving on Amsterdam without spaces:read replaces the consent's scopes too; the kept
+      // Hypha choice (from an approval that had it) is still shown and can still be changed.
+      // (Back on Hypha first, so the Amsterdam request is not covered by the stored consent.)
+      expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
+      expect((await connect(AMS, 'offline_access')).token?.status).toBe(200);
+      const [noRead] = await listConnectedApps(s.pool, h.PERSON);
+      expect(noRead!.scopes).not.toContain('spaces:read');
+      expect(noRead).toMatchObject({
+        spaces: 'all',
+        spacesEditable: true,
+        readsSpaces: true,
+      });
+      expect(
+        await changeConnectedAppSpaces(s.pool, h.PERSON, noRead!.id, 'all'),
+      ).toBe('ok');
     });
   });
 

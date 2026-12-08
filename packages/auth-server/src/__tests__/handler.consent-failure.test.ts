@@ -48,6 +48,7 @@ describe('a grant write that fails after the library accepted the consent', () =
             : { rows: [] };
         },
       },
+      ensureChannelResourceSync: async () => 0,
       auth: {
         handler: async () =>
           new Response(JSON.stringify({ url: 'http://app/cb?code=secret' }), {
