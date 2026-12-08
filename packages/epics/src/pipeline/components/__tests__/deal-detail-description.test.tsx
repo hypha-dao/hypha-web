@@ -156,8 +156,8 @@ describe('DealDetail description edit', () => {
     });
   });
 
-  it('keeps the editor open and shows an error when save is rejected', async () => {
-    h.patchDeal.mockRejectedValueOnce(new Error('save-sentinel-failed'));
+  it('keeps the editor open and shows saveFailed when patchDeal rejects', async () => {
+    h.patchDeal.mockRejectedValueOnce(new Error('Failed to update deal: 500'));
     const { getByTestId } = renderDetail();
     fireEvent.click(getByTestId('deal-edit-description'));
     fireEvent.change(getByTestId('deal-description-editor'), {
@@ -166,12 +166,30 @@ describe('DealDetail description edit', () => {
     fireEvent.click(getByTestId('deal-description-save'));
     await waitFor(() => {
       expect(getByTestId('deal-description-save-error').textContent).toBe(
-        'save-sentinel-failed',
+        'saveFailed',
       );
     });
     const editor = getByTestId(
       'deal-description-editor',
     ) as HTMLTextAreaElement;
     expect(editor.value).toBe('notes-sentinel-beta');
+  });
+
+  it('shows saveFailed when the rejected error has an empty message', async () => {
+    h.patchDeal.mockRejectedValueOnce(new Error(''));
+    const { getByTestId } = renderDetail();
+    fireEvent.click(getByTestId('deal-edit-description'));
+    fireEvent.change(getByTestId('deal-description-editor'), {
+      target: { value: 'notes-sentinel-beta' },
+    });
+    fireEvent.click(getByTestId('deal-description-save'));
+    await waitFor(() => {
+      expect(getByTestId('deal-description-save-error').textContent).toBe(
+        'saveFailed',
+      );
+    });
+    expect(
+      (getByTestId('deal-description-editor') as HTMLTextAreaElement).value,
+    ).toBe('notes-sentinel-beta');
   });
 });

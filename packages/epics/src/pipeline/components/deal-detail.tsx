@@ -69,8 +69,8 @@ function DealDescription({
         await onSave(next);
       }
       setEditing(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('saveFailed'));
+    } catch {
+      setError(t('saveFailed'));
     } finally {
       setSaving(false);
     }
