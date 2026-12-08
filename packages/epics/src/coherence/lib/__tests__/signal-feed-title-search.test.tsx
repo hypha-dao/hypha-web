@@ -32,6 +32,7 @@ beforeEach(() => {
       value: ResizeObserverStub,
     });
   }
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
@@ -40,7 +41,12 @@ afterEach(() => {
 
 const messages = {
   Common: { close: 'Close' },
-  CoherenceTab: { searchSignals: 'Search signals' },
+  CoherenceTab: {
+    searchSignals: 'Search signals',
+    signalFilterSearchPeople: 'Search people',
+    filterOptionSearch: 'Search',
+    filterNoResults: 'No results',
+  },
 };
 
 function SearchHarness({
@@ -131,5 +137,12 @@ describe('signal title search', () => {
     expect(screen.getByText('signalFilterPeople')).toBeTruthy();
     expect(screen.getByText('signalFilterDomain')).toBeTruthy();
     expect(screen.getByText('signalFilterByType')).toBeTruthy();
+
+    // Nested MultiSelect stays usable: pick a creator without the menu collapsing.
+    fireEvent.click(screen.getByTestId('signal-people-pill'));
+    expect(screen.getByText('Ada')).toBeTruthy();
+    fireEvent.click(screen.getByText('Ada'));
+    expect(onPersonChange).toHaveBeenCalledWith([7]);
+    expect(screen.getByText('signalFilterDomain')).toBeTruthy();
   });
 });
