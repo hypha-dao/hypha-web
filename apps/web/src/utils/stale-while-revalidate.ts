@@ -180,8 +180,8 @@ export async function readStaleWhileRevalidate<T>(
   /**
    * Drop only the rejected generation. A concurrent refresh may have stored a
    * newer local/shared value while we awaited `readShared`; never wipe that.
-   * Shared delete is skipped when local already holds something newer — the
-   * runtime cache has no conditional delete.
+   * Shared has no conditional delete, so re-read and delete only when the
+   * shared entry is still the same rejected generation.
    */
   const dropRejected = (
     rejected: Entry<unknown>,
@@ -191,11 +191,17 @@ export async function readStaleWhileRevalidate<T>(
     if (localNow && localNow.storedAt === rejected.storedAt) {
       localEntries.delete(key);
     }
-    const afterLocal = localEntries.get(key);
-    if (afterLocal && afterLocal.storedAt > rejected.storedAt) return;
-    void sharedCache.delete(key).catch((error: unknown) => {
-      console.warn('[swr-cache] delete %s (%s) failed', key, reason, error);
-    });
+    void (async () => {
+      const localAfter = localEntries.get(key);
+      if (localAfter && localAfter.storedAt > rejected.storedAt) return;
+      const sharedNow = await readShared(key);
+      if (!sharedNow || sharedNow.storedAt !== rejected.storedAt) return;
+      const localLatest = localEntries.get(key);
+      if (localLatest && localLatest.storedAt > rejected.storedAt) return;
+      await sharedCache.delete(key).catch((error: unknown) => {
+        console.warn('[swr-cache] delete %s (%s) failed', key, reason, error);
+      });
+    })();
   };
 
   let entry = localEntries.get(key);
