@@ -356,7 +356,7 @@ export function MobileMessagesScopeChoice({
   const t = useTranslations('Connections');
   const options: Array<{ value: MobileMessagesScope; label: string }> = [
     { value: 'space', label: spaceLabel?.trim() || t('inbox.scopeSpace') },
-    { value: 'all', label: t('inbox.allTitle') },
+    { value: 'all', label: t('inbox.scopeAll') },
   ];
   return (
     <div

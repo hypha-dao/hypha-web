@@ -792,7 +792,7 @@
     "loadMoreFailed": "Resten av listen ble ikke lastet. Du kan prøve igjen.",
     "archivedEmpty": "Arkiverte grupper vises her.",
     "inbox": {
-      "allTitle": "Overalt",
+      "allTitle": "Alle meldinger",
       "tabAll": "Alle",
       "allBody": "Samlet innboks for alle sammenhenger",
       "directTitle": "Direkte",
@@ -828,6 +828,7 @@
       "tagNetwork": "Nettverkskanal",
       "filterLabel": "Meldingsfiltre",
       "scopeLabel": "Hvilke meldinger som vises",
+      "scopeAll": "Overalt",
       "scopeSpace": "Dette rommet",
       "scopeCommunity": "Denne communityen",
       "scopeOrganisation": "Denne organisasjonen",

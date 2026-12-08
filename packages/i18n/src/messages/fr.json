@@ -793,7 +793,7 @@
     "loadMoreFailed": "Le reste de la liste ne s'est pas chargé. Tu peux réessayer.",
     "archivedEmpty": "Les groupes archivés apparaissent ici.",
     "inbox": {
-      "allTitle": "Partout",
+      "allTitle": "Tous les messages",
       "tabAll": "Tous",
       "allBody": "Boîte unifiée de tous les contextes",
       "directTitle": "Direct",
@@ -829,6 +829,7 @@
       "tagNetwork": "Canal du réseau",
       "filterLabel": "Filtres des messages",
       "scopeLabel": "Quels messages afficher",
+      "scopeAll": "Partout",
       "scopeSpace": "Cet espace",
       "scopeCommunity": "Cette communauté",
       "scopeOrganisation": "Cette organisation",

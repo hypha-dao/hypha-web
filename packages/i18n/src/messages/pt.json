@@ -1573,7 +1573,7 @@
     "loadMoreFailed": "O resto da lista não carregou. Podes tentar de novo.",
     "archivedEmpty": "Os grupos arquivados aparecem aqui.",
     "inbox": {
-      "allTitle": "Em todo o lado",
+      "allTitle": "Todas as mensagens",
       "tabAll": "Todos",
       "allBody": "Caixa unificada de todos os contextos",
       "directTitle": "Direto",
@@ -1609,6 +1609,7 @@
       "tagNetwork": "Canal da rede",
       "filterLabel": "Filtros de mensagens",
       "scopeLabel": "Quais mensagens mostrar",
+      "scopeAll": "Em todo o lado",
       "scopeSpace": "Este espaço",
       "scopeCommunity": "Esta comunidade",
       "scopeOrganisation": "Esta organização",

@@ -793,7 +793,7 @@
     "loadMoreFailed": "Der Rest der Liste wurde nicht geladen. Du kannst es erneut versuchen.",
     "archivedEmpty": "Archivierte Gruppen erscheinen hier.",
     "inbox": {
-      "allTitle": "Überall",
+      "allTitle": "Alle Nachrichten",
       "tabAll": "Alle",
       "allBody": "Einheitlicher Posteingang über alle Kontexte",
       "directTitle": "Direkt",
@@ -829,6 +829,7 @@
       "tagNetwork": "Netzwerk-Kanal",
       "filterLabel": "Nachrichtenfilter",
       "scopeLabel": "Welche Nachrichten angezeigt werden",
+      "scopeAll": "Überall",
       "scopeSpace": "Dieser Space",
       "scopeCommunity": "Diese Community",
       "scopeOrganisation": "Diese Organisation",

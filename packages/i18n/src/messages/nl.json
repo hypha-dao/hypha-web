@@ -793,7 +793,7 @@
     "loadMoreFailed": "De rest van de lijst is niet geladen. Je kunt het opnieuw proberen.",
     "archivedEmpty": "Gearchiveerde groepen verschijnen hier.",
     "inbox": {
-      "allTitle": "Overal",
+      "allTitle": "Alle berichten",
       "tabAll": "Alle",
       "allBody": "Eén inbox voor alle contexten",
       "directTitle": "Direct",
@@ -829,6 +829,7 @@
       "tagNetwork": "Netwerkkanaal",
       "filterLabel": "Berichtfilters",
       "scopeLabel": "Welke berichten getoond worden",
+      "scopeAll": "Overal",
       "scopeSpace": "Deze ruimte",
       "scopeCommunity": "Deze community",
       "scopeOrganisation": "Deze organisatie",

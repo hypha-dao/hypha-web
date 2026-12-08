@@ -181,7 +181,7 @@
     "loadMoreFailed": "The rest of the list did not load. You can try again.",
     "archivedEmpty": "Archived groups show up here.",
     "inbox": {
-      "allTitle": "Everywhere",
+      "allTitle": "All Messages",
       "tabAll": "All",
       "allBody": "Unified inbox across all contexts",
       "directTitle": "Direct",
@@ -217,6 +217,7 @@
       "tagNetwork": "Network Channel",
       "filterLabel": "Message filters",
       "scopeLabel": "Which messages to show",
+      "scopeAll": "Everywhere",
       "scopeSpace": "This Space",
       "scopeCommunity": "This Community",
       "scopeOrganisation": "This Organisation",
