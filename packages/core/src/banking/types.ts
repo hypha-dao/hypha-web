@@ -6,8 +6,11 @@ export type BankPendingUbo = {
 };
 
 export type BankPendingRequirements = {
-  /** Link to the Persona-hosted SoF questionnaire, or null if not constructable. */
-  sofQuestionnaire: { link: string } | null;
+  /**
+   * Source of funds is still required. No link is carried: it is requested on click
+   * (`purpose: 'source_of_funds'` on the endorsement-kyc endpoint), never prefetched.
+   */
+  sofQuestionnaire: { required: true } | null;
   /** UBOs whose required fields are still missing. */
   pendingUbos: BankPendingUbo[];
 };
@@ -103,10 +106,17 @@ export type PersonalBankOnboardingResult = {
   };
 };
 
+/**
+ * What a click-time Bridge KYC link is for. `source_of_funds` uses `dedicated=true`, so the hosted
+ * flow only asks for what the customer still owes (empty url when nothing is outstanding).
+ */
+export type BankKycLinkPurpose = 'endorsement' | 'source_of_funds';
+
 export type RequestPersonalEndorsementKycInput = {
   personSlug: string;
   authToken: string;
   endorsement: string;
+  purpose?: BankKycLinkPurpose;
 };
 
 export type BankVirtualAccountPublic = {
@@ -197,6 +207,7 @@ export type RequestEndorsementKycInput = {
   spaceSlug: string;
   authToken: string;
   endorsement: string;
+  purpose?: BankKycLinkPurpose;
 };
 
 export type SyncSpaceBankingFromBridgeResult = {
