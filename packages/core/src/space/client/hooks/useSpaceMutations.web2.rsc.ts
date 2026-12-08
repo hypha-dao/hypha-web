@@ -11,6 +11,12 @@ import {
   createSpaceAction,
   updateSpaceBySlugAction,
 } from '@hypha-platform/core/space/server/actions';
+import {
+  SpaceCreateError,
+  spaceCreateErrorFromResponse,
+  unwrapCreateSpaceResult,
+  writeSpaceRowWithRetry,
+} from './create-space-row';
 
 function readApiError(
   payload: {
@@ -28,6 +34,40 @@ function readApiError(
     .flatMap((messages) => messages ?? [])
     .find(Boolean);
   return fieldMessage ?? payload.error.formErrors?.[0];
+}
+
+/**
+ * One attempt at the Space row: the Server Action, or the create route when the action is
+ * gone after a deploy. A failed identity check is thrown as a `SpaceCreateError` with its code.
+ */
+export async function createSpaceRowOnce(
+  authToken: string,
+  arg: CreateSpaceInput,
+) {
+  try {
+    return unwrapCreateSpaceResult(await createSpaceAction(arg, { authToken }));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (
+      !(error instanceof SpaceCreateError) &&
+      message.includes('Server Action') &&
+      message.includes('was not found')
+    ) {
+      const response = await fetch('/api/v1/spaces/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify(arg),
+      });
+      if (!response.ok) {
+        throw await spaceCreateErrorFromResponse(response);
+      }
+      return response.json();
+    }
+    throw error;
+  }
 }
 
 async function patchSpaceViaApi(
@@ -68,36 +108,8 @@ export const useSpaceMutationsWeb2Rsc = (authToken?: string | null) => {
     data: createdSpace,
   } = useSWRMutation(
     authToken ? [authToken, 'createSpace'] : null,
-    async ([authToken], { arg }: { arg: CreateSpaceInput }) => {
-      try {
-        return await createSpaceAction(arg, { authToken });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (
-          message.includes('Server Action') &&
-          message.includes('was not found')
-        ) {
-          const response = await fetch('/api/v1/spaces/create', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${authToken}`,
-            },
-            body: JSON.stringify(arg),
-          });
-          if (!response.ok) {
-            const body = (await response.json().catch(() => null)) as {
-              error?: string;
-            } | null;
-            throw new Error(
-              body?.error ?? `Failed to create space (${response.status})`,
-            );
-          }
-          return response.json();
-        }
-        throw error;
-      }
-    },
+    async ([authToken], { arg }: { arg: CreateSpaceInput }) =>
+      writeSpaceRowWithRetry(() => createSpaceRowOnce(authToken, arg)),
   );
 
   const {

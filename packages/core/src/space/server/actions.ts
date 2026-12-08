@@ -3,6 +3,12 @@
 // TODO: #602 Define RLS Policies for Spaces Table
 import { updateSpaceBySlug } from './mutations';
 import { createVerifiedSpace } from './create-verified-space';
+import {
+  isSpaceIdentityConflictError,
+  isSpaceIdentityRefusedError,
+  isSpaceIdentityUnavailableError,
+} from './space-identity-errors';
+import type { CreateSpaceActionResult } from '../space-identity-codes';
 import { CreateSpaceInput, UpdateSpaceBySlugInput } from '../types';
 import { schemaCreateSpaceInput, schemaUpdateSpaceBySlug } from '../validation';
 import { authorizeSpacePanelInteraction } from './authorize-space-panel-interaction';
@@ -11,23 +17,38 @@ import { requireSignedInPerson } from '../../people/server/require-signed-in-per
 import { db } from '@hypha-platform/storage-postgres';
 import { revalidatePath } from 'next/cache';
 
+/**
+ * Creates a Space after its on-chain id and address are verified. An identity check that does
+ * not pass is returned as `{ ok: false, code }` so the client can tell a retryable outcome from
+ * a refusal; a missing session or an invalid input still throws.
+ */
 export async function createSpaceAction(
   data: CreateSpaceInput,
   { authToken }: { authToken?: string },
-) {
+): Promise<
+  CreateSpaceActionResult<Awaited<ReturnType<typeof createVerifiedSpace>>>
+> {
   await requireSignedInPerson(authToken, { db });
   const input = schemaCreateSpaceInput.parse(data);
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
-  const createdSpace = await createVerifiedSpace(
-    input as CreateSpaceInput & {
-      web3SpaceId: number;
-      address: string;
-    },
-    { db, authToken: authToken as string },
-  );
-  revalidatePath(`/[lang]/dho/${input.slug}`, 'layout');
-  return createdSpace;
+  try {
+    const createdSpace = await createVerifiedSpace(input, {
+      db,
+      authToken: authToken as string,
+    });
+    revalidatePath(`/[lang]/dho/${input.slug}`, 'layout');
+    return { ok: true, space: createdSpace };
+  } catch (error) {
+    if (
+      isSpaceIdentityRefusedError(error) ||
+      isSpaceIdentityConflictError(error) ||
+      isSpaceIdentityUnavailableError(error)
+    ) {
+      return { ok: false, code: error.code, message: error.message };
+    }
+    throw error;
+  }
 }
 
 export async function updateSpaceBySlugAction(

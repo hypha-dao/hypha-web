@@ -28,6 +28,11 @@ vi.mock('../authorize-space-panel-interaction', () => ({
 }));
 
 import { createSpaceAction, updateSpaceBySlugAction } from '../actions';
+import {
+  SpaceIdentityConflictError,
+  SpaceIdentityRefusedError,
+  SpaceIdentityUnavailableError,
+} from '../space-identity-errors';
 import { describeSessionGuard } from '../../../people/server/__tests__/describe-session-guard';
 
 const db = { name: 'db' };
@@ -99,5 +104,42 @@ describe('createSpaceAction input', () => {
       }),
     ).rejects.toThrow();
     expect(mocks.createSpace).not.toHaveBeenCalled();
+  });
+});
+
+describe('createSpaceAction outcome', () => {
+  const signIn = () => {
+    vi.clearAllMocks();
+    mocks.verifyPrivyAuthToken.mockResolvedValue({ ok: true, userId: 'u' });
+    mocks.findPersonBySub.mockResolvedValue({ id: 7 });
+  };
+
+  it('returns the created space', async () => {
+    signIn();
+    mocks.createSpace.mockResolvedValue({ id: 1 });
+    await expect(
+      createSpaceAction(spaceInput, { authToken: 'token' }),
+    ).resolves.toEqual({ ok: true, space: { id: 1 } });
+  });
+
+  it.each([
+    ['a refusal', new SpaceIdentityRefusedError('not_creator')],
+    ['a conflict', new SpaceIdentityConflictError()],
+    ['an unavailable check', new SpaceIdentityUnavailableError()],
+  ])('returns %s with its code instead of throwing', async (_name, error) => {
+    signIn();
+    mocks.createSpace.mockRejectedValue(error);
+    await expect(
+      createSpaceAction(spaceInput, { authToken: 'token' }),
+    ).resolves.toEqual({ ok: false, code: error.code, message: error.message });
+  });
+
+  it('throws any other failure', async () => {
+    signIn();
+    const failure = new Error('db down');
+    mocks.createSpace.mockRejectedValue(failure);
+    await expect(
+      createSpaceAction(spaceInput, { authToken: 'token' }),
+    ).rejects.toBe(failure);
   });
 });
