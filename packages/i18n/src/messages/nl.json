@@ -5771,6 +5771,7 @@
     "saved": "Opgeslagen",
     "edit": "Bewerken",
     "save": "Opslaan",
+    "saveFailed": "Kan niet opslaan. Probeer het opnieuw.",
     "cancel": "Annuleren",
     "delete": "{item} verwijderen",
     "exportXlsx": "Exporteer XLSX",

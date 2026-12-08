@@ -5762,6 +5762,7 @@
     "saved": "Enregistré",
     "edit": "Modifier",
     "save": "Enregistrer",
+    "saveFailed": "Enregistrement impossible. Réessayez.",
     "cancel": "Annuler",
     "delete": "Supprimer {item}",
     "exportXlsx": "Exporter XLSX",

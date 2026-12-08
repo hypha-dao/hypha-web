@@ -110,7 +110,8 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  h.patchDeal.mockClear();
+  h.patchDeal.mockReset();
+  h.patchDeal.mockImplementation(() => Promise.resolve({}));
   h.deals.splice(0, h.deals.length);
 });
 
@@ -153,5 +154,24 @@ describe('DealDetail description edit', () => {
     expect(h.patchDeal).toHaveBeenCalledWith(7, {
       notes: 'notes-sentinel-beta',
     });
+  });
+
+  it('keeps the editor open and shows an error when save is rejected', async () => {
+    h.patchDeal.mockRejectedValueOnce(new Error('save-sentinel-failed'));
+    const { getByTestId } = renderDetail();
+    fireEvent.click(getByTestId('deal-edit-description'));
+    fireEvent.change(getByTestId('deal-description-editor'), {
+      target: { value: 'notes-sentinel-beta' },
+    });
+    fireEvent.click(getByTestId('deal-description-save'));
+    await waitFor(() => {
+      expect(getByTestId('deal-description-save-error').textContent).toBe(
+        'save-sentinel-failed',
+      );
+    });
+    const editor = getByTestId(
+      'deal-description-editor',
+    ) as HTMLTextAreaElement;
+    expect(editor.value).toBe('notes-sentinel-beta');
   });
 });

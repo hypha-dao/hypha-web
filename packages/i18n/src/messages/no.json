@@ -5770,6 +5770,7 @@
     "saved": "Lagret",
     "edit": "Rediger",
     "save": "Lagre",
+    "saveFailed": "Kunne ikke lagre. Prøv igjen.",
     "cancel": "Avbryt",
     "delete": "Slett {item}",
     "exportXlsx": "Eksporter XLSX",

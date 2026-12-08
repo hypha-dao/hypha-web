@@ -51,6 +51,7 @@ function DealDescription({
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(notes ?? '');
   const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const display = notes?.trim() ?? '';
 
   React.useEffect(() => {
@@ -62,15 +63,18 @@ function DealDescription({
   const save = React.useCallback(async () => {
     const next = draft.trim() || null;
     setSaving(true);
+    setError(null);
     try {
       if (next !== notes) {
         await onSave(next);
       }
       setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setSaving(false);
     }
-  }, [draft, notes, onSave]);
+  }, [draft, notes, onSave, t]);
 
   if (readOnly) {
     if (!display) return null;
@@ -94,6 +98,15 @@ function DealDescription({
           disabled={saving}
           data-testid="deal-description-editor"
         />
+        {error ? (
+          <p
+            className="m-0 text-1 text-red-11"
+            role="alert"
+            data-testid="deal-description-save-error"
+          >
+            {error}
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -116,6 +129,7 @@ function DealDescription({
             disabled={saving}
             onClick={() => {
               setDraft(notes ?? '');
+              setError(null);
               setEditing(false);
             }}
             data-testid="deal-description-cancel"

@@ -5801,6 +5801,7 @@
     "saved": "Saved",
     "edit": "Edit",
     "save": "Save",
+    "saveFailed": "Could not save. Try again.",
     "cancel": "Cancel",
     "delete": "Delete {item}",
     "exportXlsx": "Export XLSX",

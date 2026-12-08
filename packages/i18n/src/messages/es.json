@@ -5779,6 +5779,7 @@
     "saved": "Guardado",
     "edit": "Editar",
     "save": "Guardar",
+    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
     "cancel": "Cancelar",
     "delete": "Eliminar {item}",
     "exportXlsx": "Exportar XLSX",

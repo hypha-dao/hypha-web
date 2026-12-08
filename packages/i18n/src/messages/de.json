@@ -5765,6 +5765,7 @@
     "saved": "Gespeichert",
     "edit": "Bearbeiten",
     "save": "Speichern",
+    "saveFailed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
     "cancel": "Abbrechen",
     "delete": "{item} löschen",
     "exportXlsx": "XLSX exportieren",
