@@ -118,4 +118,3 @@ export interface SpaceListOptions {
     direction: 'asc' | 'desc';
   };
 }
-
