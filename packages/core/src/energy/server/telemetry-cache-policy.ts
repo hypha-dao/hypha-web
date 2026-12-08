@@ -7,31 +7,17 @@ type TelemetryCacheShape = {
 };
 
 /**
- * Meter ingest can lag about a day. A payload whose newest reading is older
- * than that is treated as unusable cache — usually a poisoned SWR entry from
- * a failed background refresh — so the route reloads instead of painting a
- * chart that ends days ago.
+ * Whether a stored telemetry payload may be served from cache.
+ *
+ * Important: do **not** reject on reading lag. Meters can trail the wall
+ * clock by days; treating that as poison forced a cold Azure aggregate on
+ * every request, which timed out and left the UI on example charts.
+ * Freshness is enforced by cache age (`maxStaleMs` / `freshMs`) instead.
  */
 export function isEnergyTelemetryCacheUsable(
   telemetry: TelemetryCacheShape,
-  now = new Date(),
+  _now = new Date(),
 ): boolean {
   if (!telemetry.enabled || !telemetry.dataTo) return true;
-  const dataTo = new Date(telemetry.dataTo);
-  if (Number.isNaN(dataTo.getTime())) return false;
-
-  const todayUtc = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-  );
-  const dataToUtc = Date.UTC(
-    dataTo.getUTCFullYear(),
-    dataTo.getUTCMonth(),
-    dataTo.getUTCDate(),
-  );
-  const daysBehind = Math.floor((todayUtc - dataToUtc) / 86_400_000);
-
-  if (telemetry.period === '1d') return daysBehind <= 0;
-  return daysBehind <= 1;
+  return !Number.isNaN(new Date(telemetry.dataTo).getTime());
 }

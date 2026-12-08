@@ -4,7 +4,6 @@ import {
   findEnergyCommunityBySpaceId,
   fetchEnergyTelemetry,
   isEnergyDbConfigured,
-  isEnergyTelemetryCacheUsable,
   parseEnergyTelemetryPeriod,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -20,15 +19,19 @@ export const maxDuration = 90;
 /**
  * Azure aggregates take 17–45s uncached. Readings land in 15-minute windows,
  * so serve the last aggregate and refresh it after the response once it is
- * older than this. Kept for a week so a quiet community still opens warm —
- * but never paint a multi-hour-old payload when refreshes keep failing
- * (`maxStaleMs`), and drop entries whose `dataTo` lags the clock.
+ * older than this. Kept for a week so a quiet community still opens warm.
+ *
+ * Do **not** reject payloads whose `dataTo` lags the wall clock — meter ingest
+ * can trail by days. Treating that as "unusable" forced a cold Azure scan on
+ * every request, which timed out and left the UI on example charts. Cache age
+ * (`maxStaleMs`) + key bump handles poisoned entries; the chart window already
+ * follows "now" so trailing empty days stay visible.
  */
 const TELEMETRY_FRESH_MS = 5 * 60_000;
-const TELEMETRY_MAX_STALE_MS = 2 * 60 * 60_000;
+const TELEMETRY_MAX_STALE_MS = 24 * 60 * 60_000;
 const TELEMETRY_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Bumped when poisoned v1 entries kept charts ending days behind. */
-const TELEMETRY_CACHE_KEY_VERSION = 'v2';
+/** Bumped when poisoned v1/v2 entries kept charts ending days behind. */
+const TELEMETRY_CACHE_KEY_VERSION = 'v3';
 
 const disabledTelemetryPayload = (
   period: ReturnType<typeof parseEnergyTelemetryPeriod>,
@@ -103,7 +106,6 @@ export async function GET(
       freshMs: TELEMETRY_FRESH_MS,
       maxStaleMs: TELEMETRY_MAX_STALE_MS,
       ttlSeconds: TELEMETRY_CACHE_TTL_SECONDS,
-      isUsable: isEnergyTelemetryCacheUsable,
       load: () => fetchEnergyTelemetry({ communityId, period }),
       // Parallel cold aggregates slow each other down past the query timeout,
       // so one instance per region queries Azure and the rest wait for it.
