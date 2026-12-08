@@ -145,4 +145,58 @@ describe('signal title search', () => {
     expect(onPersonChange).toHaveBeenCalledWith([7]);
     expect(screen.getByText('signalFilterDomain')).toBeTruthy();
   });
+
+  it('expands a filter list inside the phone sheet', () => {
+    const previousWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    });
+    const onPersonChange = vi.fn();
+    try {
+      render(
+        <NextIntlClientProvider
+          locale="en"
+          messages={messages}
+          onError={() => {}}
+          getMessageFallback={({ key }) => key}
+        >
+          <SignalFeedFilters
+            stage="open"
+            onStageChange={() => {}}
+            sort="new"
+            onSortChange={() => {}}
+            personIds={[]}
+            people={[{ id: 7, label: 'Ada' }]}
+            currentPersonId={null}
+            onPersonChange={onPersonChange}
+            signalTypes={[]}
+            onTypeChange={() => {}}
+            domainSlugs={[]}
+            domains={[{ slug: 'water', name: 'Water' }]}
+            onDomainChange={() => {}}
+            titleQuery=""
+            onTitleQueryChange={() => {}}
+          />
+        </NextIntlClientProvider>,
+      );
+
+      fireEvent.click(screen.getByTestId('signal-feed-filter-button'));
+      expect(screen.queryByRole('option', { name: 'Ada' })).toBeNull();
+
+      fireEvent.click(screen.getByTestId('signal-people-pill'));
+      fireEvent.click(screen.getByRole('option', { name: 'Ada' }));
+
+      expect(onPersonChange).toHaveBeenCalledWith([7]);
+      expect(screen.getByText('signalFilterDomain')).toBeTruthy();
+      expect(screen.getByRole('option', { name: 'Ada' })).toBeTruthy();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: previousWidth,
+      });
+    }
+  });
 });

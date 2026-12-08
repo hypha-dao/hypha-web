@@ -203,7 +203,7 @@ describe('feed title search', () => {
     expect(filtersSource).toContain("t('signalFilterDomain')");
     expect(filtersSource).toContain("t('signalFilterByType')");
     expect(filtersSource).toContain('labelTrigger');
-    expect(filtersSource).toContain('modalPopover={isMobile}');
+    expect(filtersSource).toContain('role="listbox"');
     const chipsSource = readFileSync(
       resolve(__dirname, '../../../../../ui/src/chips.tsx'),
       'utf8',

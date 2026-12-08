@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { ChevronDown, SearchIcon, X } from 'lucide-react';
+import { Check, ChevronDown, SearchIcon, X } from 'lucide-react';
 import {
   COHERENCE_OVERVIEW_TYPES,
   type CoherenceOverviewType,
@@ -195,7 +195,23 @@ type FilterMultiSelectOption = {
   icon?: React.ComponentType<{ className?: string }>;
 };
 
-/** Compact multiselect. The closed label shows the category or the selection. */
+function selectionLabel(
+  placeholder: string,
+  options: readonly FilterMultiSelectOption[],
+  value: readonly string[],
+) {
+  if (value.length === 0) return placeholder;
+  const names = value.map(
+    (item) => options.find((option) => option.value === item)?.label ?? item,
+  );
+  return names.length === 1 ? names[0]! : `${names[0]} +${names.length - 1}`;
+}
+
+/**
+ * Compact multiselect. On a phone the parent filter menu is already a sheet,
+ * so the options expand in that sheet. A nested popover is dismissed by the
+ * sheet's focus trap before the list can be used.
+ */
 export function FilterMultiSelect({
   testId,
   placeholder,
@@ -214,12 +230,105 @@ export function FilterMultiSelect({
   labels: { close: string; noResults: string };
 }) {
   const isMobile = useIsMobile() ?? false;
+  const [expanded, setExpanded] = React.useState(false);
+  const [query, setQuery] = React.useState('');
+  const listId = `${testId}-options`;
+
+  if (isMobile) {
+    const normalized = query.trim().toLowerCase();
+    const visibleOptions =
+      normalized.length === 0
+        ? options
+        : options.filter((option) =>
+            option.label.toLowerCase().includes(normalized),
+          );
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          data-testid={testId}
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded((open) => !open)}
+          className={cn(
+            'h-auto min-h-10 w-full max-w-full shrink justify-between px-3',
+            value.length > 0 && 'border-foreground/40 bg-foreground/5',
+          )}
+        >
+          <span className="min-w-0 truncate">
+            {selectionLabel(placeholder, options, value)}
+          </span>
+          <ChevronDown
+            className={cn('size-3.5 shrink-0', expanded && 'rotate-180')}
+            strokeWidth={1.25}
+            aria-hidden
+          />
+        </Button>
+        {expanded ? (
+          <div className="flex min-w-0 flex-col gap-2 border border-border p-2">
+            <input
+              type="search"
+              value={query}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              className="h-9 w-full rounded-none border border-border bg-background px-3 text-1 text-foreground outline-none placeholder:text-muted-foreground"
+            />
+            <div
+              id={listId}
+              role="listbox"
+              aria-label={placeholder}
+              aria-multiselectable="true"
+              className="flex max-h-60 flex-col overflow-y-auto"
+            >
+              {visibleOptions.length === 0 ? (
+                <p className="px-1 py-2 text-1 text-muted-foreground">
+                  {labels.noResults}
+                </p>
+              ) : (
+                visibleOptions.map((option) => {
+                  const selected = value.includes(option.value);
+                  const Icon = option.icon;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      className={cn(
+                        'flex min-h-10 items-center gap-2 px-1 py-2 text-left text-1 text-foreground',
+                        selected && 'bg-foreground/5',
+                      )}
+                      onClick={() =>
+                        onValueChange(
+                          selected
+                            ? value.filter((item) => item !== option.value)
+                            : [...value, option.value],
+                        )
+                      }
+                    >
+                      {Icon ? <Icon className="size-4 shrink-0" /> : null}
+                      <span className="min-w-0 flex-1 truncate">
+                        {option.label}
+                      </span>
+                      {selected ? (
+                        <Check className="size-4 shrink-0" aria-hidden />
+                      ) : null}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <MultiSelect
       labelTrigger
-      // Mobile FeedFilterMenu uses a Sheet (dialog). Non-modal popovers
-      // portal outside that layer and never receive pointer events.
-      modalPopover={isMobile}
       data-testid={testId}
       options={[...options]}
       value={[...value]}
