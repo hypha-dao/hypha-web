@@ -54,8 +54,10 @@ export const DocumentGridContainer = ({
           doc && doc.web3ProposalId ? (
             <VoteProposalButton
               className={cn(
-                'flex self-end',
-                layout === 'list' ? 'w-auto shrink-0' : 'w-full',
+                'flex',
+                layout === 'list'
+                  ? 'w-full shrink-0 self-stretch sm:w-auto sm:self-end'
+                  : 'w-full self-end',
               )}
               documentSlug={doc.slug}
               web3ProposalId={doc.web3ProposalId}

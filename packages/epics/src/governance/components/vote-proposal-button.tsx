@@ -5,10 +5,15 @@ import {
   useProposalDetailsWeb3Rpc,
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
 import React from 'react';
 import { useTranslations } from 'next-intl';
 import { useSpaceMember } from '../../spaces';
 import { formatISO, isPast } from 'date-fns';
+
+/** Shared chrome for proposal-card vote CTAs — quiet craft outline, compact height. */
+const voteButtonClassName =
+  'h-9 min-h-9 px-3.5 text-[10px] tracking-[0.1em] border-border/55 shadow-none';
 
 export const VoteProposalButton = ({
   documentSlug,
@@ -46,7 +51,11 @@ export const VoteProposalButton = ({
       return (
         <Button
           size="sm"
-          className={className}
+          className={cn(
+            voteButtonClassName,
+            'border-foreground/20 bg-foreground/[0.03] hover:border-foreground/35 hover:bg-foreground/5',
+            className,
+          )}
           variant="outline"
           colorVariant="accent"
         >
@@ -61,7 +70,11 @@ export const VoteProposalButton = ({
         return (
           <Button
             size="sm"
-            className={className}
+            className={cn(
+              voteButtonClassName,
+              'border-success-8/70 bg-success-3 text-success-11 hover:bg-success-4',
+              className,
+            )}
             variant="outline"
             colorVariant="success"
             disabled={isSettled}
@@ -73,7 +86,11 @@ export const VoteProposalButton = ({
         return (
           <Button
             size="sm"
-            className={className}
+            className={cn(
+              voteButtonClassName,
+              'border-error-8/70 bg-error-3 text-error-11 hover:bg-error-4',
+              className,
+            )}
             variant="outline"
             colorVariant="error"
             disabled={isSettled}
@@ -85,7 +102,13 @@ export const VoteProposalButton = ({
         return (
           <Button
             size="sm"
-            className={className}
+            className={cn(
+              voteButtonClassName,
+              isSettled
+                ? 'border-border/50 text-muted-foreground'
+                : 'border-foreground/20 bg-foreground/[0.03] hover:border-foreground/35 hover:bg-foreground/5',
+              className,
+            )}
             variant="outline"
             colorVariant="accent"
             disabled={isSettled}
