@@ -45,6 +45,7 @@ import {
   signalVoteWindows,
   type FirewallWindow,
 } from '../write-rate-limit';
+import { isAuthServerResourceEnabled } from '../../app/(auth)/auth/_lib/server';
 import { getMcpConfig } from './instance';
 import { createMcpRequestHandlers } from './request-handler';
 
@@ -137,6 +138,22 @@ function writeContext(
  */
 const SOURCE_ENVIRONMENT = 'production';
 
+/**
+ * The channel a URL names, when it is served: the channel can be (active, an active main source)
+ * and its MCP resource row is enabled on the authorization server. Both read on every request,
+ * never cached (D4, D6), at once.
+ */
+export async function findServedMcpChannel(input: {
+  slug: string;
+  resource: string;
+}) {
+  const [channel, enabled] = await Promise.all([
+    findServedChannel({ slug: input.slug, environment: SOURCE_ENVIRONMENT }),
+    isAuthServerResourceEnabled(input.resource),
+  ]);
+  return channel && enabled ? channel : null;
+}
+
 const notAllowed = (): Failure =>
   failure('forbidden', 'This app was not allowed to write.');
 
@@ -144,8 +161,7 @@ export const mcpHandlers = createMcpRequestHandlers({
   getConfig: getMcpConfig,
   resolve: (claims) => resolveCaller(claims),
   // Read on every request, never cached (D4, D6); the source environment is named (K120).
-  findServedChannel: (input) =>
-    findServedChannel({ ...input, environment: SOURCE_ENVIRONMENT }),
+  findServedChannel: findServedMcpChannel,
   resolveChannel: (input) =>
     resolveChannelAccess({ ...input, environment: SOURCE_ENVIRONMENT }),
   // Every feature runs in the channel the request resolved to: its id picks the data source.

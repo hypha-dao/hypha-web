@@ -31,7 +31,6 @@ const SOURCE_ENV = 'CHANNEL_TEST_SOURCE_DATABASE_URL';
 const SOURCE_URL = process.env[SOURCE_ENV];
 const RUN = `${Date.now() % 1_000_000}`;
 const SLUG = `pr4-${RUN}`;
-const ORIGIN = 'https://mcp.pr4.test';
 const AMS_APP = `https://ams-app-${RUN}.example/cimd.json`;
 const HYPHA_APP = `https://hypha-app-${RUN}.example/cimd.json`;
 
@@ -106,12 +105,6 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
          values ($1, 'postgres', 'production', 'main', 'L1', 'neon', 'active', $2)`,
         [channelId, `env:${SOURCE_ENV}`],
       );
-      for (const slug of [SLUG, 'hypha'])
-        await q(
-          `insert into as_oauth_resource (id, identifier, name, disabled) values (gen_random_uuid()::text, $1, $1, false)
-           on conflict (identifier) do update set disabled = false`,
-          [`${ORIGIN}/mcp/${slug}`],
-        );
       await q(
         `insert into client_profiles (client_id, channel_id, kind, display_name, status) values
            ($1, $2, 'mcp_host', 'Ams app', 'active'), ($3, $4, 'mcp_host', 'Hypha app', 'active')`,
@@ -142,9 +135,6 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         await q(`delete from channel_sources where channel_id = $1`, [
           channelId,
         ]);
-        await q(`delete from as_oauth_resource where identifier like $1`, [
-          `${ORIGIN}/%`,
-        ]);
         await q(`delete from channels where id = $1`, [channelId]);
       }
       await source?.query(`delete from spaces where id = $1`, [spaceId]);
@@ -154,40 +144,11 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
 
     describe('findServedChannel (before any token)', () => {
       const served = (slug: string) =>
-        reads.findServedChannel(
-          {
-            slug,
-            resource: `${ORIGIN}/mcp/${slug}`,
-            environment: 'production',
-          },
-          db(),
-        );
+        reads.findServedChannel({ slug, environment: 'production' }, db());
 
-      it('serves Hypha and an active channel with a main source and an enabled resource row', async () => {
+      it("serves Hypha and an active channel with an active main source (the resource row is the authorization server's to answer)", async () => {
         expect(await served('hypha')).toMatchObject({ slug: 'hypha' });
         expect(await served(SLUG)).toEqual({ id: channelId, slug: SLUG });
-      });
-
-      it('the resource row is the MCP switch: disabled or missing is not served', async () => {
-        await q(
-          `update as_oauth_resource set disabled = true where identifier = $1`,
-          [`${ORIGIN}/mcp/${SLUG}`],
-        );
-        expect(await served(SLUG)).toBeNull();
-        await q(
-          `update as_oauth_resource set disabled = false where identifier = $1`,
-          [`${ORIGIN}/mcp/${SLUG}`],
-        );
-        expect(
-          await reads.findServedChannel(
-            {
-              slug: SLUG,
-              resource: `${ORIGIN}/mcp/somewhere-else`,
-              environment: 'production',
-            },
-            db(),
-          ),
-        ).toBeNull();
       });
 
       it('a suspended or pending channel, an unknown slug and another environment are not served', async () => {
@@ -204,11 +165,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         expect(await served('no-such-channel')).toBeNull();
         expect(
           await reads.findServedChannel(
-            {
-              slug: SLUG,
-              resource: `${ORIGIN}/mcp/${SLUG}`,
-              environment: 'staging',
-            },
+            { slug: SLUG, environment: 'staging' },
             db(),
           ),
         ).toBeNull();

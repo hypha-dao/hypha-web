@@ -253,6 +253,19 @@ run('channel grants and channel MCP resources', () => {
       expect((await reconcile(ctx)).drift).toBe(0);
     });
 
+    it("isResourceEnabled answers the app's MCP gate from the same row: enabled, disabled, missing (PR 4)", async () => {
+      const { isResourceEnabled } = await import('../resource-status');
+      expect(await isResourceEnabled(s.pool, AMS)).toBe(false); // no row yet
+      await activateChannel(ctx, { slug: 'amsterdam' });
+      expect(await isResourceEnabled(s.pool, AMS)).toBe(true);
+      await suspendChannel(ctx, { slug: 'amsterdam' });
+      expect(await isResourceEnabled(s.pool, AMS)).toBe(false);
+      await reactivateChannel(ctx, { slug: 'amsterdam' });
+      expect(await isResourceEnabled(s.pool, AMS)).toBe(true);
+      expect(await isResourceEnabled(s.pool, t.MCP_HYPHA)).toBe(true);
+      expect(await isResourceEnabled(s.pool, `${t.MCP}/nowhere`)).toBe(false);
+    });
+
     it("a new channel row takes its allowed scopes from the server's Hypha row, not the script's switch", async () => {
       // The running server has writes on (its seed wrote them to the Hypha rows); the script
       // runs without MCP_WRITES_ENABLED.

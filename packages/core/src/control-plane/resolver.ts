@@ -36,13 +36,13 @@ export type ServedChannel = {
 };
 
 /**
- * The channel a URL names, when it is served: active, with an active main source in the
- * environment, and its MCP resource row registered and enabled on the authorization server (the
- * row is the channel's "MCP on" switch, K152). Null otherwise, whatever the reason, so a caller
- * cannot tell an unknown channel from an inactive one. One query.
+ * The channel a URL names, when it can be served: active, with an active main source in the
+ * environment. Null otherwise, whatever the reason, so a caller cannot tell an unknown channel
+ * from an inactive one. One query. The channel's MCP resource row (its "MCP on" switch, K152) is
+ * the authorization server's to answer (`isResourceEnabled`); the app asks both.
  */
 export async function findServedChannel(
-  input: { slug: string; resource: string; environment?: string },
+  input: { slug: string; environment?: string },
   { db }: DbConfig = platform(),
 ): Promise<ServedChannel | null> {
   const environment = input.environment ?? DEFAULT_SOURCE_ENVIRONMENT;
@@ -53,8 +53,6 @@ export async function findServedChannel(
         on s.channel_id = ch.id and s.source_type = 'postgres'
        and s.purpose = ${MAIN_SOURCE_PURPOSE} and s.environment = ${environment}
        and s.status = 'active'
-      join as_oauth_resource r
-        on r.identifier = ${input.resource} and r.disabled is not true
      where ch.slug = ${input.slug} and ch.status = 'active'
      limit 1`);
   const [row] = rowsOf(result);
