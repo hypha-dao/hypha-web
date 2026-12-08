@@ -329,7 +329,11 @@ export const updateSpaceConfigurationById = async (
         .where(eq(spaces.id, nextParentId));
     }
 
-    const [updatedSpace] = hasPatchValues(patch)
+    // An archived space is detached from its parent, which is a write of its own.
+    const hasChange =
+      hasPatchValues(prepared) ||
+      (willBeArchived && originalSpace.parentId != null);
+    const [updatedSpace] = hasChange
       ? await tx.update(spaces).set(patch).where(eq(spaces.id, id)).returning()
       : [originalSpace];
 

@@ -283,4 +283,29 @@ describe('updates with nothing left to write', () => {
     expect(result.updatedSpace).toEqual(garden);
     expect(updates).toEqual([]);
   });
+
+  it('updateSpaceConfigurationById writes nothing for an archived space already without a parent', async () => {
+    const archived = { ...garden, flags: ['archived'] };
+    const { db, updates } = mockDb({ space: archived });
+
+    const result = await updateSpaceConfigurationById(
+      { id: archived.id, ...onlyFixedFields } as never,
+      { db: db as never },
+    );
+
+    expect(result.updatedSpace).toEqual(archived);
+    expect(updates).toEqual([]);
+  });
+
+  it('updateSpaceConfigurationById still detaches an archived space that has a parent', async () => {
+    const archived = { ...garden, parentId: 3, flags: ['archived'] };
+    const { db, updates } = mockDb({ space: archived });
+
+    await updateSpaceConfigurationById(
+      { id: archived.id, ...onlyFixedFields } as never,
+      { db: db as never },
+    );
+
+    expect(updates).toContainEqual({ parentId: null });
+  });
 });
