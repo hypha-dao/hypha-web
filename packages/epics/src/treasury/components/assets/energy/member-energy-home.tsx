@@ -281,21 +281,23 @@ export function MemberEnergyHome({
       data-energy-home=""
     >
       <header className="flex flex-col gap-4">
-        <p className={cn(EYEBROW, 'hidden sm:block')}>
-          {t('eyebrow', { name: spaceName })}
-        </p>
-        <div className="flex items-start justify-between gap-3">
-          <h1
-            className={cn(TITLE, 'min-w-0')}
-            style={{ fontFamily: 'var(--font-family-heading)' }}
-          >
-            {t('title')}
-          </h1>
-          <EnergyViewToggle
-            value="home"
-            onChange={onViewChange}
-            collectiveLabel={spaceName}
-          />
+        <div className="flex flex-col gap-1.5">
+          <p className={cn(EYEBROW, 'hidden sm:block')}>
+            {t('eyebrow', { name: spaceName })}
+          </p>
+          <div className="flex items-start justify-between gap-3">
+            <h1
+              className={cn(TITLE, 'min-w-0')}
+              style={{ fontFamily: 'var(--font-family-heading)' }}
+            >
+              {t('title')}
+            </h1>
+            <EnergyViewToggle
+              value="home"
+              onChange={onViewChange}
+              collectiveLabel={spaceName}
+            />
+          </div>
         </div>
         <TimeframeToggle value={timeframe} onChange={setTimeframe} />
         {awaitingPeriod && status ? (

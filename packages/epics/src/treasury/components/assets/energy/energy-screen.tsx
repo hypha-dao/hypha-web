@@ -111,7 +111,7 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
             view !== 'collective' && 'hidden',
           )}
         >
-          <header className="flex flex-col gap-3">
+          <header className="flex flex-col gap-1.5">
             <p className={cn(EYEBROW, 'hidden sm:block')}>
               {t('collectiveEyebrow', { name: collectiveLabel })}
             </p>
