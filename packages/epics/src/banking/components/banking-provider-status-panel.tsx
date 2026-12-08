@@ -23,6 +23,7 @@ import {
   type BankVerificationProcedurePublic,
 } from '../hooks/types';
 import { openBankVerificationFlowLink } from '../open-bank-verification-tos';
+import { openRequestedKycLink } from '../open-requested-kyc-link';
 import { BankingSandboxDemoBar } from './banking-sandbox-demo-bar';
 
 export type BankingProviderStatusPanelProps = {
@@ -140,6 +141,8 @@ function ProcedureRow({
   tTos,
   tAdvanced,
   ownerContext,
+  onRequestLink,
+  isRequestingLink = false,
 }: {
   kind: 'tos' | 'kyc' | 'sof';
   title: string;
@@ -149,6 +152,9 @@ function ProcedureRow({
   tTos: ReturnType<typeof useTranslations<'BankingTab.tosStatus'>>;
   tAdvanced: ReturnType<typeof useTranslations<'BankingTab.advanced'>>;
   ownerContext: BankingOwnerContext;
+  /** When set, the action requests a fresh link on click instead of linking to a stored URL. */
+  onRequestLink?: () => void;
+  isRequestingLink?: boolean;
 }) {
   const statusLabel = procedure.isComplete
     ? tAdvanced('stepCompleted')
@@ -172,12 +178,23 @@ function ProcedureRow({
           {statusLabel}
         </Badge>
       </div>
-      {procedure.action?.url || procedure.link ? (
+      {onRequestLink || procedure.action?.url || procedure.link ? (
         <div className="mt-3">
           {procedure.linkDisabled ? (
             <p className="text-1 text-muted-foreground">
               {getProcedureLinkHint(kind, procedure, tAdvanced, ownerContext)}
             </p>
+          ) : onRequestLink ? (
+            <Button
+              type="button"
+              colorVariant="accent"
+              size="sm"
+              className="w-fit"
+              disabled={isRequestingLink}
+              onClick={onRequestLink}
+            >
+              {openLinkLabel}
+            </Button>
           ) : (
             <Button colorVariant="accent" size="sm" className="w-fit" asChild>
               <Link
@@ -245,8 +262,10 @@ function EndorsementValidationsList({
 
   const handleVerify = useCallback(
     async (endorsement: string) => {
-      const { kycLinkUrl } = await requestEndorsementKyc(endorsement);
-      window.open(kycLinkUrl, '_blank', 'noopener,noreferrer');
+      await openRequestedKycLink(async () => {
+        const { kycLinkUrl } = await requestEndorsementKyc(endorsement);
+        return kycLinkUrl;
+      });
       onOpenGear?.();
       await onRefreshStatus();
     },
@@ -406,6 +425,22 @@ function ProviderValidationsSection({
   onRefreshStatus: () => Promise<BankCustomerPublicStatus | null | undefined>;
   ownerContext: BankingOwnerContext;
 }) {
+  const { requestEndorsementKyc, isLoading: isRequestingSof } =
+    useRequestEndorsementKyc({ spaceSlug, basePath });
+
+  // The link is requested on click (dedicated=true), never prefetched with the status.
+  // An empty url means nothing is outstanding: refresh status instead of opening a tab.
+  const handleRequestSof = useCallback(async () => {
+    await openRequestedKycLink(async () => {
+      const { kycLinkUrl } = await requestEndorsementKyc(
+        'base',
+        'source_of_funds',
+      );
+      return kycLinkUrl;
+    });
+    await onRefreshStatus();
+  }, [onRefreshStatus, requestEndorsementKyc]);
+
   const sofQuestionnaire = showProcedures
     ? status.pendingRequirements?.sofQuestionnaire
     : null;
@@ -419,7 +454,6 @@ function ProviderValidationsSection({
         key: 'sof',
         status: 'pending',
         isComplete: false,
-        action: { type: 'link', url: sofQuestionnaire.link },
         linkDisabled: false,
       }
     : null;
@@ -467,6 +501,8 @@ function ProviderValidationsSection({
                 tTos={tTos}
                 tAdvanced={tAdvanced}
                 ownerContext={ownerContext}
+                onRequestLink={() => void handleRequestSof()}
+                isRequestingLink={isRequestingSof}
               />
             ) : null}
           </>
