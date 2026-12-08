@@ -1,9 +1,10 @@
 'use server';
 
 // TODO: #602 Define RLS Policies for Spaces Table
-import { createSpace, updateSpaceBySlug } from './mutations';
+import { updateSpaceBySlug } from './mutations';
+import { createVerifiedSpace } from './create-verified-space';
 import { CreateSpaceInput, UpdateSpaceBySlugInput } from '../types';
-import { schemaUpdateSpaceBySlug } from '../validation';
+import { schemaCreateSpaceInput, schemaUpdateSpaceBySlug } from '../validation';
 import { authorizeSpacePanelInteraction } from './authorize-space-panel-interaction';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 // TODO: #602 Define RLS Policies for Spaces Table
@@ -15,11 +16,17 @@ export async function createSpaceAction(
   { authToken }: { authToken?: string },
 ) {
   await requireSignedInPerson(authToken, { db });
+  const input = schemaCreateSpaceInput.parse(data);
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
-  const { slug } = data;
-  const createdSpace = await createSpace(data, { db });
-  revalidatePath(`/[lang]/dho/${slug}`, 'layout');
+  const createdSpace = await createVerifiedSpace(
+    input as CreateSpaceInput & {
+      web3SpaceId: number;
+      address: string;
+    },
+    { db, authToken: authToken as string },
+  );
+  revalidatePath(`/[lang]/dho/${input.slug}`, 'layout');
   return createdSpace;
 }
 
