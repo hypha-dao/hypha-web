@@ -140,8 +140,23 @@ function withNormalizedScreenLayout<T extends UpdateSpaceInput>(
   };
 }
 
+/** The on-chain id and address are fixed at creation: never part of an update. */
+function withoutFixedSpaceIdentity<T extends UpdateSpaceInput>(input: T): T {
+  const rest = { ...input } as T & { web3SpaceId?: unknown; address?: unknown };
+  delete rest.web3SpaceId;
+  delete rest.address;
+  return rest;
+}
+
+/** Drizzle rejects an empty `set`: with nothing to write, the update is skipped. */
+function hasPatchValues(patch: object): boolean {
+  return Object.values(patch).some((value) => value !== undefined);
+}
+
 async function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
-  const normalized = withNormalizedScreenLayout(input);
+  const normalized = withNormalizedScreenLayout(
+    withoutFixedSpaceIdentity(input),
+  );
   const layout = normalized.screenLayout;
   const hasScreenLabels = Boolean(
     layout && Object.keys(layout.labels).length > 0,
@@ -180,11 +195,13 @@ export const updateSpaceBySlug = async (
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
   const patch = await prepareSpaceUpdate(spaceFields);
   await rejectReplacementSpaceSlug(db, { lookupSlug: slug, patch });
-  const [updatedSpace] = await db
-    .update(spaces)
-    .set(patch)
-    .where(eq(spaces.slug, slug))
-    .returning();
+  const [updatedSpace] = hasPatchValues(patch)
+    ? await db
+        .update(spaces)
+        .set(patch)
+        .where(eq(spaces.slug, slug))
+        .returning()
+    : await db.select().from(spaces).where(eq(spaces.slug, slug)).limit(1);
 
   if (!updatedSpace) {
     throw new Error('Failed to update space');
@@ -215,11 +232,9 @@ export const updateSpaceById = async (
       throw new Error('Failed to update space: not found');
     }
 
-    const [updatedSpace] = await tx
-      .update(spaces)
-      .set(patch)
-      .where(eq(spaces.id, id))
-      .returning();
+    const [updatedSpace] = hasPatchValues(patch)
+      ? await tx.update(spaces).set(patch).where(eq(spaces.id, id)).returning()
+      : [originalSpace];
 
     if (!updatedSpace) {
       throw new Error('Failed to update space');
@@ -314,11 +329,13 @@ export const updateSpaceConfigurationById = async (
         .where(eq(spaces.id, nextParentId));
     }
 
-    const [updatedSpace] = await tx
-      .update(spaces)
-      .set(patch)
-      .where(eq(spaces.id, id))
-      .returning();
+    // An archived space is detached from its parent, which is a write of its own.
+    const hasChange =
+      hasPatchValues(prepared) ||
+      (willBeArchived && originalSpace.parentId != null);
+    const [updatedSpace] = hasChange
+      ? await tx.update(spaces).set(patch).where(eq(spaces.id, id)).returning()
+      : [originalSpace];
 
     if (!updatedSpace) {
       throw new Error('Failed to update space');
@@ -330,28 +347,4 @@ export const updateSpaceConfigurationById = async (
     await writeSpaceCapitals(db, id, capitals);
   }
   return result;
-};
-
-/**
- * Delete a space by slug
- *
- * @param slug - The slug of the space to delete
- * @param db - Database instance
- * @returns Boolean indicating if the deletion was successful
- */
-export const deleteSpaceBySlug = async (
-  { slug }: { slug: string },
-  { db }: { db: DatabaseInstance },
-): Promise<boolean> => {
-  try {
-    const result = await db
-      .delete(spaces)
-      .where(eq(spaces.slug, slug))
-      .returning();
-
-    return result.length > 0;
-  } catch (error) {
-    // Silent failure with return value
-    return false;
-  }
 };

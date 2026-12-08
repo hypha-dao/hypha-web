@@ -200,7 +200,6 @@ export const useCreateSpaceOrchestrator = ({
     ) => {
       let web3SpaceIdResult: number | undefined = undefined;
       let web3Executor: string | undefined = undefined;
-      let web2SpaceId: number | undefined = undefined;
       const uploadedFileUrls: {
         logoUrl?: string;
         leadImage?: string;
@@ -208,212 +207,197 @@ export const useCreateSpaceOrchestrator = ({
         ecosystemLogoUrlDark?: string;
       } = {};
 
-      try {
-        const {
-          logoUrl,
-          leadImage,
-          ecosystemLogoUrlLight,
-          ecosystemLogoUrlDark,
-          flags = [],
-        } = arg;
+      const {
+        logoUrl,
+        leadImage,
+        ecosystemLogoUrlLight,
+        ecosystemLogoUrlDark,
+        flags = [],
+      } = arg;
 
-        if (
-          logoUrl ||
-          leadImage ||
-          ecosystemLogoUrlLight ||
+      if (
+        logoUrl ||
+        leadImage ||
+        ecosystemLogoUrlLight ||
+        ecosystemLogoUrlDark
+      ) {
+        startTask('UPLOAD_FILES');
+
+        const uploadPromises: Promise<void>[] = [];
+
+        if (logoUrl instanceof File) {
+          uploadPromises.push(
+            uploadImage([logoUrl]).then((result) => {
+              uploadedFileUrls.logoUrl = getRequiredUploadResultUrl(
+                result,
+                'logoUrl',
+              );
+            }),
+          );
+        } else if (typeof logoUrl === 'string' && logoUrl) {
+          uploadedFileUrls.logoUrl = logoUrl;
+        }
+
+        if (leadImage instanceof File) {
+          uploadPromises.push(
+            uploadImage([leadImage]).then((result) => {
+              uploadedFileUrls.leadImage = getRequiredUploadResultUrl(
+                result,
+                'leadImage',
+              );
+            }),
+          );
+        } else if (typeof leadImage === 'string' && leadImage) {
+          uploadedFileUrls.leadImage = leadImage;
+        }
+
+        if (ecosystemLogoUrlLight instanceof File) {
+          uploadPromises.push(
+            uploadImage([ecosystemLogoUrlLight]).then((result) => {
+              uploadedFileUrls.ecosystemLogoUrlLight =
+                getRequiredUploadResultUrl(result, 'ecosystemLogoUrlLight');
+            }),
+          );
+        } else if (
+          typeof ecosystemLogoUrlLight === 'string' &&
+          ecosystemLogoUrlLight
+        ) {
+          uploadedFileUrls.ecosystemLogoUrlLight = ecosystemLogoUrlLight;
+        }
+
+        if (ecosystemLogoUrlDark instanceof File) {
+          uploadPromises.push(
+            uploadImage([ecosystemLogoUrlDark]).then((result) => {
+              uploadedFileUrls.ecosystemLogoUrlDark =
+                getRequiredUploadResultUrl(result, 'ecosystemLogoUrlDark');
+            }),
+          );
+        } else if (
+          typeof ecosystemLogoUrlDark === 'string' &&
           ecosystemLogoUrlDark
         ) {
-          startTask('UPLOAD_FILES');
-
-          const uploadPromises: Promise<void>[] = [];
-
-          if (logoUrl instanceof File) {
-            uploadPromises.push(
-              uploadImage([logoUrl]).then((result) => {
-                uploadedFileUrls.logoUrl = getRequiredUploadResultUrl(
-                  result,
-                  'logoUrl',
-                );
-              }),
-            );
-          } else if (typeof logoUrl === 'string' && logoUrl) {
-            uploadedFileUrls.logoUrl = logoUrl;
-          }
-
-          if (leadImage instanceof File) {
-            uploadPromises.push(
-              uploadImage([leadImage]).then((result) => {
-                uploadedFileUrls.leadImage = getRequiredUploadResultUrl(
-                  result,
-                  'leadImage',
-                );
-              }),
-            );
-          } else if (typeof leadImage === 'string' && leadImage) {
-            uploadedFileUrls.leadImage = leadImage;
-          }
-
-          if (ecosystemLogoUrlLight instanceof File) {
-            uploadPromises.push(
-              uploadImage([ecosystemLogoUrlLight]).then((result) => {
-                uploadedFileUrls.ecosystemLogoUrlLight =
-                  getRequiredUploadResultUrl(result, 'ecosystemLogoUrlLight');
-              }),
-            );
-          } else if (
-            typeof ecosystemLogoUrlLight === 'string' &&
-            ecosystemLogoUrlLight
-          ) {
-            uploadedFileUrls.ecosystemLogoUrlLight = ecosystemLogoUrlLight;
-          }
-
-          if (ecosystemLogoUrlDark instanceof File) {
-            uploadPromises.push(
-              uploadImage([ecosystemLogoUrlDark]).then((result) => {
-                uploadedFileUrls.ecosystemLogoUrlDark =
-                  getRequiredUploadResultUrl(result, 'ecosystemLogoUrlDark');
-              }),
-            );
-          } else if (
-            typeof ecosystemLogoUrlDark === 'string' &&
-            ecosystemLogoUrlDark
-          ) {
-            uploadedFileUrls.ecosystemLogoUrlDark = ecosystemLogoUrlDark;
-          }
-
-          await Promise.all(uploadPromises);
-          completeTask('UPLOAD_FILES');
-        } else {
-          startTask('UPLOAD_FILES');
-          completeTask('UPLOAD_FILES');
+          uploadedFileUrls.ecosystemLogoUrlDark = ecosystemLogoUrlDark;
         }
 
-        if (!uploadedFileUrls.logoUrl || !uploadedFileUrls.leadImage) {
-          throw new Error(
-            'Logo and hero banner are required before creating a space.',
-          );
-        }
-
-        startTask('CREATE_WEB3_SPACE');
-
-        const isSandbox = flags.includes('sandbox');
-        const isDemo = flags.includes('demo');
-        const isLive = !isDemo && !isSandbox;
-
-        let discoverability: number;
-        if (
-          typeof arg.discoverability === 'number' &&
-          arg.discoverability >= 0 &&
-          arg.discoverability <= 3
-        ) {
-          discoverability = arg.discoverability;
-        } else if (isSandbox) {
-          discoverability = 3;
-        } else if (isDemo) {
-          discoverability = 1;
-        } else {
-          discoverability = 0;
-        }
-
-        const access =
-          typeof arg.access === 'number' && arg.access >= 0 && arg.access <= 3
-            ? arg.access
-            : 2;
-
-        const joinMethod =
-          typeof arg.joinMethod === 'number' &&
-          arg.joinMethod >= 0 &&
-          arg.joinMethod <= 3
-            ? arg.joinMethod
-            : 2;
-
-        const inputCreateSpaceWeb3 = schemaCreateSpaceWeb3.parse({
-          quorum: 50,
-          unity: 80,
-          votingPowerSource: 2,
-          joinMethod,
-          exitMethod: 1,
-          access,
-          discoverability,
-        });
-
-        const txHash = await web3.createSpace(inputCreateSpaceWeb3);
-
-        const receipt = await publicClient.waitForTransactionReceipt({
-          hash: txHash as `0x${string}`,
-        });
-
-        const spaceData = getSpaceFromLogs(receipt.logs);
-        if (!spaceData?.spaceId || !spaceData?.executor) {
-          throw new Error(
-            'Failed to extract spaceId and executor from transaction logs',
-          );
-        }
-
-        web3SpaceIdResult = Number(spaceData.spaceId);
-        web3Executor = spaceData.executor as string;
-        completeTask('CREATE_WEB3_SPACE');
-
-        startTask('CREATE_WEB2_SPACE');
-        const inputCreateSpaceWeb2 = schemaCreateSpaceWeb2.parse({
-          ...arg,
-          web3SpaceId: web3SpaceIdResult,
-          address: web3Executor,
-        });
-        const createSpaceInput: CreateSpaceInput = {
-          ...inputCreateSpaceWeb2,
-          logoUrl: uploadedFileUrls.logoUrl,
-          leadImage: uploadedFileUrls.leadImage,
-          ecosystemLogoUrlLight: uploadedFileUrls.ecosystemLogoUrlLight,
-          ecosystemLogoUrlDark: uploadedFileUrls.ecosystemLogoUrlDark,
-        };
-        const draftCapitals = createSpaceInput.exchangeCapitals
-          ? null
-          : readExchangeCapitalsDraft();
-        const createdSpace = await web2.createSpace(
-          draftCapitals
-            ? { ...createSpaceInput, exchangeCapitals: draftCapitals }
-            : createSpaceInput,
-        );
-        if (createSpaceInput.exchangeCapitals || draftCapitals) {
-          clearExchangeCapitalsDraft();
-        }
-        web2SpaceId = createdSpace?.id;
-
-        if (person?.address && createdSpace?.id) {
-          try {
-            await createEvent({
-              type: 'joinSpace',
-              referenceEntity: 'space',
-              referenceId: createdSpace.id,
-              parameters: { memberAddress: person.address },
-            });
-          } catch (createEventError) {
-            // Space creation has already succeeded; avoid turning this into a hard failure.
-            console.error(
-              '[useCreateSpaceOrchestrator] Failed to create joinSpace event after successful space creation',
-              {
-                spaceId: createdSpace.id,
-                memberAddress: person.address,
-                error: createEventError,
-              },
-            );
-          }
-        }
-        completeTask('CREATE_WEB2_SPACE');
-      } catch (err) {
-        if (web2SpaceId && !web3SpaceIdResult) {
-          try {
-            const spaceToDelete = web2.createdSpace;
-            if (spaceToDelete?.slug) {
-              await web2.deleteSpaceBySlug({ slug: spaceToDelete.slug });
-            }
-          } catch (deleteError) {
-            console.error('Failed to cleanup Web2 space:', deleteError);
-          }
-        }
-        throw err;
+        await Promise.all(uploadPromises);
+        completeTask('UPLOAD_FILES');
+      } else {
+        startTask('UPLOAD_FILES');
+        completeTask('UPLOAD_FILES');
       }
+
+      if (!uploadedFileUrls.logoUrl || !uploadedFileUrls.leadImage) {
+        throw new Error(
+          'Logo and hero banner are required before creating a space.',
+        );
+      }
+
+      startTask('CREATE_WEB3_SPACE');
+
+      const isSandbox = flags.includes('sandbox');
+      const isDemo = flags.includes('demo');
+      const isLive = !isDemo && !isSandbox;
+
+      let discoverability: number;
+      if (
+        typeof arg.discoverability === 'number' &&
+        arg.discoverability >= 0 &&
+        arg.discoverability <= 3
+      ) {
+        discoverability = arg.discoverability;
+      } else if (isSandbox) {
+        discoverability = 3;
+      } else if (isDemo) {
+        discoverability = 1;
+      } else {
+        discoverability = 0;
+      }
+
+      const access =
+        typeof arg.access === 'number' && arg.access >= 0 && arg.access <= 3
+          ? arg.access
+          : 2;
+
+      const joinMethod =
+        typeof arg.joinMethod === 'number' &&
+        arg.joinMethod >= 0 &&
+        arg.joinMethod <= 3
+          ? arg.joinMethod
+          : 2;
+
+      const inputCreateSpaceWeb3 = schemaCreateSpaceWeb3.parse({
+        quorum: 50,
+        unity: 80,
+        votingPowerSource: 2,
+        joinMethod,
+        exitMethod: 1,
+        access,
+        discoverability,
+      });
+
+      const txHash = await web3.createSpace(inputCreateSpaceWeb3);
+
+      const receipt = await publicClient.waitForTransactionReceipt({
+        hash: txHash as `0x${string}`,
+      });
+
+      const spaceData = getSpaceFromLogs(receipt.logs);
+      if (!spaceData?.spaceId || !spaceData?.executor) {
+        throw new Error(
+          'Failed to extract spaceId and executor from transaction logs',
+        );
+      }
+
+      web3SpaceIdResult = Number(spaceData.spaceId);
+      web3Executor = spaceData.executor as string;
+      completeTask('CREATE_WEB3_SPACE');
+
+      startTask('CREATE_WEB2_SPACE');
+      const inputCreateSpaceWeb2 = schemaCreateSpaceWeb2.parse({
+        ...arg,
+        web3SpaceId: web3SpaceIdResult,
+        address: web3Executor,
+      });
+      const createSpaceInput: CreateSpaceInput = {
+        ...inputCreateSpaceWeb2,
+        logoUrl: uploadedFileUrls.logoUrl,
+        leadImage: uploadedFileUrls.leadImage,
+        ecosystemLogoUrlLight: uploadedFileUrls.ecosystemLogoUrlLight,
+        ecosystemLogoUrlDark: uploadedFileUrls.ecosystemLogoUrlDark,
+      };
+      const draftCapitals = createSpaceInput.exchangeCapitals
+        ? null
+        : readExchangeCapitalsDraft();
+      const createdSpace = await web2.createSpace(
+        draftCapitals
+          ? { ...createSpaceInput, exchangeCapitals: draftCapitals }
+          : createSpaceInput,
+      );
+      if (createSpaceInput.exchangeCapitals || draftCapitals) {
+        clearExchangeCapitalsDraft();
+      }
+
+      if (person?.address && createdSpace?.id) {
+        try {
+          await createEvent({
+            type: 'joinSpace',
+            referenceEntity: 'space',
+            referenceId: createdSpace.id,
+            parameters: { memberAddress: person.address },
+          });
+        } catch (createEventError) {
+          // Space creation has already succeeded; avoid turning this into a hard failure.
+          console.error(
+            '[useCreateSpaceOrchestrator] Failed to create joinSpace event after successful space creation',
+            {
+              spaceId: createdSpace.id,
+              memberAddress: person.address,
+              error: createEventError,
+            },
+          );
+        }
+      }
+      completeTask('CREATE_WEB2_SPACE');
     },
   );
 
