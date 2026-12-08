@@ -273,7 +273,7 @@ export function FilterMultiSelect({
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
               onChange={(event) => setQuery(event.currentTarget.value)}
-              className="h-9 w-full rounded-none border border-border bg-background px-3 text-1 text-foreground outline-none placeholder:text-muted-foreground"
+              className="box-border h-7 min-h-0 w-full appearance-none rounded-none border border-border bg-background px-2 py-0 text-1 leading-none text-foreground outline-none placeholder:text-muted-foreground"
             />
             <div
               id={listId}
