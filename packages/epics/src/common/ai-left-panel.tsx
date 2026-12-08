@@ -3958,7 +3958,9 @@ export function AiLeftPanel({
       </SidebarContent>
       <SidebarFooter
         className={cn(
-          'relative z-20 overflow-visible p-0',
+          // Drop the default footer gap-2 / p-2 so chips sit on the composer
+          // the same way as overview (`pb-2` only, no extra stack spacing).
+          'relative z-20 gap-0 overflow-visible p-0',
           conversationSurface,
         )}
       >
@@ -3993,6 +3995,9 @@ export function AiLeftPanel({
           isStreaming={isStreaming}
           composerDisabled={blockSpaceAiForInteraction}
           framed={embed === 'page'}
+          // Chips always sit above on the page embed; drop framed pt-3 so
+          // the gap is only the chip row’s pb-2 (same as overview).
+          flushTop={embed === 'page' && !blockSpaceAiForInteraction}
           topRule={embed !== 'page'}
           conversationMicrophone={
             conversationOpen

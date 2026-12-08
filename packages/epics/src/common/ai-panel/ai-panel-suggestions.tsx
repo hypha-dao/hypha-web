@@ -42,7 +42,8 @@ export function AiPanelSuggestions({
       <div
         className={cn(
           'bg-transparent',
-          wrap ? 'px-4 pt-1.5 pb-1.5' : wrapping ? 'pt-1' : 'px-6 pt-2 pb-1',
+          // Page embed: same chip→composer gap as overview (`pb-2`).
+          wrap ? 'px-4 pt-1.5 pb-2' : wrapping ? 'pt-1' : 'px-6 pt-2 pb-1',
         )}
         data-testid="ai-panel-suggestion-tags"
       >
