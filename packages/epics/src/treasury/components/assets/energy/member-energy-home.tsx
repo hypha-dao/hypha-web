@@ -225,11 +225,16 @@ export function MemberEnergyHome({
   const youUse = sum(home.use);
   const shareKnown = home.makeKnown && home.useKnown;
   const youShare = home.paired ? Math.max(0, youMake - youUse) : 0;
-  // Skeleton on cold load and on period switches (keepPreviousData can still
-  // hold 7d while Today is fetching — paint a skeleton, not dummy readings).
+  // A cold 7d aggregate often 503s once, then succeeds on retry. Until those
+  // retries are exhausted, keep the skeleton — the error copy plus example
+  // charts was what showed up on the phone before the data arrived.
+  const retryingTelemetry = Boolean(telemetryError) && !retriesExhausted;
   const personalLoading =
-    telemetryLoading && (telemetry === undefined || !matchingTelemetry);
-  const awaitingPeriod = Boolean(!live && !telemetryError && telemetryLoading);
+    (telemetryLoading || retryingTelemetry) &&
+    (telemetry === undefined || !matchingTelemetry);
+  const awaitingPeriod = Boolean(
+    !live && (retryingTelemetry || (!telemetryError && telemetryLoading)),
+  );
   const spaceMade = live
     ? matchingTelemetry!.totals.producedKwh
     : sum(spaceProduction);
