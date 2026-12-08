@@ -15,7 +15,9 @@ export default async function WhiteLabelWalletLayout({
   children: ReactNode;
   params: Promise<{ id: string; lang: string }>;
 }) {
-  await requireLoginHost();
+  // The tab check first: without login the list has no wallet, so a landing
+  // request is sent to the first tab, and any other request is the 404.
   await requireTab(params, 'wallet');
+  await requireLoginHost();
   return <>{children}</>;
 }

@@ -22,6 +22,11 @@ import { headers } from 'next/headers';
 import { tryDecodeUriPart } from '@hypha-platform/ui-utils';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
 import { refuseOtherPersonOnMappedHost } from '@web/lib/white-label/person-self-check';
+import {
+  communityForEnergyHome,
+  mappedHostSpaceSlug,
+  spacesForEnergyHome,
+} from '@web/lib/white-label/energy-home-scope';
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 /** Return whatever communities finished before the function 504. */
@@ -245,6 +250,8 @@ export async function GET(
     authToken,
   );
   if (otherPerson) return otherPerson;
+  // On a mapped host: only the host's own Space, without its bank details.
+  const hostSpaceSlug = mappedHostSpaceSlug(request);
 
   const deadlineAt = Date.now() + ENERGY_HOME_DEADLINE_MS;
 
@@ -274,14 +281,17 @@ export async function GET(
       return value;
     });
 
-    const spaces = await settleByDeadline(
-      () =>
-        findAllSpacesByWeb3SpaceIds(
-          { web3SpaceIds, parentOnly: false },
-          { db: appDb },
-        ),
-      deadlineAt,
-      [],
+    const spaces = spacesForEnergyHome(
+      await settleByDeadline(
+        () =>
+          findAllSpacesByWeb3SpaceIds(
+            { web3SpaceIds, parentOnly: false },
+            { db: appDb },
+          ),
+        deadlineAt,
+        [],
+      ),
+      hostSpaceSlug,
     );
     const mappings = await settleByDeadline(
       () =>
@@ -327,7 +337,9 @@ export async function GET(
           );
         }),
       )
-    ).filter((row): row is MemberEnergyHomeCommunity => row !== null);
+    )
+      .filter((row): row is MemberEnergyHomeCommunity => row !== null)
+      .map((row) => communityForEnergyHome(row, hostSpaceSlug));
 
     return NextResponse.json({ communities });
   } catch (error) {

@@ -25,12 +25,14 @@ import {
   WL_MODE_HEADER,
   WL_SECTIONS,
   WL_TABS,
+  WL_LANDING_HEADER,
   WL_TABS_HEADER,
   apiAllowlistFor,
   classifyLink,
   isApiReadAllowed,
   isApiWriteAllowed,
   isTabVisible,
+  landingTab,
   resolve,
   withoutLoginOnlyTabs,
   type ResolveOptions,
@@ -39,7 +41,7 @@ import {
   type WhiteLabelLinkContext,
 } from '..';
 import { isLoginHostRequest, requireLoginHost } from '../require-login';
-import { getSpaceTabs } from '../../../app/(wl)/_lib/tabs';
+import { getSpaceTabs, requireTab } from '../../../app/(wl)/_lib/tabs';
 
 const AUTH = JSON.stringify({
   privyClientId: 'client-1',
@@ -63,6 +65,48 @@ describe('the wallet tab', () => {
     expect(withoutLoginOnlyTabs(tabs, true)).toEqual(tabs);
     expect(withoutLoginOnlyTabs(tabs, false)).toEqual(['overview', 'members']);
     expect(withoutLoginOnlyTabs([], false)).toEqual([]);
+  });
+});
+
+describe('the landing never picks the wallet', () => {
+  it('landingTab skips a login-only tab; a list of only that tab still lands on it', () => {
+    expect(landingTab(['wallet', 'overview', 'members'])).toBe('overview');
+    expect(landingTab(['overview', 'wallet'])).toBe('overview');
+    expect(landingTab(['wallet'])).toBe('wallet');
+    expect(landingTab(undefined)).toBe('overview');
+  });
+
+  it('a read-only host whose client lists wallet first: the bare path redirects, never a 404', async () => {
+    set(
+      {
+        [WL_MODE_HEADER]: 'host',
+        [WL_TABS_HEADER]: 'wallet,overview',
+        [WL_LANDING_HEADER]: '1',
+      },
+      WALLET_LAYOUT,
+    );
+    await expect(
+      requireTab(Promise.resolve({ id: 's-landing-ro', lang: 'en' }), 'wallet'),
+    ).rejects.toThrow('NEXT_REDIRECT');
+  });
+
+  it('a login host whose Space puts Wallet first: the bare path goes to the next tab', async () => {
+    set(
+      { ...LOGIN, [WL_LANDING_HEADER]: '1' },
+      { order: ['wallet', 'overview', 'members'] },
+    );
+    await expect(
+      requireTab(
+        Promise.resolve({ id: 's-landing-login', lang: 'en' }),
+        'wallet',
+      ),
+    ).rejects.toThrow('NEXT_REDIRECT');
+    await expect(
+      requireTab(
+        Promise.resolve({ id: 's-landing-login', lang: 'en' }),
+        'overview',
+      ),
+    ).resolves.toBeUndefined();
   });
 });
 
@@ -133,7 +177,7 @@ describe('the wallet layout', () => {
     state.requireTab.mockClear();
   });
 
-  it('checks the login first, then the Space screen', async () => {
+  it('checks the Space screen first (so a landing can redirect), then the login', async () => {
     // The layout's JSX uses the classic runtime in this test setup.
     (globalThis as { React?: typeof React }).React = React;
     vi.resetModules();
@@ -145,6 +189,16 @@ describe('the wallet layout', () => {
     );
     const params = Promise.resolve({ id: 's1', lang: 'en' });
 
+    // A landing request the tab check redirects never reaches the login check.
+    state.requireTab.mockImplementationOnce(async () => {
+      throw new Error('NEXT_REDIRECT');
+    });
+    set({ [WL_MODE_HEADER]: 'host' });
+    await expect(Layout({ children: null, params })).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+
+    // Past the tab check, a read-only host and the frame are still the 404.
     set({ [WL_MODE_HEADER]: 'host' });
     await expect(Layout({ children: null, params })).rejects.toThrow(
       'NOT_FOUND',
@@ -153,11 +207,10 @@ describe('the wallet layout', () => {
     await expect(Layout({ children: null, params })).rejects.toThrow(
       'NOT_FOUND',
     );
-    expect(state.requireTab).not.toHaveBeenCalled();
 
     set(LOGIN);
     await Layout({ children: null, params });
-    expect(state.requireTab).toHaveBeenCalledWith(params, 'wallet');
+    expect(state.requireTab).toHaveBeenLastCalledWith(params, 'wallet');
     vi.doUnmock('../../../app/(wl)/_lib/tabs');
   });
 });

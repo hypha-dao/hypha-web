@@ -147,7 +147,16 @@ export function isTabVisible(
   return (tabs as readonly string[]).includes(tab);
 }
 
-/** The landing tab: the first listed (the first in product order for all). */
+/**
+ * The landing tab: the first listed (the first in product order for all),
+ * skipping tabs that need a signed-in visitor (Wallet): the landing is for
+ * everyone, signed in or not. Only a list of nothing else lands on one.
+ */
 export function landingTab(tabs: readonly Tab[] | undefined): Tab {
-  return tabs?.[0] ?? WL_TABS[0];
+  const list = tabs ?? WL_TABS;
+  return (
+    list.find((tab) => !WL_LOGIN_ONLY_TABS.includes(tab)) ??
+    list[0] ??
+    WL_TABS[0]
+  );
 }

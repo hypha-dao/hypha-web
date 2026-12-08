@@ -23,7 +23,9 @@ export async function refuseOtherPersonOnMappedHost(
   try {
     self = await resolvePersonFromAuthToken(authToken);
   } catch {
-    // Fail closed: a lookup that cannot answer never lets the request through.
+    // Fail closed: a lookup that throws never lets the request through. (A
+    // lookup that fails inside the resolver's own fallback returns no person:
+    // that is the 401 below, also a refusal.)
     return NextResponse.json({ error: 'Failed to verify' }, { status: 500 });
   }
   if (!self) {
