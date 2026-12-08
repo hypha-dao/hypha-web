@@ -290,7 +290,7 @@ export function MemberEnergyHome({
       data-energy-home=""
     >
       <header className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <p className={cn(EYEBROW, 'hidden sm:block')}>
             {t('eyebrow', { name: spaceName })}
           </p>
