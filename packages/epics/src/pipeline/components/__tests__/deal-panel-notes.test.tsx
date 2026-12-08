@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DealPanel } from '../deal-panel';
@@ -47,8 +47,8 @@ vi.mock('@hypha-platform/core/client', () => ({
     isLoading: false,
   }),
   useDealMutations: () => ({
-    patchDeal: vi.fn(),
-    deleteDeal: vi.fn(),
+    patchDeal: vi.fn(() => Promise.resolve({})),
+    deleteDeal: vi.fn(() => Promise.resolve(true)),
     isDeleting: false,
   }),
   usePipelineConfig: () => ({
@@ -107,21 +107,35 @@ vi.mock('@hypha-platform/ui', () => ({
 afterEach(cleanup);
 
 describe('DealPanel notes field', () => {
-  it('updates the Notes textarea when deal.notes changes', () => {
-    const useMembers = (() => ({
-      persons: { data: [] },
-    })) as never;
+  const useMembers = (() => ({
+    persons: { data: [] },
+  })) as never;
+
+  it('shows refreshed notes after a completed edit', () => {
     const { getByTestId, rerender } = render(
       <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
     );
-    expect(
-      (getByTestId('deal-panel-notes') as HTMLTextAreaElement).defaultValue,
-    ).toBe('notes-sentinel-alpha');
+    const field = () => getByTestId('deal-panel-notes') as HTMLTextAreaElement;
+    expect(field().value).toBe('notes-sentinel-alpha');
+
+    fireEvent.change(field(), { target: { value: 'notes-sentinel-typed' } });
+    fireEvent.blur(field());
+    expect(field().value).toBe('notes-sentinel-typed');
 
     h.deal = { ...h.deal, notes: 'notes-sentinel-beta' };
     rerender(<DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />);
-    expect(
-      (getByTestId('deal-panel-notes') as HTMLTextAreaElement).defaultValue,
-    ).toBe('notes-sentinel-beta');
+    expect(field().value).toBe('notes-sentinel-beta');
+  });
+
+  it('keeps an in-progress Notes draft when saved notes refresh', () => {
+    const { getByTestId, rerender } = render(
+      <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
+    );
+    const field = () => getByTestId('deal-panel-notes') as HTMLTextAreaElement;
+    fireEvent.change(field(), { target: { value: 'notes-sentinel-typed' } });
+
+    h.deal = { ...h.deal, notes: 'notes-sentinel-beta' };
+    rerender(<DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />);
+    expect(field().value).toBe('notes-sentinel-typed');
   });
 });

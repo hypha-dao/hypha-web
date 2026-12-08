@@ -91,6 +91,7 @@ function DealDescription({
           value={draft}
           aria-label={t('fields.notes')}
           onChange={(event) => setDraft(event.target.value)}
+          disabled={saving}
           data-testid="deal-description-editor"
         />
         <div className="flex flex-wrap gap-2">

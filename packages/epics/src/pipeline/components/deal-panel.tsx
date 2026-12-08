@@ -409,14 +409,10 @@ export function DealPanel({
         />
       </Field>
       <Field label={t('fields.notes')}>
-        <Textarea
-          key={`notes-${deal.id}-${deal.notes ?? ''}`}
-          defaultValue={deal.notes ?? ''}
-          data-testid="deal-panel-notes"
-          onBlur={(e) => {
-            const notes = e.target.value.trim() || null;
-            if (notes !== deal.notes) schedule({ notes });
-          }}
+        <NotesField
+          dealId={deal.id}
+          notes={deal.notes}
+          onCommit={(notes) => schedule({ notes })}
         />
       </Field>
       <Field label={t('fields.tags')}>
@@ -516,6 +512,46 @@ export function DealPanel({
         {t('delete', itemLabels)}
       </Button>
     </div>
+  );
+}
+
+function NotesField({
+  dealId,
+  notes,
+  onCommit,
+}: {
+  dealId: number;
+  notes: string | null;
+  onCommit: (notes: string | null) => void;
+}) {
+  const [draft, setDraft] = React.useState(notes ?? '');
+  const dirtyRef = React.useRef(false);
+
+  React.useEffect(() => {
+    dirtyRef.current = false;
+    setDraft(notes ?? '');
+  }, [dealId]);
+
+  React.useEffect(() => {
+    if (!dirtyRef.current) {
+      setDraft(notes ?? '');
+    }
+  }, [notes]);
+
+  return (
+    <Textarea
+      value={draft}
+      data-testid="deal-panel-notes"
+      onChange={(event) => {
+        dirtyRef.current = true;
+        setDraft(event.target.value);
+      }}
+      onBlur={(event) => {
+        const next = event.target.value.trim() || null;
+        dirtyRef.current = false;
+        if (next !== notes) onCommit(next);
+      }}
+    />
   );
 }
 
