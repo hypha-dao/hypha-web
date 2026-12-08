@@ -151,6 +151,38 @@ describe('loadMcpConfig', () => {
     expect(c.active!.forChannel('hypha').audience).toBe(
       'https://mcp.example.com/mcp/hypha',
     );
+    // No `/mcp` configured: the legacy path is off whatever its switch says.
+    expect(c.active!.legacyEnabled).toBe(false);
+  });
+
+  it('the legacy audience is the configured /mcp entry on the MCP origin, exactly', () => {
+    const pick = (resources: string[]) =>
+      loadMcpConfig({ MCP_SERVER_ENABLED: 'true' }, { ...AS, resources })
+        .active!;
+    // An API resource whose path ends in /mcp is not it.
+    expect(
+      pick(['https://api.example.com/v2/mcp', 'https://mcp.example.com/mcp'])
+        .audience,
+    ).toBe('https://mcp.example.com/mcp');
+    // The configured string is kept as is (a query included).
+    expect(pick(['https://mcp.example.com/mcp?v=1']).audience).toBe(
+      'https://mcp.example.com/mcp?v=1',
+    );
+  });
+
+  it("the host is that of Hypha's own MCP resource, whatever is listed first", () => {
+    const c = loadMcpConfig(
+      { MCP_SERVER_ENABLED: 'true' },
+      {
+        ...AS,
+        resources: [
+          'https://other.example.com/mcp/test',
+          'https://mcp.example.com/mcp',
+        ],
+      },
+    );
+    expect(c.host).toBe('mcp.example.com');
+    expect(c.active!.legacyEnabled).toBe(true);
   });
 
   it('the legacy path is on unless MCP_LEGACY_PATH_ENABLED is exactly "false"', () => {

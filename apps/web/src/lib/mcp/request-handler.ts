@@ -186,8 +186,11 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
     const { active } = config;
 
     if (slug === undefined) {
-      // The legacy `/mcp` is Hypha's, while its switch is on (`MCP_LEGACY_PATH_ENABLED`).
+      // The legacy `/mcp` is Hypha's, while it is on (configured, `MCP_LEGACY_PATH_ENABLED`), and
+      // follows Hypha's channel row like `/mcp/hypha`: a suspended Hypha stops both.
       if (!active.legacyEnabled) return { response: notFound() };
+      const hypha = await deps.findChannel(HYPHA_CHANNEL_SLUG);
+      if (hypha?.status !== 'active') return { response: notFound() };
       return {
         active,
         channel: HYPHA_CHANNEL_SLUG,

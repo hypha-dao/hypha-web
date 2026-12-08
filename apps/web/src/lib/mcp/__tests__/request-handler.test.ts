@@ -791,7 +791,7 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
       ctx('hypha'),
     );
     expect(r.status).toBe(500);
-    expect(await r.text()).not.toContain('secret');
+    expect(await r.json()).toEqual({ error: 'server_error' });
     expectHeaders(r);
     expect(features.listSpaces).not.toHaveBeenCalled();
   });
@@ -834,6 +834,24 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
       ctx('hypha'),
     );
     expect(r.status).toBe(403);
+  });
+
+  it('a suspended Hypha row stops the legacy /mcp too (same 404, before auth)', async () => {
+    const { handlers } = setup(
+      {},
+      { findChannel: async () => ({ status: 'suspended' }) },
+    );
+    const token = await issuer.sign(AUDIENCE);
+    for (const r of [
+      await handlers.mcp(at(AUDIENCE, token)),
+      await handlers.metadata(
+        new Request(METADATA, { headers: { host: HOST } }),
+      ),
+    ]) {
+      expect(r.status).toBe(404);
+      expect(await r.text()).toBe('Not found');
+      expect(r.headers.get('www-authenticate')).toBeNull();
+    }
   });
 
   describe('the legacy /mcp switch (MCP_LEGACY_PATH_ENABLED)', () => {

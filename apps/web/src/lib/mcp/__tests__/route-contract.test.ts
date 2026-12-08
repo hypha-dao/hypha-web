@@ -113,8 +113,11 @@ describe('framework config', () => {
       const at = source.indexOf(`source: '${path}'`);
       expect(at, path).toBeGreaterThan(-1);
       const rule = source.slice(at, source.indexOf('],', at));
-      expect(rule).toContain('MCP_CACHE_CONTROL');
-      expect(rule).toContain('MCP_VARY');
+      // Each value on its own header key, not only present somewhere in the rule.
+      expect(rule).toContain(
+        "{ key: 'Cache-Control', value: MCP_CACHE_CONTROL }",
+      );
+      expect(rule).toContain("{ key: 'Vary', value: MCP_VARY }");
     }
   });
 
