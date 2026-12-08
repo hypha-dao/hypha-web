@@ -78,19 +78,52 @@ describe('mentionCandidatesForPersonTeam', () => {
     expect(rows.map((row) => row.displayLabel)).toEqual(['Invited Teammate']);
   });
 
-  it('keeps invited room members who are not on the card yet', () => {
+  it('excludes a removed teammate who is still in the room', () => {
     const rows = mentionCandidatesForPersonTeam({
       spaceMembers,
       teamPersonIds: [vlad.id],
       personIdToMatrixUserId,
       extraCandidates: [
-        { userId: '@invitee:example.org', displayLabel: 'Invited Peer' },
+        {
+          userId: '@grok:example.org',
+          displayLabel: 'Grok Test',
+          slug: 'grok-test',
+        },
       ],
       currentUserId: '@vlad:example.org',
       unknownLabel: UNKNOWN,
     });
 
-    expect(rows.map((row) => row.displayLabel)).toEqual(['Invited Peer']);
+    expect(rows.map((row) => row.userId)).toEqual([]);
+    expect(rows.some((row) => row.displayLabel === 'Grok Test')).toBe(false);
+    expect(rows.some((row) => row.userId === '@grok:example.org')).toBe(false);
+  });
+
+  it('uses a room member only to fill a current teammate Matrix id', () => {
+    const adaOnTeam = person(22, 'Ada', 'Lovelace');
+    adaOnTeam.slug = 'ada-lovelace';
+    const rows = mentionCandidatesForPersonTeam({
+      spaceMembers: [vlad, adaOnTeam],
+      teamPersonIds: [vlad.id, adaOnTeam.id],
+      personIdToMatrixUserId: { 11: '@vlad:example.org' },
+      extraCandidates: [
+        {
+          userId: '@ada:example.org',
+          displayLabel: 'Ada From Room',
+          slug: 'ada-lovelace',
+        },
+        {
+          userId: '@grok:example.org',
+          displayLabel: 'Grok Test',
+          slug: 'grok-test',
+        },
+      ],
+      currentUserId: '@vlad:example.org',
+      unknownLabel: UNKNOWN,
+    });
+
+    expect(rows.map((row) => row.userId)).toEqual(['@ada:example.org']);
+    expect(rows[0]?.displayLabel).toBe('Ada Lovelace');
   });
 });
 

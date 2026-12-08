@@ -3120,8 +3120,9 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       );
       return list;
     }
-    // Pipeline thread: the card team, not the whole space roster. Room
-    // members (join/invite) fill in people the roster has not mapped yet.
+    // Pipeline thread: the current card team only. Room join/invite is
+    // used to fill a Matrix id or label for those people, never to add
+    // former teammates who are still in the room.
     if (isPipelineThread) {
       return mentionCandidatesForPersonTeam({
         spaceMembers,
