@@ -498,22 +498,22 @@ export const ButtonProfile = ({
                     className={menuItemClass}
                     onClick={onChangeThemeMode}
                   >
+                    <Repeat className="craft-icon" aria-hidden />
                     <span className="flex-1">
                       {resolvedTheme === 'dark'
                         ? t('switchToLightMode')
                         : t('switchToDarkMode')}
                     </span>
-                    <Repeat className="craft-icon" aria-hidden />
                   </DropdownMenuItem>
                 ) : null}
                 <DropdownMenuItem
                   className={menuItemClass}
                   onClick={showMfaEnrollmentModal}
                 >
+                  <Shield className="craft-icon" aria-hidden />
                   <span className="flex-1">
                     {hasMfaMethods ? t('updateMfa') : t('protectMfa')}
                   </span>
-                  <Shield className="craft-icon" aria-hidden />
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               {onDelete ? (
@@ -529,8 +529,8 @@ export const ButtonProfile = ({
                     )}
                     disabled
                   >
-                    <span className="flex-1">{t('delete')}</span>
                     <TrashIcon className="craft-icon" aria-hidden />
+                    <span className="flex-1">{t('delete')}</span>
                   </DropdownMenuItem>
                 </>
               ) : null}
@@ -543,12 +543,12 @@ export const ButtonProfile = ({
                   'text-error-11 focus:bg-error-3 focus:text-error-12 data-[highlighted]:bg-error-3',
                 )}
               >
-                <span className="flex-1">{t('logout')}</span>
                 {loggingOut ? (
                   <Loader2 className="craft-icon animate-spin" aria-hidden />
                 ) : (
                   <LogOutIcon className="craft-icon" aria-hidden />
                 )}
+                <span className="flex-1">{t('logout')}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -728,12 +728,12 @@ export const ButtonProfile = ({
                         onChangeThemeMode();
                       }}
                     >
+                      <Repeat className="craft-icon text-muted-foreground" />
                       <span className="flex-1">
                         {resolvedTheme === 'dark'
                           ? t('switchToLightMode')
                           : t('switchToDarkMode')}
                       </span>
-                      <Repeat className="craft-icon text-muted-foreground" />
                     </button>
                   ) : null}
 
@@ -745,10 +745,10 @@ export const ButtonProfile = ({
                       showMfaEnrollmentModal();
                     }}
                   >
+                    <Shield className="craft-icon text-muted-foreground" />
                     <span className="flex-1">
                       {hasMfaMethods ? t('updateMfa') : t('protectMfa')}
                     </span>
-                    <Shield className="craft-icon text-muted-foreground" />
                   </button>
                 </div>
 
@@ -768,8 +768,8 @@ export const ButtonProfile = ({
                       }}
                       disabled
                     >
-                      <span className="flex-1">{t('delete')}</span>
                       <TrashIcon className="craft-icon text-error-11" />
+                      <span className="flex-1">{t('delete')}</span>
                     </button>
                   ) : null}
 
@@ -785,12 +785,12 @@ export const ButtonProfile = ({
                     }}
                     disabled={loggingOut}
                   >
-                    <span className="flex-1">{t('logout')}</span>
                     {loggingOut ? (
                       <Loader2 className="craft-icon animate-spin text-error-11" />
                     ) : (
                       <LogOutIcon className="craft-icon text-error-11" />
                     )}
+                    <span className="flex-1">{t('logout')}</span>
                   </button>
                 </div>
               </div>
@@ -1074,22 +1074,22 @@ export const ButtonProfile = ({
                       className={menuItemClass}
                       onClick={onChangeThemeMode}
                     >
+                      <Repeat className="craft-icon" aria-hidden />
                       <span className="flex-1">
                         {resolvedTheme === 'dark'
                           ? t('switchToLightMode')
                           : t('switchToDarkMode')}
                       </span>
-                      <Repeat className="craft-icon" aria-hidden />
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem
                     className={menuItemClass}
                     onClick={showMfaEnrollmentModal}
                   >
+                    <Shield className="craft-icon" aria-hidden />
                     <span className="flex-1">
                       {hasMfaMethods ? t('updateMfa') : t('protectMfa')}
                     </span>
-                    <Shield className="craft-icon" aria-hidden />
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
 
@@ -1106,8 +1106,8 @@ export const ButtonProfile = ({
                       )}
                       disabled
                     >
-                      <span className="flex-1">{t('delete')}</span>
                       <TrashIcon className="craft-icon" aria-hidden />
+                      <span className="flex-1">{t('delete')}</span>
                     </DropdownMenuItem>
                   </>
                 ) : null}
@@ -1122,12 +1122,12 @@ export const ButtonProfile = ({
                     'text-error-11 focus:bg-error-3 focus:text-error-12 data-[highlighted]:bg-error-3',
                   )}
                 >
-                  <span className="flex-1">{t('logout')}</span>
                   {loggingOut ? (
                     <Loader2 className="craft-icon animate-spin" aria-hidden />
                   ) : (
                     <LogOutIcon className="craft-icon" aria-hidden />
                   )}
+                  <span className="flex-1">{t('logout')}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
