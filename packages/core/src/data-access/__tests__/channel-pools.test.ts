@@ -96,6 +96,7 @@ describe('channel pools (per server instance)', () => {
     const { pools, opened } = harness({ max: 2 });
     await pools.prepare(source('a'));
     await pools.prepare(source('b'));
+    await vi.advanceTimersByTimeAsync(20); // past the grace period: no request on them now
     await pools.prepare(source('a')); // a is now the most recent
     await pools.prepare(source('c'));
     expect(pools.size()).toBe(2);
@@ -169,5 +170,66 @@ describe('channel pools: a new secret under the same key', () => {
       'postgres://enc:one',
       'postgres://enc:two',
     ]);
+  });
+});
+
+describe('channel pools: a running request keeps its pool (review fixes)', () => {
+  it('over the cap, a pool used within the grace period is not evicted; it goes once quiet', async () => {
+    vi.useFakeTimers();
+    const { pools } = harness({ max: 1 });
+    await pools.prepare(source('a'));
+    // Request A is running on channel a: B's prepare must not take a's pool away.
+    await pools.prepare(source('b'));
+    expect(pools.connection('a')).toBeDefined();
+    expect(pools.size()).toBe(2);
+    // Later (a quiet for longer than the grace period), the next fill evicts it.
+    await vi.advanceTimersByTimeAsync(20);
+    await pools.prepare(source('c'));
+    expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
+  });
+
+  it('a query counts as use: a pool queried within the idle period is not closed as idle', async () => {
+    vi.useFakeTimers();
+    const { pools, opened } = harness({ idleCloseMs: 1000 });
+    await pools.prepare(source('a'));
+    await vi.advanceTimersByTimeAsync(800);
+    pools.connection('a');
+    await vi.advanceTimersByTimeAsync(800);
+    expect(pools.connection('a')).toBe(opened[0]!.database);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
+  });
+
+  it('a slow open of an old secret never replaces the pool of a newer one', async () => {
+    let releaseOld: () => void = () => undefined;
+    const opened: string[] = [];
+    const pools = createChannelPools({
+      readSecret: async (ref) => {
+        if (ref === 'enc:old')
+          await new Promise<void>((resolve) => {
+            releaseOld = resolve;
+          });
+        return ref;
+      },
+      adapters: {
+        postgres: {
+          open: (_s, secret) => {
+            opened.push(secret);
+            return {
+              database: { secret } as never,
+              close: async () => undefined,
+            };
+          },
+        },
+      },
+      log: () => undefined,
+      closeGraceMs: 10,
+    });
+    const old = pools.prepare(source('a', { secretRef: 'enc:old' }));
+    await pools.prepare(source('a', { secretRef: 'enc:new' }));
+    releaseOld();
+    await old;
+    expect(opened).toEqual(['enc:new', 'enc:old']);
+    expect(pools.connection('a')).toEqual({ secret: 'enc:new' });
   });
 });

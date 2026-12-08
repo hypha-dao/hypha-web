@@ -7,8 +7,18 @@ import invariant from 'tiny-invariant';
 
 type Database = NeonHttpDatabase<typeof schema>;
 
+/** The Neon driver settings a connection string needs: a local proxy, or Neon over WebSocket. */
+type DriverKind = 'local' | 'neon';
+const driverKind = (connectionString: string): DriverKind =>
+  connectionString.includes('localhost') ? 'local' : 'neon';
+
+/**
+ * Writes the driver's settings, which are global to the process (`neonConfig`). Only the app
+ * database's connection string sets them; a channel source must need the same ones
+ * (`createDatabase`).
+ */
 function configureDriver(connectionString: string) {
-  if (connectionString.includes('localhost')) {
+  if (driverKind(connectionString) === 'local') {
     neonConfig.wsProxy = (host) => `${host}:5433/v1`;
     neonConfig.useSecureWebSocket = false;
     neonConfig.pipelineTLS = false;
@@ -19,9 +29,12 @@ function configureDriver(connectionString: string) {
   }
 }
 
+function appConnectionString() {
+  return process.env.BRANCH_DB_URL || process.env.DEFAULT_DB_URL;
+}
+
 function createDb() {
-  const connectionString =
-    process.env.BRANCH_DB_URL || process.env.DEFAULT_DB_URL;
+  const connectionString = appConnectionString();
 
   invariant(
     connectionString,
@@ -40,10 +53,24 @@ function createDb() {
  */
 export function createDatabase(
   connectionString: string,
-  options: { max: number },
+  options: { max: number; onError?: (error: Error) => void },
 ): { database: AppDatabase; close: () => Promise<void> } {
-  configureDriver(connectionString);
+  // The driver settings are global: a source that needs other settings than the app database
+  // would change them for every pool in the process. Refuse it instead (the caller fails closed).
+  const app = appConnectionString();
+  invariant(
+    app,
+    'db connectionString (BRANCH_DB_URL or DEFAULT_DB_URL) is not set',
+  );
+  if (driverKind(connectionString) !== driverKind(app))
+    throw new Error(
+      'channel source needs other driver settings than the app database',
+    );
+  configureDriver(app);
   const pool = new Pool({ connectionString, max: options.max });
+  // An idle connection dropped by the remote end is emitted as 'error': without a listener it
+  // would end the process (every channel, Hypha included).
+  pool.on('error', (error: Error) => options.onError?.(error));
   return { database: drizzle(pool, { schema }), close: () => pool.end() };
 }
 

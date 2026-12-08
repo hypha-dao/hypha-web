@@ -103,6 +103,13 @@ describe('decideChannelAccess (no input, no output)', () => {
       ok: false,
       code: 'mixed_channels',
     });
+    // Refused the same way when the channel is suspended: the token is wrong whatever its state.
+    expect(
+      decideChannelAccess(
+        on(['amsterdam', 'hypha']),
+        row({ channel: { id: 'ams', slug: 'amsterdam', status: 'suspended' } }),
+      ),
+    ).toEqual({ ok: false, code: 'mixed_channels' });
     // Its own channel is Amsterdam: the API resource is on the same channel.
     expect(
       decideChannelAccess(

@@ -304,6 +304,37 @@ export type ChangeSpacesResult =
  * row is locked exclusively while the grant is written, so two changes at the same time run one
  * after the other, and a disconnect at the same time cannot leave a grant behind.
  */
+/** The app's consent row and the channel its Space choice is on (`appChannel`), as stored now. */
+async function appChoiceChannel(
+  db: Pick<AuthDbPool, 'query'>,
+  personId: string,
+  appId: string,
+  lock: boolean,
+) {
+  const { rows } = await db.query<{
+    clientId: string;
+    scopes: unknown;
+    resources: unknown;
+  }>(
+    `select "clientId", scopes, resources from as_oauth_consent where id = $1 and "userId" = $2${
+      lock ? ' for update' : ''
+    }`,
+    [appId, personId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const { rows: hyphaChoice } = await db.query(
+    'select 1 from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
+    [personId, row.clientId, HYPHA_CHANNEL_ID],
+  );
+  const [consentChannel] = await consentChannels(db, [row]);
+  return {
+    row,
+    holdsHyphaChoice: hyphaChoice.length > 0,
+    channelId: appChannel(consentChannel!, hyphaChoice.length > 0),
+  };
+}
+
 export async function changeConnectedAppSpaces(
   pool: AuthDbPool,
   personId: string,
@@ -311,38 +342,37 @@ export async function changeConnectedAppSpaces(
   value: GrantValue,
   /**
    * Checks an explicit list against the Spaces of the app's channel before it is stored; throws
-   * `GrantError('unknown_space')` to refuse (see `assertChannelSpacesExist`).
+   * `GrantError('unknown_space')` to refuse (see `assertChannelSpacesExist`). Called before the
+   * transaction: it may read another channel's own database, which must not hold a connection and
+   * its transaction open here.
    */
   checkSpaces: (channelId: string, ids: number[]) => Promise<void>,
   /**
    * The channel the page showed for the app (`ConnectedApp.channelId`). When the app's channel is
    * another one now (for example the Hypha choice was revoked after the page loaded), nothing is
    * written (`not_editable`): the person edited a choice that is gone, and the page asks to reload.
+   * Without it (a page served before #2781 PR 4) only a Hypha choice can be changed.
    */
   expectedChannelId?: string,
 ): Promise<ChangeSpacesResult> {
+  const shown = (channelId: string) =>
+    expectedChannelId === undefined
+      ? channelId === HYPHA_CHANNEL_ID
+      : expectedChannelId === channelId;
+
+  // 1. The channel as stored now, and the list checked against it, outside any transaction.
+  const before = await appChoiceChannel(pool, personId, appId, false);
+  if (!before) return 'not_found';
+  if (!shown(before.channelId)) return 'not_editable';
+  if (value !== 'all') await checkSpaces(before.channelId, value);
+
+  // 2. Written only if the app's channel is still the one the list was checked against.
   return inTransaction(pool, async (tx) => {
-    const { rows } = await tx.query<{
-      clientId: string;
-      scopes: unknown;
-      resources: unknown;
-    }>(
-      'select "clientId", scopes, resources from as_oauth_consent where id = $1 and "userId" = $2 for update',
-      [appId, personId],
-    );
-    const row = rows[0];
-    if (!row) return 'not_found';
-    // The grant on the app's channel, the one its tokens read; the same channel as the list
-    // shows (`appChannel`).
-    const { rows: hyphaChoice } = await tx.query(
-      'select 1 from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
-      [personId, row.clientId, HYPHA_CHANNEL_ID],
-    );
-    const [consentChannel] = await consentChannels(tx, [row]);
-    const channelId = appChannel(consentChannel!, hyphaChoice.length > 0);
-    if (expectedChannelId !== undefined && expectedChannelId !== channelId)
-      return 'not_editable';
-    if (channelId !== HYPHA_CHANNEL_ID || !hyphaChoice.length) {
+    const now = await appChoiceChannel(tx, personId, appId, true);
+    if (!now) return 'not_found';
+    if (now.channelId !== before.channelId) return 'not_editable';
+    const { row, channelId } = now;
+    if (channelId !== HYPHA_CHANNEL_ID || !now.holdsHyphaChoice) {
       const { rows: stored } = await tx.query(
         'select 1 from as_client_grant where "userId" = $1 and "clientId" = $2 and channel_id = $3',
         [personId, row.clientId, channelId],
@@ -351,7 +381,6 @@ export async function changeConnectedAppSpaces(
       if (!stored.length && !asArray(row.scopes).includes('spaces:read'))
         return 'no_read_scope';
     }
-    if (value !== 'all') await checkSpaces(channelId, value);
     await replaceGrantIn(tx, personId, row.clientId, channelId, value);
     return 'ok';
   });

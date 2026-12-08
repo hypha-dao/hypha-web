@@ -927,6 +927,7 @@ run('channel grants and channel MCP resources', () => {
           app!.id,
           [1],
           checkWith(undefined),
+          amsterdamId,
         ),
       ).rejects.toMatchObject({ code: 'unknown_space' });
       await expect(
@@ -936,8 +937,20 @@ run('channel grants and channel MCP resources', () => {
           app!.id,
           [1],
           checkWith(async () => false),
+          amsterdamId,
         ),
       ).rejects.toMatchObject({ code: 'unknown_space' });
+      // A request that does not say which channel the page showed (a page served before PR 4)
+      // changes only a Hypha choice: refused here, nothing checked or written.
+      expect(
+        await changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          app!.id,
+          [1],
+          checkWith(async () => true),
+        ),
+      ).toBe('not_editable');
       expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toBe('all');
       // Amsterdam's source has the Space: stored on Amsterdam, Hypha untouched.
       const seen: { channelId: string; ids: readonly number[] }[] = [];
@@ -969,6 +982,7 @@ run('channel grants and channel MCP resources', () => {
           app!.id,
           'all',
           allowAll,
+          amsterdamId,
         ),
       ).toBe('ok');
       expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);

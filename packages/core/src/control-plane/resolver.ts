@@ -21,6 +21,17 @@ import { CONTROL_PLANE_ACTOR } from './queries';
  * The source environment is always named by the caller (K120); production unless told otherwise.
  */
 
+/**
+ * SQL test on a `channel_sources` row aliased `s`: a source the request path can read (an `env:`
+ * name the secret store accepts, or an app-tier `enc:` secret: requests hold the app key only).
+ * The same test as the ops script's `REQUEST_READABLE_SOURCE_SQL`, so activation, `reconcile` and
+ * requests agree.
+ */
+const REQUEST_READABLE_SOURCE = sql.raw(`(
+  (s.secret_ref ~ '^env:[A-Z][A-Z0-9_]{0,127}$' and s.secret_ref ~ '_(DB|DATABASE)_URL$')
+  or exists (select 1 from control_plane_secrets k
+              where 'enc:' || k.id::text = s.secret_ref and k.tier = 'app'))`);
+
 function platform(): DbConfig {
   return { db: connectionFor({ actor: CONTROL_PLANE_ACTOR }) };
 }
@@ -52,7 +63,7 @@ export async function findServedChannel(
       join channel_sources s
         on s.channel_id = ch.id and s.source_type = 'postgres'
        and s.purpose = ${MAIN_SOURCE_PURPOSE} and s.environment = ${environment}
-       and s.status = 'active'
+       and s.status = 'active' and ${REQUEST_READABLE_SOURCE}
      where ch.slug = ${input.slug} and ch.status = 'active'
      limit 1`);
   const [row] = rowsOf(result);
@@ -111,13 +122,15 @@ export function decideChannelAccess(
   row: ChannelAccessRow,
 ): ChannelAccess {
   const { channel } = row;
-  if (!channel || channel.status !== 'active')
-    return { ok: false, code: 'channel_inactive' };
+  if (!channel) return { ok: false, code: 'channel_inactive' };
+  // A token the resource never accepts is refused the same way whatever the channel's state.
   for (const named of input.audienceChannels) {
     const onChannel =
       named === null ? row.ownChannelId === channel.id : named === channel.slug;
     if (!onChannel) return { ok: false, code: 'mixed_channels' };
   }
+  if (channel.status !== 'active')
+    return { ok: false, code: 'channel_inactive' };
   if (!row.grant) return { ok: false, code: 'grant_missing' };
   if (row.grant.status !== 'active')
     return { ok: false, code: 'grant_inactive' };
@@ -162,7 +175,7 @@ export async function readChannelAccess(
       left join channel_sources s
         on s.channel_id = t.id and s.source_type = 'postgres'
        and s.purpose = ${MAIN_SOURCE_PURPOSE} and s.environment = ${environment}
-       and s.status = 'active'
+       and s.status = 'active' and ${REQUEST_READABLE_SOURCE}
       left join control_plane_secrets sec
         on s.secret_ref like 'enc:%' and sec.id::text = substr(s.secret_ref, 5)
      limit 1`);

@@ -54,7 +54,16 @@ export const postgresSourceAdapter: SourceAdapter = {
   open(source, secret) {
     const connectionString =
       source.provider === 'neon' ? neonPooledUrl(secret) : secret;
-    return createDatabase(connectionString, { max: CHANNEL_POOL_MAX });
+    return createDatabase(connectionString, {
+      max: CHANNEL_POOL_MAX,
+      // Logged by kind only: a driver error can carry the host.
+      onError: (error) =>
+        console.warn('[data-access] channel source pool error', {
+          sourceId: source.id,
+          name: error.name,
+          code: (error as { code?: string }).code,
+        }),
+    });
   },
 };
 

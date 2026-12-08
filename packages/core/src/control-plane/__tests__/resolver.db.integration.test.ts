@@ -183,6 +183,32 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         );
         expect(await served(SLUG)).not.toBeNull();
       });
+
+      it('a source the request path cannot read (an ops-tier secret) is not served, as ops and reconcile agree', async () => {
+        const secretId = (
+          await q(
+            `insert into control_plane_secrets (id, tier, key_id, payload) values (gen_random_uuid(), 'ops', 'o1', 'v1.a.b.c') returning id`,
+          )
+        ).rows[0].id;
+        await q(
+          `update channel_sources set secret_ref = $2 where channel_id = $1`,
+          [channelId, `enc:${secretId}`],
+        );
+        expect(await served(SLUG)).toBeNull();
+        expect(
+          await resolve({
+            clientId: AMS_APP,
+            channelSlug: SLUG,
+            audienceChannels: [SLUG],
+          }),
+        ).toEqual({ ok: false, code: 'source_unavailable' });
+        await q(
+          `update channel_sources set secret_ref = $2 where channel_id = $1`,
+          [channelId, `env:${SOURCE_ENV}`],
+        );
+        await q(`delete from control_plane_secrets where id = $1`, [secretId]);
+        expect(await served(SLUG)).not.toBeNull();
+      });
     });
 
     describe('resolveChannelAccess (on every request)', () => {
