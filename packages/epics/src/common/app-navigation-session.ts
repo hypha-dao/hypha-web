@@ -247,8 +247,9 @@ export function rootEntryPath(
 function lastSpaceScreenHref(lang: string, slug: string): string | null {
   const stored = readStoredSpaceScreen();
   if (!stored?.path) return null;
-  const pathOnly = stored.path.split('?')[0];
-  if (isSpaceSettingsOverlay(pathOnly)) return null;
+  // `noUncheckedIndexedAccess` types `split(...)[0]` as `string | undefined`.
+  const pathOnly = stored.path.split('?')[0] ?? '';
+  if (!pathOnly || isSpaceSettingsOverlay(pathOnly)) return null;
   const match = pathOnly.match(/^\/([^/]+)\/dho\/([^/]+)(?:\/|$)/);
   if (!match || match[2] !== slug) return null;
   if (match[1] === lang) return pathOnly;
