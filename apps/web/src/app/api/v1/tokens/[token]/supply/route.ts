@@ -3,9 +3,10 @@ import { getSupply, getTokenDecimals } from '@hypha-platform/core/server';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ token: `0x${string}` }> },
+  { params }: { params: Promise<{ token: string }> },
 ) {
-  const { token } = await params;
+  // Next 15.5+ checks route params against `string`; narrow here, not in the signature.
+  const token = (await params).token as `0x${string}`;
 
   if (!token) {
     return NextResponse.json(
