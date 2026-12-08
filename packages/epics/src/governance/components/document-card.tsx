@@ -232,7 +232,7 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
           </div>
         </div>
         {interactions ? (
-          <div className="flex w-full shrink-0 sm:w-auto sm:self-center [&_button]:w-full sm:[&_button]:w-auto">
+          <div className="flex w-full shrink-0 items-center sm:w-auto sm:self-center [&_button]:h-8 [&_button]:w-full sm:[&_button]:w-auto">
             {interactions}
           </div>
         ) : null}
@@ -309,7 +309,9 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
           </Skeleton>
         </div>
         {interactions ? (
-          <div className="mt-auto pt-2 [&_button]:w-full">{interactions}</div>
+          <div className="mt-auto pt-2 [&_button]:h-8 [&_button]:max-h-8 [&_button]:w-full">
+            {interactions}
+          </div>
         ) : null}
       </CardContent>
     </Card>

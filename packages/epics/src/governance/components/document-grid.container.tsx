@@ -54,10 +54,10 @@ export const DocumentGridContainer = ({
           doc && doc.web3ProposalId ? (
             <VoteProposalButton
               className={cn(
-                'flex',
-                layout === 'list'
-                  ? 'w-full shrink-0 self-stretch sm:w-auto sm:self-end'
-                  : 'w-full self-end',
+                // Never self-stretch — that made Confirm Decision as tall as
+                // the list row. Keep a compact bar, full-width only in cards.
+                'flex shrink-0',
+                layout === 'list' ? 'w-full sm:w-auto' : 'w-full',
               )}
               documentSlug={doc.slug}
               web3ProposalId={doc.web3ProposalId}

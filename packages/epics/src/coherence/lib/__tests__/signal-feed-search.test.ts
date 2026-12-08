@@ -91,7 +91,10 @@ describe('upvote cell shared by the list and the detail', () => {
     expect(imageAt).toBeGreaterThan(metaAt);
     expect(feedRowSource).toContain('layout="stack"');
     expect(feedRowSource).toContain('signalListImage');
-    expect(feedRowSource).toContain('items-start gap-3');
+    // Slim vote column + compact thumb beside the title block.
+    expect(feedRowSource).toContain('w-10 shrink-0');
+    expect(feedRowSource).toContain('h-14 w-14');
+    expect(feedRowSource).toContain('items-start gap-2.5');
     expect(feedRowSource).toContain('@container');
     const pageTitleAt = pageSource.indexOf('{signal.title}');
     const pageButtonAt = pageSource.indexOf('<SignalUpvoteButton');

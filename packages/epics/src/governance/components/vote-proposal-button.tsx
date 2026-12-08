@@ -13,7 +13,7 @@ import { formatISO, isPast } from 'date-fns';
 
 /** Shared chrome for proposal-card vote CTAs — quiet craft outline, compact height. */
 const voteButtonClassName =
-  'h-9 min-h-9 px-3.5 text-[10px] tracking-[0.1em] border-border/55 shadow-none';
+  'h-8 max-h-8 min-h-8 shrink-0 px-3.5 text-[10px] tracking-[0.1em] border-border/55 shadow-none';
 
 export const VoteProposalButton = ({
   documentSlug,

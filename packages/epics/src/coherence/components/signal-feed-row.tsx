@@ -145,8 +145,13 @@ export function SignalFeedRow({
         ) : null}
       </div>
 
-      <div className="flex min-w-0 items-start gap-3 md:gap-5">
-        <div className="relative z-10 w-[56px] shrink-0">
+      {/*
+        Compact Reddit-style row: slim vote column beside title/snippet,
+        small thumb aligned to the title — not a tall image that stretches
+        the row past the text.
+      */}
+      <div className="flex min-w-0 items-start gap-2.5 md:gap-3.5">
+        <div className="relative z-10 w-10 shrink-0 pt-0.5">
           <ActionGate kind="upvote" fullAppPath="" label={null}>
             <SignalUpvoteButton
               slug={signal.slug}
@@ -166,45 +171,50 @@ export function SignalFeedRow({
             />
           </ActionGate>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="m-0 line-clamp-2 text-[18px] font-medium leading-snug tracking-[-0.01em] text-foreground">
-            <Link
-              href={href}
-              className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-            >
-              {signal.title}
-            </Link>
-          </h3>
-          {about ? (
-            <p className="mb-0 mt-0.5 line-clamp-2 text-1 leading-relaxed text-muted-foreground">
-              {about}
-            </p>
-          ) : null}
-          <div
-            data-testid="signal-card-meta"
-            className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-1 text-muted-foreground"
-          >
-            {lastReply ? (
-              <span className="inline-flex min-w-0 items-center gap-1.5">
-                <MessageSquare className="craft-icon-sm shrink-0" aria-hidden />
-                <span className="truncate">{lastReply}</span>
-              </span>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h3 className="m-0 line-clamp-2 text-[16px] font-medium leading-snug tracking-[-0.01em] text-foreground md:text-[17px]">
+              <Link
+                href={href}
+                className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+              >
+                {signal.title}
+              </Link>
+            </h3>
+            {about ? (
+              <p className="mb-0 line-clamp-2 text-1 leading-relaxed text-muted-foreground">
+                {about}
+              </p>
             ) : null}
-            <span className={cn('shrink-0 tabular-nums')}>
-              {t('signalCommentsCount', { count: comments })}
-            </span>
-            <SignalMediaChips counts={media} />
+            <div
+              data-testid="signal-card-meta"
+              className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-muted-foreground"
+            >
+              {lastReply ? (
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <MessageSquare
+                    className="craft-icon-sm shrink-0"
+                    aria-hidden
+                  />
+                  <span className="truncate">{lastReply}</span>
+                </span>
+              ) : null}
+              <span className={cn('shrink-0 tabular-nums')}>
+                {t('signalCommentsCount', { count: comments })}
+              </span>
+              <SignalMediaChips counts={media} />
+            </div>
           </div>
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={image}
+              alt=""
+              data-testid="signal-card-image"
+              className="mt-0.5 h-14 w-14 shrink-0 object-cover md:h-16 md:w-16"
+            />
+          ) : null}
         </div>
-        {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={image}
-            alt=""
-            data-testid="signal-card-image"
-            className="h-[88px] w-[88px] shrink-0 self-start object-cover md:h-[120px] md:w-[120px]"
-          />
-        ) : null}
       </div>
     </article>
   );
