@@ -55,6 +55,7 @@ describe('EnergyTimeChart', () => {
     expect(text).toContain('Your production');
     expect(text).toContain('Community consumption');
     expect(text).toContain('Community production');
+    expect(text).toContain('kWh');
     expect(text.toLowerCase()).not.toContain('your roof');
     expect(text.toLowerCase()).not.toContain('shared battery');
 
