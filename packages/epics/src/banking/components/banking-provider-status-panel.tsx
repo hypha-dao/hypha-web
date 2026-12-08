@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useCallback, useRef, useState } from 'react';
+import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { Info, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -498,6 +498,12 @@ function ProviderValidationsSection({
   const sofQuestionnaire = showProcedures
     ? status.pendingRequirements?.sofQuestionnaire
     : null;
+  // Once the status no longer asks for SoF, drop a stale notice so a later requirement starts clean.
+  const sofStillRequired = Boolean(sofQuestionnaire);
+  useEffect(() => {
+    if (!sofStillRequired) setSofNotice(null);
+  }, [sofStillRequired]);
+
   const pendingUbos =
     showProcedures && status.pendingRequirements?.pendingUbos?.length
       ? status.pendingRequirements.pendingUbos
