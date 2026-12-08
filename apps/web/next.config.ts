@@ -236,6 +236,8 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // Next 16 allows only [75] by default; keep the deliberate quality 70 (#2941 D5).
+    qualities: [70, 75],
     unoptimized: isNextImageOptimizationDisabled(disableImageOptimization),
     remotePatterns: [
       ...new Set([
