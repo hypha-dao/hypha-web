@@ -20,6 +20,7 @@ import {
   CommandList,
   CommandSeparator,
 } from './command';
+import { useIsMobile } from './hooks/use-mobile';
 
 /**
  * Variants for the multi-select component to handle different styles.
@@ -281,6 +282,7 @@ export const MultiSelect = React.forwardRef<
     ref,
   ) => {
     const MAX_TAG_PICKER_RESULTS = 8;
+    const isMobile = useIsMobile() ?? false;
     const [selectedValues, setSelectedValues] =
       React.useState<string[]>(defaultValue);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
@@ -908,14 +910,21 @@ export const MultiSelect = React.forwardRef<
           ref={popoverContentRef}
           id={listboxId}
           role="listbox"
+          // Phones: pin to the viewport bottom so nested filter lists match
+          // the feed filter sheet. Wider layouts keep the anchored popover.
+          side="bottom"
+          align={isMobile ? 'center' : 'start'}
+          sideOffset={isMobile ? 0 : 4}
+          avoidCollisions={!isMobile}
           className={cn(
             labelTrigger
               ? 'w-64 p-0'
               : uiStyle === 'tag-picker'
               ? 'w-[var(--radix-popover-anchor-width,var(--radix-popover-trigger-width))] p-0'
               : 'w-[var(--radix-popover-trigger-width)] p-0',
+            isMobile &&
+              'data-[side=bottom]:!fixed data-[side=bottom]:!inset-x-0 data-[side=bottom]:!bottom-0 data-[side=bottom]:!top-auto data-[side=bottom]:!left-0 data-[side=bottom]:!right-0 data-[side=bottom]:!w-full data-[side=bottom]:!max-w-none data-[side=bottom]:!translate-x-0 data-[side=bottom]:!translate-y-0 data-[side=bottom]:rounded-none data-[side=bottom]:border-x-0 data-[side=bottom]:border-b-0 data-[side=bottom]:pb-[max(0.75rem,env(safe-area-inset-bottom))]',
           )}
-          align="start"
           onOpenAutoFocus={(event) => {
             if (uiStyle === 'tag-picker') event.preventDefault();
           }}
