@@ -67,11 +67,19 @@ type ReadOptions<T> = {
   key: string;
   /** Entries older than this are served once more and refreshed after the response. */
   freshMs: number;
+  /**
+   * Soft ceiling on how long a stale hit may still be returned. Past this,
+   * the entry is dropped and the caller blocks on a new load (or 503s) instead
+   * of painting multi-day-old telemetry as current.
+   */
+  maxStaleMs?: number;
   /** How long the shared runtime cache keeps an entry at all. */
   ttlSeconds: number;
   load: () => Promise<T>;
   /** Partial results are returned but never stored. */
   shouldStore?: (value: T) => boolean;
+  /** Drop a stored value that should not be served (e.g. poisoned payload). */
+  isUsable?: (value: T) => boolean;
   /**
    * Coalesce cold misses across instances in a region: a load advertises
    * itself for `lockSeconds` (its worst-case duration), and other cold misses
@@ -155,18 +163,36 @@ async function waitForLoadElsewhere(
  * Only a cold miss waits for `load`; stale hits refresh in `after()`, so the
  * response is never held open by the refresh.
  */
+function entryAgeMs(entry: Entry<unknown>): number {
+  return Date.now() - entry.storedAt;
+}
+
 export async function readStaleWhileRevalidate<T>(
   options: ReadOptions<T>,
 ): Promise<T> {
-  const { key, freshMs, ttlSeconds, coalesce } = options;
-  const isFresh = (entry: Entry<unknown>) =>
-    Date.now() - entry.storedAt < freshMs;
+  const { key, freshMs, maxStaleMs, ttlSeconds, coalesce, isUsable } = options;
+  const isFresh = (entry: Entry<unknown>) => entryAgeMs(entry) < freshMs;
+  const isWithinMaxStale = (entry: Entry<unknown>) =>
+    maxStaleMs === undefined || entryAgeMs(entry) < maxStaleMs;
+  const valueIsUsable = (entry: Entry<unknown>) =>
+    !isUsable || isUsable(entry.value as T);
+
+  const dropEntry = (reason: 'ttl' | 'max-stale' | 'unusable') => {
+    localEntries.delete(key);
+    void sharedCache.delete(key).catch((error: unknown) => {
+      console.warn('[swr-cache] delete %s (%s) failed', key, reason, error);
+    });
+  };
 
   let entry = localEntries.get(key);
   // Local entries expire like shared ones, so an instance whose refreshes
   // keep failing stops serving data past its TTL.
-  if (entry && Date.now() - entry.storedAt >= ttlSeconds * 1000) {
+  if (entry && entryAgeMs(entry) >= ttlSeconds * 1000) {
     localEntries.delete(key);
+    entry = undefined;
+  }
+  if (entry && (!isWithinMaxStale(entry) || !valueIsUsable(entry))) {
+    dropEntry(!isWithinMaxStale(entry) ? 'max-stale' : 'unusable');
     entry = undefined;
   }
   if (!entry || !isFresh(entry)) {
@@ -174,15 +200,32 @@ export async function readStaleWhileRevalidate<T>(
       key,
       entry ? STALE_SHARED_READ_TIMEOUT_MS : undefined,
     );
-    if (shared && (!entry || shared.storedAt > entry.storedAt)) {
+    if (
+      shared &&
+      isWithinMaxStale(shared) &&
+      valueIsUsable(shared) &&
+      (!entry || shared.storedAt > entry.storedAt)
+    ) {
       entry = shared;
       localEntries.set(key, shared);
+    } else if (
+      shared &&
+      (!isWithinMaxStale(shared) || !valueIsUsable(shared))
+    ) {
+      dropEntry(!isWithinMaxStale(shared) ? 'max-stale' : 'unusable');
     }
   }
 
   if (!entry && coalesce && !refreshing.has(key)) {
     entry = await waitForLoadElsewhere(key, coalesce.waitMs);
-    if (entry) localEntries.set(key, entry);
+    if (entry) {
+      if (!isWithinMaxStale(entry) || !valueIsUsable(entry)) {
+        dropEntry(!isWithinMaxStale(entry) ? 'max-stale' : 'unusable');
+        entry = undefined;
+      } else {
+        localEntries.set(key, entry);
+      }
+    }
   }
 
   if (!entry) {

@@ -4,6 +4,7 @@ import {
   findEnergyCommunityBySpaceId,
   fetchEnergyTelemetry,
   isEnergyDbConfigured,
+  isEnergyTelemetryCacheUsable,
   parseEnergyTelemetryPeriod,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -19,10 +20,15 @@ export const maxDuration = 90;
 /**
  * Azure aggregates take 17–45s uncached. Readings land in 15-minute windows,
  * so serve the last aggregate and refresh it after the response once it is
- * older than this. Kept for a week so a quiet community still opens warm.
+ * older than this. Kept for a week so a quiet community still opens warm —
+ * but never paint a multi-hour-old payload when refreshes keep failing
+ * (`maxStaleMs`), and drop entries whose `dataTo` lags the clock.
  */
 const TELEMETRY_FRESH_MS = 5 * 60_000;
+const TELEMETRY_MAX_STALE_MS = 2 * 60 * 60_000;
 const TELEMETRY_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+/** Bumped when poisoned v1 entries kept charts ending days behind. */
+const TELEMETRY_CACHE_KEY_VERSION = 'v2';
 
 const disabledTelemetryPayload = (
   period: ReturnType<typeof parseEnergyTelemetryPeriod>,
@@ -93,9 +99,11 @@ export async function GET(
     }
 
     const telemetry = await readStaleWhileRevalidate({
-      key: `energy-telemetry:v1:${communityId}:${period}`,
+      key: `energy-telemetry:${TELEMETRY_CACHE_KEY_VERSION}:${communityId}:${period}`,
       freshMs: TELEMETRY_FRESH_MS,
+      maxStaleMs: TELEMETRY_MAX_STALE_MS,
       ttlSeconds: TELEMETRY_CACHE_TTL_SECONDS,
+      isUsable: isEnergyTelemetryCacheUsable,
       load: () => fetchEnergyTelemetry({ communityId, period }),
       // Parallel cold aggregates slow each other down past the query timeout,
       // so one instance per region queries Azure and the rest wait for it.

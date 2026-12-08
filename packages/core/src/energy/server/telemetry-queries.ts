@@ -14,6 +14,7 @@ import {
   missingTelemetryRange,
   storeTelemetryRowsByDay,
   telemetryPeriodDayKeys,
+  utcDayKey,
   utcDayKeysInRange,
 } from './telemetry-window';
 import { createTtlCache } from './ttl-cache';
@@ -122,10 +123,18 @@ function dayCacheKey(communityId: number, dayKey: string) {
 
 function cachedDaysFor(communityId: number, dayKeys: string[]): Set<string> {
   const cached = new Set<string>();
+  const today = utcDayKey(new Date());
+  const yesterdayDate = new Date();
+  yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+  const yesterday = utcDayKey(yesterdayDate);
+
   for (const day of dayKeys) {
-    if (telemetryDayCache.get(dayCacheKey(communityId, day))) {
-      cached.add(day);
-    }
+    const rows = telemetryDayCache.get(dayCacheKey(communityId, day));
+    if (!rows) continue;
+    // Empty recent days are often a race with ingest or a timed-out tail
+    // fill — do not treat them as settled or the chart freezes early.
+    if (rows.length === 0 && (day === today || day === yesterday)) continue;
+    cached.add(day);
   }
   return cached;
 }

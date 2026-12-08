@@ -63,12 +63,11 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
     refreshInterval: 0,
   });
 
-  // Hourly 1d is a separate Azure path and used to stall when it raced the
-  // default period. Prefetch it after 7d settles, or immediately if the
-  // user switches Home to Today.
+  // Hourly 1d is a separate Azure path and stalls when it races the default
+  // 7d scan. Only fetch it when the user opens Today — MemberEnergyHome
+  // already requests the selected period.
   useSpaceEnergyTelemetry('1d', spaceSlug, {
-    enabled:
-      energyOn && (homeTelemetry.period === '1d' || homeTelemetry.settled),
+    enabled: energyOn && homeTelemetry.period === '1d',
     refreshInterval: 0,
   });
 

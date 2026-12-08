@@ -191,8 +191,11 @@ export function assembleEnergyTelemetry(input: {
   configured: boolean;
   rows: EnergyTelemetryAggregateRow[];
   sourceLabels?: Record<number, string>;
+  /** Wall-clock end of the rolling chart window. Defaults to now. */
+  now?: Date;
 }): EnergyTelemetryResponse {
   const cfg = ENERGY_TELEMETRY_PERIOD_CONFIG[input.period];
+  const now = input.now ?? new Date();
   if (input.rows.length === 0) {
     return {
       ...emptyEnergyTelemetryResponse(
@@ -213,7 +216,10 @@ export function assembleEnergyTelemetry(input: {
     if (!Number.isNaN(to.getTime()) && (!maxT || to > maxT)) maxT = to;
   }
 
-  const { keys, labels } = buildEnergyTelemetryBucketKeys(input.period, maxT);
+  // Rolling window follows the clock, not the last reading. Anchoring to
+  // maxT hid trailing empty days and made ingest lag look like the chart
+  // "stopped" days ago.
+  const { keys, labels } = buildEnergyTelemetryBucketKeys(input.period, now);
   const keyIndex = new Map(keys.map((key, index) => [key, index]));
   const consumptionWh = keys.map(() => 0);
   const gridImportWh = keys.map(() => 0);

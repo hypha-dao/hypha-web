@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { assembleEnergyTelemetry } from '../server/telemetry-assemble';
 
 describe('assembleEnergyTelemetry', () => {
+  const now = new Date('2026-10-29T18:00:00.000Z');
+
   it('aggregates supplied windowed rows into totals and a date range', () => {
     const telemetry = assembleEnergyTelemetry({
       period: '7d',
       communityId: 2,
       configured: true,
+      now,
       rows: [
         {
           bucket: '2026-10-28T00:00:00.000Z',
@@ -44,6 +47,30 @@ describe('assembleEnergyTelemetry', () => {
     expect(telemetry.totals.consumedKwh).toBe(5);
     expect(telemetry.dataFrom).toBe('2026-10-28T00:00:00.000Z');
     expect(telemetry.dataTo).toBe('2026-10-29T00:00:00.000Z');
+    expect(telemetry.labels.at(-1)).toBe('29/10');
+  });
+
+  it('keeps the rolling window on the clock when readings lag', () => {
+    const telemetry = assembleEnergyTelemetry({
+      period: '7d',
+      communityId: 2,
+      configured: true,
+      now: new Date('2026-12-08T18:00:00.000Z'),
+      rows: [
+        {
+          bucket: '2026-12-05T00:00:00.000Z',
+          kind: 'consumption',
+          meter_id: 7,
+          total_wh: '1000',
+          last_reading: '2026-12-05T20:00:00.000Z',
+        },
+      ],
+    });
+
+    expect(telemetry.labels.at(-1)).toBe('8/12');
+    expect(telemetry.labels).toHaveLength(7);
+    expect(telemetry.dataTo).toBe('2026-12-05T20:00:00.000Z');
+    expect(telemetry.consumptionKwh.at(-1)).toBe(0);
   });
 
   it('uses first/last reading timestamps for the range, not date_trunc buckets', () => {
@@ -51,6 +78,7 @@ describe('assembleEnergyTelemetry', () => {
       period: '12w',
       communityId: 2,
       configured: true,
+      now,
       rows: [
         {
           bucket: '2026-10-26T00:00:00.000Z',
@@ -72,6 +100,7 @@ describe('assembleEnergyTelemetry', () => {
       period: '12w',
       communityId: 2,
       configured: true,
+      now,
       rows: [
         {
           bucket: '2026-10-28T00:00:00.000Z',
@@ -99,6 +128,7 @@ describe('assembleEnergyTelemetry', () => {
       period: '1d',
       communityId: 2,
       configured: true,
+      now,
       rows: [
         {
           bucket: '2026-10-29 15:00:00+00',
