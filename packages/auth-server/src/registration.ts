@@ -169,7 +169,9 @@ export function cleanRegistrationBody(
       );
   }
   // The authorize hook always adds offline_access, so a registered client must be able to carry it.
-  const scopes = [...new Set([...requested, 'offline_access'])];
+  // Every client needs spaces:read for its channel grant (whose ceiling always holds it): without
+  // it the client would be registered but never granted. The person still approves each scope.
+  const scopes = [...new Set([...requested, 'spaces:read', 'offline_access'])];
 
   const body: Json = {
     redirect_uris: uris,
@@ -363,8 +365,8 @@ export async function narrowRegisteredClient(
 }
 
 /**
- * Deletes registered clients nobody consented to within the TTL, and their profiles in the same
- * statement. Tokens cascade; there are none.
+ * Deletes registered clients nobody consented to within the TTL, and their profiles and channel
+ * grants in the same statement. Tokens cascade; there are none.
  */
 export async function purgeUnusedRegisteredClients(pool: AuthDbPool) {
   await pool.query(
@@ -379,6 +381,9 @@ export async function purgeUnusedRegisteredClients(pool: AuthDbPool) {
           and not exists (select 1 from as_oauth_access_token t where t."clientId" = c."clientId")
           and not exists (select 1 from as_oauth_refresh_token r where r."clientId" = c."clientId")
        returning c."clientId"
+     ),
+     grants as (
+       delete from channel_client_grants g using gone where g.client_id = gone."clientId"
      )
      delete from client_profiles p using gone where p.client_id = gone."clientId"`,
     [REGISTRATION_UNUSED_TTL_DAYS],

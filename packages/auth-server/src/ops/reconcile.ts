@@ -1,4 +1,4 @@
-import { kindOfResource } from '../config';
+import { MCP_CHANNEL_RESOURCE_SQL_PATTERN, kindOfResource } from '../config';
 import type { OpsContext, Tx } from './context';
 import { REQUEST_READABLE_SOURCE_SQL } from './constants';
 
@@ -28,7 +28,27 @@ export type FindingCode =
   | 'revoked_channel_client_not_revoked'
   | 'active_channel_without_active_source'
   | 'revoked_channel_source_not_suspended'
-  | 'profile_on_inactive_channel';
+  | 'profile_on_inactive_channel'
+  | 'active_channel_without_resource'
+  | 'inactive_channel_resource_enabled'
+  | 'profile_without_own_grant'
+  | 'active_grant_without_link'
+  | 'mcp_link_without_grant'
+  | 'grant_for_unknown_client'
+  | 'grant_ceiling_wider_than_client'
+  | 'space_grant_without_channel_grant';
+
+/** A grant for a client the authorization server has not seen is reported after this many days. */
+export const UNKNOWN_CLIENT_GRANT_DAYS = 30;
+
+/** SQL: the legacy Hypha MCP resource (exact `/mcp`, query allowed; the 0112 pattern). */
+const LEGACY_MCP_SQL_PATTERN =
+  '^[Hh][Tt][Tt][Pp][Ss]?://[^/?#]+/mcp([?][^#]*)?$';
+
+/** SQL: the channel slug an MCP resource identifier column names (legacy `/mcp` is Hypha's), else null. */
+const slugOfResourceSql = (column: string) =>
+  `case when ${column} ~ '${MCP_CHANNEL_RESOURCE_SQL_PATTERN}' then substring(${column} from '/mcp/([a-z0-9-]+)$')
+        when ${column} ~ '${LEGACY_MCP_SQL_PATTERN}' then 'hypha' end`;
 
 export type Finding = {
   code: FindingCode;
@@ -131,7 +151,7 @@ async function scan(db: Db): Promise<Finding[]> {
           code: 'mcp_host_without_mcp_link',
           severity: 'drift',
           subject: r.client_id,
-          note: 'mcp_host client with no link to the MCP resource (it gets no token)',
+          note: 'mcp_host client with no link to an MCP resource (the legacy /mcp, /mcp/hypha or a channel resource): it gets no token',
           hint: 'check which resources it should have (its client.create audit row, or the defaults for a self-registered client) and add the link by hand',
         });
     } else if (resources.length === 0) {
@@ -203,6 +223,196 @@ async function scan(db: Db): Promise<Finding[]> {
       hint: `nothing to do until the channel is ready: channel ${
         r.status === 'pending' ? 'activate' : 'reactivate'
       } --slug ${r.slug}`,
+    });
+
+  // Channel MCP resources (#2781 PR 3b): an active channel has an enabled row
+  // `<origin>/mcp/<slug>`; a channel that is not active has none enabled.
+  const channelRow = (enabled: boolean) =>
+    `exists (select 1 from as_oauth_resource r
+              where r.identifier ~ '${MCP_CHANNEL_RESOURCE_SQL_PATTERN}'
+                and r.identifier like '%/mcp/' || ch.slug
+                ${enabled ? 'and coalesce(r.disabled, false) = false' : ''})`;
+  for (const r of await q<{ slug: string }>(
+    `select ch.slug from channels ch where ch.status = 'active' and not ${channelRow(
+      true,
+    )}
+        -- Hypha's row is declared next to a legacy /mcp: with neither a legacy row nor a
+        -- /mcp/hypha row (enabled or not) there is no MCP host to connect to (a local or
+        -- API-only setup), so nothing is missing.
+        and (ch.slug <> 'hypha'
+             or exists (select 1 from as_oauth_resource r
+                         where r.identifier ~* '^https?://[^/?#]+/mcp([?][^#]*)?$')
+             or ${channelRow(false)})
+      order by 1`,
+  ))
+    add({
+      code: 'active_channel_without_resource',
+      severity: 'drift',
+      subject: r.slug,
+      note: 'active channel with no enabled MCP resource row (no AI host can connect to it)',
+      hint:
+        r.slug === 'hypha'
+          ? 'the server declares /mcp/hypha next to a configured /mcp: check AUTH_SERVER_RESOURCES and that the server has started since; migration 0115 also creates it'
+          : `channel suspend --slug ${r.slug}, then channel reactivate --slug ${r.slug} (creates or enables the row)`,
+    });
+
+  for (const r of await q<{ slug: string; status: string }>(
+    `select ch.slug, ch.status from channels ch where ch.status <> 'active' and ${channelRow(
+      true,
+    )} order by 1`,
+  ))
+    add({
+      code: 'inactive_channel_resource_enabled',
+      severity: 'drift',
+      subject: r.slug,
+      note: `${r.status} channel whose MCP resource row is enabled (tokens can still be issued for it)`,
+      hint: 'by hand: set disabled = true on its as_oauth_resource row (as channel suspend and revoke do)',
+    });
+
+  // Grants (#2781 PR 3b, K145): every client has one on its own channel; an active grant on
+  // another channel is linked to that channel's resource row; a link to an MCP resource has a
+  // grant behind it.
+  for (const r of await q<{ client_id: string; slug: string }>(
+    `select p.client_id, ch.slug from client_profiles p
+       join channels ch on ch.id = p.channel_id
+       join as_oauth_client c on c."clientId" = p.client_id
+      where p.status <> 'revoked'
+        and not exists (select 1 from channel_client_grants g
+                         where g.client_id = p.client_id and g.channel_id = p.channel_id)
+      order by 1`,
+  ))
+    add({
+      code: 'profile_without_own_grant',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `no grant on its own channel "${r.slug}" (it gets no token)`,
+      hint: `grant create --channel ${r.slug} --client-id ${r.client_id} (or run the data statements of migration 0115 again)`,
+    });
+
+  for (const r of await q<{ client_id: string; slug: string }>(
+    `select g.client_id, ch.slug from channel_client_grants g
+       join channels ch on ch.id = g.channel_id
+       join as_oauth_client c on c."clientId" = g.client_id
+      where g.status = 'active'
+        -- A grant on another channel than the client's own: its link is what lets the client in.
+        -- On its own channel only an mcp_host needs the channel's MCP resource (an API
+        -- integrator may have only the API resource).
+        and not exists (select 1 from client_profiles p
+                         where p.client_id = g.client_id
+                           and (p.status = 'revoked'
+                                or (p.channel_id = g.channel_id
+                                    and (p.kind <> 'mcp_host'
+                                         -- No MCP link at all: mcp_host_without_mcp_link says so.
+                                         or not exists (select 1 from as_oauth_client_resource l2
+                                                         where l2."clientId" = g.client_id
+                                                           and l2."resourceId" ~* '/mcp(/[a-z0-9-]+)?([?][^#]*)?$')))))
+        and exists (select 1 from as_oauth_resource r
+                     where r.identifier ~ '${MCP_CHANNEL_RESOURCE_SQL_PATTERN}' and r.identifier like '%/mcp/' || ch.slug)
+        -- A link to any resource of the channel counts (for Hypha the legacy /mcp too).
+        and not exists (select 1 from as_oauth_client_resource l
+                         join as_oauth_resource r on r.identifier = l."resourceId"
+                        where l."clientId" = g.client_id
+                          and ${slugOfResourceSql('r.identifier')} = ch.slug)
+      order by 1, 2`,
+  ))
+    add({
+      code: 'active_grant_without_link',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `active grant on channel "${r.slug}" but no link to its MCP resource (the client is refused there)`,
+      hint: `grant suspend --channel ${r.slug} --client-id ${r.client_id}, then grant reactivate --channel ${r.slug} --client-id ${r.client_id} (makes the link again)`,
+    });
+
+  for (const r of await q<{
+    client_id: string;
+    resource: string;
+    slug: string;
+    pending: boolean;
+  }>(
+    `select l."clientId" as client_id, l."resourceId" as resource, x.slug,
+            exists (select 1 from channel_client_grants g join channels ch on ch.id = g.channel_id
+                     where g.client_id = l."clientId" and ch.slug = x.slug
+                       and g.status = 'pending') as pending
+       from as_oauth_client_resource l
+       cross join lateral (select ${slugOfResourceSql(
+         'l."resourceId"',
+       )} as slug) x
+      where x.slug is not null
+        and not exists (select 1 from client_profiles p
+                         where p.client_id = l."clientId" and p.status = 'revoked')
+        and not exists (select 1 from channel_client_grants g join channels ch on ch.id = g.channel_id
+                         where g.client_id = l."clientId" and ch.slug = x.slug
+                           and g.status in ('active', 'suspended'))
+      order by 1, 2`,
+  ))
+    add({
+      code: 'mcp_link_without_grant',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `linked to the MCP resource of channel "${
+        r.slug
+      }" without an active or suspended grant there (${r.resource})${
+        r.pending ? '; its grant there is pending' : ''
+      }`,
+      hint: r.pending
+        ? `if the channel should allow it: grant approve --channel ${r.slug} --client-id ${r.client_id}; if not, remove the link by hand (a pending grant has no link)`
+        : `if the channel should allow it: grant create --channel ${r.slug} --client-id ${r.client_id}; if not, remove the link by hand`,
+    });
+
+  for (const r of await q<{ client_id: string; slug: string }>(
+    `select g.client_id, ch.slug from channel_client_grants g join channels ch on ch.id = g.channel_id
+      where g.status <> 'revoked' and g.created_at < now() - make_interval(days => $1)
+        and not exists (select 1 from as_oauth_client c where c."clientId" = g.client_id)
+      order by 1, 2`,
+    [UNKNOWN_CLIENT_GRANT_DAYS],
+  ))
+    add({
+      code: 'grant_for_unknown_client',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `grant on channel "${r.slug}" for a client the authorization server has not seen in ${UNKNOWN_CLIENT_GRANT_DAYS} days`,
+      hint: `check the client id with the channel; if it is wrong or not wanted: grant revoke --channel ${r.slug} --client-id ${r.client_id}`,
+    });
+
+  for (const r of await q<{ client_id: string; slug: string; wider: string[] }>(
+    `select g.client_id, ch.slug,
+            array(select s from unnest(g.scope_ceiling) s
+                   where not (jsonb_typeof(c.scopes) = 'array' and c.scopes ? s)) as wider
+       from channel_client_grants g
+       join channels ch on ch.id = g.channel_id
+       join as_oauth_client c on c."clientId" = g.client_id
+      where g.status <> 'revoked' and c.scopes is not null
+        and exists (select 1 from unnest(g.scope_ceiling) s
+                     where not (jsonb_typeof(c.scopes) = 'array' and c.scopes ? s))
+      order by 1, 2`,
+  ))
+    add({
+      code: 'grant_ceiling_wider_than_client',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `grant ceiling on channel "${
+        r.slug
+      }" holds scopes the client itself does not have (${r.wider.join(', ')})`,
+      hint: `grant update-ceiling --channel ${r.slug} --client-id ${r.client_id} --scope ... (within the client's scopes)`,
+    });
+
+  for (const r of await q<{ client_id: string; slug: string; n: string }>(
+    `select sg."clientId" as client_id, ch.slug, count(*)::text as n
+       from as_client_grant sg join channels ch on ch.id = sg.channel_id
+      where not exists (select 1 from channel_client_grants g
+                         where g.client_id = sg."clientId" and g.channel_id = sg.channel_id
+                           and g.status in ('active', 'suspended'))
+        -- A revoked client keeps its space choices on purpose (client revoke): not drift.
+        and not exists (select 1 from client_profiles p
+                         where p.client_id = sg."clientId" and p.status = 'revoked')
+      group by 1, 2 order by 1, 2`,
+  ))
+    add({
+      code: 'space_grant_without_channel_grant',
+      severity: 'drift',
+      subject: r.client_id,
+      note: `${r.n} person(s) hold space grants for it on channel "${r.slug}", which does not allow it`,
+      hint: `delete those as_client_grant rows by hand (client "${r.client_id}", channel "${r.slug}"; their space rows go with them). If the channel should allow the client instead: grant create --channel ${r.slug} --client-id ${r.client_id} (grant approve if its grant there is pending)`,
     });
 
   return findings;

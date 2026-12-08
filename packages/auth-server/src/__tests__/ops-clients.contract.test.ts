@@ -334,9 +334,9 @@ run('client commands', () => {
   });
 
   describe('create rules', () => {
-    it('defaults an mcp_host client to the MCP resource and links what was named for others', async () => {
+    it("defaults an mcp_host client to the Hypha channel's MCP resources and links what was named for others", async () => {
       const host = await create({ kind: 'mcp_host', resources: undefined });
-      expect(host.resources).toEqual([t.MCP]);
+      expect(host.resources).toEqual([t.MCP, t.MCP_HYPHA]);
       const api = await create({ resources: [t.API, t.MCP] });
       expect(
         (

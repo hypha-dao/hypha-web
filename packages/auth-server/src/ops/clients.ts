@@ -20,11 +20,13 @@ import {
 import { writeAudit } from './audit';
 import { lockChannel, requirePerson, validateDisplayName } from './channels';
 import { setClientState } from './client-state';
+import { createOwnChannelGrantIn, requireGrantableScopes } from './grants';
 
 /**
  * Client commands (#2781). A client is one authorization-server OAuth app (`client_id`); the AS
  * row says how it authenticates and where it may send people back, the profile says which channel
- * it belongs to and what kind of client it is. Both are written here in one transaction.
+ * it belongs to and what kind of client it is, and its grant on that channel says up to which
+ * scopes the channel allows it (PR 3b). All are written here in one transaction.
  *
  * Client types (`auth`), all with the same grants: `authorization_code` and `refresh_token`
  * (`client_credentials` is off until the first logged-out v2 route, R3), PKCE always required:
@@ -203,6 +205,7 @@ export async function createClient(
       'client id has characters that are not allowed',
     );
   const scopes = validateScopes(input.scopes);
+  requireGrantableScopes(scopes);
   const jwks = input.auth === 'jwt' ? parseJwks(input.jwks) : null;
   if (input.auth !== 'jwt' && input.jwks !== undefined)
     throw new OpsError('invalid', 'jwks is only for auth "jwt"');
@@ -225,11 +228,13 @@ export async function createClient(
       );
     // Only the Hypha channel has a default MCP resource. Another channel is reached through its
     // own resource (K145), so its clients name theirs.
-    const resources = named.length
-      ? named
-      : input.kind === 'mcp_host' && channel.id === HYPHA_CHANNEL_ID
-      ? [...new Set(ctx.mcpResources)]
-      : [];
+    const defaults =
+      !named.length &&
+      input.kind === 'mcp_host' &&
+      channel.id === HYPHA_CHANNEL_ID
+        ? [...new Set(ctx.mcpResources)]
+        : [];
+    let resources = named.length ? named : defaults;
     if (resources.length === 0)
       throw new OpsError(
         'invalid',
@@ -241,9 +246,12 @@ export async function createClient(
       `select identifier from as_oauth_resource where identifier = any($1::text[])`,
       [resources],
     );
-    const missing = resources.filter(
-      (id) => !known.some((row) => row.identifier === id),
-    );
+    const isKnown = (id: string) => known.some((row) => row.identifier === id);
+    // A default the server has not declared yet (`/mcp/hypha` before the first start of this
+    // version) is left out rather than refused; a named resource must exist.
+    if (!named.length && resources.some(isKnown))
+      resources = resources.filter(isKnown);
+    const missing = resources.filter((id) => !isKnown(id));
     if (missing.length)
       throw new OpsError(
         'not_found',
@@ -307,6 +315,8 @@ export async function createClient(
         );
       throw error;
     }
+    // Every client has a grant on its own channel (K148 D5), its ceiling being the client's scopes.
+    await createOwnChannelGrantIn(ctx, tx, channel, clientId, scopes);
     await writeAudit(tx, ctx.actor, {
       action: 'client.create',
       channelId: channel.id,

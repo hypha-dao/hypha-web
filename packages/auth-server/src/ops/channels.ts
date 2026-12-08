@@ -15,6 +15,12 @@ import {
 } from './context';
 import { writeAudit } from './audit';
 import { setClientState } from './client-state';
+import { revokeGrantIn, type GrantRow } from './grants';
+import {
+  disableChannelResources,
+  ensureChannelResource,
+  type ResourceChange,
+} from './resources';
 
 /**
  * Channel commands (#2781, S12, S15, S17). A channel is the tenant: it owns a source (database),
@@ -188,13 +194,57 @@ export async function renameChannel(
   });
 }
 
+/** The audit row of a change of the channel's MCP resource row. */
+async function auditResource(
+  ctx: OpsContext,
+  tx: Tx,
+  channel: ChannelRow,
+  identifier: string,
+  change: ResourceChange,
+): Promise<void> {
+  await writeAudit(tx, ctx.actor, {
+    action: 'channel.resource',
+    channelId: channel.id,
+    detail: { slug: channel.slug, identifier, change },
+  });
+}
+
+/**
+ * The channel's MCP resource row exists and is enabled, and every active grant of the channel is
+ * linked to it (a grant made while the channel was pending had no row to link to).
+ */
+async function openChannelResource(
+  ctx: OpsContext,
+  tx: Tx,
+  channel: ChannelRow,
+): Promise<string> {
+  const { identifier, change } = await ensureChannelResource(
+    ctx,
+    tx,
+    channel.slug,
+  );
+  if (change) await auditResource(ctx, tx, channel, identifier, change);
+  await tx.query(
+    `insert into as_oauth_client_resource (id, "clientId", "resourceId", "createdAt")
+     select gen_random_uuid()::text, g.client_id, $2, now()
+       from channel_client_grants g join as_oauth_client c on c."clientId" = g.client_id
+      where g.channel_id = $1 and g.status = 'active'
+     on conflict ("clientId", "resourceId") do nothing`,
+    [channel.id, identifier],
+  );
+  return identifier;
+}
+
 type ActivateInput = { slug: string };
 
-/** `pending` → `active`, only with an active source. */
+/**
+ * `pending` → `active`, only with an active source. Creates the channel's MCP resource row
+ * `<origin>/mcp/<slug>` and returns it: the connector URL people add to their AI host.
+ */
 export async function activateChannel(
   ctx: OpsContext,
   input: ActivateInput,
-): Promise<{ slug: string; status: 'active' }> {
+): Promise<{ slug: string; status: 'active'; connectorUrl: string }> {
   return inTransaction(ctx, async (tx) => {
     const channel = await lockChannel(tx, input.slug);
     expectStatus(channel, ['pending'], 'activate');
@@ -209,11 +259,15 @@ export async function activateChannel(
       sourceId,
       detail: { slug: channel.slug },
     });
-    return { slug: channel.slug, status: 'active' as const };
+    const connectorUrl = await openChannelResource(ctx, tx, channel);
+    return { slug: channel.slug, status: 'active' as const, connectorUrl };
   });
 }
 
-/** `active` → `suspended`. Status only: clients and sources are untouched (S17). Not Hypha. */
+/**
+ * `active` → `suspended`. Clients, grants and sources are untouched (S17); the channel's MCP
+ * resource row is disabled, which stops new tokens and every refresh for it at once. Not Hypha.
+ */
 export async function suspendChannel(
   ctx: OpsContext,
   input: { slug: string },
@@ -231,15 +285,17 @@ export async function suspendChannel(
       channelId: channel.id,
       detail: { slug: channel.slug },
     });
+    for (const identifier of await disableChannelResources(tx, channel.slug))
+      await auditResource(ctx, tx, channel, identifier, 'disabled');
     return { slug: channel.slug, status: 'suspended' as const };
   });
 }
 
-/** `suspended` → `active`, still needing an active source. */
+/** `suspended` → `active`, still needing an active source; its MCP resource row is enabled again. */
 export async function reactivateChannel(
   ctx: OpsContext,
   input: ActivateInput,
-): Promise<{ slug: string; status: 'active' }> {
+): Promise<{ slug: string; status: 'active'; connectorUrl: string }> {
   return inTransaction(ctx, async (tx) => {
     const channel = await lockChannel(tx, input.slug);
     expectStatus(channel, ['suspended'], 'reactivate');
@@ -254,15 +310,17 @@ export async function reactivateChannel(
       sourceId,
       detail: { slug: channel.slug },
     });
-    return { slug: channel.slug, status: 'active' as const };
+    const connectorUrl = await openChannelResource(ctx, tx, channel);
+    return { slug: channel.slug, status: 'active' as const, connectorUrl };
   });
 }
 
 /**
  * Revokes a channel (final), in one transaction: the channel becomes `revoked`; each of its
  * clients is revoked as `client revoke` does (profile `revoked`, AS client disabled, refresh and
- * access tokens deleted); its sources are `suspended`. Data is kept: deleting a database is a
- * separate manual step (S17). Not Hypha.
+ * access tokens deleted); every grant on the channel (other channels' clients included) is revoked
+ * as `grant revoke` does; its MCP resource row is disabled; its sources are `suspended`. Data is
+ * kept: deleting a database is a separate manual step (S17). Not Hypha.
  */
 export async function revokeChannel(
   ctx: OpsContext,
@@ -301,6 +359,15 @@ export async function revokeChannel(
         });
       }
     }
+    const { rows: grants } = await tx.query<GrantRow>(
+      `select id, channel_id, client_id, scope_ceiling, status from channel_client_grants
+        where channel_id = $1 and status <> 'revoked' order by client_id for update`,
+      [channel.id],
+    );
+    for (const grant of grants)
+      await revokeGrantIn(ctx, tx, channel, grant, 'channel.revoke');
+    for (const identifier of await disableChannelResources(tx, channel.slug))
+      await auditResource(ctx, tx, channel, identifier, 'disabled');
     const { rowCount: sources } = await tx.query(
       `update channel_sources set status = 'suspended', updated_at = now()
         where channel_id = $1 and status in ('provisioning', 'active')`,
@@ -316,6 +383,7 @@ export async function revokeChannel(
       detail: {
         slug: channel.slug,
         clients: clients.length,
+        grantsRevoked: grants.length,
         sourcesSuspended: sources ?? 0,
       },
     });

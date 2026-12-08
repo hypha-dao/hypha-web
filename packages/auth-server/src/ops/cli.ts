@@ -22,19 +22,25 @@ import {
   OpsError,
   activateChannel,
   addSource,
+  approveGrant,
   checkSource,
   classifyClient,
   createChannel,
   createClient,
+  createGrant,
   reactivateChannel,
   reactivateClient,
+  reactivateGrant,
   reconcile,
   renameChannel,
   revokeChannel,
   revokeClient,
+  revokeGrant,
   rotateClient,
   suspendChannel,
   suspendClient,
+  suspendGrant,
+  updateGrantCeiling,
   type ClientAuthType,
   type OpsContext,
   type ReconcileResult,
@@ -44,9 +50,9 @@ const USAGE = `Usage: ops <command> [options]
 
   channel create     --slug <slug> --name <name> [--owner-person-id <id>]
   channel rename     --slug <slug> --to <new-slug>            (only while pending)
-  channel activate   --slug <slug>   (needs an active source)
+  channel activate   --slug <slug>   (needs an active source; prints the connector URL)
   channel suspend    --slug <slug>
-  channel reactivate --slug <slug>   (needs an active source)
+  channel reactivate --slug <slug>   (needs an active source; prints the connector URL)
   channel revoke     --slug <slug>                            (revokes its clients too)
 
   client create   --channel <slug> --kind <${CLIENT_PROFILE_KINDS.join('|')}>
@@ -60,6 +66,13 @@ const USAGE = `Usage: ops <command> [options]
   client classify --client-id <id> [--kind <k>] [--name <n>]
                   [--owner-person-id <id> | --clear-owner] [--contact-email <e>] [--description <d>]
 
+  grant create   --channel <slug> --client-id <id> [--scope <s> ...] [--note <n>] [--pending]
+                 [--approved-by-person-id <id>] [--requested-by-person-id <id>]
+                 (ceiling default: the client's scopes; name it for a client not seen yet)
+  grant approve  --channel <slug> --client-id <id> [--approved-by-person-id <id>]
+  grant update-ceiling --channel <slug> --client-id <id> --scope <s> [--scope ...]
+  grant suspend|reactivate|revoke --channel <slug> --client-id <id>
+
   add-source   --channel <slug> --level <L0|L1|L2> (--secret-stdin | --secret-env <NAME>)
                [--environment production] [--provider neon] [--region <r>]
                [--schema-version <v>] [--tier app|ops]
@@ -70,7 +83,7 @@ const USAGE = `Usage: ops <command> [options]
 Exit codes: 0 done, 1 refused, 2 drift, 3 source check failed, 64 usage, 77 forbidden (Hypha channel)
 Common options: --json, --yes (needed for a database that is not on this computer), --actor <name>
 Environment: OPS_DATABASE_URL (required), CONTROL_PLANE_APP_KEYS, CONTROL_PLANE_OPS_KEYS,
-             AUTH_SERVER_RESOURCES, OPS_ACTOR
+             AUTH_SERVER_RESOURCES, MCP_WRITES_ENABLED, OPS_ACTOR
 `;
 
 const OPTIONS = {
@@ -89,6 +102,10 @@ const OPTIONS = {
   'client-id': { type: 'string' },
   'owner-person-id': { type: 'string' },
   'clear-owner': { type: 'boolean' },
+  note: { type: 'string' },
+  pending: { type: 'boolean' },
+  'approved-by-person-id': { type: 'string' },
+  'requested-by-person-id': { type: 'string' },
   'contact-email': { type: 'string' },
   description: { type: 'string' },
   level: { type: 'string' },
@@ -128,14 +145,14 @@ function need<T>(value: T | undefined, flag: string): T {
   return value;
 }
 
-function personId(value: string | undefined): number | undefined {
+function personId(
+  value: string | undefined,
+  flag = 'owner-person-id',
+): number | undefined {
   if (value === undefined) return undefined;
   const n = Number(value);
   if (!Number.isInteger(n) || n < 1)
-    throw new OpsError(
-      'invalid',
-      '--owner-person-id must be a positive integer',
-    );
+    throw new OpsError('invalid', `--${flag} must be a positive integer`);
   return n;
 }
 
@@ -249,10 +266,17 @@ ${USAGE}`);
     keyrings,
     env,
     mcpResources: defaultClientResources(parseList(env.AUTH_SERVER_RESOURCES)),
+    mcpWritesEnabled: env.MCP_WRITES_ENABLED === 'true',
     beforeCommit: injected?.beforeCommit,
   };
   const emit = (result: unknown, text: string) =>
     io.out(v.json ? JSON.stringify(result) : text);
+  // The command succeeded, but the client is not linked yet (`linkAfterCommit`); in --json as
+  // linkRetryFailed.
+  const linkRetryWarning = (r: object) =>
+    'linkRetryFailed' in r && r.linkRetryFailed
+      ? '\nwarning: linking the client to the channel failed after commit; it is linked again when the client next connects'
+      : '';
 
   try {
     switch (command) {
@@ -280,7 +304,10 @@ ${USAGE}`);
         const r = await run(ctx, {
           slug: need(v.slug, 'slug'),
         });
-        emit(r, `channel "${r.slug}" is ${r.status}`);
+        emit(
+          r,
+          `channel "${r.slug}" is ${r.status}. Connector URL: ${r.connectorUrl}`,
+        );
         break;
       }
       case 'channel suspend': {
@@ -376,6 +403,66 @@ ${USAGE}`);
           description: v.description,
         });
         emit(r, `client "${r.clientId}": ${r.kind}, "${r.displayName}"`);
+        break;
+      }
+      case 'grant create': {
+        const r = await createGrant(ctx, {
+          channelSlug: need(v.channel, 'channel'),
+          clientId: need(v['client-id'], 'client-id'),
+          scopes: v.scope,
+          note: v.note,
+          pending: !!v.pending,
+          approvedByPersonId: personId(
+            v['approved-by-person-id'],
+            'approved-by-person-id',
+          ),
+          requestedByPersonId: personId(
+            v['requested-by-person-id'],
+            'requested-by-person-id',
+          ),
+        });
+        emit(
+          r,
+          `grant of "${r.clientId}" on channel "${r.channel}": ${
+            r.status
+          }, ceiling ${r.ceiling.join(' ')}${linkRetryWarning(r)}`,
+        );
+        break;
+      }
+      case 'grant approve':
+      case 'grant update-ceiling':
+      case 'grant suspend':
+      case 'grant reactivate':
+      case 'grant revoke': {
+        const target = {
+          channelSlug: need(v.channel, 'channel'),
+          clientId: need(v['client-id'], 'client-id'),
+        };
+        const r =
+          command === 'grant approve'
+            ? await approveGrant(ctx, {
+                ...target,
+                approvedByPersonId: personId(
+                  v['approved-by-person-id'],
+                  'approved-by-person-id',
+                ),
+              })
+            : command === 'grant update-ceiling'
+            ? await updateGrantCeiling(ctx, {
+                ...target,
+                scopes: need(v.scope?.length ? v.scope : undefined, 'scope'),
+              })
+            : command === 'grant suspend'
+            ? await suspendGrant(ctx, target)
+            : command === 'grant reactivate'
+            ? await reactivateGrant(ctx, target)
+            : await revokeGrant(ctx, target);
+        emit(
+          r,
+          `grant of "${r.clientId}" on channel "${r.channel}": ${
+            r.status
+          }, ceiling ${r.ceiling.join(' ')}${linkRetryWarning(r)}`,
+        );
         break;
       }
       case 'add-source': {

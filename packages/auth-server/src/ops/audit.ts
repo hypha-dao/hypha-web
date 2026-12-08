@@ -2,7 +2,7 @@ import type { Tx } from './context';
 import { OpsError } from './context';
 import type { AuthDbPool } from '../db';
 
-/** The closed list of the `control_plane_audit_action_check` constraint (migration 0113). */
+/** The closed list of the `control_plane_audit_action_check` constraint (migration 0115). */
 export type AuditAction =
   | 'channel.create'
   | 'channel.rename'
@@ -10,12 +10,20 @@ export type AuditAction =
   | 'channel.suspend'
   | 'channel.reactivate'
   | 'channel.revoke'
+  // The channel's MCP resource row: created, disabled or enabled with the channel's status.
+  | 'channel.resource'
   | 'client.create'
   | 'client.rotate'
   | 'client.suspend'
   | 'client.reactivate'
   | 'client.revoke'
   | 'client.classify'
+  | 'grant.create'
+  | 'grant.approve'
+  | 'grant.ceiling'
+  | 'grant.suspend'
+  | 'grant.reactivate'
+  | 'grant.revoke'
   | 'source.add'
   | 'source.check'
   | 'secret.read'

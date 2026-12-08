@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { decodeJwt } from 'jose';
 import * as h from '../testing/harness';
+import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import { createAuthDbPool, type AuthDbPool } from '../db';
 import { disconnectApp, listConnectedApps } from '../connected-apps';
 import { SPACE_GRANTS_CLAIM, readGrant } from '../grants';
@@ -154,7 +155,9 @@ run('connected apps: list, change spaces, disconnect safely', () => {
       expected_person: h.PERSON,
     });
     expect(res.status).toBe(200);
-    expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toEqual([spaceB]);
+    expect(
+      await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+    ).toEqual([spaceB]);
     const r = await refresh(f.token!.body.refresh_token as string);
     expect(r.res.status).toBe(200);
     expect(decodeJwt(r.body.access_token)[SPACE_GRANTS_CLAIM]).toEqual([
@@ -175,7 +178,9 @@ run('connected apps: list, change spaces, disconnect safely', () => {
       });
       expect(res.status).toBe(400);
     }
-    expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toEqual([spaceA]);
+    expect(
+      await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+    ).toEqual([spaceA]);
   });
 
   it('a person cannot see, change or disconnect another person’s app', async () => {
@@ -193,7 +198,9 @@ run('connected apps: list, change spaces, disconnect safely', () => {
       expected_person: h.PERSON,
     });
     expect(disconnect.status).toBe(404);
-    expect(await readGrant(s.pool, SECOND, h.CLIENT_ID)).toBe('all');
+    expect(await readGrant(s.pool, SECOND, h.CLIENT_ID, HYPHA_CHANNEL_ID)).toBe(
+      'all',
+    );
     const r = await refresh(theirs.token!.body.refresh_token as string);
     expect(r.res.status).toBe(200);
   });

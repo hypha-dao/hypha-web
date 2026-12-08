@@ -23,7 +23,11 @@ import {
   AUTH_SERVER_LOGIN_PATH,
   AUTH_SERVER_SCOPES,
   CLIENT_REGISTRATION_CEILING_SCOPES,
+  channelSlugOfResource,
+  declaredResources,
   defaultClientResources,
+  kindOfResource,
+  mcpOrigin,
   REFRESH_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
   SCOPES_REQUIRING_SPACES_READ,
@@ -39,6 +43,13 @@ import { SPACE_GRANTS_CLAIM, grantClaimFor } from './grants';
 import { CLIENT_NAME_CLAIM, clientNameClaim } from './client-name';
 import { CALLER_CLAIM, type CallerKind } from './caller';
 import { ensureDefaultClientProfile } from './client-profiles';
+import {
+  checkTokenGrant,
+  ensureOwnChannelGrant,
+  healOwnChannelGrant,
+  linkClientFromGrants,
+  syncChannelResourceScopes,
+} from './channel-grants';
 import { redactingLog } from './redact';
 import { createIdentityBridge } from './identity-bridge';
 import { createPrivyProvider, type ProviderRegistry } from './providers';
@@ -131,6 +142,40 @@ export function hasResourceParam(value: unknown): boolean {
  * library refuses the request with `invalid_target` (see `hypha-require-resource`).
  */
 export const RESOURCE_REQUIRED_PLACEHOLDER = 'urn:hypha:resource-required';
+/**
+ * Stands in, the same way, for a request naming more than one MCP resource: a token is for one
+ * channel only (K148 D7), never an audience list valid on two (see `hypha-one-mcp-resource`).
+ */
+export const ONE_MCP_RESOURCE_PLACEHOLDER = 'urn:hypha:one-mcp-resource-only';
+
+/** The `resource` values of an authorize request (one or several). */
+export function resourceParams(value: unknown): string[] {
+  const values = Array.isArray(value) ? value : [value];
+  return values.filter(
+    (v): v is string => typeof v === 'string' && v.trim().length > 0,
+  );
+}
+
+/**
+ * True when an authorize request names MCP resources of more than one channel (the legacy `/mcp`
+ * and `/mcp/hypha` are both Hypha's, so asking for both is one channel).
+ */
+export function namesSeveralMcpResources(value: unknown): boolean {
+  return (
+    new Set(
+      resourceParams(value)
+        .filter((r) => kindOfResource(r) === 'mcp')
+        .map((r) => channelSlugOfResource(r)),
+    ).size > 1
+  );
+}
+
+/** Refusal of a token by the channel grant check: the app reconnects, or is not allowed there. */
+const NOT_GRANTED = {
+  error: 'invalid_grant',
+  error_description:
+    'This app is not allowed on this channel, or not with these permissions.',
+} as const;
 
 /**
  * The parameters of an authorize request, from where the library reads them: the body of a
@@ -164,6 +209,30 @@ export function withImpliedScopes(scopes: readonly string[]): string[] {
   return out;
 }
 
+/**
+ * Runs `attempt` once now; `ensure()` returns its result, or after a failure (-1, `onFailure`
+ * called) starts a new attempt, so a transient error heals at the next caller. Concurrent callers
+ * share one attempt. Never rejects.
+ */
+export function retryUntilSuccess(
+  attempt: () => Promise<number>,
+  onFailure: () => void,
+): { first: Promise<number>; ensure: () => Promise<number> } {
+  let current: Promise<number>;
+  let failed = false;
+  const run = () => {
+    failed = false;
+    current = attempt().catch(() => {
+      failed = true;
+      onFailure();
+      return -1;
+    });
+    return current;
+  };
+  const first = run();
+  return { first, ensure: () => (failed ? run() : current) };
+}
+
 export function createAuthServer(
   config: AuthServerConfig,
   deps: AuthServerDeps = {},
@@ -176,10 +245,13 @@ export function createAuthServer(
   const gate = (personId: string | null | undefined) =>
     isPersonAllowed(config, personId);
 
-  // A metadata-document client gets its default profile when the library creates its row, and
-  // again whenever the document is re-fetched (the library swallows hook errors, so a failed
-  // first write heals on the next refresh). Never fails the registration itself.
-  const writeDefaultProfile = async (client: {
+  const origin = mcpOrigin(config.resources);
+  // A metadata-document client gets its default profile and the grant on its own channel when the
+  // library creates its row, and again whenever the document is re-fetched (the library swallows
+  // hook errors, so a failed first write heals on the next refresh), then a link to the MCP
+  // resource of every channel that already granted it (a channel may approve a client before its
+  // first connection, K147). Never fails the registration itself; a failure is logged loudly.
+  const writeDefaultRecords = async (client: {
     clientId: string;
     name?: string | null;
   }) => {
@@ -188,7 +260,36 @@ export function createAuthServer(
     } catch {
       redactingLog('error', 'client profile write failed');
     }
+    try {
+      await ensureOwnChannelGrant(pool, client.clientId);
+    } catch {
+      redactingLog('error', 'client channel grant write failed');
+    }
+    if (!origin) return;
+    try {
+      await linkClientFromGrants(pool, client.clientId, origin);
+    } catch {
+      redactingLog(
+        'error',
+        'client resource link from channel grants failed: its first connection to a granted channel is refused until the next metadata refresh',
+      );
+    }
   };
+
+  // Channel resource rows live only in the database (the ops script writes them), so the seed
+  // below never updates them: bring their allowed scopes in line with the MCP write switch once per
+  // server start. The request handler waits for it before serving (`ensureChannelResourceSync`):
+  // after a failure each request tries again, and while it keeps failing with writes off the
+  // handler refuses to serve (a row could still offer a write scope). With writes on a stale row
+  // can only lack write scopes, so requests are served.
+  const channelResourceSync = retryUntilSuccess(
+    () => syncChannelResourceScopes(pool, config),
+    () =>
+      redactingLog(
+        'error',
+        'channel resource scope sync failed: retried at the next request',
+      ),
+  );
 
   const auth = betterAuth({
     baseURL: config.issuer,
@@ -279,10 +380,11 @@ export function createAuthServer(
         // expiry. It carries the (longer) query lifetime; the code is cut back to
         // AUTH_CODE_TTL_SECONDS at the token endpoint by the `hypha-code-ttl` hook below.
         codeExpiresIn: AUTH_QUERY_TTL_SECONDS,
-        // Declared with the allowed scopes of their channel (E52: MCP or API). `merge` so a
+        // Declared with the allowed scopes of their kind (E52: MCP or API). `merge` so a
         // resource row that already exists picks the declaration up (the default only inserts
         // missing rows), which is also how a change of the MCP write switch reaches the row.
-        resources: config.resources.map((identifier) => ({
+        // Includes the Hypha channel's `/mcp/hypha` next to a configured legacy `/mcp`.
+        resources: declaredResources(config.resources).map((identifier) => ({
           identifier,
           allowedScopes: allowedScopesForResource(identifier, config),
         })),
@@ -294,19 +396,45 @@ export function createAuthServer(
             // closed: no row means an empty list, never "all"; a person outside the allowlist
             // gets no token. The library hands this hook the client; the plugin hook below does not.
             claims: {
-              accessToken: async ({ user, client }) => {
+              accessToken: async ({ user, client, scopes, resources }) => {
                 if (!user || !gate(user.id)) {
                   throw new APIError('FORBIDDEN', FORBIDDEN);
+                }
+                // The channel grant (K145): the channel of the token's resource must allow the
+                // client, with every scope within its ceiling. Read live at the code exchange and
+                // at every refresh, so a suspended or revoked grant stops the next refresh. It
+                // can only refuse (the issued scopes are the library's).
+                // A client registered by the previous version (between migration 0115 and the
+                // deploy) has no grant row yet: it gets its default own-channel grant here.
+                const verdict = await healOwnChannelGrant(
+                  pool,
+                  client.clientId,
+                  () =>
+                    checkTokenGrant(pool, {
+                      clientId: client.clientId,
+                      resources: resources ?? [],
+                      scopes: scopes ?? [],
+                    }),
+                  (v) =>
+                    !v.ok &&
+                    (v.reason === 'no_channel' ||
+                      v.reason === 'no_active_grant'),
+                );
+                if (!verdict.ok) {
+                  redactingLog('warn', `token refused: ${verdict.reason}`);
+                  throw new APIError('BAD_REQUEST', NOT_GRANTED);
                 }
                 const clientName = clientNameClaim(client.name);
                 const caller: CallerKind = 'person';
                 return {
                   // A person's token (code exchange and refresh): who the token acts for.
                   [CALLER_CLAIM]: caller,
+                  // The spaces the person chose for this app on the token's channel only.
                   [SPACE_GRANTS_CLAIM]: await grantClaimFor(
                     pool,
                     user.id,
                     client.clientId,
+                    verdict.channelId,
                   ),
                   // The app learns the client's name from the token, never from this server's tables.
                   ...(clientName ? { [CLIENT_NAME_CLAIM]: clientName } : {}),
@@ -348,8 +476,8 @@ export function createAuthServer(
         fetchClientMetadataResource:
           deps.fetchClientMetadataResource ?? fetchClientMetadataResource,
         metadataProfile: 'mcp-2026-07-28',
-        onClientCreated: ({ client }) => writeDefaultProfile(client),
-        onClientRefreshed: ({ client }) => writeDefaultProfile(client),
+        onClientCreated: ({ client }) => writeDefaultRecords(client),
+        onClientRefreshed: ({ client }) => writeDefaultRecords(client),
       }),
       createIdentityBridge({
         providers,
@@ -387,6 +515,32 @@ export function createAuthServer(
                 // `invalid_target` the way it does for any unknown resource: a redirect to the
                 // app where it would redirect, a plain error where it would not.
                 if (params) params.resource = RESOURCE_REQUIRED_PLACEHOLDER;
+              }),
+            },
+          ],
+        },
+      },
+      {
+        // One MCP resource per authorization (K148 D7): two would give an audience list that each
+        // MCP channel accepts, so one token would work on two channels. Refused the same way as a
+        // missing resource (`invalid_target`). The claims hook refuses such a token too.
+        id: 'hypha-one-mcp-resource',
+        hooks: {
+          before: [
+            {
+              matcher: (ctx) => ctx.path === '/oauth2/authorize',
+              handler: createAuthMiddleware(async (ctx) => {
+                const params = authorizeParams(ctx);
+                if (
+                  !(await isUnverifiedAuthorizeRequest(
+                    ctx.request,
+                    params,
+                    config.secret,
+                  ))
+                )
+                  return;
+                if (params && namesSeveralMcpResources(params.resource))
+                  params.resource = ONE_MCP_RESOURCE_PLACEHOLDER;
               }),
             },
           ],
@@ -497,7 +651,15 @@ export function createAuthServer(
     ],
   });
 
-  return { auth, pool, config };
+  return {
+    auth,
+    pool,
+    config,
+    /** The start-up sync of channel resource rows (tests await it); never rejects, -1 on failure. */
+    channelResourceSync: channelResourceSync.first,
+    /** The sync's result, trying again when the last attempt failed; never rejects. */
+    ensureChannelResourceSync: channelResourceSync.ensure,
+  };
 }
 
 export type AuthServer = ReturnType<typeof createAuthServer>;

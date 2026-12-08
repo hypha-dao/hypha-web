@@ -84,11 +84,90 @@ export const SCOPES_REQUIRING_SPACES_READ: readonly AuthServerScope[] = [
 
 /**
  * The kind of a resource (not a channel: a channel is a tenant, #2781). Each kind has its own list
- * of the scopes it accepts (the support grid of the integration kit): the hosted MCP server is the
- * configured resource whose path is `/mcp`, the same rule the app uses to find its host; every
- * other resource is the API.
+ * of the scopes it accepts (the support grid of the integration kit): the hosted MCP server of a
+ * channel is the resource whose path is `/mcp/<channel slug>` (K145, K148), and the legacy path
+ * `/mcp` is the Hypha channel's during the cut-over; every other resource is the API.
  */
 export type ResourceKind = 'mcp' | 'api';
+
+/** The Hypha channel's slug (migration 0108); its MCP resource is `<origin>/mcp/hypha`. */
+export const HYPHA_CHANNEL_SLUG = 'hypha';
+/**
+ * Path of a channel's MCP resource: `/mcp/` and a channel slug, in the shape of the
+ * `channels_slug_check` constraint (migration 0108). Exact: no trailing slash, no upper case.
+ */
+export const MCP_CHANNEL_PATH = /^\/mcp\/([a-z0-9][a-z0-9-]{1,62})$/;
+/**
+ * The same rule in SQL, on a whole resource identifier (scheme and host, then the channel path,
+ * nothing after it). Used by the boot sync of channel rows and by the ops script.
+ */
+export const MCP_CHANNEL_RESOURCE_SQL_PATTERN =
+  '^[Hh][Tt][Tt][Pp][Ss]?://[^/?#]+/mcp/[a-z0-9][a-z0-9-]{1,62}$';
+
+/**
+ * The channel slug a resource identifier names: `/mcp/<slug>` names that channel, the legacy
+ * `/mcp` (query allowed, as before) names Hypha; anything else (the API) names none.
+ */
+export function channelSlugOfResource(identifier: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(identifier);
+  } catch {
+    return null;
+  }
+  if (url.pathname === '/mcp') return HYPHA_CHANNEL_SLUG;
+  if (url.search || url.hash) return null;
+  return MCP_CHANNEL_PATH.exec(url.pathname)?.[1] ?? null;
+}
+
+/** The Hypha channel's MCP resources: `/mcp/hypha`, and the legacy `/mcp` while it is configured. */
+export function isHyphaMcpResource(identifier: string): boolean {
+  return channelSlugOfResource(identifier) === HYPHA_CHANNEL_SLUG;
+}
+
+/** A channel's MCP resource identifier on the MCP host's origin. */
+export function channelResourceIdentifier(
+  origin: string,
+  slug: string,
+): string {
+  return `${origin}/mcp/${slug}`;
+}
+
+/**
+ * The origin of the MCP host, from the configured MCP resources (the first one; every channel
+ * shares it). Null when no MCP resource is configured.
+ */
+export function mcpOrigin(resources: readonly string[]): string | null {
+  for (const identifier of resources) {
+    if (kindOfResource(identifier) !== 'mcp') continue;
+    try {
+      return new URL(identifier).origin;
+    } catch {
+      /* not a URL: skipped */
+    }
+  }
+  return null;
+}
+
+/**
+ * The resources the server declares (seeds) at boot: the configured ones, plus the Hypha
+ * channel's `/mcp/hypha` on the origin of a configured legacy `/mcp`, so the new Hypha resource
+ * exists without a change of `AUTH_SERVER_RESOURCES` (K148 cut-over). Retiring `/mcp` later is
+ * removing it from the variable (and disabling its row, which the seed never deletes).
+ */
+export function declaredResources(resources: readonly string[]): string[] {
+  const out = new Set(resources);
+  for (const identifier of resources) {
+    try {
+      const url = new URL(identifier);
+      if (url.pathname === '/mcp')
+        out.add(channelResourceIdentifier(url.origin, HYPHA_CHANNEL_SLUG));
+    } catch {
+      /* not a URL: skipped */
+    }
+  }
+  return [...out];
+}
 
 /** Scopes the hosted MCP resource accepts for reading (E52, P5). */
 export const MCP_READ_SCOPES: readonly AuthServerScope[] = [
@@ -108,11 +187,7 @@ export const API_RESOURCE_SCOPES: readonly AuthServerScope[] = [
 ];
 
 export function kindOfResource(identifier: string): ResourceKind {
-  try {
-    return new URL(identifier).pathname === '/mcp' ? 'mcp' : 'api';
-  } catch {
-    return 'api';
-  }
+  return channelSlugOfResource(identifier) === null ? 'api' : 'mcp';
 }
 
 /** The scopes a resource kind accepts now. MCP write scopes depend on the MCP write switch. */
@@ -128,11 +203,13 @@ export function scopesForResourceKind(
 
 /**
  * Resources every client the library registers itself (metadata document or dynamic
- * registration) is linked to: the configured MCP resource only. With per-client resource
+ * registration) is linked to: the Hypha channel's MCP resources only (`/mcp/hypha`, and the legacy
+ * `/mcp` while it is configured), never another channel's, even if one were configured by mistake:
+ * a client reaches another channel only through a grant (K145). With per-client resource
  * enforcement on, any other resource needs a link made on purpose.
  */
 export function defaultClientResources(resources: readonly string[]): string[] {
-  return resources.filter((identifier) => kindOfResource(identifier) === 'mcp');
+  return declaredResources(resources).filter(isHyphaMcpResource);
 }
 
 /**

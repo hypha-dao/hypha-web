@@ -4,6 +4,8 @@ import { createAuthServer } from '../auth';
 import { loadAuthServerConfig, type AuthServerConfig } from '../config';
 import { createAuthDbPool } from '../db';
 import { createAuthServerHandler } from '../handler';
+import { ensureDefaultClientProfile } from '../client-profiles';
+import { ensureOwnChannelGrant } from '../channel-grants';
 
 export const TEST_DB_URL = process.env.AUTH_SERVER_TEST_DATABASE_URL;
 export const ISSUER = 'http://auth.localhost:3000';
@@ -318,14 +320,18 @@ export async function fullFlow(
 
 /**
  * Links a hand-inserted client to resources, as an operator does for a registered client
- * (per-client resources are enforced). Creates a resource row the server has not seeded yet; the
- * server's seed then merges its declaration into it.
+ * (per-client resources are enforced), and gives it what the operator's `client create` gives it:
+ * a profile and the grant on its own channel (Hypha), its ceiling being the client's scopes
+ * (unless it has them already). Creates a resource row the server has not seeded yet; the server's
+ * seed then merges its declaration into it.
  */
 export async function linkClientResources(
   pool: Harness['pool'],
   clientId: string,
   identifiers: readonly string[],
 ) {
+  await ensureDefaultClientProfile(pool, { clientId });
+  await ensureOwnChannelGrant(pool, clientId);
   for (const identifier of identifiers) {
     await pool.query(
       `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1)
@@ -342,6 +348,8 @@ export async function linkClientResources(
 }
 
 export async function resetAsTables(pool: Harness['pool']) {
+  // Grants have no foreign key to the client rows (on purpose), so the truncate does not reach them.
+  await pool.query('delete from channel_client_grants');
   await pool.query(
     'truncate as_registration_slot, as_client_grant_space, as_client_grant, as_identity, as_jwks, as_oauth_consent, as_oauth_access_token, as_oauth_refresh_token, as_oauth_client, as_session, as_account, as_user, as_verification restart identity cascade',
   );

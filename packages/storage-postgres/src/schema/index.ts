@@ -60,6 +60,7 @@ import { clientProfiles } from './client-profiles';
 import { channelSources } from './channel-sources';
 import { controlPlaneAudit } from './control-plane-audit';
 import { controlPlaneSecrets } from './control-plane-secrets';
+import { channelClientGrants } from './channel-client-grants';
 
 export { SPACE_FLAGS } from './flags';
 export { CATEGORIES } from './categories';
@@ -98,6 +99,7 @@ export * from './client-profiles';
 export * from './channel-sources';
 export * from './control-plane-audit';
 export * from './control-plane-secrets';
+export * from './channel-client-grants';
 
 export const schema = {
   documents,
@@ -152,4 +154,5 @@ export const schema = {
   channelSources,
   controlPlaneAudit,
   controlPlaneSecrets,
+  channelClientGrants,
 };

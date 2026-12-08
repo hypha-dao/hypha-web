@@ -15,7 +15,11 @@ import { redactingLog } from './redact';
 import { corsPreflight, withCors } from './cors';
 import { authServerErrorPage } from './error-page';
 import { guardRegistration, narrowRegisteredClient } from './registration';
-import { ensureDefaultClientProfile } from './client-profiles';
+import {
+  HYPHA_CHANNEL_ID,
+  ensureDefaultClientProfile,
+} from './client-profiles';
+import { ensureOwnChannelGrant, grantForRequest } from './channel-grants';
 import { logOnboardingStep, onboardingStepOf } from './onboarding-log';
 import { createHash } from 'node:crypto';
 import { verifyOAuthQueryParams } from '@better-auth/oauth-provider';
@@ -106,30 +110,48 @@ export function createAuthServerHandler(
     let server: AuthServer | undefined;
     try {
       server = getServer(config);
+      // The start-up sync of channel resource scopes must commit before a request can read them
+      // (a write switch turned off must not leave a write scope on a channel row). Resolves at
+      // once after a success; after a failure it is tried again here. While it fails with writes
+      // off nothing is served (a stale row could offer a write scope); with writes on a stale
+      // row can only lack them, so the request goes on. The refusal is logged and answered with
+      // CORS like any other answer.
+      const unsynced =
+        (await server.ensureChannelResourceSync()) < 0 &&
+        !config.mcpWritesEnabled;
       const rel = url.pathname.slice(AUTH_SERVER_API_BASE_PATH.length);
       if (
-        rel === CONNECTED_APPS_DISCONNECT_PATH ||
-        rel === CONNECTED_APPS_SPACES_PATH
+        !unsynced &&
+        (rel === CONNECTED_APPS_DISCONNECT_PATH ||
+          rel === CONNECTED_APPS_SPACES_PATH)
       ) {
         return await handleConnectedApps(server, config, request, rel);
       }
-      const response =
-        url.pathname === WELL_KNOWN
-          ? await metadataWithoutDisabledEndpoints(
-              server,
-              request,
-              config.dcrEnabled,
-            )
-          : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/register`
-          ? await handleRegistration(server, request)
-          : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/consent`
-          ? await handleConsent(server, request)
-          : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/token`
-          ? await refuseTokenOfDisconnectedApp(
-              server,
-              await server.auth.handler(request),
-            )
-          : await server.auth.handler(request);
+      const response = unsynced
+        ? new Response(JSON.stringify({ error: 'temporarily_unavailable' }), {
+            status: 503,
+            headers: {
+              'content-type': 'application/json',
+              'cache-control': 'no-store',
+              'retry-after': '5',
+            },
+          })
+        : url.pathname === WELL_KNOWN
+        ? await metadataWithoutDisabledEndpoints(
+            server,
+            request,
+            config.dcrEnabled,
+          )
+        : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/register`
+        ? await handleRegistration(server, request)
+        : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/consent`
+        ? await handleConsent(server, request)
+        : url.pathname === `${AUTH_SERVER_API_BASE_PATH}/oauth2/token`
+        ? await refuseTokenOfDisconnectedApp(
+            server,
+            await server.auth.handler(request),
+          )
+        : await server.auth.handler(request);
       if (step && requestCopy)
         await logOnboardingStep({
           step,
@@ -344,6 +366,8 @@ async function handleConnectedApps(
     if (result === 'not_found') return answer(404, { error: 'not_found' });
     if (result === 'no_read_scope')
       return answer(400, { error: 'invalid_request' });
+    // The choice the page showed is gone (see `changeConnectedAppSpaces`): reload the page.
+    if (result === 'not_editable') return answer(409, { error: 'app_changed' });
     return answer(200, { ok: true });
   } catch (error) {
     if (error instanceof GrantError) return answer(400, { error: error.code });
@@ -364,12 +388,15 @@ async function handleRegistration(
   if (typeof body.client_id === 'string') {
     await narrowRegisteredClient(server.pool, body.client_id, verdict.scopes);
     body.scope = verdict.scopes.join(' ');
-    // Its profile on the Hypha channel. A failure is logged, not answered: the client exists
-    // either way, and one without a profile is reported by the reconcile check.
+    // Its profile and its grant on the Hypha channel. A failure is logged, not answered: the
+    // client exists either way, and one without a profile or grant is reported by reconcile.
     await ensureDefaultClientProfile(server.pool, {
       clientId: body.client_id,
       name: typeof body.client_name === 'string' ? body.client_name : null,
     }).catch(() => redactingLog('error', 'client profile write failed'));
+    await ensureOwnChannelGrant(server.pool, body.client_id).catch(() =>
+      redactingLog('error', 'client channel grant write failed'),
+    );
   }
   const headers = new Headers(res.headers);
   headers.delete('content-length');
@@ -425,6 +452,7 @@ async function handleConsent(
   let pending: {
     personId: string;
     clientId: string;
+    channelId: string;
     value: GrantValue;
   } | null = null;
   if (body.accept === true) {
@@ -464,14 +492,35 @@ async function handleConsent(
     );
     if (approved.some((scope) => !kindAllows.includes(scope)))
       return refuse(400, 'invalid_scope');
+    // The channel of the signed request must allow the client, within its ceiling (the page only
+    // offers that; this refuses a forged approval before the library stores a consent).
+    const grant = await grantForRequest(
+      server.pool,
+      clientId,
+      new URLSearchParams(oauthQuery).getAll('resource'),
+      HYPHA_CHANNEL_ID,
+    );
+    if (!grant || grant.status !== 'active')
+      return refuse(403, 'access_denied');
+    if (approved.some((scope) => !grant.ceiling.includes(scope)))
+      return refuse(400, 'invalid_scope');
     try {
       const value = parseGrantInput(spaceGrants);
+      // Only the Hypha channel's Spaces can be checked here; on another channel only "all" can
+      // be chosen until its Spaces can be read (PR 4).
+      if (value !== 'all' && !grant.isHypha)
+        throw new GrantError('unknown_space');
       if (value !== 'all') await assertSpacesExist(server.pool, value);
       // Without the read scope there is nothing to limit, and an existing refresh token may
       // still carry it: leave the stored grant alone rather than replace it.
       const approvesRead = approved.includes('spaces:read');
       if (approvesRead)
-        pending = { personId: session.user.id, clientId, value };
+        pending = {
+          personId: session.user.id,
+          clientId,
+          channelId: grant.channelId,
+          value,
+        };
     } catch (error) {
       if (error instanceof GrantError) return refuse(400, error.code);
       throw error;
@@ -493,6 +542,7 @@ async function handleConsent(
         server.pool,
         pending.personId,
         pending.clientId,
+        pending.channelId,
         pending.value,
       );
     } catch {

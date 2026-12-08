@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  CHANNEL_GRANT_CEILING_SCOPES,
+  CHANNEL_GRANT_STATUSES,
   CHANNEL_SLUG_PATTERN,
   CHANNEL_SOURCE_LEVELS,
   CHANNEL_SOURCE_PROVIDERS,
@@ -34,6 +36,13 @@ const sqlText = readFileSync(path.join(MIGRATIONS, `${TAG}.sql`), 'utf8');
 const TAG_SECRETS = '0113_control_plane_secrets';
 const secretsSql = readFileSync(
   path.join(MIGRATIONS, `${TAG_SECRETS}.sql`),
+  'utf8',
+);
+
+// 0115 widened it again (grant commands, channel.resource) and added channel_client_grants.
+const TAG_GRANTS = '0115_channel_client_grants';
+const grantsSql = readFileSync(
+  path.join(MIGRATIONS, `${TAG_GRANTS}.sql`),
   'utf8',
 );
 
@@ -108,10 +117,15 @@ describe('migration 0108 matches the Drizzle schema', () => {
 });
 
 describe('migration 0113 matches the Drizzle schema', () => {
-  it('lists the same audit actions as the schema', () => {
+  it('lists the audit actions of its time, in the order of the current list', () => {
+    const listed = checkList(
+      'control_plane_audit_action_check',
+      'action',
+      secretsSql,
+    );
     expect(
-      checkList('control_plane_audit_action_check', 'action', secretsSql),
-    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+      CONTROL_PLANE_AUDIT_ACTIONS.filter((action) => listed.includes(action)),
+    ).toEqual(listed);
   });
 
   it('lists the same secret tiers and key id pattern', () => {
@@ -135,5 +149,32 @@ describe('migration 0113 matches the Drizzle schema', () => {
     ) as { entries: { idx: number; tag: string }[] };
     const entry = journal.entries.find((item) => item.tag === TAG_SECRETS);
     expect(entry?.idx).toBe(113);
+  });
+});
+
+describe('migration 0115 matches the Drizzle schema', () => {
+  it('lists the same audit actions as the schema', () => {
+    expect(
+      checkList('control_plane_audit_action_check', 'action', grantsSql),
+    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+  });
+
+  it('lists the same grant statuses and ceiling scopes', () => {
+    expect(
+      checkList('channel_client_grants_status_check', 'status', grantsSql),
+    ).toEqual([...CHANNEL_GRANT_STATUSES]);
+    const ceiling = grantsSql.match(/"scope_ceiling" <@ ARRAY\[([^\]]+)\]/);
+    expect(ceiling).not.toBeNull();
+    expect(
+      ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
+    ).toEqual([...CHANNEL_GRANT_CEILING_SCOPES]);
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    const entry = journal.entries.find((item) => item.tag === TAG_GRANTS);
+    expect(entry?.idx).toBe(115);
   });
 });
