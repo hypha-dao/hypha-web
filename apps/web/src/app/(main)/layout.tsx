@@ -250,11 +250,9 @@ export default async function RootLayout({
   // all sit outside PageMessageScope. A trimmed shell left Spaces missing and
   // painted the maintenance error page on every space visit.
   const messages = getLocaleMessagesSync(locale).messages;
-  const bootGates = ['fonts', 'page', 'notifications'];
-  if (aiChatEnabled) bootGates.push('ai-panel');
-  if (humanChatEnabled) {
-    bootGates.push('human-trigger', 'human-panel', 'call-dock', 'call-overlay');
-  }
+  // Shell-only gates. Deferred chunks (notifications, AI, human, call) must
+  // not block first paint on mobile — that pinned splash for many seconds.
+  const bootGates = ['fonts', 'page'];
 
   return (
     <Html lang={locale} className={hyphaFontVariables}>
