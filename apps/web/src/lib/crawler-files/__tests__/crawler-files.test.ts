@@ -47,6 +47,8 @@ describe('crawler files: middleware matcher', () => {
     '/.well-known/jwks.json',
     '/icon/favicon.ico',
     '/mcp',
+    '/mcp/hypha',
+    '/.well-known/oauth-protected-resource/mcp/hypha',
     '/_next/static/chunk.js',
   ])('%s keeps skipping the middleware', (pathname) => {
     expect(runsMiddleware(pathname)).toBe(false);

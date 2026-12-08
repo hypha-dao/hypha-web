@@ -1,5 +1,6 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { VerifiedClaims } from '@hypha-platform/core/server';
+import { HYPHA_CHANNEL_SLUG } from '@hypha-platform/auth-server/server';
 import { mcpRoute } from './headers';
 import {
   consoleLogger,
@@ -17,12 +18,17 @@ import {
   type ResolveResult,
   type Surface,
 } from '../authorize-request';
-import { MCP_SCOPE, type McpConfig } from './config';
+import { MCP_SCOPE, type McpConfig, type McpSurfaceConfig } from './config';
 
 export type McpRequestDeps = {
   getConfig(): McpConfig;
   resolve(claims: VerifiedClaims): Promise<ResolveResult>;
   features: McpFeatures;
+  /**
+   * The channel row of a slug (status as stored), or null. Read again on every channel request:
+   * one read on the unique slug index (the answer for a suspended channel must not outlive it).
+   */
+  findChannel(slug: string): Promise<{ status: string } | null>;
   spaceUrl(slug: string): string;
   proposalUrl(spaceSlug: string, proposalSlug: string): string;
   signalUrl(spaceSlug: string, signalSlug: string): string;
@@ -48,7 +54,21 @@ const json = (
     headers: { 'content-type': 'application/json', ...headers },
   });
 
+/** One body for every 404 of the MCP URLs: a made-up, inactive or not-yet-served channel look alike. */
 const notFound = () => new Response('Not found', { status: 404 });
+
+/**
+ * The channels this server answers for. Until the per-request data source exists (#2781 PR 4),
+ * every tool reads Hypha's own database, so serving another channel would show it Hypha's data.
+ * PR 4 lifts this: it replaces the set with "the channel is active and has an active source",
+ * resolved per request, and removes this constant.
+ */
+const SERVED_CHANNELS: ReadonlySet<string> = new Set([HYPHA_CHANNEL_SLUG]);
+
+/** The params of a dynamic route (a promise in Next 15). */
+type ChannelRouteContext = {
+  params: Promise<{ channel: string }>;
+};
 
 /** The "temporarily unavailable" answer: server off, kill switch, or not yet enabled (E8). */
 const unavailable = () =>
@@ -133,8 +153,9 @@ function hostOf(request: Request): string {
 }
 
 /**
- * Builds the two request handlers of the hosted MCP server: the MCP endpoint and the
- * protected-resource metadata. Every answer, errors included, carries the response headers
+ * Builds the request handlers of the hosted MCP server: the MCP endpoint and the
+ * protected-resource metadata, each for a channel's URL (`/mcp/<slug>`) and for the legacy `/mcp`
+ * (Hypha's, during the cut-over). Every answer, errors included, carries the response headers
  * (`mcpRoute`); the route files call these and build no response themselves.
  */
 export function createMcpRequestHandlers(deps: McpRequestDeps) {
@@ -143,22 +164,58 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
     handler: (...args: A) => Promise<Response>,
   ) => mcpRoute(handler, unhandled);
 
-  type Gate =
-    | { response: Response }
-    | { response?: undefined; active: NonNullable<McpConfig['active']> };
-  const gate = (request: Request): Gate => {
+  type Active = NonNullable<McpConfig['active']>;
+  type Target = {
+    active: Active;
+    channel: string;
+    surface: McpSurfaceConfig;
+  };
+  type Gate = { response: Response } | ({ response?: undefined } & Target);
+
+  /**
+   * Entry conditions, the same for the MCP and its metadata, for the legacy URL (`slug` absent)
+   * and for a channel's: the host, the switches, then which channel. All of it before any token is
+   * read, so nothing about a channel is learned from the auth answers.
+   */
+  const gate = async (request: Request, slug?: string): Promise<Gate> => {
     const config = deps.getConfig();
     // 404 on any host but its own: the server does not exist anywhere else.
     if (hostOf(request) !== config.host.toLowerCase())
       return { response: notFound() };
     if (!config.active) return { response: unavailable() };
-    return { active: config.active };
+    const { active } = config;
+
+    if (slug === undefined) {
+      // The legacy `/mcp` is Hypha's, while it is on (configured, `MCP_LEGACY_PATH_ENABLED`), and
+      // follows Hypha's channel row like `/mcp/hypha`: a suspended Hypha stops both.
+      if (!active.legacyEnabled) return { response: notFound() };
+      const hypha = await deps.findChannel(HYPHA_CHANNEL_SLUG);
+      if (hypha?.status !== 'active') return { response: notFound() };
+      return {
+        active,
+        channel: HYPHA_CHANNEL_SLUG,
+        surface: {
+          audience: active.audience,
+          resourceMetadataUrl: active.resourceMetadataUrl,
+          scopesSupported: active.scopesSupported,
+        },
+      };
+    }
+    // A channel is served only if it is one of the served ones AND its row is active. Unknown,
+    // not active and not served yet all answer the same 404 (no way to probe which exist).
+    if (!SERVED_CHANNELS.has(slug)) return { response: notFound() };
+    const row = await deps.findChannel(slug);
+    if (row?.status !== 'active') return { response: notFound() };
+    return { active, channel: slug, surface: active.forChannel(slug) };
   };
 
-  const mcp = wrap(async (request: Request): Promise<Response> => {
-    const gated = gate(request);
+  const serveMcp = async (
+    request: Request,
+    slug?: string,
+  ): Promise<Response> => {
+    const gated = await gate(request, slug);
     if (gated.response) return gated.response;
-    const { active } = gated;
+    const { active, channel, surface: target } = gated;
 
     // E22: no CORS, and a browser Origin is not on the (empty) allow-list. Native MCP
     // clients send no Origin.
@@ -167,9 +224,10 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
     }
 
     const surface: Surface = {
-      audience: active.audience,
+      audience: target.audience,
       scope: MCP_SCOPE,
-      resourceMetadataUrl: active.resourceMetadataUrl,
+      channel,
+      resourceMetadataUrl: target.resourceMetadataUrl,
     };
     const authorized = await authorizeRequest(request, surface, {
       config: {
@@ -205,10 +263,10 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
           },
           {
             'www-authenticate': `Bearer error="insufficient_scope", scope="${stepUpScopes(
-              active.scopesSupported,
+              target.scopesSupported,
               needed.granted,
               needed.scope,
-            ).join(' ')}", resource_metadata="${active.resourceMetadataUrl}"`,
+            ).join(' ')}", resource_metadata="${target.resourceMetadataUrl}"`,
           },
         );
       }
@@ -235,20 +293,40 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
       { legacy: 'reject', responseMode: 'json' },
     );
     return handler.fetch(request);
-  });
+  };
 
-  const metadata = wrap(async (request: Request): Promise<Response> => {
-    const gated = gate(request);
+  const serveMetadata = async (
+    request: Request,
+    slug?: string,
+  ): Promise<Response> => {
+    const gated = await gate(request, slug);
     if (gated.response) return gated.response;
-    const { active } = gated;
+    const { active, surface } = gated;
     return json(200, {
-      resource: active.audience,
+      // Exactly the URL the document is for (RFC 9728).
+      resource: surface.audience,
       authorization_servers: [active.issuer],
-      scopes_supported: [...active.scopesSupported],
+      scopes_supported: [...surface.scopesSupported],
       bearer_methods_supported: ['header'],
       resource_name: 'Hypha',
     });
-  });
+  };
 
-  return { mcp, metadata };
+  const slugOf = async (context: ChannelRouteContext) =>
+    (await context.params).channel;
+
+  // Legacy `/mcp` and its metadata (Hypha's, during the cut-over).
+  const mcp = wrap((request: Request) => serveMcp(request));
+  const metadata = wrap((request: Request) => serveMetadata(request));
+  // `/mcp/<channel>` and `/.well-known/oauth-protected-resource/mcp/<channel>`.
+  const channelMcp = wrap(
+    async (request: Request, context: ChannelRouteContext) =>
+      serveMcp(request, await slugOf(context)),
+  );
+  const channelMetadata = wrap(
+    async (request: Request, context: ChannelRouteContext) =>
+      serveMetadata(request, await slugOf(context)),
+  );
+
+  return { mcp, metadata, channelMcp, channelMetadata };
 }

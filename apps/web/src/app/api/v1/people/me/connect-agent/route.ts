@@ -1,5 +1,6 @@
 import { verifyPrivyAuthToken } from '@hypha-platform/core/server';
 import { handleConnectAgentRequest } from '@web/lib/connect-agent/availability';
+import { HYPHA_CHANNEL_SLUG } from '@hypha-platform/auth-server/server';
 import { getMcpConfig } from '@web/lib/mcp/instance';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,15 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   return handleConnectAgentRequest(request, {
     verify: verifyPrivyAuthToken,
-    mcp: () => getMcpConfig().active,
+    // The connector URL people paste is the Hypha channel's own (`/mcp/hypha`), not the legacy `/mcp`.
+    mcp: () => {
+      const active = getMcpConfig().active;
+      if (!active) return null;
+      return {
+        audience: active.forChannel(HYPHA_CHANNEL_SLUG).audience,
+        issuer: active.issuer,
+        allowedPersonIds: active.allowedPersonIds,
+      };
+    },
   });
 }

@@ -90,7 +90,7 @@ describe('loadMcpConfig', () => {
     expect(asked).toEqual(['https://mcp.example.com/mcp']);
   });
 
-  it('a resource the authorization server does not treat as MCP never advertises signals:write', () => {
+  it('a resource the authorization server does not treat as MCP is not served (so never advertises signals:write)', () => {
     const real: AuthServerView = {
       ...AS,
       resources: ['https://mcp.example.com/v2/mcp'],
@@ -98,9 +98,8 @@ describe('loadMcpConfig', () => {
         allowedScopesForResource(resource, { mcpWritesEnabled: true }),
     };
     expect(
-      loadMcpConfig({ MCP_SERVER_ENABLED: 'true' }, real).active
-        ?.scopesSupported,
-    ).not.toContain('signals:write');
+      loadMcpConfig({ MCP_SERVER_ENABLED: 'true' }, real).active,
+    ).toBeNull();
   });
 
   it('carries the write switch of the authorization server, off unless it is on (#2744)', () => {
@@ -113,5 +112,87 @@ describe('loadMcpConfig', () => {
 
   it('while off with no resource configured, it still knows its own host (so the unavailable answer works)', () => {
     expect(loadMcpConfig({}, { enabled: false }).host).toBe('mcp.hypha.earth');
+  });
+
+  it('gives each channel its own URL, metadata URL and scopes', () => {
+    const asked: string[] = [];
+    const c = loadMcpConfig(
+      { MCP_SERVER_ENABLED: 'true' },
+      {
+        ...AS,
+        scopesForResource: (r) => {
+          asked.push(r);
+          return ['spaces:read'];
+        },
+      },
+    );
+    const surface = c.active!.forChannel('hypha');
+    expect(surface).toEqual({
+      audience: 'https://mcp.example.com/mcp/hypha',
+      resourceMetadataUrl:
+        'https://mcp.example.com/.well-known/oauth-protected-resource/mcp/hypha',
+      scopesSupported: ['spaces:read'],
+    });
+    expect(asked).toContain('https://mcp.example.com/mcp/hypha');
+    // The legacy surface is unchanged.
+    expect(c.active!.audience).toBe('https://mcp.example.com/mcp');
+    expect(c.active!.resourceMetadataUrl).toBe(
+      'https://mcp.example.com/.well-known/oauth-protected-resource/mcp',
+    );
+  });
+
+  it('stays on when /mcp is retired from the resources (the channel URL keeps the host)', () => {
+    const c = loadMcpConfig(
+      { MCP_SERVER_ENABLED: 'true' },
+      { ...AS, resources: ['https://mcp.example.com/mcp/hypha'] },
+    );
+    expect(c.active).not.toBeNull();
+    expect(c.host).toBe('mcp.example.com');
+    expect(c.active!.forChannel('hypha').audience).toBe(
+      'https://mcp.example.com/mcp/hypha',
+    );
+    // No `/mcp` configured: the legacy path is off whatever its switch says.
+    expect(c.active!.legacyEnabled).toBe(false);
+  });
+
+  it('the legacy audience is the configured /mcp entry on the MCP origin, exactly', () => {
+    const pick = (resources: string[]) =>
+      loadMcpConfig({ MCP_SERVER_ENABLED: 'true' }, { ...AS, resources })
+        .active!;
+    // An API resource whose path ends in /mcp is not it.
+    expect(
+      pick(['https://api.example.com/v2/mcp', 'https://mcp.example.com/mcp'])
+        .audience,
+    ).toBe('https://mcp.example.com/mcp');
+    // The configured string is kept as is (a query included).
+    expect(pick(['https://mcp.example.com/mcp?v=1']).audience).toBe(
+      'https://mcp.example.com/mcp?v=1',
+    );
+  });
+
+  it("the host is that of Hypha's own MCP resource, whatever is listed first", () => {
+    const c = loadMcpConfig(
+      { MCP_SERVER_ENABLED: 'true' },
+      {
+        ...AS,
+        resources: [
+          'https://other.example.com/mcp/test',
+          'https://mcp.example.com/mcp',
+        ],
+      },
+    );
+    expect(c.host).toBe('mcp.example.com');
+    expect(c.active!.legacyEnabled).toBe(true);
+  });
+
+  it('the legacy path is on unless MCP_LEGACY_PATH_ENABLED is exactly "false"', () => {
+    const legacy = (v?: string) =>
+      loadMcpConfig(
+        { MCP_SERVER_ENABLED: 'true', MCP_LEGACY_PATH_ENABLED: v },
+        AS,
+      ).active!.legacyEnabled;
+    for (const v of [undefined, '', 'true', '0', 'FALSE'])
+      expect(legacy(v)).toBe(true);
+    expect(legacy('false')).toBe(false);
   });
 });

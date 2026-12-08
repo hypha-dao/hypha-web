@@ -183,6 +183,21 @@ const nextConfig: NextConfig = {
           { key: 'Vary', value: MCP_VARY },
         ],
       },
+      // The same for each channel's URL (K145): `/mcp/<slug>` and its metadata.
+      {
+        source: '/mcp/:channel',
+        headers: [
+          { key: 'Cache-Control', value: MCP_CACHE_CONTROL },
+          { key: 'Vary', value: MCP_VARY },
+        ],
+      },
+      {
+        source: '/.well-known/oauth-protected-resource/mcp/:channel',
+        headers: [
+          { key: 'Cache-Control', value: MCP_CACHE_CONTROL },
+          { key: 'Vary', value: MCP_VARY },
+        ],
+      },
       // Call background effect assets (#2563): paths carry the version, so cache for good.
       {
         source: '/vendor/mediapipe/:path*',
