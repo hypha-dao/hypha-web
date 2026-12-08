@@ -17,7 +17,16 @@ import {
   type SignalVotingMode,
 } from '@hypha-platform/core/client';
 import { useAuthentication } from '@hypha-platform/authentication';
-import { Button, PopoverContent, Separator, Slider } from '@hypha-platform/ui';
+import {
+  Button,
+  PopoverContent,
+  Separator,
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  Slider,
+  useIsMobile,
+} from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useSpaceAccentPortalStyles } from '../../spaces/components/space-accent-portal-context';
 import {
@@ -149,6 +158,8 @@ export function SignalUpvoteButton({
   className,
 }: SignalUpvoteButtonProps) {
   const t = useTranslations('SignalCard');
+  const tCommon = useTranslations('Common');
+  const isPhone = useIsMobile() === true;
   const locale = useLocale();
   const format = useFormatter();
   const { jwt } = useJwt();
@@ -371,6 +382,85 @@ export function SignalUpvoteButton({
     percent,
     locale,
   );
+  const allocationBody = (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <p
+          className="m-0 text-[22px] font-light leading-none tracking-normal tabular-nums text-foreground"
+          style={{ fontFamily: 'var(--font-family-heading)' }}
+          data-testid="signal-vote-amount"
+        >
+          {chosenAmount ?? '—'}
+        </p>
+        <span
+          className="shrink-0 text-[12px] tabular-nums text-muted-foreground"
+          data-testid="signal-vote-share"
+        >
+          {percent}%
+        </span>
+      </div>
+      <Slider
+        min={1}
+        max={100}
+        step={1}
+        value={[percent]}
+        onValueChange={(value) => setPercent(value[0] ?? 100)}
+        disabled={isMutating}
+        aria-label={chosenAmount ?? t('votes')}
+        data-testid="signal-vote-slider"
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          colorVariant="neutral"
+          size="sm"
+          className="!h-8 !min-h-0 !py-0"
+          disabled={isMutating}
+          data-testid="signal-vote-cancel"
+          onClick={() => setAllocationDirection(null)}
+        >
+          {t('cancelVote')}
+        </Button>
+        <Button
+          type="button"
+          variant="default"
+          colorVariant="neutral"
+          size="sm"
+          className="!h-8 !min-h-0 !bg-foreground !py-0 !text-background hover:!bg-foreground/90"
+          disabled={isMutating}
+          data-testid="signal-vote-confirm"
+          onClick={handleConfirmAllocation}
+        >
+          {t('confirmVote')}
+        </Button>
+      </div>
+      {hasVoted ? (
+        <Button
+          type="button"
+          variant="ghost"
+          colorVariant="neutral"
+          size="sm"
+          className="!h-8 !min-h-0 w-full !py-0 text-muted-foreground hover:text-foreground"
+          disabled={isMutating}
+          onClick={() => void handleRemove()}
+        >
+          {direction === 'down' ? t('removeDownvote') : t('removeUpvote')}
+        </Button>
+      ) : null}
+      {error ? (
+        <p
+          role="alert"
+          className="border border-error-6 bg-error-2 px-3 py-2 text-1 text-error-11"
+        >
+          {error}
+        </p>
+      ) : null}
+      <div className="border-t border-border/50 pt-2.5">
+        <SignalAllocationVoters summary={summary} />
+      </div>
+    </div>
+  );
 
   return (
     <div
@@ -402,7 +492,7 @@ export function SignalUpvoteButton({
         allocationDirection={allocationDirection}
         onAllocationClose={() => setAllocationDirection(null)}
         allocationPanel={
-          allocatesPower ? (
+          allocatesPower && !isPhone ? (
             <PopoverContent
               align="start"
               side="bottom"
@@ -414,85 +504,7 @@ export function SignalUpvoteButton({
               data-space-accent-scope
               onClick={stopPropagation}
             >
-              <div className="flex flex-col gap-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <p
-                    className="m-0 text-[22px] font-light leading-none tracking-normal tabular-nums text-foreground"
-                    style={{ fontFamily: 'var(--font-family-heading)' }}
-                    data-testid="signal-vote-amount"
-                  >
-                    {chosenAmount ?? '—'}
-                  </p>
-                  <span
-                    className="shrink-0 text-[12px] tabular-nums text-muted-foreground"
-                    data-testid="signal-vote-share"
-                  >
-                    {percent}%
-                  </span>
-                </div>
-                <Slider
-                  min={1}
-                  max={100}
-                  step={1}
-                  value={[percent]}
-                  onValueChange={(value) => setPercent(value[0] ?? 100)}
-                  disabled={isMutating}
-                  aria-label={chosenAmount ?? t('votes')}
-                  data-testid="signal-vote-slider"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    colorVariant="neutral"
-                    size="sm"
-                    className="!h-8 !min-h-0 !py-0"
-                    disabled={isMutating}
-                    data-testid="signal-vote-cancel"
-                    onClick={() => setAllocationDirection(null)}
-                  >
-                    {t('cancelVote')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    colorVariant="neutral"
-                    size="sm"
-                    className="!h-8 !min-h-0 !bg-foreground !py-0 !text-background hover:!bg-foreground/90"
-                    disabled={isMutating}
-                    data-testid="signal-vote-confirm"
-                    onClick={handleConfirmAllocation}
-                  >
-                    {t('confirmVote')}
-                  </Button>
-                </div>
-                {hasVoted ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    colorVariant="neutral"
-                    size="sm"
-                    className="!h-8 !min-h-0 w-full !py-0 text-muted-foreground hover:text-foreground"
-                    disabled={isMutating}
-                    onClick={() => void handleRemove()}
-                  >
-                    {direction === 'down'
-                      ? t('removeDownvote')
-                      : t('removeUpvote')}
-                  </Button>
-                ) : null}
-                {error ? (
-                  <p
-                    role="alert"
-                    className="border border-error-6 bg-error-2 px-3 py-2 text-1 text-error-11"
-                  >
-                    {error}
-                  </p>
-                ) : null}
-                <div className="border-t border-border/50 pt-2.5">
-                  <SignalAllocationVoters summary={summary} />
-                </div>
-              </div>
+              {allocationBody}
             </PopoverContent>
           ) : undefined
         }
@@ -584,6 +596,36 @@ export function SignalUpvoteButton({
           </PopoverContent>
         }
       />
+      {allocatesPower && isPhone ? (
+        <Sheet
+          open={allocationDirection != null}
+          onOpenChange={(next) => {
+            if (!next) setAllocationDirection(null);
+          }}
+        >
+          <SheetContent
+            side="bottom"
+            closeLabel={tCommon('close')}
+            aria-describedby={undefined}
+            data-testid="signal-vote-allocation"
+            style={spaceAccentPortalStyle}
+            data-space-accent-scope
+            onClick={stopPropagation}
+            className="inset-x-0 bottom-0 flex max-h-[min(90dvh,40rem)] w-full flex-col gap-0 rounded-t-2xl border-x-0 border-b-0 border-t border-border bg-background-2 p-0 font-sans text-foreground shadow-none pb-[env(safe-area-inset-bottom,0px)]"
+          >
+            <div
+              className="flex shrink-0 justify-center pb-1 pt-2.5"
+              aria-hidden
+            >
+              <span className="h-1 w-10 rounded-full bg-border" />
+            </div>
+            <SheetTitle className="sr-only">{t('votes')}</SheetTitle>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+              {allocationBody}
+            </div>
+          </SheetContent>
+        </Sheet>
+      ) : null}
     </div>
   );
 }
