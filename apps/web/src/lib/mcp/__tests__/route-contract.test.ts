@@ -58,6 +58,8 @@ describe('MCP route files cannot bypass the wrapper', () => {
   it.each([
     'src/app/mcp/route.ts',
     'src/app/.well-known/oauth-protected-resource/mcp/route.ts',
+    'src/app/mcp/[channel]/route.ts',
+    'src/app/.well-known/oauth-protected-resource/mcp/[channel]/route.ts',
   ])(
     '%s exports every method from the handlers and builds no response itself',
     (file) => {
@@ -72,7 +74,9 @@ describe('MCP route files cannot bypass the wrapper', () => {
       ];
       expect(exported.length).toBeGreaterThan(0);
       for (const [, , from] of exported)
-        expect(from).toMatch(/^mcpHandlers\.(mcp|metadata)$/);
+        expect(from).toMatch(
+          /^mcpHandlers\.(mcp|metadata|channelMcp|channelMetadata)$/,
+        );
       expect(source).not.toMatch(
         /NextResponse|new Response\(|Response\.json\(/,
       );
@@ -85,6 +89,8 @@ describe('MCP route files cannot bypass the wrapper', () => {
     expect(source).toContain('mcpRoute(handler, unhandled)');
     expect(source).toMatch(/const mcp = wrap\(/);
     expect(source).toMatch(/const metadata = wrap\(/);
+    expect(source).toMatch(/const channelMcp = wrap\(/);
+    expect(source).toMatch(/const channelMetadata = wrap\(/);
   });
 });
 
@@ -99,6 +105,30 @@ describe('framework config', () => {
     expect(source).toContain(
       "source: '/.well-known/oauth-protected-resource/mcp'",
     );
+    // Each channel's URL carries the same rules (K145).
+    for (const path of [
+      '/mcp/:channel',
+      '/.well-known/oauth-protected-resource/mcp/:channel',
+    ]) {
+      const at = source.indexOf(`source: '${path}'`);
+      expect(at, path).toBeGreaterThan(-1);
+      const rule = source.slice(at, source.indexOf('],', at));
+      expect(rule).toContain('MCP_CACHE_CONTROL');
+      expect(rule).toContain('MCP_VARY');
+    }
+  });
+
+  it('a channel route handler is exported for every method the MCP uses', () => {
+    const source = read('src/app/mcp/[channel]/route.ts');
+    for (const method of ['GET', 'POST', 'DELETE'])
+      expect(source).toMatch(
+        new RegExp(`export const ${method} = mcpHandlers\\.channelMcp`),
+      );
+    expect(
+      read(
+        'src/app/.well-known/oauth-protected-resource/mcp/[channel]/route.ts',
+      ),
+    ).toMatch(/export const GET = mcpHandlers\.channelMetadata/);
   });
 
   it('the hotfix #2691 class: /mcp is skipped by the middleware matcher AND by the static-rule prefixes', () => {
