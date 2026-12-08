@@ -13,6 +13,7 @@ import {
 } from '@hypha-platform/epics';
 import {
   extractRevertReason,
+  isUserRejectedRequest,
   useJwt,
   useMyVote,
   useProposalDetailsWeb3Rpc,
@@ -116,6 +117,14 @@ export function ProposalOverlay() {
       setProgress(100);
       setVoteMessage(tAgreementFlow('proposalLoader.voteProcessed'));
     } catch (err) {
+      // Wallet cancel must return to the proposal — do not leave the loading
+      // backdrop stuck on voteError.
+      if (isUserRejectedRequest(err)) {
+        setProgress(0);
+        setVoteError(null);
+        setVoteMessage(tAgreementFlow('proposalLoader.processingVote'));
+        return;
+      }
       const parsed = parseRevertReason(
         err,
         tAgreementFlow('proposalLoader.transactionRevertedUnknownReason'),

@@ -21,6 +21,7 @@ import {
   useSpaceBySlug,
   useMyVote,
   extractRevertReason,
+  isUserRejectedRequest,
 } from '@hypha-platform/core/client';
 import { LoadingBackdrop, Button } from '@hypha-platform/ui';
 import { useEffect, useMemo, useState } from 'react';
@@ -133,7 +134,16 @@ export default function Agreements() {
       await Promise.all([votersMutate(), refreshUntilVoteApplied()]);
       setProgress(100);
       setVoteMessage(tAgreementFlow('proposalLoader.voteProcessed'));
-    } catch (err: any) {
+    } catch (err: unknown) {
+      // Wallet cancel must return to the proposal — do not leave the loading
+      // backdrop stuck on voteError.
+      if (isUserRejectedRequest(err)) {
+        setProgress(0);
+        setVoteError(null);
+        setCanRetry(false);
+        setVoteMessage(tAgreementFlow('proposalLoader.processingVote'));
+        return;
+      }
       const parsedMessage = parseRevertReason(
         err,
         tAgreementFlow('proposalLoader.transactionRevertedUnknownReason'),

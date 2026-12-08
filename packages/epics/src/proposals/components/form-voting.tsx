@@ -200,13 +200,20 @@ export const FormVoting = ({
 
   useEffect(() => {
     const voting = Boolean(isVoting);
-    if (wasVotingRef.current && !voting && mutateMyVote) {
-      void mutateMyVote().catch((error) => {
-        console.error('Failed to refresh vote after submission:', error);
-      });
+    if (wasVotingRef.current && !voting) {
+      // Vote finished or was cancelled. Drop optimistic local choice when the
+      // chain vote never landed — otherwise Cancel leaves Yes/No disabled.
+      if (!myVote) {
+        setLocalVote(null);
+      }
+      if (mutateMyVote) {
+        void mutateMyVote().catch((error) => {
+          console.error('Failed to refresh vote after submission:', error);
+        });
+      }
     }
     wasVotingRef.current = voting;
-  }, [isVoting, mutateMyVote]);
+  }, [isVoting, mutateMyVote, myVote]);
 
   const isCreator = Boolean(
     proposalCreator &&
