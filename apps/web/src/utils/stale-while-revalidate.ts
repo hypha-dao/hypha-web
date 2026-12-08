@@ -178,30 +178,16 @@ export async function readStaleWhileRevalidate<T>(
     !isUsable || isUsable(entry.value as T);
 
   /**
-   * Drop only the rejected generation. A concurrent refresh may have stored a
-   * newer local/shared value while we awaited `readShared`; never wipe that.
-   * Shared has no conditional delete, so re-read and delete only when the
-   * shared entry is still the same rejected generation.
+   * Drop only the rejected local generation. Do not delete shared — the
+   * runtime cache has no conditional delete, so a wipe can remove a newer
+   * write from another instance. Rejected shared entries are skipped on the
+   * next read via maxStale / isUsable and expire with the TTL.
    */
-  const dropRejected = (
-    rejected: Entry<unknown>,
-    reason: 'max-stale' | 'unusable',
-  ) => {
+  const dropRejected = (rejected: Entry<unknown>) => {
     const localNow = localEntries.get(key);
     if (localNow && localNow.storedAt === rejected.storedAt) {
       localEntries.delete(key);
     }
-    void (async () => {
-      const localAfter = localEntries.get(key);
-      if (localAfter && localAfter.storedAt > rejected.storedAt) return;
-      const sharedNow = await readShared(key);
-      if (!sharedNow || sharedNow.storedAt !== rejected.storedAt) return;
-      const localLatest = localEntries.get(key);
-      if (localLatest && localLatest.storedAt > rejected.storedAt) return;
-      await sharedCache.delete(key).catch((error: unknown) => {
-        console.warn('[swr-cache] delete %s (%s) failed', key, reason, error);
-      });
-    })();
   };
 
   let entry = localEntries.get(key);
@@ -212,11 +198,7 @@ export async function readStaleWhileRevalidate<T>(
     entry = undefined;
   }
   if (entry && (!isWithinMaxStale(entry) || !valueIsUsable(entry))) {
-    const rejected = entry;
-    dropRejected(
-      rejected,
-      !isWithinMaxStale(rejected) ? 'max-stale' : 'unusable',
-    );
+    dropRejected(entry);
     entry = localEntries.get(key);
   }
   if (!entry || !isFresh(entry)) {
