@@ -412,7 +412,7 @@ export function DealPanel({
         <NotesField
           dealId={deal.id}
           notes={deal.notes}
-          onCommit={(notes) => schedule({ notes })}
+          onCommit={(notes) => patchDeal(deal.id, { notes })}
         />
       </Field>
       <Field label={t('fields.tags')}>
@@ -522,7 +522,7 @@ function NotesField({
 }: {
   dealId: number;
   notes: string | null;
-  onCommit: (notes: string | null) => void;
+  onCommit: (notes: string | null) => Promise<unknown>;
 }) {
   const [draft, setDraft] = React.useState(notes ?? '');
   const dirtyRef = React.useRef(false);
@@ -548,8 +548,18 @@ function NotesField({
       }}
       onBlur={(event) => {
         const next = event.target.value.trim() || null;
-        dirtyRef.current = false;
-        if (next !== notes) onCommit(next);
+        if (next === notes) {
+          dirtyRef.current = false;
+          return;
+        }
+        void (async () => {
+          try {
+            await onCommit(next);
+            dirtyRef.current = false;
+          } catch {
+            dirtyRef.current = true;
+          }
+        })();
       }}
     />
   );

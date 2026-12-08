@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DealPanel } from '../deal-panel';
 
-const h = vi.hoisted(() => ({
-  deal: {
+const h = vi.hoisted(() => {
+  const alphaDeal = (): Record<string, unknown> => ({
     id: 7,
     title: 'Acme deal',
     notes: 'notes-sentinel-alpha',
@@ -31,8 +37,13 @@ const h = vi.hoisted(() => ({
     programme: null,
     expectedPartners: null,
     eligibilityNotes: null,
-  } as Record<string, unknown>,
-}));
+  });
+  return {
+    alphaDeal,
+    deal: alphaDeal(),
+    patchDeal: vi.fn(() => Promise.resolve({})),
+  };
+});
 
 vi.mock('@hypha-platform/core/client', () => ({
   DEAL_PRIORITIES: ['low', 'medium', 'high', 'critical'],
@@ -47,7 +58,7 @@ vi.mock('@hypha-platform/core/client', () => ({
     isLoading: false,
   }),
   useDealMutations: () => ({
-    patchDeal: vi.fn(() => Promise.resolve({})),
+    patchDeal: h.patchDeal,
     deleteDeal: vi.fn(() => Promise.resolve(true)),
     isDeleting: false,
   }),
@@ -106,12 +117,18 @@ vi.mock('@hypha-platform/ui', () => ({
 
 afterEach(cleanup);
 
+beforeEach(() => {
+  h.deal = h.alphaDeal();
+  h.patchDeal.mockReset();
+  h.patchDeal.mockImplementation(() => Promise.resolve({}));
+});
+
 describe('DealPanel notes field', () => {
   const useMembers = (() => ({
     persons: { data: [] },
   })) as never;
 
-  it('shows refreshed notes after a completed edit', () => {
+  it('shows refreshed notes after a completed edit', async () => {
     const { getByTestId, rerender } = render(
       <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
     );
@@ -119,8 +136,13 @@ describe('DealPanel notes field', () => {
     expect(field().value).toBe('notes-sentinel-alpha');
 
     fireEvent.change(field(), { target: { value: 'notes-sentinel-typed' } });
-    fireEvent.blur(field());
+    await act(async () => {
+      fireEvent.blur(field());
+    });
     expect(field().value).toBe('notes-sentinel-typed');
+    expect(h.patchDeal).toHaveBeenCalledWith(7, {
+      notes: 'notes-sentinel-typed',
+    });
 
     h.deal = { ...h.deal, notes: 'notes-sentinel-beta' };
     rerender(<DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />);
@@ -132,10 +154,43 @@ describe('DealPanel notes field', () => {
       <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
     );
     const field = () => getByTestId('deal-panel-notes') as HTMLTextAreaElement;
+    expect(field().value).toBe('notes-sentinel-alpha');
     fireEvent.change(field(), { target: { value: 'notes-sentinel-typed' } });
 
     h.deal = { ...h.deal, notes: 'notes-sentinel-beta' };
     rerender(<DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />);
+    expect(field().value).toBe('notes-sentinel-typed');
+  });
+
+  it('keeps the Notes draft when patchDeal rejects and saved notes roll back', async () => {
+    h.patchDeal.mockRejectedValueOnce(new Error('save-sentinel-failed'));
+    const { getByTestId, rerender } = render(
+      <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
+    );
+    const field = () => getByTestId('deal-panel-notes') as HTMLTextAreaElement;
+    expect(field().value).toBe('notes-sentinel-alpha');
+
+    fireEvent.change(field(), { target: { value: 'notes-sentinel-typed' } });
+    await act(async () => {
+      fireEvent.blur(field());
+    });
+    await waitFor(() => {
+      expect(h.patchDeal).toHaveBeenCalledTimes(1);
+    });
+
+    h.deal = { ...h.deal, notes: 'notes-sentinel-alpha' };
+    rerender(<DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />);
+    expect(field().value).toBe('notes-sentinel-typed');
+
+    await act(async () => {
+      fireEvent.blur(field());
+    });
+    await waitFor(() => {
+      expect(h.patchDeal).toHaveBeenCalledTimes(2);
+    });
+    expect(h.patchDeal).toHaveBeenLastCalledWith(7, {
+      notes: 'notes-sentinel-typed',
+    });
     expect(field().value).toBe('notes-sentinel-typed');
   });
 });
