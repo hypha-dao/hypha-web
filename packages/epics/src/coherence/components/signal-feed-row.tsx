@@ -121,9 +121,31 @@ export function SignalFeedRow({
       data-testid="signal-card"
       data-signal-slug={signal.slug ?? undefined}
       data-signal-layout="list"
-      className="@container craft-card-interactive relative flex flex-col px-3.5 py-3.5"
+      className="@container craft-card-interactive relative flex flex-col gap-2 px-3.5 py-3.5"
     >
-      <div className="flex min-w-0 items-center gap-4 md:gap-5">
+      {/* Full card width — keeps long domain names off the title column. */}
+      <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <SignalTypeBadge type={signal.type} />
+        <SignalDomainControl
+          spaceSlug={spaceSlug}
+          signalSlug={signal.slug}
+          board={signal.board}
+          editable={canEditDomain}
+          refresh={refresh}
+          className="min-w-0 max-w-full basis-[min(100%,16rem)]"
+        />
+        {creatorDisplayName || created ? (
+          <span className="inline-flex min-w-0 max-w-full items-center gap-x-1.5 text-[12px] text-muted-foreground">
+            {creatorDisplayName ? (
+              <span className="truncate">{creatorDisplayName}</span>
+            ) : null}
+            {creatorDisplayName && created ? <span aria-hidden>·</span> : null}
+            {created ? <span className="shrink-0">{created}</span> : null}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex min-w-0 items-start gap-3 md:gap-5">
         <div className="relative z-10 w-[56px] shrink-0">
           <ActionGate kind="upvote" fullAppPath="" label={null}>
             <SignalUpvoteButton
@@ -145,28 +167,7 @@ export function SignalFeedRow({
           </ActionGate>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="mb-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <SignalTypeBadge type={signal.type} />
-            <SignalDomainControl
-              spaceSlug={spaceSlug}
-              signalSlug={signal.slug}
-              board={signal.board}
-              editable={canEditDomain}
-              refresh={refresh}
-            />
-            {creatorDisplayName || created ? (
-              <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] text-muted-foreground">
-                {creatorDisplayName ? (
-                  <span className="truncate">{creatorDisplayName}</span>
-                ) : null}
-                {creatorDisplayName && created ? (
-                  <span aria-hidden>·</span>
-                ) : null}
-                {created ? <span className="shrink-0">{created}</span> : null}
-              </span>
-            ) : null}
-          </div>
-          <h3 className="m-0 truncate text-[18px] font-medium leading-snug tracking-[-0.01em] text-foreground">
+          <h3 className="m-0 line-clamp-2 text-[18px] font-medium leading-snug tracking-[-0.01em] text-foreground">
             <Link
               href={href}
               className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
@@ -175,21 +176,21 @@ export function SignalFeedRow({
             </Link>
           </h3>
           {about ? (
-            <p className="mb-0 mt-1 line-clamp-2 max-w-[52ch] text-1 leading-relaxed text-muted-foreground">
+            <p className="mb-0 mt-0.5 line-clamp-2 text-1 leading-relaxed text-muted-foreground">
               {about}
             </p>
           ) : null}
           <div
             data-testid="signal-card-meta"
-            className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-1 text-muted-foreground"
+            className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-1 text-muted-foreground"
           >
             {lastReply ? (
-              <span className="inline-flex items-center gap-1.5">
-                <MessageSquare className="craft-icon-sm" aria-hidden />
-                {lastReply}
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <MessageSquare className="craft-icon-sm shrink-0" aria-hidden />
+                <span className="truncate">{lastReply}</span>
               </span>
             ) : null}
-            <span className={cn('tabular-nums')}>
+            <span className={cn('shrink-0 tabular-nums')}>
               {t('signalCommentsCount', { count: comments })}
             </span>
             <SignalMediaChips counts={media} />
@@ -201,7 +202,7 @@ export function SignalFeedRow({
             src={image}
             alt=""
             data-testid="signal-card-image"
-            className="h-[120px] w-[120px] shrink-0 object-cover max-md:h-[88px] max-md:w-[88px]"
+            className="h-[88px] w-[88px] shrink-0 self-start object-cover md:h-[120px] md:w-[120px]"
           />
         ) : null}
       </div>
