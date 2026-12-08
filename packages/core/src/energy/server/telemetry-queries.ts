@@ -67,13 +67,16 @@ function getEnergyDbPool(): Pool | null {
 }
 
 /**
- * Sums for one community. $4 is `day` or `hour`. The bounds are timestamptz
- * so the scan stays inside the chart window. Rows are not sorted here; the
- * chart buckets them.
+ * Sums for one community. `bucket` is baked into the SQL as a literal
+ * (`day` / `hour`) — binding it as `$4::text` made Azure reuse a generic
+ * plan that failed for the hourly `1d` path while multi-day charts still
+ * worked. Bounds are timestamptz so the scan stays inside the chart window.
+ * Rows are not sorted here; the chart buckets them.
  */
-export const ENERGY_TELEMETRY_AGGREGATE_SQL = `
+export function energyTelemetryAggregateSql(bucket: 'day' | 'hour'): string {
+  return `
       select
-        date_trunc($4::text, interval_start at time zone 'UTC')::text as bucket,
+        date_trunc('${bucket}', interval_start at time zone 'UTC')::text as bucket,
         case
           when direction = 'production'
             or (direction is null and meter_id in (9001, 9002, 9003))
@@ -107,6 +110,11 @@ export const ENERGY_TELEMETRY_AGGREGATE_SQL = `
         )
       group by 1, 2, 3
     `;
+}
+
+/** @deprecated Prefer {@link energyTelemetryAggregateSql}; kept for SQL shape tests. */
+export const ENERGY_TELEMETRY_AGGREGATE_SQL =
+  energyTelemetryAggregateSql('day');
 
 function dayCacheKey(communityId: number, dayKey: string) {
   return `${communityId}:${dayKey}`;
@@ -131,11 +139,11 @@ async function queryTelemetryWindow(
 ): Promise<EnergyTelemetryAggregateRow[]> {
   const started = Date.now();
   const result = await pool.query<EnergyTelemetryAggregateRow>(
-    ENERGY_TELEMETRY_AGGREGATE_SQL,
-    [communityId, from, to, bucket],
+    energyTelemetryAggregateSql(bucket),
+    [communityId, from, to],
   );
   console.info(
-    `[energy/telemetry] community ${communityId} ${from.toISOString()}–${to.toISOString()} ${
+    `[energy/telemetry] community ${communityId} ${bucket} ${from.toISOString()}–${to.toISOString()} ${
       result.rowCount
     } rows in ${Date.now() - started}ms`,
   );

@@ -114,6 +114,20 @@ export async function GET(
         { status: 503, headers: { 'Retry-After': '10' } },
       );
     }
+    // Azure connect/query cutoffs and cancelled statements are transient —
+    // surface 503 so the client retries instead of treating it as a hard fail.
+    const message = error instanceof Error ? error.message : String(error);
+    if (
+      /timeout|timed out|canceling statement|ECONNRESET|ETIMEDOUT|Connection terminated/i.test(
+        message,
+      )
+    ) {
+      console.warn('[spaces/energy/telemetry] transient:', message);
+      return NextResponse.json(
+        { error: 'Energy telemetry is still loading.' },
+        { status: 503, headers: { 'Retry-After': '10' } },
+      );
+    }
     console.error('[spaces/energy/telemetry] failed:', error);
     return NextResponse.json(
       { error: 'Failed to fetch energy telemetry.' },
