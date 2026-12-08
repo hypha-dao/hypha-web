@@ -1,5 +1,6 @@
 import { isSpaceContextSectionKey } from '@hypha-platform/core/space-context/constants';
 
+import { RESERVED_PERSON_SLUGS } from './person';
 import { RESERVED_QUEST_SLUGS } from './quest';
 import type { CreateAction } from './types';
 
@@ -106,6 +107,14 @@ export const WL_API_SIGNED_IN_READ_ALLOWLIST: readonly string[] = [
   // the own Space and PUBLIC Spaces (`keepPublicSpaces`, interim until #2652
   // enforces visibility on the route for everyone). The main app is unchanged.
   '/api/v1/spaces/:slug/organisation',
+  // The Wallet tab (#2939): the visitor's own balances of the tokens, and the
+  // energy bill. Both handlers answer a host request (the Space header set by
+  // middleware) only when the token's person is `:personSlug`: another
+  // person's slug is a 403. A request without the header (the main app) is
+  // answered as before. `:personSlug` never takes the names of the static
+  // routes beside it (see `RESERVED_PERSON_SLUGS`).
+  '/api/v1/people/:personSlug/assets',
+  '/api/v1/people/:personSlug/energy/home',
 ];
 
 /**
@@ -276,6 +285,11 @@ function matches(
         // Static routes beside `quests/[questSlug]` (drafts, draft helper,
         // create page) are not quest slugs and are not served on a host.
         PARAM_SEGMENT.test(actual) && !RESERVED_QUEST_SLUGS.includes(actual)
+      );
+    }
+    if (part === ':personSlug') {
+      return (
+        PARAM_SEGMENT.test(actual) && !RESERVED_PERSON_SLUGS.includes(actual)
       );
     }
     if (part === ':contextSectionKey') {

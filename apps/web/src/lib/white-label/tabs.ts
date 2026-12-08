@@ -5,7 +5,7 @@ import {
   type SpaceScreenLayoutKey,
 } from '@hypha-platform/core/space/screen-layout';
 
-import { WL_TABS } from './constants';
+import { WL_LOGIN_ONLY_TABS, WL_TABS } from './constants';
 import type { Tab } from './types';
 
 const KNOWN: readonly string[] = WL_TABS;
@@ -105,6 +105,20 @@ export function spaceTabs(
   const allowed = spaceAllowedTabs(layout);
   if (clientTabs === undefined) return allowed;
   return knownTabs(clientTabs).filter((tab) => allowed.includes(tab));
+}
+
+/**
+ * The tabs a request may show: without login (a read-only host, the frame) the
+ * tabs that read the visitor's own data are left out, so the menu, the landing
+ * and the 404 of the section layouts all follow one list. Pure.
+ */
+export function withoutLoginOnlyTabs(
+  tabs: readonly Tab[],
+  login: boolean,
+): Tab[] {
+  return login
+    ? [...tabs]
+    : tabs.filter((tab) => !WL_LOGIN_ONLY_TABS.includes(tab));
 }
 
 /**

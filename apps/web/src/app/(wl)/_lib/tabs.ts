@@ -13,9 +13,12 @@ import {
   readClientTabsHeader,
   sectionHref,
   spaceTabs,
+  withoutLoginOnlyTabs,
   type Tab,
   type WhiteLabelLinkContext,
 } from '@web/lib/white-label';
+
+import { isLoginHostRequest } from '@web/lib/white-label/require-login';
 
 import { getWhiteLabelSpace } from './space';
 
@@ -28,9 +31,15 @@ import { getWhiteLabelSpace } from './space';
 export const getSpaceTabs = cache(async (slug: string): Promise<Tab[]> => {
   const requestHeaders = await headers();
   const space = await getWhiteLabelSpace(slug);
-  return spaceTabs(
-    readClientTabsHeader(requestHeaders.get(WL_TABS_HEADER)),
-    space.screenLayout,
+  // Tabs that read the visitor's own data (Wallet) exist only on a host with
+  // login: a read-only host and the frame never list them, so their menu, the
+  // landing and the 404 below agree.
+  return withoutLoginOnlyTabs(
+    spaceTabs(
+      readClientTabsHeader(requestHeaders.get(WL_TABS_HEADER)),
+      space.screenLayout,
+    ),
+    isLoginHostRequest(requestHeaders),
   );
 });
 

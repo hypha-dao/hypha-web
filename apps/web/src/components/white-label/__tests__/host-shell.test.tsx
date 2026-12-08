@@ -289,6 +289,7 @@ describe('white-label host shell', () => {
       'Signals',
       'Calendar',
       'ecosystem',
+      'myWallet',
     ]);
   });
 
@@ -297,6 +298,45 @@ describe('white-label host shell', () => {
     const { container } = render(shell());
     const side = container.querySelector('[data-wl-sidebar]') as HTMLElement;
     expect(labelsIn(side)).toEqual(['Members', 'Calendar']);
+  });
+
+  it('a Space that shows Wallet: its entry is in the sidebar and the phone bottom bar, by name, with the wallet icon slot and its own URL', () => {
+    ctx.tabs = ['overview', 'wallet', 'members'];
+    const { container } = render(shell());
+    const side = container.querySelector('[data-wl-sidebar]') as HTMLElement;
+    const bar = container.querySelector('[data-wl-bottom-bar]') as HTMLElement;
+    expect(labelsIn(side)).toEqual(['overview', 'myWallet', 'Members']);
+    expect(labelsIn(bar)).toEqual(['overview', 'myWallet', 'Members']);
+    for (const menu of [side, bar]) {
+      const link = within(menu)
+        .getAllByRole('link')
+        .find(
+          (a) => (a.getAttribute('aria-label') ?? a.textContent) === 'myWallet',
+        ) as HTMLElement;
+      expect(link.getAttribute('href')).toBe('/en/wallet');
+    }
+  });
+
+  it('a Space that hides Wallet on the phone only: the sidebar keeps it, the bottom bar drops it', () => {
+    ctx.tabs = ['overview', 'wallet', 'members'];
+    screenLayout = {
+      order: ['overview', 'wallet', 'members'],
+      hiddenMobile: ['wallet'],
+    };
+    const { container } = render(shell());
+    const side = container.querySelector('[data-wl-sidebar]') as HTMLElement;
+    const bar = container.querySelector('[data-wl-bottom-bar]') as HTMLElement;
+    expect(labelsIn(side)).toContain('myWallet');
+    expect(labelsIn(bar)).not.toContain('myWallet');
+  });
+
+  it('a tab list without wallet (a read-only host, or a Space that hides it): no entry', () => {
+    ctx.tabs = ['overview', 'members'];
+    const { container } = render(shell());
+    const side = container.querySelector('[data-wl-sidebar]') as HTMLElement;
+    const bar = container.querySelector('[data-wl-bottom-bar]') as HTMLElement;
+    expect(labelsIn(side)).not.toContain('myWallet');
+    expect(labelsIn(bar)).not.toContain('myWallet');
   });
 
   it("the Space's hidden-on-phone screens leave the bottom bar only", () => {

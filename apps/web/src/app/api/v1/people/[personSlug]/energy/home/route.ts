@@ -21,6 +21,7 @@ import {
 import { headers } from 'next/headers';
 import { tryDecodeUriPart } from '@hypha-platform/ui-utils';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
+import { refuseOtherPersonOnMappedHost } from '@web/lib/white-label/person-self-check';
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 /** Return whatever communities finished before the function 504. */
@@ -235,6 +236,15 @@ export async function GET(
   if (!authToken) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+
+  // A request from a mapped host reads its own person only; the main app
+  // (no Space header) is unchanged.
+  const otherPerson = await refuseOtherPersonOnMappedHost(
+    request,
+    personSlug,
+    authToken,
+  );
+  if (otherPerson) return otherPerson;
 
   const deadlineAt = Date.now() + ENERGY_HOME_DEADLINE_MS;
 

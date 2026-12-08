@@ -5,8 +5,10 @@ import {
   landingFallback,
   landingTab,
   mobileHiddenTabs,
+  screenOfTab,
   spaceAllowedTabs,
   spaceTabs,
+  tabOfScreen,
   visibleNavKeys,
   type NavAvailability,
   type Tab,
@@ -73,6 +75,7 @@ describe('no client tabs: the Space decides', () => {
       'memory',
       'ecosystem-navigation',
       'compass',
+      'wallet',
       'quests',
     ]);
   });
@@ -88,9 +91,30 @@ describe('no client tabs: the Space decides', () => {
 
   it('a screen with no white-label page stays out, even when saved', () => {
     const tabs = spaceAllowedTabs({ order: FULL_ORDER });
-    for (const key of ['wallet', 'messages']) {
-      expect(tabs).not.toContain(key);
-    }
+    expect(tabs).not.toContain('messages');
+  });
+
+  it('wallet: in the Space position when its order lists it, off by default and when hidden', () => {
+    // The main app hides Wallet unless the saved order lists it.
+    expect(spaceAllowedTabs(null)).not.toContain('wallet');
+    expect(spaceAllowedTabs({ order: ['overview', 'members'] })).not.toContain(
+      'wallet',
+    );
+    const shown = spaceAllowedTabs({
+      order: ['overview', 'wallet', 'members'],
+    });
+    // The main app fills in the screens a saved order leaves out, so only the
+    // relative position is fixed.
+    expect(shown.indexOf('overview')).toBeLessThan(shown.indexOf('wallet'));
+    expect(shown.indexOf('wallet')).toBeLessThan(shown.indexOf('members'));
+    expect(spaceAllowedTabs({ order: FULL_ORDER })).toContain('wallet');
+    // Hidden by the Space: gone from the menu and from the 404 list.
+    const hidden = { order: FULL_ORDER, hidden: ['wallet'] };
+    expect(spaceAllowedTabs(hidden)).not.toContain('wallet');
+    expect(isTabVisible(spaceTabs(undefined, hidden), 'wallet')).toBe(false);
+    // The screen key is the tab id: no alias.
+    expect(tabOfScreen('wallet')).toBe('wallet');
+    expect(screenOfTab('wallet')).toBe('wallet');
   });
 
   it('compass: the Space screen `context` is the `compass` tab, in its position', () => {
@@ -141,6 +165,7 @@ describe('no client tabs: the Space decides', () => {
       'calendar',
       'ecosystem-navigation',
       'compass',
+      'wallet',
       'quests',
     ]);
     // Saved first: first in the menu (the main app fills in the screens a
@@ -287,7 +312,7 @@ describe('sections that follow a tab', () => {
 describe('hiddenMobile: only the mobile menu', () => {
   it('lists the Space mobile-hidden tabs and changes nothing else', () => {
     const layout = { order: FULL_ORDER, hiddenMobile: ['members', 'wallet'] };
-    expect(mobileHiddenTabs(layout)).toEqual(['members']);
+    expect(mobileHiddenTabs(layout)).toEqual(['members', 'wallet']);
     expect(spaceTabs(undefined, layout)).toContain('members');
     expect(spaceTabs(['members', 'overview'], layout)).toEqual([
       'members',

@@ -61,6 +61,12 @@ import {
 type SpaceMemberWalletProps = {
   lang: string;
   spaceSlug: string;
+  /**
+   * Show the balances only: no Add funds, Send, Withdraw or Pay buttons, none
+   * of their dialogs and none of the wallet and funding hooks they use. For a
+   * delivery that cannot offer those actions. Off by default (the main app).
+   */
+  readOnly?: boolean;
 };
 
 function formatPercent(value: number, locale: string) {
@@ -507,7 +513,10 @@ function PayInvoiceDialog({
   );
 }
 
-export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
+export function SpaceMemberWallet({
+  spaceSlug,
+  readOnly = false,
+}: SpaceMemberWalletProps) {
   const t = useTranslations('SpaceWallet');
   const tTypes = useTranslations('AgreementFlow');
   const locale = useLocale();
@@ -556,11 +565,6 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
   } = useMemberEnergyCommunities(person?.slug);
   const { formatFromUsd } = useDisplayCurrency();
   const fundAddress = person?.address as `0x${string}` | undefined;
-  const { fundWallet } = useFundWallet({
-    address: fundAddress,
-    title: t('addFunds'),
-    subtitle: t('fundsHint'),
-  });
   const [payOpen, setPayOpen] = useState(false);
   const [fundsDialog, setFundsDialog] = useState<
     'add' | 'send' | 'withdraw' | null
@@ -737,9 +741,10 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           }
           billAmount={community?.settleAmount ?? null}
           billLoading={isBillLoading}
-          onAdd={openFunds('add')}
-          onSend={openFunds('send')}
-          onWithdraw={openFunds('withdraw')}
+          onAdd={readOnly ? undefined : openFunds('add')}
+          onSend={readOnly ? undefined : openFunds('send')}
+          onWithdraw={readOnly ? undefined : openFunds('withdraw')}
+          readOnly={readOnly}
           spaceTitle={space?.title || community?.spaceTitle || spaceSlug}
           bank={community?.bank ?? null}
           treasuryAddress={treasuryAddress}
@@ -755,9 +760,9 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           fundsLabel={
             fundsUnavailable ? '—' : formatFromUsd(fiatUsdTotal(holdings))
           }
-          onAdd={openFunds('add')}
-          onSend={openFunds('send')}
-          onWithdraw={openFunds('withdraw')}
+          onAdd={readOnly ? undefined : openFunds('add')}
+          onSend={readOnly ? undefined : openFunds('send')}
+          onWithdraw={readOnly ? undefined : openFunds('withdraw')}
           catalogueFailed={Boolean(catalogueError)}
           typeLabel={(type, part) =>
             tTypes(
@@ -768,26 +773,61 @@ export function SpaceMemberWallet({ spaceSlug }: SpaceMemberWalletProps) {
           }
         />
       )}
-      <AddFundsDialog
-        open={fundsDialog === 'add'}
-        onOpenChange={(open) => setFundsDialog(open ? 'add' : null)}
-        personSlug={person.slug}
-        canUseCard={Boolean(fundAddress)}
-        onCard={() => {
-          void fundWallet();
-        }}
-      />
-      <SendFundsDialog
-        open={fundsDialog === 'send'}
-        onOpenChange={(open) => setFundsDialog(open ? 'send' : null)}
-        personSlug={person.slug}
-      />
-      <WithdrawFundsDialog
-        open={fundsDialog === 'withdraw'}
-        onOpenChange={(open) => setFundsDialog(open ? 'withdraw' : null)}
-        personSlug={person.slug}
-      />
+      {readOnly ? null : (
+        <>
+          <AddFundsWithCard
+            open={fundsDialog === 'add'}
+            onOpenChange={(open) => setFundsDialog(open ? 'add' : null)}
+            personSlug={person.slug}
+            address={fundAddress}
+          />
+          <SendFundsDialog
+            open={fundsDialog === 'send'}
+            onOpenChange={(open) => setFundsDialog(open ? 'send' : null)}
+            personSlug={person.slug}
+          />
+          <WithdrawFundsDialog
+            open={fundsDialog === 'withdraw'}
+            onOpenChange={(open) => setFundsDialog(open ? 'withdraw' : null)}
+            personSlug={person.slug}
+          />
+        </>
+      )}
     </div>
+  );
+}
+
+/**
+ * Add funds, with the card on-ramp. The Privy funding hook lives here, not in
+ * the wallet, so a read-only wallet never mounts it.
+ */
+function AddFundsWithCard({
+  open,
+  onOpenChange,
+  personSlug,
+  address,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  personSlug: string;
+  address: `0x${string}` | undefined;
+}) {
+  const t = useTranslations('SpaceWallet');
+  const { fundWallet } = useFundWallet({
+    address,
+    title: t('addFunds'),
+    subtitle: t('fundsHint'),
+  });
+  return (
+    <AddFundsDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      personSlug={personSlug}
+      canUseCard={Boolean(address)}
+      onCard={() => {
+        void fundWallet();
+      }}
+    />
   );
 }
 
@@ -803,6 +843,7 @@ function EnergyWallet({
   onAdd,
   onSend,
   onWithdraw,
+  readOnly,
   spaceTitle,
   bank,
   treasuryAddress,
@@ -818,9 +859,10 @@ function EnergyWallet({
   fundsLabel: string;
   billAmount: string | null;
   billLoading: boolean;
-  onAdd: () => void;
-  onSend: () => void;
-  onWithdraw: () => void;
+  onAdd?: () => void;
+  onSend?: () => void;
+  onWithdraw?: () => void;
+  readOnly: boolean;
   spaceTitle: string;
   bank: MemberEnergyBankPay | null;
   treasuryAddress: string | null;
@@ -881,15 +923,17 @@ function EnergyWallet({
                 : t('billHint')
             }
           />
-          <Button
-            type="button"
-            variant="outline"
-            colorVariant="neutral"
-            className="w-full"
-            onClick={() => onPayOpenChange(true)}
-          >
-            {t('payInvoice')}
-          </Button>
+          {readOnly ? null : (
+            <Button
+              type="button"
+              variant="outline"
+              colorVariant="neutral"
+              className="w-full"
+              onClick={() => onPayOpenChange(true)}
+            >
+              {t('payInvoice')}
+            </Button>
+          )}
         </WalletCard>
 
         <WalletCard label={t('savings')} meta={t('thisMonth')}>
@@ -919,20 +963,81 @@ function EnergyWallet({
             className="lg:col-span-2"
           />
         ) : null}
+
+        {readOnly ? (
+          <TreasuryCard
+            spaceTitle={spaceTitle}
+            treasuryAddress={treasuryAddress}
+            treasuryLoading={treasuryLoading}
+          />
+        ) : null}
       </div>
-      <PayInvoiceDialog
-        open={payOpen}
-        onOpenChange={onPayOpenChange}
-        amountLabel={billLabel}
-        settleAmount={billAmount}
-        billLoading={billLoading}
-        spaceTitle={spaceTitle}
-        bank={bank}
-        treasuryAddress={treasuryAddress}
-        treasuryLoading={treasuryLoading}
-        holdings={holdings}
-      />
+      {readOnly ? null : (
+        <PayInvoiceDialog
+          open={payOpen}
+          onOpenChange={onPayOpenChange}
+          amountLabel={billLabel}
+          settleAmount={billAmount}
+          billLoading={billLoading}
+          spaceTitle={spaceTitle}
+          bank={bank}
+          treasuryAddress={treasuryAddress}
+          treasuryLoading={treasuryLoading}
+          holdings={holdings}
+        />
+      )}
     </>
+  );
+}
+
+/**
+ * The treasury address of the Space and the QR of it, to read and copy. No
+ * form: used where the wallet cannot send (see `readOnly`).
+ */
+function TreasuryCard({
+  spaceTitle,
+  treasuryAddress,
+  treasuryLoading,
+}: {
+  spaceTitle: string;
+  treasuryAddress: string | null;
+  treasuryLoading: boolean;
+}) {
+  const t = useTranslations('SpaceWallet');
+  const qr = basePaymentQr({
+    treasury: treasuryAddress,
+    token: '',
+    amount: '',
+  });
+  return (
+    <WalletCard label={t('treasury')} meta={spaceTitle}>
+      {treasuryAddress && qr ? (
+        <>
+          <p className="text-1 text-neutral-11">{t('treasuryHint')}</p>
+          <div className="flex justify-center bg-white p-4">
+            <QRCodeSVG
+              value={qr}
+              size={180}
+              bgColor="#ffffff"
+              fgColor="#111111"
+              level="M"
+              title={spaceTitle || t('treasury')}
+            />
+          </div>
+          <button
+            type="button"
+            className="break-all text-left text-1 text-neutral-11 underline-offset-2 hover:underline"
+            onClick={() => copyToClipboard(treasuryAddress)}
+          >
+            {treasuryAddress}
+          </button>
+        </>
+      ) : treasuryLoading ? (
+        <p className="text-1 text-neutral-11">{t('treasuryLoading')}</p>
+      ) : (
+        <p className="text-1 text-neutral-11">{t('treasuryMissing')}</p>
+      )}
+    </WalletCard>
   );
 }
 
@@ -943,47 +1048,51 @@ function FundsCard({
   onWithdraw,
 }: {
   fundsLabel: string;
-  onAdd: () => void;
-  onSend: () => void;
-  onWithdraw: () => void;
+  onAdd?: () => void;
+  onSend?: () => void;
+  onWithdraw?: () => void;
 }) {
   const t = useTranslations('SpaceWallet');
+  // Without handlers (a read-only wallet) the card shows the figure only.
+  const actionable = Boolean(onAdd && onSend && onWithdraw);
 
   return (
     <WalletCard label={t('funds')} meta={t('available')}>
       <Amount value={fundsLabel} hint={t('fundsHint')} />
-      <div className="flex flex-col gap-2">
-        <Button type="button" className="w-full" onClick={onAdd}>
-          <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
-          {t('addFunds')}
-        </Button>
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            colorVariant="neutral"
-            className="w-full"
-            onClick={onSend}
-          >
-            <ArrowUpFromLine
-              className="size-3.5"
-              strokeWidth={1.5}
-              aria-hidden
-            />
-            {t('sendFunds')}
+      {actionable ? (
+        <div className="flex flex-col gap-2">
+          <Button type="button" className="w-full" onClick={onAdd}>
+            <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
+            {t('addFunds')}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            colorVariant="neutral"
-            className="w-full"
-            onClick={onWithdraw}
-          >
-            <Landmark className="size-3.5" strokeWidth={1.5} aria-hidden />
-            {t('withdrawFunds')}
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              colorVariant="neutral"
+              className="w-full"
+              onClick={onSend}
+            >
+              <ArrowUpFromLine
+                className="size-3.5"
+                strokeWidth={1.5}
+                aria-hidden
+              />
+              {t('sendFunds')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              colorVariant="neutral"
+              className="w-full"
+              onClick={onWithdraw}
+            >
+              <Landmark className="size-3.5" strokeWidth={1.5} aria-hidden />
+              {t('withdrawFunds')}
+            </Button>
+          </div>
         </div>
-      </div>
+      ) : null}
     </WalletCard>
   );
 }
@@ -1107,9 +1216,9 @@ function TokenTypeWallet({
   holdings: WalletHolding[];
   locale: string;
   fundsLabel: string;
-  onAdd: () => void;
-  onSend: () => void;
-  onWithdraw: () => void;
+  onAdd?: () => void;
+  onSend?: () => void;
+  onWithdraw?: () => void;
   catalogueFailed: boolean;
   typeLabel: (
     type: SpaceMemberTokenType,
