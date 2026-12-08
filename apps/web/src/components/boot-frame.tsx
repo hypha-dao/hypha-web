@@ -11,11 +11,11 @@ import {
 
 import {
   bootHoldCount,
+  bootSplashShouldLeave,
   countBootReady,
   dismissBoot,
   getBootVersion,
   isBootDismissed,
-  isBootSettled,
   markBootReady,
   noteBootPath,
   subscribeBootReady,
@@ -31,9 +31,9 @@ import { isStoredThemeDark } from '@web/components/boot-theme';
 import { cn } from '@hypha-platform/ui-utils';
 
 /**
- * Safety valve if a gate never reports. Shorter than before so a hung
- * deferred chunk cannot pin a phone on splash for 20s — shell gates are
- * few, and screen holds cover real content waits.
+ * Safety valve if a gate never reports and no screen is holding.
+ * A hold (root redirect, home data) keeps the splash up — lifting it
+ * shows the blank underlay behind the menu.
  */
 const BOOT_LIMIT_MS = 12_000;
 /** Let the bar reach the end before the frame leaves. */
@@ -129,10 +129,13 @@ export function BootFrame({
   void version;
   const readyCount = countBootReady(gates);
   const holds = bootHoldCount();
-  const settled = isBootSettled(gates);
   const [forced, setForced] = useState(false);
   const [gone, setGone] = useState(false);
-  const complete = forced || settled;
+  const complete = bootSplashShouldLeave({
+    forced,
+    gatesReady: gates.length === 0 || readyCount === gates.length,
+    holds,
+  });
 
   useEffect(() => {
     let cancelled = false;

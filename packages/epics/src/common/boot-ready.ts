@@ -67,6 +67,20 @@ export function isBootSettled(ids: readonly string[]) {
   return ids.every((id) => ready.has(id)) && holds.size === 0;
 }
 
+/**
+ * The splash may leave only when nothing is still holding.
+ * A safety timer must not uncover the blank root underlay while a redirect
+ * or a screen fetch is in progress.
+ */
+export function bootSplashShouldLeave(input: {
+  forced: boolean;
+  gatesReady: boolean;
+  holds: number;
+}) {
+  if (input.holds > 0) return false;
+  return input.forced || input.gatesReady;
+}
+
 /** True after the opening frame has finished its exit animation. */
 export function isBootDismissed() {
   return dismissed;

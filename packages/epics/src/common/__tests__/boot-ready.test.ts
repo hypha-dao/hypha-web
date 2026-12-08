@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   bootHoldCount,
+  bootSplashShouldLeave,
   countBootReady,
   holdBoot,
   isBootDismissed,
@@ -45,6 +46,27 @@ describe('boot ready', () => {
     noteBootPath('/en/dho/hypha-energy');
     expect(isBootDismissed()).toBe(false);
     expect(bootHoldCount()).toBe(1);
+  });
+
+  it('does not lift the splash over an active hold, even after the safety timer', () => {
+    expect(
+      bootSplashShouldLeave({ forced: true, gatesReady: true, holds: 1 }),
+    ).toBe(false);
+    expect(
+      bootSplashShouldLeave({ forced: false, gatesReady: true, holds: 1 }),
+    ).toBe(false);
+  });
+
+  it('lifts the splash once nothing is holding', () => {
+    expect(
+      bootSplashShouldLeave({ forced: false, gatesReady: true, holds: 0 }),
+    ).toBe(true);
+    expect(
+      bootSplashShouldLeave({ forced: true, gatesReady: false, holds: 0 }),
+    ).toBe(true);
+    expect(
+      bootSplashShouldLeave({ forced: false, gatesReady: false, holds: 0 }),
+    ).toBe(false);
   });
 
   it('ignores a second report of the same gate', () => {
