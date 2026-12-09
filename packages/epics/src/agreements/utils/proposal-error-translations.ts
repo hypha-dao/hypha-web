@@ -1,3 +1,5 @@
+import { UPLOADTHING_STANDARD_MAX_SIZE_LABEL } from '@hypha-platform/core/client';
+
 export type ProposalErrorTranslation = {
   key: string;
   values?: Record<string, string | number>;
@@ -14,6 +16,10 @@ const PROPOSAL_ERROR_KEY_MAP: Record<string, string> = {
   'Your file is too large and exceeds the 16 MB limit. Please upload a smaller file.':
     'issueNewTokenForm.errors.fileTooLarge',
   'Your file is too large and exceeds the 16 MB limit. Please upload a smaller file':
+    'issueNewTokenForm.errors.fileTooLarge',
+  [`Your file is too large and exceeds the ${UPLOADTHING_STANDARD_MAX_SIZE_LABEL} limit. Please upload a smaller file.`]:
+    'issueNewTokenForm.errors.fileTooLarge',
+  [`Your file is too large and exceeds the ${UPLOADTHING_STANDARD_MAX_SIZE_LABEL} limit. Please upload a smaller file`]:
     'issueNewTokenForm.errors.fileTooLarge',
   'Your file is too large and exceeds the 4MB limit. Please upload a smaller file.':
     'issueNewTokenForm.errors.fileTooLarge',
@@ -125,7 +131,7 @@ export const resolveProposalErrorTranslation = (
   const trimmedMessage = message.trim();
 
   const tooLargeMatch = trimmedMessage.match(
-    /^Your file "(.+)" is too large and exceeds the \d+ ?MB limit\. Please upload a smaller file\.?$/,
+    /^Your file "(.+)" is too large and exceeds the \d+ ?(?:MB|GB) limit\. Please upload a smaller file\.?$/,
   );
   if (tooLargeMatch?.[1]) {
     return {
@@ -135,7 +141,7 @@ export const resolveProposalErrorTranslation = (
   }
 
   const unsupportedFormatMatch = trimmedMessage.match(
-    /^This file "(.+)" format isn[’']t supported\. Please upload a JPEG, PNG, WebP, or PDF \(up to \d+ ?MB\)\.?$/,
+    /^This file "(.+)" format isn[’']t supported\. Please upload a JPEG, PNG, WebP, or PDF \(up to \d+ ?(?:MB|GB)\)\.?$/,
   );
   if (unsupportedFormatMatch?.[1]) {
     return {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import {
   type Person as SavedPerson,
+  UPLOADTHING_STANDARD_MAX_SIZE_LABEL,
   schemaEditPersonWeb2,
   editPersonFiles,
   TOKEN_PRICE_REFERENCE_CURRENCIES,
@@ -118,7 +119,11 @@ export const EditPersonSection = ({
           'editForm.errors.leadImageUrlInvalid',
         'Your file is too large and exceeds the 16 MB limit. Please upload a smaller file':
           'editForm.errors.fileTooLarge',
+        [`Your file is too large and exceeds the ${UPLOADTHING_STANDARD_MAX_SIZE_LABEL} limit. Please upload a smaller file`]:
+          'editForm.errors.fileTooLarge',
         'File size must be less than 16 MB': 'editForm.errors.fileTooLarge',
+        [`File size must be less than ${UPLOADTHING_STANDARD_MAX_SIZE_LABEL}`]:
+          'editForm.errors.fileTooLarge',
         'Your file is too large and exceeds the 4MB limit. Please upload a smaller file':
           'editForm.errors.fileTooLarge',
         'File size must be less than 4MB': 'editForm.errors.fileTooLarge',

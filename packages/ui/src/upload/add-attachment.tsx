@@ -63,7 +63,7 @@ export const AddAttachment = React.forwardRef<
     onExistingAttachmentsChange,
     value,
     defaultAttachments,
-    label = 'Add Attachment (JPEG, PNG, WebP, or PDF — max 16MB)',
+    label = 'Add Attachment (JPEG, PNG, WebP, or PDF — max 1 GB)',
     accept,
     maxFiles,
     maxBytes,
