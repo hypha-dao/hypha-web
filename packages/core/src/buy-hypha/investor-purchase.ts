@@ -20,8 +20,10 @@ export type InvestorBankTransferPurchase = {
   /** Amount the investor typed, in `intendedCurrency`. */
   intendedAmount: string | null;
   intendedCurrency: string | null;
-  /** HYPHA quote at submit when a USD rate was available. */
+  /** HYPHA quote at submit when a USD (or EUR/USD) rate was available. */
   intendedHyphaAmount: string | null;
+  /** USD-per-EUR ECB rate stored with an EUR quote. */
+  intendedEurUsdRate?: string | null;
   receivedAmount: string | null;
   receivedCurrency: string | null;
   submittedAt: string | null;

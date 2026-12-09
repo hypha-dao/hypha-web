@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   connectionFor,
   ensurePendingInvestorPurchase,
+  getFrankfurterEurUsd,
   parseInvestorIntent,
   requireSignedInPerson,
   resolveInvestorWalletAddress,
@@ -46,10 +47,12 @@ export async function POST(request: NextRequest) {
     } catch {
       body = null;
     }
-    const intent = parseInvestorIntent(body);
-    if (!intent) {
+    const draft = parseInvestorIntent(body);
+    if (!draft) {
       return NextResponse.json({ error: 'Enter an amount.' }, { status: 400 });
     }
+    const fx = draft.currency === 'eur' ? await getFrankfurterEurUsd() : null;
+    const intent = parseInvestorIntent(body, { eurUsdRate: fx?.rate }) ?? draft;
 
     const firstSubmit = existing.submittedAt == null;
     const purchase = await submitInvestorPurchase(
@@ -59,6 +62,7 @@ export async function POST(request: NextRequest) {
         intendedAmount: intent.amount,
         intendedCurrency: intent.currency,
         intendedHyphaAmount: intent.hyphaAmount,
+        intendedEurUsdRate: intent.eurUsdRate,
       },
       { db },
     );

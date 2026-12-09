@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatEurUsdRate,
+  formatInvestorAmount,
   parseBuyAmount,
   parseInvestorIntent,
   quoteHyphaBuy,
@@ -57,6 +59,16 @@ describe('quoteHyphaBuy', () => {
       usdcAmount: '10.80',
       hyphaAmount: '43.20',
     });
+    expect(
+      quoteHyphaBuy({
+        fiatAmount: 10000,
+        currency: 'eur',
+        eurUsdRate: 1.08,
+      }),
+    ).toEqual({
+      usdcAmount: '10800.00',
+      hyphaAmount: '43200.00',
+    });
   });
 
   it('returns null for EUR until a rate exists', () => {
@@ -67,17 +79,48 @@ describe('quoteHyphaBuy', () => {
   });
 });
 
+describe('formatInvestorAmount', () => {
+  it('groups thousands and drops trailing .00 on whole amounts', () => {
+    expect(formatInvestorAmount(40000, 'en-US')).toBe('40,000');
+    expect(formatInvestorAmount(43200, 'en-US')).toBe('43,200');
+    expect(formatInvestorAmount(43.2, 'en-US')).toBe('43.20');
+    expect(formatInvestorAmount(0, 'en-US')).toBe('0');
+  });
+});
+
+describe('formatEurUsdRate', () => {
+  it('keeps two decimals for a typical ECB rate', () => {
+    expect(formatEurUsdRate(1.08, 'en-US')).toBe('1.08');
+  });
+});
+
 describe('parseInvestorIntent', () => {
   it('quotes USD and leaves EUR HYPHA empty without a rate', () => {
     expect(parseInvestorIntent({ amount: '10000', currency: 'usd' })).toEqual({
       amount: '10000.00',
       currency: 'usd',
       hyphaAmount: '40000.00',
+      eurUsdRate: null,
     });
     expect(parseInvestorIntent({ amount: '10000', currency: 'eur' })).toEqual({
       amount: '10000.00',
       currency: 'eur',
       hyphaAmount: null,
+      eurUsdRate: null,
+    });
+  });
+
+  it('quotes EUR when an ECB rate is supplied', () => {
+    expect(
+      parseInvestorIntent(
+        { amount: '10000', currency: 'eur' },
+        { eurUsdRate: 1.08 },
+      ),
+    ).toEqual({
+      amount: '10000.00',
+      currency: 'eur',
+      hyphaAmount: '43200.00',
+      eurUsdRate: '1.080000',
     });
   });
 

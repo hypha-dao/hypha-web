@@ -39,6 +39,10 @@ export const investorBankTransfers = pgTable(
       precision: 18,
       scale: 2,
     }),
+    intendedEurUsdRate: numeric('intended_eur_usd_rate', {
+      precision: 18,
+      scale: 6,
+    }),
     receivedAmount: numeric('received_amount', { precision: 18, scale: 2 }),
     receivedCurrency: text('received_currency'),
     bridgeActivityId: text('bridge_activity_id'),

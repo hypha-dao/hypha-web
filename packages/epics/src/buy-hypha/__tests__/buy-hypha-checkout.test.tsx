@@ -18,13 +18,15 @@ vi.mock('next-intl', () => ({
         tagline:
           'Pay by bank transfer. After we receive it, HYPHA is sent to your wallet.',
         hypha: 'HYPHA',
-        price: '1 HYPHA = {price}',
+        price: '{count}\u00a0{token} = {price}',
         bankLoading: 'Loading bank details…',
         bankUnavailable: 'Bank details are not available right now.',
         retry: 'Retry',
         amount: 'Amount',
+        youInvest: 'You invest',
         youReceive: 'You receive',
         eurHyphaLater: 'HYPHA is calculated from the amount we receive.',
+        eurUsdRate: '1 EUR = {rate} USD · ECB',
         intendedAmount: 'Your investment',
         invalidAmount: 'Enter an amount.',
         sendThisAmount: 'Send this amount with your reference.',
@@ -122,10 +124,12 @@ vi.mock('@hypha-platform/ui', async () => {
     Input: ({
       rightIcon: _rightIcon,
       leftIcon: _leftIcon,
+      rootClassName: _rootClassName,
       ...props
     }: React.InputHTMLAttributes<HTMLInputElement> & {
       rightIcon?: React.ReactNode;
       leftIcon?: React.ReactNode;
+      rootClassName?: string;
     }) => <input {...props} />,
     Label: ({
       children,
@@ -226,6 +230,7 @@ describe('BuyHyphaCheckout', () => {
         }}
       />,
     );
+    expect(screen.getAllByText('1 HYPHA = $0.25').length).toBeGreaterThan(0);
     expect(screen.getByText('Hypha Platform')).toBeTruthy();
     expect(screen.getByText(/Build Anything, Together/)).toBeTruthy();
     expect(
@@ -263,13 +268,15 @@ describe('BuyHyphaCheckout', () => {
       screen.queryByRole('button', { name: 'COPY INSTRUCTIONS' }),
     ).toBeNull();
     expect(screen.queryByText('Treasury destination')).toBeNull();
-    expect(screen.getByLabelText('Amount')).toBeTruthy();
+    expect(screen.getByLabelText('You invest')).toBeTruthy();
+    expect(screen.getByText('You receive')).toBeTruthy();
+    expect(screen.getAllByText('1 HYPHA = $0.25').length).toBeGreaterThan(0);
     expect(
       screen.getByRole('button', { name: "I've sent the transfer" }),
     ).toBeTruthy();
   });
 
-  it('quotes HYPHA live for USD and defers the EUR quote', () => {
+  it('quotes HYPHA live for EUR and USD and shows a muted 0 when empty', () => {
     render(
       <BuyHyphaCheckout
         view={{
@@ -282,20 +289,49 @@ describe('BuyHyphaCheckout', () => {
           submitting: false,
           submitError: null,
           onSentTransfer: vi.fn(),
+          eurUsdRate: 1.08,
         }}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Amount'), {
+    expect(screen.getByText('0')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('You invest'), {
+      target: { value: '10000' },
+    });
+    expect(screen.getByText('43,200')).toBeTruthy();
+    expect(screen.getByText('1 EUR = 1.08 USD · ECB')).toBeTruthy();
+    expect(screen.getAllByText('1 HYPHA = $0.25').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: /USD · ACH/ }));
+    expect(screen.getByText('40,000')).toBeTruthy();
+    expect(screen.queryByText('1 EUR = 1.08 USD · ECB')).toBeNull();
+    expect(
+      screen.queryByText('HYPHA is calculated from the amount we receive.'),
+    ).toBeNull();
+  });
+
+  it('falls back on the EUR receive card when the rate is unavailable', () => {
+    render(
+      <BuyHyphaCheckout
+        view={{
+          kind: 'bank',
+          accounts: [
+            BUY_HYPHA_PREVIEW_EUR_ACCOUNT,
+            BUY_HYPHA_PREVIEW_USD_ACCOUNT,
+          ],
+          transferReference: 'HYPHA-K7M2Q9NX',
+          submitting: false,
+          submitError: null,
+          onSentTransfer: vi.fn(),
+          eurUsdRate: null,
+        }}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('You invest'), {
       target: { value: '10000' },
     });
     expect(
       screen.getByText('HYPHA is calculated from the amount we receive.'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: /USD · ACH/ }));
-    expect(screen.getByText(/40000/)).toBeTruthy();
-    expect(
-      screen.queryByText('HYPHA is calculated from the amount we receive.'),
-    ).toBeNull();
+    expect(screen.queryByText('43,200')).toBeNull();
   });
 
   it('shows the pending confirmation and wallet', () => {
@@ -321,7 +357,7 @@ describe('BuyHyphaCheckout', () => {
     ).toBeTruthy();
     expect(screen.getByText('Transfer reference: HYPHA-K7M2Q9NX')).toBeTruthy();
     expect(screen.getByText(/Your investment/)).toBeTruthy();
-    expect(screen.getByText(/40000/)).toBeTruthy();
+    expect(screen.getByText(/40,000 HYPHA/)).toBeTruthy();
   });
 
   it('shows the received success state', () => {

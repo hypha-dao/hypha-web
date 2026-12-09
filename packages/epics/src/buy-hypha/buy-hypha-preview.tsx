@@ -28,6 +28,7 @@ function previewView(state: BuyHyphaPreviewState): BuyHyphaCheckoutView {
         submitting: false,
         submitError: null,
         onSentTransfer: noop,
+        eurUsdRate: 1.08,
       };
     case 'pending':
       return {

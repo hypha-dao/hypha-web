@@ -37,6 +37,8 @@ export {
   normalizeEmailForBypass,
 } from './banking/normalize-email-for-bypass';
 export {
+  formatEurUsdRate,
+  formatInvestorAmount,
   parseBuyAmount,
   parseInvestorIntent,
   quoteHyphaBuy,

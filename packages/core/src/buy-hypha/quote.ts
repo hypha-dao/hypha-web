@@ -89,11 +89,33 @@ export type InvestorSubmitIntent = {
   amount: string;
   currency: BuyHyphaCurrency;
   hyphaAmount: string | null;
+  /** USD-per-EUR rate used for the HYPHA quote, when EUR. */
+  eurUsdRate: string | null;
 };
+
+/** Locale grouping; whole amounts drop a trailing `.00`. */
+export function formatInvestorAmount(value: number, locale: string): string {
+  if (!Number.isFinite(value)) return '0';
+  const isWhole = Math.abs(value - Math.round(value)) < 1e-9;
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: isWhole ? 0 : 2,
+    minimumFractionDigits: isWhole ? 0 : 2,
+  }).format(isWhole ? Math.round(value) : value);
+}
+
+/** Compact USD-per-EUR display, e.g. `1.08`. */
+export function formatEurUsdRate(rate: number, locale: string): string {
+  if (!Number.isFinite(rate) || rate <= 0) return '';
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 4,
+    minimumFractionDigits: 2,
+  }).format(rate);
+}
 
 /** Reads the typed amount and rail currency from the submit body. */
 export function parseInvestorIntent(
   body: unknown,
+  options?: { eurUsdRate?: number },
 ): InvestorSubmitIntent | null {
   if (body == null || typeof body !== 'object') return null;
   const record = body as Record<string, unknown>;
@@ -102,10 +124,21 @@ export function parseInvestorIntent(
   const raw = typeof record.amount === 'string' ? record.amount : '';
   const parsed = parseBuyAmount(raw);
   if (parsed == null) return null;
-  const quote = quoteHyphaBuy({ fiatAmount: parsed, currency });
+  const rate =
+    options?.eurUsdRate != null &&
+    Number.isFinite(options.eurUsdRate) &&
+    options.eurUsdRate > 0
+      ? options.eurUsdRate
+      : undefined;
+  const quote = quoteHyphaBuy({
+    fiatAmount: parsed,
+    currency,
+    eurUsdRate: rate,
+  });
   return {
     amount: parsed.toFixed(2),
     currency,
     hyphaAmount: quote?.hyphaAmount ?? null,
+    eurUsdRate: currency === 'eur' && rate != null ? rate.toFixed(6) : null,
   };
 }

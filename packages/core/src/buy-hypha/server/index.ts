@@ -1,5 +1,10 @@
 export { parseBuyAmount, parseInvestorIntent, quoteHyphaBuy } from '../quote';
 export {
+  getFrankfurterEurUsd,
+  parseFrankfurterEurUsd,
+  type EurUsdQuote,
+} from './frankfurter-client';
+export {
   loadInvestorPortalContext,
   type InvestorPortalContext,
   type InvestorPortalSpaceSnapshot,

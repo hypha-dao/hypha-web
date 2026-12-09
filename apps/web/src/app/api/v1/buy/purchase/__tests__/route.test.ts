@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => {
     resolveInvestorWalletAddress: vi.fn(),
     verifyPrivyAuthToken: vi.fn(),
     notifyInvestorTransferSubmitted: vi.fn(),
+    getFrankfurterEurUsd: vi.fn(),
   };
 });
 
@@ -29,7 +30,8 @@ vi.mock('@hypha-platform/core/server', () => ({
   resolveInvestorWalletAddress: mocks.resolveInvestorWalletAddress,
   verifyPrivyAuthToken: mocks.verifyPrivyAuthToken,
   SignedInPersonRequiredError: mocks.SignedInPersonRequiredError,
-  parseInvestorIntent: (body: unknown) => {
+  getFrankfurterEurUsd: mocks.getFrankfurterEurUsd,
+  parseInvestorIntent: (body: unknown, options?: { eurUsdRate?: number }) => {
     if (body == null || typeof body !== 'object') return null;
     const record = body as { amount?: unknown; currency?: unknown };
     if (record.currency !== 'eur' && record.currency !== 'usd') return null;
@@ -41,10 +43,24 @@ vi.mock('@hypha-platform/core/server', () => ({
     }
     const value = Number(record.amount);
     if (!Number.isFinite(value) || value <= 0) return null;
+    const rate =
+      options?.eurUsdRate != null &&
+      Number.isFinite(options.eurUsdRate) &&
+      options.eurUsdRate > 0
+        ? options.eurUsdRate
+        : undefined;
+    const hyphaAmount =
+      record.currency === 'usd'
+        ? (value / 0.25).toFixed(2)
+        : rate != null
+        ? ((value * rate) / 0.25).toFixed(2)
+        : null;
     return {
       amount: value.toFixed(2),
       currency: record.currency,
-      hyphaAmount: record.currency === 'usd' ? (value / 0.25).toFixed(2) : null,
+      hyphaAmount,
+      eurUsdRate:
+        record.currency === 'eur' && rate != null ? rate.toFixed(6) : null,
     };
   },
 }));
@@ -159,6 +175,7 @@ describe('POST /api/v1/buy/purchase/submit', () => {
       submittedAt: '2026-12-09T10:01:00.000Z',
     });
     mocks.notifyInvestorTransferSubmitted.mockResolvedValue(undefined);
+    mocks.getFrankfurterEurUsd.mockResolvedValue(null);
   });
 
   it('returns 401 without a signed-in person', async () => {
@@ -190,14 +207,53 @@ describe('POST /api/v1/buy/purchase/submit', () => {
         intendedAmount: '10000.00',
         intendedCurrency: 'usd',
         intendedHyphaAmount: '40000.00',
+        intendedEurUsdRate: null,
       },
       expect.anything(),
     );
+    expect(mocks.getFrankfurterEurUsd).not.toHaveBeenCalled();
     expect(mocks.notifyInvestorTransferSubmitted).toHaveBeenCalledWith({
       slug: 'ada',
       email: 'ada@example.test',
       transferReference: 'HYPHA-K7M2Q9NX',
     });
+  });
+
+  it('quotes EUR from the server ECB rate', async () => {
+    mocks.getFrankfurterEurUsd.mockResolvedValue({
+      rate: 1.08,
+      date: '2026-12-08',
+    });
+    const res = await post({ amount: '10000.00', currency: 'eur' });
+    expect(res.status).toBe(200);
+    expect(mocks.submitInvestorPurchase).toHaveBeenCalledWith(
+      {
+        personId: 42,
+        walletAddress: WALLET,
+        intendedAmount: '10000.00',
+        intendedCurrency: 'eur',
+        intendedHyphaAmount: '43200.00',
+        intendedEurUsdRate: '1.080000',
+      },
+      expect.anything(),
+    );
+  });
+
+  it('stores EUR without a HYPHA quote when the rate is unavailable', async () => {
+    mocks.getFrankfurterEurUsd.mockResolvedValue(null);
+    const res = await post({ amount: '10000.00', currency: 'eur' });
+    expect(res.status).toBe(200);
+    expect(mocks.submitInvestorPurchase).toHaveBeenCalledWith(
+      {
+        personId: 42,
+        walletAddress: WALLET,
+        intendedAmount: '10000.00',
+        intendedCurrency: 'eur',
+        intendedHyphaAmount: null,
+        intendedEurUsdRate: null,
+      },
+      expect.anything(),
+    );
   });
 
   it('does not notify again on a second submit', async () => {

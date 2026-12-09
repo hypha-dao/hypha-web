@@ -23,6 +23,7 @@ export function resolveBuyHyphaView(input: {
   onSignIn: () => void;
   onSentTransfer: (amount: string, currency: BuyHyphaCurrency) => void;
   onRetry: () => void;
+  eurUsdRate?: number | null;
 }): BuyHyphaCheckoutView {
   if (!input.isAuthenticated) {
     if (input.isAuthLoading) {
@@ -80,5 +81,6 @@ export function resolveBuyHyphaView(input: {
     submitting: input.submitting,
     submitError: input.submitError,
     onSentTransfer: input.onSentTransfer,
+    eurUsdRate: input.eurUsdRate,
   };
 }

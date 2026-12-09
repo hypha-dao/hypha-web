@@ -69,6 +69,23 @@ export function BuyHyphaToken({
 
   const bankAccounts = selectBuyHyphaBankAccounts(accounts);
 
+  const { data: eurUsd, isLoading: eurUsdLoading } = useSWR<{
+    rate: number | null;
+  }>(isAuthenticated ? '/api/v1/buy/eur-usd' : null, async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) return { rate: null };
+    const body: unknown = await response.json();
+    if (body == null || typeof body !== 'object') return { rate: null };
+    const rate = (body as { rate?: unknown }).rate;
+    return {
+      rate:
+        typeof rate === 'number' && Number.isFinite(rate) && rate > 0
+          ? rate
+          : null,
+    };
+  });
+  const eurUsdRate = eurUsdLoading ? undefined : eurUsd?.rate ?? null;
+
   const onRetry = useCallback(() => {
     if (!spaceSlug && typeof window !== 'undefined') {
       window.location.reload();
@@ -145,6 +162,7 @@ export function BuyHyphaToken({
       void onSentTransfer(amount, currency);
     },
     onRetry,
+    eurUsdRate,
   });
 
   return <BuyHyphaCheckout view={view} space={space} />;

@@ -32,7 +32,7 @@ export function InvestorPortalBanner({
 
   return (
     <section className="craft-card overflow-hidden">
-      <div className="relative h-36 w-full overflow-hidden md:h-44">
+      <div className="relative h-[7.5rem] w-full overflow-hidden md:h-[11.25rem]">
         <Image
           src={lead}
           alt=""
@@ -41,25 +41,25 @@ export function InvestorPortalBanner({
           className="h-full w-full object-cover"
         />
       </div>
-      <div className="flex items-start gap-4 p-5">
+      <div className="flex items-center gap-3 px-4 py-3">
         <Image
           src={logo}
           alt=""
-          width={56}
-          height={56}
-          className="size-14 shrink-0 object-cover"
+          width={40}
+          height={40}
+          className="size-10 shrink-0 object-cover"
         />
         <div className="min-w-0">
           <p
             className={cn(
-              'text-4 font-medium tracking-[-0.03em] text-foreground',
+              'text-3 font-medium tracking-[-0.03em] text-foreground',
               '[font-family:var(--font-family-heading)]',
             )}
           >
             {space.title}
           </p>
           {space.description ? (
-            <p className="mt-2 max-h-[4.5rem] overflow-y-auto text-pretty text-2 leading-relaxed text-neutral-11">
+            <p className="mt-0.5 line-clamp-2 text-pretty text-2 leading-snug text-neutral-11">
               {space.description}
             </p>
           ) : null}

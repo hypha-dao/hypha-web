@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS "investor_bank_transfers" (
 	"intended_amount" numeric(18, 2),
 	"intended_currency" text,
 	"intended_hypha_amount" numeric(18, 2),
+	"intended_eur_usd_rate" numeric(18, 6),
 	"received_amount" numeric(18, 2),
 	"received_currency" text,
 	"bridge_activity_id" text,
@@ -31,3 +32,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS "investor_bank_transfers_reference_unique" ON 
 CREATE UNIQUE INDEX IF NOT EXISTS "investor_bank_transfers_bridge_activity_unique" ON "investor_bank_transfers" ("bridge_activity_id") WHERE "bridge_activity_id" IS NOT NULL;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "investor_bank_transfers_status_idx" ON "investor_bank_transfers" ("status");
+--> statement-breakpoint
+ALTER TABLE "investor_bank_transfers" ADD COLUMN IF NOT EXISTS "intended_eur_usd_rate" numeric(18, 6);

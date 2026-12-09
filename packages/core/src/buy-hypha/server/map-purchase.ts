@@ -19,6 +19,7 @@ export function mapInvestorBankTransfer(
     intendedAmount: row.intendedAmount,
     intendedCurrency: row.intendedCurrency,
     intendedHyphaAmount: row.intendedHyphaAmount,
+    intendedEurUsdRate: row.intendedEurUsdRate,
     receivedAmount: row.receivedAmount,
     receivedCurrency: row.receivedCurrency,
     submittedAt: iso(row.submittedAt),

@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowRight, Check, Landmark, Loader2, Wallet } from 'lucide-react';
 import {
+  formatEurUsdRate,
+  formatInvestorAmount,
   HYPHA_PRICE_USD,
   parseBuyAmount,
   quoteHyphaBuy,
@@ -11,7 +13,6 @@ import {
   type BuyHyphaCurrency,
 } from '@hypha-platform/core/client';
 import {
-  Amount,
   Button,
   Image,
   Input,
@@ -22,6 +23,8 @@ import {
   TabsTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
+import EU from 'country-flag-icons/react/3x2/EU';
+import US from 'country-flag-icons/react/3x2/US';
 
 import { DepositInstructionsPanel } from '../banking/components/deposit-instructions-fields';
 import { InlineCopyRow } from '../banking/components/inline-copy-row';
@@ -45,6 +48,8 @@ export type BuyHyphaCheckoutView =
       submitting: boolean;
       submitError: string | null;
       onSentTransfer: (amount: string, currency: BuyHyphaCurrency) => void;
+      /** USD-per-EUR. `null` after a failed fetch; omit while loading. */
+      eurUsdRate?: number | null;
     }
   | {
       kind: 'pending';
@@ -67,12 +72,14 @@ export type BuyHyphaCheckoutView =
 type StepId = 'sign-in' | 'transfer' | 'confirm';
 type StepState = 'complete' | 'current' | 'upcoming';
 
-function TokenMark({ size }: { size: 64 | 72 }) {
+function TokenMark({ size }: { size: 40 | 64 | 72 }) {
+  const box =
+    size === 72 ? 'size-[4.5rem]' : size === 40 ? 'size-10' : 'size-16';
   return (
     <span
       className={cn(
         'flex shrink-0 items-center justify-center overflow-hidden bg-neutral-3',
-        size === 72 ? 'size-[4.5rem]' : 'size-16',
+        box,
       )}
     >
       <Image
@@ -80,24 +87,42 @@ function TokenMark({ size }: { size: 64 | 72 }) {
         alt=""
         width={size}
         height={size}
-        className={size === 72 ? 'size-[4.5rem]' : 'size-16'}
+        className={box}
       />
     </span>
   );
 }
 
+function RailCurrencyMark({ currency }: { currency: BuyHyphaCurrency }) {
+  const Flag = currency === 'eur' ? EU : US;
+  return (
+    <span
+      className="relative inline-flex size-8 shrink-0 overflow-hidden border border-border"
+      aria-hidden
+    >
+      <Flag className="absolute left-1/2 top-1/2 h-full w-[150%] max-w-none -translate-x-1/2 -translate-y-1/2" />
+    </span>
+  );
+}
+
+const heroNumeralClass =
+  'min-w-0 text-6 tracking-[-0.03em] [font-family:var(--font-family-heading)] md:text-7';
+
 function BuyShell({
   children,
   aside,
   space,
+  beforeSplit,
 }: {
   children: React.ReactNode;
   aside?: React.ReactNode;
   space?: InvestorPortalSpace | null;
+  beforeSplit?: React.ReactNode;
 }) {
   return (
-    <main className="craft-page-canvas mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-5 py-8 md:py-12">
+    <main className="craft-page-canvas mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-5 py-8 pb-24 md:py-12 md:pb-12">
       {space ? <InvestorPortalBanner space={space} /> : null}
+      {beforeSplit}
       <div className="flex flex-col items-start gap-8 lg:flex-row">
         <div className="flex min-w-0 w-full flex-1 flex-col gap-8">
           {children}
@@ -112,7 +137,7 @@ function BuyShell({
   );
 }
 
-function PriceLine() {
+function PriceLine({ className }: { className?: string } = {}) {
   const t = useTranslations('BuyHypha');
   const locale = useLocale();
   const price = new Intl.NumberFormat(locale, {
@@ -120,7 +145,14 @@ function PriceLine() {
     currency: 'USD',
   }).format(HYPHA_PRICE_USD);
 
-  return <p className="craft-meta">{t('price', { price })}</p>;
+  return (
+    <p
+      className={cn('text-2 text-muted-foreground', className)}
+      style={{ wordSpacing: '0.18em' }}
+    >
+      {`1 ${t('hypha')} = ${price}`}
+    </p>
+  );
 }
 
 function TokenCard({ showHowItWorks = true }: { showHowItWorks?: boolean }) {
@@ -192,19 +224,29 @@ function HowItWorks({ compact = false }: { compact?: boolean }) {
 function SignedInTransferLayout({
   children,
   space,
+  hero,
 }: {
   children: React.ReactNode;
   space?: InvestorPortalSpace | null;
+  hero?: React.ReactNode;
 }) {
   const t = useTranslations('BuyHypha');
 
   return (
-    <BuyShell aside={<TokenCard />} space={space}>
-      <StepIndicator current="transfer" />
-      <header className="craft-page-header flex flex-col gap-2">
-        <h1 className="craft-page-title text-6">{t('headline')}</h1>
-        <p className="text-2 text-neutral-11">{t('tagline')}</p>
-      </header>
+    <BuyShell
+      aside={<TokenCard />}
+      space={space}
+      beforeSplit={
+        <>
+          <StepIndicator current="transfer" />
+          <header className="craft-page-header flex flex-col gap-2">
+            <h1 className="craft-page-title text-6">{t('headline')}</h1>
+            <p className="text-2 text-neutral-11">{t('tagline')}</p>
+          </header>
+          {hero}
+        </>
+      }
+    >
       {children}
     </BuyShell>
   );
@@ -213,10 +255,19 @@ function SignedInTransferLayout({
 function LoadingCards() {
   return (
     <div className="flex flex-col gap-8" aria-hidden>
-      <div className="craft-card flex flex-col gap-3 p-5">
-        <div className="h-3 w-28 animate-pulse bg-neutral-4" />
-        <div className="h-10 w-full animate-pulse bg-neutral-4" />
-        <div className="h-3 w-3/4 animate-pulse bg-neutral-4" />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
+        <div className="craft-card flex min-h-[10rem] flex-1 flex-col gap-4 p-5 md:p-6">
+          <div className="h-3 w-24 animate-pulse bg-neutral-4" />
+          <div className="h-10 w-2/3 animate-pulse bg-neutral-4" />
+        </div>
+        <div className="flex items-center justify-center">
+          <div className="size-8 animate-pulse border border-border bg-neutral-4" />
+        </div>
+        <div className="craft-card flex min-h-[10rem] flex-1 flex-col gap-4 p-5 md:p-6">
+          <div className="h-3 w-28 animate-pulse bg-neutral-4" />
+          <div className="h-10 w-1/2 animate-pulse bg-neutral-4" />
+          <div className="h-3 w-40 animate-pulse bg-neutral-4" />
+        </div>
       </div>
       <div className="craft-card flex flex-col gap-3 p-5">
         <div className="h-8 w-40 animate-pulse bg-neutral-4" />
@@ -345,23 +396,25 @@ function InvestmentSummary({
   hyphaAmount: string | null;
 }) {
   const t = useTranslations('BuyHypha');
+  const locale = useLocale();
   if (!amount) return null;
   const code = (currency ?? '').toUpperCase();
+  const fiat = Number(amount);
   const parsed = Number(hyphaAmount);
+  const fiatLabel = Number.isFinite(fiat)
+    ? formatInvestorAmount(fiat, locale)
+    : amount;
 
   return (
     <div className="flex flex-col gap-2">
       <p className="text-2 text-foreground">
-        {t('intendedAmount')}: {amount}
+        {t('intendedAmount')}: {fiatLabel}
         {code ? ` ${code}` : ''}
       </p>
       {hyphaAmount && Number.isFinite(parsed) ? (
-        <div className="flex items-baseline gap-2">
-          <span className="text-2 text-foreground">{t('youReceive')}</span>
-          <Amount value={parsed} size="sm">
-            {t('hypha')}
-          </Amount>
-        </div>
+        <p className="text-2 text-foreground">
+          {t('youReceive')} {formatInvestorAmount(parsed, locale)} {t('hypha')}
+        </p>
       ) : (
         <p className="text-2 text-neutral-11">{t('eurHyphaLater')}</p>
       )}
@@ -478,6 +531,7 @@ function BankView({
   space?: InvestorPortalSpace | null;
 }) {
   const t = useTranslations('BuyHypha');
+  const locale = useLocale();
   const defaultRail = view.accounts[0]?.id ?? '';
   const [railId, setRailId] = useState(defaultRail);
   const [amount, setAmount] = useState('');
@@ -487,42 +541,111 @@ function BankView({
   const parsedAmount = parseBuyAmount(amount);
   const quote =
     parsedAmount != null
-      ? quoteHyphaBuy({ fiatAmount: parsedAmount, currency })
+      ? quoteHyphaBuy({
+          fiatAmount: parsedAmount,
+          currency,
+          eurUsdRate: view.eurUsdRate ?? undefined,
+        })
       : null;
   const hyphaValue = quote ? Number(quote.hyphaAmount) : undefined;
+  const quoted = quote != null && Number.isFinite(hyphaValue);
+  const showEurFallback =
+    parsedAmount != null &&
+    currency === 'eur' &&
+    !quoted &&
+    view.eurUsdRate === null;
   const canSubmit = parsedAmount != null && !view.submitting;
 
-  return (
-    <SignedInTransferLayout space={space}>
-      <div className="craft-card flex flex-col gap-3 p-5">
-        <Label htmlFor="investor-amount">{t('amount')}</Label>
-        <Input
-          id="investor-amount"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0.00"
-          value={amount}
-          rightIcon={
-            <span className="text-2 text-muted-foreground">
+  const quotePair = (
+    <div
+      data-testid="quote-pair"
+      className="flex flex-col gap-3 lg:flex-row lg:items-stretch"
+    >
+      <div className="craft-card flex flex-1 flex-col gap-4 p-5 md:min-h-[10rem] md:p-6">
+        <Label
+          htmlFor="investor-amount"
+          className="craft-meta tracking-[0.12em] uppercase"
+        >
+          {t('youInvest')}
+        </Label>
+        <div className="flex min-w-0 items-center gap-3">
+          <Input
+            id="investor-amount"
+            size={1}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="0"
+            value={amount}
+            rootClassName="h-auto min-h-0 w-0 min-w-0 flex-1 overflow-hidden"
+            className={cn(
+              heroNumeralClass,
+              'h-auto min-h-[2.5rem] w-full min-w-0 rounded-none border-0 bg-transparent px-0 py-0 tabular-nums placeholder:text-muted-foreground focus-visible:border-0',
+            )}
+            onChange={(event) => {
+              setAmount(sanitizeBuyAmount(event.target.value));
+            }}
+          />
+          <span className="flex shrink-0 items-center gap-2">
+            <RailCurrencyMark currency={currency} />
+            <span className="text-4 font-medium text-foreground">
               {currency.toUpperCase()}
             </span>
-          }
-          onChange={(event) => {
-            setAmount(sanitizeBuyAmount(event.target.value));
-          }}
-        />
-        {quote && Number.isFinite(hyphaValue) ? (
-          <div className="flex items-baseline gap-2">
-            <span className="text-2 text-foreground">{t('youReceive')}</span>
-            <Amount value={hyphaValue} size="sm">
-              {t('hypha')}
-            </Amount>
-          </div>
-        ) : parsedAmount != null && currency === 'eur' ? (
-          <p className="text-2 text-neutral-11">{t('eurHyphaLater')}</p>
-        ) : null}
+          </span>
+        </div>
       </div>
 
+      <div className="flex items-center justify-center lg:w-10" aria-hidden>
+        <span className="flex size-8 items-center justify-center border border-border bg-background-2">
+          <ArrowRight
+            className="size-3.5 rotate-90 text-muted-foreground lg:rotate-0"
+            strokeWidth={1.25}
+          />
+        </span>
+      </div>
+
+      <div className="craft-card flex flex-1 flex-col gap-4 p-5 md:min-h-[10rem] md:p-6">
+        <p className="craft-meta tracking-[0.12em] uppercase">
+          {t('youReceive')}
+        </p>
+        {showEurFallback ? (
+          <p className="text-2 text-neutral-11">{t('eurHyphaLater')}</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <p
+                className={cn(
+                  heroNumeralClass,
+                  'min-w-0 flex-1 tabular-nums',
+                  quoted ? 'text-foreground' : 'text-muted-foreground',
+                )}
+              >
+                {quoted
+                  ? formatInvestorAmount(hyphaValue as number, locale)
+                  : '0'}
+              </p>
+              <TokenMark size={40} />
+              <span className="text-4 font-medium text-foreground">
+                {t('hypha')}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <PriceLine />
+              {currency === 'eur' && view.eurUsdRate != null ? (
+                <p className="text-2 text-muted-foreground">
+                  {t('eurUsdRate', {
+                    rate: formatEurUsdRate(view.eurUsdRate, locale),
+                  })}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <SignedInTransferLayout space={space} hero={quotePair}>
       <div className="craft-card flex flex-col gap-3 p-5">
         <p className="craft-meta tracking-[0.12em] uppercase">
           {t('reference')}

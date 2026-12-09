@@ -20,15 +20,17 @@ vi.mock('next-intl', () => ({
       BuyHypha: {
         headline: 'Investor Portal',
         amount: 'Amount',
+        youInvest: 'You invest',
         youReceive: 'You receive',
         eurHyphaLater: 'HYPHA is calculated from the amount we receive.',
+        eurUsdRate: '1 EUR = {rate} USD · ECB',
         intendedAmount: 'Your investment',
         invalidAmount: 'Enter an amount.',
         sendThisAmount: 'Send this amount with your reference.',
         tagline:
           'Pay by bank transfer. After we receive it, HYPHA is sent to your wallet.',
         hypha: 'HYPHA',
-        price: '1 HYPHA = {price}',
+        price: '{count}\u00a0{token} = {price}',
         bankLoading: 'Loading bank details…',
         bankUnavailable: 'Bank details are not available right now.',
         retry: 'Retry',
@@ -112,10 +114,12 @@ vi.mock('@hypha-platform/ui', async () => {
     Input: ({
       rightIcon: _rightIcon,
       leftIcon: _leftIcon,
+      rootClassName: _rootClassName,
       ...props
     }: React.InputHTMLAttributes<HTMLInputElement> & {
       rightIcon?: React.ReactNode;
       leftIcon?: React.ReactNode;
+      rootClassName?: string;
     }) => <input {...props} />,
     Label: ({
       children,

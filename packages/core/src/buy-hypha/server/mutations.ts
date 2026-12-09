@@ -56,12 +56,14 @@ export async function submitInvestorPurchase(
     intendedAmount,
     intendedCurrency,
     intendedHyphaAmount,
+    intendedEurUsdRate,
   }: {
     personId: number;
     walletAddress: string;
     intendedAmount: string;
     intendedCurrency: string;
     intendedHyphaAmount: string | null;
+    intendedEurUsdRate?: string | null;
   },
   { db }: DbConfig,
 ): Promise<InvestorBankTransferPurchase> {
@@ -74,6 +76,7 @@ export async function submitInvestorPurchase(
         intendedAmount,
         intendedCurrency,
         intendedHyphaAmount,
+        intendedEurUsdRate: intendedEurUsdRate ?? null,
         submittedAt: now,
         updatedAt: now,
       })
