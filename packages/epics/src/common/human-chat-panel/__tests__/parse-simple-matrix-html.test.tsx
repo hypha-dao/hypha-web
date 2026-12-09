@@ -50,20 +50,19 @@ describe('parseSimpleMatrixHtml', () => {
         html={
           '<a href="https://example.com/outer">https://example.com/outer @alice</a> see https://example.com/bare'
         }
-        transformText={(fragment) => {
-          const url = 'https://example.com/bare';
-          if (!fragment.includes(url)) return fragment;
-          const at = fragment.indexOf(url);
-          return (
-            <>
-              {fragment.slice(0, at)}
-              <a data-testid="auto-link" href={url}>
-                {url}
-              </a>
-              {fragment.slice(at + url.length)}
-            </>
-          );
-        }}
+        transformText={(fragment) => (
+          <>
+            {fragment.split(/(\s+)/).map((token, i) =>
+              token === 'https://example.com/bare' ? (
+                <a key={i} data-testid="auto-link" href={token}>
+                  {token}
+                </a>
+              ) : (
+                <React.Fragment key={i}>{token}</React.Fragment>
+              ),
+            )}
+          </>
+        )}
         transformAnchorText={(fragment) => {
           const mention = '@alice';
           const at = fragment.indexOf(mention);
