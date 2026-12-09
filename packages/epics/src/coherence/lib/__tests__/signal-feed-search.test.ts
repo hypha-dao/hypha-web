@@ -183,6 +183,8 @@ describe('feed title search', () => {
     expect(sortToggleSource).toContain('data-testid="signal-sort-tabs"');
     expect(sortToggleSource).toContain('triggerVariant="switch"');
     expect(sortToggleSource).toContain('variant="switch"');
+    expect(sortToggleSource).toContain('overflow-x-hidden');
+    expect(sortToggleSource).not.toContain('ScrollableTabsList');
     expect(sortToggleSource).not.toContain('grid-cols-3');
     expect(sortToggleSource).not.toContain('!bg-foreground');
     expect(filtersSource).toContain('<SignalFeedSortToggle');
