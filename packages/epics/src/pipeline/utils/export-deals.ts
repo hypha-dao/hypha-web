@@ -1,5 +1,17 @@
 import type { Deal, ProbabilityMatrix } from '@hypha-platform/core/client';
-import { effectiveSuccessRate } from '@hypha-platform/core/client';
+import {
+  effectiveSuccessRate,
+  unpackDealNote,
+} from '@hypha-platform/core/client';
+
+function exportedNotes(stored: string | null): string {
+  const { markdown, attachments } = unpackDealNote(stored);
+  if (attachments.length === 0) return markdown;
+  const files = attachments
+    .map((file) => `${file.name} (${file.url})`)
+    .join('\n');
+  return markdown ? `${markdown}\n\n${files}` : files;
+}
 
 export async function exportDealsToXlsx(
   deals: Deal[],
@@ -26,7 +38,7 @@ export async function exportDealsToXlsx(
     Deadline: d.submissionDeadline ?? '',
     OwnerId: d.ownerId,
     Tags: d.tags.join(', '),
-    Notes: d.notes ?? '',
+    Notes: exportedNotes(d.notes),
   }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Deals');

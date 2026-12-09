@@ -5883,6 +5883,7 @@
       "nextAction": "Next action",
       "nextActionDate": "Next action date",
       "notes": "Notes",
+      "notesPlaceholder": "Saisissez votre note ici…",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

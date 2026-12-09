@@ -2,29 +2,49 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { packDealNote } from '../../../../../core/src/pipeline/deal-note';
 import { DealDetail } from '../deal-detail';
 
 const h = vi.hoisted(() => ({
   patchDeal: vi.fn(() => Promise.resolve({})),
+  upload: vi.fn(async (files: File[]) =>
+    files.map((file) => ({
+      name: file.name,
+      ufsUrl: `https://files.example/${file.name}`,
+    })),
+  ),
   deals: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock('@hypha-platform/core/client', () => ({
-  useDeals: () => ({
-    deals: h.deals,
-    isLoading: false,
-    error: null,
-    refresh: vi.fn(),
-  }),
-  usePipelineConfig: () => ({
-    tracks: [{ slug: 'Sales', name: 'Sales' }],
-    stages: [{ slug: 'Identified', name: 'Identified' }],
-    itemSingular: 'Opportunity',
-  }),
-  useDealMutations: () => ({
-    patchDeal: h.patchDeal,
-  }),
-}));
+vi.mock('@hypha-platform/core/client', async () => {
+  const note = await import('../../../../../core/src/pipeline/deal-note');
+  return {
+    DEAL_NOTE_MARKDOWN_MAX: note.DEAL_NOTE_MARKDOWN_MAX,
+    DEAL_NOTE_ATTACHMENT_MAX: note.DEAL_NOTE_ATTACHMENT_MAX,
+    packDealNote: note.packDealNote,
+    unpackDealNote: note.unpackDealNote,
+    canonicalDealNote: note.canonicalDealNote,
+    useJwt: () => ({ jwt: 'token' }),
+    useAttachmentUpload: () => ({
+      upload: h.upload,
+      isUploading: false,
+    }),
+    useDeals: () => ({
+      deals: h.deals,
+      isLoading: false,
+      error: null,
+      refresh: vi.fn(),
+    }),
+    usePipelineConfig: () => ({
+      tracks: [{ slug: 'Sales', name: 'Sales' }],
+      stages: [{ slug: 'Identified', name: 'Identified' }],
+      itemSingular: 'Opportunity',
+    }),
+    useDealMutations: () => ({
+      patchDeal: h.patchDeal,
+    }),
+  };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -71,6 +91,41 @@ vi.mock('@hypha-platform/ui', async (importOriginal) => {
     ...actual,
     MarkdownSuspense: ({ children }: { children?: string }) => (
       <div>{children}</div>
+    ),
+    RichTextEditor: ({
+      markdown,
+      onChange,
+      'aria-label': ariaLabel,
+    }: {
+      markdown?: string;
+      onChange?: (markdown: string) => void;
+      'aria-label'?: string;
+    }) => (
+      <textarea
+        data-testid="deal-description-editor"
+        aria-label={ariaLabel}
+        value={markdown ?? ''}
+        onChange={(event) => onChange?.(event.target.value)}
+      />
+    ),
+    AddAttachment: ({
+      label,
+      onChange,
+    }: {
+      label?: React.ReactNode;
+      onChange?: (files: File[]) => void;
+    }) => (
+      <button
+        type="button"
+        data-testid="deal-note-add-attachment"
+        onClick={() =>
+          onChange?.([
+            new File(['brief'], 'brief.pdf', { type: 'application/pdf' }),
+          ])
+        }
+      >
+        {label}
+      </button>
     ),
   };
 });
@@ -122,6 +177,13 @@ afterEach(() => {
 beforeEach(() => {
   h.patchDeal.mockReset();
   h.patchDeal.mockImplementation(() => Promise.resolve({}));
+  h.upload.mockReset();
+  h.upload.mockImplementation(async (files: File[]) =>
+    files.map((file) => ({
+      name: file.name,
+      ufsUrl: `https://files.example/${file.name}`,
+    })),
+  );
   h.deals.splice(0, h.deals.length);
 });
 
@@ -181,6 +243,25 @@ describe('DealDetail description edit', () => {
     });
     expect(h.patchDeal).toHaveBeenCalledWith(7, {
       notes: 'notes-sentinel-beta',
+    });
+  });
+
+  it('saves an attachment with the note in the existing notes text', async () => {
+    const { getByTestId } = renderDetail();
+    fireEvent.click(getByTestId('deal-edit-description'));
+    fireEvent.change(getByTestId('deal-description-editor'), {
+      target: { value: 'notes-sentinel-beta' },
+    });
+    fireEvent.click(getByTestId('deal-note-add-attachment'));
+    fireEvent.click(getByTestId('deal-description-save'));
+    await waitFor(() => {
+      expect(h.patchDeal).toHaveBeenCalledTimes(1);
+    });
+    expect(h.upload).toHaveBeenCalledTimes(1);
+    expect(h.patchDeal).toHaveBeenCalledWith(7, {
+      notes: packDealNote('notes-sentinel-beta', [
+        { name: 'brief.pdf', url: 'https://files.example/brief.pdf' },
+      ]),
     });
   });
 

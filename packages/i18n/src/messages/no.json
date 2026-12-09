@@ -5891,6 +5891,7 @@
       "nextAction": "Neste handling",
       "nextActionDate": "Dato for neste handling",
       "notes": "Notater",
+      "notesPlaceholder": "Skriv notatet ditt her…",
       "tags": "Tagger",
       "tagsPlaceholder": "kommaseparerte, tagger",
       "submissionDeadline": "Innleveringsfrist",

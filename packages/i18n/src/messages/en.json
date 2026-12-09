@@ -5922,6 +5922,7 @@
       "nextAction": "Next action",
       "nextActionDate": "Next action date",
       "notes": "Notes",
+      "notesPlaceholder": "Type your note here...",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

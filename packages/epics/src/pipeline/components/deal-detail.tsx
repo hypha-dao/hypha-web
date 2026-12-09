@@ -4,13 +4,17 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  DEAL_NOTE_MARKDOWN_MAX,
+  canonicalDealNote,
+  packDealNote,
+  unpackDealNote,
   useDealMutations,
   useDeals,
   usePipelineConfig,
   type Deal,
 } from '@hypha-platform/core/client';
 import { Locale } from '@hypha-platform/i18n';
-import { Button, Skeleton, Textarea } from '@hypha-platform/ui';
+import { Button, Skeleton } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { Pencil } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -18,6 +22,12 @@ import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { RecordPager } from '../../common/record-pager';
 import type { UseMembers } from '../../spaces';
 import { shouldClosePipelineDetailChat } from '../lib/deal-detail-chat';
+import {
+  DealNoteAttachmentList,
+  DealNoteComposer,
+  uploadDealNoteFiles,
+  useDealNoteUpload,
+} from './deal-note-composer';
 import { DealNotesBody } from './deal-notes-body';
 import { DealPanel } from './deal-panel';
 
@@ -49,24 +59,39 @@ function DealDescription({
   onSave,
 }: DealDescriptionProps) {
   const t = useTranslations('Pipeline');
+  const saved = React.useMemo(() => unpackDealNote(notes), [notes]);
   const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState(notes ?? '');
+  const [draft, setDraft] = React.useState(saved.markdown);
+  const [kept, setKept] = React.useState(saved.attachments);
+  const [files, setFiles] = React.useState<File[]>([]);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const display = notes?.trim() ?? '';
+  const { jwt, upload } = useDealNoteUpload();
+  const display = saved.markdown.trim();
+  const hasContent = Boolean(display) || saved.attachments.length > 0;
 
   React.useEffect(() => {
     if (!editing) {
-      setDraft(notes ?? '');
+      setDraft(saved.markdown);
+      setKept(saved.attachments);
+      setFiles([]);
     }
-  }, [editing, notes]);
+  }, [editing, saved]);
 
   const save = React.useCallback(async () => {
-    const next = draft.trim() || null;
+    if (draft.trim().length > DEAL_NOTE_MARKDOWN_MAX) {
+      setError(t('saveFailed'));
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      if (next !== notes) {
+      if (files.length > 0 && !jwt) {
+        throw new Error('Authentication is required to upload attachments.');
+      }
+      const uploaded = await uploadDealNoteFiles(files, upload);
+      const next = packDealNote(draft, [...kept, ...uploaded]);
+      if (next !== canonicalDealNote(notes)) {
         await onSave(next);
       }
       setEditing(false);
@@ -75,13 +100,14 @@ function DealDescription({
     } finally {
       setSaving(false);
     }
-  }, [draft, notes, onSave, t]);
+  }, [draft, files, jwt, kept, notes, onSave, t, upload]);
 
   if (readOnly) {
-    if (!display) return null;
+    if (!hasContent) return null;
     return (
-      <div data-testid="deal-description">
-        <DealNotesBody source={notes ?? ''} />
+      <div className="flex flex-col gap-3" data-testid="deal-description">
+        {display ? <DealNotesBody source={saved.markdown} /> : null}
+        <DealNoteAttachmentList attachments={saved.attachments} />
       </div>
     );
   }
@@ -89,12 +115,14 @@ function DealDescription({
   if (editing) {
     return (
       <div className="flex w-full min-w-0 flex-col gap-2">
-        <Textarea
-          value={draft}
-          aria-label={t('fields.notes')}
-          onChange={(event) => setDraft(event.target.value)}
+        <DealNoteComposer
+          markdown={draft}
+          attachments={kept}
+          files={files}
           disabled={saving}
-          data-testid="deal-description-editor"
+          onMarkdownChange={setDraft}
+          onAttachmentsChange={setKept}
+          onFilesChange={setFiles}
         />
         {error ? (
           <p
@@ -117,7 +145,7 @@ function DealDescription({
             }}
             data-testid="deal-description-save"
           >
-            {t('save')}
+            {saving ? t('saving') : t('save')}
           </Button>
           <Button
             type="button"
@@ -126,7 +154,9 @@ function DealDescription({
             size="sm"
             disabled={saving}
             onClick={() => {
-              setDraft(notes ?? '');
+              setDraft(saved.markdown);
+              setKept(saved.attachments);
+              setFiles([]);
               setError(null);
               setEditing(false);
             }}
@@ -141,9 +171,13 @@ function DealDescription({
 
   return (
     <div className="flex w-full min-w-0 items-center gap-3">
-      {display ? (
-        <div className="min-w-0 flex-1" data-testid="deal-description">
-          <DealNotesBody source={notes ?? ''} />
+      {hasContent ? (
+        <div
+          className="flex min-w-0 flex-1 flex-col gap-3"
+          data-testid="deal-description"
+        >
+          {display ? <DealNotesBody source={saved.markdown} /> : null}
+          <DealNoteAttachmentList attachments={saved.attachments} />
         </div>
       ) : (
         <div className="min-w-0 flex-1" aria-hidden />
@@ -155,7 +189,9 @@ function DealDescription({
         size="sm"
         className="ml-auto shrink-0 self-start"
         onClick={() => {
-          setDraft(notes ?? '');
+          setDraft(saved.markdown);
+          setKept(saved.attachments);
+          setFiles([]);
           setEditing(true);
         }}
         data-testid="deal-edit-description"
@@ -219,7 +255,7 @@ export function DealDetail({
         item.chatRoomId ?? null,
         item.title,
         String(item.id),
-        item.notes,
+        unpackDealNote(item.notes).markdown || null,
         spaceSlug,
         { channel: 'pipeline' },
       );

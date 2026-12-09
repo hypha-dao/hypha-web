@@ -45,34 +45,41 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock('@hypha-platform/core/client', () => ({
-  DEAL_PRIORITIES: ['low', 'medium', 'high', 'critical'],
-  DEAL_STATUSES: ['active', 'on_hold', 'won', 'lost', 'rejected'],
-  currencyForCountry: () => '$',
-  getDealProbability: () => 50,
-  isGrantOrTenderSwimlane: () => false,
-  resolveRegionForSpace: () => 'Benelux',
-  resolveStatusAfterTrackChange: () => 'Identified',
-  useDeals: () => ({
-    deals: [h.deal],
-    isLoading: false,
-  }),
-  useDealMutations: () => ({
-    patchDeal: h.patchDeal,
-    deleteDeal: vi.fn(() => Promise.resolve(true)),
-    isDeleting: false,
-  }),
-  usePipelineConfig: () => ({
-    regions: ['Benelux'],
-    defaultRegion: 'Benelux',
-    tracks: [{ slug: 'Sales', name: 'Sales' }],
-    stages: [{ slug: 'Identified', name: 'Identified' }],
-    probabilities: {},
-    itemSingular: 'Opportunity',
-    itemPlural: 'Opportunities',
-  }),
-  usePipelineSettings: () => ({ countryFocus: [] }),
-}));
+vi.mock('@hypha-platform/core/client', async () => {
+  const note = await import('../../../../../core/src/pipeline/deal-note');
+  return {
+    DEAL_NOTE_MARKDOWN_MAX: note.DEAL_NOTE_MARKDOWN_MAX,
+    packDealNote: note.packDealNote,
+    unpackDealNote: note.unpackDealNote,
+    canonicalDealNote: note.canonicalDealNote,
+    DEAL_PRIORITIES: ['low', 'medium', 'high', 'critical'],
+    DEAL_STATUSES: ['active', 'on_hold', 'won', 'lost', 'rejected'],
+    currencyForCountry: () => '$',
+    getDealProbability: () => 50,
+    isGrantOrTenderSwimlane: () => false,
+    resolveRegionForSpace: () => 'Benelux',
+    resolveStatusAfterTrackChange: () => 'Identified',
+    useDeals: () => ({
+      deals: [h.deal],
+      isLoading: false,
+    }),
+    useDealMutations: () => ({
+      patchDeal: h.patchDeal,
+      deleteDeal: vi.fn(() => Promise.resolve(true)),
+      isDeleting: false,
+    }),
+    usePipelineConfig: () => ({
+      regions: ['Benelux'],
+      defaultRegion: 'Benelux',
+      tracks: [{ slug: 'Sales', name: 'Sales' }],
+      stages: [{ slug: 'Identified', name: 'Identified' }],
+      probabilities: {},
+      itemSingular: 'Opportunity',
+      itemPlural: 'Opportunities',
+    }),
+    usePipelineSettings: () => ({ countryFocus: [] }),
+  };
+});
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,

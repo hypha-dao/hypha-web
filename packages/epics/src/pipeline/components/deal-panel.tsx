@@ -9,6 +9,9 @@ import {
   isGrantOrTenderSwimlane,
   resolveRegionForSpace,
   resolveStatusAfterTrackChange,
+  canonicalDealNote,
+  packDealNote,
+  unpackDealNote,
   useDealMutations,
   useDeals,
   usePipelineConfig,
@@ -524,17 +527,18 @@ function NotesField({
   notes: string | null;
   onCommit: (notes: string | null) => Promise<unknown>;
 }) {
-  const [draft, setDraft] = React.useState(notes ?? '');
+  const parsed = unpackDealNote(notes);
+  const [draft, setDraft] = React.useState(parsed.markdown);
   const dirtyRef = React.useRef(false);
 
   React.useEffect(() => {
     dirtyRef.current = false;
-    setDraft(notes ?? '');
+    setDraft(unpackDealNote(notes).markdown);
   }, [dealId]);
 
   React.useEffect(() => {
     if (!dirtyRef.current) {
-      setDraft(notes ?? '');
+      setDraft(unpackDealNote(notes).markdown);
     }
   }, [notes]);
 
@@ -547,8 +551,11 @@ function NotesField({
         setDraft(event.target.value);
       }}
       onBlur={(event) => {
-        const next = event.target.value.trim() || null;
-        if (next === notes) {
+        const next = packDealNote(
+          event.target.value,
+          unpackDealNote(notes).attachments,
+        );
+        if (next === canonicalDealNote(notes)) {
           dirtyRef.current = false;
           return;
         }

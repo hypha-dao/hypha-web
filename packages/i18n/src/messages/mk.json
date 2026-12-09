@@ -5873,6 +5873,7 @@
       "nextAction": "Next action",
       "nextActionDate": "Next action date",
       "notes": "Notes",
+      "notesPlaceholder": "Напишете ја белешката тука…",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

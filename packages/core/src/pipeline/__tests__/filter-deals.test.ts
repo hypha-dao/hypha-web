@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { packDealNote } from '../deal-note';
 import { filterDeals } from '../filter-deals';
 import type { Deal } from '../types';
 
@@ -138,6 +139,21 @@ describe('filterDeals', () => {
     expect(filterDeals(deals, { country: [] })).toHaveLength(3);
     expect(filterDeals(deals, { swimlane: [] })).toHaveLength(3);
     expect(filterDeals(deals, { status: [] })).toHaveLength(3);
+  });
+
+  it('searches the note text and attachment name, not the storage marker', () => {
+    const packed = packDealNote('Solar roof quote', [
+      {
+        name: 'quote.pdf',
+        url: 'https://cdn.example/quote.pdf',
+      },
+    ]);
+    const withNote = [makeDeal({ id: 9, notes: packed })];
+    expect(filterDeals(withNote, { q: 'solar' })).toHaveLength(1);
+    expect(filterDeals(withNote, { q: 'quote.pdf' })).toHaveLength(1);
+    expect(
+      filterDeals(withNote, { q: 'hypha-deal-note-attachments' }),
+    ).toHaveLength(0);
   });
 
   it('combines multiple filters', () => {
