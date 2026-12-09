@@ -449,4 +449,54 @@ describe('BuyHyphaCheckout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the typed amount and currency while bank details reload', () => {
+    const onRetry = vi.fn();
+    const unavailableView = {
+      kind: 'bank' as const,
+      accounts: [],
+      transferReference: 'HYPHA-K7M2Q9NX',
+      submitting: false,
+      submitError: null,
+      onSentTransfer: vi.fn(),
+      eurUsdRate: 1.08,
+      bankUnavailable: true,
+      onRetry,
+    };
+    const { rerender } = render(<BuyHyphaCheckout view={unavailableView} />);
+    fireEvent.change(screen.getByLabelText('You invest'), {
+      target: { value: '10000' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /USD · ACH/ }));
+    expect(
+      (screen.getByLabelText('You invest') as HTMLInputElement).value,
+    ).toBe('10,000');
+    expect(screen.getByText('USD', { exact: true })).toBeTruthy();
+    expect(screen.getByText('40,000')).toBeTruthy();
+
+    rerender(
+      <BuyHyphaCheckout
+        view={{
+          ...unavailableView,
+          bankUnavailable: false,
+          bankLoading: true,
+        }}
+      />,
+    );
+
+    expect(
+      (screen.getByLabelText('You invest') as HTMLInputElement).value,
+    ).toBe('10,000');
+    expect(screen.getByText('USD', { exact: true })).toBeTruthy();
+    expect(screen.getByText('40,000')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(
+      'Loading bank details…',
+    );
+    expect(screen.queryByText('Preparing your account…')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('tab', { name: /USD · ACH/ })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: "I've sent the transfer" }),
+    ).toHaveProperty('disabled', true);
+  });
 });

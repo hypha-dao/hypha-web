@@ -236,10 +236,52 @@ describe('BuyHyphaToken', () => {
 
     const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
     expect(accountsFetchCount(fetchMock)).toBe(1);
+    fireEvent.change(screen.getByLabelText('You invest'), {
+      target: { value: '10000' },
+    });
+    expect(
+      (screen.getByLabelText('You invest') as HTMLInputElement).value,
+    ).toBe('10,000');
+
+    let releaseRetry: (value: Response) => void = () => undefined;
+    const retryGate = new Promise<Response>((resolve) => {
+      releaseRetry = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes(ACCOUNTS_URL)) {
+          return retryGate;
+        }
+        if (url.includes(PURCHASE_URL)) {
+          return jsonResponse(pendingPurchase());
+        }
+        return jsonResponse({ error: 'not-found-sentinel' }, 404);
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => {
-      expect(accountsFetchCount(fetchMock)).toBe(2);
+      expect(screen.getByRole('status').textContent).toBe(
+        'Loading bank details…',
+      );
     });
+    expect(screen.queryByText('Preparing your account…')).toBeNull();
+    expect(
+      (screen.getByLabelText('You invest') as HTMLInputElement).value,
+    ).toBe('10,000');
+    expect(screen.getByText('EUR', { exact: true })).toBeTruthy();
+    expect(screen.getByText('You receive')).toBeTruthy();
+
+    releaseRetry(jsonResponse(ACCOUNTS_ERROR, 500));
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Bank details are not available right now.',
+      );
+    });
+    expect(
+      (screen.getByLabelText('You invest') as HTMLInputElement).value,
+    ).toBe('10,000');
   });
 
   it('keeps the transfer layout when the purchase endpoint returns 500', async () => {

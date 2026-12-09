@@ -55,6 +55,8 @@ export type BuyHyphaCheckoutView =
       eurUsdRate?: number | null;
       /** Bank instructions missing; keep the quote pair and disable submit. */
       bankUnavailable?: boolean;
+      /** Refetch in progress; keep the quote pair and load only instructions. */
+      bankLoading?: boolean;
       onRetry?: () => void;
     }
   | {
@@ -437,6 +439,8 @@ export function BuyHyphaCheckout({
 }) {
   const t = useTranslations('BuyHypha');
   const tNav = useTranslations('Navigation');
+  const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState<BuyHyphaCurrency>('eur');
 
   if (view.kind === 'signed-out') {
     return (
@@ -526,31 +530,55 @@ export function BuyHyphaCheckout({
     );
   }
 
-  return <BankView view={view} space={space} />;
+  return (
+    <BankView
+      view={view}
+      space={space}
+      amount={amount}
+      currency={currency}
+      onAmountChange={setAmount}
+      onCurrencyChange={setCurrency}
+    />
+  );
+}
+
+function BankInstructionsSkeleton() {
+  const t = useTranslations('BuyHypha');
+  return (
+    <div className="flex flex-col gap-3" role="status">
+      <p className="text-2 text-neutral-11">{t('bankLoading')}</p>
+      <div className="h-3 w-full animate-pulse bg-neutral-4" aria-hidden />
+      <div className="h-3 w-5/6 animate-pulse bg-neutral-4" aria-hidden />
+      <div className="h-3 w-2/3 animate-pulse bg-neutral-4" aria-hidden />
+    </div>
+  );
 }
 
 function BankView({
   view,
   space,
+  amount,
+  currency,
+  onAmountChange,
+  onCurrencyChange,
 }: {
   view: Extract<BuyHyphaCheckoutView, { kind: 'bank' }>;
   space?: InvestorPortalSpace | null;
+  amount: string;
+  currency: BuyHyphaCurrency;
+  onAmountChange: (amount: string) => void;
+  onCurrencyChange: (currency: BuyHyphaCurrency) => void;
 }) {
   const t = useTranslations('BuyHypha');
   const locale = useLocale();
-  const defaultRail = view.accounts[0]?.id ?? '';
-  const [railId, setRailId] = useState(defaultRail);
-  const [fallbackCurrency, setFallbackCurrency] =
-    useState<BuyHyphaCurrency>('eur');
-  const [amount, setAmount] = useState('');
   const amountInputRef = useRef<HTMLInputElement>(null);
   const pendingCaret = useRef<{
     digitsBefore: number;
     afterDecimal: boolean;
   } | null>(null);
-  const selected =
-    view.accounts.find((account) => account.id === railId) ?? view.accounts[0];
-  const currency = selected ? accountCurrency(selected) : fallbackCurrency;
+  const selected = view.accounts.find(
+    (account) => accountCurrency(account) === currency,
+  );
   const parsedAmount = parseBuyAmount(amount);
   const quote =
     parsedAmount != null
@@ -568,8 +596,12 @@ function BankView({
     !quoted &&
     view.eurUsdRate === null;
   const bankUnavailable = Boolean(view.bankUnavailable);
+  const bankLoading = Boolean(view.bankLoading);
   const canSubmit =
-    parsedAmount != null && !view.submitting && !bankUnavailable;
+    parsedAmount != null &&
+    !view.submitting &&
+    !bankUnavailable &&
+    !bankLoading;
 
   useLayoutEffect(() => {
     const pending = pendingCaret.current;
@@ -625,7 +657,7 @@ function BankView({
                   before.includes(decimal) ||
                   (decimal !== '.' && before.includes('.')),
               };
-              setAmount(parseInvestorInputAmount(displayed, locale));
+              onAmountChange(parseInvestorInputAmount(displayed, locale));
             }}
           />
           <span className="flex shrink-0 items-center gap-2">
@@ -701,8 +733,14 @@ function BankView({
       ) : null}
 
       <div className="craft-card flex flex-col gap-4 p-5">
-        {view.accounts.length > 0 && defaultRail ? (
-          <Tabs value={selected?.id ?? defaultRail} onValueChange={setRailId}>
+        {view.accounts[0] ? (
+          <Tabs
+            value={selected?.id ?? view.accounts[0].id}
+            onValueChange={(id) => {
+              const account = view.accounts.find((item) => item.id === id);
+              if (account) onCurrencyChange(accountCurrency(account));
+            }}
+          >
             <TabsList>
               {view.accounts.map((account) => (
                 <TabsTrigger key={account.id} value={account.id}>
@@ -712,7 +750,7 @@ function BankView({
             </TabsList>
             {view.accounts.map((account) => (
               <TabsContent key={account.id} value={account.id}>
-                {bankUnavailable ? null : (
+                {bankLoading || bankUnavailable ? null : (
                   <DepositInstructionsPanel
                     account={account}
                     hideShareButton
@@ -724,9 +762,9 @@ function BankView({
           </Tabs>
         ) : (
           <Tabs
-            value={fallbackCurrency}
+            value={currency}
             onValueChange={(value) => {
-              setFallbackCurrency(value === 'usd' ? 'usd' : 'eur');
+              onCurrencyChange(value === 'usd' ? 'usd' : 'eur');
             }}
           >
             <TabsList>
@@ -735,7 +773,9 @@ function BankView({
             </TabsList>
           </Tabs>
         )}
-        {bankUnavailable ? (
+        {bankLoading ? (
+          <BankInstructionsSkeleton />
+        ) : bankUnavailable ? (
           <div className="flex flex-col items-start gap-4">
             <p className="text-2 text-foreground" role="alert">
               {t('bankUnavailable')}

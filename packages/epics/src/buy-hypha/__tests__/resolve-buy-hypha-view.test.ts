@@ -79,11 +79,16 @@ describe('resolveBuyHyphaView', () => {
         }),
       ).kind,
     ).toBe('loading');
-    expect(
-      resolveBuyHyphaView(
-        baseInput({ accountsLoading: true, bankAccounts: [] }),
-      ).kind,
-    ).toBe('loading');
+  });
+
+  it('loads bank instructions in place without leaving the quote pair', () => {
+    const view = resolveBuyHyphaView(
+      baseInput({ accountsLoading: true, bankAccounts: [] }),
+    );
+    expect(view.kind).toBe('bank');
+    if (view.kind !== 'bank') return;
+    expect(view.bankLoading).toBe(true);
+    expect(view.bankUnavailable).toBe(false);
   });
 
   it('keeps the quote pair when bank details cannot be loaded', () => {

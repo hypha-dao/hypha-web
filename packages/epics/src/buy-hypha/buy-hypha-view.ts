@@ -62,12 +62,12 @@ export function resolveBuyHyphaView(input: {
     return { kind: 'loading' };
   }
 
-  if (input.accountsLoading && input.bankAccounts.length === 0) {
-    return { kind: 'loading' };
-  }
-
+  const bankLoading = input.accountsLoading;
   const bankUnavailable =
-    !input.spaceSlug || input.accountsError || input.bankAccounts.length === 0;
+    !bankLoading &&
+    (!input.spaceSlug ||
+      input.accountsError ||
+      input.bankAccounts.length === 0);
 
   return {
     kind: 'bank',
@@ -78,6 +78,7 @@ export function resolveBuyHyphaView(input: {
     onSentTransfer: input.onSentTransfer,
     eurUsdRate: input.eurUsdRate,
     bankUnavailable,
+    bankLoading,
     onRetry: input.onRetry,
   };
 }
