@@ -14,7 +14,8 @@ export type EnergyTimeSeries = {
 
 const VIEW_W = 720;
 const VIEW_H = 280;
-const PAD_L = 44;
+/** Room for tick + unit (e.g. "10 kWh"). */
+const PAD_L = 56;
 const PAD_R = 16;
 const PAD_T = 16;
 const PAD_B = 32;
@@ -166,7 +167,7 @@ export function EnergyTimeChart({
                   className="fill-neutral-11"
                   style={{ fontSize: 10 }}
                 >
-                  {formatTick(value, locale)}
+                  {`${formatTick(value, locale)}${valueSuffix}`}
                 </text>
               </g>
             );

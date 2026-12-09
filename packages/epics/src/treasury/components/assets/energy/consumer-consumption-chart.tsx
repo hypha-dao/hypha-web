@@ -12,7 +12,11 @@ import {
   type Granularity,
 } from './granularity';
 import { GranularityToggle } from './granularity-toggle';
+import { energyAxisUnitForPeriod, formatEnergyAxisLabels } from './format';
 import { EnergyChartSkeleton, EnergyTextSkeleton } from './loading-skeletons';
+import { EnergyTelemetryRetry } from './energy-loading-status';
+import { consumerChartFooter } from './consumer-chart-footer';
+import { telemetryPaint } from './home-telemetry-view';
 
 export const ConsumerConsumptionChart = ({
   address,
@@ -26,35 +30,64 @@ export const ConsumerConsumptionChart = ({
   const locale = useLocale();
   const t = useTranslations('Energy.consumerCard');
   const tShared = useTranslations('Energy.shared');
+  const tTelemetry = useTranslations('Energy.productionConsumption');
   const [granularity, setGranularity] = React.useState<Granularity>('daily');
   const cfg = granularityConfig(granularity);
   const {
     data: telemetry,
     isLoading,
     error,
+    refresh,
   } = useSpaceEnergyTelemetry(cfg.period, spaceSlug);
 
-  const useLiveTelemetry = Boolean(
-    telemetry?.enabled && telemetry.configured && !error && telemetry.dataFrom,
-  );
+  const matchingTelemetry =
+    telemetry?.period === cfg.period ? telemetry : undefined;
+  const paint = telemetryPaint({
+    matching: matchingTelemetry,
+    error,
+    loading: isLoading,
+  });
+  const useLiveTelemetry = paint === 'live';
 
   const { labels, values, isPlaceholder } = React.useMemo(() => {
     if (useLiveTelemetry && deviceIds) {
       const meterSet = new Set(deviceIds);
-      const matched = (telemetry!.consumptionByMeter ?? []).filter((series) =>
-        meterSet.has(series.meterId),
+      const matched = (matchingTelemetry!.consumptionByMeter ?? []).filter(
+        (series) => meterSet.has(series.meterId),
       );
-      const values = telemetry!.labels.map((_, i) =>
+      const values = matchingTelemetry!.labels.map((_, i) =>
         matched.reduce((acc, series) => acc + (series.valuesKwh[i] ?? 0), 0),
       );
-      return { labels: telemetry!.labels, values, isPlaceholder: false };
+      return {
+        labels: formatEnergyAxisLabels(
+          matchingTelemetry!.labels,
+          energyAxisUnitForPeriod(cfg.period),
+          locale,
+        ),
+        values,
+        isPlaceholder: false,
+      };
     }
+    const labels = granularityLabels(granularity, locale);
+    const values =
+      paint === 'example'
+        ? buildMemberConsumptionSeries(address, granularity)
+        : labels.map(() => 0);
     return {
-      labels: granularityLabels(granularity, locale),
-      values: buildMemberConsumptionSeries(address, granularity),
+      labels,
+      values,
       isPlaceholder: true,
     };
-  }, [useLiveTelemetry, telemetry, deviceIds, address, granularity, locale]);
+  }, [
+    useLiveTelemetry,
+    matchingTelemetry,
+    paint,
+    deviceIds,
+    address,
+    granularity,
+    locale,
+    cfg.period,
+  ]);
 
   const total = values.reduce((a, b) => a + b, 0);
 
@@ -73,11 +106,17 @@ export const ConsumerConsumptionChart = ({
       values: displayValues,
     },
   ];
+  const footer = consumerChartFooter({
+    paint,
+    error,
+    matching: matchingTelemetry,
+    isPlaceholder,
+  });
 
   return (
     <div className="flex flex-col gap-3 border-t border-border px-3 pb-3 pt-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        {isLoading ? (
+        {paint === 'loading' ? (
           <EnergyTextSkeleton className="w-40" />
         ) : (
           <p className="text-1 text-neutral-11">
@@ -89,7 +128,7 @@ export const ConsumerConsumptionChart = ({
         )}
         <GranularityToggle value={granularity} onChange={setGranularity} />
       </div>
-      {isLoading ? (
+      {paint === 'loading' ? (
         <EnergyChartSkeleton height={200} bars={10} />
       ) : (
         <BarChart
@@ -101,11 +140,21 @@ export const ConsumerConsumptionChart = ({
           showLegend={false}
         />
       )}
-      {isLoading ? (
+      {footer.kind === 'loading' ? (
         <EnergyTextSkeleton className="w-56" />
+      ) : footer.kind === 'retry' ? (
+        <EnergyTelemetryRetry
+          label={footer.messages.map((key) => tTelemetry(key)).join(' ')}
+          retryLabel={tTelemetry('telemetryRetry')}
+          onRetry={() => {
+            void refresh();
+          }}
+        />
       ) : (
         <p className="text-1 text-neutral-11">
-          {isPlaceholder
+          {footer.message === 'noReadings'
+            ? tTelemetry('noReadings')
+            : footer.message === 'placeholder'
             ? t('placeholderConsumption')
             : tShared('liveMeterData', { count: deviceIds?.length ?? 0 })}
         </p>
