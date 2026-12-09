@@ -15,14 +15,12 @@ describe('deal note media drops', () => {
       new File(['c'], 'clip.mp4', { type: 'video/mp4' }),
       fileOfSize('huge.png', 'image/png', 1024 * 1024 * 1024 + 1),
     ];
-    expect(
-      takeDroppedNoteFiles([], 0, incoming, 'image').map((file) => file.name),
-    ).toEqual(['roof.png']);
-    expect(
-      takeDroppedNoteFiles([], 0, incoming, 'document').map(
-        (file) => file.name,
-      ),
-    ).toEqual(['quote.pdf']);
+    const images = takeDroppedNoteFiles([], 0, incoming, 'image');
+    const documents = takeDroppedNoteFiles([], 0, incoming, 'document');
+    expect(images.files.map((file) => file.name)).toEqual(['roof.png']);
+    expect(images.tooLarge).toBe(true);
+    expect(documents.files.map((file) => file.name)).toEqual(['quote.pdf']);
+    expect(documents.tooLarge).toBe(false);
   });
 
   it('reads a playable video link from dropped text', () => {

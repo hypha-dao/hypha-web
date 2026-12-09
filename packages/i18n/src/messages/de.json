@@ -5888,6 +5888,7 @@
       "notes": "Notes",
       "notesPlaceholder": "Schreibe deine Notiz hier…",
       "notesTooLong": "Notizen dürfen höchstens {max} Zeichen lang sein.",
+      "fileTooLarge": "Einige Dateien waren zu groß. Jede Datei darf höchstens {max} groß sein.",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

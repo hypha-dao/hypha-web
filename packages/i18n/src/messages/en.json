@@ -5924,6 +5924,7 @@
       "notes": "Notes",
       "notesPlaceholder": "Type your note here...",
       "notesTooLong": "Notes must be {max} characters or fewer.",
+      "fileTooLarge": "Some files were too large. Each file must be {max} or smaller.",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

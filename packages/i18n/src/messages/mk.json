@@ -5875,6 +5875,7 @@
       "notes": "Notes",
       "notesPlaceholder": "Напишете ја белешката тука…",
       "notesTooLong": "Белешките мора да имаат најмногу {max} знаци.",
+      "fileTooLarge": "Некои датотеки беа преголеми. Секоја датотека мора да биде најмногу {max}.",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

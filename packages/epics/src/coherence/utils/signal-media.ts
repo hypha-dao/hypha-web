@@ -4,6 +4,7 @@ export const SIGNAL_IMAGE_LIMIT = 8;
 export const SIGNAL_DOCUMENT_LIMIT = 8;
 /** Matches `UPLOADTHING_STANDARD_MAX_BYTES` (1 GB). */
 export const SIGNAL_MEDIA_MAX_BYTES = 1024 * 1024 * 1024;
+export const SIGNAL_MEDIA_MAX_LABEL = '1 GB';
 
 export const SIGNAL_IMAGE_ACCEPT =
   'image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif';

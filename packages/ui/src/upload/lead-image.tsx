@@ -8,6 +8,7 @@ import { PreviewImg } from './preview-img';
 import { AspectRatio } from '@radix-ui/react-aspect-ratio';
 import Cropper from 'react-easy-crop';
 import { getCroppedImg } from '@hypha-platform/ui-utils';
+import { useBlobPreview } from './blob-preview';
 import { Button } from '../button';
 import {
   Dialog,
@@ -112,23 +113,24 @@ export const UploadLeadImage = ({
       ? defaultImage
       : null,
   );
+  const { replace, revoke, url } = useBlobPreview();
 
   // Sync remote/string defaults only. Do not clear preview when `defaultImage`
   // becomes undefined because the parent form value is a File — that transition
   // would wipe the crop/local preview right after the first upload.
   React.useEffect(() => {
+    const apply = (next: string | null) => {
+      if (url.current && url.current !== next) revoke();
+      setPreview(next);
+    };
     if (defaultImage === null) {
-      setPreview(null);
+      apply(null);
       return;
     }
     if (typeof defaultImage === 'string') {
-      if (defaultImage.trim().length === 0) {
-        setPreview(null);
-        return;
-      }
-      setPreview(defaultImage);
+      apply(defaultImage.trim().length === 0 ? null : defaultImage);
     }
-  }, [defaultImage]);
+  }, [defaultImage, revoke, url]);
 
   const [imageSrc, setImageSrc] = React.useState<string | null>(null);
   const [cropBox, setCropBox] = React.useState({ x: 0, y: 0 });
@@ -145,6 +147,7 @@ export const UploadLeadImage = ({
     (acceptedFiles: File[]) => {
       setError(null);
       if (!acceptedFiles.length) {
+        revoke();
         setPreview(
           defaultImage === null
             ? null
@@ -159,19 +162,15 @@ export const UploadLeadImage = ({
       const file = acceptedFiles[0];
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        if (enableImageResizer) {
-          setImageSrc(result);
-        } else {
-          setPreview(result);
-          onChange(file);
-        }
-      };
-      reader.readAsDataURL(file);
+      const previewUrl = replace(file);
+      if (enableImageResizer) {
+        setImageSrc(previewUrl);
+      } else {
+        setPreview(previewUrl);
+        onChange(file);
+      }
     },
-    [onChange, defaultImage, enableImageResizer],
+    [replace, revoke, onChange, defaultImage, enableImageResizer],
   );
 
   const onDropRejected = React.useCallback(
@@ -204,6 +203,7 @@ export const UploadLeadImage = ({
       croppedAreaPixels,
       outputMimeType,
     );
+    revoke();
     setPreview(croppedImageUrl);
 
     const fileExtension = outputMimeType === 'image/png' ? 'png' : 'jpg';
@@ -211,7 +211,7 @@ export const UploadLeadImage = ({
     onChange(file);
 
     setImageSrc(null);
-  }, [imageSrc, croppedAreaPixels, onChange]);
+  }, [imageSrc, croppedAreaPixels, onChange, outputMimeType, revoke]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -269,7 +269,10 @@ export const UploadLeadImage = ({
       <Dialog
         open={Boolean(enableImageResizer && imageSrc)}
         onOpenChange={(open) => {
-          if (!open) setImageSrc(null);
+          if (!open) {
+            revoke();
+            setImageSrc(null);
+          }
         }}
       >
         <DialogContent
@@ -308,7 +311,10 @@ export const UploadLeadImage = ({
               variant="outline"
               colorVariant="neutral"
               size="lg"
-              onClick={() => setImageSrc(null)}
+              onClick={() => {
+                revoke();
+                setImageSrc(null);
+              }}
             >
               {cropLabels.cancel}
             </Button>

@@ -37,23 +37,34 @@ function fileMatchesAccept(file: File, accept: string): boolean {
   });
 }
 
+export type DroppedNoteFiles = {
+  files: File[];
+  tooLarge: boolean;
+};
+
 /** Keep dropped files that match one signal media kind, within the cap. */
 export function takeDroppedNoteFiles(
   existing: File[],
   keptCount: number,
   incoming: File[],
   kind: NoteDropKind,
-): File[] {
+): DroppedNoteFiles {
   const room = Math.max(0, LIMIT[kind] - keptCount - existing.length);
-  if (room === 0) return existing;
   const accepted: File[] = [];
+  let tooLarge = false;
   for (const file of incoming) {
-    if (accepted.length >= room) break;
-    if (file.size > SIGNAL_MEDIA_MAX_BYTES) continue;
     if (!fileMatchesAccept(file, ACCEPT[kind])) continue;
+    if (file.size > SIGNAL_MEDIA_MAX_BYTES) {
+      tooLarge = true;
+      continue;
+    }
+    if (accepted.length >= room) continue;
     accepted.push(file);
   }
-  return accepted.length === 0 ? existing : [...existing, ...accepted];
+  return {
+    files: accepted.length === 0 ? existing : [...existing, ...accepted],
+    tooLarge,
+  };
 }
 
 /** First dropped address that a signal can play. */

@@ -17,6 +17,7 @@ import {
   SIGNAL_IMAGE_ACCEPT,
   SIGNAL_IMAGE_LIMIT,
   SIGNAL_MEDIA_MAX_BYTES,
+  SIGNAL_MEDIA_MAX_LABEL,
 } from '../../coherence/utils/signal-media';
 import {
   resolveSignalVideo,
@@ -91,6 +92,7 @@ export function DealNoteComposer({
   const tMedia = useTranslations('CoherenceTab');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const [dragOver, setDragOver] = React.useState(false);
+  const [dropError, setDropError] = React.useState<string | null>(null);
   const dragDepth = React.useRef(0);
   const translateEditor = React.useCallback(
     (
@@ -130,16 +132,24 @@ export function DealNoteComposer({
       ? Array.from(event.dataTransfer.files)
       : [];
     if (incoming.length > 0) {
-      onImageFilesChange(
-        takeDroppedNoteFiles(imageFiles, images.length, incoming, 'image'),
+      const imagesTaken = takeDroppedNoteFiles(
+        imageFiles,
+        images.length,
+        incoming,
+        'image',
       );
-      onDocumentFilesChange(
-        takeDroppedNoteFiles(
-          documentFiles,
-          documents.length,
-          incoming,
-          'document',
-        ),
+      const documentsTaken = takeDroppedNoteFiles(
+        documentFiles,
+        documents.length,
+        incoming,
+        'document',
+      );
+      onImageFilesChange(imagesTaken.files);
+      onDocumentFilesChange(documentsTaken.files);
+      setDropError(
+        imagesTaken.tooLarge || documentsTaken.tooLarge
+          ? t('fields.fileTooLarge', { max: SIGNAL_MEDIA_MAX_LABEL })
+          : null,
       );
     }
     const droppedVideo = videoUrlFromDropText(dropText(event.dataTransfer));
@@ -284,6 +294,15 @@ export function DealNoteComposer({
             }}
           />
         </div>
+        {dropError ? (
+          <span
+            role="alert"
+            className="text-sm font-normal text-destructive"
+            data-testid="deal-note-drop-error"
+          >
+            {dropError}
+          </span>
+        ) : null}
       </section>
     </div>
   );
@@ -384,6 +403,16 @@ export function DealNoteMedia({
   );
 }
 
+export class PartialDealNoteUploadError extends Error {
+  readonly saved: DealNoteAttachment[];
+
+  constructor(saved: DealNoteAttachment[]) {
+    super('Attachment upload did not return every file.');
+    this.name = 'PartialDealNoteUploadError';
+    this.saved = saved;
+  }
+}
+
 export async function uploadDealNoteFiles(
   files: File[],
   upload: (files: File[]) => Promise<
@@ -399,21 +428,26 @@ export async function uploadDealNoteFiles(
   const saved: DealNoteAttachment[] = [];
   for (let index = 0; index < files.length; index += UPLOAD_BATCH) {
     const batch = files.slice(index, index + UPLOAD_BATCH);
-    const result = await upload(batch);
-    if (!result || result.length !== batch.length) {
-      throw new Error('Attachment upload did not return every file.');
+    let result: Awaited<ReturnType<typeof upload>>;
+    try {
+      result = await upload(batch);
+    } catch (error) {
+      if (error instanceof PartialDealNoteUploadError) throw error;
+      throw new PartialDealNoteUploadError(saved);
     }
-    result.forEach((item, itemIndex) => {
+    if (!result || result.length !== batch.length) {
+      throw new PartialDealNoteUploadError(saved);
+    }
+    for (let itemIndex = 0; itemIndex < result.length; itemIndex += 1) {
+      const item = result[itemIndex];
       const url = item?.ufsUrl?.trim() || item?.url?.trim() || '';
       const safe = dealNoteUrlTransform(url);
-      if (!safe) {
-        throw new Error('Attachment upload did not return a file URL.');
-      }
+      if (!safe) throw new PartialDealNoteUploadError(saved);
       saved.push({
         name: item?.name?.trim() || batch[itemIndex]?.name || 'attachment',
         url: safe,
       });
-    });
+    }
   }
   return saved;
 }

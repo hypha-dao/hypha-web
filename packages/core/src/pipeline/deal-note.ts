@@ -17,7 +17,14 @@ export type DealNoteMedia = {
 };
 
 export const DEAL_NOTE_MARKDOWN_MAX = 20_000;
-export const DEAL_NOTE_STORED_MAX = 80_000;
+/**
+ * A full note is the markdown plus 16 file names, 16 http(s) URLs, and one
+ * video URL. `<` and `>` in that trailer are stored as `\u003c` / `\u003e`
+ * (six characters each), so the encoded worst case is about 249,000
+ * characters. The notes column itself is unlimited text; this only bounds
+ * the request schema.
+ */
+export const DEAL_NOTE_STORED_MAX = 250_000;
 /** Matches the signal image and document caps. */
 export const DEAL_NOTE_IMAGE_MAX = 8;
 export const DEAL_NOTE_DOCUMENT_MAX = 8;

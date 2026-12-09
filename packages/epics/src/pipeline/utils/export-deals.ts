@@ -10,8 +10,21 @@ export const XLSX_CELL_TEXT_MAX = 32767;
 export function splitXlsxText(text: string): string[] {
   if (text.length <= XLSX_CELL_TEXT_MAX) return [text];
   const parts: string[] = [];
-  for (let index = 0; index < text.length; index += XLSX_CELL_TEXT_MAX) {
-    parts.push(text.slice(index, index + XLSX_CELL_TEXT_MAX));
+  let index = 0;
+  while (index < text.length) {
+    let end = Math.min(index + XLSX_CELL_TEXT_MAX, text.length);
+    const boundary = text.charCodeAt(end - 1);
+    // Keep a surrogate pair in the next cell instead of cutting the emoji.
+    if (
+      end < text.length &&
+      end - 1 > index &&
+      boundary >= 0xd800 &&
+      boundary <= 0xdbff
+    ) {
+      end -= 1;
+    }
+    parts.push(text.slice(index, end));
+    index = end;
   }
   return parts;
 }

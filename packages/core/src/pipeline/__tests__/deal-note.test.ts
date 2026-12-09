@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEAL_NOTE_DOCUMENT_MAX,
+  DEAL_NOTE_IMAGE_MAX,
+  DEAL_NOTE_MARKDOWN_MAX,
   DEAL_NOTE_STORED_MAX,
   canonicalDealNote,
   packDealNote,
@@ -112,5 +115,26 @@ describe('deal note storage', () => {
         notes: 'x'.repeat(DEAL_NOTE_STORED_MAX + 1),
       }).success,
     ).toBe(false);
+  });
+
+  it('still fits when every stored character is escaped', () => {
+    const name = '<'.repeat(255);
+    const prefix = 'https://example.com/';
+    const url = `${prefix}${'<'.repeat(2000 - prefix.length)}`;
+    const file = { name, url };
+    const stored = packDealNote('x'.repeat(DEAL_NOTE_MARKDOWN_MAX), {
+      images: Array.from({ length: DEAL_NOTE_IMAGE_MAX }, () => file),
+      documents: Array.from({ length: DEAL_NOTE_DOCUMENT_MAX }, () => file),
+      videoUrl: url,
+    });
+    expect(stored).toBeTruthy();
+    expect(stored!.length).toBeLessThanOrEqual(DEAL_NOTE_STORED_MAX);
+    expect(schemaUpdateDeal.safeParse({ notes: stored }).success).toBe(true);
+    expect(unpackDealNote(stored)).toMatchObject({
+      markdown: 'x'.repeat(DEAL_NOTE_MARKDOWN_MAX),
+      images: Array.from({ length: DEAL_NOTE_IMAGE_MAX }, () => file),
+      documents: Array.from({ length: DEAL_NOTE_DOCUMENT_MAX }, () => file),
+      videoUrl: url,
+    });
   });
 });

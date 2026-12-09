@@ -12,6 +12,7 @@ import {
   useDeals,
   usePipelineConfig,
   type Deal,
+  type DealNoteAttachment,
 } from '@hypha-platform/core/client';
 import { Locale } from '@hypha-platform/i18n';
 import { Button, Skeleton } from '@hypha-platform/ui';
@@ -29,11 +30,29 @@ import { shouldClosePipelineDetailChat } from '../lib/deal-detail-chat';
 import {
   DealNoteComposer,
   DealNoteMedia,
+  PartialDealNoteUploadError,
   uploadDealNoteFiles,
   useDealNoteUpload,
 } from './deal-note-composer';
 import { DealNotesBody } from './deal-notes-body';
 import { DealPanel } from './deal-panel';
+
+function keepUploadedFiles(
+  error: unknown,
+  current: DealNoteAttachment[],
+  pending: File[],
+  setCurrent: (files: DealNoteAttachment[]) => void,
+  setPending: (files: File[]) => void,
+) {
+  if (
+    !(error instanceof PartialDealNoteUploadError) ||
+    error.saved.length === 0
+  ) {
+    return;
+  }
+  setCurrent([...current, ...error.saved]);
+  setPending(pending.slice(error.saved.length));
+}
 
 const TITLE_CLASS =
   'm-0 min-w-0 text-balance text-[22px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[24px]';
@@ -125,18 +144,52 @@ function DealDescription({
     }
     setSaving(true);
     setError(null);
+    let nextImages = images;
+    let nextDocuments = documents;
     try {
       if ((imageFiles.length > 0 || documentFiles.length > 0) && !jwt) {
         throw new Error('Authentication is required to upload attachments.');
       }
-      const uploadedImages = await uploadDealNoteFiles(imageFiles, upload);
-      const uploadedDocuments = await uploadDealNoteFiles(
-        documentFiles,
-        upload,
-      );
+      if (imageFiles.length > 0) {
+        try {
+          const uploadedImages = await uploadDealNoteFiles(imageFiles, upload);
+          nextImages = [...images, ...uploadedImages];
+          setImages(nextImages);
+          setImageFiles([]);
+        } catch (error) {
+          keepUploadedFiles(
+            error,
+            images,
+            imageFiles,
+            setImages,
+            setImageFiles,
+          );
+          throw error;
+        }
+      }
+      if (documentFiles.length > 0) {
+        try {
+          const uploadedDocuments = await uploadDealNoteFiles(
+            documentFiles,
+            upload,
+          );
+          nextDocuments = [...documents, ...uploadedDocuments];
+          setDocuments(nextDocuments);
+          setDocumentFiles([]);
+        } catch (error) {
+          keepUploadedFiles(
+            error,
+            documents,
+            documentFiles,
+            setDocuments,
+            setDocumentFiles,
+          );
+          throw error;
+        }
+      }
       const next = packDealNote(draft, {
-        images: [...images, ...uploadedImages],
-        documents: [...documents, ...uploadedDocuments],
+        images: nextImages,
+        documents: nextDocuments,
         videoUrl: videoToStore || null,
       });
       if (next !== canonicalDealNote(notes)) {

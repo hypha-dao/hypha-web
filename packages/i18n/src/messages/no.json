@@ -5893,6 +5893,7 @@
       "notes": "Notater",
       "notesPlaceholder": "Skriv notatet ditt her…",
       "notesTooLong": "Notater kan ha høyst {max} tegn.",
+      "fileTooLarge": "Noen filer var for store. Hver fil må være {max} eller mindre.",
       "tags": "Tagger",
       "tagsPlaceholder": "kommaseparerte, tagger",
       "submissionDeadline": "Innleveringsfrist",
