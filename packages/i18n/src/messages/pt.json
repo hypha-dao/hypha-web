@@ -5451,10 +5451,11 @@
     },
     "productionConsumption": {
       "loadingTelemetry": "A carregar dados de energia…",
-      "telemetryError": "Não foi possível carregar os dados de energia — a mostrar gráficos de exemplo.",
+      "telemetryError": "Não foi possível carregar os dados de energia.",
+      "telemetryRetry": "Tentar novamente",
       "dbNotConfigured": "Os dados de energia ainda não estão disponíveis — a mostrar gráficos de exemplo.",
       "liveDataRange": "Dados coletivos de consumo e produção de toda a comunidade ({from} – {to}).",
-      "noReadings": "Ainda não há leituras para esta comunidade — a mostrar gráficos de exemplo.",
+      "noReadings": "Ainda não há leituras para esta comunidade.",
       "placeholderTelemetry": "A mostrar gráficos de exemplo até chegarem as leituras em direto.",
       "totalProduced": "Total produzido",
       "totalConsumed": "Total consumido",

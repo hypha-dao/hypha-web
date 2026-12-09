@@ -4,6 +4,7 @@ vi.mock('server-only', () => ({}));
 
 import {
   ENERGY_TELEMETRY_AGGREGATE_SQL,
+  ENERGY_TELEMETRY_LATEST_SQL,
   energyTelemetryAggregateSql,
 } from '../server/telemetry-queries';
 
@@ -31,5 +32,14 @@ describe('energy telemetry aggregate SQL', () => {
     );
     expect(sql).not.toContain('$4');
     expect(sql).not.toContain("date_trunc('day'");
+  });
+
+  it('reads max(interval_start) for one community without a window scan', () => {
+    const sql = ENERGY_TELEMETRY_LATEST_SQL.replace(/\s+/g, ' ');
+    expect(sql).toContain('select max(interval_start) as latest');
+    expect(sql).toContain('from accounting.interval_readings');
+    expect(sql).toContain('where community_id = $1');
+    expect(sql).not.toContain('interval_start >=');
+    expect(sql).not.toContain('group by');
   });
 });

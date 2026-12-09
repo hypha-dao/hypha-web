@@ -14,6 +14,7 @@ import {
 import { GranularityToggle } from './granularity-toggle';
 import { energyAxisUnitForPeriod, formatEnergyAxisLabels } from './format';
 import { EnergyChartSkeleton, EnergyTextSkeleton } from './loading-skeletons';
+import { telemetryPaint } from './home-telemetry-view';
 
 export const ConsumerConsumptionChart = ({
   address,
@@ -35,22 +36,27 @@ export const ConsumerConsumptionChart = ({
     error,
   } = useSpaceEnergyTelemetry(cfg.period, spaceSlug);
 
-  const useLiveTelemetry = Boolean(
-    telemetry?.enabled && telemetry.configured && !error && telemetry.dataFrom,
-  );
+  const matchingTelemetry =
+    telemetry?.period === cfg.period ? telemetry : undefined;
+  const paint = telemetryPaint({
+    matching: matchingTelemetry,
+    error,
+    loading: isLoading,
+  });
+  const useLiveTelemetry = paint === 'live';
 
   const { labels, values, isPlaceholder } = React.useMemo(() => {
     if (useLiveTelemetry && deviceIds) {
       const meterSet = new Set(deviceIds);
-      const matched = (telemetry!.consumptionByMeter ?? []).filter((series) =>
-        meterSet.has(series.meterId),
+      const matched = (matchingTelemetry!.consumptionByMeter ?? []).filter(
+        (series) => meterSet.has(series.meterId),
       );
-      const values = telemetry!.labels.map((_, i) =>
+      const values = matchingTelemetry!.labels.map((_, i) =>
         matched.reduce((acc, series) => acc + (series.valuesKwh[i] ?? 0), 0),
       );
       return {
         labels: formatEnergyAxisLabels(
-          telemetry!.labels,
+          matchingTelemetry!.labels,
           energyAxisUnitForPeriod(cfg.period),
           locale,
         ),
@@ -58,14 +64,20 @@ export const ConsumerConsumptionChart = ({
         isPlaceholder: false,
       };
     }
+    const labels = granularityLabels(granularity, locale);
+    const values =
+      paint === 'example'
+        ? buildMemberConsumptionSeries(address, granularity)
+        : labels.map(() => 0);
     return {
-      labels: granularityLabels(granularity, locale),
-      values: buildMemberConsumptionSeries(address, granularity),
+      labels,
+      values,
       isPlaceholder: true,
     };
   }, [
     useLiveTelemetry,
-    telemetry,
+    matchingTelemetry,
+    paint,
     deviceIds,
     address,
     granularity,
@@ -94,7 +106,7 @@ export const ConsumerConsumptionChart = ({
   return (
     <div className="flex flex-col gap-3 border-t border-border px-3 pb-3 pt-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        {isLoading ? (
+        {paint === 'loading' ? (
           <EnergyTextSkeleton className="w-40" />
         ) : (
           <p className="text-1 text-neutral-11">
@@ -106,7 +118,7 @@ export const ConsumerConsumptionChart = ({
         )}
         <GranularityToggle value={granularity} onChange={setGranularity} />
       </div>
-      {isLoading ? (
+      {paint === 'loading' ? (
         <EnergyChartSkeleton height={200} bars={10} />
       ) : (
         <BarChart
@@ -118,7 +130,7 @@ export const ConsumerConsumptionChart = ({
           showLegend={false}
         />
       )}
-      {isLoading ? (
+      {paint === 'loading' ? (
         <EnergyTextSkeleton className="w-56" />
       ) : (
         <p className="text-1 text-neutral-11">

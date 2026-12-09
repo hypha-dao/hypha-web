@@ -100,6 +100,27 @@ export const timeframeLabels = (
   });
 };
 
+/** Zero series for an honest empty / error chart — not dummy production. */
+export const emptyProductionSeries = (
+  sourceLabels: string[],
+  timeframe: Timeframe,
+) => {
+  const tf =
+    TIMEFRAMES.find((t) => t.id === timeframe) ??
+    TIMEFRAMES.find((t) => t.id === '30d')!;
+  const points =
+    tf.unit === 'hour'
+      ? Math.min(tf.points, new Date().getUTCHours() + 1)
+      : tf.points;
+  return {
+    perSource: sourceLabels.map((label) => ({
+      label,
+      values: Array.from({ length: points }, () => 0),
+    })),
+    consumption: Array.from({ length: points }, () => 0),
+  };
+};
+
 /** kWh produced per source over the timeframe, plus the community consumption line. */
 export const buildProductionSeries = (
   sourceLabels: string[],

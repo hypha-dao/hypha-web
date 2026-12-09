@@ -5452,10 +5452,11 @@
     },
     "productionConsumption": {
       "loadingTelemetry": "Energiedaten werden geladen…",
-      "telemetryError": "Energiedaten konnten nicht geladen werden — Beispieldiagramme werden angezeigt.",
+      "telemetryError": "Energiedaten konnten nicht geladen werden.",
+      "telemetryRetry": "Erneut versuchen",
       "dbNotConfigured": "Energiedaten sind noch nicht verfügbar — Beispieldiagramme werden angezeigt.",
       "liveDataRange": "Gemeinsame Verbrauchs- und Produktionsdaten der gesamten Gemeinschaft ({from} – {to}).",
-      "noReadings": "Für diese Gemeinschaft liegen noch keine Messwerte vor — Beispieldiagramme werden angezeigt.",
+      "noReadings": "Für diese Gemeinschaft liegen noch keine Messwerte vor.",
       "placeholderTelemetry": "Beispieldiagramme, bis Live-Messwerte eintreffen.",
       "totalProduced": "Gesamt produziert",
       "totalConsumed": "Gesamt verbraucht",

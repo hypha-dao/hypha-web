@@ -34,10 +34,11 @@
   },
   "productionConsumption": {
     "loadingTelemetry": "Loading energy data…",
-    "telemetryError": "Could not load energy data — showing example charts.",
+    "telemetryError": "Could not load energy data.",
+    "telemetryRetry": "Try again",
     "dbNotConfigured": "Energy readings are not available yet — showing example charts.",
     "liveDataRange": "Collective consumption and production data of the whole community ({from} – {to}).",
-    "noReadings": "No readings yet for this community — showing example charts.",
+    "noReadings": "No readings yet for this community.",
     "placeholderTelemetry": "Showing example charts until live readings arrive.",
     "totalProduced": "Total produced",
     "totalConsumed": "Total consumed",

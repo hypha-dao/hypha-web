@@ -9,14 +9,11 @@ import { useSpaceEnergy } from '../../../hooks/use-space-energy';
 import { useSpaceEnergyTelemetry } from '../../../hooks/use-space-energy-telemetry';
 import {
   buildProductionSeries,
+  emptyProductionSeries,
   timeframeLabels,
   type Timeframe,
 } from './dummy-data';
-
-export type HomeTelemetryActivity = {
-  period: Timeframe;
-  settled: boolean;
-};
+import { telemetryPaint } from './home-telemetry-view';
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
 import {
@@ -28,9 +25,17 @@ import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { buildHomeChartSeries, type HomeChartKey } from './home-chart-series';
 import { HomeChartSkeleton, HomeFiguresSkeleton } from './home-chart-skeleton';
 import { homeTotals } from './member-energy-home-totals';
-import { EnergyLoadingStatus } from './energy-loading-status';
+import {
+  EnergyLoadingStatus,
+  EnergyTelemetryRetry,
+} from './energy-loading-status';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { TimeframeToggle } from './timeframe-toggle';
+
+export type HomeTelemetryActivity = {
+  period: Timeframe;
+  settled: boolean;
+};
 
 const YOU_PRODUCE = '#3cae4a';
 const YOU_CONSUME = '#8fd19a';
@@ -158,17 +163,8 @@ export function MemberEnergyHome({
     data: telemetry,
     isLoading: telemetryLoading,
     error: telemetryError,
-    retriesExhausted,
+    refresh: refreshTelemetry,
   } = useSpaceEnergyTelemetry(timeframe, spaceSlug);
-
-  React.useEffect(() => {
-    onTelemetryActivity?.({
-      period: timeframe,
-      settled:
-        (telemetry !== undefined && telemetry.period === timeframe) ||
-        retriesExhausted,
-    });
-  }, [onTelemetryActivity, retriesExhausted, telemetry, timeframe]);
 
   const sourceLabels = React.useMemo(
     () =>
@@ -178,25 +174,36 @@ export function MemberEnergyHome({
       ),
     [data?.sources],
   );
+  const chartSources = React.useMemo(
+    () => (sourceLabels.length ? sourceLabels : [tProduction('communityGrid')]),
+    [sourceLabels, tProduction],
+  );
   const dummy = React.useMemo(
-    () =>
-      buildProductionSeries(
-        sourceLabels.length ? sourceLabels : [tProduction('communityGrid')],
-        timeframe,
-      ),
-    [sourceLabels, tProduction, timeframe],
+    () => buildProductionSeries(chartSources, timeframe),
+    [chartSources, timeframe],
+  );
+  const empty = React.useMemo(
+    () => emptyProductionSeries(chartSources, timeframe),
+    [chartSources, timeframe],
   );
   // keepPreviousData can still hold the prior period. Only paint live series
   // when the payload matches the selected tab — otherwise the axis stayed on
   // yesterday's window and the toggle looked broken.
   const matchingTelemetry =
     telemetry?.period === timeframe ? telemetry : undefined;
-  const live = Boolean(
-    matchingTelemetry?.enabled &&
-      matchingTelemetry.configured &&
-      !telemetryError &&
-      matchingTelemetry.dataFrom,
-  );
+  const paint = telemetryPaint({
+    matching: matchingTelemetry,
+    error: telemetryError,
+    loading: telemetryLoading,
+  });
+  const live = paint === 'live';
+
+  React.useEffect(() => {
+    onTelemetryActivity?.({
+      period: timeframe,
+      settled: paint !== 'loading',
+    });
+  }, [onTelemetryActivity, paint, timeframe]);
   const labels = React.useMemo(() => {
     const raw = live
       ? matchingTelemetry!.labels
@@ -205,15 +212,16 @@ export function MemberEnergyHome({
       ? formatEnergyAxisLabels(raw, energyAxisUnitForPeriod(timeframe), locale)
       : raw;
   }, [live, locale, matchingTelemetry, timeframe]);
+  const placeholder = paint === 'example' ? dummy : empty;
   const production = live
     ? matchingTelemetry!.productionBySource.map((source) => ({
         label: source.label,
         values: source.valuesKwh,
       }))
-    : dummy.perSource;
+    : placeholder.perSource;
   const spaceConsumption = live
     ? matchingTelemetry!.consumptionKwh
-    : dummy.consumption;
+    : placeholder.consumption;
   const spaceProduction = bucketSum(production);
   const home = homeTotals(
     data ?? { enabled: false },
@@ -225,17 +233,10 @@ export function MemberEnergyHome({
   const youUse = sum(home.use);
   const shareKnown = home.makeKnown && home.useKnown;
   const youShare = home.paired ? Math.max(0, youMake - youUse) : 0;
-  // Skeleton only while this period has nothing to paint. Retries keep the
-  // loading copy (not example charts) until they give up; a partial payload
-  // with dataFrom still counts as live so the chart can land.
-  const retryingTelemetry = Boolean(telemetryError) && !retriesExhausted;
-  const personalLoading =
-    !matchingTelemetry && (telemetryLoading || retryingTelemetry);
-  const awaitingPeriod = Boolean(
-    !live &&
-      !matchingTelemetry &&
-      (retryingTelemetry || (!telemetryError && telemetryLoading)),
-  );
+  // Skeleton only on the first load. A 503 must not keep "Loading energy
+  // data…" up through retries — that is what left Home spinning for 70s+.
+  const personalLoading = paint === 'loading';
+  const awaitingPeriod = paint === 'loading';
   const spaceMade = live
     ? matchingTelemetry!.totals.producedKwh
     : sum(spaceProduction);
@@ -278,13 +279,14 @@ export function MemberEnergyHome({
   });
 
   let status: string | null = null;
-  if (awaitingPeriod) status = tProduction('loadingTelemetry');
-  else if (telemetryError) status = tProduction('telemetryError');
-  else if (!matchingTelemetry?.configured && !telemetry?.configured) {
-    status = tProduction('dbNotConfigured');
-  } else if (matchingTelemetry?.enabled && !matchingTelemetry?.dataFrom) {
-    status = tProduction('noReadings');
-  } else if (!live) status = tProduction('placeholderTelemetry');
+  if (paint === 'loading') status = tProduction('loadingTelemetry');
+  else if (paint === 'error') status = tProduction('telemetryError');
+  else if (paint === 'empty') status = tProduction('noReadings');
+  else if (paint === 'example') {
+    status = matchingTelemetry?.configured
+      ? tProduction('placeholderTelemetry')
+      : tProduction('dbNotConfigured');
+  }
 
   if (!isLoading && (!data?.enabled || !data.overview)) return null;
   if (isLoading || !data?.overview) return null;
@@ -318,6 +320,14 @@ export function MemberEnergyHome({
         <TimeframeToggle value={timeframe} onChange={setTimeframe} />
         {awaitingPeriod && status ? (
           <EnergyLoadingStatus label={status} />
+        ) : paint === 'error' && status ? (
+          <EnergyTelemetryRetry
+            label={status}
+            retryLabel={tProduction('telemetryRetry')}
+            onRetry={() => {
+              void refreshTelemetry();
+            }}
+          />
         ) : status ? (
           <p className="m-0 text-[12px] leading-snug text-muted-foreground">
             {status}

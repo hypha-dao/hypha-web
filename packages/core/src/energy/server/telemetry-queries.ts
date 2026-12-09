@@ -11,9 +11,11 @@ import {
 } from './telemetry-assemble';
 import type { EnergyTelemetryResponse } from './telemetry-types';
 import {
+  emptyDaysAfterLatest,
   missingTelemetryRange,
   nextUtcDayKey,
   storeTelemetryRowsByDay,
+  telemetryDaysNewestFirst,
   telemetryPeriodDayKeys,
   utcDayKey,
   utcDayKeysInRange,
@@ -40,8 +42,12 @@ const communityWindowLoads = new Map<number, Promise<boolean>>();
  * scanning and return whatever days are already cached as `partial`.
  */
 const TELEMETRY_FILL_BUDGET_MS = 50_000;
-/** Azure day scans: a few days per query balances timeout risk vs latency. */
-const TELEMETRY_FILL_DAY_CHUNK = 3;
+/**
+ * Community 2 (Ponta do Sol) 3-day aggregates hit Azure `statement_timeout`
+ * (65s). One UTC day stays inside the budget and lets trailing empty days
+ * skip via `max(interval_start)`.
+ */
+const TELEMETRY_FILL_DAY_CHUNK = 1;
 
 let energyDbPool: Pool | undefined;
 
@@ -127,6 +133,13 @@ export function energyTelemetryAggregateSql(bucket: 'day' | 'hour'): string {
 export const ENERGY_TELEMETRY_AGGREGATE_SQL =
   energyTelemetryAggregateSql('day');
 
+/** Index-friendly head of the table: where ingest actually stopped. */
+export const ENERGY_TELEMETRY_LATEST_SQL = `
+      select max(interval_start) as latest
+      from accounting.interval_readings
+      where community_id = $1
+    `;
+
 function dayCacheKey(communityId: number, dayKey: string) {
   return `${communityId}:${dayKey}`;
 }
@@ -173,6 +186,27 @@ function cachedDaysFor(
   return cached;
 }
 
+async function readLatestIntervalStart(
+  pool: Pool,
+  communityId: number,
+): Promise<Date | null> {
+  const started = Date.now();
+  const result = await pool.query<{ latest: Date | string | null }>(
+    ENERGY_TELEMETRY_LATEST_SQL,
+    [communityId],
+  );
+  const value = result.rows[0]?.latest;
+  const latest =
+    value == null ? null : value instanceof Date ? value : new Date(value);
+  console.info(
+    `[energy/telemetry] community ${communityId} latest ${
+      latest?.toISOString() ?? 'none'
+    } in ${Date.now() - started}ms`,
+  );
+  if (!latest || Number.isNaN(latest.getTime())) return null;
+  return latest;
+}
+
 async function queryTelemetryWindow(
   pool: Pool,
   communityId: number,
@@ -206,14 +240,48 @@ async function fillMissingTelemetryDays(
   deadlineMs = Date.now() + TELEMETRY_FILL_BUDGET_MS,
 ): Promise<boolean> {
   const run = async (): Promise<boolean> => {
+    if (
+      !missingTelemetryRange(
+        dayKeys,
+        cachedDaysFor(communityId, dayKeys, settledEmptyDays),
+      )
+    ) {
+      return false;
+    }
+
+    let latest: Date | null;
+    try {
+      latest = await readLatestIntervalStart(pool, communityId);
+    } catch (error) {
+      if (
+        isTransientEnergyDbError(error) &&
+        cachedDaysFor(communityId, dayKeys, settledEmptyDays).size > 0
+      ) {
+        console.warn(
+          `[energy/telemetry] community ${communityId} latest-read timed out; serving partial`,
+        );
+        return true;
+      }
+      throw error;
+    }
+
+    for (const day of emptyDaysAfterLatest(dayKeys, latest)) {
+      if (!telemetryDayCache.get(dayCacheKey(communityId, day))) {
+        telemetryDayCache.set(dayCacheKey(communityId, day), []);
+      }
+      settledEmptyDays.add(day);
+    }
+
     const missing = missingTelemetryRange(
       dayKeys,
       cachedDaysFor(communityId, dayKeys, settledEmptyDays),
     );
     if (!missing) return false;
 
-    const rangeDays = utcDayKeysInRange(missing.from, missing.to).filter(
-      (day) => !cachedDaysFor(communityId, [day], settledEmptyDays).has(day),
+    const rangeDays = telemetryDaysNewestFirst(
+      utcDayKeysInRange(missing.from, missing.to).filter(
+        (day) => !cachedDaysFor(communityId, [day], settledEmptyDays).has(day),
+      ),
     );
 
     for (let i = 0; i < rangeDays.length; i += TELEMETRY_FILL_DAY_CHUNK) {
@@ -226,7 +294,9 @@ async function fillMissingTelemetryDays(
         return true;
       }
 
-      const chunk = rangeDays.slice(i, i + TELEMETRY_FILL_DAY_CHUNK);
+      const chunk = [
+        ...rangeDays.slice(i, i + TELEMETRY_FILL_DAY_CHUNK),
+      ].sort();
       const from = utcDayStart(chunk[0]!);
       const to = utcDayStart(nextUtcDayKey(chunk[chunk.length - 1]!));
       let rows: EnergyTelemetryAggregateRow[];
@@ -322,6 +392,18 @@ async function queryEnergyTelemetryUncached(input: {
 
   if (input.period === '1d') {
     const now = new Date();
+    const today = utcDayKey(now);
+    const latest = await readLatestIntervalStart(pool, input.communityId);
+    if (!latest || utcDayKey(latest) !== today) {
+      return assembleEnergyTelemetry({
+        period: input.period,
+        communityId: input.communityId,
+        configured: true,
+        rows: [],
+        sourceLabels: input.sourceLabels,
+        now,
+      });
+    }
     const from = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
     );
@@ -340,6 +422,7 @@ async function queryEnergyTelemetryUncached(input: {
       configured: true,
       rows,
       sourceLabels: input.sourceLabels,
+      now,
     });
   }
 
@@ -356,6 +439,7 @@ async function queryEnergyTelemetryUncached(input: {
     configured: true,
     rows: rowsForDays(input.communityId, dayKeys),
     sourceLabels: input.sourceLabels,
+    now: new Date(),
   });
   return incomplete ? { ...telemetry, partial: true } : telemetry;
 }
