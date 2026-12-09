@@ -627,7 +627,7 @@ export function SignalFeedFilters({
           </FeedFilterMenu>
           {action}
         </div>
-        {/* Sort sits under search — three equal boxes, no section label. */}
+        {/* Sort sits under search, on the same tab strip as the stages. */}
         <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
         {/* Desktop / left-menu layouts: selected filters sit under the search row. */}
         {!isMobile && filtersActive ? (

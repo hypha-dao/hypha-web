@@ -181,13 +181,10 @@ describe('feed title search', () => {
       'utf8',
     );
     expect(sortToggleSource).toContain('data-testid="signal-sort-tabs"');
-    expect(sortToggleSource).toContain('grid-cols-3');
-    expect(sortToggleSource).toContain('md:flex md:w-auto');
-    expect(sortToggleSource).toContain('md:w-auto md:flex-none');
-    expect(sortToggleSource).toContain('h-7 min-h-0');
-    expect(sortToggleSource).toContain(
-      '!bg-foreground !text-background hover:!bg-foreground/90',
-    );
+    expect(sortToggleSource).toContain('triggerVariant="switch"');
+    expect(sortToggleSource).toContain('variant="switch"');
+    expect(sortToggleSource).not.toContain('grid-cols-3');
+    expect(sortToggleSource).not.toContain('!bg-foreground');
     expect(filtersSource).toContain('<SignalFeedSortToggle');
     expect(filtersSource).not.toContain("t('signalSortBy')");
     expect(filtersSource).toContain('filtersClear');

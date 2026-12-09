@@ -127,9 +127,16 @@ describe('signal title search', () => {
       </NextIntlClientProvider>,
     );
 
-    // Sort sits under the search row, not inside the filter sheet.
-    expect(screen.getByTestId('signal-sort-tabs')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('signal-sort-top-voters'));
+    // Sort sits under the search row, as tabs, not inside the filter sheet.
+    expect(screen.getByTestId('signal-sort-tabs').getAttribute('role')).toBe(
+      'tablist',
+    );
+    const voters = screen.getByTestId('signal-sort-top-voters');
+    expect(voters.getAttribute('role')).toBe('tab');
+    expect(
+      screen.getByTestId('signal-sort-new').getAttribute('aria-selected'),
+    ).toBe('true');
+    fireEvent.mouseDown(voters, { button: 0 });
     expect(onSortChange).toHaveBeenCalledWith('top-voters');
 
     expect(screen.queryByText('signalFilterPeople')).toBeNull();
