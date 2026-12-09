@@ -80,6 +80,7 @@ import {
   type SpaceQuestDraftChatMessage,
 } from '../../common/human-chat-panel-context';
 import { recordMobilizedAiAgentsForQuestion } from '../../common/ai-agent-competencies';
+import { useQuestEditEnabled } from '../../common/action-capabilities';
 import {
   EditQuestDeliverablesModal,
   EditQuestGoalModal,
@@ -1274,21 +1275,38 @@ function SettingsTab({
   );
 }
 
+/**
+ * Where the detail navigates in code (`router`), when the delivery's URLs
+ * differ from the main app's: the quests list and this quest's overview.
+ * Links (clicks) are mapped by the delivery itself.
+ */
+export type SpaceQuestDetailHrefs = {
+  list: string;
+  quest: string;
+};
+
 export function SpaceQuestDetail({
   spaceSlug,
   questSlug,
   tab = 'overview',
   readOnly = false,
+  hrefs,
 }: {
   spaceSlug: string;
   questSlug: string;
   tab?: SpaceQuestDetailTab;
   /**
-   * Reading only (white label): no edit controls, no Settings tab, and no
-   * discussion (a Matrix room the delivery does not reach).
+   * White label: no discussion (a Matrix room the delivery does not reach),
+   * and no edit controls or Settings tab either, unless the delivery's
+   * capabilities enable quest editing (a host with login whose client lists
+   * `quest`; the handlers still decide who may write).
    */
   readOnly?: boolean;
+  hrefs?: SpaceQuestDetailHrefs;
 }) {
+  const questEditLive = useQuestEditEnabled();
+  // Edit controls: the main app, or a delivery that enabled quest editing.
+  const canWrite = !readOnly || questEditLive;
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
   const router = useRouter();
@@ -1498,11 +1516,11 @@ export function SpaceQuestDetail({
   }
 
   const editableStatus =
-    !readOnly && (quest.status === 'active' || quest.status === 'paused');
+    canWrite && (quest.status === 'active' || quest.status === 'paused');
   const canEdit = editableStatus && canMemberEditQuest(viewer, quest);
   const isLead = editableStatus && isViewerQuestLead(viewer, quest);
   const canChangeMilestones =
-    !readOnly && canChangeMilestoneStatus(viewer, quest);
+    canWrite && canChangeMilestoneStatus(viewer, quest);
   const memberOptions = Array.from(
     new Set([
       ...spaceMembers.map((m) => m.name),
@@ -1740,7 +1758,7 @@ export function SpaceQuestDetail({
       });
       await refresh(updated, { revalidate: false });
       if (leavingForOverview) {
-        router.replace(baseHref, { scroll: false });
+        router.replace(hrefs?.quest ?? baseHref, { scroll: false });
       }
       return { ok: true, quest: updated };
     } catch (err) {
@@ -1809,7 +1827,7 @@ export function SpaceQuestDetail({
         questSlug: quest.slug,
         getAccessToken,
       });
-      router.push(listHref);
+      router.push(hrefs?.list ?? listHref);
     } catch (err) {
       setActionError(
         readableQuestErrorMessage(
@@ -1825,7 +1843,7 @@ export function SpaceQuestDetail({
   };
 
   const tabs = spaceQuestDetailTabLinks(baseHref).filter(
-    (item) => !readOnly || item.key !== 'settings',
+    (item) => canWrite || item.key !== 'settings',
   );
 
   return (
@@ -1940,7 +1958,7 @@ export function SpaceQuestDetail({
           spaceMembers={spaceMembers}
           canEditDeliverables={canEdit}
           onEditDeliverables={() => setEditingModal('deliverables')}
-          readOnly={readOnly}
+          readOnly={!canWrite}
           viewer={
             viewer
               ? {
@@ -1955,7 +1973,7 @@ export function SpaceQuestDetail({
       {tab === 'updates' ? (
         <UpdatesTab quest={quest} canPost={canEdit} onPost={postUpdate} />
       ) : null}
-      {tab === 'settings' && !readOnly ? (
+      {tab === 'settings' && canWrite ? (
         <SettingsTab
           quest={quest}
           isLead={isLead}

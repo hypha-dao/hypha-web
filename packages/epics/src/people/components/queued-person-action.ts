@@ -1,0 +1,37 @@
+import type { MemberHomeOpenChat } from './member-home-people';
+
+/**
+ * Chat and call handlers register only after the people chunk mounts.
+ * A tap that arrives first waits for that handler instead of no-op'ing.
+ */
+export function createQueuedPersonAction() {
+  let handler: MemberHomeOpenChat | null = null;
+  const waiters: Array<(ready: MemberHomeOpenChat) => void> = [];
+
+  return {
+    register(next: MemberHomeOpenChat) {
+      handler = next;
+      const pending = waiters.splice(0, waiters.length);
+      for (const resume of pending) resume(next);
+    },
+    invoke: ((person) => {
+      if (handler) return handler(person);
+      return new Promise<boolean>((resolve, reject) => {
+        waiters.push((ready) => {
+          try {
+            Promise.resolve(ready(person)).then(resolve, reject);
+          } catch (error) {
+            reject(error);
+          }
+        });
+      });
+    }) satisfies MemberHomeOpenChat,
+    /** Drop taps still waiting, for example when home unmounts first. */
+    cancel() {
+      const pending = waiters.splice(0, waiters.length);
+      for (const resume of pending) {
+        resume(async () => false);
+      }
+    },
+  };
+}

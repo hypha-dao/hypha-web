@@ -115,11 +115,21 @@ export const WL_SERVED_DETAIL_PATTERNS: readonly (readonly string[])[] = [
   ['agreements', 'proposal', ':', 'voters'],
   ['coherence', 'signal', ':'],
   ['pipeline', 'track', ':'],
-  // Quest detail: Overview and Updates. Settings (edit controls only) and the
-  // create page (`quests/new`, see `isCreateFlow`) are not served.
+  // Quest detail: Overview and Updates. The create page (`quests/new`, see
+  // `isCreateFlow`) is not served here; Settings is served only when the
+  // client enabled `quest` (`WL_SERVED_DETAIL_NEEDING`).
   ['quests', ':'],
   ['quests', ':', 'updates'],
 ];
+
+/**
+ * Detail pages served only when the client enabled one of the listed
+ * `createActions` values (edit controls). Same matching as the list above.
+ */
+export const WL_SERVED_DETAIL_NEEDING: readonly {
+  pattern: readonly string[];
+  needs: readonly CreateAction[];
+}[] = [{ pattern: ['quests', ':', 'settings'], needs: ['quest'] }];
 
 /**
  * Values a `:` segment of a served detail never takes: a path with one of them
@@ -145,10 +155,22 @@ function isServedDetail(
   ) {
     return false;
   }
-  return WL_SERVED_DETAIL_PATTERNS.some(
-    (pattern) =>
-      pattern.length === own.length &&
-      pattern.every((part, i) => part === ':' || part === own[i]),
+  const enabled = ctx.createActions ?? [];
+  return (
+    WL_SERVED_DETAIL_PATTERNS.some(
+      (pattern) =>
+        pattern.length === own.length &&
+        pattern.every((part, i) => part === ':' || part === own[i]),
+    ) ||
+    WL_SERVED_DETAIL_NEEDING.some(
+      (rule) =>
+        rule.pattern.length === own.length &&
+        // Decoded, as the page sees it (`%73ettings`).
+        rule.pattern.every(
+          (part, i) => part === ':' || part === decodeSegment(own[i] ?? ''),
+        ) &&
+        rule.needs.some((need) => enabled.includes(need)),
+    )
   );
 }
 

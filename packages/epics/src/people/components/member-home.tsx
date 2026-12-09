@@ -42,13 +42,9 @@ import { getMainColumnScrollRoot } from '../../common/main-column-scroll';
 import type { SignupOrientation } from './signup-flow';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
 
-import {
-  useBootHold,
-  useBootReady,
-  withBootReady,
-} from '../../common/use-boot-hold';
 import { requestMemberHomeAsk } from './member-home-ask';
 import type { MemberHomeOpenChat } from './member-home-people';
+import { createQueuedPersonAction } from './queued-person-action';
 import { rememberSignalThreadRooms } from './member-connections';
 import {
   HOME_QUEUE_EVENT,
@@ -83,34 +79,27 @@ const HOME_CHAT_COLUMN =
   'mx-auto w-full min-w-0 lg:max-w-[min(75%,75vw,72rem)]';
 const HOME_CHAT_INSET = 'px-5 md:px-6';
 
+// Deferred home widgets paint under their own skeletons. Do not hold the
+// opening splash for these chunks — that made real phones wait many seconds.
 const MemberHomeChat = dynamic(
-  () =>
-    import('./member-home-chat').then((mod) =>
-      withBootReady('home-chat', mod.MemberHomeChat),
-    ),
+  () => import('./member-home-chat').then((mod) => mod.MemberHomeChat),
   { ssr: false, loading: () => <ChatSkeleton /> },
 );
 
 const MemberHomeClosest = dynamic(
-  () =>
-    import('./member-home-closest').then((mod) =>
-      withBootReady('home-closest', mod.MemberHomeClosest),
-    ),
+  () => import('./member-home-closest').then((mod) => mod.MemberHomeClosest),
   { ssr: false, loading: () => <ClosestPulse /> },
 );
 
 const MemberHomePeople = dynamic(
-  () =>
-    import('./member-home-people').then((mod) =>
-      withBootReady('home-people', mod.MemberHomePeople),
-    ),
+  () => import('./member-home-people').then((mod) => mod.MemberHomePeople),
   { ssr: false },
 );
 
 const MemberHomeInviteBanners = dynamic(
   () =>
-    import('./member-home-invite-banner').then((mod) =>
-      withBootReady('home-invites', mod.MemberHomeInviteBanners),
+    import('./member-home-invite-banner').then(
+      (mod) => mod.MemberHomeInviteBanners,
     ),
   { ssr: false },
 );
@@ -202,6 +191,18 @@ function sameHomeQueueMemory(
   );
 }
 
+function useQueuedPersonAction() {
+  const queueRef = useRef<ReturnType<typeof createQueuedPersonAction> | null>(
+    null,
+  );
+  if (!queueRef.current) {
+    queueRef.current = createQueuedPersonAction();
+  }
+  const queue = queueRef.current;
+  useEffect(() => () => queue.cancel(), [queue]);
+  return queue;
+}
+
 export function MemberHome({
   lang,
   intelligence,
@@ -222,31 +223,17 @@ export function MemberHome({
       root.style.overflowY = previousOverflow;
     };
   }, []);
-  const openChatRef = useRef<MemberHomeOpenChat>(async () => false);
-
-  const onOpenChatReady = useCallback((openChat: MemberHomeOpenChat) => {
-    openChatRef.current = openChat;
-  }, []);
-  const openChat = useCallback<MemberHomeOpenChat>(
-    (person) => openChatRef.current(person),
-    [],
-  );
-  const openCallRef = useRef<MemberHomeOpenChat>(async () => false);
-  const onOpenCallReady = useCallback((openCall: MemberHomeOpenChat) => {
-    openCallRef.current = openCall;
-  }, []);
-  const openCall = useCallback<MemberHomeOpenChat>(
-    (person) => openCallRef.current(person),
-    [],
-  );
-  const openVideoRef = useRef<MemberHomeOpenChat>(async () => false);
-  const onOpenVideoReady = useCallback((openVideo: MemberHomeOpenChat) => {
-    openVideoRef.current = openVideo;
-  }, []);
-  const openVideo = useCallback<MemberHomeOpenChat>(
-    (person) => openVideoRef.current(person),
-    [],
-  );
+  // The chat chunk can paint person cards before the people chunk registers
+  // these handlers. Hold the tap and run it once the real handler is in place.
+  const openChatQueue = useQueuedPersonAction();
+  const openCallQueue = useQueuedPersonAction();
+  const openVideoQueue = useQueuedPersonAction();
+  const onOpenChatReady = openChatQueue.register;
+  const openChat = openChatQueue.invoke;
+  const onOpenCallReady = openCallQueue.register;
+  const openCall = openCallQueue.invoke;
+  const onOpenVideoReady = openVideoQueue.register;
+  const openVideo = openVideoQueue.invoke;
   const [chatNotice, setChatNotice] = useState<string | null>(null);
   const memberFallback = t('fallbackMember');
   const home = isLoading || !intelligence ? null : intelligence;
@@ -271,20 +258,6 @@ export function MemberHome({
     };
   }, []);
   const showAssistant = viewReady && homeView === 'ai';
-  const chatWanted =
-    !showUnavailable && home != null && (showAssistant || !viewReady);
-  const peopleWanted = !showUnavailable && home != null;
-  const closestWanted =
-    !showUnavailable && home != null && home.partial !== true;
-  const invitesWanted = home != null && home.invites.length > 0;
-  const chatReady = useBootReady('home-chat');
-  const peopleReady = useBootReady('home-people');
-  const closestReady = useBootReady('home-closest');
-  const invitesReady = useBootReady('home-invites');
-  useBootHold('home-chat', chatWanted && !chatReady);
-  useBootHold('home-people', peopleWanted && !peopleReady);
-  useBootHold('home-closest', closestWanted && !closestReady);
-  useBootHold('home-invites', invitesWanted && !invitesReady);
   const showField = viewReady && homeView === 'field';
   const showEnergy = viewReady && homeView === 'energy';
   const { communities: energyCommunities, isLoading: energyLoading } =

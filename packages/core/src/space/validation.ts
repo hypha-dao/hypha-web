@@ -4,6 +4,7 @@ import {
   ECOSYSTEM_LOGO_IMAGE_ACCEPT,
   UPLOADTHING_STANDARD_MAX_SIZE_LABEL,
 } from '../assets/constant';
+import { isAddress } from 'viem';
 import { z } from 'zod';
 import {
   SPACE_NOUN_KINDS,
@@ -222,6 +223,28 @@ export function refineSpaceLocationCoords(
 export const schemaCreateSpaceWeb2 = z
   .object(createSpaceWeb2Props)
   .superRefine(refineSpaceLocationCoords);
+
+/** The on-chain id and the wallet address a new Space is created with: both required. */
+export const schemaCreateSpaceIdentity = z.object({
+  web3SpaceId: z.number().int().positive(),
+  address: z.string().refine((value) => isAddress(value, { strict: false }), {
+    message: 'Invalid Ethereum address',
+  }),
+});
+
+/** What the create action and the create route accept. */
+export const schemaCreateSpaceInput = z.intersection(
+  schemaCreateSpaceWeb2,
+  z.intersection(
+    schemaCreateSpaceIdentity,
+    z.object({
+      logoUrl: z.string().url().optional(),
+      leadImage: z.string().url().optional(),
+      ecosystemLogoUrlLight: z.string().url().optional(),
+      ecosystemLogoUrlDark: z.string().url().optional(),
+    }),
+  ),
+);
 
 export const createSpaceWeb2FileUrls = {
   logoUrl: z.string().url('A space icon is required'),

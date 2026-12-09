@@ -69,9 +69,11 @@ export default async function DhoLayout({
   aside: React.ReactNode;
   children: React.ReactNode;
   tab: React.ReactNode;
-  params: Promise<{ id: string; lang: Locale }>;
+  // Next 16 checks layout params against `string`; narrow below.
+  params: Promise<{ id: string; lang: string }>;
 }) {
-  const { id: daoSlug, lang } = await params;
+  const { id: daoSlug, lang: rawLang } = await params;
+  const lang = rawLang as Locale;
   const tCommon = await getTranslations('Common');
 
   const spaceFromDb = await findSpaceBySlug({ slug: daoSlug }, { db });

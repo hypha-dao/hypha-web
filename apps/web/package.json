@@ -10,7 +10,7 @@
     "dev": "next dev --turbopack --port 3000",
     "build": "node --max-old-space-size=6144 ./node_modules/next/dist/bin/next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "check-types": "node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc --noEmit",
     "postinstall": "node -e \"const fs=require('fs');if(!process.env.CI&&!fs.existsSync('.env'))fs.copyFileSync('.env.template','.env')\" && node scripts/copy-call-effect-assets.mjs",
     "test": "vitest run"

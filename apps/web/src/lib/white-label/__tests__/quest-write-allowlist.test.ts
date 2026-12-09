@@ -56,6 +56,7 @@ const WRITES: [string, string][] = [
   ['POST', Q],
   ['PATCH', `${Q}/my-quest`],
   ['DELETE', `${Q}/my-quest`],
+  ['POST', `${Q}/my-quest/updates`],
 ];
 
 describe('quest write list: a login host whose client lists `quest`', () => {
@@ -81,9 +82,15 @@ describe('quest write list: a login host whose client lists `quest`', () => {
       ['DELETE', Q],
       ['POST', `${Q}/my-quest`],
       ['PUT', `${Q}/my-quest`],
-      // Quest updates are not part of this list.
-      ['POST', `${Q}/my-quest/updates`],
+      // Quest updates: posting only (nothing reads or changes one here).
+      ['GET', `${Q}/my-quest/updates`],
+      ['PUT', `${Q}/my-quest/updates`],
+      ['PATCH', `${Q}/my-quest/updates`],
+      ['DELETE', `${Q}/my-quest/updates`],
+      ['PATCH', `${Q}/my-quest/updates/3`],
       ['DELETE', `${Q}/my-quest/updates/3`],
+      ['POST', `${Q}/my-quest/updates/3`],
+      ['POST', `${Q}/my-quest/other`],
     ];
     for (const [method, path] of refusedPairs) {
       expect(call('quest.example', path, method), `${method} ${path}`).toEqual(
@@ -101,6 +108,12 @@ describe('quest write list: a login host whose client lists `quest`', () => {
       refused,
     );
     expect(call('quest.example', `${Q}/new`, 'DELETE')).toEqual(refused);
+    // The same for the updates route beside them.
+    for (const name of ['drafts', 'draft-assist', 'new']) {
+      expect(call('quest.example', `${Q}/${name}/updates`, 'POST')).toEqual(
+        refused,
+      );
+    }
   });
 
   it('draft ids are safe integers only (up to 15 digits)', () => {

@@ -20,6 +20,9 @@ vi.mock('@hypha-platform/core/client', () => ({
     stages: [{ slug: 'Identified', name: 'Identified' }],
     itemSingular: 'Opportunity',
   }),
+  useDealMutations: () => ({
+    patchDeal: vi.fn(() => Promise.resolve({})),
+  }),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -67,6 +70,9 @@ vi.mock('@hypha-platform/ui', () => ({
     ...rest
   }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
     <button {...rest}>{children}</button>
+  ),
+  Textarea: (props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => (
+    <textarea {...props} />
   ),
   Skeleton: () => null,
   MarkdownSuspense: ({

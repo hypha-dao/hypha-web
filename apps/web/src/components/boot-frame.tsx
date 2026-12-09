@@ -5,18 +5,17 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 
 import {
   bootHoldCount,
+  bootSplashShouldLeave,
   countBootReady,
   dismissBoot,
   getBootVersion,
   isBootDismissed,
-  isBootSettled,
   markBootReady,
   noteBootPath,
   subscribeBootReady,
@@ -31,10 +30,14 @@ import { resolveBootSurface } from '@web/components/boot-surface';
 import { isStoredThemeDark } from '@web/components/boot-theme';
 import { cn } from '@hypha-platform/ui-utils';
 
-/** A stuck chunk or a hung request must not leave the frame up forever. */
-const BOOT_LIMIT_MS = 20_000;
+/**
+ * Safety valve if a gate never reports and no screen is holding.
+ * A hold (root redirect, home data) keeps the splash up — lifting it
+ * shows the blank underlay behind the menu.
+ */
+const BOOT_LIMIT_MS = 12_000;
 /** Let the bar reach the end before the frame leaves. */
-const FINISH_MS = 280;
+const FINISH_MS = 320;
 
 function formatSpaceLabel(template: string, name: string): string {
   return template.replace(/\{name\}/g, name);
@@ -94,20 +97,29 @@ export function BootFrame({
   gates: readonly string[];
 }) {
   const pathname = usePathname() ?? '';
-  const openingPath = useRef<string | null>(null);
-  if (openingPath.current == null && pathname) openingPath.current = pathname;
   const [showThisVisit] = useState(() => !isBootDismissed());
   // Head bootstrap + this class: ThemeProvider's script arrives too late in the tree.
   const [dark] = useState(() => isStoredThemeDark());
   if (typeof window !== 'undefined') noteBootPath(pathname);
 
-  const surface = resolveBootSurface(openingPath.current ?? pathname);
+  // Follow the live URL so a root→space redirect can swap to the space mark
+  // without tearing the splash down early.
+  const surface = resolveBootSurface(pathname);
+  const spaceSlug = surface.kind === 'space' ? surface.slug : null;
   const [spaceBrand, setSpaceBrand] = useState<BootSpaceBrand | null>(() =>
-    surface.kind === 'space' ? readBootSpaceBrand(surface.slug) : null,
+    spaceSlug ? readBootSpaceBrand(spaceSlug) : null,
   );
   const onSpaceBrand = useCallback((brand: BootSpaceBrand | null) => {
     setSpaceBrand(brand);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!spaceSlug) {
+      setSpaceBrand(null);
+      return;
+    }
+    setSpaceBrand(readBootSpaceBrand(spaceSlug));
+  }, [spaceSlug]);
 
   const version = useSyncExternalStore(
     subscribeBootReady,
@@ -117,18 +129,13 @@ export function BootFrame({
   void version;
   const readyCount = countBootReady(gates);
   const holds = bootHoldCount();
-  const settled = isBootSettled(gates);
   const [forced, setForced] = useState(false);
   const [gone, setGone] = useState(false);
-  const complete = forced || settled;
-  const leftOpeningScreen =
-    openingPath.current != null &&
-    pathname !== '' &&
-    pathname !== openingPath.current;
-
-  useLayoutEffect(() => {
-    if (complete || leftOpeningScreen) dismissBoot();
-  }, [complete, leftOpeningScreen]);
+  const complete = bootSplashShouldLeave({
+    forced,
+    gatesReady: gates.length === 0 || readyCount === gates.length,
+    holds,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -145,11 +152,16 @@ export function BootFrame({
 
   useEffect(() => {
     if (!complete) return;
-    const timer = window.setTimeout(() => setGone(true), FINISH_MS);
+    const timer = window.setTimeout(() => {
+      dismissBoot();
+      setGone(true);
+    }, FINISH_MS);
     return () => window.clearTimeout(timer);
   }, [complete]);
 
-  if (!showThisVisit || isBootDismissed() || gone) return null;
+  // Paint until `gone` — do not hide on `isBootDismissed()` mid-exit; that
+  // skipped the finish bar and flashed white on mobile redirects.
+  if (!showThisVisit || gone) return null;
 
   const fraction =
     gates.length === 0 ? 1 : Math.min(1, readyCount / gates.length);
