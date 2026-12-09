@@ -3,6 +3,7 @@ import 'server-only';
 import type { BankCustomer } from '@hypha-platform/storage-postgres';
 
 import { bridgeGetCustomerKycLink } from '../../common/server/bridge-client';
+import type { BankKycLinkPurpose } from '../types';
 import { mergeRequestedRails } from '../constants';
 import type { DatabaseInstance } from '../../common/server/types';
 import { BankOnboardingError } from './errors';
@@ -13,13 +14,17 @@ import { resolveBridgeCustomerEmail } from './resolve-bridge-customer-email';
 
 export type RequestBridgeEndorsementKycLinkResult = {
   customer: BankCustomer;
+  /** Used exactly as returned by Bridge. Empty string: nothing outstanding (dedicated links). */
   kycLinkUrl: string;
 };
 
 export async function requestBridgeEndorsementKycLink(
   customer: BankCustomer,
   endorsement: string,
-  { db }: { db: DatabaseInstance },
+  {
+    db,
+    purpose = 'endorsement',
+  }: { db: DatabaseInstance; purpose?: BankKycLinkPurpose },
 ): Promise<RequestBridgeEndorsementKycLinkResult> {
   const parsedEndorsement = parseBridgeEndorsements([endorsement])[0];
   if (!parsedEndorsement) {
@@ -48,9 +53,15 @@ export async function requestBridgeEndorsementKycLink(
       {
         endorsement: parsedEndorsement,
         email: bridgeEmail,
+        dedicated: purpose === 'source_of_funds',
       },
       { existingKycLinkId: customer.providerKycLinkId ?? providerCustomerId },
     );
+
+    // Source of funds is not a new rail and the link is never stored: leave the row untouched.
+    if (purpose === 'source_of_funds') {
+      return { customer, kycLinkUrl: kycLink.kyc_link };
+    }
 
     const shouldUpdateKycLinkId =
       kycLink.id !== customer.providerKycLinkId &&

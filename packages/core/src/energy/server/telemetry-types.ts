@@ -35,6 +35,12 @@ export type EnergyTelemetryResponse = {
   dataFrom: string | null;
   dataTo: string | null;
   communityId: number | null;
+  /**
+   * True when the period window was only partly loaded (fill hit a timeout or
+   * budget). Must not be stored in the aggregate TTL / SWR caches — missing
+   * days would look like real zeros until the next full fill.
+   */
+  partial?: boolean;
 };
 
 export const ENERGY_TELEMETRY_PERIODS: EnergyTelemetryPeriod[] = [

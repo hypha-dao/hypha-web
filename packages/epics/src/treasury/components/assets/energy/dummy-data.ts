@@ -49,14 +49,19 @@ export const hashString = (value: string) => {
 
 export const timeframeLabels = (
   timeframe: Timeframe,
-  locale = 'en',
+  locale?: string,
 ): string[] => {
   const tf =
     TIMEFRAMES.find((t) => t.id === timeframe) ??
     TIMEFRAMES.find((t) => t.id === '30d')!;
   const now = new Date();
+  const resolvedLocale =
+    locale ??
+    (typeof navigator !== 'undefined'
+      ? navigator.language || navigator.languages?.[0]
+      : undefined);
   if (tf.unit === 'hour') {
-    const fmt = new Intl.DateTimeFormat(locale, {
+    const fmt = new Intl.DateTimeFormat(resolvedLocale, {
       hour: '2-digit',
       minute: '2-digit',
       timeZone: 'UTC',
@@ -65,14 +70,16 @@ export const timeframeLabels = (
     const start = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
     );
-    return Array.from({ length: tf.points }, (_, i) => {
+    // Match live telemetry: do not invent hours after "now".
+    const hourCount = Math.min(tf.points, now.getUTCHours() + 1);
+    return Array.from({ length: hourCount }, (_, i) => {
       const d = new Date(start);
       d.setUTCHours(i);
       return fmt.format(d);
     });
   }
   if (tf.unit === 'month') {
-    const fmt = new Intl.DateTimeFormat(locale, { month: 'short' });
+    const fmt = new Intl.DateTimeFormat(resolvedLocale, { month: 'short' });
     return Array.from({ length: tf.points }, (_, i) => {
       const d = new Date(
         now.getFullYear(),
@@ -82,7 +89,7 @@ export const timeframeLabels = (
       return fmt.format(d);
     });
   }
-  const fmt = new Intl.DateTimeFormat(locale, {
+  const fmt = new Intl.DateTimeFormat(resolvedLocale, {
     day: 'numeric',
     month: 'numeric',
   });
@@ -93,6 +100,27 @@ export const timeframeLabels = (
   });
 };
 
+/** Zero series for an honest empty / error chart — not dummy production. */
+export const emptyProductionSeries = (
+  sourceLabels: string[],
+  timeframe: Timeframe,
+) => {
+  const tf =
+    TIMEFRAMES.find((t) => t.id === timeframe) ??
+    TIMEFRAMES.find((t) => t.id === '30d')!;
+  const points =
+    tf.unit === 'hour'
+      ? Math.min(tf.points, new Date().getUTCHours() + 1)
+      : tf.points;
+  return {
+    perSource: sourceLabels.map((label) => ({
+      label,
+      values: Array.from({ length: points }, () => 0),
+    })),
+    consumption: Array.from({ length: points }, () => 0),
+  };
+};
+
 /** kWh produced per source over the timeframe, plus the community consumption line. */
 export const buildProductionSeries = (
   sourceLabels: string[],
@@ -101,22 +129,26 @@ export const buildProductionSeries = (
   const tf =
     TIMEFRAMES.find((t) => t.id === timeframe) ??
     TIMEFRAMES.find((t) => t.id === '30d')!;
+  // Match timeframeLabels: 1d stops at the current UTC hour.
+  const points =
+    tf.unit === 'hour'
+      ? Math.min(tf.points, new Date().getUTCHours() + 1)
+      : tf.points;
   const scale = tf.unit === 'month' ? 30 : tf.unit === 'hour' ? 1 / 24 : 1;
 
   const perSource = sourceLabels.map((label) => {
     const rand = seeded(hashString(label));
     const base = 18 + rand() * 26; // baseline kWh / day for this source
-    const values = Array.from({ length: tf.points }, (_, i) => {
+    const values = Array.from({ length: points }, (_, i) => {
       // gentle weekly/seasonal wave + per-point noise
-      const wave =
-        Math.sin((i / tf.points) * Math.PI * 2 + rand() * 6) * 0.35 + 1;
+      const wave = Math.sin((i / points) * Math.PI * 2 + rand() * 6) * 0.35 + 1;
       const noise = 0.8 + rand() * 0.5;
       return Math.round(base * wave * noise * scale);
     });
     return { label, values };
   });
 
-  const consumption = Array.from({ length: tf.points }, (_, i) => {
+  const consumption = Array.from({ length: points }, (_, i) => {
     const total = perSource.reduce((sum, s) => sum + (s.values[i] ?? 0), 0);
     const rand = seeded(hashString(`consumption-${i}`));
     // community consumes 70-105% of what it produces

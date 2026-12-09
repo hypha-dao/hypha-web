@@ -41,6 +41,8 @@ export type SpaceEnergyTelemetryResponse = {
   dataFrom: string | null;
   dataTo: string | null;
   communityId: number | null;
+  /** Server could not finish the window in time; still paintable, not final. */
+  partial?: boolean;
 };
 
 /**

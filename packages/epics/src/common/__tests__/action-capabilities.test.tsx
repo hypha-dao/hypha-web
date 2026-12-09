@@ -6,6 +6,8 @@ import {
   ActionCapabilitiesProvider,
   ActionGate,
   resolveActionStatus,
+  useAiAskEnabled,
+  useQuestEditEnabled,
   type ActionCapabilitiesValue,
   type ActionKind,
 } from '../action-capabilities';
@@ -197,5 +199,47 @@ describe('create capabilities', () => {
     expect(
       gate('create-signal', value({ createActions: ['agreement'] })),
     ).not.toContain('live control');
+  });
+});
+
+describe('quest editing and the Space assistant', () => {
+  const probe = (provider?: ActionCapabilitiesValue) => {
+    function Probe() {
+      return (
+        <p>
+          edit:{String(useQuestEditEnabled())} ask:{String(useAiAskEnabled())}
+        </p>
+      );
+    }
+    return renderToStaticMarkup(
+      provider ? (
+        <ActionCapabilitiesProvider value={provider}>
+          <Probe />
+        </ActionCapabilitiesProvider>
+      ) : (
+        <Probe />
+      ),
+    ).replace(/<!-- -->/g, '');
+  };
+
+  it('main app (no provider): the assistant is on; quest edit is not a capability', () => {
+    expect(probe()).toContain('edit:false ask:true');
+  });
+
+  it('a white-label tree never shows the assistant', () => {
+    for (const createActions of [undefined, [], ['quest']]) {
+      expect(probe(value({ createActions })), String(createActions)).toContain(
+        'ask:false',
+      );
+    }
+  });
+
+  it('quest editing follows the `quest` create action only', () => {
+    expect(probe(value({ createActions: ['quest'] }))).toContain('edit:true');
+    for (const createActions of [undefined, [], ['signal', 'compass']]) {
+      expect(probe(value({ createActions })), String(createActions)).toContain(
+        'edit:false',
+      );
+    }
   });
 });

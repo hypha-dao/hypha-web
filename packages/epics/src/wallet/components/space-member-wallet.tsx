@@ -682,7 +682,7 @@ export function SpaceMemberWallet({
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
+      <header className="flex flex-col gap-2">
         <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
           {t('eyebrow')}
         </p>

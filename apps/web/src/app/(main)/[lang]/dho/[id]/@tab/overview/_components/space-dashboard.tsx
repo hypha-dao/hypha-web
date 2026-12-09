@@ -30,6 +30,7 @@ import {
   PersonAvatar,
   getSignalPath,
   sortByMostRecentlyActive,
+  useAiAskEnabled,
   useAiPanel,
   useChainScrollAtEdge,
   useMemberDirectoryConnect,
@@ -519,14 +520,17 @@ export function SpaceDashboard({
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, []);
+  // The Space assistant mounts the main app's AI panel; a white-label tree
+  // has none of its shell, so the section is left out there.
+  const aiAskEnabled = useAiAskEnabled();
   const mainSections = visibleOverviewMainSections(
     space?.screenLayout,
     overviewVisibility,
-  );
+  ).filter((section) => aiAskEnabled || section !== 'ask');
   const railSections = visibleOverviewRailSections(
     space?.screenLayout,
     overviewVisibility,
-  );
+  ).filter((section) => aiAskEnabled || section !== 'ask');
   const overviewTitle = (key: SpaceOverviewSectionKey) => {
     const labels = space?.screenLayout?.overview?.labels;
     if (!labels?.[key]) return undefined;

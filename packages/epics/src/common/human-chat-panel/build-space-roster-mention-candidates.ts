@@ -48,3 +48,76 @@ export function buildSpaceRosterMentionCandidates({
     }),
   );
 }
+
+/**
+ * @ list for a restricted thread (pipeline card team): the people currently
+ * on the card, including those the space roster has not mapped yet. Room
+ * join/invite is only used to fill a Matrix id or label for those people —
+ * never to add anyone who is not on the team.
+ */
+export function mentionCandidatesForPersonTeam({
+  spaceMembers,
+  teamPersonIds,
+  personIdToMatrixUserId,
+  extraCandidates = [],
+  currentUserId,
+  unknownLabel,
+}: {
+  spaceMembers: Person[];
+  teamPersonIds: readonly number[];
+  personIdToMatrixUserId: Record<number, string>;
+  extraCandidates?: ChatMentionCandidate[];
+  currentUserId: string | null;
+  unknownLabel: string;
+}): ChatMentionCandidate[] {
+  const self = currentUserId?.trim() || null;
+  const membersById = new Map(
+    spaceMembers.map((person) => [person.id, person]),
+  );
+  const extraByUserId = new Map<string, ChatMentionCandidate>();
+  const extraBySlug = new Map<string, ChatMentionCandidate>();
+  const extraByNickname = new Map<string, ChatMentionCandidate>();
+  for (const extra of extraCandidates) {
+    const userId = extra.userId.trim();
+    if (!userId) continue;
+    extraByUserId.set(userId, extra);
+    const slug = extra.slug?.trim().toLowerCase();
+    if (slug) extraBySlug.set(slug, extra);
+    const nickname = extra.nickname?.trim().toLowerCase();
+    if (nickname) extraByNickname.set(nickname, extra);
+  }
+
+  const team = new Set(
+    teamPersonIds.filter((id) => Number.isInteger(id) && id > 0),
+  );
+  const byUserId = new Map<string, ChatMentionCandidate>();
+  for (const personId of team) {
+    const person = membersById.get(personId);
+    const mapped = personIdToMatrixUserId[personId]?.trim();
+    const slugKey = person?.slug?.trim().toLowerCase();
+    const nicknameKey = person?.nickname?.trim().toLowerCase();
+    const fromRoom = slugKey
+      ? extraBySlug.get(slugKey)
+      : nicknameKey
+      ? extraByNickname.get(nicknameKey)
+      : undefined;
+    const userId = mapped || fromRoom?.userId.trim();
+    if (!userId || (self && userId === self)) continue;
+    const extra = extraByUserId.get(userId);
+    byUserId.set(userId, {
+      userId,
+      displayLabel: person
+        ? personRosterDisplayLabel(person, unknownLabel)
+        : extra?.displayLabel?.trim() || unknownLabel,
+      avatarUrl: person?.avatarUrl ?? extra?.avatarUrl,
+      nickname: person?.nickname ?? extra?.nickname,
+      slug: person?.slug ?? extra?.slug,
+    });
+  }
+
+  return [...byUserId.values()].sort((a, b) =>
+    a.displayLabel.localeCompare(b.displayLabel, undefined, {
+      sensitivity: 'base',
+    }),
+  );
+}

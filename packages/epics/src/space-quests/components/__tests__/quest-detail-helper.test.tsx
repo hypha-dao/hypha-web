@@ -10,6 +10,10 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuestRecord, QuestStatus } from '@hypha-platform/core/client';
+import {
+  ActionCapabilitiesProvider,
+  type ActionCapabilitiesValue,
+} from '../../../common/action-capabilities';
 import { SpaceQuestDetail } from '../space-quest-detail';
 
 const harness = vi.hoisted(() => ({
@@ -638,6 +642,92 @@ describe('saved quest helper entry', () => {
     expect(
       screen.queryByTestId('quest-settings-deliverables-toggle'),
     ).toBeNull();
+  });
+
+  describe('white label with quest editing (readOnly page, capability on)', () => {
+    const caps = (createActions: string[]): ActionCapabilitiesValue => ({
+      unsupportedActions: 'hide',
+      fullAppOrigin: 'https://app.example',
+      pipelineData: true,
+      voteLive: true,
+      createActions,
+    });
+    const renderDetail = (
+      tab: 'overview' | 'updates' | 'settings',
+      createActions: string[],
+      hrefs?: { list: string; quest: string },
+    ) =>
+      render(
+        <ActionCapabilitiesProvider value={caps(createActions)}>
+          <SpaceQuestDetail
+            readOnly
+            spaceSlug="sandbox"
+            questSlug="onboarding"
+            tab={tab}
+            hrefs={hrefs}
+          />
+        </ActionCapabilitiesProvider>,
+      );
+
+    it('a member gets the edit controls, Settings and the update form; never the discussion', async () => {
+      harness.quest = { ...questFixture(), deliverablesEnabled: true };
+      renderDetail('overview', ['quest']);
+      expect(
+        screen.getByTestId('quest-overview-deliverables-action'),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+      const labels = Array.from(
+        document.querySelectorAll('[data-quest-detail-tabs] a'),
+      ).map((link) => link.textContent);
+      expect(labels.some((label) => label?.startsWith('SETTINGS'))).toBe(true);
+      // The room is not opened on its own on a host.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(harness.openCoherenceChat).not.toHaveBeenCalled();
+
+      cleanup();
+      renderDetail('updates', ['quest']);
+      expect(screen.getByTestId('quest-update-composer')).toBeTruthy();
+
+      cleanup();
+      renderDetail('settings', ['quest']);
+      expect(
+        screen.getByTestId('quest-settings-deliverables-toggle'),
+      ).toBeTruthy();
+    });
+
+    it('a non-member sees none of it (the viewer rule stays the component rule)', () => {
+      harness.personId = 99;
+      harness.quest = { ...questFixture(), deliverablesEnabled: true };
+      renderDetail('updates', ['quest']);
+      expect(screen.queryByTestId('quest-update-composer')).toBeNull();
+      cleanup();
+      renderDetail('overview', ['quest']);
+      // As in the main app: the action shows, disabled for a non-member.
+      expect(
+        screen.getByTestId('quest-overview-deliverables-action'),
+      ).toHaveProperty('disabled', true);
+      expect(screen.queryByTestId('quest-domain-select')).toBeNull();
+    });
+
+    it('a client without `quest` stays read-only', () => {
+      harness.quest = { ...questFixture(), deliverablesEnabled: true };
+      for (const actions of [[], ['signal', 'compass', 'agreement']]) {
+        cleanup();
+        renderDetail('overview', actions);
+        expect(
+          screen.queryByTestId('quest-overview-deliverables-action'),
+        ).toBeNull();
+        const labels = Array.from(
+          document.querySelectorAll('[data-quest-detail-tabs] a'),
+        ).map((link) => link.textContent);
+        expect(labels.some((label) => label?.startsWith('SETTINGS'))).toBe(
+          false,
+        );
+        cleanup();
+        renderDetail('updates', actions);
+        expect(screen.queryByTestId('quest-update-composer')).toBeNull();
+      }
+    });
   });
 
   it('without readOnly the same viewer still edits (main app unchanged)', () => {

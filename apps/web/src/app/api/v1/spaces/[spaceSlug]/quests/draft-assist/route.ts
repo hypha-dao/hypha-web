@@ -20,8 +20,8 @@ export async function POST(
 ) {
   const { spaceSlug } = await params;
   // A request that came through a white-label host carries the Space header
-  // (set by middleware, never by the caller). The switch turns the helper off
-  // there only; the main app never reads it.
+  // (set by middleware, never by the caller). The helper is on there only
+  // with the opt-in switch; the main app never reads it.
   if (request.headers.get(WL_SPACE_HEADER) && !isQuestHelperOn()) {
     return NextResponse.json(
       { error: 'The quest helper is not available here.' },

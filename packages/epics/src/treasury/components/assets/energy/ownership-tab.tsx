@@ -15,7 +15,9 @@ import { OWNERSHIP_COLLAPSED_PERIOD } from './energy-constants';
 import { ENERGY_PALETTE } from './energy-palette';
 import { type EnergyPerson } from './use-energy-people';
 import {
+  energyAxisUnitForPeriod,
   formatBpsPct,
+  formatEnergyAxisLabels,
   resolveEnergyParticipantDisplay,
   resolveEnergyPersonId,
   sourceDisplayName,
@@ -98,8 +100,13 @@ const useSourceProduction = (
       ? telemetry!.productionBySource[sourceIndex]
       : undefined;
     if (liveSeries) {
+      const period = telemetryPeriodForOwnershipWindow(window);
       return {
-        labels: telemetry!.labels,
+        labels: formatEnergyAxisLabels(
+          telemetry!.labels,
+          energyAxisUnitForPeriod(period),
+          locale,
+        ),
         values: liveSeries.valuesKwh,
         isPlaceholder: false,
         isLoading: false,

@@ -4,18 +4,21 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  useDealMutations,
   useDeals,
   usePipelineConfig,
   type Deal,
 } from '@hypha-platform/core/client';
 import { Locale } from '@hypha-platform/i18n';
-import { Button, Skeleton } from '@hypha-platform/ui';
+import { Button, Skeleton, Textarea } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
+import { Pencil } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { RecordPager } from '../../common/record-pager';
 import type { UseMembers } from '../../spaces';
 import { shouldClosePipelineDetailChat } from '../lib/deal-detail-chat';
+import { DealNotesBody } from './deal-notes-body';
 import { DealPanel } from './deal-panel';
 
 const TITLE_CLASS =
@@ -27,7 +30,142 @@ type DealDetailProps = {
   dealId: number;
   useMembers: UseMembers;
   humanChatEnabled?: boolean;
+  /**
+   * Display only: hide the description edit control. Default off, so the
+   * main app is unchanged. Matches IntegratedBoard / KanbanBoard.
+   */
+  readOnly?: boolean;
 };
+
+type DealDescriptionProps = {
+  notes: string | null;
+  readOnly?: boolean;
+  onSave: (notes: string | null) => Promise<unknown>;
+};
+
+function DealDescription({
+  notes,
+  readOnly = false,
+  onSave,
+}: DealDescriptionProps) {
+  const t = useTranslations('Pipeline');
+  const [editing, setEditing] = React.useState(false);
+  const [draft, setDraft] = React.useState(notes ?? '');
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const display = notes?.trim() ?? '';
+
+  React.useEffect(() => {
+    if (!editing) {
+      setDraft(notes ?? '');
+    }
+  }, [editing, notes]);
+
+  const save = React.useCallback(async () => {
+    const next = draft.trim() || null;
+    setSaving(true);
+    setError(null);
+    try {
+      if (next !== notes) {
+        await onSave(next);
+      }
+      setEditing(false);
+    } catch {
+      setError(t('saveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  }, [draft, notes, onSave, t]);
+
+  if (readOnly) {
+    if (!display) return null;
+    return (
+      <div data-testid="deal-description">
+        <DealNotesBody source={notes ?? ''} />
+      </div>
+    );
+  }
+
+  if (editing) {
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-2">
+        <Textarea
+          value={draft}
+          aria-label={t('fields.notes')}
+          onChange={(event) => setDraft(event.target.value)}
+          disabled={saving}
+          data-testid="deal-description-editor"
+        />
+        {error ? (
+          <p
+            className="m-0 text-1 text-red-11"
+            role="alert"
+            data-testid="deal-description-save-error"
+          >
+            {error}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            colorVariant="neutral"
+            size="sm"
+            disabled={saving}
+            onClick={() => {
+              void save();
+            }}
+            data-testid="deal-description-save"
+          >
+            {t('save')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            colorVariant="neutral"
+            size="sm"
+            disabled={saving}
+            onClick={() => {
+              setDraft(notes ?? '');
+              setError(null);
+              setEditing(false);
+            }}
+            data-testid="deal-description-cancel"
+          >
+            {t('cancel')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex w-full min-w-0 items-center gap-3">
+      {display ? (
+        <div className="min-w-0 flex-1" data-testid="deal-description">
+          <DealNotesBody source={notes ?? ''} />
+        </div>
+      ) : (
+        <div className="min-w-0 flex-1" aria-hidden />
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        colorVariant="neutral"
+        size="sm"
+        className="ml-auto shrink-0 self-start"
+        onClick={() => {
+          setDraft(notes ?? '');
+          setEditing(true);
+        }}
+        data-testid="deal-edit-description"
+      >
+        <Pencil className="size-3" aria-hidden />
+        {t('edit')}
+      </Button>
+    </div>
+  );
+}
 
 function dealPath(lang: string, spaceSlug: string, dealId: number) {
   return `/${lang}/dho/${spaceSlug}/pipeline/deal/${dealId}`;
@@ -43,11 +181,13 @@ export function DealDetail({
   dealId,
   useMembers,
   humanChatEnabled = true,
+  readOnly = false,
 }: DealDetailProps) {
   const t = useTranslations('Pipeline');
   const format = useFormatter();
   const router = useRouter();
   const { deals, isLoading, error, refresh } = useDeals({ spaceSlug });
+  const { patchDeal } = useDealMutations(spaceSlug);
   const { tracks, stages, itemSingular } = usePipelineConfig(spaceSlug);
   const deal = deals.find((item) => item.id === dealId) ?? null;
   const {
@@ -185,7 +325,6 @@ export function DealDetail({
   const stage =
     stages.find((item) => item.slug === deal.pipelineStatus)?.name ??
     deal.pipelineStatus;
-  const notes = deal.notes?.trim() ?? '';
   const value = `${deal.currency}${format.number(deal.value)}`;
 
   return (
@@ -229,11 +368,11 @@ export function DealDetail({
             <span className="capitalize">{deal.priority}</span>
           </p>
         </header>
-        {notes ? (
-          <p className="m-0 max-w-[72ch] whitespace-pre-wrap text-2 leading-[1.7] text-foreground/90">
-            {notes}
-          </p>
-        ) : null}
+        <DealDescription
+          notes={deal.notes}
+          readOnly={readOnly}
+          onSave={(notes) => patchDeal(deal.id, { notes })}
+        />
         <Link
           href={boardHref}
           className={cn(

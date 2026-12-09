@@ -10,7 +10,7 @@ import {
   type WhiteLabelConfig,
   type WhiteLabelLinkContext,
 } from '..';
-import { servedQuestSlug, servedQuestTab } from '../quest';
+import { questDetailHrefs, servedQuestSlug, servedQuestTab } from '../quest';
 
 const OPTIONS: ResolveOptions = {
   locales: ['en', 'pt', 'es', 'fr', 'de', 'mk', 'nl', 'no'],
@@ -96,7 +96,43 @@ describe('quest detail links', () => {
     }
   });
 
-  it('settings is not served: it opens the full app', () => {
+  it('settings is served only when the client enabled `quest`', () => {
+    const settings = '/en/dho/space-one/quests/q1/settings';
+    expect(
+      classifyLink(
+        settings,
+        hostCtx({ createActions: ['quest'] }),
+        here,
+        locales,
+      ),
+    ).toEqual({ kind: 'internal', href: '/en/quests/q1/settings' });
+    // Encoded, as the page decodes it.
+    expect(
+      classifyLink(
+        '/en/dho/space-one/quests/q1/%73ettings',
+        hostCtx({ createActions: ['quest'] }),
+        here,
+        locales,
+      ),
+    ).toEqual({ kind: 'internal', href: '/en/quests/q1/%73ettings' });
+    // Another create action is not enough; neither is `full-app` detail view.
+    for (const ctx of [
+      hostCtx({ createActions: ['signal', 'compass'] }),
+      hostCtx({ createActions: [] }),
+      hostCtx({ createActions: ['quest'], detailView: 'full-app' }),
+    ]) {
+      expect(classifyLink(settings, ctx, here, locales)).toEqual({
+        kind: 'external',
+        href: `${app}${settings}`,
+      });
+    }
+    // The frame never serves it.
+    expect(classifyLink(settings, embedCtx(), app, locales)?.kind).not.toBe(
+      'internal',
+    );
+  });
+
+  it('settings is not served without `quest`: it opens the full app', () => {
     expect(
       classifyLink(
         '/en/dho/space-one/quests/q1/settings',
@@ -362,10 +398,27 @@ describe('quest detail pages: what they serve', () => {
     expect(servedQuestSlug('%E0%A4%A')).toBeNull();
   });
 
-  it('only the Updates tab; Settings and the retired tabs are the 404', () => {
+  it('Updates; Settings only when served; the retired tabs are the 404', () => {
     expect(servedQuestTab('updates')).toBe('updates');
-    for (const tab of ['settings', 'overview', 'participants', 'members']) {
-      expect(servedQuestTab(tab), tab).toBeNull();
+    expect(servedQuestTab('settings')).toBeNull();
+    expect(servedQuestTab('settings', false)).toBeNull();
+    expect(servedQuestTab('settings', true)).toBe('settings');
+    expect(servedQuestTab('%73ettings', true)).toBe('settings');
+    expect(servedQuestTab('%E0%A4%A', true)).toBeNull();
+    expect(servedQuestTab('updates', true)).toBe('updates');
+    for (const tab of ['overview', 'participants', 'members', 'Settings']) {
+      expect(servedQuestTab(tab, true), tab).toBeNull();
     }
+  });
+
+  it('detail destinations in code are URLs of this tree', () => {
+    const sectionHref = (section: string) => `/en/${section}`;
+    expect(questDetailHrefs(sectionHref, 'q 1')).toEqual({
+      list: '/en/quests',
+      quest: '/en/quests/q%201',
+    });
+    expect(
+      questDetailHrefs(sectionHref, 'q1', { detailView: 'full-app' }),
+    ).toEqual({ list: '/en/quests', quest: '/en/quests' });
   });
 });
