@@ -6723,9 +6723,9 @@
   },
   "BuyHypha": {
     "title": "Investeerdersportaal",
-    "description": "Betaal via bankoverschrijving. Zodra we die ontvangen, wordt HYPHA naar je wallet gestuurd.",
+    "description": "Een eenvoudige manier om in Hypha te investeren via bankoverschrijving. Zodra de overschrijving binnen is, wordt HYPHA naar je wallet gestuurd.",
     "headline": "Investeerdersportaal",
-    "tagline": "Betaal via bankoverschrijving. Zodra we die ontvangen, wordt HYPHA naar je wallet gestuurd.",
+    "tagline": "Een eenvoudige manier om in Hypha te investeren via bankoverschrijving. Zodra de overschrijving binnen is, wordt HYPHA naar je wallet gestuurd.",
     "hypha": "HYPHA",
     "price": "{count}\u00a0{token} = {price}",
     "bankLoading": "Bankgegevens worden geladen…",

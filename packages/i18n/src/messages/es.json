@@ -6731,9 +6731,9 @@
   },
   "BuyHypha": {
     "title": "Portal de inversores",
-    "description": "Paga por transferencia bancaria. Cuando la recibamos, enviaremos HYPHA a tu cartera.",
+    "description": "Una forma sencilla de invertir en Hypha por transferencia bancaria. Cuando llegue la transferencia, HYPHA se envía a tu wallet.",
     "headline": "Portal de inversores",
-    "tagline": "Paga por transferencia bancaria. Cuando la recibamos, enviaremos HYPHA a tu cartera.",
+    "tagline": "Una forma sencilla de invertir en Hypha por transferencia bancaria. Cuando llegue la transferencia, HYPHA se envía a tu wallet.",
     "hypha": "HYPHA",
     "price": "{count}\u00a0{token} = {price}",
     "bankLoading": "Cargando los datos bancarios…",

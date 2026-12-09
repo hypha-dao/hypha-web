@@ -6714,9 +6714,9 @@
   },
   "BuyHypha": {
     "title": "Portail investisseurs",
-    "description": "Payez par virement bancaire. Une fois reçu, HYPHA est envoyé sur votre portefeuille.",
+    "description": "Un moyen simple d'investir dans Hypha par virement. Une fois le virement reçu, HYPHA est envoyé vers votre wallet.",
     "headline": "Portail investisseurs",
-    "tagline": "Payez par virement bancaire. Une fois reçu, HYPHA est envoyé sur votre portefeuille.",
+    "tagline": "Un moyen simple d'investir dans Hypha par virement. Une fois le virement reçu, HYPHA est envoyé vers votre wallet.",
     "hypha": "HYPHA",
     "price": "{count}\u00a0{token} = {price}",
     "bankLoading": "Chargement des coordonnées bancaires…",

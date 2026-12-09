@@ -25,6 +25,7 @@ describe('extractTransferReference', () => {
   it('ignores a lookalike that is not eight unambiguous characters', () => {
     expect(extractTransferReference('HYPHA-00000000 invoice')).toBeNull();
     expect(extractTransferReference('invoice-sentinel-absent')).toBeNull();
+    expect(extractTransferReference('HYPHA-K7M2Q9NXX')).toBeNull();
   });
 });
 

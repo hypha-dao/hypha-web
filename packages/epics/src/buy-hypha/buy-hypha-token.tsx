@@ -29,7 +29,7 @@ export function BuyHyphaToken({
   space?: InvestorPortalSpace | null;
 }) {
   const t = useTranslations('BuyHypha');
-  const { isAuthenticated, isLoading, login, getAccessToken } =
+  const { isAuthenticated, isLoading, login, getAccessToken, user } =
     useAuthentication();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export function BuyHyphaToken({
     isLoading: purchaseLoading,
     mutate,
   } = useSWR<InvestorBankTransferPurchase>(
-    isAuthenticated ? ['/api/v1/buy/purchase'] : null,
+    isAuthenticated && user?.id ? ['/api/v1/buy/purchase', user.id] : null,
     async () => {
       const token = await getAccessToken();
       if (!token) {

@@ -44,6 +44,21 @@ describe('fetchInvestorPurchase', () => {
       }),
     );
   });
+
+  it('treats a 500 as no existing purchase', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: 'Failed to load purchase' }),
+      }),
+    );
+    const result = await fetchInvestorPurchase('token-sentinel');
+    expect(result.status).toBe('pending');
+    expect(result.transferReference).toBeNull();
+    expect(result.id).toBe('');
+  });
 });
 
 describe('submitInvestorBankTransferPurchase', () => {

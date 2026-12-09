@@ -6717,9 +6717,9 @@
   },
   "BuyHypha": {
     "title": "Investorenportal",
-    "description": "Zahle per Banküberweisung. Sobald wir sie erhalten, wird HYPHA an deine Wallet gesendet.",
+    "description": "Ein einfacher Weg, per Überweisung in Hypha zu investieren. Sobald die Überweisung eingeht, wird HYPHA an deine Wallet gesendet.",
     "headline": "Investorenportal",
-    "tagline": "Zahle per Banküberweisung. Sobald wir sie erhalten, wird HYPHA an deine Wallet gesendet.",
+    "tagline": "Ein einfacher Weg, per Überweisung in Hypha zu investieren. Sobald die Überweisung eingeht, wird HYPHA an deine Wallet gesendet.",
     "hypha": "HYPHA",
     "price": "{count}\u00a0{token} = {price}",
     "bankLoading": "Bankdaten werden geladen…",

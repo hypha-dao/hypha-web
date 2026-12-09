@@ -49,7 +49,17 @@ function previewView(state: BuyHyphaPreviewState): BuyHyphaCheckoutView {
         intendedHyphaAmount: BUY_HYPHA_PREVIEW_PURCHASE.intendedHyphaAmount,
       };
     case 'unavailable':
-      return { kind: 'unavailable', onRetry: noop };
+      return {
+        kind: 'bank',
+        accounts: [],
+        transferReference: BUY_HYPHA_PREVIEW_PURCHASE.transferReference ?? '',
+        submitting: false,
+        submitError: null,
+        onSentTransfer: noop,
+        eurUsdRate: 1.08,
+        bankUnavailable: true,
+        onRetry: noop,
+      };
   }
 }
 

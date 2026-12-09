@@ -113,7 +113,9 @@ export function BuyThemeToggle() {
     setMounted(true);
   }, []);
 
-  const dark = resolvedTheme === 'dark';
+  // This page defaults to dark. Before next-themes hydrates, resolvedTheme is
+  // undefined and would otherwise label a dark page as "Switch to dark mode".
+  const dark = (resolvedTheme ?? 'dark') === 'dark';
 
   return (
     <button

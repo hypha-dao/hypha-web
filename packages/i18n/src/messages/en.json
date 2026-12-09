@@ -6739,9 +6739,9 @@
   },
   "BuyHypha": {
     "title": "Investor Portal",
-    "description": "Pay by bank transfer. After we receive it, HYPHA is sent to your wallet.",
+    "description": "A simple way to invest in Hypha by bank transfer. Once your transfer arrives, HYPHA is sent to your wallet.",
     "headline": "Investor Portal",
-    "tagline": "Pay by bank transfer. After we receive it, HYPHA is sent to your wallet.",
+    "tagline": "A simple way to invest in Hypha by bank transfer. Once your transfer arrives, HYPHA is sent to your wallet.",
     "hypha": "HYPHA",
     "price": "{count}\u00a0{token} = {price}",
     "bankLoading": "Loading bank details…",

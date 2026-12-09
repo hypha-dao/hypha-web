@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  emptyPendingInvestorPurchase,
   isInvestorPurchaseStatus,
   type BuyHyphaCurrency,
   type InvestorBankTransferPurchase,
@@ -44,6 +45,9 @@ export async function fetchInvestorPurchase(
     cache: 'no-store',
   });
   if (!response.ok) {
+    if (response.status >= 500) {
+      return emptyPendingInvestorPurchase();
+    }
     throw new InvestorPurchaseRequestError('failed');
   }
   return readPurchase(response);

@@ -11,18 +11,22 @@ function preferredRail(currency: 'eur' | 'usd') {
   return currency === 'eur' ? 'sepa' : 'ach';
 }
 
+function isActivatedAccount(account: BankVirtualAccountPublic) {
+  return account.status.toLowerCase() === 'activated';
+}
+
 function scoreAccount(
   account: BankVirtualAccountPublic,
   currency: 'eur' | 'usd',
 ) {
-  const usdc = settlesInUsdc(account.depositInstructions) ? 2 : 0;
-  const rail = account.paymentRail === preferredRail(currency) ? 1 : 0;
-  return usdc + rail;
+  const rail = account.paymentRail === preferredRail(currency) ? 2 : 0;
+  const usdc = settlesInUsdc(account.depositInstructions) ? 1 : 0;
+  return rail + usdc;
 }
 
 /**
  * One EUR (SEPA when present) and one USD (ACH when present) account.
- * Prefers USDC-settling virtual accounts.
+ * Skips deactivated accounts; prefers the rail, then USDC settlement.
  */
 export function selectBuyHyphaBankAccounts(
   accounts: BankVirtualAccountPublic[],
@@ -30,6 +34,7 @@ export function selectBuyHyphaBankAccounts(
   const picked = new Map<'eur' | 'usd', BankVirtualAccountPublic>();
 
   for (const account of accounts) {
+    if (!isActivatedAccount(account)) continue;
     const currency = account.currency.toLowerCase();
     if (currency !== 'eur' && currency !== 'usd') continue;
     const current = picked.get(currency);

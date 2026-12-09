@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import {
   investorBankTransfers,
   memberships,
@@ -29,6 +29,7 @@ export async function findInvestorPurchaseByReference(
     .select()
     .from(investorBankTransfers)
     .where(eq(investorBankTransfers.transferReference, transferReference))
+    .orderBy(sql`(${investorBankTransfers.personId} IS NULL)`)
     .limit(1);
   return row ? mapInvestorBankTransfer(row) : null;
 }

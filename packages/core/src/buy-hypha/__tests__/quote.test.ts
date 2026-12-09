@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   formatEurUsdRate,
   formatInvestorAmount,
+  formatInvestorInputAmount,
+  investorInputCaretIndex,
   parseBuyAmount,
+  parseInvestorInputAmount,
   parseInvestorIntent,
   quoteHyphaBuy,
   sanitizeBuyAmount,
@@ -85,6 +88,31 @@ describe('formatInvestorAmount', () => {
     expect(formatInvestorAmount(43200, 'en-US')).toBe('43,200');
     expect(formatInvestorAmount(43.2, 'en-US')).toBe('43.20');
     expect(formatInvestorAmount(0, 'en-US')).toBe('0');
+  });
+});
+
+describe('formatInvestorInputAmount', () => {
+  it('groups thousands while typing and keeps a trailing decimal', () => {
+    expect(formatInvestorInputAmount('10000', 'en-US')).toBe('10,000');
+    expect(formatInvestorInputAmount('10000.', 'en-US')).toBe('10,000.');
+    expect(formatInvestorInputAmount('10000.5', 'en-US')).toBe('10,000.5');
+    expect(formatInvestorInputAmount('', 'en-US')).toBe('');
+  });
+});
+
+describe('parseInvestorInputAmount', () => {
+  it('strips grouping before sanitizing', () => {
+    expect(parseInvestorInputAmount('10,000', 'en-US')).toBe('10000');
+    expect(parseInvestorInputAmount('10,0001', 'en-US')).toBe('100001');
+    expect(parseInvestorInputAmount('10.000,5', 'de-DE')).toBe('10000.5');
+  });
+});
+
+describe('investorInputCaretIndex', () => {
+  it('restores the caret after grouping and after a decimal', () => {
+    expect(investorInputCaretIndex('10,000', 5, false, '.')).toBe(6);
+    expect(investorInputCaretIndex('10,000.', 5, true, '.')).toBe(7);
+    expect(investorInputCaretIndex('10,000.5', 6, true, '.')).toBe(8);
   });
 });
 

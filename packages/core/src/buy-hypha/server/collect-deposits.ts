@@ -7,6 +7,14 @@ import {
 } from '../../common/server/bridge-client';
 import type { IncomingBankDeposit } from '../match-deposit';
 
+/** Keep paging when Bridge omits `has_more`; stop on an empty page or `false`. */
+export function hasAnotherBridgePage(result: {
+  has_more?: boolean;
+  data: readonly unknown[];
+}): boolean {
+  return result.data.length > 0 && result.has_more !== false;
+}
+
 function transferToDeposit(
   transfer: BridgeTransferResponse,
 ): IncomingBankDeposit {
@@ -42,7 +50,7 @@ async function listAllVirtualAccounts(customerId: string) {
       starting_after: startingAfter,
     });
     accounts.push(...result.data);
-    if (!result.has_more || result.data.length === 0) break;
+    if (!hasAnotherBridgePage(result)) break;
     startingAfter = result.data[result.data.length - 1]?.id;
     if (!startingAfter) break;
   }
@@ -58,7 +66,7 @@ async function listAllTransfers(customerId: string) {
       starting_after: startingAfter,
     });
     transfers.push(...result.data);
-    if (!result.has_more || result.data.length === 0) break;
+    if (!hasAnotherBridgePage(result)) break;
     startingAfter = result.data[result.data.length - 1]?.id;
     if (!startingAfter) break;
   }
@@ -75,7 +83,7 @@ async function listAllHistory(customerId: string, virtualAccountId: string) {
       { limit: 50, starting_after: startingAfter },
     );
     events.push(...result.data);
-    if (!result.has_more || result.data.length === 0) break;
+    if (!hasAnotherBridgePage(result)) break;
     startingAfter = result.data[result.data.length - 1]?.id;
     if (!startingAfter) break;
   }

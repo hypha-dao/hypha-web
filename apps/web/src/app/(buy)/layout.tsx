@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'Investor Portal',
   description:
-    'Pay by bank transfer. After we receive it, HYPHA is sent to your account.',
+    'A simple way to invest in Hypha by bank transfer. Once your transfer arrives, HYPHA is sent to your wallet.',
 };
 
 /**

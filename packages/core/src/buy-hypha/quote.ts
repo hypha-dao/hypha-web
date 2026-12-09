@@ -93,6 +93,89 @@ export type InvestorSubmitIntent = {
   eurUsdRate: string | null;
 };
 
+export function getInvestorAmountSeparators(locale: string): {
+  group: string;
+  decimal: string;
+} {
+  const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
+  return {
+    group: parts.find((part) => part.type === 'group')?.value ?? ',',
+    decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
+  };
+}
+
+/**
+ * Turns a grouped display string (`10,000` / `10.000,5`) back into the raw
+ * numeric string stored in state.
+ */
+export function parseInvestorInputAmount(
+  displayed: string,
+  locale: string,
+): string {
+  const { group, decimal } = getInvestorAmountSeparators(locale);
+  let raw = displayed.replace(/\s/g, '');
+  if (group) {
+    raw = raw.split(group).join('');
+  }
+  if (decimal && decimal !== '.') {
+    raw = raw.replace(decimal, '.');
+  }
+  return sanitizeBuyAmount(raw);
+}
+
+/** Locale-grouped display for the invest input; keeps a trailing decimal. */
+export function formatInvestorInputAmount(raw: string, locale: string): string {
+  if (!raw) return '';
+  const { decimal } = getInvestorAmountSeparators(locale);
+  const [whole = '', frac] = raw.split('.');
+  const wholeNum = whole === '' ? 0 : Number(whole);
+  if (!Number.isFinite(wholeNum)) return raw;
+  const grouped = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 0,
+    useGrouping: true,
+  }).format(wholeNum);
+  if (frac !== undefined) {
+    return `${grouped}${decimal}${frac}`;
+  }
+  return grouped;
+}
+
+/** Maps a digit count (and optional fraction caret) onto a grouped display. */
+export function investorInputCaretIndex(
+  displayed: string,
+  digitsBefore: number,
+  afterDecimal: boolean,
+  decimal: string,
+): number {
+  if (afterDecimal) {
+    const decimalAt = displayed.indexOf(decimal);
+    if (decimalAt < 0) return displayed.length;
+    const integerDigits = displayed
+      .slice(0, decimalAt)
+      .replace(/\D/g, '').length;
+    const fractionWanted = Math.max(0, digitsBefore - integerDigits);
+    if (fractionWanted === 0) return decimalAt + 1;
+    let seen = 0;
+    let index = decimalAt + 1;
+    while (index < displayed.length && seen < fractionWanted) {
+      const char = displayed[index];
+      if (char && char >= '0' && char <= '9') seen += 1;
+      index += 1;
+    }
+    return index;
+  }
+  if (digitsBefore <= 0) return 0;
+  let seen = 0;
+  for (let index = 0; index < displayed.length; index += 1) {
+    const char = displayed[index];
+    if (char && char >= '0' && char <= '9') {
+      seen += 1;
+      if (seen >= digitsBefore) return index + 1;
+    }
+  }
+  return displayed.length;
+}
+
 /** Locale grouping; whole amounts drop a trailing `.00`. */
 export function formatInvestorAmount(value: number, locale: string): string {
   if (!Number.isFinite(value)) return '0';

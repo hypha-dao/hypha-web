@@ -86,18 +86,37 @@ describe('resolveBuyHyphaView', () => {
     ).toBe('loading');
   });
 
-  it('shows unavailable when bank details cannot be loaded', () => {
+  it('keeps the quote pair when bank details cannot be loaded', () => {
     const retry = vi.fn();
-    expect(
-      resolveBuyHyphaView(baseInput({ spaceSlug: null, bankAccounts: [] }))
-        .kind,
-    ).toBe('unavailable');
+    const missingSpace = resolveBuyHyphaView(
+      baseInput({ spaceSlug: null, bankAccounts: [] }),
+    );
+    expect(missingSpace.kind).toBe('bank');
+    if (missingSpace.kind === 'bank') {
+      expect(missingSpace.bankUnavailable).toBe(true);
+    }
     const errored = resolveBuyHyphaView(
       baseInput({ accountsError: true, bankAccounts: [], onRetry: retry }),
     );
-    expect(errored.kind).toBe('unavailable');
-    if (errored.kind !== 'unavailable') return;
-    errored.onRetry();
+    expect(errored.kind).toBe('bank');
+    if (errored.kind !== 'bank') return;
+    expect(errored.bankUnavailable).toBe(true);
+    expect(errored.accounts).toEqual([]);
+    errored.onRetry?.();
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a purchase load failure as no existing purchase', () => {
+    const view = resolveBuyHyphaView(
+      baseInput({
+        purchaseError: true,
+        purchaseReference: '',
+        purchaseStatus: null,
+      }),
+    );
+    expect(view.kind).toBe('bank');
+    if (view.kind !== 'bank') return;
+    expect(view.bankUnavailable).toBe(false);
+    expect(view.transferReference).toBe('');
   });
 });

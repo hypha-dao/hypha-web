@@ -57,7 +57,9 @@ export const investorBankTransfers = pgTable(
       .where(sql`${table.personId} IS NOT NULL`),
     uniqueIndex('investor_bank_transfers_reference_unique')
       .on(table.transferReference)
-      .where(sql`${table.transferReference} IS NOT NULL`),
+      .where(
+        sql`${table.transferReference} IS NOT NULL AND ${table.personId} IS NOT NULL`,
+      ),
     uniqueIndex('investor_bank_transfers_bridge_activity_unique')
       .on(table.bridgeActivityId)
       .where(sql`${table.bridgeActivityId} IS NOT NULL`),

@@ -16,7 +16,7 @@ vi.mock('next-intl', () => ({
       BuyHypha: {
         headline: 'Investor Portal',
         tagline:
-          'Pay by bank transfer. After we receive it, HYPHA is sent to your wallet.',
+          'A simple way to invest in Hypha by bank transfer. Once your transfer arrives, HYPHA is sent to your wallet.',
         hypha: 'HYPHA',
         price: '{count}\u00a0{token} = {price}',
         bankLoading: 'Loading bank details…',
@@ -239,7 +239,7 @@ describe('BuyHyphaCheckout', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     expect(
       screen.getByText(
-        'Pay by bank transfer. After we receive it, HYPHA is sent to your wallet.',
+        'A simple way to invest in Hypha by bank transfer. Once your transfer arrives, HYPHA is sent to your wallet.',
       ),
     ).toBeTruthy();
   });
@@ -297,6 +297,9 @@ describe('BuyHyphaCheckout', () => {
     fireEvent.change(screen.getByLabelText('You invest'), {
       target: { value: '10000' },
     });
+    expect(
+      (screen.getByLabelText('You invest') as HTMLInputElement).value,
+    ).toBe('10,000');
     expect(screen.getByText('43,200')).toBeTruthy();
     expect(screen.getByText('1 EUR = 1.08 USD · ECB')).toBeTruthy();
     expect(screen.getAllByText('1 HYPHA = $0.25').length).toBeGreaterThan(0);
@@ -408,6 +411,41 @@ describe('BuyHyphaCheckout', () => {
     );
     expect(screen.getByText('What you get')).toBeTruthy();
     expect(screen.getByText('How it works')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the quote pair and disables submit when bank instructions fail', () => {
+    const onRetry = vi.fn();
+    render(
+      <BuyHyphaCheckout
+        view={{
+          kind: 'bank',
+          accounts: [],
+          transferReference: 'HYPHA-K7M2Q9NX',
+          submitting: false,
+          submitError: null,
+          onSentTransfer: vi.fn(),
+          eurUsdRate: 1.08,
+          bankUnavailable: true,
+          onRetry,
+        }}
+      />,
+    );
+    expect(screen.getByLabelText('You invest')).toBeTruthy();
+    expect(screen.getByText('You receive')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /EUR · SEPA/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /USD · ACH/ })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Bank details are not available right now.',
+    );
+    fireEvent.change(screen.getByLabelText('You invest'), {
+      target: { value: '10000' },
+    });
+    expect(screen.getByText('43,200')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: "I've sent the transfer" }),
+    ).toHaveProperty('disabled', true);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });

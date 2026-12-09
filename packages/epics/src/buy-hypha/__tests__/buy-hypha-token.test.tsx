@@ -28,7 +28,7 @@ vi.mock('next-intl', () => ({
         invalidAmount: 'Enter an amount.',
         sendThisAmount: 'Send this amount with your reference.',
         tagline:
-          'Pay by bank transfer. After we receive it, HYPHA is sent to your wallet.',
+          'A simple way to invest in Hypha by bank transfer. Once your transfer arrives, HYPHA is sent to your wallet.',
         hypha: 'HYPHA',
         price: '{count}\u00a0{token} = {price}',
         bankLoading: 'Loading bank details…',
@@ -226,9 +226,13 @@ describe('BuyHyphaToken', () => {
         ?.closest('li')
         ?.textContent?.includes('Transfer'),
     ).toBe(true);
+    expect(screen.getByLabelText('You invest')).toBeTruthy();
+    expect(screen.getByText('You receive')).toBeTruthy();
+    expect(screen.getByText('EUR · SEPA')).toBeTruthy();
+    expect(screen.getByText('USD · ACH')).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: "I've sent the transfer" }),
-    ).toBeNull();
+      screen.getByRole('button', { name: "I've sent the transfer" }),
+    ).toHaveProperty('disabled', true);
 
     const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
     expect(accountsFetchCount(fetchMock)).toBe(1);
@@ -236,6 +240,37 @@ describe('BuyHyphaToken', () => {
     await waitFor(() => {
       expect(accountsFetchCount(fetchMock)).toBe(2);
     });
+  });
+
+  it('keeps the transfer layout when the purchase endpoint returns 500', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes(PURCHASE_URL)) {
+          return jsonResponse({ error: 'Failed to load purchase' }, 500);
+        }
+        if (url.includes(ACCOUNTS_URL)) {
+          return jsonResponse(ACCOUNTS_ERROR, 500);
+        }
+        return jsonResponse({ error: 'not-found-sentinel' }, 404);
+      }),
+    );
+    renderToken();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Investor Portal' }),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByLabelText('You invest')).toBeTruthy();
+    });
+    expect(screen.getByText('You receive')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Bank details are not available right now.',
+    );
+    expect(
+      screen.getByRole('button', { name: "I've sent the transfer" }),
+    ).toHaveProperty('disabled', true);
   });
 
   it('keeps the transfer layout while the signed-in purchase is preparing', async () => {

@@ -60,7 +60,30 @@ export function createTransferReference(
 }
 
 export const TRANSFER_REFERENCE_PATTERN =
-  /HYPHA-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}/i;
+  /(?<![A-Z0-9])HYPHA-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}(?![A-Z0-9])/i;
+
+/** Placeholder when the purchase row cannot be loaded (missing 0116, etc.). */
+export function emptyPendingInvestorPurchase(
+  personId: number | null = null,
+): InvestorBankTransferPurchase {
+  return {
+    id: '',
+    personId,
+    walletAddress: null,
+    transferReference: null,
+    status: 'pending',
+    intendedAmount: null,
+    intendedCurrency: null,
+    intendedHyphaAmount: null,
+    intendedEurUsdRate: null,
+    receivedAmount: null,
+    receivedCurrency: null,
+    submittedAt: null,
+    receivedAt: null,
+    notifiedAt: null,
+    createdAt: new Date(0).toISOString(),
+  };
+}
 
 export function isInvestorPurchaseStatus(
   value: unknown,

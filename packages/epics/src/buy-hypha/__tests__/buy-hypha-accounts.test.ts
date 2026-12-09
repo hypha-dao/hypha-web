@@ -35,4 +35,15 @@ describe('selectBuyHyphaBankAccounts', () => {
       selectBuyHyphaBankAccounts([eurSwift, BUY_HYPHA_PREVIEW_EUR_ACCOUNT]),
     ).toEqual([BUY_HYPHA_PREVIEW_EUR_ACCOUNT]);
   });
+
+  it('skips deactivated accounts', () => {
+    const deactivated: BankVirtualAccountPublic = {
+      ...BUY_HYPHA_PREVIEW_EUR_ACCOUNT,
+      id: 'va-preview-eur-off',
+      status: 'deactivated',
+    };
+    expect(
+      selectBuyHyphaBankAccounts([deactivated, BUY_HYPHA_PREVIEW_USD_ACCOUNT]),
+    ).toEqual([BUY_HYPHA_PREVIEW_USD_ACCOUNT]);
+  });
 });

@@ -1,15 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowRight, Check, Landmark, Loader2, Wallet } from 'lucide-react';
 import {
   formatEurUsdRate,
   formatInvestorAmount,
+  formatInvestorInputAmount,
+  getInvestorAmountSeparators,
   HYPHA_PRICE_USD,
+  investorInputCaretIndex,
   parseBuyAmount,
+  parseInvestorInputAmount,
   quoteHyphaBuy,
-  sanitizeBuyAmount,
   type BuyHyphaCurrency,
 } from '@hypha-platform/core/client';
 import {
@@ -50,6 +53,9 @@ export type BuyHyphaCheckoutView =
       onSentTransfer: (amount: string, currency: BuyHyphaCurrency) => void;
       /** USD-per-EUR. `null` after a failed fetch; omit while loading. */
       eurUsdRate?: number | null;
+      /** Bank instructions missing; keep the quote pair and disable submit. */
+      bankUnavailable?: boolean;
+      onRetry?: () => void;
     }
   | {
       kind: 'pending';
@@ -534,10 +540,17 @@ function BankView({
   const locale = useLocale();
   const defaultRail = view.accounts[0]?.id ?? '';
   const [railId, setRailId] = useState(defaultRail);
+  const [fallbackCurrency, setFallbackCurrency] =
+    useState<BuyHyphaCurrency>('eur');
   const [amount, setAmount] = useState('');
+  const amountInputRef = useRef<HTMLInputElement>(null);
+  const pendingCaret = useRef<{
+    digitsBefore: number;
+    afterDecimal: boolean;
+  } | null>(null);
   const selected =
     view.accounts.find((account) => account.id === railId) ?? view.accounts[0];
-  const currency = selected ? accountCurrency(selected) : 'usd';
+  const currency = selected ? accountCurrency(selected) : fallbackCurrency;
   const parsedAmount = parseBuyAmount(amount);
   const quote =
     parsedAmount != null
@@ -554,7 +567,25 @@ function BankView({
     currency === 'eur' &&
     !quoted &&
     view.eurUsdRate === null;
-  const canSubmit = parsedAmount != null && !view.submitting;
+  const bankUnavailable = Boolean(view.bankUnavailable);
+  const canSubmit =
+    parsedAmount != null && !view.submitting && !bankUnavailable;
+
+  useLayoutEffect(() => {
+    const pending = pendingCaret.current;
+    const input = amountInputRef.current;
+    if (!pending || !input) return;
+    const displayed = formatInvestorInputAmount(amount, locale);
+    const { decimal } = getInvestorAmountSeparators(locale);
+    const pos = investorInputCaretIndex(
+      displayed,
+      pending.digitsBefore,
+      pending.afterDecimal,
+      decimal,
+    );
+    input.setSelectionRange(pos, pos);
+    pendingCaret.current = null;
+  }, [amount, locale]);
 
   const quotePair = (
     <div
@@ -570,19 +601,31 @@ function BankView({
         </Label>
         <div className="flex min-w-0 items-center gap-3">
           <Input
+            ref={amountInputRef}
             id="investor-amount"
             size={1}
             inputMode="decimal"
             autoComplete="off"
             placeholder="0"
-            value={amount}
+            value={formatInvestorInputAmount(amount, locale)}
             rootClassName="h-auto min-h-0 w-0 min-w-0 flex-1 overflow-hidden"
             className={cn(
               heroNumeralClass,
               'h-auto min-h-[2.5rem] w-full min-w-0 rounded-none border-0 bg-transparent px-0 py-0 tabular-nums placeholder:text-muted-foreground focus-visible:border-0',
             )}
             onChange={(event) => {
-              setAmount(sanitizeBuyAmount(event.target.value));
+              const input = event.currentTarget;
+              const displayed = input.value;
+              const caret = input.selectionStart ?? displayed.length;
+              const { decimal } = getInvestorAmountSeparators(locale);
+              const before = displayed.slice(0, caret);
+              pendingCaret.current = {
+                digitsBefore: before.replace(/\D/g, '').length,
+                afterDecimal:
+                  before.includes(decimal) ||
+                  (decimal !== '.' && before.includes('.')),
+              };
+              setAmount(parseInvestorInputAmount(displayed, locale));
             }}
           />
           <span className="flex shrink-0 items-center gap-2">
@@ -646,17 +689,19 @@ function BankView({
 
   return (
     <SignedInTransferLayout space={space} hero={quotePair}>
-      <div className="craft-card flex flex-col gap-3 p-5">
-        <p className="craft-meta tracking-[0.12em] uppercase">
-          {t('reference')}
-        </p>
-        <InlineCopyRow value={view.transferReference} />
-        <p className="craft-meta">{t('referenceHint')}</p>
-        <p className="text-2 text-foreground">{t('sendThisAmount')}</p>
-      </div>
+      {view.transferReference ? (
+        <div className="craft-card flex flex-col gap-3 p-5">
+          <p className="craft-meta tracking-[0.12em] uppercase">
+            {t('reference')}
+          </p>
+          <InlineCopyRow value={view.transferReference} />
+          <p className="craft-meta">{t('referenceHint')}</p>
+          <p className="text-2 text-foreground">{t('sendThisAmount')}</p>
+        </div>
+      ) : null}
 
-      {view.accounts.length > 0 && defaultRail ? (
-        <div className="craft-card p-5">
+      <div className="craft-card flex flex-col gap-4 p-5">
+        {view.accounts.length > 0 && defaultRail ? (
           <Tabs value={selected?.id ?? defaultRail} onValueChange={setRailId}>
             <TabsList>
               {view.accounts.map((account) => (
@@ -667,16 +712,42 @@ function BankView({
             </TabsList>
             {view.accounts.map((account) => (
               <TabsContent key={account.id} value={account.id}>
-                <DepositInstructionsPanel
-                  account={account}
-                  hideShareButton
-                  hideTreasuryDestination
-                />
+                {bankUnavailable ? null : (
+                  <DepositInstructionsPanel
+                    account={account}
+                    hideShareButton
+                    hideTreasuryDestination
+                  />
+                )}
               </TabsContent>
             ))}
           </Tabs>
-        </div>
-      ) : null}
+        ) : (
+          <Tabs
+            value={fallbackCurrency}
+            onValueChange={(value) => {
+              setFallbackCurrency(value === 'usd' ? 'usd' : 'eur');
+            }}
+          >
+            <TabsList>
+              <TabsTrigger value="eur">{t('railEur')}</TabsTrigger>
+              <TabsTrigger value="usd">{t('railUsd')}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
+        {bankUnavailable ? (
+          <div className="flex flex-col items-start gap-4">
+            <p className="text-2 text-foreground" role="alert">
+              {t('bankUnavailable')}
+            </p>
+            {view.onRetry ? (
+              <Button type="button" variant="outline" onClick={view.onRetry}>
+                {t('retry')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
 
       {view.submitError ? (
         <p className="text-2 text-foreground" role="alert">

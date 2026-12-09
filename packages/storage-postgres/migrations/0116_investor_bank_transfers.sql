@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS "investor_bank_transfers" (
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "investor_bank_transfers_person_id_unique" ON "investor_bank_transfers" ("person_id") WHERE "person_id" IS NOT NULL;
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "investor_bank_transfers_reference_unique" ON "investor_bank_transfers" ("transfer_reference") WHERE "transfer_reference" IS NOT NULL;
+DROP INDEX IF EXISTS "investor_bank_transfers_reference_unique";
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "investor_bank_transfers_reference_unique" ON "investor_bank_transfers" ("transfer_reference") WHERE "transfer_reference" IS NOT NULL AND "person_id" IS NOT NULL;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "investor_bank_transfers_bridge_activity_unique" ON "investor_bank_transfers" ("bridge_activity_id") WHERE "bridge_activity_id" IS NOT NULL;
 --> statement-breakpoint
