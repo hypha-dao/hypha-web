@@ -295,6 +295,132 @@
       "walletMismatch": "This address does not match the wallet linked to your account. Please contact support.",
       "walletLookupFailed": "We could not check your wallet right now. Please try again in a moment.",
       "walletTaken": "This wallet is already linked to another profile. Please contact support."
+    },
+    "energy": {
+      "next": "Next",
+      "createAccount": "Create account",
+      "steps": {
+        "you": {
+          "label": "You",
+          "title": "Introduce yourself"
+        },
+        "address": {
+          "label": "Address",
+          "title": "Where do you live?",
+          "body": "Energy is shared between homes on the same local grid, so we start with where you live."
+        },
+        "community": {
+          "label": "Community",
+          "title": "Choose your community.",
+          "body": "Panels, batteries and today’s price for each one."
+        },
+        "home": {
+          "label": "Your home",
+          "title": "Do you have solar or a battery?",
+          "body": "We use your answers to work out what you can share."
+        },
+        "share": {
+          "label": "Community owned",
+          "title": "Own a share of the energy produced?",
+          "body": "You can invest in the community’s solar panels and batteries, or join without investing."
+        },
+        "connect": {
+          "label": "Connect",
+          "title": "How would you like to connect?",
+          "body": "Pick how often your meter reports what you use. You can change this later."
+        },
+        "done": {
+          "label": "Ready",
+          "title": "You're ready to join.",
+          "body": "From the next sunny day, the energy starts working for you.",
+          "welcome": "Welcome to {community}."
+        }
+      },
+      "address": {
+        "label": "Your address",
+        "placeholder": "Street and number, postcode, city",
+        "suggestions": "Address suggestions",
+        "mapTitle": "Map of your community",
+        "mapCreditPrefix": "© ",
+        "mapCreditLink": "OpenStreetMap",
+        "mapCreditSuffix": " contributors",
+        "served": "{community} serves this address · {homes} homes",
+        "noLocal": "No community on this street yet. You can join the {region} one.",
+        "startTyping": "Start typing your address."
+      },
+      "community": {
+        "noStreetYet": "There is no community on your street yet. Until there is, you can join a wider one. Credits and votes work the same.",
+        "mapTitle": "Map of {place}",
+        "closest": " · closest to you",
+        "homes": "{count} homes",
+        "sharedSolar": "Shared solar",
+        "batteries": "Batteries",
+        "rightNow": "Right now",
+        "price": "{price} credits per kWh"
+      },
+      "home": {
+        "solar": "Solar panels",
+        "battery": "Home battery",
+        "yes": "Yes",
+        "no": "No",
+        "solarYesNote": "Share what you don't use.",
+        "solarNoNote": "Use your neighbours' solar.",
+        "batteryYesNote": "Share it in the evening.",
+        "batteryNoNote": "Use the shared batteries.",
+        "solarGeneration": "Solar generation",
+        "kwhYear": "kWh/year",
+        "notSure": "I'm not quite sure",
+        "enterCapacity": "Enter capacity",
+        "capacityPlaceholder": "Capacity",
+        "notSurePlaceholder": "Not sure yet",
+        "batteryModel": "Battery model",
+        "batteryAria": "Your battery",
+        "selectBattery": "Select your battery",
+        "chooseModel": "Choose a model",
+        "anotherModel": "Another model",
+        "holds": "Holds",
+        "givesBack": "Gives back",
+        "batteryCapacity": "Battery capacity",
+        "batteryPower": "Battery power"
+      },
+      "share": {
+        "bringOwnLabel": "Bring your own surplus to the community?",
+        "ownLabel": "Own a share of the energy produced?",
+        "bringOwnYes": "Put the energy you don't use into the community.",
+        "bringOwnNo": "You only use energy from the community.",
+        "own": {
+          "title": "Own a share",
+          "note": "Pay once to own a share of the energy your community produces. Sell it back if you move.",
+          "delivery": "Earns energy credits"
+        },
+        "loan": {
+          "title": "Own a share, pay monthly",
+          "note": "Pay a little each month. Your energy savings help cover the payments.",
+          "delivery": "Earns energy credits"
+        },
+        "none": {
+          "title": "Join without ownership",
+          "note": "Pay only for the energy you use.",
+          "delivery": "No energy credits"
+        }
+      },
+      "connect": {
+        "smartMeter": {
+          "title": "Use your smart meter",
+          "note": "Nothing to install. We read it as it is; readings reach us 24–40 hours later.",
+          "delivery": "Free · Works with the meter you already have"
+        },
+        "meterReader": {
+          "title": "Add a meter reader",
+          "note": "A small device reads your smart meter every 15 minutes, so you see use as it happens and get tips to save.",
+          "delivery": "€30–€50 · Delivered to your home in 48 hours"
+        },
+        "devices": {
+          "title": "Run your devices on solar",
+          "note": "Your heat pump, car or home battery starts when the community's solar is flowing. You can change it any time.",
+          "delivery": "An expert will call you to understand your needs"
+        }
+      }
     }
   },
   "NetworkExchange": {
