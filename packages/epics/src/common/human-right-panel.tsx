@@ -253,7 +253,10 @@ import {
   buildSpaceRosterMentionCandidates,
   mentionCandidatesForPersonTeam,
 } from './human-chat-panel/build-space-roster-mention-candidates';
-import { dealChatTeamPersonIds } from '../pipeline/lib/deal-detail-chat';
+import {
+  dealChatTeamPersonIds,
+  pipelineDealLookupSpaceSlug,
+} from '../pipeline/lib/deal-detail-chat';
 import {
   directConversationEmptyWelcomeKey,
   directConversationWelcomeName,
@@ -1352,10 +1355,12 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   const isPipelineThread = coherenceChannel === 'pipeline';
   const pipelineDealId = Number.parseInt(coherenceSlug?.trim() ?? '', 10);
   const { deals: pipelineDeals } = useDeals({
-    spaceSlug:
-      isPipelineThread && Number.isInteger(pipelineDealId) && pipelineDealId > 0
-        ? spaceSlug
-        : undefined,
+    spaceSlug: pipelineDealLookupSpaceSlug({
+      isPipelineThread,
+      pipelineDealId,
+      coherenceSpaceSlug,
+      spaceSlug,
+    }),
   });
   const pipelineDeal = useMemo(() => {
     if (

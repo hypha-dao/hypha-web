@@ -14,6 +14,27 @@ export function shouldClosePipelineDetailChat(args: {
   return (args.chatSlug?.trim() ?? '') === String(args.dealId);
 }
 
+/**
+ * Pipeline threads opened from Messages can belong to another space than the
+ * current route. Prefer the thread's own space so the card team is the right
+ * one; fall back to the route slug when the thread did not carry a space.
+ */
+export function pipelineDealLookupSpaceSlug(args: {
+  isPipelineThread: boolean;
+  pipelineDealId: number;
+  coherenceSpaceSlug?: string | null;
+  spaceSlug?: string | null;
+}): string | undefined {
+  if (
+    !args.isPipelineThread ||
+    !Number.isInteger(args.pipelineDealId) ||
+    args.pipelineDealId <= 0
+  ) {
+    return undefined;
+  }
+  return args.coherenceSpaceSlug?.trim() || args.spaceSlug?.trim() || undefined;
+}
+
 /** Owner, account manager, and teammates who can interact in the item's room. */
 export function dealChatTeamPersonIds(deal: {
   ownerId: number;

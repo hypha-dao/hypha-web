@@ -187,13 +187,40 @@ export function renderSimpleHtmlNodes(
   keyPrefix = '',
   /** Rewrite plain text segments (e.g. resolve `@user:host` Matrix IDs to display names). */
   transformText?: (fragment: string) => ReactNode,
+  /** Mentions inside `<a>` without auto-linking the href text. */
+  transformAnchorText?: (fragment: string) => ReactNode,
 ): React.ReactNode[] {
+  return renderSimpleHtmlNodesInner(
+    nodes,
+    keyPrefix,
+    transformText,
+    transformAnchorText,
+    false,
+  );
+}
+
+function renderSimpleHtmlNodesInner(
+  nodes: SimpleHtmlNode[],
+  keyPrefix: string,
+  transformText: ((fragment: string) => ReactNode) | undefined,
+  transformAnchorText: ((fragment: string) => ReactNode) | undefined,
+  insideAnchor: boolean,
+): React.ReactNode[] {
+  const applyText = insideAnchor ? transformAnchorText : transformText;
+  const walk = (children: SimpleHtmlNode[], prefix: string) =>
+    renderSimpleHtmlNodesInner(
+      children,
+      prefix,
+      transformText,
+      transformAnchorText,
+      insideAnchor,
+    );
   return nodes.map((n, i) => {
     const k = `${keyPrefix}${i}`;
     switch (n.type) {
       case 'text':
-        return transformText ? (
-          <span key={k}>{transformText(n.value)}</span>
+        return applyText ? (
+          <span key={k}>{applyText(n.value)}</span>
         ) : (
           <Fragment key={k}>{n.value}</Fragment>
         );
@@ -211,25 +238,25 @@ export function renderSimpleHtmlNodes(
       case 'bold':
         return (
           <strong key={k} className="font-semibold">
-            {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
+            {walk(n.children, `${k}-`)}
           </strong>
         );
       case 'italic':
         return (
           <em key={k} className="italic">
-            {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
+            {walk(n.children, `${k}-`)}
           </em>
         );
       case 'underline':
         return (
           <u key={k} className="underline underline-offset-2">
-            {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
+            {walk(n.children, `${k}-`)}
           </u>
         );
       case 'strike':
         return (
           <del key={k} className="line-through opacity-90">
-            {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
+            {walk(n.children, `${k}-`)}
           </del>
         );
       case 'a':
@@ -241,22 +268,24 @@ export function renderSimpleHtmlNodes(
             rel="noopener noreferrer"
             className="break-all font-medium text-primary underline decoration-primary/35 underline-offset-2 hover:decoration-primary/70"
           >
-            {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
+            {renderSimpleHtmlNodesInner(
+              n.children,
+              `${k}-`,
+              transformText,
+              transformAnchorText,
+              true,
+            )}
           </a>
         );
       case 'spoiler':
-        return (
-          <SpoilerSpan key={k}>
-            {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
-          </SpoilerSpan>
-        );
+        return <SpoilerSpan key={k}>{walk(n.children, `${k}-`)}</SpoilerSpan>;
       case 'blockquote':
         return (
           <span
             key={k}
             className="my-0.5 block border-l-2 border-muted-foreground/40 pl-2 text-muted-foreground"
           >
-            {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
+            {walk(n.children, `${k}-`)}
           </span>
         );
       case 'heading': {
@@ -266,7 +295,7 @@ export function renderSimpleHtmlNodes(
             key={k}
             className={cn('my-0.5', headingClassName[n.level])}
           >
-            {renderSimpleHtmlNodes(n.children, `${k}-`, transformText)}
+            {walk(n.children, `${k}-`)}
           </HeadingTag>
         );
       }
@@ -278,11 +307,7 @@ export function renderSimpleHtmlNodes(
           >
             {n.items.map((item, itemIndex) => (
               <li key={`${k}-li-${itemIndex}`}>
-                {renderSimpleHtmlNodes(
-                  item,
-                  `${k}-li-${itemIndex}-`,
-                  transformText,
-                )}
+                {walk(item, `${k}-li-${itemIndex}-`)}
               </li>
             ))}
           </ul>
@@ -295,11 +320,7 @@ export function renderSimpleHtmlNodes(
           >
             {n.items.map((item, itemIndex) => (
               <li key={`${k}-li-${itemIndex}`}>
-                {renderSimpleHtmlNodes(
-                  item,
-                  `${k}-li-${itemIndex}-`,
-                  transformText,
-                )}
+                {walk(item, `${k}-li-${itemIndex}-`)}
               </li>
             ))}
           </ol>
@@ -313,10 +334,14 @@ export function renderSimpleHtmlNodes(
 export function ChatMessageRichText({
   html,
   transformText,
+  transformAnchorText,
 }: {
   html: string;
   transformText?: (fragment: string) => ReactNode;
+  transformAnchorText?: (fragment: string) => ReactNode;
 }) {
   const nodes = parseSimpleMatrixHtml(html);
-  return <>{renderSimpleHtmlNodes(nodes, '', transformText)}</>;
+  return (
+    <>{renderSimpleHtmlNodes(nodes, '', transformText, transformAnchorText)}</>
+  );
 }

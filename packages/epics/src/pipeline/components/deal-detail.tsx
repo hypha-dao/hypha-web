@@ -17,8 +17,8 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { RecordPager } from '../../common/record-pager';
 import type { UseMembers } from '../../spaces';
-import { SignalDescriptionBody } from '../../coherence/components/signal-description-body';
 import { shouldClosePipelineDetailChat } from '../lib/deal-detail-chat';
+import { DealNotesBody } from './deal-notes-body';
 import { DealPanel } from './deal-panel';
 
 const TITLE_CLASS =
@@ -81,7 +81,7 @@ function DealDescription({
     if (!display) return null;
     return (
       <div data-testid="deal-description">
-        <SignalDescriptionBody source={notes ?? ''} />
+        <DealNotesBody source={notes ?? ''} />
       </div>
     );
   }
@@ -143,7 +143,7 @@ function DealDescription({
     <div className="flex w-full min-w-0 items-center gap-3">
       {display ? (
         <div className="min-w-0 flex-1" data-testid="deal-description">
-          <SignalDescriptionBody source={notes ?? ''} />
+          <DealNotesBody source={notes ?? ''} />
         </div>
       ) : (
         <div className="min-w-0 flex-1" aria-hidden />

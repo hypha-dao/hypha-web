@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dealChatTeamPersonIds,
+  pipelineDealLookupSpaceSlug,
   shouldClosePipelineDetailChat,
 } from '../deal-detail-chat';
 
@@ -38,6 +39,49 @@ describe('shouldClosePipelineDetailChat', () => {
         dealId: 42,
       }),
     ).toBe(false);
+  });
+});
+
+describe('pipelineDealLookupSpaceSlug', () => {
+  it('prefers the thread space over the route when opening from Messages', () => {
+    expect(
+      pipelineDealLookupSpaceSlug({
+        isPipelineThread: true,
+        pipelineDealId: 145,
+        coherenceSpaceSlug: 'sandbox',
+        spaceSlug: 'hypha',
+      }),
+    ).toBe('sandbox');
+  });
+
+  it('falls back to the route slug when the thread did not carry a space', () => {
+    expect(
+      pipelineDealLookupSpaceSlug({
+        isPipelineThread: true,
+        pipelineDealId: 145,
+        coherenceSpaceSlug: '  ',
+        spaceSlug: 'hypha',
+      }),
+    ).toBe('hypha');
+  });
+
+  it('is undefined when the thread is not a pipeline deal', () => {
+    expect(
+      pipelineDealLookupSpaceSlug({
+        isPipelineThread: false,
+        pipelineDealId: 145,
+        coherenceSpaceSlug: 'sandbox',
+        spaceSlug: 'hypha',
+      }),
+    ).toBeUndefined();
+    expect(
+      pipelineDealLookupSpaceSlug({
+        isPipelineThread: true,
+        pipelineDealId: Number.NaN,
+        coherenceSpaceSlug: 'sandbox',
+        spaceSlug: 'hypha',
+      }),
+    ).toBeUndefined();
   });
 });
 
