@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { X } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   applyPendingSignalUpvotes,
@@ -22,6 +23,7 @@ import {
   PopoverContent,
   Separator,
   Sheet,
+  SheetClose,
   SheetContent,
   SheetTitle,
   Slider,
@@ -441,7 +443,12 @@ export function SignalUpvoteButton({
           variant="ghost"
           colorVariant="neutral"
           size="sm"
-          className="!h-8 !min-h-0 w-full !py-0 text-muted-foreground hover:text-foreground"
+          className={cn(
+            '!h-auto !min-h-0 w-full leading-none text-muted-foreground hover:text-foreground',
+            // Phones keep a tap target. The web popup uses the same gap as the
+            // slider, so the label does not float between the actions and the list.
+            isPhone ? '!py-2' : '!py-1 -my-1',
+          )}
           disabled={isMutating}
           onClick={() => void handleRemove()}
         >
@@ -456,7 +463,7 @@ export function SignalUpvoteButton({
           {error}
         </p>
       ) : null}
-      <div className="border-t border-border/50 pt-2.5">
+      <div className="border-t border-border/50 pt-3">
         <SignalAllocationVoters summary={summary} />
       </div>
     </div>
@@ -606,7 +613,7 @@ export function SignalUpvoteButton({
         >
           <SheetContent
             side="bottom"
-            closeLabel={tCommon('close')}
+            showClose={false}
             aria-describedby={undefined}
             data-testid="signal-vote-allocation"
             style={spaceAccentPortalStyle}
@@ -614,11 +621,12 @@ export function SignalUpvoteButton({
             onClick={stopPropagation}
             className="inset-x-0 bottom-0 flex max-h-[min(90dvh,40rem)] w-full flex-col gap-0 rounded-t-2xl border-x-0 border-b-0 border-t border-border bg-background-2 p-0 font-sans text-foreground shadow-none pb-[env(safe-area-inset-bottom,0px)]"
           >
-            <div
-              className="flex shrink-0 justify-center pb-1 pt-2.5"
-              aria-hidden
-            >
-              <span className="h-1 w-10 rounded-full bg-border" />
+            <div className="relative flex h-11 shrink-0 items-center justify-center">
+              <span className="h-1 w-10 rounded-full bg-border" aria-hidden />
+              <SheetClose className="absolute right-3 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                <X className="size-4" />
+                <span className="sr-only">{tCommon('close')}</span>
+              </SheetClose>
             </div>
             <SheetTitle className="sr-only">{t('votes')}</SheetTitle>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">

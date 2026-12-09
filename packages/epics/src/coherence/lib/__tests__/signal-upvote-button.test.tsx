@@ -323,6 +323,12 @@ describe('SignalUpvoteButton', () => {
       expect(panel.className).toContain('slide-in-from-bottom');
       expect(panel.className).toContain('bottom-0');
       expect(view.getByTestId('signal-vote-slider')).toBeTruthy();
+      const close = view.getByRole('button', { name: 'close' });
+      const share = view.getByTestId('signal-vote-share');
+      expect(
+        close.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(close.className).toContain('top-1/2');
     } finally {
       Object.defineProperty(window, 'innerWidth', {
         configurable: true,
