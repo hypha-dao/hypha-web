@@ -1,11 +1,21 @@
 'use client';
 
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowRight, Check, Landmark, Loader2, Wallet } from 'lucide-react';
-import { HYPHA_PRICE_USD } from '@hypha-platform/core/client';
 import {
+  HYPHA_PRICE_USD,
+  parseBuyAmount,
+  quoteHyphaBuy,
+  sanitizeBuyAmount,
+  type BuyHyphaCurrency,
+} from '@hypha-platform/core/client';
+import {
+  Amount,
   Button,
   Image,
+  Input,
+  Label,
   Tabs,
   TabsContent,
   TabsList,
@@ -16,43 +26,78 @@ import { cn } from '@hypha-platform/ui-utils';
 import { DepositInstructionsPanel } from '../banking/components/deposit-instructions-fields';
 import { InlineCopyRow } from '../banking/components/inline-copy-row';
 import type { BankVirtualAccountPublic } from '../banking/hooks/types';
+import {
+  InvestorPortalBanner,
+  type InvestorPortalSpace,
+} from './buy-hypha-banner';
+
+export type { InvestorPortalSpace };
+
+const HYPHA_TOKEN_SRC = '/placeholder/hypha-token-icon.svg';
 
 export type BuyHyphaCheckoutView =
   | { kind: 'signed-out'; onSignIn: () => void }
-  | { kind: 'preparing' }
-  | { kind: 'loading-account' }
+  | { kind: 'loading' }
   | {
       kind: 'bank';
       accounts: BankVirtualAccountPublic[];
       transferReference: string;
       submitting: boolean;
       submitError: string | null;
-      onSentTransfer: () => void;
+      onSentTransfer: (amount: string, currency: BuyHyphaCurrency) => void;
     }
   | {
       kind: 'pending';
       walletAddress: string;
       transferReference: string;
+      intendedAmount: string | null;
+      intendedCurrency: string | null;
+      intendedHyphaAmount: string | null;
     }
   | {
       kind: 'received';
       walletAddress: string;
       transferReference: string;
+      intendedAmount: string | null;
+      intendedCurrency: string | null;
+      intendedHyphaAmount: string | null;
     }
-  | { kind: 'unavailable' };
+  | { kind: 'unavailable'; onRetry: () => void };
 
 type StepId = 'sign-in' | 'transfer' | 'confirm';
 type StepState = 'complete' | 'current' | 'upcoming';
 
+function TokenMark({ size }: { size: 64 | 72 }) {
+  return (
+    <span
+      className={cn(
+        'flex shrink-0 items-center justify-center overflow-hidden bg-neutral-3',
+        size === 72 ? 'size-[4.5rem]' : 'size-16',
+      )}
+    >
+      <Image
+        src={HYPHA_TOKEN_SRC}
+        alt=""
+        width={size}
+        height={size}
+        className={size === 72 ? 'size-[4.5rem]' : 'size-16'}
+      />
+    </span>
+  );
+}
+
 function BuyShell({
   children,
   aside,
+  space,
 }: {
   children: React.ReactNode;
   aside?: React.ReactNode;
+  space?: InvestorPortalSpace | null;
 }) {
   return (
     <main className="craft-page-canvas mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-5 py-8 md:py-12">
+      {space ? <InvestorPortalBanner space={space} /> : null}
       <div className="flex flex-col items-start gap-8 lg:flex-row">
         <div className="flex min-w-0 w-full flex-1 flex-col gap-8">
           {children}
@@ -83,17 +128,10 @@ function TokenCard({ showHowItWorks = true }: { showHowItWorks?: boolean }) {
 
   return (
     <div className="craft-card flex flex-col gap-5 p-5">
-      <div className="flex items-center gap-3">
-        <span className="craft-icon-box overflow-hidden">
-          <Image
-            src="/placeholder/hypha-token-icon.svg"
-            alt=""
-            width={14}
-            height={14}
-          />
-        </span>
+      <div className="flex items-center gap-4">
+        <TokenMark size={64} />
         <div className="min-w-0">
-          <p className="text-2 font-medium text-foreground">{t('hypha')}</p>
+          <p className="text-4 font-medium text-foreground">{t('hypha')}</p>
           <PriceLine />
         </div>
       </div>
@@ -147,6 +185,45 @@ function HowItWorks({ compact = false }: { compact?: boolean }) {
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+function SignedInTransferLayout({
+  children,
+  space,
+}: {
+  children: React.ReactNode;
+  space?: InvestorPortalSpace | null;
+}) {
+  const t = useTranslations('BuyHypha');
+
+  return (
+    <BuyShell aside={<TokenCard />} space={space}>
+      <StepIndicator current="transfer" />
+      <header className="craft-page-header flex flex-col gap-2">
+        <h1 className="craft-page-title text-6">{t('headline')}</h1>
+        <p className="text-2 text-neutral-11">{t('tagline')}</p>
+      </header>
+      {children}
+    </BuyShell>
+  );
+}
+
+function LoadingCards() {
+  return (
+    <div className="flex flex-col gap-8" aria-hidden>
+      <div className="craft-card flex flex-col gap-3 p-5">
+        <div className="h-3 w-28 animate-pulse bg-neutral-4" />
+        <div className="h-10 w-full animate-pulse bg-neutral-4" />
+        <div className="h-3 w-3/4 animate-pulse bg-neutral-4" />
+      </div>
+      <div className="craft-card flex flex-col gap-3 p-5">
+        <div className="h-8 w-40 animate-pulse bg-neutral-4" />
+        <div className="h-3 w-full animate-pulse bg-neutral-4" />
+        <div className="h-3 w-5/6 animate-pulse bg-neutral-4" />
+        <div className="h-3 w-2/3 animate-pulse bg-neutral-4" />
+      </div>
     </div>
   );
 }
@@ -254,15 +331,62 @@ function railLabel(
   return account.currency.toUpperCase();
 }
 
-export function BuyHyphaCheckout({ view }: { view: BuyHyphaCheckoutView }) {
+function accountCurrency(account: BankVirtualAccountPublic): BuyHyphaCurrency {
+  return account.currency.toLowerCase() === 'eur' ? 'eur' : 'usd';
+}
+
+function InvestmentSummary({
+  amount,
+  currency,
+  hyphaAmount,
+}: {
+  amount: string | null;
+  currency: string | null;
+  hyphaAmount: string | null;
+}) {
+  const t = useTranslations('BuyHypha');
+  if (!amount) return null;
+  const code = (currency ?? '').toUpperCase();
+  const parsed = Number(hyphaAmount);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-2 text-foreground">
+        {t('intendedAmount')}: {amount}
+        {code ? ` ${code}` : ''}
+      </p>
+      {hyphaAmount && Number.isFinite(parsed) ? (
+        <div className="flex items-baseline gap-2">
+          <span className="text-2 text-foreground">{t('youReceive')}</span>
+          <Amount value={parsed} size="sm">
+            {t('hypha')}
+          </Amount>
+        </div>
+      ) : (
+        <p className="text-2 text-neutral-11">{t('eurHyphaLater')}</p>
+      )}
+    </div>
+  );
+}
+
+export function BuyHyphaCheckout({
+  view,
+  space,
+}: {
+  view: BuyHyphaCheckoutView;
+  space?: InvestorPortalSpace | null;
+}) {
   const t = useTranslations('BuyHypha');
   const tNav = useTranslations('Navigation');
 
   if (view.kind === 'signed-out') {
     return (
-      <BuyShell aside={<TokenCard showHowItWorks={false} />}>
-        <header className="craft-page-header flex flex-col gap-3">
-          <h1 className="craft-page-title text-7">{t('headline')}</h1>
+      <BuyShell aside={<TokenCard showHowItWorks={false} />} space={space}>
+        <header className="craft-page-header flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            <TokenMark size={72} />
+            <h1 className="craft-page-title text-7">{t('headline')}</h1>
+          </div>
           <p className="max-w-xl text-2 text-neutral-11">{t('tagline')}</p>
         </header>
         <div>
@@ -275,42 +399,36 @@ export function BuyHyphaCheckout({ view }: { view: BuyHyphaCheckoutView }) {
     );
   }
 
-  if (view.kind === 'preparing') {
+  if (view.kind === 'loading') {
     return (
-      <BuyShell>
+      <SignedInTransferLayout space={space}>
         <p className="text-2 text-neutral-11" role="status">
           {t('preparing')}
         </p>
-      </BuyShell>
-    );
-  }
-
-  if (view.kind === 'loading-account') {
-    return (
-      <BuyShell aside={<TokenCard />}>
-        <p className="text-2 text-neutral-11" role="status">
-          {t('bankLoading')}
-        </p>
-      </BuyShell>
+        <LoadingCards />
+      </SignedInTransferLayout>
     );
   }
 
   if (view.kind === 'unavailable') {
     return (
-      <BuyShell>
-        <header className="craft-page-header">
-          <h1 className="craft-page-title text-6" role="alert">
+      <SignedInTransferLayout space={space}>
+        <div className="craft-card flex flex-col items-start gap-4 p-5">
+          <p className="text-2 text-foreground" role="alert">
             {t('bankUnavailable')}
-          </h1>
-        </header>
-      </BuyShell>
+          </p>
+          <Button type="button" variant="outline" onClick={view.onRetry}>
+            {t('retry')}
+          </Button>
+        </div>
+      </SignedInTransferLayout>
     );
   }
 
   if (view.kind === 'pending' || view.kind === 'received') {
     const received = view.kind === 'received';
     return (
-      <BuyShell aside={<TokenCard />}>
+      <BuyShell aside={<TokenCard />} space={space}>
         <StepIndicator current="confirm" />
         <div className="craft-card flex flex-col gap-5 p-5">
           <header className="craft-page-header flex flex-col gap-2">
@@ -327,6 +445,11 @@ export function BuyHyphaCheckout({ view }: { view: BuyHyphaCheckoutView }) {
             ) : null}
           </header>
           <StatusTimeline received={received} />
+          <InvestmentSummary
+            amount={view.intendedAmount}
+            currency={view.intendedCurrency}
+            hyphaAmount={view.intendedHyphaAmount}
+          />
           <div className="flex flex-col gap-2">
             {view.walletAddress ? (
               <InlineCopyRow
@@ -344,24 +467,61 @@ export function BuyHyphaCheckout({ view }: { view: BuyHyphaCheckoutView }) {
     );
   }
 
-  return <BankView view={view} />;
+  return <BankView view={view} space={space} />;
 }
 
 function BankView({
   view,
+  space,
 }: {
   view: Extract<BuyHyphaCheckoutView, { kind: 'bank' }>;
+  space?: InvestorPortalSpace | null;
 }) {
   const t = useTranslations('BuyHypha');
-  const defaultRail = view.accounts[0]?.id;
+  const defaultRail = view.accounts[0]?.id ?? '';
+  const [railId, setRailId] = useState(defaultRail);
+  const [amount, setAmount] = useState('');
+  const selected =
+    view.accounts.find((account) => account.id === railId) ?? view.accounts[0];
+  const currency = selected ? accountCurrency(selected) : 'usd';
+  const parsedAmount = parseBuyAmount(amount);
+  const quote =
+    parsedAmount != null
+      ? quoteHyphaBuy({ fiatAmount: parsedAmount, currency })
+      : null;
+  const hyphaValue = quote ? Number(quote.hyphaAmount) : undefined;
+  const canSubmit = parsedAmount != null && !view.submitting;
 
   return (
-    <BuyShell aside={<TokenCard />}>
-      <StepIndicator current="transfer" />
-      <header className="craft-page-header flex flex-col gap-2">
-        <h1 className="craft-page-title text-6">{t('headline')}</h1>
-        <p className="text-2 text-neutral-11">{t('tagline')}</p>
-      </header>
+    <SignedInTransferLayout space={space}>
+      <div className="craft-card flex flex-col gap-3 p-5">
+        <Label htmlFor="investor-amount">{t('amount')}</Label>
+        <Input
+          id="investor-amount"
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="0.00"
+          value={amount}
+          rightIcon={
+            <span className="text-2 text-muted-foreground">
+              {currency.toUpperCase()}
+            </span>
+          }
+          onChange={(event) => {
+            setAmount(sanitizeBuyAmount(event.target.value));
+          }}
+        />
+        {quote && Number.isFinite(hyphaValue) ? (
+          <div className="flex items-baseline gap-2">
+            <span className="text-2 text-foreground">{t('youReceive')}</span>
+            <Amount value={hyphaValue} size="sm">
+              {t('hypha')}
+            </Amount>
+          </div>
+        ) : parsedAmount != null && currency === 'eur' ? (
+          <p className="text-2 text-neutral-11">{t('eurHyphaLater')}</p>
+        ) : null}
+      </div>
 
       <div className="craft-card flex flex-col gap-3 p-5">
         <p className="craft-meta tracking-[0.12em] uppercase">
@@ -369,12 +529,12 @@ function BankView({
         </p>
         <InlineCopyRow value={view.transferReference} />
         <p className="craft-meta">{t('referenceHint')}</p>
-        <p className="text-2 text-foreground">{t('anyAmount')}</p>
+        <p className="text-2 text-foreground">{t('sendThisAmount')}</p>
       </div>
 
       {view.accounts.length > 0 && defaultRail ? (
         <div className="craft-card p-5">
-          <Tabs defaultValue={defaultRail}>
+          <Tabs value={selected?.id ?? defaultRail} onValueChange={setRailId}>
             <TabsList>
               {view.accounts.map((account) => (
                 <TabsTrigger key={account.id} value={account.id}>
@@ -405,8 +565,11 @@ function BankView({
         <Button
           type="button"
           className="w-full md:w-auto"
-          disabled={view.submitting}
-          onClick={view.onSentTransfer}
+          disabled={!canSubmit}
+          onClick={() => {
+            if (parsedAmount == null) return;
+            view.onSentTransfer(parsedAmount.toFixed(2), currency);
+          }}
         >
           {view.submitting ? (
             <Loader2 className="size-3.5 animate-spin" aria-hidden />
@@ -414,6 +577,6 @@ function BankView({
           {view.submitting ? t('submitting') : t('sentTransfer')}
         </Button>
       </div>
-    </BuyShell>
+    </SignedInTransferLayout>
   );
 }

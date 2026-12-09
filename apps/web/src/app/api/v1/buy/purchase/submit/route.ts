@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   connectionFor,
   ensurePendingInvestorPurchase,
+  parseInvestorIntent,
   requireSignedInPerson,
   resolveInvestorWalletAddress,
   SignedInPersonRequiredError,
@@ -39,9 +40,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let body: unknown = null;
+    try {
+      body = await request.json();
+    } catch {
+      body = null;
+    }
+    const intent = parseInvestorIntent(body);
+    if (!intent) {
+      return NextResponse.json({ error: 'Enter an amount.' }, { status: 400 });
+    }
+
     const firstSubmit = existing.submittedAt == null;
     const purchase = await submitInvestorPurchase(
-      { personId: person.id, walletAddress },
+      {
+        personId: person.id,
+        walletAddress,
+        intendedAmount: intent.amount,
+        intendedCurrency: intent.currency,
+        intendedHyphaAmount: intent.hyphaAmount,
+      },
       { db },
     );
 

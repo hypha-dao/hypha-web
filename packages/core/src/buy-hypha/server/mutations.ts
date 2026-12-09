@@ -53,9 +53,15 @@ export async function submitInvestorPurchase(
   {
     personId,
     walletAddress,
+    intendedAmount,
+    intendedCurrency,
+    intendedHyphaAmount,
   }: {
     personId: number;
     walletAddress: string;
+    intendedAmount: string;
+    intendedCurrency: string;
+    intendedHyphaAmount: string | null;
   },
   { db }: DbConfig,
 ): Promise<InvestorBankTransferPurchase> {
@@ -65,6 +71,9 @@ export async function submitInvestorPurchase(
       .update(investorBankTransfers)
       .set({
         walletAddress,
+        intendedAmount,
+        intendedCurrency,
+        intendedHyphaAmount,
         submittedAt: now,
         updatedAt: now,
       })

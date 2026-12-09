@@ -66,6 +66,9 @@ export async function GET(request: Request) {
           slugs: memberSlugs,
           receivedAmount: purchase.receivedAmount,
           receivedCurrency: purchase.receivedCurrency,
+          intendedAmount: purchase.intendedAmount,
+          intendedCurrency: purchase.intendedCurrency,
+          intendedHyphaAmount: purchase.intendedHyphaAmount,
           walletAddress: purchase.walletAddress,
           needsManualMatch,
         });

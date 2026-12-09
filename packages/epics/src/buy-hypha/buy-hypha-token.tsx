@@ -4,7 +4,12 @@ import { useCallback, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import useSWR from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
-import type { InvestorBankTransferPurchase } from '@hypha-platform/core/client';
+import {
+  useSpaceBySlug,
+  type BuyHyphaCurrency,
+  type InvestorBankTransferPurchase,
+} from '@hypha-platform/core/client';
+import type { InvestorPortalSpace } from './buy-hypha-banner';
 
 import { useVirtualAccounts } from '../banking/hooks';
 import { selectBuyHyphaBankAccounts } from './buy-hypha-accounts';
@@ -16,7 +21,13 @@ import {
   submitInvestorBankTransferPurchase,
 } from './investor-purchase-client';
 
-export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
+export function BuyHyphaToken({
+  spaceSlug,
+  space: initialSpace,
+}: {
+  spaceSlug: string | null;
+  space?: InvestorPortalSpace | null;
+}) {
   const t = useTranslations('BuyHypha');
   const { isAuthenticated, isLoading, login, getAccessToken } =
     useAuthentication();
@@ -49,39 +60,68 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
     accounts,
     isLoading: accountsLoading,
     error: accountsError,
+    refresh: refreshAccounts,
   } = useVirtualAccounts({
     basePath: spaceSlug ? `/api/v1/spaces/${spaceSlug}/funding` : undefined,
     enabled: Boolean(spaceSlug) && isAuthenticated,
   });
+  const [retrying, setRetrying] = useState(false);
 
   const bankAccounts = selectBuyHyphaBankAccounts(accounts);
 
-  const onSentTransfer = useCallback(async () => {
-    if (submitting) return;
-    setSubmitting(true);
-    setSubmitError(null);
-    try {
-      const token = await getAccessToken();
-      if (!token) {
-        throw new InvestorPurchaseRequestError('failed');
-      }
-      const next = await submitInvestorBankTransferPurchase(token);
-      await mutate(next, { revalidate: false });
-    } catch (error) {
-      const noWallet =
-        error instanceof InvestorPurchaseRequestError &&
-        error.code === 'no-wallet';
-      setSubmitError(noWallet ? t('noWallet') : t('error'));
-    } finally {
-      setSubmitting(false);
+  const onRetry = useCallback(() => {
+    if (!spaceSlug && typeof window !== 'undefined') {
+      window.location.reload();
+      return;
     }
-  }, [getAccessToken, mutate, submitting, t]);
+    setRetrying(true);
+    void Promise.all([mutate(), refreshAccounts()]).finally(() => {
+      setRetrying(false);
+    });
+  }, [mutate, refreshAccounts, spaceSlug]);
+
+  const { space: liveSpace } = useSpaceBySlug(spaceSlug ?? '');
+  const space: InvestorPortalSpace | null = liveSpace
+    ? {
+        title: liveSpace.title,
+        description: liveSpace.description,
+        leadImage: liveSpace.leadImage ?? null,
+        logoUrl: liveSpace.logoUrl ?? null,
+      }
+    : initialSpace ?? null;
+
+  const onSentTransfer = useCallback(
+    async (amount: string, currency: BuyHyphaCurrency) => {
+      if (submitting) return;
+      setSubmitting(true);
+      setSubmitError(null);
+      try {
+        const token = await getAccessToken();
+        if (!token) {
+          throw new InvestorPurchaseRequestError('failed');
+        }
+        const next = await submitInvestorBankTransferPurchase(token, {
+          amount,
+          currency,
+        });
+        await mutate(next, { revalidate: false });
+      } catch (error) {
+        const noWallet =
+          error instanceof InvestorPurchaseRequestError &&
+          error.code === 'no-wallet';
+        setSubmitError(noWallet ? t('noWallet') : t('error'));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [getAccessToken, mutate, submitting, t],
+  );
 
   const view = resolveBuyHyphaView({
     isAuthLoading: isLoading,
     isAuthenticated,
     spaceSlug,
-    accountsLoading,
+    accountsLoading: accountsLoading || retrying,
     accountsError: Boolean(accountsError),
     bankAccounts,
     purchaseLoading,
@@ -93,15 +133,19 @@ export function BuyHyphaToken({ spaceSlug }: { spaceSlug: string | null }) {
     purchaseSubmitted: Boolean(purchase?.submittedAt),
     purchaseWallet: purchase?.walletAddress ?? '',
     purchaseReference: purchase?.transferReference ?? '',
+    purchaseIntendedAmount: purchase?.intendedAmount ?? null,
+    purchaseIntendedCurrency: purchase?.intendedCurrency ?? null,
+    purchaseIntendedHyphaAmount: purchase?.intendedHyphaAmount ?? null,
     submitting,
     submitError,
     onSignIn: () => {
       login();
     },
-    onSentTransfer: () => {
-      void onSentTransfer();
+    onSentTransfer: (amount, currency) => {
+      void onSentTransfer(amount, currency);
     },
+    onRetry,
   });
 
-  return <BuyHyphaCheckout view={view} />;
+  return <BuyHyphaCheckout view={view} space={space} />;
 }

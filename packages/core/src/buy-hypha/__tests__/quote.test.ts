@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseBuyAmount, quoteHyphaBuy, sanitizeBuyAmount } from '../quote';
+import {
+  parseBuyAmount,
+  parseInvestorIntent,
+  quoteHyphaBuy,
+  sanitizeBuyAmount,
+} from '../quote';
 
 describe('parseBuyAmount', () => {
   it('accepts a positive amount with up to 2 decimals', () => {
@@ -59,5 +64,26 @@ describe('quoteHyphaBuy', () => {
     expect(
       quoteHyphaBuy({ fiatAmount: 10, currency: 'eur', eurUsdRate: 0 }),
     ).toBeNull();
+  });
+});
+
+describe('parseInvestorIntent', () => {
+  it('quotes USD and leaves EUR HYPHA empty without a rate', () => {
+    expect(parseInvestorIntent({ amount: '10000', currency: 'usd' })).toEqual({
+      amount: '10000.00',
+      currency: 'usd',
+      hyphaAmount: '40000.00',
+    });
+    expect(parseInvestorIntent({ amount: '10000', currency: 'eur' })).toEqual({
+      amount: '10000.00',
+      currency: 'eur',
+      hyphaAmount: null,
+    });
+  });
+
+  it('rejects a missing amount or currency', () => {
+    expect(parseInvestorIntent({ amount: '', currency: 'usd' })).toBeNull();
+    expect(parseInvestorIntent({ amount: '10', currency: 'gbp' })).toBeNull();
+    expect(parseInvestorIntent(null)).toBeNull();
   });
 });

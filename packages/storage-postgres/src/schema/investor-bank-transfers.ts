@@ -33,6 +33,12 @@ export const investorBankTransfers = pgTable(
     walletAddress: text('wallet_address'),
     transferReference: text('transfer_reference'),
     status: text('status').$type<InvestorBankTransferStatus>().notNull(),
+    intendedAmount: numeric('intended_amount', { precision: 18, scale: 2 }),
+    intendedCurrency: text('intended_currency'),
+    intendedHyphaAmount: numeric('intended_hypha_amount', {
+      precision: 18,
+      scale: 2,
+    }),
     receivedAmount: numeric('received_amount', { precision: 18, scale: 2 }),
     receivedCurrency: text('received_currency'),
     bridgeActivityId: text('bridge_activity_id'),

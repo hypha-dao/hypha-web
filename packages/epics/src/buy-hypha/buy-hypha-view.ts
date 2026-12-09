@@ -1,3 +1,4 @@
+import type { BuyHyphaCurrency } from '@hypha-platform/core/client';
 import type { BankVirtualAccountPublic } from '../banking/hooks/types';
 import type { BuyHyphaCheckoutView } from './buy-hypha-checkout';
 
@@ -14,14 +15,18 @@ export function resolveBuyHyphaView(input: {
   purchaseSubmitted: boolean;
   purchaseWallet: string;
   purchaseReference: string;
+  purchaseIntendedAmount: string | null;
+  purchaseIntendedCurrency: string | null;
+  purchaseIntendedHyphaAmount: string | null;
   submitting: boolean;
   submitError: string | null;
   onSignIn: () => void;
-  onSentTransfer: () => void;
+  onSentTransfer: (amount: string, currency: BuyHyphaCurrency) => void;
+  onRetry: () => void;
 }): BuyHyphaCheckoutView {
   if (!input.isAuthenticated) {
     if (input.isAuthLoading) {
-      return { kind: 'preparing' };
+      return { kind: 'loading' };
     }
     return { kind: 'signed-out', onSignIn: input.onSignIn };
   }
@@ -31,6 +36,9 @@ export function resolveBuyHyphaView(input: {
       kind: 'received',
       walletAddress: input.purchaseWallet,
       transferReference: input.purchaseReference,
+      intendedAmount: input.purchaseIntendedAmount,
+      intendedCurrency: input.purchaseIntendedCurrency,
+      intendedHyphaAmount: input.purchaseIntendedHyphaAmount,
     };
   }
 
@@ -39,27 +47,30 @@ export function resolveBuyHyphaView(input: {
       kind: 'pending',
       walletAddress: input.purchaseWallet,
       transferReference: input.purchaseReference,
+      intendedAmount: input.purchaseIntendedAmount,
+      intendedCurrency: input.purchaseIntendedCurrency,
+      intendedHyphaAmount: input.purchaseIntendedHyphaAmount,
     };
   }
 
   if (input.purchaseLoading && !input.purchaseReference) {
-    return { kind: 'preparing' };
+    return { kind: 'loading' };
   }
 
   if (input.purchaseError && !input.purchaseReference) {
-    return { kind: 'unavailable' };
+    return { kind: 'unavailable', onRetry: input.onRetry };
   }
 
   if (!input.spaceSlug) {
-    return { kind: 'unavailable' };
+    return { kind: 'unavailable', onRetry: input.onRetry };
   }
 
   if (input.accountsLoading && input.bankAccounts.length === 0) {
-    return { kind: 'loading-account' };
+    return { kind: 'loading' };
   }
 
   if (input.accountsError || input.bankAccounts.length === 0) {
-    return { kind: 'unavailable' };
+    return { kind: 'unavailable', onRetry: input.onRetry };
   }
 
   return {

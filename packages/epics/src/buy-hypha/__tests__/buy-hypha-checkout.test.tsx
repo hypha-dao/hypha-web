@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BuyHyphaCheckout } from '../buy-hypha-checkout';
 import {
@@ -14,13 +14,20 @@ vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => {
     const messages: Record<string, Record<string, string>> = {
       BuyHypha: {
-        headline: 'Buy HYPHA',
+        headline: 'Investor Portal',
         tagline:
           'Pay by bank transfer. After we receive it, HYPHA is sent to your wallet.',
         hypha: 'HYPHA',
         price: '1 HYPHA = {price}',
         bankLoading: 'Loading bank details…',
         bankUnavailable: 'Bank details are not available right now.',
+        retry: 'Retry',
+        amount: 'Amount',
+        youReceive: 'You receive',
+        eurHyphaLater: 'HYPHA is calculated from the amount we receive.',
+        intendedAmount: 'Your investment',
+        invalidAmount: 'Enter an amount.',
+        sendThisAmount: 'Send this amount with your reference.',
         reference: 'Transfer reference',
         referenceHint: 'Include this exact reference on your transfer.',
         anyAmount: 'Send any amount.',
@@ -99,7 +106,10 @@ vi.mock('../../banking/components/inline-copy-row', () => ({
 
 vi.mock('@hypha-platform/ui', async () => {
   const React = await import('react');
-  const TabsContext = React.createContext('va-preview-eur');
+  const TabsContext = React.createContext({
+    value: 'va-preview-eur',
+    onValueChange: (_value: string) => undefined,
+  });
   return {
     Button: ({
       children,
@@ -109,17 +119,58 @@ vi.mock('@hypha-platform/ui', async () => {
     ),
     Image: (props: React.ImgHTMLAttributes<HTMLImageElement>) =>
       React.createElement('img', { alt: '', ...props }),
+    Input: ({
+      rightIcon: _rightIcon,
+      leftIcon: _leftIcon,
+      ...props
+    }: React.InputHTMLAttributes<HTMLInputElement> & {
+      rightIcon?: React.ReactNode;
+      leftIcon?: React.ReactNode;
+    }) => <input {...props} />,
+    Label: ({
+      children,
+      ...props
+    }: React.LabelHTMLAttributes<HTMLLabelElement>) => (
+      <label {...props}>{children}</label>
+    ),
+    Amount: ({
+      value,
+      children,
+    }: {
+      value?: number;
+      children?: React.ReactNode;
+    }) => (
+      <span>
+        {value ?? 0} {children}
+      </span>
+    ),
     Tabs: ({
       children,
       defaultValue,
+      value,
+      onValueChange,
     }: {
       children: React.ReactNode;
       defaultValue?: string;
-    }) => (
-      <TabsContext.Provider value={defaultValue ?? ''}>
-        <div>{children}</div>
-      </TabsContext.Provider>
-    ),
+      value?: string;
+      onValueChange?: (next: string) => void;
+    }) => {
+      const [internal, setInternal] = React.useState(defaultValue ?? '');
+      const current = value ?? internal;
+      return (
+        <TabsContext.Provider
+          value={{
+            value: current,
+            onValueChange: (next) => {
+              setInternal(next);
+              onValueChange?.(next);
+            },
+          }}
+        >
+          <div>{children}</div>
+        </TabsContext.Provider>
+      );
+    },
     TabsList: ({ children }: { children: React.ReactNode }) => (
       <div role="tablist">{children}</div>
     ),
@@ -129,12 +180,19 @@ vi.mock('@hypha-platform/ui', async () => {
     }: {
       children: React.ReactNode;
       value: string;
-    }) => (
-      <button type="button" role="tab">
-        {children}
-        <span className="sr-only">{value}</span>
-      </button>
-    ),
+    }) => {
+      const tabs = React.useContext(TabsContext);
+      return (
+        <button
+          type="button"
+          role="tab"
+          onClick={() => tabs.onValueChange(value)}
+        >
+          {children}
+          <span className="sr-only">{value}</span>
+        </button>
+      );
+    },
     TabsContent: ({
       children,
       value,
@@ -142,8 +200,8 @@ vi.mock('@hypha-platform/ui', async () => {
       children: React.ReactNode;
       value: string;
     }) => {
-      const active = React.useContext(TabsContext);
-      return active === value ? <div>{children}</div> : null;
+      const tabs = React.useContext(TabsContext);
+      return tabs.value === value ? <div>{children}</div> : null;
     },
   };
 });
@@ -155,9 +213,24 @@ afterEach(() => {
 describe('BuyHyphaCheckout', () => {
   it('shows a sign-in CTA when signed out', () => {
     render(
-      <BuyHyphaCheckout view={{ kind: 'signed-out', onSignIn: vi.fn() }} />,
+      <BuyHyphaCheckout
+        view={{ kind: 'signed-out', onSignIn: vi.fn() }}
+        space={{
+          title: 'Hypha Platform',
+          description:
+            'Build Anything, Together. The Hypha Platform Space drives a collaborative, use-case-based roadmap and platform enhancements.',
+          leadImage:
+            'https://bovzk9ehhu.ufs.sh/f/6MiOwFUJuAcoGxIfQLK7x4c73A21VI86MfCESDnomK5h0lwZ',
+          logoUrl:
+            'https://bovzk9ehhu.ufs.sh/f/6MiOwFUJuAcolf605bNdgRQ15lZ9nPEetG6yAOofIFmBXpwH',
+        }}
+      />,
     );
-    expect(screen.getByRole('heading', { name: 'Buy HYPHA' })).toBeTruthy();
+    expect(screen.getByText('Hypha Platform')).toBeTruthy();
+    expect(screen.getByText(/Build Anything, Together/)).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Investor Portal' }),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     expect(
       screen.getByText(
@@ -190,10 +263,39 @@ describe('BuyHyphaCheckout', () => {
       screen.queryByRole('button', { name: 'COPY INSTRUCTIONS' }),
     ).toBeNull();
     expect(screen.queryByText('Treasury destination')).toBeNull();
-    expect(screen.queryByLabelText('Amount')).toBeNull();
+    expect(screen.getByLabelText('Amount')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: "I've sent the transfer" }),
     ).toBeTruthy();
+  });
+
+  it('quotes HYPHA live for USD and defers the EUR quote', () => {
+    render(
+      <BuyHyphaCheckout
+        view={{
+          kind: 'bank',
+          accounts: [
+            BUY_HYPHA_PREVIEW_EUR_ACCOUNT,
+            BUY_HYPHA_PREVIEW_USD_ACCOUNT,
+          ],
+          transferReference: 'HYPHA-K7M2Q9NX',
+          submitting: false,
+          submitError: null,
+          onSentTransfer: vi.fn(),
+        }}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Amount'), {
+      target: { value: '10000' },
+    });
+    expect(
+      screen.getByText('HYPHA is calculated from the amount we receive.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /USD · ACH/ }));
+    expect(screen.getByText(/40000/)).toBeTruthy();
+    expect(
+      screen.queryByText('HYPHA is calculated from the amount we receive.'),
+    ).toBeNull();
   });
 
   it('shows the pending confirmation and wallet', () => {
@@ -203,6 +305,9 @@ describe('BuyHyphaCheckout', () => {
           kind: 'pending',
           walletAddress: '0xA11CE00000000000000000000000000000000B0B',
           transferReference: 'HYPHA-K7M2Q9NX',
+          intendedAmount: '10000.00',
+          intendedCurrency: 'usd',
+          intendedHyphaAmount: '40000.00',
         }}
       />,
     );
@@ -215,6 +320,8 @@ describe('BuyHyphaCheckout', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText('Transfer reference: HYPHA-K7M2Q9NX')).toBeTruthy();
+    expect(screen.getByText(/Your investment/)).toBeTruthy();
+    expect(screen.getByText(/40000/)).toBeTruthy();
   });
 
   it('shows the received success state', () => {
@@ -224,6 +331,9 @@ describe('BuyHyphaCheckout', () => {
           kind: 'received',
           walletAddress: '0xA11CE00000000000000000000000000000000B0B',
           transferReference: 'HYPHA-K7M2Q9NX',
+          intendedAmount: '10000.00',
+          intendedCurrency: 'usd',
+          intendedHyphaAmount: '40000.00',
         }}
       />,
     );
@@ -233,10 +343,36 @@ describe('BuyHyphaCheckout', () => {
     expect(screen.getByText('Thank you.')).toBeTruthy();
   });
 
-  it('shows the unavailable error', () => {
-    render(<BuyHyphaCheckout view={{ kind: 'unavailable' }} />);
+  it('keeps the transfer layout while preparing the account', () => {
+    render(<BuyHyphaCheckout view={{ kind: 'loading' }} />);
+    expect(
+      screen.getByRole('heading', { name: 'Investor Portal' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(
+      'Preparing your account…',
+    );
+    expect(screen.getByText('What you get')).toBeTruthy();
+    expect(screen.getByText('How it works')).toBeTruthy();
+    expect(
+      document
+        .querySelector('[aria-current="step"]')
+        ?.closest('li')
+        ?.textContent?.includes('Transfer'),
+    ).toBe(true);
+  });
+
+  it('keeps the transfer layout when bank details are unavailable', () => {
+    const onRetry = vi.fn();
+    render(<BuyHyphaCheckout view={{ kind: 'unavailable', onRetry }} />);
+    expect(
+      screen.getByRole('heading', { name: 'Investor Portal' }),
+    ).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe(
       'Bank details are not available right now.',
     );
+    expect(screen.getByText('What you get')).toBeTruthy();
+    expect(screen.getByText('How it works')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

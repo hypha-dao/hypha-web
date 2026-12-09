@@ -4,6 +4,7 @@ import { resolveBuyHyphaView } from '../buy-hypha-view';
 
 const onSignIn = vi.fn();
 const onSentTransfer = vi.fn();
+const onRetry = vi.fn();
 
 function baseInput(
   overrides: Partial<Parameters<typeof resolveBuyHyphaView>[0]> = {},
@@ -21,10 +22,14 @@ function baseInput(
     purchaseSubmitted: false,
     purchaseWallet: '0xA11CE00000000000000000000000000000000B0B',
     purchaseReference: 'HYPHA-K7M2Q9NX',
+    purchaseIntendedAmount: '10000.00',
+    purchaseIntendedCurrency: 'usd',
+    purchaseIntendedHyphaAmount: '40000.00',
     submitting: false,
     submitError: null,
     onSignIn,
     onSentTransfer,
+    onRetry,
     ...overrides,
   };
 }
@@ -64,14 +69,35 @@ describe('resolveBuyHyphaView', () => {
     ).toBe('received');
   });
 
+  it('keeps the signed-in layout while the account is preparing', () => {
+    expect(
+      resolveBuyHyphaView(
+        baseInput({
+          purchaseLoading: true,
+          purchaseReference: '',
+          bankAccounts: [],
+        }),
+      ).kind,
+    ).toBe('loading');
+    expect(
+      resolveBuyHyphaView(
+        baseInput({ accountsLoading: true, bankAccounts: [] }),
+      ).kind,
+    ).toBe('loading');
+  });
+
   it('shows unavailable when bank details cannot be loaded', () => {
+    const retry = vi.fn();
     expect(
       resolveBuyHyphaView(baseInput({ spaceSlug: null, bankAccounts: [] }))
         .kind,
     ).toBe('unavailable');
-    expect(
-      resolveBuyHyphaView(baseInput({ accountsError: true, bankAccounts: [] }))
-        .kind,
-    ).toBe('unavailable');
+    const errored = resolveBuyHyphaView(
+      baseInput({ accountsError: true, bankAccounts: [], onRetry: retry }),
+    );
+    expect(errored.kind).toBe('unavailable');
+    if (errored.kind !== 'unavailable') return;
+    errored.onRetry();
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

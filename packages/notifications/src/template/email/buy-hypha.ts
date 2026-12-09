@@ -64,11 +64,15 @@ export function emailInvestorTransferReceived({
 
 export function emailMembersInvestmentReceived({
   amountLabel,
+  intendedLabel,
+  hyphaLabel,
   walletLabel,
   needsManualMatch,
   appUrl,
 }: {
   amountLabel: string;
+  intendedLabel?: string | null;
+  hyphaLabel?: string | null;
   walletLabel?: string | null;
   needsManualMatch: boolean;
   appUrl?: string;
@@ -77,6 +81,12 @@ export function emailMembersInvestmentReceived({
   const preheader = needsManualMatch
     ? `${amountLabel} needs a manual match.`
     : `${amountLabel} received.`;
+  const intendedLine = intendedLabel
+    ? paragraphHtml(`Entered: ${strong(intendedLabel)}`)
+    : '';
+  const hyphaLine = hyphaLabel
+    ? paragraphHtml(`HYPHA: ${strong(hyphaLabel)}`)
+    : '';
   const walletLine = walletLabel
     ? paragraphHtml(`Wallet: ${strong(walletLabel)}`)
     : '';
@@ -93,6 +103,8 @@ export function emailMembersInvestmentReceived({
       appUrl,
       contentHtml: [
         paragraphHtml(`Amount: ${strong(amountLabel)}`),
+        intendedLine,
+        hyphaLine,
         walletLine,
         matchLine,
       ].join(''),

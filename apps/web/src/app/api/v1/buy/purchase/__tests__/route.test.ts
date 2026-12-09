@@ -29,6 +29,24 @@ vi.mock('@hypha-platform/core/server', () => ({
   resolveInvestorWalletAddress: mocks.resolveInvestorWalletAddress,
   verifyPrivyAuthToken: mocks.verifyPrivyAuthToken,
   SignedInPersonRequiredError: mocks.SignedInPersonRequiredError,
+  parseInvestorIntent: (body: unknown) => {
+    if (body == null || typeof body !== 'object') return null;
+    const record = body as { amount?: unknown; currency?: unknown };
+    if (record.currency !== 'eur' && record.currency !== 'usd') return null;
+    if (
+      typeof record.amount !== 'string' ||
+      !/^\d+(\.\d{1,2})?$/.test(record.amount)
+    ) {
+      return null;
+    }
+    const value = Number(record.amount);
+    if (!Number.isFinite(value) || value <= 0) return null;
+    return {
+      amount: value.toFixed(2),
+      currency: record.currency,
+      hyphaAmount: record.currency === 'usd' ? (value / 0.25).toFixed(2) : null,
+    };
+  },
 }));
 vi.mock('@hypha-platform/notifications/server', () => ({
   notifyInvestorTransferSubmitted: mocks.notifyInvestorTransferSubmitted,
@@ -50,6 +68,9 @@ const purchase = {
   walletAddress: null as string | null,
   transferReference: 'HYPHA-K7M2Q9NX',
   status: 'pending',
+  intendedAmount: null,
+  intendedCurrency: null,
+  intendedHyphaAmount: null,
   receivedAmount: null,
   receivedCurrency: null,
   submittedAt: null as string | null,
@@ -66,11 +87,20 @@ function get() {
   );
 }
 
-function post() {
+function post(
+  body: { amount: string; currency: string } = {
+    amount: '10000.00',
+    currency: 'usd',
+  },
+) {
   return POST(
     new NextRequest('http://localhost/api/v1/buy/purchase/submit', {
       method: 'POST',
-      headers: { Authorization: 'Bearer token' },
+      headers: {
+        Authorization: 'Bearer token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
     }),
   );
 }
@@ -140,6 +170,12 @@ describe('POST /api/v1/buy/purchase/submit', () => {
     expect(mocks.submitInvestorPurchase).not.toHaveBeenCalled();
   });
 
+  it('returns 400 without a valid amount', async () => {
+    const res = await post({ amount: '', currency: 'usd' });
+    expect(res.status).toBe(400);
+    expect(mocks.submitInvestorPurchase).not.toHaveBeenCalled();
+  });
+
   it('persists the authenticated wallet, not a client-supplied one', async () => {
     const res = await post();
     expect(res.status).toBe(200);
@@ -148,7 +184,13 @@ describe('POST /api/v1/buy/purchase/submit', () => {
       privyUserId: 'did:privy:ada',
     });
     expect(mocks.submitInvestorPurchase).toHaveBeenCalledWith(
-      { personId: 42, walletAddress: WALLET },
+      {
+        personId: 42,
+        walletAddress: WALLET,
+        intendedAmount: '10000.00',
+        intendedCurrency: 'usd',
+        intendedHyphaAmount: '40000.00',
+      },
       expect.anything(),
     );
     expect(mocks.notifyInvestorTransferSubmitted).toHaveBeenCalledWith({

@@ -17,6 +17,11 @@ export type InvestorBankTransferPurchase = {
   walletAddress: string | null;
   transferReference: string | null;
   status: InvestorPurchaseStatus;
+  /** Amount the investor typed, in `intendedCurrency`. */
+  intendedAmount: string | null;
+  intendedCurrency: string | null;
+  /** HYPHA quote at submit when a USD rate was available. */
+  intendedHyphaAmount: string | null;
   receivedAmount: string | null;
   receivedCurrency: string | null;
   submittedAt: string | null;

@@ -2,6 +2,7 @@
 
 import {
   isInvestorPurchaseStatus,
+  type BuyHyphaCurrency,
   type InvestorBankTransferPurchase,
 } from '@hypha-platform/core/client';
 
@@ -50,10 +51,15 @@ export async function fetchInvestorPurchase(
 
 export async function submitInvestorBankTransferPurchase(
   token: string,
+  intent: { amount: string; currency: BuyHyphaCurrency },
 ): Promise<InvestorBankTransferPurchase> {
   const response = await fetch('/api/v1/buy/purchase/submit', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(intent),
   });
   if (response.status === 422) {
     throw new InvestorPurchaseRequestError('no-wallet');

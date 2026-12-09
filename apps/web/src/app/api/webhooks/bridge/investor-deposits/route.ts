@@ -83,6 +83,9 @@ export async function POST(request: Request) {
           slugs: memberSlugs,
           receivedAmount: item.purchase.receivedAmount,
           receivedCurrency: item.purchase.receivedCurrency,
+          intendedAmount: item.purchase.intendedAmount,
+          intendedCurrency: item.purchase.intendedCurrency,
+          intendedHyphaAmount: item.purchase.intendedHyphaAmount,
           walletAddress: item.purchase.walletAddress,
           needsManualMatch: item.needsManualMatch,
         });

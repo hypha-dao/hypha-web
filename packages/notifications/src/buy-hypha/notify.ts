@@ -95,18 +95,28 @@ export async function notifyMembersInvestmentReceived({
   slugs,
   receivedAmount,
   receivedCurrency,
+  intendedAmount,
+  intendedCurrency,
+  intendedHyphaAmount,
   walletAddress,
   needsManualMatch,
 }: {
   slugs: string[];
   receivedAmount: string | null;
   receivedCurrency: string | null;
+  intendedAmount?: string | null;
+  intendedCurrency?: string | null;
+  intendedHyphaAmount?: string | null;
   walletAddress: string | null;
   needsManualMatch: boolean;
 }): Promise<void> {
   if (slugs.length === 0) return;
   const mail = emailMembersInvestmentReceived({
     amountLabel: amountLabel(receivedAmount, receivedCurrency),
+    intendedLabel: intendedAmount
+      ? amountLabel(intendedAmount, intendedCurrency ?? null)
+      : null,
+    hyphaLabel: intendedHyphaAmount ? `${intendedHyphaAmount} HYPHA` : null,
     walletLabel: shortWalletAddress(walletAddress) || null,
     needsManualMatch,
     appUrl: getAppBaseUrl(),

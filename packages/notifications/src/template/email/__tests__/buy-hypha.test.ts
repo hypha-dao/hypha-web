@@ -27,11 +27,14 @@ describe('buy HYPHA emails', () => {
   it('tells members a new investment arrived, without extra PII', () => {
     const email = emailMembersInvestmentReceived({
       amountLabel: '€15,000.00',
+      intendedLabel: '€15,000.00',
+      hyphaLabel: '40000.00 HYPHA',
       walletLabel: '0xA11C…0B0B',
       needsManualMatch: false,
     });
     expect(email.subject).toBe('New investment received');
     expect(email.body).toContain('€15,000.00');
+    expect(email.body).toContain('40000.00 HYPHA');
     expect(email.body).toContain('0xA11C…0B0B');
     expect(email.body).not.toContain('invoice-sentinel-absent');
   });

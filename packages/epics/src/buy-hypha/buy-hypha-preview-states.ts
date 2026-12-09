@@ -1,5 +1,6 @@
 export const BUY_HYPHA_PREVIEW_STATES = [
   'signed-out',
+  'loading',
   'bank',
   'pending',
   'received',

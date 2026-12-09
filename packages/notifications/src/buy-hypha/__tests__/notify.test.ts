@@ -80,6 +80,9 @@ describe('buy HYPHA notification fan-out', () => {
       slugs: ['ada', 'bob'],
       receivedAmount: '15000.00',
       receivedCurrency: 'eur',
+      intendedAmount: '15000.00',
+      intendedCurrency: 'eur',
+      intendedHyphaAmount: null,
       walletAddress: '0xA11CE00000000000000000000000000000000B0B',
       needsManualMatch: false,
     });
@@ -95,6 +98,7 @@ describe('buy HYPHA notification fan-out', () => {
     const body = mocks.sendEmailNotifications.mock.calls[0]?.[0]
       ?.body as string;
     expect(body).toContain('15000.00 EUR');
+    expect(body).toContain('Entered:');
     expect(body).toContain('0xA11C…0B0B');
     expect(body).not.toContain('ada@example.test');
   });

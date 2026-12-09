@@ -11,6 +11,9 @@ const purchase = {
   walletAddress: null,
   transferReference: 'HYPHA-K7M2Q9NX',
   status: 'pending',
+  intendedAmount: null,
+  intendedCurrency: null,
+  intendedHyphaAmount: null,
   receivedAmount: null,
   receivedCurrency: null,
   submittedAt: null,
@@ -54,7 +57,10 @@ describe('submitInvestorBankTransferPurchase', () => {
       }),
     );
     await expect(
-      submitInvestorBankTransferPurchase('token-sentinel'),
+      submitInvestorBankTransferPurchase('token-sentinel', {
+        amount: '10000.00',
+        currency: 'usd',
+      }),
     ).rejects.toEqual(
       expect.objectContaining({
         name: 'InvestorPurchaseRequestError',

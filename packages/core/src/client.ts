@@ -38,10 +38,12 @@ export {
 } from './banking/normalize-email-for-bypass';
 export {
   parseBuyAmount,
+  parseInvestorIntent,
   quoteHyphaBuy,
   sanitizeBuyAmount,
   type BuyHyphaCurrency,
   type HyphaBuyQuote,
+  type InvestorSubmitIntent,
 } from './buy-hypha/quote';
 export {
   INVESTOR_PURCHASE_STATUSES,

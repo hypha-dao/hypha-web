@@ -84,3 +84,28 @@ export function quoteHyphaBuy(input: {
     hyphaAmount: (hyphaCents / 100).toFixed(2),
   };
 }
+
+export type InvestorSubmitIntent = {
+  amount: string;
+  currency: BuyHyphaCurrency;
+  hyphaAmount: string | null;
+};
+
+/** Reads the typed amount and rail currency from the submit body. */
+export function parseInvestorIntent(
+  body: unknown,
+): InvestorSubmitIntent | null {
+  if (body == null || typeof body !== 'object') return null;
+  const record = body as Record<string, unknown>;
+  const currency = record.currency;
+  if (currency !== 'eur' && currency !== 'usd') return null;
+  const raw = typeof record.amount === 'string' ? record.amount : '';
+  const parsed = parseBuyAmount(raw);
+  if (parsed == null) return null;
+  const quote = quoteHyphaBuy({ fiatAmount: parsed, currency });
+  return {
+    amount: parsed.toFixed(2),
+    currency,
+    hyphaAmount: quote?.hyphaAmount ?? null,
+  };
+}

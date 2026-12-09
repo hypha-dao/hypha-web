@@ -1,0 +1,255 @@
+// @vitest-environment jsdom
+
+import React from 'react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { SWRConfig } from 'swr';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BuyHyphaToken } from '../buy-hypha-token';
+import { BUY_HYPHA_PREVIEW_PURCHASE } from '../buy-hypha-fixtures';
+
+vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
+  useTranslations: (namespace: string) => {
+    const messages: Record<string, Record<string, string>> = {
+      BuyHypha: {
+        headline: 'Investor Portal',
+        amount: 'Amount',
+        youReceive: 'You receive',
+        eurHyphaLater: 'HYPHA is calculated from the amount we receive.',
+        intendedAmount: 'Your investment',
+        invalidAmount: 'Enter an amount.',
+        sendThisAmount: 'Send this amount with your reference.',
+        tagline:
+          'Pay by bank transfer. After we receive it, HYPHA is sent to your wallet.',
+        hypha: 'HYPHA',
+        price: '1 HYPHA = {price}',
+        bankLoading: 'Loading bank details…',
+        bankUnavailable: 'Bank details are not available right now.',
+        retry: 'Retry',
+        reference: 'Transfer reference',
+        referenceHint: 'Include this exact reference on your transfer.',
+        anyAmount: 'Send any amount.',
+        sentTransfer: "I've sent the transfer",
+        submitting: 'Saving…',
+        preparing: 'Preparing your account…',
+        pendingTitle: 'Transfer submitted',
+        pendingBody:
+          "We'll confirm receipt, then HYPHA is sent to your wallet.",
+        walletAddress: 'Your wallet',
+        receivedTitle: 'Transfer received',
+        receivedBody: 'HYPHA will be sent to your wallet.',
+        thankYou: 'Thank you.',
+        error: 'Something went wrong. Try again.',
+        noWallet: 'Your account needs a wallet.',
+        howItWorks: 'How it works',
+        whatYouGet: 'What you get',
+        whatYouGetBody:
+          'HYPHA is sent to your wallet after we receive your transfer.',
+        stepSignIn: 'Sign in',
+        stepTransfer: 'Transfer',
+        stepConfirm: 'Confirmation',
+        stepSignInBody: 'Sign in with your Hypha account.',
+        stepTransferBody: 'Send any amount with your unique reference.',
+        stepConfirmBody: 'We confirm receipt, then send HYPHA to your wallet.',
+        railEur: 'EUR · SEPA',
+        railUsd: 'USD · ACH',
+        timelineSignedIn: 'Signed in',
+        timelineSent: 'Transfer sent',
+        timelineReceived: 'Received',
+      },
+      Navigation: {
+        signIn: 'Sign in',
+      },
+    };
+    return (key: string, values?: Record<string, string>) => {
+      const template = messages[namespace]?.[key] ?? key;
+      if (!values) return template;
+      return Object.entries(values).reduce(
+        (text, [name, value]) => text.replace(`{${name}}`, value),
+        template,
+      );
+    };
+  },
+}));
+
+vi.mock('@hypha-platform/authentication', () => ({
+  useAuthentication: () => ({
+    isAuthenticated: true,
+    isLoading: false,
+    login: vi.fn(),
+    getAccessToken: async () => 'token',
+    user: { id: 'did:privy:buy-hypha-test' },
+  }),
+}));
+
+vi.mock('../../banking/components/deposit-instructions-fields', () => ({
+  DepositInstructionsPanel: () => null,
+}));
+
+vi.mock('../../banking/components/inline-copy-row', () => ({
+  InlineCopyRow: ({ label, value }: { label?: string; value: string }) => (
+    <div>{label ? `${label}: ${value}` : value}</div>
+  ),
+}));
+
+vi.mock('@hypha-platform/ui', async () => {
+  const React = await import('react');
+  return {
+    Button: ({
+      children,
+      ...props
+    }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+      <button {...props}>{children}</button>
+    ),
+    Image: (props: React.ImgHTMLAttributes<HTMLImageElement>) =>
+      React.createElement('img', { alt: '', ...props }),
+    Input: ({
+      rightIcon: _rightIcon,
+      leftIcon: _leftIcon,
+      ...props
+    }: React.InputHTMLAttributes<HTMLInputElement> & {
+      rightIcon?: React.ReactNode;
+      leftIcon?: React.ReactNode;
+    }) => <input {...props} />,
+    Label: ({
+      children,
+      ...props
+    }: React.LabelHTMLAttributes<HTMLLabelElement>) => (
+      <label {...props}>{children}</label>
+    ),
+    Amount: ({
+      value,
+      children,
+    }: {
+      value?: number;
+      children?: React.ReactNode;
+    }) => (
+      <span>
+        {value ?? 0} {children}
+      </span>
+    ),
+    Tabs: ({ children }: { children: React.ReactNode }) => (
+      <div>{children}</div>
+    ),
+    TabsList: ({ children }: { children: React.ReactNode }) => (
+      <div>{children}</div>
+    ),
+    TabsTrigger: ({ children }: { children: React.ReactNode }) => (
+      <button type="button">{children}</button>
+    ),
+    TabsContent: ({ children }: { children: React.ReactNode }) => (
+      <div>{children}</div>
+    ),
+  };
+});
+
+const ACCOUNTS_URL = '/api/v1/spaces/hypha-platform/funding/accounts';
+const PURCHASE_URL = '/api/v1/buy/purchase';
+const ACCOUNTS_ERROR = { error: 'Failed to fetch bank accounts' };
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function pendingPurchase() {
+  return {
+    ...BUY_HYPHA_PREVIEW_PURCHASE,
+    submittedAt: null,
+  };
+}
+
+function renderToken() {
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <BuyHyphaToken spaceSlug="hypha-platform" />
+    </SWRConfig>,
+  );
+}
+
+function accountsFetchCount(fetchMock: ReturnType<typeof vi.fn>) {
+  return fetchMock.mock.calls.filter(([input]) =>
+    String(input).includes(ACCOUNTS_URL),
+  ).length;
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('BuyHyphaToken', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes(ACCOUNTS_URL)) {
+          return jsonResponse(ACCOUNTS_ERROR, 500);
+        }
+        if (url.includes(PURCHASE_URL)) {
+          return jsonResponse(pendingPurchase());
+        }
+        return jsonResponse({ error: 'not-found-sentinel' }, 404);
+      }),
+    );
+  });
+
+  it('keeps the transfer layout when funding accounts return 500', async () => {
+    renderToken();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Investor Portal' }),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Bank details are not available right now.',
+      );
+    });
+    expect(screen.getByText('What you get')).toBeTruthy();
+    expect(screen.getByText('How it works')).toBeTruthy();
+    expect(
+      document
+        .querySelector('[aria-current="step"]')
+        ?.closest('li')
+        ?.textContent?.includes('Transfer'),
+    ).toBe(true);
+    expect(
+      screen.queryByRole('button', { name: "I've sent the transfer" }),
+    ).toBeNull();
+
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    expect(accountsFetchCount(fetchMock)).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(accountsFetchCount(fetchMock)).toBe(2);
+    });
+  });
+
+  it('keeps the transfer layout while the signed-in purchase is preparing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => undefined)),
+    );
+    renderToken();
+
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(
+      'Preparing your account…',
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Investor Portal' }),
+    ).toBeTruthy();
+    expect(screen.getByText('What you get')).toBeTruthy();
+    expect(screen.getByText('How it works')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});

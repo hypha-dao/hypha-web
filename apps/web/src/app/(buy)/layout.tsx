@@ -19,7 +19,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Buy Hypha Token',
+  title: 'Investor Portal',
   description:
     'Pay by bank transfer. After we receive it, HYPHA is sent to your account.',
 };
@@ -36,14 +36,19 @@ export default async function BuyLayout({
   const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
 
   return (
-    <Html lang={locale} className={hyphaFontVariables}>
+    <Html
+      lang={locale}
+      className={hyphaFontVariables}
+      themeStorageKey="investor-portal-theme"
+      defaultTheme="dark"
+    >
       <AuthProvider config={{ appId: process.env.NEXT_PUBLIC_PRIVY_APP_ID! }}>
         <SwrProvider>
           <ThemeProvider
             attribute="class"
-            defaultTheme="light"
+            defaultTheme="dark"
             enableSystem={false}
-            storageKey="theme"
+            storageKey="investor-portal-theme"
             disableTransitionOnChange
           >
             <LocalizedIntlProvider locale={locale} messages={messages}>

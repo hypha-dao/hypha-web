@@ -1,5 +1,9 @@
 export { BuyAccountButton, BuyThemeToggle } from './buy-hypha-chrome';
 export { BuyHyphaToken } from './buy-hypha-token';
+export {
+  InvestorPortalBanner,
+  type InvestorPortalSpace,
+} from './buy-hypha-banner';
 export { resolveBuyHyphaView } from './buy-hypha-view';
 export {
   BuyHyphaCheckout,
