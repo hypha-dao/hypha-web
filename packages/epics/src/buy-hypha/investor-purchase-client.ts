@@ -1,13 +1,19 @@
 'use client';
 
 import {
-  createPendingInvestorPurchase,
   isInvestorPurchaseStatus,
-  type CreatePendingInvestorPurchaseInput,
   type InvestorBankTransferPurchase,
 } from '@hypha-platform/core/client';
 
-const STORAGE_KEY = 'hypha.buy.investor-purchase.v1';
+export class InvestorPurchaseRequestError extends Error {
+  readonly code: 'no-wallet' | 'failed';
+
+  constructor(code: 'no-wallet' | 'failed') {
+    super(code);
+    this.name = 'InvestorPurchaseRequestError';
+    this.code = code;
+  }
+}
 
 function isPurchaseRecord(
   value: unknown,
@@ -15,43 +21,45 @@ function isPurchaseRecord(
   if (value == null || typeof value !== 'object') return false;
   const record = value as InvestorBankTransferPurchase;
   return (
-    typeof record.id === 'string' &&
-    typeof record.walletAddress === 'string' &&
-    typeof record.transferReference === 'string' &&
-    isInvestorPurchaseStatus(record.status)
+    typeof record.id === 'string' && isInvestorPurchaseStatus(record.status)
   );
 }
 
-/** Reads the phase-1 stub. Production never treats this as a received transfer. */
-export function readStubInvestorPurchase(): InvestorBankTransferPurchase | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    return isPurchaseRecord(parsed) ? parsed : null;
-  } catch {
-    return null;
+async function readPurchase(
+  response: Response,
+): Promise<InvestorBankTransferPurchase> {
+  const body: unknown = await response.json().catch(() => null);
+  if (!isPurchaseRecord(body)) {
+    throw new InvestorPurchaseRequestError('failed');
   }
+  return body;
 }
 
-export function writeStubInvestorPurchase(
-  purchase: InvestorBankTransferPurchase,
-): void {
-  if (typeof window === 'undefined') return;
-  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(purchase));
+export async function fetchInvestorPurchase(
+  token: string,
+): Promise<InvestorBankTransferPurchase> {
+  const response = await fetch('/api/v1/buy/purchase', {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new InvestorPurchaseRequestError('failed');
+  }
+  return readPurchase(response);
 }
 
-/**
- * Records that the investor has sent the bank transfer.
- *
- * This phase only creates a `pending` record (session stub). It does not
- * confirm Bridge receipt and never returns `received` or `minted`.
- */
-export function submitInvestorBankTransferPurchase(
-  input: CreatePendingInvestorPurchaseInput,
-): InvestorBankTransferPurchase {
-  const purchase = createPendingInvestorPurchase(input);
-  writeStubInvestorPurchase(purchase);
-  return purchase;
+export async function submitInvestorBankTransferPurchase(
+  token: string,
+): Promise<InvestorBankTransferPurchase> {
+  const response = await fetch('/api/v1/buy/purchase/submit', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (response.status === 422) {
+    throw new InvestorPurchaseRequestError('no-wallet');
+  }
+  if (!response.ok) {
+    throw new InvestorPurchaseRequestError('failed');
+  }
+  return readPurchase(response);
 }

@@ -12,7 +12,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
 
+import { APP_CHROME_ICON_TRIGGER } from '../common/chrome-radius';
 import { PersonAvatar } from '../people/components/person-avatar';
 
 function shortWallet(address: string | undefined) {
@@ -117,7 +119,7 @@ export function BuyThemeToggle() {
     <button
       type="button"
       aria-label={dark ? t('switchToLightMode') : t('switchToDarkMode')}
-      className="flex size-9 items-center justify-center text-neutral-11 transition-colors duration-200 hover:bg-neutral-2 hover:text-foreground"
+      className={cn(APP_CHROME_ICON_TRIGGER)}
       onClick={() => setTheme(dark ? 'light' : 'dark')}
     >
       {mounted ? (

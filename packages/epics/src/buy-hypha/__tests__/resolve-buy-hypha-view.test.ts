@@ -3,8 +3,6 @@ import { BUY_HYPHA_PREVIEW_EUR_ACCOUNT } from '../buy-hypha-fixtures';
 import { resolveBuyHyphaView } from '../buy-hypha-view';
 
 const onSignIn = vi.fn();
-const onAmountChange = vi.fn();
-const onCurrencyChange = vi.fn();
 const onSentTransfer = vi.fn();
 
 function baseInput(
@@ -13,21 +11,19 @@ function baseInput(
   return {
     isAuthLoading: false,
     isAuthenticated: true,
-    address: '0xA11CE00000000000000000000000000000000B0B',
     spaceSlug: 'hypha-platform',
     accountsLoading: false,
     accountsError: false,
     bankAccounts: [BUY_HYPHA_PREVIEW_EUR_ACCOUNT],
-    purchaseStatus: null,
+    purchaseLoading: false,
+    purchaseError: false,
+    purchaseStatus: null as 'pending' | 'received' | null,
+    purchaseSubmitted: false,
     purchaseWallet: '0xA11CE00000000000000000000000000000000B0B',
     purchaseReference: 'HYPHA-K7M2Q9NX',
-    amount: '15000',
-    currency: 'eur' as const,
     submitting: false,
     submitError: null,
     onSignIn,
-    onAmountChange,
-    onCurrencyChange,
     onSentTransfer,
     ...overrides,
   };
@@ -41,7 +37,9 @@ describe('resolveBuyHyphaView', () => {
   });
 
   it('shows bank details once the Hypha account is loaded', () => {
-    const view = resolveBuyHyphaView(baseInput());
+    const view = resolveBuyHyphaView(
+      baseInput({ purchaseStatus: 'pending', purchaseSubmitted: false }),
+    );
     expect(view.kind).toBe('bank');
     if (view.kind !== 'bank') return;
     expect(view.transferReference).toBe('HYPHA-K7M2Q9NX');
@@ -49,7 +47,9 @@ describe('resolveBuyHyphaView', () => {
   });
 
   it('shows pending after the investor submits the transfer', () => {
-    const view = resolveBuyHyphaView(baseInput({ purchaseStatus: 'pending' }));
+    const view = resolveBuyHyphaView(
+      baseInput({ purchaseStatus: 'pending', purchaseSubmitted: true }),
+    );
     expect(view.kind).toBe('pending');
     if (view.kind !== 'pending') return;
     expect(view.walletAddress).toBe(

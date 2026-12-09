@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  createPendingInvestorPurchase,
   createTransferReference,
   isInvestorPurchaseStatus,
+  shortWalletAddress,
 } from '../investor-purchase';
 
 describe('createTransferReference', () => {
@@ -17,64 +17,32 @@ describe('createTransferReference', () => {
       /8 bytes/,
     );
   });
-});
 
-describe('createPendingInvestorPurchase', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-09T09:00:00Z'));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('records a pending purchase with the wallet, amount, and reference', () => {
-    const purchase = createPendingInvestorPurchase({
-      id: 'purchase-sentinel',
-      personId: 42,
-      walletAddress: '0x1111111111111111111111111111111111111111',
-      amount: '15000.00',
-      currency: 'eur',
-      transferReference: 'HYPHA-TESTREF1',
-    });
-
-    expect(purchase).toEqual({
-      id: 'purchase-sentinel',
-      personId: 42,
-      walletAddress: '0x1111111111111111111111111111111111111111',
-      amount: '15000.00',
-      currency: 'eur',
-      transferReference: 'HYPHA-TESTREF1',
-      status: 'pending',
-      createdAt: '2026-12-09T09:00:00.000Z',
-      submittedAt: '2026-12-09T09:00:00.000Z',
-      receivedAt: null,
-      mintedAt: null,
-    });
-  });
-
-  it('never marks the stub record received or minted', () => {
-    const purchase = createPendingInvestorPurchase({
-      id: 'purchase-sentinel',
-      personId: null,
-      walletAddress: '0x1111111111111111111111111111111111111111',
-      amount: null,
-      currency: 'usd',
-      transferReference: 'HYPHA-TESTREF1',
-    });
-
-    expect(purchase.status).toBe('pending');
-    expect(purchase.receivedAt).toBeNull();
-    expect(purchase.mintedAt).toBeNull();
+  it('reuses the same bytes for the same reference', () => {
+    const bytes = Uint8Array.from([10, 11, 12, 13, 14, 15, 16, 17]);
+    expect(createTransferReference(bytes)).toBe(createTransferReference(bytes));
   });
 });
 
 describe('isInvestorPurchaseStatus', () => {
-  it('accepts the closed status list', () => {
+  it('accepts pending, received, and unmatched', () => {
     expect(isInvestorPurchaseStatus('pending')).toBe(true);
     expect(isInvestorPurchaseStatus('received')).toBe(true);
-    expect(isInvestorPurchaseStatus('minted')).toBe(true);
+    expect(isInvestorPurchaseStatus('unmatched')).toBe(true);
+    expect(isInvestorPurchaseStatus('minted')).toBe(false);
     expect(isInvestorPurchaseStatus('paid')).toBe(false);
+  });
+});
+
+describe('shortWalletAddress', () => {
+  it('shortens a 0x address', () => {
+    expect(
+      shortWalletAddress('0xA11CE00000000000000000000000000000000B0B'),
+    ).toBe('0xA11C…0B0B');
+  });
+
+  it('returns empty for a missing address', () => {
+    expect(shortWalletAddress(null)).toBe('');
+    expect(shortWalletAddress(undefined)).toBe('');
   });
 });

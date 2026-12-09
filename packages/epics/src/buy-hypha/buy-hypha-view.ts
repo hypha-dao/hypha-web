@@ -1,26 +1,22 @@
-import type { BuyHyphaCurrency } from '@hypha-platform/core/client';
-
 import type { BankVirtualAccountPublic } from '../banking/hooks/types';
 import type { BuyHyphaCheckoutView } from './buy-hypha-checkout';
 
 export function resolveBuyHyphaView(input: {
   isAuthLoading: boolean;
   isAuthenticated: boolean;
-  address: string | undefined;
   spaceSlug: string | null;
   accountsLoading: boolean;
   accountsError: boolean;
   bankAccounts: BankVirtualAccountPublic[];
-  purchaseStatus: 'pending' | 'received' | 'minted' | null;
+  purchaseLoading: boolean;
+  purchaseError: boolean;
+  purchaseStatus: 'pending' | 'received' | null;
+  purchaseSubmitted: boolean;
   purchaseWallet: string;
   purchaseReference: string;
-  amount: string;
-  currency: BuyHyphaCurrency;
   submitting: boolean;
   submitError: string | null;
   onSignIn: () => void;
-  onAmountChange: (value: string) => void;
-  onCurrencyChange: (currency: BuyHyphaCurrency) => void;
   onSentTransfer: () => void;
 }): BuyHyphaCheckoutView {
   if (!input.isAuthenticated) {
@@ -30,14 +26,15 @@ export function resolveBuyHyphaView(input: {
     return { kind: 'signed-out', onSignIn: input.onSignIn };
   }
 
-  if (
-    input.purchaseStatus === 'received' ||
-    input.purchaseStatus === 'minted'
-  ) {
-    return { kind: 'received', walletAddress: input.purchaseWallet };
+  if (input.purchaseStatus === 'received') {
+    return {
+      kind: 'received',
+      walletAddress: input.purchaseWallet,
+      transferReference: input.purchaseReference,
+    };
   }
 
-  if (input.purchaseStatus === 'pending') {
+  if (input.purchaseStatus === 'pending' && input.purchaseSubmitted) {
     return {
       kind: 'pending',
       walletAddress: input.purchaseWallet,
@@ -45,8 +42,12 @@ export function resolveBuyHyphaView(input: {
     };
   }
 
-  if (!input.address) {
+  if (input.purchaseLoading && !input.purchaseReference) {
     return { kind: 'preparing' };
+  }
+
+  if (input.purchaseError && !input.purchaseReference) {
+    return { kind: 'unavailable' };
   }
 
   if (!input.spaceSlug) {
@@ -63,14 +64,10 @@ export function resolveBuyHyphaView(input: {
 
   return {
     kind: 'bank',
-    amount: input.amount,
-    currency: input.currency,
     accounts: input.bankAccounts,
     transferReference: input.purchaseReference,
     submitting: input.submitting,
     submitError: input.submitError,
-    onAmountChange: input.onAmountChange,
-    onCurrencyChange: input.onCurrencyChange,
     onSentTransfer: input.onSentTransfer,
   };
 }

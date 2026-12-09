@@ -1,39 +1,28 @@
-import type { BuyHyphaCurrency } from './quote';
-
 export const INVESTOR_PURCHASE_STATUSES = [
   'pending',
   'received',
-  'minted',
+  'unmatched',
 ] as const;
 
 export type InvestorPurchaseStatus =
   (typeof INVESTOR_PURCHASE_STATUSES)[number];
 
 /**
- * One investor bank-transfer purchase. Next phase persists this row and matches
- * the Bridge deposit by `transferReference`. This phase only creates `pending`.
+ * One investor bank-transfer purchase, or an unmatched Bridge deposit.
+ * Amount and currency are filled from the deposit when it arrives.
  */
 export type InvestorBankTransferPurchase = {
   id: string;
   personId: number | null;
-  walletAddress: string;
-  amount: string | null;
-  currency: BuyHyphaCurrency;
-  transferReference: string;
+  walletAddress: string | null;
+  transferReference: string | null;
   status: InvestorPurchaseStatus;
-  createdAt: string;
-  submittedAt: string;
+  receivedAmount: string | null;
+  receivedCurrency: string | null;
+  submittedAt: string | null;
   receivedAt: string | null;
-  mintedAt: string | null;
-};
-
-export type CreatePendingInvestorPurchaseInput = {
-  personId: number | null;
-  walletAddress: string;
-  amount: string | null;
-  currency: BuyHyphaCurrency;
-  transferReference?: string;
-  id?: string;
+  notifiedAt: string | null;
+  createdAt: string;
 };
 
 const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -63,6 +52,9 @@ export function createTransferReference(
   return `HYPHA-${body}`;
 }
 
+export const TRANSFER_REFERENCE_PATTERN =
+  /HYPHA-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}/i;
+
 export function isInvestorPurchaseStatus(
   value: unknown,
 ): value is InvestorPurchaseStatus {
@@ -72,27 +64,9 @@ export function isInvestorPurchaseStatus(
   );
 }
 
-/**
- * Builds a pending purchase record. Never returns `received` or `minted` —
- * those statuses are set only after Bridge confirms the deposit and after
- * HYPHA is minted, in a later phase.
- */
-export function createPendingInvestorPurchase(
-  input: CreatePendingInvestorPurchaseInput,
-  now: Date = new Date(),
-): InvestorBankTransferPurchase {
-  const createdAt = now.toISOString();
-  return {
-    id: input.id ?? crypto.randomUUID(),
-    personId: input.personId,
-    walletAddress: input.walletAddress,
-    amount: input.amount,
-    currency: input.currency,
-    transferReference: input.transferReference ?? createTransferReference(),
-    status: 'pending',
-    createdAt,
-    submittedAt: createdAt,
-    receivedAt: null,
-    mintedAt: null,
-  };
+export function shortWalletAddress(address: string | null | undefined): string {
+  if (!address) return '';
+  const trimmed = address.trim();
+  if (trimmed.length < 10) return trimmed;
+  return `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`;
 }

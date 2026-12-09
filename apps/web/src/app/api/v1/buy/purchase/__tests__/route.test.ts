@@ -1,0 +1,171 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mocks = vi.hoisted(() => {
+  class SignedInPersonRequiredError extends Error {
+    constructor() {
+      super('Sign in to continue.');
+      this.name = 'SignedInPersonRequiredError';
+    }
+  }
+  return {
+    SignedInPersonRequiredError,
+    requireSignedInPerson: vi.fn(),
+    ensurePendingInvestorPurchase: vi.fn(),
+    submitInvestorPurchase: vi.fn(),
+    resolveInvestorWalletAddress: vi.fn(),
+    verifyPrivyAuthToken: vi.fn(),
+    notifyInvestorTransferSubmitted: vi.fn(),
+  };
+});
+
+const { SignedInPersonRequiredError } = mocks;
+
+vi.mock('@hypha-platform/core/server', () => ({
+  connectionFor: () => ({}),
+  requireSignedInPerson: mocks.requireSignedInPerson,
+  ensurePendingInvestorPurchase: mocks.ensurePendingInvestorPurchase,
+  submitInvestorPurchase: mocks.submitInvestorPurchase,
+  resolveInvestorWalletAddress: mocks.resolveInvestorWalletAddress,
+  verifyPrivyAuthToken: mocks.verifyPrivyAuthToken,
+  SignedInPersonRequiredError: mocks.SignedInPersonRequiredError,
+}));
+vi.mock('@hypha-platform/notifications/server', () => ({
+  notifyInvestorTransferSubmitted: mocks.notifyInvestorTransferSubmitted,
+}));
+vi.mock('@web/lib/bank-customers/authenticate-bank-customer-request', () => ({
+  extractBearerToken: (request: Request) => {
+    const header = request.headers.get('Authorization');
+    return header?.replace(/^Bearer\s+/i, '') ?? null;
+  },
+}));
+
+import { GET } from '../route';
+import { POST } from '../submit/route';
+
+const WALLET = '0xA11CE00000000000000000000000000000000B0B';
+const purchase = {
+  id: 'purchase-sentinel',
+  personId: 42,
+  walletAddress: null as string | null,
+  transferReference: 'HYPHA-K7M2Q9NX',
+  status: 'pending',
+  receivedAmount: null,
+  receivedCurrency: null,
+  submittedAt: null as string | null,
+  receivedAt: null,
+  notifiedAt: null,
+  createdAt: '2026-12-09T10:00:00.000Z',
+};
+
+function get() {
+  return GET(
+    new NextRequest('http://localhost/api/v1/buy/purchase', {
+      headers: { Authorization: 'Bearer token' },
+    }),
+  );
+}
+
+function post() {
+  return POST(
+    new NextRequest('http://localhost/api/v1/buy/purchase/submit', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer token' },
+    }),
+  );
+}
+
+describe('GET /api/v1/buy/purchase', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireSignedInPerson.mockResolvedValue({
+      id: 42,
+      slug: 'ada',
+      email: 'ada@example.test',
+      address: WALLET,
+    });
+    mocks.ensurePendingInvestorPurchase.mockResolvedValue(purchase);
+  });
+
+  it('returns 401 without a signed-in person', async () => {
+    mocks.requireSignedInPerson.mockRejectedValue(
+      new SignedInPersonRequiredError(),
+    );
+    const res = await get();
+    expect(res.status).toBe(401);
+    expect(mocks.ensurePendingInvestorPurchase).not.toHaveBeenCalled();
+  });
+
+  it('reuses the pending purchase for the authenticated person', async () => {
+    const res = await get();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.transferReference).toBe('HYPHA-K7M2Q9NX');
+    expect(mocks.ensurePendingInvestorPurchase).toHaveBeenCalledWith(
+      { personId: 42 },
+      expect.anything(),
+    );
+  });
+});
+
+describe('POST /api/v1/buy/purchase/submit', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireSignedInPerson.mockResolvedValue({
+      id: 42,
+      slug: 'ada',
+      email: 'ada@example.test',
+      address: WALLET,
+    });
+    mocks.verifyPrivyAuthToken.mockResolvedValue({
+      ok: true,
+      userId: 'did:privy:ada',
+    });
+    mocks.ensurePendingInvestorPurchase.mockResolvedValue(purchase);
+    mocks.resolveInvestorWalletAddress.mockResolvedValue(WALLET);
+    mocks.submitInvestorPurchase.mockResolvedValue({
+      ...purchase,
+      walletAddress: WALLET,
+      submittedAt: '2026-12-09T10:01:00.000Z',
+    });
+    mocks.notifyInvestorTransferSubmitted.mockResolvedValue(undefined);
+  });
+
+  it('returns 401 without a signed-in person', async () => {
+    mocks.requireSignedInPerson.mockRejectedValue(
+      new SignedInPersonRequiredError(),
+    );
+    const res = await post();
+    expect(res.status).toBe(401);
+    expect(mocks.submitInvestorPurchase).not.toHaveBeenCalled();
+  });
+
+  it('persists the authenticated wallet, not a client-supplied one', async () => {
+    const res = await post();
+    expect(res.status).toBe(200);
+    expect(mocks.resolveInvestorWalletAddress).toHaveBeenCalledWith({
+      person: expect.objectContaining({ id: 42 }),
+      privyUserId: 'did:privy:ada',
+    });
+    expect(mocks.submitInvestorPurchase).toHaveBeenCalledWith(
+      { personId: 42, walletAddress: WALLET },
+      expect.anything(),
+    );
+    expect(mocks.notifyInvestorTransferSubmitted).toHaveBeenCalledWith({
+      slug: 'ada',
+      email: 'ada@example.test',
+      transferReference: 'HYPHA-K7M2Q9NX',
+    });
+  });
+
+  it('does not notify again on a second submit', async () => {
+    mocks.ensurePendingInvestorPurchase.mockResolvedValue({
+      ...purchase,
+      submittedAt: '2026-12-09T10:01:00.000Z',
+      walletAddress: WALLET,
+    });
+    const res = await post();
+    expect(res.status).toBe(200);
+    expect(mocks.notifyInvestorTransferSubmitted).not.toHaveBeenCalled();
+  });
+});

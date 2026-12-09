@@ -744,6 +744,48 @@ export async function bridgeListTransfers(
   return result;
 }
 
+export type BridgeVirtualAccountActivity = {
+  id: string;
+  type?: string;
+  amount?: string | null;
+  currency?: string;
+  created_at?: string;
+  source?: Record<string, unknown>;
+  destination?: Record<string, unknown>;
+  receipt?: Record<string, unknown>;
+};
+
+function isBridgeVirtualAccountActivity(
+  value: unknown,
+): value is BridgeVirtualAccountActivity {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return typeof record.id === 'string';
+}
+
+/**
+ * Incoming activity on a virtual account (fiat deposits). Not registered as a
+ * webhook — polled by the buy-HYPHA cron.
+ */
+export async function bridgeListVirtualAccountHistory(
+  customerId: string,
+  virtualAccountId: string,
+  params?: BridgeListPaginationParams,
+): Promise<BridgeListResponse<BridgeVirtualAccountActivity>> {
+  const parsed = await bridgeRequest(
+    `/v0/customers/${encodeURIComponent(
+      customerId,
+    )}/virtual_accounts/${encodeURIComponent(
+      virtualAccountId,
+    )}/history${buildListQuery(params)}`,
+    { method: 'GET' },
+  );
+
+  return parseBridgeListResponse(parsed, isBridgeVirtualAccountActivity);
+}
+
 export async function bridgeGetVirtualAccount(
   customerId: string,
   virtualAccountId: string,

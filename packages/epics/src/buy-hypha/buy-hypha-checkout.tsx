@@ -1,15 +1,16 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { Loader2 } from 'lucide-react';
+import { ArrowRight, Check, Landmark, Loader2, Wallet } from 'lucide-react';
+import { HYPHA_PRICE_USD } from '@hypha-platform/core/client';
 import {
-  HYPHA_PRICE_USD,
-  parseBuyAmount,
-  quoteHyphaBuy,
-  sanitizeBuyAmount,
-  type BuyHyphaCurrency,
-} from '@hypha-platform/core/client';
-import { Button } from '@hypha-platform/ui';
+  Button,
+  Image,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 import { DepositInstructionsPanel } from '../banking/components/deposit-instructions-fields';
@@ -22,14 +23,10 @@ export type BuyHyphaCheckoutView =
   | { kind: 'loading-account' }
   | {
       kind: 'bank';
-      amount: string;
-      currency: BuyHyphaCurrency;
       accounts: BankVirtualAccountPublic[];
       transferReference: string;
       submitting: boolean;
       submitError: string | null;
-      onAmountChange: (value: string) => void;
-      onCurrencyChange: (currency: BuyHyphaCurrency) => void;
       onSentTransfer: () => void;
     }
   | {
@@ -37,24 +34,35 @@ export type BuyHyphaCheckoutView =
       walletAddress: string;
       transferReference: string;
     }
-  | { kind: 'received'; walletAddress: string }
+  | {
+      kind: 'received';
+      walletAddress: string;
+      transferReference: string;
+    }
   | { kind: 'unavailable' };
+
+type StepId = 'sign-in' | 'transfer' | 'confirm';
+type StepState = 'complete' | 'current' | 'upcoming';
 
 function BuyShell({
   children,
-  centered = false,
+  aside,
 }: {
   children: React.ReactNode;
-  centered?: boolean;
+  aside?: React.ReactNode;
 }) {
   return (
-    <main
-      className={cn(
-        'mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-5 py-8 md:py-14',
-        centered && 'justify-center py-16',
-      )}
-    >
-      {children}
+    <main className="craft-page-canvas mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-5 py-8 md:py-12">
+      <div className="flex flex-col items-start gap-8 lg:flex-row">
+        <div className="flex min-w-0 w-full flex-1 flex-col gap-8">
+          {children}
+        </div>
+        {aside ? (
+          <aside className="flex w-full min-w-0 shrink-0 flex-col gap-6 lg:sticky lg:top-8 lg:w-80">
+            {aside}
+          </aside>
+        ) : null}
+      </div>
     </main>
   );
 }
@@ -70,26 +78,206 @@ function PriceLine() {
   return <p className="craft-meta">{t('price', { price })}</p>;
 }
 
+function TokenCard({ showHowItWorks = true }: { showHowItWorks?: boolean }) {
+  const t = useTranslations('BuyHypha');
+
+  return (
+    <div className="craft-card flex flex-col gap-5 p-5">
+      <div className="flex items-center gap-3">
+        <span className="craft-icon-box overflow-hidden">
+          <Image
+            src="/placeholder/hypha-token-icon.svg"
+            alt=""
+            width={14}
+            height={14}
+          />
+        </span>
+        <div className="min-w-0">
+          <p className="text-2 font-medium text-foreground">{t('hypha')}</p>
+          <PriceLine />
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="craft-meta tracking-[0.12em] uppercase">
+          {t('whatYouGet')}
+        </p>
+        <p className="text-2 text-foreground">{t('whatYouGetBody')}</p>
+      </div>
+      {showHowItWorks ? <HowItWorks compact /> : null}
+    </div>
+  );
+}
+
+function HowItWorks({ compact = false }: { compact?: boolean }) {
+  const t = useTranslations('BuyHypha');
+  const steps = [
+    { icon: Wallet, title: t('stepSignIn'), body: t('stepSignInBody') },
+    { icon: Landmark, title: t('stepTransfer'), body: t('stepTransferBody') },
+    { icon: Check, title: t('stepConfirm'), body: t('stepConfirmBody') },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p
+        className={cn(
+          'craft-meta tracking-[0.12em] uppercase',
+          compact && 'text-muted-foreground',
+        )}
+      >
+        {t('howItWorks')}
+      </p>
+      <ol className="flex flex-col gap-4">
+        {steps.map((step, index) => {
+          const Icon = step.icon;
+          return (
+            <li key={step.title} className="flex items-start gap-3">
+              <span className="craft-icon-box" aria-hidden>
+                <Icon />
+              </span>
+              <div className="min-w-0">
+                <p className="text-2 font-medium text-foreground">
+                  <span className="tabular-nums text-muted-foreground">
+                    {index + 1}.
+                  </span>{' '}
+                  {step.title}
+                </p>
+                <p className="craft-meta mt-1">{step.body}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function StepIndicator({ current }: { current: StepId }) {
+  const t = useTranslations('BuyHypha');
+  const order: StepId[] = ['sign-in', 'transfer', 'confirm'];
+  const labels: Record<StepId, string> = {
+    'sign-in': t('stepSignIn'),
+    transfer: t('stepTransfer'),
+    confirm: t('stepConfirm'),
+  };
+  const currentIndex = order.indexOf(current);
+
+  return (
+    <ol className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-0">
+      {order.map((id, index) => {
+        const state: StepState =
+          index < currentIndex
+            ? 'complete'
+            : index === currentIndex
+            ? 'current'
+            : 'upcoming';
+        return (
+          <li key={id} className="flex min-w-0 items-center gap-3 sm:flex-1">
+            <span
+              className={cn(
+                'craft-icon-box text-[11px] font-semibold tracking-[0.12em]',
+                state === 'complete' && 'border-foreground text-foreground',
+                state === 'current' && 'border-foreground text-foreground',
+                state === 'upcoming' && 'text-muted-foreground',
+              )}
+              aria-current={state === 'current' ? 'step' : undefined}
+            >
+              {state === 'complete' ? <Check aria-hidden /> : index + 1}
+            </span>
+            <span
+              className={cn(
+                'text-[11px] font-semibold tracking-[0.12em] uppercase',
+                state === 'upcoming'
+                  ? 'text-muted-foreground'
+                  : 'text-foreground',
+              )}
+            >
+              {labels[id]}
+            </span>
+            {index < order.length - 1 ? (
+              <span
+                className="mx-3 hidden h-px flex-1 bg-border sm:block"
+                aria-hidden
+              />
+            ) : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function StatusTimeline({ received }: { received: boolean }) {
+  const t = useTranslations('BuyHypha');
+  const items = [
+    { label: t('timelineSignedIn'), done: true },
+    { label: t('timelineSent'), done: true },
+    { label: t('timelineReceived'), done: received },
+  ];
+
+  return (
+    <ol className="flex flex-col gap-3">
+      {items.map((item) => (
+        <li key={item.label} className="flex items-center gap-3">
+          <span
+            className={cn(
+              'craft-icon-box',
+              item.done
+                ? 'border-foreground text-foreground'
+                : 'text-muted-foreground',
+            )}
+            aria-hidden
+          >
+            {item.done ? <Check /> : <ArrowRight />}
+          </span>
+          <span
+            className={cn(
+              'text-2',
+              item.done ? 'text-foreground' : 'text-muted-foreground',
+            )}
+          >
+            {item.label}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function railLabel(
+  account: BankVirtualAccountPublic,
+  eurLabel: string,
+  usdLabel: string,
+) {
+  const currency = account.currency.toLowerCase();
+  if (currency === 'eur') return eurLabel;
+  if (currency === 'usd') return usdLabel;
+  return account.currency.toUpperCase();
+}
+
 export function BuyHyphaCheckout({ view }: { view: BuyHyphaCheckoutView }) {
   const t = useTranslations('BuyHypha');
   const tNav = useTranslations('Navigation');
 
   if (view.kind === 'signed-out') {
     return (
-      <BuyShell centered>
-        <header className="craft-page-header">
-          <h1 className="craft-page-title text-6">{t('headline')}</h1>
+      <BuyShell aside={<TokenCard showHowItWorks={false} />}>
+        <header className="craft-page-header flex flex-col gap-3">
+          <h1 className="craft-page-title text-7">{t('headline')}</h1>
+          <p className="max-w-xl text-2 text-neutral-11">{t('tagline')}</p>
         </header>
-        <Button type="button" className="h-12 w-full" onClick={view.onSignIn}>
-          {tNav('signIn')}
-        </Button>
+        <div>
+          <Button type="button" size="lg" onClick={view.onSignIn}>
+            {tNav('signIn')}
+          </Button>
+        </div>
+        <HowItWorks />
       </BuyShell>
     );
   }
 
   if (view.kind === 'preparing') {
     return (
-      <BuyShell centered>
+      <BuyShell>
         <p className="text-2 text-neutral-11" role="status">
           {t('preparing')}
         </p>
@@ -99,7 +287,7 @@ export function BuyHyphaCheckout({ view }: { view: BuyHyphaCheckoutView }) {
 
   if (view.kind === 'loading-account') {
     return (
-      <BuyShell centered>
+      <BuyShell aside={<TokenCard />}>
         <p className="text-2 text-neutral-11" role="status">
           {t('bankLoading')}
         </p>
@@ -109,7 +297,7 @@ export function BuyHyphaCheckout({ view }: { view: BuyHyphaCheckoutView }) {
 
   if (view.kind === 'unavailable') {
     return (
-      <BuyShell centered>
+      <BuyShell>
         <header className="craft-page-header">
           <h1 className="craft-page-title text-6" role="alert">
             {t('bankUnavailable')}
@@ -119,35 +307,39 @@ export function BuyHyphaCheckout({ view }: { view: BuyHyphaCheckoutView }) {
     );
   }
 
-  if (view.kind === 'pending') {
+  if (view.kind === 'pending' || view.kind === 'received') {
+    const received = view.kind === 'received';
     return (
-      <BuyShell centered>
-        <header className="craft-page-header">
-          <h1 className="craft-page-title text-6">{t('pendingTitle')}</h1>
-          <p className="text-2 text-neutral-11">{t('pendingBody')}</p>
-        </header>
-        <div className="flex flex-col gap-2">
-          <InlineCopyRow
-            label={t('walletAddress')}
-            value={view.walletAddress}
-          />
-          <InlineCopyRow
-            label={t('reference')}
-            value={view.transferReference}
-          />
+      <BuyShell aside={<TokenCard />}>
+        <StepIndicator current="confirm" />
+        <div className="craft-card flex flex-col gap-5 p-5">
+          <header className="craft-page-header flex flex-col gap-2">
+            <h1 className="craft-page-title text-6">
+              {received ? t('receivedTitle') : t('pendingTitle')}
+            </h1>
+            <p className="text-2 text-neutral-11">
+              {received ? t('receivedBody') : t('pendingBody')}
+            </p>
+            {received ? (
+              <p className="text-2 font-medium text-foreground">
+                {t('thankYou')}
+              </p>
+            ) : null}
+          </header>
+          <StatusTimeline received={received} />
+          <div className="flex flex-col gap-2">
+            {view.walletAddress ? (
+              <InlineCopyRow
+                label={t('walletAddress')}
+                value={view.walletAddress}
+              />
+            ) : null}
+            <InlineCopyRow
+              label={t('reference')}
+              value={view.transferReference}
+            />
+          </div>
         </div>
-      </BuyShell>
-    );
-  }
-
-  if (view.kind === 'received') {
-    return (
-      <BuyShell centered>
-        <header className="craft-page-header">
-          <h1 className="craft-page-title text-6">{t('receivedTitle')}</h1>
-          <p className="text-2 text-neutral-11">{t('receivedBody')}</p>
-        </header>
-        <InlineCopyRow label={t('walletAddress')} value={view.walletAddress} />
       </BuyShell>
     );
   }
@@ -161,91 +353,47 @@ function BankView({
   view: Extract<BuyHyphaCheckoutView, { kind: 'bank' }>;
 }) {
   const t = useTranslations('BuyHypha');
-  const locale = useLocale();
-  const fiatAmount = parseBuyAmount(view.amount);
-  const quote =
-    fiatAmount != null && view.currency === 'usd'
-      ? quoteHyphaBuy({ fiatAmount, currency: 'usd' })
-      : null;
-  const money = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: view.currency === 'eur' ? 'EUR' : 'USD',
-  });
-  const hyphaFormat = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  const defaultRail = view.accounts[0]?.id;
 
   return (
-    <BuyShell>
-      <header className="craft-page-header">
+    <BuyShell aside={<TokenCard />}>
+      <StepIndicator current="transfer" />
+      <header className="craft-page-header flex flex-col gap-2">
         <h1 className="craft-page-title text-6">{t('headline')}</h1>
-        <PriceLine />
+        <p className="text-2 text-neutral-11">{t('tagline')}</p>
       </header>
 
-      <div className="flex flex-col gap-4">
-        <label
-          htmlFor="buy-hypha-amount"
-          className="craft-meta tracking-[0.14em] uppercase"
-        >
-          {t('youPay')}
-        </label>
-        <div className="flex items-end justify-between gap-3 border-b border-border pb-2">
-          <input
-            id="buy-hypha-amount"
-            inputMode="decimal"
-            autoComplete="off"
-            value={view.amount}
-            placeholder="0"
-            onChange={(event) =>
-              view.onAmountChange(sanitizeBuyAmount(event.target.value))
-            }
-            className="craft-page-title w-full min-w-0 bg-transparent text-8 tabular-nums outline-none placeholder:text-neutral-7 sm:text-9"
-          />
-          <div
-            className="mb-2 flex shrink-0 border border-border"
-            role="group"
-            aria-label={t('youPay')}
-          >
-            {(['eur', 'usd'] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={view.currency === code}
-                onClick={() => view.onCurrencyChange(code)}
-                className={cn(
-                  'h-10 px-3 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors duration-200',
-                  view.currency === code
-                    ? 'bg-accent-9 text-accent-contrast'
-                    : 'bg-transparent text-neutral-11 hover:bg-neutral-2',
-                )}
-              >
-                {code}
-              </button>
-            ))}
-          </div>
-        </div>
-        {quote ? (
-          <p className="text-2 text-neutral-11">
-            {t('youReceive')}{' '}
-            <span className="tabular-nums text-foreground">
-              {hyphaFormat.format(Number(quote.hyphaAmount))}
-            </span>{' '}
-            {t('hypha')}
-          </p>
-        ) : fiatAmount != null ? (
-          <p className="text-2 text-foreground">
-            {t('bankToAccount', { amount: money.format(fiatAmount) })}
-          </p>
-        ) : null}
+      <div className="craft-card flex flex-col gap-3 p-5">
+        <p className="craft-meta tracking-[0.12em] uppercase">
+          {t('reference')}
+        </p>
+        <InlineCopyRow value={view.transferReference} />
+        <p className="craft-meta">{t('referenceHint')}</p>
+        <p className="text-2 text-foreground">{t('anyAmount')}</p>
       </div>
 
-      <div className="flex flex-col gap-3">
-        <InlineCopyRow label={t('reference')} value={view.transferReference} />
-        {view.accounts.map((account) => (
-          <DepositInstructionsPanel key={account.id} account={account} />
-        ))}
-      </div>
+      {view.accounts.length > 0 && defaultRail ? (
+        <div className="craft-card p-5">
+          <Tabs defaultValue={defaultRail}>
+            <TabsList>
+              {view.accounts.map((account) => (
+                <TabsTrigger key={account.id} value={account.id}>
+                  {railLabel(account, t('railEur'), t('railUsd'))}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {view.accounts.map((account) => (
+              <TabsContent key={account.id} value={account.id}>
+                <DepositInstructionsPanel
+                  account={account}
+                  hideShareButton
+                  hideTreasuryDestination
+                />
+              </TabsContent>
+            ))}
+          </Tabs>
+        </div>
+      ) : null}
 
       {view.submitError ? (
         <p className="text-2 text-foreground" role="alert">
@@ -256,12 +404,12 @@ function BankView({
       <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border bg-page-background px-5 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0">
         <Button
           type="button"
-          className="h-12 w-full"
+          className="w-full md:w-auto"
           disabled={view.submitting}
           onClick={view.onSentTransfer}
         >
           {view.submitting ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
           ) : null}
           {view.submitting ? t('submitting') : t('sentTransfer')}
         </Button>

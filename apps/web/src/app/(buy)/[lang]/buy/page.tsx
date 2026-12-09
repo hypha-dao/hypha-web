@@ -3,15 +3,10 @@ import {
   connectionFor,
   DEFAULT_BANK_PROVIDER,
   findBankCustomerBySpaceAndProvider,
+  HYPHA_PLATFORM_SLUGS,
 } from '@hypha-platform/core/server';
 import { BuyHyphaToken } from '@hypha-platform/epics';
 import { getTranslations } from 'next-intl/server';
-
-/**
- * The Hypha platform org already has the Bridge customer Fund a Space uses.
- * Platform first, then the Hypha space. No new customer is created.
- */
-const HYPHA_PLATFORM_SLUGS = ['hypha-platform', 'hypha'] as const;
 
 export async function generateMetadata() {
   const t = await getTranslations('BuyHypha');

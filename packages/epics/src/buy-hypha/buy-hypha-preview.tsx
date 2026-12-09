@@ -20,24 +20,24 @@ function previewView(state: BuyHyphaPreviewState): BuyHyphaCheckoutView {
     case 'bank':
       return {
         kind: 'bank',
-        amount: '15000',
-        currency: 'eur',
-        accounts: [BUY_HYPHA_PREVIEW_ACCOUNTS[0]],
-        transferReference: BUY_HYPHA_PREVIEW_PURCHASE.transferReference,
+        accounts: [...BUY_HYPHA_PREVIEW_ACCOUNTS],
+        transferReference: BUY_HYPHA_PREVIEW_PURCHASE.transferReference ?? '',
         submitting: false,
         submitError: null,
-        onAmountChange: noop,
-        onCurrencyChange: noop,
         onSentTransfer: noop,
       };
     case 'pending':
       return {
         kind: 'pending',
         walletAddress: BUY_HYPHA_PREVIEW_WALLET,
-        transferReference: BUY_HYPHA_PREVIEW_PURCHASE.transferReference,
+        transferReference: BUY_HYPHA_PREVIEW_PURCHASE.transferReference ?? '',
       };
     case 'received':
-      return { kind: 'received', walletAddress: BUY_HYPHA_PREVIEW_WALLET };
+      return {
+        kind: 'received',
+        walletAddress: BUY_HYPHA_PREVIEW_WALLET,
+        transferReference: BUY_HYPHA_PREVIEW_PURCHASE.transferReference ?? '',
+      };
     case 'unavailable':
       return { kind: 'unavailable' };
   }

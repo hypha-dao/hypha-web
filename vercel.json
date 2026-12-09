@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/signal-deadline-alerts",
       "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/buy-hypha-deposits",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

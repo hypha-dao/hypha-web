@@ -45,11 +45,18 @@ export {
 } from './buy-hypha/quote';
 export {
   INVESTOR_PURCHASE_STATUSES,
-  createPendingInvestorPurchase,
+  TRANSFER_REFERENCE_PATTERN,
   createTransferReference,
   isInvestorPurchaseStatus,
-  type CreatePendingInvestorPurchaseInput,
+  shortWalletAddress,
   type InvestorBankTransferPurchase,
   type InvestorPurchaseStatus,
 } from './buy-hypha/investor-purchase';
+export { HYPHA_PLATFORM_SLUGS } from './buy-hypha/platform';
+export {
+  extractTransferReference,
+  isSettledDepositState,
+  normalizeDepositCurrency,
+  type IncomingBankDeposit,
+} from './buy-hypha/match-deposit';
 export * from './origin';
