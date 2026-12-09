@@ -715,8 +715,6 @@ export function EnergyCommunitySignupFlow({
         links: [],
         location: address.trim().slice(0, 100) || undefined,
         avatarUrl: avatarUrl ?? undefined,
-        // Energy community members join as members; orientation is not asked.
-        primaryOrientation: 'member',
         networkOffer: '',
       });
     } catch (err) {
