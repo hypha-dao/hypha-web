@@ -14,7 +14,7 @@ import {
   timeframeLabels,
   type Timeframe,
 } from './dummy-data';
-import { telemetryPaint } from './home-telemetry-view';
+import { telemetryPaint, telemetryRetryMessages } from './home-telemetry-view';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { TimeframeToggle } from './timeframe-toggle';
 import { StatCard } from './shared';
@@ -187,10 +187,17 @@ export const ProductionConsumptionTab = ({
 
   const kwhSuffix = t('kwhSuffix');
 
+  const retryMessages = telemetryRetryMessages({
+    paint,
+    error: telemetryError,
+    matching: matchingTelemetry,
+  });
+  const showTelemetryRetry = retryMessages.length > 0;
   const statusMessage = React.useMemo(() => {
     if (paint === 'loading') return t('loadingTelemetry');
-    if (paint === 'error' || telemetryError) return t('telemetryError');
-    if (matchingTelemetry?.partial) return t('telemetryPartial');
+    if (retryMessages.length > 0) {
+      return retryMessages.map((key) => t(key)).join(' ');
+    }
     if (paint === 'empty') return t('noReadings');
     if (paint === 'example') return t('dbNotConfigured');
     if (matchingTelemetry?.dataFrom && matchingTelemetry?.dataTo) {
@@ -199,11 +206,7 @@ export const ProductionConsumptionTab = ({
       return t('liveDataRange', { from, to });
     }
     return t('placeholderTelemetry');
-  }, [locale, matchingTelemetry, paint, t, telemetryError]);
-  const showTelemetryRetry =
-    paint === 'error' ||
-    Boolean(telemetryError && matchingTelemetry) ||
-    Boolean(matchingTelemetry?.partial);
+  }, [locale, matchingTelemetry, paint, retryMessages, t]);
 
   return (
     <div className="flex flex-col gap-4">

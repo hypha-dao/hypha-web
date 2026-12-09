@@ -16,7 +16,7 @@ describe('consumerChartFooter', () => {
         ...livePaint,
         error: new Error('503-sentinel'),
       }),
-    ).toEqual({ kind: 'retry', message: 'telemetryError' });
+    ).toEqual({ kind: 'retry', messages: ['telemetryError'] });
   });
 
   it('shows incomplete copy and Retry for a partial payload, not live', () => {
@@ -27,7 +27,21 @@ describe('consumerChartFooter', () => {
         matching: { partial: true },
         isPlaceholder: false,
       }),
-    ).toEqual({ kind: 'retry', message: 'telemetryPartial' });
+    ).toEqual({ kind: 'retry', messages: ['telemetryPartial'] });
+  });
+
+  it('keeps the incomplete notice next to a refresh error on a partial cache', () => {
+    expect(
+      consumerChartFooter({
+        paint: 'live',
+        error: new Error('503-sentinel'),
+        matching: { partial: true },
+        isPlaceholder: false,
+      }),
+    ).toEqual({
+      kind: 'retry',
+      messages: ['telemetryError', 'telemetryPartial'],
+    });
   });
 
   it('keeps live meter copy for a complete cached window with no error', () => {
@@ -47,6 +61,6 @@ describe('consumerChartFooter', () => {
         matching: undefined,
         isPlaceholder: true,
       }),
-    ).toEqual({ kind: 'retry', message: 'telemetryError' });
+    ).toEqual({ kind: 'retry', messages: ['telemetryError'] });
   });
 });

@@ -1,14 +1,19 @@
-import type { TelemetryPaint } from './home-telemetry-view';
+import {
+  telemetryRetryMessages,
+  type TelemetryPaint,
+  type TelemetryRetryMessage,
+} from './home-telemetry-view';
 
 export type ConsumerChartFooter =
   | { kind: 'loading' }
-  | { kind: 'retry'; message: 'telemetryError' | 'telemetryPartial' }
+  | { kind: 'retry'; messages: TelemetryRetryMessage[] }
   | { kind: 'status'; message: 'noReadings' | 'placeholder' | 'live' };
 
 /**
  * Footer of the expanded member consumption chart. Same rules as Home /
  * Production: a failed refresh with a cached payload still shows Retry, and
- * `partial: true` is incomplete — not live.
+ * `partial: true` is incomplete — not live. Error and incomplete copy can
+ * both apply until a complete response arrives.
  */
 export function consumerChartFooter(input: {
   paint: TelemetryPaint;
@@ -18,19 +23,9 @@ export function consumerChartFooter(input: {
 }): ConsumerChartFooter {
   if (input.paint === 'loading') return { kind: 'loading' };
 
-  const showRetry =
-    input.paint === 'error' ||
-    Boolean(input.error && input.matching) ||
-    Boolean(input.matching?.partial);
-
-  if (showRetry) {
-    return {
-      kind: 'retry',
-      message:
-        input.paint === 'error' || input.error
-          ? 'telemetryError'
-          : 'telemetryPartial',
-    };
+  const messages = telemetryRetryMessages(input);
+  if (messages.length > 0) {
+    return { kind: 'retry', messages };
   }
   if (input.paint === 'empty') {
     return { kind: 'status', message: 'noReadings' };

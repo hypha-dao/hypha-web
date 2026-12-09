@@ -144,7 +144,7 @@ export const ConsumerConsumptionChart = ({
         <EnergyTextSkeleton className="w-56" />
       ) : footer.kind === 'retry' ? (
         <EnergyTelemetryRetry
-          label={tTelemetry(footer.message)}
+          label={footer.messages.map((key) => tTelemetry(key)).join(' ')}
           retryLabel={tTelemetry('telemetryRetry')}
           onRetry={() => {
             void refresh();

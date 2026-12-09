@@ -13,7 +13,7 @@ import {
   timeframeLabels,
   type Timeframe,
 } from './dummy-data';
-import { telemetryPaint } from './home-telemetry-view';
+import { telemetryPaint, telemetryRetryMessages } from './home-telemetry-view';
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
 import {
@@ -278,16 +278,16 @@ export function MemberEnergyHome({
     return [{ ...series, ...seriesStyle(series.key) }];
   });
 
-  const showTelemetryRetry =
-    paint === 'error' ||
-    Boolean(telemetryError && matchingTelemetry) ||
-    Boolean(matchingTelemetry?.partial);
+  const retryMessages = telemetryRetryMessages({
+    paint,
+    error: telemetryError,
+    matching: matchingTelemetry,
+  });
+  const showTelemetryRetry = retryMessages.length > 0;
   let status: string | null = null;
   if (paint === 'loading') status = tProduction('loadingTelemetry');
-  else if (paint === 'error' || telemetryError) {
-    status = tProduction('telemetryError');
-  } else if (matchingTelemetry?.partial) {
-    status = tProduction('telemetryPartial');
+  else if (retryMessages.length > 0) {
+    status = retryMessages.map((key) => tProduction(key)).join(' ');
   } else if (paint === 'empty') status = tProduction('noReadings');
   else if (paint === 'example') {
     status = tProduction('dbNotConfigured');

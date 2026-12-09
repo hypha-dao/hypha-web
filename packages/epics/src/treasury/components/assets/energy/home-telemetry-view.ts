@@ -29,3 +29,23 @@ export function telemetryPaint(input: {
   if (matching) return 'empty';
   return 'example';
 }
+
+export type TelemetryRetryMessage = 'telemetryError' | 'telemetryPartial';
+
+/**
+ * Copy shown with Retry. A failed refresh of a still-partial payload must
+ * keep the incomplete-data notice next to the error until a complete
+ * response arrives.
+ */
+export function telemetryRetryMessages(input: {
+  paint: TelemetryPaint;
+  error: unknown;
+  matching: { partial?: boolean } | undefined;
+}): TelemetryRetryMessage[] {
+  const failed = input.paint === 'error' || Boolean(input.error);
+  const incomplete = Boolean(input.matching?.partial);
+  const messages: TelemetryRetryMessage[] = [];
+  if (failed) messages.push('telemetryError');
+  if (incomplete) messages.push('telemetryPartial');
+  return messages;
+}

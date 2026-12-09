@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { telemetryPaint } from '../home-telemetry-view';
+import { telemetryPaint, telemetryRetryMessages } from '../home-telemetry-view';
 
 const live = {
   enabled: true,
@@ -89,5 +89,37 @@ describe('telemetryPaint', () => {
         loading: false,
       }),
     ).toBe('live');
+  });
+});
+
+describe('telemetryRetryMessages', () => {
+  it('keeps the incomplete notice next to a refresh error on a partial cache', () => {
+    expect(
+      telemetryRetryMessages({
+        paint: 'live',
+        error: new Error('503-sentinel'),
+        matching: { partial: true },
+      }),
+    ).toEqual(['telemetryError', 'telemetryPartial']);
+  });
+
+  it('shows only the error when a complete cached window fails to refresh', () => {
+    expect(
+      telemetryRetryMessages({
+        paint: 'live',
+        error: new Error('503-sentinel'),
+        matching: { partial: false },
+      }),
+    ).toEqual(['telemetryError']);
+  });
+
+  it('shows only the incomplete notice when a partial fill has not failed', () => {
+    expect(
+      telemetryRetryMessages({
+        paint: 'live',
+        error: undefined,
+        matching: { partial: true },
+      }),
+    ).toEqual(['telemetryPartial']);
   });
 });
