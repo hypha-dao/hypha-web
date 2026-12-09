@@ -7,30 +7,35 @@ import { spaceSlugFromAuthReturnPath } from './energy-community-onboarding';
 
 /**
  * Whether signup should use the energy-community flow.
- * The space comes from the invite/space return path (and an optional host hint).
+ *
+ * Only when a space is already known (host hint or invite/space return path)
+ * do we call the energy API. Otherwise Hypha signup renders immediately —
+ * no loading gate and no energy request.
  */
 export function useEnergyCommunitySignup(spaceSlugHint?: string | null) {
-  const [returnSlug, setReturnSlug] = useState<string | null>(null);
-  const [returnReady, setReturnReady] = useState(false);
+  const hint = spaceSlugHint?.trim() || undefined;
+  const [returnSlug, setReturnSlug] = useState<string | undefined>(hint);
 
   useEffect(() => {
-    setReturnSlug(spaceSlugFromAuthReturnPath(peekAuthReturnPath()));
-    setReturnReady(true);
-  }, []);
+    if (hint) {
+      setReturnSlug(hint);
+      return;
+    }
+    setReturnSlug(
+      spaceSlugFromAuthReturnPath(peekAuthReturnPath()) ?? undefined,
+    );
+  }, [hint]);
 
-  const spaceSlug =
-    (spaceSlugHint?.trim() || returnSlug || '').trim() || undefined;
+  const spaceSlug = hint ?? returnSlug;
   const { data, isLoading, error } = useSpaceEnergy(spaceSlug);
 
-  const waitingForReturn = !returnReady && !spaceSlugHint?.trim();
   const waitingForEnergy =
     Boolean(spaceSlug) && isLoading && data == null && !error;
-  const enabled = Boolean(spaceSlug) && data?.enabled === true;
 
   return {
     spaceSlug: spaceSlug ?? null,
-    /** True while we still need the energy flag to choose which flow to show. */
-    isLoading: waitingForReturn || waitingForEnergy,
-    enabled,
+    /** True only while a known space's energy flag is still loading. */
+    isLoading: waitingForEnergy,
+    enabled: Boolean(spaceSlug) && data?.enabled === true,
   };
 }
