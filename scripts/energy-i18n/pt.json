@@ -36,6 +36,7 @@
     "loadingTelemetry": "A carregar dados de energia…",
     "telemetryError": "Não foi possível carregar os dados de energia.",
     "telemetryRetry": "Tentar novamente",
+    "telemetryPartial": "Alguns dias ainda estão a carregar.",
     "dbNotConfigured": "Os dados de energia ainda não estão disponíveis — a mostrar gráficos de exemplo.",
     "liveDataRange": "Dados coletivos de consumo e produção de toda a comunidade ({from} – {to}).",
     "noReadings": "Ainda não há leituras para esta comunidade.",

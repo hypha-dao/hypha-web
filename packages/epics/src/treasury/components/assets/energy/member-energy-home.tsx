@@ -278,14 +278,19 @@ export function MemberEnergyHome({
     return [{ ...series, ...seriesStyle(series.key) }];
   });
 
+  const showTelemetryRetry =
+    paint === 'error' ||
+    Boolean(telemetryError && matchingTelemetry) ||
+    Boolean(matchingTelemetry?.partial);
   let status: string | null = null;
   if (paint === 'loading') status = tProduction('loadingTelemetry');
-  else if (paint === 'error') status = tProduction('telemetryError');
-  else if (paint === 'empty') status = tProduction('noReadings');
+  else if (paint === 'error' || telemetryError) {
+    status = tProduction('telemetryError');
+  } else if (matchingTelemetry?.partial) {
+    status = tProduction('telemetryPartial');
+  } else if (paint === 'empty') status = tProduction('noReadings');
   else if (paint === 'example') {
-    status = matchingTelemetry?.configured
-      ? tProduction('placeholderTelemetry')
-      : tProduction('dbNotConfigured');
+    status = tProduction('dbNotConfigured');
   }
 
   if (!isLoading && (!data?.enabled || !data.overview)) return null;
@@ -320,7 +325,7 @@ export function MemberEnergyHome({
         <TimeframeToggle value={timeframe} onChange={setTimeframe} />
         {awaitingPeriod && status ? (
           <EnergyLoadingStatus label={status} />
-        ) : paint === 'error' && status ? (
+        ) : showTelemetryRetry && status ? (
           <EnergyTelemetryRetry
             label={status}
             retryLabel={tProduction('telemetryRetry')}

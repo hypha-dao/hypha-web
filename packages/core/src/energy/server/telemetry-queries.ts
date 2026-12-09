@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 
 import { getEnergyDbConfigFromEnv } from './azure-db-config';
 import {
@@ -48,6 +48,8 @@ const TELEMETRY_FILL_BUDGET_MS = 50_000;
  * skip via `max(interval_start)`.
  */
 const TELEMETRY_FILL_DAY_CHUNK = 1;
+/** Matches the pool `statement_timeout` so a borrowed client is restored. */
+const TELEMETRY_STATEMENT_TIMEOUT_MS = 65_000;
 
 let energyDbPool: Pool | undefined;
 
@@ -186,14 +188,48 @@ function cachedDaysFor(
   return cached;
 }
 
+async function withFillDeadline<T>(
+  pool: Pool,
+  deadlineMs: number,
+  work: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  const remaining = deadlineMs - Date.now();
+  if (remaining <= 0) {
+    throw new Error('canceling statement due to statement timeout');
+  }
+  const client = await pool.connect();
+  let discard = false;
+  try {
+    await client.query(
+      `SET statement_timeout = ${Math.max(
+        1,
+        Math.min(TELEMETRY_STATEMENT_TIMEOUT_MS, remaining),
+      )}`,
+    );
+    return await work(client);
+  } finally {
+    try {
+      await client.query(
+        `SET statement_timeout = ${TELEMETRY_STATEMENT_TIMEOUT_MS}`,
+      );
+    } catch {
+      discard = true;
+    }
+    client.release(discard);
+  }
+}
+
 async function readLatestIntervalStart(
   pool: Pool,
   communityId: number,
+  deadlineMs = Date.now() + TELEMETRY_STATEMENT_TIMEOUT_MS,
 ): Promise<Date | null> {
   const started = Date.now();
-  const result = await pool.query<{ latest: Date | string | null }>(
-    ENERGY_TELEMETRY_LATEST_SQL,
-    [communityId],
+  const result = await withFillDeadline(pool, deadlineMs, (client) =>
+    client.query<{ latest: Date | string | null }>(
+      ENERGY_TELEMETRY_LATEST_SQL,
+      [communityId],
+    ),
   );
   const value = result.rows[0]?.latest;
   const latest =
@@ -213,11 +249,14 @@ async function queryTelemetryWindow(
   from: Date,
   to: Date,
   bucket: 'day' | 'hour',
+  deadlineMs = Date.now() + TELEMETRY_STATEMENT_TIMEOUT_MS,
 ): Promise<EnergyTelemetryAggregateRow[]> {
   const started = Date.now();
-  const result = await pool.query<EnergyTelemetryAggregateRow>(
-    energyTelemetryAggregateSql(bucket),
-    [communityId, from, to],
+  const result = await withFillDeadline(pool, deadlineMs, (client) =>
+    client.query<EnergyTelemetryAggregateRow>(
+      energyTelemetryAggregateSql(bucket),
+      [communityId, from, to],
+    ),
   );
   console.info(
     `[energy/telemetry] community ${communityId} ${bucket} ${from.toISOString()}–${to.toISOString()} ${
@@ -251,7 +290,7 @@ async function fillMissingTelemetryDays(
 
     let latest: Date | null;
     try {
-      latest = await readLatestIntervalStart(pool, communityId);
+      latest = await readLatestIntervalStart(pool, communityId, deadlineMs);
     } catch (error) {
       if (
         isTransientEnergyDbError(error) &&
@@ -301,7 +340,14 @@ async function fillMissingTelemetryDays(
       const to = utcDayStart(nextUtcDayKey(chunk[chunk.length - 1]!));
       let rows: EnergyTelemetryAggregateRow[];
       try {
-        rows = await queryTelemetryWindow(pool, communityId, from, to, 'day');
+        rows = await queryTelemetryWindow(
+          pool,
+          communityId,
+          from,
+          to,
+          'day',
+          deadlineMs,
+        );
       } catch (error) {
         const haveDays =
           cachedDaysFor(communityId, dayKeys, settledEmptyDays).size > 0;

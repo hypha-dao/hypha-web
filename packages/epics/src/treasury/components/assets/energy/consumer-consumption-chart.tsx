@@ -14,6 +14,7 @@ import {
 import { GranularityToggle } from './granularity-toggle';
 import { energyAxisUnitForPeriod, formatEnergyAxisLabels } from './format';
 import { EnergyChartSkeleton, EnergyTextSkeleton } from './loading-skeletons';
+import { EnergyTelemetryRetry } from './energy-loading-status';
 import { telemetryPaint } from './home-telemetry-view';
 
 export const ConsumerConsumptionChart = ({
@@ -28,12 +29,14 @@ export const ConsumerConsumptionChart = ({
   const locale = useLocale();
   const t = useTranslations('Energy.consumerCard');
   const tShared = useTranslations('Energy.shared');
+  const tTelemetry = useTranslations('Energy.productionConsumption');
   const [granularity, setGranularity] = React.useState<Granularity>('daily');
   const cfg = granularityConfig(granularity);
   const {
     data: telemetry,
     isLoading,
     error,
+    refresh,
   } = useSpaceEnergyTelemetry(cfg.period, spaceSlug);
 
   const matchingTelemetry =
@@ -132,9 +135,19 @@ export const ConsumerConsumptionChart = ({
       )}
       {paint === 'loading' ? (
         <EnergyTextSkeleton className="w-56" />
+      ) : paint === 'error' ? (
+        <EnergyTelemetryRetry
+          label={tTelemetry('telemetryError')}
+          retryLabel={tTelemetry('telemetryRetry')}
+          onRetry={() => {
+            void refresh();
+          }}
+        />
       ) : (
         <p className="text-1 text-neutral-11">
-          {isPlaceholder
+          {paint === 'empty'
+            ? tTelemetry('noReadings')
+            : isPlaceholder
             ? t('placeholderConsumption')
             : tShared('liveMeterData', { count: deviceIds?.length ?? 0 })}
         </p>

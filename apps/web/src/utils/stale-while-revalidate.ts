@@ -159,10 +159,10 @@ async function waitForLoadElsewhere(
   } while (await isLoadingElsewhere(key));
   const entry = await readShared(key);
   if (entry && isAcceptable(entry)) return entry;
-  if (await isLoadingElsewhere(key)) {
-    throw new StaleWhileRevalidateBusyError(key);
-  }
-  return undefined;
+  // An observed owner finished without storing (partial / rejected). Do
+  // not start a second cold fill — waiters 503 and retry. `undefined` is
+  // only for the initial check when no owner existed.
+  throw new StaleWhileRevalidateBusyError(key);
 }
 
 /**

@@ -36,6 +36,7 @@
     "loadingTelemetry": "Laster energidata …",
     "telemetryError": "Kunne ikke laste energidata.",
     "telemetryRetry": "Prøv igjen",
+    "telemetryPartial": "Noen dager lastes fortsatt.",
     "dbNotConfigured": "Energimålinger er ikke tilgjengelige ennå — viser eksempeldiagrammer.",
     "liveDataRange": "Samlede forbruks- og produksjonsdata for hele fellesskapet ({from} – {to}).",
     "noReadings": "Ingen målinger for dette fellesskapet ennå.",

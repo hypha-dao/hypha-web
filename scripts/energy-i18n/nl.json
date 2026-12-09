@@ -36,6 +36,7 @@
     "loadingTelemetry": "Energiedata laden…",
     "telemetryError": "Energiedata kon niet worden geladen.",
     "telemetryRetry": "Opnieuw proberen",
+    "telemetryPartial": "Sommige dagen worden nog geladen.",
     "dbNotConfigured": "Energiemetingen zijn nog niet beschikbaar — voorbeelddiagrammen worden weergegeven.",
     "liveDataRange": "Collectieve consumptie- en productiegegevens van de hele gemeenschap ({from} – {to}).",
     "noReadings": "Nog geen metingen voor deze community.",

@@ -25,6 +25,7 @@ export function telemetryPaint(input: {
   }
   if (error && !matching) return 'error';
   if (loading && !matching) return 'loading';
-  if (matching?.configured && matching.enabled) return 'empty';
+  if (matching?.configured === false) return 'example';
+  if (matching) return 'empty';
   return 'example';
 }

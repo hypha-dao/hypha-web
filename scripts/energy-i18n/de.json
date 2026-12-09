@@ -36,6 +36,7 @@
     "loadingTelemetry": "Energiedaten werden geladen…",
     "telemetryError": "Energiedaten konnten nicht geladen werden.",
     "telemetryRetry": "Erneut versuchen",
+    "telemetryPartial": "Einige Tage werden noch geladen.",
     "dbNotConfigured": "Energiedaten sind noch nicht verfügbar — Beispieldiagramme werden angezeigt.",
     "liveDataRange": "Gemeinsame Verbrauchs- und Produktionsdaten der gesamten Gemeinschaft ({from} – {to}).",
     "noReadings": "Für diese Gemeinschaft liegen noch keine Messwerte vor.",

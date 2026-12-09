@@ -196,27 +196,40 @@ export function assembleEnergyTelemetry(input: {
     };
   }
 
-  let minT: Date | null = null;
-  let maxT: Date | null = null;
-  for (const row of input.rows) {
-    const from = new Date(row.first_reading ?? row.bucket);
-    const to = new Date(row.last_reading ?? row.bucket);
-    if (!Number.isNaN(from.getTime()) && (!minT || from < minT)) minT = from;
-    if (!Number.isNaN(to.getTime()) && (!maxT || to > maxT)) maxT = to;
-  }
-
   // Rolling window follows the clock, not the last reading. Anchoring to
   // maxT hid trailing empty days and made ingest lag look like the chart
   // "stopped" days ago.
   const { keys, labels } = buildEnergyTelemetryBucketKeys(input.period, now);
   const keyIndex = new Map(keys.map((key, index) => [key, index]));
+  const inWindow = input.rows.filter((row) =>
+    keyIndex.has(bucketKeyFromRow(row.bucket, cfg.unit)),
+  );
+  if (inWindow.length === 0) {
+    return {
+      ...emptyEnergyTelemetryResponse(
+        input.period,
+        input.communityId,
+        input.configured,
+      ),
+      enabled: input.configured,
+    };
+  }
+
+  let minT: Date | null = null;
+  let maxT: Date | null = null;
+  for (const row of inWindow) {
+    const from = new Date(row.first_reading ?? row.bucket);
+    const to = new Date(row.last_reading ?? row.bucket);
+    if (!Number.isNaN(from.getTime()) && (!minT || from < minT)) minT = from;
+    if (!Number.isNaN(to.getTime()) && (!maxT || to > maxT)) maxT = to;
+  }
   const consumptionWh = keys.map(() => 0);
   const gridImportWh = keys.map(() => 0);
   const gridExportWh = keys.map(() => 0);
   const productionByMeter = new Map<number, number[]>();
   const consumptionByMeterWh = new Map<number, number[]>();
 
-  for (const row of input.rows) {
+  for (const row of inWindow) {
     const key = bucketKeyFromRow(row.bucket, cfg.unit);
     const idx = keyIndex.get(key);
     if (idx === undefined) continue;

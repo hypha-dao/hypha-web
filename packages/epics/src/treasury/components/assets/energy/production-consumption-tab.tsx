@@ -189,27 +189,28 @@ export const ProductionConsumptionTab = ({
 
   const statusMessage = React.useMemo(() => {
     if (paint === 'loading') return t('loadingTelemetry');
-    if (paint === 'error') return t('telemetryError');
+    if (paint === 'error' || telemetryError) return t('telemetryError');
+    if (matchingTelemetry?.partial) return t('telemetryPartial');
     if (paint === 'empty') return t('noReadings');
-    if (paint === 'example') {
-      return matchingTelemetry?.configured
-        ? t('placeholderTelemetry')
-        : t('dbNotConfigured');
-    }
+    if (paint === 'example') return t('dbNotConfigured');
     if (matchingTelemetry?.dataFrom && matchingTelemetry?.dataTo) {
       const from = formatEnergyDate(matchingTelemetry.dataFrom, locale);
       const to = formatEnergyDate(matchingTelemetry.dataTo, locale);
       return t('liveDataRange', { from, to });
     }
     return t('placeholderTelemetry');
-  }, [locale, matchingTelemetry, paint, t]);
+  }, [locale, matchingTelemetry, paint, t, telemetryError]);
+  const showTelemetryRetry =
+    paint === 'error' ||
+    Boolean(telemetryError && matchingTelemetry) ||
+    Boolean(matchingTelemetry?.partial);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {paint === 'loading' ? (
           <EnergyLoadingStatus label={t('loadingTelemetry')} />
-        ) : paint === 'error' ? (
+        ) : showTelemetryRetry ? (
           <EnergyTelemetryRetry
             label={statusMessage}
             retryLabel={t('telemetryRetry')}

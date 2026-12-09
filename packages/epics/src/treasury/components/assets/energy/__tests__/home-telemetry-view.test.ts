@@ -70,4 +70,24 @@ describe('telemetryPaint', () => {
       }),
     ).toBe('loading');
   });
+
+  it('does not paint example charts when the energy DB is configured', () => {
+    expect(
+      telemetryPaint({
+        matching: { enabled: false, configured: true, dataFrom: null },
+        error: undefined,
+        loading: false,
+      }),
+    ).toBe('empty');
+  });
+
+  it('keeps cached live readings even when a later refresh fails', () => {
+    expect(
+      telemetryPaint({
+        matching: live,
+        error: new Error('503'),
+        loading: false,
+      }),
+    ).toBe('live');
+  });
 });

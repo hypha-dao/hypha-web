@@ -50,6 +50,27 @@ describe('assembleEnergyTelemetry', () => {
     expect(telemetry.labels.at(-1)).toBe('2026-10-29');
   });
 
+  it('ignores readings that fall outside the displayed window', () => {
+    const telemetry = assembleEnergyTelemetry({
+      period: '7d',
+      communityId: 2,
+      configured: true,
+      now: new Date('2026-12-09T12:00:00.000Z'),
+      rows: [
+        {
+          bucket: '2026-12-01T00:00:00.000Z',
+          kind: 'production',
+          meter_id: 9001,
+          total_wh: '9000000',
+        },
+      ],
+    });
+
+    expect(telemetry.dataFrom).toBeNull();
+    expect(telemetry.totals.producedKwh).toBe(0);
+    expect(telemetry.productionBySource).toEqual([]);
+  });
+
   it('keeps the rolling window on the clock when readings lag', () => {
     const telemetry = assembleEnergyTelemetry({
       period: '7d',
