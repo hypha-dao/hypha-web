@@ -43,4 +43,13 @@ export {
   type BuyHyphaCurrency,
   type HyphaBuyQuote,
 } from './buy-hypha/quote';
+export {
+  INVESTOR_PURCHASE_STATUSES,
+  createPendingInvestorPurchase,
+  createTransferReference,
+  isInvestorPurchaseStatus,
+  type CreatePendingInvestorPurchaseInput,
+  type InvestorBankTransferPurchase,
+  type InvestorPurchaseStatus,
+} from './buy-hypha/investor-purchase';
 export * from './origin';

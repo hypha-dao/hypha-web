@@ -21,12 +21,12 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'Buy Hypha Token',
   description:
-    'Buy HYPHA with a card, a bank transfer, or a wallet. A card or wallet payment sends HYPHA to your account.',
+    'Pay by bank transfer. After we receive it, HYPHA is sent to your account.',
 };
 
 /**
  * Standalone buy page. No app chrome and no profile questions — Privy is the
- * only account step, then the widget.
+ * only account step, then the bank transfer details.
  */
 export default async function BuyLayout({
   children,

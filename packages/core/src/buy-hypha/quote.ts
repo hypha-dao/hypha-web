@@ -3,9 +3,9 @@ import { HYPHA_PRICE_USD } from '../common/web3/tokens';
 export type BuyHyphaCurrency = 'eur' | 'usd';
 
 export type HyphaBuyQuote = {
-  /** USDC `investInHypha` pulls from the buyer, with 2 decimal places. */
+  /** USD equivalent of the fiat amount, with 2 decimal places. */
   usdcAmount: string;
-  /** HYPHA minted to the buyer, with 2 decimal places. */
+  /** HYPHA at {@link HYPHA_PRICE_USD}, with 2 decimal places. */
   hyphaAmount: string;
 };
 
