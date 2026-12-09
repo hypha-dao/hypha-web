@@ -551,10 +551,12 @@ function NotesField({
         setDraft(event.target.value);
       }}
       onBlur={(event) => {
-        const next = packDealNote(
-          event.target.value,
-          unpackDealNote(notes).attachments,
-        );
+        const media = unpackDealNote(notes);
+        const next = packDealNote(event.target.value, {
+          images: media.images,
+          documents: media.documents,
+          videoUrl: media.videoUrl,
+        });
         if (next === canonicalDealNote(notes)) {
           dirtyRef.current = false;
           return;

@@ -142,15 +142,20 @@ describe('filterDeals', () => {
   });
 
   it('searches the note text and attachment name, not the storage marker', () => {
-    const packed = packDealNote('Solar roof quote', [
-      {
-        name: 'quote.pdf',
-        url: 'https://cdn.example/quote.pdf',
-      },
-    ]);
+    const packed = packDealNote('Solar roof quote', {
+      images: [],
+      documents: [
+        {
+          name: 'quote.pdf',
+          url: 'https://cdn.example/quote.pdf',
+        },
+      ],
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+    });
     const withNote = [makeDeal({ id: 9, notes: packed })];
     expect(filterDeals(withNote, { q: 'solar' })).toHaveLength(1);
     expect(filterDeals(withNote, { q: 'quote.pdf' })).toHaveLength(1);
+    expect(filterDeals(withNote, { q: 'youtu.be' })).toHaveLength(1);
     expect(
       filterDeals(withNote, { q: 'hypha-deal-note-attachments' }),
     ).toHaveLength(0);

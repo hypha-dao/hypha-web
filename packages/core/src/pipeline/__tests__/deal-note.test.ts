@@ -12,29 +12,71 @@ const file = {
   url: 'https://cdn.example/brief.pdf',
 };
 
+const image = {
+  name: 'roof.png',
+  url: 'https://cdn.example/roof.png',
+};
+
+const media = {
+  images: [image],
+  documents: [file],
+  videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+};
+
+const emptyMedia = {
+  images: [],
+  documents: [],
+  videoUrl: null,
+};
+
 describe('deal note storage', () => {
   it('leaves a plain note unchanged', () => {
     expect(unpackDealNote('See the brief')).toEqual({
       markdown: 'See the brief',
-      attachments: [],
+      ...emptyMedia,
     });
-    expect(packDealNote('See the brief', [])).toBe('See the brief');
+    expect(packDealNote('See the brief', emptyMedia)).toBe('See the brief');
     expect(canonicalDealNote('See the brief')).toBe('See the brief');
   });
 
-  it('round-trips markdown and http(s) attachments inside the notes text', () => {
-    const stored = packDealNote('**Solar** roof', [
-      file,
-      { name: 'skip', url: 'javascript:alert(1)' },
-      { name: '', url: 'https://cdn.example/empty-name.pdf' },
-    ]);
+  it('round-trips markdown, images, documents, and a video link', () => {
+    const stored = packDealNote('**Solar** roof', {
+      images: [
+        image,
+        { name: 'skip', url: 'javascript:alert(1)' },
+        { name: '', url: 'https://cdn.example/empty.png' },
+      ],
+      documents: [file],
+      videoUrl: 'javascript:alert(1)',
+    });
     expect(stored).toContain('**Solar** roof');
     expect(stored).not.toContain('javascript:');
     expect(unpackDealNote(stored)).toEqual({
       markdown: '**Solar** roof',
-      attachments: [file],
+      images: [image],
+      documents: [file],
+      videoUrl: null,
     });
     expect(canonicalDealNote(stored)).toBe(stored);
+  });
+
+  it('reads the earlier file-list trailer as documents', () => {
+    const legacy = `Solar\n\n<!-- hypha-deal-note-attachments\n${JSON.stringify(
+      [file],
+    )}\n-->`;
+    expect(unpackDealNote(legacy)).toEqual({
+      markdown: 'Solar',
+      images: [],
+      documents: [file],
+      videoUrl: null,
+    });
+    expect(canonicalDealNote(legacy)).toBe(
+      packDealNote('Solar', {
+        images: [],
+        documents: [file],
+        videoUrl: null,
+      }),
+    );
   });
 
   it('keeps a note that merely mentions the trailer marker', () => {
@@ -42,12 +84,12 @@ describe('deal note storage', () => {
       'Notes can mention <!-- hypha-deal-note-attachments in passing';
     expect(unpackDealNote(prose)).toEqual({
       markdown: prose,
-      attachments: [],
+      ...emptyMedia,
     });
   });
 
-  it('fits a note with attachments in the existing notes limit', () => {
-    const stored = packDealNote('hello', [file]);
+  it('fits a note with media in the existing notes limit', () => {
+    const stored = packDealNote('hello', media);
     expect(stored!.length).toBeLessThanOrEqual(DEAL_NOTE_STORED_MAX);
     expect(schemaUpdateDeal.safeParse({ notes: stored }).success).toBe(true);
     expect(

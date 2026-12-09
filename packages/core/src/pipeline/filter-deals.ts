@@ -26,7 +26,9 @@ export function filterDeals(deals: Deal[], filters: DealFilters = {}): Deal[] {
       const haystack = [
         deal.title,
         note.markdown,
-        ...note.attachments.map((file) => `${file.name} ${file.url}`),
+        ...note.images.map((file) => `${file.name} ${file.url}`),
+        ...note.documents.map((file) => `${file.name} ${file.url}`),
+        note.videoUrl ?? '',
         deal.nextAction ?? '',
         deal.region,
         deal.country ?? '',

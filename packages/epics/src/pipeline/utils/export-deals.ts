@@ -5,12 +5,15 @@ import {
 } from '@hypha-platform/core/client';
 
 function exportedNotes(stored: string | null): string {
-  const { markdown, attachments } = unpackDealNote(stored);
-  if (attachments.length === 0) return markdown;
-  const files = attachments
-    .map((file) => `${file.name} (${file.url})`)
-    .join('\n');
-  return markdown ? `${markdown}\n\n${files}` : files;
+  const note = unpackDealNote(stored);
+  const lines = [
+    ...note.images.map((file) => `${file.name} (${file.url})`),
+    ...note.documents.map((file) => `${file.name} (${file.url})`),
+    ...(note.videoUrl ? [note.videoUrl] : []),
+  ];
+  if (lines.length === 0) return note.markdown;
+  const files = lines.join('\n');
+  return note.markdown ? `${note.markdown}\n\n${files}` : files;
 }
 
 export async function exportDealsToXlsx(

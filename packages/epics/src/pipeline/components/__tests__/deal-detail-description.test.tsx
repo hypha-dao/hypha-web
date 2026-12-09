@@ -110,23 +110,26 @@ vi.mock('@hypha-platform/ui', async (importOriginal) => {
     ),
     AddAttachment: ({
       label,
+      hideTrigger,
       onChange,
     }: {
       label?: React.ReactNode;
+      hideTrigger?: boolean;
       onChange?: (files: File[]) => void;
-    }) => (
-      <button
-        type="button"
-        data-testid="deal-note-add-attachment"
-        onClick={() =>
-          onChange?.([
-            new File(['brief'], 'brief.pdf', { type: 'application/pdf' }),
-          ])
-        }
-      >
-        {label}
-      </button>
-    ),
+    }) =>
+      hideTrigger ? null : (
+        <button
+          type="button"
+          data-testid="deal-note-add-attachment"
+          onClick={() =>
+            onChange?.([
+              new File(['brief'], 'brief.pdf', { type: 'application/pdf' }),
+            ])
+          }
+        >
+          {label}
+        </button>
+      ),
   };
 });
 
@@ -259,10 +262,60 @@ describe('DealDetail description edit', () => {
     });
     expect(h.upload).toHaveBeenCalledTimes(1);
     expect(h.patchDeal).toHaveBeenCalledWith(7, {
-      notes: packDealNote('notes-sentinel-beta', [
-        { name: 'brief.pdf', url: 'https://files.example/brief.pdf' },
-      ]),
+      notes: packDealNote('notes-sentinel-beta', {
+        images: [],
+        documents: [
+          { name: 'brief.pdf', url: 'https://files.example/brief.pdf' },
+        ],
+        videoUrl: null,
+      }),
     });
+  });
+
+  it('saves a dropped image and a dropped video link in the notes text', async () => {
+    const { getByTestId } = renderDetail();
+    fireEvent.click(getByTestId('deal-edit-description'));
+    fireEvent.drop(getByTestId('deal-note-media'), {
+      dataTransfer: {
+        files: [new File(['img'], 'roof.png', { type: 'image/png' })],
+        getData: (type: string) =>
+          type === 'text/uri-list' ? 'https://youtu.be/dQw4w9WgXcQ' : '',
+      },
+    });
+    fireEvent.click(getByTestId('deal-description-save'));
+    await waitFor(() => {
+      expect(h.patchDeal).toHaveBeenCalledTimes(1);
+    });
+    expect(h.upload).toHaveBeenCalledTimes(1);
+    expect(h.patchDeal).toHaveBeenCalledWith(7, {
+      notes: packDealNote('notes-sentinel-alpha', {
+        images: [{ name: 'roof.png', url: 'https://files.example/roof.png' }],
+        documents: [],
+        videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      }),
+    });
+  });
+
+  it('shows saved images, a video, and documents from the notes text', () => {
+    const { getByRole, getByText, getByTitle } = renderDetail({
+      notes: packDealNote('See the brief', {
+        images: [{ name: 'roof.png', url: 'https://cdn.example/roof.png' }],
+        documents: [
+          { name: 'quote.pdf', url: 'https://cdn.example/quote.pdf' },
+        ],
+        videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      }),
+    });
+    expect(getByText('See the brief')).toBeTruthy();
+    expect(getByRole('img', { name: 'roof.png' }).getAttribute('src')).toBe(
+      'https://cdn.example/roof.png',
+    );
+    expect(getByRole('link', { name: 'quote.pdf' }).getAttribute('href')).toBe(
+      'https://cdn.example/quote.pdf',
+    );
+    expect(getByTitle('signalFormVideo').getAttribute('src')).toContain(
+      'youtube-nocookie.com/embed/',
+    );
   });
 
   it('keeps the editor open and shows saveFailed when patchDeal rejects', async () => {

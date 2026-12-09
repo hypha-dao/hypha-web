@@ -18,13 +18,17 @@ import { Button, Skeleton } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { Pencil } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
+import {
+  signalVideoLinkHost,
+  signalVideoLinkProblem,
+} from '../../coherence/utils/signal-video';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { RecordPager } from '../../common/record-pager';
 import type { UseMembers } from '../../spaces';
 import { shouldClosePipelineDetailChat } from '../lib/deal-detail-chat';
 import {
-  DealNoteAttachmentList,
   DealNoteComposer,
+  DealNoteMedia,
   uploadDealNoteFiles,
   useDealNoteUpload,
 } from './deal-note-composer';
@@ -59,38 +63,82 @@ function DealDescription({
   onSave,
 }: DealDescriptionProps) {
   const t = useTranslations('Pipeline');
+  const tMedia = useTranslations('CoherenceTab');
   const saved = React.useMemo(() => unpackDealNote(notes), [notes]);
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(saved.markdown);
-  const [kept, setKept] = React.useState(saved.attachments);
-  const [files, setFiles] = React.useState<File[]>([]);
+  const [images, setImages] = React.useState(saved.images);
+  const [imageFiles, setImageFiles] = React.useState<File[]>([]);
+  const [documents, setDocuments] = React.useState(saved.documents);
+  const [documentFiles, setDocumentFiles] = React.useState<File[]>([]);
+  const [videoUrl, setVideoUrl] = React.useState(saved.videoUrl ?? '');
+  const [showVideo, setShowVideo] = React.useState(Boolean(saved.videoUrl));
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const { jwt, upload } = useDealNoteUpload();
   const display = saved.markdown.trim();
-  const hasContent = Boolean(display) || saved.attachments.length > 0;
+  const hasContent = Boolean(
+    display ||
+      saved.images.length > 0 ||
+      saved.documents.length > 0 ||
+      saved.videoUrl,
+  );
+
+  const resetDraft = React.useCallback(() => {
+    setDraft(saved.markdown);
+    setImages(saved.images);
+    setImageFiles([]);
+    setDocuments(saved.documents);
+    setDocumentFiles([]);
+    setVideoUrl(saved.videoUrl ?? '');
+    setShowVideo(Boolean(saved.videoUrl));
+  }, [saved]);
 
   React.useEffect(() => {
-    if (!editing) {
-      setDraft(saved.markdown);
-      setKept(saved.attachments);
-      setFiles([]);
-    }
-  }, [editing, saved]);
+    if (!editing) resetDraft();
+  }, [editing, resetDraft]);
 
   const save = React.useCallback(async () => {
     if (draft.trim().length > DEAL_NOTE_MARKDOWN_MAX) {
       setError(t('saveFailed'));
       return;
     }
+    const videoToStore = showVideo ? videoUrl.trim() : '';
+    if (videoToStore) {
+      const problem = signalVideoLinkProblem(videoToStore);
+      if (problem === 'blocked') {
+        setError(
+          tMedia('signalFormVideoBlocked', {
+            host: signalVideoLinkHost(videoToStore),
+          }),
+        );
+        return;
+      }
+      if (problem === 'too-long') {
+        setError(tMedia('signalFormVideoTooLong'));
+        return;
+      }
+      if (problem === 'unsupported') {
+        setError(tMedia('signalFormVideoUnsupported'));
+        return;
+      }
+    }
     setSaving(true);
     setError(null);
     try {
-      if (files.length > 0 && !jwt) {
+      if ((imageFiles.length > 0 || documentFiles.length > 0) && !jwt) {
         throw new Error('Authentication is required to upload attachments.');
       }
-      const uploaded = await uploadDealNoteFiles(files, upload);
-      const next = packDealNote(draft, [...kept, ...uploaded]);
+      const uploadedImages = await uploadDealNoteFiles(imageFiles, upload);
+      const uploadedDocuments = await uploadDealNoteFiles(
+        documentFiles,
+        upload,
+      );
+      const next = packDealNote(draft, {
+        images: [...images, ...uploadedImages],
+        documents: [...documents, ...uploadedDocuments],
+        videoUrl: videoToStore || null,
+      });
       if (next !== canonicalDealNote(notes)) {
         await onSave(next);
       }
@@ -100,14 +148,32 @@ function DealDescription({
     } finally {
       setSaving(false);
     }
-  }, [draft, files, jwt, kept, notes, onSave, t, upload]);
+  }, [
+    documentFiles,
+    documents,
+    draft,
+    imageFiles,
+    images,
+    jwt,
+    notes,
+    onSave,
+    showVideo,
+    t,
+    tMedia,
+    upload,
+    videoUrl,
+  ]);
 
   if (readOnly) {
     if (!hasContent) return null;
     return (
       <div className="flex flex-col gap-3" data-testid="deal-description">
         {display ? <DealNotesBody source={saved.markdown} /> : null}
-        <DealNoteAttachmentList attachments={saved.attachments} />
+        <DealNoteMedia
+          images={saved.images}
+          documents={saved.documents}
+          videoUrl={saved.videoUrl}
+        />
       </div>
     );
   }
@@ -117,12 +183,20 @@ function DealDescription({
       <div className="flex w-full min-w-0 flex-col gap-2">
         <DealNoteComposer
           markdown={draft}
-          attachments={kept}
-          files={files}
+          images={images}
+          imageFiles={imageFiles}
+          documents={documents}
+          documentFiles={documentFiles}
+          videoUrl={videoUrl}
+          showVideo={showVideo}
           disabled={saving}
           onMarkdownChange={setDraft}
-          onAttachmentsChange={setKept}
-          onFilesChange={setFiles}
+          onImagesChange={setImages}
+          onImageFilesChange={setImageFiles}
+          onDocumentsChange={setDocuments}
+          onDocumentFilesChange={setDocumentFiles}
+          onVideoUrlChange={setVideoUrl}
+          onShowVideoChange={setShowVideo}
         />
         {error ? (
           <p
@@ -154,9 +228,7 @@ function DealDescription({
             size="sm"
             disabled={saving}
             onClick={() => {
-              setDraft(saved.markdown);
-              setKept(saved.attachments);
-              setFiles([]);
+              resetDraft();
               setError(null);
               setEditing(false);
             }}
@@ -177,7 +249,11 @@ function DealDescription({
           data-testid="deal-description"
         >
           {display ? <DealNotesBody source={saved.markdown} /> : null}
-          <DealNoteAttachmentList attachments={saved.attachments} />
+          <DealNoteMedia
+            images={saved.images}
+            documents={saved.documents}
+            videoUrl={saved.videoUrl}
+          />
         </div>
       ) : (
         <div className="min-w-0 flex-1" aria-hidden />
@@ -189,9 +265,7 @@ function DealDescription({
         size="sm"
         className="ml-auto shrink-0 self-start"
         onClick={() => {
-          setDraft(saved.markdown);
-          setKept(saved.attachments);
-          setFiles([]);
+          resetDraft();
           setEditing(true);
         }}
         data-testid="deal-edit-description"
