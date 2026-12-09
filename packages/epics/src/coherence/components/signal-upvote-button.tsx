@@ -491,6 +491,7 @@ export function SignalUpvoteButton({
         }}
         allocationDirection={allocationDirection}
         onAllocationClose={() => setAllocationDirection(null)}
+        allocates={allocatesPower}
         allocationPanel={
           allocatesPower && !isPhone ? (
             <PopoverContent

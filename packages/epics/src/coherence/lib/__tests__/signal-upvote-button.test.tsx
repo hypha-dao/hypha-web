@@ -312,7 +312,13 @@ describe('SignalUpvoteButton', () => {
         />,
       );
 
-      fireEvent.click(view.getByTestId('signal-vote-up'));
+      const up = view.getByTestId('signal-vote-up');
+      expect(up.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(up.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(up);
+      expect(
+        view.getByTestId('signal-vote-up').getAttribute('aria-expanded'),
+      ).toBe('true');
       const panel = view.getByTestId('signal-vote-allocation');
       expect(panel.className).toContain('slide-in-from-bottom');
       expect(panel.className).toContain('bottom-0');

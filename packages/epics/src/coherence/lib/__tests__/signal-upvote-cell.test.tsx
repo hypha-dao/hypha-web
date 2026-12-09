@@ -87,4 +87,30 @@ describe('SignalUpvoteCellChrome', () => {
       view.getByTestId('signal-vote-down').getAttribute('aria-expanded'),
     ).toBe('false');
   });
+
+  it('marks the arrows as dialogs when allocation is on without a desktop panel', () => {
+    const view = render(
+      <SignalUpvoteCellChrome
+        figure="4"
+        exactLabel="4"
+        pressed={false}
+        allocates
+        allocationDirection="down"
+        onVoteUp={() => undefined}
+        onVoteDown={() => undefined}
+      />,
+    );
+    expect(
+      view.getByTestId('signal-vote-down').getAttribute('aria-haspopup'),
+    ).toBe('dialog');
+    expect(
+      view.getByTestId('signal-vote-down').getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(
+      view.getByTestId('signal-vote-up').getAttribute('aria-expanded'),
+    ).toBe('false');
+    expect(
+      view.container.querySelector('[data-radix-popper-content-wrapper]'),
+    ).toBeNull();
+  });
 });

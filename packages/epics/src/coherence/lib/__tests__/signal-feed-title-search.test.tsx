@@ -168,7 +168,10 @@ describe('signal title search', () => {
             sort="new"
             onSortChange={() => {}}
             personIds={[]}
-            people={[{ id: 7, label: 'Ada' }]}
+            people={[
+              { id: 7, label: 'Ada' },
+              { id: 8, label: 'Bea' },
+            ]}
             currentPersonId={null}
             onPersonChange={onPersonChange}
             signalTypes={[]}
@@ -190,7 +193,14 @@ describe('signal title search', () => {
 
       expect(onPersonChange).toHaveBeenCalledWith([7]);
       expect(screen.getByText('signalFilterDomain')).toBeTruthy();
-      expect(screen.getByRole('option', { name: 'Ada' })).toBeTruthy();
+      const ada = screen.getByRole('option', { name: 'Ada' });
+      ada.focus();
+      fireEvent.keyDown(ada, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(
+        screen.getByRole('option', { name: 'Bea' }),
+      );
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Home' });
+      expect(document.activeElement).toBe(ada);
     } finally {
       Object.defineProperty(window, 'innerWidth', {
         configurable: true,

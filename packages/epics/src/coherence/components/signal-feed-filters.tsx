@@ -281,6 +281,36 @@ export function FilterMultiSelect({
               aria-label={placeholder}
               aria-multiselectable="true"
               className="flex max-h-60 flex-col overflow-y-auto"
+              onKeyDown={(event) => {
+                if (
+                  event.key !== 'ArrowDown' &&
+                  event.key !== 'ArrowUp' &&
+                  event.key !== 'Home' &&
+                  event.key !== 'End'
+                ) {
+                  return;
+                }
+                const options =
+                  event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                    '[role="option"]',
+                  );
+                if (options.length === 0) return;
+                const index = Array.prototype.indexOf.call(
+                  options,
+                  document.activeElement,
+                );
+                const last = options.length - 1;
+                const next =
+                  event.key === 'ArrowDown'
+                    ? Math.min(last, index < 0 ? 0 : index + 1)
+                    : event.key === 'ArrowUp'
+                    ? Math.max(0, index <= 0 ? 0 : index - 1)
+                    : event.key === 'Home'
+                    ? 0
+                    : last;
+                event.preventDefault();
+                options[next]?.focus();
+              }}
             >
               {visibleOptions.length === 0 ? (
                 <p className="px-1 py-2 text-1 text-muted-foreground">
