@@ -324,12 +324,14 @@ export const useResubmitProposalData = <
           },
         );
         const descriptionPath = 'description' as Path<T>;
+        const hydratedDescription = parsed.description || '';
         form.setValue(
           descriptionPath,
-          (parsed.description || '') as PathValue<T, typeof descriptionPath>,
+          hydratedDescription as PathValue<T, typeof descriptionPath>,
           {
             shouldDirty: true,
-            shouldValidate: true,
+            // Empty content must not surface "required" until the user edits or submits.
+            shouldValidate: hydratedDescription.trim().length > 0,
           },
         );
 

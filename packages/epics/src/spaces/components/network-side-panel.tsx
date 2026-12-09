@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Users } from 'lucide-react';
@@ -13,14 +14,21 @@ import {
   getCategoryGroupLabel,
   parseCapitalKeys,
   type Space,
-} from '@hypha-platform/core/client';
+} from '@hypha-platform/core/network-directory';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { useOpenSpacePublicChat } from '../../common/use-open-space-public-chat';
 import {
   FUND_SPACE_DIALOG_CONTENT_CLASS,
   FUND_SPACE_DIALOG_OVERLAY_CLASS,
-  FundASpaceFlow,
-} from '../../wallet/components/fund-a-space-flow';
+} from '../../wallet/components/fund-space-dialog-classes';
+
+const FundASpaceFlow = dynamic(
+  () =>
+    import('../../wallet/components/fund-a-space-flow').then(
+      (mod) => mod.FundASpaceFlow,
+    ),
+  { ssr: false },
+);
 
 function stripTags(value: string) {
   let out = '';

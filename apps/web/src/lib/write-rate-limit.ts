@@ -1,6 +1,11 @@
 import 'server-only';
 import {
+  QUEST_DRAFT_LIMITS,
+  QUEST_UPDATE_LIMITS,
+  SIGNAL_COMMENT_LIMITS,
   SIGNAL_CREATE_LIMITS,
+  SIGNAL_UPDATE_LIMITS,
+  SIGNAL_VOTE_LIMITS,
   asWriteRateLimiter,
   createMemoryWriteRateLimiter,
   type RateDecision,
@@ -58,6 +63,101 @@ const cleanRuleId = (value: string | undefined) => {
   const id = value?.trim();
   return id ? id : undefined;
 };
+
+/** The two windows of signal votes (#2775), with their rule ids read from the environment. */
+export function signalVoteWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = SIGNAL_VOTE_LIMITS;
+  return [
+    {
+      name: 'signals-vote-minute',
+      ruleId: env.WRITE_RATE_RULE_SIGNALS_VOTE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'signals-vote-hour',
+      ruleId: env.WRITE_RATE_RULE_SIGNALS_VOTE_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of signal edits (#2775), with their rule ids read from the environment. */
+export function signalUpdateWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = SIGNAL_UPDATE_LIMITS;
+  return [
+    {
+      name: 'signals-update-minute',
+      ruleId: env.WRITE_RATE_RULE_SIGNALS_UPDATE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'signals-update-hour',
+      ruleId: env.WRITE_RATE_RULE_SIGNALS_UPDATE_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of signal comments (#2610), with their rule ids read from the environment. */
+export function signalCommentWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = SIGNAL_COMMENT_LIMITS;
+  return [
+    {
+      name: 'signals-comment-minute',
+      ruleId: env.WRITE_RATE_RULE_SIGNALS_COMMENT_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'signals-comment-hour',
+      ruleId: env.WRITE_RATE_RULE_SIGNALS_COMMENT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of quest drafts (#2610 batch 4b), with their rule ids read from the environment. */
+export function questDraftWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = QUEST_DRAFT_LIMITS;
+  return [
+    {
+      name: 'quests-draft-minute',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_DRAFT_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'quests-draft-hour',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_DRAFT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of quest updates (#2610 batch 4b), with their rule ids read from the environment. */
+export function questUpdateWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = QUEST_UPDATE_LIMITS;
+  return [
+    {
+      name: 'quests-update-minute',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_UPDATE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'quests-update-hour',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_UPDATE_HOUR,
+      window: hour!,
+    },
+  ];
+}
 
 /** The two windows of signal creation, with their rule ids read from the environment. */
 export function signalCreateWindows(

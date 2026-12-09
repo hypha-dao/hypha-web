@@ -67,7 +67,14 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string) =>
+    ((
+      {
+        'drafts.notSetChat': 'Not set yet — reply in chat or click to edit',
+        'drafts.hintFill':
+          'Fills in live as you chat · click any section to edit',
+      } as Record<string, string>
+    )[key] ?? key),
 }));
 
 vi.mock('wagmi', () => ({
@@ -242,6 +249,9 @@ function seedSession(draftId: number | null = 4) {
 }
 
 beforeEach(() => {
+  // The date picker opens on the current month; keep it on the one the tests use.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-15T12:00:00Z'));
   window.sessionStorage.clear();
   harness.createAgreement.mockReset();
   harness.updateAgreementBySlug.mockReset();
@@ -294,6 +304,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   window.sessionStorage.clear();
   vi.unstubAllGlobals();
 });

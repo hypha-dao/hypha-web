@@ -34,12 +34,18 @@ Read `{member_progress}/AGENTS.local.md`.
 
 ### 3. Read the GitHub issue (board soft-step — gated)
 
-If the developer's general `AGENTS.local.md` has `github.enabled: true`, use the `hypha-board`
+If the developer's general `AGENTS.local.md` has `github.enabled: true`, use the `hypha-github`
 skill: fetch the issue with `gh issue view <number> --repo hypha-dao/hypha-web` to ground the
 spec. If no issue exists yet and the work belongs on the board, *offer* to create one (correct
 `type(scope):` title, labels per `{hypha_context_root}/planning/issue-guidelines.md`, add to project
 #14, set Priority/Target date) — state the proposed write and wait for a yes before creating.
 Skip this step silently if `github.enabled` is absent or false.
+
+**Hypha space (read-only soft step):** for product-facing tickets (`feat`, `analysis`, `planning`),
+if the general `AGENTS.local.md` has the `hypha` block enabled and the `hypha_*` MCP tools are in the
+session, search the space for an existing signal on the topic and offer to link it (spec header
+`Signals:`). Never offer to create a signal here; see `hypha-space` /
+`{hypha_context_root}/workflow/coherence.md`. Skip silently otherwise.
 
 ### 4. Classify the task (skip any already answered by the issue/config)
 

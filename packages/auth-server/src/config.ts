@@ -9,20 +9,23 @@ export const AUTH_SERVER_SCOPES = [
   'spaces:read',
   'agreements:vote',
   'signals:write',
+  'quests:write',
   'offline_access',
 ] as const;
 export type AuthServerScope = (typeof AUTH_SERVER_SCOPES)[number];
 /**
- * Scopes that let an app act (prepare votes, create signals), as opposed to read. For clients
- * that are not pre-approved the consent page shows them unticked, with a stronger warning.
+ * Scopes that let an app act (prepare votes, create signals, write quest drafts and updates), as
+ * opposed to read. For clients that are not pre-approved the consent page shows them unticked,
+ * with a stronger warning.
  */
 export const AUTH_SERVER_WRITE_SCOPES: readonly AuthServerScope[] = [
   'agreements:vote',
   'signals:write',
+  'quests:write',
 ];
 /**
  * Scopes a dynamically registered client may carry: the vocabulary as it was before
- * `signals:write`. Dynamic registration is unchanged by MCP writes (and off in production). The
+ * `signals:write` (and `quests:write`). Dynamic registration is unchanged by MCP writes (and off in production). The
  * registration guard drops anything else and narrows the stored row to it (`registration.ts`).
  */
 export const DCR_ALLOWED_SCOPES: readonly AuthServerScope[] = [
@@ -33,12 +36,13 @@ export const DCR_ALLOWED_SCOPES: readonly AuthServerScope[] = [
 /**
  * Scopes a client identified by its metadata document (CIMD, for example Claude Code or ChatGPT)
  * may carry. Its host is proven, and write scopes are offered unticked, not capped (K73); the
- * MCP write scope is still accepted only while MCP writes are on (`scopesForChannel`).
+ * MCP write scope is still accepted only while MCP writes are on (`scopesForResourceKind`).
  */
 export const CIMD_ALLOWED_SCOPES: readonly AuthServerScope[] = [
   'spaces:read',
   'agreements:vote',
   'signals:write',
+  'quests:write',
   'offline_access',
 ];
 /**
@@ -67,6 +71,7 @@ export function scopesForClientKind(
  */
 export const ALWAYS_UNTICKED_SCOPES: readonly AuthServerScope[] = [
   'signals:write',
+  'quests:write',
 ];
 /**
  * Scopes that act in the spaces chosen under `spaces:read` (the same per-space grant), so an
@@ -74,14 +79,95 @@ export const ALWAYS_UNTICKED_SCOPES: readonly AuthServerScope[] = [
  */
 export const SCOPES_REQUIRING_SPACES_READ: readonly AuthServerScope[] = [
   'signals:write',
+  'quests:write',
 ];
 
 /**
- * The channel a resource belongs to. Each channel has its own list of the scopes it accepts (the
- * support grid of the integration kit): the hosted MCP server is the configured resource whose
- * path is `/mcp`, the same rule the app uses to find its host; every other resource is the API.
+ * The kind of a resource (not a channel: a channel is a tenant, #2781). Each kind has its own list
+ * of the scopes it accepts (the support grid of the integration kit): the hosted MCP server of a
+ * channel is the resource whose path is `/mcp/<channel slug>` (K145, K148), and the legacy path
+ * `/mcp` is the Hypha channel's during the cut-over; every other resource is the API.
  */
-export type ResourceChannel = 'mcp' | 'api';
+export type ResourceKind = 'mcp' | 'api';
+
+/** The Hypha channel's slug (migration 0108); its MCP resource is `<origin>/mcp/hypha`. */
+export const HYPHA_CHANNEL_SLUG = 'hypha';
+/**
+ * Path of a channel's MCP resource: `/mcp/` and a channel slug, in the shape of the
+ * `channels_slug_check` constraint (migration 0108). Exact: no trailing slash, no upper case.
+ */
+export const MCP_CHANNEL_PATH = /^\/mcp\/([a-z0-9][a-z0-9-]{1,62})$/;
+/**
+ * The same rule in SQL, on a whole resource identifier (scheme and host, then the channel path,
+ * nothing after it). Used by the boot sync of channel rows and by the ops script.
+ */
+export const MCP_CHANNEL_RESOURCE_SQL_PATTERN =
+  '^[Hh][Tt][Tt][Pp][Ss]?://[^/?#]+/mcp/[a-z0-9][a-z0-9-]{1,62}$';
+
+/**
+ * The channel slug a resource identifier names: `/mcp/<slug>` names that channel, the legacy
+ * `/mcp` (query allowed, as before) names Hypha; anything else (the API) names none.
+ */
+export function channelSlugOfResource(identifier: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(identifier);
+  } catch {
+    return null;
+  }
+  if (url.pathname === '/mcp') return HYPHA_CHANNEL_SLUG;
+  if (url.search || url.hash) return null;
+  return MCP_CHANNEL_PATH.exec(url.pathname)?.[1] ?? null;
+}
+
+/** The Hypha channel's MCP resources: `/mcp/hypha`, and the legacy `/mcp` while it is configured. */
+export function isHyphaMcpResource(identifier: string): boolean {
+  return channelSlugOfResource(identifier) === HYPHA_CHANNEL_SLUG;
+}
+
+/** A channel's MCP resource identifier on the MCP host's origin. */
+export function channelResourceIdentifier(
+  origin: string,
+  slug: string,
+): string {
+  return `${origin}/mcp/${slug}`;
+}
+
+/**
+ * The origin of the MCP host, from the configured MCP resources (the first one; every channel
+ * shares it). Null when no MCP resource is configured.
+ */
+export function mcpOrigin(resources: readonly string[]): string | null {
+  for (const identifier of resources) {
+    if (kindOfResource(identifier) !== 'mcp') continue;
+    try {
+      return new URL(identifier).origin;
+    } catch {
+      /* not a URL: skipped */
+    }
+  }
+  return null;
+}
+
+/**
+ * The resources the server declares (seeds) at boot: the configured ones, plus the Hypha
+ * channel's `/mcp/hypha` on the origin of a configured legacy `/mcp`, so the new Hypha resource
+ * exists without a change of `AUTH_SERVER_RESOURCES` (K148 cut-over). Retiring `/mcp` later is
+ * removing it from the variable (and disabling its row, which the seed never deletes).
+ */
+export function declaredResources(resources: readonly string[]): string[] {
+  const out = new Set(resources);
+  for (const identifier of resources) {
+    try {
+      const url = new URL(identifier);
+      if (url.pathname === '/mcp')
+        out.add(channelResourceIdentifier(url.origin, HYPHA_CHANNEL_SLUG));
+    } catch {
+      /* not a URL: skipped */
+    }
+  }
+  return [...out];
+}
 
 /** Scopes the hosted MCP resource accepts for reading (E52, P5). */
 export const MCP_READ_SCOPES: readonly AuthServerScope[] = [
@@ -89,31 +175,41 @@ export const MCP_READ_SCOPES: readonly AuthServerScope[] = [
   'offline_access',
 ];
 /** Scopes the hosted MCP resource accepts only while MCP writes are switched on. */
-export const MCP_WRITE_SCOPES: readonly AuthServerScope[] = ['signals:write'];
-/** Scopes the API resource accepts: what it accepted before `signals:write` existed. */
+export const MCP_WRITE_SCOPES: readonly AuthServerScope[] = [
+  'signals:write',
+  'quests:write',
+];
+/** Scopes the API resource accepts: what it accepted before the MCP write scopes existed. */
 export const API_RESOURCE_SCOPES: readonly AuthServerScope[] = [
   'spaces:read',
   'agreements:vote',
   'offline_access',
 ];
 
-export function channelForResource(identifier: string): ResourceChannel {
-  try {
-    return new URL(identifier).pathname === '/mcp' ? 'mcp' : 'api';
-  } catch {
-    return 'api';
-  }
+export function kindOfResource(identifier: string): ResourceKind {
+  return channelSlugOfResource(identifier) === null ? 'api' : 'mcp';
 }
 
-/** The scopes a channel accepts now. MCP write scopes depend on the MCP write switch. */
-export function scopesForChannel(
-  channel: ResourceChannel,
+/** The scopes a resource kind accepts now. MCP write scopes depend on the MCP write switch. */
+export function scopesForResourceKind(
+  kind: ResourceKind,
   options: { mcpWritesEnabled: boolean },
 ): string[] {
-  if (channel === 'api') return [...API_RESOURCE_SCOPES];
+  if (kind === 'api') return [...API_RESOURCE_SCOPES];
   return options.mcpWritesEnabled
     ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES]
     : [...MCP_READ_SCOPES];
+}
+
+/**
+ * Resources every client the library registers itself (metadata document or dynamic
+ * registration) is linked to: the Hypha channel's MCP resources only (`/mcp/hypha`, and the legacy
+ * `/mcp` while it is configured), never another channel's, even if one were configured by mistake:
+ * a client reaches another channel only through a grant (K145). With per-client resource
+ * enforcement on, any other resource needs a link made on purpose.
+ */
+export function defaultClientResources(resources: readonly string[]): string[] {
+  return declaredResources(resources).filter(isHyphaMcpResource);
 }
 
 /**
@@ -125,7 +221,7 @@ export function allowedScopesForResource(
   identifier: string,
   options: { mcpWritesEnabled: boolean },
 ): string[] {
-  return scopesForChannel(channelForResource(identifier), options);
+  return scopesForResourceKind(kindOfResource(identifier), options);
 }
 
 /** Product defaults (reported for confirmation). Seconds. */
@@ -192,10 +288,10 @@ export type AuthServerConfig = {
    */
   dcrEnabled: boolean;
   /**
-   * MCP writes (`signals:write` on the `/mcp` resource). Off in code: only the exact string "true"
+   * MCP writes (`signals:write` and `quests:write` on the `/mcp` resource). Off in code: only the exact string "true"
    * in MCP_WRITES_ENABLED turns it on. Separate from MCP_SERVER_ENABLED (reads) and from the MCP
-   * kill switch. Off means the MCP resource does not accept the scope, so it is neither offered
-   * on the consent page nor issued, and the next refresh of a token that has it drops it.
+   * kill switch. Off means the MCP resource does not accept the write scopes, so they are neither
+   * offered on the consent page nor issued, and the next refresh of a token that has one drops it.
    */
   mcpWritesEnabled: boolean;
 };

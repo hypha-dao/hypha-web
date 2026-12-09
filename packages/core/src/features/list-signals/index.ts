@@ -8,12 +8,14 @@ import {
   selectTopSignalTags,
   summariseSignals,
 } from '../../data-access/signals';
+import { readPersonAttention } from '../../data-access/person-matrix';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import { failure, type Failure } from '../../access/failure';
 import { decideSpaceAccess } from '../../access/policy';
 import { COHERENCE_PRIORITIES } from '../../coherence/coherence-priorities';
 import { COHERENCE_TYPES } from '../../coherence/coherence-types';
 import type {
+  SignalAttention,
   SignalFilter,
   SignalOrder,
   SignalWorkflowView,
@@ -41,6 +43,11 @@ export type ListSignalsInput = {
   notVotedByMe?: boolean;
   /** Only signals whose up voters minus down voters is at least this. */
   minVoters?: number;
+  /**
+   * Only signals that need the caller's response (#2864): a chat mention in the signal's room the
+   * caller has not answered (written, reacted or voted since).
+   */
+  needsMyResponse?: boolean;
   includeArchived?: boolean;
   /** Only signals whose stored `updated_at` is at or after this instant. */
   updatedSince?: Date;
@@ -114,9 +121,18 @@ export function signalWorkflowView(
  * summary happen in the database, and the summary runs over the whole filtered set, after
  * the policy and before paging. Any failed read fails the call: there is no partial result.
  */
+export type ListSignalsDeps = {
+  /**
+   * The Matrix environment of this deployment (`matrix_user_links.environment`), for reading the
+   * caller's attention map with their own session (#2864). Without it, no mentions are read.
+   */
+  environment?: string | null;
+};
+
 export async function listSignals(
   input: ListSignalsInput,
   ctx: ReadCtx,
+  deps: ListSignalsDeps = {},
 ): Promise<{ ok: true; data: ListSignalsData } | Failure> {
   try {
     const host = await findSpaceHostFieldsBySlug(ctx, {
@@ -138,13 +154,45 @@ export async function listSignals(
       (input.createdByMe ||
         input.notVotedByMe ||
         input.legacy?.assignedToMe ||
+        input.needsMyResponse ||
         order === 'relevance') &&
       personId === null
     ) {
       return failure('unauthenticated', 'This needs a signed-in user.');
     }
 
-    const config = await readSignalWorkflowConfig(ctx, { spaceId: host.id });
+    // "Needs my response" (#2864): read only when the order or the filter uses it, with the
+    // caller's own Matrix session, alongside the workflow read. Without it (no environment, no
+    // usable session, Matrix not answering) mentions are left out: the order is as before and the
+    // filter matches nothing.
+    const wantsAttention =
+      personId !== null && (order === 'relevance' || input.needsMyResponse);
+    const [config, read] = await Promise.all([
+      readSignalWorkflowConfig(ctx, { spaceId: host.id }),
+      wantsAttention && personId !== null
+        ? readPersonAttention(ctx, {
+            personId,
+            environment: deps.environment ?? null,
+          })
+        : Promise.resolve(null),
+    ]);
+    // The ranking falls back to the usual order without mentions, but the filter cannot: an empty
+    // page would read as "nothing needs your response" when the map was not read at all.
+    if (read && !read.ok && input.needsMyResponse) {
+      return read.why === 'matrix_unavailable'
+        ? failure(
+            'access_check_failed',
+            'Mentions could not be read right now.',
+          )
+        : failure('discussion_unavailable', undefined, {
+            field: 'not_linked',
+            reason: read.why,
+          });
+    }
+    const attention: SignalAttention | undefined =
+      wantsAttention && personId !== null
+        ? { personId, mentions: read?.ok ? read.mentions : [] }
+        : undefined;
     const workflow = signalWorkflowView(config);
     const categoryOf = new Map(
       config.statuses.map((status) => [status.slug, status.category]),
@@ -168,6 +216,7 @@ export async function listSignals(
         ? personId ?? undefined
         : undefined,
       minVoters: input.minVoters,
+      needsResponseOf: input.needsMyResponse ? attention : undefined,
       includeArchived: input.includeArchived ?? false,
       updatedSince: input.updatedSince,
       legacy:
@@ -195,8 +244,13 @@ export async function listSignals(
         order,
         relevance:
           order === 'relevance' && personId !== null
-            ? { personId, lookbackDays: input.relevanceLookbackDays }
+            ? {
+                personId,
+                lookbackDays: input.relevanceLookbackDays,
+                mentions: attention?.mentions,
+              }
             : undefined,
+        attention,
         offset,
         limit,
         descriptionChars:

@@ -8,7 +8,6 @@ reviews:
   request_changes_workflow: true
   high_level_summary: true
   high_level_summary_placeholder: "@coderabbitai summary"
-  auto_approve: true
   poem: false
   review_status: true
   collapse_walkthrough: false
@@ -332,4 +331,4 @@ knowledge_base:
   code_guidelines:
     enabled: true
   linear:
-    enabled: "auto"
+    usage: "auto"

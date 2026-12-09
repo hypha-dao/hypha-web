@@ -41,6 +41,11 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import { type ChatDraftAttachment } from '../human-chat-panel/human-chat-panel-chat-bar';
 import {
+  CHAT_COMPOSER_ACTIONS_CLASS,
+  CHAT_COMPOSER_FIELD_CLASS,
+  CHAT_COMPOSER_ROOT_CLASS,
+} from '../human-chat-panel/composer-field';
+import {
   looksLikeAudioMimeOrName,
   looksLikeVideoMimeOrName,
 } from '../human-chat-panel/chat-panel-media-types';
@@ -131,6 +136,13 @@ type AiPanelChatBarProps = {
   variant?: AiPanelChatBarVariant;
   /** Home keeps the suggestion row flush with the field, so the top rule stays off. */
   topRule?: boolean;
+  /** Square box around the field, with a line between the text and the tools. */
+  framed?: boolean;
+  /**
+   * When chips sit directly above a framed field (Ask page), drop the root
+   * top padding so the gap matches overview (`pb-2` on the chip row only).
+   */
+  flushTop?: boolean;
   sendAriaLabel?: string;
   /** Sits in the toolbar immediately after the microphone. */
   accessory?: ReactNode;
@@ -306,6 +318,8 @@ export function AiPanelChatBar({
   composerDisabled = false,
   variant = 'panel',
   topRule = true,
+  framed = false,
+  flushTop = false,
   sendAriaLabel,
   accessory,
   conversationMicrophone,
@@ -672,15 +686,22 @@ export function AiPanelChatBar({
   return (
     <div
       className={cn(
-        'flex w-full min-w-0 flex-shrink-0 flex-col bg-transparent',
-        !isHero && 'px-3 pb-2 pt-2',
-        variant === 'panel' && topRule && 'border-t border-border/70',
+        framed
+          ? cn(CHAT_COMPOSER_ROOT_CLASS, flushTop && 'pt-0')
+          : 'flex w-full min-w-0 flex-shrink-0 flex-col bg-transparent',
+        !framed && !isHero && 'px-3 pb-2 pt-2',
+        !framed &&
+          variant === 'panel' &&
+          topRule &&
+          'border-t border-border/70',
       )}
     >
       <div
         className={cn(
           'relative flex min-w-0 flex-col',
-          frameless
+          framed
+            ? cn(CHAT_COMPOSER_FIELD_CLASS, 'bg-transparent')
+            : frameless
             ? cn(
                 'bg-transparent shadow-none',
                 isComposerDropActive && 'bg-foreground/5',
@@ -921,8 +942,10 @@ export function AiPanelChatBar({
 
         <div
           className={cn(
-            'flex min-w-0 flex-col gap-1',
-            isHero ? 'px-3 pb-2.5 pt-1.5' : 'px-2 pb-2.5 pt-0',
+            framed
+              ? CHAT_COMPOSER_ACTIONS_CLASS
+              : 'flex min-w-0 flex-col gap-1',
+            !framed && (isHero ? 'px-3 pb-2.5 pt-1.5' : 'px-2 pb-2.5 pt-0'),
           )}
         >
           {(dictationError || attachError) && (

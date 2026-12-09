@@ -1,6 +1,9 @@
 'use client';
 
-import { hasSpaceMapLocation, type Space } from '@hypha-platform/core/client';
+import {
+  hasSpaceMapLocation,
+  type Space,
+} from '@hypha-platform/core/network-directory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 export type DeferredMapPin = { latitude: number; longitude: number };

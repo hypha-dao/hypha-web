@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,8 +12,8 @@ import {
   memberHomeThreadItemKey,
   type MemberHomeSignalCta,
   type MemberHomeThreadItem,
-} from '@hypha-platform/core/client';
-import type { MemberIntelligence } from '@hypha-platform/core/client';
+} from '@hypha-platform/core/member-home-thread';
+import type { MemberIntelligence } from '@hypha-platform/core/member-intelligence';
 import type { Locale } from '@hypha-platform/i18n';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -29,10 +30,17 @@ import {
   readHomeActed,
   rememberHomeAction,
 } from './member-home-resume';
-import { MemberHomeProposalBody } from './member-home-proposal-body';
 import { PersonAvatar } from './person-avatar';
 import { SentTick } from './member-home-sent-tick';
 import './member-home-banner.css';
+
+const MemberHomeProposalBody = dynamic(
+  () =>
+    import('./member-home-proposal-body').then(
+      (mod) => mod.MemberHomeProposalBody,
+    ),
+  { ssr: false },
+);
 
 /** The tick mark finishes just after 900ms. Let it sit, then ask for the next item. */
 const TICK_THEN_NEXT_MS = 1100;
@@ -568,17 +576,36 @@ export function MemberHomeThreadCard({
             </Button>
           ) : null}
           {!complete && !outcome && ownDeadline ? (
-            <Button asChild {...choiceProps('update', true)}>
-              <Link
-                href={signalHref}
-                onClick={() => {
-                  if (!confirm('update')) return;
-                  moveOn(true);
-                }}
-              >
-                {t('updateThis')}
-              </Link>
-            </Button>
+            <div
+              className={cn(
+                'grid gap-2',
+                assistant ? 'grid-cols-2' : 'grid-cols-1',
+              )}
+            >
+              <Button asChild {...choiceProps('update', true)}>
+                <Link
+                  href={signalHref}
+                  onClick={() => {
+                    if (!confirm('update')) return;
+                    moveOn(true);
+                  }}
+                >
+                  {t('updateThis')}
+                </Link>
+              </Button>
+              {assistant ? (
+                <Button
+                  type="button"
+                  {...choiceProps('later')}
+                  onClick={() => {
+                    if (!confirm('later')) return;
+                    ask(t('laterChosen', { title: item.title }));
+                  }}
+                >
+                  {t('notNow')}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
           {!complete && !outcome && leadCta ? (
             <Button
@@ -634,7 +661,10 @@ export function MemberHomeThreadCard({
               </Button>
             </div>
           ) : null}
-          {!complete && !outcome && (companionCta || assistant) ? (
+          {!complete &&
+          !outcome &&
+          !ownDeadline &&
+          (companionCta || assistant) ? (
             <div
               className={cn(
                 'grid gap-2',

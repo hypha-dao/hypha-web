@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.10.0';
+export const DESCRIPTIONS_VERSION = '1.17.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -21,6 +21,10 @@ const LINKS_LINE =
 /** The same text on every `userText` group. */
 const USER_TEXT_FIELD =
   'Text written by Hypha users, sanitised; a cut text is listed in `truncated`. Links inside it are replaced with "(link removed)"; the item’s own `url` is always given.';
+
+/** Boards are called domains in the app (#2811); the field names stay as stored. */
+const BOARD_LINE =
+  'Hypha shows boards as "domains": a `board` here is what the user sees as a domain.';
 
 /** The slug rule, on every tool that takes a space slug. */
 const SLUG_LINE =
@@ -49,8 +53,11 @@ export const SERVER_INSTRUCTIONS = [
   'Never guess a slug. When the user gives a slug (for example `climate-lab`, or the part of a Hypha link after `/dho/`), use it directly. When they give a name, find the slug with `hypha_list_spaces` and its `query`, which searches titles and descriptions, not slugs.',
   'Members and delegates differ: a member belongs to the space, and a delegate can vote for members who delegated to them. A person can be one, both or neither.',
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
-  'Every tool only reads, except `hypha_create_signal` where it is offered: it creates a signal for the user, only when the user asked for it.',
-  'Every space, proposal, signal and quest carries a `url` to its Hypha page; share that link with the user.',
+  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft` and `hypha_post_quest_update` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
+  'When you propose a signal, or a question for a space, name the people who need to respond (find them with `hypha_list_members`), show the user that list with the text, and pass them as `mention` when you create the signal or comment: they then see it first, as needing their response.',
+  'A quest draft is not a quest: the user reviews it in Hypha and submits it for the space to vote on.',
+  'Every space, proposal, signal and quest carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
+  BOARD_LINE,
   LINKS_LINE,
   UNTRUSTED_LINE,
 ].join(' ');
@@ -61,12 +68,19 @@ export const TOOL_ORDER = [
   'hypha_get_space',
   'hypha_list_proposals',
   'hypha_get_my_membership',
+  'hypha_list_members',
   'hypha_get_my_vote',
   'hypha_list_signals',
   'hypha_get_signal',
+  'hypha_get_signal_discussion',
   'hypha_list_quests',
   'hypha_get_quest',
   'hypha_create_signal',
+  'hypha_update_signal',
+  'hypha_vote_signal',
+  'hypha_comment_signal',
+  'hypha_create_quest_draft',
+  'hypha_post_quest_update',
 ] as const;
 export type ToolName = (typeof TOOL_ORDER)[number];
 
@@ -103,7 +117,7 @@ export const TOOLS = {
     title: 'Get one space',
     description: [
       'Get one Hypha space by slug: what it is, how it is governed, how many members it has.',
-      'It also lists the boards the space groups its signals into (`signalBoards`), and which one new signals go to.',
+      'It also lists the boards the space groups its signals into (`signalBoards`; shown as domains in Hypha), and which one new signals go to.',
       SLUG_LINE,
       'Results depend on the user’s permissions; a space the user may not see is reported as not found.',
       'Governance, visibility and counts are included unless omitted. The member count is `null` when it cannot be read.',
@@ -112,7 +126,7 @@ export const TOOLS = {
     ].join(' '),
     fields: {
       signalBoards:
-        'The boards this space groups its signals into, in their order: `slug` (what `hypha_list_signals` filters on with `board`), the board’s name, and `isDefault` for the board a new signal goes to. Archived boards are left out.',
+        'The boards this space groups its signals into, shown as domains in Hypha, in their order: `slug` (what `hypha_list_signals` filters on with `board`), the board’s name, and `isDefault` for the board a new signal goes to. Archived boards are left out.',
     },
     params: {
       slug: SPACE_SLUG_PARAM,
@@ -181,13 +195,47 @@ export const TOOLS = {
       spaceSlug: SPACE_SLUG_PARAM,
     },
   },
+  hypha_list_members: {
+    title: 'List the members of a space',
+    description: [
+      'List who is in one Hypha space: its members and its delegates, to know who to address, mention or ask. A member belongs to the space; a delegate votes for members who delegated to them. `isMember` and `isDelegate` say which; a person can be both.',
+      'People appear by their profile name and handle, with a link to their profile. Spaces can be members of a space too; they appear with their slug when the user may see them.',
+      'Read fresh from the chain on every call, ordered by name. Use `query` to find someone by name or handle, and `only` for members or delegates alone. `counts` describes the whole space, whatever the filters: it also counts members with no Hypha profile and member spaces that are archived or that the user may not see, which are never listed.',
+      'Reading the list notifies nobody. To tag people in a signal you create or a comment you send, pass their `handle` as `mention` to `hypha_create_signal` or `hypha_comment_signal`; a name written in a text notifies nobody. A handle can change when the person renames their profile: do not store it, read the list again when you need it.',
+      SLUG_LINE,
+      'A space the user may not see is reported as not found.',
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      personUrl:
+        'The person’s profile page in Hypha; null when they have no usable handle.',
+      isMe: 'True for the signed-in user.',
+      personText:
+        'Text written by the person, sanitised: `name` (their full name, else their nickname) and `handle` (the last part of their profile link). Either is null when unknown or when it looks like an address or an id.',
+      total: 'Entries matching `query` and `only`, across all pages.',
+      counts:
+        'The whole space, whatever the filters: `members` (on-chain members, with member spaces and members without a profile), `delegates` (delegates who vote for at least one member), `withoutProfile` (members or delegates with no Hypha profile, never listed) and `hiddenSpaces` (member or delegate spaces that are archived or that the user may not see, never listed).',
+      delegatesComplete:
+        'False when the space has more delegates than one call checks (500): some delegates may be missing.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      query:
+        'Optional: text to find in a person’s name or handle, or in a member space’s title (case-insensitive).',
+      only: 'Optional: `members` for members only, `delegates` for delegates only. Default: both.',
+      cursor:
+        'Optional: the `nextCursor` of the previous page. Leave it out for the first page.',
+      pageSize: 'Optional: entries per page, 1 to 100. Default 50.',
+    },
+  },
   hypha_list_signals: {
     title: 'List the signals of a space',
     description: [
       'List the signals of one Hypha space: what people raised in it, such as a need, a risk, an opportunity or a tension.',
       'A signal enters a space and signifies something; it commits nobody. It is input that the space discusses and processes. Commitments are quests, which are listed by `hypha_list_quests`, not here.',
-      'Each item has a type, tags, the board it is grouped under, the number of messages in its discussion, the votes it received (`upvotes`) and the user’s own relation to it (`viewer`). To read one signal in full, use `hypha_get_signal`.',
-      'To find what needs the user, use `order: relevance` (signals they have not gone through, on the topics they follow, first) or `notVotedByMe`. `order` also sorts by voting power, by number of voters, by messages, or by the oldest last update (what has gone quiet).',
+      'Each item has a type, tags, the board it is grouped under (shown as its domain in Hypha), the number of messages in its discussion, the votes it received (`upvotes`) and the user’s own relation to it (`viewer`). To read one signal in full, use `hypha_get_signal`; to read its discussion, `hypha_get_signal_discussion`.',
+      'To find what needs the user, use `order: relevance` (signals that need their response first, then signals they have not gone through, on the topics they follow), `needsMyResponse` or `notVotedByMe`. A signal needs the user’s response when someone mentioned them in its discussion and they have not replied, reacted or voted since; such items carry `attention` with the reason, so you can say why they come first. `order` also sorts by voting power, by number of voters, by messages, or by the oldest last update (what has gone quiet).',
       'The `summary` counts the whole filtered set, not only the page: the total, counts by type and board, and the most used tags. Leave it out with `omitSummary` when only the items matter.',
       '`total` counts the signals the user may see that match the filters, before paging. Archived signals are left out unless asked for. The default order is by creation date, newest first.',
       'The `description` of each item defaults to a short excerpt (about 500 characters); use `full` only when you need the whole text, which lowers the page size to 10, and `none` when titles are enough.',
@@ -205,7 +253,7 @@ export const TOOLS = {
         'Legacy, from when signals doubled as tasks: a priority set by hand. Not part of what a signal is; judge how much a signal matters by its votes (`upvotes`).',
       summaryByPriority: 'Legacy: counts by the hand-set `priority`.',
       board:
-        'The board the signal is grouped under: its `slug` (what the `board` filter takes) and the board’s name in the space’s settings. `hypha_get_space` lists the space’s boards.',
+        'The board the signal is grouped under, shown as its domain in Hypha: its `slug` (what the `board` filter takes) and the board’s name in the space’s settings. `hypha_get_space` lists the space’s boards.',
       upvotes:
         'The votes of support: `upCount` people voted up and `downCount` down; `netVoterCount` is up minus down, each person counting once; `totalVotingPower` is the net raw voting power (up minus down), to read with `votingPowerDecimals`. Voters are counted, never named.',
       viewer:
@@ -219,6 +267,8 @@ export const TOOLS = {
         'Legacy, from when signals doubled as tasks; kept for the migration period: counts by task status and by board (also given as `byBoard` above), overdue and unassigned signals, and the names of the statuses and boards.',
       origin:
         'The path that created this signal, recorded by Hypha and never editable. `clientName` is self-declared by the client and unverified; null when there is no client.',
+      attention:
+        'Present only when the signal needs the user’s response, and only with `order: relevance` or `needsMyResponse`: `reasons` (for now only `mentioned`: someone mentioned them in its discussion and they have not replied, reacted or voted since) and `text`, a short sentence to give the user. Who mentioned them is not given; the discussion shows it (`hypha_get_signal_discussion`).',
     },
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
@@ -229,17 +279,19 @@ export const TOOLS = {
         'Legacy, from when signals doubled as tasks: only signals with this hand-set priority. To find what matters most to the space, sort by votes (`order`) instead.',
       tags: 'Only signals that carry at least one of these tags. Up to 10.',
       board:
-        'Only signals on this board: a board `slug`, as listed in `signalBoards` by `hypha_get_space` or shown in each item’s `board`.',
+        'Only signals on this board (domain in Hypha): a board `slug`, as listed in `signalBoards` by `hypha_get_space` or shown in each item’s `board`.',
       createdByMe: 'Only signals the signed-in user created. Default false.',
       notVotedByMe:
         'Only signals the signed-in user has not voted on, up or down. Default false.',
+      needsMyResponse:
+        'Only signals that need the signed-in user’s response (see `attention`): someone mentioned them in the discussion and they have not replied, reacted or voted since. Mentions count for 30 days, from when Hypha started recording them. If the user’s Hypha chat cannot be read, this returns an error and not an empty list; `order: relevance` alone then falls back to the usual order. Default false.',
       minVoters:
         'Only signals where at least this many more people voted up than down (`netVoterCount`), 1 to 1,000.',
       includeArchived: 'Also return archived signals. Default false.',
       updatedSince:
-        'Only signals created or updated at or after this moment, as an ISO 8601 date and time, for example `2026-11-01T00:00:00Z`. A signal counts as updated when its board, its tags or its legacy task fields change; votes and new messages do not count, and for now neither do edits of its title or description.',
+        'Only signals created or updated at or after this moment, as an ISO 8601 date and time, for example `2026-11-01T00:00:00Z`. A signal counts as updated when its board, its tags or its legacy task fields change, and when its title, description, type or archived state is changed with `hypha_update_signal`; votes and new messages do not count, and for now neither do title or description edits made in the Hypha app.',
       order:
-        'Sort order. `mostrecent`: by creation date, newest first (the default). `mostupvoted`: by voting power, the up votes’ voting power minus the down votes’, so a person with more voting power counts more (Hypha’s "Top by voting power"). `mostvoters`: by number of voters, people who voted up minus people who voted down, each person counting once (Hypha’s "Top by voters"). `mostmessages`: by the number of messages in the discussion. `leastrecentlyupdated`: the oldest last update first, for what has gone quiet (see `updatedSince` for what counts as an update). `relevance`: for the signed-in user, first the signals they have not voted on and did not create, then those carrying more of the tags they use (the tags on signals of this space they created or voted on recently; see `relevanceLookbackDays`), then those more people back, then newest. Ties go newest first.',
+        'Sort order. `mostrecent`: by creation date, newest first (the default). `mostupvoted`: by voting power, the up votes’ voting power minus the down votes’, so a person with more voting power counts more (Hypha’s "Top by voting power"). `mostvoters`: by number of voters, people who voted up minus people who voted down, each person counting once (Hypha’s "Top by voters"). `mostmessages`: by the number of messages in the discussion. `leastrecentlyupdated`: the oldest last update first, for what has gone quiet (see `updatedSince` for what counts as an update). `relevance`: for the signed-in user, first the signals that need their response (see `attention`), then the signals they have not voted on and did not create, then those carrying more of the tags they use (the tags on signals of this space they created or voted on recently; see `relevanceLookbackDays`), then those more people back, then newest. Ties go newest first.',
       relevanceLookbackDays:
         'For `order: relevance` only: how many days back the user’s own signals and votes in this space are read to learn the tags they use, 7 to 365. Default 90 days, or 365 when the user has fewer than 5 of those in the last 90 days. It changes the order, never which signals are returned.',
       description:
@@ -260,7 +312,7 @@ export const TOOLS = {
   hypha_get_signal: {
     title: 'Get one signal',
     description: [
-      'Get one signal of a Hypha space by its slug, with its whole description: its type, tags and board, the votes it received, the user’s own vote, the number of messages in its discussion, and who created it and through which path.',
+      'Get one signal of a Hypha space by its slug, with its whole description: its type, tags and board (shown as its domain in Hypha), the votes it received, the user’s own vote, the number of messages in its discussion (read them with `hypha_get_signal_discussion`), and who created it and through which path.',
       'A signal enters a space and signifies something; it commits nobody. Commitments are quests (`hypha_get_quest`).',
       'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
       'Results depend on the user’s permissions: a signal of another space, or of a space the user may not see, is reported as not found. An archived signal is returned with `archived: true`.',
@@ -279,6 +331,47 @@ export const TOOLS = {
       spaceSlug: SPACE_SLUG_PARAM,
       signalSlug:
         'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `signal=`.',
+    },
+  },
+  hypha_get_signal_discussion: {
+    title: 'Read the discussion of a signal',
+    description: [
+      'Read what people said about one signal of a Hypha space: the messages of its discussion, newest first.',
+      'Use it to tell the user what was said, or to summarise it for them; Hypha gives no summary of its own.',
+      'Reading never adds the user to the discussion and tells nobody. `participant` says whether they already take part in it; if not, members and delegates of the space still get to read it.',
+      'Edited messages show their latest text; deleted ones are left out. Attachments are counted by kind, not returned. People mentioned in a text appear by name, or as `@member` when the name is not known.',
+      '`hasDiscussion: false` means it has not started yet: it starts when a member opens the signal in Hypha or comments on it, also with `hypha_comment_signal`. An archived signal’s discussion can still be read.',
+      'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
+      'A signal of another space, or of a space the user may not see, is reported as not found.',
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      hasDiscussion:
+        'False when the signal has no discussion yet (`items` is then empty).',
+      participant:
+        'True when the user takes part in the discussion in Hypha; false when this is a read-only preview.',
+      items: 'A page of messages, newest first.',
+      messageId:
+        'What `hypha_comment_signal` takes as `replyTo`. Not for showing to the user.',
+      authorKind:
+        '`person`: a Hypha member, named in `userText.authorName`. `hypha`: written by Hypha itself, not by a person. `unknown`: the author is not known to Hypha any more.',
+      isMine: 'True when the user wrote it.',
+      edited: 'True when the author changed it after sending.',
+      replyTo:
+        'The `messageId` it answers, or null. That message may be on another page, or deleted.',
+      attachments: 'How many attachments of each kind it carries.',
+      userText: USER_TEXT_FIELD,
+      truncated:
+        'True when the discussion has older messages than one read covers (about the latest 1,000); the user can read those in Hypha.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      signalSlug:
+        'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `signal=`.',
+      cursor:
+        'Paging cursor: the `nextCursor` of the previous result, for older messages.',
+      pageSize: 'Messages per page, 1 to 50. Default 20.',
     },
   },
   hypha_list_quests: {
@@ -334,6 +427,7 @@ export const TOOLS = {
       'Never guess a slug: use the one the user gave (in a Hypha quest link, the part after `/quests/`), or find the quest with `hypha_list_quests`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
       'Results depend on the user’s permissions: a quest of another space, or of a space the user may not see, is reported as not found. Drafts are never returned.',
       'Set `includeProposalStatus` to see how the vote on a still `proposed` quest is going; it costs one extra chain read.',
+      '`viewer.isLead` and `viewer.isMember` say whether the user leads or belongs to the quest: only then can they post an update on it with `hypha_post_quest_update`, where it is offered.',
       ORIGIN_LINE,
       'Read-only.',
       UNTRUSTED_LINE,
@@ -361,8 +455,11 @@ export const TOOLS = {
       'Use it only when the user asked for it. If you drafted the title, description or type yourself, show them to the user and get their confirmation first. Put a link in the description only if it comes from the user’s own request.',
       'The user must be a member or a delegate of the space and must have allowed this app to create signals.',
       SLUG_LINE,
-      'Hypha records which app created the signal in its `origin`; it adds no tag of its own and notifies nobody.',
-      '`duplicate: true` means this app already created the same title and description for the user in this space within the last 10 minutes: that signal is returned and nothing new was written, so do not call again.',
+      'Hypha records which app created the signal in its `origin`; it adds no tag of its own and notifies only the people named in `mention`.',
+      'Name the people who need to respond. Whenever you propose a signal, or a question for the space, decide who should answer it and pass them as `mention` (up to 10, each the `handle` from `hypha_list_members`), and show the user that list together with the signal before you create it. Hypha adds them to the signal’s discussion and posts one message that mentions them, as the user, so the signal comes first for them as needing their response until they reply, react or vote. Leave `mention` out only when nobody in particular needs to respond. `mentioned` and `notMentioned` say who was tagged and who could not be, by name.',
+      'Hypha also starts the signal’s discussion and adds the user to it when their Hypha chat is connected, so it can be commented on with `hypha_comment_signal`. `discussion` says whether it started and `participant` whether this call added the user to it; if not, `hypha_comment_signal` adds them, provided their chat is connected.',
+      'It casts no vote unless `initialVote` is given, and give it only if the user asked for it. With `initialVote`, the signal is created even if the vote fails; `initialVote.outcome` says how the vote went.',
+      '`duplicate: true` means this app already created the same title and description for the user in this space within the last 10 minutes: that signal is returned as it is (board included), nothing new was written and no vote was cast again, so do not call again.',
       'Share the `url` with the user; they can edit or delete the signal in Hypha.',
     ].join(' '),
     fields: {
@@ -370,16 +467,204 @@ export const TOOLS = {
         'The path that created this signal, recorded by Hypha: `mcp_client` and this app’s self-declared name.',
       duplicate:
         'True when nothing new was written: the same content was created by this app for the user in this space within the last 10 minutes, and that signal is returned.',
+      board:
+        'The slug of the board the signal is on (shown as its domain in Hypha).',
+      participant:
+        'True when this call added the user to the signal’s discussion. False: this call did not add them, so they may already be in it (a duplicate) or may not be yet (their Hypha chat may not be connected); `hypha_comment_signal` adds them and says if their chat is not connected.',
+      discussion:
+        '`ready`: the signal’s discussion has started. `not_ready`: it could not be started now; the signal exists, and the first comment, or opening the signal in Hypha, starts it.',
+      mentioned:
+        'Present only when `mention` was given: the names of the people tagged in the signal’s discussion.',
+      notMentioned:
+        'Present only when `mention` was given: the people who were not tagged, each with a `name` and a `reason`: `no_chat_account` (they have no Hypha chat yet), `not_added` (they could not be added to the discussion), `pending` (still being tagged when the call answered; they may yet be tagged, so do not mention them again), `discussion_not_ready` (the discussion could not be started now; send the same `mention` with your first `hypha_comment_signal`), `not_connected` (the user’s own chat is not connected, so nothing could be posted) or `already_created` (a duplicate: nothing new was done). Tell the user who was not tagged.',
+      initialVote:
+        'Present only when `initialVote` was given. `outcome` is `ok`, `skipped_duplicate` (the signal already existed, so no vote was cast again), `no_voting_power`, `voting_power_unavailable` (the user’s voting power could not be read; voting later with `hypha_vote_signal` may work), `rate_limited`, `not_attempted` or `failed`; the signal exists in every case. `upvotes` are the signal’s totals after the vote.',
     },
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
-      type: 'What kind of signal: `Need`, `Resource`, `Opportunity`, `Insight`, `Tension`, `Risk`, `Action`, `Impact` or `Bug`.',
+      type: 'What kind of signal: `Need`, `Resource`, `Opportunity`, `Risk`, `Tension` or `Insight`.',
       title: 'A short title, 1 to 50 characters.',
       description:
         'What the signal is about, 1 to 4,000 characters. Markdown is shown formatted in Hypha.',
       tags: 'Optional keywords, at most 10, each up to 40 characters. Prefer tags the space already uses (see `hypha_list_signals`).',
+      board:
+        'Optional: the board (domain in Hypha) to put the signal on, a `slug` from `hypha_get_space` `signalBoards`. Default: the space’s default board.',
+      mention:
+        'Optional but expected: the people who need to respond, at most 10, each a member or delegate of the space named by the `handle` that `hypha_list_members` gives. They are added to the discussion and tagged in one message.',
+      initialVote:
+        'Optional: also upvote the new signal for the user with `share`, the percentage (1 to 100) of their voting power to use; a one-member-one-vote space counts it as one vote. Give it only if the user asked for it; by default no vote is cast.',
     },
   },
+  hypha_update_signal: {
+    title: 'Edit or archive a signal',
+    description: [
+      'Change one signal of one Hypha space for the signed-in user: its title, description, tags, type or board (shown as its domain in Hypha), or archive it.',
+      'Change only what the user asked for, and give only those fields: a field you leave out stays as it is. If you drafted new text yourself, show it to the user and get their confirmation first.',
+      'Only the creator of the signal can change its title, description, tags, type or archived state; any member or delegate of the space can move it to another board. A call with a field the user may not change is refused as a whole, and nothing is changed.',
+      'Archiving takes the signal out of the space’s active views and can be undone with `archived: false`. An archived signal cannot be changed or voted on until its creator unarchives it, in a call of its own. Signals cannot be deleted here.',
+      'Status, priority, due date and assignees are legacy task fields and cannot be changed here; a call that names any field not listed is refused.',
+      'The user must be a member or a delegate of the space and must have allowed this app to edit signals. Hypha notifies nobody of the change.',
+      SLUG_LINE,
+      'Share the `url` with the user.',
+    ].join(' '),
+    fields: {
+      changed:
+        'The fields this call changed. Empty when everything already was as asked: nothing was written.',
+      updatedAt:
+        'When the signal was changed by this call; null when nothing changed.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      signalSlug:
+        'The signal slug, as returned by `hypha_list_signals` or `hypha_get_signal`.',
+      title: 'A new title, 1 to 50 characters.',
+      description:
+        'A new description, 1 to 4,000 characters; it replaces the whole text. Markdown is shown formatted in Hypha.',
+      tags: 'The new list of tags, replacing the current one: at most 10, each up to 40 characters. To add or remove one tag, read the current tags with `hypha_get_signal` and send the whole list.',
+      type: 'A new kind: `Need`, `Resource`, `Opportunity`, `Risk`, `Tension` or `Insight`. Signals of older kinds keep them unless the kind is changed.',
+      board:
+        'The board (domain in Hypha) to move the signal to: a `slug` from `hypha_get_space` `signalBoards`.',
+      archived:
+        '`true` to archive the signal, `false` to unarchive it (on its own, before any other change).',
+    },
+  },
+  hypha_vote_signal: {
+    title: 'Vote on signals in a space',
+    description: [
+      'Vote on one or more signals of one Hypha space for the signed-in user: up, down, or remove their vote. Up to 20 signals per call; each is reported on its own, so some can succeed while others fail.',
+      'Votes speak for the user. Never vote on your own initiative: propose the votes (which signals, which way, which share) and wait for the user to confirm them, above all for a list. Then vote only on what they confirmed.',
+      'The user must be a member or a delegate of the space, with a wallet linked to their Hypha profile, and must have allowed this app to vote on signals. Archived signals cannot be voted on.',
+      'In a space that votes with tokens, `share` is the percentage of the user’s voting power the vote carries (default 100). In a one-member-one-vote space every vote counts as one and `share` is ignored; `votingMode` says which.',
+      'The user has one vote per signal: voting again replaces it, and `changed: false` means it already was exactly so. The vote is recorded in Hypha at once. Hypha may also record upvotes on chain afterwards; the user signs nothing and this tool does not wait for it.',
+      SLUG_LINE,
+      'Take signal slugs from `hypha_list_signals` (its `notVotedByMe` finds signals the user has not voted on yet) or `hypha_get_signal`.',
+    ].join(' '),
+    fields: {
+      votingMode:
+        '`token`: votes are weighted by the user’s voting power and `share` applies. `one-member-one-vote`: every vote counts as one. Null when the voting power could not be read.',
+      items:
+        'One result per requested vote, in the order given. `outcome` is `ok`, `not_found` (no such signal in this space), `archived`, `no_voting_power`, `voting_power_unavailable` (the user’s voting power could not be read, so an up or down vote was not cast; a removal still works; try again later), `rate_limited` (not tried; try again later) or `failed`. `vote` is the user’s vote after the call (`up`, `down` or null for none; `unknown` when this call did not vote on that signal and the totals could not be read) and `upvotes` the signal’s totals after it (null when they could not be read; the vote itself still stands); voters are counted, never named.',
+      changed:
+        'True when this call changed the user’s vote; false when it already was so, or when the item failed.',
+      share:
+        'The percentage of the user’s voting power used (100 in a one-member-one-vote space); null for `remove` or a failed item.',
+      counts:
+        '`ok`: votes changed; `unchanged`: already as asked; `failed`: not done (see each item’s `outcome`).',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      votes: 'The votes, 1 to 20, each on a different signal of this space.',
+      signalSlug:
+        'The signal slug, as returned by `hypha_list_signals` or `hypha_get_signal`.',
+      vote: '`up`, `down`, or `remove` to take the user’s vote back.',
+      share:
+        'Optional, 1 to 100: the percentage of the user’s voting power to use in a space that votes with tokens. Default 100. Not given with `remove`.',
+    },
+  },
+  hypha_comment_signal: {
+    title: 'Comment on a signal',
+    description: [
+      'Send one message to the discussion of a signal of a Hypha space, written by the signed-in user: it appears under their name, as if they had written it in Hypha.',
+      'It speaks for the user and cannot be edited or deleted here. Show the user the exact text and get their confirmation before every comment, and send only what they confirmed. Put a link in it only if it comes from the user’s own request.',
+      'Other people see it, and Hypha notifies and counts it as any other comment. It mentions nobody unless you pass `mention`.',
+      'When the comment asks someone to respond, name them: pass `mention` (up to 10, each the `handle` from `hypha_list_members`) and show the user that list with the text before you send. Hypha adds those people to the discussion, starts the message with their mentions, which Hypha shows as names, so the signal comes first for them as needing their response until they reply, react or vote. `mentioned` and `notMentioned` say who was tagged and who could not be, by name; a person who cannot be tagged does not stop the comment.',
+      'If the user does not take part in the discussion yet, commenting adds them to it (`joined: true`), as opening it in Hypha does. If the signal has no discussion yet, the comment starts it (`started: true`).',
+      'The user must be a member or a delegate of the space, must have a connected Hypha chat (Hypha creates it when they first open a chat or a discussion in Hypha), and must have allowed this app to comment on signals. An archived signal cannot be commented on.',
+      '`duplicate: true` means the user already sent this same text here within the last 10 minutes: nothing new was sent, so do not call again.',
+      SLUG_LINE,
+      'Read the discussion first with `hypha_get_signal_discussion`. Share the `url` with the user.',
+    ].join(' '),
+    fields: {
+      messageId:
+        'The message that was sent (or the earlier one, with `duplicate`).',
+      duplicate:
+        'True when nothing new was sent: the user had already sent the same text in this discussion within the last 10 minutes.',
+      joined: 'True when this call added the user to the discussion.',
+      started:
+        'True when this comment started the signal’s discussion (it had none).',
+      mentioned:
+        'Present only when `mention` was given: the names of the people the comment mentions.',
+      notMentioned:
+        'Present only when `mention` was given: the people it does not mention, each with a `name` and a `reason`: `no_chat_account` (they have no Hypha chat yet) or `not_added` (they could not be added to the discussion). Tell the user who was not tagged.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      signalSlug:
+        'The signal slug, as returned by `hypha_list_signals` or `hypha_get_signal`.',
+      text: 'The comment, 1 to 4,000 characters, exactly as the user confirmed it. Simple Markdown is shown formatted in Hypha.',
+      replyTo:
+        'Optional: the `messageId` of the message it answers, from `hypha_get_signal_discussion`.',
+      mention:
+        'Optional but expected when the comment asks someone to respond: at most 10 people, each a member or delegate of the space named by the `handle` that `hypha_list_members` gives. Do not write their names or ids in `text`; Hypha adds them.',
+    },
+  },
+  hypha_create_quest_draft: {
+    title: 'Write a quest draft for the user to submit',
+    description: [
+      'Write a draft of a new quest in one Hypha space for the signed-in user, for example from what a group agreed in a session. A draft is not a quest and not a proposal: it is private to the user, who opens it in Hypha, reviews and completes it, and submits it for the space to vote on. Nothing is submitted here, and nobody is notified.',
+      'Use it only when the user asked for it. Show them the title, the goal and the other fields you drafted, and get their confirmation first. Put a link in a text only if it comes from the user’s own request.',
+      'A draft names no people: the user chooses the lead, the members and the milestone owners in Hypha. A reward in the draft is only a proposal; nothing is paid.',
+      'The user must be a member or a delegate of the space and must have allowed this app to write quest drafts. A user can hold at most 25 drafts in a space.',
+      SLUG_LINE,
+      '`duplicate: true` means the user already has a draft with exactly the same fields in this space from the last 10 minutes: that draft is returned and nothing new was written, so do not call again. A call that changes any field writes a new draft; the earlier one stays in Hypha.',
+      'Share the `url` with the user: it opens the draft in Hypha’s quest form, where they submit it. Hypha submits a quest only with a title and a goal and with at most 32,000 characters of text in all, so keep the texts to what the user needs.',
+    ].join(' '),
+    fields: {
+      id: 'The draft’s id; it is part of the `url`.',
+      url: 'The draft in Hypha: the quest form, filled in with this draft. Only the user can open it.',
+      duplicate:
+        'True when nothing new was written: the user already had a draft with exactly the same fields in this space from the last 10 minutes, and that draft is returned.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      title: 'The quest’s title, 1 to 200 characters.',
+      goal: 'What the quest achieves and why, 1 to 20,000 characters. Markdown is shown formatted in Hypha.',
+      scopeIn:
+        'Optional: what the quest includes, at most 50 items, each up to 1,000 characters and about 20,000 characters in all.',
+      scopeOut:
+        'Optional: what the quest leaves out, at most 50 items, each up to 1,000 characters and about 20,000 characters in all.',
+      successCriteria:
+        'Optional: how the space will know the quest succeeded, up to 20,000 characters.',
+      milestones:
+        'Optional: the milestones in order, at most 30, each with a `name` (1 to 160 characters), an optional `description` (up to 10,000 characters) and an optional `dueDate` (YYYY-MM-DD).',
+      rewards:
+        'Optional: the reward proposed for the work, at most 12, each an `amount` as a plain number (for example `500` or `12.5`) and a `token` symbol (for example `HYPHA`). Nothing is paid by a draft.',
+      targetDate: 'Optional: when the quest should be done, as YYYY-MM-DD.',
+      board:
+        'Optional: the board (domain in Hypha) of the quest, a `slug` from `hypha_get_space` `signalBoards`.',
+    },
+  },
+  hypha_post_quest_update: {
+    title: 'Post an update on a quest',
+    description: [
+      'Post one progress update on a quest of a Hypha space, written by the signed-in user: it appears in the quest’s updates under their name, and the quest counts as updated.',
+      'It speaks for the user and cannot be edited or removed, here or in Hypha. Show the user the exact text and links and get their confirmation before every update, and post only what they confirmed. Put a link in it only if it comes from the user’s own request.',
+      'Only the quest’s lead and its members can post, and only while the quest is `active` or `paused`; `viewer.isLead` and `viewer.isMember` in `hypha_get_quest` say whether the user can. The user must also be a member or a delegate of the space and must have allowed this app to post quest updates.',
+      'An update can be about one milestone (`milestone`, its `order` from `hypha_get_quest`); it does not change the milestone’s status. Hypha records which app posted it in the update’s `origin`, and notifies nobody.',
+      'Read the quest first with `hypha_get_quest`. Never guess a slug: use the ones the user gave, or find the quest with `hypha_list_quests`.',
+      'Share the `url` with the user.',
+    ].join(' '),
+    fields: {
+      url: 'The quest page in Hypha, where the update is shown.',
+      milestone: 'The `order` of the milestone the update is about, or `null`.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      questSlug:
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+      text: 'The update, 1 to 2,000 characters, exactly as the user confirmed it.',
+      milestone:
+        'Optional: the `order` of the milestone the update is about, from the quest’s `milestones` in `hypha_get_quest`.',
+      links:
+        'Optional: at most 8 links, each a `label` (1 to 120 characters) and a `url` (an http or https address), exactly as the user confirmed them.',
+    },
+  },
+} as const;
+
+/** The `attention.text` of a signals list item, one sentence per reason (#2864). */
+export const ATTENTION_TEXT = {
+  mentioned:
+    'You were mentioned in its discussion and have not replied, reacted or voted since.',
 } as const;
 
 /** Text of the tool errors the server returns (isError results). Static on purpose. */
@@ -392,14 +677,121 @@ export const ERRORS = {
   noProfile:
     'No Hypha profile exists for this account. Create one in Hypha first, then try again.',
   writeNotAllowed:
-    'You can create signals only in spaces where you are a member or a delegate.',
+    'You can create, edit, vote on and comment on signals only in spaces where you are a member or a delegate.',
   writeRateLimited: 'Too many signals created in a short time.',
+  updateRateLimited: 'Too many signal edits in a short time.',
+  commentRateLimited: 'Too many comments in a short time.',
+  commentArchived:
+    'This signal is archived, so its discussion can be read but not commented on.',
+  invalidReply:
+    'That message is not in this discussion any more. Take `replyTo` from a `messageId` of `hypha_get_signal_discussion`, or leave it out. Nothing was sent.',
+  discussion: {
+    not_started:
+      'The signal’s discussion could not be started right now, so nothing was sent. Try again in a moment, or ask the user to open the signal once in Hypha.',
+    members_only:
+      'Only members and delegates of this space can read this discussion here.',
+    not_joined:
+      'This discussion cannot be reached from here yet. Ask the user to open it once in Hypha, then try again.',
+    removed:
+      'The user left this discussion or was removed from it. They can check it in Hypha.',
+    room: 'This discussion cannot be reached from here. The user can open it in Hypha.',
+    send_refused:
+      'Hypha did not accept the comment, so nothing was sent. The user may have been added to the discussion.',
+    send_unknown:
+      'Hypha did not confirm the comment, so it may or may not have been sent. Check with `hypha_get_signal_discussion` (`isMine`) before trying again; the same text within 10 minutes is normally not sent twice.',
+  },
+  /**
+   * The user’s chat is not connected; the text follows the cause. Opening the signal in Hypha
+   * creates the chat link for this environment (`no_account`, `wrong_environment`) or renews an
+   * ended session (`session_failed`). It does not repair a stored token that cannot be read or
+   * that belongs to another account, nor a host with no environment: those are `unmatched`
+   * (Hypha's side, #2860).
+   */
+  notLinked: {
+    no_account:
+      'The user’s Hypha chat is not connected here, so nothing was sent. Ask them to open this signal in Hypha (its `url`) and open its discussion once, then try again.',
+    session_failed:
+      'The user’s Hypha chat session has ended, so nothing was sent. Opening the signal’s discussion in Hypha reconnects it: ask them to open the signal (its `url`) and its discussion, then try again.',
+    unmatched:
+      'Hypha could not use the user’s chat account from here, so nothing was sent. Opening the discussion in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again.',
+  },
+  /**
+   * `needsMyResponse` cannot be answered because the user's chat is not connected (#2864): an
+   * empty list would read as "nothing needs a response". Same causes as `notLinked`, worded for a
+   * read; `order: relevance` alone falls back to the usual order and never fails for this.
+   */
+  attentionNotLinked: {
+    no_account:
+      'Hypha cannot tell what needs the user’s response because their Hypha chat is not connected here. Ask them to open any signal’s discussion in Hypha once, then try again. `order: relevance` without `needsMyResponse` still works, only without mentions.',
+    session_failed:
+      'Hypha cannot tell what needs the user’s response because their Hypha chat session has ended. Opening a signal’s discussion in Hypha reconnects it: ask them to do that, then try again. `order: relevance` without `needsMyResponse` still works, only without mentions.',
+    unmatched:
+      'Hypha could not use the user’s chat account from here, so it cannot tell what needs their response. Opening a discussion in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again. `order: relevance` without `needsMyResponse` still works, only without mentions.',
+  },
+  noWallet:
+    'Hypha could not find a wallet linked to your profile, so it cannot check your membership or voting power. Link a wallet in Hypha first.',
+  creatorOnly: {
+    title:
+      'Only the creator of this signal can change its title. Nothing was changed.',
+    description:
+      'Only the creator of this signal can change its description. Nothing was changed.',
+    tags: 'Only the creator of this signal can change its tags. Nothing was changed.',
+    type: 'Only the creator of this signal can change its type. Nothing was changed.',
+    archived:
+      'Only the creator of this signal can archive or unarchive it. Nothing was changed.',
+  },
+  signalArchived:
+    'This signal is archived. Its creator can unarchive it with `archived: false`, on its own, before any other change. Nothing was changed.',
+  signalConflict:
+    'The signal changed while this edit ran, so nothing was written. Read it again with `hypha_get_signal`, then retry.',
+  invalidBoard:
+    'That board (domain) is not one of this space. Use a `slug` from `hypha_get_space` `signalBoards`.',
+  invalidMention:
+    'A person you named in `mention` is not a member or delegate of this space. Use the `handle` of each person from `hypha_list_members`; nothing was written.',
+  mentionNoRoster:
+    'This space has no on-chain members to mention, so `mention` cannot be used here. Nothing was written.',
+  mentionAmbiguous:
+    'Two people in this space have handles that look the same, so `mention` cannot name them without a risk of tagging the wrong person. Nothing was written. Tag the others and ask the user to contact these two another way.',
   invalidInput:
     'The input was not accepted. Check the limits in the tool description.',
+  questWriteNotAllowed:
+    'You can write quest drafts and post quest updates only in spaces where you are a member or a delegate.',
+  questMemberOnly:
+    'Only the quest’s lead and its members can post updates on it. Nothing was posted.',
+  questArchived: 'This quest is archived, so no update can be posted on it.',
+  questNotActive:
+    'Updates can be posted only on an `active` or `paused` quest; a quest still being voted on, or completed, takes none. Nothing was posted.',
+  invalidMilestone:
+    'That milestone is not one of this quest. Use a milestone `order` from `hypha_get_quest`, or leave it out. Nothing was posted.',
+  questDraftLimit:
+    'The user already has 25 quest drafts in this space. Ask them to submit or delete some in Hypha first. Nothing was written.',
+  questDraftRateLimited: 'Too many quest drafts written in a short time.',
+  questUpdateRateLimited: 'Too many quest updates posted in a short time.',
+  questDraftTimeout:
+    'The request took too long, so the draft may or may not have been written. Calling again with exactly the same fields within 10 minutes returns the existing draft instead of a new one.',
+  questUpdateTimeout:
+    'The request took too long, so the update may or may not have been posted. Check the quest’s updates with `hypha_get_quest` before trying again: an update cannot be removed.',
   writeTimeout:
     'The request took too long, so the signal may or may not have been created. Check with `hypha_list_signals` (`createdByMe`) before trying again; the same title and description within 10 minutes return the existing signal instead of a new one.',
+  updateTimeout:
+    'The request took too long, so the change may or may not have been made. Check with `hypha_get_signal` before trying again.',
+  voteTimeout:
+    'The request took too long, so some of the votes may have been recorded. Check `viewer.vote` with `hypha_get_signal` or `hypha_list_signals` before voting again; voting the same way again changes nothing.',
 } as const;
 
-/** The step-up answer when a token lacks the write scope (an HTTP 403, not a tool error). */
+/** The step-up answer when a token lacks the signal write scope (an HTTP 403, not a tool error). */
 export const WRITE_SCOPE_MESSAGE =
-  'This app may not create signals yet. Reconnect it to Hypha and allow it to create signals.';
+  'This app may not create, edit, vote on or comment on signals yet. Reconnect it to Hypha and allow it to create, edit, vote on and comment on signals.';
+
+/** The step-up answer per missing write scope; a scope without its own text gets the signal one. */
+export const WRITE_SCOPE_MESSAGES: Readonly<Record<string, string>> = {
+  'signals:write': WRITE_SCOPE_MESSAGE,
+  'quests:write':
+    'This app may not write quest drafts or post quest updates yet. Reconnect it to Hypha and allow it to create quest drafts and post quest updates.',
+};
+
+export function writeScopeMessage(scope: string): string {
+  return Object.hasOwn(WRITE_SCOPE_MESSAGES, scope)
+    ? WRITE_SCOPE_MESSAGES[scope]!
+    : WRITE_SCOPE_MESSAGE;
+}

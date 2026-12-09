@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { decodeJwt } from 'jose';
 import * as h from '../testing/harness';
+import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import { createAuthDbPool, type AuthDbPool } from '../db';
 import { disconnectApp, listConnectedApps } from '../connected-apps';
 import { SPACE_GRANTS_CLAIM, readGrant } from '../grants';
@@ -132,6 +133,8 @@ run('connected apps: list, change spaces, disconnect safely', () => {
       clientId: h.CLIENT_ID,
       kind: 'cimd',
       name: 'Test AI App',
+      // The test app's metadata document names no logo.
+      iconPath: null,
     });
     expect(mine[0]!.spaces).toEqual([
       { id: spaceA, title: 'g2b-space-a', slug: 'g2b-space-a' },
@@ -152,7 +155,9 @@ run('connected apps: list, change spaces, disconnect safely', () => {
       expected_person: h.PERSON,
     });
     expect(res.status).toBe(200);
-    expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toEqual([spaceB]);
+    expect(
+      await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+    ).toEqual([spaceB]);
     const r = await refresh(f.token!.body.refresh_token as string);
     expect(r.res.status).toBe(200);
     expect(decodeJwt(r.body.access_token)[SPACE_GRANTS_CLAIM]).toEqual([
@@ -173,7 +178,9 @@ run('connected apps: list, change spaces, disconnect safely', () => {
       });
       expect(res.status).toBe(400);
     }
-    expect(await readGrant(s.pool, h.PERSON, h.CLIENT_ID)).toEqual([spaceA]);
+    expect(
+      await readGrant(s.pool, h.PERSON, h.CLIENT_ID, HYPHA_CHANNEL_ID),
+    ).toEqual([spaceA]);
   });
 
   it('a person cannot see, change or disconnect another person’s app', async () => {
@@ -191,7 +198,9 @@ run('connected apps: list, change spaces, disconnect safely', () => {
       expected_person: h.PERSON,
     });
     expect(disconnect.status).toBe(404);
-    expect(await readGrant(s.pool, SECOND, h.CLIENT_ID)).toBe('all');
+    expect(await readGrant(s.pool, SECOND, h.CLIENT_ID, HYPHA_CHANNEL_ID)).toBe(
+      'all',
+    );
     const r = await refresh(theirs.token!.body.refresh_token as string);
     expect(r.res.status).toBe(200);
   });
@@ -280,9 +289,13 @@ run('connected apps: list, change spaces, disconnect safely', () => {
     expect(await refreshRows()).toBe(0);
   });
 
-  it('a connected app without a resource (opaque access token) still gets its tokens', async () => {
-    const f = await h.fullFlow(s, { noResource: true, tokenViaApp: true });
-    expect(f.token!.res.status).toBe(200);
-    expect(String(f.token!.body.access_token).split('.')).toHaveLength(1);
+  it('an authorize request without a resource is refused: no code and no opaque access token (K140)', async () => {
+    const u = h.authorizeUrl(h.makePkce());
+    u.searchParams.delete('resource');
+    const res = await s.handler(h.req(u.pathname + u.search));
+    const location = new URL(res.headers.get('location')!);
+    expect(`${location.origin}${location.pathname}`).toBe(h.REDIRECT_URI);
+    expect(location.searchParams.get('error')).toBe('invalid_target');
+    expect(location.searchParams.get('code')).toBeNull();
   });
 });

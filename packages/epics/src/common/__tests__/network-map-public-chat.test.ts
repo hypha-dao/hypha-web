@@ -7,7 +7,7 @@ const sidePanel = readFileSync(
   'utf8',
 );
 const headerTrigger = readFileSync(
-  resolve(__dirname, '../panel-wrap-layout.tsx'),
+  resolve(__dirname, '../human-sidebar-trigger.tsx'),
   'utf8',
 );
 const openPublicChatHook = readFileSync(
@@ -83,8 +83,8 @@ describe('all-spaces map chat entry points', () => {
     expect(humanRightPanel).toContain(
       'coherenceSpaceSlug?.trim() || routeSpaceSlug || undefined',
     );
-    expect(humanRightPanel).toContain(
-      'coherencePublic &&\n                loadedRoomIsPublic &&',
+    expect(humanRightPanel).toMatch(
+      /coherencePublic\s*&&\s*loadedRoomIsPublic\s*&&/,
     );
     expect(humanRightPanel).toContain(
       "{t('publicRoomTitle')} — {t('publicWelcome')}",

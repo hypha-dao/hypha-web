@@ -156,4 +156,23 @@ describe('mergePendingCoherenceTaskPatches', () => {
 
     expect(merged?.progressStatus).toBe('done');
   });
+
+  it('does not copy overlay metadata onto the signal row', () => {
+    applyPendingCoherenceTaskPatch('space-a', 'signal-1', {
+      board: 'governance',
+      confirmedUpdatedAtMs: Date.now(),
+    });
+
+    const [merged] = mergePendingCoherenceTaskPatches('space-a', [
+      makeSignal({ slug: 'signal-1', board: null }),
+    ]);
+
+    expect(merged?.board).toBe('governance');
+    expect(
+      Object.prototype.hasOwnProperty.call(
+        merged ?? {},
+        'confirmedUpdatedAtMs',
+      ),
+    ).toBe(false);
+  });
 });

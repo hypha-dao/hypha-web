@@ -146,11 +146,13 @@ export function VisibleSpacesList({
   }
 
   const rootNestedPath = buildNestedPath(rootSpace);
+  const rootRecord = safeAllSpaces.find((space) => space.id === rootSpace.id);
   const rootVisitSpacePath = rootSpace.slug
     ? getDhoSpaceContextPath({
         pathname,
         lang,
         spaceSlug: rootSpace.slug,
+        space: rootRecord,
       }) ?? `/${lang}/dho/${rootSpace.slug}/agreements`
     : '#';
 
@@ -220,11 +222,15 @@ export function VisibleSpacesList({
       <div className="flex flex-col gap-3">
         {filteredSpaces.map((space) => {
           const nestedPath = buildNestedPath(space);
+          const spaceRecord = safeAllSpaces.find(
+            (item) => item.id === space.id,
+          );
           const visitSpacePath = space.slug
             ? getDhoSpaceContextPath({
                 pathname,
                 lang,
                 spaceSlug: space.slug,
+                space: spaceRecord,
               }) ?? `/${lang}/dho/${space.slug}/agreements`
             : '#';
 

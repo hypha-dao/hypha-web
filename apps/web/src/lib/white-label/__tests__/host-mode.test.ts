@@ -597,7 +597,7 @@ describe('/api on a mapped host', () => {
       '/api/v1',
       '/api/v1/spaces',
       '/api/v1/spaces/space-one/members/extra',
-      '/api/v1/spaces/space-one/update',
+      '/api/v1/spaces/space-one/call-artifacts',
       '/api/v1/people/me',
       '/api/matrix/token',
       '/api/cron/signals-orchestrate',

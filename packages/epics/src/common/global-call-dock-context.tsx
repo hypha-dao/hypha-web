@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { publishCallDock } from './global-call-dock-api';
 import {
   getRemoteGroupCallHold,
   isRemoteGroupCallHoldActive,
@@ -91,11 +92,6 @@ type CallLaunchContext = {
   threadRootEventId?: string;
   roomTitle?: string;
 };
-
-type GlobalCallDockContextValue = ReturnType<typeof useGlobalCallDockValue>;
-
-const GlobalCallDockContext =
-  React.createContext<GlobalCallDockContextValue | null>(null);
 
 function applyCallResumeSnapshot(
   snapshot: CallResumeSnapshot,
@@ -1066,27 +1062,26 @@ function useGlobalCallDockValue() {
   };
 }
 
+export type GlobalCallDockValue = ReturnType<typeof useGlobalCallDockValue>;
+
 export function GlobalCallDockProvider({
-  children,
+  children = null,
+  headless = false,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  /** Publish call state without wrapping the page (loaded after first paint). */
+  headless?: boolean;
 }) {
   const value = useGlobalCallDockValue();
+  React.useEffect(() => {
+    publishCallDock(value);
+  });
+  if (headless) return null;
   return (
-    <GlobalCallDockContext.Provider value={value}>
-      <CallConnectionQualityProvider value={value.connectionQuality}>
-        {children}
-      </CallConnectionQualityProvider>
-    </GlobalCallDockContext.Provider>
+    <CallConnectionQualityProvider value={value.connectionQuality}>
+      {children}
+    </CallConnectionQualityProvider>
   );
 }
 
-export function useGlobalCallDock() {
-  const value = React.useContext(GlobalCallDockContext);
-  if (!value) {
-    throw new Error(
-      'useGlobalCallDock must be used within GlobalCallDockProvider',
-    );
-  }
-  return value;
-}
+export { useGlobalCallDock } from './global-call-dock-api';

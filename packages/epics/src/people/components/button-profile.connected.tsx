@@ -23,8 +23,11 @@ import {
 } from 'react';
 import type { Locale } from '@hypha-platform/i18n';
 import {
+  clearPendingLoginEntry,
   consumeAuthReturnPath,
+  keepSpaceInviteSearch,
   peekAuthReturnPath,
+  peekPendingLoginEntry,
   resolveAccountEntryPath,
   saveAuthReturnPath,
 } from '@hypha-platform/authentication';
@@ -34,6 +37,13 @@ import {
 } from '../../common/get-path-function';
 import { ButtonNavItemProps } from '@hypha-platform/ui';
 import { useTheme } from 'next-themes';
+import {
+  preferredSpaceSlug,
+  rootEntryPath,
+  spacesTabHref,
+} from '../../common/app-navigation-session';
+import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
+import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import {
   isMessagesNavHref,
   isSpacesNavHref,
@@ -49,6 +59,8 @@ type ConnectedButtonProfileProps = {
   resolvePostAuthRedirectPathOrDefault: ResolvePostAuthRedirectPathOrDefault;
   navItems: ButtonNavItemProps[];
   trailingBeforeProfile?: ReactNode;
+  languageSelect?: ReactNode;
+  profileMenuLanguage?: ReactNode;
   showNetworkFeedback?: boolean;
   compact?: boolean;
 };
@@ -61,6 +73,8 @@ export const ConnectedButtonProfile = ({
   resolvePostAuthRedirectPathOrDefault,
   navItems,
   trailingBeforeProfile,
+  languageSelect,
+  profileMenuLanguage,
   showNetworkFeedback,
   compact = false,
 }: ConnectedButtonProfileProps) => {
@@ -86,6 +100,7 @@ export const ConnectedButtonProfile = ({
   const searchParams = useSearchParams();
   const { resolvedTheme, setTheme } = useTheme();
   const locale = typeof lang === 'string' ? lang : undefined;
+  const langCode = locale ?? 'en';
   const onboardingUrl = locale
     ? getOnboardingPath(locale as Locale)
     : undefined;
@@ -98,6 +113,23 @@ export const ConnectedButtonProfile = ({
     baseRedirectPath.includes('/my-dashboard')
       ? baseRedirectPath
       : resolveAccountEntryPath({ lang: locale, hasProfile: true });
+
+  const {
+    data: membership,
+    error: membershipError,
+    isLoading: isMembershipLoading,
+  } = useMemberIntelligence();
+  const membershipSlugs = useMemo(
+    () =>
+      (membership?.spaces ?? [])
+        .map((space) => space.slug?.trim())
+        .filter((slug): slug is string => Boolean(slug)),
+    [membership?.spaces],
+  );
+  const membershipsReady =
+    preferredSpaceSlug() != null ||
+    (!isMembershipLoading &&
+      (membership !== undefined || Boolean(membershipError)));
 
   const notificationCentrePath = useMemo(
     () =>
@@ -128,27 +160,55 @@ export const ConnectedButtonProfile = ({
         pathname !== signupPath &&
         !pathname.includes('/profile/signup')
       ) {
-        saveAuthReturnPath(pathname);
+        saveAuthReturnPath(
+          pathname,
+          searchParams.toString() ? `?${searchParams.toString()}` : '',
+        );
         router.replace(signupPath);
       }
       return;
     }
+    const pendingLoginEntry = isLoggingIn || peekPendingLoginEntry();
     if (
       person &&
-      isLoggingIn &&
+      pendingLoginEntry &&
       pathname !== newUserRedirectPath &&
       pathname !== signupPath
     ) {
-      // Space AI onboarding is not the account entry. A profile goes Home
-      // (or back to the space they were already in).
+      // Space/invite return wins. Otherwise last space → membership → Network.
+      // Pending flag is session-backed so OAuth reloads still run this path.
       if (!isInteractiveCreatePath(pathname)) {
-        const nextPath = resolvePostAuthRedirectPathOrDefault({
-          pathname,
-          lang: locale,
-          baseRedirectPath: homePath,
-        });
-        router.replace(isInteractiveCreatePath(nextPath) ? homePath : nextPath);
+        const hasSpaceReturn =
+          Boolean(peekAuthReturnPath()) || pathname.includes('/dho/');
+        if (hasSpaceReturn) {
+          const nextPath = keepSpaceInviteSearch(
+            resolvePostAuthRedirectPathOrDefault({
+              pathname,
+              lang: locale,
+              baseRedirectPath: homePath,
+            }),
+            window.location.search,
+          );
+          router.replace(
+            isInteractiveCreatePath(nextPath) ? homePath : nextPath,
+          );
+        } else {
+          if (!membershipsReady) {
+            return;
+          }
+          const nextPath = keepSpaceInviteSearch(
+            rootEntryPath(langCode, {
+              membershipSlugs,
+              includeVisitHistory: true,
+            }),
+            window.location.search,
+          );
+          if (nextPath !== pathname) {
+            router.replace(nextPath);
+          }
+        }
       }
+      clearPendingLoginEntry();
       setLoggingIn(false);
       return;
     }
@@ -166,11 +226,14 @@ export const ConnectedButtonProfile = ({
       locale != null &&
       (pathname === `/${locale}/home` || pathname === `/${locale}/home/`);
     if (storedSpacePath && onHome) {
-      const nextPath = resolvePostAuthRedirectPathOrDefault({
-        pathname,
-        lang: locale,
-        baseRedirectPath: homePath,
-      });
+      const nextPath = keepSpaceInviteSearch(
+        resolvePostAuthRedirectPathOrDefault({
+          pathname,
+          lang: locale,
+          baseRedirectPath: homePath,
+        }),
+        window.location.search,
+      );
       if (nextPath !== pathname) {
         router.replace(nextPath);
       }
@@ -190,6 +253,9 @@ export const ConnectedButtonProfile = ({
     pathname,
     signupPath,
     locale,
+    langCode,
+    membershipSlugs,
+    membershipsReady,
     resolvePostAuthRedirectPathOrDefault,
   ]);
 
@@ -225,16 +291,40 @@ export const ConnectedButtonProfile = ({
 
   const visibleNavItems = useMemo(() => {
     const orientation = person?.primaryOrientation;
-    return navItems.filter((item) => {
-      if (isMessagesNavHref(item.href) && !shouldShowMessagesNav(orientation)) {
-        return false;
-      }
-      if (isSpacesNavHref(item.href) && !shouldShowSpacesScreen(orientation)) {
-        return false;
-      }
-      return true;
-    });
-  }, [navItems, person?.primaryOrientation]);
+    return navItems
+      .filter((item) => {
+        if (
+          isMessagesNavHref(item.href) &&
+          !shouldShowMessagesNav(orientation)
+        ) {
+          return false;
+        }
+        if (
+          isSpacesNavHref(item.href) &&
+          !shouldShowSpacesScreen(orientation)
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .map((item) => {
+        if (!isSpacesNavHref(item.href)) return item;
+        return {
+          ...item,
+          href: spacesTabHref({
+            lang: langCode,
+            membershipSlugs,
+            currentSlug: getDhoSpaceSlugFromPathname(pathname),
+          }),
+        };
+      });
+  }, [
+    langCode,
+    membershipSlugs,
+    navItems,
+    pathname,
+    person?.primaryOrientation,
+  ]);
 
   return (
     <ButtonProfile
@@ -260,6 +350,8 @@ export const ConnectedButtonProfile = ({
       navItems={visibleNavItems}
       showNetworkFeedback={showNetworkFeedback}
       trailingBeforeProfile={trailingBeforeProfile}
+      languageSelect={languageSelect}
+      profileMenuLanguage={profileMenuLanguage}
       compact={compact}
     />
   );

@@ -1,5 +1,5 @@
-import { resolveScheduledItemJoinUrl } from '@hypha-platform/core/client';
-import type { ScheduledItem } from '@hypha-platform/core/client';
+import { resolveScheduledItemJoinUrl } from '@hypha-platform/core/scheduled-item-join';
+import type { ScheduledItem } from '@hypha-platform/core/scheduled-item';
 import { toAbsoluteAppUrl } from '@hypha-platform/core/server';
 import { buildNotificationSettingsUrl } from '../../core/notification-settings-url';
 import type { RecipientResolver } from '../../core/recipient-resolver';

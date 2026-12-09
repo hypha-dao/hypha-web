@@ -9,7 +9,6 @@ export const ONBOARDING_REALTIME_TOOL_NAMES = [
   'propose_organisation_blueprint',
   'generate_space_visual_assets',
   'create_space_from_onboarding',
-  'create_ecosystem_space',
   'get_space_by_slug',
   'create_space_setup_proposal',
   'update_space_settings',

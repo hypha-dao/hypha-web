@@ -1,28 +1,27 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import { MemberHome } from '@hypha-platform/epics/member-home';
 import {
-  MemberHome,
   resolveMemberHomeGreetingName,
   resolveMemberHomePhase,
-  SpaceAccessDenied,
-  UserSpaceState,
   type MemberHomeRecord,
-  type SignupOrientation,
-  useEnergyGatedSWRKey,
-} from '@hypha-platform/epics';
+} from '@hypha-platform/epics/member-home-phase';
+import { UserSpaceState } from '@hypha-platform/epics/user-space-state';
+import type { SignupOrientation } from '@hypha-platform/epics/signup-flow';
+import { useBootHold } from '@hypha-platform/epics/boot-hold';
+import { useEnergyGatedSWRKey } from '@hypha-platform/epics/energy-gate';
+import { HOME_REFRESH_EVENT } from '@hypha-platform/epics/member-home';
 import { useAuthentication } from '@hypha-platform/authentication';
-import {
-  buildMemberGuidance,
-  useJwt,
-  useMe,
-  type MemberIntelligence,
-  POLL,
-} from '@hypha-platform/core/client';
+import { buildMemberGuidance } from '@hypha-platform/core/member-intelligence-guidance';
+import { useJwt } from '@hypha-platform/core/use-jwt';
+import { useMe } from '@hypha-platform/core/use-me';
+import type { MemberIntelligence } from '@hypha-platform/core/member-intelligence';
+import { POLL } from '@hypha-platform/core/poll';
 import { Locale } from '@hypha-platform/i18n';
 import { Button, Container, Heading } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { HOME_REFRESH_EVENT } from '@hypha-platform/epics';
 import {
   useCallback,
   useEffect,
@@ -31,6 +30,14 @@ import {
   useState,
 } from 'react';
 import useSWR from 'swr';
+
+const SpaceAccessDenied = dynamic(
+  () =>
+    import('@hypha-platform/epics/space-access-denied').then(
+      (mod) => mod.SpaceAccessDenied,
+    ),
+  { ssr: false },
+);
 
 /** Past the server deadline, and before the ~40s function limit. */
 const HOME_INTELLIGENCE_TIMEOUT_MS = 20_000;
@@ -285,6 +292,16 @@ export function MemberHomePage({ lang }: { lang: Locale }) {
     resolvedPhase === 'signup' && hadPersonRef.current
       ? 'loading'
       : resolvedPhase;
+  const waitingForFull =
+    Boolean(data?.partial) && full === undefined && !fullError;
+  const homeScreenHolding =
+    phase === 'loading' ||
+    (phase !== 'signed-out' &&
+      phase !== 'signup' &&
+      phase !== 'profile-unavailable' &&
+      phase !== 'home-unavailable' &&
+      (!data || waitingForFull));
+  useBootHold('home-screen', homeScreenHolding);
 
   useEffect(() => {
     if (phase !== 'signup') return;

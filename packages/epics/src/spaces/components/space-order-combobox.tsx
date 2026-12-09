@@ -1,6 +1,6 @@
 'use client';
 
-import { SpaceOrder } from '@hypha-platform/core/client';
+import type { SpaceOrder } from '@hypha-platform/core/network-directory';
 import { Combobox } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';

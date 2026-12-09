@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   authorizeSpacePanelInteraction,
+  findDealById,
   findSpaceBySlug,
+  openDealDiscussionRoom,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { parseBearerToken } from '@web/utils/parse-bearer-token';
@@ -55,4 +57,21 @@ export async function assertPipelineWriteAccess(
   // Reuse the person resolved during authorization instead of verifying the
   // token a second time.
   return { person: interactionAuth.person, error: null, authToken };
+}
+
+/** Opens the item's discussion, creating the room when the item has none. */
+export async function openPipelineDealDiscussion(input: {
+  spaceId: number;
+  dealId: number;
+}) {
+  const deal = await findDealById(
+    { id: input.dealId, spaceId: input.spaceId },
+    { db },
+  );
+  if (!deal) return { deal: null, room: null };
+  const room = await openDealDiscussionRoom(
+    { dealId: input.dealId, spaceId: input.spaceId },
+    { db },
+  );
+  return { deal, room };
 }

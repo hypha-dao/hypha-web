@@ -216,12 +216,19 @@ jobs:
           deploy_output=""
           for attempt in 1 2 3; do
             if deploy_output="$(
-              vercel deploy --prebuilt --yes \
+              # --archive=tgz uploads one tarball so we stay under Vercel file
+              # upload limits (api-upload-paid / "Too many requests").
+              vercel deploy --prebuilt --archive=tgz --yes \
                 --token="${VERCEL_TOKEN}" \
                 --env "BRANCH_DB_URL=${BRANCH_DB_URL:-}" \
                 2>&1
             )"; then
               break
+            fi
+            if printf '%s\n' "${deploy_output}" | grep -Eq 'Too many requests|api-upload-paid'; then
+              printf '%s\n' "${deploy_output}"
+              echo '::error::Vercel upload limit hit (api-upload-paid). The PR code is not at fault; re-running will probably fail until the limit window clears.'
+              exit 1
             fi
             if [ "${attempt}" -eq 3 ]; then
               printf '%s\n' "${deploy_output}"

@@ -8,7 +8,7 @@ import {
   SidebarResizeHandle,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { HYPHA_SCREEN_SHARE_MAIN_CONTENT_ID } from '@hypha-platform/core/client';
+import { HYPHA_SCREEN_SHARE_MAIN_CONTENT_ID } from '@hypha-platform/core/screenshare-capture';
 import { HumanChatPanelErrorBoundary } from './human-chat-panel/human-chat-panel-error-boundary';
 import { shouldPreventChatSheetEscapeDismiss } from './human-chat-panel/composer-escape';
 import { setMainColumnScrollRoot } from './main-column-scroll';
@@ -19,6 +19,14 @@ type Props = {
   leftSidebarWidth: string;
   /** Pixels of persistent icon rail included in the left sidebar width. */
   leftIconRailPx?: number;
+  /**
+   * Phone below xl: open AI as a right overlay sheet. iPad uses
+   * {@link aiDockSide} instead so the page still scrolls.
+   */
+  aiSheetSide?: 'left' | 'right';
+  forceAiSheet?: boolean;
+  /** iPad: dock the AI conversation on the right like the messages panel. */
+  aiDockSide?: 'left' | 'right';
   onLeftOpenChange: (open: boolean) => void;
   onRightOpenChange: (open: boolean) => void;
   rightOpen: boolean;
@@ -40,6 +48,9 @@ export function PanelDualSidebarScrollBridge({
   leftPanelOpen,
   leftSidebarWidth,
   leftIconRailPx = 0,
+  aiSheetSide = 'left',
+  forceAiSheet = false,
+  aiDockSide = 'left',
   onLeftOpenChange,
   rightOpen,
   onRightOpenChange,
@@ -65,10 +76,13 @@ export function PanelDualSidebarScrollBridge({
       }
     >
       <Sidebar
-        side="left"
+        side={aiDockSide}
+        sheetSide={aiSheetSide}
+        forceSheet={forceAiSheet}
         variant="sidebar"
         collapsible="icon"
-        mobileWidth={leftOpen ? '100vw' : undefined}
+        // Phone overlay only. iPad docks via --sidebar-width (messages width).
+        mobileWidth={forceAiSheet && leftOpen ? '100vw' : undefined}
         className="z-[50] overflow-visible"
       >
         {leftContent}

@@ -240,10 +240,12 @@ describe('callConnectionQualityStateFromTracks', () => {
     const a = {
       local: 'ok' as const,
       remoteBySid: new Map([['PA_b', 'poor' as const]]),
+      localStatus: null,
     };
     const b = {
       local: 'ok' as const,
       remoteBySid: new Map([['PA_b', 'poor' as const]]),
+      localStatus: null,
     };
     expect(sameCallConnectionQualityState(a, b)).toBe(true);
     expect(
@@ -255,5 +257,12 @@ describe('callConnectionQualityStateFromTracks', () => {
     expect(sameCallConnectionQualityState(a, { ...b, local: 'lost' })).toBe(
       false,
     );
+    /** #2863: the own status counts too. */
+    expect(
+      sameCallConnectionQualityState(a, {
+        ...b,
+        localStatus: { level: 'weak', reasons: ['scorePoor'] },
+      }),
+    ).toBe(false);
   });
 });

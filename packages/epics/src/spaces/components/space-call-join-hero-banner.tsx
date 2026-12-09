@@ -9,7 +9,7 @@ import {
 } from '@hypha-platform/core/client';
 import { HumanChatPanelCallJoinStrip } from '../../common/human-chat-panel/human-chat-panel-call-join-strip';
 import { useCallMembershipRegistry } from '../../common/human-chat-panel/use-call-membership-registry';
-import { useGlobalCallDock } from '../../common/global-call-dock-context';
+import { useGlobalCallDock } from '../../common/global-call-dock-api';
 import {
   UserSpaceState,
   useUserSpaceState,
@@ -56,6 +56,8 @@ export function SpaceCallJoinHeroBanner({
 
   useEffect(() => {
     if (!canonicalRoomId || !slug) return;
+    // Idle stub or deferred dock: never call an unbound method (throws → (main) error).
+    if (typeof bindRoomContext !== 'function') return;
     bindRoomContext(canonicalRoomId, slug, authToken?.trim() || null);
   }, [authToken, bindRoomContext, canonicalRoomId, slug]);
 

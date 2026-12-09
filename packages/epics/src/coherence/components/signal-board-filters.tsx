@@ -202,8 +202,8 @@ export function SignalBoardFilters({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className="flex min-w-[14rem] flex-1 items-center gap-2">
+      <div className="relative flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:min-w-[14rem]">
           <SignalTitleSearch
             filters={boardFilters}
             onChange={onBoardFiltersChange}

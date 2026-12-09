@@ -40,6 +40,13 @@ export type ActionKind =
   | 'create-agreement'
   /** Propose a contribution (a host with login that lists `contribution`). */
   | 'create-contribution'
+  /** New quest and the viewer's drafts (a host with login that lists `quest`). */
+  | 'create-quest'
+  /**
+   * Compass writes: edit a section draft, add or withdraw a section, suggest a
+   * removal, and Submit for voting (a host with login that lists `compass`).
+   */
+  | 'compass-write'
   /** New proposal entry and its menu: live when any proposal type is. */
   | 'create-proposal'
   /** Opening a pipeline deal (a link to the deal page of the full app). */
@@ -66,11 +73,18 @@ export type ActionCapabilitiesValue = {
   /** True where a signed-in member can vote (a host with login). */
   voteLive: boolean;
   /**
-   * Create flows on offer (`signal`, `agreement`, `contribution`); set only on a
+   * Create flows on offer (`signal`, `agreement`, `contribution`, `quest`,
+   * `compass`); set only on a
    * host with login. Absent or empty: none are live, they stay hidden (or a
    * full-app link) as before.
    */
   createActions?: readonly string[];
+  /**
+   * The quest draft helper (an LLM call) is on. Absent: on (the main app has
+   * no provider and never reads it). The white-label layout sets it from a
+   * runtime switch that is off unless opted in.
+   */
+  questHelper?: boolean;
 };
 
 /** Create kinds and the `createActions` values that make each live. */
@@ -78,6 +92,8 @@ const CREATE_KIND_VALUES: Partial<Record<ActionKind, readonly string[]>> = {
   'create-signal': ['signal'],
   'create-agreement': ['agreement'],
   'create-contribution': ['contribution'],
+  'create-quest': ['quest'],
+  'compass-write': ['compass'],
   'create-proposal': ['agreement', 'contribution'],
 };
 
@@ -115,6 +131,7 @@ export function ActionCapabilitiesProvider({
   children: React.ReactNode;
 }) {
   const { unsupportedActions, fullAppOrigin, pipelineData, voteLive } = value;
+  const questHelper = value.questHelper !== false;
   const createKey = (value.createActions ?? []).join(',');
   const memo = React.useMemo(
     () => ({
@@ -123,8 +140,16 @@ export function ActionCapabilitiesProvider({
       pipelineData,
       voteLive,
       createActions: createKey ? createKey.split(',') : [],
+      questHelper,
     }),
-    [unsupportedActions, fullAppOrigin, pipelineData, voteLive, createKey],
+    [
+      unsupportedActions,
+      fullAppOrigin,
+      pipelineData,
+      voteLive,
+      createKey,
+      questHelper,
+    ],
   );
   return (
     <ActionCapabilitiesContext.Provider value={memo}>
@@ -146,6 +171,44 @@ export function useActionStatus(kind: ActionKind): ActionStatus {
  */
 export function useVoteEnabled(): boolean {
   return React.useContext(ActionCapabilitiesContext)?.voteLive === true;
+}
+
+/**
+ * True only inside a white-label tree whose client enabled `compass` (set on a
+ * host with login only). Without a provider it is false, like
+ * `useVoteEnabled`: a `readOnly` Compass stays display-only wherever no
+ * capability says otherwise. The main app does not pass `readOnly`.
+ */
+export function useCompassWriteEnabled(): boolean {
+  const value = React.useContext(ActionCapabilitiesContext);
+  return (
+    value != null && resolveActionStatus(value, 'compass-write') === 'live'
+  );
+}
+
+/**
+ * True only inside a white-label tree whose client enabled `quest` (a host
+ * with login). Without a provider it is false, like `useCompassWriteEnabled`:
+ * the quest detail's `readOnly` is lifted for edit only where a capability
+ * says so (the main app does not pass `readOnly` at all).
+ */
+export function useQuestEditEnabled(): boolean {
+  const value = React.useContext(ActionCapabilitiesContext);
+  return value != null && resolveActionStatus(value, 'create-quest') === 'live';
+}
+
+/**
+ * Whether the Space assistant ("Ask") may appear: always in the main app
+ * (no provider), never in a white-label tree, which mounts none of the AI
+ * panel's shell.
+ */
+export function useAiAskEnabled(): boolean {
+  return React.useContext(ActionCapabilitiesContext) == null;
+}
+
+/** False only where a white-label switch turned the quest helper off. */
+export function useQuestHelperEnabled(): boolean {
+  return React.useContext(ActionCapabilitiesContext)?.questHelper !== false;
 }
 
 /** Full-app URL of a main-app path (`/<lang>/dho/<slug>/...`). */

@@ -42,8 +42,38 @@ export function cspMediaSrcSources({
     "'self'",
     'data:',
     'blob:',
+    // A live camera preview is a mediastream: URL, which media-src blocks otherwise.
+    'mediastream:',
     ...UPLOADTHING_MEDIA_SOURCES,
     ...(matrixOrigin ? [matrixOrigin] : []),
+    ...imageHosts.map((host) => `https://${host}`),
+  ];
+}
+
+/** Google profile pictures (Google sign-in avatars). */
+export const GOOGLE_IMAGE_SOURCES = [
+  'https://*.googleusercontent.com',
+  'https://*.ggpht.com',
+] as const;
+
+/**
+ * Source expressions for `img-src` in the main app's policy (middleware). The authorization
+ * server pages (`/auth/*`) have their own, smaller list (apps/web/src/lib/auth-pages-csp.ts).
+ */
+export function cspImageSrcSources({
+  imageHosts,
+  matrixOrigin,
+}: {
+  imageHosts: readonly string[];
+  matrixOrigin: string;
+}): string[] {
+  return [
+    "'self'",
+    'data:',
+    'blob:',
+    ...UPLOADTHING_MEDIA_SOURCES,
+    ...(matrixOrigin ? [matrixOrigin] : []),
+    ...GOOGLE_IMAGE_SOURCES,
     ...imageHosts.map((host) => `https://${host}`),
   ];
 }

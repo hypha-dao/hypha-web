@@ -2,34 +2,48 @@
 
 import { useEffect, useState, type ElementType, type ReactNode } from 'react';
 import {
-  BookOpen,
+  Compass,
   ChevronDown,
   ChevronRight,
   Circle,
   FileText,
   Globe2,
+  Hash,
   LayoutGrid,
   MessageSquare,
   MessagesSquare,
+  KanbanSquare,
   Radio,
   Scroll,
   Target,
+  User,
+  Users,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
+  inboxFilterIsListed,
   MOBILE_INBOX_TABS,
   type InboxFilter,
   type MobileInboxTab,
 } from './messages-inbox';
+import { type MobileMessagesScope } from './mobile-messages-scope';
 
-/** Channels, proposals, signals, quests, and context sit under Spaces. */
+const SPACE_CATEGORY_ICONS: Record<MobileInboxTab, ElementType> = {
+  all: MessagesSquare,
+  direct: User,
+  groups: Users,
+  channels: Hash,
+};
+
+/** Channels, proposals, signals, quests, pipeline, and context sit under Spaces. */
 const SPACE_FILTERS: readonly InboxFilter[] = [
   'rooms',
   'proposals',
   'signals',
   'quests',
+  'pipeline',
   'context',
 ];
 
@@ -55,8 +69,9 @@ const FILTER_ICONS: Record<InboxFilter, ElementType> = {
   rooms: Circle,
   proposals: FileText,
   signals: Radio,
+  pipeline: KanbanSquare,
   quests: Scroll,
-  context: BookOpen,
+  context: Compass,
   ecosystem: Target,
   network: Globe2,
 };
@@ -197,10 +212,12 @@ function FilterRow({
 function SpaceFilters({
   value,
   counts,
+  listedCounts,
   onChange,
 }: {
   value: InboxFilter;
   counts: FilterCounts;
+  listedCounts: FilterCounts;
   onChange: (filter: InboxFilter) => void;
 }) {
   const t = useTranslations('Connections');
@@ -242,7 +259,9 @@ function SpaceFilters({
       />
       {open ? (
         <div id="inbox-space-filters">
-          {SPACE_FILTERS.map((filter) => (
+          {SPACE_FILTERS.filter((filter) =>
+            inboxFilterIsListed(filter, listedCounts[filter]),
+          ).map((filter) => (
             <FilterRow
               key={filter}
               filter={filter}
@@ -253,6 +272,123 @@ function SpaceFilters({
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Categories for a space's messages screen: All, Direct, Groups, Channels.
+ * Direct and groups stay. Channels are already limited to this space.
+ */
+export function SpaceInboxCategories({
+  value,
+  counts,
+  onChange,
+}: {
+  value: MobileInboxTab;
+  counts: Record<MobileInboxTab, number>;
+  onChange: (tab: MobileInboxTab) => void;
+}) {
+  const t = useTranslations('Connections');
+  const labelFor = (tab: MobileInboxTab) =>
+    tab === 'all'
+      ? t('inbox.tabAll')
+      : tab === 'direct'
+      ? t('inbox.directTitle')
+      : tab === 'groups'
+      ? t('groups')
+      : t('inbox.roomsTitle');
+  return (
+    <div
+      role="tablist"
+      aria-label={t('inbox.filterLabel')}
+      className="flex flex-col"
+    >
+      {MOBILE_INBOX_TABS.map((tab) => {
+        const selected = value === tab;
+        const Icon = SPACE_CATEGORY_ICONS[tab];
+        const label = labelFor(tab);
+        const count = counts[tab];
+        return (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            data-testid={`space-inbox-category-${tab}`}
+            onClick={() => onChange(tab)}
+            className={cn(
+              'flex items-center gap-3 border-l-2 border-transparent px-3 py-3 text-left text-2 text-muted-foreground',
+              selected && 'border-foreground bg-neutral-3 text-foreground',
+            )}
+          >
+            <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {count > 0 ? (
+              <span className="shrink-0 text-1 text-muted-foreground">
+                {count}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Everywhere or this space's messages. Shown on the space messages screen
+ * and in the chat side panel, in Focus on iPad and web as well as on a phone,
+ * so both lists follow the same choice.
+ */
+export function MobileMessagesScopeChoice({
+  value,
+  onChange,
+  spaceLabel,
+  counts,
+}: {
+  value: MobileMessagesScope;
+  onChange: (scope: MobileMessagesScope) => void;
+  /** This space's wording, such as "This Community". */
+  spaceLabel?: string;
+  counts: Record<MobileMessagesScope, number>;
+}) {
+  const t = useTranslations('Connections');
+  const options: Array<{ value: MobileMessagesScope; label: string }> = [
+    { value: 'space', label: spaceLabel?.trim() || t('inbox.scopeSpace') },
+    { value: 'all', label: t('inbox.scopeAll') },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label={t('inbox.scopeLabel')}
+      className="flex w-full border border-border bg-neutral-3"
+    >
+      {options.map((option) => {
+        const selected = value === option.value;
+        const count = counts[option.value];
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            aria-label={`${option.label}, ${count}`}
+            data-testid={`messages-scope-${option.value}`}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-2 py-2 text-2 text-foreground',
+              selected ? 'bg-background font-medium' : 'bg-transparent',
+            )}
+          >
+            <span className="max-w-full text-balance text-center leading-tight">
+              {option.label}
+            </span>
+            <span className="text-1 leading-none text-muted-foreground tabular-nums">
+              {count}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -314,10 +450,13 @@ export function MessagesInboxMobileTabs({
 export function MessagesInboxFilters({
   value,
   counts,
+  listedCounts = counts,
   onChange,
 }: {
   value: InboxFilter;
   counts: FilterCounts;
+  /** Unsearched totals for which groups stay in the menu. Defaults to `counts`. */
+  listedCounts?: FilterCounts;
   onChange: (filter: InboxFilter) => void;
 }) {
   const t = useTranslations('Connections');
@@ -330,6 +469,7 @@ export function MessagesInboxFilters({
               key={filter}
               value={value}
               counts={counts}
+              listedCounts={listedCounts}
               onChange={onChange}
             />
           ) : (

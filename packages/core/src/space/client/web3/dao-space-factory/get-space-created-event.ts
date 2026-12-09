@@ -1,5 +1,16 @@
 import { parseEventLogs } from 'viem';
-import { daoSpaceFactoryImplementationAbi } from '@hypha-platform/core/generated';
+import {
+  daoSpaceFactoryImplementationAbi,
+  daoSpaceFactoryImplementationAddress,
+} from '@hypha-platform/core/generated';
+import { base } from 'viem/chains';
+
+const factoryAddress = daoSpaceFactoryImplementationAddress[base.id];
+
+/** Only logs emitted by the factory contract count. */
+const fromFactory = (log: { address?: string }) =>
+  typeof log.address === 'string' &&
+  log.address.toLowerCase() === factoryAddress.toLowerCase();
 
 /**
  * Extract the SpaceCreated event from transaction logs
@@ -11,7 +22,7 @@ export const getSpaceCreatedEvent = (logs: any[]) => {
     // Parse logs for the specific event
     const spaceCreatedEvents = parseEventLogs({
       abi: daoSpaceFactoryImplementationAbi,
-      logs,
+      logs: logs.filter(fromFactory),
       eventName: 'SpaceCreated',
     });
 

@@ -16,24 +16,29 @@ import {
   TabsContent,
   TabsTrigger,
 } from '@hypha-platform/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActionGate } from '../../common/action-capabilities';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
+import { useCompassEditable } from '../hooks/use-compass-editable';
 import { useSpaceContext } from '../hooks/use-space-context';
 import { SpaceContextAddSectionDialog } from './space-context-add-section-dialog';
 import { SpaceContextCard } from './space-context-card';
 import { SpaceContextChatPanel } from './space-context-chat-panel';
-import {
-  SpaceContextDraftDialog,
-  SpaceContextReadDialog,
-} from './space-context-dialogs';
+import { SpaceContextDraftDialog } from './space-context-dialogs';
 import { SpaceContextEmpty } from './space-context-empty';
 import { spaceContextProposeHref } from './propose-href';
 
-const FILTERS: SpaceContextFilter[] = ['all', 'ratified', 'proposed', 'drafts'];
+const FILTERS: SpaceContextFilter[] = [
+  'all',
+  'proposed',
+  'accepted',
+  'rejected',
+  'drafts',
+];
 const SECTION_PARAM = 'section';
 
 /** Mirrors the open section into `?section=` so the panel can be linked. */
@@ -48,13 +53,36 @@ function writeSectionParam(sectionKey: SpaceContextSectionKey | null) {
   window.history.replaceState(window.history.state, '', href);
 }
 
-export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
+export function SpaceContextSection({
+  spaceSlug,
+  readOnly = false,
+  proposeHref: proposeHrefFor,
+}: {
+  spaceSlug: string;
+  /**
+   * Reading only (white label): no discussion or section agent. Editing, add
+   * section and Submit for voting follow the `compass-write` capability: off
+   * (hidden, or a full-app link for Submit for voting) unless the delivery
+   * enabled them. The main app leaves it off.
+   */
+  readOnly?: boolean;
+  /**
+   * Where Submit for voting goes, for the chosen sections (none: all). The
+   * main app's ratify page by default; a white-label tree passes its own URL
+   * (`router.push` is not remapped by its link guard).
+   */
+  proposeHref?: (sectionKeys: SpaceContextSectionKey[]) => string;
+}) {
   const t = useTranslations('SpaceContext');
+  const format = useFormatter();
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { space } = useSpaceBySlug(spaceSlug);
-  const { canMutate } = useCanMutateInSpace({ spaceSlug, space });
+  const { canMutate: isMember } = useCanMutateInSpace({ spaceSlug, space });
+  // A signed-in member on a host with login is a member too; read-only offers
+  // no edit control there unless the client enabled `compass`.
+  const canMutate = useCompassEditable(isMember, readOnly);
   const { overview, error, isLoading, refresh } = useSpaceContext(spaceSlug);
   const [filter, setFilter] = useState<SpaceContextFilter>('all');
   const {
@@ -70,17 +98,11 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
       ? spaceContextSection.sectionKey
       : null
     : inlineSection;
-  const [readingKey, setReadingKey] = useState<SpaceContextSectionKey | null>(
-    null,
-  );
   const [draftKey, setDraftKey] = useState<SpaceContextSectionKey | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const sections = useMemo(() => overview?.sections ?? [], [overview]);
-  const allEmpty = sections.every(
-    (section) => !section.markdown.trim() && !section.ratifiedMarkdown?.trim(),
-  );
   const hasEligibleSection = sections.some(isProposableSection);
 
   const showSection = useCallback(
@@ -123,10 +145,6 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
     if (shownSectionRef.current && !openSection) writeSectionParam(null);
     shownSectionRef.current = openSection;
   }, [openSection]);
-  const ratifiedPercent =
-    overview && overview.totalCount > 0
-      ? Math.round((overview.ratifiedCount / overview.totalCount) * 100)
-      : 0;
   const featured = sections.find(
     (section) =>
       section.sectionKey === 'mission' &&
@@ -139,14 +157,17 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
         !(featured && section.sectionKey === 'mission' && item === 'all'),
     );
 
-  const readingSection =
-    sections.find((section) => section.sectionKey === readingKey) ?? null;
   const draftSection =
     sections.find((section) => section.sectionKey === draftKey) ?? null;
 
-  const proposeHref = spaceContextProposeHref(locale, spaceSlug);
+  // The full-app link (ActionGate) is always the main app's page.
+  const fullAppProposeHref = spaceContextProposeHref(locale, spaceSlug);
+  const proposeTarget = (keys: SpaceContextSectionKey[]) =>
+    proposeHrefFor
+      ? proposeHrefFor(keys)
+      : spaceContextProposeHref(locale, spaceSlug, keys);
   const proposeSections = (keys: SpaceContextSectionKey[]) => {
-    router.push(spaceContextProposeHref(locale, spaceSlug, keys));
+    router.push(proposeTarget(keys));
   };
 
   if (isLoading) {
@@ -190,30 +211,6 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-              <div className="flex flex-col items-start gap-1.5 sm:items-end">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground">
-                  {t('progress', {
-                    ratified: overview.ratifiedCount,
-                    total: overview.totalCount,
-                  })}
-                </p>
-                <div
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={ratifiedPercent}
-                  aria-label={t('progress', {
-                    ratified: overview.ratifiedCount,
-                    total: overview.totalCount,
-                  })}
-                  className="h-1 w-[200px] max-w-full overflow-hidden bg-neutral-4"
-                >
-                  <div
-                    className="h-full bg-success-11 transition-[width]"
-                    style={{ width: `${ratifiedPercent}%` }}
-                  />
-                </div>
-              </div>
               {canMutate ? (
                 <Button
                   type="button"
@@ -226,10 +223,16 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
                   {t('addSection.open')}
                 </Button>
               ) : null}
-              {canMutate && hasEligibleSection ? (
-                <Button type="button" onClick={() => router.push(proposeHref)}>
-                  {t('propose')}
-                </Button>
+              {isMember && hasEligibleSection ? (
+                <ActionGate
+                  kind="compass-write"
+                  fullAppPath={fullAppProposeHref}
+                  label={t('propose')}
+                >
+                  <Button type="button" onClick={() => proposeSections([])}>
+                    {t('propose')}
+                  </Button>
+                </ActionGate>
               ) : null}
             </div>
           </div>
@@ -250,7 +253,18 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
           <ScrollableTabsList triggerVariant="switch" aria-label={t('title')}>
             {FILTERS.map((item) => (
               <TabsTrigger key={item} value={item} variant="switch">
-                {t(`filters.${item}`)}
+                <span className="inline-flex items-center gap-1">
+                  <span>{t(`filters.${item}`)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    (
+                    {format.number(
+                      sections.filter((section) =>
+                        sectionMatchesFilter(section, item),
+                      ).length,
+                    )}
+                    )
+                  </span>
+                </span>
               </TabsTrigger>
             ))}
           </ScrollableTabsList>
@@ -258,41 +272,46 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
             const visible = sectionsForFilter(item);
             return (
               <TabsContent key={item} value={item} className="mt-0 space-y-4">
-                {allEmpty && item === 'all' ? (
+                {sections.length === 0 && item === 'all' ? (
                   <SpaceContextEmpty
                     canMutate={canMutate}
+                    readOnly={readOnly}
                     onStartMission={() => showSection('mission')}
                   />
-                ) : null}
-
-                {featured && item === 'all' ? (
-                  <SpaceContextCard
-                    section={featured}
-                    spaceSlug={spaceSlug}
-                    featured
-                    selected={openSection === featured.sectionKey}
-                    onOpen={showSection}
-                    onRead={setReadingKey}
-                    onShowDraft={setDraftKey}
-                  />
-                ) : null}
-
-                {visible.length === 0 && !allEmpty ? (
-                  <p className="craft-meta">{t('empty.filter')}</p>
                 ) : (
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {visible.map((section) => (
+                  <>
+                    {featured && item === 'all' ? (
                       <SpaceContextCard
-                        key={section.sectionKey}
-                        section={section}
+                        section={featured}
                         spaceSlug={spaceSlug}
-                        selected={openSection === section.sectionKey}
+                        featured
+                        selected={openSection === featured.sectionKey}
+                        canMutate={canMutate}
+                        readOnly={readOnly}
                         onOpen={showSection}
-                        onRead={setReadingKey}
                         onShowDraft={setDraftKey}
                       />
-                    ))}
-                  </div>
+                    ) : null}
+
+                    {visible.length === 0 ? (
+                      <p className="craft-meta">{t('empty.filter')}</p>
+                    ) : (
+                      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        {visible.map((section) => (
+                          <SpaceContextCard
+                            key={section.sectionKey}
+                            section={section}
+                            spaceSlug={spaceSlug}
+                            selected={openSection === section.sectionKey}
+                            canMutate={canMutate}
+                            readOnly={readOnly}
+                            onOpen={showSection}
+                            onShowDraft={setDraftKey}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </TabsContent>
             );
@@ -300,12 +319,6 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
         </Tabs>
       </div>
 
-      <SpaceContextReadDialog
-        section={readingSection}
-        spaceSlug={spaceSlug}
-        canMutate={canMutate}
-        onClose={() => setReadingKey(null)}
-      />
       {draftSection ? (
         <SpaceContextDraftDialog
           open
@@ -342,6 +355,7 @@ export function SpaceContextSection({ spaceSlug }: { spaceSlug: string }) {
             spaceTitle={overview.spaceTitle}
             sectionKey={openSection}
             canMutate={canMutate}
+            readOnly={readOnly}
             onClose={hideSection}
             onPropose={proposeSections}
           />

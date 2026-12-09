@@ -1,4 +1,5 @@
 import { EMBED_PREFIX, WL_CLIENT_PARAM, WL_SECTIONS } from './constants';
+import { RESERVED_QUEST_SLUGS } from './quest';
 import { isTabVisible, landingTab } from './tabs';
 import type {
   CreateAction,
@@ -114,17 +115,62 @@ export const WL_SERVED_DETAIL_PATTERNS: readonly (readonly string[])[] = [
   ['agreements', 'proposal', ':', 'voters'],
   ['coherence', 'signal', ':'],
   ['pipeline', 'track', ':'],
+  // Quest detail: Overview and Updates. The create page (`quests/new`, see
+  // `isCreateFlow`) is not served here; Settings is served only when the
+  // client enabled `quest` (`WL_SERVED_DETAIL_NEEDING`).
+  ['quests', ':'],
+  ['quests', ':', 'updates'],
 ];
+
+/**
+ * Detail pages served only when the client enabled one of the listed
+ * `createActions` values (edit controls). Same matching as the list above.
+ */
+export const WL_SERVED_DETAIL_NEEDING: readonly {
+  pattern: readonly string[];
+  needs: readonly CreateAction[];
+}[] = [{ pattern: ['quests', ':', 'settings'], needs: ['quest'] }];
+
+/**
+ * Values a `:` segment of a served detail never takes: a path with one of them
+ * at that position is a page of another kind (`quests/new`, the create flow;
+ * `quests/drafts`, a route that is not served).
+ * A `Map`, so only declared sections match (no inherited object keys).
+ */
+const DETAIL_RESERVED: ReadonlyMap<string, readonly string[]> = new Map([
+  ['quests', RESERVED_QUEST_SLUGS],
+]);
 
 function isServedDetail(
   ctx: WhiteLabelLinkContext,
   own: readonly string[],
 ): boolean {
   if ((ctx.detailView ?? 'embedded') !== 'embedded') return false;
-  return WL_SERVED_DETAIL_PATTERNS.some(
-    (pattern) =>
-      pattern.length === own.length &&
-      pattern.every((part, i) => part === ':' || part === own[i]),
+  // Raw segments here; the pages decode them, so compare decoded (`%6Eew`).
+  const [section, slug] = own;
+  if (
+    section !== undefined &&
+    slug !== undefined &&
+    DETAIL_RESERVED.get(decodeSegment(section))?.includes(decodeSegment(slug))
+  ) {
+    return false;
+  }
+  const enabled = ctx.createActions ?? [];
+  return (
+    WL_SERVED_DETAIL_PATTERNS.some(
+      (pattern) =>
+        pattern.length === own.length &&
+        pattern.every((part, i) => part === ':' || part === own[i]),
+    ) ||
+    WL_SERVED_DETAIL_NEEDING.some(
+      (rule) =>
+        rule.pattern.length === own.length &&
+        // Decoded, as the page sees it (`%73ettings`).
+        rule.pattern.every(
+          (part, i) => part === ':' || part === decodeSegment(own[i] ?? ''),
+        ) &&
+        rule.needs.some((need) => enabled.includes(need)),
+    )
   );
 }
 
@@ -163,7 +209,9 @@ function mainAppPageOf(
  * proposal (`agreements/select-create-action`, `agreements/create/...`,
  * `treasury/create/...`), New signal, New memory, calendar new and edit. Only
  * that position is read, so a proposal or signal slug that happens to look
- * like one is not a create flow.
+ * like one is not a create flow. Quest slugs sit at that position: under
+ * `quests` only `new` marks one (New quest; see `isCreateFlow`), and `new` is
+ * never a quest slug.
  */
 const CREATE_FLOW_SEGMENTS: readonly string[] = [
   'create',
@@ -189,6 +237,9 @@ const WL_SERVED_CREATE: readonly {
     needs: ['agreement', 'contribution'],
   },
   { path: ['agreements', 'create'], needs: ['agreement'] },
+  { path: ['quests', 'new'], needs: ['quest'] },
+  // Compass ratify proposal (an overlay over Compass, as in the main app).
+  { path: ['compass', 'create'], needs: ['compass'] },
   {
     path: ['agreements', 'create', 'propose-contribution'],
     needs: ['contribution'],
@@ -200,10 +251,11 @@ function isServedCreate(
   own: readonly string[],
 ): boolean {
   const enabled = ctx.createActions ?? [];
+  // Raw segments here; the pages decode them, so compare decoded (`%63reate`).
   return WL_SERVED_CREATE.some(
     (page) =>
       page.path.length === own.length &&
-      page.path.every((part, i) => part === own[i]) &&
+      page.path.every((part, i) => part === decodeSegment(own[i] ?? '')) &&
       page.needs.some((need) => enabled.includes(need)),
   );
 }
@@ -214,7 +266,15 @@ export function isCreateFlow(own: readonly string[]): boolean {
   // which may look like a marker. The main-app branch reads it past the slug.
   if (own[0] === 'dho') return false;
   const marker = own[1];
-  return marker !== undefined && CREATE_FLOW_SEGMENTS.includes(marker);
+  // Quest slugs sit where the marker is read: only `quests/new` is a create
+  // flow there (a quest named like another marker is a detail page).
+  if (own[0] === 'quests') {
+    return marker !== undefined && decodeSegment(marker) === 'new';
+  }
+  // Decoded, as the pages see it: `%63reate` is still a create flow.
+  return (
+    marker !== undefined && CREATE_FLOW_SEGMENTS.includes(decodeSegment(marker))
+  );
 }
 
 /**

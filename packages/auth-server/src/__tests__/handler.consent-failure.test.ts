@@ -6,6 +6,16 @@ vi.mock('@better-auth/oauth-provider', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   verifyOAuthQueryParams: async () => true,
 }));
+vi.mock('../channel-grants', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  grantForRequest: async () => ({
+    channelId: '8bab779e-6b85-41e9-b62b-b39bfcebebc5',
+    slug: 'hypha',
+    isHypha: true,
+    status: 'active',
+    ceiling: ['spaces:read', 'offline_access'],
+  }),
+}));
 vi.mock('../grants', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   assertSpacesExist: async () => undefined,
@@ -38,6 +48,7 @@ describe('a grant write that fails after the library accepted the consent', () =
             : { rows: [] };
         },
       },
+      ensureChannelResourceSync: async () => 0,
       auth: {
         handler: async () =>
           new Response(JSON.stringify({ url: 'http://app/cb?code=secret' }), {

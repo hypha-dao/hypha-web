@@ -120,7 +120,7 @@ export type ResolveOptions = {
    * embedding page's origin.
    */
   referer?: string | null;
-  /** Value of the locale cookie. Read in host mode only (first party there). */
+  /** Value of the locale cookie. Used when the path names no locale. */
   localeCookie?: string | null;
   /** HTTP method; the `/api` allowlist of a mapped host is GET and HEAD only. */
   method?: string;
@@ -161,10 +161,12 @@ export type ResolvedSpace = {
    */
   createActions: CreateAction[];
   /**
-   * Tabs shown, in the bar's order; the first is the landing. All tabs in
-   * product order when the selected client lists none (or none is selected).
+   * The tabs the selected client lists, in its order. Absent when it lists none
+   * (or none is selected): the Space's screen settings decide the menu.
    */
-  tabs: Tab[];
+  tabs?: Tab[];
+  /** True when the path named no tab: the visitor lands on the first tab. */
+  landing: boolean;
 };
 
 /** Host delivery: the one client that owns the host, and its Space. */

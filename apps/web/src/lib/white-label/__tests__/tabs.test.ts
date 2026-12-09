@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 
 import {
   WHITE_LABEL_CONFIG_ENV,
+  WL_LANDING_HEADER,
   WL_REQUEST_HEADERS,
   WL_SECTIONS,
   WL_TABS,
@@ -12,7 +13,7 @@ import {
   parseTabs,
   parseWhiteLabelConfig,
   parseWhiteLabelHostConfig,
-  readTabsHeader,
+  readClientTabsHeader,
   resolve,
   serializeTabs,
   stripWhiteLabelHeaders,
@@ -39,22 +40,53 @@ const host = (extra: string) =>
   )[0];
 
 describe('tabs in the config', () => {
-  it('the tabs are the nav sections in product order, banking is not one', () => {
+  it('the tabs are the nav sections in product order, banking and rewards are not', () => {
     expect(WL_TABS).toEqual([
       'overview',
       'energy',
+      'compass',
       'agreements',
+      'quests',
       'members',
       'treasury',
       'coherence',
       'pipeline',
       'memory',
       'calendar',
-      'rewards',
       'ecosystem-navigation',
+      'wallet',
     ]);
     for (const tab of WL_TABS) expect(WL_SECTIONS).toContain(tab);
     expect(WL_TABS).not.toContain('banking');
+    expect(WL_TABS).not.toContain('rewards');
+    expect(WL_SECTIONS).toContain('rewards');
+  });
+
+  it('a client tabs list with only rewards is not set: all tabs', () => {
+    expect(parseTabs(['rewards'])).toEqual({});
+    expect(parseTabs(['rewards', 'members'])).toEqual({ tabs: ['members'] });
+    expect(readClientTabsHeader('rewards')).toBeUndefined();
+  });
+
+  it('a client can list quests, in its own order', () => {
+    expect(parseTabs(['quests', 'overview'])).toEqual({
+      tabs: ['quests', 'overview'],
+    });
+    expect(readClientTabsHeader('quests,overview')).toEqual([
+      'quests',
+      'overview',
+    ]);
+  });
+
+  it('a client can list compass (the URL segment), not the screen key', () => {
+    expect(parseTabs(['compass', 'overview'])).toEqual({
+      tabs: ['compass', 'overview'],
+    });
+    expect(readClientTabsHeader('compass,overview')).toEqual([
+      'compass',
+      'overview',
+    ]);
+    expect(parseTabs(['context', 'overview'])).toEqual({ tabs: ['overview'] });
   });
 
   it('absent stays absent (all tabs at resolve time)', () => {
@@ -110,6 +142,11 @@ describe('isTabVisible and landingTab', () => {
     expect(isTabVisible(['members'], 'proposal')).toBe(true);
   });
 
+  it('rewards follows overview, as banking follows treasury', () => {
+    expect(isTabVisible(['overview'], 'rewards')).toBe(true);
+    expect(isTabVisible(['members'], 'rewards')).toBe(false);
+  });
+
   it('the landing is the first listed tab, overview for all', () => {
     expect(landingTab(['members', 'overview'])).toBe('members');
     expect(landingTab(undefined)).toBe('overview');
@@ -143,13 +180,15 @@ describe('tabs on the resolver result', () => {
   const onFrame = (config: WhiteLabelConfig, path: string, client?: string) =>
     resolve('app.example', path, config, { ...OPTIONS, clientParam: client });
 
-  it('default: all tabs in product order, landing overview', () => {
+  it('default: no client tabs on the result, landing overview, bare path', () => {
     const d = onHost(hostConfig(), '/');
     expect(d).toMatchObject({
       kind: 'rewrite',
       pathname: '/wl/s1/en/overview',
-      tabs: [...WL_TABS],
+      landing: true,
     });
+    expect(d).not.toHaveProperty('tabs');
+    expect(onHost(hostConfig(), '/members')).toMatchObject({ landing: false });
   });
 
   it('host: the client list and order, the landing is the first listed', () => {
@@ -223,10 +262,9 @@ describe('tabs on the resolver result', () => {
       kind: 'not-found',
       reason: 'tab-hidden',
     });
-    expect(onFrame(config, '/embed/s1/en')).toMatchObject({
-      pathname: '/wl/s1/en/overview',
-      tabs: [...WL_TABS],
-    });
+    const none = onFrame(config, '/embed/s1/en');
+    expect(none).toMatchObject({ pathname: '/wl/s1/en/overview' });
+    expect(none).not.toHaveProperty('tabs');
     expect(
       onFrame(embedConfig('["members"]'), '/embed/s1/en/treasury'),
     ).toEqual({ kind: 'not-found', reason: 'tab-hidden' });
@@ -255,17 +293,18 @@ describe('tabs header', () => {
   });
 
   it('round-trips, keeping the order', () => {
-    expect(readTabsHeader(serializeTabs(['members', 'overview']))).toEqual([
-      'members',
-      'overview',
-    ]);
+    expect(
+      readClientTabsHeader(serializeTabs(['members', 'overview'])),
+    ).toEqual(['members', 'overview']);
   });
 
-  it('fails open: no header, empty or unknown means all tabs', () => {
+  it('the client list is absent (not all tabs) without a usable header', () => {
     for (const raw of [null, undefined, '', 'settings,banking', ' , ']) {
-      expect(readTabsHeader(raw), String(raw)).toEqual([...WL_TABS]);
+      expect(readClientTabsHeader(raw), String(raw)).toBeUndefined();
     }
-    expect(readTabsHeader('treasury, bogus ,treasury')).toEqual(['treasury']);
+    expect(readClientTabsHeader('treasury, bogus ,treasury')).toEqual([
+      'treasury',
+    ]);
   });
 });
 
@@ -312,6 +351,34 @@ describe('middleware: tabs', () => {
     expect(forwarded(response, WL_TABS_HEADER)).toBeNull();
     expect(response.headers.get('x-middleware-rewrite') ?? '').not.toContain(
       '/wl/one/en/treasury',
+    );
+  });
+
+  it('marks the bare path as the landing, and only it', () => {
+    expect(forwarded(get('/embed/one/en'), WL_LANDING_HEADER)).toBe('1');
+    expect(
+      forwarded(get('/embed/one/en/members'), WL_LANDING_HEADER),
+    ).toBeNull();
+    // A visitor-sent marker is dropped on a path that names a tab.
+    expect(
+      forwarded(
+        get('/embed/one/en/members', { [WL_LANDING_HEADER]: '1' }),
+        WL_LANDING_HEADER,
+      ),
+    ).toBeNull();
+  });
+
+  it('a client with no tabs: no tabs header, so the Space decides', () => {
+    process.env[WHITE_LABEL_CONFIG_ENV] = JSON.stringify([
+      {
+        id: 'client-b',
+        spaces: [{ slug: 'two', framingOrigins: ['https://b.example'] }],
+      },
+    ]);
+    const response = get('/embed/two/en', { [WL_TABS_HEADER]: 'treasury' });
+    expect(forwarded(response, WL_TABS_HEADER)).toBeNull();
+    expect(response.headers.get('x-middleware-rewrite')).toContain(
+      '/wl/two/en/overview',
     );
   });
 });

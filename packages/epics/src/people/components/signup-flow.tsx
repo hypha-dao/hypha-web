@@ -18,6 +18,7 @@ import {
   routing,
   type Locale,
 } from '@hypha-platform/i18n/client';
+import { rememberLocale } from '@hypha-platform/i18n/locale-cookie';
 import { cn } from '@hypha-platform/ui-utils';
 
 import { RoleGlyph } from './person-badges';
@@ -60,6 +61,14 @@ function profileCreateErrorText(
       return t('errors.emailTaken');
     case 'profile_create_failed':
       return t('errors.createFailed');
+    case 'wallet_not_ready':
+      return t('errors.walletNotReady');
+    case 'wallet_lookup_failed':
+      return t('errors.walletLookupFailed');
+    case 'wallet_mismatch':
+      return t('errors.walletMismatch');
+    case 'wallet_taken':
+      return t('errors.walletTaken');
     default:
       return message;
   }
@@ -524,6 +533,7 @@ function SignupLanguageSelect() {
   function handleLocaleChange(nextLocale: string) {
     if (nextLocale === urlLocale) return;
     setPendingLocale(nextLocale);
+    rememberLocale(nextLocale);
     const newPathname = pathname.replace(
       new RegExp(`^/${urlLocale}(?=/|$)`),
       `/${nextLocale}`,

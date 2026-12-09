@@ -39,6 +39,7 @@ function makeDeal(overrides: Partial<Deal> = {}): Deal {
     callReference: null,
     programme: null,
     eligibilityNotes: null,
+    chatRoomId: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,

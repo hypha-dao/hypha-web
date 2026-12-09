@@ -26,6 +26,7 @@ export {
 export * from './events/server';
 export * from './transaction/server';
 export * from './coherence/server';
+export { recordSignalUpvoteOnChain } from './coherence/server/web3/record-signal-upvote-onchain';
 export {
   backfillSignalDiscussionCounts,
   recountSignalDiscussionByRoomId,
@@ -96,3 +97,5 @@ export {
 } from './categories/infer-category-groups';
 export { SPACE_ORDERS, type SpaceOrder } from './categories/types';
 export * from './origin';
+
+export type { DiscussionReason } from './access/failure';

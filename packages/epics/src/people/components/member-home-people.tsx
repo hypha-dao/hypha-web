@@ -2,13 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import {
-  useJwt,
-  useMatrix,
-  useMatrixUserIdsByPersonIds,
-} from '@hypha-platform/core/client';
+import { useJwt } from '@hypha-platform/core/use-jwt';
+import { useMatrix } from '@hypha-platform/core/matrix-context';
+import { useMatrixUserIdsByPersonIds } from '@hypha-platform/core/matrix-user-ids';
 
-import { useGlobalCallDock } from '../../common/global-call-dock-context';
+import { useGlobalCallDock } from '../../common/global-call-dock-api';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { rememberPersonDirectRoom } from './member-connections';
 import {
@@ -233,7 +231,7 @@ export function MemberHomePeople({
   if (!notice) return null;
 
   return (
-    <p className="text-1 text-error-11 @min-[68rem]/home:hidden" role="alert">
+    <p className="text-1 text-error-11 @min-[60rem]/home:hidden" role="alert">
       {notice}
     </p>
   );

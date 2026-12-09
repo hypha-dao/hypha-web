@@ -1,5 +1,6 @@
 import { daoSpaceFactoryImplementationAddress } from '@hypha-platform/core/generated';
-import { publicClient, getSpaceProposals } from '@hypha-platform/core/client';
+import { publicClient } from '../../../../common/web3/public-client';
+import { getSpaceProposals } from '../dao-space-factory/get-space-proposals';
 
 export interface SpaceProposalsIds {
   spaceId: bigint;

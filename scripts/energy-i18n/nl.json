@@ -33,12 +33,12 @@
     "balancesHint": "Saldi weerspiegelen live energiekredieten op de keten uit het PPA-contract. “Vereffenen” is een uitstaande schuld; “te ontvangen” is opeisbaar zodra EURC is gestort."
   },
   "productionConsumption": {
-    "loadingTelemetry": "Intervaltelemetrie laden...",
-    "telemetryError": "Kan telemetrie niet laden: tijdelijke aanduiding-diagrammen worden weergegeven.",
-    "dbNotConfigured": "Azure Energy DB is niet geconfigureerd (ENERGY_DB_* env vars). Tijdelijke diagrammen weergeven.",
+    "loadingTelemetry": "Energiedata laden…",
+    "telemetryError": "Energiedata kon niet worden geladen — voorbeelddiagrammen worden weergegeven.",
+    "dbNotConfigured": "Energiemetingen zijn nog niet beschikbaar — voorbeelddiagrammen worden weergegeven.",
     "liveDataRange": "Collectieve consumptie- en productiegegevens van de hele gemeenschap ({from} – {to}).",
-    "noReadings": "Nog geen intervalmetingen voor deze community: er worden tijdelijke diagrammen weergegeven.",
-    "placeholderTelemetry": "Placeholder-telemetrie: productie- en verbruiksmetingen worden gestreamd vanuit de meet-API.",
+    "noReadings": "Nog geen metingen voor deze community — voorbeelddiagrammen worden weergegeven.",
+    "placeholderTelemetry": "Voorbeelddiagrammen tot live metingen binnenkomen.",
     "totalProduced": "Totaal geproduceerd",
     "totalConsumed": "Totaal verbruikt",
     "netSurplus": "Netto overschot",

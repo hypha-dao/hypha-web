@@ -312,6 +312,22 @@ run('dynamic client registration (experiment): limits and flow', () => {
     expect(t.body.refresh_token).toBeTruthy();
   });
 
+  it('a client registered without spaces:read gets it, and its channel grant', async () => {
+    const reg = await (
+      await register({ ...ok, scope: 'agreements:vote' })
+    ).json();
+    expect(String(reg.scope).split(' ').sort()).toEqual([
+      'agreements:vote',
+      'offline_access',
+      'spaces:read',
+    ]);
+    const { rows } = await s.pool.query(
+      `select status from channel_client_grants where client_id = $1`,
+      [reg.client_id],
+    );
+    expect(rows).toEqual([{ status: 'active' }]);
+  });
+
   it('a registered client cannot obtain a scope it was not registered with', async () => {
     const reg = await (await register({ ...ok, scope: 'spaces:read' })).json();
     const u = h.authorizeUrl(h.makePkce(), {

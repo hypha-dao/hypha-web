@@ -1,4 +1,3 @@
-import { Locale } from '@hypha-platform/i18n';
 import { ReactNode } from 'react';
 
 export default async function TabLayout({
@@ -6,7 +5,7 @@ export default async function TabLayout({
   params,
 }: {
   children: ReactNode;
-  params: Promise<{ id: string; lang: Locale }>;
+  params: Promise<{ id: string; lang: string }>;
 }) {
   await params;
   return <>{children}</>;

@@ -5,7 +5,10 @@ import {
   isPersonAllowed,
   listConnectedApps,
 } from '@hypha-platform/auth-server/server';
-import { describeScope } from '@hypha-platform/auth-server/client';
+import {
+  describeScope,
+  SCOPES_REQUIRING_SPACES_READ,
+} from '@hypha-platform/auth-server/client';
 import { requireAuthServerHost } from '../_lib/host-gate';
 import { getAuthServer } from '../_lib/server';
 import {
@@ -15,6 +18,7 @@ import {
   loadAuthIntl,
 } from '../_lib/intl';
 import { loadPickerSpaces } from '../consent/own-spaces';
+import { AuthCard, AuthFrame, AuthStatus } from '../_lib/frame';
 import { ConnectedAppsList, type AppView } from './apps-list';
 import { CONNECTED_APPS_PAGE } from './paths';
 
@@ -62,18 +66,23 @@ export default async function ConnectedAppsPage({
   if (!isPersonAllowed(config, personId)) {
     return (
       <AuthIntlProvider intl={intl}>
-        <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-12">
-          <h1 className="text-4 font-medium">{t('apps.title')}</h1>
-          <p role="alert" className="text-2">
-            {t('login.denied.notEnabled')}
-          </p>
-        </main>
+        <AuthFrame>
+          <AuthCard>
+            <AuthStatus
+              icon="denied"
+              tone="warn"
+              title={t('apps.title')}
+              message={t('login.denied.notEnabled')}
+              detail={t('login.denied.help')}
+            />
+          </AuthCard>
+        </AuthFrame>
       </AuthIntlProvider>
     );
   }
 
   const apps = await listConnectedApps(server.pool, personId);
-  const anyReads = apps.some((app) => app.scopes.includes('spaces:read'));
+  const anyReads = apps.some((app) => app.readsSpaces);
   const pickerSpaces = anyReads ? await loadPickerSpaces(personId) : null;
   const pickerIds = pickerSpaces ? pickerSpaces.map((space) => space.id) : null;
   const date = new Intl.DateTimeFormat(intl.locale, {
@@ -101,12 +110,17 @@ export default async function ConnectedAppsPage({
           : app.kind === 'registered'
           ? hostOf(app.uri)
           : '',
+      iconPath: app.iconPath,
       scopes: app.scopes.map((scope) => ({
         scope,
         copyKey: describeScope(scope).key,
       })),
-      reads: app.scopes.includes('spaces:read'),
-      writes: app.scopes.includes('signals:write'),
+      reads: app.readsSpaces,
+      spacesEditable: app.spacesEditable,
+      // Any scope that acts in the chosen spaces (signals, quests) gives the picker its write title.
+      writes: app.scopes.some((scope) =>
+        (SCOPES_REQUIRING_SPACES_READ as readonly string[]).includes(scope),
+      ),
       spaces:
         app.spaces === null || app.spaces === 'all'
           ? app.spaces

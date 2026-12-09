@@ -424,6 +424,75 @@ describe('hypha_list_signals', () => {
     expect(text).not.toMatch(/creatorId|avatar|address/i);
   });
 
+  it('needsMyResponse is passed on, false by default (#2864)', async () => {
+    let seen = {} as Input;
+    const { deps } = makeDeps(
+      {},
+      listing([], {}, (input) => {
+        seen = input;
+      }),
+    );
+    await call(deps, { spaceSlug: 'alpha' });
+    expect(seen.needsMyResponse).toBe(false);
+    await call(deps, {
+      spaceSlug: 'alpha',
+      needsMyResponse: true,
+      order: 'relevance',
+    });
+    expect(seen).toMatchObject({ needsMyResponse: true, order: 'relevance' });
+  });
+
+  it('an item that needs the user carries attention with its reason and a fixed sentence; others carry none (#2864)', async () => {
+    const { deps } = makeDeps(
+      {},
+      listing([
+        item({ attention: { reasons: ['mentioned'] } }),
+        item({ slug: 'calm', attention: null }),
+      ]),
+    );
+    const r = await call(deps, { spaceSlug: 'alpha', order: 'relevance' });
+    const [first, second] = r.structuredContent!.items as (Presented & {
+      attention?: { reasons: string[]; text: string };
+    })[];
+    expect(first!.attention).toEqual({
+      reasons: ['mentioned'],
+      text: 'You were mentioned in its discussion and have not replied, reacted or voted since.',
+    });
+    expect(second).not.toHaveProperty('attention');
+    // who mentioned the user, and any id, never appear
+    expect(JSON.stringify(first!.attention)).not.toMatch(/[@!$]|0x/);
+  });
+
+  it('needsMyResponse that cannot read the mentions says why, by cause, and never answers an empty list (#2864)', async () => {
+    const text = async (reason: string) => {
+      const { deps } = makeDeps(
+        {},
+        {
+          listSignals: async () =>
+            ({
+              ok: false,
+              code: 'discussion_unavailable',
+              field: 'not_linked',
+              reason,
+            } as never),
+        },
+      );
+      const r = await call(deps, { spaceSlug: 'alpha', needsMyResponse: true });
+      expect(r.isError).toBe(true);
+      expect(r.structuredContent).toBeUndefined();
+      return r.content[0]!.text;
+    };
+    expect(await text('no_account')).toContain('chat is not connected');
+    expect(await text('wrong_environment')).toContain('chat is not connected');
+    expect(await text('session_failed')).toContain('session has ended');
+    expect(await text('token_unreadable')).toContain('problem on Hypha’s side');
+    expect(await text('identity_mismatch')).toContain(
+      'problem on Hypha’s side',
+    );
+    // none of them is the write wording
+    expect(await text('no_account')).not.toContain('nothing was sent');
+  });
+
   it('a failed read is a tool error, never an empty list', async () => {
     const { deps, logs } = makeDeps({}, {
       listSignals: async () => ({

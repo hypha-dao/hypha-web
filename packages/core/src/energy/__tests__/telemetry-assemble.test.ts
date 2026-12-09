@@ -94,6 +94,28 @@ describe('assembleEnergyTelemetry', () => {
     expect(last).toBe(3);
   });
 
+  it('places today on the hour of that UTC day', () => {
+    const telemetry = assembleEnergyTelemetry({
+      period: '1d',
+      communityId: 2,
+      configured: true,
+      rows: [
+        {
+          bucket: '2026-10-29 15:00:00+00',
+          kind: 'consumption',
+          meter_id: 7,
+          total_wh: '1500',
+        },
+      ],
+    });
+
+    expect(telemetry.labels).toHaveLength(24);
+    expect(telemetry.labels[0]).toBe('00:00');
+    expect(telemetry.labels[15]).toBe('15:00');
+    expect(telemetry.consumptionKwh[15]).toBe(1.5);
+    expect(telemetry.consumptionKwh[14]).toBe(0);
+  });
+
   it('returns an enabled empty series when the period has no rows', () => {
     const telemetry = assembleEnergyTelemetry({
       period: '30d',

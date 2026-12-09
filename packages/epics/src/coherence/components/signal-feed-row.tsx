@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Clock, MessageSquare } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import type {
   Coherence,
@@ -11,14 +11,16 @@ import type {
   SignalVotingMode,
 } from '@hypha-platform/core/client';
 import { cn, stripDescription, stripMarkdown } from '@hypha-platform/ui-utils';
+import { SignalDomainControl } from './signal-domain';
 import { SignalTypeBadge } from './signal-type-badge';
 import { SignalUpvoteButton } from './signal-upvote-button';
 import { ActionGate } from '../../common/action-capabilities';
 import { SignalMediaChips } from './signal-media-chips';
-import { countSignalMedia } from '../utils/signal-media';
+import { countSignalMedia, signalListImage } from '../utils/signal-media';
 import type { SignalRoomActivity } from '../hooks/use-signal-room-activity';
 import { signalDiscussionCount } from '../utils/signal-room-replies';
 import type { SignalVotingModeStatus } from '../hooks/use-signal-voting-mode';
+import { useSignalCreatorMeta } from '../hooks/use-signal-creator-meta';
 
 export function signalOneLiner(description?: string | null): string {
   return stripDescription(
@@ -50,7 +52,7 @@ export function useSignalShortDate() {
   );
 }
 
-type SignalFeedRowProps = {
+export type SignalFeedItemProps = {
   signal: Coherence;
   spaceSlug: string;
   href: string;
@@ -63,6 +65,9 @@ type SignalFeedRowProps = {
   refresh?: () => Promise<unknown>;
   sort: SignalSort;
   summaryState?: SignalUpvoteSummaryState;
+  canEditDomain?: boolean;
+  /** Space banner. Shown when the signal has no safe photo of its own. */
+  spaceBanner?: string | null;
 };
 
 export function SignalFeedRow({
@@ -78,7 +83,9 @@ export function SignalFeedRow({
   refresh,
   sort,
   summaryState,
-}: SignalFeedRowProps) {
+  canEditDomain = false,
+  spaceBanner,
+}: SignalFeedItemProps) {
   const t = useTranslations('CoherenceTab');
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
@@ -91,6 +98,15 @@ export function SignalFeedRow({
   const media = React.useMemo(() => countSignalMedia(signal), [signal]);
   const created = shortDate(signal.createdAt);
   const comments = signalDiscussionCount(signal.messages, activity);
+  const image = signalListImage(signal, spaceBanner);
+  const { creatorDisplayName } = useSignalCreatorMeta({
+    creatorId: signal.creatorId,
+    createdAt: signal.createdAt,
+    description: signal.description,
+    title: signal.title,
+    tags: signal.tags,
+    origin: signal.origin,
+  });
   const lastReply =
     activity?.lastReplyAt != null
       ? t('signalLastReply', {
@@ -104,27 +120,38 @@ export function SignalFeedRow({
     <article
       data-testid="signal-card"
       data-signal-slug={signal.slug ?? undefined}
-      className="@container craft-card-interactive relative flex flex-col gap-1.5 p-4"
+      data-signal-layout="list"
+      className="@container craft-card-interactive relative flex flex-col gap-2 px-3.5 py-3.5"
     >
-      <div className="flex min-w-0 flex-col gap-1.5">
+      {/* Full card width — keeps long domain names off the title column. */}
+      <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <SignalTypeBadge type={signal.type} />
-        <h3 className="m-0 truncate text-3 font-medium leading-snug text-foreground">
-          <Link
-            href={href}
-            className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-          >
-            {signal.title}
-          </Link>
-        </h3>
-        {about ? (
-          <p className="mb-0 mt-1.5 truncate text-1 text-muted-foreground">
-            {about}
-          </p>
+        <SignalDomainControl
+          spaceSlug={spaceSlug}
+          signalSlug={signal.slug}
+          board={signal.board}
+          editable={canEditDomain}
+          refresh={refresh}
+          className="min-w-0 max-w-full basis-[min(100%,16rem)]"
+        />
+        {creatorDisplayName || created ? (
+          <span className="inline-flex min-w-0 max-w-full items-center gap-x-1.5 text-[12px] text-muted-foreground">
+            {creatorDisplayName ? (
+              <span className="truncate">{creatorDisplayName}</span>
+            ) : null}
+            {creatorDisplayName && created ? <span aria-hidden>·</span> : null}
+            {created ? <span className="shrink-0">{created}</span> : null}
+          </span>
         ) : null}
-        <div
-          data-testid="signal-card-meta"
-          className="mt-2.5 flex flex-wrap items-center gap-y-1.5 text-1 text-muted-foreground gap-x-[clamp(1.5rem,6cqi,5rem)] @min-[720px]:gap-x-[clamp(1.5rem,6vw,5rem)]"
-        >
+      </div>
+
+      {/*
+        Compact Reddit-style row: slim vote column beside title/snippet,
+        small thumb aligned to the title — not a tall image that stretches
+        the row past the text.
+      */}
+      <div className="flex min-w-0 items-start gap-2.5 md:gap-3.5">
+        <div className="relative z-10 w-10 shrink-0 pt-0.5">
           <ActionGate kind="upvote" fullAppPath="" label={null}>
             <SignalUpvoteButton
               slug={signal.slug}
@@ -139,25 +166,54 @@ export function SignalFeedRow({
               archived={signal.archived}
               sort={sort}
               summaryState={summaryState}
-              className="relative z-10"
+              layout="stack"
+              className="relative z-10 w-full"
             />
           </ActionGate>
-          {created ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="craft-icon-sm" aria-hidden />
-              {t('signalCreated', { date: created })}
-            </span>
+        </div>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h3 className="m-0 line-clamp-2 text-[16px] font-medium leading-snug tracking-[-0.01em] text-foreground md:text-[17px]">
+              <Link
+                href={href}
+                className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+              >
+                {signal.title}
+              </Link>
+            </h3>
+            {about ? (
+              <p className="mb-0 line-clamp-2 text-1 leading-relaxed text-muted-foreground">
+                {about}
+              </p>
+            ) : null}
+            <div
+              data-testid="signal-card-meta"
+              className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-muted-foreground"
+            >
+              {lastReply ? (
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <MessageSquare
+                    className="craft-icon-sm shrink-0"
+                    aria-hidden
+                  />
+                  <span className="truncate">{lastReply}</span>
+                </span>
+              ) : null}
+              <span className={cn('shrink-0 tabular-nums')}>
+                {t('signalCommentsCount', { count: comments })}
+              </span>
+              <SignalMediaChips counts={media} />
+            </div>
+          </div>
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={image}
+              alt=""
+              data-testid="signal-card-image"
+              className="mt-0.5 h-14 w-14 shrink-0 object-cover md:h-16 md:w-16"
+            />
           ) : null}
-          {lastReply ? (
-            <span className="inline-flex items-center gap-1.5">
-              <MessageSquare className="craft-icon-sm" aria-hidden />
-              {lastReply}
-            </span>
-          ) : null}
-          <span className={cn('tabular-nums')}>
-            {t('signalCommentsCount', { count: comments })}
-          </span>
-          <SignalMediaChips counts={media} />
         </div>
       </div>
     </article>

@@ -28,7 +28,7 @@ import {
 } from '@hypha-platform/epics';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
-import { Avatar } from '@hypha-platform/ui';
+import { Avatar, Container } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 const STICKY_HYSTERESIS_PX = 16;
@@ -50,6 +50,8 @@ const COVER_FADE_PX = 24;
 const RESET_TO_TOP_SLACK_PX = 8;
 const HEADER_ACTIONS_SELECTOR = `[${SPACE_HEADER_ACTIONS_ATTR}]`;
 const ACTIONS_ALIGN_EPSILON_PX = 0.5;
+/** Phone only. iPad and web keep the in-column fixed row. */
+const PHONE_STICKY_MQ = '(max-width: 767px)';
 
 /** Right edge of the last control, so gear/pill/mode share one measured edge. */
 function clusterRightPx(el: HTMLElement): number {
@@ -361,6 +363,38 @@ export function DhoStickySpaceChrome({
       : '';
 
   const menuTopPx = useMenuTopOffsetPx();
+  const { space: liveSpace } = useSpaceBySlug(spaceSlug ?? '');
+  /** Below `xl` matches MobileTabBar — banner can be web-only via showBannerMobile. */
+  const [isMobileViewport, setIsMobileViewport] = React.useState(false);
+  /** Phone sticky bar portals to `body` — set before paint so it does not flash mid-column. */
+  const [phoneSticky, setPhoneSticky] = React.useState(false);
+  const [stickyPortalReady, setStickyPortalReady] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const mq = window.matchMedia('(max-width: 1279px)');
+    const phoneMq = window.matchMedia(PHONE_STICKY_MQ);
+    const apply = () => {
+      setIsMobileViewport(mq.matches);
+      setPhoneSticky(phoneMq.matches);
+    };
+    apply();
+    setStickyPortalReady(true);
+    mq.addEventListener('change', apply);
+    phoneMq.addEventListener('change', apply);
+    return () => {
+      mq.removeEventListener('change', apply);
+      phoneMq.removeEventListener('change', apply);
+    };
+  }, []);
+  /** Live layout wins over the SSR snapshot once SWR has the space. */
+  const bannerOn = (() => {
+    const layout = liveSpace?.screenLayout;
+    if (layout === undefined) {
+      return showBanner;
+    }
+    return spaceScreenShowsBanner(layout, {
+      mobile: isMobileViewport,
+    });
+  })();
   /** Bottom edge of the space cover. Sticky engages when this meets the row's bottom edge. */
   const bannerBottomSentinelRef = React.useRef<HTMLDivElement>(null);
   const stickyBarRef = React.useRef<HTMLDivElement>(null);
@@ -1047,6 +1081,15 @@ export function DhoStickySpaceChrome({
     const mem = spaceEntryMemory(spaceSlug);
     mem.introduced = true;
 
+    // No photo banner: every screen (including overview) starts under the
+    // menu with the same top padding as Signals — no sticky settle / hold.
+    if (!bannerOn) {
+      releaseColumnToTop();
+      mem.headerInView = true;
+      mem.scrollTop = 0;
+      return;
+    }
+
     const mobile = window.matchMedia('(max-width: 767px)').matches;
     // Mobile overview keeps the full cover. Other tabs settle on the sticky row.
     if (mobile && getActiveTabFromPath(pathname) === 'overview') {
@@ -1098,6 +1141,7 @@ export function DhoStickySpaceChrome({
     applyBannerPlan(plan);
   }, [
     applyBannerPlan,
+    bannerOn,
     bannerPinTop,
     bannerTopOrHeader,
     cancelSettleMotion,
@@ -1113,7 +1157,7 @@ export function DhoStickySpaceChrome({
   // skeleton is ignored until the real screen is in the DOM.
   // Mobile overview keeps the full cover.
   React.useLayoutEffect(() => {
-    if (!spaceSlug) return;
+    if (!spaceSlug || !bannerOn) return;
     if (
       window.matchMedia('(max-width: 767px)').matches &&
       getActiveTabFromPath(pathname) === 'overview'
@@ -1156,7 +1200,7 @@ export function DhoStickySpaceChrome({
     });
     observer.observe(root, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [pathname, spaceSlug]);
+  }, [bannerOn, pathname, spaceSlug]);
 
   // A height hold left over from the previous screen paints an empty band
   // under treasury, rewards, and other short tabs, and that band is what
@@ -1164,6 +1208,10 @@ export function DhoStickySpaceChrome({
   // content cannot keep the old offset, sit at the end of the real content.
   React.useLayoutEffect(() => {
     if (!spaceSlug) return;
+    if (!bannerOn) {
+      releaseColumnToTop();
+      return;
+    }
     let frames = 0;
     let raf = 0;
     const tick = () => {
@@ -1193,7 +1241,7 @@ export function DhoStickySpaceChrome({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [pathname, spaceSlug]);
+  }, [bannerOn, pathname, releaseColumnToTop, spaceSlug]);
 
   // Recently Visited landed on this space. Ease straight to the banner.
   // The long first-entry hold stays for other arrivals.
@@ -1201,11 +1249,16 @@ export function DhoStickySpaceChrome({
     if (!spaceSlug) return;
     const mem = spaceEntryMemory(spaceSlug);
     if (!mem.switchArrival) return;
-    if (window.matchMedia('(max-width: 767px)').matches) {
+    if (!bannerOn || window.matchMedia('(max-width: 767px)').matches) {
       mem.switchArrival = false;
       spaceSwitchFreezeHeld = false;
       clearMainColumnScrollFreeze();
       releaseMainColumnScrollHeightHold();
+      if (!bannerOn) {
+        releaseColumnToTop();
+        mem.headerInView = true;
+        mem.scrollTop = 0;
+      }
       return;
     }
 
@@ -1257,6 +1310,7 @@ export function DhoStickySpaceChrome({
       cancelled = true;
     };
   }, [
+    bannerOn,
     easeBanner,
     pinBanner,
     readBannerDelta,
@@ -1396,6 +1450,8 @@ export function DhoStickySpaceChrome({
 
       const mem = spaceEntryMemory(spaceSlug);
       if (!mem.startPath) return;
+      // No photo banner — do not freeze a settle offset; screens start at top.
+      if (!bannerOn) return;
       // Mobile overview keeps the full cover — do not pin before the layout
       // effect opens it. Other tabs settle on the sticky row like desktop.
       if (
@@ -1418,14 +1474,9 @@ export function DhoStickySpaceChrome({
     };
     document.addEventListener('click', onClickCapture, true);
     return () => document.removeEventListener('click', onClickCapture, true);
-  }, [cancelSettleMotion, readHeaderInView, spaceSlug]);
+  }, [bannerOn, cancelSettleMotion, readHeaderInView, spaceSlug]);
 
   const logoSrc = logoUrl || defaultLogoSrc;
-  const { space: liveSpace } = useSpaceBySlug(spaceSlug ?? '');
-  const bannerOn =
-    liveSpace?.screenLayout !== undefined
-      ? spaceScreenShowsBanner(liveSpace.screenLayout)
-      : showBanner;
 
   /*
    * Header row owns the gear, date pill, and mode pill while that row is on
@@ -1445,15 +1496,23 @@ export function DhoStickySpaceChrome({
       const header = column.querySelector(HEADER_ACTIONS_SELECTOR);
       if (!(header instanceof HTMLElement)) return;
       ro.observe(header);
-      const md = window.matchMedia('(min-width: 768px)').matches;
       // Header keeps the only painted cluster until the sticky row has taken
       // its place. Sticky nodes stay mounted (so widths match) but do not paint.
+      // Mobile must own the cluster when stuck too — otherwise Settings vanishes
+      // once the cover scrolls away (and overview with the mobile menu has no
+      // other chrome path to the gear).
       const stickyOwns =
-        stuck && md && sticky != null && sticky.childElementCount > 0;
+        stuck && sticky != null && sticky.childElementCount > 0;
       setHeaderActionsShowing(header, !stickyOwns);
       if (!sticky) return;
       sticky.style.visibility = stickyOwns ? 'visible' : 'hidden';
       if (!stickyOwns) {
+        sticky.style.transform = '';
+        return;
+      }
+      // On a phone the header cluster wraps and then leaves the screen. Matching
+      // its right edge pulls this copy out of the row and over the page.
+      if (window.matchMedia(PHONE_STICKY_MQ).matches) {
         sticky.style.transform = '';
         return;
       }
@@ -1483,71 +1542,88 @@ export function DhoStickySpaceChrome({
 
   // Always mounted once the slot exists so the handoff does not wait on a
   // second subscription fetch. Paint is gated in the layout effect above.
-  const actionsPortalTarget = stickyActionsEl;
+  // With the cover hidden, Invite, settings, and the trial label live in the
+  // profile menu instead of this bar.
+  const actionsPortalTarget = bannerOn ? stickyActionsEl : null;
+
+  /*
+   * Phone: `overflow-x-clip` on the page canvas makes `position: fixed` stick
+   * to that box, so the row scrolls over the cover and the action cluster
+   * reads as a floating card. Portaling to `body` pins it under the menu.
+   * iPad and web stay in the column, aligned to the header cluster.
+   */
+  const pinPhoneBarToViewport = phoneSticky && stickyPortalReady;
+  const stickyBar = bannerOn ? (
+    <div
+      ref={stickyBarRef}
+      data-space-sticky-bar=""
+      className={cn(
+        /*
+         * Use live panel inset vars (non-animated) so sticky chrome stays physically attached
+         * to panel edges while users drag-resize left/right sidebars.
+         * Mobile shows this one-line row on non-overview tabs (and when the
+         * cover is scrolled past on overview).
+         */
+        'pointer-events-none z-[25] block',
+        pinPhoneBarToViewport
+          ? 'fixed inset-x-0 overflow-hidden'
+          : 'fixed left-[var(--panel-left-inset,var(--sidebar-left-width,0px))] right-[calc(var(--panel-right-inset,var(--sidebar-right-width,0px))+0.25rem)]',
+        /*
+         * Stop 0.25rem short of the column edge — the same width as
+         * `.narrow-scrollbar` — so this bar does not paint over the thumb.
+         * The header hairline is a 1px rule, not a framed border.
+         */
+        'h-[var(--secondary-chrome-actions-row-height,66px)]',
+        'bg-page-background',
+        'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border',
+        /*
+         * Opacity is written from scroll progress so the row fades with the
+         * cover. A translate would slide it out from under the menu and
+         * read as a gap. `opacity-0` covers the first paint only.
+         */
+        'opacity-0',
+        stuck && 'pointer-events-auto',
+      )}
+      style={{ top: 'var(--menu-top-height, 70px)' }}
+      aria-hidden={!stuck}
+    >
+      <Container size="xl" className="flex h-full items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+          <Avatar className={STICKY_SPACE_CHROME_AVATAR_CLASSNAME}>
+            <OptimizedAvatarImage
+              src={logoSrc}
+              alt={logoAlt}
+              pixelSize={44}
+              className="object-cover"
+            />
+          </Avatar>
+          <p
+            className={cn(
+              STICKY_SPACE_CHROME_TITLE_CLASSNAME,
+              'min-w-0 flex-1 truncate text-foreground',
+            )}
+            title={title}
+            aria-hidden
+          >
+            {title}
+          </p>
+        </div>
+        {/* Allow shrink + horizontal scroll so Settings/badges stay reachable on iPad when panels narrow the column */}
+        <div
+          ref={setStickyActionsEl}
+          className="flex min-w-0 shrink items-center gap-2 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        />
+      </Container>
+    </div>
+  ) : null;
 
   return (
     <>
-      {bannerOn ? (
-        <div
-          ref={stickyBarRef}
-          data-space-sticky-bar=""
-          className={cn(
-            /*
-             * Use live panel inset vars (non-animated) so sticky chrome stays physically attached
-             * to panel edges while users drag-resize left/right sidebars.
-             * Mobile shows this one-line row on non-overview tabs (and when the
-             * cover is scrolled past on overview).
-             */
-            'pointer-events-none fixed left-[var(--panel-left-inset,var(--sidebar-left-width,0px))] z-[25] block',
-            /*
-             * Stop 0.25rem short of the column edge — the same width as
-             * `.narrow-scrollbar` — so this bar does not paint over the thumb.
-             * The header hairline is a 1px rule, not a framed border.
-             */
-            'right-[calc(var(--panel-right-inset,var(--sidebar-right-width,0px))+0.25rem)]',
-            'h-[var(--secondary-chrome-actions-row-height,66px)]',
-            'bg-page-background',
-            'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border',
-            /*
-             * Opacity is written from scroll progress so the row fades with the
-             * cover. A translate would slide it out from under the menu and
-             * read as a gap. `opacity-0` covers the first paint only.
-             */
-            'opacity-0',
-            stuck && 'pointer-events-auto',
-          )}
-          style={{ top: 'var(--menu-top-height, 70px)' }}
-          aria-hidden={!stuck}
-        >
-          <div className="mx-auto flex h-full max-w-container-2xl items-center gap-3 px-3 sm:px-6 md:px-8">
-            <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-              <Avatar className={STICKY_SPACE_CHROME_AVATAR_CLASSNAME}>
-                <OptimizedAvatarImage
-                  src={logoSrc}
-                  alt={logoAlt}
-                  pixelSize={44}
-                  className="object-cover"
-                />
-              </Avatar>
-              <p
-                className={cn(
-                  STICKY_SPACE_CHROME_TITLE_CLASSNAME,
-                  'min-w-0 flex-1 truncate text-foreground',
-                )}
-                title={title}
-                aria-hidden
-              >
-                {title}
-              </p>
-            </div>
-            {/* Allow shrink + horizontal scroll so Settings/badges stay reachable on iPad when panels narrow the column */}
-            <div
-              ref={setStickyActionsEl}
-              className="flex min-w-0 shrink items-center gap-2 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-            />
-          </div>
-        </div>
-      ) : null}
+      {/* Always portal once ready so rotating the phone does not remount the
+          actions row (Invite dialog state would reset). Positioning stays CSS. */}
+      {stickyBar && stickyPortalReady
+        ? createPortal(stickyBar, document.body)
+        : stickyBar}
 
       <div ref={bannerColumnRef} className="flex flex-col">
         <div className="relative">

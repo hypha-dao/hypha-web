@@ -9,6 +9,9 @@ import {
 import { describeScope, type ScopeCopyKey } from './scope-copy';
 import { describeRedirect, type RedirectKind } from './redirect-display';
 import { readGrant, type GrantValue } from './grants';
+import { clientIconPath } from './client-icon';
+import { grantForRequest } from './channel-grants';
+import { HYPHA_CHANNEL_ID } from './client-profiles';
 
 /**
  * How the app was identified, which decides the defaults on the consent page. The kind comes
@@ -40,9 +43,12 @@ export type ConsentRequest = {
      * empty and the page words it, never showing a port.
      */
     redirectKind: RedirectKind;
-    /** Every app that connects without being registered with Hypha is unverified. */
-    verified: false;
     kind: ClientKind;
+    /**
+     * Link to the app's checked icon on our own host, or null (the page shows the initial): only
+     * for a registered or CIMD app whose icon address Hypha trusts (see `client-icon.ts`).
+     */
+    iconPath: string | null;
   };
   scopes: {
     scope: string;
@@ -50,16 +56,24 @@ export type ConsentRequest = {
     copyKey: ScopeCopyKey;
     /**
      * Ticked when the page opens. Write scopes start unticked for clients that are not
-     * pre-approved; `signals:write` starts unticked for every client.
+     * pre-approved; `signals:write` and `quests:write` start unticked for every client.
      */
     defaultGranted: boolean;
     /** Show the stronger warning of that entry: a write scope of a client that is not pre-approved. */
     warn: boolean;
   }[];
   /**
-   * The spaces this person already lets this app use, when the page is shown again for an app
-   * that is connected (a new scope was asked for). The picker opens on it, so approving without
-   * touching the picker never widens what the app may read. Null for a new connection.
+   * The channel the request is for (the channel its MCP resource names, else the client's own),
+   * which has an active grant for the client. The space picker lists that channel's Spaces: today
+   * only the Hypha channel's can be read here (`isHypha`); another channel's picker is empty, and
+   * only "all" can be chosen there, until its Spaces can be read (PR 4).
+   */
+  channel: { id: string; slug: string; isHypha: boolean };
+  /**
+   * The spaces this person already lets this app use on this channel, when the page is shown
+   * again for an app that is connected (a new scope was asked for). The picker opens on it, so
+   * approving without touching the picker never widens what the app may read. Null for a new
+   * connection.
    */
   currentGrant: GrantValue | null;
 };
@@ -157,7 +171,7 @@ export async function loadConsentRequest(
   if (!clientId || !redirectUri) return null;
 
   const { rows } = await pool.query(
-    `select name, uri, "clientDiscoveryId", metadata->>'registration' as registration
+    `select id, name, uri, icon, "clientDiscoveryId", metadata->>'registration' as registration
        from as_oauth_client where "clientId" = $1 limit 1`,
     [clientId],
   );
@@ -183,10 +197,21 @@ export async function loadConsentRequest(
     .split(/\s+/)
     .filter((scope) => scope && kindAllows.includes(scope));
   const redirect = describeRedirect(redirectUri);
-  for (const resource of params.getAll('resource')) {
+  const resources = params.getAll('resource');
+  for (const resource of resources) {
     const allowed = allowedScopesForResource(resource, config);
     requested = requested.filter((scope) => allowed.includes(scope));
   }
+  // The channel must allow this client (K145): no active grant, no page. Only scopes within the
+  // grant's ceiling are offered (the token hook refuses anything above it).
+  const grant = await grantForRequest(
+    pool,
+    clientId,
+    resources,
+    HYPHA_CHANNEL_ID,
+  );
+  if (!grant || grant.status !== 'active') return null;
+  requested = requested.filter((scope) => grant.ceiling.includes(scope));
   return {
     oauthQuery,
     person: { id: session.user.id, name: session.user.name },
@@ -203,8 +228,13 @@ export async function loadConsentRequest(
           : hostOf(row.uri) || hostOf(clientId),
       redirectHost: redirect.display,
       redirectKind: redirect.kind,
-      verified: false,
       kind,
+      iconPath: clientIconPath({
+        rowId: row.id,
+        kind,
+        clientId,
+        icon: row.icon,
+      }),
     },
     scopes: requested.map((scope) => {
       const write = (AUTH_SERVER_WRITE_SCOPES as readonly string[]).includes(
@@ -221,6 +251,12 @@ export async function loadConsentRequest(
         warn: write && kind !== 'registered' && copy.hasWarning,
       };
     }),
-    currentGrant: await readGrant(pool, session.user.id, clientId),
+    channel: { id: grant.channelId, slug: grant.slug, isHypha: grant.isHypha },
+    currentGrant: await readGrant(
+      pool,
+      session.user.id,
+      clientId,
+      grant.channelId,
+    ),
   };
 }

@@ -11,6 +11,7 @@ import {
   ACTIVE_QUEST_HEALTH_LABEL,
   isRejectedProposedQuest,
   questHealthDisplay,
+  questListBucket,
   questOverviewVisibility,
   readableQuestErrorMessage,
   bulletsToMarkdownList,
@@ -45,7 +46,8 @@ import {
   resolveQuestLeadIdentity,
 } from './quest-detail-presentation';
 import { QuestUpdateCard } from './quest-update-card';
-import { ArrowLeft, ArrowUpRight, Pencil, Send } from 'lucide-react';
+import { ArrowUpRight, Pencil, Send } from 'lucide-react';
+import { RecordPager } from '../../common/record-pager';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -70,6 +72,7 @@ import {
   toQuestSpaceMemberPersons,
   useQuestSpaceMembers,
   useSpaceQuestDetail,
+  useSpaceQuests,
 } from '../hooks/use-space-quests';
 import {
   useAiPanel,
@@ -77,6 +80,7 @@ import {
   type SpaceQuestDraftChatMessage,
 } from '../../common/human-chat-panel-context';
 import { recordMobilizedAiAgentsForQuestion } from '../../common/ai-agent-competencies';
+import { useQuestEditEnabled } from '../../common/action-capabilities';
 import {
   EditQuestDeliverablesModal,
   EditQuestGoalModal,
@@ -97,6 +101,7 @@ import {
   healthBadgeMeta,
 } from './space-quests-section';
 import { QuestStatusBadge, questStatusTag } from './quest-status-badge';
+import { QuestDomainControl } from './quest-domain';
 import {
   CHAT_COMPOSER_ACTIONS_CLASS,
   CHAT_COMPOSER_FIELD_CLASS,
@@ -147,10 +152,17 @@ const LABEL_CLASS =
 
 const CARD_CLASS = 'border border-border bg-background p-5';
 
+/** Matches the signal detail title. */
+const DETAIL_PAGE_TITLE_CLASS =
+  'm-0 min-w-0 text-balance text-[22px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[24px]';
+
+const OPEN_DISCUSSION_CLASS =
+  'box-border inline-flex h-[36px] min-h-[36px] shrink-0 items-center gap-1.5 border border-border bg-transparent px-3 text-1 font-medium leading-none text-foreground hover:bg-foreground/5';
+
 function statusLabel(status: QuestStatus): string {
   switch (status) {
     case 'proposed':
-      return 'Proposed';
+      return 'On voting';
     case 'paused':
       return 'Paused';
     case 'completed':
@@ -276,7 +288,7 @@ function HealthScale({
   const atEnd = clamped >= 100;
   return (
     <div className="space-y-1.5">
-      <div className="relative h-2 w-full bg-gradient-to-r from-[#d2463c] via-[#d99a1e] to-[#2e9e5b]">
+      <div className="relative h-2 w-full bg-gradient-to-r from-error-9 via-warning-9 to-success-9">
         <span
           data-testid="quest-health-marker"
           data-marker={clamped}
@@ -504,6 +516,7 @@ function OverviewTab({
   viewer,
   canEditDeliverables,
   onEditDeliverables,
+  readOnly = false,
 }: {
   quest: QuestRecord;
   spaceTokens: readonly ExtendedToken[];
@@ -511,6 +524,8 @@ function OverviewTab({
   viewer: { id: number; name: string; avatarUrl?: string | null } | null;
   canEditDeliverables: boolean;
   onEditDeliverables: () => void;
+  /** Hides the Deliverables action instead of showing it disabled. */
+  readOnly?: boolean;
 }) {
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
@@ -685,16 +700,18 @@ function OverviewTab({
               <h2 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-foreground">
                 Deliverables
               </h2>
-              <Button
-                type="button"
-                variant="outline"
-                colorVariant="neutral"
-                disabled={!canEditDeliverables}
-                data-testid="quest-overview-deliverables-action"
-                onClick={onEditDeliverables}
-              >
-                {quest.deliverables.length === 0 ? 'Add' : 'Edit'}
-              </Button>
+              {readOnly ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  colorVariant="neutral"
+                  disabled={!canEditDeliverables}
+                  data-testid="quest-overview-deliverables-action"
+                  onClick={onEditDeliverables}
+                >
+                  {quest.deliverables.length === 0 ? 'Add' : 'Edit'}
+                </Button>
+              )}
             </div>
             {quest.deliverables.length === 0 ? (
               <p
@@ -1258,16 +1275,40 @@ function SettingsTab({
   );
 }
 
+/**
+ * Where the detail navigates in code (`router`), when the delivery's URLs
+ * differ from the main app's: the quests list and this quest's overview.
+ * Links (clicks) are mapped by the delivery itself.
+ */
+export type SpaceQuestDetailHrefs = {
+  list: string;
+  quest: string;
+};
+
 export function SpaceQuestDetail({
   spaceSlug,
   questSlug,
   tab = 'overview',
+  readOnly = false,
+  hrefs,
 }: {
   spaceSlug: string;
   questSlug: string;
   tab?: SpaceQuestDetailTab;
+  /**
+   * White label: no discussion (a Matrix room the delivery does not reach),
+   * and no edit controls or Settings tab either, unless the delivery's
+   * capabilities enable quest editing (a host with login whose client lists
+   * `quest`; the handlers still decide who may write).
+   */
+  readOnly?: boolean;
+  hrefs?: SpaceQuestDetailHrefs;
 }) {
+  const questEditLive = useQuestEditEnabled();
+  // Edit controls: the main app, or a delivery that enabled quest editing.
+  const canWrite = !readOnly || questEditLive;
   const locale = useLocale();
+  const t = useTranslations('SpaceQuests');
   const router = useRouter();
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
@@ -1286,6 +1327,7 @@ export function SpaceQuestDetail({
     spaceSlug,
     questSlug,
   );
+  const { overview: questList } = useSpaceQuests(spaceSlug);
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
   const { spaceTokens } = useQuestRewardTokenCatalog(spaceSlug);
   const [editingModal, setEditingModal] = useState<EditingModal>(null);
@@ -1323,8 +1365,49 @@ export function SpaceQuestDetail({
     questSlug,
   )}`;
   const listHref = `/${locale}/dho/${spaceSlug}/quests`;
+  const questNeighbors = useMemo(() => {
+    const ordered = [...(questList?.quests ?? [])]
+      .filter((item) => {
+        const bucket = questListBucket(item);
+        return bucket !== 'archived' && bucket !== 'unpublished';
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.latestUpdateAt).getTime() -
+          new Date(a.latestUpdateAt).getTime(),
+      );
+    const index = ordered.findIndex((item) => item.slug === questSlug);
+    const previous = index > 0 ? ordered[index - 1] : null;
+    const next =
+      index >= 0 && index < ordered.length - 1 ? ordered[index + 1] : null;
+    const hrefFor = (slug: string) => {
+      const base = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
+        slug,
+      )}`;
+      return tab === 'overview' ? base : `${base}/${tab}`;
+    };
+    return {
+      previousHref: previous ? hrefFor(previous.slug) : null,
+      nextHref: next ? hrefFor(next.slug) : null,
+    };
+  }, [locale, questList?.quests, questSlug, spaceSlug, tab]);
 
   const openingDiscussionRef = useRef(false);
+  const openDiscussionRef = useRef<() => void>(() => {});
+  const autoOpenedDiscussionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    // A failed refresh can keep the previous quest while `error` is set.
+    // Recording the slug then blocks the open once the error clears.
+    if (error) return;
+    if (readOnly) return;
+    // Proposed and rejected quests have no discussion room.
+    if (!quest || quest.status === 'proposed') return;
+    if (!quest.chatRoomId?.trim()) return;
+    if (autoOpenedDiscussionRef.current === quest.slug) return;
+    autoOpenedDiscussionRef.current = quest.slug;
+    openDiscussionRef.current();
+  }, [error, quest, readOnly]);
   const sendDetailRef = useRef<(overridePrompt?: string) => void>(() => {});
   const triggerDetailSend = useCallback(() => {
     sendDetailRef.current();
@@ -1432,10 +1515,12 @@ export function SpaceQuestDetail({
     );
   }
 
-  const editableStatus = quest.status === 'active' || quest.status === 'paused';
+  const editableStatus =
+    canWrite && (quest.status === 'active' || quest.status === 'paused');
   const canEdit = editableStatus && canMemberEditQuest(viewer, quest);
   const isLead = editableStatus && isViewerQuestLead(viewer, quest);
-  const canChangeMilestones = canChangeMilestoneStatus(viewer, quest);
+  const canChangeMilestones =
+    canWrite && canChangeMilestoneStatus(viewer, quest);
   const memberOptions = Array.from(
     new Set([
       ...spaceMembers.map((m) => m.name),
@@ -1507,6 +1592,7 @@ export function SpaceQuestDetail({
       );
     })();
   };
+  openDiscussionRef.current = openDiscussion;
 
   const handleSendDetailChatMessage = async (overridePrompt?: string) => {
     const rawTrimmed = (overridePrompt ?? detailChatInput).trim();
@@ -1672,7 +1758,7 @@ export function SpaceQuestDetail({
       });
       await refresh(updated, { revalidate: false });
       if (leavingForOverview) {
-        router.replace(baseHref, { scroll: false });
+        router.replace(hrefs?.quest ?? baseHref, { scroll: false });
       }
       return { ok: true, quest: updated };
     } catch (err) {
@@ -1741,7 +1827,7 @@ export function SpaceQuestDetail({
         questSlug: quest.slug,
         getAccessToken,
       });
-      router.push(listHref);
+      router.push(hrefs?.list ?? listHref);
     } catch (err) {
       setActionError(
         readableQuestErrorMessage(
@@ -1756,39 +1842,38 @@ export function SpaceQuestDetail({
     if (!open) setEditingModal(null);
   };
 
-  const tabs = spaceQuestDetailTabLinks(baseHref);
+  const tabs = spaceQuestDetailTabLinks(baseHref).filter(
+    (item) => canWrite || item.key !== 'settings',
+  );
 
   return (
     <div className="space-y-4" data-testid="quest-detail">
-      <Link
-        href={listHref}
-        className="inline-flex items-center gap-1 text-xs font-medium text-neutral-11 hover:text-foreground"
-      >
-        <ArrowLeft className="size-3" aria-hidden />
-        Quests
-      </Link>
-
       <header className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 min-w-0 text-4 leading-tight text-foreground">
-              {quest.name}
-            </h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h1 className={DETAIL_PAGE_TITLE_CLASS}>{quest.name}</h1>
             <QuestStatusBadge quest={quest} />
           </div>
-          {quest.status !== 'proposed' ? (
-            <div className="flex shrink-0 items-center gap-3">
-              <button
-                type="button"
-                onClick={openDiscussion}
-                data-testid="open-quest-discussion-button"
-                className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline"
-              >
-                Open discussion
-                <span aria-hidden>→</span>
-              </button>
-            </div>
-          ) : null}
+          <RecordPager
+            listHref={listHref}
+            listLabel={t('title')}
+            listTestId="quest-back-to-list"
+            previousHref={questNeighbors.previousHref}
+            nextHref={questNeighbors.nextHref}
+            previousLabel={t('previous')}
+            nextLabel={t('next')}
+            previousTestId="quest-previous"
+            nextTestId="quest-next"
+          />
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <QuestDomainControl
+            spaceSlug={spaceSlug}
+            questSlug={quest.slug}
+            domain={quest.domain}
+            editable={canEdit}
+            refresh={refresh}
+          />
         </div>
         <QuestDetailSubheading
           lead={resolveQuestLeadIdentity({
@@ -1814,6 +1899,20 @@ export function SpaceQuestDetail({
           })}
         />
       </header>
+
+      {!readOnly && quest.status !== 'proposed' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openDiscussion}
+            data-testid="open-quest-discussion-button"
+            className={OPEN_DISCUSSION_CLASS}
+          >
+            Open discussion
+            <span aria-hidden>→</span>
+          </button>
+        </div>
+      ) : null}
 
       <nav
         className="flex gap-1 overflow-x-auto border-b border-border"
@@ -1859,6 +1958,7 @@ export function SpaceQuestDetail({
           spaceMembers={spaceMembers}
           canEditDeliverables={canEdit}
           onEditDeliverables={() => setEditingModal('deliverables')}
+          readOnly={!canWrite}
           viewer={
             viewer
               ? {
@@ -1873,7 +1973,7 @@ export function SpaceQuestDetail({
       {tab === 'updates' ? (
         <UpdatesTab quest={quest} canPost={canEdit} onPost={postUpdate} />
       ) : null}
-      {tab === 'settings' ? (
+      {tab === 'settings' && canWrite ? (
         <SettingsTab
           quest={quest}
           isLead={isLead}

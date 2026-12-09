@@ -1,0 +1,124 @@
+import type { Failure } from '@hypha-platform/core/server';
+import { ERRORS } from '../descriptions';
+import { failureText } from './run-tool';
+
+/**
+ * The text of a write refusal (#2744, #2775). Every text is static and lives in `descriptions`;
+ * a refusal reads differently from a read's "not found" only where that leaks nothing (the person
+ * can already see the space and the signal).
+ */
+export function writeFailureText(
+  failure: Failure,
+  rateLimited: string = ERRORS.writeRateLimited,
+): string {
+  switch (failure.code) {
+    case 'forbidden':
+      return ERRORS.writeNotAllowed;
+    case 'invalid_identity':
+      return ERRORS.noWallet;
+    case 'invalid_input':
+      return failure.field === 'board'
+        ? ERRORS.invalidBoard
+        : failure.field === 'mention'
+        ? ERRORS.invalidMention
+        : failure.field === 'mentionRoster'
+        ? ERRORS.mentionNoRoster
+        : failure.field === 'mentionAmbiguous'
+        ? ERRORS.mentionAmbiguous
+        : failure.field === 'replyTo'
+        ? ERRORS.invalidReply
+        : ERRORS.invalidInput;
+    case 'creator_only': {
+      const field = failure.field as keyof typeof ERRORS.creatorOnly;
+      return Object.hasOwn(ERRORS.creatorOnly, field)
+        ? ERRORS.creatorOnly[field]
+        : ERRORS.writeNotAllowed;
+    }
+    case 'archived':
+      return ERRORS.signalArchived;
+    case 'discussion_unavailable': {
+      // A chat that is not connected reads differently by cause: only some are fixed by the person.
+      if (failure.field === 'not_linked') {
+        // Opening Hypha repairs a missing link and an ended session; not the causes below (#2860).
+        return failure.reason === 'environment_unknown' ||
+          failure.reason === 'token_unreadable' ||
+          failure.reason === 'identity_mismatch'
+          ? ERRORS.notLinked.unmatched
+          : failure.reason === 'session_failed'
+          ? ERRORS.notLinked.session_failed
+          : ERRORS.notLinked.no_account;
+      }
+      const reason = failure.field as keyof typeof ERRORS.discussion;
+      return Object.hasOwn(ERRORS.discussion, reason)
+        ? ERRORS.discussion[reason]
+        : ERRORS.discussion.room;
+    }
+    case 'conflict':
+      return ERRORS.signalConflict;
+    case 'rate_limited':
+      return failure.retryAfterSeconds
+        ? `${rateLimited} Try again in ${failure.retryAfterSeconds} seconds.`
+        : rateLimited;
+    default:
+      return failureText(failure);
+  }
+}
+
+/**
+ * The text of a failed signals list (#2864): a filter on the user's mentions that could not read
+ * them says why, by cause; anything else reads as for any read.
+ */
+export function listSignalsFailureText(failure: Failure): string {
+  if (
+    failure.code === 'discussion_unavailable' &&
+    failure.field === 'not_linked'
+  ) {
+    return failure.reason === 'environment_unknown' ||
+      failure.reason === 'token_unreadable' ||
+      failure.reason === 'identity_mismatch'
+      ? ERRORS.attentionNotLinked.unmatched
+      : failure.reason === 'session_failed'
+      ? ERRORS.attentionNotLinked.session_failed
+      : ERRORS.attentionNotLinked.no_account;
+  }
+  return failureText(failure);
+}
+
+/**
+ * The text of a refusal of the quest writes (#2610 batch 4b). Quest-specific codes first; the rest
+ * as for any write, with the quest wording for "not a member or delegate" and the rate limit.
+ */
+export function questWriteFailureText(
+  failure: Failure,
+  kind: 'draft' | 'update',
+): string {
+  switch (failure.code) {
+    case 'forbidden':
+      return failure.field === 'quest'
+        ? ERRORS.questMemberOnly
+        : ERRORS.questWriteNotAllowed;
+    case 'archived':
+      return ERRORS.questArchived;
+    case 'not_active':
+      return ERRORS.questNotActive;
+    case 'limit_reached':
+      return ERRORS.questDraftLimit;
+    case 'invalid_input':
+      return failure.field === 'milestone'
+        ? ERRORS.invalidMilestone
+        : writeFailureText(failure);
+    default:
+      return writeFailureText(
+        failure,
+        kind === 'draft'
+          ? ERRORS.questDraftRateLimited
+          : ERRORS.questUpdateRateLimited,
+      );
+  }
+}
+
+/** The text of a refusal of the discussion tools (#2610 batch 3), read and comment alike. */
+export const discussionFailureText = (failure: Failure): string =>
+  failure.code === 'archived'
+    ? ERRORS.commentArchived
+    : writeFailureText(failure, ERRORS.commentRateLimited);

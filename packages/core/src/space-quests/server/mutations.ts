@@ -31,7 +31,11 @@ import {
   matrixSendTextMessage,
 } from '../../matrix/server/matrix-http-client';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
-import { QUEST_DOCUMENT_LABEL, type QuestStatus } from '../constants';
+import {
+  QUEST_DOCUMENT_LABEL,
+  RESERVED_QUEST_SLUGS,
+  type QuestStatus,
+} from '../constants';
 import { questChannelOpenedNotice } from '../quest-channel-notice';
 import { QUEST_PROPOSAL_ACCEPTED_TEXT } from '../quest-update-author';
 import { NEW_QUEST_HEALTH_RECORD } from '../health-display';
@@ -61,6 +65,7 @@ import {
   questSuccessChange,
   questChangeIsVisible,
   questTargetDateChange,
+  questDomainChange,
 } from '../quest-edit-change';
 import type { QuestRecord } from '../types';
 import type {
@@ -98,8 +103,11 @@ async function resolveUniqueQuestSlug(
     .select({ slug: spaceQuests.slug })
     .from(spaceQuests)
     .where(eq(spaceQuests.spaceId, spaceId));
-  // `new` is the create-draft route segment under /quests.
-  const taken = new Set(['new', ...existing.map((r) => r.slug.toLowerCase())]);
+  // Static routes beside `quests/[questSlug]` would shadow these slugs.
+  const taken = new Set([
+    ...RESERVED_QUEST_SLUGS,
+    ...existing.map((r) => r.slug.toLowerCase()),
+  ]);
   if (!taken.has(base)) return base;
   for (let i = 2; i < 100; i += 1) {
     const candidate = `${base}-${i}`;
@@ -387,6 +395,7 @@ export async function createSpaceQuest(
         (r) => r.amount.trim().length > 0 && r.token.trim().length > 0,
       ),
       status: 'proposed',
+      domain: input.domain?.trim() || null,
       targetDate: input.targetDate?.trim() || null,
       leadPersonId,
       leadName,
@@ -678,7 +687,7 @@ export async function updateSpaceQuest(
 
   // Permission enforcement (SPEC §5):
   // - Lead-only: status change, lead transfer
-  // - Any Quest member: content edits (name, goal, scope, success, milestones, members, deliverables, targetDate, rewards)
+  // - Any Quest member: content edits (name, goal, scope, success, milestones, members, deliverables, targetDate, rewards, domain)
   const isMember = canMemberEditQuest(actor, current);
   const isLead = isViewerQuestLead(actor, current);
 
@@ -816,6 +825,18 @@ export async function updateSpaceQuest(
         current.targetDate,
         patch.targetDate?.trim() || null,
       ),
+    });
+  }
+
+  if (
+    patch.domain !== undefined &&
+    (patch.domain?.trim() || null) !== (current.domain ?? null)
+  ) {
+    const nextDomain = patch.domain?.trim() || null;
+    updateFields.domain = nextDomain;
+    editEvents.push({
+      text: `Updated Domain to ${nextDomain ?? '—'}.`,
+      change: questDomainChange(current.domain, nextDomain),
     });
   }
 

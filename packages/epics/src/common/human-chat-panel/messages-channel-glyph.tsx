@@ -1,10 +1,11 @@
 import type { ComponentType } from 'react';
 import {
-  BookOpen,
+  Compass,
   Circle,
   FileText,
   Globe,
   Globe2,
+  KanbanSquare,
   Radio,
   Scroll,
   Target,
@@ -28,9 +29,10 @@ export const MESSAGES_CHANNEL_GLYPH: Record<
   'space-public': Globe,
   ecosystem: Target,
   signal: Radio,
+  pipeline: KanbanSquare,
   quest: Scroll,
   proposal: FileText,
-  context: BookOpen,
+  context: Compass,
 };
 
 export function messagesChannelGlyph(

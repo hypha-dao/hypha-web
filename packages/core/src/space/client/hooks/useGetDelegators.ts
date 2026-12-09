@@ -1,6 +1,7 @@
 'use client';
 
-import { publicClient, getDelegators } from '@hypha-platform/core/client';
+import { publicClient } from '../../../common/web3/public-client';
+import { getDelegators } from '../web3/dao-space-factory/get-delegators';
 import useSWR from 'swr';
 
 export const useGetDelegators = ({

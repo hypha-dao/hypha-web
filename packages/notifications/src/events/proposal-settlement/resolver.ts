@@ -1,4 +1,4 @@
-import { getSpaceDetails } from '@hypha-platform/core/client';
+import { getSpaceDetails } from '@hypha-platform/core/space-chain';
 import {
   findDocumentsCreatorsForNotifications,
   findDocumentWithSpaceByIdRaw,

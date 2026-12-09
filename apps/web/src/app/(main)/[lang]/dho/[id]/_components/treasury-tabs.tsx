@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   AssetsSection,
   BankingSection,
+  SpacePendingRewardsSection,
   TransactionsSection,
   VaultsSection,
   useAssets,
@@ -13,12 +15,13 @@ import {
   useVaults,
 } from '@hypha-platform/epics';
 import {
+  Button,
   Tabs,
   ScrollableTabsList,
   TabsTrigger,
   TabsContent,
 } from '@hypha-platform/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { TabScreenTitle } from '../@tab/_components/tab-screen-title';
 
 type TreasuryTabsProps = {
@@ -34,14 +37,17 @@ export function TreasuryTabs({
 }: TreasuryTabsProps) {
   const tCommon = useTranslations('Common');
   const tTreasury = useTranslations('TreasuryTab');
+  const tProfile = useTranslations('Profile');
   const format = useFormatter();
+  const lang = useLocale();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState('balance');
+  const [rewardCount, setRewardCount] = useState(0);
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab === 'bank-accounts') {
-      setActiveTab('bank-accounts');
+    if (tab === 'bank-accounts' || tab === 'rewards') {
+      setActiveTab(tab);
     }
   }, [searchParams]);
   const { assets } = useAssets({});
@@ -96,6 +102,14 @@ export function TreasuryTabs({
               </span>
             </span>
           </TabsTrigger>
+          <TabsTrigger value="rewards" variant="switch">
+            <span className="inline-flex items-center gap-1">
+              <span>{tTreasury('rewardsSection.title')}</span>
+              <span className="text-xs text-muted-foreground">
+                ({format.number(rewardCount)})
+              </span>
+            </span>
+          </TabsTrigger>
         </ScrollableTabsList>
 
         <TabsContent value="balance" className="mt-0">
@@ -112,6 +126,27 @@ export function TreasuryTabs({
 
         <TabsContent value="vaults" className="mt-0">
           <VaultsSection />
+        </TabsContent>
+
+        <TabsContent
+          value="rewards"
+          className="mt-0 data-[state=inactive]:hidden"
+          forceMount
+        >
+          <SpacePendingRewardsSection
+            web3SpaceId={web3SpaceId}
+            compactHeader
+            onVisibleRewardCountChange={setRewardCount}
+            toolbarActions={
+              <Button asChild>
+                <Link
+                  href={`/${lang}/dho/${spaceSlug}/agreements/create/buy-hypha-tokens`}
+                >
+                  {tProfile('buyHypha')}
+                </Link>
+              </Button>
+            }
+          />
         </TabsContent>
       </Tabs>
     </div>

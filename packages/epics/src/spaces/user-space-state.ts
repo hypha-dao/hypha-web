@@ -1,0 +1,6 @@
+export enum UserSpaceState {
+  NOT_LOGGED_IN = 'NOT_LOGGED_IN',
+  LOGGED_IN = 'LOGGED_IN',
+  LOGGED_IN_ORG = 'LOGGED_IN_ORG',
+  LOGGED_IN_SPACE = 'LOGGED_IN_SPACE',
+}

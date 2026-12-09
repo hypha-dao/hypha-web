@@ -1,6 +1,6 @@
 'use client';
 
-import type { SpaceContextSectionKey } from '@hypha-platform/core/client';
+import type { SpaceContextSectionKey } from '@hypha-platform/core/space-context';
 import {
   createContext,
   useCallback,
@@ -80,6 +80,7 @@ export type CoherenceOpenedChannel =
   | 'ecosystem'
   | 'network'
   | 'signal'
+  | 'pipeline'
   | 'quest'
   | 'proposal'
   | 'context';
@@ -126,11 +127,29 @@ export type SpaceQuestDraftPanelSession = {
   coach?: 'quest-helper';
 };
 
+/** Space-panel room strip: Messages / Space / Ecosystem / Public. */
+export type SpacePanelRoomChoice =
+  | 'messages'
+  | 'space'
+  | 'ecosystem'
+  | 'public';
+
+export type OpenHumanChatPanelOptions = {
+  /** When set, the space panel selects this room after open. */
+  spaceRoom?: SpacePanelRoomChoice;
+};
+
 export type HumanChatPanelContextValue = {
   open: boolean;
   toggle: () => void;
   /** Opens the Human Chat sidebar (right panel) without toggling closed if already open. */
-  openHumanChatPanel: () => void;
+  openHumanChatPanel: (options?: OpenHumanChatPanelOptions) => void;
+  /**
+   * Room choice requested by the latest `openHumanChatPanel({ spaceRoom })`.
+   * The mounted panel consumes and clears this.
+   */
+  pendingSpaceRoom: SpacePanelRoomChoice | null;
+  clearPendingSpaceRoom: () => void;
   /** Idempotently closes the Human Chat sidebar without toggling it open. */
   closeHumanChatPanel: () => void;
   /** Aggregate unread @mention count across joined rooms (for header badge). */
@@ -156,6 +175,11 @@ export type HumanChatPanelContextValue = {
   coherenceChannel: CoherenceOpenedChannel | null;
   /** Set with `coherenceChannel: 'context'` for a Context section room. */
   coherenceContextSectionKey: SpaceContextSectionKey | null;
+  /**
+   * Bumps on every `openCoherenceChat` call so a reselection after a failed
+   * join restarts the room open without remounting the panel.
+   */
+  coherenceOpenNonce: number;
   openCoherenceChat: (
     roomId: string | null,
     title: string,
@@ -188,6 +212,8 @@ const HumanChatPanelContext = createContext<HumanChatPanelContextValue>({
   open: false,
   toggle: () => {},
   openHumanChatPanel: () => {},
+  pendingSpaceRoom: null,
+  clearPendingSpaceRoom: () => {},
   closeHumanChatPanel: () => {},
   unreadMentionCount: 0,
   setUnreadMentionCount: () => {},
@@ -203,6 +229,7 @@ const HumanChatPanelContext = createContext<HumanChatPanelContextValue>({
   coherencePeerPerson: null,
   coherenceChannel: null,
   coherenceContextSectionKey: null,
+  coherenceOpenNonce: 0,
   openCoherenceChat: () => {},
   closeCoherenceChat: () => {},
   panelAvailable: false,
@@ -250,6 +277,7 @@ export function HumanChatPanelProvider({
     useState<CoherenceOpenedChannel | null>(null);
   const [coherenceContextSectionKey, setCoherenceContextSectionKey] =
     useState<SpaceContextSectionKey | null>(null);
+  const [coherenceOpenNonce, setCoherenceOpenNonce] = useState(0);
   const [unreadMentionCount, setUnreadMentionCountState] = useState(0);
   const [focusedSpaceChat, setFocusedSpaceChatState] =
     useState<FocusedSpaceChat | null>(null);
@@ -259,6 +287,8 @@ export function HumanChatPanelProvider({
   const [spaceQuestDraft, setSpaceQuestDraft] =
     useState<SpaceQuestDraftPanelSession | null>(null);
   const [questChatRequested, setQuestChatRequested] = useState(false);
+  const [pendingSpaceRoom, setPendingSpaceRoom] =
+    useState<SpacePanelRoomChoice | null>(null);
 
   useEffect(() => {
     if (!open) setSpaceContextSection(null);
@@ -312,13 +342,25 @@ export function HumanChatPanelProvider({
       spaceSlug?: string | null,
       options?: OpenCoherenceChatOptions,
     ) => {
-      setCoherenceRoomId(roomId);
+      const nextSlug = slug;
+      const nextChannel = options?.channel ?? null;
+      const nextRoom = roomId?.trim() || null;
+      const sameTarget =
+        (coherenceSlug ?? '') === nextSlug && coherenceChannel === nextChannel;
+      // Filling in a room id after create is not a new open. Reselecting the
+      // same item (retry after failure) is, and must bump the open nonce.
+      const onlyLinkedRoom =
+        sameTarget && !coherenceRoomId && Boolean(nextRoom);
+      if (!onlyLinkedRoom) {
+        setCoherenceOpenNonce((n) => n + 1);
+      }
+      setCoherenceRoomId(nextRoom);
       setCoherenceTitle(title);
       setCoherenceSlug(slug);
       setCoherenceDescription(description?.trim() ? description.trim() : null);
       setCoherenceSpaceSlug(spaceSlug?.trim() ? spaceSlug.trim() : null);
       setCoherencePublic(Boolean(options?.public));
-      setCoherenceChannel(options?.channel ?? null);
+      setCoherenceChannel(nextChannel);
       setCoherenceContextSectionKey(
         options?.channel === 'context'
           ? options.contextSectionKey ?? null
@@ -346,7 +388,7 @@ export function HumanChatPanelProvider({
       // Idempotently open the sidebar — avoids race condition with toggle()
       setOpen(true);
     },
-    [setOpen],
+    [coherenceChannel, coherenceRoomId, coherenceSlug, setOpen],
   );
 
   const closeCoherenceChat = useCallback(() => {
@@ -362,9 +404,25 @@ export function HumanChatPanelProvider({
     setCoherenceContextSectionKey(null);
   }, []);
 
-  const openHumanChatPanel = useCallback(() => {
-    setOpen(true);
-  }, [setOpen]);
+  const openHumanChatPanel = useCallback(
+    (options?: OpenHumanChatPanelOptions) => {
+      const next = options?.spaceRoom;
+      if (
+        next === 'messages' ||
+        next === 'space' ||
+        next === 'ecosystem' ||
+        next === 'public'
+      ) {
+        setPendingSpaceRoom(next);
+      }
+      setOpen(true);
+    },
+    [setOpen],
+  );
+
+  const clearPendingSpaceRoom = useCallback(() => {
+    setPendingSpaceRoom(null);
+  }, []);
 
   const closeHumanChatPanel = useCallback(() => {
     setQuestChatRequested(false);
@@ -386,6 +444,8 @@ export function HumanChatPanelProvider({
         open,
         toggle,
         openHumanChatPanel,
+        pendingSpaceRoom,
+        clearPendingSpaceRoom,
         closeHumanChatPanel,
         unreadMentionCount,
         setUnreadMentionCount,
@@ -401,6 +461,7 @@ export function HumanChatPanelProvider({
         coherencePeerPerson,
         coherenceChannel,
         coherenceContextSectionKey,
+        coherenceOpenNonce,
         openCoherenceChat,
         closeCoherenceChat,
         panelAvailable,

@@ -64,7 +64,7 @@ export function HumanChatPanelScreenshareTakeoverDialog({
   return (
     <>
       <AlertDialog open={Boolean(incoming)}>
-        <AlertDialogContent>
+        <AlertDialogContent viewport="full">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t('callScreenshareTakeoverIncomingTitle')}
@@ -102,7 +102,7 @@ export function HumanChatPanelScreenshareTakeoverDialog({
       </AlertDialog>
 
       <AlertDialog open={pending}>
-        <AlertDialogContent>
+        <AlertDialogContent viewport="full">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t('callScreenshareTakeoverPendingTitle')}
@@ -120,7 +120,7 @@ export function HumanChatPanelScreenshareTakeoverDialog({
       </AlertDialog>
 
       <AlertDialog open={denied}>
-        <AlertDialogContent>
+        <AlertDialogContent viewport="full">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t('callScreenshareTakeoverDeniedTitle')}

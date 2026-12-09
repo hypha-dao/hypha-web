@@ -10,6 +10,7 @@ import {
 import { requireAuthServerHost } from '../_lib/host-gate';
 import { getAuthServer } from '../_lib/server';
 import { AuthIntlProvider, authTranslator, loadAuthIntl } from '../_lib/intl';
+import { AuthCard, AuthFrame, AuthStatus } from '../_lib/frame';
 import { ConsentForm } from './consent-form';
 import { loadPickerSpaces } from './own-spaces';
 
@@ -62,6 +63,7 @@ export default async function AuthServerConsentPage({
     return (
       <AuthIntlProvider intl={intl}>
         <RestartMessage
+          icon={entry === 'expired' ? 'expired' : 'invalid'}
           title={
             entry === 'expired'
               ? t('approval.expiredTitle')
@@ -80,16 +82,21 @@ export default async function AuthServerConsentPage({
     return (
       <AuthIntlProvider intl={intl}>
         <RestartMessage
+          icon="invalid"
           title={t('approval.invalidTitle')}
           message={t('approval.invalid')}
         />
       </AuthIntlProvider>
     );
   }
-  // Only for an app that asks to read spaces; the read can fail, then only "all" is offered.
+  // Only for an app that asks to read spaces; the read can fail, then only "all" is offered. The
+  // picker lists the Spaces of the request's channel: only the Hypha channel's can be read here
+  // for now, so another channel's list is empty (only "all" can be chosen) until PR 4.
   const asksToRead = request.scopes.some((s) => s.scope === 'spaces:read');
   const pickerSpaces = asksToRead
-    ? await loadPickerSpaces(request.person.id)
+    ? request.channel.isHypha
+      ? await loadPickerSpaces(request.person.id)
+      : []
     : null;
   // An app that is already connected opens the picker on the spaces it has now, so approving a
   // new scope without touching the picker never widens what it may read.
@@ -113,6 +120,7 @@ export default async function AuthServerConsentPage({
             request.client.redirectKind === 'local'
               ? t('consent.client.localRedirect')
               : request.client.redirectHost,
+          iconPath: request.client.iconPath,
         }}
         scopes={request.scopes}
         pickerSpaces={pickerSpaces}
@@ -123,18 +131,19 @@ export default async function AuthServerConsentPage({
 }
 
 function RestartMessage({
+  icon,
   title,
   message,
 }: {
+  icon: 'expired' | 'invalid';
   title: string;
   message: string;
 }) {
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-12">
-      <h1 className="text-4 font-medium">{title}</h1>
-      <p role="alert" className="text-2">
-        {message}
-      </p>
-    </main>
+    <AuthFrame>
+      <AuthCard>
+        <AuthStatus icon={icon} title={title} message={message} />
+      </AuthCard>
+    </AuthFrame>
   );
 }

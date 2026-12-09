@@ -193,6 +193,7 @@ describe('what reaches the console', () => {
       () => config,
       () =>
         ({
+          ensureChannelResourceSync: async () => 0,
           auth: {
             handler: async () => {
               throw new Error('boom SECRETTEXT');
@@ -267,6 +268,7 @@ describe('what reaches the console', () => {
       () => config,
       () =>
         ({
+          ensureChannelResourceSync: async () => 0,
           auth: { handler: async () => new Response('{}', { status: 200 }) },
         } as never),
     );

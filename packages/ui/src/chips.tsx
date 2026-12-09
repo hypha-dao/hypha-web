@@ -20,6 +20,7 @@ import {
   CommandList,
   CommandSeparator,
 } from './command';
+import { useIsMobile } from './hooks/use-mobile';
 
 /**
  * Variants for the multi-select component to handle different styles.
@@ -150,6 +151,13 @@ interface MultiSelectProps
   uiStyle?: 'default' | 'tag-picker';
 
   /**
+   * Closed control is a content-sized outline button. Empty shows
+   * `placeholder`; with a selection it shows the chosen labels. The menu
+   * stays wide enough for the option list.
+   */
+  labelTrigger?: boolean;
+
+  /**
    * Additional class names to apply custom styles to the multi-select component.
    * Optional, can be used to add custom styles.
    */
@@ -221,6 +229,27 @@ function arraysShallowEqual(
   return true;
 }
 
+/**
+ * Checkbox glyph for multi-select rows.
+ * Unselected must render an empty box — never a hidden checkmark. Hiding the
+ * icon with `text-transparent` still leaves a visible Lucide stroke.
+ */
+function MultiSelectCheck({ checked }: { checked: boolean }) {
+  return (
+    <div
+      className={cn(
+        'mr-2 flex size-4 shrink-0 items-center justify-center rounded-[3px] border',
+        checked
+          ? 'border-foreground bg-foreground text-background'
+          : 'border-muted-foreground/50 bg-background',
+      )}
+      aria-hidden
+    >
+      {checked ? <CheckIcon className="size-3 stroke-[2.5]" /> : null}
+    </div>
+  );
+}
+
 export const MultiSelect = React.forwardRef<
   HTMLButtonElement,
   MultiSelectProps
@@ -242,6 +271,7 @@ export const MultiSelect = React.forwardRef<
       allowToggleAll = true,
       allowCreate = false,
       uiStyle = 'default',
+      labelTrigger = false,
       className,
       textClassName,
       headingClassName,
@@ -252,6 +282,7 @@ export const MultiSelect = React.forwardRef<
     ref,
   ) => {
     const MAX_TAG_PICKER_RESULTS = 8;
+    const isMobile = useIsMobile() ?? false;
     const [selectedValues, setSelectedValues] =
       React.useState<string[]>(defaultValue);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
@@ -376,15 +407,29 @@ export const MultiSelect = React.forwardRef<
       onValueChange([]);
     };
 
-    const handleTogglePopover = () => {
-      setIsPopoverOpen((prev) => !prev);
-    };
-
     const clearExtraOptions = () => {
       const newSelectedValues = selectedValues.slice(0, maxCount);
       setSelectedValues(newSelectedValues);
       onValueChange(newSelectedValues);
     };
+
+    // Nested inside a Sheet/Dialog: portal into that layer so the list is not
+    // stuck under body { pointer-events: none }. Prefer the feed filter sheet.
+    const nestedDialogContainer =
+      modalPopover && typeof document !== 'undefined'
+        ? document.querySelector<HTMLElement>('[data-feed-filter-sheet]') ??
+          document.querySelector<HTMLElement>('[data-radix-dialog-content]')
+        : null;
+
+    React.useEffect(() => {
+      if (!modalPopover || !isPopoverOpen || nestedDialogContainer) return;
+      // Fallback when no dialog host is found: Dialog still disables body hits.
+      const previous = document.body.style.pointerEvents;
+      document.body.style.pointerEvents = 'auto';
+      return () => {
+        document.body.style.pointerEvents = previous;
+      };
+    }, [modalPopover, isPopoverOpen, nestedDialogContainer]);
 
     const toggleAll = () => {
       const selectableValues = options
@@ -592,6 +637,20 @@ export const MultiSelect = React.forwardRef<
       }
     };
 
+    const labelTriggerText =
+      selectedValues.length === 0
+        ? placeholder
+        : (() => {
+            const names = selectedValues.map(
+              (value) =>
+                options.find((option) => option.value === value)?.label ??
+                value,
+            );
+            return names.length === 1
+              ? names[0]!
+              : `${names[0]} +${names.length - 1}`;
+          })();
+
     return (
       <Popover
         open={isPopoverOpen}
@@ -720,6 +779,28 @@ export const MultiSelect = React.forwardRef<
               />
             </div>
           </PopoverAnchor>
+        ) : labelTrigger ? (
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              ref={ref}
+              {...props}
+              className={cn(
+                'w-auto max-w-[16rem] shrink-0',
+                selectedValues.length > 0 &&
+                  'border-foreground/40 bg-foreground/5',
+                className,
+              )}
+            >
+              <span className="min-w-0 truncate">{labelTriggerText}</span>
+              <ChevronDown
+                className="size-3.5 shrink-0"
+                strokeWidth={1.25}
+                aria-hidden
+              />
+            </Button>
+          </PopoverTrigger>
         ) : (
           <PopoverTrigger asChild>
             <Button
@@ -727,21 +808,15 @@ export const MultiSelect = React.forwardRef<
               colorVariant="neutral"
               ref={ref}
               {...props}
-              onClick={handleTogglePopover}
               className={cn(
-                'flex h-auto min-h-11 w-full items-center justify-between rounded-md border p-1 [&_svg]:pointer-events-auto',
+                'flex h-auto min-h-11 w-full min-w-0 items-center justify-between overflow-hidden rounded-md border p-1 [&_svg]:pointer-events-auto',
                 textClassName,
                 className,
               )}
             >
               {selectedValues.length > 0 ? (
-                <div
-                  className={cn(
-                    'flex w-full justify-between',
-                    showFullSelection ? 'items-start' : 'items-center',
-                  )}
-                >
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                <div className="flex w-full min-w-0 items-center justify-between overflow-hidden">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 overflow-hidden">
                     {(showFullSelection
                       ? selectedValues
                       : selectedValues.slice(0, maxCount)
@@ -756,8 +831,7 @@ export const MultiSelect = React.forwardRef<
                           size={1}
                           className={cn(
                             multiSelectVariants({ variant }),
-                            showFullSelection &&
-                              'max-w-none shrink-0 overflow-visible whitespace-normal',
+                            'min-w-0 max-w-full shrink overflow-hidden',
                             textClassName,
                           )}
                           style={{ animationDuration: `${animation}s` }}
@@ -765,13 +839,7 @@ export const MultiSelect = React.forwardRef<
                           {IconComponent && (
                             <IconComponent className="mr-1 h-3.5 w-3.5 shrink-0" />
                           )}
-                          <span
-                            className={
-                              showFullSelection
-                                ? 'whitespace-normal'
-                                : 'min-w-0 truncate'
-                            }
-                          >
+                          <span className="min-w-0 flex-1 truncate">
                             {option?.label ?? value}
                           </span>
                           <button
@@ -815,7 +883,7 @@ export const MultiSelect = React.forwardRef<
                       </Badge>
                     )}
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex shrink-0 items-center justify-between">
                     <button
                       type="button"
                       className="mx-2 inline-flex h-4 items-center justify-center text-muted-foreground"
@@ -835,16 +903,16 @@ export const MultiSelect = React.forwardRef<
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between w-full mx-auto">
+                <div className="mx-auto flex w-full min-w-0 items-center justify-between">
                   <span
                     className={cn(
-                      'mx-3 text-muted-foreground',
+                      'mx-3 min-w-0 flex-1 truncate text-muted-foreground',
                       textClassName ?? 'text-sm',
                     )}
                   >
                     {placeholder}
                   </span>
-                  <ChevronDown className="h-4 cursor-pointer text-muted-foreground mx-2" />
+                  <ChevronDown className="mx-2 h-4 shrink-0 cursor-pointer text-muted-foreground" />
                 </div>
               )}
             </Button>
@@ -854,12 +922,25 @@ export const MultiSelect = React.forwardRef<
           ref={popoverContentRef}
           id={listboxId}
           role="listbox"
+          container={nestedDialogContainer}
+          // Nested filter sheets (modalPopover on phones): pin to the viewport
+          // bottom. Other MultiSelects keep the anchored popover.
+          side="bottom"
+          align={modalPopover && isMobile ? 'center' : 'start'}
+          sideOffset={modalPopover && isMobile ? 0 : 4}
+          avoidCollisions={!(modalPopover && isMobile)}
           className={cn(
-            uiStyle === 'tag-picker'
+            // Above Sheet/Dialog chrome when nested in FeedFilterMenu.
+            modalPopover ? 'z-[60]' : null,
+            labelTrigger
+              ? 'w-64 p-0'
+              : uiStyle === 'tag-picker'
               ? 'w-[var(--radix-popover-anchor-width,var(--radix-popover-trigger-width))] p-0'
               : 'w-[var(--radix-popover-trigger-width)] p-0',
+            modalPopover &&
+              isMobile &&
+              'data-[side=bottom]:!fixed data-[side=bottom]:!inset-x-0 data-[side=bottom]:!bottom-0 data-[side=bottom]:!top-auto data-[side=bottom]:!left-0 data-[side=bottom]:!right-0 data-[side=bottom]:!w-full data-[side=bottom]:!max-w-none data-[side=bottom]:!translate-x-0 data-[side=bottom]:!translate-y-0 data-[side=bottom]:rounded-none data-[side=bottom]:border-x-0 data-[side=bottom]:border-b-0 data-[side=bottom]:pb-[max(0.75rem,env(safe-area-inset-bottom))]',
           )}
-          align="start"
           onOpenAutoFocus={(event) => {
             if (uiStyle === 'tag-picker') event.preventDefault();
           }}
@@ -896,16 +977,9 @@ export const MultiSelect = React.forwardRef<
                       onSelect={toggleAll}
                       className="cursor-pointer"
                     >
-                      <div
-                        className={cn(
-                          'mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
-                          selectedValues.length === options.length
-                            ? 'bg-primary text-primary-foreground'
-                            : 'opacity-50 [&_svg]:invisible',
-                        )}
-                      >
-                        <CheckIcon className="h-4 w-4" />
-                      </div>
+                      <MultiSelectCheck
+                        checked={selectedValues.length === options.length}
+                      />
                       <span>(Select All)</span>
                     </CommandItem>
                     <CommandSeparator />
@@ -960,16 +1034,7 @@ export const MultiSelect = React.forwardRef<
                       )}
                     >
                       {uiStyle === 'default' ? (
-                        <div
-                          className={cn(
-                            'mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
-                            isSelected
-                              ? 'bg-primary text-primary-foreground'
-                              : 'opacity-50 [&_svg]:invisible',
-                          )}
-                        >
-                          <CheckIcon className="h-4 w-4" />
-                        </div>
+                        <MultiSelectCheck checked={isSelected} />
                       ) : null}
                       {option.icon && (
                         <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />

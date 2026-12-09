@@ -129,6 +129,7 @@ export function MySpacesSwitcherMenu({
           pathname,
           lang,
           spaceSlug: space.slug,
+          space,
         }) ?? `/${lang}/dho/${space.slug}/agreements`
       }
       title={space.title}

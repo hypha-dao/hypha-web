@@ -18,7 +18,7 @@ export const QUEST_PATCH_STATUSES = [
 
 export type QuestPatchStatus = (typeof QUEST_PATCH_STATUSES)[number];
 
-/** List view status filter (no Board, no Priority, no All/Health/Lead/Mine). */
+/** Status buckets. Rejected is derived from a rejected proposal, not stored. */
 export const QUEST_LIST_FILTERS = [
   'active',
   'proposed',
@@ -133,3 +133,14 @@ export function isQuestHealthState(value: unknown): value is QuestHealthState {
     (QUEST_HEALTH_STATES as readonly string[]).includes(value)
   );
 }
+
+/**
+ * Segments a quest slug never takes: static routes beside `quests/[questSlug]`
+ * (the create page, the drafts routes, the draft helper). A quest with one of
+ * these slugs would be shadowed by the route of the same name.
+ */
+export const RESERVED_QUEST_SLUGS: readonly string[] = [
+  'new',
+  'drafts',
+  'draft-assist',
+];

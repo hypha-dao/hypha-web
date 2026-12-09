@@ -89,6 +89,7 @@ describe('/api allowlist: signed-in reads, on the real allowlist', () => {
       '/api/v1/spaces/hypha-platform/banking/accounts',
       '/api/v1/spaces/hypha-platform/banking/payout-accounts',
       '/api/v1/spaces/hypha-platform/banking/transfers',
+      // On the base list since #2895; a login host has it too.
       '/api/v1/spaces/hypha-platform/signal-workflow',
       '/api/v1/spaces/hypha-platform/organisation',
     ]) {
@@ -119,9 +120,13 @@ describe('/api allowlist: signed-in reads, on the real allowlist', () => {
       '/api/v1/people/me/intelligence',
       '/api/v1/people/me/message-inbox-context',
       '/api/v1/people/some-person/spaces',
-      '/api/v1/people/some-person/assets',
+      '/api/v1/people/some-person/banking/accounts',
+      '/api/v1/people/some-person/transactions',
       '/api/v1/people/search',
-      '/api/v1/spaces/hypha-platform/context',
+      // The Compass reads are on the base list since #2901; their write-only
+      // siblings stay refused.
+      '/api/v1/spaces/hypha-platform/context/sections',
+      '/api/v1/spaces/hypha-platform/context/propose',
       '/api/v1/spaces/hypha-platform/banking',
       '/api/v1/spaces/hypha-platform/banking/sync',
       '/api/v1/spaces/hypha-platform/banking/rails-config',
@@ -255,13 +260,14 @@ describe('login is an option of the host: resolver on the real allowlists', () =
     '/api/v1/spaces/hypha-platform/banking/accounts',
     '/api/v1/spaces/hypha-platform/banking/payout-accounts',
     '/api/v1/spaces/hypha-platform/banking/transfers',
-    '/api/v1/spaces/hypha-platform/signal-workflow',
     '/api/v1/spaces/hypha-platform/organisation',
   ];
   const BASE = [
     '/api/v1/spaces/hypha-platform',
     '/api/v1/spaces/hypha-platform/members',
     '/api/v1/events',
+    // Quests read the Space's domains signed out (#2895).
+    '/api/v1/spaces/hypha-platform/signal-workflow',
   ];
 
   it('a host with login settings reaches the signed-in entries', () => {

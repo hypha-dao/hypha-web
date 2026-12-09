@@ -11,10 +11,16 @@ import {
 } from '@hypha-platform/epics';
 import { useSidebar } from '@hypha-platform/ui';
 import { useMembers } from '@web/hooks/use-members';
+import { CallQualityBoundary } from './call-quality-boundary';
 
 function isSpaceChatDeepLink(value: string | null | undefined): boolean {
   const raw = value?.trim();
-  return raw === 'space' || raw === 'ecosystem' || raw === 'public';
+  return (
+    raw === 'messages' ||
+    raw === 'space' ||
+    raw === 'ecosystem' ||
+    raw === 'public'
+  );
 }
 
 function isHumanChatDeepLink(
@@ -52,8 +58,10 @@ export function ConnectedHumanRightPanel() {
   }
 
   return (
-    <HumanChatPanelErrorBoundary>
-      <HumanRightPanel useMembers={useMembers} />
-    </HumanChatPanelErrorBoundary>
+    <CallQualityBoundary>
+      <HumanChatPanelErrorBoundary>
+        <HumanRightPanel useMembers={useMembers} />
+      </HumanChatPanelErrorBoundary>
+    </CallQualityBoundary>
   );
 }

@@ -3,6 +3,7 @@ import {
   SpaceCallJoinHeroBanner,
   SpaceModeLabel,
   SpaceSettingsButton,
+  SpaceMemberInviteButton,
   SubscriptionBadge,
   SpaceAccentPortalBridge,
   SpaceCreatedOnText,
@@ -15,7 +16,6 @@ import '../../_shared/space-accent.css';
 import { Locale } from '@hypha-platform/i18n';
 import { findSpaceBySlug } from '@hypha-platform/core/server';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
-import { getDhoPathAgreements } from './@tab/agreements/constants';
 import {
   DEFAULT_SPACE_AVATAR_IMAGE,
   DEFAULT_SPACE_LEAD_IMAGE,
@@ -23,11 +23,13 @@ import {
 import { notFound } from 'next/navigation';
 import { db } from '@hypha-platform/storage-postgres';
 import { getTranslations } from 'next-intl/server';
+import { Container } from '@hypha-platform/ui';
 import { LiveSpaceHeroBanner } from './_components/live-space-hero-with-counts';
 import { DhoStickySpaceChrome } from './_components/dho-sticky-space-chrome';
 import { SpaceMainNav } from './_components/space-main-nav';
 import { SpaceActivityGatedBanners } from './_components/space-activity-gated-banners';
 import { SpaceMembershipCtaUnderHero } from './_components/space-membership-cta-under-hero';
+import { SpaceBootBrandSync } from '@web/components/space-boot-brand-sync';
 
 function sizedHeroBannerPreload(href: string) {
   if (!href || href === DEFAULT_SPACE_LEAD_IMAGE || isLikelyGifSrc(href)) {
@@ -67,9 +69,11 @@ export default async function DhoLayout({
   aside: React.ReactNode;
   children: React.ReactNode;
   tab: React.ReactNode;
-  params: Promise<{ id: string; lang: Locale }>;
+  // Next 16 checks layout params against `string`; narrow below.
+  params: Promise<{ id: string; lang: string }>;
 }) {
-  const { id: daoSlug, lang } = await params;
+  const { id: daoSlug, lang: rawLang } = await params;
+  const lang = rawLang as Locale;
   const tCommon = await getTranslations('Common');
 
   const spaceFromDb = await findSpaceBySlug({ slug: daoSlug }, { db });
@@ -99,9 +103,8 @@ export default async function DhoLayout({
   return (
     <SpaceAccentPortalBridge>
       {/*
-        Main column must span the full width next to side panels: `Container` max-width + `mx-auto`
-        centers content and leaves empty gutters — very visible when the Human chat panel narrows
-        the column (reads as a dead strip beside the hero / secondary chrome). Use padding only.
+        Same side inset as the wallet: `Container` centers the space and caps
+        its width. The ground stays on the full column, behind that inset.
       */}
       <div className="flex w-full min-w-0">
         {/*
@@ -112,17 +115,20 @@ export default async function DhoLayout({
         */}
         <div
           data-space-scroll-hold=""
-          className="mt-[2px] min-w-0 flex-1 px-4 md:mt-[6px] sm:px-5"
+          className="mt-[2px] min-w-0 flex-1 md:mt-[6px]"
           style={{ minHeight: 'var(--hypha-space-scroll-hold, 0px)' }}
         >
-          {/* Overview portals the mycelium into this host. It stays behind the column:
-              a sticky z-0 layer paints over later in-flow content, which hid the
-              renewal banner under the marble and left only its buttons visible. */}
-          <div
-            data-space-ground=""
-            className="pointer-events-none sticky top-0 z-0 h-0"
-          />
-          <div className="relative z-[1]">
+          {/*
+            size=xl: at lg (tablet dual-column) use the 1200 cap instead of
+            820 — side margins were eating the rail and clipping cards. xl+
+            stays 1200 (same as default md), so desktop is unchanged.
+          */}
+          <Container size="xl" className="relative z-[1]">
+            <SpaceBootBrandSync
+              slug={daoSlug}
+              title={spaceFromDb.title}
+              logoUrl={accentLogoHref}
+            />
             {/* React 19+: link rel="preload" is hoisted to document head.
                 Sized /_next/image URL only — never the UploadThing original. */}
             {showSpaceBanner
@@ -136,35 +142,40 @@ export default async function DhoLayout({
               defaultLogoSrc={DEFAULT_SPACE_AVATAR_IMAGE}
               actionsSlot={
                 <>
-                  <SpaceSettingsButton
-                    href={`${getDhoPathAgreements(
-                      lang,
-                      daoSlug,
-                    )}/select-settings-action`}
-                    variant="chrome"
-                    className="me-3"
-                  />
-                  {web3SpaceId !== undefined && (
-                    <SubscriptionBadge
+                  <div className="me-3 flex items-center gap-2">
+                    <SpaceMemberInviteButton
+                      spaceSlug={daoSlug}
+                      lang={lang}
                       web3SpaceId={web3SpaceId}
-                      className="rounded-none"
+                      variant="chrome"
                     />
-                  )}
-                  <SpaceModeLabel
-                    web3SpaceId={web3SpaceId}
-                    isSandbox={spaceFlags.includes('sandbox')}
-                    isDemo={spaceFlags.includes('demo')}
-                    isArchived={compactBannerSpaceArchived}
-                    configPath={`${getDhoPathAgreements(
-                      lang,
-                      daoSlug,
-                    )}/space-configuration`}
-                    className={
-                      compactBannerSpaceArchived
-                        ? '[&_.border-error-8]:rounded-none [&_.border-error-8]:border-error-8! [&_.border-error-8]:bg-transparent [&_.border-error-8]:text-foreground [&_.border-error-8]:hover:border-error-9! [&_.border-error-8]:hover:bg-transparent'
-                        : '[&_.border-accent-8]:rounded-none [&_.border-accent-8]:border-accent-8! [&_.border-accent-8]:bg-transparent [&_.border-accent-8]:text-foreground [&_.border-accent-8]:hover:border-accent-9! [&_.border-accent-8]:hover:bg-transparent'
-                    }
-                  />
+                    <SpaceSettingsButton
+                      lang={lang}
+                      spaceSlug={daoSlug}
+                      variant="chrome"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 empty:hidden">
+                    {web3SpaceId !== undefined && (
+                      <SubscriptionBadge
+                        web3SpaceId={web3SpaceId}
+                        className="rounded-none"
+                      />
+                    )}
+                    <SpaceModeLabel
+                      web3SpaceId={web3SpaceId}
+                      isSandbox={spaceFlags.includes('sandbox')}
+                      isDemo={spaceFlags.includes('demo')}
+                      isArchived={compactBannerSpaceArchived}
+                      lang={lang}
+                      spaceSlug={daoSlug}
+                      className={
+                        compactBannerSpaceArchived
+                          ? '[&_.border-error-8]:rounded-none [&_.border-error-8]:border-error-8! [&_.border-error-8]:bg-transparent [&_.border-error-8]:text-foreground [&_.border-error-8]:hover:border-error-9! [&_.border-error-8]:hover:bg-transparent'
+                          : '[&_.border-accent-8]:rounded-none [&_.border-accent-8]:border-accent-8! [&_.border-accent-8]:bg-transparent [&_.border-accent-8]:text-foreground [&_.border-accent-8]:hover:border-accent-9! [&_.border-accent-8]:hover:bg-transparent'
+                      }
+                    />
+                  </div>
                 </>
               }
               banner={
@@ -193,11 +204,15 @@ export default async function DhoLayout({
                   revealMetaLabel={tCommon('spaceBannerRevealMeta')}
                   footerTrailing={
                     <>
+                      <SpaceMemberInviteButton
+                        spaceSlug={daoSlug}
+                        lang={lang}
+                        web3SpaceId={web3SpaceId}
+                        variant="hero"
+                      />
                       <SpaceSettingsButton
-                        href={`${getDhoPathAgreements(
-                          lang,
-                          daoSlug,
-                        )}/select-settings-action`}
+                        lang={lang}
+                        spaceSlug={daoSlug}
                         variant="hero"
                         className="me-3"
                       />
@@ -213,10 +228,9 @@ export default async function DhoLayout({
                         isSandbox={spaceFlags.includes('sandbox')}
                         isDemo={spaceFlags.includes('demo')}
                         isArchived={compactBannerSpaceArchived}
-                        configPath={`${getDhoPathAgreements(
-                          lang,
-                          daoSlug,
-                        )}/space-configuration`}
+                        lang={lang}
+                        spaceSlug={daoSlug}
+                        onHeroBackground
                         className={
                           compactBannerSpaceArchived
                             ? '[&_.border-error-8]:rounded-none [&_.border-error-8]:border-error-8! [&_.border-error-8]:bg-transparent [&_.border-error-8]:text-white [&_.border-error-8]:hover:border-error-9! [&_.border-error-8]:hover:bg-transparent'
@@ -254,7 +268,7 @@ export default async function DhoLayout({
             </div>
             {tab}
             {children}
-          </div>
+          </Container>
         </div>
         {aside}
       </div>

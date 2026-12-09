@@ -3,12 +3,12 @@
 import { db } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../../common/server/types';
 import { findAllSpaces } from '@hypha-platform/core/server';
-import { Space, isSpaceArchived } from '@hypha-platform/core/client';
-import {
-  fetchSpaceDetails,
-  fetchSpaceProposalsIds,
-} from '@hypha-platform/core/client';
+import type { Space } from '../../types';
+import { isSpaceArchived } from '../../utils';
+import { fetchSpaceDetails } from '../../shared/web3/fetch-space-details';
+import { fetchSpaceProposalsIds } from '../../client/web3/fetch/fetchSpaceProposalsIds';
 import { formMap, readWithWarmupRetry } from './internal';
+import { attachEnergyEnabled } from '../attach-energy-enabled';
 import { mapDbSpaceToSpace } from '../map-db-space';
 
 interface GetAllSpacesProps {
@@ -93,11 +93,15 @@ export async function getAllSpaces(
       };
     });
 
+    const withEnergy = await attachEnergyEnabled(enrichedSpaces, {
+      db: connection,
+    });
+
     if (props.omitArchived) {
-      return enrichedSpaces.filter((space) => !isSpaceArchived(space));
+      return withEnergy.filter((space) => !isSpaceArchived(space));
     }
 
-    return enrichedSpaces;
+    return withEnergy;
   } catch (error) {
     console.error('[getAllSpaces] Failed to fetch spaces from database', {
       error,

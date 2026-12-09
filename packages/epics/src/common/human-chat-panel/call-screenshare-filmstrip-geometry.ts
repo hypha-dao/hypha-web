@@ -1,5 +1,8 @@
-/** Narrow vertical dock / Document PiP while the presenter shares their screen. */
-export const SCREENSHARE_FILMSTRIP_DOCK_WIDTH = 196;
+/**
+ * Narrow vertical dock while the presenter shares their screen: fits the four 48px toolbar
+ * buttons with their gaps and padding (#2734). Document PiP has its own width.
+ */
+export const SCREENSHARE_FILMSTRIP_DOCK_WIDTH = 272;
 
 export const SCREENSHARE_FILMSTRIP = {
   tileGapPx: 6,
@@ -35,25 +38,6 @@ export function resolveScreenshareFilmstripContentWidth(
   return Math.max(96, dockWidth - 2 * SCREENSHARE_FILMSTRIP.tilePaddingPx);
 }
 
-export function resolveScreenshareFilmstripTilesPerPage(input: {
-  stageHeight: number;
-  contentWidth?: number;
-  needsPagination: boolean;
-}): number {
-  const contentWidth =
-    input.contentWidth ?? resolveScreenshareFilmstripContentWidth();
-  const tileHeight = computeScreenshareFilmstripTileHeight(contentWidth);
-  const tileBlock = tileHeight + SCREENSHARE_FILMSTRIP.tileGapPx;
-  const paginationReserve = input.needsPagination
-    ? SCREENSHARE_FILMSTRIP.paginationPx
-    : 0;
-  const available = Math.max(tileHeight, input.stageHeight - paginationReserve);
-  return Math.max(
-    1,
-    Math.floor((available + SCREENSHARE_FILMSTRIP.tileGapPx) / tileBlock),
-  );
-}
-
 export function resolveScreenshareDockHeight(input: {
   participantCount: number;
   showBanner?: boolean;
@@ -63,6 +47,11 @@ export function resolveScreenshareDockHeight(input: {
   compactBanner?: boolean;
   viewportMaxHeight?: number;
   dockWidth?: number;
+  /**
+   * Measured header + bar (+ notices) of the panel (#2597); replaces the header and footer
+   * estimates when known.
+   */
+  chromePx?: number;
 }): number {
   const participantCount = Math.max(1, Math.floor(input.participantCount));
   const dockWidth = input.dockWidth ?? SCREENSHARE_FILMSTRIP_DOCK_WIDTH;
@@ -82,7 +71,10 @@ export function resolveScreenshareDockHeight(input: {
   const browserChrome = input.documentPip
     ? SCREENSHARE_FILMSTRIP.pipBrowserChromePx
     : 0;
-  const chrome = header + footer + browserChrome;
+  const chrome =
+    (input.chromePx != null && Number.isFinite(input.chromePx)
+      ? Math.max(0, input.chromePx)
+      : header + footer) + browserChrome;
   const viewportMax =
     input.viewportMaxHeight ??
     (typeof window !== 'undefined'

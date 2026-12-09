@@ -152,6 +152,7 @@ import {
   isLocalScreenshareActiveInRoom,
   isRemoteScreenshareActiveInRoom,
   localPreviewStreamFromRoom,
+  sameLocalPreviewTracks,
   matrixUserIdFromLiveKitParticipant,
   readParticipantsFromLiveKitRoom,
   readParticipantsFromRtcMemberships,
@@ -493,6 +494,10 @@ export function useSpaceGroupCall(
   const screenshareStopHandlersCleanupRef = useRef<(() => void) | null>(null);
   const screenshareSurfaceModeRef =
     useRef<CallScreenshareSurfaceMode>('browser');
+  /** #2740: reports why the current share start failed (the browser's error name). */
+  const screenshareStartErrorRef = useRef<((errorName: string) => void) | null>(
+    null,
+  );
   const setScreensharingEnabledRef = useRef<
     (enabled: boolean) => Promise<void>
   >(async () => undefined);
@@ -1510,7 +1515,11 @@ export function useSpaceGroupCall(
       setLocalPreviewStream(null);
       return;
     }
-    setLocalPreviewStream(localPreviewStreamFromRoom(lkRoom));
+    /** #2735: keep the same stream object when the tracks did not change (no tile rebind). */
+    const next = localPreviewStreamFromRoom(lkRoom);
+    setLocalPreviewStream((prev) =>
+      sameLocalPreviewTracks(prev, next) ? prev : next,
+    );
   }, []);
 
   /** #2789: re-reads the cameras without asking for permission (no ids before it is granted). */
@@ -1846,6 +1855,12 @@ export function useSpaceGroupCall(
     [refreshLocalPreview, scheduleFeedBatched],
   );
 
+  const reportScreenshareStartError = useCallback((e: unknown) => {
+    const report = screenshareStartErrorRef.current;
+    screenshareStartErrorRef.current = null;
+    report?.(e instanceof Error ? e.name : 'Error');
+  }, []);
+
   const enableLocalScreenshareDirect = useCallback(
     async (lkRoom: LiveKitRoom) => {
       try {
@@ -1860,6 +1875,7 @@ export function useSpaceGroupCall(
           clearOrphanedMatrixScreenshareStreams(client);
           syncLocalScreenshareState(lkRoom);
           setScreenshareTabAudioMissing(false);
+          reportScreenshareStartError(e);
           if (isPermissionLikeGroupCallError(e)) {
             setScreenshareErrorCode('PERMISSION_DENIED');
           } else {
@@ -1869,6 +1885,7 @@ export function useSpaceGroupCall(
           return;
         }
         syncLocalScreenshareState(lkRoom);
+        screenshareStartErrorRef.current = null;
         const shareStream = localScreenshareStreamFromLiveKitRoom(lkRoom);
         setScreenshareTabAudioMissing(
           screenshareStreamIsBrowserTab(shareStream) &&
@@ -1885,6 +1902,7 @@ export function useSpaceGroupCall(
         clearOrphanedMatrixScreenshareStreams(client);
         syncLocalScreenshareState(lkRoom);
         setScreenshareTabAudioMissing(false);
+        reportScreenshareStartError(e);
         if (isPermissionLikeGroupCallError(e)) {
           setScreenshareErrorCode('PERMISSION_DENIED');
         } else {
@@ -1895,6 +1913,7 @@ export function useSpaceGroupCall(
     },
     [
       client,
+      reportScreenshareStartError,
       scheduleFeedBatched,
       syncLocalScreenshareState,
       applyScreenshareContentHints,
@@ -3065,7 +3084,11 @@ export function useSpaceGroupCall(
   const setScreensharingEnabled = useCallback(
     (
       enabled: boolean,
-      options?: { surfaceMode?: CallScreenshareSurfaceMode },
+      options?: {
+        surfaceMode?: CallScreenshareSurfaceMode;
+        /** Called with the browser's error name if this share start fails. */
+        onStartError?: (errorName: string) => void;
+      },
     ) => {
       if (options?.surfaceMode) {
         screenshareSurfaceModeRef.current = options.surfaceMode;
@@ -3125,6 +3148,11 @@ export function useSpaceGroupCall(
               ? 'no-remote-owner-detected'
               : 'remote-owner-is-self',
           });
+          /**
+           * Set only for a start that really runs (starts are queued; no-op and takeover
+           * paths return earlier), so it reports only this start's own failure.
+           */
+          screenshareStartErrorRef.current = options?.onStartError ?? null;
           await enableLocalScreenshareDirect(lkRoom);
           return;
         }

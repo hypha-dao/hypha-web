@@ -6,6 +6,8 @@ import {
   ActionCapabilitiesProvider,
   ActionGate,
   resolveActionStatus,
+  useAiAskEnabled,
+  useQuestEditEnabled,
   type ActionCapabilitiesValue,
   type ActionKind,
 } from '../action-capabilities';
@@ -133,6 +135,8 @@ describe('create capabilities', () => {
     'create-signal',
     'create-agreement',
     'create-contribution',
+    'create-quest',
+    'compass-write',
     'create-proposal',
   ];
 
@@ -165,12 +169,23 @@ describe('create capabilities', () => {
       'create-contribution',
       'create-proposal',
     ]);
-    expect(only(['proposal', 'Signal', ''])).toEqual([]);
+    // `quest` is not a proposal type: it never lights the proposal menu.
+    expect(only(['quest'])).toEqual(['create-quest']);
+    // `compass` covers Compass writes and its ratify proposal only: it does
+    // not light the proposal menu (that is agreements and contributions).
+    expect(only(['compass'])).toEqual(['compass-write']);
+    expect(only(['proposal', 'Signal', 'context', ''])).toEqual([]);
   });
 
   it('does not make the other create flows live (memory, tokens, calendar)', () => {
     const all = value({
-      createActions: ['signal', 'agreement', 'contribution'],
+      createActions: [
+        'signal',
+        'agreement',
+        'contribution',
+        'quest',
+        'compass',
+      ],
     });
     for (const kind of ['create-flow', 'calendar-write', 'claim'] as const) {
       expect(resolveActionStatus(all, kind), kind).toBe('hidden');
@@ -184,5 +199,47 @@ describe('create capabilities', () => {
     expect(
       gate('create-signal', value({ createActions: ['agreement'] })),
     ).not.toContain('live control');
+  });
+});
+
+describe('quest editing and the Space assistant', () => {
+  const probe = (provider?: ActionCapabilitiesValue) => {
+    function Probe() {
+      return (
+        <p>
+          edit:{String(useQuestEditEnabled())} ask:{String(useAiAskEnabled())}
+        </p>
+      );
+    }
+    return renderToStaticMarkup(
+      provider ? (
+        <ActionCapabilitiesProvider value={provider}>
+          <Probe />
+        </ActionCapabilitiesProvider>
+      ) : (
+        <Probe />
+      ),
+    ).replace(/<!-- -->/g, '');
+  };
+
+  it('main app (no provider): the assistant is on; quest edit is not a capability', () => {
+    expect(probe()).toContain('edit:false ask:true');
+  });
+
+  it('a white-label tree never shows the assistant', () => {
+    for (const createActions of [undefined, [], ['quest']]) {
+      expect(probe(value({ createActions })), String(createActions)).toContain(
+        'ask:false',
+      );
+    }
+  });
+
+  it('quest editing follows the `quest` create action only', () => {
+    expect(probe(value({ createActions: ['quest'] }))).toContain('edit:true');
+    for (const createActions of [undefined, [], ['signal', 'compass']]) {
+      expect(probe(value({ createActions })), String(createActions)).toContain(
+        'edit:false',
+      );
+    }
   });
 });

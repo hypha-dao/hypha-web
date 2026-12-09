@@ -1,14 +1,14 @@
 'use client';
 
 import useSWR from 'swr';
-import { Address } from '@hypha-platform/core/client';
+import type { Address } from '@hypha-platform/core/network-directory';
 import {
-  getMemberSpaces,
-  publicClient,
-  getSpacesForDelegate,
   getDelegators,
+  getMemberSpaces,
   getSpaceDetails,
-} from '@hypha-platform/core/client';
+  getSpacesForDelegate,
+  publicClient,
+} from '@hypha-platform/core/space-chain';
 
 export function useMemberWeb3SpaceIds({
   personAddress,

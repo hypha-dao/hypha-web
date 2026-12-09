@@ -3,6 +3,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import {
   type CallConnectionLevel,
+  type CallOwnStatus,
   type CallConnectionQualityState,
   EMPTY_CALL_CONNECTION_QUALITY,
 } from '@hypha-platform/core/client';
@@ -46,4 +47,12 @@ export function useCallParticipantConnectionLevel(
 /** Shown level of the local member's own connection. */
 export function useLocalCallConnectionLevel(): CallConnectionLevel {
   return useContext(CallConnectionQualityContext).local;
+}
+
+/**
+ * #2863: the member's own status (good, weak, lost, reconnecting, checking), always, not only
+ * when it is bad. Null outside a call, so nothing renders there.
+ */
+export function useLocalCallConnectionStatus(): CallOwnStatus | null {
+  return useContext(CallConnectionQualityContext).localStatus;
 }

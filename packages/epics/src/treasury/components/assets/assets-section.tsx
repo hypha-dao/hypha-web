@@ -1,5 +1,5 @@
 'use client';
-import { FC } from 'react';
+import { FC, useCallback, useEffect, useState } from 'react';
 import { AssetsList } from './assets-list';
 import { Text } from '@radix-ui/themes';
 import { useAssetsSection } from '../../hooks/use-assets-section';
@@ -8,6 +8,8 @@ import { Button } from '@hypha-platform/ui';
 import { CopyIcon, RadiobuttonIcon } from '@radix-ui/react-icons';
 import Link from 'next/link';
 import { Empty } from '../../../common';
+import { ExpandableToolbarSearch } from '../../../common/expandable-toolbar-search';
+import { SpaceEmptyCard } from '../../../common/space-empty-card';
 import { ActionGate } from '../../../common/action-capabilities';
 import { Input } from '@hypha-platform/ui';
 import { useAuthentication } from '@hypha-platform/authentication';
@@ -19,7 +21,13 @@ import {
 } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';
-import { SearchIcon } from 'lucide-react';
+import { Wallet } from 'lucide-react';
+import { TreasuryFeedLayoutToggle } from './treasury-feed-layout-toggle';
+import {
+  readStoredTreasuryFeedLayout,
+  writeStoredTreasuryFeedLayout,
+  type TreasuryFeedLayout,
+} from '../../utils/treasury-feed-layout';
 
 type AssetSectionProps = {
   basePath: string;
@@ -56,6 +64,18 @@ export const AssetsSection: FC<AssetSectionProps> = ({
   } = useAssetsSection();
 
   const { isAuthenticated, canLogin } = useAuthentication();
+  const [layout, setLayout] = useState<TreasuryFeedLayout>(
+    readStoredTreasuryFeedLayout,
+  );
+
+  useEffect(() => {
+    setLayout(readStoredTreasuryFeedLayout());
+  }, []);
+
+  const handleLayoutChange = useCallback((next: TreasuryFeedLayout) => {
+    setLayout(next);
+    writeStoredTreasuryFeedLayout(next);
+  }, []);
 
   const isDisabled = !(isAuthenticated && (isMember || isDelegate));
   const tooltipMessage = !isAuthenticated
@@ -65,79 +85,92 @@ export const AssetsSection: FC<AssetSectionProps> = ({
     : '';
 
   const renderFilterAndButtons = () => (
-    <div className="flex w-full flex-col gap-3 lg:flex-row lg:items-center">
+    <div className="flex w-full min-w-0 flex-col gap-3">
       <div className="shrink-0 whitespace-nowrap text-4 text-foreground">
         {tTreasury('balance')} | {totalBalance}
       </div>
-      <div className="flex min-w-0 w-full items-center gap-2 lg:min-w-0 lg:flex-1 lg:gap-3">
-        <Input
-          className="min-w-0 flex-1"
+      <div className="relative flex w-full min-w-0 flex-nowrap items-center gap-2">
+        <ExpandableToolbarSearch
           placeholder={tTreasury('searchTokens')}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          ariaLabel={tTreasury('searchTokens')}
+          onChange={setSearchTerm}
+          desktopClassName="hidden min-w-0 flex-1 sm:block"
+          inputClassName="min-w-0"
         />
-        <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-foreground">
+        <label className="hidden min-w-0 shrink-0 items-center gap-1.5 text-sm text-foreground sm:inline-flex">
           <Input
             type="checkbox"
             checked={hideSmallBalances}
             onChange={(e) => setHideSmallBalances(e.target.checked)}
             className="h-4 w-4 shrink-0 accent-accent-9"
           />
-          <span className="whitespace-nowrap">{tTreasury('hideSmall')}</span>
+          <span className="truncate">{tTreasury('hideSmall')}</span>
         </label>
-      </div>
-      {canLogin ? (
-        <div className="flex w-full items-center justify-end gap-2 lg:w-auto lg:shrink-0">
-          <ActionGate
-            kind="create-flow"
-            fullAppPath={`${basePath}/create/issue-new-token?hideBack=true`}
-            label={tTreasury('newToken')}
-          >
-            {isDisabled ? (
-              <Button
-                colorVariant="accent"
-                variant="outline"
-                disabled
-                title={tooltipMessage || ''}
-              >
-                <RadiobuttonIcon />
-                {tTreasury('newToken')}
-              </Button>
-            ) : (
-              <Button
-                asChild
-                colorVariant="accent"
-                variant="outline"
-                title={tooltipMessage || ''}
-              >
-                <Link
-                  href={`${basePath}/create/issue-new-token?hideBack=true`}
-                  scroll={false}
+        <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 sm:ml-0">
+          <TreasuryFeedLayoutToggle
+            layout={layout}
+            onChange={handleLayoutChange}
+          />
+          {canLogin ? (
+            <>
+              <div className="hidden sm:contents">
+                <ActionGate
+                  kind="create-flow"
+                  fullAppPath={`${basePath}/create/issue-new-token?hideBack=true`}
+                  label={tTreasury('newToken')}
+                  className="shrink-0"
                 >
-                  <RadiobuttonIcon />
-                  {tTreasury('newToken')}
-                </Link>
-              </Button>
-            )}
-          </ActionGate>
+                  {isDisabled ? (
+                    <Button
+                      className="shrink-0"
+                      colorVariant="accent"
+                      variant="outline"
+                      disabled
+                      title={tooltipMessage || ''}
+                    >
+                      <RadiobuttonIcon />
+                      {tTreasury('newToken')}
+                    </Button>
+                  ) : (
+                    <Button
+                      asChild
+                      className="shrink-0"
+                      colorVariant="accent"
+                      variant="outline"
+                      title={tooltipMessage || ''}
+                    >
+                      <Link
+                        href={`${basePath}/create/issue-new-token?hideBack=true`}
+                        scroll={false}
+                      >
+                        <RadiobuttonIcon />
+                        {tTreasury('newToken')}
+                      </Link>
+                    </Button>
+                  )}
+                </ActionGate>
+              </div>
 
-          <ActionGate
-            kind="wallet-action"
-            fullAppPath={basePath}
-            label={tTreasury('depositFunds')}
-          >
-            <Button
-              className={cn(isDisabled && 'cursor-not-allowed')}
-              title={tooltipMessage || ''}
-              onClick={fundWallet}
-              disabled={isDisabled}
-            >
-              <CopyIcon />
-              {tTreasury('depositFunds')}
-            </Button>
-          </ActionGate>
+              <ActionGate
+                kind="wallet-action"
+                fullAppPath={basePath}
+                label={tTreasury('depositFunds')}
+                className="shrink-0"
+              >
+                <Button
+                  className={cn('shrink-0', isDisabled && 'cursor-not-allowed')}
+                  title={tooltipMessage || ''}
+                  onClick={fundWallet}
+                  disabled={isDisabled}
+                >
+                  <CopyIcon />
+                  {tTreasury('depositFunds')}
+                </Button>
+              </ActionGate>
+            </>
+          ) : null}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 
@@ -145,19 +178,27 @@ export const AssetsSection: FC<AssetSectionProps> = ({
     <div className="flex flex-col w-full justify-center items-center gap-4">
       <div className="w-full">{renderFilterAndButtons()}</div>
       {filteredAssets.length === 0 && !isLoading ? (
-        <Empty>
-          <p>
-            {searchTerm.trim()
-              ? tTreasury('emptyAssetsSearch')
-              : tTreasury('emptyAssetsTreasury')}
-          </p>
-        </Empty>
+        searchTerm.trim() || hideSmallBalances || activeFilter !== 'all' ? (
+          <Empty>
+            <p>
+              {searchTerm.trim()
+                ? tTreasury('emptyAssetsSearch')
+                : tTreasury('emptyAssetsTreasury')}
+            </p>
+          </Empty>
+        ) : (
+          <SpaceEmptyCard
+            icon={Wallet}
+            title={tTreasury('emptyCard.assetsTitle')}
+            description={tTreasury('emptyAssetsTreasury')}
+          />
+        )
       ) : (
         <AssetsList
-          basePath={`${basePath}/token`}
           assets={filteredAssets}
           activeFilter={activeFilter}
           isLoading={isLoading}
+          layout={layout}
         />
       )}
       {hasMore &&

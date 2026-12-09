@@ -1,6 +1,6 @@
 'use client';
 
-import { HYPHA_SCREEN_SHARE_CAPTURE_ROOT_ID } from '@hypha-platform/core/client';
+import { HYPHA_SCREEN_SHARE_CAPTURE_ROOT_ID } from '@hypha-platform/core/screenshare-capture';
 import React, {
   Suspense,
   useCallback,
@@ -9,13 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Menu,
-  MessageCircle,
-  PanelLeftClose,
-  Phone,
-  Sparkles,
-} from 'lucide-react';
+import { Menu, PanelLeftClose, Sparkles } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   SidebarProvider,
@@ -25,7 +19,6 @@ import {
   useIsMobile,
 } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
-import { useJwt } from '@hypha-platform/core/client';
 import {
   AiPanelProvider,
   HumanChatPanelProvider,
@@ -41,20 +34,20 @@ import {
   useIsNetworkContext,
   useIsSpaceContext,
 } from './use-is-space-context';
-import { useGlobalCallDock } from './global-call-dock-context';
-import { useCallMembershipRegistry } from './human-chat-panel/use-call-membership-registry';
 import { HumanChatPanelErrorBoundary } from './human-chat-panel/human-chat-panel-error-boundary';
 import { shouldPreventChatSheetEscapeDismiss } from './human-chat-panel/composer-escape';
 import { PanelDualSidebarScrollBridge } from './panel-main-column-scroll-bridge';
 import { PanelScrollInset } from './panel-scroll-inset';
 import { resolveSidebarInsetPx } from './panel-scroll-insets';
 import { APP_CHROME_ICON_TRIGGER } from './chrome-radius';
-import { useOpenSpacePublicChat } from './use-open-space-public-chat';
 
 // ─── Panel Providers ─────────────────────────────────────────────────────────
 // Owns the open/close state for both panels and wraps children with the
 // context providers. This allows components outside PanelWrapLayout (like
 // MenuTop) to access panel state via useAiPanel() and useHumanChatPanel().
+
+/** Matches Tailwind `xl` — bottom tab bar and mobile space switcher appear here. */
+const DESKTOP_CHROME_BREAKPOINT_PX = 1280;
 
 export function PanelProviders({ children }: { children: React.ReactNode }) {
   const [leftOpen, setLeftOpen] = useState(false);
@@ -92,6 +85,23 @@ export function PanelProviders({ children }: { children: React.ReactNode }) {
       setLeftOverlayVisible(false);
       return next;
     });
+  }, []);
+
+  // Below xl the bottom tab bar owns space nav. Close the hamburger overlay
+  // when chrome goes mobile, but leave the AI conversation open — the top-bar
+  // sparkles control opens that chat as a sheet on small viewports.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia(
+      `(min-width: ${DESKTOP_CHROME_BREAKPOINT_PX}px)`,
+    );
+    const sync = () => {
+      if (mq.matches) return;
+      setLeftOverlayVisible(false);
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
   }, []);
 
   return (
@@ -250,122 +260,6 @@ export function AiPanelTrigger() {
   );
 }
 
-export function HumanSidebarTrigger() {
-  const {
-    open,
-    toggle,
-    openHumanChatPanel,
-    focusedSpaceChat,
-    unreadMentionCount,
-  } = useHumanChatPanel();
-  const {
-    openPublicChat,
-    opening: openingPublicChat,
-    error: publicChatError,
-  } = useOpenSpacePublicChat();
-  const { open: leftOpen, overlayVisible, closeAiPanel } = useAiPanel();
-  const t = useTranslations('HumanChatPanel');
-  const tCommon = useTranslations('Common');
-  const publicChatErrorMessage =
-    publicChatError === 'matrix'
-      ? tCommon('signIn')
-      : publicChatError === 'failed'
-      ? t('failedToJoinRoom')
-      : null;
-  const pathname = usePathname();
-  const isSpace = useIsSpaceContext();
-  const isNetwork = useIsNetworkContext();
-  const mutuallyExclusive = useMutuallyExclusivePanels();
-  const { activeRoomId } = useGlobalCallDock();
-  const { jwt } = useJwt();
-  const elsewhereCallEntries = useCallMembershipRegistry({
-    excludeRoomIds: [activeRoomId],
-    getAccessToken: async () => jwt,
-    hasAccessToken: Boolean(jwt),
-  });
-  const hasCallElsewhere = elsewhereCallEntries.length > 0;
-  const hasUnreadMentions = isSpace && unreadMentionCount > 0;
-
-  // Hide the header trigger while the panel is open. Unread mentions only exist in a space.
-  if (!showsHumanChatIcon(pathname, isSpace, isNetwork) || open) return null;
-
-  const openPanelLabel = hasUnreadMentions
-    ? t('openPanelWithUnreadMentions')
-    : t('openPanel');
-
-  return (
-    // `APP_CHROME_ICON_TRIGGER` has `overflow-hidden`, which clips a badge positioned
-    // outside the icon's bounds — so the badge lives on this unclipped wrapper instead
-    // of inside the button.
-    <span className="relative inline-flex">
-      <button
-        type="button"
-        onClick={() => {
-          if (open) {
-            toggle();
-            return;
-          }
-          if (mutuallyExclusive && (leftOpen || overlayVisible)) {
-            closeAiPanel();
-          }
-          if (focusedSpaceChat?.slug) {
-            if (openingPublicChat) return;
-            // Map-selected space: same public channel as Connect, not the
-            // member room stored on `focusedSpaceChat.roomId`.
-            void openPublicChat({
-              slug: focusedSpaceChat.slug,
-              title: focusedSpaceChat.title,
-              description: focusedSpaceChat.description,
-              memberRoomId: focusedSpaceChat.roomId,
-            });
-            return;
-          }
-          openHumanChatPanel();
-        }}
-        aria-expanded={open}
-        aria-describedby={
-          publicChatErrorMessage ? 'map-space-public-chat-error' : undefined
-        }
-        className={APP_CHROME_ICON_TRIGGER}
-        title={openPanelLabel}
-        aria-label={openPanelLabel}
-      >
-        <MessageCircle className="craft-icon" />
-      </button>
-      {publicChatErrorMessage ? (
-        <p
-          id="map-space-public-chat-error"
-          role="status"
-          className="absolute right-0 top-full z-20 mt-1 w-max max-w-56 border border-border bg-background px-2 py-1 text-1 text-neutral-11"
-        >
-          {publicChatErrorMessage}
-        </p>
-      ) : null}
-      {hasCallElsewhere ? (
-        <span className="pointer-events-none absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-9 opacity-60" />
-          {/* h-4.5/w-4.5 isn't valid here — see the matching comment in
-              human-chat-panel-elsewhere-call-indicator.tsx. */}
-          <span className="relative flex h-[18px] w-[18px] items-center justify-center rounded-full bg-success-9 ring-2 ring-background">
-            <Phone className="h-3 w-3 text-white" strokeWidth={2.5} />
-          </span>
-        </span>
-      ) : null}
-      {hasUnreadMentions ? (
-        <span
-          className={
-            hasCallElsewhere
-              ? 'pointer-events-none absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-warning-9 ring-2 ring-background'
-              : 'pointer-events-none absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-warning-9 ring-2 ring-background'
-          }
-          aria-hidden="true"
-          data-testid="human-chat-unread-mention-dot"
-        />
-      ) : null}
-    </span>
-  );
-}
-
 // ─── Panel Slot Types ────────────────────────────────────────────────────────
 
 type PanelSlot = {
@@ -487,26 +381,47 @@ export function PanelWrapLayout({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const leftExpanded = Boolean(leftOpen || leftOverlayVisible);
   const isMobileViewport = viewportWidth < MOBILE_PANEL_BREAKPOINT_PX;
+  // Icon rail + Ask always dock on the left. Below xl the collapsed rail is
+  // CSS-hidden (spaces rail / bottom tabs own that band) — do not reserve it.
+  const isDesktopChrome = viewportWidth >= DESKTOP_CHROME_BREAKPOINT_PX;
+  /**
+   * Bottom-tab band (phone + iPad): open the AI conversation from the right.
+   * Phone: overlay sheet (full width). iPad: docked right rail like messages
+   * so the main column still scrolls and the footer stays reachable.
+   * Hamburger overlay stays on the left dock — never flip that edge.
+   */
+  const presentAiFromRight =
+    !isOnboarding &&
+    isDesktopChrome === false &&
+    leftOpen &&
+    !leftOverlayVisible;
+  const forceAiSheet = presentAiFromRight && isMobileViewport;
+  const dockAiOnRight = presentAiFromRight && !isMobileViewport;
   // Desktop conversation sits beside the icon rail, so the left track is
   // rail + panel. The hamburger menu still replaces the rail and stays 320px.
   // Below md the sheet stays full width and does not reserve a rail column.
-  // Collapsed icon rail hides below xl via Sidebar CSS (spaces rail owns that band).
   const dockIconRailBesideAi =
-    !isOnboarding && !isMobileViewport && leftOpen && !leftOverlayVisible;
+    !isOnboarding && isDesktopChrome && leftOpen && !leftOverlayVisible;
   const leftIconRailPx = dockIconRailBesideAi ? LEFT_SIDEBAR_ICON_WIDTH_PX : 0;
   const leftExpandedWidthPx = LEFT_AI_PANEL_WIDTH_PX + leftIconRailPx;
-  // Mobile sheets do not reserve a column — footprint stays 0 so dual-panel
-  // compact math and fixed chrome insets stay aligned with the full-width column.
+  // Phone / below-xl: no left rail footprint. Desktop: reserve icon rail or
+  // expanded conversation column.
   const leftFootprintPx =
-    isOnboarding || isMobileViewport
+    isOnboarding || isMobileViewport || !isDesktopChrome || dockAiOnRight
       ? 0
       : leftExpanded
       ? leftExpandedWidthPx
       : showAiPanel
       ? LEFT_SIDEBAR_ICON_WIDTH_PX
       : 0;
-  const rightFootprintPx =
-    isMobileViewport || !(rightOpen && effectiveRight) ? 0 : 320;
+  // iPad Ask docks on the right — count that width here, not as a left rail.
+  const rightFootprintPx = isMobileViewport
+    ? 0
+    : dockAiOnRight && leftExpanded
+    ? 320
+    : rightOpen && effectiveRight
+    ? 320
+    : 0;
   const forceCompactPanels =
     Boolean(effectiveLeft && effectiveRight) &&
     (viewportWidth < DUAL_PANEL_MIN_VIEWPORT_PX ||
@@ -526,21 +441,28 @@ export function PanelWrapLayout({
     : RIGHT_SIDEBAR_WIDTH;
   const leftExpandedSidebarWidth = isOnboarding
     ? '100vw'
+    : dockAiOnRight
+    ? RIGHT_SIDEBAR_WIDTH
     : dockIconRailBesideAi
     ? `${leftExpandedWidthPx}px`
     : LEFT_SIDEBAR_EXPANDED_WIDTH;
+  // When Ask docks on the right, left inset stays 0 — the panel width belongs
+  // on `--sidebar-right-width` or the main column keeps a dead left band.
   const fallbackSidebarLeftPx =
-    !effectiveLeft || isOnboarding || isMobileViewport
+    !effectiveLeft || isOnboarding || isMobileViewport || dockAiOnRight
       ? '0px'
       : leftExpanded
       ? leftExpandedSidebarWidth
       : showAiPanel
       ? LEFT_SIDEBAR_ICON_WIDTH
       : '0px';
-  const fallbackSidebarRightPx =
-    isMobileViewport || !(rightOpen && effectiveRight)
-      ? '0px'
-      : rightSidebarWidth;
+  const fallbackSidebarRightPx = isMobileViewport
+    ? '0px'
+    : dockAiOnRight && leftExpanded
+    ? leftExpandedSidebarWidth
+    : rightOpen && effectiveRight
+    ? rightSidebarWidth
+    : '0px';
   const [sidebarLeftPx, setSidebarLeftPx] = useState(fallbackSidebarLeftPx);
   const [sidebarRightPx, setSidebarRightPx] = useState(fallbackSidebarRightPx);
 
@@ -626,7 +548,8 @@ export function PanelWrapLayout({
       const resolvedLeft = resolveSidebarInsetPx({
         isOnboarding,
         isMobileViewport,
-        sideActive: Boolean(effectiveLeft),
+        // Right-docked Ask must not keep a left inset active.
+        sideActive: Boolean(effectiveLeft) && !dockAiOnRight,
         measuredPx: nextLeft,
         hasGapNodes: hasLeftGap,
         fallbackPx: fallbackSidebarLeftPx,
@@ -634,7 +557,7 @@ export function PanelWrapLayout({
       const resolvedRight = resolveSidebarInsetPx({
         isOnboarding: false,
         isMobileViewport,
-        sideActive: Boolean(effectiveRight),
+        sideActive: Boolean(effectiveRight) || dockAiOnRight,
         measuredPx: nextRight,
         hasGapNodes: hasRightGap,
         fallbackPx: fallbackSidebarRightPx,
@@ -671,6 +594,7 @@ export function PanelWrapLayout({
       window.removeEventListener('resize', readSidebarWidths);
     };
   }, [
+    dockAiOnRight,
     effectiveLeft,
     effectiveRight,
     fallbackSidebarLeftPx,
@@ -697,6 +621,9 @@ export function PanelWrapLayout({
         leftPanelOpen={leftOpen}
         leftSidebarWidth={leftExpandedSidebarWidth}
         leftIconRailPx={leftIconRailPx}
+        aiSheetSide={forceAiSheet ? 'right' : 'left'}
+        forceAiSheet={forceAiSheet}
+        aiDockSide={dockAiOnRight ? 'right' : 'left'}
         onLeftOpenChange={(open) => {
           if (open === leftExpanded) return;
           if (open) {
@@ -791,10 +718,18 @@ export function PanelWrapLayout({
         }
       >
         <Sidebar
-          side="left"
+          side={dockAiOnRight ? 'right' : 'left'}
+          sheetSide={forceAiSheet ? 'right' : 'left'}
+          forceSheet={forceAiSheet}
           variant="sidebar"
           collapsible={leftCollapsibleMode}
-          mobileWidth={leftExpanded || isOnboarding ? '100vw' : undefined}
+          // Phone sheet: full bleed. iPad docks at RIGHT_SIDEBAR_WIDTH via
+          // --sidebar-width (same as messages) — no sheet, page keeps scrolling.
+          mobileWidth={
+            isOnboarding || forceAiSheet || (leftExpanded && !dockAiOnRight)
+              ? '100vw'
+              : undefined
+          }
           className="z-[50] overflow-visible"
         >
           {effectiveLeft.content}

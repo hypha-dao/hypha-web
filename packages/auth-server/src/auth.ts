@@ -5,7 +5,10 @@ import {
   getSessionFromCtx,
 } from 'better-auth/api';
 import { jwt } from 'better-auth/plugins';
-import { oauthProvider } from '@better-auth/oauth-provider';
+import {
+  oauthProvider,
+  verifyOAuthQueryParams,
+} from '@better-auth/oauth-provider';
 import { cimd } from '@better-auth/cimd';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
@@ -20,6 +23,11 @@ import {
   AUTH_SERVER_LOGIN_PATH,
   AUTH_SERVER_SCOPES,
   CLIENT_REGISTRATION_CEILING_SCOPES,
+  channelSlugOfResource,
+  declaredResources,
+  defaultClientResources,
+  kindOfResource,
+  mcpOrigin,
   REFRESH_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
   SCOPES_REQUIRING_SPACES_READ,
@@ -33,6 +41,15 @@ import {
 import { isPersonAllowed } from './gate';
 import { SPACE_GRANTS_CLAIM, grantClaimFor } from './grants';
 import { CLIENT_NAME_CLAIM, clientNameClaim } from './client-name';
+import { CALLER_CLAIM, type CallerKind } from './caller';
+import { ensureDefaultClientProfile } from './client-profiles';
+import {
+  checkTokenGrant,
+  ensureOwnChannelGrant,
+  healOwnChannelGrant,
+  linkClientFromGrants,
+  syncChannelResourceScopes,
+} from './channel-grants';
 import { redactingLog } from './redact';
 import { createIdentityBridge } from './identity-bridge';
 import { createPrivyProvider, type ProviderRegistry } from './providers';
@@ -45,6 +62,11 @@ export type AuthServerDeps = {
   fetchClientMetadataResource?: ClientMetadataResourceFetch;
   /** Access token lifetime override (tests). */
   accessTokenExpiresIn?: number;
+  /**
+   * Resources new clients are linked to (tests). Production links the configured MCP resource
+   * only (`defaultClientResources`).
+   */
+  clientDefaultResources?: readonly string[];
 };
 
 const FORBIDDEN = {
@@ -74,9 +96,107 @@ export function isInitialAuthorizeRequest(
 }
 
 /**
+ * True for the app's own authorize request: no signature (see `isInitialAuthorizeRequest`), or a
+ * `sig` that does not verify. The library drops an incoming `sig` and signs the query itself when
+ * it sends the person to sign in, so a made-up `sig` would otherwise pass for a resume and get its
+ * missing `resource` signed in. Only a signature made with this server's secret is a resume.
+ */
+export async function isUnverifiedAuthorizeRequest(
+  request: Request | undefined,
+  params: Record<string, unknown> | undefined,
+  secret: string,
+): Promise<boolean> {
+  if (isInitialAuthorizeRequest(request, params)) return true;
+  if (!request) return false;
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return false;
+  }
+  if (!url.pathname.endsWith('/oauth2/authorize')) return false;
+  const query =
+    request.method === 'POST'
+      ? new URLSearchParams(
+          Object.entries(params ?? {}).flatMap(([key, value]) =>
+            (Array.isArray(value) ? value : [value])
+              .filter((v): v is string => typeof v === 'string')
+              .map((v): [string, string] => [key, v]),
+          ),
+        ).toString()
+      : url.search.slice(1);
+  return !(await verifyOAuthQueryParams(query, secret));
+}
+
+/** True when the authorize request names at least one non-empty `resource`. */
+export function hasResourceParam(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim().length > 0;
+  return (
+    Array.isArray(value) &&
+    value.some((v) => typeof v === 'string' && v.trim().length > 0)
+  );
+}
+
+/**
+ * Not a resource this server knows, on purpose: it stands in for a missing `resource` so the
+ * library refuses the request with `invalid_target` (see `hypha-require-resource`).
+ */
+export const RESOURCE_REQUIRED_PLACEHOLDER = 'urn:hypha:resource-required';
+/**
+ * Stands in, the same way, for a request naming more than one MCP resource: a token is for one
+ * channel only (K148 D7), never an audience list valid on two (see `hypha-one-mcp-resource`).
+ */
+export const ONE_MCP_RESOURCE_PLACEHOLDER = 'urn:hypha:one-mcp-resource-only';
+
+/** The `resource` values of an authorize request (one or several). */
+export function resourceParams(value: unknown): string[] {
+  const values = Array.isArray(value) ? value : [value];
+  return values.filter(
+    (v): v is string => typeof v === 'string' && v.trim().length > 0,
+  );
+}
+
+/**
+ * True when an authorize request names MCP resources of more than one channel (the legacy `/mcp`
+ * and `/mcp/hypha` are both Hypha's, so asking for both is one channel).
+ */
+export function namesSeveralMcpResources(value: unknown): boolean {
+  return (
+    new Set(
+      resourceParams(value)
+        .filter((r) => kindOfResource(r) === 'mcp')
+        .map((r) => channelSlugOfResource(r)),
+    ).size > 1
+  );
+}
+
+/** Refusal of a token by the channel grant check: the app reconnects, or is not allowed there. */
+const NOT_GRANTED = {
+  error: 'invalid_grant',
+  error_description:
+    'This app is not allowed on this channel, or not with these permissions.',
+} as const;
+
+/**
+ * The parameters of an authorize request, from where the library reads them: the body of a
+ * POST, the query of a GET (better-call sets `query` to `{}` for a POST, so it never falls
+ * back to the body).
+ */
+function authorizeParams(ctx: {
+  method?: string;
+  body?: unknown;
+  query?: unknown;
+}): Record<string, unknown> | undefined {
+  const source = ctx.method === 'POST' ? ctx.body : ctx.query;
+  return source && typeof source === 'object'
+    ? (source as Record<string, unknown>)
+    : undefined;
+}
+
+/**
  * The scopes of the app's first authorize request with the implied ones added: `offline_access`
  * always (see `hypha-offline-access`), and `spaces:read` next to a scope that acts in the spaces
- * chosen under it (`signals:write`), so the page can show the space picker for it. The person can
+ * chosen under it (`signals:write`, `quests:write`), so the page can show the space picker for it. The person can
  * still untick them; an approval with the write scope but without `spaces:read` is refused.
  */
 export function withImpliedScopes(scopes: readonly string[]): string[] {
@@ -87,6 +207,30 @@ export function withImpliedScopes(scopes: readonly string[]): string[] {
   if (needsRead && !out.includes('spaces:read')) out.push('spaces:read');
   if (!out.includes('offline_access')) out.push('offline_access');
   return out;
+}
+
+/**
+ * Runs `attempt` once now; `ensure()` returns its result, or after a failure (-1, `onFailure`
+ * called) starts a new attempt, so a transient error heals at the next caller. Concurrent callers
+ * share one attempt. Never rejects.
+ */
+export function retryUntilSuccess(
+  attempt: () => Promise<number>,
+  onFailure: () => void,
+): { first: Promise<number>; ensure: () => Promise<number> } {
+  let current: Promise<number>;
+  let failed = false;
+  const run = () => {
+    failed = false;
+    current = attempt().catch(() => {
+      failed = true;
+      onFailure();
+      return -1;
+    });
+    return current;
+  };
+  const first = run();
+  return { first, ensure: () => (failed ? run() : current) };
 }
 
 export function createAuthServer(
@@ -100,6 +244,52 @@ export function createAuthServer(
 
   const gate = (personId: string | null | undefined) =>
     isPersonAllowed(config, personId);
+
+  const origin = mcpOrigin(config.resources);
+  // A metadata-document client gets its default profile and the grant on its own channel when the
+  // library creates its row, and again whenever the document is re-fetched (the library swallows
+  // hook errors, so a failed first write heals on the next refresh), then a link to the MCP
+  // resource of every channel that already granted it (a channel may approve a client before its
+  // first connection, K147). Never fails the registration itself; a failure is logged loudly.
+  const writeDefaultRecords = async (client: {
+    clientId: string;
+    name?: string | null;
+  }) => {
+    try {
+      await ensureDefaultClientProfile(pool, client);
+    } catch {
+      redactingLog('error', 'client profile write failed');
+    }
+    try {
+      await ensureOwnChannelGrant(pool, client.clientId);
+    } catch {
+      redactingLog('error', 'client channel grant write failed');
+    }
+    if (!origin) return;
+    try {
+      await linkClientFromGrants(pool, client.clientId, origin);
+    } catch {
+      redactingLog(
+        'error',
+        'client resource link from channel grants failed: its first connection to a granted channel is refused until the next metadata refresh',
+      );
+    }
+  };
+
+  // Channel resource rows live only in the database (the ops script writes them), so the seed
+  // below never updates them: bring their allowed scopes in line with the MCP write switch once per
+  // server start. The request handler waits for it before serving (`ensureChannelResourceSync`):
+  // after a failure each request tries again, and while it keeps failing with writes off the
+  // handler refuses to serve (a row could still offer a write scope). With writes on a stale row
+  // can only lack write scopes, so requests are served.
+  const channelResourceSync = retryUntilSuccess(
+    () => syncChannelResourceScopes(pool, config),
+    () =>
+      redactingLog(
+        'error',
+        'channel resource scope sync failed: retried at the next request',
+      ),
+  );
 
   const auth = betterAuth({
     baseURL: config.issuer,
@@ -190,10 +380,11 @@ export function createAuthServer(
         // expiry. It carries the (longer) query lifetime; the code is cut back to
         // AUTH_CODE_TTL_SECONDS at the token endpoint by the `hypha-code-ttl` hook below.
         codeExpiresIn: AUTH_QUERY_TTL_SECONDS,
-        // Declared with the allowed scopes of their channel (E52: MCP or API). `merge` so a
+        // Declared with the allowed scopes of their kind (E52: MCP or API). `merge` so a
         // resource row that already exists picks the declaration up (the default only inserts
         // missing rows), which is also how a change of the MCP write switch reaches the row.
-        resources: config.resources.map((identifier) => ({
+        // Includes the Hypha channel's `/mcp/hypha` next to a configured legacy `/mcp`.
+        resources: declaredResources(config.resources).map((identifier) => ({
           identifier,
           allowedScopes: allowedScopesForResource(identifier, config),
         })),
@@ -205,16 +396,45 @@ export function createAuthServer(
             // closed: no row means an empty list, never "all"; a person outside the allowlist
             // gets no token. The library hands this hook the client; the plugin hook below does not.
             claims: {
-              accessToken: async ({ user, client }) => {
+              accessToken: async ({ user, client, scopes, resources }) => {
                 if (!user || !gate(user.id)) {
                   throw new APIError('FORBIDDEN', FORBIDDEN);
                 }
+                // The channel grant (K145): the channel of the token's resource must allow the
+                // client, with every scope within its ceiling. Read live at the code exchange and
+                // at every refresh, so a suspended or revoked grant stops the next refresh. It
+                // can only refuse (the issued scopes are the library's).
+                // A client registered by the previous version (between migration 0115 and the
+                // deploy) has no grant row yet: it gets its default own-channel grant here.
+                const verdict = await healOwnChannelGrant(
+                  pool,
+                  client.clientId,
+                  () =>
+                    checkTokenGrant(pool, {
+                      clientId: client.clientId,
+                      resources: resources ?? [],
+                      scopes: scopes ?? [],
+                    }),
+                  (v) =>
+                    !v.ok &&
+                    (v.reason === 'no_channel' ||
+                      v.reason === 'no_active_grant'),
+                );
+                if (!verdict.ok) {
+                  redactingLog('warn', `token refused: ${verdict.reason}`);
+                  throw new APIError('BAD_REQUEST', NOT_GRANTED);
+                }
                 const clientName = clientNameClaim(client.name);
+                const caller: CallerKind = 'person';
                 return {
+                  // A person's token (code exchange and refresh): who the token acts for.
+                  [CALLER_CLAIM]: caller,
+                  // The spaces the person chose for this app on the token's channel only.
                   [SPACE_GRANTS_CLAIM]: await grantClaimFor(
                     pool,
                     user.id,
                     client.clientId,
+                    verdict.channelId,
                   ),
                   // The app learns the client's name from the token, never from this server's tables.
                   ...(clientName ? { [CLIENT_NAME_CLAIM]: clientName } : {}),
@@ -223,8 +443,14 @@ export function createAuthServer(
             },
           },
         ],
-        // CIMD clients are unregistered, so they cannot be linked to resources one by one.
-        enforcePerClientResources: false,
+        // A client gets a token only for a resource it is linked to (at authorize, code exchange
+        // and every refresh). Clients the library registers itself are linked to the defaults;
+        // existing clients were linked by migration 0112.
+        enforcePerClientResources: true,
+        clientRegistrationDefaultResources: [
+          ...(deps.clientDefaultResources ??
+            defaultClientResources(config.resources)),
+        ],
         // Consent is shown by our page and remembered per client and scope (the library's standard
         // behaviour): it is asked again only when a request needs a scope that was not approved yet,
         // or after the person disconnects the app. `skip_consent` cannot be set: registration drops
@@ -250,6 +476,8 @@ export function createAuthServer(
         fetchClientMetadataResource:
           deps.fetchClientMetadataResource ?? fetchClientMetadataResource,
         metadataProfile: 'mcp-2026-07-28',
+        onClientCreated: ({ client }) => writeDefaultRecords(client),
+        onClientRefreshed: ({ client }) => writeDefaultRecords(client),
       }),
       createIdentityBridge({
         providers,
@@ -257,6 +485,67 @@ export function createAuthServer(
         resolvePerson: (provider, id) =>
           resolvePersonForIdentity(pool, provider, id),
       }),
+      {
+        // The app's first authorize request must name its resource (RFC 8707). Without one the
+        // library applies no per-resource scope list and issues an opaque token with no audience,
+        // which neither /mcp nor the v2 API accepts; worse, the consent page then offered write
+        // scopes while MCP writes were off (#2610). Rejected here because no supported client
+        // needs an audience-less token; re-open if a real host appears (kit decision K140).
+        // Fallback if one does: default to the MCP resource only for clients with exactly one
+        // resource. Only the first request is checked: a resume after sign-in or consent carries
+        // the signed query, which already holds the resource.
+        id: 'hypha-require-resource',
+        hooks: {
+          before: [
+            {
+              matcher: (ctx) => ctx.path === '/oauth2/authorize',
+              handler: createAuthMiddleware(async (ctx) => {
+                const params = authorizeParams(ctx);
+                if (
+                  !(await isUnverifiedAuthorizeRequest(
+                    ctx.request,
+                    params,
+                    config.secret,
+                  ))
+                )
+                  return;
+                if (hasResourceParam(params?.resource)) return;
+                // Name a resource that is never configured: the library then runs its own
+                // checks (client, grant type, redirect address, metadata document) and answers
+                // `invalid_target` the way it does for any unknown resource: a redirect to the
+                // app where it would redirect, a plain error where it would not.
+                if (params) params.resource = RESOURCE_REQUIRED_PLACEHOLDER;
+              }),
+            },
+          ],
+        },
+      },
+      {
+        // One MCP resource per authorization (K148 D7): two would give an audience list that each
+        // MCP channel accepts, so one token would work on two channels. Refused the same way as a
+        // missing resource (`invalid_target`). The claims hook refuses such a token too.
+        id: 'hypha-one-mcp-resource',
+        hooks: {
+          before: [
+            {
+              matcher: (ctx) => ctx.path === '/oauth2/authorize',
+              handler: createAuthMiddleware(async (ctx) => {
+                const params = authorizeParams(ctx);
+                if (
+                  !(await isUnverifiedAuthorizeRequest(
+                    ctx.request,
+                    params,
+                    config.secret,
+                  ))
+                )
+                  return;
+                if (params && namesSeveralMcpResources(params.resource))
+                  params.resource = ONE_MCP_RESOURCE_PLACEHOLDER;
+              }),
+            },
+          ],
+        },
+      },
       {
         // Every client is an AI host that should stay connected, so a refresh token is always
         // offered: `offline_access` is added to the scopes of the app's first, unsigned authorize
@@ -270,13 +559,15 @@ export function createAuthServer(
             {
               matcher: (ctx) => ctx.path === '/oauth2/authorize',
               handler: createAuthMiddleware(async (ctx) => {
+                const target = authorizeParams(ctx);
                 if (
-                  !isInitialAuthorizeRequest(ctx.request, ctx.query ?? ctx.body)
+                  !(await isUnverifiedAuthorizeRequest(
+                    ctx.request,
+                    target,
+                    config.secret,
+                  ))
                 )
                   return;
-                const target = (ctx.query ?? ctx.body) as
-                  | Record<string, unknown>
-                  | undefined;
                 const requested = target?.scope;
                 if (
                   !target ||
@@ -360,7 +651,15 @@ export function createAuthServer(
     ],
   });
 
-  return { auth, pool, config };
+  return {
+    auth,
+    pool,
+    config,
+    /** The start-up sync of channel resource rows (tests await it); never rejects, -1 on failure. */
+    channelResourceSync: channelResourceSync.first,
+    /** The sync's result, trying again when the last attempt failed; never rejects. */
+    ensureChannelResourceSync: channelResourceSync.ensure,
+  };
 }
 
 export type AuthServer = ReturnType<typeof createAuthServer>;

@@ -1,7 +1,4 @@
-import {
-  PaginationParams,
-  PaginatedResponse,
-} from '@hypha-platform/core/client';
+import type { PaginatedResponse, PaginationParams } from '../../common/types';
 import { Person } from '../types';
 import {
   people,
@@ -83,6 +80,7 @@ export const mapToDomainPerson = (
     surname: nullToUndefined(dbPerson.surname ?? null),
     email: nullToUndefined(dbPerson.email ?? null),
     slug: dbPerson.slug,
+    // Never filled in: the account id stays off the domain `Person` (#790). See `Person.sub`.
     sub: undefined,
     avatarUrl: nullToUndefined(dbPerson.avatarUrl ?? null),
     leadImageUrl: nullToUndefined(dbPerson.leadImageUrl ?? null),

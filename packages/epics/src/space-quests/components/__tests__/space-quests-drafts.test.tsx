@@ -8,8 +8,30 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpaceQuestsSection } from '../space-quests-section';
+import {
+  ActionCapabilitiesProvider,
+  type ActionCapabilitiesValue,
+} from '../../../common/action-capabilities';
+
+beforeEach(() => {
+  // FeedFilterMenu → Sheet → useIsMobile
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+});
 
 const harness = vi.hoisted(() => ({
   visible: true,
@@ -26,6 +48,7 @@ const harness = vi.hoisted(() => ({
     },
   ],
   deleteQuestDraftRequest: vi.fn().mockResolvedValue(undefined),
+  draftsEnabled: [] as boolean[],
 }));
 
 vi.mock('next/link', () => ({
@@ -53,9 +76,17 @@ vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({
     getAccessToken: async () => 'token',
   }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => 'token',
+    isAuthenticated: false,
+    isAuthLoading: false,
+    accessTokenReady: false,
+  }),
 }));
 
 vi.mock('@hypha-platform/core/client', () => ({
+  DirectionType: { ASC: 'asc', DESC: 'desc' },
+  POLL: { BACKGROUND: 0 },
   QUEST_LIST_FILTERS: ['active', 'proposed', 'paused', 'completed', 'rejected'],
   questListBucket: (quest: {
     status: string;
@@ -69,12 +100,24 @@ vi.mock('@hypha-platform/core/client', () => ({
     proposalStatus?: string | null;
   }) => quest.status === 'proposed' && quest.proposalStatus === 'rejected',
   useSpaceBySlug: () => ({ space: { slug: 'sandbox' } }),
+  useSpaceProposalsWeb3Rpc: () => ({ spaceProposalsIds: undefined }),
+  useWithdrawnProposalsWeb3Rpc: () => ({
+    withdrawnProposalsIds: undefined,
+  }),
   formatQuestCalendarDate: () => '',
   questHealthDisplay: () => ({
     dotClass: '',
     textClass: '',
     label: '',
   }),
+  useSignalWorkflow: () => ({ workflow: undefined }),
+  DEFAULT_SIGNAL_WORKFLOW: {
+    statuses: [],
+    boards: [
+      { slug: 'general', name: 'General', color: 'neutral', position: 0 },
+    ],
+  },
+  resolveEffectiveBoard: (board?: string | null) => board || 'general',
 }));
 
 vi.mock('../../../spaces/hooks/use-can-mutate-in-space.web3.rpc', () => ({
@@ -99,10 +142,12 @@ vi.mock('../../hooks/use-space-quests', () => ({
     error: undefined,
     refresh: vi.fn(),
   }),
-  useMyQuestDrafts: () => ({
-    drafts: harness.visible ? harness.drafts : [],
-    visible: harness.visible,
-  }),
+  useMyQuestDrafts: (_slug: string, options?: { enabled?: boolean }) => {
+    const enabled = options?.enabled !== false;
+    harness.draftsEnabled.push(enabled);
+    const visible = enabled && harness.visible;
+    return { drafts: visible ? harness.drafts : [], visible };
+  },
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,
   useQuestSpaceMembers: () => [],
   findQuestSpaceMember: () => null,
@@ -123,6 +168,7 @@ afterEach(() => {
       updatedAt: new Date().toISOString(),
     },
   ];
+  harness.draftsEnabled = [];
   harness.deleteQuestDraftRequest.mockReset();
   harness.deleteQuestDraftRequest.mockResolvedValue(undefined);
 });
@@ -145,26 +191,20 @@ describe('quest list drafts', () => {
       '/en/dho/sandbox/quests/new?fresh=1',
     );
     expect(create.textContent).toBe('newQuest');
-    const filters = screen.getByTestId('quest-status-filter-row');
-    expect(toolbar.compareDocumentPosition(filters)).toBe(
+    const tabs = screen.getByTestId('quest-status-tabs');
+    expect(tabs.compareDocumentPosition(toolbar)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(filters.contains(screen.getByTestId('quest-status-filter'))).toBe(
-      true,
+    expect(screen.getByTestId('quest-status-proposed').textContent).toContain(
+      'filters.onVoting',
     );
-    expect(screen.getByTestId('quest-status-filter').textContent).toContain(
-      'filters.active',
-    );
+    expect(screen.queryByTestId('quest-board-layout')).toBeNull();
     expect(
       screen
-        .getByRole('heading', { name: /title/ })
+        .getByRole('heading', { level: 1 })
         .closest('header')
         ?.contains(create),
     ).toBe(false);
-    fireEvent.keyDown(screen.getByTestId('quest-status-filter'), {
-      key: 'ArrowDown',
-    });
-    fireEvent.click(screen.getByTestId('quest-filter-drafts'));
 
     expect(screen.getByTestId('quest-draft-4')).toBeTruthy();
     expect(screen.getByText('Alpha draft')).toBeTruthy();
@@ -196,10 +236,6 @@ describe('quest list drafts', () => {
   it('closes the confirm at once and shows an error when delete fails', async () => {
     harness.deleteQuestDraftRequest.mockRejectedValue(new Error('no'));
     render(<SpaceQuestsSection spaceSlug="sandbox" />);
-    fireEvent.keyDown(screen.getByTestId('quest-status-filter'), {
-      key: 'ArrowDown',
-    });
-    fireEvent.click(screen.getByTestId('quest-filter-drafts'));
     fireEvent.click(screen.getByTestId('delete-quest-draft-4'));
     fireEvent.click(screen.getByTestId('confirm-delete-quest-draft'));
 
@@ -216,10 +252,73 @@ describe('quest list drafts', () => {
   it('hides My drafts when nobody is signed in', () => {
     harness.visible = false;
     render(<SpaceQuestsSection spaceSlug="sandbox" />);
-    fireEvent.keyDown(screen.getByTestId('quest-status-filter'), {
-      key: 'ArrowDown',
-    });
-    expect(screen.queryByTestId('quest-filter-drafts')).toBeNull();
-    expect(screen.getByTestId('quest-filter-paused')).toBeTruthy();
+    expect(screen.queryByTestId('quest-drafts-list')).toBeNull();
+    expect(screen.queryByTestId('quest-column-paused')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'empty.title',
+    );
+  });
+});
+
+describe('quest list on white label (a capabilities provider)', () => {
+  const capabilities = (
+    extra: Partial<ActionCapabilitiesValue> = {},
+  ): ActionCapabilitiesValue => ({
+    unsupportedActions: 'hide',
+    fullAppOrigin: 'https://app.example',
+    pipelineData: false,
+    voteLive: false,
+    ...extra,
+  });
+  const renderIn = (value: ActionCapabilitiesValue) =>
+    render(
+      <ActionCapabilitiesProvider value={value}>
+        <SpaceQuestsSection spaceSlug="sandbox" />
+      </ActionCapabilitiesProvider>,
+    );
+
+  it('main app: drafts are requested', () => {
+    render(<SpaceQuestsSection spaceSlug="sandbox" />);
+    expect(harness.draftsEnabled.every(Boolean)).toBe(true);
+  });
+
+  it('hide: no New quest and no drafts, not even requested', () => {
+    renderIn(capabilities());
+    expect(screen.queryByTestId('new-quest-button')).toBeNull();
+    expect(screen.queryByText('newQuest')).toBeNull();
+    expect(screen.queryByTestId('quest-drafts-list')).toBeNull();
+    expect(harness.draftsEnabled.length).toBeGreaterThan(0);
+    expect(harness.draftsEnabled.some(Boolean)).toBe(false);
+  });
+
+  it('the create actions a host offers today do not make New quest live', () => {
+    renderIn(
+      capabilities({ createActions: ['signal', 'agreement', 'contribution'] }),
+    );
+    expect(screen.queryByTestId('new-quest-button')).toBeNull();
+    expect(screen.queryByTestId('quest-drafts-list')).toBeNull();
+  });
+
+  it('`quest` makes New quest and the drafts live, and only `quest` does', () => {
+    renderIn(capabilities({ createActions: ['quest'] }));
+    expect(screen.getByTestId('new-quest-button')).toBeTruthy();
+    expect(screen.getByTestId('quest-drafts-list')).toBeTruthy();
+    expect(harness.draftsEnabled.every(Boolean)).toBe(true);
+  });
+
+  it('full-app: New quest is a link to the full app in a new tab', () => {
+    renderIn(capabilities({ unsupportedActions: 'full-app' }));
+    expect(screen.queryByTestId('new-quest-button')).toBeNull();
+    const links = screen
+      .getAllByRole('link')
+      .filter((link) => link.textContent === 'newQuest');
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link.getAttribute('href')).toBe(
+        'https://app.example/en/dho/sandbox/quests/new?fresh=1',
+      );
+      expect(link.getAttribute('target')).toBe('_blank');
+    }
+    expect(screen.queryByTestId('quest-drafts-list')).toBeNull();
   });
 });

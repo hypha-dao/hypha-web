@@ -23,6 +23,7 @@
     "./request": "./src/request.ts",
     "./messages": "./src/messages.ts",
     "./routing": "./src/routing.ts",
-    "./navigation": "./src/navigation.ts"
+    "./navigation": "./src/navigation.ts",
+    "./locale-cookie": "./src/locale-cookie.ts"
   }
 }

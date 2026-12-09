@@ -2,15 +2,19 @@
 
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
-  QUEST_LIST_FILTERS,
+  DEFAULT_SIGNAL_WORKFLOW,
   formatQuestCalendarDate,
   isRejectedProposedQuest,
   questHealthDisplay,
   questListBucket,
+  resolveEffectiveBoard,
+  useSignalWorkflow,
+  useSpaceProposalsWeb3Rpc,
+  useWithdrawnProposalsWeb3Rpc,
   type QuestHealthState,
-  type QuestListFilter,
   type QuestRecord,
   useSpaceBySlug,
+  type QuestListFilter,
 } from '@hypha-platform/core/client';
 import {
   Button,
@@ -18,24 +22,48 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  Input,
+  ScrollableTabsList,
   Skeleton,
+  Tabs,
+  TabsTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { ChevronDown, SearchIcon } from 'lucide-react';
+import { Flag } from 'lucide-react';
+import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
+import {
+  FeedFilterMenu,
+  FeedFilterMenuLabel,
+} from '../../common/feed-filter-menu';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { FilterMultiSelect } from '../../coherence/components/signal-feed-filters';
+import { useSpaceDocumentsWithStatuses } from '../../governance/hooks/use-space-documents-with-statuses';
+import { SpaceEmptyCard } from '../../common/space-empty-card';
+import { ActionGate, useActionStatus } from '../../common/action-capabilities';
 import { PersonAvatar } from '../../people/components/person-avatar';
+import {
+  DEFAULT_QUEST_FEED_LAYOUT,
+  readStoredQuestFeedLayout,
+  writeStoredQuestFeedLayout,
+  type QuestFeedLayout,
+} from '../utils/quest-feed-layout';
+import { QuestFeedLayoutToggle } from './quest-feed-layout-toggle';
 import { QuestStatusBadge } from './quest-status-badge';
-import { useSpaceAccentPortalStyles } from '../../spaces/components/space-accent-portal-context';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
+import {
+  questDomainChoices,
+  questDomainDotClass,
+  stampQuestsFromAgreementDocuments,
+  withChainRejectedProposals,
+  type QuestDomainChoice,
+} from '../utils/quest-board-groups';
 import {
   deleteQuestDraftRequest,
   findQuestSpaceMember,
@@ -45,6 +73,16 @@ import {
   type QuestSpaceMember,
 } from '../hooks/use-space-quests';
 import { questRichTextPlain } from '../utils/quest-rich-text';
+
+function chainSpaceId(value: unknown): number | null {
+  const id =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+      ? Number(value)
+      : Number.NaN;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
 
 function showQuestHealthTag(
   quest: Pick<QuestRecord, 'status' | 'proposalStatus'>,
@@ -60,20 +98,21 @@ export function healthBadgeMeta(state: QuestHealthState): {
   switch (state) {
     case 'at_risk':
       return {
-        dotClass: 'bg-[#d99a1e]',
-        textClass: 'text-[#d99a1e]',
+        dotClass: 'bg-warning-9',
+        textClass: 'text-warning-11',
         label: 'At risk',
       };
     case 'off_track':
       return {
-        dotClass: 'bg-[#d2463c]',
-        textClass: 'text-[#d2463c]',
+        // error-11 / error-9 stay clear without the harsh custom coral red.
+        dotClass: 'bg-error-9',
+        textClass: 'text-error-11',
         label: 'Off track',
       };
     default:
       return {
-        dotClass: 'bg-[#2e9e5b]',
-        textClass: 'text-[#2e9e5b]',
+        dotClass: 'bg-success-9',
+        textClass: 'text-success-11',
         label: 'On track',
       };
   }
@@ -144,6 +183,15 @@ export const QUEST_LIST_TITLE_CLASS =
 
 export const QUEST_LIST_GRID_CLASS =
   'grid min-w-0 grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3 [grid-auto-rows:1fr]';
+
+/** Same order as the agreements status tabs, with On voting in place of Proposed. */
+const QUEST_STATUS_TABS = [
+  'proposed',
+  'active',
+  'paused',
+  'completed',
+  'rejected',
+] as const satisfies readonly QuestListFilter[];
 
 function cardHealth(quest: QuestRecord): {
   dotClass: string;
@@ -221,11 +269,15 @@ export function QuestCard({
   href,
   locale = 'en',
   spaceMembers = [],
+  domain = null,
+  className,
 }: {
   quest: QuestRecord;
   href: string;
   locale?: string;
   spaceMembers?: readonly QuestSpaceMember[];
+  domain?: QuestDomainChoice | null;
+  className?: string;
 }) {
   const t = useTranslations('SpaceQuests');
   const health = cardHealth(quest);
@@ -240,14 +292,17 @@ export function QuestCard({
     <Link
       href={href}
       data-testid={`quest-card-${quest.slug}`}
-      className="craft-card-interactive group flex h-full min-w-0 w-full max-w-full flex-col gap-2.5 p-3.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className={cn(
+        'craft-card-interactive group flex h-full min-w-0 w-full max-w-full flex-col gap-2 border-border/50 p-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:gap-2.5 sm:p-3.5',
+        className,
+      )}
     >
-      <div className="flex h-8 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden">
+      <div className="flex h-7 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden sm:h-8">
         <QuestStatusBadge quest={quest} />
         {showQuestHealthTag(quest) ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
             <span
-              className={cn('size-2 shrink-0 rounded-full', health.dotClass)}
+              className={cn('size-1.5 shrink-0 rounded-full', health.dotClass)}
               aria-hidden
             />
             <span className={health.textClass}>{health.label}</span>
@@ -257,13 +312,29 @@ export function QuestCard({
 
       <h2
         data-testid={`quest-card-title-${quest.slug}`}
-        className="line-clamp-2 h-[2lh] shrink-0 break-words font-display text-4 font-medium leading-tight tracking-tight text-foreground [overflow-wrap:anywhere]"
+        className="line-clamp-2 h-[2lh] shrink-0 break-words text-[17px] font-medium leading-snug tracking-[-0.01em] text-foreground [overflow-wrap:anywhere] sm:text-4 sm:leading-tight sm:tracking-tight"
+        style={{ fontFamily: 'var(--font-family-heading)' }}
       >
         {quest.name}
       </h2>
+      {domain ? (
+        <span
+          className="inline-flex h-5 shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground"
+          data-testid={`quest-card-domain-${quest.slug}`}
+        >
+          <span
+            className={cn(
+              'size-1.5 shrink-0 rounded-full',
+              questDomainDotClass(domain.color),
+            )}
+            aria-hidden
+          />
+          {domain.name}
+        </span>
+      ) : null}
       <p
         data-testid={`quest-card-goal-${quest.slug}`}
-        className="line-clamp-2 h-[2lh] shrink-0 break-words text-[13px] leading-relaxed text-neutral-11 [overflow-wrap:anywhere]"
+        className="line-clamp-2 h-[2lh] shrink-0 break-words text-[12px] leading-snug text-muted-foreground [overflow-wrap:anywhere] sm:text-[13px] sm:leading-relaxed"
       >
         {goalPlain}
       </p>
@@ -285,18 +356,18 @@ export function QuestCard({
                 className="h-5 w-5"
               />
             ) : (
-              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-[9px] font-bold text-background">
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground/90 text-[9px] font-medium text-background">
                 {leadInitial}
               </span>
             )}
-            <span className="min-w-0 truncate text-xs font-medium text-foreground">
+            <span className="min-w-0 truncate text-[12px] font-medium text-foreground">
               {leadName}
             </span>
           </>
         ) : null}
       </div>
       <p
-        className="flex h-5 min-w-0 shrink-0 items-center truncate text-xs font-medium text-neutral-11"
+        className="flex h-5 min-w-0 shrink-0 items-center truncate text-[12px] text-muted-foreground"
         data-testid={`quest-card-target-${quest.slug}`}
       >
         {targetLabel ?? ''}
@@ -306,22 +377,22 @@ export function QuestCard({
         className="flex shrink-0 items-center gap-2.5"
         data-testid={`quest-card-progress-${quest.slug}`}
       >
-        <div className="h-1.5 flex-1 overflow-hidden bg-neutral-4">
+        <div className="h-1 flex-1 overflow-hidden bg-foreground/10">
           <div
-            className="h-full bg-foreground transition-[width]"
+            className="h-full bg-foreground/70 transition-[width]"
             style={{ width: `${progress.percent}%` }}
           />
         </div>
-        <span className="shrink-0 text-xs font-semibold text-foreground">
+        <span className="shrink-0 text-[12px] font-medium tabular-nums text-foreground">
           {progress.label}
         </span>
       </div>
 
       <div
-        className="mt-auto shrink-0 border-t border-border pt-2.5"
+        className="mt-auto shrink-0 border-t border-border/50 pt-2"
         data-testid={`quest-card-footer-${quest.slug}`}
       >
-        <p className="line-clamp-2 h-[2lh] break-words text-xs leading-relaxed text-neutral-11 [overflow-wrap:anywhere]">
+        <p className="line-clamp-2 h-[2lh] break-words text-[12px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
           {latestCardUpdateLine(quest, t('activity.proposalRejected'))}
         </p>
       </div>
@@ -329,90 +400,162 @@ export function QuestCard({
   );
 }
 
-type QuestListView = QuestListFilter | 'drafts';
-
-const STATUS_MENU_CLASS =
-  'min-w-44 rounded-none border border-border bg-background p-1 text-foreground shadow-none';
-
-const STATUS_ITEM_CLASS =
-  'rounded-none text-1 uppercase tracking-[0.12em] data-[state=checked]:bg-foreground/5';
-
-function QuestStatusFilter({
-  value,
-  options,
-  onChange,
+export function QuestRow({
+  quest,
+  href,
+  locale = 'en',
+  spaceMembers = [],
+  domain = null,
+  className,
 }: {
-  value: QuestListView;
-  options: ReadonlyArray<{ value: QuestListView; label: string }>;
-  onChange: (value: QuestListView) => void;
+  quest: QuestRecord;
+  href: string;
+  locale?: string;
+  spaceMembers?: readonly QuestSpaceMember[];
+  domain?: QuestDomainChoice | null;
+  className?: string;
 }) {
-  const t = useTranslations('SpaceQuests');
-  const portalStyle = useSpaceAccentPortalStyles();
-  const label =
-    options.find((option) => option.value === value)?.label ??
-    t('filters.active');
+  const health = cardHealth(quest);
+  const progress = milestoneProgressMeta(quest);
+  const leadName = quest.leadName.trim();
+  const leadInitial = leadName[0]?.toUpperCase() ?? '';
+  const leadPortrait = questLeadPortrait(quest, spaceMembers);
+  const goalPlain = questRichTextPlain(quest.goal);
+  const targetLabel = questCardTargetLabel(quest.targetDate, locale);
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          data-testid="quest-status-filter"
-          className="data-[state=open]:border-foreground/40 data-[state=open]:bg-foreground/5"
-        >
-          {label}
-          <ChevronDown
-            className="size-3.5 shrink-0"
-            strokeWidth={1.25}
-            aria-hidden
-          />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        sideOffset={6}
-        className={STATUS_MENU_CLASS}
-        style={portalStyle}
-        data-space-accent-scope
-        data-testid="quest-status-filter-menu"
+    <Link
+      href={href}
+      data-testid={`quest-row-${quest.slug}`}
+      className={cn(
+        'craft-card-interactive group flex min-w-0 flex-col gap-1.5 border-border/50 px-3 py-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:px-3.5 sm:py-3',
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-center justify-between gap-2 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <QuestStatusBadge quest={quest} />
+          {domain ? (
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+              <span
+                className={cn(
+                  'size-1.5 shrink-0 rounded-full',
+                  questDomainDotClass(domain.color),
+                )}
+                aria-hidden
+              />
+              <span className="truncate">{domain.name}</span>
+            </span>
+          ) : null}
+        </div>
+        {showQuestHealthTag(quest) ? (
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+            <span
+              className={cn('size-1.5 shrink-0 rounded-full', health.dotClass)}
+              aria-hidden
+            />
+            <span className={health.textClass}>{health.label}</span>
+          </span>
+        ) : null}
+      </div>
+      <h2
+        className="line-clamp-2 text-[17px] font-medium leading-snug tracking-[-0.01em] text-foreground sm:truncate sm:text-4 sm:leading-tight sm:tracking-tight"
+        style={{ fontFamily: 'var(--font-family-heading)' }}
       >
-        <DropdownMenuLabel className="px-3 pb-1.5 pt-2 text-1 font-medium text-muted-foreground">
-          {t('filters.status')}
-        </DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={value}
-          onValueChange={(next) => onChange(next as QuestListView)}
-        >
-          {options.map((option) => (
-            <DropdownMenuRadioItem
-              key={option.value}
-              value={option.value}
-              className={STATUS_ITEM_CLASS}
-              data-testid={`quest-filter-${option.value}`}
-            >
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        {quest.name}
+      </h2>
+      {goalPlain ? (
+        <p className="line-clamp-1 text-[12px] leading-snug text-muted-foreground sm:truncate sm:text-[13px] sm:leading-relaxed">
+          {goalPlain}
+        </p>
+      ) : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
+        {leadName ? (
+          <span
+            className="inline-flex min-w-0 items-center gap-1.5"
+            data-testid={`quest-row-lead-${quest.slug}`}
+          >
+            {leadPortrait.avatarSrc ? (
+              <PersonAvatar
+                size="sm"
+                shape="circle"
+                showPresence={false}
+                avatarSrc={leadPortrait.avatarSrc}
+                userName={leadName}
+                personId={leadPortrait.personId}
+                className="h-5 w-5"
+              />
+            ) : (
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground/90 text-[9px] font-medium text-background">
+                {leadInitial}
+              </span>
+            )}
+            <span className="truncate font-medium text-foreground">
+              {leadName}
+            </span>
+          </span>
+        ) : null}
+        {targetLabel ? <span className="shrink-0">{targetLabel}</span> : null}
+        <span className="inline-flex w-full shrink-0 items-center gap-2 sm:ml-auto sm:w-auto">
+          <span className="h-1 min-w-0 flex-1 overflow-hidden bg-foreground/10 sm:w-16 sm:flex-none">
+            <span
+              className="block h-full bg-foreground/70"
+              style={{ width: `${progress.percent}%` }}
+            />
+          </span>
+          <span className="font-medium tabular-nums text-foreground">
+            {progress.label}
+          </span>
+        </span>
+      </div>
+    </Link>
   );
 }
 
 export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
+  const tCommon = useTranslations('Common');
+  const tCoherence = useTranslations('CoherenceTab');
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
+  const web3SpaceId = chainSpaceId(space?.web3SpaceId);
+  const { spaceProposalsIds } = useSpaceProposalsWeb3Rpc({
+    spaceId: web3SpaceId,
+  });
+  const { documents } = useSpaceDocumentsWithStatuses({
+    spaceId: web3SpaceId,
+    spaceSlug,
+  });
+  const { withdrawnProposalsIds } = useWithdrawnProposalsWeb3Rpc({
+    spaceId: web3SpaceId,
+  });
   const { canMutate } = useCanMutateInSpace({ spaceSlug, space });
   const { overview, isLoading, error, refresh } = useSpaceQuests(spaceSlug);
-  const { drafts, visible: draftsVisible } = useMyQuestDrafts(spaceSlug);
+  const { workflow } = useSignalWorkflow(spaceSlug);
+  // Drafts belong to the create flow: where it is not live (white label), they
+  // are neither fetched nor shown. Always live on the main app.
+  const createLive = useActionStatus('create-quest') === 'live';
+  const { drafts, visible: draftsVisible } = useMyQuestDrafts(spaceSlug, {
+    enabled: createLive,
+  });
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
-  const [filter, setFilter] = useState<QuestListView>('active');
+  const [status, setStatus] = useState<QuestListFilter>('proposed');
   const [search, setSearch] = useState('');
+  const [personIds, setPersonIds] = useState<number[]>([]);
+  const [domainSlugs, setDomainSlugs] = useState<string[]>([]);
   const [draftToDelete, setDraftToDelete] = useState<number | null>(null);
   const [draftDeleteError, setDraftDeleteError] = useState<string | null>(null);
+  const [layout, setLayout] = useState<QuestFeedLayout>(
+    DEFAULT_QUEST_FEED_LAYOUT,
+  );
+  useLayoutEffect(() => {
+    setLayout(readStoredQuestFeedLayout());
+  }, []);
+  const handleLayoutChange = useCallback((next: QuestFeedLayout) => {
+    setLayout(next);
+    writeStoredQuestFeedLayout(next);
+  }, []);
 
   useEffect(() => {
     if (!draftDeleteError) return;
@@ -420,7 +563,19 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
     return () => window.clearTimeout(timer);
   }, [draftDeleteError]);
 
-  const quests = useMemo(() => overview?.quests ?? [], [overview]);
+  const quests = useMemo(
+    () =>
+      stampQuestsFromAgreementDocuments(
+        withChainRejectedProposals(
+          overview?.quests ?? [],
+          spaceProposalsIds?.rejected,
+          withdrawnProposalsIds,
+          spaceProposalsIds?.accepted,
+        ),
+        documents,
+      ),
+    [documents, overview, spaceProposalsIds, withdrawnProposalsIds],
+  );
   const counts = overview?.counts ?? {
     active: 0,
     proposed: 0,
@@ -431,26 +586,69 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
     total: 0,
   };
 
+  const domains = useMemo(() => questDomainChoices(workflow), [workflow]);
+  const people = useMemo(
+    () =>
+      [...spaceMembers].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+      ),
+    [spaceMembers],
+  );
+  const workflowConfig = workflow ?? DEFAULT_SIGNAL_WORKFLOW;
+
+  const statusCounts = useMemo(() => {
+    const next: Record<(typeof QUEST_STATUS_TABS)[number], number> = {
+      proposed: 0,
+      active: 0,
+      paused: 0,
+      completed: 0,
+      rejected: 0,
+    };
+    for (const quest of quests) {
+      const bucket = questListBucket(quest);
+      if (bucket === 'archived' || bucket === 'unpublished') continue;
+      next[bucket] += 1;
+    }
+    return next;
+  }, [quests]);
+  const domainBySlug = useMemo(
+    () => new Map(domains.map((domain) => [domain.slug, domain])),
+    [domains],
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return quests
-      .filter(
-        (quest) => filter !== 'drafts' && questListBucket(quest) === filter,
-      )
+      .filter((quest) => questListBucket(quest) === status)
       .filter((quest) => {
-        if (!q) return true;
-        return (
-          quest.name.toLowerCase().includes(q) ||
-          quest.goal.toLowerCase().includes(q) ||
-          quest.leadName.toLowerCase().includes(q)
-        );
+        if (
+          q &&
+          !quest.name.toLowerCase().includes(q) &&
+          !quest.goal.toLowerCase().includes(q) &&
+          !quest.leadName.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+        // Match signals: people filter is creator only — not lead or members.
+        if (
+          personIds.length > 0 &&
+          (quest.creatorPersonId == null ||
+            !personIds.includes(quest.creatorPersonId))
+        ) {
+          return false;
+        }
+        if (domainSlugs.length > 0) {
+          const board = resolveEffectiveBoard(quest.domain, workflowConfig);
+          if (!domainSlugs.includes(board)) return false;
+        }
+        return true;
       })
       .sort(
         (a, b) =>
           new Date(b.latestUpdateAt).getTime() -
           new Date(a.latestUpdateAt).getTime(),
       );
-  }, [filter, quests, search]);
+  }, [domainSlugs, personIds, quests, search, status, workflowConfig]);
 
   const visibleDrafts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -459,7 +657,6 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
       return draft.name.toLowerCase().includes(q);
     });
   }, [drafts, search]);
-  const showingDrafts = filter === 'drafts' && draftsVisible;
 
   const newQuestHref = `/${locale}/dho/${spaceSlug}/quests/new?fresh=1`;
 
@@ -483,9 +680,18 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-16 w-full" />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} className="h-48 w-full" />
+        <div
+          className={
+            layout === 'list'
+              ? 'flex flex-col gap-2'
+              : 'grid gap-4 md:grid-cols-2 xl:grid-cols-3'
+          }
+        >
+          {Array.from({ length: layout === 'list' ? 4 : 6 }).map((_, index) => (
+            <Skeleton
+              key={index}
+              className={layout === 'list' ? 'h-24 w-full' : 'h-48 w-full'}
+            />
           ))}
         </div>
       </div>
@@ -509,14 +715,6 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
     );
   }
 
-  const filterLabels: Record<QuestListFilter, string> = {
-    active: t('filters.active'),
-    proposed: t('filters.proposed'),
-    paused: t('filters.paused'),
-    completed: t('filters.completed'),
-    rejected: t('filters.rejected'),
-  };
-
   return (
     <div className="space-y-4">
       {draftDeleteError ? (
@@ -537,126 +735,233 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
         </h1>
       </header>
 
+      <Tabs
+        value={status}
+        onValueChange={(value) => {
+          if ((QUEST_STATUS_TABS as readonly string[]).includes(value)) {
+            setStatus(value as QuestListFilter);
+          }
+        }}
+        className="w-full"
+      >
+        <ScrollableTabsList
+          triggerVariant="switch"
+          aria-label={t('filters.status')}
+          data-testid="quest-status-tabs"
+        >
+          {QUEST_STATUS_TABS.map((key) => (
+            <TabsTrigger
+              key={key}
+              value={key}
+              variant="switch"
+              data-testid={`quest-status-${key}`}
+            >
+              <span className="inline-flex items-center gap-1">
+                <span>
+                  {key === 'proposed'
+                    ? t('filters.onVoting')
+                    : t(`filters.${key}`)}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  ({new Intl.NumberFormat(locale).format(statusCounts[key])})
+                </span>
+              </span>
+            </TabsTrigger>
+          ))}
+        </ScrollableTabsList>
+      </Tabs>
+
       <div
-        className="flex w-full items-center gap-3"
+        className="relative flex w-full min-w-0 items-center gap-3"
         data-testid="quest-list-toolbar"
       >
-        <Input
-          type="search"
+        <ExpandableToolbarSearch
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
           placeholder={t('searchPlaceholder')}
-          leftIcon={<SearchIcon className="text-accent-9" size="16px" />}
-          rootClassName="min-w-0 flex-1"
-          className="min-w-0"
-          data-testid="search-quests-input"
+          ariaLabel={t('searchPlaceholder')}
+          testId="search-quests-input"
         />
+        <FeedFilterMenu
+          label={t('filters.label')}
+          active={personIds.length > 0 || domainSlugs.length > 0}
+          testId="quest-feed-filter-button"
+        >
+          <div className="grid gap-2" data-testid="quest-feed-filters">
+            <FeedFilterMenuLabel>{t('filters.label')}</FeedFilterMenuLabel>
+            <FilterMultiSelect
+              testId="quest-people-pill"
+              placeholder={t('filters.people')}
+              options={people.map((person) => ({
+                value: String(person.personId),
+                label: person.name,
+              }))}
+              value={personIds.map(String)}
+              searchPlaceholder={t('filters.searchPeople')}
+              labels={{
+                close: tCommon('close'),
+                noResults: t('filters.noPeople'),
+              }}
+              onValueChange={(values) =>
+                setPersonIds(
+                  values
+                    .map((value) => Number(value))
+                    .filter((id) => Number.isInteger(id) && id > 0),
+                )
+              }
+            />
+            <FilterMultiSelect
+              testId="quest-domain-pill"
+              placeholder={t('filters.domain')}
+              options={domains.map((domain) => ({
+                value: domain.slug,
+                label: domain.name,
+              }))}
+              value={domainSlugs}
+              searchPlaceholder={tCoherence('filterOptionSearch')}
+              labels={{
+                close: tCommon('close'),
+                noResults: tCoherence('filterNoResults'),
+              }}
+              onValueChange={setDomainSlugs}
+            />
+          </div>
+        </FeedFilterMenu>
+        <QuestFeedLayoutToggle layout={layout} onChange={handleLayoutChange} />
         {canMutate ? (
-          <Button
-            asChild
-            className="shrink-0 bg-foreground text-background hover:bg-foreground/90"
-            data-testid="new-quest-button"
+          <ActionGate
+            kind="create-quest"
+            fullAppPath={newQuestHref}
+            label={t('newQuest')}
+            className="shrink-0"
           >
-            <Link href={newQuestHref}>{t('newQuest')}</Link>
-          </Button>
+            <Button
+              asChild
+              className="shrink-0 bg-foreground text-background hover:bg-foreground/90"
+              data-testid="new-quest-button"
+            >
+              <Link href={newQuestHref}>{t('newQuest')}</Link>
+            </Button>
+          </ActionGate>
         ) : null}
       </div>
 
-      <div
-        className="flex flex-wrap items-center gap-2"
-        data-testid="quest-status-filter-row"
-      >
-        <QuestStatusFilter
-          value={filter}
-          options={[
-            ...QUEST_LIST_FILTERS.map((key) => ({
-              value: key,
-              label: filterLabels[key],
-            })),
-            ...(draftsVisible
-              ? [{ value: 'drafts' as const, label: t('filters.drafts') }]
-              : []),
-          ]}
-          onChange={setFilter}
-        />
-      </div>
-
-      {/* Grid of Quest cards (no Kanban board) */}
-      {showingDrafts ? (
-        visibleDrafts.length === 0 ? (
-          <div
-            className="border border-dashed border-border bg-background-2 px-6 py-10 text-center"
-            data-testid="quest-drafts-empty"
-          >
-            <p className="text-sm text-neutral-11">{t('drafts.empty')}</p>
-          </div>
-        ) : (
-          <div className="space-y-2" data-testid="quest-drafts-list">
-            {visibleDrafts.map((draft) => (
-              <div
-                key={draft.id}
-                data-testid={`quest-draft-${draft.id}`}
-                className="flex flex-wrap items-center justify-between gap-3 border border-border bg-background px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {draft.name.trim() || t('drafts.untitled')}
-                  </p>
-                  <p className="text-xs text-neutral-11">
-                    {t('drafts.edited', {
-                      when: formatRelativeTimeShort(draft.updatedAt),
-                    })}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button asChild variant="outline" className="rounded-none">
-                    <Link
-                      href={`/${locale}/dho/${spaceSlug}/quests/new?draft=${draft.id}`}
-                      data-testid={`continue-quest-draft-${draft.id}`}
-                    >
-                      {t('drafts.continue')}
-                    </Link>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    colorVariant="neutral"
-                    className="rounded-none"
-                    onClick={() => setDraftToDelete(draft.id)}
-                    data-testid={`delete-quest-draft-${draft.id}`}
-                  >
-                    {t('drafts.delete')}
-                  </Button>
-                </div>
+      {draftsVisible && visibleDrafts.length > 0 ? (
+        <div className="space-y-2" data-testid="quest-drafts-list">
+          <h2 className="text-1 font-medium uppercase tracking-[0.12em] text-neutral-11">
+            {t('filters.drafts')}
+          </h2>
+          {visibleDrafts.map((draft) => (
+            <div
+              key={draft.id}
+              data-testid={`quest-draft-${draft.id}`}
+              className="flex flex-wrap items-center justify-between gap-3 border border-border bg-background px-4 py-3"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {draft.name.trim() || t('drafts.untitled')}
+                </p>
+                <p className="text-xs text-neutral-11">
+                  {t('drafts.edited', {
+                    when: formatRelativeTimeShort(draft.updatedAt),
+                  })}
+                </p>
               </div>
-            ))}
-          </div>
-        )
-      ) : filtered.length === 0 ? (
-        <div
-          className="border border-dashed border-border bg-background-2 px-6 py-10 text-center"
-          data-testid="quest-list-empty"
-        >
-          <p className="text-sm text-neutral-11">{t('subtitle')}</p>
-          {canMutate ? (
-            <Button asChild variant="outline" className="mt-3 rounded-none">
-              <Link href={newQuestHref}>{t('newQuest')}</Link>
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <div className={QUEST_LIST_GRID_CLASS}>
-          {filtered.map((quest) => (
-            <QuestCard
-              key={quest.slug}
-              quest={quest}
-              locale={locale}
-              spaceMembers={spaceMembers}
-              href={`/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
-                quest.slug,
-              )}`}
-            />
+              <div className="flex items-center gap-2">
+                <Button asChild variant="outline" className="rounded-none">
+                  <Link
+                    href={`/${locale}/dho/${spaceSlug}/quests/new?draft=${draft.id}`}
+                    data-testid={`continue-quest-draft-${draft.id}`}
+                  >
+                    {t('drafts.continue')}
+                  </Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  colorVariant="neutral"
+                  className="rounded-none"
+                  onClick={() => setDraftToDelete(draft.id)}
+                  data-testid={`delete-quest-draft-${draft.id}`}
+                >
+                  {t('drafts.delete')}
+                </Button>
+              </div>
+            </div>
           ))}
+        </div>
+      ) : null}
+
+      {quests.every((quest) => {
+        const bucket = questListBucket(quest);
+        return bucket === 'archived' || bucket === 'unpublished';
+      }) &&
+      !search.trim() &&
+      personIds.length === 0 &&
+      domainSlugs.length === 0 ? (
+        <SpaceEmptyCard
+          icon={Flag}
+          title={t('empty.title')}
+          description={t('empty.description')}
+          action={
+            canMutate ? (
+              <ActionGate
+                kind="create-quest"
+                fullAppPath={newQuestHref}
+                label={t('newQuest')}
+              >
+                <Button
+                  asChild
+                  className="bg-foreground text-background hover:bg-foreground/90"
+                >
+                  <Link href={newQuestHref}>{t('newQuest')}</Link>
+                </Button>
+              </ActionGate>
+            ) : null
+          }
+        />
+      ) : filtered.length === 0 ? (
+        <p className="px-1 py-6 text-center text-2 text-muted-foreground">
+          {t('empty.filtered')}
+        </p>
+      ) : (
+        <div
+          className={
+            layout === 'list'
+              ? 'flex min-w-0 flex-col gap-2'
+              : QUEST_LIST_GRID_CLASS
+          }
+          data-testid={layout === 'list' ? 'quest-list' : 'quest-list-grid'}
+        >
+          {filtered.map((quest) => {
+            const domain = workflow?.boards?.length
+              ? domainBySlug.get(
+                  resolveEffectiveBoard(quest.domain, workflowConfig),
+                ) ?? null
+              : null;
+            const href = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
+              quest.slug,
+            )}`;
+            return layout === 'list' ? (
+              <QuestRow
+                key={quest.slug}
+                quest={quest}
+                locale={locale}
+                spaceMembers={spaceMembers}
+                domain={domain}
+                href={href}
+              />
+            ) : (
+              <QuestCard
+                key={quest.slug}
+                quest={quest}
+                locale={locale}
+                spaceMembers={spaceMembers}
+                domain={domain}
+                href={href}
+              />
+            );
+          })}
         </div>
       )}
 

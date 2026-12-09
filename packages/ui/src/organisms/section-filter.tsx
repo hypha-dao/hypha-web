@@ -1,7 +1,6 @@
 import { FC } from 'react';
 import { Text } from '@radix-ui/themes';
-import { Input } from '@hypha-platform/ui';
-import { SearchIcon } from 'lucide-react';
+import { ExpandableToolbarSearch } from '../expandable-toolbar-search';
 import { cn } from '@hypha-platform/ui-utils';
 
 export type FilterOption = {
@@ -17,6 +16,7 @@ type SectionFilterProps = {
   inlineLabel?: boolean;
   className?: string;
   onChangeSearch?: (term: string) => void;
+  searchCloseLabel?: string;
   children?: React.ReactNode;
 };
 
@@ -28,12 +28,13 @@ export const SectionFilter: FC<SectionFilterProps> = ({
   inlineLabel = true,
   className,
   onChangeSearch,
+  searchCloseLabel,
   children,
 }) => {
   const hasLabel = label.trim().length > 0;
   const hasCount = count !== undefined && count !== null;
   return (
-    <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-3 sm:gap-4">
+    <div className="relative flex w-full min-w-0 flex-wrap items-center justify-between gap-3 sm:gap-4">
       {inlineLabel ? (
         <>
           {hasLabel ? (
@@ -42,17 +43,12 @@ export const SectionFilter: FC<SectionFilterProps> = ({
             </Text>
           ) : null}
           {hasSearch ? (
-            <Input
-              type="search"
-              rootClassName="w-full min-w-0 flex-1 basis-[12rem]"
+            <ExpandableToolbarSearch
               placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder}
-              leftIcon={
-                <SearchIcon className="craft-icon text-muted-foreground" />
-              }
-              onChange={(e) => onChangeSearch?.(e.target.value)}
-              // Prevent parent keyboard handlers (e.g. Radix Tabs) from hijacking typing.
-              onKeyDown={(e) => e.stopPropagation()}
+              ariaLabel={searchPlaceholder}
+              closeLabel={searchCloseLabel}
+              desktopClassName="hidden w-full min-w-0 flex-1 basis-[12rem] sm:block"
+              onChange={(term) => onChangeSearch?.(term)}
             />
           ) : null}
           {children && (
@@ -76,19 +72,14 @@ export const SectionFilter: FC<SectionFilterProps> = ({
             </Text>
           ) : null}
           {hasSearch || children ? (
-            <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+            <div className="relative flex w-full min-w-0 flex-row flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-4">
               {hasSearch ? (
-                <Input
-                  type="search"
-                  rootClassName="w-full min-w-0 flex-1"
+                <ExpandableToolbarSearch
                   placeholder={searchPlaceholder}
-                  aria-label={searchPlaceholder}
-                  leftIcon={
-                    <SearchIcon className="craft-icon text-muted-foreground" />
-                  }
-                  onChange={(e) => onChangeSearch?.(e.target.value)}
-                  // Prevent parent keyboard handlers (e.g. Radix Tabs) from hijacking typing.
-                  onKeyDown={(e) => e.stopPropagation()}
+                  ariaLabel={searchPlaceholder}
+                  closeLabel={searchCloseLabel}
+                  desktopClassName="hidden w-full min-w-0 flex-1 sm:block"
+                  onChange={(term) => onChangeSearch?.(term)}
                 />
               ) : null}
               {children ? (

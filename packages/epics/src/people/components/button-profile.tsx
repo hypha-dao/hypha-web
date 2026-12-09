@@ -1,7 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { Fragment } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { cloneElement, Fragment, isValidElement } from 'react';
+import dynamic from 'next/dynamic';
 
 import {
   Button,
@@ -35,20 +36,34 @@ import {
 } from 'lucide-react';
 import { ButtonNavItem, ButtonNavItemProps } from '@hypha-platform/ui';
 import Link from 'next/link';
-import { Person } from '@hypha-platform/core/client';
-import { useMessagesScreenCount } from './my-connections';
+import type { Person } from '@hypha-platform/core/person-types';
 import { usePrivy, useMfaEnrollment } from '@privy-io/react-auth';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
+import {
+  appMenuKind,
+  isAppMenuItemVisible,
+} from '../../common/app-layout-mode';
 import { APP_CHROME_AVATAR_TRIGGER } from '../../common/chrome-radius';
+import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import { useCompactPanelsMode, useIsMobile } from '@hypha-platform/ui';
-import { useFundWallet } from '../../treasury/hooks';
+import { useFundWallet } from '../../treasury/hooks/use-fund-wallet';
 import {
   HyphaNetworkFeedbackDialog,
   HyphaNetworkFeedbackMenuItem,
 } from '../../common/hypha-network-feedback-dialog';
+import {
+  SpaceCoverHiddenInviteDialog,
+  SpaceCoverHiddenMenu,
+} from './space-cover-hidden-menu';
+
+const MessagesCountBridge = dynamic(
+  () =>
+    import('./messages-count-bridge').then((mod) => mod.MessagesCountBridge),
+  { ssr: false },
+);
 
 export type ButtonProfileProps = {
   address?: string;
@@ -73,6 +88,13 @@ export type ButtonProfileProps = {
   showNetworkFeedback?: boolean;
   /** Rendered after main nav links and before the profile avatar (desktop) or profile actions (mobile). */
   trailingBeforeProfile?: ReactNode;
+  /**
+   * Toolbar language control. In the compact header this stays hidden once
+   * the person is signed in, and `profileMenuLanguage` takes its place.
+   */
+  languageSelect?: ReactNode;
+  /** Language row inside the phone profile sheet. */
+  profileMenuLanguage?: ReactNode;
   /** Compact toolbar mode: render profile trigger instead of full mobile column menu. */
   compact?: boolean;
 };
@@ -98,6 +120,17 @@ const profileMenuWalletClass = cn(
   '[&_button]:hover:bg-muted/80 [&_button]:focus-visible:ring-1 [&_button]:focus-visible:ring-offset-0',
 );
 const profileMenuSeparatorClass = 'my-0 h-px bg-border';
+
+/** Locale rows inside the compact dropdown, so arrow keys can reach them. */
+function languageChoicesInMenu(node: ReactNode) {
+  if (!isValidElement<{ navigation?: 'inline' | 'submenu' }>(node)) {
+    return node;
+  }
+  return cloneElement(
+    node as ReactElement<{ navigation?: 'inline' | 'submenu' }>,
+    { navigation: 'submenu' },
+  );
+}
 const EVM_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
 
 function resolveNavItemIcon(href?: string) {
@@ -112,7 +145,7 @@ function resolveNavItemIcon(href?: string) {
       <MessagesSquare className="craft-icon" strokeWidth={1.25} aria-hidden />
     );
   }
-  if (href.includes('/my-spaces')) {
+  if (href.includes('/my-spaces') || /\/dho\/[^/?#]+/.test(href)) {
     return <LayoutGrid className="craft-icon" strokeWidth={1.25} aria-hidden />;
   }
   if (href.includes('/my-wallet')) {
@@ -126,7 +159,9 @@ function resolveNavItemIcon(href?: string) {
 
 /**
  * Home / Messages / Wallet / Spaces / Network already sit in the mobile tab
- * bar. Keep them out of the profile sheet so the menu is not a second nav.
+ * bar (outside Focus). Keep them out of the profile sheet so the menu is not
+ * a second nav. Focus is the exception: Wallet leaves the top banner, so the
+ * profile menu may keep that one link.
  */
 function isMobileTabBarNavHref(href?: string) {
   if (!href) return false;
@@ -136,6 +171,7 @@ function isMobileTabBarNavHref(href?: string) {
     href.includes('/messages') ||
     href.includes('/connections') ||
     href.includes('/my-spaces') ||
+    /\/dho\/[^/?#]+/.test(href) ||
     href.includes('/my-wallet') ||
     href.includes('/network')
   );
@@ -158,12 +194,26 @@ export const ButtonProfile = ({
   resolvedTheme,
   showNetworkFeedback,
   trailingBeforeProfile,
+  languageSelect,
+  profileMenuLanguage,
   compact = false,
 }: ButtonProfileProps) => {
   const t = useTranslations('Navigation');
+  const layoutMode = useAppLayoutMode();
+  const visibleNavItems = navItems.filter((item) =>
+    isAppMenuItemVisible(layoutMode, item.href),
+  );
+  // Focus hides Wallet from the top banner — keep it reachable in the profile menu.
+  const focusWalletNavItem =
+    layoutMode === 'focus'
+      ? navItems.find((item) => appMenuKind(item.href) === 'wallet')
+      : undefined;
+  const profileMenuNavItems = focusWalletNavItem
+    ? [...visibleNavItems, focusWalletNavItem]
+    : visibleNavItems;
   const tCommon = useTranslations('Common');
   const tConnections = useTranslations('Connections');
-  const messagesOnScreen = useMessagesScreenCount();
+  const [messagesOnScreen, setMessagesOnScreen] = useState(0);
   const messageBadge = (href?: string) =>
     href?.includes('/messages') || href?.includes('/connections')
       ? messagesOnScreen
@@ -175,7 +225,12 @@ export const ButtonProfile = ({
   };
   const pathname = usePathname();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [networkFeedbackOpen, setNetworkFeedbackOpen] = useState(false);
+  const openInviteFromProfileMenu = useCallback(() => {
+    setProfileMenuOpen(false);
+    window.setTimeout(() => setInviteOpen(true), 200);
+  }, []);
   const openNetworkFeedbackFromProfileMenu = useCallback(() => {
     setProfileMenuOpen(false);
     setNetworkFeedbackOpen(true);
@@ -220,8 +275,18 @@ export const ButtonProfile = ({
   const useSheetProfileMenu = compact && (isCompactPanels || isMobile === true);
   /** Sheet sits above the tab bar — drop destinations that bar already covers. */
   const sheetNavItems = useSheetProfileMenu
-    ? navItems.filter((item) => !isMobileTabBarNavHref(item.href))
-    : navItems;
+    ? profileMenuNavItems.filter((item) => {
+        if (layoutMode === 'focus' && appMenuKind(item.href) === 'wallet') {
+          return true;
+        }
+        return !isMobileTabBarNavHref(item.href);
+      })
+    : profileMenuNavItems;
+  // The compact header cannot spare the language control. Signed-in people
+  // change language from the profile menu. Signed-out people keep it in the
+  // header, because there is no profile menu yet. Hide it while auth is
+  // loading so a signed-in session does not flash the globe and then drop it.
+  const headerLanguage = !isConnected && !isAuthLoading ? languageSelect : null;
 
   useEffect(() => {
     setProfileMenuOpen(false);
@@ -238,30 +303,40 @@ export const ButtonProfile = ({
   if (compact) {
     if (isAuthLoading && !isConnected) {
       return (
-        <div
-          className="flex h-10 w-10 items-center justify-center"
-          role="status"
-          aria-label={tConnections('loading')}
-        >
-          <Loader2
-            className="size-4 animate-spin text-muted-foreground"
-            aria-hidden
-          />
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {trailingBeforeProfile}
+          {headerLanguage}
+          <div
+            className="flex h-10 w-10 items-center justify-center"
+            role="status"
+            aria-label={tConnections('loading')}
+          >
+            <Loader2
+              className="size-4 animate-spin text-muted-foreground"
+              aria-hidden
+            />
+          </div>
         </div>
       );
     }
     if (!isConnected) {
       return (
-        <Button className="h-10" onClick={onLogin}>
-          {t('signIn')}
-        </Button>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {trailingBeforeProfile}
+          {headerLanguage}
+          <Button className="h-10" onClick={onLogin}>
+            {t('signIn')}
+          </Button>
+        </div>
       );
     }
 
     if (!useSheetProfileMenu) {
       return (
         <div className="flex items-center gap-2">
+          <MessagesCountBridge onCount={setMessagesOnScreen} />
           {trailingBeforeProfile}
+          {headerLanguage}
           <DropdownMenu
             open={profileMenuOpen}
             onOpenChange={setProfileMenuOpen}
@@ -314,7 +389,12 @@ export const ButtonProfile = ({
                   <EthAddress address={address} onClick={handleAddressCopy} />
                 </div>
               ) : null}
-              {navItems.length > 0 ? (
+              <SpaceCoverHiddenMenu
+                surface="menu"
+                itemClassName={menuItemClass}
+                onInvite={openInviteFromProfileMenu}
+              />
+              {profileMenuNavItems.length > 0 || showNetworkFeedback ? (
                 <>
                   <DropdownMenuSeparator
                     className={profileMenuSeparatorClass}
@@ -326,7 +406,7 @@ export const ButtonProfile = ({
                         onOpen={openNetworkFeedbackFromProfileMenu}
                       />
                     ) : null}
-                    {navItems.map((item) => (
+                    {profileMenuNavItems.map((item) => (
                       <Fragment key={item.href ?? item.label}>
                         {item.href ? (
                           <DropdownMenuItem
@@ -408,27 +488,32 @@ export const ButtonProfile = ({
               )}
               <DropdownMenuSeparator className={profileMenuSeparatorClass} />
               <DropdownMenuGroup>
+                {profileMenuLanguage ? (
+                  <div className="[&_button]:rounded-none">
+                    {languageChoicesInMenu(profileMenuLanguage)}
+                  </div>
+                ) : null}
                 {onChangeThemeMode ? (
                   <DropdownMenuItem
                     className={menuItemClass}
                     onClick={onChangeThemeMode}
                   >
+                    <Repeat className="craft-icon" aria-hidden />
                     <span className="flex-1">
                       {resolvedTheme === 'dark'
                         ? t('switchToLightMode')
                         : t('switchToDarkMode')}
                     </span>
-                    <Repeat className="craft-icon" aria-hidden />
                   </DropdownMenuItem>
                 ) : null}
                 <DropdownMenuItem
                   className={menuItemClass}
                   onClick={showMfaEnrollmentModal}
                 >
+                  <Shield className="craft-icon" aria-hidden />
                   <span className="flex-1">
                     {hasMfaMethods ? t('updateMfa') : t('protectMfa')}
                   </span>
-                  <Shield className="craft-icon" aria-hidden />
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               {onDelete ? (
@@ -444,8 +529,8 @@ export const ButtonProfile = ({
                     )}
                     disabled
                   >
-                    <span className="flex-1">{t('delete')}</span>
                     <TrashIcon className="craft-icon" aria-hidden />
+                    <span className="flex-1">{t('delete')}</span>
                   </DropdownMenuItem>
                 </>
               ) : null}
@@ -458,12 +543,12 @@ export const ButtonProfile = ({
                   'text-error-11 focus:bg-error-3 focus:text-error-12 data-[highlighted]:bg-error-3',
                 )}
               >
-                <span className="flex-1">{t('logout')}</span>
                 {loggingOut ? (
                   <Loader2 className="craft-icon animate-spin" aria-hidden />
                 ) : (
                   <LogOutIcon className="craft-icon" aria-hidden />
                 )}
+                <span className="flex-1">{t('logout')}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -471,12 +556,19 @@ export const ButtonProfile = ({
             open={networkFeedbackOpen}
             onOpenChange={setNetworkFeedbackOpen}
           />
+          <SpaceCoverHiddenInviteDialog
+            open={inviteOpen}
+            onOpenChange={setInviteOpen}
+          />
         </div>
       );
     }
 
     return (
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {trailingBeforeProfile}
+        {headerLanguage}
+        <MessagesCountBridge onCount={setMessagesOnScreen} />
         <Sheet open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
           <button
             type="button"
@@ -495,14 +587,22 @@ export const ButtonProfile = ({
             />
           </button>
           <SheetContent
-            side="right"
+            side="bottom"
             closeLabel={tCommon('close')}
             className={cn(
-              'w-[calc(100vw-1rem)] max-w-[560px] rounded-none border-l border-border p-0 shadow-none',
+              'inset-x-0 bottom-0 flex max-h-[min(90dvh,40rem)] w-full flex-col gap-0',
+              'rounded-t-2xl border-x-0 border-b-0 border-t border-border p-0 shadow-none',
               'bg-background-2 font-sans text-foreground',
+              'pb-[env(safe-area-inset-bottom,0px)]',
             )}
           >
-            <div className="flex h-full flex-col">
+            <div
+              className="flex shrink-0 justify-center pt-2.5 pb-1"
+              aria-hidden
+            >
+              <span className="h-1 w-10 rounded-full bg-border" />
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col">
               <div className="border-b border-border">
                 <div className="flex items-center gap-2.5 px-3 py-2">
                   <PersonAvatar
@@ -527,15 +627,14 @@ export const ButtonProfile = ({
                   </div>
                 ) : null}
               </div>
+              <SpaceCoverHiddenMenu
+                surface="sheet"
+                itemClassName={compactSheetItemClass}
+                onInvite={openInviteFromProfileMenu}
+                onNavigate={() => setProfileMenuOpen(false)}
+              />
 
               <div className="flex-1 overflow-y-auto">
-                {trailingBeforeProfile ? (
-                  <>
-                    <div className="px-3 py-2">{trailingBeforeProfile}</div>
-                    <div className="border-t border-border" />
-                  </>
-                ) : null}
-
                 <div>
                   {showNetworkFeedback ? (
                     <HyphaNetworkFeedbackMenuItem
@@ -619,6 +718,7 @@ export const ButtonProfile = ({
                 <div className="border-t border-border" />
 
                 <div>
+                  {profileMenuLanguage}
                   {onChangeThemeMode ? (
                     <button
                       type="button"
@@ -628,12 +728,12 @@ export const ButtonProfile = ({
                         onChangeThemeMode();
                       }}
                     >
+                      <Repeat className="craft-icon text-muted-foreground" />
                       <span className="flex-1">
                         {resolvedTheme === 'dark'
                           ? t('switchToLightMode')
                           : t('switchToDarkMode')}
                       </span>
-                      <Repeat className="craft-icon text-muted-foreground" />
                     </button>
                   ) : null}
 
@@ -645,10 +745,10 @@ export const ButtonProfile = ({
                       showMfaEnrollmentModal();
                     }}
                   >
+                    <Shield className="craft-icon text-muted-foreground" />
                     <span className="flex-1">
                       {hasMfaMethods ? t('updateMfa') : t('protectMfa')}
                     </span>
-                    <Shield className="craft-icon text-muted-foreground" />
                   </button>
                 </div>
 
@@ -668,8 +768,8 @@ export const ButtonProfile = ({
                       }}
                       disabled
                     >
-                      <span className="flex-1">{t('delete')}</span>
                       <TrashIcon className="craft-icon text-error-11" />
+                      <span className="flex-1">{t('delete')}</span>
                     </button>
                   ) : null}
 
@@ -685,12 +785,12 @@ export const ButtonProfile = ({
                     }}
                     disabled={loggingOut}
                   >
-                    <span className="flex-1">{t('logout')}</span>
                     {loggingOut ? (
                       <Loader2 className="craft-icon animate-spin text-error-11" />
                     ) : (
                       <LogOutIcon className="craft-icon text-error-11" />
                     )}
+                    <span className="flex-1">{t('logout')}</span>
                   </button>
                 </div>
               </div>
@@ -701,12 +801,17 @@ export const ButtonProfile = ({
           open={networkFeedbackOpen}
           onOpenChange={setNetworkFeedbackOpen}
         />
+        <SpaceCoverHiddenInviteDialog
+          open={inviteOpen}
+          onOpenChange={setInviteOpen}
+        />
       </div>
     );
   }
 
   return (
     <div>
+      <MessagesCountBridge onCount={setMessagesOnScreen} />
       {isConnected ? (
         <>
           {/* Mobile */}
@@ -741,7 +846,13 @@ export const ButtonProfile = ({
               ) : null}
             </div>
 
-            {navItems.map((item) => (
+            <SpaceCoverHiddenMenu
+              surface="sheet"
+              itemClassName={compactSheetItemClass}
+              onInvite={openInviteFromProfileMenu}
+            />
+
+            {visibleNavItems.map((item) => (
               <ButtonNavItem
                 key={item.href ?? item.label}
                 href={item.href}
@@ -819,7 +930,7 @@ export const ButtonProfile = ({
           {/* Desktop */}
           <div className="hidden items-center gap-2 md:flex">
             <div className="flex items-center gap-2">
-              {navItems.map((item) => (
+              {visibleNavItems.map((item) => (
                 <ButtonNavItem
                   key={item.href ?? item.label}
                   href={item.href}
@@ -885,6 +996,11 @@ export const ButtonProfile = ({
                     <EthAddress address={address} onClick={handleAddressCopy} />
                   </div>
                 ) : null}
+                <SpaceCoverHiddenMenu
+                  surface="menu"
+                  itemClassName={menuItemClass}
+                  onInvite={openInviteFromProfileMenu}
+                />
 
                 {showNetworkFeedback ? (
                   <>
@@ -958,22 +1074,22 @@ export const ButtonProfile = ({
                       className={menuItemClass}
                       onClick={onChangeThemeMode}
                     >
+                      <Repeat className="craft-icon" aria-hidden />
                       <span className="flex-1">
                         {resolvedTheme === 'dark'
                           ? t('switchToLightMode')
                           : t('switchToDarkMode')}
                       </span>
-                      <Repeat className="craft-icon" aria-hidden />
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem
                     className={menuItemClass}
                     onClick={showMfaEnrollmentModal}
                   >
+                    <Shield className="craft-icon" aria-hidden />
                     <span className="flex-1">
                       {hasMfaMethods ? t('updateMfa') : t('protectMfa')}
                     </span>
-                    <Shield className="craft-icon" aria-hidden />
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
 
@@ -990,8 +1106,8 @@ export const ButtonProfile = ({
                       )}
                       disabled
                     >
-                      <span className="flex-1">{t('delete')}</span>
                       <TrashIcon className="craft-icon" aria-hidden />
+                      <span className="flex-1">{t('delete')}</span>
                     </DropdownMenuItem>
                   </>
                 ) : null}
@@ -1006,12 +1122,12 @@ export const ButtonProfile = ({
                     'text-error-11 focus:bg-error-3 focus:text-error-12 data-[highlighted]:bg-error-3',
                   )}
                 >
-                  <span className="flex-1">{t('logout')}</span>
                   {loggingOut ? (
                     <Loader2 className="craft-icon animate-spin" aria-hidden />
                   ) : (
                     <LogOutIcon className="craft-icon" aria-hidden />
                   )}
+                  <span className="flex-1">{t('logout')}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -1020,10 +1136,14 @@ export const ButtonProfile = ({
             open={networkFeedbackOpen}
             onOpenChange={setNetworkFeedbackOpen}
           />
+          <SpaceCoverHiddenInviteDialog
+            open={inviteOpen}
+            onOpenChange={setInviteOpen}
+          />
         </>
       ) : (
         <div className="flex flex-col md:flex-row gap-8 md:gap-2">
-          {navItems.map((item) => (
+          {visibleNavItems.map((item) => (
             <ButtonNavItem
               key={item.href}
               href={item.href}

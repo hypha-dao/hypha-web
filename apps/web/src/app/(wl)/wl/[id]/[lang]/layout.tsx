@@ -7,7 +7,6 @@ import {
   SpaceCreatedOnText,
   isSafeImageUrl,
 } from '@hypha-platform/epics';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
 import {
   DEFAULT_SPACE_AVATAR_IMAGE,
   DEFAULT_SPACE_LEAD_IMAGE,
@@ -18,22 +17,23 @@ import {
   getEnableCoherence,
   getEnableSpaceMemory,
 } from '@hypha-platform/feature-flags';
-import { db } from '@hypha-platform/storage-postgres';
 import { canConvertToBigInt } from '@hypha-platform/ui-utils';
+import { Container } from '@hypha-platform/ui';
 
 import { LiveSpaceHero } from '@web/app/(main)/[lang]/dho/[id]/_components/live-space-hero';
 import {
   WL_AUTH_HEADER,
   WL_MODE_HEADER,
   WL_SPACE_HEADER,
-  WL_TABS_HEADER,
   authKindFor,
   readAuthConfigHeader,
-  readTabsHeader,
 } from '@web/lib/white-label';
-import { WhiteLabelAuthControl } from '@web/components/white-label/auth-control';
+import { WhiteLabelHeaderControls } from '@web/components/white-label/header-controls';
+import { WhiteLabelSignOutReload } from '@web/components/white-label/auth-control';
 import { WhiteLabelSectionNav } from '@web/components/white-label/section-nav';
-import { WhiteLabelTabLandingGuard } from '@web/components/white-label/tab-landing-guard';
+import { WhiteLabelHostShell } from '@web/components/white-label/host-shell';
+import { getWhiteLabelSpace } from '../../../_lib/space';
+import { getSpaceTabs } from '../../../_lib/tabs';
 
 import '@web/app/(main)/[lang]/_shared/space-accent.css';
 
@@ -85,14 +85,12 @@ export default async function WhiteLabelSpaceLayout({
       readAuthConfigHeader(requestHeaders.get(WL_AUTH_HEADER)),
     ) === 'privy';
 
-  // A client that shows one tab shows no bar (decided here for a one-item
-  // list, so there is no flash; the bar also hides itself when only one tab
-  // is left after what the Space can serve).
-  const showTabBar =
-    readTabsHeader(requestHeaders.get(WL_TABS_HEADER)).length > 1;
+  // One tab shown (a client's list, or what the Space leaves) shows no bar
+  // (decided here for a one-item list, so there is no flash; the bar also hides
+  // itself when only one tab is left after what the Space can serve).
+  const showTabBar = (await getSpaceTabs(slug)).length > 1;
 
-  const space = await findSpaceBySlug({ slug }, { db });
-  if (!space) notFound();
+  const space = await getWhiteLabelSpace(slug);
 
   const [tCommon, coherenceEnabled, memoryEnabled, counts] = await Promise.all([
     getTranslations('Common'),
@@ -108,33 +106,69 @@ export default async function WhiteLabelSpaceLayout({
   const logo =
     rawLogo && isSafeImageUrl(rawLogo) ? rawLogo : DEFAULT_SPACE_AVATAR_IMAGE;
 
+  const isHost = requestHeaders.get(WL_MODE_HEADER) === 'host';
+
+  const hero = (
+    <LiveSpaceHero
+      spaceSlug={slug}
+      title={space.title}
+      description={space.description}
+      logoUrl={logo}
+      logoAlt={space.title}
+      defaultLogoSrc={DEFAULT_SPACE_AVATAR_IMAGE}
+      links={space.links}
+      leadImageUrl={leadImage}
+      defaultLeadImageSrc={DEFAULT_SPACE_LEAD_IMAGE}
+      memberCount={counts.members}
+      agreementCount={counts.agreements}
+      initialScreenLayout={space.screenLayout}
+      // The frame's language control sits inside the banner, in its own column
+      // next to the title (no offsets, no padding for room). A host has its
+      // controls in the top bar: a plain banner.
+      headerTrailing={isHost ? undefined : <WhiteLabelHeaderControls />}
+      createdOnText={<SpaceCreatedOnText createdAt={space.createdAt} />}
+      membersLabel={tCommon('Members')}
+      agreementsLabel={tCommon('Agreements')}
+      descriptionLabel={tCommon('spaceBannerDescriptionAria', {
+        title: space.title,
+      })}
+      revealMetaLabel={tCommon('spaceBannerRevealMeta')}
+    />
+  );
+
+  // A host: the main app's Focus chrome (top bar, sidebar, phone bottom bar)
+  // replaces the tab row. The frame keeps its bare view.
+  if (isHost) {
+    return (
+      <SpaceAccentPortalBridge>
+        <WhiteLabelHostShell
+          spaceSlug={slug}
+          title={space.title}
+          logoUrl={logo}
+          initialScreenLayout={space.screenLayout}
+          showAuthControl={showAuthControl}
+          hasMenu={showTabBar}
+          coherenceEnabled={coherenceEnabled}
+          memoryEnabled={memoryEnabled}
+        >
+          <div className="mt-[2px] min-w-0 md:mt-[6px]">
+            <Container className="relative z-[1]">
+              {hero}
+              {showAuthControl ? <WhiteLabelSignOutReload /> : null}
+              {children}
+            </Container>
+          </div>
+        </WhiteLabelHostShell>
+      </SpaceAccentPortalBridge>
+    );
+  }
+
   return (
     <SpaceAccentPortalBridge>
       <div className="flex w-full min-w-0">
-        <div className="mt-[2px] min-w-0 flex-1 px-4 md:mt-[6px] sm:px-5">
-          <div className="relative z-[1]">
-            <LiveSpaceHero
-              spaceSlug={slug}
-              title={space.title}
-              description={space.description}
-              logoUrl={logo}
-              logoAlt={space.title}
-              defaultLogoSrc={DEFAULT_SPACE_AVATAR_IMAGE}
-              links={space.links}
-              leadImageUrl={leadImage}
-              defaultLeadImageSrc={DEFAULT_SPACE_LEAD_IMAGE}
-              memberCount={counts.members}
-              agreementCount={counts.agreements}
-              // Room for the sign in / out icon at the top right (login hosts).
-              className={showAuthControl ? 'pr-14 md:pr-28' : undefined}
-              createdOnText={<SpaceCreatedOnText createdAt={space.createdAt} />}
-              membersLabel={tCommon('Members')}
-              agreementsLabel={tCommon('Agreements')}
-              descriptionLabel={tCommon('spaceBannerDescriptionAria', {
-                title: space.title,
-              })}
-              revealMetaLabel={tCommon('spaceBannerRevealMeta')}
-            />
+        <div className="mt-[2px] min-w-0 flex-1 md:mt-[6px]">
+          <Container className="relative z-[1]">
+            {hero}
             {showTabBar ? (
               <div className="w-full min-w-0">
                 <WhiteLabelSectionNav
@@ -144,14 +178,9 @@ export default async function WhiteLabelSpaceLayout({
                 />
               </div>
             ) : null}
-            <WhiteLabelTabLandingGuard
-              spaceSlug={slug}
-              coherenceEnabled={coherenceEnabled}
-              memoryEnabled={memoryEnabled}
-            />
-            {showAuthControl ? <WhiteLabelAuthControl /> : null}
+            {showAuthControl ? <WhiteLabelSignOutReload /> : null}
             {children}
-          </div>
+          </Container>
         </div>
       </div>
     </SpaceAccentPortalBridge>

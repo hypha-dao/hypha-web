@@ -116,29 +116,34 @@ export function resolveCallFeedVideoSurfaceClassName(options: {
   isShare: boolean;
   panelFlush: boolean;
   panelVideoFit: 'cover' | 'contain';
+  /** The tile shows the member's own camera. */
+  isLocalFeed?: boolean;
+  /** The stage is in the Document PiP window (the stage never sets `isPip`). */
+  isDocumentPipOpen?: boolean;
 }): string {
+  /** `isFullView` and `panelFlush` no longer change the fit (#2597); kept for callers. */
   const {
     mirrorLocalPreview,
     showVideoSurface,
-    isFullView,
     isPip,
     isShare,
-    panelFlush,
     panelVideoFit,
+    isLocalFeed = false,
+    isDocumentPipOpen = false,
   } = options;
+  /** The self view in a PiP (legacy `isPip`, or the own tile in the Document PiP). */
+  const pipSelfView = isPip || (isDocumentPipOpen && isLocalFeed);
   const classes = [
     'absolute inset-0 z-[1] m-auto h-full w-full min-h-0 max-h-full max-w-full translate-z-0',
     mirrorLocalPreview ? '-scale-x-100' : '',
     !showVideoSurface ? 'opacity-0' : '',
     'object-contain',
   ];
-  if (
-    !isShare &&
-    !isFullView &&
-    panelFlush &&
-    !isPip &&
-    panelVideoFit === 'cover'
-  ) {
+  /**
+   * A camera may fill its tile in every view (#2597); a share and the PiP self view never crop
+   * (in the Document PiP the own tile is small: cropping hides the member's own framing).
+   */
+  if (!isShare && !pipSelfView && panelVideoFit === 'cover') {
     classes[classes.length - 1] = 'object-cover';
   }
   return classes.filter(Boolean).join(' ');

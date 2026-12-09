@@ -153,9 +153,10 @@ describe('SignalUpvoteButton', () => {
 
     fireEvent.click(view.getByTestId('signal-vote-up'));
     expect(calls.upvote).not.toHaveBeenCalled();
+    // Amount is the primary figure; share % is quiet secondary meta only.
     expect(view.queryByTestId('signal-vote-percent')).toBeNull();
-    expect(view.queryByText(/%/)).toBeNull();
     expect(view.getByTestId('signal-vote-amount').textContent).toBe('4');
+    expect(view.getByTestId('signal-vote-share').textContent).toBe('100%');
     expect(view.getByTestId('signal-allocation-voters').textContent).toContain(
       'Ada',
     );
@@ -236,6 +237,18 @@ describe('SignalUpvoteButton', () => {
     );
     expect(ranked.getByTestId('signal-upvote-figure').textContent).toBe('-0.5');
     ranked.unmount();
+
+    const voters = render(
+      <SignalUpvoteButton
+        slug="signal"
+        spaceSlug="myspace"
+        votingMode="token"
+        sort="top-voters"
+        upvotes={fractional}
+      />,
+    );
+    expect(voters.getByTestId('signal-upvote-figure').textContent).toBe('1');
+    voters.unmount();
 
     const headcount = render(
       <SignalUpvoteButton

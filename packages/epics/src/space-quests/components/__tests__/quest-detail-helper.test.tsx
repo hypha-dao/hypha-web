@@ -10,6 +10,10 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuestRecord, QuestStatus } from '@hypha-platform/core/client';
+import {
+  ActionCapabilitiesProvider,
+  type ActionCapabilitiesValue,
+} from '../../../common/action-capabilities';
 import { SpaceQuestDetail } from '../space-quest-detail';
 
 const harness = vi.hoisted(() => ({
@@ -130,10 +134,25 @@ vi.mock('next/link', () => ({
   default: ({
     children,
     href,
+    'data-testid': testId,
+    'aria-label': ariaLabel,
+    className,
   }: {
     children: React.ReactNode;
     href: string;
-  }) => <a href={href}>{children}</a>,
+    'data-testid'?: string;
+    'aria-label'?: string;
+    className?: string;
+  }) => (
+    <a
+      href={href}
+      data-testid={testId}
+      aria-label={ariaLabel}
+      className={className}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -175,6 +194,9 @@ vi.mock('@hypha-platform/core/client', async () => {
     useAgreementMutationsWeb2Rsc: () => ({
       updateAgreementBySlug: harness.updateAgreementBySlug,
     }),
+    // QuestDomainControl mounts useSignalWorkflow; without this stub the
+    // suite's "no fetch" guards trip on /signal-workflow.
+    useSignalWorkflow: () => ({ workflow: undefined }),
   };
 });
 
@@ -207,6 +229,30 @@ vi.mock('../../hooks/use-space-quests', async () => {
   >('../../hooks/use-space-quests');
   return {
     ...actual,
+    useSpaceQuests: () => {
+      const current = harness.quest ?? questFixture();
+      return {
+        overview: {
+          quests: [
+            {
+              ...current,
+              slug: 'newer',
+              latestUpdateAt: '2026-12-01T00:00:00.000Z',
+            },
+            current,
+            {
+              ...current,
+              slug: 'older',
+              latestUpdateAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+        },
+        error: null,
+        isLoading: false,
+        isValidating: false,
+        refresh: async () => undefined,
+      };
+    },
     useSpaceQuestDetail: () => ({
       quest: harness.quest ?? questFixture(),
       isLoading: false,
@@ -344,6 +390,12 @@ describe('saved quest helper entry', () => {
   it('keeps overview read-only, including the participants list', () => {
     render(<SpaceQuestDetail spaceSlug="sandbox" questSlug="onboarding" />);
 
+    expect(screen.getByTestId('quest-previous').getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/newer',
+    );
+    expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/older',
+    );
     expect(screen.queryByTestId('open-quest-helper-button')).toBeNull();
     expect(screen.queryByRole('button', { name: /^edit$/i })).toBeNull();
     expect(screen.queryByLabelText(/edit quest name/i)).toBeNull();
@@ -352,8 +404,9 @@ describe('saved quest helper entry', () => {
     expect(screen.queryByText(/any participant can edit/i)).toBeNull();
     const title = screen.getByRole('heading', { name: 'Onboarding' });
     expect(title.className).toContain('m-0');
-    expect(title.className).toContain('text-4');
-    expect(title.className).toContain('leading-tight');
+    expect(title.className).toContain('text-[22px]');
+    expect(title.className).toContain('sm:text-[24px]');
+    expect(title.className).toContain('leading-[1.2]');
     expect(
       screen.getByTestId('open-quest-discussion-button').textContent,
     ).toContain('Open discussion');
@@ -380,6 +433,19 @@ describe('saved quest helper entry', () => {
     );
 
     expect(screen.queryByTestId('quest-overview-deliverables')).toBeNull();
+  });
+
+  it('keeps the current tab when moving to the next quest', () => {
+    render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="updates"
+      />,
+    );
+    expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/older/updates',
+    );
   });
 
   it('splits goal and scope into separate overview cards', () => {
@@ -523,6 +589,160 @@ describe('saved quest helper entry', () => {
     expect(locked).toHaveProperty('disabled', true);
   });
 
+  it('read-only (white label): no edit controls, no Settings, no discussion', async () => {
+    // Same editor and accepted quest that show every control on the main app.
+    harness.quest = { ...questFixture(), deliverablesEnabled: true };
+    render(
+      <SpaceQuestDetail
+        readOnly
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="overview"
+      />,
+    );
+    expect(screen.getByTestId('quest-detail')).toBeTruthy();
+    expect(screen.getByTestId('quest-overview-deliverables')).toBeTruthy();
+    expect(
+      screen.queryByTestId('quest-overview-deliverables-action'),
+    ).toBeNull();
+    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+    const tabLabels = Array.from(
+      document.querySelectorAll('[data-quest-detail-tabs] a'),
+    ).map((link) => link.textContent);
+    expect(tabLabels.some((label) => label?.startsWith('OVERVIEW'))).toBe(true);
+    expect(tabLabels.some((label) => label?.startsWith('UPDATES'))).toBe(true);
+    expect(tabLabels.some((label) => label?.startsWith('SETTINGS'))).toBe(
+      false,
+    );
+    // The main app opens the room on its own; a read-only delivery never does.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(harness.openCoherenceChat).not.toHaveBeenCalled();
+
+    cleanup();
+    render(
+      <SpaceQuestDetail
+        readOnly
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="updates"
+      />,
+    );
+    expect(screen.queryByTestId('quest-update-composer')).toBeNull();
+    expect(screen.queryByTestId('quest-update-post')).toBeNull();
+
+    cleanup();
+    render(
+      <SpaceQuestDetail
+        readOnly
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="settings"
+      />,
+    );
+    expect(
+      screen.queryByTestId('quest-settings-deliverables-toggle'),
+    ).toBeNull();
+  });
+
+  describe('white label with quest editing (readOnly page, capability on)', () => {
+    const caps = (createActions: string[]): ActionCapabilitiesValue => ({
+      unsupportedActions: 'hide',
+      fullAppOrigin: 'https://app.example',
+      pipelineData: true,
+      voteLive: true,
+      createActions,
+    });
+    const renderDetail = (
+      tab: 'overview' | 'updates' | 'settings',
+      createActions: string[],
+      hrefs?: { list: string; quest: string },
+    ) =>
+      render(
+        <ActionCapabilitiesProvider value={caps(createActions)}>
+          <SpaceQuestDetail
+            readOnly
+            spaceSlug="sandbox"
+            questSlug="onboarding"
+            tab={tab}
+            hrefs={hrefs}
+          />
+        </ActionCapabilitiesProvider>,
+      );
+
+    it('a member gets the edit controls, Settings and the update form; never the discussion', async () => {
+      harness.quest = { ...questFixture(), deliverablesEnabled: true };
+      renderDetail('overview', ['quest']);
+      expect(
+        screen.getByTestId('quest-overview-deliverables-action'),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+      const labels = Array.from(
+        document.querySelectorAll('[data-quest-detail-tabs] a'),
+      ).map((link) => link.textContent);
+      expect(labels.some((label) => label?.startsWith('SETTINGS'))).toBe(true);
+      // The room is not opened on its own on a host.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(harness.openCoherenceChat).not.toHaveBeenCalled();
+
+      cleanup();
+      renderDetail('updates', ['quest']);
+      expect(screen.getByTestId('quest-update-composer')).toBeTruthy();
+
+      cleanup();
+      renderDetail('settings', ['quest']);
+      expect(
+        screen.getByTestId('quest-settings-deliverables-toggle'),
+      ).toBeTruthy();
+    });
+
+    it('a non-member sees none of it (the viewer rule stays the component rule)', () => {
+      harness.personId = 99;
+      harness.quest = { ...questFixture(), deliverablesEnabled: true };
+      renderDetail('updates', ['quest']);
+      expect(screen.queryByTestId('quest-update-composer')).toBeNull();
+      cleanup();
+      renderDetail('overview', ['quest']);
+      // As in the main app: the action shows, disabled for a non-member.
+      expect(
+        screen.getByTestId('quest-overview-deliverables-action'),
+      ).toHaveProperty('disabled', true);
+      expect(screen.queryByTestId('quest-domain-select')).toBeNull();
+    });
+
+    it('a client without `quest` stays read-only', () => {
+      harness.quest = { ...questFixture(), deliverablesEnabled: true };
+      for (const actions of [[], ['signal', 'compass', 'agreement']]) {
+        cleanup();
+        renderDetail('overview', actions);
+        expect(
+          screen.queryByTestId('quest-overview-deliverables-action'),
+        ).toBeNull();
+        const labels = Array.from(
+          document.querySelectorAll('[data-quest-detail-tabs] a'),
+        ).map((link) => link.textContent);
+        expect(labels.some((label) => label?.startsWith('SETTINGS'))).toBe(
+          false,
+        );
+        cleanup();
+        renderDetail('updates', actions);
+        expect(screen.queryByTestId('quest-update-composer')).toBeNull();
+      }
+    });
+  });
+
+  it('without readOnly the same viewer still edits (main app unchanged)', () => {
+    harness.quest = { ...questFixture(), deliverablesEnabled: true };
+    render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="updates"
+      />,
+    );
+    expect(screen.getByTestId('quest-update-composer')).toBeTruthy();
+    expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
+  });
+
   it('hides Open discussion until the quest is accepted', () => {
     for (const status of [
       'proposed',
@@ -554,6 +774,29 @@ describe('saved quest helper entry', () => {
         expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
       }
     }
+  });
+
+  it('opens the discussion side panel when the quest detail opens', async () => {
+    render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="overview"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        'room-1',
+        'Onboarding',
+        'onboarding',
+        'Keep the saved goal',
+        'sandbox',
+        { channel: 'quest' },
+      );
+    });
+    expect(harness.requestQuestChat).not.toHaveBeenCalled();
+    expect(harness.openHumanChatPanel).not.toHaveBeenCalled();
   });
 
   it('opens the quest discussion from Open discussion and has no chat icon', async () => {
@@ -829,7 +1072,7 @@ describe('saved quest helper entry', () => {
       'On track',
     );
     expect(health.textContent).not.toMatch(/healthy/i);
-    expect(health.innerHTML).toContain('#2e9e5b');
+    expect(health.innerHTML).toContain('text-success-11');
     expect(
       screen.getByTestId('quest-health-marker').getAttribute('data-marker'),
     ).toBe('80');
@@ -849,7 +1092,7 @@ describe('saved quest helper entry', () => {
       'On track',
     );
     expect(health.textContent).not.toMatch(/healthy/i);
-    expect(health.innerHTML).toContain('#d2463c');
+    expect(health.innerHTML).toContain('text-error-11');
     expect(
       screen.getByTestId('quest-health-marker').getAttribute('data-marker'),
     ).toBe('15');

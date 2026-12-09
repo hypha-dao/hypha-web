@@ -420,6 +420,36 @@ describe('useSpaceEnergyTelemetry', () => {
     expect(second.signal.aborted).toBe(true);
   });
 
+  it('treats a keepPrevious period as loading until the new window arrives', async () => {
+    const { result, rerender } = renderHook(
+      ({ period }: { period: '1d' | '7d' }) =>
+        useSpaceEnergyTelemetry(period, 'period-switch-space', {
+          refreshInterval: 0,
+        }),
+      { wrapper, initialProps: { period: '1d' } },
+    );
+    await advance(0);
+    await act(async () => {
+      pending[0]!.resolve(payload('1d'));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.data?.period).toBe('1d');
+    expect(result.current.isLoading).toBe(false);
+
+    rerender({ period: '7d' });
+    await advance(0);
+    expect(result.current.data?.period).toBe('1d');
+    expect(result.current.isLoading).toBe(true);
+    expect(pending[1]!.url).toContain('period=7d');
+
+    await act(async () => {
+      pending[1]!.resolve(payload('7d'));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.data?.period).toBe('7d');
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it('does not request while disabled', async () => {
     const { rerender } = renderHook(
       ({ enabled }: { enabled: boolean }) =>

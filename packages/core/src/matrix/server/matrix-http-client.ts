@@ -724,3 +724,54 @@ export async function matrixRedactEvent(
   );
   await readMatrixJson<{ event_id?: string }>(res);
 }
+
+/**
+ * A user's own account data of one type, read as that user through the Application Service
+ * (`?user_id=`, only for accounts in the AS namespace). `null` when the user has none of that type.
+ */
+export async function matrixGetAccountDataAsUser(
+  userId: string,
+  type: string,
+  asToken: string,
+  homeserver: string,
+): Promise<unknown | null> {
+  const res = await matrixFetch(
+    `${homeserver}/_matrix/client/v3/user/${encodeURIComponent(
+      userId,
+    )}/account_data/${encodeURIComponent(type)}?user_id=${encodeURIComponent(
+      userId,
+    )}`,
+    { headers: { Authorization: `Bearer ${asToken}` } },
+  );
+  if (res.status === 404) {
+    await res.text();
+    return null;
+  }
+  return readMatrixJson<unknown>(res);
+}
+
+/** Replace a user's own account data of one type, written as that user through the AS. */
+export async function matrixPutAccountDataAsUser(
+  userId: string,
+  type: string,
+  content: Record<string, unknown>,
+  asToken: string,
+  homeserver: string,
+): Promise<void> {
+  const res = await matrixFetch(
+    `${homeserver}/_matrix/client/v3/user/${encodeURIComponent(
+      userId,
+    )}/account_data/${encodeURIComponent(type)}?user_id=${encodeURIComponent(
+      userId,
+    )}`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${asToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(content),
+    },
+  );
+  await readMatrixJson<Record<string, never>>(res);
+}

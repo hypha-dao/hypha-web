@@ -15,6 +15,7 @@ import {
   buildNoindexHeaderRule,
   buildStaleAliasRedirectRule,
 } from './src/lib/non-canonical-hosts';
+import { CLIENT_ICON_CSP } from './src/lib/auth-pages-csp';
 
 const IMAGE_HOSTS = parseConfiguredImageHosts(
   process.env.NEXT_PUBLIC_IMAGE_HOSTS,
@@ -28,8 +29,8 @@ const LOCALES = routing.locales;
 
 /**
  * Hostnames mapped to a Space (white-label host delivery). A config redirect
- * runs before middleware, so the two root redirects below must skip these
- * hosts: their root is the Space, not the network page. Read at build time, like
+ * runs before middleware, so the root redirect below must skip these
+ * hosts: their root is the Space, not the app entry. Read at build time, like
  * every env change on Vercel (it applies to a new deployment).
  */
 const MAPPED_HOSTNAMES = [
@@ -56,7 +57,7 @@ const NOT_MAPPED_HOST = MAPPED_HOSTNAMES.length
  */
 const MIDDLEWARE_SKIPPED_PREFIXES = [
   '_matrix',
-  'auth/',
+  'auth/client-icon/',
   'api/auth/',
   // Hosted MCP server (#2610): answers on its own host, no locale, no CSP, no white-label rules.
   'mcp',
@@ -102,7 +103,19 @@ const nextConfig: NextConfig = {
   // Unmatched URLs have no root layout once the app lives in the (main) route
   // group; render app/global-not-found.tsx for them instead.
   experimental: {
+    // Reuse a screen from the last half minute. Dynamic pages are dropped
+    // immediately by default, so opening Members again painted the skeleton.
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
     globalNotFound: true,
+    optimizePackageImports: [
+      '@hypha-platform/epics',
+      '@hypha-platform/core',
+      '@hypha-platform/ui',
+      'lucide-react',
+    ],
   },
   webpack: (config) => {
     // Single module path for matrix-js-sdk (require.resolve from apps/web needs
@@ -146,14 +159,13 @@ const nextConfig: NextConfig = {
         source: `/:path((?:${MIDDLEWARE_SKIPPED_PREFIXES}).*)`,
         headers: [{ key: 'X-Frame-Options', value: 'DENY' }],
       },
-      // Sign-in and approval pages of the authorization server (hardening): no page may frame
-      // them. Only `frame-ancestors` is set, so frames the pages themselves open (the sign-in
-      // provider) are not affected. Keep with the `auth/` and `api/auth/` prefixes above.
+      // The sign-in and approval pages (`/auth/*`) get their policy from the middleware, with a
+      // nonce per response (src/lib/auth-pages-middleware.ts). No rule here on purpose: one place
+      // sends it. The app icon route serves only an image; the route sends the same value, but a
+      // next.config header would replace it, so this rule keeps them equal.
       {
-        source: '/auth/:path*',
-        headers: [
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-        ],
+        source: '/auth/client-icon/:path+',
+        headers: [{ key: 'Content-Security-Policy', value: CLIENT_ICON_CSP }],
       },
       {
         source: '/api/auth/:path*',
@@ -172,6 +184,21 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/.well-known/oauth-protected-resource/mcp',
+        headers: [
+          { key: 'Cache-Control', value: MCP_CACHE_CONTROL },
+          { key: 'Vary', value: MCP_VARY },
+        ],
+      },
+      // The same for each channel's URL (K145): `/mcp/<slug>` and its metadata.
+      {
+        source: '/mcp/:channel',
+        headers: [
+          { key: 'Cache-Control', value: MCP_CACHE_CONTROL },
+          { key: 'Vary', value: MCP_VARY },
+        ],
+      },
+      {
+        source: '/.well-known/oauth-protected-resource/mcp/:channel',
         headers: [
           { key: 'Cache-Control', value: MCP_CACHE_CONTROL },
           { key: 'Vary', value: MCP_VARY },
@@ -209,6 +236,9 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // Next 16 allows only [75] by default. Keep every quality in use: 70 (D5, #2941),
+    // 60 and 85 (canvas sampling, call background), 75 (accent).
+    qualities: [60, 70, 75, 85],
     unoptimized: isNextImageOptimizationDisabled(disableImageOptimization),
     remotePatterns: [
       ...new Set([
@@ -230,20 +260,11 @@ const nextConfig: NextConfig = {
     return [
       // The stale Vercel alias moves to the canonical host, except the JWKS path
       // (Neon fetches it there and does not follow redirects). First, so the
-      // root redirects below do not apply to this host (#2696).
+      // root redirect below does not apply to this host (#2696).
       buildStaleAliasRedirectRule(NOT_MAPPED_HOST),
-      {
-        source: '/',
-        destination: `/${routing.defaultLocale}/network`,
-        permanent: true,
-        missing: NOT_MAPPED_HOST,
-      },
-      {
-        source: `/:lang(${LOCALES.join('|')})`,
-        destination: '/:lang/network',
-        permanent: true,
-        missing: NOT_MAPPED_HOST,
-      },
+      // Do not redirect `/` to `/en` here: that ignored NEXT_LOCALE and always
+      // opened English. next-intl middleware sends `/` to the remembered (or
+      // negotiated) locale; `/{lang}` then picks last space vs Network.
       // The bare space URL lands on the overview tab. Next forwards the query string
       // (`?signal=`, `?msg=`, `?invite=`). Done here rather than with `redirect()` in a
       // `dho/[id]/page.tsx`: a page redirect stays in the layout's `children` slot after a soft
@@ -252,6 +273,37 @@ const nextConfig: NextConfig = {
         source: `/:lang(${LOCALES.join('|')})/dho/:id`,
         destination: '/:lang/dho/:id/overview',
         permanent: false,
+      },
+      // Compass used to live at /purpose, /context, and /north-star. Old links keep working.
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/purpose`,
+        destination: '/:lang/dho/:id/compass',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/purpose/:path*`,
+        destination: '/:lang/dho/:id/compass/:path*',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/context`,
+        destination: '/:lang/dho/:id/compass',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/context/:path*`,
+        destination: '/:lang/dho/:id/compass/:path*',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/north-star`,
+        destination: '/:lang/dho/:id/compass',
+        permanent: true,
+      },
+      {
+        source: `/:lang(${LOCALES.join('|')})/dho/:id/north-star/:path*`,
+        destination: '/:lang/dho/:id/compass/:path*',
+        permanent: true,
       },
     ];
   },

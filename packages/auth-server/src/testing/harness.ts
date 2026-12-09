@@ -4,6 +4,8 @@ import { createAuthServer } from '../auth';
 import { loadAuthServerConfig, type AuthServerConfig } from '../config';
 import { createAuthDbPool } from '../db';
 import { createAuthServerHandler } from '../handler';
+import { ensureDefaultClientProfile } from '../client-profiles';
+import { ensureOwnChannelGrant } from '../channel-grants';
 
 export const TEST_DB_URL = process.env.AUTH_SERVER_TEST_DATABASE_URL;
 export const ISSUER = 'http://auth.localhost:3000';
@@ -79,6 +81,10 @@ export async function makeServer(
   const server = createAuthServer(config, {
     providers: { privy: fakeProvider('privy'), other: fakeProvider('other') },
     fetchClientMetadataResource: fakeMetadataFetch,
+    // Per-client resources are enforced: clients the library registers in a test are linked to
+    // every resource that test configures. Tests of the production default (MCP only) pass
+    // their own list.
+    clientDefaultResources: config.resources,
     ...deps,
     pool,
   });
@@ -260,8 +266,6 @@ export async function fullFlow(
     scope?: string;
     resource?: string;
     spaceGrants?: unknown;
-    /** Leave `resource` out of the requests (the library then issues an opaque access token). */
-    noResource?: boolean;
     /** Exchange the code through the app's handler instead of the library directly. */
     tokenViaApp?: boolean;
   } = {},
@@ -271,7 +275,6 @@ export async function fullFlow(
   const pkce = makePkce();
   const jar = new CookieJar();
   const u = authorizeUrl(pkce, { scope, resource });
-  if (opts.noResource) u.searchParams.delete('resource');
   const a = await s.handler(req(u.pathname + u.search));
   const loginLoc = new URL(a.headers.get('location')!, ISSUER);
   const login = await signIn(s, jar, loginLoc.search.slice(1), opts.person);
@@ -302,7 +305,7 @@ export async function fullFlow(
     code_verifier: pkce.verifier,
     client_id: CLIENT_ID,
     redirect_uri: REDIRECT_URI,
-    ...(opts.noResource ? {} : { resource }),
+    resource,
   });
   return {
     pkce,
@@ -315,7 +318,38 @@ export async function fullFlow(
   };
 }
 
+/**
+ * Links a hand-inserted client to resources, as an operator does for a registered client
+ * (per-client resources are enforced), and gives it what the operator's `client create` gives it:
+ * a profile and the grant on its own channel (Hypha), its ceiling being the client's scopes
+ * (unless it has them already). Creates a resource row the server has not seeded yet; the server's
+ * seed then merges its declaration into it.
+ */
+export async function linkClientResources(
+  pool: Harness['pool'],
+  clientId: string,
+  identifiers: readonly string[],
+) {
+  await ensureDefaultClientProfile(pool, { clientId });
+  await ensureOwnChannelGrant(pool, clientId);
+  for (const identifier of identifiers) {
+    await pool.query(
+      `insert into as_oauth_resource (id, identifier, name) values ($1, $1, $1)
+       on conflict (identifier) do nothing`,
+      [identifier],
+    );
+    await pool.query(
+      `insert into as_oauth_client_resource (id, "clientId", "resourceId", "createdAt")
+       values (gen_random_uuid()::text, $1, $2, now())
+       on conflict ("clientId", "resourceId") do nothing`,
+      [clientId, identifier],
+    );
+  }
+}
+
 export async function resetAsTables(pool: Harness['pool']) {
+  // Grants have no foreign key to the client rows (on purpose), so the truncate does not reach them.
+  await pool.query('delete from channel_client_grants');
   await pool.query(
     'truncate as_registration_slot, as_client_grant_space, as_client_grant, as_identity, as_jwks, as_oauth_consent, as_oauth_access_token, as_oauth_refresh_token, as_oauth_client, as_session, as_account, as_user, as_verification restart identity cascade',
   );

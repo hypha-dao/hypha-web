@@ -1,11 +1,23 @@
 export * from './authenticated-link-button';
 export * from './chrome-radius';
+export { LayoutContextSwitch } from './layout-context-switch';
+export { ApplyAppLayoutFromQuery } from './apply-app-layout-from-query';
+export {
+  APP_LAYOUT_QUERY_KEY,
+  FOCUS_MOBILE_ROOT_SLOTS,
+  focusNounTabLabel,
+  isPathIncludedInAppLayout,
+  parseAppLayoutQueryParam,
+  spaceInviteSearchParams,
+  splitFocusMobileSections,
+} from './app-layout-mode';
 export * from './card-button';
 export * from './button-back';
 export * from './button-close';
 export * from './app-navigation-session';
 export * from './modal-sticky-navigation';
 export * from './empty';
+export * from './space-empty-card';
 export * from './link-label';
 export * from './links';
 export * from './select-action';
@@ -22,6 +34,7 @@ export {
   readRecentSpaceSlugs,
   recordRecentSpaceVisit,
   subscribeRecentSpaceSlugs,
+  clearRecentSpaceHistory,
   syncRecentSpacesForActiveSlug,
   writeRecentSpaceSlugs,
 } from './recent-space-history';
@@ -119,6 +132,7 @@ export {
   preparePostRootOnboardingHandoff,
   resolveEcosystemBlueprintForContext,
   syncEcosystemBlueprintInContext,
+  markEcosystemBlueprintNodeCreated,
   type EcosystemBlueprintEntry,
 } from './onboarding-ecosystem-blueprint';
 export {
@@ -199,8 +213,8 @@ export {
   PanelWrapLayout,
   AiSidebarTrigger,
   AiPanelTrigger,
-  HumanSidebarTrigger,
 } from './panel-wrap-layout';
+export { HumanSidebarTrigger } from './human-sidebar-trigger';
 export { resolveSidebarInsetPx } from './panel-scroll-insets';
 export type { ResolveSidebarInsetPxInput } from './panel-scroll-insets';
 export { useAiPanel, useHumanChatPanel } from './human-chat-panel-context';
@@ -208,6 +222,7 @@ export {
   HYPHA_SPACE_SWITCH_LINK_ATTR,
   useMainColumnScrollY,
   getMainColumnScrollY,
+  getMainColumnScrollRoot,
   getMainColumnScrollElement,
   scrollMainColumnBy,
   scrollMainColumnTo,
@@ -225,6 +240,7 @@ export {
   pushMainColumnOverlayScrollLock,
   popMainColumnOverlayScrollLock,
 } from './main-column-scroll';
+export { useChainScrollAtEdge } from './chain-scroll-at-edge';
 export {
   HumanChatPanelHeader,
   HumanChatPanelMessageBubble,
@@ -233,17 +249,34 @@ export {
   HumanChatPanelCallReactPopover,
   HumanChatPanelErrorBoundary,
   HumanChatPanelEmojiPicker,
+  CallSurface,
+  CallSurfaceHeader,
+  callSurfaceHeaderButtonClass,
+  CallConnectionQualityProvider,
+  CallOwnStatusIndicator,
+  HumanChatPanelCallLayoutMenu,
+  DEFAULT_CALL_LAYOUT_CHOICES,
+  type CallSurfaceProps,
+  type CallSurfaceControlsProps,
+  type CallSurfaceStageProps,
+  type CallControlsPlacement,
+  type CallSurfaceMode,
+  type CallLayoutChoices,
+  type CallCameraLayoutId,
+  type CallShareLayoutId,
 } from './human-chat-panel';
 export { HumanRightPanel } from './human-right-panel';
 export {
+  isConnectionsPath,
+  isMemberHomePath,
+  isMyWalletPath,
   isNetworkAiPath,
+  isNetworkPath,
   useIsNetworkContext,
   useIsSpaceContext,
 } from './use-is-space-context';
-export {
-  GlobalCallDockProvider,
-  useGlobalCallDock,
-} from './global-call-dock-context';
+export { GlobalCallDockProvider } from './global-call-dock-context';
+export { useGlobalCallDock } from './global-call-dock-api';
 export { GlobalCallDockOverlay } from './global-call-dock-overlay';
 export { isProposalCreateFormPath } from './proposal-form-navigation';
 export {

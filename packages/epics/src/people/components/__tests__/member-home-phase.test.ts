@@ -98,6 +98,16 @@ describe('resolveMemberHomePhase', () => {
     ).toBe('ready');
   });
 
+  it('shows the greeting while intelligence is still in flight', () => {
+    expect(
+      resolveMemberHomePhase({
+        ...settled,
+        homeLoading: true,
+        home: 'missing',
+      }),
+    ).toBe('ready');
+  });
+
   it('shows member home when the person and intelligence both loaded', () => {
     expect(resolveMemberHomePhase(settled)).toBe('ready');
   });

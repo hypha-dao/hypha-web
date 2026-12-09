@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { middleware as i18nMiddleware, routing } from '@hypha-platform/i18n';
+import { LOCALE_COOKIE_MAX_AGE } from '@hypha-platform/i18n/locale-cookie';
 import {
+  cspImageSrcSources,
   cspMediaSrcSources,
   matrixHomeserverOrigin,
   parseCspImageHosts,
 } from '@hypha-platform/core/csp';
 import { matrixTurnConnectSourcesFromEnv } from './lib/matrix-connect-src';
+import { authPagesResponse, isAuthPagePath } from './lib/auth-pages-middleware';
 import {
   API_PREFIX,
   DENY_FRAMING,
@@ -18,6 +21,7 @@ import {
   WL_CLIENT_PARAM,
   WL_CREATE_ACTIONS_HEADER,
   WL_TABS_HEADER,
+  WL_LANDING_HEADER,
   WL_LOCALE_COOKIE,
   WL_MODE_HEADER,
   WL_NOT_FOUND_HEADER,
@@ -100,17 +104,10 @@ function applyCsp(
   }
 
   const matrixImg = matrixHomeserverImgSrc();
-  const imageSrc = [
-    'data:',
-    'blob:',
-    UPLOADTHING_UFS_HOST,
-    'https://utfs.io',
-    'https://*.utfs.io',
-    ...(matrixImg ? [matrixImg] : []),
-    'https://*.googleusercontent.com',
-    'https://*.ggpht.com',
-    ...IMAGE_HOSTS.map((host) => `https://${host}`),
-  ].join(' ');
+  const imageSrc = cspImageSrcSources({
+    imageHosts: IMAGE_HOSTS,
+    matrixOrigin: matrixImg,
+  }).join(' ');
   /**
    * `<video>` / `<audio>` use `media-src`; if unset, `default-src` blocks
    * cross-origin Matrix clips. The signal composer checks video links against
@@ -154,7 +151,7 @@ function applyCsp(
       "default-src 'self'",
       `script-src 'self' ${enableUnsafeScripts} https://challenges.cloudflare.com https://cdn.onesignal.com https://api.onesignal.com https://vercel.live https://apis.google.com https://accounts.google.com`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://onesignal.com",
-      `img-src 'self' ${imageSrc} ${SIGNAL_VIDEO_POSTER_HOSTS}`,
+      `img-src ${imageSrc} ${SIGNAL_VIDEO_POSTER_HOSTS}`,
       `media-src ${mediaSrc}`,
       "font-src 'self' https://fonts.gstatic.com https://vercel.live",
       // Allow PDF previews for Space Memory (UploadThing URLs); 'none' blocks <object> and triggers console CSP noise.
@@ -201,6 +198,8 @@ function applyFramingHeaders(
 
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  // Authorization server pages: their own policy, before any locale or white-label handling.
+  if (isAuthPagePath(pathname)) return authPagesResponse(request);
   const isApi =
     pathname === `/${API_PREFIX}` || pathname.startsWith(`/${API_PREFIX}/`);
   const host = request.headers.get('host');
@@ -239,7 +238,9 @@ export function middleware(request: NextRequest) {
       WL_CREATE_ACTIONS_HEADER,
       serializeCreateActions(decision.createActions),
     );
-    headers.set(WL_TABS_HEADER, serializeTabs(decision.tabs));
+    if (decision.tabs)
+      headers.set(WL_TABS_HEADER, serializeTabs(decision.tabs));
+    if (decision.landing) headers.set(WL_LANDING_HEADER, '1');
     if (decision.mode === 'embed' && decision.clientId) {
       headers.set(WL_CLIENT_HEADER, decision.clientId);
     }
@@ -256,13 +257,13 @@ export function middleware(request: NextRequest) {
         ? HOST_FRAMING
         : embedFraming(decision.framingOrigins);
     const rewrite = NextResponse.rewrite(url, { request: { headers } });
-    // The locale may come from Accept-Language (and, on a host, the cookie):
-    // caches must not share it.
+    // The locale may come from Accept-Language or the saved-language cookie:
+    // caches must not share it. The frame also varies on Referer (client guess).
     rewrite.headers.append(
       'Vary',
       decision.mode === 'host'
         ? 'Accept-Language, Cookie'
-        : 'Accept-Language, Referer',
+        : 'Accept-Language, Cookie, Referer',
     );
     if (
       decision.mode === 'host' &&
@@ -274,7 +275,7 @@ export function middleware(request: NextRequest) {
         path: '/',
         sameSite: 'lax',
         secure: request.nextUrl.protocol === 'https:',
-        maxAge: 60 * 60 * 24 * 365,
+        maxAge: LOCALE_COOKIE_MAX_AGE,
       });
     }
     return applyFramingHeaders(
@@ -345,7 +346,9 @@ export const config = {
     // lib/white-label); on the main host the middleware returns `next()` for it.
     // `_matrix` — inbound Matrix Application Service transaction pushes (#2483).
     // Rewritten in next.config to /api/matrix/appservice; must skip i18n + CSP here.
-    // `auth/` — authorization server login and consent pages (#2608): own layout, no locale prefix.
+    // `auth/client-icon/` — the app icon route (#2610): it sends its own policy. The other
+    // authorization server pages (`/auth/*`) run the middleware for their policy and nonce only
+    // (src/lib/auth-pages-middleware.ts): own layout, no locale prefix.
     // `api/auth/` — authorization server protocol endpoints (#2608): the handler answers 404 on any host
     // but its own, and the white-label host check must not 404 them on the AS host.
     // `mcp` — hosted MCP server (#2610): own host, no locale prefix, no CSP; the route answers 404
@@ -354,6 +357,6 @@ export const config = {
     // with no function run; without this they are redirected to /<locale>/... and end in a 404.
     // `vendor/` — self-hosted third-party assets in public/ (#2563: MediaPipe WASM and model).
     // `call-backgrounds/` — built-in call background images in public/ (#2563).
-    '/((?!_matrix|auth/|api/auth/|mcp|placeholder|icon|brand|onesignal|.well-known|geo|vendor/|call-backgrounds/|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt).*)',
+    '/((?!_matrix|auth/client-icon/|api/auth/|mcp|placeholder|icon|brand|onesignal|.well-known|geo|vendor/|call-backgrounds/|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt).*)',
   ],
 };

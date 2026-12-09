@@ -21,6 +21,12 @@ import {
 import { headers } from 'next/headers';
 import { tryDecodeUriPart } from '@hypha-platform/ui-utils';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
+import { refuseOtherPersonOnMappedHost } from '@web/lib/white-label/person-self-check';
+import {
+  communityForEnergyHome,
+  mappedHostSpaceSlug,
+  spacesForEnergyHome,
+} from '@web/lib/white-label/energy-home-scope';
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 /** Return whatever communities finished before the function 504. */
@@ -88,12 +94,14 @@ async function loadCommunity({
   mapping,
   space,
   proxy,
+  includeBank,
 }: {
   appDb: AppDb;
   memberAddress: `0x${string}`;
   mapping: EnergyMapping;
   space: SpaceRow;
   proxy: `0x${string}`;
+  includeBank: boolean;
 }): Promise<MemberEnergyHomeCommunity | null> {
   if (!space.slug) return null;
 
@@ -180,6 +188,8 @@ async function loadCommunity({
       }
     })(),
     (async () => {
+      // A host response drops `bank`, so skip the lookup there.
+      if (!includeBank) return null;
       try {
         const customer = await findBankCustomerBySpaceAndProvider(
           { spaceId: space.id, provider: DEFAULT_BANK_PROVIDER },
@@ -236,6 +246,17 @@ export async function GET(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // A request from a mapped host reads its own person only; the main app
+  // (no Space header) is unchanged.
+  const otherPerson = await refuseOtherPersonOnMappedHost(
+    request,
+    personSlug,
+    authToken,
+  );
+  if (otherPerson) return otherPerson;
+  // On a mapped host: only the host's own Space, without its bank details.
+  const hostSpaceSlug = mappedHostSpaceSlug(request);
+
   const deadlineAt = Date.now() + ENERGY_HOME_DEADLINE_MS;
 
   try {
@@ -264,14 +285,17 @@ export async function GET(
       return value;
     });
 
-    const spaces = await settleByDeadline(
-      () =>
-        findAllSpacesByWeb3SpaceIds(
-          { web3SpaceIds, parentOnly: false },
-          { db: appDb },
-        ),
-      deadlineAt,
-      [],
+    const spaces = spacesForEnergyHome(
+      await settleByDeadline(
+        () =>
+          findAllSpacesByWeb3SpaceIds(
+            { web3SpaceIds, parentOnly: false },
+            { db: appDb },
+          ),
+        deadlineAt,
+        [],
+      ),
+      hostSpaceSlug,
     );
     const mappings = await settleByDeadline(
       () =>
@@ -311,13 +335,16 @@ export async function GET(
                 mapping,
                 space,
                 proxy,
+                includeBank: hostSpaceSlug == null,
               }),
             deadlineAt,
             null,
           );
         }),
       )
-    ).filter((row): row is MemberEnergyHomeCommunity => row !== null);
+    )
+      .filter((row): row is MemberEnergyHomeCommunity => row !== null)
+      .map((row) => communityForEnergyHome(row, hostSpaceSlug));
 
     return NextResponse.json({ communities });
   } catch (error) {

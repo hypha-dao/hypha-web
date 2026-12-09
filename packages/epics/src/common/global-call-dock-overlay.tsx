@@ -6,11 +6,11 @@ import { useTranslations } from 'next-intl';
 import {
   AppWindow,
   ArrowUpRight,
-  Expand,
+  Fullscreen,
   Loader2,
   Maximize2,
+  Minimize,
   Minimize2,
-  Shrink,
 } from 'lucide-react';
 import { getEnableCallDocumentPip } from '@hypha-platform/feature-flags/client';
 import {
@@ -26,25 +26,43 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  DEFAULT_CALL_FULL_VIEW_LAYOUT,
-  HumanChatPanelCallBanner,
-  HumanChatPanelCaptureConsentBanner,
-  HumanChatPanelCallStage,
-  HumanChatPanelCallFullViewLayoutMenu,
-  HumanChatPanelInCallControls,
+  DEFAULT_CALL_LAYOUT_CHOICES,
+  HumanChatPanelCallLayoutMenu,
   HumanChatPanelCallSwitchConfirmDialog,
   HumanChatPanelCallRefreshConfirmDialog,
   HumanChatPanelScreenshareTakeoverDialog,
   HumanChatPanelCallRaisedHandsStrip,
-  readCallFullViewLayoutFromStorage,
-  persistCallFullViewLayout,
-  type CallFullViewLayoutMode,
+  persistCallLayoutChoice,
+  readCallLayoutChoices,
+  type CallCameraLayoutId,
+  type CallLayoutChoices,
+  type CallLayoutScope,
+  type CallShareLayoutId,
   type CallFullViewPaneSplit,
   readCallFullViewPaneSplit,
   persistCallFullViewPaneSplit,
-  resolveCallViewportTier,
 } from './human-chat-panel';
-import { resolveScreenshareDockHeight } from './human-chat-panel/call-screenshare-filmstrip-geometry';
+import {
+  resolveScreenshareDockHeight,
+  SCREENSHARE_FILMSTRIP_DOCK_WIDTH,
+} from './human-chat-panel/call-screenshare-filmstrip-geometry';
+import {
+  CallOwnStatusIndicator,
+  useCallOwnStatusChange,
+} from './human-chat-panel/call-own-status-indicator';
+import { useLocalCallConnectionStatus } from './human-chat-panel/call-connection-quality-context';
+import {
+  CallSurface,
+  CallSurfaceHeader,
+  callSurfaceHeaderButtonClass,
+  type CallSurfaceControlsProps,
+} from './human-chat-panel/call-surface';
+import {
+  persistCallControlsPlacement,
+  readCallControlsPlacement,
+  type CallControlsPlacement,
+  type CallSurfaceMode,
+} from './human-chat-panel/call-surface-chrome';
 import {
   CALL_DOCUMENT_PIP_CALL,
   CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
@@ -52,11 +70,10 @@ import {
   resolveCallDocumentPipViewportMaxHeight,
   type CallDocumentPipWindowMode,
 } from './human-chat-panel/call-document-pip-window-geometry';
-import { resolveCallDockPortalTarget } from './human-chat-panel/call-feed-tile-audio';
 import { useCallMemberLabelResolver } from './human-chat-panel/use-call-member-label-resolver';
 import type { UseMembers } from '../spaces';
 import { resolveSignalThreadByMatrixRoom } from './human-chat-panel/resolve-signal-thread-by-matrix-room';
-import { useGlobalCallDock } from './global-call-dock-context';
+import { useGlobalCallDock } from './global-call-dock-api';
 import { toCallBackgroundEffectControl } from './human-chat-panel/human-chat-panel-call-background-effect-menu';
 import { toCallCameraDeviceControl } from './human-chat-panel/human-chat-panel-call-camera-menu';
 import {
@@ -66,13 +83,32 @@ import {
 import { useHumanChatPanel } from './human-chat-panel-context';
 import { getLocaleFromPath } from './get-locale-from-path';
 import { useCallDockDocumentPip } from './use-call-dock-document-pip';
+import {
+  useStablePortalHost,
+  useStablePortalHostFollowsPip,
+} from './use-stable-portal-host';
 import { useScreenshareTabAudioPrompt } from './human-chat-panel/use-screenshare-tab-audio-prompt';
-import { CallScreenshareTabAudioPipStrip } from './human-chat-panel/call-screenshare-tab-audio-pip-strip';
-import { shouldShowCallScaleWarning } from './human-chat-panel/call-scale-warning';
+import {
+  buildCallSurfaceNotices,
+  CallNoticeSlot,
+  CALL_NOTICE_ID_RECORDING,
+  CallRecordingChip,
+  dismissCallSurfaceNoticeSource,
+  useCallConnectionNotice,
+  useCallNoticeQueue,
+} from './human-chat-panel/call-notices';
+import { pickUserVisibleMemberLabel } from './human-chat-panel/matrix-room-member-display';
 import { useCallDocumentKeepalive } from './use-call-document-keepalive';
 import { useSpaceAccentPortalStyles } from '../spaces/components/space-accent-portal-context';
 import { callAccentAlertText } from './human-chat-panel/call-accent-alert-styles';
-import { resolveDockGeometryForModeButton } from './call-dock-mode-geometry';
+import { useCallBrowserFullscreen } from './use-call-browser-fullscreen';
+import {
+  classifyCallPipClose,
+  isSharePickerNeedsClickError,
+  shouldOpenPipOnCallStart,
+} from './call-auto-pip';
+import { useCallAutoPip, useCallAutoPipSupported } from './use-call-auto-pip';
+import { shouldKeepCallBrowserFullscreen } from './call-browser-fullscreen';
 
 type DockGeometry = {
   x: number;
@@ -159,17 +195,14 @@ const THUMBNAIL_GEOMETRY: Pick<DockGeometry, 'width' | 'height'> = {
   width: DOCK_MIN_WIDTH,
   height: DOCK_MIN_HEIGHT,
 };
-const EXPANDED_GEOMETRY: Pick<DockGeometry, 'width' | 'height'> = {
-  width: 640,
-  height: 420,
-};
-/** Narrow strip docked to the screen edge while presenting — stays out of capture. */
+/** Narrow strip while presenting: starts at the screen edge, can be moved and resized (#2734). */
 const SCREENSHARE_DOCK_GEOMETRY: Pick<DockGeometry, 'width' | 'height'> = {
-  width: 196,
+  width: SCREENSHARE_FILMSTRIP_DOCK_WIDTH,
   height: 480,
 };
-const SCREENSHARE_DOCK_MIN_WIDTH = 168;
-const SCREENSHARE_DOCK_MAX_WIDTH = 240;
+/** The toolbar buttons do not fit in less. */
+const SCREENSHARE_DOCK_MIN_WIDTH = SCREENSHARE_FILMSTRIP_DOCK_WIDTH;
+const SCREENSHARE_DOCK_MAX_WIDTH = 480;
 const DEFAULT_PANE_SPLIT: Record<CallFullViewPaneSplit, number> = {
   sideBySide: 0.68,
   filmstrip: 0.72,
@@ -207,8 +240,9 @@ function applyDockResize(
   start: DockGeometry,
   dx: number,
   dy: number,
+  clamp: (next: DockGeometry) => DockGeometry,
 ): DockGeometry {
-  let { x, y, width, height } = start;
+  let { width, height } = start;
 
   switch (handle) {
     case 'top-left':
@@ -218,36 +252,38 @@ function applyDockResize(
     case 'top-right':
       width = start.width + dx;
       height = start.height - dy;
-      x = start.x + dx;
       break;
     case 'bottom-left':
       width = start.width - dx;
       height = start.height + dy;
-      y = start.y + dy;
       break;
     case 'bottom-right':
       width = start.width + dx;
       height = start.height + dy;
-      x = start.x + dx;
-      y = start.y + dy;
       break;
     case 'top':
       height = start.height - dy;
       break;
     case 'bottom':
       height = start.height + dy;
-      y = start.y + dy;
       break;
     case 'left':
       width = start.width - dx;
       break;
     case 'right':
       width = start.width + dx;
-      x = start.x + dx;
       break;
   }
 
-  return clampDockGeometry({ x, y, width, height });
+  /** Move by the size that was really applied, so the dock does not drift at its limits. */
+  const sized = clamp({ ...start, width, height });
+  return clamp({
+    ...sized,
+    x: handle.includes('right') ? start.x + sized.width - start.width : start.x,
+    y: handle.includes('bottom')
+      ? start.y + sized.height - start.height
+      : start.y,
+  });
 }
 
 function DockCornerGrip({ corner }: { corner: ResizeHandle }) {
@@ -265,7 +301,7 @@ function DockCornerGrip({ corner }: { corner: ResizeHandle }) {
       width="12"
       height="12"
       viewBox="0 0 12 12"
-      className="pointer-events-none text-foreground/60"
+      className="pointer-events-none text-white/45"
       aria-hidden
     >
       <path
@@ -435,7 +471,10 @@ function clampScreenshareDockGeometry(next: DockGeometry): DockGeometry {
   return {
     width,
     height,
-    x: bounds.maxX,
+    x: Math.min(
+      Math.max(Number.isFinite(next.x) ? next.x : bounds.maxX, bounds.minX),
+      bounds.maxX,
+    ),
     y: Math.min(
       Math.max(Number.isFinite(next.y) ? next.y : bounds.maxY, bounds.minY),
       bounds.maxY,
@@ -443,14 +482,28 @@ function clampScreenshareDockGeometry(next: DockGeometry): DockGeometry {
   };
 }
 
-function resolveScreenshareDockGeometry(participantCount = 1): DockGeometry {
+/** The share panel's place; `size` once resized (else it follows the participants). */
+type ShareDockChoice = Pick<DockGeometry, 'x' | 'y'> & {
+  size: Pick<DockGeometry, 'width' | 'height'> | null;
+};
+
+function resolveScreenshareDockGeometry(
+  participantCount = 1,
+  /** The member's choice in this share; the bottom right corner otherwise. */
+  chosen: ShareDockChoice | null = null,
+  /** Measured header + bar of the share panel (#2597); estimated until measured. */
+  chromePx: number | null = null,
+): DockGeometry {
   return clampScreenshareDockGeometry({
-    x: 0,
-    y: 0,
-    width: SCREENSHARE_DOCK_GEOMETRY.width,
-    height: resolveScreenshareDockHeight({
-      participantCount: Math.max(1, participantCount),
-    }),
+    x: chosen?.x ?? 0,
+    y: chosen?.y ?? 0,
+    width: chosen?.size?.width ?? SCREENSHARE_DOCK_GEOMETRY.width,
+    height:
+      chosen?.size?.height ??
+      resolveScreenshareDockHeight({
+        participantCount: Math.max(1, participantCount),
+        chromePx: chromePx ?? undefined,
+      }),
   });
 }
 
@@ -516,6 +569,14 @@ export function GlobalCallDockOverlay({
   const prefersCoarsePointer = usePrefersCoarsePointer() ?? false;
   /** iPad and other touch tablets often exceed the mobile width breakpoint. */
   const isTouchDock = isMobile || prefersCoarsePointer;
+  /**
+   * #2863: a change of the own connection status (one rule, shared with the label and the
+   * announcement) brings the hidden call chrome back. Decided here because the overlay outlives
+   * the indicator when the call moves between the page and the PiP window.
+   */
+  const ownStatusChange = useCallOwnStatusChange(
+    useLocalCallConnectionStatus()?.level ?? null,
+  );
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const { openHumanChatPanel, openCoherenceChat } = useHumanChatPanel();
@@ -572,11 +633,6 @@ export function GlobalCallDockOverlay({
     remoteScreenshareActive,
     othersInRoomCallCount,
     remoteMediaStall,
-    remoteMediaWarming,
-    turnServerUnavailable,
-    dismissTurnServerUnavailableBanner,
-    dismissRemoteMediaStallBanner,
-    retryRemoteMediaConnection,
     feedVersion,
     activeSpeakerKey,
     inCallUserIdsForRoster,
@@ -643,9 +699,38 @@ export function GlobalCallDockOverlay({
     toggleScreensharing,
   });
 
-  const [layoutMode, setLayoutMode] = React.useState<CallFullViewLayoutMode>(
-    DEFAULT_CALL_FULL_VIEW_LAYOUT,
+  /**
+   * #2597: one stored layout without a share, one with; a share start never writes either. The
+   * large views (maximized, full screen) and the compact windows (dock, PiP, phone) keep their own
+   * pair (see `call-layout-choice.ts`), so a dock choice never changes the maximized one.
+   */
+  const [layoutChoice, setLayoutChoice] = React.useState<CallLayoutChoices>(
+    DEFAULT_CALL_LAYOUT_CHOICES,
   );
+  const [compactLayoutChoice, setCompactLayoutChoice] =
+    React.useState<CallLayoutChoices>(DEFAULT_CALL_LAYOUT_CHOICES);
+  /** Every picker selection, even of the current layout (leaves a tile focus in the stage). */
+  const [layoutSelectionNonce, bumpLayoutSelectionNonce] = React.useReducer(
+    (n: number) => n + 1,
+    0,
+  );
+  /** #2597: the edge the floating controls sit on (stored per member). */
+  const [controlsPlacement, setControlsPlacement] =
+    React.useState<CallControlsPlacement>('bottom');
+  const onControlsPlacementChange = React.useCallback(
+    (next: CallControlsPlacement) => {
+      persistCallControlsPlacement(next);
+      setControlsPlacement(next);
+    },
+    [],
+  );
+  /** Measured header + bar of the own-share panel, so its height fits them exactly. */
+  const [sharePanelChromePx, setSharePanelChromePx] = React.useState<
+    number | null
+  >(null);
+  const onSharePanelChromeHeight = React.useCallback((px: number) => {
+    setSharePanelChromePx((prev) => (prev === px ? prev : px));
+  }, []);
   const [paneSplit, setPaneSplit] = React.useState<{
     sideBySide: number;
     filmstrip: number;
@@ -664,9 +749,15 @@ export function GlobalCallDockOverlay({
     geometry: DockGeometry;
     dockMode: 'thumbnail' | 'expanded' | 'fullscreen';
   } | null>(null);
+  /** The share panel's place and size chosen by the member (#2734); forgotten when the share ends. */
+  const shareDockChoiceRef = React.useRef<ShareDockChoice | null>(null);
   /** Tracks whether the user un-popped Document PiP during the current call — resets per call, not persisted. */
   const pipDismissedRef = React.useRef(false);
+  /** The open PiP was opened by automatic PiP (Chrome closes those on return). */
+  const pipOpenedAutomaticallyRef = React.useRef(false);
   const dockRef = React.useRef<HTMLDivElement | null>(null);
+  /** The dock always portals into this one node; it is moved to the PiP body, never re-created. */
+  const dockHost = useStablePortalHost();
   const lastNonFullscreenModeRef = React.useRef<'thumbnail' | 'expanded'>(
     dockMode === 'fullscreen' ? 'thumbnail' : dockMode,
   );
@@ -699,36 +790,46 @@ export function GlobalCallDockOverlay({
     1,
     roomGroupCallDeviceCount,
   );
-  const documentPipWindowMode: CallDocumentPipWindowMode = isScreensharing
+  /**
+   * #2740 M2: the PiP opened in the share click, before the share runs. It opens in
+   * the share layout (it cannot resize itself later without a click inside it).
+   */
+  const [sharePipStarting, setSharePipStarting] = React.useState(false);
+  const pipShareLayout = isScreensharing || sharePipStarting;
+  const documentPipWindowMode: CallDocumentPipWindowMode = pipShareLayout
     ? 'filmstrip'
     : 'call';
-  const documentPipWindowSize = React.useMemo(
+  /** PiP size for the share layout (also used to open the PiP in the share click). */
+  const filmstripPipWindowSize = React.useMemo(
     () =>
       clampCallDocumentPipWindowSize(
-        isScreensharing
-          ? {
-              width: CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
-              height: resolveScreenshareDockHeight({
-                participantCount: screenshareFilmstripParticipantCount,
-                documentPip: true,
-                showBanner: screenshareTabAudioMissing,
-                compactBanner: true,
-                dockWidth: CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
-                viewportMaxHeight: resolveCallDocumentPipViewportMaxHeight(),
-              }),
-            }
-          : {
+        {
+          width: CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
+          height: resolveScreenshareDockHeight({
+            participantCount: screenshareFilmstripParticipantCount,
+            documentPip: true,
+            showBanner: screenshareTabAudioMissing,
+            compactBanner: true,
+            dockWidth: CALL_DOCUMENT_PIP_FILMSTRIP_WIDTH,
+            viewportMaxHeight: resolveCallDocumentPipViewportMaxHeight(),
+          }),
+        },
+        'filmstrip',
+      ),
+    [screenshareFilmstripParticipantCount, screenshareTabAudioMissing],
+  );
+  const documentPipWindowSize = React.useMemo(
+    () =>
+      documentPipWindowMode === 'filmstrip'
+        ? filmstripPipWindowSize
+        : clampCallDocumentPipWindowSize(
+            {
               width: CALL_DOCUMENT_PIP_CALL.width,
               height: CALL_DOCUMENT_PIP_CALL.height,
             },
-        documentPipWindowMode,
-      ),
-    [
-      documentPipWindowMode,
-      isScreensharing,
-      screenshareFilmstripParticipantCount,
-      screenshareTabAudioMissing,
-    ],
+            'call',
+          ),
+    [documentPipWindowMode, filmstripPipWindowSize],
   );
   const {
     pipWindow: pipWindowRaw,
@@ -741,11 +842,33 @@ export function GlobalCallDockOverlay({
     dockRef,
     documentPipWindowSize,
     documentPipWindowMode,
+    { onBeforeClose: dockHost.returnToMain },
   );
   const pipWindow = CALL_DOCUMENT_PIP_ENABLED ? pipWindowRaw : null;
+  useStablePortalHostFollowsPip(dockHost, pipWindow, pipStylesReady);
   const isDocumentPipSupported =
     CALL_DOCUMENT_PIP_ENABLED && isDocumentPipSupportedRaw;
   const isDocumentPipOpen = CALL_DOCUMENT_PIP_ENABLED && isDocumentPipOpenRaw;
+  /** Where "Full screen" was entered from, so leaving it goes back there (#2740). */
+  const fullscreenReturnRef = React.useRef<'docked' | 'maximized'>('docked');
+  const returnFromBrowserFullscreen = React.useCallback(() => {
+    if (fullscreenReturnRef.current !== 'docked') return;
+    setGeometry((prev) => clampDockGeometry(prev));
+    setDockMode(lastNonFullscreenModeRef.current);
+  }, [setDockMode]);
+  /** #2740 M1: real fullscreen on top of the in-page maximized dock. */
+  const {
+    isSupported: browserFullscreenSupported,
+    isActive: browserFullscreenActive,
+    enter: enterBrowserFullscreen,
+    exit: exitBrowserFullscreen,
+  } = useCallBrowserFullscreen({
+    rearmAllowed: dockMode === 'fullscreen' && showFloatingDock && !isMobile,
+    /** E.g. the automatic PiP after a tab switch: armed again once it closes. */
+    rearmPaused: isDocumentPipOpen,
+    /** Esc or the browser's own exit control. */
+    onMemberExit: returnFromBrowserFullscreen,
+  });
   const spaceAccentStyles = useSpaceAccentPortalStyles();
   const callMediaActive =
     callState === 'connected' ||
@@ -753,22 +876,51 @@ export function GlobalCallDockOverlay({
     callState === 'awaiting_media' ||
     callState === 'initializing';
   useCallDocumentKeepalive(callMediaActive, isDocumentPipOpen);
+  /** #2740 M2: Chrome opens the PiP by itself when the member leaves the tab. */
+  const autoPipSupported = useCallAutoPipSupported();
+  useCallAutoPip({
+    enabled:
+      CALL_DOCUMENT_PIP_ENABLED &&
+      autoPipSupported &&
+      !isMobile &&
+      showFloatingDock &&
+      callMediaActive,
+    onEnter: () => {
+      /** "Hide PiP" / "move to docked" are kept until the member opens the PiP again. */
+      if (pipDismissedRef.current) return;
+      pipOpenedAutomaticallyRef.current = true;
+      openPip().catch(() => {
+        // Not allowed now: the call stays docked in the tab.
+        pipOpenedAutomaticallyRef.current = false;
+      });
+    },
+  });
   const currentUserId = client?.getUserId?.() ?? null;
 
   React.useEffect(() => {
-    setLayoutMode(readCallFullViewLayoutFromStorage());
+    /** Also migrates the pre-#2597 full-view share layout key, once. */
+    setLayoutChoice(readCallLayoutChoices());
+    setCompactLayoutChoice(readCallLayoutChoices(undefined, 'compact'));
   }, []);
 
-  React.useEffect(() => {
-    if (!isScreensharing || roomGroupCallDeviceCount <= 1) return;
-    setLayoutMode('sideBySide');
-    persistCallFullViewLayout('sideBySide');
-  }, [isScreensharing, roomGroupCallDeviceCount]);
+  const onCameraLayoutChange = React.useCallback(
+    (scope: CallLayoutScope, id: CallCameraLayoutId) => {
+      persistCallLayoutChoice('camera', id, undefined, scope);
+      (scope === 'compact' ? setCompactLayoutChoice : setLayoutChoice)(
+        (prev) => ({ ...prev, camera: id }),
+      );
+      bumpLayoutSelectionNonce();
+    },
+    [],
+  );
 
-  const onShareLayoutModeChange = React.useCallback(
-    (mode: CallFullViewLayoutMode) => {
-      persistCallFullViewLayout(mode);
-      setLayoutMode(mode);
+  const onShareLayoutChange = React.useCallback(
+    (scope: CallLayoutScope, id: CallShareLayoutId) => {
+      persistCallLayoutChoice('share', id, undefined, scope);
+      (scope === 'compact' ? setCompactLayoutChoice : setLayoutChoice)(
+        (prev) => ({ ...prev, share: id }),
+      );
+      bumpLayoutSelectionNonce();
     },
     [],
   );
@@ -780,6 +932,7 @@ export function GlobalCallDockOverlay({
       speakerOnTop: readCallFullViewPaneSplit('speakerOnTop'),
     });
     setGeometry(clampDockGeometry(readDockGeometry()));
+    setControlsPlacement(readCallControlsPlacement());
     setDockStorageHydrated(true);
   }, []);
 
@@ -868,6 +1021,8 @@ export function GlobalCallDockOverlay({
         if (isDocumentPipOpen) return prev;
         return resolveScreenshareDockGeometry(
           screenshareFilmstripParticipantCount,
+          shareDockChoiceRef.current,
+          sharePanelChromePx,
         );
       });
       if (dockMode === 'fullscreen') {
@@ -876,6 +1031,7 @@ export function GlobalCallDockOverlay({
       return;
     }
 
+    shareDockChoiceRef.current = null;
     const saved = preScreenshareDockRef.current;
     preScreenshareDockRef.current = null;
     if (saved) {
@@ -906,29 +1062,70 @@ export function GlobalCallDockOverlay({
     ) {
       return;
     }
-    setGeometry((prev) =>
-      clampScreenshareDockGeometry({
-        ...prev,
-        width: SCREENSHARE_DOCK_GEOMETRY.width,
-        height: resolveScreenshareDockHeight({
-          participantCount: screenshareFilmstripParticipantCount,
-        }),
-      }),
+    setGeometry(
+      resolveScreenshareDockGeometry(
+        screenshareFilmstripParticipantCount,
+        shareDockChoiceRef.current,
+        sharePanelChromePx,
+      ),
     );
   }, [
     isDocumentPipOpen,
     isMobile,
     isScreensharing,
     screenshareFilmstripParticipantCount,
+    sharePanelChromePx,
     showFloatingDock,
   ]);
+
+  /**
+   * #2597: a share that ends mid-drag (or mid-resize) must not leave the gesture running on the
+   * restored dock; the panel's measured chrome goes with the panel.
+   */
+  const wasScreensharingRef = React.useRef(isScreensharing);
+  React.useEffect(() => {
+    if (wasScreensharingRef.current && !isScreensharing) {
+      dragRef.current = null;
+      resizeRef.current = null;
+      setIsDragging(false);
+      setIsResizing(false);
+      setSharePanelChromePx(null);
+    }
+    wasScreensharingRef.current = isScreensharing;
+  }, [isScreensharing]);
+
+  /** The call-start PiP is tried once per call (not again after a later close). */
+  const callStartPipTriedRef = React.useRef(false);
+  /** Our own code or button closed the PiP: it already set `pipDismissedRef`. */
+  const pipClosedByUsRef = React.useRef(false);
+  /** The share attempt whose PiP may still be closed; cleared when any PiP closes. */
+  const sharePipAttemptRef = React.useRef<object | null>(null);
+  /** This browser refused a share after the PiP took the click (see below). */
+  const sharePickerNeedsClickRef = React.useRef(false);
+  /** When the main page last became visible (Chrome closes the automatic PiP then). */
+  const pageVisibleSinceRef = React.useRef<number | null>(null);
 
   /** PiP dismissal doesn't persist across calls — "no persisted preference" (decision #1). */
   React.useEffect(() => {
     if (!showFloatingDock) {
       pipDismissedRef.current = false;
+      callStartPipTriedRef.current = false;
+      /** The PiP closed with the call: a pending share cleanup must not touch the next call. */
+      sharePipAttemptRef.current = null;
+      setSharePipStarting(false);
     }
   }, [showFloatingDock]);
+
+  React.useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisibility = () => {
+      pageVisibleSinceRef.current =
+        document.visibilityState === 'visible' ? Date.now() : null;
+    };
+    onVisibility();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   const prevDocumentPipOpenRef = React.useRef(false);
   React.useEffect(() => {
@@ -937,7 +1134,29 @@ export function GlobalCallDockOverlay({
       prevDocumentPipOpenRef.current &&
       !isDocumentPipOpen
     ) {
-      pipDismissedRef.current = true;
+      /** A share attempt's delayed cleanup must not close a later PiP. */
+      sharePipAttemptRef.current = null;
+      /** And the next PiP opens in the normal layout unless a share is running. */
+      setSharePipStarting(false);
+      const openedAutomatically = pipOpenedAutomaticallyRef.current;
+      pipOpenedAutomaticallyRef.current = false;
+      if (pipClosedByUsRef.current) {
+        pipClosedByUsRef.current = false;
+      } else {
+        /**
+         * The browser's own close control is a dismissal; Chrome closing the
+         * automatic PiP because the member came back to the tab is not (#2740 M2).
+         */
+        pipDismissedRef.current =
+          classifyCallPipClose({
+            closedAt: Date.now(),
+            openedAutomatically,
+            pageVisible:
+              typeof document !== 'undefined' &&
+              document.visibilityState === 'visible',
+            pageVisibleSince: pageVisibleSinceRef.current,
+          }) === 'dismissed';
+      }
     }
     prevDocumentPipOpenRef.current = isDocumentPipOpen;
   }, [isDocumentPipOpen, showFloatingDock]);
@@ -955,20 +1174,26 @@ export function GlobalCallDockOverlay({
       !isDocumentPipSupported ||
       isDocumentPipOpen ||
       !showFloatingDock ||
-      pipDismissedRef.current
+      pipDismissedRef.current ||
+      callStartPipTriedRef.current
     ) {
       return;
     }
+    callStartPipTriedRef.current = true;
+    /** #2740 M2: where automatic PiP is available the call starts docked instead. */
+    if (!shouldOpenPipOnCallStart({ autoPipSupported })) return;
     /**
      * Chrome requires transient user activation for `requestWindow()`. Auto-open here
      * runs on call start rather than directly inside a click, so it can be rejected
      * (`NotAllowedError`) — that's expected and falls back to the embedded dock; the
      * explicit pop-out button (always inside a click handler) is the reliable path.
      */
+    pipOpenedAutomaticallyRef.current = false;
     openPip().catch(() => {
       // Falls back to the embedded floating dock — user can still pop out manually.
     });
   }, [
+    autoPipSupported,
     isDocumentPipOpen,
     isDocumentPipSupported,
     isMobile,
@@ -978,12 +1203,16 @@ export function GlobalCallDockOverlay({
 
   React.useEffect(() => {
     if (!isDragging && !isResizing) return;
+    /** The share panel has its own size limits (#2734). */
+    const clampGeometry = isScreensharing
+      ? clampScreenshareDockGeometry
+      : clampDockGeometry;
 
     const onMove = (e: PointerEvent) => {
       const drag = dragRef.current;
       if (drag && e.pointerId === drag.pointerId) {
         setGeometry((prev) =>
-          clampDockGeometry({
+          clampGeometry({
             ...prev,
             x: drag.startOffsetX + (e.clientX - drag.startX),
             y: drag.startOffsetY + (e.clientY - drag.startY),
@@ -995,7 +1224,15 @@ export function GlobalCallDockOverlay({
       if (!resize || e.pointerId !== resize.pointerId) return;
       const dx = e.clientX - resize.startX;
       const dy = e.clientY - resize.startY;
-      setGeometry(applyDockResize(resize.handle, resize.startGeometry, dx, dy));
+      setGeometry(
+        applyDockResize(
+          resize.handle,
+          resize.startGeometry,
+          dx,
+          dy,
+          clampGeometry,
+        ),
+      );
     };
 
     const onEnd = (e: PointerEvent) => {
@@ -1005,11 +1242,24 @@ export function GlobalCallDockOverlay({
         setIsDragging(false);
       }
       const resize = resizeRef.current;
-      if (resize && e.pointerId === resize.pointerId) {
+      const resized = resize != null && e.pointerId === resize.pointerId;
+      if (resized) {
         resizeRef.current = null;
         setIsResizing(false);
       }
-      setGeometry((prev) => snapDockGeometry(clampDockGeometry(prev)));
+      setGeometry((prev) => {
+        const next = snapDockGeometry(clampGeometry(prev));
+        if (isScreensharing) {
+          shareDockChoiceRef.current = {
+            x: next.x,
+            y: next.y,
+            size: resized
+              ? { width: next.width, height: next.height }
+              : shareDockChoiceRef.current?.size ?? null,
+          };
+        }
+        return next;
+      });
     };
 
     window.addEventListener('pointermove', onMove);
@@ -1020,11 +1270,11 @@ export function GlobalCallDockOverlay({
       window.removeEventListener('pointerup', onEnd);
       window.removeEventListener('pointercancel', onEnd);
     };
-  }, [isDragging, isResizing]);
+  }, [isDragging, isResizing, isScreensharing]);
 
   const onDragStart = React.useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (dockMode === 'fullscreen' || isScreensharing) return;
+      if (dockMode === 'fullscreen') return;
       const target = e.target as HTMLElement;
       if (target.closest('button,[data-no-dock-drag],[data-resize-handle]')) {
         return;
@@ -1038,12 +1288,12 @@ export function GlobalCallDockOverlay({
       };
       setIsDragging(true);
     },
-    [dockMode, geometry.x, geometry.y, isScreensharing],
+    [dockMode, geometry.x, geometry.y],
   );
 
   const onResizeStart = React.useCallback(
     (handle: ResizeHandle) => (e: React.PointerEvent<HTMLDivElement>) => {
-      if (dockMode === 'fullscreen' || isScreensharing) return;
+      if (dockMode === 'fullscreen') return;
       e.preventDefault();
       e.stopPropagation();
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -1056,34 +1306,72 @@ export function GlobalCallDockOverlay({
       };
       setIsResizing(true);
     },
-    [dockMode, geometry, isScreensharing],
+    [dockMode, geometry],
   );
 
-  const applyDockMode = React.useCallback(
-    (nextMode: 'thumbnail' | 'expanded') => {
-      setGeometry((prev) => {
-        const next = clampDockGeometry(
-          resolveDockGeometryForModeButton(prev, nextMode),
-        );
-        modeGeometryRef.current[nextMode] = next;
-        return next;
-      });
-      setDockMode(nextMode);
-      lastNonFullscreenModeRef.current = nextMode;
-    },
-    [setDockMode],
-  );
-
-  const onToggleFullscreen = React.useCallback(() => {
-    if (dockMode === 'fullscreen') {
-      applyDockMode(lastNonFullscreenModeRef.current ?? 'thumbnail');
-      return;
-    }
+  /** Maximize inside the page: the whole window except the app's nav bar. */
+  const onMaximizeDock = React.useCallback(() => {
     if (dockMode === 'thumbnail' || dockMode === 'expanded') {
       lastNonFullscreenModeRef.current = dockMode;
     }
     setDockMode('fullscreen');
-  }, [applyDockMode, dockMode, setDockMode]);
+  }, [dockMode, setDockMode]);
+
+  /** Back to the floating dock at the size the member left it (no preset sizes). */
+  const onRestoreDock = React.useCallback(() => {
+    exitBrowserFullscreen();
+    setGeometry((prev) => clampDockGeometry(prev));
+    setDockMode(lastNonFullscreenModeRef.current);
+  }, [exitBrowserFullscreen, setDockMode]);
+
+  /** Browser fullscreen (Fullscreen API) from the dock or from the maximized view. */
+  const onEnterScreenFullscreen = React.useCallback(() => {
+    if (dockMode === 'fullscreen') {
+      fullscreenReturnRef.current = 'maximized';
+    } else {
+      fullscreenReturnRef.current = 'docked';
+      lastNonFullscreenModeRef.current = dockMode;
+      setDockMode('fullscreen');
+    }
+    /** Same click: `requestFullscreen` needs the user activation. */
+    void enterBrowserFullscreen().then((entered) => {
+      if (!entered) returnFromBrowserFullscreen();
+    });
+  }, [
+    dockMode,
+    enterBrowserFullscreen,
+    returnFromBrowserFullscreen,
+    setDockMode,
+  ]);
+
+  const onExitScreenFullscreen = React.useCallback(() => {
+    exitBrowserFullscreen();
+    returnFromBrowserFullscreen();
+  }, [exitBrowserFullscreen, returnFromBrowserFullscreen]);
+
+  /** Leaving the maximized view (minimize, share start, PiP, call end) leaves browser fullscreen too. */
+  React.useEffect(() => {
+    if (!browserFullscreenActive) return;
+    if (
+      shouldKeepCallBrowserFullscreen({
+        dockMaximized: dockMode === 'fullscreen',
+        inDocumentPip: isDocumentPipOpen,
+        callVisible: showFloatingDock,
+      })
+    ) {
+      return;
+    }
+    exitBrowserFullscreen();
+    /** Full screen -> PiP: when the PiP closes, show the view full screen started from. */
+    if (isDocumentPipOpen) returnFromBrowserFullscreen();
+  }, [
+    browserFullscreenActive,
+    dockMode,
+    exitBrowserFullscreen,
+    isDocumentPipOpen,
+    returnFromBrowserFullscreen,
+    showFloatingDock,
+  ]);
 
   React.useEffect(() => {
     if (!showFloatingDock) {
@@ -1096,13 +1384,111 @@ export function GlobalCallDockOverlay({
   const onToggleDocumentPip = React.useCallback(() => {
     if (isDocumentPipOpen) {
       pipDismissedRef.current = true;
+      pipClosedByUsRef.current = true;
+      /**
+       * #2740 M3: bring the call tab to the front, like the PiP "Space" button. The
+       * click in the PiP is the user activation `focus()` needs (Chrome 123+).
+       */
+      window.focus();
       closePip();
       return;
     }
+    pipDismissedRef.current = false;
+    pipOpenedAutomaticallyRef.current = false;
     openPip().catch(() => {
       // Ignore open errors (e.g., NotAllowedError from browser)
     });
   }, [closePip, isDocumentPipOpen, openPip]);
+
+  /**
+   * #2740 M2: starting a share opens the PiP in the same click, before the browser's
+   * share picker (the picker usually outlasts the click's activation, and a PiP that
+   * opens while the picker is up dismisses it in Chrome). If no share starts
+   * (cancelled, refused), the PiP opened for it closes again. A browser that needs
+   * the click for the picker refuses the share (`isSharePickerNeedsClickError`):
+   * the PiP then stays open so its own Share button (a fresh click) works, and
+   * later share clicks start the share without opening the PiP first.
+   */
+  const isScreensharingRef = React.useRef(isScreensharing);
+  React.useEffect(() => {
+    isScreensharingRef.current = isScreensharing;
+    if (isScreensharing) {
+      setSharePipStarting(false);
+      sharePipAttemptRef.current = null;
+    }
+  }, [isScreensharing]);
+  const onStartScreenshareWithPip = React.useCallback(() => {
+    const openForShare =
+      CALL_DOCUMENT_PIP_ENABLED &&
+      !isMobile &&
+      isDocumentPipSupported &&
+      !isDocumentPipOpen &&
+      !isScreensharing &&
+      !remoteScreenshareActive &&
+      !sharePickerNeedsClickRef.current;
+    if (!openForShare) {
+      onStartScreenshare();
+      return;
+    }
+    setSharePipStarting(true);
+    pipDismissedRef.current = false;
+    pipOpenedAutomaticallyRef.current = false;
+    const attempt = {};
+    sharePipAttemptRef.current = attempt;
+    /** PiP first: `requestWindow` is reached synchronously, before the picker. */
+    const pipOpened = openPip({
+      mode: 'filmstrip',
+      size: filmstripPipWindowSize,
+    }).catch(() => false);
+    const share = Promise.resolve(
+      setScreensharingEnabled(true, {
+        surfaceMode: 'browser',
+        onStartError: (errorName) => {
+          if (!isSharePickerNeedsClickError(errorName)) return;
+          sharePickerNeedsClickRef.current = true;
+          /** Keep this PiP: the member starts the share from its own button. */
+          if (sharePipAttemptRef.current === attempt) {
+            sharePipAttemptRef.current = null;
+          }
+          setSharePipStarting(false);
+          /** Not a failure the member needs to read; runs after the hook sets it. */
+          window.setTimeout(dismissScreenshareError, 0);
+        },
+      }),
+    ).catch(() => undefined);
+    void Promise.all([pipOpened, share]).then(([opened]) => {
+      if (!opened) {
+        /** Only if this attempt still owns the share layout (not a later call's). */
+        if (sharePipAttemptRef.current === attempt) {
+          sharePipAttemptRef.current = null;
+          setSharePipStarting(false);
+        }
+        return;
+      }
+      /** The share state lands a moment after the call resolves. */
+      window.setTimeout(() => {
+        /** The member closed that PiP meanwhile (maybe opened another): leave it. */
+        if (sharePipAttemptRef.current !== attempt) return;
+        sharePipAttemptRef.current = null;
+        if (isScreensharingRef.current) return;
+        setSharePipStarting(false);
+        pipClosedByUsRef.current = true;
+        closePip();
+      }, 1500);
+    });
+  }, [
+    closePip,
+    dismissScreenshareError,
+    filmstripPipWindowSize,
+    isDocumentPipOpen,
+    isDocumentPipSupported,
+    isMobile,
+    isScreensharing,
+    onStartScreenshare,
+    openPip,
+    remoteScreenshareActive,
+    setScreensharingEnabled,
+  ]);
 
   const locale = React.useMemo(() => getLocaleFromPath(pathname), [pathname]);
   const callSpaceSlug = React.useMemo(
@@ -1183,6 +1569,295 @@ export function GlobalCallDockOverlay({
     />
   );
 
+  /**
+   * #2862: every notice of the call window goes through one queue, called here (above the early
+   * return) so it outlives page <-> PiP remounts. It is fed only while the dock can show it, so
+   * nothing fades or piles up unseen.
+   */
+  const noticesVisible = showFloatingDock && activeRoomId != null;
+  const noticesConnected = noticesVisible && callState === 'connected';
+  const ownStatus = useLocalCallConnectionStatus();
+  const connectionNotice = useCallConnectionNotice(
+    noticesConnected ? ownStatus?.level ?? null : null,
+    ownStatus?.reasons.includes('disconnected') ?? false,
+    {
+      lost: tCapture('callNoticeConnectionLost'),
+      disconnected: tCapture('callNoticeConnectionDisconnected'),
+      restored: tCapture('callNoticeConnectionRestored'),
+    },
+  );
+  const [sessionReconnect, setSessionReconnect] = React.useState<
+    'idle' | 'busy' | 'failed'
+  >('idle');
+  React.useEffect(() => {
+    if (!sessionRefreshFailedDuringCall) setSessionReconnect('idle');
+  }, [sessionRefreshFailedDuringCall]);
+  /** The recording's starter as a readable name, never an id (#2856). */
+  const captureActorId = captureConsent?.actorUserId?.trim() ?? '';
+  const captureActorLabel =
+    (captureActorId
+      ? pickUserVisibleMemberLabel(
+          captureActorId,
+          resolveMemberLabel(captureActorId),
+          captureConsent?.actor ?? '',
+        )
+      : captureConsent?.actor?.trim()) ||
+    tCapture('callCaptureConsentActorFallback');
+  /**
+   * The card's wording is its identity in the queue, so a name that resolves after the card has
+   * left must not raise it again. The name follows the latest label while the card waits or shows;
+   * once it has left it stays frozen, until the person clicks the chip to see the card again.
+   */
+  const captureKey = captureConsent
+    ? `${captureConsent.actorUserId} ${captureConsent.mode} ${captureConsent.isLocalInitiator}`
+    : null;
+  const captureCardRef = React.useRef<{
+    key: string;
+    label: string;
+    shown: boolean;
+    left: boolean;
+  } | null>(null);
+  if (captureKey == null) captureCardRef.current = null;
+  else if (captureCardRef.current?.key !== captureKey) {
+    captureCardRef.current = {
+      key: captureKey,
+      label: captureActorLabel,
+      shown: false,
+      left: false,
+    };
+  } else if (!captureCardRef.current.left) {
+    captureCardRef.current.label = captureActorLabel;
+  }
+  const captureCardLabel = captureCardRef.current?.label ?? captureActorLabel;
+  const surfaceNotices = buildCallSurfaceNotices(
+    {
+      visible: noticesVisible,
+      connected: noticesConnected,
+      errorCode,
+      onRetryCall: retryFromError,
+      sessionExpired: sessionRefreshFailedDuringCall,
+      sessionReconnect,
+      onReconnectSession: () => {
+        setSessionReconnect('busy');
+        void refreshSession().then(
+          (ok) => setSessionReconnect(ok ? 'idle' : 'failed'),
+          () => setSessionReconnect('failed'),
+        );
+      },
+      cameraAccessBlocked,
+      cameraDeviceNotice,
+      microphoneDeviceNotice,
+      screenshareErrorCode,
+      isScreensharing,
+      screenshareTabAudioMissing,
+      onRetryScreenshareWithTabAudio: () => {
+        void retryScreenshareWithTabAudio();
+      },
+      capture: captureConsent
+        ? {
+            mode: captureConsent.mode,
+            actorLabel: captureCardLabel,
+            isLocalInitiator: captureConsent.isLocalInitiator,
+          }
+        : null,
+      recordingStatus,
+      recordingWarningCode: recordingWarning?.code ?? null,
+      canRetryRecordingUpload,
+      onRetryRecordingUpload: () => void retryRecordingUpload(),
+    },
+    {
+      camera: (notice) => {
+        const device = () =>
+          ('label' in notice && notice.label) ||
+          tCapture(
+            notice.kind === 'disconnected_switched'
+              ? 'callCameraNoticeOtherCamera'
+              : 'callCameraNoticeSelectedCamera',
+          );
+        switch (notice.kind) {
+          case 'disconnected_switched':
+            return {
+              title: tCapture('callNoticeNowUsing', { device: device() }),
+            };
+          case 'disconnected_off':
+            return {
+              title: tCapture('callNoticeCameraDisconnected'),
+              detail: tCapture('callNoticeCameraOffDetail'),
+            };
+          case 'switch_failed':
+            return {
+              title: tCapture('callNoticeSwitchFailed', { device: device() }),
+              detail: tCapture('callNoticeInUseDetail'),
+            };
+          case 'switch_failed_off':
+            return {
+              title: tCapture('callNoticeSwitchFailed', { device: device() }),
+              detail: tCapture('callNoticeCameraOffDetail'),
+            };
+        }
+      },
+      microphone: (notice) => {
+        const device = () =>
+          ('label' in notice && notice.label) ||
+          tCapture(
+            notice.kind === 'disconnected_switched'
+              ? 'callMicrophoneNoticeOtherMicrophone'
+              : 'callMicrophoneNoticeSelectedMicrophone',
+          );
+        switch (notice.kind) {
+          case 'disconnected_switched':
+            return {
+              title: tCapture('callNoticeNowUsing', { device: device() }),
+            };
+          case 'disconnected_muted':
+            return {
+              title: tCapture('callNoticeMicrophoneDisconnected'),
+              detail: tCapture('callNoticeMicrophoneMutedDetail'),
+            };
+          case 'switch_failed':
+            return {
+              title: tCapture('callNoticeSwitchFailed', { device: device() }),
+              detail: tCapture('callNoticeInUseDetail'),
+            };
+          case 'switch_failed_muted':
+            return {
+              title: tCapture('callNoticeSwitchFailed', { device: device() }),
+              detail: tCapture('callNoticeMicrophoneMutedDetail'),
+            };
+        }
+      },
+      screenshareError: {
+        title: tCapture('callNoticeShareFailed'),
+        detail: tCapture('callNoticeShareFailedDetail'),
+      },
+      screenshareBlocked: {
+        title: tCapture('callNoticeShareBlocked'),
+        detail: tCapture('callNoticeShareBlockedDetail'),
+      },
+      cameraBlocked: {
+        title: tCapture('callNoticeCameraBlocked'),
+        detail: tCapture('callNoticeShareBlockedDetail'),
+      },
+      tabAudioTitle: tCapture('callNoticeTabAudioTitle'),
+      tabAudioDetail: tCapture('callNoticeTabAudioDetail'),
+      tabAudioRetry: tCapture('callNoticeTabAudioAction'),
+      callError: (code) => {
+        switch (code) {
+          case 'PERMISSION_DENIED':
+            return {
+              title: tCapture('callNoticeCallErrorPermission'),
+              detail: tCapture('callNoticeCallErrorPermissionDetail'),
+            };
+          case 'DEVICE_NOT_FOUND':
+            return {
+              title: tCapture('callNoticeCallErrorNoDevice'),
+              detail: tCapture('callNoticeCallErrorNoDeviceDetail'),
+            };
+          case 'NOT_READY':
+          case 'NO_CLIENT':
+            return {
+              title: tCapture('callNoticeCallErrorNotReady'),
+              detail: tCapture('callNoticeCallErrorNotReadyDetail'),
+            };
+          case 'NO_ROOM':
+            return { title: tCapture('callNoticeCallErrorNoRoom') };
+          case 'CONNECT_STALL':
+          case 'WEBRTC_FAILED':
+            return {
+              title: tCapture('callNoticeCallErrorConnect'),
+              detail: tCapture('callNoticeCallErrorConnectDetail'),
+            };
+          default:
+            return { title: tCapture('callNoticeCallErrorGeneric') };
+        }
+      },
+      retry: tCapture('callErrorRetry'),
+      sessionExpired: {
+        title: tCapture('callNoticeSessionExpired'),
+        detail: tCapture('callNoticeSessionExpiredDetail'),
+      },
+      sessionReconnectFailed: tCapture('callNoticeSessionReconnectFailed'),
+      reconnect: tCapture('callNoticeReconnect'),
+      recording: (capture) => {
+        const transcript = capture.mode === 'transcript_only';
+        return {
+          title: capture.isLocalInitiator
+            ? tCapture(
+                transcript
+                  ? 'callNoticeTranscribingLocal'
+                  : 'callNoticeRecordingLocal',
+              )
+            : tCapture(
+                transcript
+                  ? 'callNoticeTranscribingRemote'
+                  : 'callNoticeRecordingRemote',
+                { actor: capture.actorLabel },
+              ),
+          detail: tCapture('callNoticeRecordingDetail'),
+        };
+      },
+      recordingLimit: (code) => ({
+        title: tCapture(
+          code === 'duration_warn'
+            ? 'callNoticeRecordingLimitWarn'
+            : code === 'duration_critical'
+            ? 'callNoticeRecordingLimitCritical'
+            : code === 'size_warn'
+            ? 'callNoticeRecordingSizeWarn'
+            : 'callNoticeRecordingSizeCritical',
+        ),
+        detail: tCapture('callNoticeRecordingLimitDetail'),
+      }),
+      recordingSaving: tCapture('callNoticeRecordingSaving'),
+      recordingSaveFailed: tCapture('callNoticeRecordingSaveFailed'),
+      retryUpload: tCapture('callCaptureRetryUpload'),
+    },
+  );
+  const noticeSources = {
+    dismissCamera: dismissCameraDeviceNotice,
+    dismissMicrophone: dismissMicrophoneDeviceNotice,
+    dismissShareError: dismissScreenshareError,
+    dismissTabAudio: dismissScreenshareTabAudioHint,
+    dismissCameraBlocked: dismissCameraAccessBlocked,
+    dismissCallError,
+  };
+  /** A notice that faded also clears its source, so the same event can show it again. */
+  const noticeQueue = useCallNoticeQueue(
+    connectionNotice.notice
+      ? [...surfaceNotices, connectionNotice.notice]
+      : surfaceNotices,
+    {
+      onExpire: (id) => {
+        dismissCallSurfaceNoticeSource(id, noticeSources);
+        connectionNotice.onExpire(id);
+      },
+    },
+  );
+  // Whether the recording card has been on screen and left again (see `captureCardRef`).
+  if (captureCardRef.current) {
+    if (noticeQueue.notice?.id === CALL_NOTICE_ID_RECORDING) {
+      captureCardRef.current.shown = true;
+    } else if (captureCardRef.current.shown) {
+      captureCardRef.current.left = true;
+    }
+  }
+  const showRecordingDetails = () => {
+    if (captureCardRef.current) {
+      captureCardRef.current.shown = false;
+      captureCardRef.current.left = false;
+    }
+    noticeQueue.reshow(CALL_NOTICE_ID_RECORDING);
+  };
+  /** Closing a notice also clears its source, so the state does not linger behind the card. */
+  const noticeView = {
+    ...noticeQueue,
+    dismiss: (id: string) => {
+      noticeQueue.dismiss(id);
+      dismissCallSurfaceNoticeSource(id, noticeSources);
+      connectionNotice.onExpire(id);
+    },
+  };
+
   if (!showFloatingDock || !activeRoomId) {
     return (
       <>
@@ -1198,17 +1873,23 @@ export function GlobalCallDockOverlay({
     callState !== 'connecting' &&
     callState !== 'awaiting_media' &&
     callState !== 'initializing';
-  const inDocumentPip = Boolean(pipWindow);
+  /** Where the host really is: the PiP layout applies only once the dock has moved there. */
+  const inDocumentPip = dockHost.hostInPip;
   const dockCompact = inDocumentPip;
   const modeIsFullscreen = dockMode === 'fullscreen' && !inDocumentPip;
+  /** The page is in browser fullscreen: the dock covers the whole screen. */
+  const screenIsFullscreen = modeIsFullscreen && browserFullscreenActive;
   const containerStyle: React.CSSProperties = inDocumentPip
     ? { width: '100%', height: '100%' }
+    : screenIsFullscreen
+    ? { left: 0, right: 0, top: 0, bottom: 0 }
     : modeIsFullscreen
-    ? {
-        left: isMobile ? 8 : 16,
-        right: isMobile ? 8 : 16,
-        top: isMobile ? 8 : 72,
-        bottom: isMobile ? 8 : 16,
+    ? /** Phone: edge to edge (the surface keeps clear of the safe areas). */
+      {
+        left: isMobile ? 0 : 16,
+        right: isMobile ? 0 : 16,
+        top: isMobile ? 0 : 72,
+        bottom: isMobile ? 0 : 16,
       }
     : {
         width: geometry.width,
@@ -1296,56 +1977,238 @@ export function GlobalCallDockOverlay({
   const onStopCapture = () => {
     stopCapture();
   };
-  const showTabAudioPipStrip =
-    inDocumentPip &&
-    screenshareTabAudioMissing &&
-    isScreensharing &&
-    callState === 'connected';
-  const showCallScaleWarning = shouldShowCallScaleWarning(
-    roomGroupCallDeviceCount,
-  );
-  const showDockBanner =
-    errorCode != null ||
-    screenshareErrorCode != null ||
-    remoteMediaStall ||
-    remoteMediaWarming ||
-    turnServerUnavailable ||
-    showCallScaleWarning ||
-    (!inDocumentPip && screenshareTabAudioMissing && isScreensharing) ||
-    cameraAccessBlocked ||
-    cameraDeviceNotice != null ||
-    microphoneDeviceNotice != null ||
-    sessionRefreshFailedDuringCall;
-  const dockCallSessionActive =
-    callState === 'connected' ||
-    callState === 'connecting' ||
-    callState === 'awaiting_media' ||
-    callState === 'initializing';
-  /** Full-screen mobile dock: mirror sidebar in-call status row (CSH-QA-1 on touch). */
-  const showTouchDockCallStatusBanner =
-    isTouchDock && !inDocumentPip && !showDockBanner && dockCallSessionActive;
-  /** Mobile dock is always edge-to-edge; panel layout avoids full-view splitters eating taps. */
-  const dockStageLayout = isMobile
-    ? 'panel'
-    : modeIsFullscreen
-    ? 'fullView'
-    : 'panel';
-  const dockViewportTier = resolveCallViewportTier({
-    dockMode,
-    isDocumentPip: isDocumentPipOpen,
-    stageLayout: dockStageLayout,
-  });
-  /** Production: same light circular toolbar in dock, sidebar, and desktop fullscreen. */
-  const dockControlsVariant = 'inBanner';
-  const dockControlsLayout =
-    isMobile || modeIsFullscreen
-      ? 'centered'
-      : dockCompact
-      ? 'inline'
-      : 'centered';
-  const dockControlsDensity = inDocumentPip ? 'pip' : 'default';
+  /** Own share: the stage shows the participants only, so the camera layouts apply. */
+  const layoutPickerMode: 'camera' | 'share' =
+    remoteScreenshareActive && !isScreensharing ? 'share' : 'camera';
+  /** #2597: which window the call surface is in (sizes, placement, auto-hide). */
+  const surfaceMode: CallSurfaceMode =
+    isScreensharing && (inDocumentPip || !isMobile)
+      ? 'sharePanel'
+      : inDocumentPip
+      ? 'pip'
+      : isMobile
+      ? 'phone'
+      : screenIsFullscreen
+      ? 'fullscreen'
+      : modeIsFullscreen
+      ? 'max'
+      : 'dock';
+  const surfaceNoticeDensity =
+    surfaceMode === 'pip' || inDocumentPip
+      ? 'pip'
+      : surfaceMode === 'phone'
+      ? 'phone'
+      : surfaceMode === 'max' || surfaceMode === 'fullscreen'
+      ? 'large'
+      : 'default';
+  const surfaceIsLarge = surfaceMode === 'max' || surfaceMode === 'fullscreen';
+  const layoutScope: CallLayoutScope = surfaceIsLarge ? 'large' : 'compact';
+  const windowLayoutChoice = surfaceIsLarge
+    ? layoutChoice
+    : compactLayoutChoice;
   const lockStagePointerEvents =
     !isScreensharing && !inDocumentPip && !isTouchDock;
+
+  const headerButton = callSurfaceHeaderButtonClass(inDocumentPip);
+  const headerIcon = inDocumentPip ? 'h-3 w-3' : 'h-3.5 w-3.5';
+  const surfaceHeader = (
+    <CallSurfaceHeader
+      title={t('callTitle', { count: roomGroupCallDeviceCount })}
+      compact={inDocumentPip}
+      safeAreaTop={surfaceMode === 'phone'}
+      draggable={!inDocumentPip && !modeIsFullscreen && !isTouchDock}
+      onDragStart={
+        !inDocumentPip && !isTouchDock && !modeIsFullscreen
+          ? onDragStart
+          : undefined
+      }
+      actions={
+        <>
+          {/* #2863: own connection status, left of the window buttons (alone on a phone). */}
+          <CallOwnStatusIndicator
+            variant={inDocumentPip ? 'pip' : isTouchDock ? 'touch' : 'default'}
+            withDivider={!isMobile}
+            change={ownStatusChange}
+          />
+          {/* The space would open behind the maximized call, out of sight. */}
+          {callSpaceHref &&
+          (inDocumentPip || (!isMobile && !modeIsFullscreen)) ? (
+            <button
+              type="button"
+              data-no-dock-drag
+              onClick={() => {
+                void onOpenCallSpace();
+              }}
+              className={headerButton}
+              aria-label={t('openSpaceLabel')}
+              title={t('openSpaceLabel')}
+            >
+              <ArrowUpRight className={cn(headerIcon, 'shrink-0')} />
+              <span className="max-w-[4.5rem] truncate">
+                {t('spaceButton')}
+              </span>
+            </button>
+          ) : null}
+          {inDocumentPip ? (
+            <button
+              type="button"
+              data-no-dock-drag
+              onClick={onToggleDocumentPip}
+              className={headerButton}
+              aria-label={t('closeFloatingWindowLabel')}
+              title={t('closeFloatingWindowLabel')}
+            >
+              <AppWindow className={headerIcon} />
+            </button>
+          ) : null}
+          {!inDocumentPip &&
+          !isMobile &&
+          isDocumentPipSupported &&
+          !isDocumentPipOpen ? (
+            <button
+              type="button"
+              data-no-dock-drag
+              data-call-fullscreen-rearm-skip
+              onClick={onToggleDocumentPip}
+              className={headerButton}
+              aria-label={t('openFloatingWindowLabel')}
+              title={t('openFloatingWindowLabel')}
+            >
+              <AppWindow className={headerIcon} />
+            </button>
+          ) : null}
+          {!inDocumentPip &&
+          !isMobile &&
+          !isScreensharing &&
+          !isDocumentPipOpen ? (
+            <>
+              {modeIsFullscreen ? (
+                <button
+                  type="button"
+                  data-no-dock-drag
+                  data-call-fullscreen-rearm-skip
+                  onClick={onRestoreDock}
+                  className={headerButton}
+                  aria-label={t('minimizeLabel')}
+                  title={t('minimizeLabel')}
+                >
+                  <Minimize2 className={headerIcon} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-no-dock-drag
+                  data-call-fullscreen-rearm-skip
+                  onClick={onMaximizeDock}
+                  className={headerButton}
+                  aria-label={t('expandLabel')}
+                  title={t('expandLabel')}
+                >
+                  <Maximize2 className={headerIcon} />
+                </button>
+              )}
+              {browserFullscreenSupported ? (
+                <button
+                  type="button"
+                  data-no-dock-drag
+                  data-call-fullscreen-rearm-skip
+                  onClick={
+                    screenIsFullscreen
+                      ? onExitScreenFullscreen
+                      : onEnterScreenFullscreen
+                  }
+                  className={headerButton}
+                  aria-label={
+                    screenIsFullscreen
+                      ? t('exitFullscreenLabel')
+                      : t('fullscreenLabel')
+                  }
+                  title={
+                    screenIsFullscreen
+                      ? t('exitFullscreenLabel')
+                      : t('fullscreenLabel')
+                  }
+                >
+                  {screenIsFullscreen ? (
+                    <Minimize className={headerIcon} />
+                  ) : (
+                    <Fullscreen className={headerIcon} />
+                  )}
+                </button>
+              ) : null}
+            </>
+          ) : null}
+        </>
+      }
+    />
+  );
+
+  const showRaisedHandsStrip =
+    !captureUploadFinalizing && raisedHands.length > 0 && !inDocumentPip;
+  /** Raised hands and the upload-finalizing line; every notice is in the notice slot. */
+  const surfaceBanners = captureUploadFinalizing ? (
+    recordingError?.trim() ? (
+      <p
+        className={cn(
+          'bg-black/55 px-3 py-1.5 text-[11px] backdrop-blur-md',
+          callAccentAlertText,
+        )}
+      >
+        {recordingError}
+      </p>
+    ) : null
+  ) : showRaisedHandsStrip ? (
+    <div className="flex max-h-[min(45vh,18rem)] flex-col overflow-y-auto text-foreground">
+      <HumanChatPanelCallRaisedHandsStrip
+        raisedHands={raisedHands}
+        resolveMemberLabel={resolveMemberLabel}
+        className={cn('border-x-0', isTouchDock && 'border-border bg-muted')}
+      />
+    </div>
+  ) : null;
+
+  const surfaceControls: CallSurfaceControlsProps | null =
+    captureUploadFinalizing
+      ? null
+      : {
+          callState,
+          isMicrophoneMuted,
+          isLocalVideoMuted,
+          isScreensharing,
+          remoteScreenshareActive,
+          onToggleMic,
+          onToggleCamera,
+          onStartScreenshare: onStartScreenshareWithPip,
+          onStopScreenshare,
+          voiceProcessingPreset,
+          onVoiceProcessingPresetChange,
+          backgroundEffect: backgroundEffectControl,
+          cameraDevice: cameraDeviceControl,
+          microphoneDevice: microphoneDeviceControl,
+          speakerDevice: speakerDeviceControl,
+          unsupportedVoiceProcessingConstraints,
+          captureMode,
+          capturePreference,
+          capturePreferenceSelected,
+          onCapturePreferenceChange,
+          onStartCapture: onStartCaptureWithMode,
+          onPauseCapture,
+          onResumeCapture,
+          onStopCapture,
+          recordingStatus,
+          recordingError,
+          recordingWarning,
+          canRetryRecordingUpload,
+          onRetryRecordingUpload: () => void retryRecordingUpload(),
+          onLeave: () => {
+            void leave();
+          },
+          canSendCallReactions,
+          localHandRaised,
+          onSendReaction: sendReaction,
+          onToggleRaiseHand: toggleRaiseHand,
+          controlsMode: isScreensharing ? 'screenshare_essential' : 'full',
+        };
 
   const dockContent = (
     <div
@@ -1354,571 +2217,164 @@ export function GlobalCallDockOverlay({
       data-hypha-call-dock
       className={cn(
         inDocumentPip
-          ? 'relative flex h-full w-full min-h-0 min-w-0 select-none flex-col overflow-hidden rounded-lg border border-border/60 bg-background/95 shadow-lg'
+          ? 'relative flex h-full w-full min-h-0 min-w-0 select-none flex-col overflow-hidden bg-[color:var(--hypha-ink,#040404)]'
           : cn(
-              'fixed z-[130] flex select-none flex-col rounded-xl border border-border/60 shadow-2xl',
-              isTouchDock
-                ? 'bg-background'
-                : 'bg-background/95 backdrop-blur-sm',
+              'fixed z-[130] flex select-none flex-col border border-black/25 bg-[color:var(--hypha-ink,#040404)] shadow-2xl dark:border-white/12',
               'min-h-0 min-w-0 overflow-hidden',
               !isMobile && !modeIsFullscreen && !isScreensharing
                 ? 'min-h-[320px] min-w-[480px]'
                 : '',
             ),
-        modeIsFullscreen ? 'rounded-lg' : '',
+        screenIsFullscreen || surfaceMode === 'phone' ? 'border-0' : '',
       )}
       style={{ ...spaceAccentStyles, ...containerStyle }}
     >
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
-        {inDocumentPip ? (
-          <div className="pointer-events-auto flex h-6 shrink-0 items-center gap-1 border-b border-border/50 bg-muted/45 px-1 py-0">
-            <p
-              className="min-w-0 flex-1 truncate text-[9px] font-medium leading-none text-foreground"
-              title={t('callTitle', { count: roomGroupCallDeviceCount })}
-            >
-              {t('callTitle', { count: roomGroupCallDeviceCount })}
-            </p>
-            {callSpaceHref ? (
-              <button
-                type="button"
-                data-no-dock-drag
-                onClick={() => {
-                  void onOpenCallSpace();
-                }}
-                className="inline-flex h-5 shrink-0 items-center justify-center gap-0.5 rounded border border-border/60 bg-background px-1 text-[8px] leading-none hover:bg-muted"
-                aria-label={t('openSpaceLabel')}
-                title={t('openSpaceLabel')}
-              >
-                <ArrowUpRight className="h-3 w-3 shrink-0" />
-                <span className="max-w-[3.25rem] truncate">
-                  {t('spaceButton')}
-                </span>
-              </button>
-            ) : null}
-            <button
-              type="button"
-              data-no-dock-drag
-              onClick={onToggleDocumentPip}
-              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/60 bg-background hover:bg-muted"
-              aria-label={t('closeFloatingWindowLabel')}
-              title={t('closeFloatingWindowLabel')}
-            >
-              <AppWindow className="h-3 w-3 shrink-0" />
-            </button>
-          </div>
-        ) : (
-          <div
-            className={cn(
-              'pointer-events-auto flex shrink-0 items-center gap-1 border-b border-border/50 touch-manipulation',
-              isTouchDock ? 'bg-background' : 'bg-muted/45',
-              dockCompact ? 'px-1.5 py-1' : 'px-2.5 py-2',
-              modeIsFullscreen || isTouchDock
-                ? 'cursor-default'
-                : 'cursor-grab active:cursor-grabbing',
-            )}
-            onPointerDown={isTouchDock ? undefined : onDragStart}
-          >
-            <p
-              className={cn(
-                'min-w-0 flex-1 truncate font-medium text-foreground',
-                dockCompact ? 'text-[11px]' : 'text-xs',
-              )}
-            >
-              {t('callTitle', { count: roomGroupCallDeviceCount })}
-            </p>
-            {!isMobile && callSpaceHref && (
-              <button
-                type="button"
-                data-no-dock-drag
-                onClick={() => {
-                  void onOpenCallSpace();
-                }}
-                className={cn(
-                  'inline-flex items-center rounded-md border border-border/60 bg-background hover:bg-muted',
-                  dockCompact
-                    ? 'h-6 justify-center gap-0.5 px-1.5 text-[10px]'
-                    : 'h-7 gap-1 px-2 text-xs',
-                )}
-                aria-label={t('openSpaceLabel')}
-                title={t('openSpaceLabel')}
-              >
-                <ArrowUpRight
-                  className={dockCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'}
-                />
-                {t('spaceButton')}
-              </button>
-            )}
-            {!isMobile &&
-            dockStageLayout === 'fullView' &&
-            isScreensharing &&
-            roomGroupCallDeviceCount > 1 &&
-            !dockCompact ? (
-              <HumanChatPanelCallFullViewLayoutMenu
-                value={layoutMode}
-                onValueChange={onShareLayoutModeChange}
-                className="shrink-0"
-              />
-            ) : null}
-            {!isMobile && isDocumentPipSupported && !isDocumentPipOpen ? (
-              <button
-                type="button"
-                data-no-dock-drag
-                onClick={onToggleDocumentPip}
-                className={cn(
-                  'inline-flex shrink-0 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted',
-                  dockCompact ? 'h-6 w-6' : 'h-7 w-7',
-                )}
-                aria-label={t('openFloatingWindowLabel')}
-                title={t('openFloatingWindowLabel')}
-              >
-                <AppWindow
-                  className={dockCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'}
-                />
-              </button>
-            ) : null}
-            {!isMobile && !isScreensharing && !isDocumentPipOpen ? (
-              <div
-                className={cn(
-                  'flex items-center',
-                  dockCompact ? 'gap-0.5' : 'gap-1',
-                )}
-              >
-                {!dockCompact && dockMode !== 'thumbnail' && (
-                  <button
-                    type="button"
-                    data-no-dock-drag
-                    onClick={() => applyDockMode('thumbnail')}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted"
-                    aria-label={t('minimizeLabel')}
-                    title={t('minimizeLabel')}
-                  >
-                    <Shrink className="h-3.5 w-3.5" />
-                  </button>
-                )}
-                {!dockCompact &&
-                  !modeIsFullscreen &&
-                  dockMode !== 'expanded' && (
-                    <button
-                      type="button"
-                      data-no-dock-drag
-                      onClick={() => applyDockMode('expanded')}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted"
-                      aria-label={t('expandLabel')}
-                      title={t('expandLabel')}
-                    >
-                      <Expand className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                {!dockCompact && (
-                  <button
-                    type="button"
-                    data-no-dock-drag
-                    onClick={onToggleFullscreen}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-background hover:bg-muted"
-                    aria-label={
-                      modeIsFullscreen
-                        ? t('exitFullscreenLabel')
-                        : t('fullscreenLabel')
+      <CallSurface
+        mode={surfaceMode}
+        inPip={inDocumentPip}
+        coarsePointer={isTouchDock}
+        lockStagePointer={lockStagePointerEvents}
+        header={surfaceHeader}
+        banners={surfaceBanners}
+        notices={
+          <CallNoticeSlot view={noticeView} density={surfaceNoticeDensity} />
+        }
+        noticesActive={noticeView.notice != null}
+        controls={surfaceControls}
+        placement={controlsPlacement}
+        onPlacementChange={onControlsPlacementChange}
+        holdChromeVisible={noticeView.holdsControls}
+        recordingChip={
+          captureConsent && callState === 'connected' ? (
+            <CallRecordingChip
+              paused={captureConsent.paused}
+              onShowDetails={showRecordingDetails}
+              density={
+                surfaceNoticeDensity === 'large'
+                  ? 'default'
+                  : surfaceNoticeDensity
+              }
+              timeLeft={
+                surfaceNoticeDensity === 'phone' ||
+                surfaceNoticeDensity === 'pip' ||
+                !recordingWarning ||
+                !recordingWarning.code.startsWith('duration')
+                  ? undefined
+                  : tCapture('callRecordingChipEndsIn', {
+                      minutes: recordingWarning.remainingMinutes,
+                    })
+              }
+            />
+          ) : undefined
+        }
+        wakeKey={ownStatusChange?.seq ?? 0}
+        onChromeHeightChange={onSharePanelChromeHeight}
+        layoutControl={
+          /** Every window but the own-share panel (its stage shows the participants only). */
+          surfaceMode !== 'sharePanel'
+            ? ({ triggerClassName, side, pip }) =>
+                layoutPickerMode === 'share' ? (
+                  <HumanChatPanelCallLayoutMenu
+                    mode="share"
+                    scope={layoutScope}
+                    value={windowLayoutChoice.share}
+                    onValueChange={(id) => onShareLayoutChange(layoutScope, id)}
+                    triggerClassName={triggerClassName}
+                    side={side}
+                    pip={pip}
+                  />
+                ) : (
+                  <HumanChatPanelCallLayoutMenu
+                    mode="camera"
+                    scope={layoutScope}
+                    value={windowLayoutChoice.camera}
+                    onValueChange={(id) =>
+                      onCameraLayoutChange(layoutScope, id)
                     }
-                    title={
-                      modeIsFullscreen
-                        ? t('exitFullscreenLabel')
-                        : t('fullscreenLabel')
-                    }
-                  >
-                    {modeIsFullscreen ? (
-                      <Minimize2 className="h-3.5 w-3.5" />
-                    ) : (
-                      <Maximize2 className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                )}
-              </div>
-            ) : null}
-          </div>
-        )}
-
-        <div
-          className={cn(
-            'min-h-0 min-w-0 overflow-hidden flex min-h-0 flex-1 flex-col',
-            lockStagePointerEvents
-              ? 'pointer-events-none [&_*]:pointer-events-none [&_[data-call-badge-control]]:pointer-events-auto'
-              : '[&_video]:pointer-events-none [&_canvas]:pointer-events-none [&_[data-call-interactive]]:pointer-events-auto',
-          )}
-        >
-          {captureUploadFinalizing ? (
+                    triggerClassName={triggerClassName}
+                    side={side}
+                    pip={pip}
+                  />
+                )
+            : undefined
+        }
+        stageOverride={
+          captureUploadFinalizing ? (
             <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 px-4 py-6 text-center">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin text-white/70 motion-reduce:animate-none" />
+              <p className="text-sm text-white/70">
                 {tCapture('callCaptureStatusSaving')}
               </p>
             </div>
-          ) : (
-            <HumanChatPanelCallStage
-              client={client}
-              roomId={activeRoomId}
-              liveKitRoom={room}
-              callKind={callKind}
-              isLocalVideoMuted={isLocalVideoMuted}
-              isMicrophoneMuted={isMicrophoneMuted}
-              isScreensharing={isScreensharing}
-              callState={callState}
-              feedVersion={feedVersion}
-              activeSpeakerKey={activeSpeakerKey}
-              currentUserId={currentUserId}
-              inCallUserIds={inCallUserIdsForRoster}
-              remoteMediaStall={remoteMediaStall}
-              currentUserProfileAvatarUrl={me?.avatarUrl ?? null}
-              resolveMemberLabel={resolveMemberLabel}
-              layout={dockStageLayout}
-              viewportTier={dockViewportTier}
-              panelMobileLayout={isTouchDock}
-              panelFlush={dockStageLayout === 'panel'}
-              fullViewOpen={dockStageLayout === 'fullView'}
-              fullViewLayoutMode={layoutMode}
-              fullViewPaneSplit={paneSplit}
-              onFullViewPaneSplitChange={onPaneSplitChange}
-              isDocumentPipOpen={isDocumentPipOpen}
-              getFloatingReactions={getFloatingReactions}
-              isHandRaised={isHandRaised}
-              getRaiseHandOrder={getRaiseHandOrder}
-              floatingReactionsVersion={floatingReactionsVersion}
-            />
-          )}
-        </div>
+          ) : undefined
+        }
+        stage={{
+          client,
+          roomId: activeRoomId,
+          liveKitRoom: room,
+          callKind,
+          isLocalVideoMuted,
+          isMicrophoneMuted,
+          isScreensharing,
+          callState,
+          feedVersion,
+          activeSpeakerKey,
+          currentUserId,
+          inCallUserIds: inCallUserIdsForRoster,
+          remoteMediaStall,
+          currentUserProfileAvatarUrl: me?.avatarUrl ?? null,
+          resolveMemberLabel,
+          panelMobileLayout: isTouchDock,
+          layoutChoice: windowLayoutChoice,
+          layoutSelectionNonce,
+          fullViewPaneSplit: paneSplit,
+          onFullViewPaneSplitChange: onPaneSplitChange,
+          getFloatingReactions,
+          isHandRaised,
+          getRaiseHandOrder,
+          floatingReactionsVersion,
+        }}
+      />
 
-        <div
-          onPointerDown={(event) => {
-            event.stopPropagation();
-          }}
-          className={cn(
-            'pointer-events-auto relative isolate shrink-0 touch-manipulation border-t border-border/50',
-            inDocumentPip
-              ? /**
-                 * Was a fixed h-8 with py-0 sized to exactly fit the 28px
-                 * buttons — flush top/bottom, no breathing room. Now that
-                 * the capture-consent banner floats above instead of
-                 * sharing this box, there's no reason to keep it pinned to
-                 * that minimum; let padding size it instead.
-                 */
-                'z-40 overflow-visible bg-background/95 px-1 py-1.5 backdrop-blur-sm'
-              : cn(
-                  'z-30 overflow-visible py-2',
-                  isTouchDock ? 'bg-background' : 'bg-muted/35',
-                  dockCompact ? 'px-2' : 'px-3 sm:px-4',
-                ),
-          )}
-        >
-          {captureUploadFinalizing ? (
-            recordingError?.trim() ? (
-              <p className={cn('text-[11px]', callAccentAlertText)}>
-                {recordingError}
-              </p>
-            ) : null
-          ) : (
-            <>
-              {captureConsent &&
-              callState === 'connected' &&
-              !showDockBanner &&
-              !showTabAudioPipStrip ? (
-                <HumanChatPanelCaptureConsentBanner
-                  consent={captureConsent}
-                  roomId={activeRoomId}
-                  variant="inCall"
-                  className={cn(
-                    'rounded-none border-x-0 border-t-0',
-                    inDocumentPip
-                      ? /**
-                         * The PiP footer is a fixed h-8 strip. Letting this
-                         * banner sit in normal flow pushed the toolbar
-                         * buttons below it — and out of the fixed-height,
-                         * overflow-hidden PiP window entirely, taking their
-                         * click targets with them. Float it above the
-                         * toolbar instead, like the dropdown menus do.
-                         */
-                        'absolute inset-x-0 bottom-full z-20 mb-0 max-h-[min(40vh,6rem)] overflow-y-auto border-b-0 border-t px-2 py-1 shadow-lg [&_p]:text-[10px] [&_p]:leading-tight'
-                      : dockCompact
-                      ? '-mx-1 -mt-1 mb-1 px-2 py-1 [&_p]:text-[10px] [&_p]:leading-tight'
-                      : '-mx-2 -mt-2 mb-2',
-                  )}
-                />
-              ) : null}
-              {showTabAudioPipStrip ? (
-                <CallScreenshareTabAudioPipStrip
-                  onRetry={() => {
-                    void retryScreenshareWithTabAudio();
-                  }}
-                />
-              ) : null}
-              {showDockBanner ? (
-                <HumanChatPanelCallBanner
-                  alertsOnly
-                  alertDensity={inDocumentPip ? 'pip' : 'default'}
-                  callState={callState}
-                  callKind={callKind}
-                  errorCode={errorCode}
-                  isScreensharing={isScreensharing}
-                  remoteScreenshareActive={remoteScreenshareActive}
-                  screenshareErrorCode={screenshareErrorCode}
-                  screenshareTabAudioMissing={screenshareTabAudioMissing}
-                  onDismissScreenshareTabAudioHint={
-                    dismissScreenshareTabAudioHint
-                  }
-                  onRetryScreenshareWithTabAudio={() => {
-                    void retryScreenshareWithTabAudio();
-                  }}
-                  cameraAccessBlocked={cameraAccessBlocked}
-                  onDismissCameraAccessBlocked={dismissCameraAccessBlocked}
-                  cameraDeviceNotice={cameraDeviceNotice}
-                  onDismissCameraDeviceNotice={dismissCameraDeviceNotice}
-                  microphoneDeviceNotice={microphoneDeviceNotice}
-                  onDismissMicrophoneDeviceNotice={
-                    dismissMicrophoneDeviceNotice
-                  }
-                  sessionRefreshFailedDuringCall={
-                    sessionRefreshFailedDuringCall
-                  }
-                  onReconnectMatrixSession={() => {
-                    void refreshSession();
-                  }}
-                  tabBackgroundWhileInCall={false}
-                  isMicrophoneMuted={isMicrophoneMuted}
-                  isLocalVideoMuted={isLocalVideoMuted}
-                  participantCount={roomGroupCallDeviceCount}
-                  othersInRoomCallCount={othersInRoomCallCount}
-                  remoteMediaStall={remoteMediaStall}
-                  remoteMediaWarming={remoteMediaWarming}
-                  turnServerUnavailable={turnServerUnavailable}
-                  onDismissTurnServerUnavailable={
-                    dismissTurnServerUnavailableBanner
-                  }
-                  onDismissRemoteMediaStall={dismissRemoteMediaStallBanner}
-                  onRetryRemoteMedia={retryRemoteMediaConnection}
-                  showScaleWarning={showCallScaleWarning}
-                  onLeave={() => {
-                    void leave();
-                  }}
-                  onToggleMic={onToggleMic}
-                  onToggleCamera={onToggleCamera}
-                  onStartScreenshare={onStartScreenshare}
-                  onStopScreenshare={onStopScreenshare}
-                  voiceProcessingPreset={voiceProcessingPreset}
-                  onVoiceProcessingPresetChange={onVoiceProcessingPresetChange}
-                  backgroundEffect={backgroundEffectControl}
-                  cameraDevice={cameraDeviceControl}
-                  microphoneDevice={microphoneDeviceControl}
-                  speakerDevice={speakerDeviceControl}
-                  unsupportedVoiceProcessingConstraints={
-                    unsupportedVoiceProcessingConstraints
-                  }
-                  captureMode={captureMode}
-                  capturePreference={capturePreference}
-                  capturePreferenceSelected={capturePreferenceSelected}
-                  onCapturePreferenceChange={onCapturePreferenceChange}
-                  onStartCapture={onStartCaptureWithMode}
-                  onPauseCapture={onPauseCapture}
-                  onResumeCapture={onResumeCapture}
-                  onStopCapture={onStopCapture}
-                  recordingStatus={recordingStatus}
-                  recordingError={recordingError}
-                  recordingWarning={recordingWarning}
-                  canRetryRecordingUpload={canRetryRecordingUpload}
-                  onRetryRecordingUpload={() => void retryRecordingUpload()}
-                  captureConsent={captureConsent}
-                  roomId={activeRoomId}
-                  onDismissScreenshareError={dismissScreenshareError}
-                  onRetryCall={retryFromError}
-                  onDismissCallError={dismissCallError}
-                />
-              ) : null}
-              {showTouchDockCallStatusBanner ? (
-                <div
-                  className={cn(
-                    'border-b border-border/50 bg-muted/30',
-                    dockCompact ? 'px-2 py-1' : 'px-2 py-1.5',
-                  )}
-                >
-                  <HumanChatPanelCallBanner
-                    participantRowOnly
-                    callState={callState}
-                    callKind={callKind}
-                    errorCode={errorCode}
-                    isScreensharing={isScreensharing}
-                    remoteScreenshareActive={remoteScreenshareActive}
-                    screenshareErrorCode={screenshareErrorCode}
-                    screenshareTabAudioMissing={screenshareTabAudioMissing}
-                    onDismissScreenshareTabAudioHint={
-                      dismissScreenshareTabAudioHint
-                    }
-                    onRetryScreenshareWithTabAudio={() => {
-                      void retryScreenshareWithTabAudio();
-                    }}
-                    cameraAccessBlocked={cameraAccessBlocked}
-                    onDismissCameraAccessBlocked={dismissCameraAccessBlocked}
-                    cameraDeviceNotice={cameraDeviceNotice}
-                    onDismissCameraDeviceNotice={dismissCameraDeviceNotice}
-                    microphoneDeviceNotice={microphoneDeviceNotice}
-                    onDismissMicrophoneDeviceNotice={
-                      dismissMicrophoneDeviceNotice
-                    }
-                    sessionRefreshFailedDuringCall={
-                      sessionRefreshFailedDuringCall
-                    }
-                    onReconnectMatrixSession={() => {
-                      void refreshSession();
-                    }}
-                    tabBackgroundWhileInCall={false}
-                    isMicrophoneMuted={isMicrophoneMuted}
-                    isLocalVideoMuted={isLocalVideoMuted}
-                    participantCount={roomGroupCallDeviceCount}
-                    othersInRoomCallCount={othersInRoomCallCount}
-                    remoteMediaStall={remoteMediaStall}
-                    remoteMediaWarming={remoteMediaWarming}
-                    onDismissRemoteMediaStall={dismissRemoteMediaStallBanner}
-                    onRetryRemoteMedia={retryRemoteMediaConnection}
-                    showScaleWarning={showCallScaleWarning}
-                    onLeave={() => {
-                      void leave();
-                    }}
-                    onToggleMic={onToggleMic}
-                    onToggleCamera={onToggleCamera}
-                    onStartScreenshare={onStartScreenshare}
-                    onStopScreenshare={onStopScreenshare}
-                    voiceProcessingPreset={voiceProcessingPreset}
-                    onVoiceProcessingPresetChange={
-                      onVoiceProcessingPresetChange
-                    }
-                    backgroundEffect={backgroundEffectControl}
-                    cameraDevice={cameraDeviceControl}
-                    microphoneDevice={microphoneDeviceControl}
-                    speakerDevice={speakerDeviceControl}
-                    unsupportedVoiceProcessingConstraints={
-                      unsupportedVoiceProcessingConstraints
-                    }
-                    captureMode={captureMode}
-                    capturePreference={capturePreference}
-                    capturePreferenceSelected={capturePreferenceSelected}
-                    onCapturePreferenceChange={onCapturePreferenceChange}
-                    onStartCapture={onStartCaptureWithMode}
-                    onPauseCapture={onPauseCapture}
-                    onResumeCapture={onResumeCapture}
-                    onStopCapture={onStopCapture}
-                    recordingStatus={recordingStatus}
-                    recordingError={recordingError}
-                    recordingWarning={recordingWarning}
-                    canRetryRecordingUpload={canRetryRecordingUpload}
-                    onRetryRecordingUpload={() => void retryRecordingUpload()}
-                    captureConsent={captureConsent}
-                    roomId={activeRoomId}
-                    onDismissScreenshareError={dismissScreenshareError}
-                    onRetryCall={retryFromError}
-                    onDismissCallError={dismissCallError}
-                  />
-                </div>
-              ) : null}
-              {raisedHands.length > 0 && !inDocumentPip ? (
-                <HumanChatPanelCallRaisedHandsStrip
-                  raisedHands={raisedHands}
-                  resolveMemberLabel={resolveMemberLabel}
-                  className={cn(
-                    isTouchDock && 'border-border bg-muted',
-                    dockCompact && '-mx-2 -mt-2 mb-1 border-x-0',
-                  )}
-                />
-              ) : null}
-              <HumanChatPanelInCallControls
-                callState={callState}
-                isMicrophoneMuted={isMicrophoneMuted}
-                isLocalVideoMuted={isLocalVideoMuted}
-                isScreensharing={isScreensharing}
-                remoteScreenshareActive={remoteScreenshareActive}
-                onToggleMic={onToggleMic}
-                onToggleCamera={onToggleCamera}
-                onStartScreenshare={onStartScreenshare}
-                onStopScreenshare={onStopScreenshare}
-                voiceProcessingPreset={voiceProcessingPreset}
-                onVoiceProcessingPresetChange={onVoiceProcessingPresetChange}
-                backgroundEffect={backgroundEffectControl}
-                cameraDevice={cameraDeviceControl}
-                microphoneDevice={microphoneDeviceControl}
-                speakerDevice={speakerDeviceControl}
-                unsupportedVoiceProcessingConstraints={
-                  unsupportedVoiceProcessingConstraints
-                }
-                captureMode={captureMode}
-                capturePreference={capturePreference}
-                capturePreferenceSelected={capturePreferenceSelected}
-                onCapturePreferenceChange={onCapturePreferenceChange}
-                onStartCapture={onStartCaptureWithMode}
-                onPauseCapture={onPauseCapture}
-                onResumeCapture={onResumeCapture}
-                onStopCapture={onStopCapture}
-                recordingStatus={recordingStatus}
-                recordingError={recordingError}
-                recordingWarning={recordingWarning}
-                canRetryRecordingUpload={canRetryRecordingUpload}
-                onRetryRecordingUpload={() => void retryRecordingUpload()}
-                onLeave={() => {
-                  void leave();
-                }}
-                canSendCallReactions={canSendCallReactions}
-                localHandRaised={localHandRaised}
-                onSendReaction={sendReaction}
-                onToggleRaiseHand={toggleRaiseHand}
-                density={dockControlsDensity}
-                variant={dockControlsVariant}
-                inBannerLayout={dockControlsLayout}
-                controlsMode={
-                  isScreensharing ? 'screenshare_essential' : 'full'
-                }
-              />
-            </>
-          )}
-        </div>
-      </div>
-
-      {!modeIsFullscreen &&
-        !inDocumentPip &&
-        !isTouchDock &&
-        !isScreensharing && (
-          <>
-            <DockResizeHandle
-              handle="top-left"
-              ariaLabel={t('resizeTopLeftLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="top"
-              ariaLabel={t('resizeTopLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="top-right"
-              ariaLabel={t('resizeTopRightLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="right"
-              ariaLabel={t('resizeRightLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="bottom-left"
-              ariaLabel={t('resizeBottomLeftLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="bottom-right"
-              ariaLabel={t('resizeBottomRightLabel')}
-              onResizeStart={onResizeStart}
-            />
-            <DockResizeHandle
-              handle="left"
-              ariaLabel={t('resizeLeftLabel')}
-              onResizeStart={onResizeStart}
-            />
-          </>
-        )}
+      {!modeIsFullscreen && !inDocumentPip && !isTouchDock && (
+        <>
+          <DockResizeHandle
+            handle="top-left"
+            ariaLabel={t('resizeTopLeftLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="top"
+            ariaLabel={t('resizeTopLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="top-right"
+            ariaLabel={t('resizeTopRightLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="right"
+            ariaLabel={t('resizeRightLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="bottom-left"
+            ariaLabel={t('resizeBottomLeftLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="bottom-right"
+            ariaLabel={t('resizeBottomRightLabel')}
+            onResizeStart={onResizeStart}
+          />
+          <DockResizeHandle
+            handle="left"
+            ariaLabel={t('resizeLeftLabel')}
+            onResizeStart={onResizeStart}
+          />
+        </>
+      )}
     </div>
   );
 
@@ -1952,20 +2408,19 @@ export function GlobalCallDockOverlay({
     );
   }
 
-  const portalTarget = resolveCallDockPortalTarget(pipWindow, document);
-  const portalContent =
-    inDocumentPip && !pipStylesReady ? (
-      <CallDocumentPipLoadingView />
-    ) : (
-      dockContent
-    );
+  /** PiP window open but its styles are not loaded yet: a loading view, while the dock stays in the page. */
+  const pipLoadingPortal =
+    pipWindow && !pipWindow.closed && !inDocumentPip
+      ? createPortal(<CallDocumentPipLoadingView />, pipWindow.document.body)
+      : null;
   return (
     <>
       {screenshareTabAudioPromptDialog}
       {screenshareTakeoverDialog}
       {callSwitchConfirmDialog}
       {callRefreshConfirmDialog}
-      {createPortal(portalContent, portalTarget)}
+      {dockHost.host ? createPortal(dockContent, dockHost.host) : null}
+      {pipLoadingPortal}
     </>
   );
 }

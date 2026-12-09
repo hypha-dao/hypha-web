@@ -3,12 +3,11 @@
 import { db } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../../common/server/types';
 import { findAllSpacesBySlugs } from '@hypha-platform/core/server';
-import { Space } from '@hypha-platform/core/client';
-import {
-  fetchSpaceDetails,
-  fetchSpaceProposalsIds,
-} from '@hypha-platform/core/client';
+import type { Space } from '../../types';
+import { fetchSpaceDetails } from '../../shared/web3/fetch-space-details';
+import { fetchSpaceProposalsIds } from '../../client/web3/fetch/fetchSpaceProposalsIds';
 import { formMap } from './internal';
+import { attachEnergyEnabled } from '../attach-energy-enabled';
 import { mapDbSpaceToSpace } from '../map-db-space';
 
 export async function getSpacesBySlugs(
@@ -39,7 +38,7 @@ export async function getSpacesBySlugs(
     const details = formMap(web3details);
     const proposalsIds = formMap(web3proposalsIds);
 
-    return spaces.map((space) => {
+    const mapped = spaces.map((space) => {
       const mappedSpace = mapDbSpaceToSpace(space);
 
       if (space.web3SpaceId === null) {
@@ -57,6 +56,7 @@ export async function getSpacesBySlugs(
         documentCount: spaceProposals?.accepted.length ?? 0,
       };
     });
+    return attachEnergyEnabled(mapped, { db: connection });
   } catch (error) {
     throw new Error(`Failed to get spaces: ${error}`);
   }

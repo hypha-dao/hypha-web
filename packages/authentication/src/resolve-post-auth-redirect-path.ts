@@ -3,7 +3,11 @@
 import {
   clearAuthReturnPath,
   consumeAuthReturnPath,
+  pathnameFromAuthReturnValue,
+  localeFromAuthReturnSearch,
   peekAuthReturnPath,
+  pickAuthReturnSearch,
+  searchFromAuthReturnValue,
 } from './auth-return-path';
 
 const VALID_DHO_TABS = new Set([
@@ -17,6 +21,15 @@ const VALID_DHO_TABS = new Set([
   'rewards',
   'memory',
   'context',
+  'compass',
+  'purpose',
+  'north-star',
+  'quests',
+  'energy',
+  'pipeline',
+  'calendar',
+  'wallet',
+  'messages',
 ]);
 
 const DHO_SPACE_SLUG_FROM_PATH = /^\/[^/]+\/dho\/([^/]+)/;
@@ -64,20 +77,28 @@ export function resolvePostAuthRedirectPath({
     return null;
   }
 
-  const spaceSlug = getDhoSpaceSlugFromPathname(storedPath);
-  if (spaceSlug && lang) {
-    return getDhoSpaceContextPath({
-      pathname: storedPath,
-      lang,
-      spaceSlug,
-    });
+  const pathOnly = pathnameFromAuthReturnValue(storedPath);
+  const preservedSearch = pickAuthReturnSearch(
+    searchFromAuthReturnValue(storedPath),
+  );
+
+  const spaceSlug = getDhoSpaceSlugFromPathname(pathOnly);
+  const destinationLang = localeFromAuthReturnSearch(preservedSearch) ?? lang;
+  if (spaceSlug && destinationLang) {
+    return (
+      getDhoSpaceContextPath({
+        pathname: pathOnly,
+        lang: destinationLang,
+        spaceSlug,
+      }) + preservedSearch
+    );
   }
 
   if (consume) {
     clearAuthReturnPath();
   }
 
-  return storedPath;
+  return `${pathOnly}${preservedSearch}`;
 }
 
 export function resolvePostAuthRedirectPathOrDefault(
@@ -96,8 +117,47 @@ export function resolvePostAuthRedirectPathOrDefault(
 }
 
 /**
+ * Finished signup destination (phone Focus included):
+ * 1. Stored space/invite return path — always followed (`saveAuthReturnPath`
+ *    only stores `/dho/...`, so invites and plain space links both win).
+ * 2. Otherwise bare `/{lang}` (last space → membership → Network), not Home.
+ */
+export function resolveSignupDestination({
+  lang,
+  homePath: _homePath,
+}: {
+  lang?: string;
+  /** Kept for callers; unused. Entry path replaced Home. */
+  homePath?: string;
+}): string {
+  const entryPath = accountLoginEntryPath(lang);
+  const returnPath = resolvePostAuthRedirectPath({
+    pathname: '',
+    lang,
+    baseRedirectPath: entryPath,
+  });
+  // Only DHO paths are ever stored; follow every one (invite or space link).
+  if (returnPath) return returnPath;
+  return entryPath;
+}
+
+/**
+ * A later replace that only has the path must not drop `invite` from the
+ * space the person is already on.
+ */
+export function keepSpaceInviteSearch(path: string, search: string): string {
+  if (!path || path.includes('?') || !path.includes('/dho/')) return path;
+  const preserved = pickAuthReturnSearch(search);
+  const raw = preserved.startsWith('?') ? preserved.slice(1) : preserved;
+  if (!raw || !new URLSearchParams(raw).has('invite')) return path;
+  return `${path}${preserved}`;
+}
+
+/**
  * Authenticated entry. A Privy session with no `people` row opens the welcome
- * flow. A session that already has a profile opens Home.
+ * flow. A session that already has a profile opens Home (explicit home links).
+ * Returning sign-in and finished signup (when no space/invite return) use
+ * {@link accountLoginEntryPath} — last space → membership → Network.
  * Never `/interactive-create` (space AI) and never `/my-spaces`.
  */
 export function resolveAccountEntryPath({
@@ -108,6 +168,15 @@ export function resolveAccountEntryPath({
   hasProfile: boolean;
 }): string {
   return hasProfile ? accountHomePath(lang) : accountSignupPath(lang);
+}
+
+/**
+ * Where a returning sign-in lands when there is no space/invite return path.
+ * Bare `/{lang}` runs the app-root entry (last space → membership → Network).
+ * Space links and invites still win via the auth return path.
+ */
+export function accountLoginEntryPath(lang?: string): string {
+  return lang ? `/${lang}` : '/';
 }
 
 function accountHomePath(lang?: string): string {

@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import {
+  schemaCreateSpaceWeb2,
+  schemaUpdateSpace,
+  schemaUpdateSpaceBySlug,
+} from '../validation';
+
+const fixed = {
+  web3SpaceId: 12,
+  address: '0x0000000000000000000000000000000000000001',
+};
+
+describe('space update schemas', () => {
+  it('strip the on-chain id and address', () => {
+    const parsed = schemaUpdateSpace.parse({ title: 'Orchard', ...fixed });
+    expect(parsed).toEqual({ title: 'Orchard' });
+  });
+
+  it('strip them after the id is merged in, as the record and configuration routes do', () => {
+    const schema = schemaUpdateSpace.and(z.object({ id: z.number() }));
+    expect(schema.parse({ id: 3, title: 'Orchard', ...fixed })).toEqual({
+      id: 3,
+      title: 'Orchard',
+    });
+  });
+
+  it('leave only the slug and chat room id for the update by slug', () => {
+    expect(
+      schemaUpdateSpaceBySlug.parse({
+        slug: 'garden',
+        chatRoomId: '!room:example.org',
+        parentId: 4,
+        flags: ['archived'],
+        title: 'Orchard',
+        ...fixed,
+      }),
+    ).toEqual({ slug: 'garden', chatRoomId: '!room:example.org' });
+  });
+
+  it('strip them for the update by slug and require the slug', () => {
+    expect(schemaUpdateSpaceBySlug.parse({ slug: 'garden', ...fixed })).toEqual(
+      { slug: 'garden' },
+    );
+    expect(() => schemaUpdateSpaceBySlug.parse({ title: 'Orchard' })).toThrow();
+    expect(() => schemaUpdateSpaceBySlug.parse({ slug: '  ' })).toThrow();
+  });
+
+  it('accept a stored slug in an older format for the update by slug', () => {
+    expect(schemaUpdateSpaceBySlug.parse({ slug: 'hypha-dao-2.0' })).toEqual({
+      slug: 'hypha-dao-2.0',
+    });
+  });
+
+  it('keep the on-chain id and address in the create schema', () => {
+    const parsed = schemaCreateSpaceWeb2.parse({
+      title: 'Orchard',
+      description: 'A place to grow',
+      parentId: null,
+      ...fixed,
+    });
+    expect(parsed).toMatchObject(fixed);
+  });
+
+  it('accept the settings form payload that still carries both fields', () => {
+    const parsed = schemaUpdateSpace.parse({
+      title: 'Orchard',
+      description: 'A place to grow',
+      slug: 'orchard',
+      parentId: null,
+      categories: [],
+      links: [],
+      flags: [],
+      web3SpaceId: undefined,
+      address: '',
+    });
+    expect(parsed).not.toHaveProperty('web3SpaceId');
+    expect(parsed).not.toHaveProperty('address');
+    expect(parsed.title).toBe('Orchard');
+  });
+});

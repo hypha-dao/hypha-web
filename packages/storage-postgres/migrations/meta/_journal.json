@@ -764,6 +764,55 @@
       "when": 1784000000039,
       "tag": "0108_channels_client_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1784000000040,
+      "tag": "0109_people_web3_address_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1784000000041,
+      "tag": "0110_space_quest_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1784000000042,
+      "tag": "0111_space_screen_layout_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1784000000043,
+      "tag": "0112_backfill_client_links_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1784000000044,
+      "tag": "0113_control_plane_secrets",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796496078069,
+      "tag": "0114_deal_chat_room",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796496078070,
+      "tag": "0115_channel_client_grants",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import type { Space } from '@hypha-platform/core/client';
+import type { Space } from '@hypha-platform/core/space-types';
 import type { Locale } from '@hypha-platform/i18n';
 
 export type NetworkMapPin = {

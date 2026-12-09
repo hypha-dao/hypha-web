@@ -2,13 +2,12 @@
 
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-  Checkbox,
-} from '@hypha-platform/ui';
+import { Search } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage, Input } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
 import { MAX_SPACE_GRANTS } from '@hypha-platform/auth-server/client';
+import { ChoiceTile } from './choice';
+import { Info, InfoPoints } from './info';
 
 export type PickerSpace = {
   id: number;
@@ -17,11 +16,15 @@ export type PickerSpace = {
   logoUrl: string | null;
 };
 
+/** Above this many spaces the list gets a filter. */
+const FILTER_FROM = 6;
+
 /**
- * Which spaces an app may use: "All my spaces" (spaces joined later included) or only the spaces
- * ticked. Used by the consent page and the connected-apps page; the caller owns the state.
- * `pickerSpaces` null = the person's spaces could not be loaded; the explicit choice then stays
- * available only when a stored list is being kept (`keptUnlisted`).
+ * Which spaces an app may use. "All my spaces" (spaces joined later included) is a tile on top of
+ * the person's spaces; while it is on, the list shows what "all" covers and is locked. Turning it
+ * off lets the person pick spaces one by one. Used by the consent page and the connected-apps page;
+ * the caller owns the state. `pickerSpaces` null = the person's spaces could not be loaded; turning
+ * "all" off then stays possible only when a stored list is being kept (`keptUnlisted`).
  */
 export function SpacePicker({
   title,
@@ -34,7 +37,7 @@ export function SpacePicker({
   keptUnlisted,
 }: {
   title: string;
-  /** Radio group name: unique per picker on the page. */
+  /** Unique per picker on the page (labels the list). */
   name: string;
   pickerSpaces: PickerSpace[] | null;
   mode: 'all' | 'spaces';
@@ -45,6 +48,7 @@ export function SpacePicker({
 }) {
   const t = useTranslations('AuthServer');
   const [filter, setFilter] = React.useState('');
+  const all = mode === 'all';
   const overLimit = (pickerSpaces?.length ?? 0) > MAX_SPACE_GRANTS;
   const canChooseSpaces = Boolean(pickerSpaces) || keptUnlisted;
   const needle = filter.trim().toLowerCase();
@@ -61,67 +65,61 @@ export function SpacePicker({
     else next.delete(id);
     onChosenChange(next);
   };
+  const titleId = `${name}-title`;
 
   return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="text-2 font-medium">{title}</legend>
-      <label className="flex items-start gap-3 border p-3">
-        <input
-          type="radio"
-          name={name}
-          className="mt-1"
-          checked={mode === 'all'}
-          onChange={() => onModeChange('all')}
-        />
-        <span className="flex flex-col">
-          <span className="text-2 font-medium">
-            {t('consent.spaces.all.title')}
-          </span>
-          <span className="text-1 text-neutral-11">
-            {t('consent.spaces.all.detail')}
-          </span>
-        </span>
-      </label>
-      <label
-        className={`flex items-start gap-3 border p-3 ${
-          canChooseSpaces ? '' : 'opacity-60'
-        }`}
+    <section className="flex flex-col gap-2" aria-labelledby={titleId}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={titleId} className="text-3 font-medium text-foreground">
+          {title}
+        </h2>
+        <Info className="-mr-1.5" subject={title}>
+          <InfoPoints
+            texts={[
+              `${t('consent.spaces.all.title')}: ${t(
+                'consent.spaces.all.detail',
+              )}`,
+              `${t('consent.spaces.explicit.title')}: ${t(
+                'consent.spaces.explicit.detail',
+              )}`,
+              t('consent.spaces.note'),
+            ]}
+          />
+        </Info>
+      </div>
+
+      <ChoiceTile
+        checked={all}
+        // With nothing to choose from, "all" cannot be turned off.
+        disabled={all && !canChooseSpaces}
+        onCheckedChange={(on) => onModeChange(on ? 'all' : 'spaces')}
       >
-        <input
-          type="radio"
-          name={name}
-          className="mt-1"
-          checked={mode === 'spaces'}
-          disabled={!canChooseSpaces}
-          onChange={() => onModeChange('spaces')}
-        />
-        <span className="flex flex-col">
-          <span className="text-2 font-medium">
-            {t('consent.spaces.explicit.title')}
-          </span>
-          <span className="text-1 text-neutral-11">
-            {t('consent.spaces.explicit.detail')}
-          </span>
+        <span className="text-3 font-medium text-foreground">
+          {t('consent.spaces.all.title')}
         </span>
-      </label>
-      {mode === 'spaces' && pickerSpaces ? (
-        <div className="flex flex-col gap-2 pl-6">
-          {pickerSpaces.length === 0 ? (
-            <p className="text-1 text-neutral-11">{t('consent.spaces.none')}</p>
-          ) : (
-            <>
-              <input
+      </ChoiceTile>
+
+      {pickerSpaces ? (
+        pickerSpaces.length === 0 ? (
+          <p className="text-2 text-neutral-11">{t('consent.spaces.none')}</p>
+        ) : (
+          <div className="flex flex-col gap-2 pl-4">
+            {pickerSpaces.length > FILTER_FROM ? (
+              <Input
                 type="search"
                 value={filter}
+                disabled={all}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder={t('consent.spaces.filter')}
                 aria-label={t('consent.spaces.filter')}
-                className="border p-2 text-2"
+                leftIcon={<Search className="size-4" aria-hidden />}
               />
-              <div className="flex flex-wrap items-center gap-3 text-1">
+            ) : null}
+            {!all ? (
+              <div className="flex flex-wrap items-center gap-4 text-2">
                 <button
                   type="button"
-                  className="underline"
+                  className="text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
                   onClick={() =>
                     onChosenChange(
                       new Set(
@@ -136,57 +134,62 @@ export function SpacePicker({
                 </button>
                 <button
                   type="button"
-                  className="underline"
+                  className="text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
                   onClick={() => onChosenChange(new Set())}
                 >
                   {t('consent.spaces.selectNone')}
                 </button>
               </div>
-              {overLimit ? (
-                <p role="note" className="text-1 text-warning-11">
-                  {t('consent.spaces.limit', { max: MAX_SPACE_GRANTS })}
-                </p>
-              ) : null}
-              <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
-                {visibleSpaces.map((space) => (
-                  <li key={space.id} className="flex items-start gap-3">
-                    <Checkbox
-                      id={`${name}-space-${space.id}`}
-                      checked={chosen.has(space.id)}
-                      onCheckedChange={(v) => toggleSpace(space.id, v === true)}
-                    />
-                    <Avatar className="h-6 w-6">
+            ) : null}
+            {!all && overLimit ? (
+              <p role="note" className="text-2 text-warning-11">
+                {t('consent.spaces.limit', { max: MAX_SPACE_GRANTS })}
+              </p>
+            ) : null}
+            <div
+              role="group"
+              aria-labelledby={titleId}
+              className="flex max-h-60 flex-col gap-1.5 overflow-y-auto"
+            >
+              {visibleSpaces.map((space) => (
+                <ChoiceTile
+                  key={space.id}
+                  compact
+                  // "All" covers every space: shown ticked, locked.
+                  checked={all || chosen.has(space.id)}
+                  disabled={all}
+                  onCheckedChange={(on) => toggleSpace(space.id, on)}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Avatar className="size-6 rounded-none">
                       {space.logoUrl ? (
                         <AvatarImage src={space.logoUrl} alt="" />
                       ) : null}
-                      <AvatarFallback className="text-1">
+                      <AvatarFallback className="rounded-none text-1">
                         {(space.title || '?').slice(0, 1).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
-                    <label
-                      htmlFor={`${name}-space-${space.id}`}
-                      className="text-2"
+                    <span
+                      className={cn(
+                        'truncate text-2 text-foreground',
+                        !all && !chosen.has(space.id) && 'text-neutral-11',
+                      )}
                     >
-                      {space.title}{' '}
-                      <span className="text-1 text-neutral-11">
-                        {space.slug}
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      ) : null}
-      {!pickerSpaces ? (
-        <p role="note" className="text-1 text-neutral-11">
-          {keptUnlisted && mode === 'spaces'
+                      {space.title}
+                    </span>
+                  </span>
+                </ChoiceTile>
+              ))}
+            </div>
+          </div>
+        )
+      ) : (
+        <p role="note" className="text-2 text-neutral-11">
+          {keptUnlisted && !all
             ? t('consent.spaces.unavailableKept')
             : t('consent.spaces.unavailable')}
         </p>
-      ) : null}
-      <p className="text-1 text-neutral-11">{t('consent.spaces.note')}</p>
-    </fieldset>
+      )}
+    </section>
   );
 }

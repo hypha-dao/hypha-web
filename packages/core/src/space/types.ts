@@ -1,7 +1,7 @@
-import { Category, SpaceFlags } from '@hypha-platform/core/client';
+import type { Category, SpaceFlags } from '../categories/types';
 import type { SpaceLocationSource } from '../geo/validation';
-import { Document } from '@hypha-platform/core/client';
-import { Person } from '@hypha-platform/core/client';
+import type { Document } from '../governance/types';
+import type { Person } from '../people/types';
 import type { SpaceScreenLayoutInput } from './screen-layout';
 
 export interface Space {
@@ -45,6 +45,8 @@ export interface Space {
   chatRoomId?: string | null;
   /** When true, Pipeline is available for this space. */
   pipelineEnabled?: boolean;
+  /** When true, this space has an energy community and shows Energy. */
+  energyEnabled?: boolean;
   /** Saved screen order and hidden screens. Empty means the default order. */
   screenLayout?: SpaceScreenLayoutInput | null;
   flags: SpaceFlags[];
@@ -70,6 +72,8 @@ export interface CreateSpaceInput {
   longitude?: number | null;
   locationLabel?: string | null;
   locationSource?: SpaceLocationSource | null;
+  /** Screen order and hidden screens. Missing uses quieter new-space defaults. */
+  screenLayout?: SpaceScreenLayoutInput;
   /** Forms of capital this space seeks and offers. Omitted leaves them unchanged. */
   exchangeCapitals?: {
     seeks: string[];
@@ -86,8 +90,6 @@ export interface UpdateSpaceInput {
   leadImage?: string | null;
   slug?: string;
   parentId?: number | null;
-  web3SpaceId?: number;
-  address?: string;
   latitude?: number | null;
   longitude?: number | null;
   locationLabel?: string | null;
@@ -116,5 +118,3 @@ export interface SpaceListOptions {
     direction: 'asc' | 'desc';
   };
 }
-
-export type DeleteSpaceBySlugInput = { slug: string };

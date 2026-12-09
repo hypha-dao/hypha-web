@@ -53,8 +53,15 @@ describe('network room join guard', () => {
   it('shows the composer for Network opened from Messages inbox', () => {
     expect(source).toContain('<HumanChatPanelChatBar');
     expect(source).toContain("coherenceChannel === 'network'");
+    expect(source).toMatch(
+      /isNetworkSpaceChat\s*\|\|\s*\n\s*Boolean\(coherenceChannel\)/,
+    );
+  });
+
+  it('shows the composer for a Messages channel before spaceSlug arrives', () => {
+    expect(source).toContain('Boolean(coherenceChannel)');
     expect(source).toContain(
-      "isNetworkSpaceChat ||\n        coherenceChannel === 'network'",
+      'Messages can paint a channel thread (incl. pipeline)',
     );
   });
 

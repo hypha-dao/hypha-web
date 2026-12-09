@@ -1,8 +1,30 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createAuthServerHandler } from '../handler';
 import type { AuthServerConfig } from '../config';
+import { HYPHA_CHANNEL_ID } from '../client-profiles';
+import type { ConsentGrant } from '../channel-grants';
 
 const writeGrant = vi.fn(async () => undefined);
+const ALL_SCOPES = [
+  'spaces:read',
+  'agreements:vote',
+  'signals:write',
+  'quests:write',
+  'offline_access',
+];
+const hyphaGrant: ConsentGrant = {
+  channelId: HYPHA_CHANNEL_ID,
+  slug: 'hypha',
+  isHypha: true,
+  status: 'active',
+  ceiling: ALL_SCOPES,
+};
+/** The channel grant of the signed request (#2781 PR 3b); a test may replace it. */
+let channelGrant: ConsentGrant | null = hyphaGrant;
+vi.mock('../channel-grants', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  grantForRequest: async () => channelGrant,
+}));
 vi.mock('@better-auth/oauth-provider', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   verifyOAuthQueryParams: async () => true,
@@ -41,6 +63,7 @@ const approve = async (
           : [],
       }),
     },
+    ensureChannelResourceSync: async () => 0,
     auth: {
       handler: async () =>
         new Response(JSON.stringify({ url: 'http://app/cb?code=c' }), {
@@ -88,6 +111,7 @@ describe('the stored grant is only replaced by an approval of the read scope', (
       expect.anything(),
       'did:privy:a',
       'app-1',
+      HYPHA_CHANNEL_ID,
       'all',
     );
   });
@@ -100,6 +124,7 @@ describe('the stored grant is only replaced by an approval of the read scope', (
       expect.anything(),
       'did:privy:a',
       'app-1',
+      HYPHA_CHANNEL_ID,
       [3, 7],
     );
   });
@@ -123,6 +148,7 @@ describe('the stored grant is only replaced by an approval of the read scope', (
       expect.anything(),
       'did:privy:a',
       'app-1',
+      HYPHA_CHANNEL_ID,
       [4],
     );
   });
@@ -144,5 +170,65 @@ describe('the stored grant is only replaced by an approval of the read scope', (
     expect((await refused.json()).error).toBe('invalid_scope');
     expect(writeGrant).not.toHaveBeenCalled();
     expect((await approve('spaces:read', 'all', 'dcr')).status).toBe(200);
+  });
+
+  it('an approval on a channel with no active grant for the client is refused and nothing is stored', async () => {
+    writeGrant.mockClear();
+    try {
+      for (const grant of [null, { ...hyphaGrant, status: 'suspended' }]) {
+        channelGrant = grant;
+        const res = await approve('spaces:read offline_access');
+        expect(res.status).toBe(403);
+        expect((await res.json()).error).toBe('access_denied');
+      }
+      expect(writeGrant).not.toHaveBeenCalled();
+    } finally {
+      channelGrant = hyphaGrant;
+    }
+  });
+
+  it('an approval above the channel grant ceiling is refused (a forged approval)', async () => {
+    writeGrant.mockClear();
+    try {
+      channelGrant = {
+        ...hyphaGrant,
+        ceiling: ['spaces:read', 'offline_access'],
+      };
+      const res = await approve('spaces:read signals:write');
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe('invalid_scope');
+      expect(writeGrant).not.toHaveBeenCalled();
+      expect((await approve('spaces:read offline_access')).status).toBe(200);
+    } finally {
+      channelGrant = hyphaGrant;
+    }
+  });
+
+  it("on another channel only 'all' can be chosen, stored on that channel", async () => {
+    writeGrant.mockClear();
+    const other = 'c0ffee00-0000-4000-8000-000000000001';
+    try {
+      channelGrant = {
+        ...hyphaGrant,
+        channelId: other,
+        slug: 'amsterdam',
+        isHypha: false,
+      };
+      const listed = await approve('spaces:read', [3]);
+      expect(listed.status).toBe(400);
+      expect((await listed.json()).error).toBe('unknown_space');
+      expect(writeGrant).not.toHaveBeenCalled();
+      const all = await approve('spaces:read', 'all');
+      expect(all.status).toBe(200);
+      expect(writeGrant).toHaveBeenCalledWith(
+        expect.anything(),
+        'did:privy:a',
+        'app-1',
+        other,
+        'all',
+      );
+    } finally {
+      channelGrant = hyphaGrant;
+    }
   });
 });

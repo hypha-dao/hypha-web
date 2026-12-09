@@ -14,10 +14,7 @@ import {
   spaces,
 } from '@hypha-platform/storage-postgres';
 import { DbConfig } from '@hypha-platform/core/server';
-import {
-  PaginationParams,
-  PaginatedResponse,
-} from '@hypha-platform/core/client';
+import type { PaginatedResponse, PaginationParams } from '../../common/types';
 import type { Space } from '../types';
 import { mapDbSpaceToSpace } from './map-db-space';
 
@@ -56,6 +53,8 @@ export const findAllSpaces = async (
       address: spaces.address,
       flags: spaces.flags,
       chatRoomId: spaces.chatRoomId,
+      pipelineEnabled: spaces.pipelineEnabled,
+      screenLayout: spaces.screenLayout,
       latitude: spaces.latitude,
       longitude: spaces.longitude,
       locationLabel: spaces.locationLabel,

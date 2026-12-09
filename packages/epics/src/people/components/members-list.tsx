@@ -1,4 +1,4 @@
-import { FC, useMemo } from 'react';
+import { FC, useLayoutEffect, useMemo, useState } from 'react';
 import { MemberCard } from './member-card';
 import Link from 'next/link';
 import { type UseMembers, SpaceMemberCard } from '@hypha-platform/epics';
@@ -8,6 +8,7 @@ import { Locale } from '@hypha-platform/i18n';
 import { useMe } from '@hypha-platform/core/client';
 import { useMemberDirectoryConnect } from './use-member-directory-connect';
 import { MEMBER_DIRECTORY_PAGE_SIZE } from '../hooks/use-members-section';
+import type { MemberFeedLayout } from '../utils/member-feed-layout';
 
 type MembersListProps = {
   page: number;
@@ -20,6 +21,7 @@ type MembersListProps = {
   refreshInterval?: number;
   energySharingOnly?: boolean;
   entityFilter?: 'member' | 'space';
+  layout?: MemberFeedLayout;
 };
 
 export const MembersList: FC<MembersListProps> = ({
@@ -32,6 +34,7 @@ export const MembersList: FC<MembersListProps> = ({
   refreshInterval,
   energySharingOnly,
   entityFilter = 'member',
+  layout = 'cards',
 }) => {
   const { lang } = useParams<{ lang: Locale }>();
   const pathname = usePathname();
@@ -48,6 +51,17 @@ export const MembersList: FC<MembersListProps> = ({
     () => (entityFilter === 'space' ? [] : persons?.data ?? []),
     [entityFilter, persons?.data],
   );
+  const spaceRows = spaces?.data ?? [];
+  const hasRows =
+    (entityFilter !== 'space' && people.length > 0) ||
+    (entityFilter !== 'member' && spaceRows.length > 0);
+  // Match the server render (no placeholder cards), then decide before paint.
+  // A list that is already cached never flashes the four empty cards.
+  const [mounted, setMounted] = useState(false);
+  useLayoutEffect(() => {
+    setMounted(true);
+  }, []);
+  const showSkeleton = mounted && isLoading && !hasRows;
   const { openChat, openCall, openVideo, notice } =
     useMemberDirectoryConnect(people);
   return (
@@ -89,6 +103,7 @@ export const MembersList: FC<MembersListProps> = ({
                 onChat={connectable ? () => void openChat(member) : undefined}
                 onCall={connectable ? () => void openCall(member) : undefined}
                 onVideo={connectable ? () => void openVideo(member) : undefined}
+                layout={layout}
               />
             </div>
           );
@@ -100,6 +115,7 @@ export const MembersList: FC<MembersListProps> = ({
               pathname,
               lang,
               spaceSlug: space.slug,
+              space,
             }) ?? `/${lang}/dho/${space.slug}/agreements`;
           return (
             <Link
@@ -112,17 +128,18 @@ export const MembersList: FC<MembersListProps> = ({
                 hostSpaceId={spaceId}
                 space={space}
                 isLoading={isLoading}
+                layout={layout}
               />
             </Link>
           );
         })}
 
-      {isLoading && (
+      {showSkeleton && (
         <>
-          <MemberCard isLoading={isLoading} />
-          <MemberCard isLoading={isLoading} />
-          <MemberCard isLoading={isLoading} />
-          <MemberCard isLoading={isLoading} />
+          <MemberCard isLoading layout={layout} />
+          <MemberCard isLoading layout={layout} />
+          <MemberCard isLoading layout={layout} />
+          <MemberCard isLoading layout={layout} />
         </>
       )}
     </>

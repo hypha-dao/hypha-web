@@ -1,6 +1,6 @@
 'use client';
 
-import { POLL } from '@hypha-platform/core/client';
+import { POLL } from '@hypha-platform/core/poll';
 import React from 'react';
 import useSWR from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';

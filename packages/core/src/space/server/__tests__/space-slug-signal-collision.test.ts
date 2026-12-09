@@ -5,7 +5,11 @@ import {
   rejectReplacementSpaceSlug,
   rejectSpaceSlugMatchingSignal,
 } from '../assert-space-slug-signal';
-import { updateSpaceBySlug, updateSpaceConfigurationById } from '../mutations';
+import {
+  updateSpaceById,
+  updateSpaceBySlug,
+  updateSpaceConfigurationById,
+} from '../mutations';
 
 type SpaceRow = {
   id: number;
@@ -222,5 +226,86 @@ describe('updateSpaceBySlug', () => {
     expect(updated.title).toBe('Garden');
     expect(updates).toEqual([{ title: 'Garden' }]);
     expect(signalReadCount()).toBe(0);
+  });
+
+  it('skips the write when only the on-chain id and address are sent', async () => {
+    const { db, updates } = mockDb({ space: garden });
+
+    const updated = await updateSpaceBySlug(
+      { slug: 'garden', web3SpaceId: 5, address: '0x01' } as never,
+      { db: db as never },
+    );
+
+    expect(updated).toEqual(garden);
+    expect(updates).toEqual([]);
+  });
+
+  it('never writes the on-chain id or address', async () => {
+    const { db, updates } = mockDb({ space: garden });
+
+    await updateSpaceBySlug(
+      {
+        slug: 'garden',
+        title: 'Garden',
+        web3SpaceId: 5,
+        address: '0x0000000000000000000000000000000000000001',
+      } as never,
+      { db: db as never },
+    );
+
+    expect(updates).toEqual([{ title: 'Garden' }]);
+  });
+});
+
+describe('updates with nothing left to write', () => {
+  const onlyFixedFields = { web3SpaceId: 5, address: '0x01' };
+
+  it('updateSpaceById returns the space unchanged and writes nothing', async () => {
+    const { db, updates } = mockDb({ space: garden });
+
+    const result = await updateSpaceById(
+      { id: garden.id, ...onlyFixedFields } as never,
+      { db: db as never },
+    );
+
+    expect(result.updatedSpace).toEqual(garden);
+    expect(updates).toEqual([]);
+  });
+
+  it('updateSpaceConfigurationById returns the space unchanged and writes nothing', async () => {
+    const { db, updates } = mockDb({ space: garden });
+
+    const result = await updateSpaceConfigurationById(
+      { id: garden.id, ...onlyFixedFields } as never,
+      { db: db as never },
+    );
+
+    expect(result.updatedSpace).toEqual(garden);
+    expect(updates).toEqual([]);
+  });
+
+  it('updateSpaceConfigurationById writes nothing for an archived space already without a parent', async () => {
+    const archived = { ...garden, flags: ['archived'] };
+    const { db, updates } = mockDb({ space: archived });
+
+    const result = await updateSpaceConfigurationById(
+      { id: archived.id, ...onlyFixedFields } as never,
+      { db: db as never },
+    );
+
+    expect(result.updatedSpace).toEqual(archived);
+    expect(updates).toEqual([]);
+  });
+
+  it('updateSpaceConfigurationById still detaches an archived space that has a parent', async () => {
+    const archived = { ...garden, parentId: 3, flags: ['archived'] };
+    const { db, updates } = mockDb({ space: archived });
+
+    await updateSpaceConfigurationById(
+      { id: archived.id, ...onlyFixedFields } as never,
+      { db: db as never },
+    );
+
+    expect(updates).toContainEqual({ parentId: null });
   });
 });

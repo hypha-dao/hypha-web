@@ -13,9 +13,11 @@ import {
   readableQuestErrorMessage,
   stripViewerYouMarker,
   withoutPlaceholderLeadDuplicates,
+  resolveDefaultBoard,
   useCreateAgreementOrchestrator,
   useJwt,
   useMe,
+  useSignalWorkflow,
   useSpaceBySlug,
   type QuestDraftInput,
   type QuestReward,
@@ -27,6 +29,11 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import Link from 'next/link';
@@ -66,6 +73,7 @@ import {
   type QuestDraftModelTurn,
   type QuestDraftStateSnapshot,
 } from '../utils/quest-draft-assistant';
+import { useQuestHelperEnabled } from '../../common/action-capabilities';
 import { draftParticipantRoleLabel } from '../utils/quest-draft-member-role';
 import {
   questHelperTypingAfterTurn,
@@ -101,11 +109,20 @@ import {
   type QuestCreateCheckpoint,
   type QuestCreateSession,
 } from '../utils/quest-create-session';
+import {
+  questDomainChoices,
+  questDomainDotClass,
+} from '../utils/quest-board-groups';
 
 const LABEL_CLASS =
   'text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11';
 const DRAFT_SAVE_STATUS_CLASS =
   'inline-flex h-[16.5px] min-w-[11.5rem] items-center gap-1.5 whitespace-nowrap text-left text-[11px] font-medium';
+/** Active guided section — border + wash follow the space accent. */
+const DRAFT_SECTION_ACTIVE_CLASS =
+  'border-[color:var(--space-accent,var(--foreground))] bg-[color:color-mix(in_oklab,var(--space-accent,var(--foreground))_14%,transparent)]';
+const DRAFT_SECTION_IDLE_CLASS =
+  'border-border bg-background hover:border-foreground/40';
 
 function DraftResumeSkeleton() {
   const columns = [
@@ -146,6 +163,18 @@ function DraftResumeSkeleton() {
 }
 
 type PendingProposalLink = QuestCreateCheckpoint;
+
+/**
+ * Where the page sends people after Cancel, keep draft and submit. The main
+ * app uses its own paths (the default); a white-label page passes its own
+ * URLs, since `router.push` is not remapped by its link guard.
+ */
+export type SpaceQuestCreateHrefs = {
+  list: string;
+  quest: (questSlug: string) => string;
+  /** The quest's slug is given too (a fallback when proposals are not shown). */
+  proposal: (agreementSlug: string, questSlug: string) => string;
+};
 
 function proposalPageHref(
   locale: string,
@@ -191,10 +220,13 @@ export function SpaceQuestCreateDraft({
   spaceSlug,
   resumeDraftId = null,
   startFresh = false,
+  hrefs,
 }: {
   spaceSlug: string;
   resumeDraftId?: number | null;
   startFresh?: boolean;
+  /** Destinations; omitted on the main app (its own paths). */
+  hrefs?: SpaceQuestCreateHrefs;
 }) {
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
   const spaceMemberNames = useMemo(
@@ -202,6 +234,15 @@ export function SpaceQuestCreateDraft({
     [spaceMembers],
   );
   const locale = useLocale();
+  const listHref = hrefs?.list ?? `/${locale}/dho/${spaceSlug}/quests`;
+  const toQuest = (questSlug: string) =>
+    hrefs
+      ? hrefs.quest(questSlug)
+      : questPageHref(locale, spaceSlug, questSlug);
+  const toProposal = (agreementSlug: string, questSlug: string) =>
+    hrefs
+      ? hrefs.proposal(agreementSlug, questSlug)
+      : proposalPageHref(locale, spaceSlug, agreementSlug);
   const tDrafts = useTranslations('SpaceQuests');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const router = useRouter();
@@ -211,6 +252,14 @@ export function SpaceQuestCreateDraft({
   const { space } = useSpaceBySlug(spaceSlug);
   const config = useConfig();
   const { closeAiPanel } = useAiPanel();
+  const questHelperOn = useQuestHelperEnabled();
+  // Without the helper there is no chat to reply in: edit-only guidance.
+  const draftHint = tDrafts(
+    questHelperOn ? 'drafts.hintFill' : 'drafts.hintEdit',
+  );
+  const notSetHint = tDrafts(
+    questHelperOn ? 'drafts.notSetChat' : 'drafts.notSetEdit',
+  );
   const {
     open: helperPanelOpen,
     questChatRequested,
@@ -250,6 +299,17 @@ export function SpaceQuestCreateDraft({
   const [members, setMembers] = useState<EditableQuestMember[]>([]);
   const [helperInlineOpen, setHelperInlineOpen] = useState(true);
   const [targetDate, setTargetDate] = useState<string | null>(null);
+  const [domain, setDomain] = useState<string | null>(null);
+  const { workflow } = useSignalWorkflow(spaceSlug);
+  const domainChoices = useMemo(
+    () => (workflow?.boards?.length ? questDomainChoices(workflow) : []),
+    [workflow],
+  );
+
+  useEffect(() => {
+    if (domain || !workflow?.boards?.length) return;
+    setDomain(resolveDefaultBoard(workflow));
+  }, [domain, workflow]);
 
   const spaceMemberPersons = useMemo(
     () =>
@@ -339,6 +399,7 @@ export function SpaceQuestCreateDraft({
     selectedLeadPersonId: null,
     members: [],
     targetDate: null,
+    domain: null,
     deliverables: [],
   });
 
@@ -370,6 +431,7 @@ export function SpaceQuestCreateDraft({
     selectedLeadPersonId,
     members,
     targetDate,
+    domain,
     deliverables,
   };
   stewardStepIndexRef.current = stewardStepIndex;
@@ -394,6 +456,7 @@ export function SpaceQuestCreateDraft({
       setSelectedLeadPersonId(next.selectedLeadPersonId);
       setMembers(next.members);
       setTargetDate(next.targetDate);
+      setDomain(next.domain ?? null);
       setDeliverables(keptDeliverables);
     },
     [leadName],
@@ -619,6 +682,7 @@ export function SpaceQuestCreateDraft({
     stewardStepIndex,
     draftHydrating,
     submitting,
+    domain,
     successCriteria,
     targetDate,
   ]);
@@ -723,6 +787,7 @@ export function SpaceQuestCreateDraft({
               QUEST_STEWARD_STEPS[stewardStepIndexRef.current] ?? 'goal';
             const pendingNow = pendingProposalRef.current;
             try {
+              if (!questHelperOn) return null;
               const token = await getAccessToken?.().catch(() => null);
               if (!token || turnGenerationRef.current !== generation) {
                 return null;
@@ -800,6 +865,7 @@ export function SpaceQuestCreateDraft({
       milestones,
       name,
       person?.avatarUrl,
+      questHelperOn,
       rewards,
       scopeIn,
       scopeInMarkdown,
@@ -857,14 +923,18 @@ export function SpaceQuestCreateDraft({
   const openedHelperOnArrivalRef = useRef(false);
   useEffect(() => {
     if (draftHydrating) return;
-    setSpaceQuestDraft(draftChatSession);
-    if (!panelAvailable || openedHelperOnArrivalRef.current) return;
+    // Helper off: the shared chat panel gets no quest session to offer.
+    setSpaceQuestDraft(questHelperOn ? draftChatSession : null);
+    if (!questHelperOn || !panelAvailable || openedHelperOnArrivalRef.current) {
+      return;
+    }
     openedHelperOnArrivalRef.current = true;
     requestQuestChat();
   }, [
     draftChatSession,
     draftHydrating,
     panelAvailable,
+    questHelperOn,
     requestQuestChat,
     setSpaceQuestDraft,
   ]);
@@ -941,8 +1011,8 @@ export function SpaceQuestCreateDraft({
       setSpaceQuestDraft(null);
       router.push(
         target.agreementSlug
-          ? proposalPageHref(locale, spaceSlug, target.agreementSlug)
-          : questPageHref(locale, spaceSlug, target.questSlug),
+          ? toProposal(target.agreementSlug, target.questSlug)
+          : toQuest(target.questSlug),
       );
     };
 
@@ -998,6 +1068,7 @@ export function SpaceQuestCreateDraft({
           (r) => r.amount.trim().length > 0 && r.token.trim().length > 0,
         ),
         targetDate,
+        domain,
         leadPersonId,
         leadName: cleanLeadName,
         milestones: milestones.map((m) => ({
@@ -1063,6 +1134,7 @@ export function SpaceQuestCreateDraft({
           successCriteria: draftPayload.successCriteria,
           rewards: draftPayload.rewards,
           targetDate: draftPayload.targetDate,
+          domain: draftPayload.domain?.trim() ? draftPayload.domain : null,
           leadPersonId: draftPayload.leadPersonId,
           leadName: draftPayload.leadName,
           status: 'proposed',
@@ -1193,9 +1265,9 @@ export function SpaceQuestCreateDraft({
         setProposalLinkError({
           proposalTitle: linkTarget.proposalTitle,
           href: linkTarget.agreementSlug
-            ? proposalPageHref(locale, spaceSlug, linkTarget.agreementSlug)
+            ? toProposal(linkTarget.agreementSlug, linkTarget.questSlug)
             : null,
-          questHref: questPageHref(locale, spaceSlug, linkTarget.questSlug),
+          questHref: toQuest(linkTarget.questSlug),
           detail,
         });
       } else {
@@ -1290,9 +1362,8 @@ export function SpaceQuestCreateDraft({
   const createProposalBlocked =
     !pendingProposalLink && (!name.trim() || !goal.trim() || proposalOverLimit);
 
-  const questsListHref = `/${locale}/dho/${spaceSlug}/quests`;
   const leaveCreate = () => {
-    router.push(questsListHref);
+    router.push(listHref);
   };
   const requestCancel = () => {
     if (pendingProposalLink) {
@@ -1432,9 +1503,7 @@ export function SpaceQuestCreateDraft({
                     )}
                   </div>
                 )}
-                <p className="text-xs text-neutral-11">
-                  Fills in live as you chat · click any section to edit
-                </p>
+                <p className="text-xs text-neutral-11">{draftHint}</p>
               </div>
               <div className="flex flex-col items-end gap-2">
                 <div className="flex items-center gap-2">
@@ -1455,18 +1524,20 @@ export function SpaceQuestCreateDraft({
                     data-testid="create-quest-button"
                     className="bg-foreground text-background hover:bg-foreground/90"
                   >
-                    CREATE PROPOSAL
+                    {tDrafts('confirm.submit')}
                   </Button>
                 </div>
-                <button
-                  type="button"
-                  onClick={toggleQuestHelper}
-                  data-testid="open-quest-discussion-button"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline"
-                >
-                  Open discussion
-                  <span aria-hidden>→</span>
-                </button>
+                {questHelperOn ? (
+                  <button
+                    type="button"
+                    onClick={toggleQuestHelper}
+                    data-testid="open-quest-discussion-button"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline"
+                  >
+                    Open discussion
+                    <span aria-hidden>→</span>
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -1522,6 +1593,57 @@ export function SpaceQuestCreateDraft({
               </div>
             ) : null}
 
+            {!draftHydrating && domainChoices.length > 0 ? (
+              <div
+                className="max-w-sm space-y-1.5"
+                data-testid="quest-domain-field"
+              >
+                <span className={LABEL_CLASS}>{tDrafts('domain')}</span>
+                <Select
+                  value={domain ?? domainChoices[0]?.slug}
+                  onValueChange={setDomain}
+                >
+                  <SelectTrigger
+                    data-testid="quest-domain-select"
+                    aria-label={tDrafts('domain')}
+                    className="h-10 rounded-none bg-background"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          'size-2 shrink-0 rounded-full',
+                          questDomainDotClass(
+                            domainChoices.find(
+                              (choice) =>
+                                choice.slug ===
+                                (domain ?? domainChoices[0]?.slug),
+                            )?.color,
+                          ),
+                        )}
+                        aria-hidden
+                      />
+                      <SelectValue />
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {domainChoices.map((choice) => (
+                      <SelectItem key={choice.slug} value={choice.slug}>
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className={cn(
+                              'size-2 shrink-0 rounded-full',
+                              questDomainDotClass(choice.color),
+                            )}
+                            aria-hidden
+                          />
+                          {choice.name}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
             {/* Two-column draft grid (Figma node 6:2) — NO Priority anywhere */}
             {draftHydrating ? (
               <DraftResumeSkeleton />
@@ -1546,8 +1668,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'name'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1560,7 +1682,7 @@ export function SpaceQuestCreateDraft({
                       </p>
                     ) : (
                       <p className="text-[13px] text-neutral-11">
-                        Not set yet — reply in chat or click to edit
+                        {notSetHint}
                       </p>
                     )}
                   </div>
@@ -1583,15 +1705,15 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'goal'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
                       <span className={LABEL_CLASS}>GOAL</span>
                       <span className="text-xs text-neutral-11">✎</span>
                     </div>
-                    <QuestSectionMarkdown markdown={goal} />
+                    <QuestSectionMarkdown markdown={goal} empty={notSetHint} />
                   </div>
 
                   {/* SCOPE */}
@@ -1612,8 +1734,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'scope'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1622,9 +1744,7 @@ export function SpaceQuestCreateDraft({
                     </div>
                     <div className="w-full space-y-2 text-[13px] text-foreground">
                       {!scopeInPreview && !scopeOutPreview ? (
-                        <span className="text-neutral-11">
-                          Not set yet — reply in chat or click to edit
-                        </span>
+                        <span className="text-neutral-11">{notSetHint}</span>
                       ) : (
                         <>
                           {scopeInPreview ? (
@@ -1672,15 +1792,18 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-1.5 border p-3.5 text-left transition-colors',
                       activeSection === 'success'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
                       <span className={LABEL_CLASS}>SUCCESS CRITERIA</span>
                       <span className="text-xs text-neutral-11">✎</span>
                     </div>
-                    <QuestSectionMarkdown markdown={successCriteria} />
+                    <QuestSectionMarkdown
+                      markdown={successCriteria}
+                      empty={notSetHint}
+                    />
                   </div>
 
                   {/* QUEST REWARD (Node 91:2 — inline editable multi-token amount + select + ADD TOKEN) */}
@@ -1689,7 +1812,7 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-2.5 border p-3.5 transition-colors',
                       activeSection === 'rewards'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
+                        ? DRAFT_SECTION_ACTIVE_CLASS
                         : 'border-border bg-background',
                     )}
                   >
@@ -1731,8 +1854,8 @@ export function SpaceQuestCreateDraft({
                     className={cn(
                       'flex w-full flex-col items-start gap-2 border p-3.5 text-left transition-colors',
                       activeSection === 'milestones'
-                        ? 'border-[#4b4bff] bg-[#f6f5ff] dark:bg-accent-2'
-                        : 'border-border bg-background hover:border-foreground/40',
+                        ? DRAFT_SECTION_ACTIVE_CLASS
+                        : DRAFT_SECTION_IDLE_CLASS,
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1742,9 +1865,7 @@ export function SpaceQuestCreateDraft({
                     <div className="w-full space-y-2">
                       {milestones.length === 0 ? (
                         <p className="text-[13px]">
-                          <span className="text-neutral-11">
-                            Not set yet — reply in chat or click to edit
-                          </span>
+                          <span className="text-neutral-11">{notSetHint}</span>
                         </p>
                       ) : null}
                       {milestones.map((m, idx) => (
@@ -1809,6 +1930,7 @@ export function SpaceQuestCreateDraft({
                   </button>
 
                   <QuestDraftParticipantsCard
+                    emptyHint={notSetHint}
                     members={members.map((m) => {
                       const rosterMember = findQuestSpaceMember(spaceMembers, {
                         personId: m.personId,
@@ -1865,7 +1987,7 @@ export function SpaceQuestCreateDraft({
             )}
           </div>
 
-          {!panelAvailable && helperInlineOpen ? (
+          {questHelperOn && !panelAvailable && helperInlineOpen ? (
             <SpaceQuestChatPanel session={draftChatSession} />
           ) : null}
         </div>

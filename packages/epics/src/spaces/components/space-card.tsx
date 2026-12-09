@@ -1,6 +1,7 @@
 'use client';
 
-import { DEFAULT_SPACE_LEAD_IMAGE } from '@hypha-platform/core/client';
+import { DEFAULT_SPACE_LEAD_IMAGE } from '@hypha-platform/core/network-directory';
+import dynamic from 'next/dynamic';
 import {
   Avatar,
   AvatarImage,
@@ -15,8 +16,12 @@ import {
 import { ExitIcon } from '@radix-ui/react-icons';
 import { SpaceModeLabel } from './space-mode-label';
 import { cn, LOCAL_DATE_SHORT_FORMAT_OPTIONS } from '@hypha-platform/ui-utils';
-import { ExitSpace } from './exit-space';
 import { useFormatter, useTranslations } from 'next-intl';
+
+const ExitSpace = dynamic(
+  () => import('./exit-space').then((mod) => mod.ExitSpace),
+  { ssr: false },
+);
 
 type SpaceCardProps = {
   description: string;

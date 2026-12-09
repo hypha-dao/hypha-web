@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+vi.mock('server-only', () => ({}));
+
+import { createOnboardingToolSet } from '../onboarding-tool-set';
 import {
   ONBOARDING_REALTIME_TOOL_NAMES,
   pickOnboardingRealtimeTools,
@@ -39,5 +42,33 @@ describe('pickOnboardingRealtimeTools', () => {
       'get_space_by_slug',
       'onboarding_guidance',
     ]);
+  });
+});
+
+describe('createOnboardingToolSet registration', () => {
+  it('registers the onboarding create tool and the blueprint tools with the flag on', () => {
+    const tools = createOnboardingToolSet({
+      authToken: 'test-token',
+      featureGates: {
+        onboardingWriteToolsEnabled: true,
+        ecosystemAutomationEnabled: true,
+      },
+    });
+    expect(Object.keys(tools)).toContain('create_space_from_onboarding');
+    expect(Object.keys(tools)).toContain('propose_organisation_blueprint');
+    expect(Object.keys(tools)).toContain('generate_ecosystem_blueprint');
+    expect(Object.keys(tools)).not.toContain('create_ecosystem_space');
+  });
+
+  it('does not register the removed tool when gates are omitted', () => {
+    const tools = createOnboardingToolSet({ authToken: 'test-token' });
+    expect(Object.keys(tools)).toContain('create_space_from_onboarding');
+    expect(Object.keys(tools)).not.toContain('create_ecosystem_space');
+  });
+
+  it('does not list the removed tool in the Realtime tool names', () => {
+    expect(ONBOARDING_REALTIME_TOOL_NAMES).not.toContain(
+      'create_ecosystem_space',
+    );
   });
 });

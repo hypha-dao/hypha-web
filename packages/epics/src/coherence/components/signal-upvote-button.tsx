@@ -4,6 +4,7 @@ import React from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   applyPendingSignalUpvotes,
+  signalVoteSummaryCaughtUp,
   resolveSignalVoteAction,
   signalUpvoteCellMeasure,
   useCoherenceUpvoteMutations,
@@ -107,8 +108,9 @@ type SignalUpvoteButtonProps = {
   archived?: boolean;
   /**
    * Kept so list and detail share one control. Layout does not change with it.
-   * Token spaces show the all-time weighted net. One member, one vote shows
-   * the integer net count. The list time window does not change the figure.
+   * Top by voters shows the net voter count. Top by voting power shows voice.
+   * With no sort, a token space shows voice and one member, one vote shows
+   * the headcount. The list time window does not change the figure.
    */
   variant?: 'feed' | 'page';
   sort?: SignalSort;
@@ -117,6 +119,8 @@ type SignalUpvoteButtonProps = {
    * then zero. `loading` keeps the ellipsis. `error` must not display as zero.
    */
   summaryState?: SignalUpvoteSummaryState;
+  /** List rows stack the arrows. Detail and cards keep the horizontal row. */
+  layout?: 'row' | 'stack';
   className?: string;
 };
 
@@ -139,8 +143,9 @@ export function SignalUpvoteButton({
   disabled = false,
   archived = false,
   variant = 'feed',
-  sort = 'top-voters',
+  sort = 'new',
   summaryState = 'ready',
+  layout = 'row',
   className,
 }: SignalUpvoteButtonProps) {
   const t = useTranslations('SignalCard');
@@ -165,7 +170,12 @@ export function SignalUpvoteButton({
   const [rejectedAsNonMember, setRejectedAsNonMember] = React.useState(false);
 
   React.useEffect(() => {
-    setLocalSummary(null);
+    setLocalSummary((current) => {
+      if (!current) return null;
+      // A list refresh that still has the previous total must not snap the
+      // figure back. Drop the local vote once that list has caught up.
+      return signalVoteSummaryCaughtUp(upvotes, current) ? null : current;
+    });
   }, [upvotes]);
 
   // A server rejection only holds for the membership it was judged against.
@@ -369,6 +379,7 @@ export function SignalUpvoteButton({
       onKeyDown={stopPropagation}
     >
       <SignalUpvoteCellChrome
+        layout={layout}
         figure={figureLabel}
         exactLabel={exactLabel}
         pressed={hasVoted}
@@ -398,19 +409,29 @@ export function SignalUpvoteButton({
               sideOffset={6}
               collisionPadding={12}
               data-testid="signal-vote-allocation"
-              className="w-[min(18rem,calc(100vw-2rem))] rounded-none border border-border/80 bg-background-2 p-3 shadow-md"
+              className="w-[min(18rem,calc(100vw-2rem))] rounded-none border border-border/50 bg-background-2 p-3 shadow-none"
               style={spaceAccentPortalStyle}
               data-space-accent-scope
               onClick={stopPropagation}
             >
               <div className="flex flex-col gap-3">
-                <p
-                  className="m-0 text-2 font-semibold tabular-nums text-foreground"
-                  data-testid="signal-vote-amount"
-                >
-                  {chosenAmount ?? '—'}
-                </p>
+                <div className="flex items-baseline justify-between gap-3">
+                  <p
+                    className="m-0 text-[22px] font-light leading-none tracking-normal tabular-nums text-foreground"
+                    style={{ fontFamily: 'var(--font-family-heading)' }}
+                    data-testid="signal-vote-amount"
+                  >
+                    {chosenAmount ?? '—'}
+                  </p>
+                  <span
+                    className="shrink-0 text-[12px] tabular-nums text-muted-foreground"
+                    data-testid="signal-vote-share"
+                  >
+                    {percent}%
+                  </span>
+                </div>
                 <Slider
+                  density="compact"
                   min={1}
                   max={100}
                   step={1}
@@ -466,8 +487,9 @@ export function SignalUpvoteButton({
                     {error}
                   </p>
                 ) : null}
-                <Separator className="bg-border/70" />
-                <SignalAllocationVoters summary={summary} />
+                <div className="border-t border-border/50 pt-2.5">
+                  <SignalAllocationVoters summary={summary} />
+                </div>
               </div>
             </PopoverContent>
           ) : undefined

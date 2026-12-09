@@ -2,7 +2,18 @@
 
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@hypha-platform/ui';
+import { Plug } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Badge,
+  Button,
+} from '@hypha-platform/ui';
 import {
   AUTH_SERVER_API_BASE_PATH,
   CONNECTED_APPS_DISCONNECT_PATH,
@@ -11,6 +22,8 @@ import {
   type ScopeCopyKey,
 } from '@hypha-platform/auth-server/client';
 import { SpacePicker, type PickerSpace } from '../_lib/space-picker';
+import { AuthCard, AuthFrame, AuthTitle } from '../_lib/frame';
+import { ClientHeader } from '../_lib/client-identity';
 
 export type AppView = {
   /** The person's consent record id: the only handle the page sends back. */
@@ -18,8 +31,12 @@ export type AppView = {
   name: string;
   kind: ClientKind;
   host: string;
+  /** Link to the app's checked icon on our own host, or null for the initial. */
+  iconPath: string | null;
   scopes: { scope: string; copyKey: ScopeCopyKey }[];
   reads: boolean;
+  /** Whether "Change spaces" is offered (only for an app on the Hypha channel until PR 4). */
+  spacesEditable: boolean;
   writes: boolean;
   spaces: 'all' | { id: number; title: string }[] | null;
   connectedOn: string;
@@ -79,22 +96,36 @@ export function ConnectedAppsList({
       : t('apps.failed');
 
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-12">
-      <h1 className="text-4 font-medium">{t('apps.title')}</h1>
-      <p className="text-2 text-neutral-11">{t('apps.intro')}</p>
-      <p className="text-2 text-neutral-11">
-        {t('consent.signedInAs', { name: personName })}
-      </p>
+    <AuthFrame wide>
+      <div className="flex flex-col gap-1 px-1 pb-2">
+        <AuthTitle>{t('apps.title')}</AuthTitle>
+        <p className="text-3 text-foreground">{t('apps.intro')}</p>
+        <p className="text-2 text-neutral-11">
+          {t('signedInAs', { name: personName })}
+        </p>
+      </div>
       {notice ? (
         <p
           role={notice.kind === 'error' ? 'alert' : 'status'}
-          className="text-2"
+          className={
+            notice.kind === 'error'
+              ? 'border border-error-7 bg-error-2 px-4 py-3 text-2 text-error-11'
+              : 'border border-success-7 bg-success-2 px-4 py-3 text-2 text-success-11'
+          }
         >
           {notice.text}
         </p>
       ) : null}
       {apps.length === 0 ? (
-        <p className="text-2">{t('apps.empty')}</p>
+        <AuthCard className="items-center py-12 text-center">
+          <span
+            aria-hidden
+            className="flex size-11 items-center justify-center border border-border bg-background-2 text-neutral-11"
+          >
+            <Plug className="size-5" strokeWidth={1.5} />
+          </span>
+          <p className="text-3 text-neutral-11">{t('apps.empty')}</p>
+        </AuthCard>
       ) : (
         <ul className="flex flex-col gap-4">
           {apps.map((app) => (
@@ -159,7 +190,7 @@ export function ConnectedAppsList({
           ))}
         </ul>
       )}
-    </main>
+    </AuthFrame>
   );
 }
 
@@ -182,6 +213,8 @@ function AppCard({
   const [chosen, setChosen] = React.useState(
     () => new Set(app.initialSpaces.chosen),
   );
+  // The dialog opens from this button (not a dialog trigger): focus returns here when it closes.
+  const disconnectRef = React.useRef<HTMLButtonElement>(null);
 
   const startEditing = () => {
     setMode(app.initialSpaces.mode);
@@ -190,54 +223,56 @@ function AppCard({
     setEditing(true);
   };
 
-  const identity =
-    app.kind === 'cimd'
-      ? t('apps.kind.cimd', { host: app.host })
-      : app.kind === 'registered'
-      ? app.host
-        ? t('apps.kind.registeredWithHost', { host: app.host })
-        : t('apps.kind.registered')
-      : t('apps.kind.dcr');
+  const spacesText =
+    !app.reads || app.spaces === null
+      ? t('apps.spacesNone')
+      : app.spaces === 'all'
+      ? t('consent.spaces.all.title')
+      : app.spaces.length === 0
+      ? t('apps.spacesNone')
+      : app.spaces.map((s) => s.title).join(', ');
 
   return (
-    <li className="flex flex-col gap-3 border p-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-3 font-medium break-all">{app.name}</h2>
-        <p className="text-1 text-neutral-11 break-all">{identity}</p>
-      </div>
-      <div className="flex flex-col gap-1">
-        <h3 className="text-2 font-medium">{t('apps.mayDo')}</h3>
-        <ul className="flex flex-col gap-1 text-2">
+    <AuthCard as="li" className="gap-3 p-4 sm:p-5">
+      <ClientHeader
+        name={app.name}
+        kind={app.kind}
+        host={app.host}
+        iconPath={app.iconPath}
+        size="md"
+        as="h2"
+      />
+
+      <div className="flex flex-col gap-2 text-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="sr-only">{t('apps.mayDo')}</span>
           {app.scopes.map((s) => (
-            <li key={s.scope}>
+            <Badge
+              key={s.scope}
+              size={1}
+              variant="surface"
+              colorVariant="neutral"
+            >
               {s.copyKey === 'unknown'
-                ? s.scope
+                ? t('consent.scopes.unknown.detail').replace(/\.$/, '')
                 : t(`consent.scopes.${s.copyKey}.title`)}
-            </li>
+            </Badge>
           ))}
-        </ul>
-      </div>
-      <div className="flex flex-col gap-1">
-        <h3 className="text-2 font-medium">{t('apps.spaces')}</h3>
-        <p className="text-2">
-          {!app.reads || app.spaces === null
-            ? t('apps.spacesNone')
-            : app.spaces === 'all'
-            ? t('consent.spaces.all.title')
-            : app.spaces.length === 0
-            ? t('apps.spacesNone')
-            : app.spaces.map((s) => s.title).join(', ')}
+        </div>
+        <p className="text-foreground">
+          <span className="text-neutral-11">{t('apps.spaces')}: </span>
+          {spacesText}
+        </p>
+        <p className="text-1 text-neutral-11">
+          {t('apps.connectedOn', { date: app.connectedOn })}
+          {app.lastActiveOn
+            ? ` · ${t('apps.lastActive', { date: app.lastActiveOn })}`
+            : ''}
         </p>
       </div>
-      <p className="text-1 text-neutral-11">
-        {t('apps.connectedOn', { date: app.connectedOn })}
-        {app.lastActiveOn
-          ? ` · ${t('apps.lastActive', { date: app.lastActiveOn })}`
-          : ''}
-      </p>
 
       {editing ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 border-t border-border/70 pt-3">
           <SpacePicker
             name={`spaces-${app.id}`}
             title={
@@ -253,7 +288,14 @@ function AppCard({
             keptUnlisted={app.initialSpaces.keptUnlisted}
           />
           <p className="text-1 text-neutral-11">{t('apps.whenApplied')}</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setEditing(false)}
+            >
+              {t('apps.cancel')}
+            </Button>
             <Button
               disabled={busy || (mode === 'spaces' && chosen.size === 0)}
               onClick={async () => {
@@ -270,55 +312,71 @@ function AppCard({
             >
               {t('apps.save')}
             </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setEditing(false)}
-            >
-              {t('apps.cancel')}
-            </Button>
           </div>
         </div>
-      ) : confirming ? (
-        <div className="flex flex-col gap-3 border border-warning-8 p-3">
-          <p className="text-2">
-            {t('apps.confirmDisconnect', { name: app.name })}
-          </p>
-          <div className="flex gap-2">
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {app.reads && app.spacesEditable ? (
+            <Button variant="outline" onClick={startEditing}>
+              {t('apps.changeSpaces')}
+            </Button>
+          ) : null}
+          <Button
+            ref={disconnectRef}
+            variant="ghost"
+            className="text-error-11 hover:text-error-11"
+            onClick={() => setConfirming(true)}
+          >
+            {t('apps.disconnect')}
+          </Button>
+        </div>
+      )}
+
+      <AlertDialog
+        open={confirming}
+        onOpenChange={(open) => {
+          if (!busy) setConfirming(open);
+        }}
+      >
+        <AlertDialogContent
+          viewport="full"
+          className="rounded-none"
+          onCloseAutoFocus={(event) => {
+            // No dialog trigger to return to: put focus back on this card's Disconnect.
+            event.preventDefault();
+            disconnectRef.current?.focus();
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle className="break-words [font-family:var(--font-family-heading)] font-medium tracking-[-0.03em]">
+              {t('apps.disconnectTitle', { name: app.name })}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-2 leading-relaxed">
+              {t('apps.confirmDisconnect')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              {t('apps.cancel')}
+            </AlertDialogCancel>
             <Button
               disabled={busy}
+              className="bg-error-9 text-white hover:bg-error-10"
               onClick={async () => {
                 setBusy(true);
                 try {
                   await onDisconnect();
                 } finally {
                   setBusy(false);
+                  setConfirming(false);
                 }
               }}
             >
               {t('apps.disconnect')}
             </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setConfirming(false)}
-            >
-              {t('apps.cancel')}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {app.reads ? (
-            <Button variant="outline" onClick={startEditing}>
-              {t('apps.changeSpaces')}
-            </Button>
-          ) : null}
-          <Button variant="outline" onClick={() => setConfirming(true)}>
-            {t('apps.disconnect')}
-          </Button>
-        </div>
-      )}
-    </li>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </AuthCard>
   );
 }

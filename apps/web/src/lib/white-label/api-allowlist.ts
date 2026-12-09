@@ -1,3 +1,9 @@
+import { isSpaceContextSectionKey } from '@hypha-platform/core/space-context/constants';
+
+import { RESERVED_PERSON_SLUGS } from './person';
+import { RESERVED_QUEST_SLUGS } from './quest';
+import type { CreateAction } from './types';
+
 /**
  * `/api` reads a mapped host may call (A1). Everything else under `/api` is
  * refused on a mapped host: the read-only sections need these and nothing more.
@@ -50,6 +56,27 @@ export const WL_API_READ_ALLOWLIST: readonly string[] = [
   '/api/v1/spaces/:slug/pipeline/config',
   '/api/v1/spaces/:slug/deals',
   '/api/v1/spaces/:slug/energy/telemetry',
+  // Quests section (list and detail, #2895). Both handlers run
+  // `authorizeQuestRead` (`checkSpaceAccess`: a private Space needs a member's
+  // token), `:slug` is the host's own Space, and the detail is looked up in
+  // that Space's quests only. `:questSlug` never takes the names of the draft
+  // routes beside it (see `RESERVED_QUEST_SLUGS`).
+  '/api/v1/spaces/:slug/quests',
+  '/api/v1/spaces/:slug/quests/:questSlug',
+  // The Space's signal-workflow config (domains, statuses): the quests list
+  // and detail request it signed out too, for domain names and the Domain
+  // filter (without it they fall back to the default domains). The handler
+  // runs `checkSpaceAccess` (a private Space needs a member's token); a public
+  // Space's config is readable without one, as on the main app.
+  '/api/v1/spaces/:slug/signal-workflow',
+  // Compass section (#2901): the overview (`context`, which lists the sections)
+  // and one section (official text and shared draft). Both handlers run `authorizeContextRead`
+  // (`checkSpaceAccess`: a private Space needs a member's token), `:slug` is
+  // the host's own Space. `:contextSectionKey` matches only a real section key
+  // (`isSpaceContextSectionKey`), so the static routes beside it (`sections`,
+  // `propose`, write-only) never match.
+  '/api/v1/spaces/:slug/context',
+  '/api/v1/spaces/:slug/context/:contextSectionKey',
 ];
 
 /**
@@ -67,23 +94,28 @@ export const WL_API_SIGNED_IN_READ_ALLOWLIST: readonly string[] = [
   // From the hooks of the twelve sections, plus calls seen on a real host with
   // login (the first read missed those that fire only once signed in): the
   // profile (`useMe`, used by Banking, Overview, Members), the four Banking
-  // listings (`transfers` also answers `?mode=transfer-options`), the Signal
-  // section's workflow config and the organisation's Spaces. The rest of the
+  // listings (`transfers` also answers `?mode=transfer-options`) and the
+  // organisation's Spaces. (The signal-workflow config moved to the base list.) The rest of the
   // signed-in calls the sections can make stay refused on purpose.
   '/api/v1/people/me',
   '/api/v1/spaces/:slug/banking/bank-customers',
   '/api/v1/spaces/:slug/banking/accounts',
   '/api/v1/spaces/:slug/banking/payout-accounts',
   '/api/v1/spaces/:slug/banking/transfers',
-  // Signal section: the Space's signal-workflow config, requested only when
-  // signed in. The handler runs `checkSpaceAccess` (a private Space needs a
-  // token); a public Space's config is readable without one, as on the main app.
-  '/api/v1/spaces/:slug/signal-workflow',
   // The organisation's Spaces (parent and siblings), used to count membership in
   // any of them as access. The handler checks no token; on a host it returns only
   // the own Space and PUBLIC Spaces (`keepPublicSpaces`, interim until #2652
   // enforces visibility on the route for everyone). The main app is unchanged.
   '/api/v1/spaces/:slug/organisation',
+  // The Wallet tab (#2939): the visitor's own balances of the tokens, and the
+  // energy bill. Both handlers answer a host request (the Space header set by
+  // middleware) only when the token's person is `:personSlug`: another
+  // person's slug is a 403. On a host the energy home also lists the host's
+  // own Space only, without bank details. A request without the header (the
+  // main app) is answered as before. `:personSlug` never takes the names of the static
+  // routes beside it (see `RESERVED_PERSON_SLUGS`).
+  '/api/v1/people/:personSlug/assets',
+  '/api/v1/people/:personSlug/energy/home',
 ];
 
 /**
@@ -97,6 +129,112 @@ export const WL_API_SIGNED_IN_READ_ALLOWLIST: readonly string[] = [
 export const WL_API_SIGNED_IN_UPLOAD_ALLOWLIST: readonly string[] = [
   '/api/uploadthing',
 ];
+
+/**
+ * REST writes (and the reads that belong to them) a host with login may call,
+ * by method and path. The only method-scoped write list under `/api`: every
+ * other write a host makes is a Server Action (a page POST) or the upload POST.
+ *
+ * A rule applies only to a host that has login AND whose client enabled the
+ * rule's `createActions` value (so a client without `quest` or `compass`
+ * cannot reach that value's routes even by calling them directly). `:slug` is
+ * pinned to the host's own Space. The list only makes a route reachable: every
+ * handler runs `authorizeQuestWrite` or `authorizeContextWrite` (a bearer token
+ * that verifies, and a member of that Space) and answers 401 or 403 otherwise.
+ */
+export const WL_API_WRITE_ALLOWLIST: readonly {
+  methods: readonly string[];
+  pattern: string;
+  needs: CreateAction;
+}[] = [
+  // Quest drafts (the viewer's own; the handler scopes them to the person).
+  {
+    methods: ['GET', 'POST'],
+    pattern: '/api/v1/spaces/:slug/quests/drafts',
+    needs: 'quest',
+  },
+  {
+    methods: ['GET', 'DELETE'],
+    pattern: '/api/v1/spaces/:slug/quests/drafts/:draftId',
+    needs: 'quest',
+  },
+  // The draft helper (an LLM call). The route itself refuses a host unless the
+  // `WHITE_LABEL_QUEST_HELPER=on` switch is set (see `quest-helper.ts`).
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/draft-assist',
+    needs: 'quest',
+  },
+  // Submit: create the proposed quest, then link it to its proposal.
+  { methods: ['POST'], pattern: '/api/v1/spaces/:slug/quests', needs: 'quest' },
+  // PATCH links the quest to its proposal; DELETE rolls a quest back when the
+  // proposal fails. Both keep the main app's rules in the core: PATCH by
+  // field (members, lead-only fields, archived read-only), DELETE by the
+  // lead or the creator of a still-proposed quest, never once ratified.
+  // Wider than the create flow on purpose: hosts match the main app (the
+  // quest edit screens on a host, #2910).
+  {
+    methods: ['PATCH', 'DELETE'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug',
+    needs: 'quest',
+  },
+  // Post a quest update (the Updates tab form). The core checks that the
+  // actor may post on that quest; `:questSlug` never takes the static route
+  // names (`RESERVED_QUEST_SLUGS`).
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/updates',
+    needs: 'quest',
+  },
+  // Compass (#2901). PATCH: save a section's draft, suggest or cancel its
+  // removal (the main app also stores the discussion room here; the route
+  // refuses that from a host, which mounts no discussion). DELETE: withdraw
+  // a suggested section that is not
+  // on voting (the core refuses anything else). `:contextSectionKey` is a
+  // real section key only, so `sections` and `propose` never match it.
+  {
+    methods: ['PATCH', 'DELETE'],
+    pattern: '/api/v1/spaces/:slug/context/:contextSectionKey',
+    needs: 'compass',
+  },
+  // Suggest a new section (or restoring a removed one).
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/context/sections',
+    needs: 'compass',
+  },
+  // Link the chosen sections to the ratify proposal just created (the
+  // proposal is the Space's own document; the core checks it).
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/context/propose',
+    needs: 'compass',
+  },
+];
+
+/**
+ * Whether a host WITH login may make this REST write. `createActions` is the
+ * client's enabled list (from the host's registration, never the request).
+ * GET and HEAD reads of these paths that are also on a read list stay
+ * allowed there; this only adds the methods listed on the rule.
+ */
+export function isApiWriteAllowed(
+  method: string | undefined,
+  segments: readonly string[],
+  ownSlug: string | undefined,
+  loginEnabled: boolean,
+  createActions: readonly string[] | undefined,
+): boolean {
+  if (!loginEnabled || ownSlug === undefined) return false;
+  const upper = (method ?? 'GET').toUpperCase();
+  const enabled = createActions ?? [];
+  return WL_API_WRITE_ALLOWLIST.some(
+    (rule) =>
+      enabled.includes(rule.needs) &&
+      rule.methods.includes(upper) &&
+      matches(rule.pattern, segments, ownSlug),
+  );
+}
 
 /**
  * The allowlist for one host: the base list, plus the signed-in list when the
@@ -127,6 +265,10 @@ export function isApiUploadAllowed(
 }
 
 const PARAM_SEGMENT = /^[A-Za-z0-9_.-]{1,200}$/;
+// Stored person slugs come from free-text nicknames, so they may hold non-ASCII
+// letters; separators, control characters and dot segments are still refused.
+// eslint-disable-next-line no-control-regex
+const PERSON_SEGMENT = /^[^/\\\x00-\x1f\x7f]{1,200}$/;
 /** Document slugs come from `slugify` and may hold a few more characters. */
 const DOCUMENT_SLUG_SEGMENT = /^[A-Za-z0-9_.~+*$()'!:@-]{1,255}$/;
 const ALLOWED_METHODS = new Set(['GET', 'HEAD']);
@@ -148,7 +290,29 @@ function matches(
         PARAM_SEGMENT.test(actual)
       );
     }
+    // A draft id: digits only (`drafts/:draftId`).
+    if (part === ':draftId') return /^[1-9][0-9]{0,14}$/.test(actual);
     if (part === ':documentSlug') return DOCUMENT_SLUG_SEGMENT.test(actual);
+    if (part === ':questSlug') {
+      return (
+        // Static routes beside `quests/[questSlug]` (drafts, draft helper,
+        // create page) are not quest slugs and are not served on a host.
+        PARAM_SEGMENT.test(actual) && !RESERVED_QUEST_SLUGS.includes(actual)
+      );
+    }
+    if (part === ':personSlug') {
+      return (
+        PERSON_SEGMENT.test(actual) &&
+        actual !== '.' &&
+        actual !== '..' &&
+        !RESERVED_PERSON_SLUGS.includes(actual)
+      );
+    }
+    if (part === ':contextSectionKey') {
+      // Built-in keys or `custom-…`; the write-only routes beside
+      // `context/[sectionKey]` are not section keys.
+      return PARAM_SEGMENT.test(actual) && isSpaceContextSectionKey(actual);
+    }
     return part.startsWith(':') ? PARAM_SEGMENT.test(actual) : part === actual;
   });
 }

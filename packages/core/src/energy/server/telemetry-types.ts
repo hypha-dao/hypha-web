@@ -1,4 +1,4 @@
-export type EnergyTelemetryPeriod = '7d' | '30d' | '90d' | '12w' | '12m';
+export type EnergyTelemetryPeriod = '1d' | '7d' | '30d' | '90d' | '12w' | '12m';
 
 export type EnergyTelemetrySourceSeries = {
   meterId: number;
@@ -38,6 +38,7 @@ export type EnergyTelemetryResponse = {
 };
 
 export const ENERGY_TELEMETRY_PERIODS: EnergyTelemetryPeriod[] = [
+  '1d',
   '7d',
   '30d',
   '90d',

@@ -4,10 +4,9 @@ import {
   computeScreenshareFilmstripTileHeight,
   resolveScreenshareDockHeight,
   resolveScreenshareFilmstripContentWidth,
-  resolveScreenshareFilmstripTilesPerPage,
   SCREENSHARE_FILMSTRIP,
-  SCREENSHARE_FILMSTRIP_DOCK_WIDTH,
 } from '../call-screenshare-filmstrip-geometry';
+import { solveCallLayout } from '../call-layout-solver';
 
 describe('call-screenshare-filmstrip-geometry', () => {
   it('computes 16:9 tile height from content width', () => {
@@ -36,21 +35,6 @@ describe('call-screenshare-filmstrip-geometry', () => {
     });
     expect(capped).toBeLessThanOrEqual(420);
     expect(capped).toBeGreaterThanOrEqual(SCREENSHARE_FILMSTRIP.minDockHeight);
-  });
-
-  it('derives tiles per page from stage height', () => {
-    const contentWidth = resolveScreenshareFilmstripContentWidth(
-      SCREENSHARE_FILMSTRIP_DOCK_WIDTH,
-    );
-    const tileHeight = computeScreenshareFilmstripTileHeight(contentWidth);
-    const stageHeight = tileHeight * 3 + SCREENSHARE_FILMSTRIP.tileGapPx * 2;
-    expect(
-      resolveScreenshareFilmstripTilesPerPage({
-        stageHeight,
-        contentWidth,
-        needsPagination: false,
-      }),
-    ).toBe(3);
   });
 
   it('reserves compact PiP chrome for title row and footer toolbar', () => {
@@ -94,13 +78,24 @@ describe('call-screenshare-filmstrip-geometry', () => {
       SCREENSHARE_FILMSTRIP.pipHeaderPx -
       SCREENSHARE_FILMSTRIP.pipFooterPx -
       SCREENSHARE_FILMSTRIP.pipBrowserChromePx;
-    expect(
-      resolveScreenshareFilmstripTilesPerPage({
-        stageHeight,
-        contentWidth,
-        needsPagination: false,
-      }),
-    ).toBeGreaterThanOrEqual(2);
+    // #2597: the presenter's stage lays the participants out as a grid (was the filmstrip)
+    const layout = solveCallLayout({
+      width: 224,
+      height: stageHeight,
+      gap: 4,
+      insets: { top: 0, right: 0, bottom: 0, left: 0 },
+      items: Array.from({ length: 4 }, (_, i) => ({
+        id: `p${i}`,
+        kind: 'camera' as const,
+        isLocal: i === 0,
+      })),
+      layout: 'grid',
+      activeId: null,
+      page: 0,
+      compact: true,
+    });
+    expect(layout.pageCount).toBe(1);
+    expect(layout.overflowCount).toBe(0);
     expect(tileHeight).toBeGreaterThan(0);
   });
 

@@ -11,35 +11,47 @@ export { HumanChatPanelScreenshareTakeoverDialog } from './human-chat-panel-scre
 export { HumanChatPanelCallSwitchConfirmDialog } from './human-chat-panel-call-switch-confirm-dialog';
 export { HumanChatPanelCallRefreshConfirmDialog } from './human-chat-panel-call-refresh-confirm-dialog';
 export {
-  CALL_GALLERY_MAX_TILES_PER_PAGE,
-  CALL_GALLERY_MIN_PARTICIPANTS,
-  computeCallGalleryGrid,
-  getCallGalleryPageCount,
-  getCallGalleryTileColumnStart,
-  callGalleryGridStyle,
-  sliceCallGalleryPage,
-} from './call-gallery-grid';
+  HumanChatPanelCallLayoutMenu,
+  CallLayoutGlyph,
+} from './human-chat-panel-call-layout-menu';
 export {
-  resolveCallStageLayout,
-  resolveCallStageParticipantVideoFit,
-  resolveCallViewportTier,
-  type CallViewportTier,
-} from './call-stage-layout-engine';
-export { HumanChatPanelCallFullViewLayoutMenu } from './human-chat-panel-call-full-view-layout-menu';
+  solveCallLayout,
+  CALL_CAMERA_LAYOUT_IDS,
+  CALL_SHARE_LAYOUT_IDS,
+  type CallCameraLayoutId,
+  type CallShareLayoutId,
+  type CallLayoutId,
+} from './call-layout-solver';
 export {
-  type CallFullViewLayoutMode,
-  readCallFullViewLayoutFromStorage,
-  persistCallFullViewLayout,
-  DEFAULT_CALL_FULL_VIEW_LAYOUT,
-} from './call-full-view-layout';
+  readCallLayoutChoices,
+  persistCallLayoutChoice,
+  DEFAULT_CALL_LAYOUT_CHOICES,
+  type CallLayoutChoices,
+  type CallLayoutScope,
+} from './call-layout-choice';
 export {
   type CallFullViewPaneSplit,
   readCallFullViewPaneSplit,
   persistCallFullViewPaneSplit,
 } from './call-full-view-split';
 export {
+  CallSurface,
+  CallSurfaceHeader,
+  callSurfaceHeaderButtonClass,
+  type CallSurfaceProps,
+  type CallSurfaceControlsProps,
+  type CallSurfaceStageProps,
+} from './call-surface';
+export {
+  readCallControlsPlacement,
+  persistCallControlsPlacement,
+  type CallControlsPlacement,
+  type CallSurfaceMode,
+} from './call-surface-chrome';
+export { CallConnectionQualityProvider } from './call-connection-quality-context';
+export { CallOwnStatusIndicator } from './call-own-status-indicator';
+export {
   HumanChatPanelCallStage,
-  canOpenHumanChatCallFullView,
   getHumanChatPanelCallStageModel,
   type CallStageContentModel,
   type HumanChatPanelCallStageLayout,

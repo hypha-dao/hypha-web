@@ -3,29 +3,27 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
+  accountLoginEntryPath,
   resolveAccountEntryPath,
   resolvePostAuthRedirectPathOrDefault,
   useAuthentication,
 } from '@hypha-platform/authentication';
-import { useMe } from '@hypha-platform/core/client';
+import { useMe } from '@hypha-platform/core/use-me';
 import { Locale } from '@hypha-platform/i18n';
 import { Button } from '@hypha-platform/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import '../_shared/landing-marketing.css';
 
-/** Home, unless this tab still remembers a space link from before sign-in. */
-function entryPath({
-  lang,
-  hasProfile,
-}: {
-  lang: Locale;
-  hasProfile: boolean;
-}): string {
+/**
+ * Space/invite return path when present; otherwise bare /{lang} (last space →
+ * membership → Network). Signup still uses resolveAccountEntryPath(false).
+ */
+function entryPath({ lang }: { lang: Locale }): string {
   return resolvePostAuthRedirectPathOrDefault({
     pathname: typeof window !== 'undefined' ? window.location.pathname : '',
     lang,
-    baseRedirectPath: resolveAccountEntryPath({ lang, hasProfile }),
+    baseRedirectPath: accountLoginEntryPath(lang),
     consume: false,
   });
 }
@@ -51,7 +49,7 @@ export function LandingPage({ lang }: { lang: Locale }) {
       return;
     }
     if (person) {
-      router.replace(entryPath({ lang, hasProfile: true }));
+      router.replace(entryPath({ lang }));
     }
   }, [
     isLoading,
@@ -101,7 +99,7 @@ export function LandingPage({ lang }: { lang: Locale }) {
                 return;
               }
               if (person) {
-                router.push(entryPath({ lang, hasProfile: true }));
+                router.push(entryPath({ lang }));
               }
             }}
           >

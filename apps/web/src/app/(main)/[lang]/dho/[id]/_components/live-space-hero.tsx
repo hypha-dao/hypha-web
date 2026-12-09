@@ -5,7 +5,10 @@ import {
   DEFAULT_SPACE_LEAD_IMAGE,
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
-import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
+import {
+  spaceScreenShowsBanner,
+  type SpaceScreenLayoutInput,
+} from '@hypha-platform/core/space/screen-layout';
 import {
   CompactSpaceBanner,
   SpaceAccentFromImages,
@@ -13,6 +16,7 @@ import {
   type CompactSpaceBannerWithStatsProps,
 } from '@hypha-platform/epics';
 import React from 'react';
+import { cn } from '@hypha-platform/ui-utils';
 
 export type LiveSpaceHeroBannerProps = Omit<
   CompactSpaceBannerWithStatsProps,
@@ -33,6 +37,19 @@ export type LiveSpaceHeroBannerProps = Omit<
   children?: React.ReactNode;
   /** False hides the photo and name. The space colour still comes from the images. */
   showBanner?: boolean;
+  /**
+   * White-label controls (account, language). Drawn inside the banner's top
+   * right corner; when the Space hides the banner (everywhere, or below `xl`)
+   * they sit in a plain right-aligned row instead, so they never float over
+   * other content. Unset in the main app.
+   */
+  headerTrailing?: React.ReactNode;
+  /**
+   * The Space's screen layout as the server read it: decides where the banner
+   * (and `headerTrailing`) sits until the live record loads, so nothing moves
+   * on a cold load. Unset in the main app (the banner shows until then).
+   */
+  initialScreenLayout?: SpaceScreenLayoutInput | null;
 };
 
 function resolveSafeImageUrl(
@@ -58,6 +75,8 @@ export function LiveSpaceHero({
   beforeBanner,
   children,
   showBanner = true,
+  headerTrailing,
+  initialScreenLayout,
   logoAlt: _logoAlt,
   ...bannerRest
 }: LiveSpaceHeroBannerProps) {
@@ -75,9 +94,15 @@ export function LiveSpaceHero({
     liveSpace?.leadImage ?? leadImageUrl,
     DEFAULT_SPACE_LEAD_IMAGE,
   );
-  const bannerOn =
+  const layout =
     liveSpace?.screenLayout !== undefined
-      ? spaceScreenShowsBanner(liveSpace.screenLayout)
+      ? liveSpace.screenLayout
+      : initialScreenLayout;
+  const bannerOnWeb =
+    layout !== undefined ? spaceScreenShowsBanner(layout) : showBanner;
+  const bannerOnMobile =
+    layout !== undefined
+      ? spaceScreenShowsBanner(layout, { mobile: true })
       : showBanner;
 
   return (
@@ -87,18 +112,40 @@ export function LiveSpaceHero({
       className="pt-0"
     >
       {beforeBanner}
-      {bannerOn ? (
-        <CompactSpaceBanner
-          key={`${resolvedLogoUrl}|${resolvedLeadImageUrl}|${resolvedTitle}`}
-          {...bannerRest}
-          showSpaceStats
-          title={resolvedTitle}
-          description={resolvedDescription}
-          logoUrl={resolvedLogoUrl}
-          logoAlt={resolvedTitle}
-          links={resolvedLinks}
-          leadImageUrl={resolvedLeadImageUrl}
-        />
+      {headerTrailing && (!bannerOnWeb || !bannerOnMobile) ? (
+        <div
+          className={cn(
+            'flex min-h-10 justify-end',
+            bannerOnWeb && 'xl:hidden',
+          )}
+        >
+          {/* No image behind: a dark chip keeps the white controls readable. */}
+          <div className="rounded-full bg-neutral-12/75 dark:bg-neutral-3/90">
+            {headerTrailing}
+          </div>
+        </div>
+      ) : null}
+      {bannerOnWeb ? (
+        <div className={bannerOnMobile ? undefined : 'max-xl:hidden'}>
+          <CompactSpaceBanner
+            key={`${resolvedLogoUrl}|${resolvedLeadImageUrl}|${resolvedTitle}`}
+            {...bannerRest}
+            showSpaceStats
+            title={resolvedTitle}
+            description={resolvedDescription}
+            logoUrl={resolvedLogoUrl}
+            logoAlt={resolvedTitle}
+            links={resolvedLinks}
+            leadImageUrl={resolvedLeadImageUrl}
+            headerTrailing={
+              bannerOnMobile ? (
+                headerTrailing
+              ) : headerTrailing ? (
+                <div className="max-xl:hidden">{headerTrailing}</div>
+              ) : undefined
+            }
+          />
+        </div>
       ) : null}
       {children}
     </SpaceAccentFromImages>

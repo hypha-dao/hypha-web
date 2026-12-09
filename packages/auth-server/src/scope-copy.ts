@@ -7,6 +7,7 @@ export type ScopeCopyKey =
   | 'spacesRead'
   | 'agreementsVote'
   | 'signalsWrite'
+  | 'questsWrite'
   | 'offlineAccess'
   | 'unknown';
 
@@ -14,11 +15,16 @@ const KEYS: Record<string, ScopeCopyKey> = {
   'spaces:read': 'spacesRead',
   'agreements:vote': 'agreementsVote',
   'signals:write': 'signalsWrite',
+  'quests:write': 'questsWrite',
   offline_access: 'offlineAccess',
 };
 
 /** Scopes whose message has a `warning` entry (shown for write scopes of unapproved clients). */
-const HAS_WARNING = new Set<ScopeCopyKey>(['agreementsVote', 'signalsWrite']);
+const HAS_WARNING = new Set<ScopeCopyKey>([
+  'agreementsVote',
+  'signalsWrite',
+  'questsWrite',
+]);
 
 export function describeScope(scope: string): {
   key: ScopeCopyKey;

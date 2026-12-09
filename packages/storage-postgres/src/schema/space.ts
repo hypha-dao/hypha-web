@@ -58,14 +58,30 @@ export const spaces = pgTable(
     /** When true, Pipeline tab and APIs are available for this space. */
     pipelineEnabled: boolean('pipeline_enabled').notNull().default(false),
     /**
-     * Screen order and hidden screens for this space.
+     * Screen order, hidden screens, overview sections, and custom names.
      * `{}` keeps the default order. Pipeline visibility is `pipelineEnabled`.
+     * Custom names live in `labels` as screen, then locale, then text.
      */
     screenLayout: jsonb('screen_layout')
       .$type<{
         order?: string[];
         hidden?: string[];
+        /** Web-on screens omitted from the mobile bottom nav. */
+        hiddenMobile?: string[];
         showBanner?: boolean;
+        /** False hides the banner below xl when showBanner is on. */
+        showBannerMobile?: boolean;
+        overview?: {
+          order?: string[];
+          hidden?: string[];
+          rail?: string[];
+          /** Web-on sections omitted below xl (mobile menu). */
+          hiddenMobile?: string[];
+          /** Custom section titles: section key, then locale, then the title. */
+          labels?: Record<string, Record<string, string>>;
+        };
+        /** Custom screen names: screen key, then locale, then the label. */
+        labels?: Record<string, Record<string, string>>;
       }>()
       .notNull()
       .default({}),

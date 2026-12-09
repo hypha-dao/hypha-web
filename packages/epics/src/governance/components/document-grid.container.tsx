@@ -2,6 +2,8 @@ import { Order, Document } from '@hypha-platform/core/client';
 import { DocumentGrid } from './document-grid';
 import { VoteProposalButton } from './vote-proposal-button';
 import { resolveInviteLeadImage } from '../utils/resolve-invite-lead-image';
+import type { DocumentFeedLayout } from '../utils/document-feed-layout';
+import { cn } from '@hypha-platform/ui-utils';
 
 type DocumentGridContainerProps = {
   basePath: string;
@@ -17,6 +19,7 @@ type DocumentGridContainerProps = {
   };
   documents: Document[];
   isLoading?: boolean;
+  layout?: DocumentFeedLayout;
 };
 
 export const DocumentGridContainer = ({
@@ -26,6 +29,7 @@ export const DocumentGridContainer = ({
   pagination,
   documents,
   isLoading = false,
+  layout = 'cards',
 }: DocumentGridContainerProps) => {
   const { page, firstPageSize, pageSize } = pagination;
   const startIndex = page <= 1 ? 0 : firstPageSize + (page - 2) * pageSize;
@@ -49,7 +53,12 @@ export const DocumentGridContainer = ({
         interactions:
           doc && doc.web3ProposalId ? (
             <VoteProposalButton
-              className="flex w-full self-end"
+              className={cn(
+                // Never self-stretch — that made Confirm Decision as tall as
+                // the list row. Keep a compact bar, full-width only in cards.
+                'flex shrink-0',
+                layout === 'list' ? 'w-full sm:w-auto' : 'w-full',
+              )}
               documentSlug={doc.slug}
               web3ProposalId={doc.web3ProposalId}
               web3SpaceId={web3SpaceId}
@@ -59,6 +68,7 @@ export const DocumentGridContainer = ({
       }))}
       isLoading={isLoading}
       basePath={basePath}
+      layout={layout}
     />
   );
 };

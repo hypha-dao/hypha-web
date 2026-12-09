@@ -15,6 +15,7 @@ import {
   specialistForSectionKey,
   type SpaceContextSectionKey,
 } from '@hypha-platform/core/server';
+import { SPACE_CONTEXT_PATH_SEGMENT } from '@hypha-platform/core/space/screen-layout';
 import { db } from '@hypha-platform/storage-postgres';
 import { getHyphaChatModel } from './stream-chat';
 import { mentionAwaitingAgent, type AgentRoomLine } from './matrix-agent-turn';
@@ -94,7 +95,9 @@ export function spaceContextProposeUrl(
   if (!requestUrl) return null;
   try {
     const url = new URL(
-      `/dho/${encodeURIComponent(spaceSlug)}/context/create`,
+      `/dho/${encodeURIComponent(
+        spaceSlug,
+      )}/${SPACE_CONTEXT_PATH_SEGMENT}/create`,
       requestUrl,
     );
     url.searchParams.set('sections', sectionKey);

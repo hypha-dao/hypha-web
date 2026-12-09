@@ -12,9 +12,14 @@ import { spaces } from '@hypha-platform/storage-postgres';
 import { parseCapitalKeys } from '../../network/capitals';
 import { writeSpaceCapitals } from '../../network/exchange-capitals';
 import {
+  defaultNewSpaceScreenLayout,
   normalizeSpaceScreenLayout,
   type SpaceScreenLayout,
 } from '../screen-layout';
+import {
+  translateMissingOverviewLabels,
+  translateMissingScreenLabels,
+} from './screen-label-translations';
 import {
   rejectReplacementSpaceSlug,
   rejectSpaceSlugMatchingSignal,
@@ -47,6 +52,7 @@ export const createSpace = async (
   { db }: { db: DatabaseInstance },
 ) => {
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
+  const { screenLayout: incomingLayout, ...insertFields } = spaceFields;
   const slug = maybeSlug || slugify(title, { lower: true });
   const normalizedLocation = normalizeSpaceLocationFields({
     latitude: rest.latitude,
@@ -64,9 +70,13 @@ export const createSpace = async (
     .values({
       title,
       slug,
-      ...spaceFields,
+      ...insertFields,
       ...normalizedLocation,
       ...locatedAtPatch,
+      screenLayout:
+        incomingLayout != null
+          ? normalizeSpaceScreenLayout(incomingLayout)
+          : defaultNewSpaceScreenLayout(),
     })
     .returning();
 
@@ -130,8 +140,52 @@ function withNormalizedScreenLayout<T extends UpdateSpaceInput>(
   };
 }
 
-function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
-  return applyLocationFieldsIfPresent(withNormalizedScreenLayout(input));
+/** The on-chain id and address are fixed at creation: never part of an update. */
+function withoutFixedSpaceIdentity<T extends UpdateSpaceInput>(input: T): T {
+  const rest = { ...input } as T & { web3SpaceId?: unknown; address?: unknown };
+  delete rest.web3SpaceId;
+  delete rest.address;
+  return rest;
+}
+
+/** Drizzle rejects an empty `set`: with nothing to write, the update is skipped. */
+function hasPatchValues(patch: object): boolean {
+  return Object.values(patch).some((value) => value !== undefined);
+}
+
+async function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
+  const normalized = withNormalizedScreenLayout(
+    withoutFixedSpaceIdentity(input),
+  );
+  const layout = normalized.screenLayout;
+  const hasScreenLabels = Boolean(
+    layout && Object.keys(layout.labels).length > 0,
+  );
+  const hasOverviewLabels = Boolean(
+    layout && Object.keys(layout.overview.labels).length > 0,
+  );
+  if (!layout || (!hasScreenLabels && !hasOverviewLabels)) {
+    return applyLocationFieldsIfPresent(normalized);
+  }
+  const [translated, overviewLabels] = await Promise.all([
+    hasScreenLabels
+      ? translateMissingScreenLabels(layout.labels)
+      : Promise.resolve(layout.labels),
+    hasOverviewLabels
+      ? translateMissingOverviewLabels(layout.overview.labels)
+      : Promise.resolve(layout.overview.labels),
+  ]);
+  return applyLocationFieldsIfPresent({
+    ...normalized,
+    screenLayout: {
+      ...layout,
+      labels: translated,
+      overview: {
+        ...layout.overview,
+        labels: overviewLabels,
+      },
+    },
+  });
 }
 
 export const updateSpaceBySlug = async (
@@ -139,13 +193,15 @@ export const updateSpaceBySlug = async (
   { db }: { db: DatabaseInstance },
 ) => {
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
-  const patch = prepareSpaceUpdate(spaceFields);
+  const patch = await prepareSpaceUpdate(spaceFields);
   await rejectReplacementSpaceSlug(db, { lookupSlug: slug, patch });
-  const [updatedSpace] = await db
-    .update(spaces)
-    .set(patch)
-    .where(eq(spaces.slug, slug))
-    .returning();
+  const [updatedSpace] = hasPatchValues(patch)
+    ? await db
+        .update(spaces)
+        .set(patch)
+        .where(eq(spaces.slug, slug))
+        .returning()
+    : await db.select().from(spaces).where(eq(spaces.slug, slug)).limit(1);
 
   if (!updatedSpace) {
     throw new Error('Failed to update space');
@@ -163,6 +219,7 @@ export const updateSpaceById = async (
   { db }: { db: DatabaseInstance },
 ) => {
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
+  const patch = await prepareSpaceUpdate(spaceFields);
   const result = await db.transaction(async (tx) => {
     const [originalSpace] = await tx
       .select()
@@ -175,11 +232,9 @@ export const updateSpaceById = async (
       throw new Error('Failed to update space: not found');
     }
 
-    const [updatedSpace] = await tx
-      .update(spaces)
-      .set(prepareSpaceUpdate(spaceFields))
-      .where(eq(spaces.id, id))
-      .returning();
+    const [updatedSpace] = hasPatchValues(patch)
+      ? await tx.update(spaces).set(patch).where(eq(spaces.id, id)).returning()
+      : [originalSpace];
 
     if (!updatedSpace) {
       throw new Error('Failed to update space');
@@ -203,6 +258,7 @@ export const updateSpaceConfigurationById = async (
   { db }: { db: DatabaseInstance },
 ) => {
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
+  const prepared = await prepareSpaceUpdate(spaceFields);
   const result = await db.transaction(async (tx) => {
     const [originalSpace] = await tx
       .select()
@@ -217,14 +273,12 @@ export const updateSpaceConfigurationById = async (
     const nextFlags = spaceFields.flags ?? originalSpace.flags;
     const wasArchived = hasArchivedSpaceFlag(originalSpace.flags);
     const willBeArchived = hasArchivedSpaceFlag(nextFlags);
-    const normalizedRest = willBeArchived
-      ? { ...spaceFields, parentId: null }
-      : spaceFields;
+    const patch = willBeArchived ? { ...prepared, parentId: null } : prepared;
 
     await rejectSpaceSlugMatchingSignal(tx, {
       spaceId: originalSpace.id,
       currentSlug: originalSpace.slug,
-      nextSlug: normalizedRest.slug,
+      nextSlug: patch.slug,
     });
 
     if (!wasArchived && willBeArchived) {
@@ -236,9 +290,7 @@ export const updateSpaceConfigurationById = async (
     }
 
     const nextParentId =
-      normalizedRest.parentId !== undefined
-        ? normalizedRest.parentId
-        : originalSpace.parentId;
+      patch.parentId !== undefined ? patch.parentId : originalSpace.parentId;
 
     if (nextParentId != null && nextParentId === id) {
       throw new Error('A space cannot be its own parent');
@@ -277,11 +329,13 @@ export const updateSpaceConfigurationById = async (
         .where(eq(spaces.id, nextParentId));
     }
 
-    const [updatedSpace] = await tx
-      .update(spaces)
-      .set(prepareSpaceUpdate(normalizedRest))
-      .where(eq(spaces.id, id))
-      .returning();
+    // An archived space is detached from its parent, which is a write of its own.
+    const hasChange =
+      hasPatchValues(prepared) ||
+      (willBeArchived && originalSpace.parentId != null);
+    const [updatedSpace] = hasChange
+      ? await tx.update(spaces).set(patch).where(eq(spaces.id, id)).returning()
+      : [originalSpace];
 
     if (!updatedSpace) {
       throw new Error('Failed to update space');
@@ -293,28 +347,4 @@ export const updateSpaceConfigurationById = async (
     await writeSpaceCapitals(db, id, capitals);
   }
   return result;
-};
-
-/**
- * Delete a space by slug
- *
- * @param slug - The slug of the space to delete
- * @param db - Database instance
- * @returns Boolean indicating if the deletion was successful
- */
-export const deleteSpaceBySlug = async (
-  { slug }: { slug: string },
-  { db }: { db: DatabaseInstance },
-): Promise<boolean> => {
-  try {
-    const result = await db
-      .delete(spaces)
-      .where(eq(spaces.slug, slug))
-      .returning();
-
-    return result.length > 0;
-  } catch (error) {
-    // Silent failure with return value
-    return false;
-  }
 };

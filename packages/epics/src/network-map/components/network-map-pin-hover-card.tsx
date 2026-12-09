@@ -3,16 +3,16 @@
 import {
   DEFAULT_SPACE_AVATAR_IMAGE,
   DEFAULT_SPACE_LEAD_IMAGE,
-  Space,
   isSpaceArchived,
-} from '@hypha-platform/core/client';
+  type Space,
+} from '@hypha-platform/core/network-directory';
 import { Avatar, AvatarImage, Card } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { Locale } from '@hypha-platform/i18n';
 import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { getDhoPathAgreements } from '../../common';
+import { getDhoPathAgreements } from '../../common/get-path-function';
 import { SpaceCard } from '../../spaces/components/space-card';
 import { SpaceModeLabel } from '../../spaces/components/space-mode-label';
 

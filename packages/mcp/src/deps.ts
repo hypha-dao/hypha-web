@@ -19,6 +19,21 @@ import type {
   ListQuestsInput,
   CreateSignalInput,
   CreatedSignal,
+  UpdateSignalInput,
+  UpdatedSignal,
+  VoteSignalsInput,
+  VotedSignals,
+  GetSignalDiscussionInput,
+  SignalDiscussion,
+  CommentSignalInput,
+  CommentFailure,
+  CommentedSignal,
+  ListMembersInput,
+  ListMembersData,
+  CreateQuestDraftInput,
+  CreatedQuestDraft,
+  PostQuestUpdateInput,
+  PostedQuestUpdate,
 } from '@hypha-platform/core/server';
 
 /**
@@ -63,6 +78,10 @@ export type McpFeatures = {
     input: GetSignalInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: SignalDetail } | Failure>;
+  getSignalDiscussion(
+    input: GetSignalDiscussionInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: SignalDiscussion } | Failure>;
   listQuests(
     input: ListQuestsInput,
     caller: UserCaller,
@@ -75,11 +94,36 @@ export type McpFeatures = {
     input: { spaceSlug: string },
     caller: UserCaller,
   ): Promise<{ ok: true; data: MyMembership } | Failure>;
-  /** The one write (#2744); only reached while `writesEnabled` is true. */
+  listMembers(
+    input: ListMembersInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListMembersData } | Failure>;
+  /** The writes (#2744, #2775); only reached while `writesEnabled` is true. */
   createSignal(
     input: CreateSignalInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: CreatedSignal } | Failure>;
+  updateSignal(
+    input: UpdateSignalInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedSignal } | Failure>;
+  voteSignals(
+    input: VoteSignalsInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: VotedSignals } | Failure>;
+  commentSignal(
+    input: CommentSignalInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CommentedSignal } | CommentFailure>;
+  /** The quest writes (#2610 batch 4b); only reached while `writesEnabled` is true. */
+  createQuestDraft(
+    input: CreateQuestDraftInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CreatedQuestDraft } | Failure>;
+  postQuestUpdate(
+    input: PostQuestUpdateInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: PostedQuestUpdate } | Failure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -95,7 +139,20 @@ export type ToolCallLog = {
     personId?: number;
     spaceId?: number;
     signalId?: number;
+    questId?: number;
+    draftId?: number;
     duplicate?: boolean;
+    action?: 'create' | 'update' | 'vote' | 'comment' | 'draft' | 'post';
+    vote?: 'up' | 'down' | 'remove';
+    fields?: string[];
+    changed?: boolean;
+    /** True when the write started the signal's discussion (created its room). */
+    discussionStarted?: boolean;
+    /** People tagged, and people that could not be (counts only). */
+    mentioned?: number;
+    notMentioned?: number;
+    /** Why a comment was refused: a fixed word (see `log.ts`), never an id. */
+    reason?: string;
   };
 };
 
@@ -108,8 +165,15 @@ export type McpDeps = {
   proposalUrl(spaceSlug: string, proposalSlug: string): string;
   /** Link to a signal on the space's signals page, built from the two slugs and the app base URL, never from content. */
   signalUrl(spaceSlug: string, signalSlug: string): string;
+  /** Link to a person's profile page, built from their profile slug and the app base URL. */
+  personUrl(personSlug: string): string;
   /** Link to a quest page, built from the two slugs and the app base URL, never from content. */
   questUrl(spaceSlug: string, questSlug: string): string;
+  /**
+   * Link to a quest draft: the app's create-quest form opened on the draft, built from the space
+   * slug, the draft id and the app base URL, never from content.
+   */
+  questDraftUrl(spaceSlug: string, draftId: number): string;
   log(entry: ToolCallLog): void;
   /**
    * Keep the function alive until `work` settles after the response was sent (the platform's

@@ -43,6 +43,7 @@ interface DocumentCardProps {
   creator?: Creator;
   badges?: BadgeItem[];
   interactions?: React.ReactNode;
+  layout?: 'list' | 'cards';
 }
 
 function stripHtmlComments(text: string): string {
@@ -117,6 +118,8 @@ function stripDescription(description: string): string {
     .trim();
 }
 
+const LIST_THUMB_PX = 56;
+
 export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
   id: documentId,
   title,
@@ -128,6 +131,7 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
   interactions,
   createdAt,
   status,
+  layout = 'cards',
 }) => {
   const tCommon = useTranslations('Common');
   const format = useFormatter();
@@ -156,9 +160,90 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
     referenceId: documentId,
   });
   const event = !isLoadingEvents && events instanceof Array ? events[0] : null;
+  const dateLabel =
+    type === 'executeProposal' && event
+      ? tCommon('acceptedOn', { date: formatDateTime(event.createdAt) })
+      : type === 'rejectProposal' && event
+      ? tCommon('rejectedOn', { date: formatDateTime(event.createdAt) })
+      : !type && createdAt
+      ? tCommon('createdOn', { date: formatDateTime(createdAt) })
+      : null;
+  const descriptionPreview = description
+    ? stripMarkdown(stripDescription(description), {
+        orderedListMarkers: false,
+        unorderedListMarkers: false,
+      })
+    : '';
+
+  if (layout === 'list') {
+    return (
+      <Card
+        className={cn(
+          'craft-card-interactive group flex h-full w-full flex-col gap-3 p-3 sm:flex-row sm:items-start',
+        )}
+        data-document-layout="list"
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <Skeleton
+            loading={isLoading}
+            className="shrink-0 overflow-hidden rounded-none"
+            height={`${LIST_THUMB_PX}px`}
+            width={`${LIST_THUMB_PX}px`}
+          >
+            <Image
+              className="size-14 shrink-0 rounded-none object-cover"
+              src={leadImage || '/placeholder/document-lead-image.webp'}
+              alt={title || ''}
+              width={LIST_THUMB_PX}
+              height={LIST_THUMB_PX}
+            />
+          </Skeleton>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {(badges?.length ?? 0) > 0 || isLoading ? (
+              <BadgesList
+                isLoading={isLoading}
+                badges={(badges ?? []).slice(0, 2)}
+              />
+            ) : null}
+            <Skeleton width="160px" height="18px" loading={isLoading}>
+              <CardTitle className="line-clamp-2 text-2 font-medium tracking-tight sm:line-clamp-1">
+                {title}
+              </CardTitle>
+            </Skeleton>
+            <PersonLabel isLoading={isLoading} creator={creator} />
+            {descriptionPreview ? (
+              <Skeleton width="200px" height="16px" loading={isLoading}>
+                <p className="craft-meta line-clamp-1 w-full">
+                  {descriptionPreview}
+                </p>
+              </Skeleton>
+            ) : null}
+            {dateLabel || isLoading || isLoadingEvents ? (
+              <Skeleton
+                width="140px"
+                height="16px"
+                loading={isLoading || isLoadingEvents}
+              >
+                {dateLabel ? (
+                  <p className="craft-meta m-0">{dateLabel}</p>
+                ) : null}
+              </Skeleton>
+            ) : null}
+          </div>
+        </div>
+        {interactions ? (
+          <div className="flex w-full shrink-0 items-center sm:w-auto sm:self-center [&_button]:h-8 [&_button]:w-full sm:[&_button]:w-auto">
+            {interactions}
+          </div>
+        ) : null}
+      </Card>
+    );
+  }
+
   return (
     <Card
       className={cn('craft-card-interactive group flex h-full w-full flex-col')}
+      data-document-layout="cards"
     >
       <CardHeader
         className="flex-shrink-0 overflow-hidden rounded-none p-0"
@@ -200,7 +285,7 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
           <PersonLabel isLoading={isLoading} creator={creator} />
         </div>
         <div className="min-h-4">
-          {description ? (
+          {descriptionPreview ? (
             <Skeleton
               className="min-w-full"
               width="200px"
@@ -208,10 +293,7 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
               loading={isLoading}
             >
               <p className="craft-meta line-clamp-1 w-full">
-                {stripMarkdown(stripDescription(description ?? ''), {
-                  orderedListMarkers: false,
-                  unorderedListMarkers: false,
-                })}
+                {descriptionPreview}
               </p>
             </Skeleton>
           ) : null}
@@ -223,31 +305,13 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
             height="16px"
             loading={isLoading || isLoadingEvents}
           >
-            {type === 'executeProposal' && event && (
-              <>
-                {tCommon('acceptedOn', {
-                  date: formatDateTime(event.createdAt),
-                })}
-              </>
-            )}
-            {type === 'rejectProposal' && event && (
-              <>
-                {tCommon('rejectedOn', {
-                  date: formatDateTime(event.createdAt),
-                })}
-              </>
-            )}
-            {!type && createdAt && (
-              <>
-                {tCommon('createdOn', {
-                  date: formatDateTime(createdAt),
-                })}
-              </>
-            )}
+            {dateLabel}
           </Skeleton>
         </div>
         {interactions ? (
-          <div className="mt-auto pt-1">{interactions}</div>
+          <div className="mt-auto pt-2 [&_button]:h-8 [&_button]:max-h-8 [&_button]:w-full">
+            {interactions}
+          </div>
         ) : null}
       </CardContent>
     </Card>

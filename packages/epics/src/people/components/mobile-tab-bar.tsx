@@ -2,40 +2,60 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import {
   ArrowLeftRight,
+  Building2,
   House,
   LayoutDashboard,
   LayoutGrid,
   Globe2,
   MessagesSquare,
+  Network,
+  PenLine,
   Plus,
   Rows3,
   Settings,
-  Sparkles,
+  Users,
   Zap,
   Wallet,
 } from 'lucide-react';
+import {
+  resolveSpaceNounLabel,
+  sanitizeSpaceNoun,
+  type SpaceNounKind,
+} from '@hypha-platform/core/space/screen-layout';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useMe, useSpaceBySlug } from '@hypha-platform/core/client';
 import type { Locale } from '@hypha-platform/i18n';
 import { cn } from '@hypha-platform/ui-utils';
 
+import {
+  focusMobileSecondaryItems,
+  focusNounTabLabel,
+  isAppMenuItemVisible,
+  splitFocusMobileSections,
+} from '../../common/app-layout-mode';
 import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
+import {
+  useAppLayoutMode,
+  useRecentSpaceSlug,
+} from '../../common/use-app-layout-mode';
 import {
   toLinkPrefetch,
   useEnergyOverviewIdleGate,
 } from '../../common/use-after-idle';
-import { useAiPanel } from '../../common/human-chat-panel-context';
-import { buildSpaceSectionNavItems } from '../../common/space-section-nav';
+import {
+  buildSpaceSectionNavItems,
+  namedSpaceScreen,
+} from '../../common/space-section-nav';
 import type { SpaceSectionNavKey } from '../../common/space-section-nav';
 import { SPACE_SECTION_NAV_ICONS } from '../../common/space-section-nav-icons';
 import { isNetworkPath } from '../../common/use-is-space-context';
-import { NetworkQuickCreate } from '../../network-exchange/network-quick-create';
 import {
   buildWalletSectionNavItems,
   isWalletSectionNavActive,
@@ -45,6 +65,7 @@ import {
   isMessagesSectionNavActive,
   isMessagesSectionPath,
 } from './messages-section-nav';
+import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
 import { useMemberEnergyCommunities } from './member-home-energy-panel';
 import {
@@ -58,11 +79,26 @@ import {
   shouldShowMessagesNav,
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
-import { MobileSpacesSubnav } from './mobile-spaces-subnav';
+import { spacesTabHref } from '../../common/app-navigation-session';
+
+const NetworkQuickCreate = dynamic(
+  () =>
+    import('../../network-exchange/network-quick-create').then(
+      (mod) => mod.NetworkQuickCreate,
+    ),
+  { ssr: false },
+);
 
 const OPEN_MOBILE_CREATE = 'hypha:open-mobile-create';
 
-const SPACE_SLIDE_KEY = 'hypha:mobile-space-slide';
+/** Same marks as the space naming choice in space settings. */
+const FOCUS_NOUN_ICONS: Record<SpaceNounKind, typeof LayoutGrid> = {
+  space: LayoutGrid,
+  community: Users,
+  organisation: Building2,
+  ecosystem: Network,
+  other: PenLine,
+};
 
 const iconClass = 'block h-5 w-5 shrink-0';
 /** Secondary strip — a step quieter than primary tab icons. */
@@ -78,70 +114,8 @@ function segmentActive(pathname: string, segment: string) {
   return pathname.split('/').includes(segment);
 }
 
-function shouldShowMobileSpacesRail(pathname: string) {
-  return (
-    segmentActive(pathname, 'connections') ||
-    segmentActive(pathname, 'messages') ||
-    segmentActive(pathname, 'my-wallet') ||
-    segmentActive(pathname, 'my-dashboard') ||
-    segmentActive(pathname, 'home') ||
-    Boolean(getDhoSpaceSlugFromPathname(pathname)) ||
-    isNetworkPath(pathname)
-  );
-}
-
 export function MobileContentFrame({ children }: { children: ReactNode }) {
-  const pathname = usePathname() ?? '';
-  const params = useParams<{ lang?: string }>();
-  const lang = (typeof params.lang === 'string' ? params.lang : 'en') as Locale;
-  const { open: isAiOpen } = useAiPanel();
-  const spaceSlug = getDhoSpaceSlugFromPathname(pathname);
-  // While the AI panel is open the spaces list takes the left menu slot.
-  const showSpacesRail = shouldShowMobileSpacesRail(pathname) && !isAiOpen;
-  const [slideIn, setSlideIn] = useState(false);
-
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      if (!window.matchMedia('(max-width: 1279px)').matches) return;
-      const anchor = (event.target as Element | null)?.closest?.('a');
-      if (!(anchor instanceof HTMLAnchorElement)) return;
-      const href = anchor.getAttribute('href') ?? '';
-      if (!href.includes('/dho/')) return;
-      sessionStorage.setItem(SPACE_SLIDE_KEY, '1');
-    };
-    document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
-  }, []);
-
-  useEffect(() => {
-    if (!window.matchMedia('(max-width: 1279px)').matches) return;
-    if (!pathname.includes('/dho/')) return;
-    if (sessionStorage.getItem(SPACE_SLIDE_KEY) !== '1') return;
-    sessionStorage.removeItem(SPACE_SLIDE_KEY);
-    setSlideIn(true);
-    const timer = window.setTimeout(() => setSlideIn(false), 420);
-    return () => window.clearTimeout(timer);
-  }, [pathname]);
-
-  return (
-    <div
-      className={cn(
-        showSpacesRail &&
-          'max-xl:flex max-xl:w-full max-xl:min-w-0 max-xl:flex-col',
-        slideIn &&
-          'max-md:animate-in max-md:slide-in-from-right max-md:duration-300 max-md:ease-out',
-      )}
-    >
-      {showSpacesRail ? (
-        // One row under the header circle — same chrome as the top toggle,
-        // not a side column that floats next to the page.
-        <div className="w-full shrink-0 xl:hidden">
-          <MobileSpacesSubnav lang={lang} activeSlug={spaceSlug} layout="row" />
-        </div>
-      ) : null}
-      <div className={cn(showSpacesRail && 'min-w-0 flex-1')}>{children}</div>
-    </div>
-  );
+  return children;
 }
 
 export function MobileTabBar({
@@ -158,6 +132,8 @@ export function MobileTabBar({
   const tHome = useTranslations('MemberHome');
   const tEnergy = useTranslations('MemberHome.energy');
   const tTreasury = useTranslations('TreasuryTab');
+  const tSelectNavigation = useTranslations('SelectNavigationAction');
+  const tSpaces = useTranslations('Spaces');
   const pathname = usePathname() ?? '';
   const prefetchNav = useEnergyOverviewIdleGate();
   const params = useParams<{ lang?: string }>();
@@ -165,15 +141,18 @@ export function MobileTabBar({
   const { person } = useMe();
   const showMessages = shouldShowMessagesNav(person?.primaryOrientation);
   const showSpaces = shouldShowSpacesScreen(person?.primaryOrientation);
-  const appTabCount = 3 + Number(showMessages) + Number(showSpaces);
   const onHome =
     pathname === `/${lang}/my-dashboard` ||
     pathname === `/${lang}/my-dashboard/` ||
     pathname === `/${lang}/home` ||
     pathname === `/${lang}/home/`;
   const { communities: energyCommunities } = useMemberEnergyCommunities(
-    onHome ? person?.slug : null,
+    person?.slug,
   );
+  const showEnergy = energyCommunities.length > 0;
+  const { data: membership } = useMemberIntelligence();
+  const memberSpaces = membership?.spaces ?? [];
+  const singleSpace = memberSpaces.length === 1 ? memberSpaces[0] : null;
   const { isAuthenticated, logout } = useAuthentication();
   const { resolvedTheme, setTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
@@ -208,99 +187,72 @@ export function MobileTabBar({
     setCreateOpen(false);
   }, [pathname]);
 
-  const spaceSlug = getDhoSpaceSlugFromPathname(pathname);
-  const { space } = useSpaceBySlug(spaceSlug ?? '');
-  const { data: spaceEnergy } = useSpaceEnergy(spaceSlug);
-  const networkRoute = isNetworkPath(pathname);
-  const secondLevel = useMemo((): Array<{
+  const routeSpaceSlug = getDhoSpaceSlugFromPathname(pathname);
+  const recentSpaceSlug = useRecentSpaceSlug();
+  const layoutMode = useAppLayoutMode();
+  const menuSlug =
+    layoutMode === 'focus'
+      ? routeSpaceSlug ?? recentSpaceSlug ?? undefined
+      : routeSpaceSlug;
+  const { space, isLoading: spaceLoading } = useSpaceBySlug(menuSlug ?? '');
+  const { data: spaceEnergy } = useSpaceEnergy(menuSlug);
+  const spaceMenu = useMemo((): Array<{
     key: string;
     href: string;
     label: string;
     active: boolean;
     icon: ReactNode;
-    onClick?: () => void;
-    external?: boolean;
-    disabled?: boolean;
   }> => {
-    const homeRoute =
-      pathname === `/${lang}/my-dashboard` ||
-      pathname === `/${lang}/my-dashboard/` ||
-      pathname === `/${lang}/home` ||
-      pathname === `/${lang}/home/`;
-    if (homeRoute) {
-      const views: Array<{
-        key: HomeView;
-        label: string;
-        icon: typeof Sparkles;
-      }> = [
-        { key: 'ai', label: tHome('viewAi'), icon: Sparkles },
-        {
-          key: 'classic' as const,
-          label: tHome('viewClassic'),
-          icon: Rows3,
-        },
-        {
-          key: 'field' as const,
-          label: tHome('viewField'),
-          icon: LayoutDashboard,
-        },
-      ];
-      if (energyCommunities.length > 0) {
-        views.push({
-          key: 'energy',
-          label: tEnergy('title'),
-          icon: Zap,
-        });
-      }
-      return views.map((view) => ({
-        key: view.key,
-        href: '',
-        label: view.label,
-        active: homeView === view.key,
-        onClick: () => writeHomeView(view.key),
-        icon: <view.icon className={subIconClass} strokeWidth={1.5} />,
-      }));
-    }
-    if (spaceSlug) {
+    if (menuSlug) {
       const labelFor = (key: SpaceSectionNavKey): string => {
-        switch (key) {
-          case 'overview':
-            return tCommon('overview');
-          case 'agreements':
-            return tCommon('Agreements');
-          case 'quests':
-            return tCommon('quests');
-          case 'members':
-            return tCommon('Members');
-          case 'treasury':
-            return tCommon('Treasury');
-          case 'calendar':
-            return tCommon('Calendar');
-          case 'coherence':
-            return tCommon('Signals');
-          case 'pipeline':
-            return tCommon('Pipeline');
-          case 'energy':
-            return tCommon('Energy');
-          case 'rewards':
-            return tTreasury('rewardsSection.title');
-          case 'memory':
-            return tCoherence('spaceMemory');
-          case 'context':
-            return tCommon('context');
-          default:
-            return key;
-        }
+        const fallback = (() => {
+          switch (key) {
+            case 'overview':
+              return tCommon('overview');
+            case 'agreements':
+              return tCommon('Agreements');
+            case 'quests':
+              return tCommon('quests');
+            case 'members':
+              return tCommon('Members');
+            case 'treasury':
+              return tCommon('Treasury');
+            case 'wallet':
+              return t('myWallet');
+            case 'messages':
+              return t('chat');
+            case 'calendar':
+              return tCommon('Calendar');
+            case 'coherence':
+              return tCommon('Signals');
+            case 'pipeline':
+              return tCommon('Pipeline');
+            case 'energy':
+              return tCommon('Energy');
+            case 'rewards':
+              return tTreasury('rewardsSection.title');
+            case 'memory':
+              return tCoherence('spaceMemory');
+            case 'context':
+              return tCommon('context');
+            case 'ecosystem-navigation':
+              return tSelectNavigation('ecosystem');
+            default:
+              return key;
+          }
+        })();
+        return namedSpaceScreen(key, fallback, space?.screenLayout, lang);
       };
       return buildSpaceSectionNavItems({
         lang,
-        spaceSlug,
+        spaceSlug: menuSlug,
         pathname,
         pipelineEnabled: Boolean(space?.pipelineEnabled),
         energyEnabled: Boolean(spaceEnergy?.enabled),
         coherenceEnabled: true,
         memoryEnabled: spaceMemoryEnabled,
         screenLayout: space?.screenLayout,
+        forMobile: true,
       }).map((item) => {
         const Icon = SPACE_SECTION_NAV_ICONS[item.key];
         return {
@@ -312,82 +264,203 @@ export function MobileTabBar({
         };
       });
     }
-    if (segmentActive(pathname, 'my-wallet')) {
-      const base = `/${lang}/my-wallet`;
-      return buildWalletSectionNavItems(base).map((item) => {
-        const Icon = item.icon;
-        return {
-          key: item.key,
-          href: item.href,
-          label: tMyWallet(item.labelKey),
-          active: isWalletSectionNavActive(item, pathname),
-          icon: <Icon className={subIconClass} strokeWidth={1.5} />,
-        };
-      });
-    }
-    if (isMessagesSectionPath(pathname)) {
-      const base = `/${lang}/messages`;
-      return buildMessagesSectionNavItems(base).map((item) => {
-        const Icon = item.icon;
-        return {
-          key: item.key,
-          href: item.href,
-          label: tConnections(item.labelKey),
-          active: isMessagesSectionNavActive(item, pathname),
-          icon: <Icon className={subIconClass} strokeWidth={1.5} />,
-        };
-      });
-    }
-    if (!networkRoute) return [];
-    const base = `/${lang}/network`;
-    const links = [
-      {
-        key: 'network',
-        label: tNetwork('navNetwork'),
-        href: base,
-        icon: Globe2,
-        exact: true,
-      },
-      {
-        key: 'exchange',
-        label: tNetwork('navExchange'),
-        href: `${base}/exchange`,
-        icon: ArrowLeftRight,
-      },
-    ] as const;
-    return links.map((link) => ({
-      key: link.key,
-      href: link.href,
-      label: link.label,
-      active:
-        'exact' in link && link.exact
-          ? pathname === base || pathname === `${base}/`
-          : pathname === link.href || pathname.startsWith(`${link.href}/`),
-      icon: <link.icon className={subIconClass} strokeWidth={1.5} />,
-    }));
+    return [];
   }, [
-    energyCommunities.length,
-    homeView,
     lang,
-    networkRoute,
     pathname,
     space?.pipelineEnabled,
     space?.screenLayout,
     spaceEnergy?.enabled,
+    menuSlug,
     spaceMemoryEnabled,
-    spaceSlug,
-    tMyWallet,
-    tConnections,
+    t,
     tCoherence,
-    tEnergy,
-    tHome,
     tCommon,
-    tNetwork,
+    tSelectNavigation,
     tTreasury,
   ]);
 
+  const focusMenu =
+    layoutMode === 'focus' && space && menuSlug
+      ? splitFocusMobileSections(spaceMenu)
+      : null;
+  const useFocusBar = Boolean(focusMenu && focusMenu.root.length > 0);
+  const showFocusNounTab = Boolean(focusMenu && focusMenu.more.length > 0);
+  const focusMoreActive = Boolean(focusMenu?.more.some((item) => item.active));
+  const spaceNoun = sanitizeSpaceNoun(space?.screenLayout?.noun);
+  const nounLabel = focusNounTabLabel(
+    spaceNoun.kind,
+    spaceNoun.kind === 'other'
+      ? resolveSpaceNounLabel(spaceNoun, lang, {
+          space: '',
+          community: '',
+          organisation: '',
+          ecosystem: '',
+        })
+      : '',
+    {
+      space: tSpaces('nounSpace'),
+      community: tSpaces('nounCommunity'),
+      organisation: tSpaces('nounOrganisation'),
+      ecosystem: tSpaces('nounEcosystem'),
+      other: tSpaces('nounOther'),
+    },
+  );
+  const FocusNounIcon = FOCUS_NOUN_ICONS[spaceNoun.kind];
+  // While the focused space is still loading, keep today's bar off so Network
+  // does not flash in. With no space at all, fall back to today's bar.
+  const showMemberTabs =
+    !useFocusBar &&
+    !(layoutMode === 'focus' && Boolean(menuSlug) && (spaceLoading || space));
+  const showNetworkTab = isAppMenuItemVisible(layoutMode, `/${lang}/network`);
+  const showAppMenu = useFocusBar || showMemberTabs;
+  const appTabCount = useFocusBar
+    ? (focusMenu?.root.length ?? 0) + (showFocusNounTab ? 1 : 0)
+    : 2 +
+      Number(showNetworkTab) +
+      Number(showEnergy) +
+      Number(showMessages) +
+      Number(showSpaces);
+
+  const dashboardHref = `/${lang}/home`;
+  const connectionsHref = `/${lang}/messages`;
+  const membershipSlugs = memberSpaces
+    .map((space) => space.slug?.trim())
+    .filter((slug): slug is string => Boolean(slug));
+  const spacesHref = spacesTabHref({
+    lang,
+    membershipSlugs,
+    currentSlug: getDhoSpaceSlugFromPathname(pathname),
+  });
+  const spacesLabel = singleSpace ? t('space') : t('mySpaces');
+  const walletHref = `/${lang}/my-wallet`;
+  const networkHref = `/${lang}/network`;
+  const profileHref = person?.slug
+    ? `/${lang}/profile/${person.slug}`
+    : `/${lang}/profile/signup`;
+
+  const dashboardActive = !createOpen && onHome && homeView !== 'energy';
+  const energyActive = !createOpen && onHome && homeView === 'energy';
+  // Member inbox only. A space Messages screen (`/dho/{slug}/messages`)
+  // shares the segment and must not light this strip or the app Messages tab.
+  const connectionsActive = !createOpen && isMessagesSectionPath(pathname);
+  const spacesActive =
+    !createOpen &&
+    (segmentActive(pathname, 'my-spaces') || segmentActive(pathname, 'dho'));
+  const walletActive = !createOpen && segmentActive(pathname, 'my-wallet');
+  const networkActive = !createOpen && segmentActive(pathname, 'network');
+
+  // Member-area secondary screens (wallet / messages / network / home views).
+  // Live in the bottom strip — never as a floating overlay over page content.
+  type StripItem = {
+    key: string;
+    label: string;
+    active: boolean;
+    icon: ReactNode;
+    href?: string;
+    onClick?: () => void;
+  };
+  const memberSecondaryStrip = useMemo((): StripItem[] => {
+    if (onHome && homeView !== 'energy') {
+      return [
+        {
+          key: 'classic',
+          label: tHome('viewClassic'),
+          active: homeView === 'classic',
+          icon: <Rows3 className={subIconClass} strokeWidth={1.5} />,
+          onClick: () =>
+            writeHomeView(homeView === 'classic' ? 'ai' : 'classic'),
+        },
+        {
+          key: 'field',
+          label: tHome('viewField'),
+          active: homeView === 'field',
+          icon: <LayoutDashboard className={subIconClass} strokeWidth={1.5} />,
+          onClick: () => writeHomeView(homeView === 'field' ? 'ai' : 'field'),
+        },
+      ];
+    }
+    if (walletActive) {
+      return buildWalletSectionNavItems(walletHref).map((item) => {
+        const Icon = item.icon;
+        return {
+          key: item.key,
+          label: tMyWallet(item.labelKey),
+          active: isWalletSectionNavActive(item, pathname),
+          icon: <Icon className={subIconClass} strokeWidth={1.5} />,
+          href: item.href,
+        };
+      });
+    }
+    if (connectionsActive) {
+      return buildMessagesSectionNavItems(connectionsHref).map((item) => {
+        const Icon = item.icon;
+        return {
+          key: item.key,
+          label: tConnections(item.labelKey),
+          active: isMessagesSectionNavActive(item, pathname),
+          icon: <Icon className={subIconClass} strokeWidth={1.5} />,
+          href: item.href,
+        };
+      });
+    }
+    if (networkActive && isNetworkPath(pathname)) {
+      const exchangeHref = `${networkHref}/exchange`;
+      const exchangeActive =
+        pathname === exchangeHref || pathname.startsWith(`${exchangeHref}/`);
+      return [
+        {
+          key: 'network',
+          label: t('network'),
+          active: !exchangeActive,
+          icon: <Globe2 className={subIconClass} strokeWidth={1.5} />,
+          href: networkHref,
+        },
+        {
+          key: 'exchange',
+          label: tNetwork('navExchange'),
+          active: exchangeActive,
+          icon: <ArrowLeftRight className={subIconClass} strokeWidth={1.5} />,
+          href: exchangeHref,
+        },
+      ];
+    }
+    return [];
+  }, [
+    connectionsActive,
+    connectionsHref,
+    homeView,
+    networkActive,
+    networkHref,
+    onHome,
+    pathname,
+    t,
+    tConnections,
+    tHome,
+    tMyWallet,
+    tNetwork,
+    walletActive,
+    walletHref,
+  ]);
+
+  // Focus: overflow screens on the space-name row. A space screen on the
+  // root bar has no secondary row.
+  // Expanded: space sections only — no home / energy / wallet / messages strip.
+  // Complete: member-area secondaries when present, otherwise space sections.
+  const secondLevel: StripItem[] =
+    layoutMode === 'focus'
+      ? focusMobileSecondaryItems({
+          overflowActive: focusMoreActive,
+          overflow: focusMenu?.more ?? [],
+          onSpaceRoute: Boolean(routeSpaceSlug),
+          memberStrip: memberSecondaryStrip,
+        })
+      : layoutMode === 'expanded'
+      ? spaceMenu
+      : memberSecondaryStrip.length > 0
+      ? memberSecondaryStrip
+      : spaceMenu;
   const showSectionStrip = secondLevel.length > 0;
-  const showAppMenu = true;
 
   useEffect(() => {
     const px =
@@ -400,29 +473,6 @@ export function MobileTabBar({
       document.documentElement.style.removeProperty('--mobile-tab-offset');
     };
   }, [showAppMenu, showSectionStrip]);
-
-  const dashboardHref = `/${lang}/home`;
-  const connectionsHref = `/${lang}/messages`;
-  const spacesHref = `/${lang}/my-spaces`;
-  const walletHref = `/${lang}/my-wallet`;
-  const networkHref = `/${lang}/network`;
-  const profileHref = person?.slug
-    ? `/${lang}/profile/${person.slug}`
-    : `/${lang}/profile/signup`;
-
-  const dashboardActive =
-    !createOpen &&
-    (segmentActive(pathname, 'my-dashboard') ||
-      segmentActive(pathname, 'home'));
-  const connectionsActive =
-    !createOpen &&
-    (segmentActive(pathname, 'messages') ||
-      segmentActive(pathname, 'connections'));
-  const spacesActive =
-    !createOpen &&
-    (segmentActive(pathname, 'my-spaces') || segmentActive(pathname, 'dho'));
-  const walletActive = !createOpen && segmentActive(pathname, 'my-wallet');
-  const networkActive = !createOpen && segmentActive(pathname, 'network');
 
   if (!mounted) return null;
   if (!showSectionStrip && !showAppMenu) return null;
@@ -491,77 +541,63 @@ export function MobileTabBar({
         aria-label={t('openMenu')}
       >
         {showSectionStrip ? (
+          // Outer scrolls; inner `mx-auto` centers when the row fits. Do not put
+          // `justify-center` on the scrollport — overflowing centered flex clips
+          // the first tab and scrollLeft cannot reach it.
           <div
-            className="flex justify-center gap-0.5 overflow-x-auto border-b border-border bg-background-2 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex items-center overflow-x-auto border-b border-border bg-background-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{ height: SUB_NAV_PX }}
-            aria-label={
-              spaceSlug
-                ? t('mySpaces')
-                : isMessagesSectionPath(pathname)
-                ? tConnections('tabs.messages')
-                : t('network')
-            }
+            aria-label={t('mySpaces')}
           >
-            {secondLevel.map((item) => {
-              const className = cn(
-                'flex w-[4.25rem] shrink-0 flex-col items-center justify-end gap-0.5 border-0 bg-transparent px-0.5 pb-1.5 text-muted-foreground',
-                item.active && 'text-foreground',
-                item.disabled && 'opacity-50',
-              );
-              const body = (
-                <>
-                  <span
-                    className={cn(
-                      'grid shrink-0 place-items-center',
-                      item.active && 'border-t border-foreground',
-                    )}
-                    style={{ width: SUB_GLYPH_PX, height: SUB_GLYPH_PX }}
-                  >
-                    {item.icon}
-                  </span>
-                  <span className="max-w-full truncate text-[9px] leading-tight tracking-tight">
-                    {item.label}
-                  </span>
-                </>
-              );
-              if (item.onClick || item.disabled) {
+            <div className="mx-auto flex h-full w-max items-center gap-0.5 px-2">
+              {secondLevel.map((item) => {
+                const className = cn(
+                  'flex h-full w-[4.25rem] shrink-0 flex-col items-center justify-center gap-0.5 border-0 bg-transparent px-0.5 text-muted-foreground',
+                  item.active && 'text-foreground',
+                );
+                const glyph = (
+                  <>
+                    <span
+                      className={cn(
+                        'grid shrink-0 place-items-center',
+                        item.active && 'border-t border-foreground',
+                      )}
+                      style={{ width: SUB_GLYPH_PX, height: SUB_GLYPH_PX }}
+                    >
+                      {item.icon}
+                    </span>
+                    <span className="max-w-full truncate text-[9px] leading-tight tracking-tight">
+                      {item.label}
+                    </span>
+                  </>
+                );
+                if (item.href) {
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      prefetch={toLinkPrefetch(prefetchNav)}
+                      aria-current={item.active ? 'page' : undefined}
+                      className={className}
+                    >
+                      {glyph}
+                    </Link>
+                  );
+                }
                 return (
                   <button
                     key={item.key}
                     type="button"
-                    disabled={item.disabled}
+                    aria-pressed={item.active}
+                    aria-label={item.label}
                     onClick={item.onClick}
                     className={className}
                   >
-                    {body}
+                    {glyph}
                   </button>
                 );
-              }
-              if (item.external) {
-                return (
-                  <a
-                    key={item.key}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={className}
-                  >
-                    {body}
-                  </a>
-                );
-              }
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  prefetch={toLinkPrefetch(prefetchNav)}
-                  aria-current={item.active ? 'page' : undefined}
-                  className={className}
-                >
-                  {body}
-                </Link>
-              );
-            })}
+              })}
+            </div>
           </div>
         ) : null}
         {showAppMenu ? (
@@ -572,15 +608,63 @@ export function MobileTabBar({
               gridTemplateColumns: `repeat(${appTabCount}, minmax(0, 1fr))`,
             }}
           >
-            <TabLink
-              href={dashboardHref}
-              label={t('myDashboard')}
-              active={dashboardActive}
-              prefetch={toLinkPrefetch(prefetchNav)}
-              onClick={() => setCreateOpen(false)}
-              icon={<House className={iconClass} strokeWidth={1.25} />}
-            />
-            {showMessages ? (
+            {useFocusBar && focusMenu
+              ? focusMenu.root.map((item) => {
+                  const Icon =
+                    SPACE_SECTION_NAV_ICONS[item.key as SpaceSectionNavKey];
+                  return (
+                    <TabLink
+                      key={item.key}
+                      href={item.href}
+                      label={item.label}
+                      active={!createOpen && item.active}
+                      badge={item.key === 'messages' ? unreadCount : 0}
+                      prefetch={toLinkPrefetch(prefetchNav)}
+                      onClick={() => setCreateOpen(false)}
+                      icon={<Icon className={iconClass} strokeWidth={1.25} />}
+                    />
+                  );
+                })
+              : null}
+            {useFocusBar && focusMenu && showFocusNounTab ? (
+              <TabLink
+                href={focusMenu.more[0]?.href ?? '#'}
+                label={nounLabel}
+                active={!createOpen && focusMoreActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => setCreateOpen(false)}
+                icon={
+                  <FocusNounIcon className={iconClass} strokeWidth={1.25} />
+                }
+              />
+            ) : null}
+            {showMemberTabs ? (
+              <TabLink
+                href={dashboardHref}
+                label={t('myDashboard')}
+                active={dashboardActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => {
+                  writeHomeView('ai');
+                  setCreateOpen(false);
+                }}
+                icon={<House className={iconClass} strokeWidth={1.25} />}
+              />
+            ) : null}
+            {showMemberTabs && showEnergy ? (
+              <TabLink
+                href={dashboardHref}
+                label={tEnergy('title')}
+                active={energyActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => {
+                  writeHomeView('energy');
+                  setCreateOpen(false);
+                }}
+                icon={<Zap className={iconClass} strokeWidth={1.25} />}
+              />
+            ) : null}
+            {showMemberTabs && showMessages ? (
               <TabLink
                 href={connectionsHref}
                 label={t('chat')}
@@ -593,35 +677,39 @@ export function MobileTabBar({
                 }
               />
             ) : null}
-            <TabLink
-              href={walletHref}
-              label={t('myWallet')}
-              active={walletActive}
-              center
-              prefetch={toLinkPrefetch(prefetchNav)}
-              onClick={() => setCreateOpen(false)}
-              icon={
-                <Wallet className="block h-5 w-5 shrink-0" strokeWidth={1.25} />
-              }
-            />
-            {showSpaces ? (
+            {showMemberTabs ? (
+              <TabLink
+                href={walletHref}
+                label={t('myWallet')}
+                active={walletActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => setCreateOpen(false)}
+                icon={<Wallet className={iconClass} strokeWidth={1.25} />}
+              />
+            ) : null}
+            {showMemberTabs && showSpaces ? (
               <TabLink
                 href={spacesHref}
-                label={t('mySpaces')}
+                label={spacesLabel}
                 active={spacesActive}
-                prefetch={toLinkPrefetch(prefetchNav)}
+                // Bare space-root and overview hops can soft-navigate through
+                // an energy redirect. Prefetching that on Focus → Complete was
+                // crashing the messages screen (React #318).
+                prefetch={false}
                 onClick={() => setCreateOpen(false)}
                 icon={<LayoutGrid className={iconClass} strokeWidth={1.25} />}
               />
             ) : null}
-            <TabLink
-              href={networkHref}
-              label={t('network')}
-              active={networkActive}
-              prefetch={toLinkPrefetch(prefetchNav)}
-              onClick={() => setCreateOpen(false)}
-              icon={<Globe2 className={iconClass} strokeWidth={1.25} />}
-            />
+            {showMemberTabs && showNetworkTab ? (
+              <TabLink
+                href={networkHref}
+                label={t('network')}
+                active={networkActive}
+                prefetch={toLinkPrefetch(prefetchNav)}
+                onClick={() => setCreateOpen(false)}
+                icon={<Globe2 className={iconClass} strokeWidth={1.25} />}
+              />
+            ) : null}
           </div>
         ) : null}
       </nav>

@@ -1,5 +1,5 @@
 import { DirectionType, Order, OrderField } from '@hypha-platform/core/server';
-import { Document } from '@hypha-platform/core/client';
+import type { Document } from '../../governance/types';
 
 export const getDirection = (value: string) => {
   let dir: DirectionType = DirectionType.ASC;

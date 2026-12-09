@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  cspImageSrcSources,
   cspMediaSrcSources,
   isUrlAllowedByCspSources,
   matrixHomeserverOrigin,
@@ -16,7 +17,7 @@ const SOURCES = cspMediaSrcSources({
 describe('cspMediaSrcSources', () => {
   it('lists the media-src sources the middleware sends', () => {
     expect(SOURCES.join(' ')).toBe(
-      "'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io https://matrix.hypha.earth https://images.example.org https://cdn.example.net",
+      "'self' data: blob: mediastream: https://*.ufs.sh https://utfs.io https://*.utfs.io https://matrix.hypha.earth https://images.example.org https://cdn.example.net",
     );
   });
 
@@ -24,7 +25,7 @@ describe('cspMediaSrcSources', () => {
     expect(
       cspMediaSrcSources({ imageHosts: [], matrixOrigin: '' }).join(' '),
     ).toBe(
-      "'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io",
+      "'self' data: blob: mediastream: https://*.ufs.sh https://utfs.io https://*.utfs.io",
     );
   });
 });
@@ -86,5 +87,18 @@ describe('isUrlAllowedByCspSources', () => {
 
   it('rejects malformed URLs', () => {
     expect(isUrlAllowedByCspSources('not a url', SOURCES, SELF)).toBe(false);
+  });
+});
+
+describe('cspImageSrcSources', () => {
+  it('lists the img-src sources the main app and the /auth pages send (same order as before)', () => {
+    expect(
+      cspImageSrcSources({
+        imageHosts: parseCspImageHosts('images.example.org, cdn.example.net'),
+        matrixOrigin: matrixHomeserverOrigin('matrix.hypha.earth'),
+      }).join(' '),
+    ).toBe(
+      "'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io https://matrix.hypha.earth https://*.googleusercontent.com https://*.ggpht.com https://images.example.org https://cdn.example.net",
+    );
   });
 });

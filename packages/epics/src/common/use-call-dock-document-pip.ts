@@ -45,25 +45,57 @@ function readPipWindowSize(pipWindow: Window): CallDockPipWindowSize {
   };
 }
 
+/**
+ * How far the window may be from the wanted size and still count as that size. Chrome
+ * rounds to device pixels: at 125 % a 480x320 request opens as 482x322 (measured on
+ * Chrome 158, #2856). A tighter check took that for a missing resize.
+ */
+const PIP_SIZE_TOLERANCE_PX = 4;
+
+/**
+ * Resizes the window's *content* (inner size) to `size`. `resizeTo` sets the outer size,
+ * frame included, so the frame is added to the target. Absolute, not `resizeBy`: a resize
+ * lands later, and a second one before it would add its step to the old size (#2856
+ * review). The frame stays the same while a resize is in flight. Throws when the
+ * browser refuses the resize.
+ */
+function resizePipContentTo(pipWindow: Window, size: CallDockPipWindowSize) {
+  const frameWidth = Math.max(0, pipWindow.outerWidth - pipWindow.innerWidth);
+  const frameHeight = Math.max(
+    0,
+    pipWindow.outerHeight - pipWindow.innerHeight,
+  );
+  pipWindow.resizeTo(size.width + frameWidth, size.height + frameHeight);
+}
+
+function isPipWindowSize(pipWindow: Window, size: CallDockPipWindowSize) {
+  const current = readPipWindowSize(pipWindow);
+  return (
+    Math.abs(size.width - current.width) <= PIP_SIZE_TOLERANCE_PX &&
+    Math.abs(size.height - current.height) <= PIP_SIZE_TOLERANCE_PX
+  );
+}
+
+/**
+ * Resizes the PiP window, or returns the size it could not apply. Chrome only lets a
+ * Document PiP resize itself with a user activation *inside the PiP* (measured on
+ * Chrome 158: "resizeTo() requires user activation in document picture-in-picture"),
+ * so a resize from an effect (e.g. when a share starts) is refused. The caller keeps
+ * the refused size and applies it on the next click in the PiP (#2740, callout 5).
+ */
 function applyPipWindowSize(
   pipWindow: Window,
   size: CallDockPipWindowSize,
   mode: CallDocumentPipWindowMode,
-): CallDockPipWindowSize {
+): CallDockPipWindowSize | null {
   const clamped = clampPipWindowSize(size, mode);
-  const current = readPipWindowSize(pipWindow);
-  if (
-    Math.abs(clamped.width - current.width) <= 1 &&
-    Math.abs(clamped.height - current.height) <= 1
-  ) {
+  if (isPipWindowSize(pipWindow, clamped)) return null;
+  try {
+    resizePipContentTo(pipWindow, clamped);
+    return null;
+  } catch {
     return clamped;
   }
-  try {
-    pipWindow.resizeTo(clamped.width, clamped.height);
-  } catch {
-    // resizeTo is best-effort for Document PiP windows.
-  }
-  return clamped;
 }
 
 /** Mirror theme tokens and typography so portaled dock matches the main app. */
@@ -189,8 +221,20 @@ export function useCallDockDocumentPip(
   dockRef: RefObject<HTMLElement | null>,
   windowSize: CallDockPipWindowSize,
   windowMode: CallDocumentPipWindowMode = 'call',
+  options?: {
+    /**
+     * Runs synchronously inside `closePip`, before the window is closed: the stable dock host
+     * must be back in the page by then, or the call media goes down with the window.
+     */
+    onBeforeClose?: () => void;
+  },
 ) {
+  const onBeforeCloseRef = useRef(options?.onBeforeClose);
+  onBeforeCloseRef.current = options?.onBeforeClose;
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
+  /** Latest window, so a `closePip` kept from an earlier render still closes it. */
+  const pipWindowRef = useRef<Window | null>(null);
+  pipWindowRef.current = pipWindow;
   const [isSupported, setIsSupported] = useState(false);
   const [stylesReady, setStylesReady] = useState(false);
 
@@ -208,49 +252,123 @@ export function useCallDockDocumentPip(
     return () => pipWindow.removeEventListener('pagehide', onPageHide);
   }, [pipWindow]);
 
+  /** A resize the browser refused, applied on the next click in the PiP. */
+  const pendingResizeRef = useRef<{
+    size: CallDockPipWindowSize;
+    /** The window size when the resize was refused, to tell a later user resize. */
+    from: CallDockPipWindowSize;
+  } | null>(null);
+
   useEffect(() => {
     if (!pipWindow) return;
-    applyPipWindowSize(pipWindow, windowSize, windowMode);
+    const from = readPipWindowSize(pipWindow);
+    const refused = applyPipWindowSize(pipWindow, windowSize, windowMode);
+    pendingResizeRef.current = refused ? { size: refused, from } : null;
   }, [pipWindow, windowMode, windowSize.height, windowSize.width]);
+
+  useEffect(() => {
+    if (!pipWindow) return;
+    const applyPending = () => {
+      const pending = pendingResizeRef.current;
+      if (!pending) return;
+      const now = readPipWindowSize(pipWindow);
+      if (
+        Math.abs(now.width - pending.from.width) > 1 ||
+        Math.abs(now.height - pending.from.height) > 1
+      ) {
+        /** The user resized the window meanwhile: their size wins, no snap back. */
+        pendingResizeRef.current = null;
+        return;
+      }
+      try {
+        // The input is a user activation in the PiP document, so a resize is allowed now.
+        resizePipContentTo(pipWindow, pending.size);
+        pendingResizeRef.current = null;
+      } catch {
+        // Still refused: keep it for the next input.
+      }
+    };
+    /**
+     * `click`, not `pointerdown`: a mouse press grants the activation on `pointerdown`
+     * and it lasts past the release, but resizing there moves the window under the
+     * pointer, so the press ends elsewhere and its click is lost (#2856 F2, measured in
+     * Chrome 158). Touch and pen grant it on release (`click` follows), the keyboard on
+     * `keydown`.
+     */
+    const events = ['click', 'keydown'] as const;
+    const doc = pipWindow.document;
+    for (const type of events) doc.addEventListener(type, applyPending, true);
+    return () => {
+      for (const type of events) {
+        doc.removeEventListener(type, applyPending, true);
+      }
+    };
+  }, [pipWindow]);
 
   const styleLoadGenerationRef = useRef(0);
+  /** Counts `closePip` calls, so a window that resolves after a close is discarded. */
+  const closeCountRef = useRef(0);
 
-  const openPip = useCallback(async () => {
-    const api = window.documentPictureInPicture;
-    if (!api?.requestWindow) return false;
-    if (pipWindow) return true;
+  /**
+   * `initial` opens the window at another size than the current mode's, e.g. the
+   * narrow share layout when the PiP opens in the share click, before the share runs
+   * (the window cannot resize itself later without a click inside it).
+   */
+  const openPip = useCallback(
+    async (initial?: {
+      size: CallDockPipWindowSize;
+      mode: CallDocumentPipWindowMode;
+    }) => {
+      const api = window.documentPictureInPicture;
+      if (!api?.requestWindow) return false;
+      if (pipWindow) return true;
 
-    const initialSize = clampPipWindowSize(windowSize, windowMode);
-    const win = await api.requestWindow({
-      width: initialSize.width,
-      height: initialSize.height,
-      preferInitialWindowPlacement: true,
-    });
-    setStylesReady(false);
-    applyPipWindowSize(win, initialSize, windowMode);
-    setPipWindow(win);
-    /**
-     * Guards against close+reopen within the load window: without this, the
-     * first window's stylesheets could finish loading after the second
-     * window opened and incorrectly mark it ready.
-     */
-    const generation = ++styleLoadGenerationRef.current;
-    void copyStylesIntoWindow(win).then(() => {
-      if (styleLoadGenerationRef.current === generation && !win.closed) {
-        setStylesReady(true);
+      const closeCountAtRequest = closeCountRef.current;
+      const openMode = initial?.mode ?? windowMode;
+      const initialSize = clampPipWindowSize(
+        initial?.size ?? windowSize,
+        openMode,
+      );
+      const win = await api.requestWindow({
+        width: initialSize.width,
+        height: initialSize.height,
+        preferInitialWindowPlacement: true,
+      });
+      if (closeCountRef.current !== closeCountAtRequest) {
+        /** Closed while the window was opening (e.g. the call ended): do not keep it. */
+        if (!win.closed) win.close();
+        return false;
       }
-    });
-    return true;
-  }, [pipWindow, windowMode, windowSize.height, windowSize.width]);
+      setStylesReady(false);
+      pendingResizeRef.current = null;
+      setPipWindow(win);
+      /**
+       * Guards against close+reopen within the load window: without this, the
+       * first window's stylesheets could finish loading after the second
+       * window opened and incorrectly mark it ready.
+       */
+      const generation = ++styleLoadGenerationRef.current;
+      void copyStylesIntoWindow(win).then(() => {
+        if (styleLoadGenerationRef.current === generation && !win.closed) {
+          setStylesReady(true);
+        }
+      });
+      return true;
+    },
+    [pipWindow, windowMode, windowSize.height, windowSize.width],
+  );
 
   const closePip = useCallback(() => {
-    if (pipWindow && !pipWindow.closed) {
-      pipWindow.close();
+    closeCountRef.current += 1;
+    const current = pipWindowRef.current;
+    onBeforeCloseRef.current?.();
+    if (current && !current.closed) {
+      current.close();
     }
     styleLoadGenerationRef.current += 1;
     setPipWindow(null);
     setStylesReady(false);
-  }, [pipWindow]);
+  }, []);
 
   return {
     pipWindow,
