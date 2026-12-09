@@ -5015,6 +5015,8 @@
       "sofProcedure": "Cuestionario sobre el origen de los fondos",
       "sofProcedureLink": "Completar cuestionario",
       "sofProcedureHint": "Este paso requiere un cuestionario sobre el origen de los fondos. Haga clic en el enlace para completarlo en el portal de verificación de Bridge.",
+      "verificationLinkFailed": "No pudimos abrir la verificación. Inténtelo de nuevo.",
+      "sofNothingOutstanding": "No queda nada por enviar. El estado se está actualizando; actualice en un momento.",
       "uboPendingTitle": "Verificación UBO pendiente",
       "uboPendingDescription": "{count, plural, one {# persona asociada aún necesita} other {# personas asociadas aún necesitan}} proporcionar información adicional.",
       "uboPendingTooltip": "Bridge envía correos de verificación directamente a las personas asociadas. Pídales que revisen su bandeja de entrada (y spam) para encontrar un correo de Bridge o Persona.",

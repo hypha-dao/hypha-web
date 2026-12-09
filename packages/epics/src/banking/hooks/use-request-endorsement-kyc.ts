@@ -3,11 +3,12 @@
 import { useCallback, useState } from 'react';
 import { useAuthentication } from '@hypha-platform/authentication';
 
-import type { BankCustomerPublicStatus } from './types';
+import type { BankCustomerPublicStatus, BankKycLinkPurpose } from './types';
 import { resolveBankingBasePath } from './banking-endpoints';
 
 export type RequestEndorsementKycResult = {
   status: BankCustomerPublicStatus;
+  /** Empty string: nothing outstanding; refresh status instead of opening a tab. */
   kycLinkUrl: string;
 };
 
@@ -26,7 +27,10 @@ export function useRequestEndorsementKyc({
   const [error, setError] = useState<Error | null>(null);
 
   const requestEndorsementKyc = useCallback(
-    async (endorsement: string): Promise<RequestEndorsementKycResult> => {
+    async (
+      endorsement: string,
+      purpose?: BankKycLinkPurpose,
+    ): Promise<RequestEndorsementKycResult> => {
       setIsLoading(true);
       setError(null);
 
@@ -47,7 +51,7 @@ export function useRequestEndorsementKyc({
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ endorsement }),
+          body: JSON.stringify({ endorsement, purpose }),
         });
 
         if (!res.ok) {

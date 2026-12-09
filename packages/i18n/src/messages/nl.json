@@ -1825,6 +1825,8 @@
       "sofProcedure": "Vragenlijst over de bron van fondsen",
       "sofProcedureLink": "Volledige vragenlijst",
       "sofProcedureHint": "Voor deze stap is een vragenlijst over de bron van fondsen vereist. Klik op de link om deze in het Bridge-verificatieportaal te voltooien.",
+      "verificationLinkFailed": "We konden de verificatie niet openen. Probeer het opnieuw.",
+      "sofNothingOutstanding": "Er hoeft niets meer te worden ingediend. De status wordt bijgewerkt; vernieuw zo meteen.",
       "uboPendingTitle": "UBO-verificatie in behandeling",
       "uboPendingDescription": "{count, plural, one {# gekoppelde persoon moet nog} other {# gekoppelde personen moeten nog}} aanvullende informatie verstrekken.",
       "uboPendingTooltip": "Bridge stuurt verificatie-e-mails rechtstreeks naar geassocieerde personen. Vraag hen om hun inbox (en spammap) te controleren op een e-mail van Bridge of Persona.",
