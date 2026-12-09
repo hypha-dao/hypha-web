@@ -15,6 +15,7 @@ import { GranularityToggle } from './granularity-toggle';
 import { energyAxisUnitForPeriod, formatEnergyAxisLabels } from './format';
 import { EnergyChartSkeleton, EnergyTextSkeleton } from './loading-skeletons';
 import { EnergyTelemetryRetry } from './energy-loading-status';
+import { consumerChartFooter } from './consumer-chart-footer';
 import { telemetryPaint } from './home-telemetry-view';
 
 export const ConsumerConsumptionChart = ({
@@ -105,6 +106,12 @@ export const ConsumerConsumptionChart = ({
       values: displayValues,
     },
   ];
+  const footer = consumerChartFooter({
+    paint,
+    error,
+    matching: matchingTelemetry,
+    isPlaceholder,
+  });
 
   return (
     <div className="flex flex-col gap-3 border-t border-border px-3 pb-3 pt-3">
@@ -133,11 +140,11 @@ export const ConsumerConsumptionChart = ({
           showLegend={false}
         />
       )}
-      {paint === 'loading' ? (
+      {footer.kind === 'loading' ? (
         <EnergyTextSkeleton className="w-56" />
-      ) : paint === 'error' ? (
+      ) : footer.kind === 'retry' ? (
         <EnergyTelemetryRetry
-          label={tTelemetry('telemetryError')}
+          label={tTelemetry(footer.message)}
           retryLabel={tTelemetry('telemetryRetry')}
           onRetry={() => {
             void refresh();
@@ -145,9 +152,9 @@ export const ConsumerConsumptionChart = ({
         />
       ) : (
         <p className="text-1 text-neutral-11">
-          {paint === 'empty'
+          {footer.message === 'noReadings'
             ? tTelemetry('noReadings')
-            : isPlaceholder
+            : footer.message === 'placeholder'
             ? t('placeholderConsumption')
             : tShared('liveMeterData', { count: deviceIds?.length ?? 0 })}
         </p>
