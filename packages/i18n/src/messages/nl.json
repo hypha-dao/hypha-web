@@ -5893,6 +5893,7 @@
       "nextActionDate": "Next action date",
       "notes": "Notes",
       "notesPlaceholder": "Typ je notitie hier…",
+      "notesTooLong": "Notities mogen maximaal {max} tekens lang zijn.",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

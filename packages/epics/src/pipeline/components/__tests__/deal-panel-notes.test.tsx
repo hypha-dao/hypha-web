@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEAL_NOTE_MARKDOWN_MAX } from '../../../../../core/src/pipeline/deal-note';
 import { DealPanel } from '../deal-panel';
 
 const h = vi.hoisted(() => {
@@ -199,5 +200,20 @@ describe('DealPanel notes field', () => {
       notes: 'notes-sentinel-typed',
     });
     expect(field().value).toBe('notes-sentinel-typed');
+  });
+
+  it('does not save a note longer than the markdown limit', async () => {
+    const { getByTestId, getByRole } = render(
+      <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
+    );
+    const field = getByTestId('deal-panel-notes');
+    fireEvent.change(field, {
+      target: { value: 'n'.repeat(DEAL_NOTE_MARKDOWN_MAX + 1) },
+    });
+    await act(async () => {
+      fireEvent.blur(field);
+    });
+    expect(h.patchDeal).not.toHaveBeenCalled();
+    expect(getByRole('alert').textContent).toBe('fields.notesTooLong');
   });
 });

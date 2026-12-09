@@ -32,6 +32,8 @@ interface AddAttachmentProps {
    * control (one user gesture, one dialog) use `openFileDialog` instead.
    */
   hideTrigger?: boolean;
+  /** Ignore new files and removals, for example while a save is in flight. */
+  disabled?: boolean;
 }
 
 export type AddAttachmentHandle = {
@@ -68,12 +70,14 @@ export const AddAttachment = React.forwardRef<
     maxFiles,
     maxBytes,
     hideTrigger = false,
+    disabled = false,
   },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({
     openFileDialog: () => {
+      if (disabled) return;
       inputRef.current?.click();
     },
   }));
@@ -102,6 +106,7 @@ export const AddAttachment = React.forwardRef<
   }, [value, defaultAttachments]);
 
   const handleUpload = (files: FileList) => {
+    if (disabled) return;
     const incoming = Array.from(files).filter((file) => {
       if (accept && !fileMatchesAccept(file, accept)) return false;
       if (maxBytes != null && file.size > maxBytes) return false;
@@ -120,12 +125,14 @@ export const AddAttachment = React.forwardRef<
   };
 
   const handleRemove = (index: number) => {
+    if (disabled) return;
     const updated = attachments.filter((_, i) => i !== index);
     setAttachments(updated);
     onChange?.(updated);
   };
 
   const handleClick = () => {
+    if (disabled) return;
     inputRef.current?.click();
   };
 
@@ -176,6 +183,7 @@ export const AddAttachment = React.forwardRef<
   };
 
   const handleRemoveExisting = (index: number) => {
+    if (disabled) return;
     const updated = existingAttachments.filter((_, i) => i !== index);
     setExistingAttachments(updated);
     onExistingAttachmentsChange?.(updated);
@@ -207,6 +215,7 @@ export const AddAttachment = React.forwardRef<
       ) : (
         <button
           type="button"
+          disabled={disabled}
           onClick={handleClick}
           className="flex w-full min-w-0 max-w-full items-start gap-2 px-0.5 py-1.5 text-left text-2 leading-snug text-neutral-11 transition-colors hover:text-foreground"
         >
@@ -234,7 +243,11 @@ export const AddAttachment = React.forwardRef<
                 {getFileName(file)}
               </span>
             </div>
-            <Button variant="ghost" onClick={() => handleRemoveExisting(idx)}>
+            <Button
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => handleRemoveExisting(idx)}
+            >
               <X className="text-neutral-11" size={16} />
             </Button>
           </div>
@@ -248,7 +261,11 @@ export const AddAttachment = React.forwardRef<
               {renderFileIcon(file)}
               <span className="truncate text-neutral-11">{file.name}</span>
             </div>
-            <Button variant="ghost" onClick={() => handleRemove(idx)}>
+            <Button
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => handleRemove(idx)}
+            >
               <X className="text-neutral-11" size={16} />
             </Button>
           </div>

@@ -5874,6 +5874,7 @@
       "nextActionDate": "Next action date",
       "notes": "Notes",
       "notesPlaceholder": "Напишете ја белешката тука…",
+      "notesTooLong": "Белешките мора да имаат најмногу {max} знаци.",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

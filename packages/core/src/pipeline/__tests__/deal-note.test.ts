@@ -79,6 +79,21 @@ describe('deal note storage', () => {
     );
   });
 
+  it('round-trips a file name that contains the trailer markers', () => {
+    const name = 'report-->v2<!-- hypha-deal-note-attachments.pdf';
+    const stored = packDealNote('See', {
+      images: [],
+      documents: [{ name, url: 'https://cdn.example/report.pdf' }],
+      videoUrl: null,
+    });
+    const jsonLine = stored!.split('\n').find((line) => line.startsWith('{'));
+    expect(jsonLine).not.toContain('<');
+    expect(jsonLine).not.toContain('>');
+    expect(unpackDealNote(stored).documents).toEqual([
+      { name, url: 'https://cdn.example/report.pdf' },
+    ]);
+  });
+
   it('keeps a note that merely mentions the trailer marker', () => {
     const prose =
       'Notes can mention <!-- hypha-deal-note-attachments in passing';

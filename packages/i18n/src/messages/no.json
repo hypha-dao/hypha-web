@@ -5892,6 +5892,7 @@
       "nextActionDate": "Dato for neste handling",
       "notes": "Notater",
       "notesPlaceholder": "Skriv notatet ditt her…",
+      "notesTooLong": "Notater kan ha høyst {max} tegn.",
       "tags": "Tagger",
       "tagsPlaceholder": "kommaseparerte, tagger",
       "submissionDeadline": "Innleveringsfrist",

@@ -5887,6 +5887,7 @@
       "nextActionDate": "Next action date",
       "notes": "Notes",
       "notesPlaceholder": "Schreibe deine Notiz hier…",
+      "notesTooLong": "Notizen dürfen höchstens {max} Zeichen lang sein.",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

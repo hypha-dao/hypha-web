@@ -5923,6 +5923,7 @@
       "nextActionDate": "Next action date",
       "notes": "Notes",
       "notesPlaceholder": "Type your note here...",
+      "notesTooLong": "Notes must be {max} characters or fewer.",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

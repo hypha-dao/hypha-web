@@ -4,6 +4,18 @@ import {
   unpackDealNote,
 } from '@hypha-platform/core/client';
 
+/** Excel rejects a cell longer than this. */
+export const XLSX_CELL_TEXT_MAX = 32767;
+
+export function splitXlsxText(text: string): string[] {
+  if (text.length <= XLSX_CELL_TEXT_MAX) return [text];
+  const parts: string[] = [];
+  for (let index = 0; index < text.length; index += XLSX_CELL_TEXT_MAX) {
+    parts.push(text.slice(index, index + XLSX_CELL_TEXT_MAX));
+  }
+  return parts;
+}
+
 function exportedNotes(stored: string | null): string {
   const note = unpackDealNote(stored);
   const lines = [
@@ -23,26 +35,36 @@ export async function exportDealsToXlsx(
 ) {
   // xlsx is heavy — load it only when an export is actually triggered.
   const XLSX = await import('xlsx');
-  const rows = deals.map((d) => ({
-    Title: d.title,
-    Swimlane: d.pipelineSwimlane,
-    Status: d.pipelineStatus,
-    Value: d.value,
-    SuccessRatePct: effectiveSuccessRate(d, probabilities),
-    WeightedValue:
-      Math.round(d.value * effectiveSuccessRate(d, probabilities)) / 100,
-    Currency: d.currency,
-    Country: d.country ?? '',
-    Region: d.region,
-    Priority: d.priority,
-    DealStatus: d.status,
-    NextAction: d.nextAction ?? '',
-    NextActionDate: d.nextActionDate ?? '',
-    Deadline: d.submissionDeadline ?? '',
-    OwnerId: d.ownerId,
-    Tags: d.tags.join(', '),
-    Notes: exportedNotes(d.notes),
-  }));
+  const noteParts = deals.map((deal) =>
+    splitXlsxText(exportedNotes(deal.notes)),
+  );
+  const noteColumns = Math.max(1, ...noteParts.map((parts) => parts.length));
+  const rows = deals.map((d, index) => {
+    const row: Record<string, string | number> = {
+      Title: d.title,
+      Swimlane: d.pipelineSwimlane,
+      Status: d.pipelineStatus,
+      Value: d.value,
+      SuccessRatePct: effectiveSuccessRate(d, probabilities),
+      WeightedValue:
+        Math.round(d.value * effectiveSuccessRate(d, probabilities)) / 100,
+      Currency: d.currency,
+      Country: d.country ?? '',
+      Region: d.region,
+      Priority: d.priority,
+      DealStatus: d.status,
+      NextAction: d.nextAction ?? '',
+      NextActionDate: d.nextActionDate ?? '',
+      Deadline: d.submissionDeadline ?? '',
+      OwnerId: d.ownerId,
+      Tags: d.tags.join(', '),
+      Notes: noteParts[index]?.[0] ?? '',
+    };
+    for (let column = 1; column < noteColumns; column += 1) {
+      row[`Notes ${column + 1}`] = noteParts[index]?.[column] ?? '';
+    }
+    return row;
+  });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Deals');
   const date = new Date().toISOString().slice(0, 10);

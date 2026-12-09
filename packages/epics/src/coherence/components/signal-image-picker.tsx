@@ -73,6 +73,7 @@ export function SignalImagePicker({
           label={hint}
           value={[...kept, ...files]}
           defaultAttachments={kept}
+          disabled={disabled}
           onChange={onFilesChange}
           onExistingAttachmentsChange={onKeptChange}
         />

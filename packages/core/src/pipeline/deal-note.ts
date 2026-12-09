@@ -67,7 +67,7 @@ export function packDealNote(
   const files = normalizeMedia(media);
   if (!body && !hasMedia(files)) return null;
   if (!hasMedia(files)) return body;
-  const trailer = `${TRAILER_START}\n${JSON.stringify(files)}\n${TRAILER_END}`;
+  const trailer = `${TRAILER_START}\n${trailerJson(files)}\n${TRAILER_END}`;
   return body ? `${body}\n\n${trailer}` : trailer;
 }
 
@@ -77,6 +77,13 @@ export function canonicalDealNote(
 ): string | null {
   const { markdown, images, documents, videoUrl } = unpackDealNote(stored);
   return packDealNote(markdown, { images, documents, videoUrl });
+}
+
+/** Keep `<` and `>` out of the comment so a file name cannot close the trailer. */
+function trailerJson(media: DealNoteMedia): string {
+  return JSON.stringify(media)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e');
 }
 
 function plain(stored: string): { markdown: string } & DealNoteMedia {

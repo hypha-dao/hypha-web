@@ -5901,6 +5901,7 @@
       "nextActionDate": "Next action date",
       "notes": "Notes",
       "notesPlaceholder": "Escribe tu nota aquí…",
+      "notesTooLong": "Las notas deben tener {max} caracteres o menos.",
       "tags": "Tags",
       "tagsPlaceholder": "comma, separated, tags",
       "submissionDeadline": "Submission deadline",

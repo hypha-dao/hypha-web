@@ -205,8 +205,12 @@ export function DealNoteComposer({
               maxBytes={SIGNAL_MEDIA_MAX_BYTES}
               files={imageFiles}
               kept={images}
-              onFilesChange={onImageFilesChange}
-              onKeptChange={(updated) => onImagesChange(asNoteFiles(updated))}
+              onFilesChange={(files) => {
+                if (!disabled) onImageFilesChange(files);
+              }}
+              onKeptChange={(updated) => {
+                if (!disabled) onImagesChange(asNoteFiles(updated));
+              }}
               disabled={disabled}
               beside={
                 <button
@@ -271,10 +275,13 @@ export function DealNoteComposer({
             label={tMedia('signalFormAttachmentsHint')}
             value={[...documents, ...documentFiles]}
             defaultAttachments={documents}
-            onChange={onDocumentFilesChange}
-            onExistingAttachmentsChange={(updated) =>
-              onDocumentsChange(asNoteFiles(updated))
-            }
+            disabled={disabled}
+            onChange={(files) => {
+              if (!disabled) onDocumentFilesChange(files);
+            }}
+            onExistingAttachmentsChange={(updated) => {
+              if (!disabled) onDocumentsChange(asNoteFiles(updated));
+            }}
           />
         </div>
       </section>
