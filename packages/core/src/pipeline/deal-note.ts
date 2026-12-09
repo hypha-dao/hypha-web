@@ -54,7 +54,7 @@ export function unpackDealNote(stored: string | null | undefined): {
   const media = readMedia(parsed);
   if (!media) return plain(stored);
   return {
-    markdown: stored.slice(0, start).replace(/\s+$/, ''),
+    markdown: stored.slice(0, start).trimEnd(),
     ...media,
   };
 }
@@ -63,7 +63,7 @@ export function packDealNote(
   markdown: string,
   media: DealNoteMedia,
 ): string | null {
-  const body = markdown.replace(/\s+$/, '').trim();
+  const body = markdown.trim();
   const files = normalizeMedia(media);
   if (!body && !hasMedia(files)) return null;
   if (!hasMedia(files)) return body;

@@ -53,7 +53,7 @@ function asNoteFiles(
   items: Array<string | { name?: string; url?: string }>,
 ): DealNoteAttachment[] {
   return items.flatMap((item) => {
-    if (typeof item === 'string') return [];
+    if (typeof item === 'string' || typeof item.url !== 'string') return [];
     const url = dealNoteUrlTransform(item.url);
     const name = item.name?.trim();
     if (!url || !name) return [];
