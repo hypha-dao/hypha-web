@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  emptyDaysAfterLatest,
   missingTelemetryRange,
   storeTelemetryRowsByDay,
+  telemetryDaysNewestFirst,
   telemetryPeriodDayKeys,
   utcDayKey,
   utcDayKeysInRange,
@@ -67,5 +69,28 @@ describe('telemetry window helpers', () => {
     expect(stored.get('2026-10-28')).toHaveLength(1);
     expect(stored.get('2026-10-29')).toEqual([]);
     expect(utcDayKey(new Date('2026-10-28T23:59:59.000Z'))).toBe('2026-10-28');
+  });
+
+  it('skips days after the latest reading so trailing empty days are not scanned', () => {
+    const days = telemetryPeriodDayKeys(
+      '7d',
+      new Date('2026-12-09T12:00:00.000Z'),
+    );
+    expect(
+      emptyDaysAfterLatest(days, new Date('2026-12-05T23:00:00.000Z')),
+    ).toEqual(['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09']);
+  });
+
+  it('treats the whole window as empty when ingest has never written a row', () => {
+    expect(emptyDaysAfterLatest(['2026-12-08', '2026-12-09'], null)).toEqual([
+      '2026-12-08',
+      '2026-12-09',
+    ]);
+  });
+
+  it('fills newest days first so a lagging community paints recent readings', () => {
+    expect(
+      telemetryDaysNewestFirst(['2026-12-02', '2026-12-05', '2026-12-04']),
+    ).toEqual(['2026-12-05', '2026-12-04', '2026-12-02']);
   });
 });

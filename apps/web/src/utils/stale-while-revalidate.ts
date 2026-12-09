@@ -67,11 +67,19 @@ type ReadOptions<T> = {
   key: string;
   /** Entries older than this are served once more and refreshed after the response. */
   freshMs: number;
+  /**
+   * Soft ceiling on how long a stale hit may still be returned. Past this,
+   * the entry is dropped and the caller blocks on a new load (or 503s) instead
+   * of painting multi-day-old telemetry as current.
+   */
+  maxStaleMs?: number;
   /** How long the shared runtime cache keeps an entry at all. */
   ttlSeconds: number;
   load: () => Promise<T>;
   /** Partial results are returned but never stored. */
   shouldStore?: (value: T) => boolean;
+  /** Drop a stored value that should not be served (e.g. poisoned payload). */
+  isUsable?: (value: T) => boolean;
   /**
    * Coalesce cold misses across instances in a region: a load advertises
    * itself for `lockSeconds` (its worst-case duration), and other cold misses
@@ -123,11 +131,14 @@ function refresh<T>({
 }
 
 /**
- * Waits while another instance is loading `key` and resolves with its stored
- * entry; `undefined` means nothing was loading. Throws
- * `StaleWhileRevalidateBusyError` when that load is still running after
- * `waitMs` or ended without storing, so callers retry later instead of all
+ * Waits while another instance is loading `key` and resolves with a usable
+ * stored entry; `undefined` means nothing was loading or the load finished
+ * without a usable store. Throws `StaleWhileRevalidateBusyError` when that
+ * load is still running after `waitMs`, so callers retry later instead of all
  * starting the same load at once.
+ *
+ * Rejected/stale shared entries are skipped while the load is still marked —
+ * returning them early made the caller start a second cold load.
  *
  * Best effort: the runtime cache has no create-if-absent write, so instances
  * that check within the same moment can both miss the marker and both load.
@@ -136,17 +147,21 @@ function refresh<T>({
 async function waitForLoadElsewhere(
   key: string,
   waitMs: number,
+  isAcceptable: (entry: Entry<unknown>) => boolean,
 ): Promise<Entry<unknown> | undefined> {
   if (!(await isLoadingElsewhere(key))) return undefined;
   const deadline = Date.now() + waitMs;
   do {
     const entry = await readShared(key);
-    if (entry) return entry;
+    if (entry && isAcceptable(entry)) return entry;
     if (Date.now() >= deadline) break;
     await new Promise((resolve) => setTimeout(resolve, LOADING_POLL_MS));
   } while (await isLoadingElsewhere(key));
   const entry = await readShared(key);
-  if (entry) return entry;
+  if (entry && isAcceptable(entry)) return entry;
+  // An observed owner finished without storing (partial / rejected). Do
+  // not start a second cold fill — waiters 503 and retry. `undefined` is
+  // only for the initial check when no owner existed.
   throw new StaleWhileRevalidateBusyError(key);
 }
 
@@ -155,33 +170,72 @@ async function waitForLoadElsewhere(
  * Only a cold miss waits for `load`; stale hits refresh in `after()`, so the
  * response is never held open by the refresh.
  */
+function entryAgeMs(entry: Entry<unknown>): number {
+  return Date.now() - entry.storedAt;
+}
+
 export async function readStaleWhileRevalidate<T>(
   options: ReadOptions<T>,
 ): Promise<T> {
-  const { key, freshMs, ttlSeconds, coalesce } = options;
-  const isFresh = (entry: Entry<unknown>) =>
-    Date.now() - entry.storedAt < freshMs;
+  const { key, freshMs, maxStaleMs, ttlSeconds, coalesce, isUsable } = options;
+  const isFresh = (entry: Entry<unknown>) => entryAgeMs(entry) < freshMs;
+  const isWithinMaxStale = (entry: Entry<unknown>) =>
+    maxStaleMs === undefined || entryAgeMs(entry) < maxStaleMs;
+  const valueIsUsable = (entry: Entry<unknown>) =>
+    !isUsable || isUsable(entry.value as T);
+
+  /**
+   * Drop only the rejected local generation. Do not delete shared — the
+   * runtime cache has no conditional delete, so a wipe can remove a newer
+   * write from another instance. Rejected shared entries are skipped on the
+   * next read via maxStale / isUsable and expire with the TTL.
+   */
+  const dropRejected = (rejected: Entry<unknown>) => {
+    const localNow = localEntries.get(key);
+    if (localNow && localNow.storedAt === rejected.storedAt) {
+      localEntries.delete(key);
+    }
+  };
 
   let entry = localEntries.get(key);
   // Local entries expire like shared ones, so an instance whose refreshes
   // keep failing stops serving data past its TTL.
-  if (entry && Date.now() - entry.storedAt >= ttlSeconds * 1000) {
+  if (entry && entryAgeMs(entry) >= ttlSeconds * 1000) {
     localEntries.delete(key);
     entry = undefined;
+  }
+  if (entry && (!isWithinMaxStale(entry) || !valueIsUsable(entry))) {
+    dropRejected(entry);
+    entry = localEntries.get(key);
   }
   if (!entry || !isFresh(entry)) {
     const shared = await readShared(
       key,
       entry ? STALE_SHARED_READ_TIMEOUT_MS : undefined,
     );
-    if (shared && (!entry || shared.storedAt > entry.storedAt)) {
+    if (
+      shared &&
+      isWithinMaxStale(shared) &&
+      valueIsUsable(shared) &&
+      (!entry || shared.storedAt > entry.storedAt)
+    ) {
       entry = shared;
       localEntries.set(key, shared);
+    } else if (
+      shared &&
+      (!isWithinMaxStale(shared) || !valueIsUsable(shared))
+    ) {
+      dropRejected(shared);
+      entry = localEntries.get(key) ?? entry;
     }
   }
 
   if (!entry && coalesce && !refreshing.has(key)) {
-    entry = await waitForLoadElsewhere(key, coalesce.waitMs);
+    entry = await waitForLoadElsewhere(
+      key,
+      coalesce.waitMs,
+      (candidate) => isWithinMaxStale(candidate) && valueIsUsable(candidate),
+    );
     if (entry) localEntries.set(key, entry);
   }
 

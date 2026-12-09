@@ -22,6 +22,10 @@ const pageSource = readFileSync(
   resolve(__dirname, '../../components/signal-page.tsx'),
   'utf8',
 );
+const descriptionBodySource = readFileSync(
+  resolve(__dirname, '../../components/signal-description-body.tsx'),
+  'utf8',
+);
 const feedSource = readFileSync(
   resolve(__dirname, '../../components/coherence-block.tsx'),
   'utf8',
@@ -106,7 +110,8 @@ describe('upvote cell shared by the list and the detail', () => {
     expect(pageSource).toContain('onClick={openChat}');
     expect(pageSource).toContain('openedDiscussionSlug');
     expect(pageSource).toContain('data-member-signal-detail');
-    expect(pageSource).toContain('prepareSignalDescriptionMarkdown');
+    expect(pageSource).toContain('<SignalDescriptionBody');
+    expect(descriptionBodySource).toContain('prepareSignalDescriptionMarkdown');
     expect(pageSource).toContain('data-testid="signal-page-origin"');
     expect(pageSource).toContain('layout="row"');
     expect(pageSource).not.toContain('gap-x-[clamp(1.5rem,6cqi,5rem)]');

@@ -65,6 +65,16 @@ vi.mock('../deal-panel', () => ({
   DealPanel: () => <div data-testid="deal-panel" />,
 }));
 
+vi.mock('@hypha-platform/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@hypha-platform/ui')>();
+  return {
+    ...actual,
+    MarkdownSuspense: ({ children }: { children?: string }) => (
+      <div>{children}</div>
+    ),
+  };
+});
+
 const useMembers = (() => ({
   persons: { data: [] },
   spaces: { data: [] },
