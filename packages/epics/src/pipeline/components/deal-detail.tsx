@@ -18,6 +18,7 @@ import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { RecordPager } from '../../common/record-pager';
 import type { UseMembers } from '../../spaces';
 import { shouldClosePipelineDetailChat } from '../lib/deal-detail-chat';
+import { DealNotesBody } from './deal-notes-body';
 import { DealPanel } from './deal-panel';
 
 const TITLE_CLASS =
@@ -79,12 +80,9 @@ function DealDescription({
   if (readOnly) {
     if (!display) return null;
     return (
-      <p
-        className="m-0 max-w-[72ch] whitespace-pre-wrap text-2 leading-[1.7] text-foreground/90"
-        data-testid="deal-description"
-      >
-        {display}
-      </p>
+      <div data-testid="deal-description">
+        <DealNotesBody source={notes ?? ''} />
+      </div>
     );
   }
 
@@ -144,12 +142,9 @@ function DealDescription({
   return (
     <div className="flex w-full min-w-0 items-center gap-3">
       {display ? (
-        <p
-          className="m-0 min-w-0 flex-1 whitespace-pre-wrap text-2 leading-[1.7] text-foreground/90"
-          data-testid="deal-description"
-        >
-          {display}
-        </p>
+        <div className="min-w-0 flex-1" data-testid="deal-description">
+          <DealNotesBody source={notes ?? ''} />
+        </div>
       ) : (
         <div className="min-w-0 flex-1" aria-hidden />
       )}
