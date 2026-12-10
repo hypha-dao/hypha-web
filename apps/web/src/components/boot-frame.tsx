@@ -98,28 +98,28 @@ export function BootFrame({
 }) {
   const pathname = usePathname() ?? '';
   const [showThisVisit] = useState(() => !isBootDismissed());
-  // Head bootstrap + this class: ThemeProvider's script arrives too late in the tree.
-  const [dark] = useState(() => isStoredThemeDark());
-  if (typeof window !== 'undefined') noteBootPath(pathname);
+  // First render must match the server. Reading the saved theme or space
+  // mark here makes the phone HTML differ and React logs minified error #418.
+  const [dark, setDark] = useState(false);
 
   // Follow the live URL so a root→space redirect can swap to the space mark
   // without tearing the splash down early.
   const surface = resolveBootSurface(pathname);
   const spaceSlug = surface.kind === 'space' ? surface.slug : null;
-  const [spaceBrand, setSpaceBrand] = useState<BootSpaceBrand | null>(() =>
-    spaceSlug ? readBootSpaceBrand(spaceSlug) : null,
-  );
+  const [spaceBrand, setSpaceBrand] = useState<BootSpaceBrand | null>(null);
   const onSpaceBrand = useCallback((brand: BootSpaceBrand | null) => {
     setSpaceBrand(brand);
   }, []);
 
   useLayoutEffect(() => {
+    noteBootPath(pathname);
+    setDark(isStoredThemeDark());
     if (!spaceSlug) {
       setSpaceBrand(null);
       return;
     }
     setSpaceBrand(readBootSpaceBrand(spaceSlug));
-  }, [spaceSlug]);
+  }, [pathname, spaceSlug]);
 
   const version = useSyncExternalStore(
     subscribeBootReady,
