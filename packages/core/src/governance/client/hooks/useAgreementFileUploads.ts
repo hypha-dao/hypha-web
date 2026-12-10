@@ -60,23 +60,24 @@ export const useAgreementFileUploads = (
                 uploadedFiles.leadImage = fileOrFiles;
               }
             } else if (key === 'attachments' && Array.isArray(fileOrFiles)) {
-              const kept = fileOrFiles.flatMap((item) => {
-                if (typeof item === 'string') return [item];
+              const kept: (string | Attachment)[] = [];
+              for (const item of fileOrFiles) {
+                if (typeof item === 'string') {
+                  kept.push(item);
+                  continue;
+                }
                 if (
                   item &&
                   typeof item === 'object' &&
                   !(item instanceof File) &&
                   'url' in item
                 ) {
-                  return [
-                    {
-                      name: (item as { name?: string }).name || '',
-                      url: (item as { url: string }).url,
-                    },
-                  ];
+                  kept.push({
+                    name: item.name || '',
+                    url: item.url,
+                  });
                 }
-                return [];
-              }) as (string | Attachment)[];
+              }
               const fileArray = fileOrFiles.filter(
                 (item) => item instanceof File,
               ) as File[];
