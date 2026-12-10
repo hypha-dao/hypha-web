@@ -347,6 +347,21 @@ describe('white-label shell', () => {
       expect(focused()).toBe('openMenu');
     });
 
+    it('closing on the backdrop or by picking a screen also returns focus to the menu button', async () => {
+      const { side, toggle, backdrop } = parts(render(shell()).container);
+      const focused = () => document.activeElement?.getAttribute('aria-label');
+      fireEvent.click(toggle());
+      fireEvent.click(backdrop() as Element);
+      expect(focused()).toBe('openMenu');
+
+      fireEvent.click(toggle());
+      const link = within(side).getByText('Members');
+      // jsdom cannot follow the link.
+      link.addEventListener('click', (e) => e.preventDefault());
+      fireEvent.click(link);
+      await waitFor(() => expect(focused()).toBe('openMenu'));
+    });
+
     it('while the menu lies over the page, the page is inert', () => {
       const { toggle } = parts(render(shell()).container);
       const column = screen.getByText('page').parentElement

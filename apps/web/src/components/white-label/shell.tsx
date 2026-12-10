@@ -187,7 +187,10 @@ export function WhiteLabelShell({
     const onPick = (event: MouseEvent) => {
       const target = event.target as Element;
       if (target.closest('[data-wl-sidebar] a')) {
-        setTimeout(() => setExpanded(false), 0);
+        setTimeout(() => {
+          focusToggle.current = true;
+          setExpanded(false);
+        }, 0);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -249,7 +252,10 @@ export function WhiteLabelShell({
           aria-hidden
           // Above the top bar, below the menu.
           style={{ position: 'fixed', inset: 0, zIndex: 45 }}
-          onClick={() => setExpanded(false)}
+          onClick={() => {
+            focusToggle.current = true;
+            setExpanded(false);
+          }}
         />
       ) : null}
       {/* Out of reach of keyboard and screen reader while the menu covers it. */}
