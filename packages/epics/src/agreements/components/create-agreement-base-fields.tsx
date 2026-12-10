@@ -86,10 +86,6 @@ const schemaCreateAgreementForm =
 
 export type CreateAgreementFormData = z.infer<typeof schemaCreateAgreementForm>;
 
-type AttachmentListItem = NonNullable<
-  CreateAgreementFormData['attachments']
->[number];
-
 export type CreateAgreementFormProps = {
   creator?: Creator;
   isLoading?: boolean;
@@ -195,9 +191,6 @@ export function CreateAgreementBaseFields({
     leadImage?: string;
     attachments?: (string | { name: string; url: string })[];
   } | null>(null);
-  const [existingAttachments, setExistingAttachments] = React.useState<
-    (string | { name: string; url: string })[]
-  >([]);
   const [imageFiles, setImageFiles] = React.useState<File[]>([]);
   const [documentFiles, setDocumentFiles] = React.useState<File[]>([]);
   const [keptImages, setKeptImages] = React.useState<AgreementMediaItem[]>([]);
@@ -217,10 +210,10 @@ export function CreateAgreementBaseFields({
       form.setValue(
         'attachments',
         [...images, ...documents, ...nextImageFiles, ...nextDocumentFiles],
-        { shouldDirty: true, shouldValidate: false },
+        { shouldDirty: true, shouldValidate: mode === 'memory' },
       );
     },
-    [form],
+    [form, mode],
   );
 
   React.useEffect(() => {
@@ -250,19 +243,12 @@ export function CreateAgreementBaseFields({
 
       setResubmitFormData(parsed);
       if (parsed.attachments && parsed.attachments.length > 0) {
-        setExistingAttachments(parsed.attachments);
-        if (mode !== 'memory') {
-          const split = splitAgreementAttachments(parsed.attachments);
-          setKeptImages(split.images);
-          setKeptDocuments(split.documents);
-          writeProposalAttachments(split.images, [], split.documents, []);
-        }
+        const split = splitAgreementAttachments(parsed.attachments);
+        setKeptImages(split.images);
+        setKeptDocuments(split.documents);
+        writeProposalAttachments(split.images, [], split.documents, []);
       }
-      if (
-        mode !== 'memory' &&
-        typeof parsed.videoUrl === 'string' &&
-        parsed.videoUrl.trim()
-      ) {
+      if (typeof parsed.videoUrl === 'string' && parsed.videoUrl.trim()) {
         form.setValue('videoUrl', parsed.videoUrl, { shouldDirty: false });
         setShowVideo(true);
       }
@@ -279,7 +265,7 @@ export function CreateAgreementBaseFields({
       console.error('Error reading resubmit form data:', error);
       sessionStorage.removeItem(RESUBMIT_FORM_DATA_KEY);
     }
-  }, [form, mode, pathname, writeProposalAttachments]);
+  }, [form, pathname, writeProposalAttachments]);
 
   const videoWarning = !showVideo
     ? null
@@ -294,7 +280,6 @@ export function CreateAgreementBaseFields({
     : null;
 
   React.useEffect(() => {
-    if (mode === 'memory') return;
     const current = form.getFieldState('videoUrl').error;
     if (!videoWarning) {
       if (current?.type === 'manual') form.clearErrors('videoUrl');
@@ -303,7 +288,7 @@ export function CreateAgreementBaseFields({
     if (current?.message !== videoWarning) {
       form.setError('videoUrl', { type: 'manual', message: videoWarning });
     }
-  }, [form, mode, videoWarning]);
+  }, [form, videoWarning]);
 
   const { space } = useSpaceBySlug(spaceSlug as string);
 
@@ -467,7 +452,11 @@ export function CreateAgreementBaseFields({
 
   const handleResetForm = React.useCallback(() => {
     form.reset();
-    setExistingAttachments([]);
+    setImageFiles([]);
+    setDocumentFiles([]);
+    setKeptImages([]);
+    setKeptDocuments([]);
+    setShowVideo(false);
     setResubmitFormData(null);
     try {
       sessionStorage.removeItem(RESUBMIT_FORM_DATA_KEY);
@@ -684,64 +673,6 @@ export function CreateAgreementBaseFields({
           </section>
         ) : null}
         <section className="min-w-0 max-w-full overflow-hidden rounded-none border border-border/70 bg-background-2 p-4 lg:p-6">
-          {mode === 'memory' ? (
-            <FormField
-              control={form.control}
-              name="attachments"
-              render={({ field }) => {
-                const fieldValue = field.value || [];
-                const newFiles = Array.isArray(fieldValue)
-                  ? fieldValue.filter((item) => item instanceof File)
-                  : [];
-                const mergedAttachments: AttachmentListItem[] = [
-                  ...existingAttachments,
-                  ...newFiles,
-                ];
-
-                return (
-                  <FormItem className="mb-6 min-w-0 max-w-full">
-                    <FormLabel className="mb-2 block gap-1 text-sm font-medium text-foreground">
-                      {tCoherence('newMemoryUploadDocumentsTitle')}{' '}
-                      <RequirementMark />
-                    </FormLabel>
-                    <FormControl>
-                      <AddAttachment
-                        label={attachmentLabel}
-                        onChange={(files) => {
-                          field.onChange(files);
-                          form.setValue(
-                            'attachments',
-                            [...existingAttachments, ...files],
-                            { shouldValidate: true, shouldDirty: true },
-                          );
-                        }}
-                        onExistingAttachmentsChange={(updated) => {
-                          setExistingAttachments(updated);
-                          form.setValue(
-                            'attachments',
-                            [...updated, ...newFiles],
-                            { shouldValidate: true, shouldDirty: true },
-                          );
-                        }}
-                        value={
-                          mergedAttachments.length > 0
-                            ? mergedAttachments
-                            : undefined
-                        }
-                        defaultAttachments={
-                          existingAttachments.length > 0
-                            ? existingAttachments
-                            : undefined
-                        }
-                      />
-                    </FormControl>
-                    <FormDescription />
-                    <FormMessage />
-                  </FormItem>
-                );
-              }}
-            />
-          ) : null}
           <FormField
             control={form.control}
             name="description"
@@ -776,158 +707,163 @@ export function CreateAgreementBaseFields({
               );
             }}
           />
-          {mode !== 'memory' ? (
-            <div
-              className="mt-6 flex min-w-0 flex-col gap-6"
-              data-testid="proposal-media"
-            >
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-medium text-foreground">
-                  {tMedia('signalFormMedia')}
-                </p>
-                <div role="group" aria-label={tMedia('signalFormMedia')}>
-                  <SignalImagePicker
-                    label={tMedia('signalFormImage')}
-                    hint={tMedia('signalFormImageHint')}
-                    accept={PROPOSAL_IMAGE_ACCEPT}
-                    maxFiles={Math.max(
-                      0,
-                      UPLOADTHING_STANDARD_MAX_FILE_COUNT -
-                        keptImages.length -
-                        keptDocuments.length -
-                        documentFiles.length,
-                    )}
-                    maxBytes={ALLOWED_IMAGE_FILE_SIZE}
-                    files={imageFiles}
-                    kept={keptImages}
-                    disabled={isLoading}
-                    onFilesChange={(files) => {
-                      setImageFiles(files);
-                      writeProposalAttachments(
-                        keptImages,
-                        files,
-                        keptDocuments,
-                        documentFiles,
-                      );
-                    }}
-                    onKeptChange={(updated) => {
-                      const images = updated.flatMap((item) => {
-                        const media = agreementMediaItem(item);
-                        return media ? [media] : [];
-                      });
-                      setKeptImages(images);
-                      writeProposalAttachments(
-                        images,
-                        imageFiles,
-                        keptDocuments,
-                        documentFiles,
-                      );
-                    }}
-                    beside={
-                      <button
-                        type="button"
-                        aria-pressed={showVideo}
-                        disabled={isLoading}
-                        data-testid="proposal-video-toggle"
-                        onClick={() => {
-                          if (showVideo) {
-                            form.setValue('videoUrl', '', {
-                              shouldDirty: true,
-                            });
-                            form.clearErrors('videoUrl');
-                          }
-                          setShowVideo((open) => !open);
-                        }}
-                        style={{ width: 112, height: 112 }}
-                        className={cn(
-                          'flex flex-col items-center justify-center gap-2 border px-2',
-                          showVideo
-                            ? 'border-foreground bg-foreground text-background'
-                            : 'border-border bg-background text-foreground hover:bg-neutral-2',
-                        )}
-                      >
-                        <Video
-                          className="size-5"
-                          strokeWidth={1.5}
-                          aria-hidden
-                        />
-                        <span className="text-center text-1 leading-tight">
-                          {tMedia('signalFormMediaVideo')}
-                        </span>
-                      </button>
-                    }
-                  />
-                </div>
-              </div>
-              {showVideo ? (
-                <FormField
-                  control={form.control}
-                  name="videoUrl"
-                  render={({ field }) => (
-                    <FormItem data-testid="proposal-video-field">
-                      <FormLabel className="text-foreground">
-                        {tMedia('signalFormVideo')}
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="url"
-                          disabled={isLoading}
-                          placeholder="https://"
-                          value={field.value ?? ''}
-                          onChange={(event) => field.onChange(event)}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {tMedia('signalFormVideoHint')}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ) : null}
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-medium text-foreground">
-                  {tMedia('signalFormAttachments')}
-                </p>
-                <AddAttachment
-                  accept={PROPOSAL_DOCUMENT_ACCEPT}
+          <div
+            className="mt-6 flex min-w-0 flex-col gap-6"
+            data-testid="proposal-media"
+          >
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium text-foreground">
+                {tMedia('signalFormMedia')}
+                {mode === 'memory' ? (
+                  <>
+                    {' '}
+                    <RequirementMark />
+                  </>
+                ) : null}
+              </p>
+              <div role="group" aria-label={tMedia('signalFormMedia')}>
+                <SignalImagePicker
+                  label={tMedia('signalFormImage')}
+                  hint={tMedia('signalFormImageHint')}
+                  accept={PROPOSAL_IMAGE_ACCEPT}
                   maxFiles={Math.max(
                     0,
                     UPLOADTHING_STANDARD_MAX_FILE_COUNT -
                       keptImages.length -
                       keptDocuments.length -
-                      imageFiles.length,
+                      documentFiles.length,
                   )}
                   maxBytes={ALLOWED_IMAGE_FILE_SIZE}
-                  label={attachmentLabel}
-                  value={[...keptDocuments, ...documentFiles]}
-                  defaultAttachments={keptDocuments}
-                  onChange={(files) => {
-                    setDocumentFiles(files);
+                  files={imageFiles}
+                  kept={keptImages}
+                  disabled={isLoading}
+                  onFilesChange={(files) => {
+                    setImageFiles(files);
                     writeProposalAttachments(
                       keptImages,
-                      imageFiles,
-                      keptDocuments,
                       files,
-                    );
-                  }}
-                  onExistingAttachmentsChange={(updated) => {
-                    const documents = updated.flatMap((item) => {
-                      const media = agreementMediaItem(item);
-                      return media ? [media] : [];
-                    });
-                    setKeptDocuments(documents);
-                    writeProposalAttachments(
-                      keptImages,
-                      imageFiles,
-                      documents,
+                      keptDocuments,
                       documentFiles,
                     );
                   }}
+                  onKeptChange={(updated) => {
+                    const images = updated.flatMap((item) => {
+                      const media = agreementMediaItem(item);
+                      return media ? [media] : [];
+                    });
+                    setKeptImages(images);
+                    writeProposalAttachments(
+                      images,
+                      imageFiles,
+                      keptDocuments,
+                      documentFiles,
+                    );
+                  }}
+                  beside={
+                    <button
+                      type="button"
+                      aria-pressed={showVideo}
+                      disabled={isLoading}
+                      data-testid="proposal-video-toggle"
+                      onClick={() => {
+                        if (showVideo) {
+                          form.setValue('videoUrl', '', {
+                            shouldDirty: true,
+                          });
+                          form.clearErrors('videoUrl');
+                        }
+                        setShowVideo((open) => !open);
+                      }}
+                      style={{ width: 112, height: 112 }}
+                      className={cn(
+                        'flex flex-col items-center justify-center gap-2 border px-2',
+                        showVideo
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border bg-background text-foreground hover:bg-neutral-2',
+                      )}
+                    >
+                      <Video className="size-5" strokeWidth={1.5} aria-hidden />
+                      <span className="text-center text-1 leading-tight">
+                        {tMedia('signalFormMediaVideo')}
+                      </span>
+                    </button>
+                  }
                 />
               </div>
             </div>
-          ) : null}
+            {showVideo ? (
+              <FormField
+                control={form.control}
+                name="videoUrl"
+                render={({ field }) => (
+                  <FormItem data-testid="proposal-video-field">
+                    <FormLabel className="text-foreground">
+                      {tMedia('signalFormVideo')}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        type="url"
+                        disabled={isLoading}
+                        placeholder="https://"
+                        value={field.value ?? ''}
+                        onChange={(event) => field.onChange(event)}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {tMedia('signalFormVideoHint')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : null}
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium text-foreground">
+                {tMedia('signalFormAttachments')}
+              </p>
+              <AddAttachment
+                accept={PROPOSAL_DOCUMENT_ACCEPT}
+                maxFiles={Math.max(
+                  0,
+                  UPLOADTHING_STANDARD_MAX_FILE_COUNT -
+                    keptImages.length -
+                    keptDocuments.length -
+                    imageFiles.length,
+                )}
+                maxBytes={ALLOWED_IMAGE_FILE_SIZE}
+                label={attachmentLabel}
+                value={[...keptDocuments, ...documentFiles]}
+                defaultAttachments={keptDocuments}
+                onChange={(files) => {
+                  setDocumentFiles(files);
+                  writeProposalAttachments(
+                    keptImages,
+                    imageFiles,
+                    keptDocuments,
+                    files,
+                  );
+                }}
+                onExistingAttachmentsChange={(updated) => {
+                  const documents = updated.flatMap((item) => {
+                    const media = agreementMediaItem(item);
+                    return media ? [media] : [];
+                  });
+                  setKeptDocuments(documents);
+                  writeProposalAttachments(
+                    keptImages,
+                    imageFiles,
+                    documents,
+                    documentFiles,
+                  );
+                }}
+              />
+            </div>
+            {mode === 'memory' && form.formState.errors.attachments?.message ? (
+              <p className="text-sm font-medium text-destructive">
+                {String(form.formState.errors.attachments.message)}
+              </p>
+            ) : null}
+          </div>
         </section>
       </div>
     </>
