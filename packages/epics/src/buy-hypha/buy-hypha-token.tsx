@@ -38,6 +38,7 @@ export function BuyHyphaToken({
   const [optimisticPurchaseId, setOptimisticPurchaseId] = useState<
     string | null
   >(null);
+  const [investingAgain, setInvestingAgain] = useState(false);
 
   const {
     data: purchase,
@@ -117,6 +118,7 @@ export function BuyHyphaToken({
       if (submitting) return;
       // Navigate immediately. submitted_at bookkeeping must not block the
       // thank-you step, and this click must never wait for funds to land.
+      setInvestingAgain(false);
       setOptimisticSubmitted(true);
       setOptimisticPurchaseId(purchase?.id ?? null);
       setSubmitting(true);
@@ -173,9 +175,8 @@ export function BuyHyphaToken({
     purchaseIntendedAmount: purchase?.intendedAmount ?? null,
     purchaseIntendedCurrency: purchase?.intendedCurrency ?? null,
     purchaseIntendedHyphaAmount: purchase?.intendedHyphaAmount ?? null,
-    profileHref: person?.slug
-      ? `/${locale}/profile/${encodeURIComponent(person.slug)}`
-      : `/${locale}/profile`,
+    walletHref: `/${locale}/my-wallet`,
+    investingAgain,
     submitting,
     submitError: null,
     onSignIn: () => {
@@ -183,6 +184,9 @@ export function BuyHyphaToken({
     },
     onSentTransfer: (amount, currency) => {
       void onSentTransfer(amount, currency);
+    },
+    onInvestAgain: () => {
+      setInvestingAgain(true);
     },
     onRetry,
     eurUsdRate,

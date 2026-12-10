@@ -34,13 +34,15 @@ function previewView(state: BuyHyphaPreviewState): BuyHyphaCheckoutView {
       return {
         kind: 'pending',
         walletAddress: BUY_HYPHA_PREVIEW_WALLET,
-        profileHref: '/en/profile',
+        walletHref: '/en/my-wallet',
+        onInvestAgain: noop,
       };
     case 'received':
       return {
         kind: 'received',
         walletAddress: BUY_HYPHA_PREVIEW_WALLET,
-        profileHref: '/en/profile',
+        walletHref: '/en/my-wallet',
+        onInvestAgain: noop,
       };
     case 'unavailable':
       return {

@@ -43,10 +43,11 @@ vi.mock('next-intl', () => ({
         receivedBody: 'HYPHA will be sent to your wallet.',
         thankYou: 'Thank you!',
         depositToAddress:
-          "Your HYPHA will be sent to {shortAddress} within 24 hours. Once it arrives, you'll find it on your profile.",
+          "Your HYPHA will be sent to {shortAddress} within 24 hours. Once it arrives, you'll find it in your wallet.",
         depositToAccount:
-          "Your HYPHA will be sent within 24 hours. Once it arrives, you'll find it on your profile.",
-        viewProfile: 'View your profile',
+          "Your HYPHA will be sent within 24 hours. Once it arrives, you'll find it in your wallet.",
+        viewWallet: 'View your wallet',
+        investAgain: 'Invest again',
         error: 'Something went wrong. Try again.',
         noWallet: 'Your account needs a wallet.',
         howItWorks: 'How it works',
@@ -364,46 +365,55 @@ describe('BuyHyphaCheckout', () => {
   });
 
   it('shows the thank-you step after the transfer is marked sent', () => {
+    const onInvestAgain = vi.fn();
     render(
       <BuyHyphaCheckout
         view={{
           kind: 'pending',
           walletAddress: '0xA11CE00000000000000000000000000000000B0B',
-          profileHref: '/en/profile/ada',
+          walletHref: '/en/my-wallet',
+          onInvestAgain,
         }}
       />,
     );
     expect(screen.getByRole('heading', { name: 'Thank you!' })).toBeTruthy();
     expect(
       screen.getByText(
-        "Your HYPHA will be sent to 0xA11C…0B0B within 24 hours. Once it arrives, you'll find it on your profile.",
+        "Your HYPHA will be sent to 0xA11C…0B0B within 24 hours. Once it arrives, you'll find it in your wallet.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Not yet received')).toBeNull();
     expect(screen.queryByText('Received')).toBeNull();
     expect(
       screen
-        .getByRole('link', { name: 'View your profile' })
+        .getByRole('link', { name: 'View your wallet' })
         .getAttribute('href'),
-    ).toBe('/en/profile/ada');
+    ).toBe('/en/my-wallet');
+    expect(
+      screen.queryByRole('link', { name: 'View your profile' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Invest again' }));
+    expect(onInvestAgain).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Transfer submitted')).toBeNull();
     expect(screen.queryByText('HYPHA-K7M2Q9NX')).toBeNull();
   });
 
   it('shows the same thank-you step when the purchase is already received', () => {
+    const onInvestAgain = vi.fn();
     render(
       <BuyHyphaCheckout
         view={{
           kind: 'received',
           walletAddress: '0xA11CE00000000000000000000000000000000B0B',
-          profileHref: '/en/profile/ada',
+          walletHref: '/en/my-wallet',
+          onInvestAgain,
         }}
       />,
     );
     expect(screen.getByRole('heading', { name: 'Thank you!' })).toBeTruthy();
     expect(
       screen.getByText(
-        "Your HYPHA will be sent to 0xA11C…0B0B within 24 hours. Once it arrives, you'll find it on your profile.",
+        "Your HYPHA will be sent to 0xA11C…0B0B within 24 hours. Once it arrives, you'll find it in your wallet.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Received')).toBeNull();
@@ -411,9 +421,9 @@ describe('BuyHyphaCheckout', () => {
     expect(screen.queryByText('Transfer received')).toBeNull();
     expect(
       screen
-        .getByRole('link', { name: 'View your profile' })
+        .getByRole('link', { name: 'View your wallet' })
         .getAttribute('href'),
-    ).toBe('/en/profile/ada');
+    ).toBe('/en/my-wallet');
   });
 
   it('keeps the transfer layout while preparing the account', () => {

@@ -4,6 +4,7 @@ import { resolveBuyHyphaView } from '../buy-hypha-view';
 
 const onSignIn = vi.fn();
 const onSentTransfer = vi.fn();
+const onInvestAgain = vi.fn();
 const onRetry = vi.fn();
 
 function baseInput(
@@ -25,11 +26,13 @@ function baseInput(
     purchaseIntendedAmount: '10000.00',
     purchaseIntendedCurrency: 'usd',
     purchaseIntendedHyphaAmount: '40000.00',
-    profileHref: '/en/profile/ada',
+    walletHref: '/en/my-wallet',
+    investingAgain: false,
     submitting: false,
     submitError: null,
     onSignIn,
     onSentTransfer,
+    onInvestAgain,
     onRetry,
     ...overrides,
   };
@@ -61,7 +64,22 @@ describe('resolveBuyHyphaView', () => {
     expect(view.walletAddress).toBe(
       '0xA11CE00000000000000000000000000000000B0B',
     );
-    expect(view.profileHref).toBe('/en/profile/ada');
+    expect(view.walletHref).toBe('/en/my-wallet');
+    view.onInvestAgain();
+    expect(onInvestAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns to the transfer step with the same reference when investing again', () => {
+    const view = resolveBuyHyphaView(
+      baseInput({
+        purchaseStatus: 'pending',
+        purchaseSubmitted: true,
+        investingAgain: true,
+      }),
+    );
+    expect(view.kind).toBe('bank');
+    if (view.kind !== 'bank') return;
+    expect(view.transferReference).toBe('HYPHA-K7M2Q9NX');
   });
 
   it('shows the thank-you step on an optimistic submit before the row is pending', () => {
@@ -72,9 +90,10 @@ describe('resolveBuyHyphaView', () => {
   });
 
   it('shows received when the purchase record says so', () => {
-    expect(
-      resolveBuyHyphaView(baseInput({ purchaseStatus: 'received' })).kind,
-    ).toBe('received');
+    const view = resolveBuyHyphaView(baseInput({ purchaseStatus: 'received' }));
+    expect(view.kind).toBe('received');
+    if (view.kind !== 'received') return;
+    expect(view.walletHref).toBe('/en/my-wallet');
   });
 
   it('shows a fresh calculator for a new pending purchase after a received one', () => {
