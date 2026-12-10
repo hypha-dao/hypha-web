@@ -56,19 +56,23 @@ export function SpaceTabAccessWrapper({
   });
   const accessUiReady = useAccessUiReady();
 
-  // Wait for auth, the on-chain access level, and the direct member/delegate
-  // read. Do not block the deny path on slow org/sibling checks — those left
-  // Belica on an empty tab under the renewal banner with no Request Invite.
-  // If the user later resolves to LOGGED_IN_ORG / LOGGED_IN_SPACE, checkAccess
-  // flips and children mount.
+  // Wait for auth and the on-chain access level. The direct member/delegate
+  // read only blocks when the current state would still be denied — a public
+  // or network tab can render as soon as visibility is known. Do not block
+  // the deny path on slow org/sibling checks — those left Belica on an empty
+  // tab under the renewal banner with no Request Invite. If the user later
+  // resolves to LOGGED_IN_ORG / LOGGED_IN_SPACE, checkAccess flips and
+  // children mount.
+  const accessKnown = access !== undefined;
+  const alreadyGranted = accessKnown && checkAccess(access, userState);
   const isAccessLevelPending =
     !accessUiReady ||
     !effectiveSpaceId ||
     isAuthLoading ||
     isDiscoverabilityLoading ||
-    isDirectAccessPending;
+    (isDirectAccessPending && !alreadyGranted);
 
-  if (isAccessLevelPending || access === undefined) {
+  if (isAccessLevelPending || !accessKnown) {
     return (
       pendingFallback ?? (
         <div
@@ -84,9 +88,7 @@ export function SpaceTabAccessWrapper({
     );
   }
 
-  const hasAccess = checkAccess(access, userState);
-
-  if (!hasAccess) {
+  if (!alreadyGranted) {
     return (
       <SpaceAccessDenied
         userState={userState}

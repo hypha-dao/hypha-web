@@ -114,12 +114,18 @@ export function BootFrame({
   useLayoutEffect(() => {
     noteBootPath(pathname);
     setDark(isStoredThemeDark());
+  }, [pathname]);
+
+  // Keyed by slug only. A locale swap changes the path but not the slug
+  // (`/en/dho/team` → `/es/dho/team`). Re-reading the cache there would wipe a
+  // title the splash already fetched when the write did not stick.
+  useLayoutEffect(() => {
     if (!spaceSlug) {
       setSpaceBrand(null);
       return;
     }
     setSpaceBrand(readBootSpaceBrand(spaceSlug));
-  }, [pathname, spaceSlug]);
+  }, [spaceSlug]);
 
   const version = useSyncExternalStore(
     subscribeBootReady,

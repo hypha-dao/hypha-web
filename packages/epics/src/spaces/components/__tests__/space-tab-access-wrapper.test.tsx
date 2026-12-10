@@ -10,6 +10,7 @@ const gate = vi.hoisted(() => ({
   discoverabilityLoading: false,
   userState: 'LOGGED_IN',
   directPending: false,
+  granted: false,
 }));
 
 vi.mock('@hypha-platform/authentication', () => ({
@@ -38,7 +39,7 @@ vi.mock('../space-access-denied', () => ({
   SpaceAccessDenied: () => <p>access-denied</p>,
 }));
 vi.mock('../../utils/transparency-access', () => ({
-  checkAccess: () => false,
+  checkAccess: () => gate.granted,
 }));
 
 import { SpaceTabAccessWrapper } from '../space-tab-access-wrapper';
@@ -57,6 +58,7 @@ describe('SpaceTabAccessWrapper first paint', () => {
     gate.discoverabilityLoading = false;
     gate.userState = 'LOGGED_IN';
     gate.directPending = false;
+    gate.granted = false;
   });
 
   it('server HTML stays on the skeleton when the browser would already deny', () => {
@@ -77,5 +79,13 @@ describe('SpaceTabAccessWrapper first paint', () => {
     const view = render(tree);
     expect(view.getAllByText('pending-skeleton').length).toBeGreaterThan(0);
     expect(view.queryByText('access-denied')).toBeNull();
+  });
+
+  it('after hydration, shows the tab when access is already granted', () => {
+    gate.granted = true;
+    gate.directPending = true;
+    const view = render(tree);
+    expect(view.getByText('space-activity')).toBeTruthy();
+    expect(view.queryByText('pending-skeleton')).toBeNull();
   });
 });
