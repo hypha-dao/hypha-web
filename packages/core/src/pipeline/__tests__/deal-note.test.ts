@@ -97,6 +97,15 @@ describe('deal note storage', () => {
     ]);
   });
 
+  it('keeps a typed trailer when the note has no media', () => {
+    const typed = 'note\n<!-- hypha-deal-note-attachments\n[]\n-->';
+    const stored = packDealNote(typed, emptyMedia);
+    expect(unpackDealNote(stored)).toEqual({
+      markdown: typed,
+      ...emptyMedia,
+    });
+  });
+
   it('keeps a note that merely mentions the trailer marker', () => {
     const prose =
       'Notes can mention <!-- hypha-deal-note-attachments in passing';

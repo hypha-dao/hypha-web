@@ -112,6 +112,13 @@ export function DealNoteComposer({
     [tAgreementFlow],
   );
   const videoProblem = showVideo ? signalVideoLinkProblem(videoUrl) : null;
+  const reportOversized = (tooLarge: boolean) => {
+    setDropError(
+      tooLarge
+        ? t('fields.fileTooLarge', { max: SIGNAL_MEDIA_MAX_LABEL })
+        : null,
+    );
+  };
   const videoWarning =
     videoProblem === 'blocked'
       ? tMedia('signalFormVideoBlocked', {
@@ -146,11 +153,7 @@ export function DealNoteComposer({
       );
       onImageFilesChange(imagesTaken.files);
       onDocumentFilesChange(documentsTaken.files);
-      setDropError(
-        imagesTaken.tooLarge || documentsTaken.tooLarge
-          ? t('fields.fileTooLarge', { max: SIGNAL_MEDIA_MAX_LABEL })
-          : null,
-      );
+      reportOversized(imagesTaken.tooLarge || documentsTaken.tooLarge);
     }
     const droppedVideo = videoUrlFromDropText(dropText(event.dataTransfer));
     if (droppedVideo) {
@@ -222,6 +225,7 @@ export function DealNoteComposer({
                 if (!disabled) onImagesChange(asNoteFiles(updated));
               }}
               disabled={disabled}
+              onOversizedFiles={reportOversized}
               beside={
                 <button
                   type="button"
@@ -286,6 +290,7 @@ export function DealNoteComposer({
             value={[...documents, ...documentFiles]}
             defaultAttachments={documents}
             disabled={disabled}
+            onOversizedFiles={reportOversized}
             onChange={(files) => {
               if (!disabled) onDocumentFilesChange(files);
             }}

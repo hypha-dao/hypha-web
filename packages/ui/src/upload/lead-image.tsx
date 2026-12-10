@@ -113,14 +113,20 @@ export const UploadLeadImage = ({
       ? defaultImage
       : null,
   );
-  const { replace, revoke, url } = useBlobPreview();
+  const {
+    replace: replacePreview,
+    revoke: revokePreview,
+    url: previewUrl,
+  } = useBlobPreview();
+  const { replace: replaceCrop, revoke: revokeCrop } = useBlobPreview();
 
   // Sync remote/string defaults only. Do not clear preview when `defaultImage`
   // becomes undefined because the parent form value is a File — that transition
   // would wipe the crop/local preview right after the first upload.
+  // A remote update must not revoke the crop source: the dialog still uses it.
   React.useEffect(() => {
     const apply = (next: string | null) => {
-      if (url.current && url.current !== next) revoke();
+      if (previewUrl.current && previewUrl.current !== next) revokePreview();
       setPreview(next);
     };
     if (defaultImage === null) {
@@ -130,7 +136,7 @@ export const UploadLeadImage = ({
     if (typeof defaultImage === 'string') {
       apply(defaultImage.trim().length === 0 ? null : defaultImage);
     }
-  }, [defaultImage, revoke, url]);
+  }, [defaultImage, previewUrl, revokePreview]);
 
   const [imageSrc, setImageSrc] = React.useState<string | null>(null);
   const [cropBox, setCropBox] = React.useState({ x: 0, y: 0 });
@@ -147,7 +153,9 @@ export const UploadLeadImage = ({
     (acceptedFiles: File[]) => {
       setError(null);
       if (!acceptedFiles.length) {
-        revoke();
+        revokePreview();
+        revokeCrop();
+        setImageSrc(null);
         setPreview(
           defaultImage === null
             ? null
@@ -162,15 +170,22 @@ export const UploadLeadImage = ({
       const file = acceptedFiles[0];
       if (!file) return;
 
-      const previewUrl = replace(file);
       if (enableImageResizer) {
-        setImageSrc(previewUrl);
+        setImageSrc(replaceCrop(file));
       } else {
-        setPreview(previewUrl);
+        setPreview(replacePreview(file));
         onChange(file);
       }
     },
-    [replace, revoke, onChange, defaultImage, enableImageResizer],
+    [
+      replaceCrop,
+      replacePreview,
+      revokeCrop,
+      revokePreview,
+      onChange,
+      defaultImage,
+      enableImageResizer,
+    ],
   );
 
   const onDropRejected = React.useCallback(
@@ -203,7 +218,7 @@ export const UploadLeadImage = ({
       croppedAreaPixels,
       outputMimeType,
     );
-    revoke();
+    revokeCrop();
     setPreview(croppedImageUrl);
 
     const fileExtension = outputMimeType === 'image/png' ? 'png' : 'jpg';
@@ -211,7 +226,7 @@ export const UploadLeadImage = ({
     onChange(file);
 
     setImageSrc(null);
-  }, [imageSrc, croppedAreaPixels, onChange, outputMimeType, revoke]);
+  }, [imageSrc, croppedAreaPixels, onChange, outputMimeType, revokeCrop]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -270,7 +285,7 @@ export const UploadLeadImage = ({
         open={Boolean(enableImageResizer && imageSrc)}
         onOpenChange={(open) => {
           if (!open) {
-            revoke();
+            revokeCrop();
             setImageSrc(null);
           }
         }}
@@ -312,7 +327,7 @@ export const UploadLeadImage = ({
               colorVariant="neutral"
               size="lg"
               onClick={() => {
-                revoke();
+                revokeCrop();
                 setImageSrc(null);
               }}
             >

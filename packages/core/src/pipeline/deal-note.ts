@@ -73,7 +73,9 @@ export function packDealNote(
   const body = markdown.trim();
   const files = normalizeMedia(media);
   if (!body && !hasMedia(files)) return null;
-  if (!hasMedia(files)) return body;
+  // A typed trailer must stay in the note. An outer trailer keeps unpack from
+  // treating that text as the stored media, even when this note has none.
+  if (!hasMedia(files) && !body.includes(TRAILER_START)) return body;
   const trailer = `${TRAILER_START}\n${trailerJson(files)}\n${TRAILER_END}`;
   return body ? `${body}\n\n${trailer}` : trailer;
 }

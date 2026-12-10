@@ -34,6 +34,8 @@ interface AddAttachmentProps {
   hideTrigger?: boolean;
   /** Ignore new files and removals, for example while a save is in flight. */
   disabled?: boolean;
+  /** True when the selection included a file over `maxBytes`. Valid files stay. */
+  onOversizedFiles?: (tooLarge: boolean) => void;
 }
 
 export type AddAttachmentHandle = {
@@ -71,6 +73,7 @@ export const AddAttachment = React.forwardRef<
     maxBytes,
     hideTrigger = false,
     disabled = false,
+    onOversizedFiles,
   },
   ref,
 ) {
@@ -107,11 +110,16 @@ export const AddAttachment = React.forwardRef<
 
   const handleUpload = (files: FileList) => {
     if (disabled) return;
+    let tooLarge = false;
     const incoming = Array.from(files).filter((file) => {
       if (accept && !fileMatchesAccept(file, accept)) return false;
-      if (maxBytes != null && file.size > maxBytes) return false;
+      if (maxBytes != null && file.size > maxBytes) {
+        tooLarge = true;
+        return false;
+      }
       return true;
     });
+    onOversizedFiles?.(tooLarge);
     const room =
       maxFiles == null
         ? incoming
