@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import * as React from 'react';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,7 +29,7 @@ let available = {
 let settled = { energy: true, pipeline: true };
 /** `null`: the client fetch has not returned the Space yet. */
 let fetched: { screenLayout: Record<string, unknown> | null } | null = null;
-let desktop = true;
+let width = 1440;
 
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
 vi.mock('next-intl', () => ({ useTranslations: () => (k: string) => k }));
@@ -45,6 +47,7 @@ vi.mock('@hypha-platform/ui', () => {
     <>{children}</>
   );
   return {
+    MOBILE_BREAKPOINT_PX: 768,
     Avatar: ({ children }: { children: React.ReactNode }) => (
       <span>{children}</span>
     ),
@@ -88,14 +91,21 @@ vi.mock('@hypha-platform/ui', () => {
       collapsible,
       side,
       variant: _v,
+      railBreakpoint,
       ...rest
     }: {
       children: React.ReactNode;
       collapsible?: string;
       side?: string;
       variant?: string;
+      railBreakpoint?: string;
     } & Record<string, unknown>) => (
-      <aside {...rest} data-collapsible-mode={collapsible} data-side={side}>
+      <aside
+        {...rest}
+        data-collapsible-mode={collapsible}
+        data-side={side}
+        data-rail-breakpoint={railBreakpoint}
+      >
         {children}
       </aside>
     ),
@@ -185,9 +195,9 @@ describe('white-label shell', () => {
     };
     settled = { energy: true, pipeline: true };
     fetched = null;
-    desktop = true;
+    width = 1440;
     window.matchMedia = ((query: string) => ({
-      matches: desktop,
+      matches: width >= Number(/\d+/.exec(query)?.[0]),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -249,13 +259,131 @@ describe('white-label shell', () => {
   });
 
   it('below xl: no left chrome width and the menu cannot be open', () => {
-    desktop = false;
+    width = 1100;
     const { container } = render(shell());
     const shellEl = container.querySelector('[data-wl-shell]') as HTMLElement;
     fireEvent.click(
       container.querySelector('[data-wl-menu-toggle]') as HTMLButtonElement,
     );
     expect(shellEl.dataset.open).toBe('false');
+    expect(
+      document.documentElement.style.getPropertyValue('--sidebar-left-width'),
+    ).toBe('0px');
+  });
+
+  describe('in the frame (rail from md)', () => {
+    const left = () =>
+      document.documentElement.style.getPropertyValue('--sidebar-left-width');
+    const parts = (container: HTMLElement) => ({
+      side: container.querySelector('[data-wl-sidebar]') as HTMLElement,
+      bar: container.querySelector('[data-wl-bottom-bar]') as HTMLElement,
+      shellEl: container.querySelector('[data-wl-shell]') as HTMLElement,
+      toggle: () =>
+        container.querySelector('[data-wl-menu-toggle]') as HTMLButtonElement,
+      backdrop: () => container.querySelector('[data-wl-menu-backdrop]'),
+    });
+    beforeEach(() => {
+      ctx = { mode: 'embed', spaceSlug: 's', lang: 'en' };
+      width = 1100;
+    });
+
+    it('between md and xl the rail is on and the bottom bar is off', () => {
+      const { side, bar } = parts(render(shell()).container);
+      expect(side.dataset.railBreakpoint).toBe('md');
+      expect(bar.className).toMatch(/\bmd:hidden\b/);
+      expect(bar.className).not.toMatch(/\bxl:hidden\b/);
+      expect(left()).toBe('72px');
+    });
+
+    it('below md the bottom bar takes over', () => {
+      width = 390;
+      const { shellEl, toggle } = parts(render(shell()).container);
+      fireEvent.click(toggle());
+      expect(shellEl.dataset.open).toBe('false');
+      expect(left()).toBe('0px');
+    });
+
+    it('below xl the labelled menu lies over the page and closes on the backdrop, Escape or a screen', async () => {
+      // As in the app: the provider takes over link clicks in the capture
+      // phase, so the link's own handlers never run.
+      const { side, shellEl, toggle, backdrop } = parts(
+        render(
+          <div
+            onClickCapture={(e) => {
+              if (!(e.target as Element).closest('a')) return;
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
+            {shell()}
+          </div>,
+        ).container,
+      );
+      const closers = [
+        () => fireEvent.click(backdrop() as Element),
+        () => fireEvent.keyDown(window, { key: 'Escape' }),
+        () => fireEvent.click(within(side).getByText('Members')),
+      ];
+      for (const close of closers) {
+        fireEvent.click(toggle());
+        expect(shellEl.dataset.open).toBe('true');
+        expect(backdrop()).not.toBeNull();
+        expect(left()).toBe('72px');
+        close();
+        await waitFor(() => expect(shellEl.dataset.open).toBe('false'));
+        expect(backdrop()).toBeNull();
+      }
+    });
+
+    it('while the menu lies over the page, the page is inert', () => {
+      const { toggle } = parts(render(shell()).container);
+      const column = screen.getByText('page').parentElement
+        ?.parentElement as HTMLElement;
+      expect(column.hasAttribute('inert')).toBe(false);
+      fireEvent.click(toggle());
+      expect(column.hasAttribute('inert')).toBe(true);
+    });
+
+    it('a menu opened beside the page is closed when the frame narrows', () => {
+      width = 1440;
+      const listeners: (() => void)[] = [];
+      window.matchMedia = ((query: string) => ({
+        get matches() {
+          return width >= Number(/\d+/.exec(query)?.[0]);
+        },
+        media: query,
+        addEventListener: (_: string, l: () => void) => listeners.push(l),
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      const { shellEl, toggle, backdrop } = parts(render(shell()).container);
+      fireEvent.click(toggle());
+      width = 1100;
+      act(() => listeners.forEach((l) => l()));
+      expect(shellEl.dataset.open).toBe('false');
+      expect(backdrop()).toBeNull();
+    });
+
+    it('with the rail on, the page keeps no room for a bottom bar', () => {
+      render(shell());
+      expect(
+        document.documentElement.style.getPropertyValue('--mobile-tab-offset'),
+      ).toBe('0px');
+    });
+
+    it('from xl the menu pushes the page, as on a host', () => {
+      width = 1440;
+      const { toggle, backdrop } = parts(render(shell()).container);
+      fireEvent.click(toggle());
+      expect(backdrop()).toBeNull();
+      expect(left()).toBe('320px');
+    });
+  });
+
+  it('a mapped host keeps the rail from xl', () => {
+    width = 1100;
+    const { container } = render(shell());
+    const side = container.querySelector('[data-wl-sidebar]') as HTMLElement;
+    expect(side.dataset.railBreakpoint).toBe('xl');
     expect(
       document.documentElement.style.getPropertyValue('--sidebar-left-width'),
     ).toBe('0px');
