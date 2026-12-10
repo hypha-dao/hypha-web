@@ -136,6 +136,7 @@ export function SignalUpvoteCellChrome({
   figureLabel,
   allocationDirection = null,
   onAllocationClose,
+  allocates,
   allocationPanel,
   detailsOpen = false,
   onDetailsOpenChange,
@@ -159,7 +160,12 @@ export function SignalUpvoteCellChrome({
   /** Which arrow's allocation panel is open. `null` keeps it closed. */
   allocationDirection?: 'up' | 'down' | null;
   onAllocationClose?: () => void;
-  /** Token-voting panel. Present only when an arrow should allocate power. */
+  /**
+   * Arrows open an allocation dialog. Phones pass this without `allocationPanel`
+   * so the desktop popover stays unmounted and the arrows still announce a dialog.
+   */
+  allocates?: boolean;
+  /** Desktop token-voting panel. Omitted on phones, which use a bottom sheet. */
   allocationPanel?: React.ReactNode;
   detailsOpen?: boolean;
   onDetailsOpenChange?: (open: boolean) => void;
@@ -168,7 +174,7 @@ export function SignalUpvoteCellChrome({
   layout?: 'row' | 'stack';
 }) {
   const selected = direction ?? (pressed ? 'up' : null);
-  const allocates = allocationPanel != null;
+  const showsAllocation = allocates ?? allocationPanel != null;
   const Arrow = layout === 'stack' ? StackVoteArrow : VoteArrow;
   const up = (
     <Arrow
@@ -176,7 +182,7 @@ export function SignalUpvoteCellChrome({
       selected={selected}
       label={upLabel}
       disabled={voteDisabled}
-      allocates={allocates}
+      allocates={showsAllocation}
       expanded={allocationDirection === 'up'}
       onClick={() => onVoteUp?.()}
     />
@@ -187,7 +193,7 @@ export function SignalUpvoteCellChrome({
       selected={selected}
       label={downLabel}
       disabled={voteDisabled}
-      allocates={allocates}
+      allocates={showsAllocation}
       expanded={allocationDirection === 'down'}
       onClick={() => onVoteDown?.()}
     />
@@ -221,7 +227,7 @@ export function SignalUpvoteCellChrome({
   );
 
   const arrow = (node: React.ReactElement, side: 'up' | 'down') =>
-    allocates ? (
+    allocationPanel != null ? (
       <Popover
         open={allocationDirection === side}
         onOpenChange={(open) => {
