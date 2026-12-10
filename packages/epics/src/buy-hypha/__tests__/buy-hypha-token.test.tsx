@@ -45,7 +45,6 @@ vi.mock('next-intl', () => ({
         eurUsdRate: '1 EUR = {rate} USD · ECB',
         intendedAmount: 'Your investment',
         invalidAmount: 'Enter an amount.',
-        sendThisAmount: 'Send this amount with your reference.',
         tagline:
           'A simple way to invest in Hypha by bank transfer. Once your transfer arrives, HYPHA is sent to your wallet.',
         hypha: 'HYPHA',
@@ -65,14 +64,12 @@ vi.mock('next-intl', () => ({
         walletAddress: 'Your wallet',
         receivedTitle: 'Transfer received',
         receivedBody: 'HYPHA will be sent to your wallet.',
-        thankYou: 'Thank you',
+        thankYou: 'Thank you!',
         depositToAddress:
-          'HYPHA will be deposited to {address} within 24 hours.',
+          "Your HYPHA will be sent to {shortAddress} within 24 hours. Once it arrives, you'll find it on your profile.",
         depositToAccount:
-          'HYPHA will be deposited to your account within 24 hours.',
+          "Your HYPHA will be sent within 24 hours. Once it arrives, you'll find it on your profile.",
         viewProfile: 'View your profile',
-        receiptReceived: 'Received',
-        receiptNotYet: 'Not yet received',
         error: 'Something went wrong. Try again.',
         noWallet: 'Your account needs a wallet.',
         howItWorks: 'How it works',
@@ -412,8 +409,69 @@ describe('BuyHyphaToken', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: 'Thank you' }),
+      await screen.findByRole('heading', { name: 'Thank you!' }),
     ).toBeTruthy();
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull();
+  });
+
+  it('keeps the thank-you step after the server records submitted_at', async () => {
+    const submitUrl = `${PURCHASE_URL}/submit`;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes(submitUrl)) {
+          return jsonResponse({
+            ...pendingPurchase(),
+            submittedAt: '2026-12-10T11:00:00.000Z',
+          });
+        }
+        if (url.includes(PURCHASE_URL)) {
+          return jsonResponse(pendingPurchase());
+        }
+        if (url.includes(ACCOUNTS_URL)) {
+          return jsonResponse({
+            accounts: [
+              BUY_HYPHA_PREVIEW_EUR_ACCOUNT,
+              BUY_HYPHA_PREVIEW_USD_ACCOUNT,
+            ],
+            hasMore: false,
+            nextCursor: null,
+          });
+        }
+        if (url.includes('/api/v1/buy/eur-usd')) {
+          return jsonResponse({ rate: 1.08 });
+        }
+        if (url.includes('/api/v1/people/me')) {
+          return jsonResponse({ slug: 'ada' });
+        }
+        return jsonResponse({ error: 'not-found-sentinel' }, 404);
+      }),
+    );
+    renderToken();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: "I've sent the transfer" }),
+      ).toHaveProperty('disabled', true);
+    });
+    fireEvent.change(screen.getByLabelText('You invest'), {
+      target: { value: '10000' },
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: "I've sent the transfer" }),
+      ).toHaveProperty('disabled', false);
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: "I've sent the transfer" }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Thank you!' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull();
+    expect(screen.queryByLabelText('You invest')).toBeNull();
+    expect(screen.queryByText('Not yet received')).toBeNull();
   });
 });

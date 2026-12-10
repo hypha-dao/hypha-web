@@ -29,7 +29,6 @@ vi.mock('next-intl', () => ({
         eurUsdRate: '1 EUR = {rate} USD · ECB',
         intendedAmount: 'Your investment',
         invalidAmount: 'Enter an amount.',
-        sendThisAmount: 'Send this amount with your reference.',
         reference: 'Transfer reference',
         referenceHint: 'Include this exact reference on your transfer.',
         anyAmount: 'Send any amount.',
@@ -42,14 +41,12 @@ vi.mock('next-intl', () => ({
         walletAddress: 'Your wallet',
         receivedTitle: 'Transfer received',
         receivedBody: 'HYPHA will be sent to your wallet.',
-        thankYou: 'Thank you',
+        thankYou: 'Thank you!',
         depositToAddress:
-          'HYPHA will be deposited to {address} within 24 hours.',
+          "Your HYPHA will be sent to {shortAddress} within 24 hours. Once it arrives, you'll find it on your profile.",
         depositToAccount:
-          'HYPHA will be deposited to your account within 24 hours.',
+          "Your HYPHA will be sent within 24 hours. Once it arrives, you'll find it on your profile.",
         viewProfile: 'View your profile',
-        receiptReceived: 'Received',
-        receiptNotYet: 'Not yet received',
         error: 'Something went wrong. Try again.',
         noWallet: 'Your account needs a wallet.',
         howItWorks: 'How it works',
@@ -376,13 +373,14 @@ describe('BuyHyphaCheckout', () => {
         }}
       />,
     );
-    expect(screen.getByRole('heading', { name: 'Thank you' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Thank you!' })).toBeTruthy();
     expect(
       screen.getByText(
-        'HYPHA will be deposited to 0xA11C…0B0B within 24 hours.',
+        "Your HYPHA will be sent to 0xA11C…0B0B within 24 hours. Once it arrives, you'll find it on your profile.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Not yet received')).toBeTruthy();
+    expect(screen.queryByText('Not yet received')).toBeNull();
+    expect(screen.queryByText('Received')).toBeNull();
     expect(
       screen
         .getByRole('link', { name: 'View your profile' })
@@ -392,7 +390,7 @@ describe('BuyHyphaCheckout', () => {
     expect(screen.queryByText('HYPHA-K7M2Q9NX')).toBeNull();
   });
 
-  it('shows received status on the thank-you step without extra helper copy', () => {
+  it('shows the same thank-you step when the purchase is already received', () => {
     render(
       <BuyHyphaCheckout
         view={{
@@ -402,10 +400,20 @@ describe('BuyHyphaCheckout', () => {
         }}
       />,
     );
-    expect(screen.getByRole('heading', { name: 'Thank you' })).toBeTruthy();
-    expect(screen.getByText('Received')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Thank you!' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Your HYPHA will be sent to 0xA11C…0B0B within 24 hours. Once it arrives, you'll find it on your profile.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Received')).toBeNull();
     expect(screen.queryByText('Not yet received')).toBeNull();
     expect(screen.queryByText('Transfer received')).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'View your profile' })
+        .getAttribute('href'),
+    ).toBe('/en/profile/ada');
   });
 
   it('keeps the transfer layout while preparing the account', () => {

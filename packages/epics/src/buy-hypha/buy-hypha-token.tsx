@@ -130,6 +130,12 @@ export function BuyHyphaToken({
           currency,
         });
         await mutate(next, { revalidate: false });
+        // Server now owns submittedAt. Drop the click-scoped flags so a later
+        // pending purchase cannot inherit this confirmation.
+        if (next.submittedAt) {
+          setOptimisticSubmitted(false);
+          setOptimisticPurchaseId(null);
+        }
       } catch (error) {
         console.error(
           'buy-hypha: failed to record submitted_at; continuing to thank-you',

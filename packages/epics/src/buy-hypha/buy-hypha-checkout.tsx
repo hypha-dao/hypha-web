@@ -411,7 +411,6 @@ export function BuyHyphaCheckout({
   }
 
   if (view.kind === 'pending' || view.kind === 'received') {
-    const received = view.kind === 'received';
     const shortened = shortWalletAddress(view.walletAddress);
     return (
       <BuyShell space={space}>
@@ -421,11 +420,8 @@ export function BuyHyphaCheckout({
             <h1 className="craft-page-title text-6">{t('thankYou')}</h1>
             <p className="text-2 text-neutral-11">
               {shortened
-                ? t('depositToAddress', { address: shortened })
+                ? t('depositToAddress', { shortAddress: shortened })
                 : t('depositToAccount')}
-            </p>
-            <p className="text-2 text-muted-foreground">
-              {received ? t('receiptReceived') : t('receiptNotYet')}
             </p>
           </header>
           {view.profileHref ? (
