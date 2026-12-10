@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowRight, Check, Landmark, Loader2, Wallet } from 'lucide-react';
 import {
@@ -13,12 +14,12 @@ import {
   parseBuyAmount,
   parseInvestorInputAmount,
   quoteHyphaBuy,
+  shortWalletAddress,
   type BuyHyphaCurrency,
 } from '@hypha-platform/core/client';
 import {
   Button,
   Image,
-  Input,
   Label,
   Tabs,
   TabsContent,
@@ -62,18 +63,12 @@ export type BuyHyphaCheckoutView =
   | {
       kind: 'pending';
       walletAddress: string;
-      transferReference: string;
-      intendedAmount: string | null;
-      intendedCurrency: string | null;
-      intendedHyphaAmount: string | null;
+      profileHref: string;
     }
   | {
       kind: 'received';
       walletAddress: string;
-      transferReference: string;
-      intendedAmount: string | null;
-      intendedCurrency: string | null;
-      intendedHyphaAmount: string | null;
+      profileHref: string;
     }
   | { kind: 'unavailable'; onRetry: () => void };
 
@@ -342,43 +337,6 @@ function StepIndicator({ current }: { current: StepId }) {
   );
 }
 
-function StatusTimeline({ received }: { received: boolean }) {
-  const t = useTranslations('BuyHypha');
-  const items = [
-    { label: t('timelineSignedIn'), done: true },
-    { label: t('timelineSent'), done: true },
-    { label: t('timelineReceived'), done: received },
-  ];
-
-  return (
-    <ol className="flex flex-col gap-3">
-      {items.map((item) => (
-        <li key={item.label} className="flex items-center gap-3">
-          <span
-            className={cn(
-              'craft-icon-box',
-              item.done
-                ? 'border-foreground text-foreground'
-                : 'text-muted-foreground',
-            )}
-            aria-hidden
-          >
-            {item.done ? <Check /> : <ArrowRight />}
-          </span>
-          <span
-            className={cn(
-              'text-2',
-              item.done ? 'text-foreground' : 'text-muted-foreground',
-            )}
-          >
-            {item.label}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function railLabel(
   account: BankVirtualAccountPublic,
   eurLabel: string,
@@ -392,42 +350,6 @@ function railLabel(
 
 function accountCurrency(account: BankVirtualAccountPublic): BuyHyphaCurrency {
   return account.currency.toLowerCase() === 'eur' ? 'eur' : 'usd';
-}
-
-function InvestmentSummary({
-  amount,
-  currency,
-  hyphaAmount,
-}: {
-  amount: string | null;
-  currency: string | null;
-  hyphaAmount: string | null;
-}) {
-  const t = useTranslations('BuyHypha');
-  const locale = useLocale();
-  if (!amount) return null;
-  const code = (currency ?? '').toUpperCase();
-  const fiat = Number(amount);
-  const parsed = Number(hyphaAmount);
-  const fiatLabel = Number.isFinite(fiat)
-    ? formatInvestorAmount(fiat, locale)
-    : amount;
-
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-2 text-foreground">
-        {t('intendedAmount')}: {fiatLabel}
-        {code ? ` ${code}` : ''}
-      </p>
-      {hyphaAmount && Number.isFinite(parsed) ? (
-        <p className="text-2 text-foreground">
-          {t('youReceive')} {formatInvestorAmount(parsed, locale)} {t('hypha')}
-        </p>
-      ) : (
-        <p className="text-2 text-neutral-11">{t('eurHyphaLater')}</p>
-      )}
-    </div>
-  );
 }
 
 export function BuyHyphaCheckout({
@@ -490,41 +412,27 @@ export function BuyHyphaCheckout({
 
   if (view.kind === 'pending' || view.kind === 'received') {
     const received = view.kind === 'received';
+    const shortened = shortWalletAddress(view.walletAddress);
     return (
-      <BuyShell aside={<TokenCard />} space={space}>
+      <BuyShell space={space}>
         <StepIndicator current="confirm" />
-        <div className="craft-card flex flex-col gap-5 p-5">
-          <header className="craft-page-header flex flex-col gap-2">
-            <h1 className="craft-page-title text-6">
-              {received ? t('receivedTitle') : t('pendingTitle')}
-            </h1>
+        <div className="craft-card flex flex-col items-start gap-5 p-5">
+          <header className="craft-page-header flex flex-col gap-3">
+            <h1 className="craft-page-title text-6">{t('thankYou')}</h1>
             <p className="text-2 text-neutral-11">
-              {received ? t('receivedBody') : t('pendingBody')}
+              {shortened
+                ? t('depositToAddress', { address: shortened })
+                : t('depositToAccount')}
             </p>
-            {received ? (
-              <p className="text-2 font-medium text-foreground">
-                {t('thankYou')}
-              </p>
-            ) : null}
+            <p className="text-2 text-muted-foreground">
+              {received ? t('receiptReceived') : t('receiptNotYet')}
+            </p>
           </header>
-          <StatusTimeline received={received} />
-          <InvestmentSummary
-            amount={view.intendedAmount}
-            currency={view.intendedCurrency}
-            hyphaAmount={view.intendedHyphaAmount}
-          />
-          <div className="flex flex-col gap-2">
-            {view.walletAddress ? (
-              <InlineCopyRow
-                label={t('walletAddress')}
-                value={view.walletAddress}
-              />
-            ) : null}
-            <InlineCopyRow
-              label={t('reference')}
-              value={view.transferReference}
-            />
-          </div>
+          {view.profileHref ? (
+            <Button asChild>
+              <Link href={view.profileHref}>{t('viewProfile')}</Link>
+            </Button>
+          ) : null}
         </div>
       </BuyShell>
     );
@@ -632,7 +540,7 @@ function BankView({
           {t('youInvest')}
         </Label>
         <div className="flex min-w-0 items-center gap-3">
-          <Input
+          <input
             ref={amountInputRef}
             id="investor-amount"
             size={1}
@@ -640,10 +548,9 @@ function BankView({
             autoComplete="off"
             placeholder="0"
             value={formatInvestorInputAmount(amount, locale)}
-            rootClassName="h-auto min-h-0 w-0 min-w-0 flex-1 overflow-hidden"
             className={cn(
               heroNumeralClass,
-              'h-auto min-h-[2.5rem] w-full min-w-0 rounded-none border-0 bg-transparent px-0 py-0 tabular-nums placeholder:text-muted-foreground focus-visible:border-0',
+              'h-auto min-h-[2.5rem] w-0 min-w-0 flex-1 bg-transparent px-0 py-0 tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none',
             )}
             onChange={(event) => {
               const input = event.currentTarget;
@@ -728,7 +635,6 @@ function BankView({
           </p>
           <InlineCopyRow value={view.transferReference} />
           <p className="craft-meta">{t('referenceHint')}</p>
-          <p className="text-2 text-foreground">{t('sendThisAmount')}</p>
         </div>
       ) : null}
 

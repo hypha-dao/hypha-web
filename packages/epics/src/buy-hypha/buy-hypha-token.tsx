@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale } from 'next-intl';
 import useSWR from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
+  useMe,
   useSpaceBySlug,
   type BuyHyphaCurrency,
   type InvestorBankTransferPurchase,
@@ -28,11 +29,12 @@ export function BuyHyphaToken({
   spaceSlug: string | null;
   space?: InvestorPortalSpace | null;
 }) {
-  const t = useTranslations('BuyHypha');
+  const locale = useLocale();
   const { isAuthenticated, isLoading, login, getAccessToken, user } =
     useAuthentication();
+  const { person } = useMe();
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [optimisticSubmitted, setOptimisticSubmitted] = useState(false);
 
   const {
     data: purchase,
@@ -110,8 +112,10 @@ export function BuyHyphaToken({
   const onSentTransfer = useCallback(
     async (amount: string, currency: BuyHyphaCurrency) => {
       if (submitting) return;
+      // Navigate immediately. submitted_at bookkeeping must not block the
+      // thank-you step, and this click must never wait for funds to land.
+      setOptimisticSubmitted(true);
       setSubmitting(true);
-      setSubmitError(null);
       try {
         const token = await getAccessToken();
         if (!token) {
@@ -123,15 +127,15 @@ export function BuyHyphaToken({
         });
         await mutate(next, { revalidate: false });
       } catch (error) {
-        const noWallet =
-          error instanceof InvestorPurchaseRequestError &&
-          error.code === 'no-wallet';
-        setSubmitError(noWallet ? t('noWallet') : t('error'));
+        console.error(
+          'buy-hypha: failed to record submitted_at; continuing to thank-you',
+          error,
+        );
       } finally {
         setSubmitting(false);
       }
     },
-    [getAccessToken, mutate, submitting, t],
+    [getAccessToken, mutate, submitting],
   );
 
   const view = resolveBuyHyphaView({
@@ -147,14 +151,18 @@ export function BuyHyphaToken({
       purchase?.status === 'pending' || purchase?.status === 'received'
         ? purchase.status
         : null,
-    purchaseSubmitted: Boolean(purchase?.submittedAt),
-    purchaseWallet: purchase?.walletAddress ?? '',
+    purchaseSubmitted: Boolean(purchase?.submittedAt) || optimisticSubmitted,
+    purchaseWallet:
+      purchase?.walletAddress ?? person?.address ?? user?.wallet?.address ?? '',
     purchaseReference: purchase?.transferReference ?? '',
     purchaseIntendedAmount: purchase?.intendedAmount ?? null,
     purchaseIntendedCurrency: purchase?.intendedCurrency ?? null,
     purchaseIntendedHyphaAmount: purchase?.intendedHyphaAmount ?? null,
+    profileHref: person?.slug
+      ? `/${locale}/profile/${encodeURIComponent(person.slug)}`
+      : `/${locale}/profile`,
     submitting,
-    submitError,
+    submitError: null,
     onSignIn: () => {
       login();
     },

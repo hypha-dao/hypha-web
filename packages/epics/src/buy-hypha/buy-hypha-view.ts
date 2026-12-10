@@ -18,6 +18,7 @@ export function resolveBuyHyphaView(input: {
   purchaseIntendedAmount: string | null;
   purchaseIntendedCurrency: string | null;
   purchaseIntendedHyphaAmount: string | null;
+  profileHref: string;
   submitting: boolean;
   submitError: string | null;
   onSignIn: () => void;
@@ -36,21 +37,15 @@ export function resolveBuyHyphaView(input: {
     return {
       kind: 'received',
       walletAddress: input.purchaseWallet,
-      transferReference: input.purchaseReference,
-      intendedAmount: input.purchaseIntendedAmount,
-      intendedCurrency: input.purchaseIntendedCurrency,
-      intendedHyphaAmount: input.purchaseIntendedHyphaAmount,
+      profileHref: input.profileHref,
     };
   }
 
-  if (input.purchaseStatus === 'pending' && input.purchaseSubmitted) {
+  if (input.purchaseSubmitted) {
     return {
       kind: 'pending',
       walletAddress: input.purchaseWallet,
-      transferReference: input.purchaseReference,
-      intendedAmount: input.purchaseIntendedAmount,
-      intendedCurrency: input.purchaseIntendedCurrency,
-      intendedHyphaAmount: input.purchaseIntendedHyphaAmount,
+      profileHref: input.profileHref,
     };
   }
 

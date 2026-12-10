@@ -256,6 +256,17 @@ describe('POST /api/v1/buy/purchase/submit', () => {
     );
   });
 
+  it('returns the purchase when the confirmation email fails', async () => {
+    mocks.notifyInvestorTransferSubmitted.mockRejectedValue(
+      new Error('onesignal-sentinel'),
+    );
+    const res = await post();
+    expect(res.status).toBe(200);
+    expect(mocks.submitInvestorPurchase).toHaveBeenCalled();
+    const body = await res.json();
+    expect(body.submittedAt).toBe('2026-12-09T10:01:00.000Z');
+  });
+
   it('does not notify again on a second submit', async () => {
     mocks.ensurePendingInvestorPurchase.mockResolvedValue({
       ...purchase,

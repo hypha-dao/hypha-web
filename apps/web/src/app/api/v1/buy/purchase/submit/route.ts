@@ -68,10 +68,16 @@ export async function POST(request: NextRequest) {
     );
 
     if (firstSubmit && purchase.transferReference) {
-      await notifyInvestorTransferSubmitted({
+      // Confirmation mail is best-effort. Do not block the investor on OneSignal.
+      void notifyInvestorTransferSubmitted({
         slug: person.slug,
         email: person.email ?? null,
         transferReference: purchase.transferReference,
+      }).catch((error) => {
+        console.error(
+          'buy/purchase submit notify failed:',
+          error instanceof Error ? error.message : error,
+        );
       });
     }
 
