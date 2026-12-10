@@ -15,7 +15,11 @@ import {
 
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { usePayForExpensesMutationsWeb3Rpc } from './usePayForExpensesMutations.web3.rpc';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreatePayForExpensesArg = z.infer<typeof schemaCreateAgreement> & {
@@ -121,8 +125,7 @@ export const useCreatePayForExpensesOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -185,7 +188,7 @@ export const useCreatePayForExpensesOrchestrator = ({
           completeTask('CREATE_WEB3_AGREEMENT');
         }
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
           completeTask('UPLOAD_FILES');

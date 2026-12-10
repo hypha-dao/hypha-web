@@ -13,7 +13,11 @@ import {
   schemaCreateAgreementFiles,
 } from '../../validation';
 import { EntryMethodType, TokenBase } from '../../types';
-import { useAgreementFileUploads, useAgreementMutationsWeb2Rsc } from '.';
+import {
+  useAgreementFileUploads,
+  agreementMediaUpdate,
+  useAgreementMutationsWeb2Rsc,
+} from '.';
 
 type UseCreateChangeEntryMethodOrchestratorInput = {
   authToken?: string | null;
@@ -121,8 +125,7 @@ export const useChangeEntryMethodOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );

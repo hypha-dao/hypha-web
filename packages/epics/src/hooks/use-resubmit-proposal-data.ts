@@ -36,6 +36,7 @@ export type ResubmitProposalSessionPayload = {
   title?: string;
   description?: string;
   leadImage?: unknown;
+  videoUrl?: string;
   attachments?: ResubmitProposalSessionAttachment[];
   mint?: { amount?: string; token?: string };
   tokenBurning?: {
@@ -104,6 +105,7 @@ export const useResubmitProposalData = <
     title?: string;
     description?: string;
     leadImage?: string | File;
+    videoUrl?: string;
     attachments?: Array<
       | {
           url?: string;
@@ -174,12 +176,13 @@ export const useResubmitProposalData = <
         // Re-apply whenever this data is present (including `applied: true`), so
         // navigating back to the create form after a resubmit still hydrates the form.
 
-        if (parsed.leadImage || parsed.attachments) {
+        if (parsed.leadImage || parsed.attachments || parsed.videoUrl) {
           sessionStorage.setItem(
             RESUBMIT_FORM_DATA_KEY,
             JSON.stringify({
               resubmitTemplateSegment: currentSegment,
               leadImage: parsed.leadImage,
+              videoUrl: parsed.videoUrl,
               attachments: parsed.attachments,
               applied: false,
             }),
@@ -256,6 +259,8 @@ export const useResubmitProposalData = <
               ? { member: parsed.member }
               : {}),
             leadImage: undefined,
+            videoUrl:
+              typeof parsed.videoUrl === 'string' ? parsed.videoUrl : '',
             attachments: undefined,
             spaceId: spaceId ?? undefined,
             creatorId: creatorId ?? undefined,
@@ -352,6 +357,18 @@ export const useResubmitProposalData = <
           form.setValue(
             leadImagePath,
             parsed.leadImage as PathValue<T, typeof leadImagePath>,
+            {
+              shouldDirty: true,
+              shouldValidate: false,
+            },
+          );
+        }
+
+        if (typeof parsed.videoUrl === 'string' && parsed.videoUrl.trim()) {
+          const videoUrlPath = 'videoUrl' as Path<T>;
+          form.setValue(
+            videoUrlPath,
+            parsed.videoUrl as PathValue<T, typeof videoUrlPath>,
             {
               shouldDirty: true,
               shouldValidate: false,

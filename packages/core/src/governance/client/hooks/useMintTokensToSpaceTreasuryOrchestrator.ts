@@ -13,7 +13,11 @@ import {
   schemaCreateAgreementFiles,
 } from '../../validation';
 
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useMintTokensToSpaceTreasuryMutationsWeb3Rsc } from './useMintTokensToSpaceTreasuryMutations.web3.rsc';
 import { requireOnChainProposal } from '../space-not-on-chain';
@@ -125,8 +129,7 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -191,7 +194,7 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
           completeTask('CREATE_WEB3_AGREEMENT');
         }
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
           completeTask('UPLOAD_FILES');

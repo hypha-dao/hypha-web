@@ -13,7 +13,11 @@ import {
   schemaCreateAgreementFiles,
   schemaChangeSpaceTransparencySettings,
 } from '../../validation';
-import { useAgreementFileUploads, useAgreementMutationsWeb2Rsc } from '.';
+import {
+  useAgreementFileUploads,
+  agreementMediaUpdate,
+  useAgreementMutationsWeb2Rsc,
+} from '.';
 
 type UseChangeSpaceTransparencySettingsOrchestratorInput = {
   authToken?: string | null;
@@ -125,8 +129,7 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );

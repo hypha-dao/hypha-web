@@ -12,7 +12,11 @@ import {
   schemaCreateAgreementFiles,
 } from '../../validation';
 
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useSpaceTokenPurchaseMutationsWeb3Rpc } from './useSpaceTokenPurchaseMutations.web3.rsc';
 import { getProposalFromLogs, web3ProposalIdForDb } from '../web3';
@@ -120,8 +124,7 @@ export const useSpaceTokenPurchaseOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -183,7 +186,7 @@ export const useSpaceTokenPurchaseOrchestrator = ({
         // Upload files before creating the irreversible on-chain proposal
         startTask('UPLOAD_FILES');
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           await agreementFiles.upload(files, web2Slug as string);
         }
         completeTask('UPLOAD_FILES');
