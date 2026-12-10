@@ -161,6 +161,15 @@ export function WhiteLabelShell({
   const open = railOn && desktop && expanded;
   const overlaid = open && !wide;
 
+  // Opening or closing swaps the button that was pressed, which drops keyboard
+  // focus. In the frame, put it on the button that took its place.
+  const focusToggle = React.useRef(false);
+  React.useEffect(() => {
+    if (!focusToggle.current) return;
+    focusToggle.current = false;
+    document.querySelector<HTMLElement>('[data-wl-menu-toggle]')?.focus();
+  }, [open]);
+
   // A new layout starts closed: a menu opened beside the page must not come
   // back lying over it.
   React.useEffect(() => setExpanded(false), [wide, desktop]);
@@ -168,7 +177,9 @@ export function WhiteLabelShell({
   React.useEffect(() => {
     if (!overlaid) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExpanded(false);
+      if (event.key !== 'Escape') return;
+      focusToggle.current = true;
+      setExpanded(false);
     };
     // Picking a screen closes the menu. A window capture listener, because the
     // white-label provider takes over link clicks before the link sees them;
@@ -226,7 +237,10 @@ export function WhiteLabelShell({
           logoUrl={logoUrl}
           open={open}
           framed={framed}
-          onToggle={() => setExpanded((value) => !value)}
+          onToggle={() => {
+            focusToggle.current = framed;
+            setExpanded((value) => !value);
+          }}
         />
       ) : null}
       {overlaid ? (

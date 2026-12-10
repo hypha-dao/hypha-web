@@ -335,6 +335,18 @@ describe('white-label shell', () => {
       }
     });
 
+    it('keyboard focus follows the menu button on open, close and Escape', () => {
+      const { toggle } = parts(render(shell()).container);
+      const focused = () => document.activeElement?.getAttribute('aria-label');
+      fireEvent.click(toggle());
+      expect(focused()).toBe('closeMenu');
+      fireEvent.click(toggle());
+      expect(focused()).toBe('openMenu');
+      fireEvent.click(toggle());
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(focused()).toBe('openMenu');
+    });
+
     it('while the menu lies over the page, the page is inert', () => {
       const { toggle } = parts(render(shell()).container);
       const column = screen.getByText('page').parentElement
