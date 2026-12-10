@@ -86,7 +86,7 @@ function TokenMark({ size }: { size: 40 | 64 | 72 }) {
   return (
     <span
       className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden bg-neutral-3',
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-3',
         box,
       )}
     >
@@ -105,7 +105,7 @@ function RailCurrencyMark({ currency }: { currency: BuyHyphaCurrency }) {
   const Flag = currency === 'eur' ? EU : US;
   return (
     <span
-      className="relative inline-flex size-8 shrink-0 overflow-hidden border border-border"
+      className="relative inline-flex size-10 shrink-0 overflow-hidden rounded-full"
       aria-hidden
     >
       <Flag className="absolute left-1/2 top-1/2 h-full w-[150%] max-w-none -translate-x-1/2 -translate-y-1/2" />
