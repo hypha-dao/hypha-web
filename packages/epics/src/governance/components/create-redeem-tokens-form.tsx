@@ -241,7 +241,10 @@ const CreateRedeemTokensFormInner = ({
       <Form {...form}>
         <form
           ref={formRef}
-          onSubmit={form.handleSubmit(handleCreate)}
+          onSubmit={form.handleSubmit(handleCreate, () =>
+            // Without an on-chain id there is no vault to pick, so fields stay empty.
+            ensureSpaceOnChain(web3SpaceId),
+          )}
           className="flex flex-col gap-5"
         >
           <CreateAgreementBaseFields

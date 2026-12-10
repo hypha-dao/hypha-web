@@ -19,6 +19,15 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('server-only', () => ({}));
+vi.mock('../../../common/web3/public-client', () => ({
+  publicClient: {
+    waitForTransactionReceipt: vi.fn().mockResolvedValue({ logs: [] }),
+  },
+}));
+vi.mock('../web3', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../web3')>()),
+  getProposalFromLogs: () => ({ proposalId: 5n }),
+}));
 vi.mock('../hooks/useAgreementMutations.web2.rsc', () => ({
   useAgreementMutationsWeb2Rsc: () => mocks.web2,
 }));
@@ -285,6 +294,7 @@ async function run(
 beforeEach(() => {
   mocks.web2.createAgreement.mockReset();
   mocks.web2.createAgreement.mockResolvedValue({ id: 1, slug: 'proposal' });
+  mocks.web2.deleteAgreementBySlug.mockReset();
   mocks.web3Send.mockReset();
   mocks.web3Send.mockResolvedValue(undefined);
 });
@@ -313,9 +323,11 @@ describe.each(flows.filter((flow) => flow.idField))(
   '$name proposal with an on-chain space id',
   (flow) => {
     it('saves the agreement and sends that id on chain', async () => {
-      await run(flow, baseArg);
+      const error = await run(flow, baseArg);
 
+      expect(error).toBeUndefined();
       expect(mocks.web2.createAgreement).toHaveBeenCalledTimes(1);
+      expect(mocks.web2.deleteAgreementBySlug).not.toHaveBeenCalled();
       expect(mocks.web3Send).toHaveBeenCalledWith(
         expect.objectContaining({ [flow.idField as string]: 11 }),
       );
