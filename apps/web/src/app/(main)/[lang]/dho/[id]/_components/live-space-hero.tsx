@@ -15,7 +15,11 @@ import {
   isSafeImageUrl,
   type CompactSpaceBannerWithStatsProps,
 } from '@hypha-platform/epics';
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
+
+function subscribeHydration() {
+  return () => {};
+}
 
 export type LiveSpaceHeroBannerProps = Omit<
   CompactSpaceBannerWithStatsProps,
@@ -72,23 +76,30 @@ export function LiveSpaceHero({
   ...bannerRest
 }: LiveSpaceHeroBannerProps) {
   const { space: liveSpace } = useSpaceBySlug(spaceSlug);
+  // The server can already hold this space in the SWR cache while the browser
+  // starts empty. Using that cache on the first paint makes the title and
+  // description differ, which is React error #418.
+  const liveReady = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
+  const live = liveReady ? liveSpace : undefined;
 
-  const resolvedTitle = liveSpace?.title?.trim() || title;
+  const resolvedTitle = live?.title?.trim() || title;
   const resolvedDescription =
-    liveSpace?.description !== undefined ? liveSpace.description : description;
-  const resolvedLinks = liveSpace?.links ?? links;
+    live?.description !== undefined ? live.description : description;
+  const resolvedLinks = live?.links ?? links;
   const resolvedLogoUrl = resolveSafeImageUrl(
-    liveSpace?.logoUrl ?? logoUrl,
+    live?.logoUrl ?? logoUrl,
     DEFAULT_SPACE_AVATAR_IMAGE,
   );
   const resolvedLeadImageUrl = resolveSafeImageUrl(
-    liveSpace?.leadImage ?? leadImageUrl,
+    live?.leadImage ?? leadImageUrl,
     DEFAULT_SPACE_LEAD_IMAGE,
   );
   const layout =
-    liveSpace?.screenLayout !== undefined
-      ? liveSpace.screenLayout
-      : initialScreenLayout;
+    live?.screenLayout !== undefined ? live.screenLayout : initialScreenLayout;
   const bannerOnWeb =
     layout !== undefined ? spaceScreenShowsBanner(layout) : showBanner;
   const bannerOnMobile =

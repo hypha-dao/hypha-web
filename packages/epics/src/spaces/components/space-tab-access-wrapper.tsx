@@ -1,5 +1,6 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { Skeleton } from '@hypha-platform/ui';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
@@ -7,6 +8,23 @@ import { useSpaceDiscoverability } from '../hooks/use-space-discoverability';
 import { useUserSpaceState } from '../hooks/use-user-space-state.web3.rpc';
 import { checkAccess } from '../utils/transparency-access';
 import { SpaceAccessDenied } from './space-access-denied';
+
+function subscribeHydration() {
+  return () => {};
+}
+
+/**
+ * False on the server and on the client's first paint. Auth is often already
+ * restored in the browser while the server still renders the skeleton, and
+ * that text mismatch is React error #418.
+ */
+function useAccessUiReady() {
+  return useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
+}
 
 type SpaceTabAccessWrapperProps = {
   spaceId?: number;
@@ -31,19 +49,24 @@ export function SpaceTabAccessWrapper({
       spaceId: effectiveSpaceId ? BigInt(effectiveSpaceId) : undefined,
     });
 
-  const { userState } = useUserSpaceState({
+  const { userState, isDirectAccessPending } = useUserSpaceState({
     spaceId: effectiveSpaceId,
     spaceSlug,
     space,
   });
+  const accessUiReady = useAccessUiReady();
 
-  // Wait only for auth hydration + on-chain access level. Do not block the
-  // deny path on slow org/sibling membership checks — those left Belica on an
-  // empty tab under the renewal banner with no Request Invite. If the user
-  // later resolves to LOGGED_IN_ORG / LOGGED_IN_SPACE, checkAccess flips and
-  // children mount.
+  // Wait for auth, the on-chain access level, and the direct member/delegate
+  // read. Do not block the deny path on slow org/sibling checks — those left
+  // Belica on an empty tab under the renewal banner with no Request Invite.
+  // If the user later resolves to LOGGED_IN_ORG / LOGGED_IN_SPACE, checkAccess
+  // flips and children mount.
   const isAccessLevelPending =
-    !effectiveSpaceId || isAuthLoading || isDiscoverabilityLoading;
+    !accessUiReady ||
+    !effectiveSpaceId ||
+    isAuthLoading ||
+    isDiscoverabilityLoading ||
+    isDirectAccessPending;
 
   if (isAccessLevelPending || access === undefined) {
     return (

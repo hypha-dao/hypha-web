@@ -266,8 +266,17 @@ export function useUserSpaceState({
     isOrgMembershipLoading ||
     spaceFromHook.isLoading;
 
+  // Direct membership only. The org/sibling scan stays out of this flag so a
+  // non-member still gets the invite instead of an empty tab.
+  const isDirectAccessPending =
+    Boolean(isAuthenticated && user) &&
+    !isMember &&
+    !isDelegate &&
+    (isMemberLoading || isDelegateLoading);
+
   return {
     userState,
     isLoading,
+    isDirectAccessPending,
   };
 }
