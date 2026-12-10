@@ -51,7 +51,7 @@ export function useWhiteLabelMenuItems(
   spaceSlug: string,
   flags: { coherenceEnabled: boolean; memoryEnabled: boolean },
   initialScreenLayout?: SpaceScreenLayoutInput | null,
-): { items: WhiteLabelMenuItem[]; ready: boolean; settled: boolean } {
+): { items: WhiteLabelMenuItem[]; settled: boolean } {
   const ctx = useWhiteLabel();
   const { space } = useSpaceBySlug(spaceSlug);
   const screenLayout = space?.screenLayout ?? initialScreenLayout ?? undefined;
@@ -76,7 +76,7 @@ export function useWhiteLabelMenuItems(
     ],
   );
 
-  if (!ctx) return { items: [], ready: false, settled: false };
+  if (!ctx) return { items: [], settled: false };
 
   const mobileHidden = mobileHiddenTabs(screenLayout);
 
@@ -146,7 +146,6 @@ export function useWhiteLabelMenuItems(
   });
   return {
     items,
-    ready: true,
     settled: settled.energy && settled.pipeline,
   };
 }
