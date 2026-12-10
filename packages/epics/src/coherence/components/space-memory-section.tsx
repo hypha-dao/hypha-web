@@ -52,6 +52,8 @@ function mobileTabOffset(): number {
     .getPropertyValue('--mobile-tab-offset')
     .trim();
   if (!raw) return 96;
+  // No bar on screen (the white-label frame with its side rail).
+  if (raw === '0px') return 0;
   const probe = document.createElement('div');
   probe.style.position = 'absolute';
   probe.style.height = raw;
