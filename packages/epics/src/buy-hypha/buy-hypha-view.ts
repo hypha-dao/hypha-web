@@ -18,11 +18,13 @@ export function resolveBuyHyphaView(input: {
   purchaseIntendedAmount: string | null;
   purchaseIntendedCurrency: string | null;
   purchaseIntendedHyphaAmount: string | null;
-  profileHref: string;
+  walletHref: string;
+  investingAgain: boolean;
   submitting: boolean;
   submitError: string | null;
   onSignIn: () => void;
   onSentTransfer: (amount: string, currency: BuyHyphaCurrency) => void;
+  onInvestAgain: () => void;
   onRetry: () => void;
   eurUsdRate?: number | null;
 }): BuyHyphaCheckoutView {
@@ -33,19 +35,24 @@ export function resolveBuyHyphaView(input: {
     return { kind: 'signed-out', onSignIn: input.onSignIn };
   }
 
-  if (input.purchaseStatus === 'received') {
+  // One pending row per person (partial unique index). A second pending
+  // purchase with a new reference needs a migration, so Invest again returns
+  // to the transfer step with this purchase's existing reference.
+  if (input.purchaseStatus === 'received' && !input.investingAgain) {
     return {
       kind: 'received',
       walletAddress: input.purchaseWallet,
-      profileHref: input.profileHref,
+      walletHref: input.walletHref,
+      onInvestAgain: input.onInvestAgain,
     };
   }
 
-  if (input.purchaseSubmitted) {
+  if (input.purchaseSubmitted && !input.investingAgain) {
     return {
       kind: 'pending',
       walletAddress: input.purchaseWallet,
-      profileHref: input.profileHref,
+      walletHref: input.walletHref,
+      onInvestAgain: input.onInvestAgain,
     };
   }
 

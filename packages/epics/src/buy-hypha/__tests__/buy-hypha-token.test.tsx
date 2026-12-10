@@ -66,10 +66,11 @@ vi.mock('next-intl', () => ({
         receivedBody: 'HYPHA will be sent to your wallet.',
         thankYou: 'Thank you!',
         depositToAddress:
-          "Your HYPHA will be sent to {shortAddress} within 24 hours. Once it arrives, you'll find it on your profile.",
+          "Your HYPHA will be sent to {shortAddress} within 24 hours. Once it arrives, you'll find it in your wallet.",
         depositToAccount:
-          "Your HYPHA will be sent within 24 hours. Once it arrives, you'll find it on your profile.",
-        viewProfile: 'View your profile',
+          "Your HYPHA will be sent within 24 hours. Once it arrives, you'll find it in your wallet.",
+        viewWallet: 'View your wallet',
+        investAgain: 'Invest again',
         error: 'Something went wrong. Try again.',
         noWallet: 'Your account needs a wallet.',
         howItWorks: 'How it works',
@@ -473,5 +474,22 @@ describe('BuyHyphaToken', () => {
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull();
     expect(screen.queryByLabelText('You invest')).toBeNull();
     expect(screen.queryByText('Not yet received')).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'View your wallet' })
+        .getAttribute('href'),
+    ).toBe('/en/my-wallet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invest again' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Investor Portal' }),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('You invest')).toBeTruthy();
+    expect(screen.getByText('HYPHA-K7M2Q9NX')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: "I've sent the transfer" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Thank you!' })).toBeNull();
   });
 });

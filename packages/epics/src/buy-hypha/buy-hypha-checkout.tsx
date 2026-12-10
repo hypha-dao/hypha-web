@@ -63,12 +63,14 @@ export type BuyHyphaCheckoutView =
   | {
       kind: 'pending';
       walletAddress: string;
-      profileHref: string;
+      walletHref: string;
+      onInvestAgain: () => void;
     }
   | {
       kind: 'received';
       walletAddress: string;
-      profileHref: string;
+      walletHref: string;
+      onInvestAgain: () => void;
     }
   | { kind: 'unavailable'; onRetry: () => void };
 
@@ -424,11 +426,20 @@ export function BuyHyphaCheckout({
                 : t('depositToAccount')}
             </p>
           </header>
-          {view.profileHref ? (
-            <Button asChild>
-              <Link href={view.profileHref}>{t('viewProfile')}</Link>
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+            {view.walletHref ? (
+              <Button asChild>
+                <Link href={view.walletHref}>{t('viewWallet')}</Link>
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={view.onInvestAgain}
+            >
+              {t('investAgain')}
             </Button>
-          ) : null}
+          </div>
         </div>
       </BuyShell>
     );
