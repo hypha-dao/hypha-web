@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { THEME_BOOTSTRAP_SCRIPT, THEME_STORAGE_KEY } from '../bootstrap-script';
+import {
+  THEME_BOOTSTRAP_SCRIPT,
+  THEME_STORAGE_KEY,
+  themeBootstrapScript,
+} from '../bootstrap-script';
 
 describe('THEME_BOOTSTRAP_SCRIPT', () => {
   it('targets the ThemeProvider storage key and adds .dark for dark', () => {
@@ -10,5 +14,16 @@ describe('THEME_BOOTSTRAP_SCRIPT', () => {
     expect(THEME_BOOTSTRAP_SCRIPT).toContain(
       "document.documentElement.classList.add('dark')",
     );
+  });
+
+  it('defaults the investor portal to dark unless light is stored', () => {
+    const script = themeBootstrapScript({
+      storageKey: 'investor-portal-theme',
+      defaultTheme: 'dark',
+    });
+    expect(script).toContain(`localStorage.getItem('investor-portal-theme')`);
+    expect(script).toContain("t==='light'");
+    expect(script).toContain("classList.remove('dark')");
+    expect(script).toContain("classList.add('dark')");
   });
 });

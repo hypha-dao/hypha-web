@@ -1,4 +1,4 @@
-import { THEME_BOOTSTRAP_SCRIPT } from '../theme/bootstrap-script';
+import { themeBootstrapScript } from '../theme/bootstrap-script';
 
 export const Html: React.FC<{
   children: React.ReactNode;
@@ -6,9 +6,27 @@ export const Html: React.FC<{
   lang?: string;
   /** CSP nonce for the theme bootstrap script (auth pages). */
   nonce?: string;
-}> = ({ children, className, lang = 'en', nonce }) => {
+  /** next-themes storage key. Defaults to `theme`. */
+  themeStorageKey?: string;
+  /** First paint when nothing is stored. The main app stays light-until-saved. */
+  defaultTheme?: 'light' | 'dark';
+}> = ({
+  children,
+  className,
+  lang = 'en',
+  nonce,
+  themeStorageKey,
+  defaultTheme,
+}) => {
+  const htmlClass = [className, defaultTheme === 'dark' ? 'dark' : null]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <html lang={lang} suppressHydrationWarning className={className}>
+    <html
+      lang={lang}
+      suppressHydrationWarning
+      className={htmlClass || undefined}
+    >
       <head>
         <link
           rel="icon"
@@ -27,7 +45,12 @@ export const Html: React.FC<{
         */}
         <script
           nonce={nonce}
-          dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }}
+          dangerouslySetInnerHTML={{
+            __html: themeBootstrapScript({
+              storageKey: themeStorageKey,
+              defaultTheme,
+            }),
+          }}
         />
       </head>
       <body className="flex flex-col w-full h-screen justify-between">

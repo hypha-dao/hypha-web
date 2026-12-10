@@ -813,6 +813,13 @@
       "when": 1796496078070,
       "tag": "0115_channel_client_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796496078071,
+      "tag": "0116_investor_bank_transfers",
+      "breakpoints": true
     }
   ]
 }
