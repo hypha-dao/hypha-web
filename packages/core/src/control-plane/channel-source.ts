@@ -29,7 +29,8 @@ export async function findChannelMainSource(
   { db }: DbConfig = { db: connectionFor({ actor: CONTROL_PLANE_ACTOR }) },
 ): Promise<ChannelSource | null> {
   const result = await db.execute(sql`
-    select s.id, s.source_type, s.provider, s.secret_ref, sec.key_id
+    select s.id, s.source_type, s.provider, s.secret_ref, sec.key_id,
+           extract(epoch from greatest(s.updated_at, sec.created_at))::float8 as source_version
       from channels ch
       join channel_sources s
         on s.channel_id = ch.id and s.source_type = 'postgres'
@@ -48,6 +49,7 @@ export async function findChannelMainSource(
     provider: String(row.provider),
     secretRef: String(row.secret_ref),
     secretKeyId: (row.key_id as string | null) ?? null,
+    version: Number(row.source_version),
   };
 }
 

@@ -26,6 +26,7 @@ import {
   postQuestUpdate,
   recordSignalUpvoteOnChain,
   resolveCaller,
+  bindCallerToChannel,
   resolveChannelAccess,
   updateSignal,
   voteSignals,
@@ -160,6 +161,7 @@ const notAllowed = (): Failure =>
 export const mcpHandlers = createMcpRequestHandlers({
   getConfig: getMcpConfig,
   resolve: (claims) => resolveCaller(claims),
+  bindPerson: bindCallerToChannel,
   // Read on every request, never cached (D4, D6); the source environment is named (K120).
   findServedChannel: findServedMcpChannel,
   resolveChannel: (input) =>

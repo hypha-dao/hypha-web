@@ -148,6 +148,8 @@ export type ToolCallLog = {
   /** Set on a write tool: the line becomes the audit line `mcp.write`. Ids only. */
   write?: {
     /** Absent when the caller could not be resolved. */
+    channelId?: string;
+    /** The person's id in that channel's database; means nothing without `channelId`. */
     personId?: number;
     spaceId?: number;
     signalId?: number;

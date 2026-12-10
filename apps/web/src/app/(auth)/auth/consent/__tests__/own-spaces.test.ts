@@ -4,9 +4,11 @@ vi.mock('server-only', () => ({}));
 
 const listSpaces = vi.fn();
 const openChannelSource = vi.fn();
+const bindCallerToChannel = vi.fn();
 vi.mock('@hypha-platform/core/server', () => ({
   resolveCaller: async () => ({ ok: true, caller: { kind: 'user' } }),
   listSpaces: (...args: unknown[]) => listSpaces(...args),
+  bindCallerToChannel: (...args: unknown[]) => bindCallerToChannel(...args),
   openChannelSource: (...args: unknown[]) => openChannelSource(...args),
 }));
 
@@ -19,6 +21,9 @@ describe('reachableSpacesForChannel', () => {
   beforeEach(() => {
     listSpaces.mockReset();
     openChannelSource.mockReset().mockResolvedValue(true);
+    bindCallerToChannel
+      .mockReset()
+      .mockResolvedValue({ ok: true, caller: { kind: 'user' } });
   });
 
   it("lists the channel's Spaces, sub-spaces too, read in that channel", async () => {
@@ -81,6 +86,18 @@ describe('reachableSpacesForChannel', () => {
     expect(
       await reachableSpacesForChannel('did:privy:a', AMSTERDAM),
     ).toBeNull();
+    expect(listSpaces).not.toHaveBeenCalled();
+  });
+
+  it('gives null, listing nothing, for a person with no row on the channel', async () => {
+    bindCallerToChannel.mockResolvedValue({ ok: false, code: 'no_profile' });
+    expect(
+      await reachableSpacesForChannel('did:privy:a', AMSTERDAM),
+    ).toBeNull();
+    expect(bindCallerToChannel).toHaveBeenCalledWith(
+      expect.anything(),
+      AMSTERDAM,
+    );
     expect(listSpaces).not.toHaveBeenCalled();
   });
 

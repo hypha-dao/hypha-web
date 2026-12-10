@@ -16,6 +16,7 @@ const ALLOWED = [
 
 /** Extra fields of the audit line of a write (`mcp.write`): ids and a flag, never content. */
 const WRITE_ALLOWED = [
+  'channelId',
   'personId',
   'spaceId',
   'signalId',

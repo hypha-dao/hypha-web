@@ -84,6 +84,7 @@ function setup(
           via: { clientId: 'c', scopes: [], spaceGrants: null },
         },
       } as never),
+    bindPerson: async (caller) => ({ ok: true, caller: caller as never }),
     // Hypha is served (active, a main source, its resource rows enabled); any other slug is not
     // unless a test says so.
     findServedChannel: async ({ slug }) =>
@@ -526,7 +527,7 @@ describe('the write tool and the step-up (#2744)', () => {
         outcome: 'insufficient_scope',
         durationMs: 0,
         clientId: expect.any(String),
-        write: { personId: 1 },
+        write: { channelId: HYPHA_ID, personId: 1 },
       },
     ]);
     expect(JSON.stringify(logs)).not.toContain('Secret title');

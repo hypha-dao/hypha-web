@@ -299,7 +299,9 @@ export async function createQuestDraft(
   const payload = built.payload;
 
   // After the access checks, so a refused call spends nothing; a duplicate still counts.
-  const slot = await rateLimiter.take(questDraftRateKey(personId));
+  const slot = await rateLimiter.take(
+    questDraftRateKey(ctx.channelId, personId),
+  );
   if (!slot.ok) {
     return failure('rate_limited', 'Too many quest drafts created.', {
       retryAfterSeconds: slot.retryAfterSeconds,

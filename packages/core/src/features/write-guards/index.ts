@@ -41,8 +41,8 @@ export const SIGNAL_CREATE_LIMITS: readonly RateWindow[] = [
 ];
 
 /** The key of one person's signal-creation budget. Ids only, never a name. */
-export const signalCreateRateKey = (personId: number) =>
-  `signals.create:${personId}`;
+export const signalCreateRateKey = (channelId: string, personId: number) =>
+  `signals.create:${channelId}:${personId}`;
 
 /**
  * Signal votes (#2775): at most 60 a minute and 600 an hour per person, across all of the person's
@@ -54,8 +54,8 @@ export const SIGNAL_VOTE_LIMITS: readonly RateWindow[] = [
 ];
 
 /** The key of one person's signal-vote budget. Ids only, never a name. */
-export const signalVoteRateKey = (personId: number) =>
-  `signals.vote:${personId}`;
+export const signalVoteRateKey = (channelId: string, personId: number) =>
+  `signals.vote:${channelId}:${personId}`;
 
 /** Signal edits (#2775): at most 30 a minute and 300 an hour per person, across all AI clients. */
 export const SIGNAL_UPDATE_LIMITS: readonly RateWindow[] = [
@@ -64,8 +64,8 @@ export const SIGNAL_UPDATE_LIMITS: readonly RateWindow[] = [
 ];
 
 /** The key of one person's signal-edit budget. Ids only, never a name. */
-export const signalUpdateRateKey = (personId: number) =>
-  `signals.update:${personId}`;
+export const signalUpdateRateKey = (channelId: string, personId: number) =>
+  `signals.update:${channelId}:${personId}`;
 
 /**
  * Comments on signals (#2610 batch 3): at most 10 a minute and 60 an hour per person, across all
@@ -77,8 +77,8 @@ export const SIGNAL_COMMENT_LIMITS: readonly RateWindow[] = [
 ];
 
 /** The key of one person's comment budget. Ids only, never a name. */
-export const signalCommentRateKey = (personId: number) =>
-  `signals.comment:${personId}`;
+export const signalCommentRateKey = (channelId: string, personId: number) =>
+  `signals.comment:${channelId}:${personId}`;
 
 /**
  * Quest drafts (#2610 batch 4b): at most 5 a minute and 30 an hour per person, across all AI
@@ -90,8 +90,8 @@ export const QUEST_DRAFT_LIMITS: readonly RateWindow[] = [
 ];
 
 /** The key of one person's quest-draft budget. Ids only, never a name. */
-export const questDraftRateKey = (personId: number) =>
-  `quests.draft:${personId}`;
+export const questDraftRateKey = (channelId: string, personId: number) =>
+  `quests.draft:${channelId}:${personId}`;
 
 /**
  * Quest updates (#2610 batch 4b): at most 10 a minute and 60 an hour per person, across all AI
@@ -103,8 +103,8 @@ export const QUEST_UPDATE_LIMITS: readonly RateWindow[] = [
 ];
 
 /** The key of one person's quest-update budget. Ids only, never a name. */
-export const questUpdateRateKey = (personId: number) =>
-  `quests.update:${personId}`;
+export const questUpdateRateKey = (channelId: string, personId: number) =>
+  `quests.update:${channelId}:${personId}`;
 
 /**
  * A limiter held in memory with fixed windows; every window must allow the write, and a refused

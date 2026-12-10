@@ -10,6 +10,7 @@ import type {
   ChannelAccess,
   ChannelAccessInput,
   Failure,
+  PlatformCaller,
   VerifiedClaims,
 } from '@hypha-platform/core/server';
 
@@ -55,7 +56,9 @@ export type RateSlot = {
   take(key: string): { ok: true } | { ok: false; retryAfterSeconds: number };
 };
 
-export type ResolveResult =
+export type ResolveResult = { ok: true; caller: PlatformCaller } | Failure;
+
+export type BindResult =
   | { ok: true; caller: Extract<Caller, { kind: 'user' }> }
   | Failure;
 
@@ -69,6 +72,14 @@ export type AuthorizeDeps = {
    * channel's source opened for the request. Called on every request; never cached.
    */
   resolveChannel: (input: ChannelAccessInput) => Promise<ChannelAccess>;
+  /**
+   * The person as the resolved channel knows them (K155): only the token subject is looked up
+   * there. Runs after the channel check, which opens the channel's source.
+   */
+  bindPerson: (
+    caller: PlatformCaller,
+    channelId: string,
+  ) => Promise<BindResult>;
   slot?: RateSlot;
 };
 
@@ -269,6 +280,15 @@ export async function authorizeRequest(
     });
   }
 
+  const bound = await deps.bindPerson(resolved.caller, channel.channelId);
+  if (!bound.ok) {
+    return refused({
+      code: 'no_profile',
+      message:
+        bound.message ?? 'You have not taken part in this substrate yet.',
+    });
+  }
+
   // 5. Rate slot.
   const slot = deps.slot?.take(token.sub);
   if (slot && !slot.ok) {
@@ -279,7 +299,7 @@ export async function authorizeRequest(
     });
   }
 
-  const caller = resolved.caller;
+  const caller = bound.caller;
   return {
     ok: true,
     clientId: token.clientId,

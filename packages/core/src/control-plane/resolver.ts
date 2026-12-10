@@ -167,7 +167,8 @@ export async function readChannelAccess(
            g.status as grant_status, g.scope_ceiling as grant_ceiling,
            (select channel_id from own) as own_channel_id,
            s.id as source_id, s.source_type, s.provider, s.secret_ref,
-           sec.key_id as secret_key_id
+           sec.key_id as secret_key_id,
+           extract(epoch from greatest(s.updated_at, sec.created_at))::float8 as source_version
       from (select 1) one
       left join target t on true
       left join channel_client_grants g
@@ -212,6 +213,7 @@ export async function readChannelAccess(
             provider: String(row.provider),
             secretRef: String(row.secret_ref),
             secretKeyId: (row.secret_key_id as string | null) ?? null,
+            version: Number(row.source_version),
           },
   };
 }

@@ -198,7 +198,7 @@ describe('commentSignal', () => {
       'm.mentions': {},
       'org.hypha.origin': { kind: 'mcp_client' },
     });
-    expect(take).toHaveBeenCalledWith('signals.comment:7');
+    expect(take).toHaveBeenCalledWith('signals.comment:test-channel:7');
     expect(join).not.toHaveBeenCalled();
     expect(openBot).not.toHaveBeenCalled();
     expect(r).toEqual({

@@ -137,7 +137,7 @@ describe('voteSignals', () => {
       amount: 500n,
       kind: 'upvote',
     });
-    expect(take).toHaveBeenCalledWith('signals.vote:7');
+    expect(take).toHaveBeenCalledWith('signals.vote:test-channel:7');
     if (!r.ok) return;
     expect(r.data).toEqual({
       spaceId: 5,

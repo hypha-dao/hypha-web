@@ -129,7 +129,7 @@ describe('updateSignal', () => {
         board: 'ops',
       },
     });
-    expect(take).toHaveBeenCalledWith('signals.update:7');
+    expect(take).toHaveBeenCalledWith('signals.update:test-channel:7');
     expect(r).toEqual({
       ok: true,
       data: {

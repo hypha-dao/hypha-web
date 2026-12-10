@@ -9,8 +9,16 @@ type Database = NeonHttpDatabase<typeof schema>;
 
 /** The Neon driver settings a connection string needs: a local proxy, or Neon over WebSocket. */
 type DriverKind = 'local' | 'neon';
-const driverKind = (connectionString: string): DriverKind =>
-  connectionString.includes('localhost') ? 'local' : 'neon';
+const driverKind = (connectionString: string): DriverKind => {
+  // The host only: a password or database name may contain the word.
+  let host = '';
+  try {
+    host = new URL(connectionString).hostname;
+  } catch {
+    // Not a URL: the driver refuses it itself.
+  }
+  return host.includes('localhost') ? 'local' : 'neon';
+};
 
 /**
  * Writes the driver's settings, which are global to the process (`neonConfig`). Only the app

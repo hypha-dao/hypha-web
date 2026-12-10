@@ -13,9 +13,11 @@ import {
  * secret and the key it is under, so a new source or a rotated secret opens a new pool. Never whether a
  * channel or a grant is active: the edge reads both on every request before it asks for a pool.
  *
- * Bounded: at most `CHANNEL_POOLS_MAX` channels open at once (the least recently used is closed
- * first), and a pool unused for `IDLE_CLOSE_MS` is closed. A pool taken out of the map is closed
- * after `CLOSE_GRACE_MS`, so a request that already holds it can finish.
+ * Bounded: at most `CHANNEL_POOLS_MAX` channels are open or opening. A further channel takes the
+ * place of the least recently used pool that no request used within the grace period; when there
+ * is none, it is refused (`at_capacity`). A pool unused for `IDLE_CLOSE_MS` is closed. A pool
+ * taken out of the map is closed after `CLOSE_GRACE_MS`, so a request that already holds it can
+ * finish.
  *
  * The Hypha channel never comes here: it keeps the app's own database (`db`), which honours the
  * preview branch database.
@@ -30,6 +32,8 @@ export type ChannelSource = SourceDescriptor & {
   secretRef: string;
   /** The key the secret is encrypted under (`enc:`), or null for `env:`. */
   secretKeyId: string | null;
+  /** When the registry rows this was read from last changed (epoch seconds): newer wins. */
+  version: number;
 };
 
 export type PoolFillLog = {
@@ -44,6 +48,9 @@ export type PoolFillLog = {
 
 type Entry = OpenedSource & {
   key: string;
+  version: number;
+  /** The order in which its prepare began: breaks a tie between equal versions. */
+  began: number;
   idle: ReturnType<typeof setTimeout> | null;
   /** When a prepare or a query last used it (ms). */
   usedAt: number;
@@ -60,7 +67,9 @@ export type ChannelPoolsDeps = {
 };
 
 export class SourceUnavailableError extends Error {
-  constructor(readonly code: 'no_adapter' | 'not_open' | 'open_failed') {
+  constructor(
+    readonly code: 'no_adapter' | 'not_open' | 'open_failed' | 'at_capacity',
+  ) {
     super(`channel source unavailable: ${code}`);
     this.name = 'SourceUnavailableError';
   }
@@ -89,10 +98,7 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
   // Insertion order is recency: a used entry is moved to the end.
   const pools = new Map<string, Entry>();
   const opening = new Map<string, Promise<Entry>>();
-  // The order in which prepares began, per channel: a flight that began before the installed
-  // pool's never replaces it (a slow open of an old secret after a rotation).
   let sequence = 0;
-  const installedAt = new Map<string, number>();
 
   const retire = (entry: Entry) => {
     if (entry.idle) clearTimeout(entry.idle);
@@ -107,7 +113,6 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
     const entry = pools.get(channelId);
     if (!entry) return;
     pools.delete(channelId);
-    installedAt.delete(channelId);
     retire(entry);
   };
 
@@ -115,15 +120,18 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
   const inUse = (entry: Entry) => Date.now() - entry.usedAt < closeGraceMs;
 
   /**
-   * Over the cap, closes the least recently used pools that no request used within the grace
-   * period. The map may stay over the cap for a moment rather than take a pool from a running
-   * request.
+   * Refuses a channel that has no pool when the cap is reached and every pool is in use. Opens in
+   * progress count, so a burst of new channels cannot pass the cap.
    */
-  const evict = () => {
-    for (const [channelId, entry] of [...pools]) {
-      if (pools.size <= max) return;
-      if (!inUse(entry)) remove(channelId);
+  const makeRoom = (channelId: string) => {
+    const taken = new Set(pools.keys());
+    for (const flightKey of opening.keys())
+      taken.add(flightKey.slice(0, flightKey.indexOf('\u0000')));
+    if (taken.has(channelId) || taken.size < max) return;
+    for (const [other, entry] of pools) {
+      if (!inUse(entry)) return remove(other);
     }
+    throw new SourceUnavailableError('at_capacity');
   };
 
   /** Closes the channel's pool once no prepare or query used it for `idleCloseMs`. */
@@ -147,7 +155,7 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
     armIdle(channelId, entry, idleCloseMs);
   };
 
-  async function open(source: ChannelSource): Promise<Entry> {
+  async function open(source: ChannelSource, began: number): Promise<Entry> {
     const adapter = adapters[source.sourceType];
     if (!adapter) throw new SourceUnavailableError('no_adapter');
     const secret = await deps.readSecret(source.secretRef);
@@ -157,7 +165,14 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
     } catch {
       throw new SourceUnavailableError('open_failed');
     }
-    return { ...opened, key: keyOf(source), idle: null, usedAt: Date.now() };
+    return {
+      ...opened,
+      key: keyOf(source),
+      version: source.version,
+      began,
+      idle: null,
+      usedAt: Date.now(),
+    };
   }
 
   return {
@@ -168,27 +183,39 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
     async prepare(source: ChannelSource): Promise<void> {
       const key = keyOf(source);
       const existing = pools.get(source.channelId);
-      if (existing?.key === key) {
+      // The same source and secret, or a request that read the registry before the open pool's
+      // did: the open pool stays.
+      if (
+        existing &&
+        (existing.key === key || source.version < existing.version)
+      ) {
+        existing.version = Math.max(existing.version, source.version);
         touch(source.channelId, existing);
         return;
       }
       const flightKey = `${source.channelId}\u0000${key}`;
       let flight = opening.get(flightKey);
       if (!flight) {
-        const began = ++sequence;
-        flight = open(source).finally(() => opening.delete(flightKey));
+        makeRoom(source.channelId);
+        flight = open(source, ++sequence).finally(() =>
+          opening.delete(flightKey),
+        );
         opening.set(flightKey, flight);
         const entry = await flight;
-        if ((installedAt.get(source.channelId) ?? 0) > began) {
-          // A newer prepare installed its pool while this one opened: keep it, drop this one.
+        const installed = pools.get(source.channelId);
+        if (
+          installed &&
+          (installed.version > entry.version ||
+            (installed.version === entry.version &&
+              installed.began > entry.began))
+        ) {
+          // A newer pool was installed while this one opened: keep it, drop this one.
           retire(entry);
           return;
         }
         // An older source or key held the channel's place: replace it.
         remove(source.channelId);
         touch(source.channelId, entry);
-        installedAt.set(source.channelId, began);
-        evict();
         log({
           event: 'channel_pool_fill',
           channelId: source.channelId,

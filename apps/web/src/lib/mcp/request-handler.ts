@@ -37,6 +37,7 @@ export type McpRequestDeps = {
    * source, as stored now, on every request; opens the channel's source for the request.
    */
   resolveChannel(input: ChannelAccessInput): Promise<ChannelAccess>;
+  bindPerson: AuthorizeDeps['bindPerson'];
   /** The feature functions, bound to the channel the request resolved to (its data source). */
   featuresFor(channel: ResolvedChannel): McpFeatures;
   /**
@@ -269,6 +270,7 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
       keys: deps.keys,
       resolve: deps.resolve,
       resolveChannel: deps.resolveChannel,
+      bindPerson: deps.bindPerson,
       slot: deps.slot,
     });
     if (!authorized.ok) return authorized.response;
@@ -279,7 +281,10 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
         // A refused write still gets its audit line (ids only, never the arguments).
         const person =
           authorized.access.kind === 'caller'
-            ? { personId: authorized.access.caller.person.id }
+            ? {
+                channelId: authorized.access.channel.id,
+                personId: authorized.access.caller.person.id,
+              }
             : {};
         (deps.log ?? consoleLogger)({
           tool: needed.tool,

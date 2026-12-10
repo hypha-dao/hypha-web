@@ -22,6 +22,7 @@ const source = (
   provider: 'neon',
   secretRef: `enc:${channelId}`,
   secretKeyId: 'app1',
+  version: 1,
   ...over,
 });
 
@@ -174,18 +175,39 @@ describe('channel pools: a new secret under the same key', () => {
 });
 
 describe('channel pools: a running request keeps its pool (review fixes)', () => {
-  it('over the cap, a pool used within the grace period is not evicted; it goes once quiet', async () => {
+  it('at the cap with every pool in use, a further channel is refused; a quiet pool makes room', async () => {
     vi.useFakeTimers();
-    const { pools } = harness({ max: 1 });
+    const { pools, opened } = harness({ max: 1 });
     await pools.prepare(source('a'));
-    // Request A is running on channel a: B's prepare must not take a's pool away.
-    await pools.prepare(source('b'));
-    expect(pools.connection('a')).toBeDefined();
-    expect(pools.size()).toBe(2);
-    // Later (a quiet for longer than the grace period), the next fill evicts it.
+    // A request is running on channel a: b may not take its pool, and may not exceed the cap.
+    await expect(pools.prepare(source('b'))).rejects.toMatchObject({
+      code: 'at_capacity',
+    });
+    expect(pools.size()).toBe(1);
+    expect(opened).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(20);
-    await pools.prepare(source('c'));
+    await pools.prepare(source('b'));
+    expect(pools.size()).toBe(1);
     expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
+  });
+
+  it('channels still opening count against the cap', async () => {
+    const { pools, opened } = harness({ max: 1 });
+    const first = pools.prepare(source('a'));
+    await expect(pools.prepare(source('b'))).rejects.toMatchObject({
+      code: 'at_capacity',
+    });
+    await first;
+    expect(opened).toHaveLength(1);
+  });
+
+  it('a request that read an older registry row does not bring the old source back', async () => {
+    const { pools, opened } = harness();
+    await pools.prepare(source('a', { id: 'new', version: 2 }));
+    // A slower request read the replaced row, and only now asks for its pool.
+    await pools.prepare(source('a', { id: 'old', version: 1 }));
+    expect(opened).toHaveLength(1);
+    expect(pools.connection('a')).toBe(opened[0]!.database);
   });
 
   it('a query counts as use: a pool queried within the idle period is not closed as idle', async () => {

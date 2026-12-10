@@ -51,6 +51,8 @@ function deps(over: Partial<AuthorizeDeps> = {}) {
         ceiling: ['spaces:read', 'offline_access'],
       };
     },
+    // On Hypha the platform's person is the channel's.
+    bindPerson: async (caller) => ({ ok: true, caller: caller as never }),
     slot: {
       take: () => {
         order.push('slot');
@@ -136,6 +138,26 @@ describe('authorizeRequest: guard, then resolver, then rate slot', () => {
     );
     expect(r.ok === false && r.response.status).toBe(403);
     expect(order).toEqual([]);
+  });
+
+  it("a person with no row on the channel is refused, in that channel's words, with no slot", async () => {
+    const bindPerson = vi.fn(async (_caller: unknown, _channelId: string) => ({
+      ok: false as const,
+      code: 'no_profile' as const,
+      message: 'You have not taken part in this substrate yet.',
+    }));
+    const { deps: d, order } = deps({ bindPerson });
+    const r = await authorizeRequest(
+      request(await issuer.sign(AUDIENCE)),
+      surface,
+      d,
+    );
+    expect(bindPerson).toHaveBeenCalledWith(expect.anything(), HYPHA_ID);
+    expect(r).toMatchObject({
+      ok: true,
+      access: { kind: 'refused', refusal: { code: 'no_profile' } },
+    });
+    expect(order).not.toContain('slot');
   });
 
   it('no profile is a clear refusal, not a guest, and takes no slot', async () => {

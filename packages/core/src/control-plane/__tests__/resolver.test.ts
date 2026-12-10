@@ -29,6 +29,7 @@ const source = (channelId: string) => ({
   provider: 'neon',
   secretRef: 'enc:x',
   secretKeyId: 'app1',
+  version: 1,
 });
 const row = (over: Partial<ChannelAccessRow> = {}): ChannelAccessRow => ({
   channel: { id: 'ams', slug: 'amsterdam', status: 'active' },

@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  bindCallerToChannel,
   listSpaces,
   openChannelSource,
   resolveCaller,
@@ -39,6 +40,8 @@ export async function reachableSpacesForChannel(
       spaceGrants: null,
     });
     if (!resolved.ok) return null;
+    const bound = await bindCallerToChannel(resolved.caller, channelId);
+    if (!bound.ok) return null;
     const result = await listSpaces(
       {
         mine: true,
@@ -49,7 +52,7 @@ export async function reachableSpacesForChannel(
         omitFlagArchived: true,
         titleOrder: 'asc',
       },
-      { actor: resolved.caller, channelId },
+      { actor: bound.caller, channelId },
     );
     if (!result.ok) return null;
     return result.data.items.map((space) => ({

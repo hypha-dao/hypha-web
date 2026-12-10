@@ -238,6 +238,7 @@ run('sources and secrets', () => {
     await refused(add({ purpose: '' }), 'invalid');
     await add({});
     expect((await source('argonauts', 'production')).purpose).toBe('main');
+    const mark = await t.auditMark(s.pool);
     await add({ purpose: 'matrix' });
     await refused(add({ purpose: 'matrix' }), 'conflict');
     const { rows } = await s.pool.query(
@@ -245,10 +246,10 @@ run('sources and secrets', () => {
         where c.slug = 'argonauts' and s.environment = 'production' order by 1`,
     );
     expect(rows.map((r) => r.purpose)).toEqual(['main', 'matrix']);
-    const audit = await s.pool.query(
-      `select detail from control_plane_audit where action = 'source.add'`,
+    const added = (await t.auditSince(s.pool, mark)).filter(
+      (event) => event.action === 'source.add',
     );
-    expect(JSON.stringify(audit.rows)).toContain('"purpose":"matrix"');
+    expect(added).toMatchObject([{ detail: { purpose: 'matrix' } }]);
   });
 
   it('checks a source: reads the secret (audited), connects, reports ok, never the string', async () => {
