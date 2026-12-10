@@ -2763,6 +2763,7 @@
     "screenToggleHidden": "Skjult"
   },
   "AgreementFlow": {
+    "spaceNotOnChain": "Forslaget ble ikke opprettet fordi dette rommet ennå ikke er satt opp på blokkjeden.",
     "labels": {
       "activateSpaces": "Aktiver rom",
       "votingMethod": "Avstemningsmetode",

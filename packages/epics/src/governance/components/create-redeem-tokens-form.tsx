@@ -32,6 +32,7 @@ import {
   RedeemSubmitGuardProvider,
   useRedeemSubmitGuard,
 } from '../../agreements/plugins/redeem-tokens/submit-guard-context';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const REDEEM_TOKENS_RESUBMIT_SEGMENT = 'redeem-tokens';
 
@@ -56,6 +57,7 @@ const CreateRedeemTokensFormInner = ({
   web3SpaceId,
   plugin,
 }: CreateRedeemTokensFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
   const redeemGuard = useRedeemSubmitGuard();
@@ -113,6 +115,7 @@ const CreateRedeemTokensFormInner = ({
   }, [person]);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (!redeemGuard.canSubmit) {
       form.setError('root', {
         message:
@@ -263,10 +266,9 @@ const CreateRedeemTokensFormInner = ({
               )
             : plugin}
           <Separator />
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
-            <Button type="submit" disabled={web3SpaceId == null}>
-              {tAgreementFlow('buttons.publish')}
-            </Button>
+            <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>
         </form>
       </Form>

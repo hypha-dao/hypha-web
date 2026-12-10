@@ -24,6 +24,7 @@ import {
 } from '../../hooks';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const BUY_HYPHA_RESUBMIT_SEGMENT = 'buy-hypha-tokens';
 
@@ -50,6 +51,7 @@ export const BuyHyphaTokensForm = ({
   spaceId,
   web3SpaceId,
 }: BuyHyphaTokensFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -111,6 +113,7 @@ export const BuyHyphaTokensForm = ({
   }, [form, web3SpaceId, spaceDetails]);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (!web3SpaceId || spaceId === undefined) return;
 
     const formAmount = parseFloat(data.payout.amount);
@@ -196,7 +199,10 @@ export const BuyHyphaTokensForm = ({
       <Form {...form}>
         <form
           ref={formRef}
-          onSubmit={form.handleSubmit(handleCreate)}
+          onSubmit={form.handleSubmit(handleCreate, () =>
+            // Hidden buyer fields stay empty without an on-chain id.
+            ensureSpaceOnChain(web3SpaceId),
+          )}
           className="flex flex-col gap-5"
         >
           <CreateAgreementBaseFields
@@ -217,6 +223,7 @@ export const BuyHyphaTokensForm = ({
           />
           {children}
           <Separator />
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
             <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>
