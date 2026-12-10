@@ -2,18 +2,13 @@ import { NextResponse } from 'next/server';
 import {
   collectPlatformDeposits,
   connectionFor,
-  findPersonById,
   ingestIncomingDeposits,
   listHyphaPlatformMembers,
-  recordNotificationsSent,
   resolveHyphaPlatformBankCustomer,
 } from '@hypha-platform/core/server';
-import {
-  notifyInvestorTransferReceived,
-  notifyMembersInvestmentReceived,
-} from '@hypha-platform/notifications/server';
 
 import { assertCronAuth } from '../_lib/assert-cron-auth';
+import { deliverInvestorDepositNotifications } from '@web/lib/buy-hypha/deliver-received-notifications';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -45,42 +40,11 @@ export async function GET(request: Request) {
       { db },
     );
     const memberSlugs = members.map((member) => member.slug);
-
-    let notified = 0;
-    for (const item of ingested.toNotify) {
-      const { purchase, needsManualMatch } = item;
-      try {
-        if (!needsManualMatch && purchase.personId != null) {
-          const person = await findPersonById(
-            { id: purchase.personId },
-            { db },
-          );
-          await notifyInvestorTransferReceived({
-            slug: person?.slug,
-            email: person?.email ?? null,
-            receivedAmount: purchase.receivedAmount,
-            receivedCurrency: purchase.receivedCurrency,
-          });
-        }
-        await notifyMembersInvestmentReceived({
-          slugs: memberSlugs,
-          receivedAmount: purchase.receivedAmount,
-          receivedCurrency: purchase.receivedCurrency,
-          intendedAmount: purchase.intendedAmount,
-          intendedCurrency: purchase.intendedCurrency,
-          intendedHyphaAmount: purchase.intendedHyphaAmount,
-          walletAddress: purchase.walletAddress,
-          needsManualMatch,
-        });
-        await recordNotificationsSent(purchase.id, { db });
-        notified += 1;
-      } catch (error) {
-        console.error('[buy-hypha] notify failed', {
-          purchaseId: purchase.id,
-          error,
-        });
-      }
-    }
+    const notified = await deliverInvestorDepositNotifications(
+      ingested.toNotify,
+      memberSlugs,
+      { db },
+    );
 
     return NextResponse.json({
       ok: true,

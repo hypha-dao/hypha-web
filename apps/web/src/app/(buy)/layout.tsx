@@ -22,6 +22,38 @@ export const metadata: Metadata = {
   title: 'Investor Portal',
   description:
     'A simple way to invest in Hypha by bank transfer. Once your transfer arrives, HYPHA is sent to your wallet.',
+  icons: {
+    icon: [
+      {
+        url: '/icon/favicon.ico',
+        type: 'image/x-icon',
+      },
+      {
+        url: '/icon/favicon-16x16.png',
+        type: 'image/png',
+        sizes: '16x16',
+      },
+      {
+        url: '/icon/favicon-32x32.png',
+        type: 'image/png',
+        sizes: '32x32',
+      },
+      {
+        url: '/icon/android-chrome-192x192.png',
+        sizes: '192x192',
+        type: 'image/png',
+      },
+      {
+        url: '/icon/android-chrome-512x512.png',
+        sizes: '512x512',
+        type: 'image/png',
+      },
+    ],
+    apple: {
+      url: '/icon/apple-touch-icon.png',
+      type: 'image/png',
+    },
+  },
 };
 
 /**

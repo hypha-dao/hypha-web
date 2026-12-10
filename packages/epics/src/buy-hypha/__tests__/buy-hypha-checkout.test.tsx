@@ -29,7 +29,6 @@ vi.mock('next-intl', () => ({
         eurUsdRate: '1 EUR = {rate} USD · ECB',
         intendedAmount: 'Your investment',
         invalidAmount: 'Enter an amount.',
-        sendThisAmount: 'Send this amount with your reference.',
         reference: 'Transfer reference',
         referenceHint: 'Include this exact reference on your transfer.',
         anyAmount: 'Send any amount.',
@@ -42,7 +41,12 @@ vi.mock('next-intl', () => ({
         walletAddress: 'Your wallet',
         receivedTitle: 'Transfer received',
         receivedBody: 'HYPHA will be sent to your wallet.',
-        thankYou: 'Thank you.',
+        thankYou: 'Thank you!',
+        depositToAddress:
+          "Your HYPHA will be sent to {shortAddress} within 24 hours. Once it arrives, you'll find it on your profile.",
+        depositToAccount:
+          "Your HYPHA will be sent within 24 hours. Once it arrives, you'll find it on your profile.",
+        viewProfile: 'View your profile',
         error: 'Something went wrong. Try again.',
         noWallet: 'Your account needs a wallet.',
         howItWorks: 'How it works',
@@ -100,6 +104,21 @@ vi.mock('../../banking/components/deposit-instructions-fields', () => ({
   ),
 }));
 
+vi.mock('next/link', () => ({
+  default: ({
+    children,
+    href,
+    ...props
+  }: {
+    children: React.ReactNode;
+    href: string;
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
 vi.mock('../../banking/components/inline-copy-row', () => ({
   InlineCopyRow: ({ label, value }: { label?: string; value: string }) => (
     <div>{label ? `${label}: ${value}` : value}</div>
@@ -115,10 +134,11 @@ vi.mock('@hypha-platform/ui', async () => {
   return {
     Button: ({
       children,
+      asChild,
       ...props
-    }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-      <button {...props}>{children}</button>
-    ),
+    }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+      asChild?: boolean;
+    }) => (asChild ? <>{children}</> : <button {...props}>{children}</button>),
     Image: (props: React.ImgHTMLAttributes<HTMLImageElement>) =>
       React.createElement('img', { alt: '', ...props }),
     Input: ({
@@ -274,6 +294,12 @@ describe('BuyHyphaCheckout', () => {
     expect(
       screen.getByRole('button', { name: "I've sent the transfer" }),
     ).toBeTruthy();
+    expect(
+      screen.getByText('Include this exact reference on your transfer.'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Send this amount with your reference.'),
+    ).toBeNull();
   });
 
   it('quotes HYPHA live for EUR and USD and shows a muted 0 when empty', () => {
@@ -337,49 +363,57 @@ describe('BuyHyphaCheckout', () => {
     expect(screen.queryByText('43,200')).toBeNull();
   });
 
-  it('shows the pending confirmation and wallet', () => {
+  it('shows the thank-you step after the transfer is marked sent', () => {
     render(
       <BuyHyphaCheckout
         view={{
           kind: 'pending',
           walletAddress: '0xA11CE00000000000000000000000000000000B0B',
-          transferReference: 'HYPHA-K7M2Q9NX',
-          intendedAmount: '10000.00',
-          intendedCurrency: 'usd',
-          intendedHyphaAmount: '40000.00',
+          profileHref: '/en/profile/ada',
         }}
       />,
     );
-    expect(
-      screen.getByRole('heading', { name: 'Transfer submitted' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Thank you!' })).toBeTruthy();
     expect(
       screen.getByText(
-        'Your wallet: 0xA11CE00000000000000000000000000000000B0B',
+        "Your HYPHA will be sent to 0xA11C…0B0B within 24 hours. Once it arrives, you'll find it on your profile.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Transfer reference: HYPHA-K7M2Q9NX')).toBeTruthy();
-    expect(screen.getByText(/Your investment/)).toBeTruthy();
-    expect(screen.getByText(/40,000 HYPHA/)).toBeTruthy();
+    expect(screen.queryByText('Not yet received')).toBeNull();
+    expect(screen.queryByText('Received')).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'View your profile' })
+        .getAttribute('href'),
+    ).toBe('/en/profile/ada');
+    expect(screen.queryByText('Transfer submitted')).toBeNull();
+    expect(screen.queryByText('HYPHA-K7M2Q9NX')).toBeNull();
   });
 
-  it('shows the received success state', () => {
+  it('shows the same thank-you step when the purchase is already received', () => {
     render(
       <BuyHyphaCheckout
         view={{
           kind: 'received',
           walletAddress: '0xA11CE00000000000000000000000000000000B0B',
-          transferReference: 'HYPHA-K7M2Q9NX',
-          intendedAmount: '10000.00',
-          intendedCurrency: 'usd',
-          intendedHyphaAmount: '40000.00',
+          profileHref: '/en/profile/ada',
         }}
       />,
     );
+    expect(screen.getByRole('heading', { name: 'Thank you!' })).toBeTruthy();
     expect(
-      screen.getByRole('heading', { name: 'Transfer received' }),
+      screen.getByText(
+        "Your HYPHA will be sent to 0xA11C…0B0B within 24 hours. Once it arrives, you'll find it on your profile.",
+      ),
     ).toBeTruthy();
-    expect(screen.getByText('Thank you.')).toBeTruthy();
+    expect(screen.queryByText('Received')).toBeNull();
+    expect(screen.queryByText('Not yet received')).toBeNull();
+    expect(screen.queryByText('Transfer received')).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'View your profile' })
+        .getAttribute('href'),
+    ).toBe('/en/profile/ada');
   });
 
   it('keeps the transfer layout while preparing the account', () => {

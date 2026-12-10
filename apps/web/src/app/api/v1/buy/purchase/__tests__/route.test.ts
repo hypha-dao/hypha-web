@@ -174,7 +174,6 @@ describe('POST /api/v1/buy/purchase/submit', () => {
       walletAddress: WALLET,
       submittedAt: '2026-12-09T10:01:00.000Z',
     });
-    mocks.notifyInvestorTransferSubmitted.mockResolvedValue(undefined);
     mocks.getFrankfurterEurUsd.mockResolvedValue(null);
   });
 
@@ -212,11 +211,7 @@ describe('POST /api/v1/buy/purchase/submit', () => {
       expect.anything(),
     );
     expect(mocks.getFrankfurterEurUsd).not.toHaveBeenCalled();
-    expect(mocks.notifyInvestorTransferSubmitted).toHaveBeenCalledWith({
-      slug: 'ada',
-      email: 'ada@example.test',
-      transferReference: 'HYPHA-K7M2Q9NX',
-    });
+    expect(mocks.notifyInvestorTransferSubmitted).not.toHaveBeenCalled();
   });
 
   it('quotes EUR from the server ECB rate', async () => {

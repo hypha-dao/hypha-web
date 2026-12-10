@@ -31,6 +31,7 @@ export {
 export { collectPlatformDeposits } from './collect-deposits';
 export {
   ingestIncomingDeposits,
+  claimInvestorPurchaseNotification,
   recordNotificationsSent,
   type IngestDepositsResult,
   type IngestNotifyPayload,

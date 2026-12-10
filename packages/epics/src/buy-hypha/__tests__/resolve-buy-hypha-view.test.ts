@@ -25,6 +25,7 @@ function baseInput(
     purchaseIntendedAmount: '10000.00',
     purchaseIntendedCurrency: 'usd',
     purchaseIntendedHyphaAmount: '40000.00',
+    profileHref: '/en/profile/ada',
     submitting: false,
     submitError: null,
     onSignIn,
@@ -60,7 +61,14 @@ describe('resolveBuyHyphaView', () => {
     expect(view.walletAddress).toBe(
       '0xA11CE00000000000000000000000000000000B0B',
     );
-    expect(view.transferReference).toBe('HYPHA-K7M2Q9NX');
+    expect(view.profileHref).toBe('/en/profile/ada');
+  });
+
+  it('shows the thank-you step on an optimistic submit before the row is pending', () => {
+    const view = resolveBuyHyphaView(
+      baseInput({ purchaseStatus: null, purchaseSubmitted: true }),
+    );
+    expect(view.kind).toBe('pending');
   });
 
   it('shows received when the purchase record says so', () => {

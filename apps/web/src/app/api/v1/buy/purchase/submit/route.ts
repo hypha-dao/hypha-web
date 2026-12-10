@@ -10,7 +10,6 @@ import {
   submitInvestorPurchase,
   verifyPrivyAuthToken,
 } from '@hypha-platform/core/server';
-import { notifyInvestorTransferSubmitted } from '@hypha-platform/notifications/server';
 
 import { extractBearerToken } from '@web/lib/bank-customers/authenticate-bank-customer-request';
 
@@ -26,10 +25,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const existing = await ensurePendingInvestorPurchase(
-      { personId: person.id },
-      { db },
-    );
+    await ensurePendingInvestorPurchase({ personId: person.id }, { db });
     const walletAddress = await resolveInvestorWalletAddress({
       person,
       privyUserId: auth.userId,
@@ -54,7 +50,6 @@ export async function POST(request: NextRequest) {
     const fx = draft.currency === 'eur' ? await getFrankfurterEurUsd() : null;
     const intent = parseInvestorIntent(body, { eurUsdRate: fx?.rate }) ?? draft;
 
-    const firstSubmit = existing.submittedAt == null;
     const purchase = await submitInvestorPurchase(
       {
         personId: person.id,
@@ -66,14 +61,6 @@ export async function POST(request: NextRequest) {
       },
       { db },
     );
-
-    if (firstSubmit && purchase.transferReference) {
-      await notifyInvestorTransferSubmitted({
-        slug: person.slug,
-        email: person.email ?? null,
-        transferReference: purchase.transferReference,
-      });
-    }
 
     return NextResponse.json(purchase);
   } catch (error) {

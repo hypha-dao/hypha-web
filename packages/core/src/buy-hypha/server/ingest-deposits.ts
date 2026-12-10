@@ -54,12 +54,7 @@ export async function ingestIncomingDeposits(
       { db },
     );
     if (existing) {
-      if (!existing.notifiedAt) {
-        result.toNotify.push({
-          purchase: existing,
-          needsManualMatch: existing.status === 'unmatched',
-        });
-      }
+      // This Bridge activity is already stored. Never match or email it again.
       result.skipped += 1;
       continue;
     }
@@ -118,13 +113,23 @@ export async function ingestIncomingDeposits(
   return result;
 }
 
+/** Atomically claims the notify slot. Returns false if already notified. */
+export async function claimInvestorPurchaseNotification(
+  purchaseId: string,
+  { db }: { db: DatabaseInstance },
+  now: Date = new Date(),
+): Promise<boolean> {
+  return markInvestorPurchaseNotified(
+    { id: purchaseId, notifiedAt: now },
+    { db },
+  );
+}
+
+/** @deprecated Use claimInvestorPurchaseNotification. */
 export async function recordNotificationsSent(
   purchaseId: string,
   { db }: { db: DatabaseInstance },
   now: Date = new Date(),
-): Promise<void> {
-  await markInvestorPurchaseNotified(
-    { id: purchaseId, notifiedAt: now },
-    { db },
-  );
+): Promise<boolean> {
+  return claimInvestorPurchaseNotification(purchaseId, { db }, now);
 }

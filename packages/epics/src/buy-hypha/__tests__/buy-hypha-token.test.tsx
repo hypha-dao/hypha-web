@@ -11,7 +11,26 @@ import {
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuyHyphaToken } from '../buy-hypha-token';
-import { BUY_HYPHA_PREVIEW_PURCHASE } from '../buy-hypha-fixtures';
+import {
+  BUY_HYPHA_PREVIEW_EUR_ACCOUNT,
+  BUY_HYPHA_PREVIEW_PURCHASE,
+  BUY_HYPHA_PREVIEW_USD_ACCOUNT,
+} from '../buy-hypha-fixtures';
+
+vi.mock('next/link', () => ({
+  default: ({
+    children,
+    href,
+    ...props
+  }: {
+    children: React.ReactNode;
+    href: string;
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
@@ -26,7 +45,6 @@ vi.mock('next-intl', () => ({
         eurUsdRate: '1 EUR = {rate} USD · ECB',
         intendedAmount: 'Your investment',
         invalidAmount: 'Enter an amount.',
-        sendThisAmount: 'Send this amount with your reference.',
         tagline:
           'A simple way to invest in Hypha by bank transfer. Once your transfer arrives, HYPHA is sent to your wallet.',
         hypha: 'HYPHA',
@@ -46,7 +64,12 @@ vi.mock('next-intl', () => ({
         walletAddress: 'Your wallet',
         receivedTitle: 'Transfer received',
         receivedBody: 'HYPHA will be sent to your wallet.',
-        thankYou: 'Thank you.',
+        thankYou: 'Thank you!',
+        depositToAddress:
+          "Your HYPHA will be sent to {shortAddress} within 24 hours. Once it arrives, you'll find it on your profile.",
+        depositToAccount:
+          "Your HYPHA will be sent within 24 hours. Once it arrives, you'll find it on your profile.",
+        viewProfile: 'View your profile',
         error: 'Something went wrong. Try again.',
         noWallet: 'Your account needs a wallet.',
         howItWorks: 'How it works',
@@ -105,10 +128,11 @@ vi.mock('@hypha-platform/ui', async () => {
   return {
     Button: ({
       children,
+      asChild,
       ...props
-    }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-      <button {...props}>{children}</button>
-    ),
+    }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+      asChild?: boolean;
+    }) => (asChild ? <>{children}</> : <button {...props}>{children}</button>),
     Image: (props: React.ImgHTMLAttributes<HTMLImageElement>) =>
       React.createElement('img', { alt: '', ...props }),
     Input: ({
@@ -332,5 +356,122 @@ describe('BuyHyphaToken', () => {
     expect(screen.getByText('What you get')).toBeTruthy();
     expect(screen.getByText('How it works')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('opens the thank-you step even when recording submitted_at never finishes', async () => {
+    const submitUrl = `${PURCHASE_URL}/submit`;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes(submitUrl)) {
+          return new Promise<Response>(() => undefined);
+        }
+        if (url.includes(PURCHASE_URL)) {
+          return jsonResponse(pendingPurchase());
+        }
+        if (url.includes(ACCOUNTS_URL)) {
+          return jsonResponse({
+            accounts: [
+              BUY_HYPHA_PREVIEW_EUR_ACCOUNT,
+              BUY_HYPHA_PREVIEW_USD_ACCOUNT,
+            ],
+            hasMore: false,
+            nextCursor: null,
+          });
+        }
+        if (url.includes('/api/v1/buy/eur-usd')) {
+          return jsonResponse({ rate: 1.08 });
+        }
+        if (url.includes('/api/v1/people/me')) {
+          return jsonResponse({ slug: 'ada' });
+        }
+        return jsonResponse({ error: 'not-found-sentinel' }, 404);
+      }),
+    );
+    renderToken();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: "I've sent the transfer" }),
+      ).toHaveProperty('disabled', true);
+    });
+    fireEvent.change(screen.getByLabelText('You invest'), {
+      target: { value: '10000' },
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: "I've sent the transfer" }),
+      ).toHaveProperty('disabled', false);
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: "I've sent the transfer" }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Thank you!' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull();
+  });
+
+  it('keeps the thank-you step after the server records submitted_at', async () => {
+    const submitUrl = `${PURCHASE_URL}/submit`;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes(submitUrl)) {
+          return jsonResponse({
+            ...pendingPurchase(),
+            submittedAt: '2026-12-10T11:00:00.000Z',
+          });
+        }
+        if (url.includes(PURCHASE_URL)) {
+          return jsonResponse(pendingPurchase());
+        }
+        if (url.includes(ACCOUNTS_URL)) {
+          return jsonResponse({
+            accounts: [
+              BUY_HYPHA_PREVIEW_EUR_ACCOUNT,
+              BUY_HYPHA_PREVIEW_USD_ACCOUNT,
+            ],
+            hasMore: false,
+            nextCursor: null,
+          });
+        }
+        if (url.includes('/api/v1/buy/eur-usd')) {
+          return jsonResponse({ rate: 1.08 });
+        }
+        if (url.includes('/api/v1/people/me')) {
+          return jsonResponse({ slug: 'ada' });
+        }
+        return jsonResponse({ error: 'not-found-sentinel' }, 404);
+      }),
+    );
+    renderToken();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: "I've sent the transfer" }),
+      ).toHaveProperty('disabled', true);
+    });
+    fireEvent.change(screen.getByLabelText('You invest'), {
+      target: { value: '10000' },
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: "I've sent the transfer" }),
+      ).toHaveProperty('disabled', false);
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: "I've sent the transfer" }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Thank you!' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull();
+    expect(screen.queryByLabelText('You invest')).toBeNull();
+    expect(screen.queryByText('Not yet received')).toBeNull();
   });
 });
