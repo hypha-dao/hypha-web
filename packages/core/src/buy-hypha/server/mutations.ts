@@ -188,14 +188,17 @@ export async function insertUnmatchedInvestorDeposit(
 export async function markInvestorPurchaseNotified(
   { id, notifiedAt }: { id: string; notifiedAt: Date },
   { db }: DbConfig,
-): Promise<void> {
-  await db
-    .update(investorBankTransfers)
-    .set({ notifiedAt, updatedAt: notifiedAt })
-    .where(
-      and(
-        eq(investorBankTransfers.id, id),
-        isNull(investorBankTransfers.notifiedAt),
+): Promise<boolean> {
+  const [row] = await returningRow(
+    db
+      .update(investorBankTransfers)
+      .set({ notifiedAt, updatedAt: notifiedAt })
+      .where(
+        and(
+          eq(investorBankTransfers.id, id),
+          isNull(investorBankTransfers.notifiedAt),
+        ),
       ),
-    );
+  );
+  return Boolean(row);
 }

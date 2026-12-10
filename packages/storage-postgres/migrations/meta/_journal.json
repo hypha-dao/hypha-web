@@ -820,6 +820,13 @@
       "when": 1796496078071,
       "tag": "0116_investor_bank_transfers",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1796496078072,
+      "tag": "0117_investor_bank_transfers_bridge_activity_unique",
+      "breakpoints": true
     }
   ]
 }

@@ -1,16 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-vi.mock('next/server', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('next/server')>();
-  return {
-    ...actual,
-    after: (work: () => unknown) => {
-      work();
-    },
-  };
-});
-
 const mocks = vi.hoisted(() => {
   class SignedInPersonRequiredError extends Error {
     constructor() {
@@ -184,7 +174,6 @@ describe('POST /api/v1/buy/purchase/submit', () => {
       walletAddress: WALLET,
       submittedAt: '2026-12-09T10:01:00.000Z',
     });
-    mocks.notifyInvestorTransferSubmitted.mockResolvedValue(undefined);
     mocks.getFrankfurterEurUsd.mockResolvedValue(null);
   });
 
@@ -222,11 +211,7 @@ describe('POST /api/v1/buy/purchase/submit', () => {
       expect.anything(),
     );
     expect(mocks.getFrankfurterEurUsd).not.toHaveBeenCalled();
-    expect(mocks.notifyInvestorTransferSubmitted).toHaveBeenCalledWith({
-      slug: 'ada',
-      email: 'ada@example.test',
-      transferReference: 'HYPHA-K7M2Q9NX',
-    });
+    expect(mocks.notifyInvestorTransferSubmitted).not.toHaveBeenCalled();
   });
 
   it('quotes EUR from the server ECB rate', async () => {
@@ -264,17 +249,6 @@ describe('POST /api/v1/buy/purchase/submit', () => {
       },
       expect.anything(),
     );
-  });
-
-  it('returns the purchase when the confirmation email fails', async () => {
-    mocks.notifyInvestorTransferSubmitted.mockRejectedValue(
-      new Error('onesignal-sentinel'),
-    );
-    const res = await post();
-    expect(res.status).toBe(200);
-    expect(mocks.submitInvestorPurchase).toHaveBeenCalled();
-    const body = await res.json();
-    expect(body.submittedAt).toBe('2026-12-09T10:01:00.000Z');
   });
 
   it('does not notify again on a second submit', async () => {

@@ -135,15 +135,17 @@ describe('ingestIncomingDeposits', () => {
     expect(mocks.insertUnmatched).not.toHaveBeenCalled();
   });
 
-  it('retries notification when the row exists but was not notified', async () => {
+  it('does not re-notify a Bridge activity that is already stored', async () => {
     mocks.findByBridge.mockResolvedValue(
       purchase({ status: 'received', notifiedAt: null }),
     );
 
     const result = await ingestIncomingDeposits([deposit()], { db });
 
-    expect(result.toNotify).toHaveLength(1);
+    expect(result.toNotify).toEqual([]);
+    expect(result.skipped).toBe(1);
     expect(mocks.markReceived).not.toHaveBeenCalled();
+    expect(mocks.insertUnmatched).not.toHaveBeenCalled();
   });
 
   it('skips unsettled deposits', async () => {
