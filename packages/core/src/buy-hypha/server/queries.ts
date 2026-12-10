@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import {
   investorBankTransfers,
   memberships,
@@ -9,6 +9,7 @@ import type { DbConfig } from '../../common/server/types';
 import type { InvestorBankTransferPurchase } from '../investor-purchase';
 import { mapInvestorBankTransfer } from './map-purchase';
 
+/** The person's open pending purchase, if any. Received rows are history. */
 export async function findInvestorPurchaseByPersonId(
   { personId }: { personId: number },
   { db }: DbConfig,
@@ -16,7 +17,13 @@ export async function findInvestorPurchaseByPersonId(
   const [row] = await db
     .select()
     .from(investorBankTransfers)
-    .where(eq(investorBankTransfers.personId, personId))
+    .where(
+      and(
+        eq(investorBankTransfers.personId, personId),
+        eq(investorBankTransfers.status, 'pending'),
+      ),
+    )
+    .orderBy(desc(investorBankTransfers.createdAt))
     .limit(1);
   return row ? mapInvestorBankTransfer(row) : null;
 }
@@ -29,7 +36,10 @@ export async function findInvestorPurchaseByReference(
     .select()
     .from(investorBankTransfers)
     .where(eq(investorBankTransfers.transferReference, transferReference))
-    .orderBy(sql`(${investorBankTransfers.personId} IS NULL)`)
+    .orderBy(
+      sql`(${investorBankTransfers.personId} IS NULL)`,
+      sql`(${investorBankTransfers.status} <> 'pending')`,
+    )
     .limit(1);
   return row ? mapInvestorBankTransfer(row) : null;
 }

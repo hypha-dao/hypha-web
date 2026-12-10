@@ -22,6 +22,9 @@ export async function ensurePendingInvestorPurchase(
   { personId }: { personId: number },
   { db }: DbConfig,
 ): Promise<InvestorBankTransferPurchase> {
+  // findInvestorPurchaseByPersonId only returns the open pending row.
+  // After a purchase is received, this inserts a new pending row with a
+  // fresh HYPHA-XXXXXXXX so the person can invest again.
   const existing = await findInvestorPurchaseByPersonId({ personId }, { db });
   if (existing) return existing;
 

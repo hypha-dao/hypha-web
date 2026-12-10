@@ -1,8 +1,10 @@
 -- Investor bank-transfer purchases of HYPHA (#2821).
--- One pending row per person with a stable HYPHA-XXXXXXXX reference. Bridge
+-- At most one OPEN pending row per person; received rows are kept as
+-- history. Each pending row has a unique HYPHA-XXXXXXXX reference. Bridge
 -- deposits are matched by that reference; unmatched deposits are stored for
 -- a manual match. Hand-authored (repo convention: drizzle-kit generate is
--- not used for authoring).
+-- not used for authoring). DROP + CREATE keeps the person unique index
+-- idempotent when this file is edited in place before it is applied.
 CREATE TABLE IF NOT EXISTS "investor_bank_transfers" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"person_id" integer,
@@ -25,7 +27,9 @@ CREATE TABLE IF NOT EXISTS "investor_bank_transfers" (
 	CONSTRAINT "investor_bank_transfers_status_check" CHECK ("status" IN ('pending', 'received', 'unmatched'))
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "investor_bank_transfers_person_id_unique" ON "investor_bank_transfers" ("person_id") WHERE "person_id" IS NOT NULL;
+DROP INDEX IF EXISTS "investor_bank_transfers_person_id_unique";
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "investor_bank_transfers_person_id_unique" ON "investor_bank_transfers" ("person_id") WHERE "person_id" IS NOT NULL AND "status" = 'pending';
 --> statement-breakpoint
 DROP INDEX IF EXISTS "investor_bank_transfers_reference_unique";
 --> statement-breakpoint

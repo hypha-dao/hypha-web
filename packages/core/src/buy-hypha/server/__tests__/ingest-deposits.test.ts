@@ -154,4 +154,71 @@ describe('ingestIncomingDeposits', () => {
     expect(result.skipped).toBe(1);
     expect(mocks.findByBridge).not.toHaveBeenCalled();
   });
+
+  it('matches the new pending row by reference after a prior received purchase', async () => {
+    const pending = purchase({
+      id: 'repeat-pending',
+      transferReference: 'HYPHA-FRESHREF',
+    });
+    const received = purchase({
+      id: 'repeat-pending',
+      transferReference: 'HYPHA-FRESHREF',
+      status: 'received',
+      receivedAmount: '15000.00',
+      receivedCurrency: 'eur',
+      receivedAt: NOW,
+    });
+    mocks.findByReference.mockResolvedValue(pending);
+    mocks.markReceived.mockResolvedValue(received);
+
+    const result = await ingestIncomingDeposits(
+      [deposit({ raw: { deposit_message: 'HYPHA-FRESHREF' } })],
+      { db },
+    );
+
+    expect(result.received).toBe(1);
+    expect(result.unmatched).toBe(0);
+    expect(mocks.findByReference).toHaveBeenCalledWith(
+      { transferReference: 'HYPHA-FRESHREF' },
+      { db },
+    );
+    expect(mocks.markReceived).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'repeat-pending',
+        bridgeActivityId: 'activity:bridge-sentinel',
+      }),
+      { db },
+    );
+  });
+
+  it('does not rematch a received purchase by its old reference', async () => {
+    mocks.findByReference.mockResolvedValue(
+      purchase({
+        id: 'old-received',
+        transferReference: 'HYPHA-OLDREFXX',
+        status: 'received',
+        receivedAmount: '15000.00',
+        receivedCurrency: 'eur',
+        receivedAt: NOW,
+      }),
+    );
+    mocks.insertUnmatched.mockResolvedValue(
+      purchase({
+        id: 'unmatched-repeat',
+        personId: null,
+        status: 'unmatched',
+        transferReference: 'HYPHA-OLDREFXX',
+      }),
+    );
+
+    const result = await ingestIncomingDeposits(
+      [deposit({ raw: { deposit_message: 'HYPHA-OLDREFXX' } })],
+      { db },
+    );
+
+    expect(mocks.markReceived).not.toHaveBeenCalled();
+    expect(result.received).toBe(0);
+    expect(result.unmatched).toBe(1);
+    expect(result.toNotify[0]?.needsManualMatch).toBe(true);
+  });
 });

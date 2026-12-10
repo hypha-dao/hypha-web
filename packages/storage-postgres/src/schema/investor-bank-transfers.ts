@@ -23,7 +23,9 @@ export type InvestorBankTransferStatus =
 
 /**
  * One investor bank-transfer purchase of HYPHA, or an unmatched Bridge deposit
- * waiting for a manual match. The transfer reference is stable per person.
+ * waiting for a manual match. At most one open pending row per person;
+ * received rows are history. Each pending row has its own HYPHA-XXXXXXXX
+ * reference.
  */
 export const investorBankTransfers = pgTable(
   'investor_bank_transfers',
@@ -54,7 +56,9 @@ export const investorBankTransfers = pgTable(
   (table) => [
     uniqueIndex('investor_bank_transfers_person_id_unique')
       .on(table.personId)
-      .where(sql`${table.personId} IS NOT NULL`),
+      .where(
+        sql`${table.personId} IS NOT NULL AND ${table.status} = 'pending'`,
+      ),
     uniqueIndex('investor_bank_transfers_reference_unique')
       .on(table.transferReference)
       .where(

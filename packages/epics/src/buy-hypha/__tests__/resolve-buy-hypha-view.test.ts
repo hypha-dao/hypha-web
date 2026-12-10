@@ -69,6 +69,23 @@ describe('resolveBuyHyphaView', () => {
     ).toBe('received');
   });
 
+  it('shows a fresh calculator for a new pending purchase after a received one', () => {
+    const view = resolveBuyHyphaView(
+      baseInput({
+        purchaseStatus: 'pending',
+        purchaseSubmitted: false,
+        purchaseWallet: '',
+        purchaseIntendedAmount: null,
+        purchaseIntendedCurrency: null,
+        purchaseIntendedHyphaAmount: null,
+        purchaseReference: 'HYPHA-FRESHREF',
+      }),
+    );
+    expect(view.kind).toBe('bank');
+    if (view.kind !== 'bank') return;
+    expect(view.transferReference).toBe('HYPHA-FRESHREF');
+  });
+
   it('keeps the signed-in layout while the account is preparing', () => {
     expect(
       resolveBuyHyphaView(
