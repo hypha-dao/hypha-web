@@ -36,8 +36,8 @@ export type WhiteLabelMenuItem = {
 };
 
 /**
- * The white-label menu, one source for every presentation (the frame's tab
- * row, a host's sidebar and its phone bottom bar): the client's `tabs` (or the
+ * The white-label menu, one source for both presentations (the sidebar and the
+ * phone bottom bar, on a host and in the frame): the client's `tabs` (or the
  * Space's order, set by the layout) minus what this Space cannot serve, named
  * and ordered by the Space's screen layout, with hrefs from `sectionHref`.
  * Nothing here decides how the menu looks.
@@ -51,7 +51,7 @@ export function useWhiteLabelMenuItems(
   spaceSlug: string,
   flags: { coherenceEnabled: boolean; memoryEnabled: boolean },
   initialScreenLayout?: SpaceScreenLayoutInput | null,
-): { items: WhiteLabelMenuItem[]; ready: boolean; settled: boolean } {
+): { items: WhiteLabelMenuItem[]; settled: boolean } {
   const ctx = useWhiteLabel();
   const { space } = useSpaceBySlug(spaceSlug);
   const screenLayout = space?.screenLayout ?? initialScreenLayout ?? undefined;
@@ -76,7 +76,7 @@ export function useWhiteLabelMenuItems(
     ],
   );
 
-  if (!ctx) return { items: [], ready: false, settled: false };
+  if (!ctx) return { items: [], settled: false };
 
   const mobileHidden = mobileHiddenTabs(screenLayout);
 
@@ -146,7 +146,6 @@ export function useWhiteLabelMenuItems(
   });
   return {
     items,
-    ready: true,
     settled: settled.energy && settled.pipeline,
   };
 }
