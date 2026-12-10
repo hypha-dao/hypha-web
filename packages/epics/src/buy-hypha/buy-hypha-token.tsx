@@ -35,6 +35,9 @@ export function BuyHyphaToken({
   const { person } = useMe();
   const [submitting, setSubmitting] = useState(false);
   const [optimisticSubmitted, setOptimisticSubmitted] = useState(false);
+  const [optimisticPurchaseId, setOptimisticPurchaseId] = useState<
+    string | null
+  >(null);
 
   const {
     data: purchase,
@@ -115,6 +118,7 @@ export function BuyHyphaToken({
       // Navigate immediately. submitted_at bookkeeping must not block the
       // thank-you step, and this click must never wait for funds to land.
       setOptimisticSubmitted(true);
+      setOptimisticPurchaseId(purchase?.id ?? null);
       setSubmitting(true);
       try {
         const token = await getAccessToken();
@@ -135,7 +139,7 @@ export function BuyHyphaToken({
         setSubmitting(false);
       }
     },
-    [getAccessToken, mutate, submitting],
+    [getAccessToken, mutate, purchase?.id, submitting],
   );
 
   const view = resolveBuyHyphaView({
@@ -151,7 +155,12 @@ export function BuyHyphaToken({
       purchase?.status === 'pending' || purchase?.status === 'received'
         ? purchase.status
         : null,
-    purchaseSubmitted: Boolean(purchase?.submittedAt) || optimisticSubmitted,
+    purchaseSubmitted:
+      Boolean(purchase?.submittedAt) ||
+      (optimisticSubmitted &&
+        (optimisticPurchaseId == null
+          ? purchase?.id == null
+          : purchase?.id == null || purchase.id === optimisticPurchaseId)),
     purchaseWallet:
       purchase?.walletAddress ?? person?.address ?? user?.wallet?.address ?? '',
     purchaseReference: purchase?.transferReference ?? '',

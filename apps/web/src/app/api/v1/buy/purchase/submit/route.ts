@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import {
   connectionFor,
   ensurePendingInvestorPurchase,
@@ -67,18 +67,22 @@ export async function POST(request: NextRequest) {
       { db },
     );
 
-    if (firstSubmit && purchase.transferReference) {
-      // Confirmation mail is best-effort. Do not block the investor on OneSignal.
-      void notifyInvestorTransferSubmitted({
-        slug: person.slug,
-        email: person.email ?? null,
-        transferReference: purchase.transferReference,
-      }).catch((error) => {
-        console.error(
-          'buy/purchase submit notify failed:',
-          error instanceof Error ? error.message : error,
-        );
-      });
+    const transferReference = purchase.transferReference;
+    if (firstSubmit && transferReference) {
+      // Confirmation mail is best-effort. after() keeps the isolate alive
+      // without delaying the response for OneSignal.
+      after(() =>
+        notifyInvestorTransferSubmitted({
+          slug: person.slug,
+          email: person.email ?? null,
+          transferReference,
+        }).catch((error) => {
+          console.error(
+            'buy/purchase submit notify failed:',
+            error instanceof Error ? error.message : error,
+          );
+        }),
+      );
     }
 
     return NextResponse.json(purchase);
