@@ -32,6 +32,7 @@ export function useUserSpaceState({
 }): {
   userState: UserSpaceState;
   isLoading: boolean;
+  isDirectAccessPending: boolean;
 } {
   const { isAuthenticated, user } = useAuthentication();
   const spaceFromHook = useSpaceBySlug(spaceSlug || '');
