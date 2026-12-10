@@ -31,6 +31,7 @@ import { MyceliumEcosystem } from './mycelium-ecosystem';
 import { EcosystemMembershipModules } from './ecosystem-membership-modules';
 import type { VisibleSpace } from './types';
 import { ArrowTopRightIcon, PlusIcon } from '@radix-ui/react-icons';
+import { stageHeightWithinFooter } from './ecosystem-stage-height';
 
 type EcosystemNavigationMainPanelProps = {
   daoSlug: string;
@@ -448,7 +449,7 @@ export function EcosystemNavigationMainPanel({
         // so a stage that fills the scrollport tucks the lower rings under
         // "Powered by". Clearance is the overlap measured once per column
         // width — not on each scroll frame.
-        let room = stageHeightForCollapsedColumn(
+        const room = stageHeightForCollapsedColumn(
           current.offsetHeight,
           contentHeight,
           collapsedScroll,
@@ -477,19 +478,18 @@ export function EcosystemNavigationMainPanel({
             footerClearance = Math.max(0, current.offsetHeight - overlap);
           }
         }
-        if (footerClearance != null) {
-          room = Math.min(room, footerClearance);
-        }
         // A short leftover slot squashes every nested ring into the same
         // band. From three levels down, keep at least a square and let the
-        // page scroll. Phones already do this — the membership row leaves
-        // them almost no height.
+        // page scroll. That square still stops at the footer: a taller stage
+        // lets the rings paint through "Powered by".
         const depth = hierarchyData ? hierarchyDepth(hierarchyData) : 1;
-        if (stageWidth < 768 || depth >= 3) {
-          room = Math.max(room, stageWidth);
-        }
-        const fitted = room >= 64 ? Math.round(room) : stageWidth;
-        const next = Math.min(fitted, DIAGRAM_STAGE_MAX_PX);
+        const next = stageHeightWithinFooter({
+          room,
+          stageWidth,
+          footerClearance,
+          wantsSquare: stageWidth < 768 || depth >= 3,
+          maxPx: DIAGRAM_STAGE_MAX_PX,
+        });
         const heightMatches =
           Math.abs(next - current.offsetHeight) <= 2 &&
           current.style.aspectRatio === 'auto';
@@ -548,7 +548,7 @@ export function EcosystemNavigationMainPanel({
   }, [hierarchyData, isLoading]);
 
   return (
-    <section className="flex w-full flex-col gap-3 pt-2 pb-0 -mb-8">
+    <section className="flex w-full flex-col gap-3 pt-2 pb-0">
       {isLoading ? (
         <>
           {ecosystemHeader}
@@ -568,13 +568,18 @@ export function EcosystemNavigationMainPanel({
               spaceSlug={selectedSpaceSlug}
               spaceTitle={selectedSpaceTitle}
             />
-            <div ref={diagramStageRef} className="relative w-full shrink-0">
+            <div
+              ref={diagramStageRef}
+              data-mycelium-stage
+              className="relative flex w-full shrink-0 flex-col overflow-hidden"
+            >
               {hierarchyData ? (
                 <MyceliumEcosystem
                   data={hierarchyData}
                   currentSpaceId={currentSpace?.id}
                   ariaLabel={t('diagram.ariaLabel')}
                   onVisibleSpacesChange={handleVisibleSpacesChange}
+                  fitParent
                   corner={() => (
                     <>
                       {canVisitSpace && visitSpaceHref ? (

@@ -178,8 +178,14 @@ export default async function RootLayout({
 
   if (bootTranslationsResult.status === 'fulfilled') {
     const tBoot = bootTranslationsResult.value;
-    bootRootLabel = tBoot('opening');
-    bootSpaceLabelTemplate = tBoot('openingSpace');
+    try {
+      bootRootLabel = tBoot('opening');
+      // `{name}` stays in the string. BootFrame swaps in the space title.
+      // Formatting it here without a value throws and takes down the layout.
+      bootSpaceLabelTemplate = tBoot('openingSpace', { name: '{name}' });
+    } catch (error) {
+      console.error('[app/layout] Failed to format Boot translations', error);
+    }
   } else {
     console.error(
       '[app/layout] Failed to resolve Boot translations',

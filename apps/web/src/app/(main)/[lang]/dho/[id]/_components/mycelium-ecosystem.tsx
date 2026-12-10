@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -251,23 +252,68 @@ function estimateFlowsRailHeight(width: number): number {
   return Math.round(pad / 0.32);
 }
 
-/** Observe pane width; height is supplied by {@link estimateFrameHeight}. */
-function useFrameWidth() {
+/**
+ * Pane box. Width always comes from the element. When the diagram sits in a
+ * fixed stage, height is the room from this pane to the bottom of that stage
+ * — measured on the stage, not on this pane, so a tall drawing cannot report
+ * its own overflow as the slot it should fit.
+ */
+function usePaneBox(fitParent: boolean) {
   const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(480);
-  useEffect(() => {
+  const [box, setBox] = useState({ width: 480, height: 0, slotted: false });
+  useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     const apply = () => {
-      const next = Math.max(240, Math.round(node.clientWidth));
-      setWidth((current) => (current === next ? current : next));
+      const width = Math.max(240, Math.round(node.clientWidth));
+      const stage = node.closest('[data-mycelium-stage]');
+      const slotted =
+        fitParent &&
+        stage instanceof HTMLElement &&
+        stage.style.height.endsWith('px');
+      let height = 0;
+      if (slotted && stage instanceof HTMLElement) {
+        const section = node.parentElement;
+        const sectionStyle =
+          section instanceof HTMLElement ? getComputedStyle(section) : null;
+        const paddingBottom = sectionStyle
+          ? Number.parseFloat(sectionStyle.paddingBottom)
+          : 0;
+        const borderBottom = sectionStyle
+          ? Number.parseFloat(sectionStyle.borderBottomWidth)
+          : 0;
+        const tail =
+          (Number.isFinite(paddingBottom) ? paddingBottom : 0) +
+          (Number.isFinite(borderBottom) ? borderBottom : 0);
+        const top =
+          node.getBoundingClientRect().top - stage.getBoundingClientRect().top;
+        height = Math.max(
+          0,
+          Math.min(
+            stage.clientHeight,
+            Math.round(stage.clientHeight - top - tail),
+          ),
+        );
+      }
+      setBox((current) => {
+        if (
+          current.slotted === slotted &&
+          current.width === width &&
+          Math.abs(current.height - height) <= 2
+        ) {
+          return current;
+        }
+        return { width, height, slotted };
+      });
     };
     apply();
     const observer = new ResizeObserver(apply);
     observer.observe(node);
+    const stage = node.closest('[data-mycelium-stage]');
+    if (stage instanceof HTMLElement) observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
-  return { ref, width };
+  }, [fitParent]);
+  return { ref, ...box };
 }
 
 function curveControl(
@@ -990,6 +1036,7 @@ export function MyceliumEcosystem({
   className,
   corner,
   stacked = false,
+  fitParent = false,
 }: {
   data: MyceliumHierarchyNode;
   currentSpaceId?: number;
@@ -1000,6 +1047,8 @@ export function MyceliumEcosystem({
   corner?: () => ReactNode;
   /** One column of structure + flows panes (space overview). */
   stacked?: boolean;
+  /** Fill a fixed-height stage so the rings stop above the page footer. */
+  fitParent?: boolean;
 }) {
   const t = useTranslations('SelectNavigationAction');
   const tCoherence = useTranslations('CoherenceTab');
@@ -1107,43 +1156,43 @@ export function MyceliumEcosystem({
   const people = persons.data ?? [];
   const joinedSpaces = memberSpaces.data ?? [];
   const memberHint = people.length + (agents?.length ?? 0);
-  const structureWidth = useFrameWidth();
-  const flowsWidth = useFrameWidth();
-  const frameHeight = useMemo(
+  const structureBox = usePaneBox(fitParent);
+  const flowsBox = usePaneBox(fitParent);
+  const naturalHeight = useMemo(
     () =>
       estimateFrameHeight({
         tree,
         focusId: personFocus || outsideSpace ? tree.id : focus.id,
-        width: structureWidth.width,
+        width: structureBox.width,
         memberHint: personFocus || outsideSpace ? 0 : memberHint,
       }),
-    [
-      focus.id,
-      memberHint,
-      outsideSpace,
-      personFocus,
-      structureWidth.width,
-      tree,
-    ],
+    [focus.id, memberHint, outsideSpace, personFocus, structureBox.width, tree],
   );
+  const slottedHeight = (box: { height: number; slotted: boolean }) =>
+    box.slotted && box.height >= 64 ? box.height : null;
+  const structureSlot = slottedHeight(structureBox);
+  const flowsSlot = slottedHeight(flowsBox);
   const structureFrame = useMemo(
     () => ({
-      ref: structureWidth.ref,
-      size: { width: structureWidth.width, height: frameHeight },
+      ref: structureBox.ref,
+      size: {
+        width: structureBox.width,
+        height: structureSlot ?? naturalHeight,
+      },
     }),
-    [frameHeight, structureWidth.ref, structureWidth.width],
+    [naturalHeight, structureBox.ref, structureBox.width, structureSlot],
   );
   const flowsFrame = useMemo(
     () => ({
-      ref: flowsWidth.ref,
+      ref: flowsBox.ref,
       size: {
-        width: flowsWidth.width,
-        height: stacked
-          ? estimateFlowsRailHeight(flowsWidth.width)
-          : frameHeight,
+        width: flowsBox.width,
+        height:
+          flowsSlot ??
+          (stacked ? estimateFlowsRailHeight(flowsBox.width) : naturalHeight),
       },
     }),
-    [flowsWidth.ref, flowsWidth.width, frameHeight, stacked],
+    [flowsBox.ref, flowsBox.width, flowsSlot, naturalHeight, stacked],
   );
   const {
     filteredSpaces: visibleJoinedSpaces,
@@ -1664,9 +1713,15 @@ export function MyceliumEcosystem({
     path.length > 1 || personFocus != null || outsideSpace != null;
 
   return (
-    <div className={cn('flex w-full flex-col', className)}>
+    <div
+      className={cn(
+        'flex w-full flex-col',
+        fitParent && 'h-full min-h-0',
+        className,
+      )}
+    >
       {showBreadcrumb ? (
-        <div className="flex flex-wrap items-center justify-end gap-3 px-1 pb-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 px-1 pb-2">
           <nav
             aria-label={ariaLabel}
             className="flex min-w-0 items-center gap-1"
@@ -1762,7 +1817,7 @@ export function MyceliumEcosystem({
                   : 'flex flex-col border border-border !bg-transparent p-3'
               }
             >
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex shrink-0 items-start justify-between gap-2">
                 <h3 className="px-1 pb-2 text-1 tracking-[0.12em] text-neutral-11 uppercase">
                   {pane.title}
                 </h3>

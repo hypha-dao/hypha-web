@@ -26,10 +26,10 @@ const ROW_CLASS =
   'flex min-h-10 w-full cursor-pointer items-center gap-2 px-3 text-2 text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.25] [&_svg]:text-muted-foreground';
 
 /**
- * The host's top-bar controls, as in the main app: the language button, then
+ * The white-label top-bar controls, as in the main app: the language button, then
  * the account. Signed in, the profile picture opens light / dark and sign out.
  * Signed out on a host with login, a theme button and Sign in. A read-only
- * host (no login) has no account: the theme button only.
+ * host (no login) and the frame have no account: the theme button only.
  *
  * Not `ConnectedButtonProfile`: that one needs Privy (a read-only host has
  * none) and links to member areas a host does not serve. Wallet is not here:
@@ -42,7 +42,7 @@ export function WhiteLabelTopBarControls({
 }) {
   return (
     <div className="flex items-center gap-2" data-wl-top-bar-controls>
-      <WhiteLabelLanguageControl variant="header" />
+      <WhiteLabelLanguageControl />
       {showAuthControl ? <AccountControl /> : <ThemeButton />}
     </div>
   );
@@ -51,7 +51,11 @@ export function WhiteLabelTopBarControls({
 function useThemeToggle() {
   const t = useTranslations('Navigation');
   const { resolvedTheme, setTheme } = useTheme();
-  const dark = resolvedTheme === 'dark';
+  // The server does not know the stored theme: the first render matches it,
+  // so a visitor with dark mode gets no hydration error.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
+  const dark = mounted && resolvedTheme === 'dark';
   return {
     dark,
     label: dark ? t('switchToLightMode') : t('switchToDarkMode'),

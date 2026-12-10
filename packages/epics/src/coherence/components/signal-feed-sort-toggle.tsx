@@ -3,8 +3,7 @@
 import { ArrowUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { SIGNAL_SORTS, type SignalSort } from '@hypha-platform/core/client';
-import { Button } from '@hypha-platform/ui';
-import { cn } from '@hypha-platform/ui-utils';
+import { Tabs, TabsList, TabsTrigger } from '@hypha-platform/ui';
 
 const LABEL_KEY = {
   new: 'signalSortNew',
@@ -26,31 +25,30 @@ export function SignalFeedSortToggle({
   const t = useTranslations('CoherenceTab');
 
   return (
-    <div
-      role="group"
-      aria-label={t('signalSortBy')}
-      data-testid="signal-sort-tabs"
-      className="grid w-full min-w-0 max-w-full grid-cols-3 gap-1 md:flex md:w-auto md:max-w-none"
+    <Tabs
+      value={sort}
+      onValueChange={(value) => {
+        if ((SIGNAL_SORTS as readonly string[]).includes(value)) {
+          onChange(value as SignalSort);
+        }
+      }}
+      className="w-full min-w-0"
     >
-      {SIGNAL_SORTS.map((value) => {
-        const active = sort === value;
-        return (
-          <Button
+      <TabsList
+        triggerVariant="switch"
+        aria-label={t('signalSortBy')}
+        data-testid="signal-sort-tabs"
+        className="flex h-10 w-full min-w-0 max-w-full justify-between gap-3 overflow-x-hidden md:w-max md:justify-start"
+      >
+        {SIGNAL_SORTS.map((value) => (
+          <TabsTrigger
             key={value}
-            type="button"
-            variant={active ? 'default' : 'outline'}
-            colorVariant="neutral"
-            size="sm"
-            aria-pressed={active}
+            value={value}
+            variant="switch"
             data-testid={`signal-sort-${value}`}
-            className={cn(
-              'h-7 min-h-0 w-full min-w-0 px-1 py-0 text-[10px] tracking-wide md:w-auto md:flex-none md:px-2.5 md:text-1',
-              active &&
-                '!bg-foreground !text-background hover:!bg-foreground/90',
-            )}
-            onClick={() => onChange(value)}
+            className="min-w-0 shrink overflow-hidden px-0 md:shrink-0 md:px-3"
           >
-            <span className="inline-flex max-w-full items-center justify-center gap-0.5">
+            <span className="inline-flex min-w-0 items-center gap-1">
               {isTopSort(value) ? (
                 <ArrowUp
                   className="size-3 shrink-0"
@@ -60,9 +58,9 @@ export function SignalFeedSortToggle({
               ) : null}
               <span className="min-w-0 truncate">{t(LABEL_KEY[value])}</span>
             </span>
-          </Button>
-        );
-      })}
-    </div>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
