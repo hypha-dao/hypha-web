@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useCallback } from 'react';
+import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { Info, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -23,6 +23,7 @@ import {
   type BankVerificationProcedurePublic,
 } from '../hooks/types';
 import { openBankVerificationFlowLink } from '../open-bank-verification-tos';
+import { openRequestedKycLink } from '../open-requested-kyc-link';
 import { BankingSandboxDemoBar } from './banking-sandbox-demo-bar';
 
 export type BankingProviderStatusPanelProps = {
@@ -140,6 +141,9 @@ function ProcedureRow({
   tTos,
   tAdvanced,
   ownerContext,
+  onRequestLink,
+  isRequestingLink = false,
+  actionNotice,
 }: {
   kind: 'tos' | 'kyc' | 'sof';
   title: string;
@@ -149,6 +153,11 @@ function ProcedureRow({
   tTos: ReturnType<typeof useTranslations<'BankingTab.tosStatus'>>;
   tAdvanced: ReturnType<typeof useTranslations<'BankingTab.advanced'>>;
   ownerContext: BankingOwnerContext;
+  /** When set, the action requests a fresh link on click instead of linking to a stored URL. */
+  onRequestLink?: () => void;
+  isRequestingLink?: boolean;
+  /** Short message under the action (error or "nothing outstanding"). */
+  actionNotice?: { text: string; isError?: boolean } | null;
 }) {
   const statusLabel = procedure.isComplete
     ? tAdvanced('stepCompleted')
@@ -172,12 +181,23 @@ function ProcedureRow({
           {statusLabel}
         </Badge>
       </div>
-      {procedure.action?.url || procedure.link ? (
+      {onRequestLink || procedure.action?.url || procedure.link ? (
         <div className="mt-3">
           {procedure.linkDisabled ? (
             <p className="text-1 text-muted-foreground">
               {getProcedureLinkHint(kind, procedure, tAdvanced, ownerContext)}
             </p>
+          ) : onRequestLink ? (
+            <Button
+              type="button"
+              colorVariant="accent"
+              size="sm"
+              className="w-fit"
+              disabled={isRequestingLink}
+              onClick={onRequestLink}
+            >
+              {openLinkLabel}
+            </Button>
           ) : (
             <Button colorVariant="accent" size="sm" className="w-fit" asChild>
               <Link
@@ -190,6 +210,17 @@ function ProcedureRow({
             </Button>
           )}
         </div>
+      ) : null}
+      {actionNotice ? (
+        <p
+          className={cn(
+            'mt-2 text-1',
+            actionNotice.isError ? 'text-destructive' : 'text-muted-foreground',
+          )}
+          role={actionNotice.isError ? 'alert' : undefined}
+        >
+          {actionNotice.text}
+        </p>
       ) : null}
     </div>
   );
@@ -243,10 +274,26 @@ function EndorsementValidationsList({
   const { requestEndorsementKyc, isLoading: isVerifying } =
     useRequestEndorsementKyc({ spaceSlug, basePath });
 
+  const verifyInFlight = useRef(false);
+  const [verifyFailed, setVerifyFailed] = useState(false);
+
   const handleVerify = useCallback(
     async (endorsement: string) => {
-      const { kycLinkUrl } = await requestEndorsementKyc(endorsement);
-      window.open(kycLinkUrl, '_blank', 'noopener,noreferrer');
+      // Synchronous guard: a double click must not open two tabs or fetch two single-use links.
+      if (verifyInFlight.current) return;
+      verifyInFlight.current = true;
+      setVerifyFailed(false);
+      try {
+        await openRequestedKycLink(async () => {
+          const { kycLinkUrl } = await requestEndorsementKyc(endorsement);
+          return kycLinkUrl;
+        });
+      } catch {
+        setVerifyFailed(true);
+        return;
+      } finally {
+        verifyInFlight.current = false;
+      }
       onOpenGear?.();
       await onRefreshStatus();
     },
@@ -338,6 +385,11 @@ function EndorsementValidationsList({
           </div>
         ))}
       </dl>
+      {verifyFailed ? (
+        <p className="mt-2 text-1 text-destructive" role="alert">
+          {tAdvanced('verificationLinkFailed')}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -406,9 +458,52 @@ function ProviderValidationsSection({
   onRefreshStatus: () => Promise<BankCustomerPublicStatus | null | undefined>;
   ownerContext: BankingOwnerContext;
 }) {
+  const { requestEndorsementKyc, isLoading: isRequestingSof } =
+    useRequestEndorsementKyc({ spaceSlug, basePath });
+
+  // The link is requested on click (dedicated=true), never prefetched with the status.
+  // An empty url means nothing is outstanding: refresh status instead of opening a tab.
+  // `base` is the endorsement Bridge adds to every customer, and SoF shows up on it whenever it
+  // is outstanding anywhere (sandbox, 2026-12-08), so it is the one to request.
+  const sofInFlight = useRef(false);
+  const [sofNotice, setSofNotice] = useState<
+    'failed' | 'nothing_outstanding' | null
+  >(null);
+
+  const handleRequestSof = useCallback(async () => {
+    // Synchronous guard: a double click must not open two tabs or fetch two single-use links.
+    if (sofInFlight.current) return;
+    sofInFlight.current = true;
+    setSofNotice(null);
+    try {
+      const result = await openRequestedKycLink(async () => {
+        const { kycLinkUrl } = await requestEndorsementKyc(
+          'base',
+          'source_of_funds',
+        );
+        return kycLinkUrl;
+      });
+      if (result === 'nothing_outstanding') {
+        setSofNotice('nothing_outstanding');
+      }
+    } catch {
+      setSofNotice('failed');
+      return;
+    } finally {
+      sofInFlight.current = false;
+    }
+    await onRefreshStatus();
+  }, [onRefreshStatus, requestEndorsementKyc]);
+
   const sofQuestionnaire = showProcedures
     ? status.pendingRequirements?.sofQuestionnaire
     : null;
+  // Once the status no longer asks for SoF, drop a stale notice so a later requirement starts clean.
+  const sofStillRequired = Boolean(sofQuestionnaire);
+  useEffect(() => {
+    if (!sofStillRequired) setSofNotice(null);
+  }, [sofStillRequired]);
+
   const pendingUbos =
     showProcedures && status.pendingRequirements?.pendingUbos?.length
       ? status.pendingRequirements.pendingUbos
@@ -419,7 +514,6 @@ function ProviderValidationsSection({
         key: 'sof',
         status: 'pending',
         isComplete: false,
-        action: { type: 'link', url: sofQuestionnaire.link },
         linkDisabled: false,
       }
     : null;
@@ -467,6 +561,20 @@ function ProviderValidationsSection({
                 tTos={tTos}
                 tAdvanced={tAdvanced}
                 ownerContext={ownerContext}
+                onRequestLink={() => void handleRequestSof()}
+                isRequestingLink={
+                  isRequestingSof || sofNotice === 'nothing_outstanding'
+                }
+                actionNotice={
+                  sofNotice === 'failed'
+                    ? {
+                        text: tAdvanced('verificationLinkFailed'),
+                        isError: true,
+                      }
+                    : sofNotice === 'nothing_outstanding'
+                    ? { text: tAdvanced('sofNothingOutstanding') }
+                    : null
+                }
               />
             ) : null}
           </>

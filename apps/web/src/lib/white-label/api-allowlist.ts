@@ -158,8 +158,8 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
     pattern: '/api/v1/spaces/:slug/quests/drafts/:draftId',
     needs: 'quest',
   },
-  // The draft helper (an LLM call). The route itself refuses a host when the
-  // `WHITE_LABEL_QUEST_HELPER=off` switch is set (see `quest-helper.ts`).
+  // The draft helper (an LLM call). The route itself refuses a host unless the
+  // `WHITE_LABEL_QUEST_HELPER=on` switch is set (see `quest-helper.ts`).
   {
     methods: ['POST'],
     pattern: '/api/v1/spaces/:slug/quests/draft-assist',
@@ -171,11 +171,19 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
   // proposal fails. Both keep the main app's rules in the core: PATCH by
   // field (members, lead-only fields, archived read-only), DELETE by the
   // lead or the creator of a still-proposed quest, never once ratified.
-  // Wider than the create flow on purpose: hosts match the main app, and the
-  // quest edit screens on a host follow (#2910).
+  // Wider than the create flow on purpose: hosts match the main app (the
+  // quest edit screens on a host, #2910).
   {
     methods: ['PATCH', 'DELETE'],
     pattern: '/api/v1/spaces/:slug/quests/:questSlug',
+    needs: 'quest',
+  },
+  // Post a quest update (the Updates tab form). The core checks that the
+  // actor may post on that quest; `:questSlug` never takes the static route
+  // names (`RESERVED_QUEST_SLUGS`).
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/updates',
     needs: 'quest',
   },
   // Compass (#2901). PATCH: save a section's draft, suggest or cancel its

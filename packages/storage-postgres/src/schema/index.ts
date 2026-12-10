@@ -61,6 +61,7 @@ import { channelSources } from './channel-sources';
 import { controlPlaneAudit } from './control-plane-audit';
 import { controlPlaneSecrets } from './control-plane-secrets';
 import { channelClientGrants } from './channel-client-grants';
+import { investorBankTransfers } from './investor-bank-transfers';
 
 export { SPACE_FLAGS } from './flags';
 export { CATEGORIES } from './categories';
@@ -100,6 +101,7 @@ export * from './channel-sources';
 export * from './control-plane-audit';
 export * from './control-plane-secrets';
 export * from './channel-client-grants';
+export * from './investor-bank-transfers';
 
 export const schema = {
   documents,
@@ -155,4 +157,5 @@ export const schema = {
   controlPlaneAudit,
   controlPlaneSecrets,
   channelClientGrants,
+  investorBankTransfers,
 };

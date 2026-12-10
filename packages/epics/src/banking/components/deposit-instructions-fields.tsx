@@ -31,6 +31,10 @@ import { TransferReceiptBox } from './transfer-bridge-receipt-section';
 type DepositInstructionsPanelProps = {
   account?: BankVirtualAccountPublic;
   transfer?: BankTransferPublic;
+  /** Hide the bulk "Copy instructions" control. Per-field copy icons stay. */
+  hideShareButton?: boolean;
+  /** Hide the USDC destination + fees block (used on /buy). */
+  hideTreasuryDestination?: boolean;
 };
 
 function toPanelSource(props: DepositInstructionsPanelProps) {
@@ -141,7 +145,7 @@ export const DepositInstructionsPanel: FC<DepositInstructionsPanelProps> = (
             <h5 className="text-2 font-semibold text-foreground">
               {t('bankInstructionsSection')}
             </h5>
-            {canShare && !instructionsReadOnly ? (
+            {canShare && !instructionsReadOnly && !props.hideShareButton ? (
               <Button
                 type="button"
                 variant="outline"
@@ -268,7 +272,7 @@ export const DepositInstructionsPanel: FC<DepositInstructionsPanelProps> = (
         </>
       ) : null}
 
-      {destination ? (
+      {destination && !props.hideTreasuryDestination ? (
         <>
           <div className="border-t border-border" />
           <section

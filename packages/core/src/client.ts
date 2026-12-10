@@ -36,4 +36,36 @@ export {
   isBypassEligible,
   normalizeEmailForBypass,
 } from './banking/normalize-email-for-bypass';
+export {
+  formatEurUsdRate,
+  formatInvestorAmount,
+  formatInvestorInputAmount,
+  getInvestorAmountSeparators,
+  investorInputCaretIndex,
+  parseBuyAmount,
+  parseInvestorInputAmount,
+  parseInvestorIntent,
+  quoteHyphaBuy,
+  sanitizeBuyAmount,
+  type BuyHyphaCurrency,
+  type HyphaBuyQuote,
+  type InvestorSubmitIntent,
+} from './buy-hypha/quote';
+export {
+  INVESTOR_PURCHASE_STATUSES,
+  TRANSFER_REFERENCE_PATTERN,
+  createTransferReference,
+  emptyPendingInvestorPurchase,
+  isInvestorPurchaseStatus,
+  shortWalletAddress,
+  type InvestorBankTransferPurchase,
+  type InvestorPurchaseStatus,
+} from './buy-hypha/investor-purchase';
+export { HYPHA_PLATFORM_SLUGS } from './buy-hypha/platform';
+export {
+  extractTransferReference,
+  isSettledDepositState,
+  normalizeDepositCurrency,
+  type IncomingBankDeposit,
+} from './buy-hypha/match-deposit';
 export * from './origin';

@@ -12,5 +12,6 @@ export * from './chat-mention';
 export * from './signal-emails';
 export * from './scheduled-item-invitation';
 export * from './call-and-reminder-emails';
+export * from './buy-hypha';
 
 export type * from './types';

@@ -148,13 +148,12 @@ vi.mock('../profile-menu', () => ({
   }) => <div data-testid="controls" data-auth={showAuthControl} />,
 }));
 
-import { WhiteLabelHostShell } from '../host-shell';
-import { WhiteLabelSectionNav } from '../section-nav';
+import { WhiteLabelShell } from '../shell';
 
 const shell = (
-  over: Partial<React.ComponentProps<typeof WhiteLabelHostShell>> = {},
+  over: Partial<React.ComponentProps<typeof WhiteLabelShell>> = {},
 ) => (
-  <WhiteLabelHostShell
+  <WhiteLabelShell
     spaceSlug="s"
     title="Acme Space"
     logoUrl="/logo.png"
@@ -165,7 +164,7 @@ const shell = (
     {...over}
   >
     <main>page</main>
-  </WhiteLabelHostShell>
+  </WhiteLabelShell>
 );
 
 const labelsIn = (el: HTMLElement) =>
@@ -173,7 +172,7 @@ const labelsIn = (el: HTMLElement) =>
     .getAllByRole('link')
     .map((a) => a.getAttribute('aria-label') ?? a.textContent);
 
-describe('white-label host shell', () => {
+describe('white-label shell', () => {
   beforeEach(() => {
     ctx = { mode: 'host', spaceSlug: 's', lang: 'en' };
     pathname = '/en/members';
@@ -219,9 +218,7 @@ describe('white-label host shell', () => {
     expect(side.dataset.collapsibleMode).toBe('icon');
     expect(side.dataset.side).toBe('left');
     expect(bar.className).toMatch(/\bxl:hidden\b/);
-    const shellEl = container.querySelector(
-      '[data-wl-host-shell]',
-    ) as HTMLElement;
+    const shellEl = container.querySelector('[data-wl-shell]') as HTMLElement;
     expect(shellEl.style.getPropertyValue('--sidebar-width-icon')).toBe('72px');
     expect(shellEl.style.getPropertyValue('--sidebar-width')).toBe('320px');
   });
@@ -229,9 +226,7 @@ describe('white-label host shell', () => {
   it("the Space's logo expands the rail to the labelled menu and collapses it again", () => {
     const { container } = render(shell());
     const side = container.querySelector('[data-wl-sidebar]') as HTMLElement;
-    const shellEl = container.querySelector(
-      '[data-wl-host-shell]',
-    ) as HTMLElement;
+    const shellEl = container.querySelector('[data-wl-shell]') as HTMLElement;
     const toggle = () =>
       side.querySelector('[data-wl-menu-toggle]') as HTMLButtonElement;
     expect(shellEl.dataset.open).toBe('false');
@@ -256,9 +251,7 @@ describe('white-label host shell', () => {
   it('below xl: no left chrome width and the menu cannot be open', () => {
     desktop = false;
     const { container } = render(shell());
-    const shellEl = container.querySelector(
-      '[data-wl-host-shell]',
-    ) as HTMLElement;
+    const shellEl = container.querySelector('[data-wl-shell]') as HTMLElement;
     fireEvent.click(
       container.querySelector('[data-wl-menu-toggle]') as HTMLButtonElement,
     );
@@ -505,19 +498,58 @@ describe('white-label host shell', () => {
     expect(labelsIn(bar)).toEqual(['overview', 'Calendar']);
   });
 
-  it('the frame keeps its bare tab row and draws no shell', () => {
-    ctx = { mode: 'embed', spaceSlug: 's', lang: 'en' };
-    pathname = '/embed/s/en/members';
-    const { container } = render(
-      <WhiteLabelSectionNav
-        spaceSlug="s"
-        coherenceEnabled
-        memoryEnabled={false}
-      />,
-    );
-    expect(container.querySelector('nav ul')).not.toBeNull();
-    expect(container.querySelector('[data-wl-host-shell]')).toBeNull();
-    expect(container.querySelector('[data-wl-sidebar]')).toBeNull();
-    expect(container.querySelector('[data-wl-bottom-bar]')).toBeNull();
+  describe('in the frame', () => {
+    /** Per menu: each link's name and its screen (the path after the prefix). */
+    const menusOf = (prefix: RegExp) => {
+      const { container, unmount } = render(shell());
+      const menus = ['[data-wl-sidebar]', '[data-wl-bottom-bar]'].map((sel) =>
+        Array.from(
+          (container.querySelector(sel) as HTMLElement).querySelectorAll('a'),
+        ).map((a) => [
+          a.getAttribute('aria-label') ?? a.textContent,
+          (a.getAttribute('href') ?? '').replace(prefix, '').split('?')[0],
+          a.getAttribute('aria-current'),
+        ]),
+      );
+      unmount();
+      return menus;
+    };
+
+    it.each([
+      ['no client tabs', undefined],
+      ["a client's list", ['members', 'overview', 'energy', 'calendar']],
+      [
+        'more screens than the root bar holds',
+        ['overview', 'members', 'calendar', 'quests', 'agreements', 'treasury'],
+      ],
+    ])('same menus as a read-only host (%s)', (_name, tabs) => {
+      ctx = { mode: 'host', spaceSlug: 's', lang: 'en', tabs };
+      pathname = '/en/members';
+      const host = menusOf(/^\/en\//);
+      ctx = { mode: 'embed', spaceSlug: 's', lang: 'en', tabs };
+      pathname = '/embed/s/en/members';
+      expect(menusOf(/^\/embed\/s\/en\//)).toEqual(host);
+    });
+
+    it('every menu link stays under /embed and keeps the client; the logo too', () => {
+      ctx = {
+        mode: 'embed',
+        spaceSlug: 's',
+        lang: 'en',
+        clientId: 'c1',
+      } as Ctx;
+      pathname = '/embed/s/en/members';
+      const { container } = render(shell());
+      const links = Array.from(container.querySelectorAll('a'));
+      expect(links.length).toBeGreaterThan(1);
+      for (const a of links) {
+        expect(a.getAttribute('href')).toMatch(
+          /^\/embed\/s\/en\/[a-z-]+\?(.*&)?client=c1/,
+        );
+      }
+      expect(screen.getByTestId('logo').getAttribute('href')).toBe(
+        '/embed/s/en/overview?client=c1',
+      );
+    });
   });
 });

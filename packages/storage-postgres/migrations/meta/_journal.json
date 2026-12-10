@@ -818,7 +818,21 @@
       "idx": 116,
       "version": "7",
       "when": 1796496078071,
-      "tag": "0116_channel_source_purpose",
+      "tag": "0116_investor_bank_transfers",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1796496078072,
+      "tag": "0117_investor_bank_transfers_bridge_activity_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1796496078073,
+      "tag": "0118_channel_source_purpose",
       "breakpoints": true
     }
   ]

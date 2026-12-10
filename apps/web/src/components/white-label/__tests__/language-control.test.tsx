@@ -63,7 +63,7 @@ describe('WhiteLabelLanguageControl', () => {
     ctx = { mode: 'host', spaceSlug: 's', lang: 'pt' };
     render(<WhiteLabelLanguageControl />);
     expect(screen.getByLabelText('selectLanguage')).toBeTruthy();
-    expect(captured.variant).toBe('banner');
+    expect(captured.variant).toBe('header');
     expect(captured.currentLocale).toBe('pt');
     expect(captured.locales.map((l) => l.code).sort()).toEqual([
       'de',

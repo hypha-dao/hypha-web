@@ -4,6 +4,7 @@ import {
   schemaCreateBankTransfer,
   schemaCreatePayoutAccount,
   schemaProvisionVirtualAccount,
+  schemaRequestEndorsementKyc,
   schemaSpaceBankCustomerOnboarding,
 } from '../validation';
 
@@ -317,6 +318,37 @@ describe('schemaCreatePayoutAccount', () => {
         ...baseEur,
         accountOwnerType: 'business',
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe('schemaRequestEndorsementKyc', () => {
+  it('accepts an endorsement with and without a purpose', () => {
+    expect(
+      schemaRequestEndorsementKyc.safeParse({ endorsement: 'sepa' }).success,
+    ).toBe(true);
+    expect(
+      schemaRequestEndorsementKyc.safeParse({
+        endorsement: 'base',
+        purpose: 'source_of_funds',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects unknown purposes, missing endorsement and extra keys', () => {
+    expect(
+      schemaRequestEndorsementKyc.safeParse({
+        endorsement: 'base',
+        purpose: 'x',
+      }).success,
+    ).toBe(false);
+    expect(
+      schemaRequestEndorsementKyc.safeParse({ purpose: 'source_of_funds' })
+        .success,
+    ).toBe(false);
+    expect(
+      schemaRequestEndorsementKyc.safeParse({ endorsement: 'base', url: 'x' })
+        .success,
     ).toBe(false);
   });
 });

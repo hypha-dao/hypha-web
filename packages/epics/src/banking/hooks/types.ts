@@ -3,8 +3,11 @@ export type BankPendingUbo = {
   email: string | null;
 };
 
+/** Mirrors core `BankKycLinkPurpose`. */
+export type BankKycLinkPurpose = 'endorsement' | 'source_of_funds';
+
 export type BankPendingRequirements = {
-  sofQuestionnaire: { link: string } | null;
+  sofQuestionnaire: { required: true } | null;
   pendingUbos: BankPendingUbo[];
 };
 

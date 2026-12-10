@@ -1440,6 +1440,7 @@ export function renderTextWithMentions(
   resolveMx: (matrixUserId: string) => string,
   viewerMentionTintRow = false,
   memberUserIds: readonly string[] = [],
+  options: { linkUrls?: boolean } = {},
 ): React.ReactNode[] {
   const segments = splitPlainTextMatrixMentions(text);
   const localHandleRe = /(^|[^\w.+-])@([^\s@]{1,100}?)(?=\s|$|[.,!?;:])/g;
@@ -1514,10 +1515,15 @@ export function renderTextWithMentions(
     return chunks;
   };
 
+  const linkUrls = options.linkUrls !== false;
+
   const mapPlainFragment = (
     fragment: string,
     keyBase: string,
   ): React.ReactNode[] => {
+    if (!linkUrls) {
+      return mapPlainFragmentWithMentionsOnly(fragment, keyBase);
+    }
     const pieces = splitPlainTextUrls(fragment);
     const out: React.ReactNode[] = [];
     let pieceIdx = 0;
@@ -1572,12 +1578,14 @@ function resolveMatrixPlainAndHtmlFragments(
   resolveMx: (matrixUserId: string) => string,
   viewerMentionTintRow = false,
   memberUserIds: readonly string[] = [],
+  options: { linkUrls?: boolean } = {},
 ): React.ReactNode[] {
   return renderTextWithMentions(
     fragment,
     resolveMx,
     viewerMentionTintRow,
     memberUserIds,
+    options,
   );
 }
 
@@ -2378,6 +2386,15 @@ export function HumanChatPanelMessageBubble({
                       bodyResolveMx,
                       highlightMentionForViewer,
                       roomMemberUserIds,
+                    )
+                  }
+                  transformAnchorText={(fragment) =>
+                    resolveMatrixPlainAndHtmlFragments(
+                      fragment,
+                      bodyResolveMx,
+                      highlightMentionForViewer,
+                      roomMemberUserIds,
+                      { linkUrls: false },
                     )
                   }
                 />

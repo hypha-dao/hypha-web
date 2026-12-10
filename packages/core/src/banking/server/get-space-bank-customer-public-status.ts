@@ -21,7 +21,6 @@ import {
   loadBankingProviderState,
   resolveCustomerApproved,
 } from './providers/bridge/banking-provider-state';
-import { buildBridgeSofUrl } from './providers/bridge/kyc-link-urls';
 import { extractCustomerMissingFlags } from './bridge-customer-endorsements';
 import { findBankCustomerBySpaceAndProvider } from './queries';
 
@@ -125,10 +124,8 @@ export async function buildPublicStatusFromCustomer(
     state.customer?.endorsements,
     state.customer?.associated_persons,
   );
-  const sofLink =
-    missing.sofMissing && state.customer?.status !== 'not_started'
-      ? buildBridgeSofUrl(state.kycLink.kyc_link)
-      : null;
+  const sofRequired =
+    missing.sofMissing && state.customer?.status !== 'not_started';
 
   return {
     hasCustomer: true,
@@ -143,7 +140,7 @@ export async function buildPublicStatusFromCustomer(
     currencyStatuses: mapCurrencyStatuses(railStatuses),
     requestedRails: customer.requestedRails ?? [],
     pendingRequirements: {
-      sofQuestionnaire: sofLink ? { link: sofLink } : null,
+      sofQuestionnaire: sofRequired ? { required: true } : null,
       pendingUbos: missing.pendingUbos,
     },
   };

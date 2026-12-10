@@ -128,12 +128,13 @@ describe('link guard for quests/new', () => {
 });
 
 describe('the helper switch', () => {
-  it('is on unless set to `off`', () => {
-    expect(isQuestHelperOn({})).toBe(true);
-    expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: '' })).toBe(true);
-    expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: 'on' })).toBe(true);
+  it('is off unless set to `on`', () => {
+    expect(isQuestHelperOn({})).toBe(false);
+    expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: '' })).toBe(false);
     expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: 'off' })).toBe(false);
-    expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: ' OFF ' })).toBe(false);
+    expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: 'true' })).toBe(false);
+    expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: 'on' })).toBe(true);
+    expect(isQuestHelperOn({ WHITE_LABEL_QUEST_HELPER: ' ON ' })).toBe(true);
   });
 });
 

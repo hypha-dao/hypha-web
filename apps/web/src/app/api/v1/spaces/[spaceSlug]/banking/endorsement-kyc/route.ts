@@ -52,6 +52,7 @@ export async function POST(
         spaceSlug,
         authToken,
         endorsement: parsed.data.endorsement,
+        purpose: parsed.data.purpose,
       },
       { db },
     );

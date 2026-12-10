@@ -34,6 +34,26 @@ export function nextUtcDayKey(dayKey: string): string {
   return utcDayKey(next);
 }
 
+/** Newest UTC day first so a lagging community paints recent readings first. */
+export function telemetryDaysNewestFirst(dayKeys: string[]): string[] {
+  return [...dayKeys].sort((left, right) =>
+    left < right ? 1 : left > right ? -1 : 0,
+  );
+}
+
+/**
+ * Days in the chart window after the latest reading. Ingest can trail the
+ * clock by days; those trailing days are zeros, not missing scans.
+ */
+export function emptyDaysAfterLatest(
+  dayKeys: string[],
+  latest: Date | null,
+): string[] {
+  if (!latest || Number.isNaN(latest.getTime())) return [...dayKeys];
+  const lastKey = utcDayKey(latest);
+  return dayKeys.filter((day) => day > lastKey);
+}
+
 /** Inclusive UTC calendar days covering a rolling telemetry period. */
 export function telemetryPeriodDayKeys(
   period: EnergyTelemetryPeriod,

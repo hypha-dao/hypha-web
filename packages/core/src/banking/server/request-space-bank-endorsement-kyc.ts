@@ -41,7 +41,10 @@ export async function requestSpaceBankEndorsementKyc(
   }
 
   const { customer: updated, kycLinkUrl } =
-    await requestBridgeEndorsementKycLink(customer, endorsement, { db });
+    await requestBridgeEndorsementKycLink(customer, endorsement, {
+      db,
+      purpose: input.purpose,
+    });
 
   const status = await buildPublicStatusFromCustomer(updated, { db });
   return { status, kycLinkUrl };

@@ -10,14 +10,25 @@ import { ENERGY_PALETTE } from './energy-palette';
 import {
   buildProductionSeries,
   buildGridFlowSeries,
+  emptyProductionSeries,
   timeframeLabels,
   type Timeframe,
 } from './dummy-data';
+import { telemetryPaint, telemetryRetryMessages } from './home-telemetry-view';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { TimeframeToggle } from './timeframe-toggle';
 import { StatCard } from './shared';
-import { readableSourceMetadataLabel, sourceCardLabel } from './format';
-import { EnergyLoadingStatus } from './energy-loading-status';
+import {
+  energyAxisUnitForPeriod,
+  formatEnergyAxisLabels,
+  formatEnergyDate,
+  readableSourceMetadataLabel,
+  sourceCardLabel,
+} from './format';
+import {
+  EnergyLoadingStatus,
+  EnergyTelemetryRetry,
+} from './energy-loading-status';
 import {
   EnergyChartSkeleton,
   EnergyStatCardsSkeleton,
@@ -45,6 +56,7 @@ export const ProductionConsumptionTab = ({
     data: telemetry,
     isLoading: telemetryLoading,
     error: telemetryError,
+    refresh: refreshTelemetry,
   } = useSpaceEnergyTelemetry(timeframe, spaceSlug);
 
   const sourceFallback = tShared('source');
@@ -64,62 +76,74 @@ export const ProductionConsumptionTab = ({
     [data.sources],
   );
 
+  const chartSources = React.useMemo(
+    () => (sourceLabels.length ? sourceLabels : [t('communityGrid')]),
+    [sourceLabels, t],
+  );
   const dummy = React.useMemo(
-    () =>
-      buildProductionSeries(
-        sourceLabels.length ? sourceLabels : [t('communityGrid')],
-        timeframe,
-      ),
-    [sourceLabels, timeframe, t],
+    () => buildProductionSeries(chartSources, timeframe),
+    [chartSources, timeframe],
+  );
+  const empty = React.useMemo(
+    () => emptyProductionSeries(chartSources, timeframe),
+    [chartSources, timeframe],
   );
 
-  const useLiveTelemetry = Boolean(
-    telemetry?.enabled &&
-      telemetry.configured &&
-      !telemetryError &&
-      telemetry.dataFrom,
-  );
+  const matchingTelemetry =
+    telemetry?.period === timeframe ? telemetry : undefined;
+  const paint = telemetryPaint({
+    matching: matchingTelemetry,
+    error: telemetryError,
+    loading: telemetryLoading,
+  });
+  const useLiveTelemetry = paint === 'live';
+  const placeholder = paint === 'example' ? dummy : empty;
 
-  const labels = useLiveTelemetry
-    ? telemetry!.labels
-    : timeframeLabels(timeframe, locale);
+  const labels = React.useMemo(() => {
+    const raw = useLiveTelemetry
+      ? matchingTelemetry!.labels
+      : timeframeLabels(timeframe, locale);
+    return useLiveTelemetry
+      ? formatEnergyAxisLabels(raw, energyAxisUnitForPeriod(timeframe), locale)
+      : raw;
+  }, [locale, matchingTelemetry, timeframe, useLiveTelemetry]);
   // Prefer readable on-chain metadata (e.g. "School PV") over telemetry meter
   // labels. Skip generated sourceCardLabel fallbacks ("Source 1"). Match by
   // index: production series are sorted by meter id / activation order.
   const perSource = useLiveTelemetry
-    ? telemetry!.productionBySource.map((s, i) => ({
+    ? matchingTelemetry!.productionBySource.map((s, i) => ({
         label: metadataSourceLabels[i] ?? s.label,
         values: s.valuesKwh,
       }))
-    : dummy.perSource;
+    : placeholder.perSource;
   const consumption = useLiveTelemetry
-    ? telemetry!.consumptionKwh
-    : dummy.consumption;
+    ? matchingTelemetry!.consumptionKwh
+    : placeholder.consumption;
 
-  const dummyGrid = React.useMemo(
-    () => buildGridFlowSeries(dummy.perSource, dummy.consumption),
-    [dummy.consumption, dummy.perSource],
+  const placeholderGrid = React.useMemo(
+    () => buildGridFlowSeries(placeholder.perSource, placeholder.consumption),
+    [placeholder.consumption, placeholder.perSource],
   );
 
   const gridImport = useLiveTelemetry
-    ? telemetry!.gridImportKwh
-    : dummyGrid.gridImport;
+    ? matchingTelemetry!.gridImportKwh
+    : placeholderGrid.gridImport;
   const gridExport = useLiveTelemetry
-    ? telemetry!.gridExportKwh
-    : dummyGrid.gridExport;
+    ? matchingTelemetry!.gridExportKwh
+    : placeholderGrid.gridExport;
 
   const totalProduced = useLiveTelemetry
-    ? telemetry!.totals.producedKwh
+    ? matchingTelemetry!.totals.producedKwh
     : perSource.reduce((acc, s) => acc + sum(s.values), 0);
   const totalConsumed = useLiveTelemetry
-    ? telemetry!.totals.consumedKwh
+    ? matchingTelemetry!.totals.consumedKwh
     : sum(consumption);
   const net = totalProduced - totalConsumed;
   const totalGridImport = useLiveTelemetry
-    ? telemetry!.totals.gridImportedKwh
+    ? matchingTelemetry!.totals.gridImportedKwh
     : sum(gridImport);
   const totalGridExport = useLiveTelemetry
-    ? telemetry!.totals.gridExportedKwh
+    ? matchingTelemetry!.totals.gridExportedKwh
     : sum(gridExport);
 
   const productionVsConsumption: ChartSeries[] = [
@@ -163,34 +187,40 @@ export const ProductionConsumptionTab = ({
 
   const kwhSuffix = t('kwhSuffix');
 
+  const retryMessages = telemetryRetryMessages({
+    paint,
+    error: telemetryError,
+    matching: matchingTelemetry,
+  });
+  const showTelemetryRetry = retryMessages.length > 0;
   const statusMessage = React.useMemo(() => {
-    if (telemetryLoading) return t('loadingTelemetry');
-    if (telemetryError) return t('telemetryError');
-    if (!telemetry?.configured) return t('dbNotConfigured');
-    if (useLiveTelemetry && telemetry?.dataFrom && telemetry?.dataTo) {
-      const from = new Date(telemetry.dataFrom).toLocaleDateString(locale);
-      const to = new Date(telemetry.dataTo).toLocaleDateString(locale);
+    if (paint === 'loading') return t('loadingTelemetry');
+    if (retryMessages.length > 0) {
+      return retryMessages.map((key) => t(key)).join(' ');
+    }
+    if (paint === 'empty') return t('noReadings');
+    if (paint === 'example') return t('dbNotConfigured');
+    if (matchingTelemetry?.dataFrom && matchingTelemetry?.dataTo) {
+      const from = formatEnergyDate(matchingTelemetry.dataFrom, locale);
+      const to = formatEnergyDate(matchingTelemetry.dataTo, locale);
       return t('liveDataRange', { from, to });
     }
-    if (telemetry?.enabled && !telemetry?.dataFrom) return t('noReadings');
     return t('placeholderTelemetry');
-  }, [
-    locale,
-    t,
-    telemetry?.configured,
-    telemetry?.dataFrom,
-    telemetry?.dataTo,
-    telemetry?.enabled,
-    telemetryError,
-    telemetryLoading,
-    useLiveTelemetry,
-  ]);
+  }, [locale, matchingTelemetry, paint, retryMessages, t]);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {telemetryLoading ? (
+        {paint === 'loading' ? (
           <EnergyLoadingStatus label={t('loadingTelemetry')} />
+        ) : showTelemetryRetry ? (
+          <EnergyTelemetryRetry
+            label={statusMessage}
+            retryLabel={t('telemetryRetry')}
+            onRetry={() => {
+              void refreshTelemetry();
+            }}
+          />
         ) : (
           <p className="text-[12px] leading-snug text-muted-foreground">
             {statusMessage}
@@ -199,7 +229,7 @@ export const ProductionConsumptionTab = ({
         <TimeframeToggle value={timeframe} onChange={setTimeframe} />
       </div>
 
-      {telemetryLoading ? (
+      {paint === 'loading' ? (
         <EnergyStatCardsSkeleton count={3} />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -233,7 +263,7 @@ export const ProductionConsumptionTab = ({
           <CardTitle>{t('productionVsConsumption')}</CardTitle>
         </CardHeader>
         <CardContent>
-          {telemetryLoading ? (
+          {paint === 'loading' ? (
             <EnergyChartSkeleton height={192} bars={12} />
           ) : (
             <BarChart
@@ -251,7 +281,7 @@ export const ProductionConsumptionTab = ({
           <CardTitle>{t('energyBySource')}</CardTitle>
         </CardHeader>
         <CardContent>
-          {telemetryLoading ? (
+          {paint === 'loading' ? (
             <EnergyChartSkeleton height={192} bars={12} />
           ) : (
             <BarChart
@@ -269,7 +299,7 @@ export const ProductionConsumptionTab = ({
           <CardTitle>{t('gridImportVsExport')}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {telemetryLoading ? (
+          {paint === 'loading' ? (
             <>
               <EnergyStatCardsSkeleton count={2} />
               <EnergyChartSkeleton height={192} bars={12} />

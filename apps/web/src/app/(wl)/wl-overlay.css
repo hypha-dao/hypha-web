@@ -1,9 +1,11 @@
 /*
  * The overlay shell positions itself from variables the main app's panel layout
  * sets (menu strip height, side panels, main-column scrollbar). The white-label
- * tree has none of those, so it sets them to zero: no strip above the overlay
- * and no scrollbar rail beside it. The shell is portaled to `body`, so this
- * lives on the white-label `<html>` (`.wl-root`), so the main app is never affected.
+ * tree has no main column, so its scrollbar rail is zero. The top bar height is
+ * zero only until the shell's `MenuTop` publishes the measured height on
+ * `<html>` (hosts and frame): overlays then start under the bar. The shell is
+ * portaled to `body`, so this lives on the white-label `<html>` (`.wl-root`)
+ * and the main app is never affected.
  */
 .wl-root {
   --menu-top-height: 0px;

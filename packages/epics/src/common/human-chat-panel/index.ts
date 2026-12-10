@@ -67,6 +67,7 @@ export {
 } from './human-chat-panel-chat-bar';
 export {
   buildSpaceRosterMentionCandidates,
+  mentionCandidatesForPersonTeam,
   personRosterDisplayLabel,
 } from './build-space-roster-mention-candidates';
 export { HumanChatPanelMessages } from './human-chat-panel-messages';

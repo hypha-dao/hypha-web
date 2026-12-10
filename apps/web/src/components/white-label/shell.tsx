@@ -74,7 +74,7 @@ const SURFACE_CLASS = 'bg-background-2 dark:bg-background-5';
 const MENU_BUTTON_CLASS =
   'h-10 w-full rounded-none border-0 border-b border-transparent bg-transparent p-0 text-sm font-medium text-foreground shadow-none transition-colors hover:border-transparent hover:bg-transparent hover:text-foreground active:bg-transparent data-[active=true]:border-accent-9 data-[active=true]:!bg-transparent data-[active=true]:text-foreground data-[active=true]:shadow-none group-data-[collapsible=icon]:!h-10 group-data-[collapsible=icon]:!w-full group-data-[collapsible=icon]:!rounded-none group-data-[collapsible=icon]:!bg-transparent group-data-[collapsible=icon]:!p-0 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.25] [&_svg]:text-current';
 
-export type WhiteLabelHostShellProps = {
+export type WhiteLabelShellProps = {
   spaceSlug: string;
   /** The Space's own name and logo (no Hypha branding on a host). */
   title: string;
@@ -106,19 +106,21 @@ function useIsDesktop(): boolean {
 }
 
 /**
- * What a mapped host draws around the Space: the main app's per-Space Focus
- * view under the partner's URL. From `xl`, the Space's menu as the main app's
+ * What a white-label page draws around the Space, on a mapped host and in the
+ * frame (iframe) alike: the main app's per-Space Focus view. From `xl`, the Space's menu as the main app's
  * sidebar (the shared `Sidebar`: a full-height icon rail that the Space's logo
  * expands to a labelled menu); a top bar (the Space's name, the language
  * button, the account); below `xl` the icon bottom bar. Cross-Space controls
  * (other Spaces, search, notifications, create, AI, messages) do not exist
- * here. The frame (iframe) does not use this: it keeps its bare view.
+ * here. The frame is always signed out (`showAuthControl` false), so it has
+ * no account control, only language and theme. In the frame the breakpoints,
+ * the sticky top bar and the fixed rail and bar follow the iframe's viewport.
  *
  * Only the context the shared parts need is provided (a `SidebarProvider`
  * of its own), never the main app's shell. The menu comes from
- * `useWhiteLabelMenuItems`, the one source also used by the frame's tab row.
+ * `useWhiteLabelMenuItems`.
  */
-export function WhiteLabelHostShell({
+export function WhiteLabelShell({
   spaceSlug,
   title,
   logoUrl,
@@ -128,7 +130,7 @@ export function WhiteLabelHostShell({
   coherenceEnabled,
   memoryEnabled,
   children,
-}: WhiteLabelHostShellProps) {
+}: WhiteLabelShellProps) {
   const { items, settled } = useWhiteLabelMenuItems(
     spaceSlug,
     { coherenceEnabled, memoryEnabled },
@@ -169,7 +171,7 @@ export function WhiteLabelHostShell({
       defaultOpen={false}
       open={open}
       onOpenChange={setExpanded}
-      data-wl-host-shell
+      data-wl-shell
       className="h-auto min-h-svh"
       style={
         {

@@ -23,7 +23,7 @@ const MIGRATION = path.resolve(
 /** The source purpose column (#2781 PR 4): the `channel_sources` statements of migration 0116. */
 const PURPOSE_MIGRATION = path.resolve(
   __dirname,
-  '../../../../storage-postgres/migrations/0116_channel_source_purpose.sql',
+  '../../../../storage-postgres/migrations/0118_channel_source_purpose.sql',
 );
 const PREFIX = `cp-${Date.now()}`;
 
