@@ -1,3 +1,4 @@
+import { unpackDealNote } from './deal-note';
 import type { Deal, DealFilters } from './types';
 
 function asArray<T>(value: T | T[] | undefined): T[] | undefined {
@@ -21,9 +22,13 @@ export function filterDeals(deals: Deal[], filters: DealFilters = {}): Deal[] {
 
   return deals.filter((deal) => {
     if (q) {
+      const note = unpackDealNote(deal.notes);
       const haystack = [
         deal.title,
-        deal.notes ?? '',
+        note.markdown,
+        ...note.images.map((file) => `${file.name} ${file.url}`),
+        ...note.documents.map((file) => `${file.name} ${file.url}`),
+        note.videoUrl ?? '',
         deal.nextAction ?? '',
         deal.region,
         deal.country ?? '',

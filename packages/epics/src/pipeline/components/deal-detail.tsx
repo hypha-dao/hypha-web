@@ -4,22 +4,55 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  DEAL_NOTE_MARKDOWN_MAX,
+  canonicalDealNote,
+  packDealNote,
+  unpackDealNote,
   useDealMutations,
   useDeals,
   usePipelineConfig,
   type Deal,
+  type DealNoteAttachment,
 } from '@hypha-platform/core/client';
 import { Locale } from '@hypha-platform/i18n';
-import { Button, Skeleton, Textarea } from '@hypha-platform/ui';
+import { Button, Skeleton } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { Pencil } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
+import {
+  signalVideoLinkHost,
+  signalVideoLinkProblem,
+} from '../../coherence/utils/signal-video';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { RecordPager } from '../../common/record-pager';
 import type { UseMembers } from '../../spaces';
 import { shouldClosePipelineDetailChat } from '../lib/deal-detail-chat';
+import {
+  DealNoteComposer,
+  DealNoteMedia,
+  PartialDealNoteUploadError,
+  uploadDealNoteFiles,
+  useDealNoteUpload,
+} from './deal-note-composer';
 import { DealNotesBody } from './deal-notes-body';
 import { DealPanel } from './deal-panel';
+
+function keepUploadedFiles(
+  error: unknown,
+  current: DealNoteAttachment[],
+  pending: File[],
+  setCurrent: (files: DealNoteAttachment[]) => void,
+  setPending: (files: File[]) => void,
+) {
+  if (
+    !(error instanceof PartialDealNoteUploadError) ||
+    error.saved.length === 0
+  ) {
+    return;
+  }
+  setCurrent([...current, ...error.saved]);
+  setPending(pending.slice(error.saved.length));
+}
 
 const TITLE_CLASS =
   'm-0 min-w-0 text-balance text-[22px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground [font-family:var(--font-family-heading)] sm:text-[24px]';
@@ -49,24 +82,117 @@ function DealDescription({
   onSave,
 }: DealDescriptionProps) {
   const t = useTranslations('Pipeline');
+  const tMedia = useTranslations('CoherenceTab');
+  const saved = React.useMemo(() => unpackDealNote(notes), [notes]);
   const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState(notes ?? '');
+  const [draft, setDraft] = React.useState(saved.markdown);
+  const [images, setImages] = React.useState(saved.images);
+  const [imageFiles, setImageFiles] = React.useState<File[]>([]);
+  const [documents, setDocuments] = React.useState(saved.documents);
+  const [documentFiles, setDocumentFiles] = React.useState<File[]>([]);
+  const [videoUrl, setVideoUrl] = React.useState(saved.videoUrl ?? '');
+  const [showVideo, setShowVideo] = React.useState(Boolean(saved.videoUrl));
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const display = notes?.trim() ?? '';
+  const { jwt, upload } = useDealNoteUpload();
+  const display = saved.markdown.trim();
+  const hasContent = Boolean(
+    display ||
+      saved.images.length > 0 ||
+      saved.documents.length > 0 ||
+      saved.videoUrl,
+  );
+
+  const resetDraft = React.useCallback(() => {
+    setDraft(saved.markdown);
+    setImages(saved.images);
+    setImageFiles([]);
+    setDocuments(saved.documents);
+    setDocumentFiles([]);
+    setVideoUrl(saved.videoUrl ?? '');
+    setShowVideo(Boolean(saved.videoUrl));
+  }, [saved]);
 
   React.useEffect(() => {
-    if (!editing) {
-      setDraft(notes ?? '');
-    }
-  }, [editing, notes]);
+    if (!editing) resetDraft();
+  }, [editing, resetDraft]);
 
   const save = React.useCallback(async () => {
-    const next = draft.trim() || null;
+    if (draft.trim().length > DEAL_NOTE_MARKDOWN_MAX) {
+      setError(t('saveFailed'));
+      return;
+    }
+    const videoToStore = showVideo ? videoUrl.trim() : '';
+    if (videoToStore) {
+      const problem = signalVideoLinkProblem(videoToStore);
+      if (problem === 'blocked') {
+        setError(
+          tMedia('signalFormVideoBlocked', {
+            host: signalVideoLinkHost(videoToStore),
+          }),
+        );
+        return;
+      }
+      if (problem === 'too-long') {
+        setError(tMedia('signalFormVideoTooLong'));
+        return;
+      }
+      if (problem === 'unsupported') {
+        setError(tMedia('signalFormVideoUnsupported'));
+        return;
+      }
+    }
     setSaving(true);
     setError(null);
+    let nextImages = images;
+    let nextDocuments = documents;
     try {
-      if (next !== notes) {
+      if ((imageFiles.length > 0 || documentFiles.length > 0) && !jwt) {
+        throw new Error('Authentication is required to upload attachments.');
+      }
+      if (imageFiles.length > 0) {
+        try {
+          const uploadedImages = await uploadDealNoteFiles(imageFiles, upload);
+          nextImages = [...images, ...uploadedImages];
+          setImages(nextImages);
+          setImageFiles([]);
+        } catch (error) {
+          keepUploadedFiles(
+            error,
+            images,
+            imageFiles,
+            setImages,
+            setImageFiles,
+          );
+          throw error;
+        }
+      }
+      if (documentFiles.length > 0) {
+        try {
+          const uploadedDocuments = await uploadDealNoteFiles(
+            documentFiles,
+            upload,
+          );
+          nextDocuments = [...documents, ...uploadedDocuments];
+          setDocuments(nextDocuments);
+          setDocumentFiles([]);
+        } catch (error) {
+          keepUploadedFiles(
+            error,
+            documents,
+            documentFiles,
+            setDocuments,
+            setDocumentFiles,
+          );
+          throw error;
+        }
+      }
+      const next = packDealNote(draft, {
+        images: nextImages,
+        documents: nextDocuments,
+        videoUrl: videoToStore || null,
+      });
+      if (next !== canonicalDealNote(notes)) {
         await onSave(next);
       }
       setEditing(false);
@@ -75,13 +201,32 @@ function DealDescription({
     } finally {
       setSaving(false);
     }
-  }, [draft, notes, onSave, t]);
+  }, [
+    documentFiles,
+    documents,
+    draft,
+    imageFiles,
+    images,
+    jwt,
+    notes,
+    onSave,
+    showVideo,
+    t,
+    tMedia,
+    upload,
+    videoUrl,
+  ]);
 
   if (readOnly) {
-    if (!display) return null;
+    if (!hasContent) return null;
     return (
-      <div data-testid="deal-description">
-        <DealNotesBody source={notes ?? ''} />
+      <div className="flex flex-col gap-3" data-testid="deal-description">
+        {display ? <DealNotesBody source={saved.markdown} /> : null}
+        <DealNoteMedia
+          images={saved.images}
+          documents={saved.documents}
+          videoUrl={saved.videoUrl}
+        />
       </div>
     );
   }
@@ -89,12 +234,22 @@ function DealDescription({
   if (editing) {
     return (
       <div className="flex w-full min-w-0 flex-col gap-2">
-        <Textarea
-          value={draft}
-          aria-label={t('fields.notes')}
-          onChange={(event) => setDraft(event.target.value)}
+        <DealNoteComposer
+          markdown={draft}
+          images={images}
+          imageFiles={imageFiles}
+          documents={documents}
+          documentFiles={documentFiles}
+          videoUrl={videoUrl}
+          showVideo={showVideo}
           disabled={saving}
-          data-testid="deal-description-editor"
+          onMarkdownChange={setDraft}
+          onImagesChange={setImages}
+          onImageFilesChange={setImageFiles}
+          onDocumentsChange={setDocuments}
+          onDocumentFilesChange={setDocumentFiles}
+          onVideoUrlChange={setVideoUrl}
+          onShowVideoChange={setShowVideo}
         />
         {error ? (
           <p
@@ -117,7 +272,7 @@ function DealDescription({
             }}
             data-testid="deal-description-save"
           >
-            {t('save')}
+            {saving ? t('saving') : t('save')}
           </Button>
           <Button
             type="button"
@@ -126,7 +281,7 @@ function DealDescription({
             size="sm"
             disabled={saving}
             onClick={() => {
-              setDraft(notes ?? '');
+              resetDraft();
               setError(null);
               setEditing(false);
             }}
@@ -141,9 +296,17 @@ function DealDescription({
 
   return (
     <div className="flex w-full min-w-0 items-center gap-3">
-      {display ? (
-        <div className="min-w-0 flex-1" data-testid="deal-description">
-          <DealNotesBody source={notes ?? ''} />
+      {hasContent ? (
+        <div
+          className="flex min-w-0 flex-1 flex-col gap-3"
+          data-testid="deal-description"
+        >
+          {display ? <DealNotesBody source={saved.markdown} /> : null}
+          <DealNoteMedia
+            images={saved.images}
+            documents={saved.documents}
+            videoUrl={saved.videoUrl}
+          />
         </div>
       ) : (
         <div className="min-w-0 flex-1" aria-hidden />
@@ -155,7 +318,7 @@ function DealDescription({
         size="sm"
         className="ml-auto shrink-0 self-start"
         onClick={() => {
-          setDraft(notes ?? '');
+          resetDraft();
           setEditing(true);
         }}
         data-testid="deal-edit-description"
@@ -219,7 +382,7 @@ export function DealDetail({
         item.chatRoomId ?? null,
         item.title,
         String(item.id),
-        item.notes,
+        unpackDealNote(item.notes).markdown || null,
         spaceSlug,
         { channel: 'pipeline' },
       );

@@ -2,6 +2,7 @@ import React from 'react';
 import { FileRejection, useDropzone } from 'react-dropzone';
 import { LuImagePlus, LuImageUp } from 'react-icons/lu';
 import clsx from 'clsx';
+import { useBlobPreview } from './blob-preview';
 import { PreviewOverlay } from './preview-overlay';
 import { PreviewImg } from './preview-img';
 import { Text } from '@radix-ui/themes';
@@ -51,10 +52,13 @@ export const UploadAvatar = ({
   const [preview, setPreview] = React.useState<string | null>(
     defaultImage || null,
   );
+  const { replace, revoke, url } = useBlobPreview();
 
   React.useEffect(() => {
-    setPreview(defaultImage || null);
-  }, [defaultImage, setPreview]);
+    const next = defaultImage || null;
+    if (url.current && url.current !== next) revoke();
+    setPreview(next);
+  }, [defaultImage, revoke, url]);
 
   const normalizeSvgMime = React.useCallback((file: File): File => {
     const isSvgByName = /\.svg$/i.test(file.name);
@@ -80,24 +84,16 @@ export const UploadAvatar = ({
           // Keep current preview/value when rejected files are dropped.
           return;
         }
+        revoke();
         setPreview(defaultImage || null);
         onChange(null);
         return;
       }
       const normalizedFile = normalizeSvgMime(acceptedFiles[0] as File);
-      const reader = new FileReader();
-      reader.onload = () => {
-        setPreview(reader.result as string);
-        onChange(normalizedFile);
-      };
-      reader.onerror = (event) => {
-        console.error('Error reading file:', event);
-        setPreview(defaultImage || null);
-        onChange(null);
-      };
-      reader.readAsDataURL(normalizedFile);
+      setPreview(replace(normalizedFile));
+      onChange(normalizedFile);
     },
-    [onChange, defaultImage, normalizeSvgMime],
+    [replace, revoke, onChange, defaultImage, normalizeSvgMime],
   );
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
