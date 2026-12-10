@@ -57,6 +57,23 @@ globalThis.ResizeObserver =
   globalThis.ResizeObserver ??
   (ResizeObserverStub as unknown as typeof ResizeObserver);
 
+if (typeof window.matchMedia !== 'function') {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
 const summary = {
   totalVotingPower: '0',
   upvoteCount: 0,
@@ -277,5 +294,51 @@ describe('SignalUpvoteButton', () => {
     fireEvent.click(view.getByTestId('signal-vote-cancel'));
     expect(view.queryByTestId('signal-vote-allocation')).toBeNull();
     expect(calls.upvote).not.toHaveBeenCalled();
+  });
+
+  it('slides the allocation panel up from the bottom on a phone', async () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    });
+    try {
+      const view = render(
+        <SignalUpvoteButton
+          slug="signal"
+          spaceSlug="myspace"
+          votingMode="token"
+          upvotes={summary}
+        />,
+      );
+
+      const up = view.getByTestId('signal-vote-up');
+      expect(up.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(up.getAttribute('aria-expanded')).toBe('false');
+      up.focus();
+      fireEvent.click(up);
+      expect(
+        view.getByTestId('signal-vote-up').getAttribute('aria-expanded'),
+      ).toBe('true');
+      const panel = view.getByTestId('signal-vote-allocation');
+      expect(panel.className).toContain('slide-in-from-bottom');
+      expect(panel.className).toContain('bottom-0');
+      expect(view.getByTestId('signal-vote-slider')).toBeTruthy();
+      const close = view.getByRole('button', { name: 'close' });
+      const share = view.getByTestId('signal-vote-share');
+      expect(
+        close.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(close.className).toContain('top-1/2');
+      fireEvent.click(close);
+      await waitFor(() => {
+        expect(document.activeElement).toBe(up);
+      });
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: width,
+      });
+    }
   });
 });
