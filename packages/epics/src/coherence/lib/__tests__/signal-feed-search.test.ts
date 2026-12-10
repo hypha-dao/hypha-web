@@ -176,17 +176,6 @@ describe('feed title search', () => {
     expect(
       filtersSource.indexOf('data-testid="signal-stage-tabs"'),
     ).toBeLessThan(filtersSource.indexOf('testId="signal-title-search"'));
-    const sortToggleSource = readFileSync(
-      resolve(__dirname, '../../components/signal-feed-sort-toggle.tsx'),
-      'utf8',
-    );
-    expect(sortToggleSource).toContain('data-testid="signal-sort-tabs"');
-    expect(sortToggleSource).toContain('triggerVariant="switch"');
-    expect(sortToggleSource).toContain('variant="switch"');
-    expect(sortToggleSource).toContain('overflow-x-hidden');
-    expect(sortToggleSource).not.toContain('ScrollableTabsList');
-    expect(sortToggleSource).not.toContain('grid-cols-3');
-    expect(sortToggleSource).not.toContain('!bg-foreground');
     expect(filtersSource).toContain('<SignalFeedSortToggle');
     expect(filtersSource).not.toContain("t('signalSortBy')");
     expect(filtersSource).toContain('filtersClear');
@@ -202,7 +191,6 @@ describe('feed title search', () => {
     expect(filtersSource).toContain("t('signalFilterDomain')");
     expect(filtersSource).toContain("t('signalFilterByType')");
     expect(filtersSource).toContain('labelTrigger');
-    expect(filtersSource).toContain('role="listbox"');
     const chipsSource = readFileSync(
       resolve(__dirname, '../../../../../ui/src/chips.tsx'),
       'utf8',

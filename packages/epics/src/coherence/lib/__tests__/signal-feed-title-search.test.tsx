@@ -161,6 +161,34 @@ describe('signal title search', () => {
       value: 390,
     });
     const onPersonChange = vi.fn();
+    function PhoneFilters() {
+      const [personIds, setPersonIds] = useState<number[]>([]);
+      return (
+        <SignalFeedFilters
+          stage="open"
+          onStageChange={() => {}}
+          sort="new"
+          onSortChange={() => {}}
+          personIds={personIds}
+          people={[
+            { id: 7, label: 'Ada' },
+            { id: 8, label: 'Bea' },
+          ]}
+          currentPersonId={null}
+          onPersonChange={(next) => {
+            onPersonChange(next);
+            setPersonIds(next);
+          }}
+          signalTypes={[]}
+          onTypeChange={() => {}}
+          domainSlugs={[]}
+          domains={[{ slug: 'water', name: 'Water' }]}
+          onDomainChange={() => {}}
+          titleQuery=""
+          onTitleQueryChange={() => {}}
+        />
+      );
+    }
     try {
       render(
         <NextIntlClientProvider
@@ -169,26 +197,7 @@ describe('signal title search', () => {
           onError={() => {}}
           getMessageFallback={({ key }) => key}
         >
-          <SignalFeedFilters
-            stage="open"
-            onStageChange={() => {}}
-            sort="new"
-            onSortChange={() => {}}
-            personIds={[]}
-            people={[
-              { id: 7, label: 'Ada' },
-              { id: 8, label: 'Bea' },
-            ]}
-            currentPersonId={null}
-            onPersonChange={onPersonChange}
-            signalTypes={[]}
-            onTypeChange={() => {}}
-            domainSlugs={[]}
-            domains={[{ slug: 'water', name: 'Water' }]}
-            onDomainChange={() => {}}
-            titleQuery=""
-            onTitleQueryChange={() => {}}
-          />
+          <PhoneFilters />
         </NextIntlClientProvider>,
       );
 
@@ -196,11 +205,22 @@ describe('signal title search', () => {
       expect(screen.queryByRole('option', { name: 'Ada' })).toBeNull();
 
       fireEvent.click(screen.getByTestId('signal-people-pill'));
+      const search = screen.getByRole('searchbox', { name: 'Search people' });
+      expect(search.className).toContain('focus-visible:ring-ring');
+      expect(search.className).toContain('h-7');
+      const list = screen.getByRole('listbox', { name: 'signalFilterPeople' });
       fireEvent.click(screen.getByRole('option', { name: 'Ada' }));
 
       expect(onPersonChange).toHaveBeenCalledWith([7]);
       expect(screen.getByText('signalFilterDomain')).toBeTruthy();
+      expect(list.getAttribute('aria-multiselectable')).toBe('true');
       const ada = screen.getByRole('option', { name: 'Ada' });
+      expect(ada.getAttribute('aria-selected')).toBe('true');
+      expect(
+        screen
+          .getByRole('option', { name: 'Bea' })
+          .getAttribute('aria-selected'),
+      ).toBe('false');
       ada.focus();
       fireEvent.keyDown(ada, { key: 'ArrowDown' });
       expect(document.activeElement).toBe(

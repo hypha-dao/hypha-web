@@ -288,6 +288,7 @@ export function SignalUpvoteButton({
   const allocatesPower = votingMode != null && !isOneMemberOneVote;
   const [allocationDirection, setAllocationDirection] =
     React.useState<SignalVoteDirection | null>(null);
+  const allocationOpenerRef = React.useRef<HTMLElement | null>(null);
   const handleDirection = (clicked: SignalVoteDirection) =>
     run(() => {
       const action = resolveSignalVoteAction(direction, clicked);
@@ -298,6 +299,8 @@ export function SignalUpvoteButton({
       });
     });
   const openAllocation = (clicked: SignalVoteDirection) => {
+    const opener = document.activeElement;
+    allocationOpenerRef.current = opener instanceof HTMLElement ? opener : null;
     setOpen(false);
     setError(null);
     setPercent(direction === clicked ? myUpvotePercent(summary) : 100);
@@ -616,6 +619,11 @@ export function SignalUpvoteButton({
             showClose={false}
             aria-describedby={undefined}
             data-testid="signal-vote-allocation"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              const opener = allocationOpenerRef.current;
+              if (opener?.isConnected) opener.focus();
+            }}
             style={spaceAccentPortalStyle}
             data-space-accent-scope
             onClick={stopPropagation}
