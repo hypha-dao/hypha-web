@@ -10,6 +10,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import { ExternalLink, FileIcon, Image as ImageIcon, Play } from 'lucide-react';
 import React, { useMemo } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { resolveSignalVideo, signalVideoPoster } from '../utils/signal-video';
 import { ResolvedCallTranscriptExcerpt } from './resolved-call-transcript-excerpt';
 import { SpaceMemoryCallRecordingPlayer } from './space-memory-call-recording-player';
 
@@ -520,9 +521,21 @@ export function SpaceMemoryTimelineItem({
       );
     }
     if (item.kind === 'video') {
+      const linked = resolveSignalVideo(item.url);
+      if (linked && linked.kind !== 'file') {
+        const poster = signalVideoPoster(linked);
+        return (
+          <div className="relative flex h-full w-full items-center justify-center bg-black">
+            {poster ? (
+              <img src={poster} alt="" className="h-full w-full object-cover" />
+            ) : null}
+            <Play className="absolute h-8 w-8 text-white" aria-hidden />
+          </div>
+        );
+      }
       return (
         <video
-          src={item.url}
+          src={linked?.kind === 'file' ? linked.src : item.url}
           muted
           playsInline
           preload="none"

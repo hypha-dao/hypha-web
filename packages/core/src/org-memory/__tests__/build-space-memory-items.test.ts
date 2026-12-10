@@ -5,6 +5,7 @@ import {
   buildSpaceMemoryItemsFromDocuments,
   buildSpaceMemoryItemsFromOrgMemoryPayload,
   filterSpaceMemoryItems,
+  memoryVideoLink,
 } from '../build-space-memory-items';
 
 const baseDoc = (over: Partial<Document>): Document => ({
@@ -36,6 +37,48 @@ describe('buildSpaceMemoryItemsFromDocuments', () => {
 
   it('returns empty when no attachments for proposals', () => {
     expect(buildSpaceMemoryItemsFromDocuments([baseDoc({})])).toEqual([]);
+  });
+
+  it('emits a video row for a memory video link', () => {
+    const rows = buildSpaceMemoryItemsFromDocuments([
+      baseDoc({
+        title: 'Standup',
+        state: DocumentState.MEMORY,
+        videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+        attachments: ['https://cdn.example/notes.pdf'],
+      }),
+    ]);
+    const video = rows.find((row) => row.kind === 'video');
+    expect(video?.url).toBe('https://youtu.be/dQw4w9WgXcQ');
+    expect(video?.source).toBe('memory');
+    expect(video?.id).toBe('1:video');
+    expect(
+      rows.some((row) => row.url === 'https://cdn.example/notes.pdf'),
+    ).toBe(true);
+  });
+
+  it('leaves a proposal video link off the memory timeline', () => {
+    expect(
+      buildSpaceMemoryItemsFromDocuments([
+        baseDoc({ videoUrl: 'https://youtu.be/dQw4w9WgXcQ' }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('skips a memory video link that is not a playable http(s) video', () => {
+    const rows = buildSpaceMemoryItemsFromDocuments([
+      baseDoc({
+        title: 'Notes',
+        state: DocumentState.MEMORY,
+        videoUrl: 'javascript:alert(1)',
+      }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.kind).toBe('document');
+    expect(memoryVideoLink('https://example.com/notes')).toBeNull();
+    expect(memoryVideoLink('https://cdn.example/clip.mp4')).toBe(
+      'https://cdn.example/clip.mp4',
+    );
   });
 
   it('emits a memory row for text-only memory documents', () => {
