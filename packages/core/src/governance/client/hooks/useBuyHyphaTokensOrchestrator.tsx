@@ -7,7 +7,11 @@ import { z } from 'zod';
 import { produce } from 'immer';
 
 import { useBuyHyphaTokensMutationsWeb3Rpc } from './useBuyHyphaTokensMutations.web3.rsc';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import {
   schemaBuyHyphaTokens,
@@ -107,8 +111,7 @@ export const useBuyHyphaTokensOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -173,7 +176,7 @@ export const useBuyHyphaTokensOrchestrator = ({
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
           completeTask('UPLOAD_FILES');

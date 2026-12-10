@@ -4,6 +4,7 @@ import { formatISO } from 'date-fns';
 import { FormVoting } from './form-voting';
 import { ProposalHead, ProposalHeadProps } from './proposal-head';
 import { Separator, AttachmentList, Skeleton } from '@hypha-platform/ui';
+import { ProposalVideo } from './proposal-video';
 import Image from 'next/image';
 import {
   useProposalDetailsWeb3Rpc,
@@ -455,6 +456,7 @@ type ProposalDetailProps = ProposalHeadProps & {
   content?: string;
   closeUrl: string;
   leadImage?: string;
+  videoUrl?: string | null;
   attachments?: (string | Attachment)[];
   proposalId?: number | null | undefined;
   /**
@@ -509,6 +511,7 @@ export const ProposalDetail = ({
   content,
   closeUrl,
   leadImage,
+  videoUrl,
   attachments,
   proposalId,
   web3SpaceId,
@@ -1349,6 +1352,7 @@ export const ProposalDetail = ({
       ) : (
         <>
           {descriptionMarkdown}
+          <ProposalVideo videoUrl={videoUrl} />
           <AttachmentList
             attachments={attachments || []}
             label={tProposalDetails('labels.attachments')}
@@ -1387,6 +1391,7 @@ export const ProposalDetail = ({
         documentTitle={title}
         documentDescription={resubmitDescription}
         documentLeadImage={leadImage}
+        documentVideoUrl={videoUrl}
         documentAttachments={attachments}
         spaceSlug={spaceSlug}
         closeUrl={closeUrl}

@@ -13,7 +13,11 @@ import {
   schemaCreateAgreementWeb2,
   schemaTokenBurning,
 } from '../../validation';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useTokenBurningMutationsWeb3Rsc } from './useTokenBurningMutations.web3.rsc';
 import { requireOnChainProposal } from '../space-not-on-chain';
@@ -123,8 +127,7 @@ export const useTokenBurningOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -203,7 +206,7 @@ export const useTokenBurningOrchestrator = ({
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           markTaskStarted('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
           completeTask('UPLOAD_FILES');

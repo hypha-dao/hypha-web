@@ -19,7 +19,11 @@ import {
   schemaCreateAgreementFiles,
 } from '../../validation';
 import { parseCreateAgreementWeb2 } from '../../parse-create-agreement-web2';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 
 type UseCreateAgreementOrchestratorInput = {
   authToken?: string | null;
@@ -131,8 +135,7 @@ export const useCreateAgreementOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -227,6 +230,8 @@ export const useCreateAgreementOrchestrator = ({
         const hasFileUrls =
           (typeof (arg as any).leadImage === 'string' &&
             (arg as any).leadImage) ||
+          (typeof (arg as any).videoUrl === 'string' &&
+            (arg as any).videoUrl.trim()) ||
           ((arg as any).attachments &&
             Array.isArray((arg as any).attachments) &&
             (arg as any).attachments.length > 0 &&
@@ -241,10 +246,7 @@ export const useCreateAgreementOrchestrator = ({
           }
         }
 
-        if (
-          filesToUpload &&
-          (filesToUpload.attachments?.length || filesToUpload.leadImage)
-        ) {
+        if (filesToUpload && agreementHasMediaToUpload(filesToUpload)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(filesToUpload, web2Slug);
           completeTask('UPLOAD_FILES');
@@ -254,6 +256,7 @@ export const useCreateAgreementOrchestrator = ({
             {
               leadImage: (arg as any).leadImage,
               attachments: (arg as any).attachments,
+              videoUrl: (arg as any).videoUrl,
             } as any,
             web2Slug,
           );

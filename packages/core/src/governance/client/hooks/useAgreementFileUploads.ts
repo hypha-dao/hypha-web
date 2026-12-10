@@ -5,32 +5,30 @@ import { z } from 'zod';
 import { schemaCreateAgreementFiles } from '../../validation';
 import { Attachment } from '../../types';
 import { useAttachmentUpload, useImageUpload } from '../../../assets/client';
+import { type AgreementUploadedFiles } from '../../agreement-media-upload';
+
+export {
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+  type AgreementUploadedFiles,
+} from '../../agreement-media-upload';
 
 type Files = z.infer<typeof schemaCreateAgreementFiles>;
 
 export type UseAgreementFileUploadsReturn = {
   isLoading: boolean;
-  files: {
-    leadImage?: string;
-    attachments?: (string | Attachment)[];
-  } | null;
+  files: AgreementUploadedFiles | null;
   upload: (fileInput: Files, slug: string | null | undefined) => Promise<void>;
 };
 
 export const useAgreementFileUploads = (
   authToken?: string | null,
   onSuccess?: (
-    uploadedFiles: {
-      leadImage?: string;
-      attachments?: (string | Attachment)[];
-    },
+    uploadedFiles: AgreementUploadedFiles,
     slug?: string | null | undefined,
   ) => Promise<void> | void,
 ): UseAgreementFileUploadsReturn => {
-  const [files, setFiles] = React.useState<{
-    leadImage?: string;
-    attachments?: (string | Attachment)[];
-  } | null>(null);
+  const [files, setFiles] = React.useState<AgreementUploadedFiles | null>(null);
 
   const { upload: uploadImage, isUploading: isUploadingImage } = useImageUpload(
     { authorizationToken: authToken ?? undefined },
@@ -40,16 +38,18 @@ export const useAgreementFileUploads = (
 
   const handleUpload = React.useCallback(
     async (fileInput: Files, slug: string | null | undefined) => {
-      const uploadedFiles: {
-        leadImage?: string;
-        attachments?: (string | Attachment)[];
-      } = {};
+      const uploadedFiles: AgreementUploadedFiles = {};
 
       const uploadPromises = Object.entries(fileInput).map(
         async ([key, fileOrFiles]) => {
           if (!fileOrFiles) return;
 
           try {
+            if (key === 'videoUrl' && typeof fileOrFiles === 'string') {
+              const videoUrl = fileOrFiles.trim();
+              if (videoUrl) uploadedFiles.videoUrl = videoUrl;
+              return;
+            }
             if (key === 'leadImage') {
               if (fileOrFiles instanceof File) {
                 const result = await uploadImage([fileOrFiles]);
@@ -60,34 +60,38 @@ export const useAgreementFileUploads = (
                 uploadedFiles.leadImage = fileOrFiles;
               }
             } else if (key === 'attachments' && Array.isArray(fileOrFiles)) {
-              const areUrls = fileOrFiles.every(
-                (item) =>
-                  typeof item === 'string' ||
-                  (typeof item === 'object' && item !== null && 'url' in item),
-              );
-
-              if (areUrls) {
-                uploadedFiles.attachments = fileOrFiles.map((item) =>
-                  typeof item === 'string'
-                    ? item
-                    : {
-                        name: (item as any).name || '',
-                        url: (item as any).url,
-                      },
-                ) as (string | Attachment)[];
-              } else {
-                const fileArray = fileOrFiles.filter(
-                  (item) => item instanceof File,
-                ) as File[];
-                if (fileArray.length > 0) {
-                  const result = await uploadAttachment(fileArray);
-                  if (result?.every((item) => item.ufsUrl)) {
-                    uploadedFiles.attachments = result.map((item) => ({
-                      name: item.name,
-                      url: item.ufsUrl,
-                    }));
-                  }
+              const kept = fileOrFiles.flatMap((item) => {
+                if (typeof item === 'string') return [item];
+                if (
+                  item &&
+                  typeof item === 'object' &&
+                  !(item instanceof File) &&
+                  'url' in item
+                ) {
+                  return [
+                    {
+                      name: (item as { name?: string }).name || '',
+                      url: (item as { url: string }).url,
+                    },
+                  ];
                 }
+                return [];
+              }) as (string | Attachment)[];
+              const fileArray = fileOrFiles.filter(
+                (item) => item instanceof File,
+              ) as File[];
+              let uploaded: Attachment[] = [];
+              if (fileArray.length > 0) {
+                const result = await uploadAttachment(fileArray);
+                if (result?.every((item) => item.ufsUrl)) {
+                  uploaded = result.map((item) => ({
+                    name: item.name,
+                    url: item.ufsUrl,
+                  }));
+                }
+              }
+              if (kept.length > 0 || uploaded.length > 0) {
+                uploadedFiles.attachments = [...kept, ...uploaded];
               }
             }
           } catch (error) {

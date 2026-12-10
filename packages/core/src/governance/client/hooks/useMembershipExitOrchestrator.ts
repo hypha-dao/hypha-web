@@ -11,7 +11,11 @@ import { Config } from '@wagmi/core';
 import { Space } from '../../../space';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useMembershipExitWeb3Rpc } from './useMembershipExitMutations.web.rpc';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import useSWRMutation from 'swr/mutation';
 import useSWR from 'swr';
@@ -108,8 +112,7 @@ export const useMembershipExitOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -177,7 +180,7 @@ export const useMembershipExitOrchestrator = ({
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
           completeTask('UPLOAD_FILES');

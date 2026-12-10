@@ -191,6 +191,14 @@ const attachmentFileSchema = z
     }),
   );
 
+const agreementVideoUrlSchema = z
+  .string()
+  .trim()
+  .max(2000, 'Video links must be 2000 characters or fewer.')
+  .refine((value) => value === '' || /^https?:\/\//i.test(value), {
+    message: 'Video link must start with http:// or https://',
+  });
+
 export const createAgreementFiles = {
   leadImage: z
     .union([
@@ -198,6 +206,8 @@ export const createAgreementFiles = {
       z.string().url('Lead Image URL must be a valid URL'),
     ])
     .optional(),
+  /** Empty when the video control is closed. A real link is checked again in the form. */
+  videoUrl: agreementVideoUrlSchema.optional(),
   attachments: z
     .array(
       z.union([
@@ -857,6 +867,7 @@ export const schemaCreateProposalChangeVotingMethod = z
       })
       .optional(),
     leadImage: z.custom<File>().optional(),
+    videoUrl: agreementVideoUrlSchema.optional(),
     attachments: z
       .array(z.custom<File>())
       .max(UPLOADTHING_STANDARD_MAX_FILE_COUNT)

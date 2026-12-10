@@ -210,6 +210,7 @@ export function ProposalOverlay() {
           status={document?.state}
           isLoading={isLoading || isProposalDataPending}
           leadImage={leadImage}
+          videoUrl={document?.videoUrl}
           attachments={document?.attachments}
           proposalId={document?.web3ProposalId}
           web3SpaceId={space?.web3SpaceId ?? undefined}

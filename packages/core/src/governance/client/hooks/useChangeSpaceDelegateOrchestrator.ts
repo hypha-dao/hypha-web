@@ -14,7 +14,11 @@ import { z } from 'zod';
 import { produce } from 'immer';
 
 import { useChangeSpaceDelegateWeb3Rpc } from './useChangeSpaceDelegateMutations.web3.rsc';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import {
   schemaChangeSpaceDelegate,
@@ -114,8 +118,7 @@ export const useChangeSpaceDelegateOrchestrator = ({
     (uploadedFiles, slug) => {
       web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -193,7 +196,7 @@ export const useChangeSpaceDelegateOrchestrator = ({
 
         const files = schemaCreateAgreementFiles.parse(arg);
         startTask('UPLOAD_FILES');
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           await agreementFiles.upload(files, web2Slug);
         }
         completeTask('UPLOAD_FILES');
