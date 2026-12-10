@@ -25,6 +25,7 @@ import {
   type HyphaMediaBundleItemWire,
 } from '../../matrix/rich-reply';
 import { coherences } from '@hypha-platform/storage-postgres';
+import { memoryVideoLink } from '../../org-memory/build-space-memory-items';
 import { withOrgMemoryAssetKeys } from '../../org-memory/with-org-memory-asset-keys';
 import { listSpaceCallArtifactsBySpaceId } from './call-artifacts';
 import { isMemoryDocument } from '../space-memory-document-label';
@@ -456,6 +457,22 @@ function collectMemoryDocumentAssets(
       seen.add(key);
       out.push(row);
     });
+
+    const video = memoryVideoLink(doc.videoUrl);
+    const videoKey = `memory:${doc.id}:video`;
+    if (video && !seen.has(videoKey)) {
+      seen.add(videoKey);
+      out.push({
+        source: 'memory',
+        filename: 'video',
+        mime: 'video/mp4',
+        app_url: video,
+        document_id: doc.id,
+        occurred_at: doc.updatedAt.toISOString(),
+        text_excerpt: excerpt.slice(0, 500) || undefined,
+        ...proposalDocContextFields(doc),
+      });
+    }
   }
 
   return out;
