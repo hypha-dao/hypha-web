@@ -32,16 +32,14 @@ type LanguageSelectProps = {
    * `header` is the toolbar trigger.
    * `menu` is a row inside the profile sheet: the icon stays with the menu,
    * and the choices open under that row.
-   * `banner` is the same toolbar trigger drawn over an image (white, with a
-   * soft shadow): icon only below `md`, short code from `md` up.
    */
-  variant?: 'header' | 'menu' | 'banner';
+  variant?: 'header' | 'menu';
   /**
    * `submenu` puts the locale choices in the surrounding dropdown so arrow
    * keys can reach them. `inline` expands them under the row, for the sheet.
    */
   navigation?: 'inline' | 'submenu';
-  /** Small muted note under the choices (`header` and `banner` only). */
+  /** Small muted note under the choices (`header` only). */
   footerNote?: string;
 };
 
@@ -58,19 +56,6 @@ const languageTriggerClassName = cn(
   'focus-visible:ring-1 focus-visible:ring-ring',
   'data-[state=open]:bg-foreground/5 data-[state=open]:text-foreground',
   '[&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.25] [&_svg]:text-current',
-);
-
-/** Over a banner image: same footprint as the white-label account control. */
-const bannerTriggerClassName = cn(
-  'box-border flex size-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full',
-  'bg-transparent text-white/85 outline-none transition-colors',
-  '[filter:drop-shadow(0_1px_2px_rgba(0,0,0,0.6))]',
-  'hover:bg-white/15 hover:text-white',
-  'focus-visible:ring-2 focus-visible:ring-white/70',
-  'data-[state=open]:bg-white/15 data-[state=open]:text-white',
-  'md:w-auto md:min-w-[4.25rem] md:px-3',
-  '[&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-current md:[&_svg]:size-4',
-  'text-2 font-medium uppercase tracking-[0.08em]',
 );
 
 const menuRowClass =
@@ -107,25 +92,11 @@ export function LanguageSelect({
           aria-label={ariaLabel}
           aria-haspopup="menu"
           data-language-select-trigger
-          className={
-            variant === 'banner'
-              ? bannerTriggerClassName
-              : languageTriggerClassName
-          }
+          className={languageTriggerClassName}
         >
-          <Globe
-            className="craft-icon"
-            strokeWidth={variant === 'banner' ? 1.75 : 1.25}
-            aria-hidden
-          />
+          <Globe className="craft-icon" strokeWidth={1.25} aria-hidden />
           <span className="sr-only">{currentMeta?.label ?? currentLocale}</span>
-          <span
-            className={cn(
-              'leading-none tabular-nums',
-              variant === 'banner' && 'hidden md:inline',
-            )}
-            aria-hidden
-          >
+          <span className="leading-none tabular-nums" aria-hidden>
             {currentMeta?.shortLabel ?? currentLocale.toUpperCase()}
           </span>
         </button>

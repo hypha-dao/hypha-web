@@ -36,8 +36,8 @@ export type WhiteLabelMenuItem = {
 };
 
 /**
- * The white-label menu, one source for every presentation (the frame's tab
- * row, a host's sidebar and its phone bottom bar): the client's `tabs` (or the
+ * The white-label menu, one source for both presentations (the sidebar and the
+ * phone bottom bar, on a host and in the frame): the client's `tabs` (or the
  * Space's order, set by the layout) minus what this Space cannot serve, named
  * and ordered by the Space's screen layout, with hrefs from `sectionHref`.
  * Nothing here decides how the menu looks.

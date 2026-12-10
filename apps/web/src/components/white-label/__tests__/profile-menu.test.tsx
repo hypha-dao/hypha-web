@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import * as React from 'react';
+import { renderToString } from 'react-dom/server';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -64,9 +65,7 @@ vi.mock('@hypha-platform/ui', () => ({
   ),
 }));
 vi.mock('../language-control', () => ({
-  WhiteLabelLanguageControl: ({ variant }: { variant: string }) => (
-    <div data-testid="language" data-variant={variant} />
-  ),
+  WhiteLabelLanguageControl: () => <div data-testid="language" />,
 }));
 
 import { WhiteLabelTopBarControls } from '../profile-menu';
@@ -94,9 +93,6 @@ describe('white-label top-bar controls', () => {
 
   it('read-only host (no login): the language button, then a theme button; no account', () => {
     render(<WhiteLabelTopBarControls showAuthControl={false} />);
-    expect(screen.getByTestId('language').getAttribute('data-variant')).toBe(
-      'header',
-    );
     expect(order()).toEqual(['language', 'wlThemeToggle']);
     expect(q('[data-wl-sign-in]')).toBeNull();
     expect(q('[data-wl-profile-trigger]')).toBeNull();
@@ -122,6 +118,15 @@ describe('white-label top-bar controls', () => {
     fireEvent.click(screen.getByText('logout'));
     // `false`: no redirect to the main app's network page.
     expect(logout).toHaveBeenCalledWith(false);
+  });
+
+  it("the server's render does not depend on the stored theme (no hydration error)", () => {
+    theme = 'dark';
+    const html = renderToString(
+      <WhiteLabelTopBarControls showAuthControl={false} />,
+    );
+    expect(html).toContain('switchToDarkMode');
+    expect(html).not.toContain('switchToLightMode');
   });
 
   it('theme switches both ways (button and menu row)', () => {
