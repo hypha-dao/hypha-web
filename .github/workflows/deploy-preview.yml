@@ -153,8 +153,10 @@ jobs:
         run: |
           echo "BRANCH_DB_URL=${{ steps.create-branch.outputs.db_url_with_pooler }}" >> $GITHUB_ENV
 
+      # Same exact version in both deploy workflows: the CLI decides how pages are grouped into
+      # functions. Bump both together (#2937).
       - name: Install Vercel CLI
-        run: npm install --global vercel@48.0.0
+        run: npm install --global vercel@68.9.0
 
       - name: Pull Vercel Environment Information
         run: vercel pull --yes --environment=preview --token=${{ env.VERCEL_TOKEN }}
@@ -170,6 +172,9 @@ jobs:
       - name: Build Project Artifacts
         env:
           BRANCH_DB_URL: ${{ steps.create-branch.outputs.db_url_with_pooler }}
+          # Group pages into functions up to 230 MiB instead of 250, to keep margin under
+          # Vercel's 250 MB function limit (#2937). Same value in both deploy workflows.
+          MAX_UNCOMPRESSED_LAMBDA_SIZE: '241172480'
         run: |
           # Next.js loads env from apps/web — root .env.local is not picked up by the web build.
           vercel env pull apps/web/.env.local --environment=preview --token=${{ env.VERCEL_TOKEN }}
