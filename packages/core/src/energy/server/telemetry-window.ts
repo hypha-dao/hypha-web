@@ -8,6 +8,20 @@ export function utcDayKey(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+export function utcYesterdayKey(now = new Date()): string {
+  const yesterday = new Date(now);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  return utcDayKey(yesterday);
+}
+
+/** Today and yesterday may still receive delayed meter ingest. */
+export function isRecentTelemetryUtcDay(
+  dayKey: string,
+  now = new Date(),
+): boolean {
+  return dayKey === utcDayKey(now) || dayKey === utcYesterdayKey(now);
+}
+
 /** Half-open UTC day keys in `[from, to)`. */
 export function utcDayKeysInRange(from: Date, to: Date): string[] {
   const keys: string[] = [];

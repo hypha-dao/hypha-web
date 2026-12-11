@@ -6,8 +6,10 @@ import { useTranslations } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   bankQrPayload,
+  memberEnergyHomePath,
   walletQrPayload,
   type MemberEnergyHomeCommunity,
+  type MemberEnergyHomeRequestOptions,
   type MemberEnergyHomeResponse,
 } from '@hypha-platform/core/energy-home';
 import { useJwt } from '@hypha-platform/core/use-jwt';
@@ -215,10 +217,12 @@ const ENERGY_HOME_TIMEOUT_MS = 12_000;
 
 export function useMemberEnergyCommunities(
   personSlug: string | null | undefined,
+  options?: MemberEnergyHomeRequestOptions,
 ) {
   const { jwt } = useJwt();
+  const includeTelemetry = options?.includeTelemetry !== false;
   const endpoint = personSlug
-    ? `/api/v1/people/${personSlug}/energy/home`
+    ? memberEnergyHomePath(personSlug, { includeTelemetry })
     : null;
   const { data, error, isLoading, mutate } = useSWR(
     jwt && endpoint ? [endpoint, jwt] : null,
@@ -232,7 +236,11 @@ export function useMemberEnergyCommunities(
       }
       return (await response.json()) as MemberEnergyHomeResponse;
     },
-    { refreshInterval: 60_000, shouldRetryOnError: false },
+    {
+      refreshInterval: options?.refreshInterval ?? 0,
+      revalidateOnFocus: options?.revalidateOnFocus ?? includeTelemetry,
+      shouldRetryOnError: false,
+    },
   );
 
   return {
