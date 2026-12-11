@@ -1562,22 +1562,23 @@ export function DhoStickySpaceChrome({
         /*
          * Use live panel inset vars (non-animated) so sticky chrome stays physically attached
          * to panel edges while users drag-resize left/right sidebars.
-         * Mobile shows this row on non-overview tabs (and when the cover is
-         * scrolled past on overview). The status badge wraps under the name.
+         * Mobile shows this one-line row on non-overview tabs (and when the
+         * cover is scrolled past on overview).
+         *
+         * Keep a fixed height. Growing the row with the status badge moved the
+         * appear-line used by the scroll ResizeObserver, which flipped `stuck`
+         * in a loop and flooded the console on phone widths.
          */
         'pointer-events-none z-[25] block',
         pinPhoneBarToViewport
-          ? 'fixed inset-x-0'
+          ? 'fixed inset-x-0 overflow-hidden'
           : 'fixed left-[var(--panel-left-inset,var(--sidebar-left-width,0px))] right-[calc(var(--panel-right-inset,var(--sidebar-right-width,0px))+0.25rem)]',
         /*
          * Stop 0.25rem short of the column edge — the same width as
          * `.narrow-scrollbar` — so this bar does not paint over the thumb.
          * The header hairline is a 1px rule, not a framed border.
-         * Below lg the active-until badge does not fit beside the name, so
-         * the row grows onto a second line instead of clipping the title.
          */
-        'max-lg:h-auto max-lg:min-h-[var(--secondary-chrome-actions-row-height,66px)] max-lg:overflow-x-clip',
-        'lg:h-[var(--secondary-chrome-actions-row-height,66px)] lg:overflow-hidden',
+        'h-[var(--secondary-chrome-actions-row-height,66px)]',
         'bg-page-background',
         'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border',
         /*
@@ -1591,11 +1592,8 @@ export function DhoStickySpaceChrome({
       style={{ top: 'var(--menu-top-height, 70px)' }}
       aria-hidden={!stuck}
     >
-      <Container
-        size="xl"
-        className="flex h-auto flex-wrap items-center gap-x-3 gap-y-2 py-2 lg:h-full lg:flex-nowrap lg:py-0"
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-3 max-lg:min-w-[12rem] sm:gap-4">
+      <Container size="xl" className="flex h-full items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
           <Avatar className={STICKY_SPACE_CHROME_AVATAR_CLASSNAME}>
             <OptimizedAvatarImage
               src={logoSrc}
@@ -1607,7 +1605,7 @@ export function DhoStickySpaceChrome({
           <p
             className={cn(
               STICKY_SPACE_CHROME_TITLE_CLASSNAME,
-              'min-w-0 flex-1 truncate text-nowrap! text-foreground',
+              'min-w-0 flex-1 truncate text-foreground',
             )}
             title={title}
             aria-hidden
@@ -1615,11 +1613,11 @@ export function DhoStickySpaceChrome({
             {title}
           </p>
         </div>
-        {/* Allow shrink + horizontal scroll so Settings/badges stay reachable on iPad when panels narrow the column.
-            Below lg the cluster keeps its width and wraps under the name when the status badge is showing. */}
+        {/* Cap the cluster so the title keeps a readable share of the row; scroll
+            horizontally when the active-until badge is too wide for the phone. */}
         <div
           ref={setStickyActionsEl}
-          className="flex min-w-0 max-w-full items-center justify-end gap-2 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] max-lg:ms-auto max-lg:shrink-0 lg:shrink [&::-webkit-scrollbar]:hidden"
+          className="flex max-w-[55%] min-w-0 shrink-0 items-center justify-end gap-2 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] sm:max-w-[60%] [&::-webkit-scrollbar]:hidden"
         />
       </Container>
     </div>

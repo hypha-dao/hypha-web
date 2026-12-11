@@ -159,7 +159,7 @@ export default async function DhoLayout({
                     {web3SpaceId !== undefined && (
                       <SubscriptionBadge
                         web3SpaceId={web3SpaceId}
-                        className="rounded-none"
+                        className="max-w-[10.5rem] truncate rounded-none"
                       />
                     )}
                     <SpaceModeLabel
