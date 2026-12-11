@@ -32,6 +32,7 @@ import {
   buyHyphaTokensHref,
   InsufficientFundsHint,
 } from '../../common/insufficient-funds-hint';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const ACTIVATE_SPACES_RESUBMIT_SEGMENT = 'activate-spaces';
 
@@ -64,6 +65,7 @@ export const ActivateSpacesFormSpace = ({
   spaceId,
   web3SpaceId,
 }: ActivateSpacesFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -141,6 +143,7 @@ export const ActivateSpacesFormSpace = ({
   const total = watchedPaymentToken === 'USDC' ? totalUSDC : totalHYPHA;
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (!web3SpaceId || spaceId === undefined) return;
 
     const walletBalance = parseFloat((paymentAsset?.value ?? 0).toString());
@@ -209,7 +212,10 @@ export const ActivateSpacesFormSpace = ({
       <Form {...form}>
         <form
           ref={formRef}
-          onSubmit={form.handleSubmit(handleCreate)}
+          onSubmit={form.handleSubmit(handleCreate, () =>
+            // Hidden buyer fields stay empty without an on-chain id.
+            ensureSpaceOnChain(web3SpaceId),
+          )}
           className="flex flex-col gap-5"
         >
           <CreateAgreementBaseFields
@@ -230,6 +236,7 @@ export const ActivateSpacesFormSpace = ({
           />
           {children}
           <Separator />
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
             <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>

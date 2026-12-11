@@ -16,6 +16,7 @@ import {
 import { useAgreementFileUploads } from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useProposeAContributionMutationsWeb3Rpc } from './useProposeAContributionMutations.web3.rsc';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateProposeAContributionArg = z.infer<typeof schemaCreateAgreement> & {
   payouts: { amount: string; token: string }[];
@@ -164,6 +165,7 @@ export const useCreateProposeAContributionOrchestrator = ({
   const { trigger: createProposeAContribution } = useSWRMutation(
     'createProposeAContributionOrchestration',
     async (_: string, { arg }: { arg: CreateProposeAContributionArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse(arg);
       const createdAgreement = await web2.createAgreement(inputWeb2);

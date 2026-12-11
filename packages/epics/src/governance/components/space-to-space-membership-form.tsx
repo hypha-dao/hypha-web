@@ -23,6 +23,7 @@ import {
 } from '../../hooks';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const STS_RESUBMIT_SEGMENT = 'space-to-space-membership';
 
@@ -47,6 +48,7 @@ export const SpaceToSpaceMembershipForm = ({
   web3SpaceId,
   spaces,
 }: SpaceToSpaceMembershipFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -102,6 +104,15 @@ export const SpaceToSpaceMembershipForm = ({
     });
 
   const handleCreate = async (data: FormValues) => {
+    const targetSpace = spaces?.find(
+      (s) => s.address?.toLowerCase() === data.space?.toLowerCase(),
+    );
+    if (
+      data.space &&
+      !ensureSpaceOnChain(web3SpaceId, targetSpace?.web3SpaceId)
+    ) {
+      return;
+    }
     if (!data.space || !data.member) return;
 
     if (hasTokenRequirements && !hasEnoughTokens) {
@@ -169,6 +180,7 @@ export const SpaceToSpaceMembershipForm = ({
 
           <Separator />
 
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
             <Button
               disabled={hasTokenRequirements && !hasEnoughTokens}

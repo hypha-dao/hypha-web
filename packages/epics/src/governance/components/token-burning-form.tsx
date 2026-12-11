@@ -24,6 +24,7 @@ import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { erc20Abi, isAddress, parseUnits } from 'viem';
 import { resolveTokenDecimals } from '../utils/token-decimals';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const BURN_RESUBMIT_SEGMENT = 'token-burning';
 
@@ -50,6 +51,7 @@ export const TokenBurningForm = ({
   web3SpaceId,
   plugin,
 }: TokenBurningFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -216,6 +218,7 @@ export const TokenBurningForm = ({
   useClearResubmitOnSuccess(progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (
       typeof spaceId !== 'number' ||
       !Number.isFinite(spaceId) ||
@@ -280,6 +283,7 @@ export const TokenBurningForm = ({
           />
           {plugin}
           <Separator />
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
             <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>

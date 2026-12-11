@@ -2764,6 +2764,7 @@
     "screenToggleHidden": "Verborgen"
   },
   "AgreementFlow": {
+    "spaceNotOnChain": "Het voorstel is niet aangemaakt omdat deze space nog niet on-chain is ingesteld.",
     "labels": {
       "activateSpaces": "Activeer ruimtes",
       "votingMethod": "Stemmethode",
