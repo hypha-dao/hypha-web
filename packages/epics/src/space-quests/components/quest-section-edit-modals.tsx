@@ -250,6 +250,14 @@ function useChangedPublish() {
   }, []);
 }
 
+function milestoneHasTasks(row: EditableQuestMilestone): boolean {
+  return (row.tasks?.length ?? 0) > 0;
+}
+
+function unnamedMilestoneHasTasks(row: EditableQuestMilestone): boolean {
+  return row.name.trim().length === 0 && milestoneHasTasks(row);
+}
+
 function cleanEditableMilestones(
   rows: EditableQuestMilestone[],
 ): EditableQuestMilestone[] {
@@ -261,7 +269,7 @@ function cleanEditableMilestones(
       dueDate: row.dueDate?.trim() || null,
       ownerName: row.ownerName?.trim() || null,
     }))
-    .filter((row) => row.name.length > 0);
+    .filter((row) => row.name.length > 0 || milestoneHasTasks(row));
 }
 
 function stagedQuestMember(
@@ -1078,6 +1086,7 @@ export function EditQuestMilestonesModal({
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState<number | null>(
     null,
   );
+  const [nameError, setNameError] = useState<string | null>(null);
   const [rows, setRowsState] = useState<EditableQuestMilestone[]>(() =>
     milestones.map((milestone, index) => ({
       ...milestone,
@@ -1111,6 +1120,7 @@ export function EditQuestMilestonesModal({
     wasOpenRef.current = open;
     if (open && !wasOpen) {
       setPendingRemoveIndex(null);
+      setNameError(null);
       setRowsState(
         milestones.map((m, i) => ({
           ...m,
@@ -1188,11 +1198,25 @@ export function EditQuestMilestonesModal({
         onInteractOutside={keepMemberSelectPopoverOpen}
         onFocusOutside={keepMemberSelectPopoverOpen}
         onSave={() => {
+          if (rows.some(unnamedMilestoneHasTasks)) {
+            setNameError(t('milestones.nameRequiredWithTasks'));
+            return;
+          }
+          setNameError(null);
           onSave(cleanEditableMilestones(rows));
           onOpenChange(false);
         }}
       >
         <div className="space-y-3">
+          {nameError ? (
+            <p
+              className="text-[13px] text-error-11"
+              role="alert"
+              data-testid="milestone-name-required"
+            >
+              {nameError}
+            </p>
+          ) : null}
           {rows.map((item, idx) => {
             const order = idx + 1;
             const renumberedLabel = `M${order}`;
@@ -1299,6 +1323,12 @@ export function EditQuestMilestonesModal({
                               const next = [...rows];
                               next[idx] = { ...item, name: e.target.value };
                               setRows(next);
+                              if (
+                                nameError &&
+                                !next.some(unnamedMilestoneHasTasks)
+                              ) {
+                                setNameError(null);
+                              }
                             }}
                             placeholder="e.g. Draft review with stewards"
                             className="h-10 rounded-none bg-background"

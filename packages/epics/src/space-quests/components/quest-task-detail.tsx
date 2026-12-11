@@ -41,10 +41,36 @@ const CARD_CLASS = 'border border-border bg-background p-5';
 
 type ChecklistDraftItem = {
   id?: number;
+  clientKey: string;
   text: string;
   done: boolean;
   order?: number;
 };
+
+let checklistDraftSeq = 0;
+
+function nextChecklistClientKey(): string {
+  checklistDraftSeq += 1;
+  return `draft:${checklistDraftSeq}`;
+}
+
+function toDraftChecklist(
+  items: readonly {
+    id?: number;
+    text: string;
+    done: boolean;
+    order?: number;
+  }[],
+): ChecklistDraftItem[] {
+  return items.map((item) => ({
+    ...item,
+    clientKey: item.id != null ? `id:${item.id}` : nextChecklistClientKey(),
+  }));
+}
+
+function toPatchChecklist(items: readonly ChecklistDraftItem[]) {
+  return items.map(({ clientKey: _clientKey, ...item }) => item);
+}
 
 function translatedTaskStatus(
   t: ReturnType<typeof useTranslations<'SpaceQuests'>>,
@@ -125,28 +151,42 @@ export function QuestTaskDetail({
   taskRef.current = task;
   const writeChainRef = useRef(Promise.resolve());
   const pendingEditsRef = useRef(0);
-  const [checklist, setChecklist] = useState<ChecklistDraftItem[]>(
-    task.checklist,
+  const [checklist, setChecklistState] = useState<ChecklistDraftItem[]>(() =>
+    toDraftChecklist(task.checklist),
   );
-  const [assignees, setAssignees] = useState(task.assignees);
-  const [assigneeIds, setAssigneeIds] = useState(task.assigneeIds);
+  const [assignees, setAssigneesState] = useState(task.assignees);
+  const [assigneeIds, setAssigneeIdsState] = useState(task.assigneeIds);
   const checklistRef = useRef(checklist);
   checklistRef.current = checklist;
   const assigneesRef = useRef(assignees);
   assigneesRef.current = assignees;
   const assigneeIdsRef = useRef(assigneeIds);
   assigneeIdsRef.current = assigneeIds;
+  const setChecklist = (next: ChecklistDraftItem[]) => {
+    checklistRef.current = next;
+    setChecklistState(next);
+  };
+  const setAssignees = (next: typeof assignees) => {
+    assigneesRef.current = next;
+    setAssigneesState(next);
+  };
+  const setAssigneeIds = (next: number[]) => {
+    assigneeIdsRef.current = next;
+    setAssigneeIdsState(next);
+  };
   const [saveError, setSaveError] = useState<string | null>(null);
   const runPatch = (
     build: (latest: QuestTaskRecord) => Parameters<typeof onPatch>[0],
     restore?: () => void,
   ) => {
+    pendingEditsRef.current += 1;
     const next = writeChainRef.current.then(async () => {
-      pendingEditsRef.current += 1;
       try {
         const latest: QuestTaskRecord = {
           ...taskRef.current,
-          checklist: checklistRef.current as QuestTaskRecord['checklist'],
+          checklist: toPatchChecklist(
+            checklistRef.current,
+          ) as QuestTaskRecord['checklist'],
           assignees: assigneesRef.current,
           assigneeIds: assigneeIdsRef.current,
         };
@@ -161,7 +201,7 @@ export function QuestTaskDetail({
         pendingEditsRef.current -= 1;
         if (pendingEditsRef.current === 0) {
           const synced = taskRef.current;
-          setChecklist(synced.checklist);
+          setChecklist(toDraftChecklist(synced.checklist));
           setAssignees(synced.assignees);
           setAssigneeIds(synced.assigneeIds);
         }
@@ -181,7 +221,7 @@ export function QuestTaskDetail({
   };
   useEffect(() => {
     if (pendingEditsRef.current > 0) return;
-    setChecklist(task.checklist);
+    setChecklist(toDraftChecklist(task.checklist));
     setAssignees(task.assignees);
     setAssigneeIds(task.assigneeIds);
   }, [task]);
@@ -195,19 +235,21 @@ export function QuestTaskDetail({
   const addChecklistItem = () => {
     const text = newItem.trim();
     if (!text) return;
-    const previous = checklist;
-    const nextChecklist = [
-      ...checklist,
-      {
-        text,
-        done: false,
-        order: checklist.length + 1,
-      },
-    ];
-    setChecklist(nextChecklist);
+    const clientKey = nextChecklistClientKey();
+    const added: ChecklistDraftItem = {
+      clientKey,
+      text,
+      done: false,
+      order: checklistRef.current.length + 1,
+    };
+    setChecklist([...checklistRef.current, added]);
     void runPatch(
-      () => ({ checklist: nextChecklist }),
-      () => setChecklist(previous),
+      (latest) => ({ checklist: latest.checklist }),
+      () => {
+        setChecklist(
+          checklistRef.current.filter((row) => row.clientKey !== clientKey),
+        );
+      },
     )
       .then(() => setNewItem(''))
       .catch(() => {});
@@ -341,9 +383,9 @@ export function QuestTaskDetail({
               {checklist.length}
             </h3>
             <div className="mt-3 space-y-2">
-              {checklist.map((item, index) => (
+              {checklist.map((item) => (
                 <label
-                  key={item.id ?? `new-${index}-${item.text}`}
+                  key={item.clientKey}
                   className={cn(
                     'flex items-start gap-2 text-[13px]',
                     item.done && 'text-neutral-11 line-through',
@@ -354,16 +396,27 @@ export function QuestTaskDetail({
                     disabled={!canEdit}
                     onCheckedChange={(checked) => {
                       if (!canEdit) return;
-                      const previous = checklist;
-                      const nextChecklist = checklist.map((row) =>
-                        row.id === item.id
-                          ? { ...row, done: checked === true }
-                          : row,
+                      const previousDone = item.done;
+                      const nextDone = checked === true;
+                      const clientKey = item.clientKey;
+                      setChecklist(
+                        checklistRef.current.map((row) =>
+                          row.clientKey === clientKey
+                            ? { ...row, done: nextDone }
+                            : row,
+                        ),
                       );
-                      setChecklist(nextChecklist);
                       queuePatch(
-                        () => ({ checklist: nextChecklist }),
-                        () => setChecklist(previous),
+                        (latest) => ({ checklist: latest.checklist }),
+                        () => {
+                          setChecklist(
+                            checklistRef.current.map((row) =>
+                              row.clientKey === clientKey
+                                ? { ...row, done: previousDone }
+                                : row,
+                            ),
+                          );
+                        },
                       );
                     }}
                   />
@@ -547,22 +600,36 @@ export function QuestTaskDetail({
                       <button
                         type="button"
                         onClick={() => {
-                          const previousAssignees = assignees;
-                          const previousIds = assigneeIds;
-                          const nextIds = assigneeIds.filter(
-                            (id) => id !== assignee.personId,
-                          );
+                          const removed = assignee;
                           setAssignees(
-                            assignees.filter(
-                              (row) => row.personId !== assignee.personId,
+                            assigneesRef.current.filter(
+                              (row) => row.personId !== removed.personId,
                             ),
                           );
-                          setAssigneeIds(nextIds);
+                          setAssigneeIds(
+                            assigneeIdsRef.current.filter(
+                              (id) => id !== removed.personId,
+                            ),
+                          );
                           queuePatch(
-                            () => ({ assigneeIds: nextIds }),
+                            (latest) => ({
+                              assigneeIds: latest.assigneeIds,
+                            }),
                             () => {
-                              setAssignees(previousAssignees);
-                              setAssigneeIds(previousIds);
+                              if (
+                                !assigneeIdsRef.current.includes(
+                                  removed.personId,
+                                )
+                              ) {
+                                setAssigneeIds([
+                                  ...assigneeIdsRef.current,
+                                  removed.personId,
+                                ]);
+                                setAssignees([
+                                  ...assigneesRef.current,
+                                  removed,
+                                ]);
+                              }
                             },
                           );
                         }}
@@ -604,25 +671,37 @@ export function QuestTaskDetail({
                             type="button"
                             className="flex w-full items-center gap-2 px-1 py-1.5 text-left text-[13px] hover:bg-foreground/5"
                             onClick={() => {
-                              const previousAssignees = assignees;
-                              const previousIds = assigneeIds;
-                              const nextIds = [...assigneeIds, member.personId];
-                              setAssignees([
-                                ...assignees,
-                                {
-                                  personId: member.personId,
-                                  name: member.name,
-                                  avatarUrl: member.avatarUrl ?? null,
-                                },
-                              ]);
-                              setAssigneeIds(nextIds);
+                              const added = {
+                                personId: member.personId,
+                                name: member.name,
+                                avatarUrl: member.avatarUrl ?? null,
+                              };
+                              if (
+                                !assigneeIdsRef.current.includes(added.personId)
+                              ) {
+                                setAssigneeIds([
+                                  ...assigneeIdsRef.current,
+                                  added.personId,
+                                ]);
+                                setAssignees([...assigneesRef.current, added]);
+                              }
                               setAssignOpen(false);
                               setAssignQuery('');
                               queuePatch(
-                                () => ({ assigneeIds: nextIds }),
+                                (latest) => ({
+                                  assigneeIds: latest.assigneeIds,
+                                }),
                                 () => {
-                                  setAssignees(previousAssignees);
-                                  setAssigneeIds(previousIds);
+                                  setAssigneeIds(
+                                    assigneeIdsRef.current.filter(
+                                      (id) => id !== added.personId,
+                                    ),
+                                  );
+                                  setAssignees(
+                                    assigneesRef.current.filter(
+                                      (row) => row.personId !== added.personId,
+                                    ),
+                                  );
                                 },
                               );
                             }}

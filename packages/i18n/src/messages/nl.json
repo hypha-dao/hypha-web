@@ -6372,7 +6372,8 @@
       },
       "removeWithTasks": "{count, plural, one {“{name}” verwijderen? Dan wordt ook # taak verwijderd. Dit kan niet ongedaan worden gemaakt.} other {“{name}” verwijderen? Dan worden ook # taken verwijderd. Dit kan niet ongedaan worden gemaakt.}}",
       "removeConfirm": "Mijlpaal verwijderen",
-      "removeKeep": "Mijlpaal behouden"
+      "removeKeep": "Mijlpaal behouden",
+      "nameRequiredWithTasks": "Geef deze mijlpaal een naam voordat je opslaat. Er staan nog taken in."
     },
     "tasks": {
       "tab": "TAKEN",

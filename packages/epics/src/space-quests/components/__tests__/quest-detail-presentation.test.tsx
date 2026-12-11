@@ -67,6 +67,8 @@ vi.mock('next-intl', () => ({
         'Remove {name}? Its tasks will also be deleted.',
       'milestones.removeConfirm': 'Remove milestone',
       'milestones.removeKeep': 'Keep milestone',
+      'milestones.nameRequiredWithTasks':
+        'Name this milestone before saving. It still has tasks.',
     };
     return labels[key] ?? key;
   },
@@ -745,6 +747,56 @@ describe('milestone editor', () => {
     expect(screen.queryByTestId('remove-milestone-confirm')).toBeNull();
     expect(screen.queryByDisplayValue('Draft')).toBeNull();
     expect(screen.getByDisplayValue('Ship')).toBeTruthy();
+  });
+
+  it('blocks save when a blank-named milestone still has tasks', () => {
+    const onSave = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <EditQuestMilestonesModal
+        open
+        onOpenChange={onOpenChange}
+        milestones={[
+          {
+            id: 1,
+            name: '',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+            tasks: [{ title: 'Draw columns', type: 'design' }],
+          },
+          {
+            id: 2,
+            name: 'Review',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+          },
+        ]}
+        onSave={onSave}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId('milestone-name-required')).toBeTruthy();
+
+    const nameInputs = screen.getAllByPlaceholderText(
+      'e.g. Draft review with stewards',
+    );
+    fireEvent.change(nameInputs[0] as HTMLInputElement, {
+      target: { value: 'Draft' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const saved = onSave.mock.calls[0]?.[0] as Array<{ name: string }>;
+    expect(saved.map((row) => row.name)).toEqual(['Draft', 'Review']);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('uses the milestone description editor size for the other section editors', () => {

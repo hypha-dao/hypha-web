@@ -75,10 +75,7 @@ import type {
 } from '../validation';
 import type { z } from 'zod';
 import { getSpaceQuestBySlug } from './queries';
-import {
-  assertAssigneeIdsAreSpaceMembers,
-  insertDraftTasksForMilestones,
-} from './task-mutations';
+import { insertDraftTasksForMilestones } from './task-mutations';
 import { originToColumns, type Origin } from '../../origin';
 
 /** Every quest writer takes the origin of the path that called it; it never comes from input. */
@@ -377,22 +374,16 @@ export async function createSpaceQuest(
     personIds: [
       leadPersonId,
       ...input.members.map((member) => member.personId),
+      ...uniquePositiveIds(
+        input.milestones.flatMap((milestone) =>
+          (milestone.tasks ?? []).map((task) => task.assigneePersonId),
+        ),
+      ),
     ],
     actorId: actor?.id ?? null,
     db,
   });
   if (rosterError) return { ok: false, error: rosterError };
-
-  const draftAssigneeError = await assertAssigneeIdsAreSpaceMembers({
-    spaceSlug,
-    personIds: uniquePositiveIds(
-      input.milestones.flatMap((milestone) =>
-        (milestone.tasks ?? []).map((task) => task.assigneePersonId),
-      ),
-    ),
-    db,
-  });
-  if (draftAssigneeError) return { ok: false, error: draftAssigneeError };
 
   let createdSlug: string | null = null;
   let writeError: SpaceQuestWriteError | null = null;

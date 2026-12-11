@@ -6365,7 +6365,8 @@
       },
       "removeWithTasks": "{count, plural, one {Remover {name}? Também será eliminada # tarefa. Esta ação não pode ser desfeita.} other {Remover {name}? Também serão eliminadas # tarefas. Esta ação não pode ser desfeita.}}",
       "removeConfirm": "Remover marco",
-      "removeKeep": "Manter marco"
+      "removeKeep": "Manter marco",
+      "nameRequiredWithTasks": "Dê um nome a este marco antes de guardar. Ele ainda tem tarefas."
     },
     "tasks": {
       "tab": "TAREFAS",

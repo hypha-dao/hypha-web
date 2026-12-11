@@ -6363,7 +6363,8 @@
       },
       "removeWithTasks": "{count, plural, one {Supprimer {name} ? # tâche sera aussi supprimée. Cette action est irréversible.} other {Supprimer {name} ? # tâches seront aussi supprimées. Cette action est irréversible.}}",
       "removeConfirm": "Supprimer le jalon",
-      "removeKeep": "Conserver le jalon"
+      "removeKeep": "Conserver le jalon",
+      "nameRequiredWithTasks": "Donnez un nom à ce jalon avant d’enregistrer. Il contient encore des tâches."
     },
     "tasks": {
       "tab": "TÂCHES",

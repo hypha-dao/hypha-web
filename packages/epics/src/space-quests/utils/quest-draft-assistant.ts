@@ -1536,7 +1536,9 @@ export function applyPatchToQuestDraftState({
         name,
         dueDate: m.dueDate?.trim() || null,
         description: questMilestoneDescriptionText(m.name, m.description),
-        ownerPersonId: matchedOwner?.personId ?? matched?.ownerPersonId ?? null,
+        ownerPersonId:
+          matchedOwner?.personId ??
+          (m.ownerName?.trim() ? null : matched?.ownerPersonId ?? null),
         ownerName:
           matchedOwner?.name ??
           m.ownerName?.trim() ??

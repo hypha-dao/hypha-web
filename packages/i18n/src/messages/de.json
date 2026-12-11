@@ -6366,7 +6366,8 @@
       },
       "removeWithTasks": "{count, plural, one {„{name}“ entfernen? Dabei wird auch # Aufgabe gelöscht. Das kann nicht rückgängig gemacht werden.} other {„{name}“ entfernen? Dabei werden auch # Aufgaben gelöscht. Das kann nicht rückgängig gemacht werden.}}",
       "removeConfirm": "Meilenstein entfernen",
-      "removeKeep": "Meilenstein behalten"
+      "removeKeep": "Meilenstein behalten",
+      "nameRequiredWithTasks": "Gib diesem Meilenstein einen Namen, bevor du speicherst. Er hat noch Aufgaben."
     },
     "tasks": {
       "tab": "AUFGABEN",

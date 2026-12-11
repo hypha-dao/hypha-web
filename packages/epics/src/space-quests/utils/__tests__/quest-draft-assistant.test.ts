@@ -131,6 +131,45 @@ describe('quest-draft-assistant', () => {
     ]);
   });
 
+  it('does not keep the old ownerPersonId when the incoming owner name is unmatched', () => {
+    const current: QuestDraftStateSnapshot = {
+      ...emptyDraft,
+      milestones: [
+        {
+          name: 'Design the board',
+          description: 'Ship the board',
+          dueDate: null,
+          ownerName: 'Alice',
+          ownerPersonId: 11,
+          status: 'not_started',
+          tasks: [],
+        },
+      ],
+    };
+    const renamed = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [{ name: 'Design the board', ownerName: 'Bob' }],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Ada Lovelace',
+    });
+    expect(renamed.next.milestones[0]?.ownerName).toBe('Bob');
+    expect(renamed.next.milestones[0]?.ownerPersonId).toBeNull();
+
+    const restated = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [
+          { name: 'Design the board', description: 'Ship the board' },
+        ],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Ada Lovelace',
+    });
+    expect(restated.next.milestones[0]?.ownerPersonId).toBe(11);
+  });
+
   it('matches later milestone names before falling back to unused indexes', () => {
     const current: QuestDraftStateSnapshot = {
       ...emptyDraft,

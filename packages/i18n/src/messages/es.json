@@ -6380,7 +6380,8 @@
       },
       "removeWithTasks": "{count, plural, one {¿Quitar {name}? También se eliminará # tarea. Esta acción no se puede deshacer.} other {¿Quitar {name}? También se eliminarán # tareas. Esta acción no se puede deshacer.}}",
       "removeConfirm": "Quitar hito",
-      "removeKeep": "Conservar hito"
+      "removeKeep": "Conservar hito",
+      "nameRequiredWithTasks": "Pon un nombre a este hito antes de guardar. Todavía tiene tareas."
     },
     "tasks": {
       "tab": "TAREAS",
