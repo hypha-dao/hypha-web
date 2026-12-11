@@ -26,6 +26,7 @@ import {
 import { parseCapitalKey } from '../../network/capitals';
 import { writeTokenCapital } from '../../network/capital-columns';
 import { deleteUnacceptedProposedQuestByDocumentId } from '../../space-quests/server/delete-proposed-quest-for-document';
+import { requireOnChainSpace } from './require-on-chain-space';
 
 export const createAgreement = async (
   { title, slug: maybeSlug, creatorId, ...rest }: CreateAgreementInput,
@@ -34,6 +35,8 @@ export const createAgreement = async (
   if (creatorId === undefined) {
     throw new Error('creatorId is required to create agreement');
   }
+  await requireOnChainSpace(rest.spaceId, { db });
+
   const slug =
     maybeSlug || `${slugify(title, { lower: true })}-${uuidv4().slice(0, 8)}`;
 
@@ -60,6 +63,8 @@ export const updateAgreementBySlug = async (
 ) => {
   const requestedRoom = chatRoomId?.trim() || null;
   const patch = omitUndefinedValues(rest as Record<string, unknown>);
+  // An agreement stays in the Space it was created in: a sent `spaceId` is never written.
+  delete patch.spaceId;
   const otherFields = Object.keys(patch).length > 0;
   let linkedRoom: string | null | undefined;
 
