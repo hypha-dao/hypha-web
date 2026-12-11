@@ -32,7 +32,12 @@ const source = (channelId: string) => ({
   version: 1,
 });
 const row = (over: Partial<ChannelAccessRow> = {}): ChannelAccessRow => ({
-  channel: { id: 'ams', slug: 'amsterdam', status: 'active' },
+  channel: {
+    id: 'ams',
+    slug: 'amsterdam',
+    status: 'active',
+    publishVotesOnChain: true,
+  },
   grant: { status: 'active', ceiling: ['spaces:read'] },
   ownChannelId: HYPHA,
   source: source('ams'),
@@ -49,7 +54,23 @@ describe('decideChannelAccess (no input, no output)', () => {
       channelId: 'ams',
       slug: 'amsterdam',
       ceiling: ['spaces:read'],
+      publishVotesOnChain: true,
     });
+  });
+
+  it('carries the channel setting for the on-chain vote record', () => {
+    const optedOut = decideChannelAccess(
+      on(),
+      row({
+        channel: {
+          id: 'ams',
+          slug: 'amsterdam',
+          status: 'active',
+          publishVotesOnChain: false,
+        },
+      }),
+    );
+    expect(optedOut).toMatchObject({ ok: true, publishVotesOnChain: false });
   });
 
   it.each([

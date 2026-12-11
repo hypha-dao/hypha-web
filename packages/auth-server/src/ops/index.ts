@@ -11,6 +11,7 @@ export {
   createChannel,
   reactivateChannel,
   renameChannel,
+  setChannelOnchainVotes,
   revokeChannel,
   suspendChannel,
 } from './channels';

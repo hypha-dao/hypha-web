@@ -1,4 +1,5 @@
 import {
+  boolean,
   check,
   integer,
   pgTable,
@@ -57,6 +58,13 @@ export const channels = pgTable(
       .notNull()
       .defaultNow(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    /**
+     * Whether the channel's signal votes are also recorded on chain (the Signals contract). On
+     * by default: a channel opts out. Votes made while it is off are not added later.
+     */
+    publishVotesOnChain: boolean('publish_votes_onchain')
+      .notNull()
+      .default(true),
   },
   (table) => [
     unique('channels_slug_unique').on(table.slug),
