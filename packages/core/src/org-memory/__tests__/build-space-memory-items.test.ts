@@ -79,6 +79,11 @@ describe('buildSpaceMemoryItemsFromDocuments', () => {
     expect(memoryVideoLink('https://cdn.example/clip.mp4')).toBe(
       'https://cdn.example/clip.mp4',
     );
+    expect(memoryVideoLink('https://cdn.example/clip.mp4?download=1')).toBe(
+      'https://cdn.example/clip.mp4?download=1',
+    );
+    expect(memoryVideoLink('https://cdn.example/clip.mp4.html')).toBeNull();
+    expect(memoryVideoLink('https://cdn.example/clip.mp4/notes')).toBeNull();
   });
 
   it('emits a memory row for text-only memory documents', () => {

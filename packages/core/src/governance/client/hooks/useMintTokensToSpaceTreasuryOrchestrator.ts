@@ -127,7 +127,7 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
         ...agreementMediaUpdate(uploadedFiles),
       });
@@ -181,6 +181,7 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
       const web2Slug = createdAgreement?.slug ?? web2.createdAgreement?.slug;
       const web3SpaceId = arg.web3SpaceId;
 
+      let chainSubmitted = false;
       try {
         if (config && typeof web3SpaceId === 'number') {
           startTask('CREATE_WEB3_AGREEMENT');
@@ -192,6 +193,7 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
             },
           });
           completeTask('CREATE_WEB3_AGREEMENT');
+          chainSubmitted = true;
         }
         const files = schemaCreateAgreementFiles.parse(arg);
         if (agreementHasMediaToUpload(files)) {
@@ -203,7 +205,15 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
           completeTask('UPLOAD_FILES');
         }
       } catch (err) {
-        if (web2Slug) {
+        if (chainSubmitted) {
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          );
+        }
+        if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }
         throw err;
@@ -270,8 +280,15 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
     taskState,
     currentAction,
     progress,
-    isPending: progress > 0 && progress < 100,
-    isError: errors.length > 0,
+    isPending:
+      progress > 0 &&
+      progress < 100 &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
+      ),
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };

@@ -125,7 +125,7 @@ export const useCreateAcceptInvestmentOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
         ...agreementMediaUpdate(uploadedFiles),
       });
@@ -208,6 +208,7 @@ export const useCreateAcceptInvestmentOrchestrator = ({
       const web3SpaceId = arg.web3SpaceId;
       let createdOnChain = false;
 
+      let chainSubmitted = false;
       try {
         if (config && typeof web3SpaceId === 'number') {
           startTask('CREATE_WEB3_AGREEMENT');
@@ -224,6 +225,7 @@ export const useCreateAcceptInvestmentOrchestrator = ({
             })),
           });
           createdOnChain = true;
+          chainSubmitted = true;
           completeTask('CREATE_WEB3_AGREEMENT');
         } else if (config) {
           // Web2-only path: mark Web3 task as complete to keep task progress balanced
@@ -240,6 +242,14 @@ export const useCreateAcceptInvestmentOrchestrator = ({
           completeTask('UPLOAD_FILES');
         }
       } catch (err) {
+        if (chainSubmitted) {
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          );
+        }
         // Only delete the Web2 agreement if the on-chain write hasn't occurred yet
         if (web2Slug && !createdOnChain) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
@@ -298,8 +308,11 @@ export const useCreateAcceptInvestmentOrchestrator = ({
   }, [resetTasks, web2, web3]);
 
   const isPending =
-    (progress > 0 && progress < 100) ||
-    Object.values(taskState).some((t) => t.status === TaskStatus.IS_PENDING);
+    ((progress > 0 && progress < 100) ||
+      Object.values(taskState).some(
+        (t) => t.status === TaskStatus.IS_PENDING,
+      )) &&
+    !Object.values(taskState).some((t) => t.status === TaskStatus.ERROR);
 
   return {
     reset,
@@ -313,7 +326,9 @@ export const useCreateAcceptInvestmentOrchestrator = ({
     currentAction,
     progress,
     isPending,
-    isError: errors.length > 0,
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };

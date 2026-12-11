@@ -135,7 +135,7 @@ export const useCreateAirdropOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
         ...agreementMediaUpdate(uploadedFiles),
       });
@@ -186,6 +186,7 @@ export const useCreateAirdropOrchestrator = ({
       const web2Slug = createdAgreement?.slug ?? web2.createdAgreement?.slug;
       const web3SpaceId = arg.web3SpaceId;
 
+      let chainSubmitted = false;
       try {
         if (config && typeof web3SpaceId === 'number') {
           startTask('CREATE_WEB3_AGREEMENT');
@@ -194,6 +195,7 @@ export const useCreateAirdropOrchestrator = ({
             airdrop: arg.airdrop,
           });
           completeTask('CREATE_WEB3_AGREEMENT');
+          chainSubmitted = true;
         } else {
           // Web3 is intentionally skipped (Web2-only flow); mark the task as
           // done so progress can still reach 100% and linking can proceed.
@@ -219,7 +221,7 @@ export const useCreateAirdropOrchestrator = ({
         }
         // Best-effort cleanup of the Web2 agreement; never let a cleanup
         // failure overwrite the original error.
-        if (web2Slug) {
+        if (web2Slug && !chainSubmitted) {
           try {
             await web2.deleteAgreementBySlug({ slug: web2Slug });
           } catch {
@@ -291,8 +293,15 @@ export const useCreateAirdropOrchestrator = ({
     /** i18n: map with AgreementFlow.createAirdropProgress */
     currentTask,
     progress,
-    isPending: progress > 0 && progress < 100,
-    isError: errors.length > 0,
+    isPending:
+      progress > 0 &&
+      progress < 100 &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
+      ),
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };

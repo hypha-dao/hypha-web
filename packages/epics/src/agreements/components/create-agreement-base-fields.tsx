@@ -465,7 +465,8 @@ export function CreateAgreementBaseFields({
     setDocumentFiles([]);
     setKeptImages([]);
     setKeptDocuments([]);
-    setShowVideo(false);
+    const video = form.getValues('videoUrl');
+    setShowVideo(typeof video === 'string' && video.trim().length > 0);
     setResubmitFormData(null);
     try {
       sessionStorage.removeItem(RESUBMIT_FORM_DATA_KEY);

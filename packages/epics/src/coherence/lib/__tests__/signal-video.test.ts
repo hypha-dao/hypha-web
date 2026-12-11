@@ -24,11 +24,36 @@ describe('resolveSignalVideo', () => {
     });
   });
 
+  it('keeps a vimeo privacy hash on the embed', () => {
+    expect(
+      resolveSignalVideo(
+        'https://player.vimeo.com/video/123456789?h=abcdef1234',
+      ),
+    ).toEqual({
+      kind: 'vimeo',
+      src: 'https://player.vimeo.com/video/123456789?h=abcdef1234',
+    });
+    expect(
+      resolveSignalVideo('https://vimeo.com/123456789/abcdef1234'),
+    ).toEqual({
+      kind: 'vimeo',
+      src: 'https://player.vimeo.com/video/123456789?h=abcdef1234',
+    });
+  });
+
   it('plays a direct video file', () => {
     expect(resolveSignalVideo('https://cdn.example.com/clip.mp4')).toEqual({
       kind: 'file',
       src: 'https://cdn.example.com/clip.mp4',
     });
+    expect(
+      resolveSignalVideo('https://cdn.example/clip.mp4?download=1'),
+    ).toEqual({
+      kind: 'file',
+      src: 'https://cdn.example/clip.mp4?download=1',
+    });
+    expect(resolveSignalVideo('https://cdn.example/clip.mp4.html')).toBeNull();
+    expect(resolveSignalVideo('https://cdn.example/clip.mp4/notes')).toBeNull();
   });
 
   it('uses the youtube thumbnail when the card has no image', () => {

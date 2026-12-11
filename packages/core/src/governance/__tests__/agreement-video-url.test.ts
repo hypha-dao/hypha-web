@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { schemaCreateAgreementFiles } from '../validation';
+import {
+  isSupportedAgreementVideoUrl,
+  schemaCreateAgreementFiles,
+} from '../validation';
 import {
   agreementHasMediaToUpload,
   agreementMediaUpdate,
@@ -24,6 +27,36 @@ describe('agreement video url', () => {
       videoUrl: 'youtu.be/abc123XYZ_0',
     });
     expect(parsed.success).toBe(false);
+  });
+
+  it('rejects a page that is not a video', () => {
+    expect(
+      schemaCreateAgreementFiles.safeParse({
+        videoUrl: 'https://example.com/notes',
+      }).success,
+    ).toBe(false);
+    expect(isSupportedAgreementVideoUrl('https://youtube.com')).toBe(false);
+    expect(
+      isSupportedAgreementVideoUrl('https://cdn.example/clip.mp4.html'),
+    ).toBe(false);
+  });
+
+  it('accepts YouTube, Vimeo, a direct file, and an empty field', () => {
+    expect(isSupportedAgreementVideoUrl('')).toBe(true);
+    expect(
+      isSupportedAgreementVideoUrl('https://www.youtube.com/watch?v=abc123'),
+    ).toBe(true);
+    expect(isSupportedAgreementVideoUrl('https://vimeo.com/123456789')).toBe(
+      true,
+    );
+    expect(
+      isSupportedAgreementVideoUrl(
+        'https://player.vimeo.com/video/123456789?h=abcdef',
+      ),
+    ).toBe(true);
+    expect(
+      isSupportedAgreementVideoUrl('https://cdn.example/clip.mp4?download=1'),
+    ).toBe(true);
   });
 
   it('treats a closed video control as no media', () => {

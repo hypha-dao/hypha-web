@@ -122,7 +122,7 @@ export const useSpaceTokenPurchaseOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
         ...agreementMediaUpdate(uploadedFiles),
       });
@@ -182,6 +182,7 @@ export const useSpaceTokenPurchaseOrchestrator = ({
         throw new Error('Agreement slug missing after create');
       }
 
+      let chainSubmitted = false;
       try {
         // Upload files before creating the irreversible on-chain proposal
         startTask('UPLOAD_FILES');
@@ -202,6 +203,7 @@ export const useSpaceTokenPurchaseOrchestrator = ({
             tokensAvailableForPurchase: arg.tokensAvailableForPurchase,
           });
           completeTask('CREATE_WEB3_PROPOSAL');
+          chainSubmitted = true;
 
           const receipt = await publicClient.waitForTransactionReceipt({
             hash: txHash as `0x${string}`,
@@ -220,6 +222,14 @@ export const useSpaceTokenPurchaseOrchestrator = ({
           completeTask('LINK_WEB2_AND_WEB3_AGREEMENT');
         }
       } catch (err) {
+        if (chainSubmitted) {
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          );
+        }
         const message =
           err instanceof Error ? err.message : 'Something went wrong';
         for (const taskName of Object.keys(
@@ -230,7 +240,9 @@ export const useSpaceTokenPurchaseOrchestrator = ({
           }
         }
         setCurrentTask(null);
-        await web2.deleteAgreementBySlug({ slug: web2Slug });
+        if (!chainSubmitted) {
+          await web2.deleteAgreementBySlug({ slug: web2Slug });
+        }
         throw err;
       }
     },

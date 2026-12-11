@@ -127,7 +127,7 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
         ...agreementMediaUpdate(uploadedFiles),
       });
@@ -187,6 +187,7 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
       const spaceDiscoverability = arg.spaceDiscoverability;
       const spaceActivityAccess = arg.spaceActivityAccess;
 
+      let chainSubmitted = false;
       try {
         if (config) {
           if (typeof web3SpaceId !== 'number') {
@@ -211,6 +212,7 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
             spaceActivityAccess: spaceActivityAccess,
           });
           completeTask('CREATE_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS');
+          chainSubmitted = true;
         }
 
         startTask('UPLOAD_FILES');
@@ -218,13 +220,21 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
         await agreementFiles.upload(inputFiles, web2Slug);
         completeTask('UPLOAD_FILES');
       } catch (err) {
+        if (chainSubmitted) {
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          );
+        }
         if (err instanceof Error) {
           errorTask(
             'CREATE_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS',
             err.message,
           );
         }
-        if (web2Slug) {
+        if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }
         throw err;
@@ -294,8 +304,15 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
     taskState,
     currentAction,
     progress,
-    isPending: progress > 0 && progress < 100,
-    isError: errors.length > 0,
+    isPending:
+      progress > 0 &&
+      progress < 100 &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
+      ),
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };

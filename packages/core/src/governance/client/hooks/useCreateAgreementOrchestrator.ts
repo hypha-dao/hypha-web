@@ -25,6 +25,15 @@ import {
   agreementMediaUpdate,
 } from './useAgreementFileUploads';
 
+type CreateAgreementTriggerArg = z.infer<typeof schemaCreateAgreement> &
+  Partial<z.infer<typeof schemaCreateAgreementFiles>> & {
+    extraTransactions?: ReadonlyArray<{
+      target: `0x${string}`;
+      value?: bigint | number;
+      data: `0x${string}`;
+    }>;
+  };
+
 type UseCreateAgreementOrchestratorInput = {
   authToken?: string | null;
   config?: Config;
@@ -185,7 +194,7 @@ export const useCreateAgreementOrchestrator = ({
 
   const { trigger: createAgreement } = useSWRMutation(
     'createAgreementOrchestration',
-    async (_, { arg }: { arg: z.infer<typeof schemaCreateAgreement> }) => {
+    async (_, { arg }: { arg: CreateAgreementTriggerArg }) => {
       startTask('CREATE_WEB2_AGREEMENT');
       const inputCreateAgreementWeb2 = parseCreateAgreementWeb2(arg);
       let createdAgreement: Awaited<ReturnType<typeof web2.createAgreement>>;
@@ -202,13 +211,8 @@ export const useCreateAgreementOrchestrator = ({
       let web3ProposalResult = undefined;
       const web2Slug = createdAgreement?.slug ?? web2.createdAgreement?.slug;
       const web3SpaceId = arg.web3SpaceId;
-      const extraTransactions = (arg as any).extraTransactions as
-        | ReadonlyArray<{
-            target: `0x${string}`;
-            value?: bigint | number;
-            data: `0x${string}`;
-          }>
-        | undefined;
+      const extraTransactions = arg.extraTransactions;
+      let chainSubmitted = false;
       try {
         if (config && !skipWeb3Proposal) {
           if (typeof web3SpaceId !== 'number') {
@@ -223,18 +227,17 @@ export const useCreateAgreementOrchestrator = ({
               ? { extraTransactions }
               : {}),
           });
+          chainSubmitted = true;
           completeTask('CREATE_WEB3_AGREEMENT');
         }
 
+        const { leadImage, videoUrl, attachments } = arg;
         const hasFileUrls =
-          (typeof (arg as any).leadImage === 'string' &&
-            (arg as any).leadImage) ||
-          (typeof (arg as any).videoUrl === 'string' &&
-            (arg as any).videoUrl.trim()) ||
-          ((arg as any).attachments &&
-            Array.isArray((arg as any).attachments) &&
-            (arg as any).attachments.length > 0 &&
-            (arg as any).attachments[0] instanceof File === false);
+          (typeof leadImage === 'string' && Boolean(leadImage)) ||
+          (typeof videoUrl === 'string' && videoUrl.trim().length > 0) ||
+          (Array.isArray(attachments) &&
+            attachments.length > 0 &&
+            !(attachments[0] instanceof File));
 
         let filesToUpload = null;
         if (!hasFileUrls) {
@@ -253,10 +256,10 @@ export const useCreateAgreementOrchestrator = ({
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(
             {
-              leadImage: (arg as any).leadImage,
-              attachments: (arg as any).attachments,
-              videoUrl: (arg as any).videoUrl,
-            } as any,
+              leadImage,
+              attachments,
+              videoUrl,
+            },
             web2Slug,
           );
           completeTask('UPLOAD_FILES');
@@ -277,7 +280,14 @@ export const useCreateAgreementOrchestrator = ({
           // Action from the same stale tab, so leave it for the retry.
           throw new StaleDeploymentError(agreementRef);
         }
-        if (web2Slug) {
+        const message =
+          err instanceof Error ? err.message : 'Failed to save proposal media';
+        if (chainSubmitted || skipWeb3Proposal) {
+          errorTask('UPLOAD_FILES', message);
+        }
+        // A submitted chain proposal must keep its document so the video can
+        // be retried. Memory has no chain row, so a failed save is removed.
+        if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }
         throw err;
@@ -350,8 +360,15 @@ export const useCreateAgreementOrchestrator = ({
     taskState,
     currentAction,
     progress,
-    isPending: progress > 0 && progress < 100,
-    isError: errors.length > 0,
+    isPending:
+      progress > 0 &&
+      progress < 100 &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
+      ),
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };
