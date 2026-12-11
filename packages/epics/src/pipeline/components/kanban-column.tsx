@@ -38,6 +38,8 @@ type KanbanColumnProps = {
   wide?: boolean;
   probabilities?: ProbabilityMatrix;
   stages?: PipelineStageDefinition[];
+  /** Hosting space banner — used when a deal note has no lead image. */
+  spaceLeadImage?: string | null;
   /** Display only: no drop target, cards are inert. Default off. */
   readOnly?: boolean;
 };
@@ -52,6 +54,7 @@ export function KanbanColumn({
   wide = false,
   probabilities,
   stages,
+  spaceLeadImage,
   readOnly = false,
 }: KanbanColumnProps) {
   const columnRef = React.useRef<HTMLDivElement>(null);
@@ -138,6 +141,7 @@ export function KanbanColumn({
             onClick={onDealClick}
             active={activeDealId === deal.id}
             probabilities={probabilities}
+            spaceLeadImage={spaceLeadImage}
             readOnly={readOnly}
           />
         ))}

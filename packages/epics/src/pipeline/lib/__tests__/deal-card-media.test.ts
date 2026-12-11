@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { packDealNote } from '@hypha-platform/core/client';
+import { DEFAULT_SPACE_LEAD_IMAGE } from '@hypha-platform/core/network-directory';
 import {
   DEAL_CARD_PLACEHOLDER_IMAGE,
   dealCardLeadMedia,
@@ -12,7 +13,7 @@ describe('dealCardLeadMedia', () => {
       documents: [],
       videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
     });
-    expect(dealCardLeadMedia(notes)).toEqual({
+    expect(dealCardLeadMedia(notes, 'https://cdn.example/space.jpg')).toEqual({
       videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
       imageUrl: 'https://cdn.example/roof.png',
     });
@@ -33,15 +34,21 @@ describe('dealCardLeadMedia', () => {
     });
   });
 
-  it('uses the placeholder when notes have no media', () => {
-    expect(dealCardLeadMedia('plain note')).toEqual({
+  it('uses the space banner when notes have no media', () => {
+    expect(
+      dealCardLeadMedia('plain note', 'https://cdn.example/space.jpg'),
+    ).toEqual({
       videoUrl: null,
-      imageUrl: DEAL_CARD_PLACEHOLDER_IMAGE,
+      imageUrl: 'https://cdn.example/space.jpg',
     });
+  });
+
+  it('uses the space placeholder when there is no banner either', () => {
     expect(dealCardLeadMedia(null)).toEqual({
       videoUrl: null,
       imageUrl: DEAL_CARD_PLACEHOLDER_IMAGE,
     });
+    expect(DEAL_CARD_PLACEHOLDER_IMAGE).toBe(DEFAULT_SPACE_LEAD_IMAGE);
   });
 
   it('ignores a non-playable video link and shows the image', () => {
