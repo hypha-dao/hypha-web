@@ -57,6 +57,12 @@ jobs:
           DEFAULT_DB_AUTHENTICATED_URL: ${{ secrets.POSTGRES_AUTHENTICATED_URL }}
           DEFAULT_DB_ANONYMOUS_URL: ${{secrets.POSTGRES_ANONYMOUS_URL}}
 
+      # Report only: Vercel's own 250 MB limit decides, and a broken report must not block (#2937).
+      - name: Check function sizes
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node .github/scripts/function-sizes.mjs || echo "::warning::Function size report failed; deploying anyway."
+
       - name: Deploy Project Artifacts to Vercel
         run: vercel deploy --prebuilt --archive=tgz --prod --token=${{ secrets.VERCEL_TOKEN }}
 

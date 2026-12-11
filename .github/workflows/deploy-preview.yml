@@ -187,6 +187,12 @@ jobs:
           echo "NEXT_PUBLIC_APP_URL=https://pr-${PREVIEW_ALIAS_SUFFIX}.preview-app.hypha.earth" >> apps/web/.env.local
           vercel build --token=${{ env.VERCEL_TOKEN }}
 
+      # Previews fail above 245 MiB so that growth is caught before production (#2937).
+      - name: Check function sizes
+        env:
+          FAIL_ABOVE_MIB: '245'
+        run: node .github/scripts/function-sizes.mjs
+
       # Run after `vercel build`: Neon’s schema-diff API often returns HTTP 408 when
       # called seconds after migrations; the build buys ~minutes for the branch to settle.
       - name: Post Schema Diff Comment to PR

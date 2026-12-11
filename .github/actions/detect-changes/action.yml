@@ -31,3 +31,9 @@ runs:
             - 'pnpm-lock.yaml'
             - 'pnpm-workspace.yaml'
             - 'turbo.json'
+            # A CLI or build-setting change can move function sizes (#2937).
+            - 'vercel.json'
+            - '.github/workflows/deploy-preview.yml'
+            - '.github/workflows/deploy-production.yml'
+            - '.github/actions/detect-changes/action.yml'
+            - '.github/scripts/function-sizes.mjs'
