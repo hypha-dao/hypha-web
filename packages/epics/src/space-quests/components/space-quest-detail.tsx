@@ -68,6 +68,7 @@ import type { z } from 'zod';
 import {
   createQuestTaskRequest,
   deleteSpaceQuestRequest,
+  fetchQuestTaskRequest,
   findQuestSpaceMember,
   findQuestSpaceMemberId,
   patchQuestTaskRequest,
@@ -132,8 +133,10 @@ import { NewQuestTaskModal } from './new-quest-task-modal';
 import { QuestTaskBoard } from './quest-task-board';
 import { QuestTaskDetail } from './quest-task-detail';
 import {
+  joinQuestHref,
   parseQuestTaskBoardFilters,
   questTaskBoardQueryString,
+  questTasksHref,
 } from '../utils/quest-task-filters';
 import {
   QUEST_HELPER_OFFLINE_REPLY,
@@ -1368,6 +1371,10 @@ export function SpaceQuestDetail({
     status?: QuestTaskStatus;
   }>({ open: false });
   const previousTaskSlugRef = useRef<string | null>(null);
+  const lastOpenedTaskKeyRef = useRef<string | null>(null);
+  const questRef = useRef(quest);
+  questRef.current = quest;
+  const patchChainRef = useRef(Promise.resolve());
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [nextStatus, setNextStatus] = useState<QuestPatchStatus>('active');
@@ -1520,35 +1527,99 @@ export function SpaceQuestDetail({
     };
   }, [questSlug]);
 
+  const applyTaskToQuest = useCallback(
+    (updated: QuestTaskRecord) => {
+      void refresh(
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            tasks: current.tasks.some((item) => item.id === updated.id)
+              ? current.tasks.map((item) =>
+                  item.id === updated.id ? updated : item,
+                )
+              : [...current.tasks, updated],
+          };
+        },
+        { revalidate: false },
+      );
+    },
+    [refresh],
+  );
+
+  const openCoherenceChatRef = useRef(openCoherenceChat);
+  openCoherenceChatRef.current = openCoherenceChat;
+
   useEffect(() => {
     if (readOnly) return;
     if (!quest || quest.status === 'proposed') return;
     const activeTaskSlug = tab === 'tasks' ? taskSlug?.trim() || null : null;
-    if (activeTaskSlug) {
-      const task = quest.tasks.find((item) => item.slug === activeTaskSlug);
-      const roomId = task?.chatRoomId?.trim();
-      if (roomId && task) {
-        openCoherenceChat(
-          roomId,
-          task.title,
+    if (!activeTaskSlug) {
+      if (previousTaskSlugRef.current && quest.chatRoomId?.trim()) {
+        lastOpenedTaskKeyRef.current = null;
+        openCoherenceChatRef.current(
+          quest.chatRoomId,
+          quest.name,
           quest.slug,
-          task.description,
+          quest.goal,
           spaceSlug,
           { channel: 'quest' },
         );
       }
-    } else if (previousTaskSlugRef.current && quest.chatRoomId?.trim()) {
-      openCoherenceChat(
-        quest.chatRoomId,
-        quest.name,
+      previousTaskSlugRef.current = activeTaskSlug;
+      return;
+    }
+
+    const task = quest.tasks.find((item) => item.slug === activeTaskSlug);
+    if (!task) {
+      previousTaskSlugRef.current = activeTaskSlug;
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      let roomId = task.chatRoomId?.trim() || null;
+      let latestTask = task;
+      if (!roomId) {
+        const provisioned = await fetchQuestTaskRequest({
+          spaceSlug,
+          questSlug: quest.slug,
+          taskSlug: task.slug,
+          getAccessToken,
+        });
+        if (cancelled) return;
+        if (provisioned) {
+          latestTask = provisioned;
+          applyTaskToQuest(provisioned);
+          roomId = provisioned.chatRoomId?.trim() || null;
+        }
+      }
+      if (!roomId || cancelled) return;
+      const key = `${latestTask.slug}:${roomId}`;
+      if (lastOpenedTaskKeyRef.current === key) return;
+      lastOpenedTaskKeyRef.current = key;
+      openCoherenceChatRef.current(
+        roomId,
+        latestTask.title,
         quest.slug,
-        quest.goal,
+        latestTask.description,
         spaceSlug,
         { channel: 'quest' },
       );
-    }
+    })();
     previousTaskSlugRef.current = activeTaskSlug;
-  }, [openCoherenceChat, quest, readOnly, spaceSlug, tab, taskSlug]);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    applyTaskToQuest,
+    getAccessToken,
+    quest,
+    readOnly,
+    spaceSlug,
+    tab,
+    taskSlug,
+  ]);
 
   if (isLoading) {
     return (
@@ -1602,19 +1673,23 @@ export function SpaceQuestDetail({
   );
   const canEditTasks = canWrite && canEditQuestTasks(viewer, quest);
   const taskFilters = parseQuestTaskBoardFilters(searchParams);
-  const tasksHref = `${hrefs?.quest ?? baseHref}/tasks`;
-  const boardHrefWithFilters = `${tasksHref}${questTaskBoardQueryString(
-    taskFilters,
-  )}`;
+  const tasksHref = questTasksHref(questSlug, baseHref, hrefs);
+  const boardHrefWithFilters = joinQuestHref(
+    tasksHref,
+    '',
+    questTaskBoardQueryString(taskFilters),
+  );
   const selectedTask = taskSlug
     ? quest.tasks.find((item) => item.slug === taskSlug) ?? null
     : null;
 
   const openTask = (task: QuestTaskRecord) => {
     router.push(
-      `${tasksHref}/${encodeURIComponent(task.slug)}${questTaskBoardQueryString(
-        taskFilters,
-      )}`,
+      joinQuestHref(
+        tasksHref,
+        `/${encodeURIComponent(task.slug)}`,
+        questTaskBoardQueryString(taskFilters),
+      ),
     );
   };
 
@@ -1627,16 +1702,6 @@ export function SpaceQuestDetail({
       milestoneId: preset?.milestoneId,
       status: preset?.status,
     });
-  };
-
-  const applyTaskToQuest = (updated: QuestTaskRecord) => {
-    const next: QuestRecord = {
-      ...quest,
-      tasks: quest.tasks.some((item) => item.id === updated.id)
-        ? quest.tasks.map((item) => (item.id === updated.id ? updated : item))
-        : [...quest.tasks, updated],
-    };
-    void refresh(next, { revalidate: false });
   };
 
   const createTask = async (draft: {
@@ -1660,23 +1725,34 @@ export function SpaceQuestDetail({
     target: QuestTaskRecord,
     patch: Parameters<typeof patchQuestTaskRequest>[0]['patch'],
   ) => {
-    const snapshot = quest;
-    if (patch.status && patch.status !== target.status) {
-      applyTaskToQuest({ ...target, status: patch.status });
-    }
-    try {
-      const updated = await patchQuestTaskRequest({
-        spaceSlug,
-        questSlug: quest.slug,
-        taskSlug: target.slug,
-        patch,
-        getAccessToken,
-      });
-      applyTaskToQuest(updated);
-    } catch (error) {
-      void refresh(snapshot, { revalidate: false });
-      throw error;
-    }
+    const run = async () => {
+      const latestQuest = questRef.current ?? quest;
+      const snapshotTask =
+        latestQuest.tasks.find((item) => item.id === target.id) ?? target;
+      if (patch.status && patch.status !== snapshotTask.status) {
+        applyTaskToQuest({ ...snapshotTask, status: patch.status });
+      }
+      try {
+        const updated = await patchQuestTaskRequest({
+          spaceSlug,
+          questSlug: latestQuest.slug,
+          taskSlug: snapshotTask.slug,
+          patch,
+          getAccessToken,
+        });
+        applyTaskToQuest(updated);
+        return updated;
+      } catch (error) {
+        applyTaskToQuest(snapshotTask);
+        throw error;
+      }
+    };
+    const next = patchChainRef.current.then(run, run);
+    patchChainRef.current = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
   };
 
   const openDiscussion = () => {
@@ -2151,9 +2227,12 @@ export function SpaceQuestDetail({
           spaceMembers={spaceMembers}
           filters={taskFilters}
           onFiltersChange={(next) => {
-            router.replace(`${tasksHref}${questTaskBoardQueryString(next)}`, {
-              scroll: false,
-            });
+            router.replace(
+              joinQuestHref(tasksHref, '', questTaskBoardQueryString(next)),
+              {
+                scroll: false,
+              },
+            );
           }}
           onOpenTask={openTask}
           onMoveStatus={(task, status) => patchTask(task, { status })}

@@ -29,7 +29,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import { Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import type { QuestSpaceMember } from '../hooks/use-space-quests';
 import { QuestSectionMarkdown } from './quest-section-markdown';
@@ -104,11 +104,29 @@ export function QuestTaskDetail({
       done: boolean;
       order?: number;
     }>;
-  }) => Promise<void>;
+  }) => Promise<QuestTaskRecord | void>;
 }) {
   const t = useTranslations('SpaceQuests');
+  const taskRef = useRef(task);
+  taskRef.current = task;
+  const writeChainRef = useRef(Promise.resolve());
+  const runPatch = (
+    build: (latest: QuestTaskRecord) => Parameters<typeof onPatch>[0],
+  ) => {
+    const next = writeChainRef.current.then(async () => {
+      const updated = await onPatch(build(taskRef.current));
+      if (updated) taskRef.current = updated;
+    });
+    writeChainRef.current = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  };
   const [editingDescription, setEditingDescription] = useState(false);
   const [descriptionDraft, setDescriptionDraft] = useState(task.description);
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
+  const [savingDescription, setSavingDescription] = useState(false);
   const [newItem, setNewItem] = useState('');
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignQuery, setAssignQuery] = useState('');
@@ -194,16 +212,32 @@ export function QuestTaskDetail({
                   </Button>
                   <Button
                     type="button"
+                    disabled={savingDescription}
                     onClick={() => {
-                      void onPatch({
-                        description: storedQuestRichText(descriptionDraft),
-                      });
-                      setEditingDescription(false);
+                      void (async () => {
+                        setSavingDescription(true);
+                        setDescriptionError(null);
+                        try {
+                          await runPatch(() => ({
+                            description: storedQuestRichText(descriptionDraft),
+                          }));
+                          setEditingDescription(false);
+                        } catch {
+                          setDescriptionError(t('tasks.saveFailed'));
+                        } finally {
+                          setSavingDescription(false);
+                        }
+                      })();
                     }}
                   >
                     {t('tasks.save')}
                   </Button>
                 </div>
+                {descriptionError ? (
+                  <p className="text-[12px] text-error-11">
+                    {descriptionError}
+                  </p>
+                ) : null}
               </div>
             ) : (
               <QuestSectionMarkdown
@@ -233,13 +267,13 @@ export function QuestTaskDetail({
                     disabled={!canEdit}
                     onCheckedChange={(checked) => {
                       if (!canEdit) return;
-                      void onPatch({
-                        checklist: task.checklist.map((row) =>
+                      void runPatch((latest) => ({
+                        checklist: latest.checklist.map((row) =>
                           row.id === item.id
                             ? { ...row, done: checked === true }
                             : row,
                         ),
-                      });
+                      }));
                     }}
                   />
                   <span className="min-w-0 break-words">{item.text}</span>
@@ -256,16 +290,16 @@ export function QuestTaskDetail({
                       event.preventDefault();
                       const text = newItem.trim();
                       if (!text) return;
-                      void onPatch({
+                      void runPatch((latest) => ({
                         checklist: [
-                          ...task.checklist,
+                          ...latest.checklist,
                           {
                             text,
                             done: false,
-                            order: task.checklist.length + 1,
+                            order: latest.checklist.length + 1,
                           },
                         ],
-                      });
+                      }));
                       setNewItem('');
                     }}
                   />
@@ -277,16 +311,16 @@ export function QuestTaskDetail({
                     onClick={() => {
                       const text = newItem.trim();
                       if (!text) return;
-                      void onPatch({
+                      void runPatch((latest) => ({
                         checklist: [
-                          ...task.checklist,
+                          ...latest.checklist,
                           {
                             text,
                             done: false,
-                            order: task.checklist.length + 1,
+                            order: latest.checklist.length + 1,
                           },
                         ],
-                      });
+                      }));
                       setNewItem('');
                     }}
                   >
@@ -333,7 +367,9 @@ export function QuestTaskDetail({
                 <Select
                   value={task.status}
                   onValueChange={(value) =>
-                    void onPatch({ status: value as QuestTaskStatus })
+                    void runPatch(() => ({
+                      status: value as QuestTaskStatus,
+                    }))
                   }
                 >
                   <SelectTrigger className="rounded-none">
@@ -357,7 +393,7 @@ export function QuestTaskDetail({
                 <Select
                   value={String(task.milestoneId)}
                   onValueChange={(value) =>
-                    void onPatch({ milestoneId: Number(value) })
+                    void runPatch(() => ({ milestoneId: Number(value) }))
                   }
                 >
                   <SelectTrigger className="rounded-none">
@@ -394,7 +430,7 @@ export function QuestTaskDetail({
                 <Select
                   value={task.type}
                   onValueChange={(value) =>
-                    void onPatch({ type: value as QuestTaskType })
+                    void runPatch(() => ({ type: value as QuestTaskType }))
                   }
                 >
                   <SelectTrigger className="rounded-none">
@@ -444,11 +480,11 @@ export function QuestTaskDetail({
                       <button
                         type="button"
                         onClick={() =>
-                          void onPatch({
-                            assigneeIds: task.assigneeIds.filter(
+                          void runPatch((latest) => ({
+                            assigneeIds: latest.assigneeIds.filter(
                               (id) => id !== assignee.personId,
                             ),
-                          })
+                          }))
                         }
                         aria-label={t('tasks.removeAssignee', {
                           name: assignee.name,
@@ -488,12 +524,12 @@ export function QuestTaskDetail({
                             type="button"
                             className="flex w-full items-center gap-2 px-1 py-1.5 text-left text-[13px] hover:bg-foreground/5"
                             onClick={() => {
-                              void onPatch({
+                              void runPatch((latest) => ({
                                 assigneeIds: [
-                                  ...task.assigneeIds,
+                                  ...latest.assigneeIds,
                                   member.personId,
                                 ],
-                              });
+                              }));
                               setAssignOpen(false);
                               setAssignQuery('');
                             }}

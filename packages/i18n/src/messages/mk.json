@@ -6355,14 +6355,14 @@
     "tasks": {
       "tab": "ЗАДАЧИ",
       "description": "ОПИС",
-      "owner": "Owner",
+      "owner": "Сопственик",
       "doneOfTotal": "{done} од {total} завршени",
-      "openBoard": "ОТВОРИ BOARD",
+      "openBoard": "ОТВОРИ ТАБЛА",
       "addTask": "ДОДАЈ ЗАДАЧА",
       "addTaskHint": "Отвора Нова задача со избран {milestone}",
       "milestoneHint": "Кликни на пресвртница за да ги видиш описот и задачите.",
       "onTasks": "НА ЗАДАЧИ",
-      "spaceMembersAssigned": "{count} членови на space доделени",
+      "spaceMembersAssigned": "{count, plural, one {# член на space доделен} other {# членови на space доделени}}",
       "anyoneCanBeAssigned": "Секој во {space} може да биде доделен на задача.",
       "milestone": "Пресвртница",
       "assignee": "Доделен",
@@ -6387,7 +6387,7 @@
       "of": "од",
       "addItem": "ДОДАЈ СТАВКА",
       "activity": "АКТИВНОСТ",
-      "backToBoard": "НАЗАД КОН BOARD",
+      "backToBoard": "НАЗАД КОН ТАБЛА",
       "createdByOn": "Создадена од {name} на {date}.",
       "updatedRelative": "Ажурирана {when}.",
       "assignMember": "ДОДЕЛИ ЧЛЕН",
@@ -6413,7 +6413,10 @@
       "manyTasks": "{count} задачи",
       "enterToAdd": "Enter за додавање",
       "assign": "Додели",
-      "notFound": "Оваа задача не е пронајдена."
+      "notFound": "Оваа задача не е пронајдена.",
+      "createFailed": "Задачата не можеше да се создаде. Обидете се повторно.",
+      "saveFailed": "Не можеше да се зачува. Обидете се повторно.",
+      "moveFailed": "Задачата не можеше да се премести. Обидете се повторно."
     },
     "error": {
       "load": "Мисиите не можеа да се вчитаат.",

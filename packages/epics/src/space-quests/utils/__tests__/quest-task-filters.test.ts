@@ -3,8 +3,10 @@ import type { QuestTaskRecord } from '@hypha-platform/core/client';
 import {
   EMPTY_QUEST_TASK_FILTERS,
   filterQuestTasks,
+  joinQuestHref,
   parseQuestTaskBoardFilters,
   questTaskBoardQueryString,
+  questTasksHref,
 } from '../quest-task-filters';
 
 function task(
@@ -100,5 +102,32 @@ describe('quest task board filters', () => {
         q: 'API',
       }).map((item) => item.slug),
     ).toEqual(['build-api']);
+  });
+
+  it('appends task paths before existing query params', () => {
+    expect(
+      joinQuestHref(
+        '/embed/space-one/en/quests/q1?client=client-one',
+        '/tasks',
+      ),
+    ).toBe('/embed/space-one/en/quests/q1/tasks?client=client-one');
+    expect(
+      joinQuestHref(
+        '/embed/space-one/en/quests/q1?client=client-one',
+        '/write-brief',
+        '?q=brief',
+      ),
+    ).toBe(
+      '/embed/space-one/en/quests/q1/write-brief?client=client-one&q=brief',
+    );
+  });
+
+  it('builds a tasks href from a list embed URL', () => {
+    expect(
+      questTasksHref('q1', '/en/dho/space-one/quests/q1', {
+        list: '/embed/space-one/en/quests?client=client-one',
+        quest: '/embed/space-one/en/quests?client=client-one',
+      }),
+    ).toBe('/embed/space-one/en/quests/q1/tasks?client=client-one');
   });
 });

@@ -6374,14 +6374,14 @@
     "tasks": {
       "tab": "TAKEN",
       "description": "BESCHRIJVING",
-      "owner": "Owner",
+      "owner": "Eigenaar",
       "doneOfTotal": "{done} van {total} klaar",
-      "openBoard": "BOARD OPENEN",
+      "openBoard": "BORD OPENEN",
       "addTask": "TAAK TOEVOEGEN",
       "addTaskHint": "Opent Nieuwe taak met {milestone} geselecteerd",
       "milestoneHint": "Klik op een mijlpaal om de beschrijving en taken te zien.",
       "onTasks": "OP TAKEN",
-      "spaceMembersAssigned": "{count} space-leden toegewezen",
+      "spaceMembersAssigned": "{count, plural, one {# space-lid toegewezen} other {# space-leden toegewezen}}",
       "anyoneCanBeAssigned": "Iedereen in {space} kan aan een taak worden toegewezen.",
       "milestone": "Mijlpaal",
       "assignee": "Toegewezen",
@@ -6406,7 +6406,7 @@
       "of": "van",
       "addItem": "ITEM TOEVOEGEN",
       "activity": "ACTIVITEIT",
-      "backToBoard": "TERUG NAAR BOARD",
+      "backToBoard": "TERUG NAAR BORD",
       "createdByOn": "Gemaakt door {name} op {date}.",
       "updatedRelative": "Bijgewerkt {when}.",
       "assignMember": "LID TOEWIJZEN",
@@ -6432,7 +6432,10 @@
       "manyTasks": "{count} taken",
       "enterToAdd": "Enter om toe te voegen",
       "assign": "Toewijzen",
-      "notFound": "Deze taak is niet gevonden."
+      "notFound": "Deze taak is niet gevonden.",
+      "createFailed": "De taak kon niet worden aangemaakt. Probeer opnieuw.",
+      "saveFailed": "Kan niet opslaan. Probeer het opnieuw.",
+      "moveFailed": "De taak kon niet worden verplaatst. Probeer opnieuw."
     },
     "error": {
       "load": "Quests konden niet worden geladen.",

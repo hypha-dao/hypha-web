@@ -6368,14 +6368,14 @@
     "tasks": {
       "tab": "AUFGABEN",
       "description": "BESCHREIBUNG",
-      "owner": "Owner",
+      "owner": "Verantwortlich",
       "doneOfTotal": "{done} von {total} erledigt",
       "openBoard": "BOARD ÖFFNEN",
       "addTask": "AUFGABE HINZUFÜGEN",
       "addTaskHint": "Öffnet Neue Aufgabe mit {milestone}",
       "milestoneHint": "Klicke auf einen Meilenstein, um Beschreibung und Aufgaben zu sehen.",
       "onTasks": "AN AUFGABEN",
-      "spaceMembersAssigned": "{count} Space-Mitglieder zugewiesen",
+      "spaceMembersAssigned": "{count, plural, one {# Space-Mitglied zugewiesen} other {# Space-Mitglieder zugewiesen}}",
       "anyoneCanBeAssigned": "Jede Person in {space} kann einer Aufgabe zugewiesen werden.",
       "milestone": "Meilenstein",
       "assignee": "Zugewiesen",
@@ -6426,7 +6426,10 @@
       "manyTasks": "{count} Aufgaben",
       "enterToAdd": "Enter zum Hinzufügen",
       "assign": "Zuweisen",
-      "notFound": "Diese Aufgabe wurde nicht gefunden."
+      "notFound": "Diese Aufgabe wurde nicht gefunden.",
+      "createFailed": "Die Aufgabe konnte nicht erstellt werden. Versuche es erneut.",
+      "saveFailed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
+      "moveFailed": "Die Aufgabe konnte nicht verschoben werden. Versuche es erneut."
     },
     "error": {
       "load": "Quests konnten nicht geladen werden.",

@@ -49,7 +49,7 @@ export function QuestDraftMilestoneTasks({
 
   const addTask = () => {
     const nextTitle = title.trim();
-    if (!nextTitle) return;
+    if (!nextTitle || tasks.length >= 50) return;
     const assignee =
       assigneeId === 'none'
         ? null
@@ -118,6 +118,7 @@ export function QuestDraftMilestoneTasks({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder={t('tasks.title')}
+            maxLength={160}
             className="h-8"
             autoFocus
             onKeyDown={(event) => {
@@ -164,7 +165,7 @@ export function QuestDraftMilestoneTasks({
             </span>
           </div>
         </div>
-      ) : (
+      ) : tasks.length >= 50 ? null : (
         <button
           type="button"
           className="w-full border border-dashed border-border px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-11 hover:border-foreground/40"

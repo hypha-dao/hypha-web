@@ -6367,14 +6367,14 @@
     "tasks": {
       "tab": "TAREFAS",
       "description": "DESCRIÇÃO",
-      "owner": "Owner",
+      "owner": "Responsável",
       "doneOfTotal": "{done} de {total} concluídas",
-      "openBoard": "ABRIR BOARD",
+      "openBoard": "ABRIR QUADRO",
       "addTask": "ADICIONAR TAREFA",
       "addTaskHint": "Abre Nova tarefa com {milestone} selecionado",
       "milestoneHint": "Clique num marco para ver a descrição e as tarefas.",
       "onTasks": "NAS TAREFAS",
-      "spaceMembersAssigned": "{count} membros do space atribuídos",
+      "spaceMembersAssigned": "{count, plural, one {# membro do space atribuído} other {# membros do space atribuídos}}",
       "anyoneCanBeAssigned": "Qualquer pessoa em {space} pode ser atribuída a uma tarefa.",
       "milestone": "Marco",
       "assignee": "Atribuído",
@@ -6399,7 +6399,7 @@
       "of": "de",
       "addItem": "ADICIONAR ITEM",
       "activity": "ATIVIDADE",
-      "backToBoard": "VOLTAR AO BOARD",
+      "backToBoard": "VOLTAR AO QUADRO",
       "createdByOn": "Criada por {name} em {date}.",
       "updatedRelative": "Atualizada {when}.",
       "assignMember": "ATRIBUIR MEMBRO",
@@ -6425,7 +6425,10 @@
       "manyTasks": "{count} tarefas",
       "enterToAdd": "Enter para adicionar",
       "assign": "Atribuir",
-      "notFound": "Esta tarefa não foi encontrada."
+      "notFound": "Esta tarefa não foi encontrada.",
+      "createFailed": "Não foi possível criar a tarefa. Tente novamente.",
+      "saveFailed": "Não foi possível guardar. Tente novamente.",
+      "moveFailed": "Não foi possível mover a tarefa. Tente novamente."
     },
     "error": {
       "load": "Não foi possível carregar as missões.",

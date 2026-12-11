@@ -99,7 +99,7 @@ export function QuestTaskBoard({
   onMoveStatus: (
     task: QuestTaskRecord,
     status: QuestTaskStatus,
-  ) => Promise<void>;
+  ) => Promise<unknown>;
   onNewTask: (preset?: {
     milestoneId?: number;
     status?: QuestTaskStatus;
@@ -119,14 +119,31 @@ export function QuestTaskBoard({
   const [mobileStatus, setMobileStatus] = useState<QuestTaskStatus>(() =>
     resolveStoredMobileStatus(storageKey),
   );
+  const [searchDraft, setSearchDraft] = useState(filters.q);
+  const [moveError, setMoveError] = useState<string | null>(null);
 
   useEffect(() => {
     setMobileStatus(resolveStoredMobileStatus(storageKey));
   }, [storageKey]);
 
+  useEffect(() => {
+    setSearchDraft((current) =>
+      current.trim() === filters.q ? current : filters.q,
+    );
+  }, [filters.q]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      if (searchDraft.trim() === filters.q) return;
+      onFiltersChange({ ...filters, q: searchDraft });
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [filters, onFiltersChange, searchDraft]);
+
+  const displayedFilters = { ...filters, q: searchDraft };
   const filtered = useMemo(
-    () => filterQuestTasks(tasks, filters),
-    [filters, tasks],
+    () => filterQuestTasks(tasks, displayedFilters),
+    [displayedFilters, tasks],
   );
   const counts = questTaskCounts(filtered);
   const grouped = useMemo(() => groupQuestTasksByStatus(filtered), [filtered]);
@@ -151,6 +168,11 @@ export function QuestTaskBoard({
 
   return (
     <div className="space-y-4" data-testid="quest-task-board">
+      {moveError ? (
+        <p className="border border-error-6 bg-background-2 px-3 py-2 text-[12px] text-error-11">
+          {moveError}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
           <label className="space-y-1">
@@ -230,10 +252,8 @@ export function QuestTaskBoard({
               {t('tasks.search')}
             </span>
             <Input
-              value={filters.q}
-              onChange={(event) =>
-                onFiltersChange({ ...filters, q: event.target.value })
-              }
+              value={searchDraft}
+              onChange={(event) => setSearchDraft(event.target.value)}
               placeholder={t('tasks.searchPlaceholder')}
               className="h-9"
             />
@@ -394,11 +414,8 @@ export function QuestTaskBoard({
                           clearDragState();
                           return;
                         }
-                        void onMoveStatus(task, status).catch((error) => {
-                          console.error(
-                            '[QuestTaskBoard] Failed to move task',
-                            error,
-                          );
+                        void onMoveStatus(task, status).catch(() => {
+                          setMoveError(t('tasks.moveFailed'));
                         });
                         clearDragState();
                       }

@@ -374,6 +374,9 @@ export async function createSpaceQuest(
     personIds: [
       leadPersonId,
       ...input.members.map((member) => member.personId),
+      ...input.milestones.flatMap((milestone) =>
+        (milestone.tasks ?? []).map((task) => task.assigneePersonId),
+      ),
     ],
     actorId: actor?.id ?? null,
     db,

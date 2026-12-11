@@ -86,4 +86,16 @@ describe('manual quest deliverable URLs', () => {
       expect(questSchemaErrorPayload(other.error).error).not.toMatch(/^\s*\[/);
     }
   });
+
+  it('rejects nested tasks on a milestone PATCH', () => {
+    const parsed = schemaPatchSpaceQuest.safeParse({
+      milestones: [{ name: 'M1', tasks: [{ title: 'Nope' }] }],
+    });
+    expect(parsed.success).toBe(false);
+    expect(
+      schemaPatchSpaceQuest.safeParse({
+        milestones: [{ name: 'M1' }],
+      }).success,
+    ).toBe(true);
+  });
 });

@@ -2155,7 +2155,7 @@ export function SpaceQuestCreateDraft({
           spaceMemberNames={spaceMemberNames}
           onSave={(next) =>
             setMilestones(
-              next.map((row, index) => ({
+              next.map((row) => ({
                 ...row,
                 tasks:
                   row.tasks ??
@@ -2164,7 +2164,6 @@ export function SpaceQuestCreateDraft({
                       ? current.id === row.id
                       : false,
                   )?.tasks ??
-                  milestones[index]?.tasks ??
                   [],
               })),
             )

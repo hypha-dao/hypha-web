@@ -79,6 +79,7 @@ export function NewQuestTaskModal({
   const [memberOpen, setMemberOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -91,6 +92,7 @@ export function NewQuestTaskModal({
     setMemberQuery('');
     setAttempted(false);
     setSaving(false);
+    setCreateError(null);
   }, [initialMilestoneId, initialStatus, milestones, open]);
 
   const titleError = attempted && !title.trim();
@@ -111,6 +113,7 @@ export function NewQuestTaskModal({
 
   const handleCreate = async () => {
     setAttempted(true);
+    setCreateError(null);
     if (!title.trim() || !(milestoneId > 0)) return;
     setSaving(true);
     try {
@@ -123,6 +126,8 @@ export function NewQuestTaskModal({
         assigneeIds,
       });
       onOpenChange(false);
+    } catch {
+      setCreateError(t('tasks.createFailed'));
     } finally {
       setSaving(false);
     }
@@ -341,6 +346,9 @@ export function NewQuestTaskModal({
             </div>
           </div>
           <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3">
+            {createError ? (
+              <p className="mr-auto text-[12px] text-error-11">{createError}</p>
+            ) : null}
             <Button
               type="button"
               variant="outline"

@@ -6382,14 +6382,14 @@
     "tasks": {
       "tab": "TAREAS",
       "description": "DESCRIPCIÓN",
-      "owner": "Owner",
+      "owner": "Responsable",
       "doneOfTotal": "{done} de {total} hechas",
-      "openBoard": "ABRIR BOARD",
+      "openBoard": "ABRIR TABLERO",
       "addTask": "AÑADIR TAREA",
       "addTaskHint": "Abre Nueva tarea con {milestone} seleccionado",
       "milestoneHint": "Haz clic en un hito para ver su descripción y tareas.",
       "onTasks": "EN TAREAS",
-      "spaceMembersAssigned": "{count} miembros del space asignados",
+      "spaceMembersAssigned": "{count, plural, one {# miembro del space asignado} other {# miembros del space asignados}}",
       "anyoneCanBeAssigned": "Cualquiera en {space} puede ser asignado a una tarea.",
       "milestone": "Hito",
       "assignee": "Asignado",
@@ -6414,7 +6414,7 @@
       "of": "de",
       "addItem": "AÑADIR ÍTEM",
       "activity": "ACTIVIDAD",
-      "backToBoard": "VOLVER AL BOARD",
+      "backToBoard": "VOLVER AL TABLERO",
       "createdByOn": "Creada por {name} el {date}.",
       "updatedRelative": "Actualizada {when}.",
       "assignMember": "ASIGNAR MIEMBRO",
@@ -6440,7 +6440,10 @@
       "manyTasks": "{count} tareas",
       "enterToAdd": "Enter para añadir",
       "assign": "Asignar",
-      "notFound": "No se encontró esta tarea."
+      "notFound": "No se encontró esta tarea.",
+      "createFailed": "No se pudo crear la tarea. Inténtalo de nuevo.",
+      "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
+      "moveFailed": "No se pudo mover la tarea. Inténtalo de nuevo."
     },
     "error": {
       "load": "No se pudieron cargar las misiones.",

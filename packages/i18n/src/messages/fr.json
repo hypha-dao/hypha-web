@@ -6365,14 +6365,14 @@
     "tasks": {
       "tab": "TÂCHES",
       "description": "DESCRIPTION",
-      "owner": "Owner",
+      "owner": "Responsable",
       "doneOfTotal": "{done} sur {total} terminées",
-      "openBoard": "OUVRIR LE BOARD",
+      "openBoard": "OUVRIR LE TABLEAU",
       "addTask": "AJOUTER UNE TÂCHE",
       "addTaskHint": "Ouvre Nouvelle tâche avec {milestone} sélectionné",
       "milestoneHint": "Cliquez sur un jalon pour voir sa description et ses tâches.",
       "onTasks": "SUR LES TÂCHES",
-      "spaceMembersAssigned": "{count} membres du space assignés",
+      "spaceMembersAssigned": "{count, plural, one {# membre du space assigné} other {# membres du space assignés}}",
       "anyoneCanBeAssigned": "Toute personne dans {space} peut être assignée à une tâche.",
       "milestone": "Jalon",
       "assignee": "Assigné",
@@ -6397,7 +6397,7 @@
       "of": "sur",
       "addItem": "AJOUTER UN ÉLÉMENT",
       "activity": "ACTIVITÉ",
-      "backToBoard": "RETOUR AU BOARD",
+      "backToBoard": "RETOUR AU TABLEAU",
       "createdByOn": "Créée par {name} le {date}.",
       "updatedRelative": "Mise à jour {when}.",
       "assignMember": "ASSIGNER UN MEMBRE",
@@ -6423,7 +6423,10 @@
       "manyTasks": "{count} tâches",
       "enterToAdd": "Entrée pour ajouter",
       "assign": "Assigner",
-      "notFound": "Cette tâche est introuvable."
+      "notFound": "Cette tâche est introuvable.",
+      "createFailed": "Impossible de créer la tâche. Réessayez.",
+      "saveFailed": "Enregistrement impossible. Réessayez.",
+      "moveFailed": "Impossible de déplacer la tâche. Réessayez."
     },
     "error": {
       "load": "Impossible de charger les quêtes.",

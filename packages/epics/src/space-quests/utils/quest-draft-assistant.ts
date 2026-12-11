@@ -1505,18 +1505,30 @@ export function applyPatchToQuestDraftState({
   }
 
   if (clean.milestones && clean.milestones.length > 0) {
+    const unmatched = [...current.milestones];
     next.milestones = clean.milestones.map((m) => {
+      const name = m.name.trim();
+      const matchIndex = unmatched.findIndex(
+        (row) => row.name.trim().toLowerCase() === name.toLowerCase(),
+      );
+      const matched =
+        matchIndex >= 0 ? unmatched.splice(matchIndex, 1)[0] : undefined;
       const matchedOwner = m.ownerName
         ? matchQuestMemberByName(spaceMembers, m.ownerName)
         : null;
       return {
-        name: m.name.trim(),
+        name,
         dueDate: m.dueDate?.trim() || null,
         description: questMilestoneDescriptionText(m.name, m.description),
-        ownerPersonId: matchedOwner?.personId ?? null,
+        ownerPersonId: matchedOwner?.personId ?? matched?.ownerPersonId ?? null,
         ownerName:
-          matchedOwner?.name ?? m.ownerName?.trim() ?? viewerDisplayName,
-        status: 'not_started',
+          matchedOwner?.name ??
+          m.ownerName?.trim() ??
+          matched?.ownerName ??
+          viewerDisplayName,
+        status: matched?.status ?? 'not_started',
+        ...(matched?.id != null ? { id: matched.id } : {}),
+        tasks: matched?.tasks ?? [],
       };
     });
     updatedLabels.push('Milestones');

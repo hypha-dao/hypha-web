@@ -29,6 +29,48 @@ export function parseQuestTaskBoardFilters(
   return { milestone, assignee, type, q };
 }
 
+/** Append a path segment before any query string, merging extra params. */
+export function joinQuestHref(
+  href: string,
+  extraPath: string,
+  extraSearch = '',
+): string {
+  const queryIndex = href.indexOf('?');
+  const path = (queryIndex >= 0 ? href.slice(0, queryIndex) : href).replace(
+    /\/$/,
+    '',
+  );
+  const existing = queryIndex >= 0 ? href.slice(queryIndex + 1) : '';
+  const params = new URLSearchParams(existing);
+  const extra = extraSearch.startsWith('?')
+    ? extraSearch.slice(1)
+    : extraSearch;
+  new URLSearchParams(extra).forEach((value, key) => {
+    params.set(key, value);
+  });
+  const query = params.toString();
+  return `${path}${extraPath}${query ? `?${query}` : ''}`;
+}
+
+export function questTasksHref(
+  questSlug: string,
+  fallbackHref: string,
+  hrefs?: { list: string; quest: string } | null,
+): string {
+  const encoded = encodeURIComponent(questSlug);
+  const candidate = hrefs?.quest ?? fallbackHref;
+  const candidatePath = candidate.split('?')[0] ?? '';
+  const onQuestDetail =
+    candidatePath.includes(`/quests/${encoded}`) ||
+    candidatePath.endsWith(`/quests/${questSlug}`);
+  const detailHref = onQuestDetail
+    ? candidate
+    : hrefs
+    ? joinQuestHref(hrefs.list, `/${encoded}`)
+    : fallbackHref;
+  return joinQuestHref(detailHref, '/tasks');
+}
+
 export function questTaskBoardQueryString(
   filters: QuestTaskBoardFilters,
 ): string {

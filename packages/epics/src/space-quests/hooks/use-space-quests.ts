@@ -559,6 +559,28 @@ export async function deleteQuestDraftRequest({
   }
 }
 
+export async function fetchQuestTaskRequest({
+  spaceSlug,
+  questSlug,
+  taskSlug,
+  getAccessToken,
+}: {
+  spaceSlug: string;
+  questSlug: string;
+  taskSlug: string;
+  getAccessToken?: () => Promise<string | null | undefined>;
+}): Promise<QuestTaskRecord | null> {
+  const headers = await authHeaders(getAccessToken);
+  const response = await fetch(
+    `/api/v1/spaces/${spaceSlug}/quests/${encodeURIComponent(
+      questSlug,
+    )}/tasks/${encodeURIComponent(taskSlug)}`,
+    { headers },
+  );
+  if (!response.ok) return null;
+  return (await response.json()) as QuestTaskRecord;
+}
+
 export async function createQuestTaskRequest({
   spaceSlug,
   questSlug,

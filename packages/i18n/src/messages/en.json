@@ -6397,7 +6397,7 @@
       "addTaskHint": "Opens New task with {milestone} selected",
       "milestoneHint": "Click a milestone to see its description and tasks.",
       "onTasks": "ON TASKS",
-      "spaceMembersAssigned": "{count} space members assigned",
+      "spaceMembersAssigned": "{count, plural, one {# space member assigned} other {# space members assigned}}",
       "anyoneCanBeAssigned": "Anyone in {space} can be assigned to a task.",
       "milestone": "Milestone",
       "assignee": "Assignee",
@@ -6448,7 +6448,10 @@
       "manyTasks": "{count} tasks",
       "enterToAdd": "Enter to add",
       "assign": "Assign",
-      "notFound": "This task could not be found."
+      "notFound": "This task could not be found.",
+      "createFailed": "Could not create the task. Try again.",
+      "saveFailed": "Could not save. Try again.",
+      "moveFailed": "Could not move the task. Try again."
     },
     "error": {
       "load": "Quests could not be loaded.",

@@ -71,6 +71,36 @@ describe('quest-draft-assistant', () => {
     expect(findNextUnfilledQuestStep(next, 'goal')).toBe('scope');
   });
 
+  it('keeps existing milestone tasks when the assistant restates milestones', () => {
+    const current: QuestDraftStateSnapshot = {
+      ...emptyDraft,
+      milestones: [
+        {
+          name: 'Design the board',
+          description: 'Ship the board',
+          dueDate: null,
+          ownerName: 'Vlad Hramtsov',
+          ownerPersonId: 56,
+          status: 'not_started',
+          tasks: [{ title: 'Draw columns', type: 'design' }],
+        },
+      ],
+    };
+    const { next } = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [
+          { name: 'Design the board', description: 'Ship the board' },
+        ],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Vlad Hramtsov',
+    });
+    expect(next.milestones[0]?.tasks).toEqual([
+      { title: 'Draw columns', type: 'design' },
+    ]);
+  });
+
   it('does not invent other sections from a bulk draft request', () => {
     const withGoal: QuestDraftStateSnapshot = {
       ...emptyDraft,

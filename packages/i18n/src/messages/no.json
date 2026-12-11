@@ -6373,14 +6373,14 @@
     "tasks": {
       "tab": "OPPGAVER",
       "description": "BESKRIVELSE",
-      "owner": "Owner",
+      "owner": "Eier",
       "doneOfTotal": "{done} av {total} ferdige",
-      "openBoard": "ÅPNE BOARD",
+      "openBoard": "ÅPNE TAVLE",
       "addTask": "LEGG TIL OPPGAVE",
       "addTaskHint": "Åpner Ny oppgave med {milestone} valgt",
       "milestoneHint": "Klikk på en milepæl for å se beskrivelse og oppgaver.",
       "onTasks": "PÅ OPPGAVER",
-      "spaceMembersAssigned": "{count} space-medlemmer tildelt",
+      "spaceMembersAssigned": "{count, plural, one {# space-medlem tildelt} other {# space-medlemmer tildelt}}",
       "anyoneCanBeAssigned": "Alle i {space} kan tildeles en oppgave.",
       "milestone": "Milepæl",
       "assignee": "Tildelt",
@@ -6405,7 +6405,7 @@
       "of": "av",
       "addItem": "LEGG TIL ELEMENT",
       "activity": "AKTIVITET",
-      "backToBoard": "TILBAKE TIL BOARD",
+      "backToBoard": "TILBAKE TIL TAVLE",
       "createdByOn": "Opprettet av {name} {date}.",
       "updatedRelative": "Oppdatert {when}.",
       "assignMember": "TILDEL MEDLEM",
@@ -6431,7 +6431,10 @@
       "manyTasks": "{count} oppgaver",
       "enterToAdd": "Enter for å legge til",
       "assign": "Tildel",
-      "notFound": "Denne oppgaven ble ikke funnet."
+      "notFound": "Denne oppgaven ble ikke funnet.",
+      "createFailed": "Kunne ikke opprette oppgaven. Prøv igjen.",
+      "saveFailed": "Kunne ikke lagre. Prøv igjen.",
+      "moveFailed": "Kunne ikke flytte oppgaven. Prøv igjen."
     },
     "error": {
       "load": "Kunne ikke laste oppdrag.",

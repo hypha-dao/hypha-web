@@ -27,9 +27,12 @@ import type {
   schemaPatchQuestTask,
 } from '../validation';
 import type { z } from 'zod';
+import { isUniqueViolation } from '../../common/server/unique-violation';
 import { getSpaceQuestBySlug } from './queries';
 import { listQuestTasksForQuest } from './task-queries';
 import type { SpaceQuestWriteError } from './mutations';
+
+const TASK_SLUG_UNIQUE = 'space_quest_tasks_quest_slug_unique';
 
 export type QuestTaskWriteResult =
   | { ok: true; task: QuestTaskRecord }
@@ -168,19 +171,29 @@ async function provisionTaskChannel({
       homeserver,
       HYPHA_ROOM_TYPES.questTask,
     );
-    await db
+    const claimed = await db
       .update(spaceQuestTasks)
       .set({ chatRoomId: roomId, updatedAt: new Date() })
       .where(
         and(eq(spaceQuestTasks.id, taskId), isNull(spaceQuestTasks.chatRoomId)),
-      );
+      )
+      .returning();
+    const storedRoomId = claimed[0]?.chatRoomId ?? null;
+    if (!storedRoomId) {
+      const [existing] = await db
+        .select({ chatRoomId: spaceQuestTasks.chatRoomId })
+        .from(spaceQuestTasks)
+        .where(eq(spaceQuestTasks.id, taskId))
+        .limit(1);
+      return existing?.chatRoomId ?? null;
+    }
     const mxids = await matrixUserIdsForPeople(memberPersonIds, db);
     for (const mxid of mxids) {
-      await matrixInviteUser(roomId, mxid, botToken, homeserver).catch(
+      await matrixInviteUser(storedRoomId, mxid, botToken, homeserver).catch(
         () => undefined,
       );
     }
-    return roomId;
+    return storedRoomId;
   } catch (error) {
     console.warn(
       '[space-quest-tasks] Matrix task channel provisioning skipped:',
@@ -353,35 +366,44 @@ export async function insertDraftTasksForMilestones({
     for (const draft of tasks) {
       const title = draft.title.trim();
       if (!title) continue;
-      const slug = await resolveUniqueTaskSlug(questId, title, db);
-      const [created] = await db
-        .insert(spaceQuestTasks)
-        .values({
-          questId,
-          milestoneId: milestone.id,
-          slug,
-          title,
-          description: draft.description?.trim() || '',
-          status:
-            draft.status === 'todo' ||
-            draft.status === 'in_progress' ||
-            draft.status === 'in_review' ||
-            draft.status === 'done'
-              ? draft.status
-              : 'todo',
-          type:
-            draft.type === 'design' ||
-            draft.type === 'engineering' ||
-            draft.type === 'research' ||
-            draft.type === 'content' ||
-            draft.type === 'qa' ||
-            draft.type === 'ops'
-              ? draft.type
-              : 'engineering',
-          createdByPersonId: actor.id ?? null,
-          createdByName: actorName(actor),
-        })
-        .returning();
+      let created: typeof spaceQuestTasks.$inferSelect | undefined;
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        try {
+          const slug = await resolveUniqueTaskSlug(questId, title, db);
+          const [row] = await db
+            .insert(spaceQuestTasks)
+            .values({
+              questId,
+              milestoneId: milestone.id,
+              slug,
+              title,
+              description: draft.description?.trim() || '',
+              status:
+                draft.status === 'todo' ||
+                draft.status === 'in_progress' ||
+                draft.status === 'in_review' ||
+                draft.status === 'done'
+                  ? draft.status
+                  : 'todo',
+              type:
+                draft.type === 'design' ||
+                draft.type === 'engineering' ||
+                draft.type === 'research' ||
+                draft.type === 'content' ||
+                draft.type === 'qa' ||
+                draft.type === 'ops'
+                  ? draft.type
+                  : 'engineering',
+              createdByPersonId: actor.id ?? null,
+              createdByName: actorName(actor),
+            })
+            .returning();
+          created = row;
+          break;
+        } catch (error) {
+          if (!isUniqueViolation(error, TASK_SLUG_UNIQUE)) throw error;
+        }
+      }
       if (!created) continue;
       await insertActivity(db, {
         taskId: created.id,
@@ -437,47 +459,63 @@ export async function createQuestTask(
   });
   if (assigneeError) return { ok: false, error: assigneeError };
 
-  const slug = await resolveUniqueTaskSlug(quest.id, input.title, db);
-  const [created] = await db
-    .insert(spaceQuestTasks)
-    .values({
-      questId: quest.id,
-      milestoneId: input.milestoneId,
-      slug,
-      title: input.title.trim(),
-      description: input.description?.trim() || '',
-      status: input.status ?? 'todo',
-      type: input.type ?? 'engineering',
-      createdByPersonId: actor.id ?? null,
-      createdByName: actorName(actor),
-    })
-    .returning();
+  let created: typeof spaceQuestTasks.$inferSelect | null = null;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      created = await db.transaction(async (tx) => {
+        const slug = await resolveUniqueTaskSlug(
+          quest.id,
+          input.title,
+          tx as DbConfig['db'],
+        );
+        const [row] = await tx
+          .insert(spaceQuestTasks)
+          .values({
+            questId: quest.id,
+            milestoneId: input.milestoneId,
+            slug,
+            title: input.title.trim(),
+            description: input.description?.trim() || '',
+            status: input.status ?? 'todo',
+            type: input.type ?? 'engineering',
+            createdByPersonId: actor.id ?? null,
+            createdByName: actorName(actor),
+          })
+          .returning();
+        if (!row) return null;
+
+        await insertActivity(tx as DbConfig['db'], {
+          taskId: row.id,
+          actorPersonId: actor.id ?? null,
+          actorName: actorName(actor),
+          kind: 'created',
+          toValue: `M${milestone.order}`,
+        });
+
+        if ((input.assigneeIds ?? []).length > 0) {
+          await replaceAssignees({
+            db: tx as DbConfig['db'],
+            taskId: row.id,
+            assigneeIds: input.assigneeIds ?? [],
+            actor,
+            logAssigned: true,
+          });
+        }
+        if ((input.checklist ?? []).length > 0) {
+          await replaceChecklist({
+            db: tx as DbConfig['db'],
+            taskId: row.id,
+            items: input.checklist ?? [],
+          });
+        }
+        return row;
+      });
+      break;
+    } catch (error) {
+      if (!isUniqueViolation(error, TASK_SLUG_UNIQUE)) throw error;
+    }
+  }
   if (!created) return { ok: false, error: 'invalid_input' };
-
-  await insertActivity(db, {
-    taskId: created.id,
-    actorPersonId: actor.id ?? null,
-    actorName: actorName(actor),
-    kind: 'created',
-    toValue: `M${milestone.order}`,
-  });
-
-  if ((input.assigneeIds ?? []).length > 0) {
-    await replaceAssignees({
-      db,
-      taskId: created.id,
-      assigneeIds: input.assigneeIds ?? [],
-      actor,
-      logAssigned: true,
-    });
-  }
-  if ((input.checklist ?? []).length > 0) {
-    await replaceChecklist({
-      db,
-      taskId: created.id,
-      items: input.checklist ?? [],
-    });
-  }
 
   const inviteIds = [
     ...(typeof actor.id === 'number' ? [actor.id] : []),
@@ -540,50 +578,60 @@ export async function updateQuestTask(
     if (assigneeError) return { ok: false, error: assigneeError };
   }
 
-  const nextStatus = patch.status;
-  const statusChanged = nextStatus != null && nextStatus !== current.status;
+  await db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select()
+      .from(spaceQuestTasks)
+      .where(eq(spaceQuestTasks.id, current.id))
+      .limit(1)
+      .for('update');
+    if (!locked) return;
 
-  const fields: Partial<typeof spaceQuestTasks.$inferInsert> = {
-    updatedAt: new Date(),
-  };
-  if (patch.title != null) fields.title = patch.title.trim();
-  if (patch.description != null) fields.description = patch.description;
-  if (patch.milestoneId != null) fields.milestoneId = patch.milestoneId;
-  if (nextStatus != null) fields.status = nextStatus;
-  if (patch.type != null) fields.type = patch.type;
+    const nextStatus = patch.status;
+    const statusChanged = nextStatus != null && nextStatus !== locked.status;
 
-  await db
-    .update(spaceQuestTasks)
-    .set(fields)
-    .where(eq(spaceQuestTasks.id, current.id));
+    const fields: Partial<typeof spaceQuestTasks.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+    if (patch.title != null) fields.title = patch.title.trim();
+    if (patch.description != null) fields.description = patch.description;
+    if (patch.milestoneId != null) fields.milestoneId = patch.milestoneId;
+    if (nextStatus != null) fields.status = nextStatus;
+    if (patch.type != null) fields.type = patch.type;
 
-  if (statusChanged && nextStatus) {
-    await insertActivity(db, {
-      taskId: current.id,
-      actorPersonId: actor.id ?? null,
-      actorName: actorName(actor),
-      kind: 'status_changed',
-      fromValue: current.status,
-      toValue: nextStatus,
-    });
-  }
+    await tx
+      .update(spaceQuestTasks)
+      .set(fields)
+      .where(eq(spaceQuestTasks.id, current.id));
 
-  if (patch.assigneeIds) {
-    await replaceAssignees({
-      db,
-      taskId: current.id,
-      assigneeIds: patch.assigneeIds,
-      actor,
-      logAssigned: true,
-    });
-  }
-  if (patch.checklist) {
-    await replaceChecklist({
-      db,
-      taskId: current.id,
-      items: patch.checklist,
-    });
-  }
+    if (statusChanged && nextStatus) {
+      await insertActivity(tx as DbConfig['db'], {
+        taskId: current.id,
+        actorPersonId: actor.id ?? null,
+        actorName: actorName(actor),
+        kind: 'status_changed',
+        fromValue: locked.status,
+        toValue: nextStatus,
+      });
+    }
+
+    if (patch.assigneeIds) {
+      await replaceAssignees({
+        db: tx as DbConfig['db'],
+        taskId: current.id,
+        assigneeIds: patch.assigneeIds,
+        actor,
+        logAssigned: true,
+      });
+    }
+    if (patch.checklist) {
+      await replaceChecklist({
+        db: tx as DbConfig['db'],
+        taskId: current.id,
+        items: patch.checklist,
+      });
+    }
+  });
 
   const task = (
     await listQuestTasksForQuest({ questId: quest.id }, { db })
