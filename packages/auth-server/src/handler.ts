@@ -4,12 +4,12 @@ import {
   CONNECTED_APPS_DISCONNECT_PATH,
   CONNECTED_APPS_SPACES_PATH,
   SCOPES_REQUIRING_SPACES_READ,
-  scopesForClientKind,
   type AuthServerConfig,
   type AuthServerDisabled,
 } from './config';
 import { blockUnlessAuthServerHost, isPersonAllowed, notFound } from './gate';
 import { classifyClient } from './consent';
+import { readGrantableScopes } from './grantable-scopes';
 import type { AuthServer } from './auth';
 import { redactingLog } from './redact';
 import { corsPreflight, withCors } from './cors';
@@ -492,22 +492,12 @@ async function handleConsent(
       return refuse(400, 'invalid_request');
     if (!(await verifyOAuthQueryParams(oauthQuery, server.config.secret)))
       return refuse(400, 'invalid_signature');
-    // Each kind of client is held to its own scope list (the page only offers those; this refuses
-    // a forged approval). Fail closed: an unknown client is refused, an unclear row is `dcr`.
-    const { rows } = await server.pool.query(
-      `select "clientDiscoveryId", metadata->>'registration' as registration
-         from as_oauth_client where "clientId" = $1 limit 1`,
+    // Fail closed: an unknown client is refused.
+    const known = await server.pool.query(
+      `select 1 from as_oauth_client where "clientId" = $1 limit 1`,
       [clientId],
     );
-    if (!rows[0]) return refuse(400, 'invalid_request');
-    const kindAllows = scopesForClientKind(
-      classifyClient({
-        clientDiscoveryId: rows[0].clientDiscoveryId,
-        registration: rows[0].registration,
-      }),
-    );
-    if (approved.some((scope) => !kindAllows.includes(scope)))
-      return refuse(400, 'invalid_scope');
+    if (!known.rows[0]) return refuse(400, 'invalid_request');
     // The channel of the signed request must allow the client, within its ceiling (the page only
     // offers that; this refuses a forged approval before the library stores a consent).
     const grant = await grantForRequest(
@@ -518,7 +508,22 @@ async function handleConsent(
     );
     if (!grant || grant.status !== 'active')
       return refuse(403, 'access_denied');
-    if (approved.some((scope) => !grant.ceiling.includes(scope)))
+    // Only what the app can finally be granted is approved (the page only offers that; this
+    // refuses a forged approval before the library stores a consent): its kind, its registration
+    // and the grant's ceiling.
+    const grantable = await readGrantableScopes(
+      server.pool,
+      {
+        clientId,
+        // Not limited by the resources here: the library drops a scope a resource does not
+        // accept from the token (E52), as before; the page never offers it.
+        resources: [],
+        ceiling: grant.ceiling,
+        mcpWritesEnabled: server.config.mcpWritesEnabled,
+      },
+      classifyClient,
+    );
+    if (approved.some((scope) => !grantable.includes(scope)))
       return refuse(400, 'invalid_scope');
     try {
       const value = parseGrantInput(spaceGrants);

@@ -49,6 +49,7 @@ function deps(over: Partial<AuthorizeDeps> = {}) {
         channelId: HYPHA_ID,
         slug: 'hypha',
         ceiling: ['spaces:read', 'offline_access'],
+        publishVotesOnChain: true,
       };
     },
     // On Hypha the platform's person is the channel's.
@@ -378,6 +379,7 @@ describe("authorizeRequest: the channel and the client's grant, on every request
           channelId: 'amsterdam-id',
           slug: 'amsterdam',
           ceiling: ['spaces:read'],
+          publishVotesOnChain: true,
         };
       },
     });
@@ -412,6 +414,7 @@ describe("authorizeRequest: the channel and the client's grant, on every request
           channelId: HYPHA_ID,
           slug: 'hypha',
           ceiling: ['spaces:read'],
+          publishVotesOnChain: true,
         };
       },
     });
@@ -524,6 +527,7 @@ describe("authorizeRequest: the channel and the client's grant, on every request
         slug: 'amsterdam',
         // The ceiling was lowered after the token was issued: signals:write is no longer used.
         ceiling: ['spaces:read', 'offline_access', 'quests:write'],
+        publishVotesOnChain: true,
       }),
     });
     const r = await authorizeRequest(
@@ -537,6 +541,31 @@ describe("authorizeRequest: the channel and the client's grant, on every request
     );
     expect(r.ok && r.access.kind === 'caller' && r.access.caller.via).toEqual(
       expect.objectContaining({ scopes: ['spaces:read', 'offline_access'] }),
+    );
+  });
+
+  it("a ceiling lowered below the surface's own scope refuses the request, though the token holds it", async () => {
+    const { deps: d } = deps({
+      resolveChannel: async () => ({
+        ok: true,
+        channelId: 'amsterdam-id',
+        slug: 'amsterdam',
+        ceiling: ['offline_access'],
+        publishVotesOnChain: true,
+      }),
+    });
+    const r = await authorizeRequest(
+      channelRequest(
+        await issuer.sign(CHANNEL_AUDIENCE, { scope: 'spaces:read' }),
+      ),
+      channelSurface,
+      d,
+    );
+    expect(r.ok && r.access).toEqual(
+      expect.objectContaining({
+        kind: 'refused',
+        refusal: expect.objectContaining({ code: 'scope_not_allowed' }),
+      }),
     );
   });
 

@@ -56,6 +56,7 @@ export type Refusal = {
     | 'channel_inactive'
     | 'grant_missing'
     | 'grant_inactive'
+    | 'scope_not_allowed'
     | 'source_unavailable';
   message: string;
   retryAfterSeconds?: number;

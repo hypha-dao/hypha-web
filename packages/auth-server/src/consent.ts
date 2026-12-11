@@ -1,11 +1,7 @@
 import { verifyOAuthQueryParams } from '@better-auth/oauth-provider';
 import type { AuthServer } from './auth';
-import {
-  ALWAYS_UNTICKED_SCOPES,
-  AUTH_SERVER_WRITE_SCOPES,
-  allowedScopesForResource,
-  scopesForClientKind,
-} from './config';
+import { ALWAYS_UNTICKED_SCOPES, AUTH_SERVER_WRITE_SCOPES } from './config';
+import { grantableScopes } from './grantable-scopes';
 import { describeScope, type ScopeCopyKey } from './scope-copy';
 import { describeRedirect, type RedirectKind } from './redirect-display';
 import { readGrant, type GrantValue } from './grants';
@@ -170,7 +166,7 @@ export async function loadConsentRequest(
   if (!clientId || !redirectUri) return null;
 
   const { rows } = await pool.query(
-    `select id, name, uri, icon, "clientDiscoveryId", metadata->>'registration' as registration
+    `select id, name, uri, icon, "clientDiscoveryId", metadata->>'registration' as registration, scopes
        from as_oauth_client where "clientId" = $1 limit 1`,
     [clientId],
   );
@@ -188,21 +184,9 @@ export async function loadConsentRequest(
     clientDiscoveryId: row.clientDiscoveryId,
     registration: row.registration,
   });
-  // Only the scopes the requested resources accept are offered (E52): the library drops the
-  // others from the token, so a tick on them would promise something that is not issued.
-  // Only the scopes this kind of client may be granted are offered either.
-  const kindAllows = scopesForClientKind(kind);
-  let requested = (params.get('scope') ?? '')
-    .split(/\s+/)
-    .filter((scope) => scope && kindAllows.includes(scope));
   const redirect = describeRedirect(redirectUri);
   const resources = params.getAll('resource');
-  for (const resource of resources) {
-    const allowed = allowedScopesForResource(resource, config);
-    requested = requested.filter((scope) => allowed.includes(scope));
-  }
-  // The channel must allow this client (K145): no active grant, no page. Only scopes within the
-  // grant's ceiling are offered (the token hook refuses anything above it).
+  // The channel must allow this client (K145): no active grant, no page.
   const grant = await grantForRequest(
     pool,
     clientId,
@@ -210,7 +194,19 @@ export async function loadConsentRequest(
     HYPHA_CHANNEL_ID,
   );
   if (!grant || grant.status !== 'active') return null;
-  requested = requested.filter((scope) => grant.ceiling.includes(scope));
+  // Only the scopes the app can finally be granted are offered (E52): a tick on any other would
+  // promise something that is not issued (its kind, its registration, the resources, the grant's
+  // ceiling).
+  const grantable = grantableScopes({
+    kind,
+    clientScopes: Array.isArray(row.scopes) ? (row.scopes as string[]) : null,
+    resources,
+    ceiling: grant.ceiling,
+    mcpWritesEnabled: config.mcpWritesEnabled,
+  });
+  const requested = (params.get('scope') ?? '')
+    .split(/\s+/)
+    .filter((scope) => scope && grantable.includes(scope));
   return {
     oauthQuery,
     person: { id: session.user.id, name: session.user.name },
