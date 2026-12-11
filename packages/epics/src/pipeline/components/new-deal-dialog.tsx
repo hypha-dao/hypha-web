@@ -4,14 +4,17 @@ import React from 'react';
 import {
   currencyForCountry,
   DEAL_CONTACT_TYPES,
+  DEAL_NOTE_MARKDOWN_MAX,
   DEAL_PRIORITIES,
   isGrantOrTenderSwimlane,
+  packDealNote,
   resolveDefaultStageSlug,
   resolveDefaultTrackSlug,
   resolveRegionForSpace,
   useDealMutations,
   usePipelineConfig,
   usePipelineSettings,
+  type DealNoteAttachment,
   type DealPriority,
   type PipelineStatus,
   type PipelineSwimlane,
@@ -32,9 +35,36 @@ import {
 } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
 import { Check } from 'lucide-react';
+import {
+  signalVideoLinkHost,
+  signalVideoLinkProblem,
+} from '../../coherence/utils/signal-video';
 import type { UseMembers } from '../../spaces';
 import { CountrySelect } from './country-select';
+import {
+  DealNoteComposer,
+  PartialDealNoteUploadError,
+  uploadDealNoteFiles,
+  useDealNoteUpload,
+} from './deal-note-composer';
 import { SpaceMemberSelect } from './space-member-select';
+
+function keepUploadedFiles(
+  error: unknown,
+  current: DealNoteAttachment[],
+  pending: File[],
+  setCurrent: (files: DealNoteAttachment[]) => void,
+  setPending: (files: File[]) => void,
+) {
+  if (
+    !(error instanceof PartialDealNoteUploadError) ||
+    error.saved.length === 0
+  ) {
+    return;
+  }
+  setCurrent([...current, ...error.saved]);
+  setPending(pending.slice(error.saved.length));
+}
 
 type NewDealDialogProps = {
   spaceSlug: string;
@@ -84,7 +114,9 @@ export function NewDealDialog({
   defaultSwimlane,
 }: NewDealDialogProps) {
   const t = useTranslations('Pipeline');
+  const tMedia = useTranslations('CoherenceTab');
   const { createDeal, isCreating } = useDealMutations(spaceSlug);
+  const { jwt, upload, isUploading } = useDealNoteUpload();
   const { countryFocus } = usePipelineSettings(spaceSlug);
   const {
     regions,
@@ -132,6 +164,15 @@ export function NewDealDialog({
   const [email, setEmail] = React.useState('');
   const [mobile, setMobile] = React.useState('');
   const [linkedin, setLinkedin] = React.useState('');
+  const [notesMarkdown, setNotesMarkdown] = React.useState('');
+  const [noteImages, setNoteImages] = React.useState<DealNoteAttachment[]>([]);
+  const [noteImageFiles, setNoteImageFiles] = React.useState<File[]>([]);
+  const [noteDocuments, setNoteDocuments] = React.useState<
+    DealNoteAttachment[]
+  >([]);
+  const [noteDocumentFiles, setNoteDocumentFiles] = React.useState<File[]>([]);
+  const [noteVideoUrl, setNoteVideoUrl] = React.useState('');
+  const [showNoteVideo, setShowNoteVideo] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [showSuccess, setShowSuccess] = React.useState(false);
   const successTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
@@ -168,6 +209,13 @@ export function NewDealDialog({
     setEmail('');
     setMobile('');
     setLinkedin('');
+    setNotesMarkdown('');
+    setNoteImages([]);
+    setNoteImageFiles([]);
+    setNoteDocuments([]);
+    setNoteDocumentFiles([]);
+    setNoteVideoUrl('');
+    setShowNoteVideo(false);
     setError(null);
   }, [defaultRegion, defaultStatus, resolvedDefaultSwimlane]);
 
@@ -245,7 +293,84 @@ export function NewDealDialog({
       .filter(Boolean)
       .join(' ');
 
+    if (notesMarkdown.trim().length > DEAL_NOTE_MARKDOWN_MAX) {
+      setError(t('fields.notesTooLong', { max: DEAL_NOTE_MARKDOWN_MAX }));
+      return;
+    }
+    const videoToStore = showNoteVideo ? noteVideoUrl.trim() : '';
+    if (videoToStore) {
+      const problem = signalVideoLinkProblem(videoToStore);
+      if (problem === 'blocked') {
+        setError(
+          tMedia('signalFormVideoBlocked', {
+            host: signalVideoLinkHost(videoToStore),
+          }),
+        );
+        return;
+      }
+      if (problem === 'too-long') {
+        setError(tMedia('signalFormVideoTooLong'));
+        return;
+      }
+      if (problem === 'unsupported') {
+        setError(tMedia('signalFormVideoUnsupported'));
+        return;
+      }
+    }
+
     try {
+      let nextImages = noteImages;
+      let nextDocuments = noteDocuments;
+      if ((noteImageFiles.length > 0 || noteDocumentFiles.length > 0) && !jwt) {
+        throw new Error('Authentication is required to upload attachments.');
+      }
+      if (noteImageFiles.length > 0) {
+        try {
+          const uploadedImages = await uploadDealNoteFiles(
+            noteImageFiles,
+            upload,
+          );
+          nextImages = [...noteImages, ...uploadedImages];
+          setNoteImages(nextImages);
+          setNoteImageFiles([]);
+        } catch (uploadError) {
+          keepUploadedFiles(
+            uploadError,
+            noteImages,
+            noteImageFiles,
+            setNoteImages,
+            setNoteImageFiles,
+          );
+          throw uploadError;
+        }
+      }
+      if (noteDocumentFiles.length > 0) {
+        try {
+          const uploadedDocuments = await uploadDealNoteFiles(
+            noteDocumentFiles,
+            upload,
+          );
+          nextDocuments = [...noteDocuments, ...uploadedDocuments];
+          setNoteDocuments(nextDocuments);
+          setNoteDocumentFiles([]);
+        } catch (uploadError) {
+          keepUploadedFiles(
+            uploadError,
+            noteDocuments,
+            noteDocumentFiles,
+            setNoteDocuments,
+            setNoteDocumentFiles,
+          );
+          throw uploadError;
+        }
+      }
+
+      const notes = packDealNote(notesMarkdown, {
+        images: nextImages,
+        documents: nextDocuments,
+        videoUrl: videoToStore || null,
+      });
+
       await createDeal({
         title: title.trim(),
         pipelineSwimlane: swimlane,
@@ -266,6 +391,7 @@ export function NewDealDialog({
         contactPerson: contactPerson || null,
         contactEmail: email.trim() || null,
         linkedinUrl: linkedin.trim() || null,
+        notes,
         contacts: [
           {
             firstName: firstName.trim(),
@@ -480,6 +606,25 @@ export function NewDealDialog({
             </Field>
           </div>
 
+          <SectionTitle>{t('fields.notes')}</SectionTitle>
+          <DealNoteComposer
+            markdown={notesMarkdown}
+            images={noteImages}
+            imageFiles={noteImageFiles}
+            documents={noteDocuments}
+            documentFiles={noteDocumentFiles}
+            videoUrl={noteVideoUrl}
+            showVideo={showNoteVideo}
+            disabled={isCreating || isUploading}
+            onMarkdownChange={setNotesMarkdown}
+            onImagesChange={setNoteImages}
+            onImageFilesChange={setNoteImageFiles}
+            onDocumentsChange={setNoteDocuments}
+            onDocumentFilesChange={setNoteDocumentFiles}
+            onVideoUrlChange={setNoteVideoUrl}
+            onShowVideoChange={setShowNoteVideo}
+          />
+
           <SectionTitle>{t('newDeal.contactSection')}</SectionTitle>
 
           <Field label={t('newDeal.companyUrlLabel')}>
@@ -591,10 +736,12 @@ export function NewDealDialog({
             </Button>
             <Button
               type="button"
-              disabled={!canSubmit || isCreating || isConfigLoading}
+              disabled={
+                !canSubmit || isCreating || isUploading || isConfigLoading
+              }
               onClick={submit}
             >
-              {t('newDeal.create')}
+              {isUploading || isCreating ? t('saving') : t('newDeal.create')}
             </Button>
           </div>
         </div>
