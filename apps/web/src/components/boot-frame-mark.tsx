@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 import {
   bootSpaceDisplayName,
@@ -59,10 +59,15 @@ export function BootSpaceMark({
   slug: string;
   onBrand?: (brand: BootSpaceBrand | null) => void;
 }) {
-  const [brand, setBrand] = useState<BootSpaceBrand | null>(() =>
-    readBootSpaceBrand(slug),
-  );
+  const [brand, setBrand] = useState<BootSpaceBrand | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
+
+  useLayoutEffect(() => {
+    const cached = readBootSpaceBrand(slug);
+    if (!cached) return;
+    setBrand(cached);
+    onBrand?.(cached);
+  }, [onBrand, slug]);
 
   useEffect(() => {
     const cached = readBootSpaceBrand(slug);
