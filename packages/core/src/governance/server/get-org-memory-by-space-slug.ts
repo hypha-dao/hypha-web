@@ -215,6 +215,8 @@ function withAssetCategories(assets: OrgMemoryAsset[]): OrgMemoryAsset[] {
     category: spaceMemoryBranchForAsset({
       source: asset.source,
       documentLabel: asset.document_label,
+      appUrl: asset.app_url,
+      mxcUri: asset.mxc_uri,
     }),
   }));
 }
@@ -238,6 +240,8 @@ function categoryMarkdownForAssets(input: {
       spaceMemoryBranchForAsset({
         source: asset.source,
         documentLabel: asset.document_label,
+        appUrl: asset.app_url,
+        mxcUri: asset.mxc_uri,
       });
     itemsByCategory[category].push({
       title:
@@ -1346,6 +1350,8 @@ export async function getOrgMemoryBySpaceSlug(
     categorized.map((asset) => ({
       source: asset.source,
       documentLabel: asset.document_label,
+      appUrl: asset.app_url,
+      mxcUri: asset.mxc_uri,
     })),
   );
 
