@@ -95,8 +95,8 @@ describe('upvote cell shared by the list and the detail', () => {
     expect(imageAt).toBeGreaterThan(metaAt);
     expect(feedRowSource).toContain('layout="stack"');
     expect(feedRowSource).toContain('signalListImage');
-    // Slim vote column + compact thumb beside the title block.
-    expect(feedRowSource).toContain('w-10 shrink-0');
+    // Vote column is 64px so compact token figures like 124.6K stay inside the box.
+    expect(feedRowSource).toContain('w-16 shrink-0');
     expect(feedRowSource).toContain('h-14 w-14');
     expect(feedRowSource).toContain('items-start gap-2.5');
     expect(feedRowSource).toContain('@container');
