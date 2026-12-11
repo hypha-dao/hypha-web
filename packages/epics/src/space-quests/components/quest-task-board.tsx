@@ -37,6 +37,7 @@ import {
 import { handleSignalColumnShellWheel } from '../../coherence/utils/signal-column-scroll-chain';
 import type { QuestSpaceMember } from '../hooks/use-space-quests';
 import {
+  applyQuestTaskBoardFilterPatch,
   filterQuestTasks,
   groupQuestTasksByStatus,
   type QuestTaskBoardFilters,
@@ -127,10 +128,20 @@ export function QuestTaskBoard({
     setSearchDraftState(value);
   };
   const lastSentQRef = useRef(filters.q);
-  const filtersRef = useRef(filters);
-  filtersRef.current = filters;
+  const pendingFiltersRef = useRef(filters);
   const onFiltersChangeRef = useRef(onFiltersChange);
   onFiltersChangeRef.current = onFiltersChange;
+  useEffect(() => {
+    pendingFiltersRef.current = filters;
+  }, [filters.assignee, filters.milestone, filters.q, filters.type]);
+  const commitFilters = (patch: Partial<QuestTaskBoardFilters>) => {
+    const next = applyQuestTaskBoardFilterPatch(
+      pendingFiltersRef.current,
+      patch,
+    );
+    pendingFiltersRef.current = next;
+    onFiltersChange(next);
+  };
   const [moveError, setMoveError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -146,11 +157,13 @@ export function QuestTaskBoard({
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
-      const current = filtersRef.current;
+      const current = pendingFiltersRef.current;
       const draft = searchDraftRef.current;
       if (draft.trim() === current.q) return;
       lastSentQRef.current = draft;
-      onFiltersChangeRef.current({ ...current, q: draft });
+      const next = applyQuestTaskBoardFilterPatch(current, { q: draft });
+      pendingFiltersRef.current = next;
+      onFiltersChangeRef.current(next);
     }, 300);
     return () => window.clearTimeout(handle);
   }, [searchDraft]);
@@ -204,9 +217,7 @@ export function QuestTaskBoard({
             </span>
             <Select
               value={filters.milestone}
-              onValueChange={(value) =>
-                onFiltersChange({ ...filters, milestone: value })
-              }
+              onValueChange={(value) => commitFilters({ milestone: value })}
             >
               <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
                 <SelectValue />
@@ -227,9 +238,7 @@ export function QuestTaskBoard({
             </span>
             <Select
               value={filters.assignee}
-              onValueChange={(value) =>
-                onFiltersChange({ ...filters, assignee: value })
-              }
+              onValueChange={(value) => commitFilters({ assignee: value })}
             >
               <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
                 <SelectValue />
@@ -253,9 +262,7 @@ export function QuestTaskBoard({
             </span>
             <Select
               value={filters.type}
-              onValueChange={(value) =>
-                onFiltersChange({ ...filters, type: value })
-              }
+              onValueChange={(value) => commitFilters({ type: value })}
             >
               <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
                 <SelectValue />

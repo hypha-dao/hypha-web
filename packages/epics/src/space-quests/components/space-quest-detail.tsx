@@ -137,6 +137,7 @@ import {
   parseQuestTaskBoardFilters,
   questTaskBoardQueryString,
   questTasksHref,
+  replaceQuestTaskBoardFiltersInHref,
 } from '../utils/quest-task-filters';
 import {
   QUEST_HELPER_OFFLINE_REPLY,
@@ -2260,11 +2261,15 @@ export function SpaceQuestDetail({
           spaceMembers={spaceMembers}
           filters={taskFilters}
           onFiltersChange={(next) => {
+            const liveSearch =
+              typeof window !== 'undefined'
+                ? window.location.search
+                : searchParams.toString()
+                ? `?${searchParams.toString()}`
+                : '';
             router.replace(
-              joinQuestHref(tasksHref, '', questTaskBoardQueryString(next)),
-              {
-                scroll: false,
-              },
+              replaceQuestTaskBoardFiltersInHref(tasksHref, next, liveSearch),
+              { scroll: false },
             );
           }}
           onOpenTask={openTask}

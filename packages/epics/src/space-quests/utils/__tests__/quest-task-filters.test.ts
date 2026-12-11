@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { QuestTaskRecord } from '@hypha-platform/core/client';
 import {
   EMPTY_QUEST_TASK_FILTERS,
+  applyQuestTaskBoardFilterPatch,
   filterQuestTasks,
   joinQuestHref,
   parseQuestTaskBoardFilters,
   questTaskBoardQueryString,
   questTasksHref,
+  replaceQuestTaskBoardFiltersInHref,
 } from '../quest-task-filters';
 
 function task(
@@ -129,6 +131,33 @@ describe('quest task board filters', () => {
         quest: '/embed/space-one/en/quests?client=client-one',
       }),
     ).toBe('/embed/space-one/en/quests/q1/tasks?client=client-one');
+  });
+
+  it('keeps earlier filters across back-to-back URL updates', () => {
+    const tasksHref = '/en/dho/space-one/quests/q1/tasks?client=client-one';
+    let pending = { ...EMPTY_QUEST_TASK_FILTERS };
+    let live = '?client=client-one';
+
+    pending = applyQuestTaskBoardFilterPatch(pending, { assignee: '4' });
+    const afterAssignee = replaceQuestTaskBoardFiltersInHref(
+      tasksHref,
+      pending,
+      live,
+    );
+    expect(afterAssignee).toBe(
+      '/en/dho/space-one/quests/q1/tasks?client=client-one&assignee=4',
+    );
+    live = afterAssignee.slice(afterAssignee.indexOf('?'));
+
+    pending = applyQuestTaskBoardFilterPatch(pending, { type: 'design' });
+    const afterType = replaceQuestTaskBoardFiltersInHref(
+      tasksHref,
+      pending,
+      live,
+    );
+    expect(afterType).toContain('client=client-one');
+    expect(afterType).toContain('assignee=4');
+    expect(afterType).toContain('type=design');
   });
 
   it('uses an explicit tasks href and keeps its query string', () => {

@@ -35,6 +35,19 @@ import { storedQuestRichText } from '../utils/quest-rich-text';
 const LABEL_CLASS =
   'text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11';
 
+const PORTED_LAYER_SELECTOR =
+  '[data-radix-popper-content-wrapper], [data-radix-select-content], [role="listbox"]';
+
+export function keepPortaledLayerOpen(event: {
+  target: EventTarget | null;
+  preventDefault: () => void;
+}) {
+  const target = event.target;
+  if (target instanceof Element && target.closest(PORTED_LAYER_SELECTOR)) {
+    event.preventDefault();
+  }
+}
+
 export type NewQuestTaskDraft = {
   title: string;
   description: string;
@@ -137,6 +150,14 @@ export function NewQuestTaskModal({
         hideCloseButton
         className="flex min-h-0 flex-col gap-0 overflow-visible p-0"
         data-testid="new-quest-task-modal"
+        onPointerDownOutside={keepPortaledLayerOpen}
+        onInteractOutside={keepPortaledLayerOpen}
+        onFocusOutside={keepPortaledLayerOpen}
+        onEscapeKeyDown={(event) => {
+          if (!memberOpen) return;
+          event.preventDefault();
+          setMemberOpen(false);
+        }}
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="shrink-0 space-y-1.5 px-5 pb-3 pt-5">
@@ -299,7 +320,20 @@ export function NewQuestTaskModal({
                     {t('tasks.searchMembers')}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-72 rounded-none p-2" align="start">
+                <PopoverContent
+                  className="w-72 rounded-none p-2"
+                  align="start"
+                  onEscapeKeyDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMemberOpen(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+                    event.stopPropagation();
+                    if (event.key === 'Enter') event.preventDefault();
+                  }}
+                >
                   <p className="px-1 pb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
                     {t('tasks.membersOf', { space: spaceName })}
                   </p>
@@ -307,6 +341,11 @@ export function NewQuestTaskModal({
                     value={memberQuery}
                     onChange={(event) => setMemberQuery(event.target.value)}
                     placeholder={t('tasks.searchMembers')}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter') return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
                   />
                   <div className="mt-2 max-h-48 overflow-y-auto">
                     {filteredMembers.map((member) => (
@@ -314,6 +353,7 @@ export function NewQuestTaskModal({
                         key={member.personId}
                         type="button"
                         className="flex w-full items-center gap-2 px-1 py-1.5 text-left text-[13px] hover:bg-foreground/5"
+                        data-testid={`new-task-assignee-${member.personId}`}
                         onClick={() => {
                           setAssigneeIds((current) =>
                             current.includes(member.personId)

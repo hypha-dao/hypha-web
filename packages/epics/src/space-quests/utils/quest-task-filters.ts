@@ -80,6 +80,47 @@ export function questTasksHref(
   return `${detailPath.replace(/\/$/, '')}/tasks${query ? `?${query}` : ''}`;
 }
 
+const TASK_BOARD_QUERY_KEYS = ['milestone', 'assignee', 'type', 'q'] as const;
+
+export function applyQuestTaskBoardFilterPatch(
+  current: QuestTaskBoardFilters,
+  patch: Partial<QuestTaskBoardFilters>,
+): QuestTaskBoardFilters {
+  return { ...current, ...patch };
+}
+
+/**
+ * Replace board filter query keys on an href using the latest live search
+ * (e.g. `window.location.search`) so rapid sequential updates do not drop
+ * earlier filters still waiting on `useSearchParams()`.
+ */
+export function replaceQuestTaskBoardFiltersInHref(
+  tasksHref: string,
+  next: QuestTaskBoardFilters,
+  liveSearch?: string,
+): string {
+  const queryIndex = tasksHref.indexOf('?');
+  const path = (
+    queryIndex >= 0 ? tasksHref.slice(0, queryIndex) : tasksHref
+  ).replace(/\/$/, '');
+  const hrefSearch = queryIndex >= 0 ? tasksHref.slice(queryIndex + 1) : '';
+  const live = liveSearch?.startsWith('?')
+    ? liveSearch.slice(1)
+    : liveSearch ?? '';
+  const params = new URLSearchParams(live || hrefSearch);
+  for (const key of TASK_BOARD_QUERY_KEYS) {
+    params.delete(key);
+  }
+  const extra = questTaskBoardQueryString(next);
+  new URLSearchParams(extra.startsWith('?') ? extra.slice(1) : extra).forEach(
+    (value, key) => {
+      params.set(key, value);
+    },
+  );
+  const query = params.toString();
+  return `${path}${query ? `?${query}` : ''}`;
+}
+
 export function questTaskBoardQueryString(
   filters: QuestTaskBoardFilters,
 ): string {

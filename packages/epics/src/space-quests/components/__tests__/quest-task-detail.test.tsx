@@ -158,4 +158,51 @@ describe('QuestTaskDetail edit queue', () => {
       expect(after[1]?.getAttribute('aria-checked')).toBe('true');
     });
   });
+
+  it('does not wipe characters typed while a checklist add is in flight', async () => {
+    const first = deferred<QuestTaskRecord>();
+    const onPatch = vi.fn(() => first.promise);
+
+    render(
+      <QuestTaskDetail
+        task={taskFixture({ checklist: [] })}
+        questName="Garden"
+        locale="en"
+        milestones={[
+          {
+            id: 1,
+            questId: 1,
+            name: 'Draft',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+            order: 1,
+          },
+        ]}
+        spaceMembers={[]}
+        canEdit
+        boardHref="/quests/garden/tasks"
+        breadcrumb={{ space: 'Alpha', quest: 'Garden' }}
+        onPatch={onPatch}
+      />,
+    );
+
+    const input = screen.getByPlaceholderText('ADD ITEM') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Verify checklist item 1' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input.value).toBe('');
+
+    fireEvent.change(input, { target: { value: 'Verify checklist item 2' } });
+    first.resolve(
+      taskFixture({
+        checklist: [
+          { id: 11, text: 'Verify checklist item 1', done: false, order: 1 },
+        ],
+      }),
+    );
+    await waitFor(() => expect(onPatch).toHaveBeenCalledTimes(1));
+    expect(input.value).toBe('Verify checklist item 2');
+  });
 });

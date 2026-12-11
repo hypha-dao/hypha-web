@@ -229,12 +229,18 @@ export function QuestTaskDetail({
   const [descriptionDraft, setDescriptionDraft] = useState(task.description);
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const [savingDescription, setSavingDescription] = useState(false);
-  const [newItem, setNewItem] = useState('');
+  const [newItem, setNewItemState] = useState('');
+  const newItemRef = useRef(newItem);
+  const setNewItem = (value: string) => {
+    newItemRef.current = value;
+    setNewItemState(value);
+  };
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignQuery, setAssignQuery] = useState('');
   const addChecklistItem = () => {
-    const text = newItem.trim();
+    const text = newItemRef.current.trim();
     if (!text) return;
+    setNewItem('');
     const clientKey = nextChecklistClientKey();
     const added: ChecklistDraftItem = {
       clientKey,
@@ -250,9 +256,9 @@ export function QuestTaskDetail({
           checklistRef.current.filter((row) => row.clientKey !== clientKey),
         );
       },
-    )
-      .then(() => setNewItem(''))
-      .catch(() => {});
+    ).catch(() => {
+      if (!newItemRef.current.trim()) setNewItem(text);
+    });
   };
   const createdDate = formatQuestCalendarDate(
     task.createdAt.slice(0, 10),
