@@ -249,20 +249,7 @@ export const schemaPatchSpaceQuest = z.object({
   healthState: z.enum(QUEST_HEALTH_STATES).optional(),
   healthMarker: z.number().int().min(0).max(100).optional(),
   healthSummary: z.string().max(4000).optional(),
-  milestones: z
-    .array(
-      schemaQuestMilestoneInput.superRefine((value, ctx) => {
-        if (value.tasks !== undefined) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'Milestone patches cannot include tasks',
-            path: ['tasks'],
-          });
-        }
-      }),
-    )
-    .max(30)
-    .optional(),
+  milestones: z.array(schemaQuestMilestoneInput).max(30).optional(),
   members: z.array(schemaQuestMemberInput).max(50).optional(),
   deliverables: z.array(schemaQuestDeliverableInput).max(40).optional(),
 });

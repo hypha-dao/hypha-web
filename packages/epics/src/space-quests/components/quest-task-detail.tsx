@@ -2,9 +2,7 @@
 
 import {
   QUEST_TASK_STATUSES,
-  QUEST_TASK_STATUS_LABELS,
   QUEST_TASK_TYPES,
-  QUEST_TASK_TYPE_LABELS,
   formatQuestCalendarDate,
   type QuestMilestoneRecord,
   type QuestTaskRecord,
@@ -29,7 +27,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import { Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import type { QuestSpaceMember } from '../hooks/use-space-quests';
 import { QuestSectionMarkdown } from './quest-section-markdown';
@@ -40,6 +38,28 @@ import { storedQuestRichText } from '../utils/quest-rich-text';
 const LABEL_CLASS =
   'text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11';
 const CARD_CLASS = 'border border-border bg-background p-5';
+
+type ChecklistDraftItem = {
+  id?: number;
+  text: string;
+  done: boolean;
+  order?: number;
+};
+
+function translatedTaskStatus(
+  t: ReturnType<typeof useTranslations<'SpaceQuests'>>,
+  status: string | null | undefined,
+): string {
+  if (
+    status === 'todo' ||
+    status === 'in_progress' ||
+    status === 'in_review' ||
+    status === 'done'
+  ) {
+    return t(`tasks.status.${status}`);
+  }
+  return t('tasks.status.label');
+}
 
 function activitySentence(
   activity: QuestTaskRecord['activity'][number],
@@ -54,14 +74,8 @@ function activitySentence(
   if (activity.kind === 'status_changed') {
     return t('tasks.activityMoved', {
       actor: activity.actorName,
-      from: activity.from
-        ? QUEST_TASK_STATUS_LABELS[activity.from as QuestTaskStatus] ??
-          activity.from
-        : t('tasks.status'),
-      to: activity.to
-        ? QUEST_TASK_STATUS_LABELS[activity.to as QuestTaskStatus] ??
-          activity.to
-        : t('tasks.status'),
+      from: translatedTaskStatus(t, activity.from),
+      to: translatedTaskStatus(t, activity.to),
     });
   }
   return t('tasks.activityCreated', {
@@ -110,12 +124,48 @@ export function QuestTaskDetail({
   const taskRef = useRef(task);
   taskRef.current = task;
   const writeChainRef = useRef(Promise.resolve());
+  const pendingEditsRef = useRef(0);
+  const [checklist, setChecklist] = useState<ChecklistDraftItem[]>(
+    task.checklist,
+  );
+  const [assignees, setAssignees] = useState(task.assignees);
+  const [assigneeIds, setAssigneeIds] = useState(task.assigneeIds);
+  const checklistRef = useRef(checklist);
+  checklistRef.current = checklist;
+  const assigneesRef = useRef(assignees);
+  assigneesRef.current = assignees;
+  const assigneeIdsRef = useRef(assigneeIds);
+  assigneeIdsRef.current = assigneeIds;
+  const [saveError, setSaveError] = useState<string | null>(null);
   const runPatch = (
     build: (latest: QuestTaskRecord) => Parameters<typeof onPatch>[0],
+    restore?: () => void,
   ) => {
     const next = writeChainRef.current.then(async () => {
-      const updated = await onPatch(build(taskRef.current));
-      if (updated) taskRef.current = updated;
+      pendingEditsRef.current += 1;
+      try {
+        const latest: QuestTaskRecord = {
+          ...taskRef.current,
+          checklist: checklistRef.current as QuestTaskRecord['checklist'],
+          assignees: assigneesRef.current,
+          assigneeIds: assigneeIdsRef.current,
+        };
+        const updated = await onPatch(build(latest));
+        if (updated) taskRef.current = updated;
+        setSaveError(null);
+      } catch (error) {
+        restore?.();
+        setSaveError(t('tasks.saveFailed'));
+        throw error;
+      } finally {
+        pendingEditsRef.current -= 1;
+        if (pendingEditsRef.current === 0) {
+          const synced = taskRef.current;
+          setChecklist(synced.checklist);
+          setAssignees(synced.assignees);
+          setAssigneeIds(synced.assigneeIds);
+        }
+      }
     });
     writeChainRef.current = next.then(
       () => undefined,
@@ -123,6 +173,12 @@ export function QuestTaskDetail({
     );
     return next;
   };
+  useEffect(() => {
+    if (pendingEditsRef.current > 0) return;
+    setChecklist(task.checklist);
+    setAssignees(task.assignees);
+    setAssigneeIds(task.assigneeIds);
+  }, [task]);
   const [editingDescription, setEditingDescription] = useState(false);
   const [descriptionDraft, setDescriptionDraft] = useState(task.description);
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
@@ -134,9 +190,9 @@ export function QuestTaskDetail({
     task.createdAt.slice(0, 10),
     locale,
   );
-  const checklistDone = task.checklist.filter((item) => item.done).length;
+  const checklistDone = checklist.filter((item) => item.done).length;
   const unassigned = spaceMembers.filter(
-    (member) => !task.assigneeIds.includes(member.personId),
+    (member) => !assigneeIds.includes(member.personId),
   );
   const filteredUnassigned = unassigned.filter((member) =>
     assignQuery.trim()
@@ -175,6 +231,11 @@ export function QuestTaskDetail({
             when: formatRelativeTimeShort(task.updatedAt),
           })}
         </p>
+        {saveError ? (
+          <p className="text-[12px] text-error-11" role="alert">
+            {saveError}
+          </p>
+        ) : null}
       </header>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -251,12 +312,12 @@ export function QuestTaskDetail({
           <section className={CARD_CLASS}>
             <h3 className={LABEL_CLASS}>
               {t('tasks.checklist')} {checklistDone} {t('tasks.of')}{' '}
-              {task.checklist.length}
+              {checklist.length}
             </h3>
             <div className="mt-3 space-y-2">
-              {task.checklist.map((item) => (
+              {checklist.map((item, index) => (
                 <label
-                  key={item.id}
+                  key={item.id ?? `new-${index}-${item.text}`}
                   className={cn(
                     'flex items-start gap-2 text-[13px]',
                     item.done && 'text-neutral-11 line-through',
@@ -267,13 +328,17 @@ export function QuestTaskDetail({
                     disabled={!canEdit}
                     onCheckedChange={(checked) => {
                       if (!canEdit) return;
-                      void runPatch((latest) => ({
-                        checklist: latest.checklist.map((row) =>
-                          row.id === item.id
-                            ? { ...row, done: checked === true }
-                            : row,
-                        ),
-                      }));
+                      const previous = checklist;
+                      const nextChecklist = checklist.map((row) =>
+                        row.id === item.id
+                          ? { ...row, done: checked === true }
+                          : row,
+                      );
+                      setChecklist(nextChecklist);
+                      void runPatch(
+                        () => ({ checklist: nextChecklist }),
+                        () => setChecklist(previous),
+                      );
                     }}
                   />
                   <span className="min-w-0 break-words">{item.text}</span>
@@ -290,17 +355,21 @@ export function QuestTaskDetail({
                       event.preventDefault();
                       const text = newItem.trim();
                       if (!text) return;
-                      void runPatch((latest) => ({
-                        checklist: [
-                          ...latest.checklist,
-                          {
-                            text,
-                            done: false,
-                            order: latest.checklist.length + 1,
-                          },
-                        ],
-                      }));
+                      const previous = checklist;
+                      const nextChecklist = [
+                        ...checklist,
+                        {
+                          text,
+                          done: false,
+                          order: checklist.length + 1,
+                        },
+                      ];
+                      setChecklist(nextChecklist);
                       setNewItem('');
+                      void runPatch(
+                        () => ({ checklist: nextChecklist }),
+                        () => setChecklist(previous),
+                      );
                     }}
                   />
                   <Button
@@ -311,17 +380,21 @@ export function QuestTaskDetail({
                     onClick={() => {
                       const text = newItem.trim();
                       if (!text) return;
-                      void runPatch((latest) => ({
-                        checklist: [
-                          ...latest.checklist,
-                          {
-                            text,
-                            done: false,
-                            order: latest.checklist.length + 1,
-                          },
-                        ],
-                      }));
+                      const previous = checklist;
+                      const nextChecklist = [
+                        ...checklist,
+                        {
+                          text,
+                          done: false,
+                          order: checklist.length + 1,
+                        },
+                      ];
+                      setChecklist(nextChecklist);
                       setNewItem('');
+                      void runPatch(
+                        () => ({ checklist: nextChecklist }),
+                        () => setChecklist(previous),
+                      );
                     }}
                   >
                     <Plus className="size-4" />
@@ -362,7 +435,7 @@ export function QuestTaskDetail({
         <aside className={CARD_CLASS} data-testid="quest-task-sidebar">
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <span className={LABEL_CLASS}>{t('tasks.status')}</span>
+              <span className={LABEL_CLASS}>{t('tasks.status.label')}</span>
               {canEdit ? (
                 <Select
                   value={task.status}
@@ -378,7 +451,7 @@ export function QuestTaskDetail({
                   <SelectContent>
                     {QUEST_TASK_STATUSES.map((status) => (
                       <SelectItem key={status} value={status}>
-                        {QUEST_TASK_STATUS_LABELS[status]}
+                        {t(`tasks.status.${status}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -425,7 +498,7 @@ export function QuestTaskDetail({
               )}
             </div>
             <div className="space-y-1.5">
-              <span className={LABEL_CLASS}>{t('tasks.type')}</span>
+              <span className={LABEL_CLASS}>{t('tasks.type.label')}</span>
               {canEdit ? (
                 <Select
                   value={task.type}
@@ -439,7 +512,7 @@ export function QuestTaskDetail({
                   <SelectContent>
                     {QUEST_TASK_TYPES.map((type) => (
                       <SelectItem key={type} value={type}>
-                        {QUEST_TASK_TYPE_LABELS[type]}
+                        {t(`tasks.type.${type}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -451,7 +524,7 @@ export function QuestTaskDetail({
             <div className="space-y-1.5">
               <span className={LABEL_CLASS}>{t('tasks.assignees')}</span>
               <div className="space-y-2">
-                {task.assignees.map((assignee) => (
+                {assignees.map((assignee) => (
                   <div
                     key={assignee.personId}
                     className="flex items-center justify-between gap-2"
@@ -479,13 +552,26 @@ export function QuestTaskDetail({
                     {canEdit ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          void runPatch((latest) => ({
-                            assigneeIds: latest.assigneeIds.filter(
-                              (id) => id !== assignee.personId,
+                        onClick={() => {
+                          const previousAssignees = assignees;
+                          const previousIds = assigneeIds;
+                          const nextIds = assigneeIds.filter(
+                            (id) => id !== assignee.personId,
+                          );
+                          setAssignees(
+                            assignees.filter(
+                              (row) => row.personId !== assignee.personId,
                             ),
-                          }))
-                        }
+                          );
+                          setAssigneeIds(nextIds);
+                          void runPatch(
+                            () => ({ assigneeIds: nextIds }),
+                            () => {
+                              setAssignees(previousAssignees);
+                              setAssigneeIds(previousIds);
+                            },
+                          );
+                        }}
                         aria-label={t('tasks.removeAssignee', {
                           name: assignee.name,
                         })}
@@ -524,14 +610,27 @@ export function QuestTaskDetail({
                             type="button"
                             className="flex w-full items-center gap-2 px-1 py-1.5 text-left text-[13px] hover:bg-foreground/5"
                             onClick={() => {
-                              void runPatch((latest) => ({
-                                assigneeIds: [
-                                  ...latest.assigneeIds,
-                                  member.personId,
-                                ],
-                              }));
+                              const previousAssignees = assignees;
+                              const previousIds = assigneeIds;
+                              const nextIds = [...assigneeIds, member.personId];
+                              setAssignees([
+                                ...assignees,
+                                {
+                                  personId: member.personId,
+                                  name: member.name,
+                                  avatarUrl: member.avatarUrl ?? null,
+                                },
+                              ]);
+                              setAssigneeIds(nextIds);
                               setAssignOpen(false);
                               setAssignQuery('');
+                              void runPatch(
+                                () => ({ assigneeIds: nextIds }),
+                                () => {
+                                  setAssignees(previousAssignees);
+                                  setAssigneeIds(previousIds);
+                                },
+                              );
                             }}
                           >
                             <PersonAvatar

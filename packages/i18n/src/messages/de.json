@@ -6380,8 +6380,22 @@
       "milestone": "Meilenstein",
       "assignee": "Zugewiesen",
       "assignees": "ZUGEWIESEN",
-      "type": "TYP",
-      "status": "STATUS",
+      "type": {
+        "label": "TYP",
+        "design": "Design",
+        "engineering": "Technik",
+        "research": "Forschung",
+        "content": "Inhalt",
+        "qa": "QA",
+        "ops": "Betrieb"
+      },
+      "status": {
+        "label": "STATUS",
+        "todo": "Offen",
+        "in_progress": "In Arbeit",
+        "in_review": "In Prüfung",
+        "done": "Erledigt"
+      },
       "search": "Suche",
       "searchPlaceholder": "Aufgaben suchen",
       "filterAll": "Alle",
@@ -6429,7 +6443,13 @@
       "notFound": "Diese Aufgabe wurde nicht gefunden.",
       "createFailed": "Die Aufgabe konnte nicht erstellt werden. Versuche es erneut.",
       "saveFailed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
-      "moveFailed": "Die Aufgabe konnte nicht verschoben werden. Versuche es erneut."
+      "moveFailed": "Die Aufgabe konnte nicht verschoben werden. Versuche es erneut.",
+      "statusColumn": {
+        "todo": "OFFEN",
+        "in_progress": "IN ARBEIT",
+        "in_review": "IN PRÜFUNG",
+        "done": "ERLEDIGT"
+      }
     },
     "error": {
       "load": "Quests konnten nicht geladen werden.",

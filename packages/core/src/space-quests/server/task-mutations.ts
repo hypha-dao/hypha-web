@@ -67,7 +67,7 @@ async function resolveUniqueTaskSlug(
   return `${base}-${Date.now().toString(36).slice(-4)}`;
 }
 
-async function assertAssigneeIdsAreSpaceMembers({
+export async function assertAssigneeIdsAreSpaceMembers({
   spaceSlug,
   personIds,
   db,
@@ -171,29 +171,28 @@ async function provisionTaskChannel({
       homeserver,
       HYPHA_ROOM_TYPES.questTask,
     );
-    const claimed = await db
+    const claimed = (await db
       .update(spaceQuestTasks)
       .set({ chatRoomId: roomId, updatedAt: new Date() })
       .where(
         and(eq(spaceQuestTasks.id, taskId), isNull(spaceQuestTasks.chatRoomId)),
       )
-      .returning();
-    const storedRoomId = claimed[0]?.chatRoomId ?? null;
-    if (!storedRoomId) {
-      const [existing] = await db
-        .select({ chatRoomId: spaceQuestTasks.chatRoomId })
-        .from(spaceQuestTasks)
-        .where(eq(spaceQuestTasks.id, taskId))
-        .limit(1);
-      return existing?.chatRoomId ?? null;
+      .returning()) as Array<{ id: number }>;
+    if (claimed[0]?.id) {
+      const mxids = await matrixUserIdsForPeople(memberPersonIds, db);
+      for (const mxid of mxids) {
+        await matrixInviteUser(roomId, mxid, botToken, homeserver).catch(
+          () => undefined,
+        );
+      }
+      return roomId;
     }
-    const mxids = await matrixUserIdsForPeople(memberPersonIds, db);
-    for (const mxid of mxids) {
-      await matrixInviteUser(storedRoomId, mxid, botToken, homeserver).catch(
-        () => undefined,
-      );
-    }
-    return storedRoomId;
+    const [existing] = await db
+      .select({ chatRoomId: spaceQuestTasks.chatRoomId })
+      .from(spaceQuestTasks)
+      .where(eq(spaceQuestTasks.id, taskId))
+      .limit(1);
+    return existing?.chatRoomId ?? null;
   } catch (error) {
     console.warn(
       '[space-quest-tasks] Matrix task channel provisioning skipped:',
@@ -229,6 +228,37 @@ async function insertActivity(
 }
 
 async function replaceAssignees({
+  db,
+  taskId,
+  assigneeIds,
+  actor,
+  logAssigned,
+}: {
+  db: DbConfig['db'];
+  taskId: number;
+  assigneeIds: number[];
+  actor: Actor;
+  logAssigned: boolean;
+}) {
+  await db.transaction(async (tx) => {
+    const conn = tx as DbConfig['db'];
+    await conn
+      .select({ id: spaceQuestTasks.id })
+      .from(spaceQuestTasks)
+      .where(eq(spaceQuestTasks.id, taskId))
+      .limit(1)
+      .for('update');
+    await replaceAssigneesUnlocked({
+      db: conn,
+      taskId,
+      assigneeIds,
+      actor,
+      logAssigned,
+    });
+  });
+}
+
+async function replaceAssigneesUnlocked({
   db,
   taskId,
   assigneeIds,
@@ -285,6 +315,27 @@ async function replaceAssignees({
 }
 
 async function replaceChecklist({
+  db,
+  taskId,
+  items,
+}: {
+  db: DbConfig['db'];
+  taskId: number;
+  items: Array<{ id?: number; text: string; done?: boolean; order?: number }>;
+}) {
+  await db.transaction(async (tx) => {
+    const conn = tx as DbConfig['db'];
+    await conn
+      .select({ id: spaceQuestTasks.id })
+      .from(spaceQuestTasks)
+      .where(eq(spaceQuestTasks.id, taskId))
+      .limit(1)
+      .for('update');
+    await replaceChecklistUnlocked({ db: conn, taskId, items });
+  });
+}
+
+async function replaceChecklistUnlocked({
   db,
   taskId,
   items,
@@ -413,7 +464,7 @@ export async function insertDraftTasksForMilestones({
         toValue: `M${milestone.order ?? milestone.id}`,
       });
       if (draft.assigneePersonId && draft.assigneePersonId > 0) {
-        await replaceAssignees({
+        await replaceAssigneesUnlocked({
           db,
           taskId: created.id,
           assigneeIds: [draft.assigneePersonId],

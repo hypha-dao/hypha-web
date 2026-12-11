@@ -1505,14 +1505,26 @@ export function applyPatchToQuestDraftState({
   }
 
   if (clean.milestones && clean.milestones.length > 0) {
-    const unmatched = [...current.milestones];
-    next.milestones = clean.milestones.map((m) => {
+    const used = new Set<number>();
+    next.milestones = clean.milestones.map((m, index) => {
       const name = m.name.trim();
-      const matchIndex = unmatched.findIndex(
-        (row) => row.name.trim().toLowerCase() === name.toLowerCase(),
+      const nameMatchIndex = current.milestones.findIndex(
+        (row, rowIndex) =>
+          !used.has(rowIndex) &&
+          row.name.trim().toLowerCase() === name.toLowerCase(),
       );
-      const matched =
-        matchIndex >= 0 ? unmatched.splice(matchIndex, 1)[0] : undefined;
+      let matched =
+        nameMatchIndex >= 0 ? current.milestones[nameMatchIndex] : undefined;
+      if (nameMatchIndex >= 0) {
+        used.add(nameMatchIndex);
+      } else if (
+        !used.has(index) &&
+        current.milestones[index] &&
+        current.milestones[index] !== undefined
+      ) {
+        matched = current.milestones[index];
+        used.add(index);
+      }
       const matchedOwner = m.ownerName
         ? matchQuestMemberByName(spaceMembers, m.ownerName)
         : null;

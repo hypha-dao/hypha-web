@@ -55,20 +55,29 @@ export function joinQuestHref(
 export function questTasksHref(
   questSlug: string,
   fallbackHref: string,
-  hrefs?: { list: string; quest: string } | null,
+  hrefs?: { list: string; quest: string; tasks?: string } | null,
 ): string {
+  if (hrefs?.tasks) {
+    const [path, query = ''] = hrefs.tasks.split('?');
+    return query ? `${path}?${query}` : path ?? hrefs.tasks;
+  }
   const encoded = encodeURIComponent(questSlug);
-  const candidate = hrefs?.quest ?? fallbackHref;
-  const candidatePath = candidate.split('?')[0] ?? '';
+  const questHref = hrefs?.quest ?? fallbackHref;
+  const [questPath, questQuery = ''] = questHref.split('?');
   const onQuestDetail =
-    candidatePath.includes(`/quests/${encoded}`) ||
-    candidatePath.endsWith(`/quests/${questSlug}`);
-  const detailHref = onQuestDetail
-    ? candidate
+    (questPath ?? '').includes(`/quests/${encoded}`) ||
+    (questPath ?? '').endsWith(`/quests/${questSlug}`);
+  const detailPath = onQuestDetail
+    ? questPath ?? fallbackHref
     : hrefs
-    ? joinQuestHref(hrefs.list, `/${encoded}`)
-    : fallbackHref;
-  return joinQuestHref(detailHref, '/tasks');
+    ? (hrefs.list.split('?')[0] ?? hrefs.list).replace(/\/$/, '') +
+      `/${encoded}`
+    : fallbackHref.split('?')[0] ?? fallbackHref;
+  const params = new URLSearchParams(
+    onQuestDetail ? questQuery : hrefs?.list.split('?')[1] ?? questQuery,
+  );
+  const query = params.toString();
+  return `${detailPath.replace(/\/$/, '')}/tasks${query ? `?${query}` : ''}`;
 }
 
 export function questTaskBoardQueryString(

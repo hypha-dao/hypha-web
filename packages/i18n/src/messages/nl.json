@@ -6386,8 +6386,22 @@
       "milestone": "Mijlpaal",
       "assignee": "Toegewezen",
       "assignees": "TOEGEWEZEN",
-      "type": "TYPE",
-      "status": "STATUS",
+      "type": {
+        "label": "TYPE",
+        "design": "Ontwerp",
+        "engineering": "Techniek",
+        "research": "Onderzoek",
+        "content": "Inhoud",
+        "qa": "QA",
+        "ops": "Ops"
+      },
+      "status": {
+        "label": "STATUS",
+        "todo": "Te doen",
+        "in_progress": "Bezig",
+        "in_review": "In review",
+        "done": "Klaar"
+      },
       "search": "Zoeken",
       "searchPlaceholder": "Taken zoeken",
       "filterAll": "Alle",
@@ -6435,7 +6449,13 @@
       "notFound": "Deze taak is niet gevonden.",
       "createFailed": "De taak kon niet worden aangemaakt. Probeer opnieuw.",
       "saveFailed": "Kan niet opslaan. Probeer het opnieuw.",
-      "moveFailed": "De taak kon niet worden verplaatst. Probeer opnieuw."
+      "moveFailed": "De taak kon niet worden verplaatst. Probeer opnieuw.",
+      "statusColumn": {
+        "todo": "TE DOEN",
+        "in_progress": "BEZIG",
+        "in_review": "IN REVIEW",
+        "done": "KLAAR"
+      }
     },
     "error": {
       "load": "Quests konden niet worden geladen.",

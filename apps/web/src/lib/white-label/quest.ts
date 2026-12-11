@@ -62,14 +62,14 @@ export function questDetailHrefs(
   sectionHref: (section: string) => string,
   questSlug: string,
   { detailView = 'embedded' }: { detailView?: DetailView } = {},
-): { list: string; quest: string } {
+): { list: string; quest: string; tasks: string } {
   const list = sectionHref('quests');
+  const detail = sectionHref(`quests/${encodeURIComponent(questSlug)}`);
+  const tasks = sectionHref(`quests/${encodeURIComponent(questSlug)}/tasks`);
   return {
     list,
-    quest:
-      detailView === 'embedded'
-        ? sectionHref(`quests/${encodeURIComponent(questSlug)}`)
-        : list,
+    quest: detailView === 'embedded' ? detail : list,
+    tasks,
   };
 }
 

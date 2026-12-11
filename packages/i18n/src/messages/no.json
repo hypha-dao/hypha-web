@@ -6385,8 +6385,22 @@
       "milestone": "Milepæl",
       "assignee": "Tildelt",
       "assignees": "TILDELTE",
-      "type": "TYPE",
-      "status": "STATUS",
+      "type": {
+        "label": "TYPE",
+        "design": "Design",
+        "engineering": "Ingeniør",
+        "research": "Forskning",
+        "content": "Innhold",
+        "qa": "QA",
+        "ops": "Drift"
+      },
+      "status": {
+        "label": "STATUS",
+        "todo": "Å gjøre",
+        "in_progress": "Pågår",
+        "in_review": "Til gjennomgang",
+        "done": "Ferdig"
+      },
       "search": "Søk",
       "searchPlaceholder": "Søk i oppgaver",
       "filterAll": "Alle",
@@ -6434,7 +6448,13 @@
       "notFound": "Denne oppgaven ble ikke funnet.",
       "createFailed": "Kunne ikke opprette oppgaven. Prøv igjen.",
       "saveFailed": "Kunne ikke lagre. Prøv igjen.",
-      "moveFailed": "Kunne ikke flytte oppgaven. Prøv igjen."
+      "moveFailed": "Kunne ikke flytte oppgaven. Prøv igjen.",
+      "statusColumn": {
+        "todo": "Å GJØRE",
+        "in_progress": "PÅGÅR",
+        "in_review": "TIL GJENNOMGANG",
+        "done": "FERDIG"
+      }
     },
     "error": {
       "load": "Kunne ikke laste oppdrag.",

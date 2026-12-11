@@ -1314,6 +1314,7 @@ function SettingsTab({
 export type SpaceQuestDetailHrefs = {
   list: string;
   quest: string;
+  tasks?: string;
 };
 
 export function SpaceQuestDetail({
@@ -1372,6 +1373,7 @@ export function SpaceQuestDetail({
   }>({ open: false });
   const previousTaskSlugRef = useRef<string | null>(null);
   const lastOpenedTaskKeyRef = useRef<string | null>(null);
+  const fetchedTaskChatRef = useRef(new Set<string>());
   const questRef = useRef(quest);
   questRef.current = quest;
   const patchChainRef = useRef(Promise.resolve());
@@ -1549,14 +1551,21 @@ export function SpaceQuestDetail({
 
   const openCoherenceChatRef = useRef(openCoherenceChat);
   openCoherenceChatRef.current = openCoherenceChat;
+  const chatModeRef = useRef(chatMode);
+  chatModeRef.current = chatMode;
 
   useEffect(() => {
     if (readOnly) return;
     if (!quest || quest.status === 'proposed') return;
     const activeTaskSlug = tab === 'tasks' ? taskSlug?.trim() || null : null;
     if (!activeTaskSlug) {
-      if (previousTaskSlugRef.current && quest.chatRoomId?.trim()) {
-        lastOpenedTaskKeyRef.current = null;
+      const leavingTask = previousTaskSlugRef.current;
+      lastOpenedTaskKeyRef.current = null;
+      if (
+        leavingTask &&
+        quest.chatRoomId?.trim() &&
+        chatModeRef.current === 'coherence'
+      ) {
         openCoherenceChatRef.current(
           quest.chatRoomId,
           quest.name,
@@ -1581,6 +1590,11 @@ export function SpaceQuestDetail({
       let roomId = task.chatRoomId?.trim() || null;
       let latestTask = task;
       if (!roomId) {
+        if (fetchedTaskChatRef.current.has(task.slug)) {
+          previousTaskSlugRef.current = activeTaskSlug;
+          return;
+        }
+        fetchedTaskChatRef.current.add(task.slug);
         const provisioned = await fetchQuestTaskRequest({
           spaceSlug,
           questSlug: quest.slug,
@@ -1592,6 +1606,7 @@ export function SpaceQuestDetail({
           latestTask = provisioned;
           applyTaskToQuest(provisioned);
           roomId = provisioned.chatRoomId?.trim() || null;
+          void refresh();
         }
       }
       if (!roomId || cancelled) return;
@@ -1616,6 +1631,7 @@ export function SpaceQuestDetail({
     getAccessToken,
     quest,
     readOnly,
+    refresh,
     spaceSlug,
     tab,
     taskSlug,

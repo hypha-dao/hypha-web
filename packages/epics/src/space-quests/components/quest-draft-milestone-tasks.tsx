@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  QUEST_TASK_TYPE_LABELS,
   QUEST_TASK_TYPES,
   type QuestTaskType,
 } from '@hypha-platform/core/client';
@@ -139,7 +138,7 @@ export function QuestDraftMilestoneTasks({
               <SelectContent>
                 {QUEST_TASK_TYPES.map((item) => (
                   <SelectItem key={item} value={item}>
-                    {QUEST_TASK_TYPE_LABELS[item]}
+                    {t(`tasks.type.${item}`)}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -101,6 +101,36 @@ describe('quest-draft-assistant', () => {
     ]);
   });
 
+  it('keeps milestone tasks by index when names do not match', () => {
+    const current: QuestDraftStateSnapshot = {
+      ...emptyDraft,
+      milestones: [
+        {
+          name: 'Draw the board',
+          description: 'Ship the board',
+          dueDate: null,
+          ownerName: 'Vlad Hramtsov',
+          ownerPersonId: 56,
+          status: 'not_started',
+          tasks: [{ title: 'Draw columns', type: 'design' }],
+        },
+      ],
+    };
+    const { next } = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [
+          { name: 'Design the board', description: 'Ship the board' },
+        ],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Vlad Hramtsov',
+    });
+    expect(next.milestones[0]?.tasks).toEqual([
+      { title: 'Draw columns', type: 'design' },
+    ]);
+  });
+
   it('does not invent other sections from a bulk draft request', () => {
     const withGoal: QuestDraftStateSnapshot = {
       ...emptyDraft,

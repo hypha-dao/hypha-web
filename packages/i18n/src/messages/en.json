@@ -6402,8 +6402,22 @@
       "milestone": "Milestone",
       "assignee": "Assignee",
       "assignees": "ASSIGNEES",
-      "type": "TYPE",
-      "status": "STATUS",
+      "type": {
+        "label": "TYPE",
+        "design": "Design",
+        "engineering": "Engineering",
+        "research": "Research",
+        "content": "Content",
+        "qa": "QA",
+        "ops": "Ops"
+      },
+      "status": {
+        "label": "STATUS",
+        "todo": "To do",
+        "in_progress": "In progress",
+        "in_review": "In review",
+        "done": "Done"
+      },
       "search": "Search",
       "searchPlaceholder": "Search tasks",
       "filterAll": "All",
@@ -6451,7 +6465,13 @@
       "notFound": "This task could not be found.",
       "createFailed": "Could not create the task. Try again.",
       "saveFailed": "Could not save. Try again.",
-      "moveFailed": "Could not move the task. Try again."
+      "moveFailed": "Could not move the task. Try again.",
+      "statusColumn": {
+        "todo": "TO DO",
+        "in_progress": "IN PROGRESS",
+        "in_review": "IN REVIEW",
+        "done": "DONE"
+      }
     },
     "error": {
       "load": "Quests could not be loaded.",

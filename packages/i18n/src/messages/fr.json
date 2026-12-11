@@ -6377,8 +6377,22 @@
       "milestone": "Jalon",
       "assignee": "Assigné",
       "assignees": "ASSIGNÉS",
-      "type": "TYPE",
-      "status": "STATUT",
+      "type": {
+        "label": "TYPE",
+        "design": "Design",
+        "engineering": "Ingénierie",
+        "research": "Recherche",
+        "content": "Contenu",
+        "qa": "QA",
+        "ops": "Ops"
+      },
+      "status": {
+        "label": "STATUT",
+        "todo": "À faire",
+        "in_progress": "En cours",
+        "in_review": "En revue",
+        "done": "Terminé"
+      },
       "search": "Rechercher",
       "searchPlaceholder": "Rechercher des tâches",
       "filterAll": "Tous",
@@ -6426,7 +6440,13 @@
       "notFound": "Cette tâche est introuvable.",
       "createFailed": "Impossible de créer la tâche. Réessayez.",
       "saveFailed": "Enregistrement impossible. Réessayez.",
-      "moveFailed": "Impossible de déplacer la tâche. Réessayez."
+      "moveFailed": "Impossible de déplacer la tâche. Réessayez.",
+      "statusColumn": {
+        "todo": "À FAIRE",
+        "in_progress": "EN COURS",
+        "in_review": "EN REVUE",
+        "done": "TERMINÉ"
+      }
     },
     "error": {
       "load": "Impossible de charger les quêtes.",

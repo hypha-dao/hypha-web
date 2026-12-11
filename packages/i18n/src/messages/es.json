@@ -6394,8 +6394,22 @@
       "milestone": "Hito",
       "assignee": "Asignado",
       "assignees": "ASIGNADOS",
-      "type": "TIPO",
-      "status": "ESTADO",
+      "type": {
+        "label": "TIPO",
+        "design": "Diseño",
+        "engineering": "Ingeniería",
+        "research": "Investigación",
+        "content": "Contenido",
+        "qa": "QA",
+        "ops": "Operaciones"
+      },
+      "status": {
+        "label": "ESTADO",
+        "todo": "Por hacer",
+        "in_progress": "En curso",
+        "in_review": "En revisión",
+        "done": "Hecho"
+      },
       "search": "Buscar",
       "searchPlaceholder": "Buscar tareas",
       "filterAll": "Todos",
@@ -6443,7 +6457,13 @@
       "notFound": "No se encontró esta tarea.",
       "createFailed": "No se pudo crear la tarea. Inténtalo de nuevo.",
       "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
-      "moveFailed": "No se pudo mover la tarea. Inténtalo de nuevo."
+      "moveFailed": "No se pudo mover la tarea. Inténtalo de nuevo.",
+      "statusColumn": {
+        "todo": "POR HACER",
+        "in_progress": "EN CURSO",
+        "in_review": "EN REVISIÓN",
+        "done": "HECHO"
+      }
     },
     "error": {
       "load": "No se pudieron cargar las misiones.",

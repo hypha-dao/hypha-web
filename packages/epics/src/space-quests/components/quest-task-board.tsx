@@ -3,9 +3,7 @@
 import {
   QUEST_TASK_STATUSES,
   QUEST_TASK_STATUS_COLORS,
-  QUEST_TASK_STATUS_COLUMN_LABELS,
   QUEST_TASK_TYPES,
-  QUEST_TASK_TYPE_LABELS,
   questTaskCounts,
   type QuestMilestoneRecord,
   type QuestTaskRecord,
@@ -169,7 +167,10 @@ export function QuestTaskBoard({
   return (
     <div className="space-y-4" data-testid="quest-task-board">
       {moveError ? (
-        <p className="border border-error-6 bg-background-2 px-3 py-2 text-[12px] text-error-11">
+        <p
+          className="border border-error-6 bg-background-2 px-3 py-2 text-[12px] text-error-11"
+          role="alert"
+        >
           {moveError}
         </p>
       ) : null}
@@ -226,7 +227,7 @@ export function QuestTaskBoard({
           </label>
           <label className="space-y-1">
             <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
-              {t('tasks.type')}
+              {t('tasks.type.label')}
             </span>
             <Select
               value={filters.type}
@@ -241,7 +242,7 @@ export function QuestTaskBoard({
                 <SelectItem value="all">{t('tasks.filterAll')}</SelectItem>
                 {QUEST_TASK_TYPES.map((type) => (
                   <SelectItem key={type} value={type}>
-                    {QUEST_TASK_TYPE_LABELS[type]}
+                    {t(`tasks.type.${type}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -287,7 +288,7 @@ export function QuestTaskBoard({
             htmlFor="quest-task-board-mobile-status"
             className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
           >
-            {t('tasks.status')}
+            {t('tasks.status.label')}
           </label>
           <Select
             value={mobileStatus}
@@ -305,7 +306,7 @@ export function QuestTaskBoard({
               {QUEST_TASK_STATUSES.map((status) => (
                 <SelectItem key={status} value={status}>
                   <span className="inline-flex items-center gap-2">
-                    <span>{QUEST_TASK_STATUS_COLUMN_LABELS[status]}</span>
+                    <span>{t(`tasks.statusColumn.${status}`)}</span>
                     <span className="text-muted-foreground">
                       ({grouped[status].length})
                     </span>
@@ -353,7 +354,7 @@ export function QuestTaskBoard({
                 }}
               >
                 <span className="truncate text-xs font-semibold uppercase tracking-wide text-foreground">
-                  {QUEST_TASK_STATUS_COLUMN_LABELS[status]}
+                  {t(`tasks.statusColumn.${status}`)}
                 </span>
                 <span className="flex items-center gap-2">
                   <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
@@ -364,7 +365,7 @@ export function QuestTaskBoard({
                       type="button"
                       className="text-neutral-11 hover:text-foreground"
                       aria-label={t('tasks.addToColumn', {
-                        status: QUEST_TASK_STATUS_COLUMN_LABELS[status],
+                        status: t(`tasks.statusColumn.${status}`),
                       })}
                       onClick={() => onNewTask({ status })}
                     >
@@ -414,9 +415,11 @@ export function QuestTaskBoard({
                           clearDragState();
                           return;
                         }
-                        void onMoveStatus(task, status).catch(() => {
-                          setMoveError(t('tasks.moveFailed'));
-                        });
+                        void onMoveStatus(task, status)
+                          .then(() => setMoveError(null))
+                          .catch(() => {
+                            setMoveError(t('tasks.moveFailed'));
+                          });
                         clearDragState();
                       }
                     : undefined
@@ -426,7 +429,7 @@ export function QuestTaskBoard({
                   <div className="overflow-hidden border border-dashed border-border/70 bg-transparent px-3.5 py-3">
                     <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {t('tasks.dropToMove', {
-                        status: QUEST_TASK_STATUS_COLUMN_LABELS[status],
+                        status: t(`tasks.statusColumn.${status}`),
                       })}
                     </p>
                     <p className="line-clamp-2 text-sm font-medium text-foreground">

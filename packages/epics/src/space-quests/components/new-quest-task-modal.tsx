@@ -2,9 +2,7 @@
 
 import {
   QUEST_TASK_STATUSES,
-  QUEST_TASK_STATUS_LABELS,
   QUEST_TASK_TYPES,
-  QUEST_TASK_TYPE_LABELS,
   type QuestMilestoneRecord,
   type QuestTaskStatus,
   type QuestTaskType,
@@ -79,7 +77,7 @@ export function NewQuestTaskModal({
   const [memberOpen, setMemberOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [attempted, setAttempted] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -92,7 +90,7 @@ export function NewQuestTaskModal({
     setMemberQuery('');
     setAttempted(false);
     setSaving(false);
-    setCreateError(null);
+    setSubmitError(null);
   }, [initialMilestoneId, initialStatus, milestones, open]);
 
   const titleError = attempted && !title.trim();
@@ -113,7 +111,7 @@ export function NewQuestTaskModal({
 
   const handleCreate = async () => {
     setAttempted(true);
-    setCreateError(null);
+    setSubmitError(null);
     if (!title.trim() || !(milestoneId > 0)) return;
     setSaving(true);
     try {
@@ -127,7 +125,7 @@ export function NewQuestTaskModal({
       });
       onOpenChange(false);
     } catch {
-      setCreateError(t('tasks.createFailed'));
+      setSubmitError(t('tasks.createFailed'));
     } finally {
       setSaving(false);
     }
@@ -216,7 +214,7 @@ export function NewQuestTaskModal({
                 ) : null}
               </div>
               <div className="space-y-1.5">
-                <span className={LABEL_CLASS}>{t('tasks.status')}</span>
+                <span className={LABEL_CLASS}>{t('tasks.status.label')}</span>
                 <Select
                   value={status}
                   onValueChange={(value) => setStatus(value as QuestTaskStatus)}
@@ -230,7 +228,7 @@ export function NewQuestTaskModal({
                   <SelectContent>
                     {QUEST_TASK_STATUSES.map((item) => (
                       <SelectItem key={item} value={item}>
-                        {QUEST_TASK_STATUS_LABELS[item]}
+                        {t(`tasks.status.${item}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -238,7 +236,7 @@ export function NewQuestTaskModal({
               </div>
             </div>
             <div className="space-y-1.5">
-              <span className={LABEL_CLASS}>{t('tasks.type')}</span>
+              <span className={LABEL_CLASS}>{t('tasks.type.label')}</span>
               <div className="flex flex-wrap gap-1.5">
                 {QUEST_TASK_TYPES.map((item) => (
                   <button
@@ -252,7 +250,7 @@ export function NewQuestTaskModal({
                         : 'border-border text-neutral-11 hover:border-foreground/40',
                     )}
                   >
-                    {QUEST_TASK_TYPE_LABELS[item]}
+                    {t(`tasks.type.${item}`)}
                   </button>
                 ))}
               </div>
@@ -346,8 +344,8 @@ export function NewQuestTaskModal({
             </div>
           </div>
           <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3">
-            {createError ? (
-              <p className="mr-auto text-[12px] text-error-11">{createError}</p>
+            {submitError ? (
+              <p className="mr-auto text-[12px] text-error-11">{submitError}</p>
             ) : null}
             <Button
               type="button"

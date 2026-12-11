@@ -422,9 +422,14 @@ describe('quest detail pages: what they serve', () => {
     expect(questDetailHrefs(sectionHref, 'q 1')).toEqual({
       list: '/en/quests',
       quest: '/en/quests/q%201',
+      tasks: '/en/quests/q%201/tasks',
     });
     expect(
       questDetailHrefs(sectionHref, 'q1', { detailView: 'full-app' }),
-    ).toEqual({ list: '/en/quests', quest: '/en/quests' });
+    ).toEqual({
+      list: '/en/quests',
+      quest: '/en/quests',
+      tasks: '/en/quests/q1/tasks',
+    });
   });
 });

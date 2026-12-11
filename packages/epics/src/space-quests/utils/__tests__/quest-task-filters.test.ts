@@ -130,4 +130,14 @@ describe('quest task board filters', () => {
       }),
     ).toBe('/embed/space-one/en/quests/q1/tasks?client=client-one');
   });
+
+  it('uses an explicit tasks href and keeps its query string', () => {
+    expect(
+      questTasksHref('q1', '/en/dho/space-one/quests/q1', {
+        list: '/embed/space-one/en/quests?client=client-one',
+        quest: '/embed/space-one/en/quests?client=client-one',
+        tasks: '/embed/space-one/en/quests/q1/tasks?client=client-one',
+      }),
+    ).toBe('/embed/space-one/en/quests/q1/tasks?client=client-one');
+  });
 });

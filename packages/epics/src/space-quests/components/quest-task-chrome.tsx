@@ -2,12 +2,11 @@
 
 import {
   QUEST_TASK_STATUS_COLORS,
-  QUEST_TASK_STATUS_LABELS,
-  QUEST_TASK_TYPE_LABELS,
   type QuestTaskStatus,
   type QuestTaskType,
 } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
+import { useTranslations } from 'next-intl';
 import { PersonAvatar } from '../../people/components/person-avatar';
 
 export function QuestTaskTypeTag({
@@ -17,6 +16,7 @@ export function QuestTaskTypeTag({
   type: QuestTaskType;
   className?: string;
 }) {
+  const t = useTranslations('SpaceQuests');
   return (
     <span
       className={cn(
@@ -24,7 +24,7 @@ export function QuestTaskTypeTag({
         className,
       )}
     >
-      {QUEST_TASK_TYPE_LABELS[type]}
+      {t(`tasks.type.${type}`)}
     </span>
   );
 }
@@ -36,6 +36,7 @@ export function QuestTaskStatusBadge({
   status: QuestTaskStatus;
   className?: string;
 }) {
+  const t = useTranslations('SpaceQuests');
   const color = QUEST_TASK_STATUS_COLORS[status];
   return (
     <span
@@ -45,7 +46,7 @@ export function QuestTaskStatusBadge({
       )}
       style={{ color, backgroundColor: `${color}18` }}
     >
-      {QUEST_TASK_STATUS_LABELS[status]}
+      {t(`tasks.status.${status}`)}
     </span>
   );
 }
