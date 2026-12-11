@@ -93,6 +93,8 @@ function setup(
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
+    questTaskUrl: (space, quest, task) =>
+      `https://app.example/en/dho/${space}/quests/${quest}/tasks/${task}`,
     questDraftUrl: (space, id) =>
       `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,
@@ -279,6 +281,8 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_signal_discussion',
       'hypha_list_quests',
       'hypha_get_quest',
+      'hypha_list_quest_tasks',
+      'hypha_get_quest_task',
     ]);
 
     const list = await client.callTool({
@@ -449,7 +453,14 @@ describe('the write tool and the step-up (#2744)', () => {
     },
   );
 
-  it.each(['hypha_create_quest_draft', 'hypha_post_quest_update'])(
+  it.each([
+    'hypha_create_quest_draft',
+    'hypha_post_quest_update',
+    'hypha_create_quest_task',
+    'hypha_update_quest_task',
+    'hypha_update_quest',
+    'hypha_delete_quest',
+  ])(
     '%s without quests:write gets a step-up for quests:write, with the quest text (#2610 batch 4b)',
     async (name) => {
       const { handlers } = withWrite();
@@ -539,13 +550,20 @@ describe('the write tool and the step-up (#2744)', () => {
     });
     const client = await connectClient(handlers, token);
     const names = (await client.listTools()).tools.map((t) => t.name);
-    expect(names.slice(-6)).toEqual([
+    const writes = names.filter(
+      (_, i) => i >= names.indexOf('hypha_create_signal'),
+    );
+    expect(writes).toEqual([
       'hypha_create_signal',
       'hypha_update_signal',
       'hypha_vote_signal',
       'hypha_comment_signal',
       'hypha_create_quest_draft',
       'hypha_post_quest_update',
+      'hypha_create_quest_task',
+      'hypha_update_quest_task',
+      'hypha_update_quest',
+      'hypha_delete_quest',
     ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',
@@ -582,6 +600,10 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(names).not.toContain('hypha_comment_signal');
     expect(names).not.toContain('hypha_create_quest_draft');
     expect(names).not.toContain('hypha_post_quest_update');
+    expect(names).not.toContain('hypha_create_quest_task');
+    expect(names).not.toContain('hypha_update_quest_task');
+    expect(names).not.toContain('hypha_update_quest');
+    expect(names).not.toContain('hypha_delete_quest');
     await client.close();
   });
 });

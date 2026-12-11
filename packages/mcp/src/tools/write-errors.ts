@@ -90,28 +90,82 @@ export function listSignalsFailureText(failure: Failure): string {
  */
 export function questWriteFailureText(
   failure: Failure,
-  kind: 'draft' | 'update',
+  kind: 'draft' | 'update' | 'task' | 'quest' | 'delete',
 ): string {
   switch (failure.code) {
     case 'forbidden':
-      return failure.field === 'quest'
-        ? ERRORS.questMemberOnly
+      return failure.field === 'lead'
+        ? ERRORS.questLeadOnly
+        : failure.field === 'quest'
+        ? kind === 'task'
+          ? ERRORS.questTaskMemberOnly
+          : kind === 'quest' || kind === 'delete'
+          ? ERRORS.questEditMemberOnly
+          : ERRORS.questMemberOnly
         : ERRORS.questWriteNotAllowed;
     case 'archived':
-      return ERRORS.questArchived;
+      return kind === 'task'
+        ? ERRORS.questTaskArchived
+        : kind === 'quest'
+        ? ERRORS.questEditArchived
+        : ERRORS.questArchived;
     case 'not_active':
-      return ERRORS.questNotActive;
+      return kind === 'task'
+        ? ERRORS.questTaskNotActive
+        : kind === 'quest'
+        ? ERRORS.questEditNotActive
+        : ERRORS.questNotActive;
+    case 'conflict':
+      return failure.field === 'ratified'
+        ? ERRORS.questDeleteBlocked
+        : writeFailureText(failure);
     case 'limit_reached':
       return ERRORS.questDraftLimit;
     case 'invalid_input':
       return failure.field === 'milestone'
-        ? ERRORS.invalidMilestone
+        ? kind === 'task'
+          ? ERRORS.invalidTaskMilestone
+          : ERRORS.invalidMilestone
+        : failure.field === 'assignees'
+        ? ERRORS.invalidAssignees
+        : failure.field === 'assigneesRoster'
+        ? ERRORS.assigneesNoRoster
+        : failure.field === 'assigneesAmbiguous'
+        ? ERRORS.assigneesAmbiguous
+        : failure.field === 'checklist'
+        ? ERRORS.invalidChecklist
+        : failure.field === 'lead' || failure.field === 'leadRoster'
+        ? failure.field === 'leadRoster'
+          ? ERRORS.peopleNoRoster
+          : ERRORS.invalidLead
+        : failure.field === 'leadAmbiguous'
+        ? ERRORS.peopleAmbiguous
+        : failure.field === 'members' || failure.field === 'membersRoster'
+        ? failure.field === 'membersRoster'
+          ? ERRORS.peopleNoRoster
+          : ERRORS.invalidMembers
+        : failure.field === 'membersAmbiguous'
+        ? ERRORS.peopleAmbiguous
+        : failure.field === 'owner' || failure.field === 'ownerRoster'
+        ? failure.field === 'ownerRoster'
+          ? ERRORS.peopleNoRoster
+          : ERRORS.invalidOwner
+        : failure.field === 'ownerAmbiguous'
+        ? ERRORS.peopleAmbiguous
+        : failure.field === 'deliverables'
+        ? ERRORS.invalidDeliverables
+        : failure.field === 'empty'
+        ? ERRORS.questPatchEmpty
         : writeFailureText(failure);
     default:
       return writeFailureText(
         failure,
         kind === 'draft'
           ? ERRORS.questDraftRateLimited
+          : kind === 'task'
+          ? ERRORS.questTaskRateLimited
+          : kind === 'quest' || kind === 'delete'
+          ? ERRORS.questEditRateLimited
           : ERRORS.questUpdateRateLimited,
       );
   }

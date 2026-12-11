@@ -86,4 +86,12 @@ describe('manual quest deliverable URLs', () => {
       expect(questSchemaErrorPayload(other.error).error).not.toMatch(/^\s*\[/);
     }
   });
+
+  it('accepts a milestone PATCH without nested tasks', () => {
+    expect(
+      schemaPatchSpaceQuest.safeParse({
+        milestones: [{ name: 'M1' }],
+      }).success,
+    ).toBe(true);
+  });
 });

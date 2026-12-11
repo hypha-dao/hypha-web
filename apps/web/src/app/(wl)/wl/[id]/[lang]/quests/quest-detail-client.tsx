@@ -24,10 +24,12 @@ export function WhiteLabelQuestDetail({
   spaceSlug,
   questSlug,
   tab,
+  taskSlug = null,
 }: {
   spaceSlug: string;
   questSlug: string;
   tab: SpaceQuestDetailTab;
+  taskSlug?: string | null;
 }) {
   const sectionHref = useWhiteLabelSectionHref();
   const detailView = useWhiteLabel()?.detailView;
@@ -41,6 +43,7 @@ export function WhiteLabelQuestDetail({
       spaceSlug={spaceSlug}
       questSlug={questSlug}
       tab={tab}
+      taskSlug={taskSlug}
       hrefs={hrefs}
     />
   );

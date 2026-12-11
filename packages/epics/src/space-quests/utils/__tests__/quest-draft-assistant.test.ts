@@ -71,6 +71,149 @@ describe('quest-draft-assistant', () => {
     expect(findNextUnfilledQuestStep(next, 'goal')).toBe('scope');
   });
 
+  it('keeps existing milestone tasks when the assistant restates milestones', () => {
+    const current: QuestDraftStateSnapshot = {
+      ...emptyDraft,
+      milestones: [
+        {
+          name: 'Design the board',
+          description: 'Ship the board',
+          dueDate: null,
+          ownerName: 'Vlad Hramtsov',
+          ownerPersonId: 56,
+          status: 'not_started',
+          tasks: [{ title: 'Draw columns', type: 'design' }],
+        },
+      ],
+    };
+    const { next } = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [
+          { name: 'Design the board', description: 'Ship the board' },
+        ],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Vlad Hramtsov',
+    });
+    expect(next.milestones[0]?.tasks).toEqual([
+      { title: 'Draw columns', type: 'design' },
+    ]);
+  });
+
+  it('keeps milestone tasks by index when names do not match', () => {
+    const current: QuestDraftStateSnapshot = {
+      ...emptyDraft,
+      milestones: [
+        {
+          name: 'Draw the board',
+          description: 'Ship the board',
+          dueDate: null,
+          ownerName: 'Vlad Hramtsov',
+          ownerPersonId: 56,
+          status: 'not_started',
+          tasks: [{ title: 'Draw columns', type: 'design' }],
+        },
+      ],
+    };
+    const { next } = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [
+          { name: 'Design the board', description: 'Ship the board' },
+        ],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Vlad Hramtsov',
+    });
+    expect(next.milestones[0]?.tasks).toEqual([
+      { title: 'Draw columns', type: 'design' },
+    ]);
+  });
+
+  it('does not keep the old ownerPersonId when the incoming owner name is unmatched', () => {
+    const current: QuestDraftStateSnapshot = {
+      ...emptyDraft,
+      milestones: [
+        {
+          name: 'Design the board',
+          description: 'Ship the board',
+          dueDate: null,
+          ownerName: 'Alice',
+          ownerPersonId: 11,
+          status: 'not_started',
+          tasks: [],
+        },
+      ],
+    };
+    const renamed = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [{ name: 'Design the board', ownerName: 'Bob' }],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Ada Lovelace',
+    });
+    expect(renamed.next.milestones[0]?.ownerName).toBe('Bob');
+    expect(renamed.next.milestones[0]?.ownerPersonId).toBeNull();
+
+    const restated = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [
+          { name: 'Design the board', description: 'Ship the board' },
+        ],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Ada Lovelace',
+    });
+    expect(restated.next.milestones[0]?.ownerPersonId).toBe(11);
+  });
+
+  it('matches later milestone names before falling back to unused indexes', () => {
+    const current: QuestDraftStateSnapshot = {
+      ...emptyDraft,
+      milestones: [
+        {
+          name: 'A',
+          description: '',
+          dueDate: null,
+          ownerName: 'Vlad Hramtsov',
+          ownerPersonId: 56,
+          status: 'not_started',
+          tasks: [{ title: 'a1' }],
+        },
+        {
+          name: 'B',
+          description: '',
+          dueDate: null,
+          ownerName: 'Vlad Hramtsov',
+          ownerPersonId: 56,
+          status: 'not_started',
+          tasks: [{ title: 'b1' }],
+        },
+      ],
+    };
+    const { next } = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [{ name: 'New' }, { name: 'A' }, { name: 'B' }],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Vlad Hramtsov',
+    });
+    expect(next.milestones.map((milestone) => milestone.name)).toEqual([
+      'New',
+      'A',
+      'B',
+    ]);
+    expect(next.milestones.map((milestone) => milestone.tasks)).toEqual([
+      [],
+      [{ title: 'a1' }],
+      [{ title: 'b1' }],
+    ]);
+  });
+
   it('does not invent other sections from a bulk draft request', () => {
     const withGoal: QuestDraftStateSnapshot = {
       ...emptyDraft,

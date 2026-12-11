@@ -250,6 +250,14 @@ function useChangedPublish() {
   }, []);
 }
 
+function milestoneHasTasks(row: EditableQuestMilestone): boolean {
+  return (row.tasks?.length ?? 0) > 0;
+}
+
+function unnamedMilestoneHasTasks(row: EditableQuestMilestone): boolean {
+  return row.name.trim().length === 0 && milestoneHasTasks(row);
+}
+
 function cleanEditableMilestones(
   rows: EditableQuestMilestone[],
 ): EditableQuestMilestone[] {
@@ -261,7 +269,7 @@ function cleanEditableMilestones(
       dueDate: row.dueDate?.trim() || null,
       ownerName: row.ownerName?.trim() || null,
     }))
-    .filter((row) => row.name.length > 0);
+    .filter((row) => row.name.length > 0 || milestoneHasTasks(row));
 }
 
 function stagedQuestMember(
@@ -337,6 +345,13 @@ export type EditableQuestMilestone = {
   status: QuestMilestoneStatus;
   insertedNew?: boolean;
   wasOrder?: number;
+  tasks?: Array<{
+    title: string;
+    type?: 'design' | 'engineering' | 'research' | 'content' | 'qa' | 'ops';
+    assigneePersonId?: number | null;
+    assigneeName?: string | null;
+    assigneeAvatarUrl?: string | null;
+  }>;
 };
 
 export type EditableQuestMember = {
@@ -1067,6 +1082,11 @@ export function EditQuestMilestonesModal({
   onSave: (next: EditableQuestMilestone[]) => void;
   onLiveChange?: (next: EditableQuestMilestone[]) => void;
 }) {
+  const t = useTranslations('SpaceQuests');
+  const [pendingRemoveIndex, setPendingRemoveIndex] = useState<number | null>(
+    null,
+  );
+  const [nameError, setNameError] = useState<string | null>(null);
   const [rows, setRowsState] = useState<EditableQuestMilestone[]>(() =>
     milestones.map((milestone, index) => ({
       ...milestone,
@@ -1099,6 +1119,8 @@ export function EditQuestMilestonesModal({
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = open;
     if (open && !wasOpen) {
+      setPendingRemoveIndex(null);
+      setNameError(null);
       setRowsState(
         milestones.map((m, i) => ({
           ...m,
@@ -1121,6 +1143,7 @@ export function EditQuestMilestonesModal({
   const defaultOwnerId: number | null = null;
 
   const insertAt = (index: number) => {
+    setPendingRemoveIndex(null);
     setRows((current) => {
       const next = [...current];
       next.splice(index, 0, {
@@ -1137,10 +1160,21 @@ export function EditQuestMilestonesModal({
   };
 
   const removeAt = (index: number) => {
+    setPendingRemoveIndex(null);
     setRows((current) => current.filter((_, idx) => idx !== index));
   };
 
+  const requestRemove = (index: number) => {
+    const taskCount = rowsRef.current[index]?.tasks?.length ?? 0;
+    if (taskCount > 0) {
+      setPendingRemoveIndex(index);
+      return;
+    }
+    removeAt(index);
+  };
+
   const moveRow = (index: number, direction: -1 | 1) => {
+    setPendingRemoveIndex(null);
     setRows((current) => {
       const target = index + direction;
       if (target < 0 || target >= current.length) return current;
@@ -1164,11 +1198,25 @@ export function EditQuestMilestonesModal({
         onInteractOutside={keepMemberSelectPopoverOpen}
         onFocusOutside={keepMemberSelectPopoverOpen}
         onSave={() => {
+          if (rows.some(unnamedMilestoneHasTasks)) {
+            setNameError(t('milestones.nameRequiredWithTasks'));
+            return;
+          }
+          setNameError(null);
           onSave(cleanEditableMilestones(rows));
           onOpenChange(false);
         }}
       >
         <div className="space-y-3">
+          {nameError ? (
+            <p
+              className="text-[13px] text-error-11"
+              role="alert"
+              data-testid="milestone-name-required"
+            >
+              {nameError}
+            </p>
+          ) : null}
           {rows.map((item, idx) => {
             const order = idx + 1;
             const renumberedLabel = `M${order}`;
@@ -1191,142 +1239,190 @@ export function EditQuestMilestonesModal({
                 ) : null}
 
                 <div className="space-y-2.5 border border-border bg-background p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-neutral-11">
-                      {renumberedLabel}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Move ${renumberedLabel} up`}
-                        disabled={idx === 0}
-                        onClick={() => moveRow(idx, -1)}
-                        data-testid={`move-milestone-up-${order}`}
-                      >
-                        <ArrowUp className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Move ${renumberedLabel} down`}
-                        disabled={idx >= rows.length - 1}
-                        onClick={() => moveRow(idx, 1)}
-                        data-testid={`move-milestone-down-${order}`}
-                      >
-                        <ArrowDown className="size-4" />
-                      </Button>
-                      {rows.length > 1 ? (
-                        <button
-                          type="button"
-                          onClick={() => removeAt(idx)}
-                          className="text-xs text-neutral-11 hover:text-foreground"
-                        >
-                          Remove
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2.5 sm:flex-row">
-                    <div className="flex-1 space-y-1">
-                      <label className={LABEL_CLASS}>NAME</label>
-                      <Input
-                        value={item.name}
-                        onChange={(e) => {
-                          const next = [...rows];
-                          next[idx] = { ...item, name: e.target.value };
-                          setRows(next);
-                        }}
-                        placeholder="e.g. Draft review with stewards"
-                        className="h-10 rounded-none bg-background"
-                      />
-                    </div>
-                    <div className="w-full space-y-1 sm:w-[140px]">
-                      <label className={LABEL_CLASS}>TARGET DATE</label>
-                      <Input
-                        value={item.dueDate ?? ''}
-                        onChange={(e) => {
-                          const next = [...rows];
-                          next[idx] = { ...item, dueDate: e.target.value };
-                          setRows(next);
-                        }}
-                        placeholder="Nov 13"
-                        className="h-10 rounded-none bg-background"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                  {pendingRemoveIndex === idx ? (
                     <div
-                      className="min-w-0 flex-1 space-y-1"
-                      data-testid={`quest-milestone-owner-${order}`}
+                      className="space-y-3"
+                      data-testid="remove-milestone-confirm"
+                      role="alert"
                     >
-                      <label className={LABEL_CLASS}>OWNER</label>
-                      <QuestRosterCombobox
-                        members={ownerCatalog}
-                        allowUnassigned
-                        value={(() => {
-                          const matched = findPersonInCatalog(ownerCatalog, {
-                            id: item.ownerPersonId,
-                            name: item.ownerName,
-                          });
-                          return matched && matched.id > 0
-                            ? String(matched.id)
-                            : UNASSIGNED_MEMBER;
-                        })()}
-                        placeholder="Unassigned"
-                        onChange={(next) => {
-                          const rowsNext = [...rows];
-                          rowsNext[idx] = {
-                            ...item,
-                            ownerPersonId: next && next.id > 0 ? next.id : null,
-                            ownerName: next
-                              ? personRosterDisplayLabel(
-                                  next,
-                                  'Participant',
-                                ).trim() || null
-                              : null,
-                          };
-                          setRows(rowsNext);
-                        }}
-                      />
-                    </div>
-                    {showStatusSelect ? (
-                      <div className="w-full space-y-1 sm:w-[150px]">
-                        <label className={LABEL_CLASS}>STATUS</label>
-                        <QuestMilestoneStatusSelect
-                          value={item.status}
-                          ariaLabel="Status"
-                          className="w-full"
-                          onChange={(status) => {
-                            const next = [...rows];
-                            next[idx] = { ...item, status };
-                            setRows(next);
-                          }}
-                        />
+                      <p className="text-[13px] leading-relaxed text-neutral-11">
+                        {t('milestones.removeWithTasks', {
+                          count: item.tasks?.length ?? 0,
+                          name: item.name.trim() || renumberedLabel,
+                        })}
+                      </p>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          colorVariant="neutral"
+                          className="rounded-none"
+                          onClick={() => setPendingRemoveIndex(null)}
+                          data-testid="cancel-remove-milestone"
+                        >
+                          {t('milestones.removeKeep')}
+                        </Button>
+                        <Button
+                          type="button"
+                          className="rounded-none bg-foreground text-background hover:bg-foreground/90"
+                          onClick={() => removeAt(idx)}
+                          data-testid="confirm-remove-milestone"
+                        >
+                          {t('milestones.removeConfirm')}
+                        </Button>
                       </div>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className={LABEL_CLASS}>DESCRIPTION</label>
-                    <div className={EDITOR_FRAME}>
-                      <RichTextEditor
-                        compactToolbar
-                        markdown={item.description}
-                        onChange={(md) => {
-                          const next = [...rows];
-                          next[idx] = { ...item, description: md };
-                          setRows(next);
-                        }}
-                        placeholder="• Milestone deliverables and criteria…"
-                        bordered={false}
-                      />
                     </div>
-                  </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-neutral-11">
+                          {renumberedLabel}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Move ${renumberedLabel} up`}
+                            disabled={idx === 0}
+                            onClick={() => moveRow(idx, -1)}
+                            data-testid={`move-milestone-up-${order}`}
+                          >
+                            <ArrowUp className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Move ${renumberedLabel} down`}
+                            disabled={idx >= rows.length - 1}
+                            onClick={() => moveRow(idx, 1)}
+                            data-testid={`move-milestone-down-${order}`}
+                          >
+                            <ArrowDown className="size-4" />
+                          </Button>
+                          {rows.length > 1 ? (
+                            <button
+                              type="button"
+                              onClick={() => requestRemove(idx)}
+                              className="text-xs text-neutral-11 hover:text-foreground"
+                              data-testid={`remove-milestone-${order}`}
+                            >
+                              Remove
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2.5 sm:flex-row">
+                        <div className="flex-1 space-y-1">
+                          <label className={LABEL_CLASS}>NAME</label>
+                          <Input
+                            value={item.name}
+                            onChange={(e) => {
+                              const next = [...rows];
+                              next[idx] = { ...item, name: e.target.value };
+                              setRows(next);
+                              if (
+                                nameError &&
+                                !next.some(unnamedMilestoneHasTasks)
+                              ) {
+                                setNameError(null);
+                              }
+                            }}
+                            placeholder="e.g. Draft review with stewards"
+                            className="h-10 rounded-none bg-background"
+                          />
+                        </div>
+                        <div className="w-full space-y-1 sm:w-[140px]">
+                          <label className={LABEL_CLASS}>TARGET DATE</label>
+                          <Input
+                            value={item.dueDate ?? ''}
+                            onChange={(e) => {
+                              const next = [...rows];
+                              next[idx] = { ...item, dueDate: e.target.value };
+                              setRows(next);
+                            }}
+                            placeholder="Nov 13"
+                            className="h-10 rounded-none bg-background"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2.5 sm:flex-row">
+                        <div
+                          className="min-w-0 flex-1 space-y-1"
+                          data-testid={`quest-milestone-owner-${order}`}
+                        >
+                          <label className={LABEL_CLASS}>OWNER</label>
+                          <QuestRosterCombobox
+                            members={ownerCatalog}
+                            allowUnassigned
+                            value={(() => {
+                              const matched = findPersonInCatalog(
+                                ownerCatalog,
+                                {
+                                  id: item.ownerPersonId,
+                                  name: item.ownerName,
+                                },
+                              );
+                              return matched && matched.id > 0
+                                ? String(matched.id)
+                                : UNASSIGNED_MEMBER;
+                            })()}
+                            placeholder="Unassigned"
+                            onChange={(next) => {
+                              const rowsNext = [...rows];
+                              rowsNext[idx] = {
+                                ...item,
+                                ownerPersonId:
+                                  next && next.id > 0 ? next.id : null,
+                                ownerName: next
+                                  ? personRosterDisplayLabel(
+                                      next,
+                                      'Participant',
+                                    ).trim() || null
+                                  : null,
+                              };
+                              setRows(rowsNext);
+                            }}
+                          />
+                        </div>
+                        {showStatusSelect ? (
+                          <div className="w-full space-y-1 sm:w-[150px]">
+                            <label className={LABEL_CLASS}>STATUS</label>
+                            <QuestMilestoneStatusSelect
+                              value={item.status}
+                              ariaLabel="Status"
+                              className="w-full"
+                              onChange={(status) => {
+                                const next = [...rows];
+                                next[idx] = { ...item, status };
+                                setRows(next);
+                              }}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className={LABEL_CLASS}>DESCRIPTION</label>
+                        <div className={EDITOR_FRAME}>
+                          <RichTextEditor
+                            compactToolbar
+                            markdown={item.description}
+                            onChange={(md) => {
+                              const next = [...rows];
+                              next[idx] = { ...item, description: md };
+                              setRows(next);
+                            }}
+                            placeholder="• Milestone deliverables and criteria…"
+                            bordered={false}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             );
@@ -1335,7 +1431,8 @@ export function EditQuestMilestonesModal({
 
         <button
           type="button"
-          onClick={() =>
+          onClick={() => {
+            setPendingRemoveIndex(null);
             setRows([
               ...rows,
               {
@@ -1347,8 +1444,8 @@ export function EditQuestMilestonesModal({
                 status: 'not_started',
                 insertedNew: true,
               },
-            ])
-          }
+            ]);
+          }}
           data-testid="add-milestone-at-end"
           className="text-xs font-semibold text-foreground hover:underline"
         >

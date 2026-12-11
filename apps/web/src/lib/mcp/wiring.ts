@@ -13,21 +13,27 @@ import {
   getMyMembership,
   getMyVote,
   getQuest,
+  getQuestTask,
   getSignal,
   getSignalDiscussion,
   getSpace,
   getSpaceDhoPath,
   listProposals,
   listQuests,
+  listQuestTasks,
   listMembers,
   listSignals,
   listSpaces,
   mcpClientOrigin,
+  patchQuest,
+  patchQuestTask,
   postQuestUpdate,
+  removeQuest,
   recordSignalUpvoteOnChain,
   resolveCaller,
   updateSignal,
   voteSignals,
+  writeQuestTask,
   type Failure,
   type SignalVoteMirrorEvent,
   type Caller,
@@ -37,6 +43,8 @@ import { createRateSlot } from '../authorize-request';
 import {
   createFirewallWriteRateLimiter,
   questDraftWindows,
+  questEditWindows,
+  questTaskWindows,
   questUpdateWindows,
   signalCommentWindows,
   signalCreateWindows,
@@ -86,6 +94,8 @@ const getQuestDraftLimiter = () =>
   limiterFor('quests.draft', questDraftWindows);
 const getQuestUpdateLimiter = () =>
   limiterFor('quests.update', questUpdateWindows);
+const getQuestTaskLimiter = () => limiterFor('quests.task', questTaskWindows);
+const getQuestEditLimiter = () => limiterFor('quests.edit', questEditWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -150,6 +160,8 @@ export const mcpHandlers = createMcpRequestHandlers({
       ),
     listQuests: (input, caller) => listQuests(input, { actor: caller }),
     getQuest: (input, caller) => getQuest(input, { actor: caller }),
+    listQuestTasks: (input, caller) => listQuestTasks(input, { actor: caller }),
+    getQuestTask: (input, caller) => getQuestTask(input, { actor: caller }),
     getMyVote: ({ spaceSlug, documentSlug }, caller) =>
       getMyVote({ spaceSlug, documentSlug }, { actor: caller }),
     getMyMembership: ({ spaceSlug }, caller) =>
@@ -202,6 +214,34 @@ export const mcpHandlers = createMcpRequestHandlers({
         rateLimiter: getQuestUpdateLimiter(),
       });
     },
+    createQuestTask: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return writeQuestTask(input, ctx, {
+        rateLimiter: getQuestTaskLimiter(),
+      });
+    },
+    updateQuestTask: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return patchQuestTask(input, ctx, {
+        rateLimiter: getQuestTaskLimiter(),
+      });
+    },
+    updateQuest: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return patchQuest(input, ctx, {
+        rateLimiter: getQuestEditLimiter(),
+      });
+    },
+    deleteQuest: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return removeQuest(input, ctx, {
+        rateLimiter: getQuestEditLimiter(),
+      });
+    },
   },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
   proposalUrl: (spaceSlug, proposalSlug) =>
@@ -228,6 +268,15 @@ export const mcpHandlers = createMcpRequestHandlers({
   questUrl: (spaceSlug, questSlug) =>
     getAbsoluteAppUrl(
       getSpaceDhoPath(spaceSlug, `quests/${encodeURIComponent(questSlug)}`),
+    ),
+  questTaskUrl: (spaceSlug, questSlug, taskSlug) =>
+    getAbsoluteAppUrl(
+      getSpaceDhoPath(
+        spaceSlug,
+        `quests/${encodeURIComponent(questSlug)}/tasks/${encodeURIComponent(
+          taskSlug,
+        )}`,
+      ),
     ),
   slot,
   // A write that outlives the tool deadline is still watched after the response, so its outcome

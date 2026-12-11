@@ -1505,18 +1505,48 @@ export function applyPatchToQuestDraftState({
   }
 
   if (clean.milestones && clean.milestones.length > 0) {
-    next.milestones = clean.milestones.map((m) => {
+    const used = new Set<number>();
+    const matchedRows: Array<(typeof current.milestones)[number] | undefined> =
+      Array.from({ length: clean.milestones.length });
+    clean.milestones.forEach((m, index) => {
+      const name = m.name.trim().toLowerCase();
+      const nameMatchIndex = current.milestones.findIndex(
+        (row, rowIndex) =>
+          !used.has(rowIndex) && row.name.trim().toLowerCase() === name,
+      );
+      if (nameMatchIndex >= 0) {
+        used.add(nameMatchIndex);
+        matchedRows[index] = current.milestones[nameMatchIndex];
+      }
+    });
+    clean.milestones.forEach((_, index) => {
+      if (matchedRows[index] || used.has(index) || !current.milestones[index]) {
+        return;
+      }
+      matchedRows[index] = current.milestones[index];
+      used.add(index);
+    });
+    next.milestones = clean.milestones.map((m, index) => {
+      const name = m.name.trim();
+      const matched = matchedRows[index];
       const matchedOwner = m.ownerName
         ? matchQuestMemberByName(spaceMembers, m.ownerName)
         : null;
       return {
-        name: m.name.trim(),
+        name,
         dueDate: m.dueDate?.trim() || null,
         description: questMilestoneDescriptionText(m.name, m.description),
-        ownerPersonId: matchedOwner?.personId ?? null,
+        ownerPersonId:
+          matchedOwner?.personId ??
+          (m.ownerName?.trim() ? null : matched?.ownerPersonId ?? null),
         ownerName:
-          matchedOwner?.name ?? m.ownerName?.trim() ?? viewerDisplayName,
-        status: 'not_started',
+          matchedOwner?.name ??
+          m.ownerName?.trim() ??
+          matched?.ownerName ??
+          viewerDisplayName,
+        status: matched?.status ?? 'not_started',
+        ...(matched?.id != null ? { id: matched.id } : {}),
+        tasks: matched?.tasks ?? [],
       };
     });
     updatedLabels.push('Milestones');

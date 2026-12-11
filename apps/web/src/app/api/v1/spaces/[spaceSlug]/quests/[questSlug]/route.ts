@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   appOrigin,
   deleteSpaceQuest,
+  listQuestTasksForQuest,
   questSchemaErrorPayload,
   schemaPatchSpaceQuest,
   syncSpaceQuestProposalStatuses,
@@ -34,7 +35,8 @@ export async function GET(
     if (!quest) {
       return NextResponse.json({ error: 'Quest not found' }, { status: 404 });
     }
-    return NextResponse.json(quest);
+    const tasks = await listQuestTasksForQuest({ questId: quest.id }, { db });
+    return NextResponse.json({ ...quest, tasks });
   } catch (error) {
     console.error('[space-quests.detail] failed', error);
     return NextResponse.json(

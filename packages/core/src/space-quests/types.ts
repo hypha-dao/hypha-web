@@ -2,6 +2,9 @@ import type {
   QuestHealthState,
   QuestMilestoneStatus,
   QuestStatus,
+  QuestTaskActivityKind,
+  QuestTaskStatus,
+  QuestTaskType,
   QuestUpdateKind,
 } from './constants';
 import type { OriginView } from '../origin';
@@ -21,6 +24,65 @@ export type QuestMilestoneRecord = {
   ownerPersonId: number | null;
   ownerName: string | null;
   status: QuestMilestoneStatus;
+};
+
+export type QuestTaskAssigneeRecord = {
+  personId: number;
+  name: string;
+  avatarUrl: string | null;
+};
+
+export type QuestTaskChecklistItemRecord = {
+  id: number;
+  text: string;
+  done: boolean;
+  order: number;
+};
+
+export type QuestTaskActivityRecord = {
+  id: number;
+  taskId: number;
+  actorId: number | null;
+  actorName: string;
+  actorAvatarUrl: string | null;
+  kind: QuestTaskActivityKind;
+  from?: string | null;
+  to?: string | null;
+  assigneeId?: number | null;
+  assigneeName?: string | null;
+  createdAt: string;
+};
+
+export type QuestTaskRecord = {
+  id: number;
+  questId: number;
+  milestoneId: number;
+  slug: string;
+  title: string;
+  description: string;
+  status: QuestTaskStatus;
+  type: QuestTaskType;
+  assigneeIds: number[];
+  assignees: QuestTaskAssigneeRecord[];
+  checklist: QuestTaskChecklistItemRecord[];
+  activity: QuestTaskActivityRecord[];
+  createdByPersonId: number | null;
+  createdByName: string | null;
+  createdByAvatarUrl: string | null;
+  chatRoomId: string | null;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type QuestDraftTaskInput = {
+  title: string;
+  type?: QuestTaskType;
+  description?: string;
+  status?: QuestTaskStatus;
+  assigneePersonId?: number | null;
+  assigneeName?: string | null;
+  assigneeAvatarUrl?: string | null;
 };
 
 export type QuestMemberRecord = {
@@ -146,6 +208,7 @@ export type QuestRecord = {
   members: QuestMemberRecord[];
   deliverables: QuestDeliverableRecord[];
   updates: QuestUpdateRecord[];
+  tasks: QuestTaskRecord[];
   latestUpdateLine: string | null;
   latestUpdateAt: string;
   createdAt: string;
@@ -189,6 +252,7 @@ export type QuestDraftInput = {
     ownerPersonId?: number | null;
     ownerName: string | null;
     status?: QuestMilestoneStatus;
+    tasks?: QuestDraftTaskInput[];
   }>;
   members: Array<{
     personId?: number | null;

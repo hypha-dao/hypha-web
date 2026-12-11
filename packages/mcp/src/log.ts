@@ -20,6 +20,7 @@ const WRITE_ALLOWED = [
   'spaceId',
   'signalId',
   'questId',
+  'taskId',
   'draftId',
   'duplicate',
   'changed',
@@ -52,7 +53,15 @@ const DISCUSSION_REASONS: Record<DiscussionReason, true> = {
 
 /** Fixed words a write line may carry; anything else is dropped. */
 const WRITE_WORDS = {
-  action: new Set(['create', 'update', 'vote', 'comment', 'draft', 'post']),
+  action: new Set([
+    'create',
+    'update',
+    'vote',
+    'comment',
+    'draft',
+    'post',
+    'delete',
+  ]),
   // Why a discussion write was refused (the `DiscussionReason` list of core).
   reason: new Set(Object.keys(DISCUSSION_REASONS)),
   vote: new Set(['up', 'down', 'remove']),
@@ -66,6 +75,21 @@ const AUDIT_FIELDS = new Set([
   'type',
   'board',
   'archived',
+  'status',
+  'milestone',
+  'assignees',
+  'checklist',
+  'goal',
+  'scopeIn',
+  'scopeOut',
+  'successCriteria',
+  'rewards',
+  'targetDate',
+  'lead',
+  'health',
+  'milestones',
+  'members',
+  'deliverables',
 ]);
 
 const MAX_STRING = 200;

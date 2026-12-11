@@ -115,11 +115,13 @@ export const WL_SERVED_DETAIL_PATTERNS: readonly (readonly string[])[] = [
   ['agreements', 'proposal', ':', 'voters'],
   ['coherence', 'signal', ':'],
   ['pipeline', 'track', ':'],
-  // Quest detail: Overview and Updates. The create page (`quests/new`, see
-  // `isCreateFlow`) is not served here; Settings is served only when the
+  // Quest detail: Overview, Updates, and Tasks. The create page (`quests/new`,
+  // see `isCreateFlow`) is not served here; Settings is served only when the
   // client enabled `quest` (`WL_SERVED_DETAIL_NEEDING`).
   ['quests', ':'],
   ['quests', ':', 'updates'],
+  ['quests', ':', 'tasks'],
+  ['quests', ':', 'tasks', ':'],
 ];
 
 /**

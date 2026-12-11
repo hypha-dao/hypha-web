@@ -3,6 +3,15 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.19.0
+
+- Quest management (#2978): new write tools, offered only while writes are on and with `quests:write`: `hypha_update_quest` (title, goal, scope, success criteria, rewards, target date, board, lead, status, health, milestones by `order`, members and deliverables; people named by `hypha_list_members` `handle`; no person ids, proposal-document link or settings flags) and `hypha_delete_quest` (`destructiveHint: true`; lead, or the creator of a still-proposed quest; refused when the proposal has been accepted). `hypha_get_quest` names who can edit or delete. New error texts for lead-only, empty patch, ratified delete, named people, deliverables, rate limit and timeouts.
+
+## 1.18.0
+
+- Quest tasks (#2978): new read tools `hypha_list_quest_tasks` and `hypha_get_quest_task` (checklist, assignees by display name, status, type, milestone order, activity on get; no person ids, avatars or chat rooms; no delete). New write tools, offered only while writes are on and with `quests:write`: `hypha_create_quest_task` and `hypha_update_quest_task` (assignees named by `hypha_list_members` `handle`; milestone by `order`; checklist up to 50). `hypha_get_quest` now includes a compact first page of tasks and says who can edit them. There is no delete; drafts still name no people, so create-draft does not take tasks.
+- New error texts for quest-task membership, archived or inactive quests, milestone, assignees, checklist, rate limit and timeouts. The `quests:write` step-up text names task writes too.
+
 ## 1.17.0
 
 - `hypha_create_signal` and `hypha_comment_signal` (#2873): new optional `mention`, up to 10 members or delegates named by the `handle` of `hypha_list_members`. On create, Hypha adds them to the signal's discussion and posts one message that mentions them, as the user, as the app's tag step does; on a comment, they are added and mentioned in the comment (their mentions open the message, shown as names). The signal then comes first for them in `hypha_list_signals` (needs their response) until they reply, react or vote. New result fields `mentioned` (names) and `notMentioned` (name and a fixed reason: `no_chat_account`, `not_added`, `pending`, `discussion_not_ready`, `not_connected`, `already_created`); never an id. The text asks the AI app to name the people who need to respond whenever it proposes a signal or a question, and to show the user that list before writing. The comment text no longer says that mentions are not supported; `hypha_create_signal` no longer says that it notifies nobody; the `hypha_list_members` text points to `mention`. New error texts for a handle that is not a member or delegate, for a space with no on-chain members, and for two people whose handles look the same (nothing is written). The server instructions carry one line on it.

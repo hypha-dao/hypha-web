@@ -75,6 +75,7 @@ import type {
 } from '../validation';
 import type { z } from 'zod';
 import { getSpaceQuestBySlug } from './queries';
+import { insertDraftTasksForMilestones } from './task-mutations';
 import { originToColumns, type Origin } from '../../origin';
 
 /** Every quest writer takes the origin of the path that called it; it never comes from input. */
@@ -373,123 +374,156 @@ export async function createSpaceQuest(
     personIds: [
       leadPersonId,
       ...input.members.map((member) => member.personId),
+      ...uniquePositiveIds(
+        input.milestones.flatMap((milestone) =>
+          (milestone.tasks ?? []).map((task) => task.assigneePersonId),
+        ),
+      ),
     ],
     actorId: actor?.id ?? null,
     db,
   });
   if (rosterError) return { ok: false, error: rosterError };
 
-  const [created] = await db
-    .insert(spaceQuests)
-    .values({
-      spaceId: space.id,
-      slug,
-      name: input.name.trim(),
-      goal: input.goal.trim(),
-      scopeIn,
-      scopeOut,
-      scopeInMarkdown,
-      scopeOutMarkdown,
-      successCriteria: input.successCriteria.trim(),
-      rewards: input.rewards.filter(
-        (r) => r.amount.trim().length > 0 && r.token.trim().length > 0,
-      ),
-      status: 'proposed',
-      domain: input.domain?.trim() || null,
-      targetDate: input.targetDate?.trim() || null,
-      leadPersonId,
-      leadName,
-      creatorPersonId: actor?.id ?? null,
-      proposalDocumentId: null,
-      healthState: NEW_QUEST_HEALTH_RECORD.healthState,
-      healthMarker: NEW_QUEST_HEALTH_RECORD.healthMarker,
-      healthSummary: NEW_QUEST_HEALTH_RECORD.healthSummary,
-      healthUpdatedAt: new Date(),
-      deliverablesEnabled: (input.deliverables ?? []).some(
-        (item) => item.name.trim().length > 0,
-      ),
-      ...originColumns,
+  let createdSlug: string | null = null;
+  let writeError: SpaceQuestWriteError | null = null;
+  await db
+    .transaction(async (tx) => {
+      const [created] = await tx
+        .insert(spaceQuests)
+        .values({
+          spaceId: space.id,
+          slug,
+          name: input.name.trim(),
+          goal: input.goal.trim(),
+          scopeIn,
+          scopeOut,
+          scopeInMarkdown,
+          scopeOutMarkdown,
+          successCriteria: input.successCriteria.trim(),
+          rewards: input.rewards.filter(
+            (r) => r.amount.trim().length > 0 && r.token.trim().length > 0,
+          ),
+          status: 'proposed',
+          domain: input.domain?.trim() || null,
+          targetDate: input.targetDate?.trim() || null,
+          leadPersonId,
+          leadName,
+          creatorPersonId: actor?.id ?? null,
+          proposalDocumentId: null,
+          healthState: NEW_QUEST_HEALTH_RECORD.healthState,
+          healthMarker: NEW_QUEST_HEALTH_RECORD.healthMarker,
+          healthSummary: NEW_QUEST_HEALTH_RECORD.healthSummary,
+          healthUpdatedAt: new Date(),
+          deliverablesEnabled: (input.deliverables ?? []).some(
+            (item) => item.name.trim().length > 0,
+          ),
+          ...originColumns,
+        })
+        .returning();
+
+      if (!created) {
+        writeError = 'invalid_input';
+        throw new Error('quest-create-aborted');
+      }
+      createdSlug = created.slug;
+
+      const deliverables = input.deliverables ?? [];
+      if (deliverables.length > 0) {
+        await tx.insert(spaceQuestDeliverables).values(
+          deliverables.map((item, idx) => ({
+            questId: created.id,
+            order: idx + 1,
+            name: item.name.trim(),
+            url: item.url?.trim() || null,
+            note: item.note?.trim() || null,
+            updatedByPersonId: actor?.id ?? null,
+            updatedByName: actorName,
+          })),
+        );
+      }
+
+      if (input.milestones.length > 0) {
+        const insertedMilestones = await tx
+          .insert(spaceQuestMilestones)
+          .values(
+            input.milestones.map((m, idx) => ({
+              questId: created.id,
+              order: idx + 1,
+              name: m.name.trim(),
+              description: m.description ?? '',
+              dueDate: m.dueDate?.trim() || null,
+              ownerPersonId: m.ownerPersonId ?? null,
+              ownerName: m.ownerName?.trim() || null,
+              status: m.status ?? 'not_started',
+            })),
+          )
+          .returning();
+        await insertDraftTasksForMilestones({
+          questId: created.id,
+          milestones: insertedMilestones.map((row, idx) => ({
+            id: row.id,
+            order: row.order,
+            tasks: input.milestones[idx]?.tasks,
+          })),
+          actor: actor ?? {},
+          db: tx as DbConfig['db'],
+        });
+      }
+
+      const membersToInsert = withoutPlaceholderLeadDuplicates(
+        input.members.length > 0
+          ? input.members
+          : [
+              {
+                personId: leadPersonId,
+                memberName: leadName,
+                memberAvatarUrl: actor?.avatarUrl ?? null,
+                roleLabel: 'Lead',
+                responsibilities: [],
+              },
+            ],
+      );
+
+      await tx.insert(spaceQuestMembers).values(
+        membersToInsert.map((m, idx) => ({
+          questId: created.id,
+          personId: m.personId ?? null,
+          memberName: m.memberName.trim(),
+          memberAvatarUrl: m.memberAvatarUrl ?? null,
+          roleLabel:
+            m.roleLabel?.trim() || (idx === 0 ? 'Lead' : 'Participant'),
+          responsibilities: (m.responsibilities ?? [])
+            .map((r) => r.trim())
+            .filter(Boolean),
+          order: idx + 1,
+        })),
+      );
+
+      await tx.insert(spaceQuestUpdates).values({
+        questId: created.id,
+        authorPersonId: actor?.id ?? null,
+        authorName: leadName,
+        authorAvatarUrl: actor?.avatarUrl ?? null,
+        kind: 'post',
+        milestoneOrder: null,
+        milestoneLabel: null,
+        text:
+          created.status === 'proposed'
+            ? 'proposed, waiting for votes'
+            : 'created the quest',
+        links: [],
+        ...originColumns,
+      });
     })
-    .returning();
-
-  if (!created) return { ok: false, error: 'invalid_input' };
-
-  const deliverables = input.deliverables ?? [];
-  if (deliverables.length > 0) {
-    await db.insert(spaceQuestDeliverables).values(
-      deliverables.map((item, idx) => ({
-        questId: created.id,
-        order: idx + 1,
-        name: item.name.trim(),
-        url: item.url?.trim() || null,
-        note: item.note?.trim() || null,
-        updatedByPersonId: actor?.id ?? null,
-        updatedByName: actorName,
-      })),
-    );
-  }
-
-  if (input.milestones.length > 0) {
-    await db.insert(spaceQuestMilestones).values(
-      input.milestones.map((m, idx) => ({
-        questId: created.id,
-        order: idx + 1,
-        name: m.name.trim(),
-        description: m.description ?? '',
-        dueDate: m.dueDate?.trim() || null,
-        ownerPersonId: m.ownerPersonId ?? null,
-        ownerName: m.ownerName?.trim() || null,
-        status: m.status ?? 'not_started',
-      })),
-    );
-  }
-
-  const membersToInsert = withoutPlaceholderLeadDuplicates(
-    input.members.length > 0
-      ? input.members
-      : [
-          {
-            personId: leadPersonId,
-            memberName: leadName,
-            memberAvatarUrl: actor?.avatarUrl ?? null,
-            roleLabel: 'Lead',
-            responsibilities: [],
-          },
-        ],
-  );
-
-  await db.insert(spaceQuestMembers).values(
-    membersToInsert.map((m, idx) => ({
-      questId: created.id,
-      personId: m.personId ?? null,
-      memberName: m.memberName.trim(),
-      memberAvatarUrl: m.memberAvatarUrl ?? null,
-      roleLabel: m.roleLabel?.trim() || (idx === 0 ? 'Lead' : 'Participant'),
-      responsibilities: (m.responsibilities ?? [])
-        .map((r) => r.trim())
-        .filter(Boolean),
-      order: idx + 1,
-    })),
-  );
-
-  await db.insert(spaceQuestUpdates).values({
-    questId: created.id,
-    authorPersonId: actor?.id ?? null,
-    authorName: leadName,
-    authorAvatarUrl: actor?.avatarUrl ?? null,
-    kind: 'post',
-    milestoneOrder: null,
-    milestoneLabel: null,
-    text:
-      created.status === 'proposed'
-        ? 'proposed, waiting for votes'
-        : 'created the quest',
-    links: [],
-    ...originColumns,
-  });
+    .catch((error: unknown) => {
+      if (!writeError) throw error;
+    });
+  if (writeError) return { ok: false, error: writeError };
+  if (!createdSlug) return { ok: false, error: 'invalid_input' };
 
   const quest = await getSpaceQuestBySlug(
-    { spaceSlug, questSlug: created.slug },
+    { spaceSlug, questSlug: createdSlug },
     { db },
   );
   return quest ? { ok: true, quest } : { ok: false, error: 'not_found' };
@@ -901,6 +935,14 @@ export async function updateSpaceQuest(
     updateFields.healthUpdatedAt = now;
   }
 
+  if (
+    patch.milestones?.some(
+      (milestone) => milestone.id == null && (milestone.tasks?.length ?? 0) > 0,
+    )
+  ) {
+    return { ok: false, error: 'invalid_input' };
+  }
+
   let writeError: SpaceQuestWriteError | null = null;
   await db.transaction(async (tx) => {
     await tx
@@ -937,23 +979,42 @@ export async function updateSpaceQuest(
       .where(eq(spaceQuests.id, current.id));
 
     if (patch.milestones !== undefined) {
-      await tx
-        .delete(spaceQuestMilestones)
+      const ownedMilestoneRows = await tx
+        .select({ id: spaceQuestMilestones.id })
+        .from(spaceQuestMilestones)
         .where(eq(spaceQuestMilestones.questId, current.id));
-      if (patch.milestones.length > 0) {
-        await tx.insert(spaceQuestMilestones).values(
-          patch.milestones.map((m, idx) => ({
-            ...(typeof m.id === 'number' ? { id: m.id } : {}),
-            questId: current.id,
-            order: idx + 1,
-            name: m.name.trim(),
-            description: m.description ?? '',
-            dueDate: m.dueDate?.trim() || null,
-            ownerPersonId: m.ownerPersonId ?? null,
-            ownerName: m.ownerName?.trim() || null,
-            status: m.status ?? 'not_started',
-          })),
-        );
+      const incomingIds = new Set(
+        patch.milestones
+          .map((milestone) => milestone.id)
+          .filter((id): id is number => typeof id === 'number'),
+      );
+      const removedIds = ownedMilestoneRows
+        .map((row) => row.id)
+        .filter((id) => !incomingIds.has(id));
+      if (removedIds.length > 0) {
+        await tx
+          .delete(spaceQuestMilestones)
+          .where(inArray(spaceQuestMilestones.id, removedIds));
+      }
+      for (const [idx, milestone] of patch.milestones.entries()) {
+        const values = {
+          questId: current.id,
+          order: idx + 1,
+          name: milestone.name.trim(),
+          description: milestone.description ?? '',
+          dueDate: milestone.dueDate?.trim() || null,
+          ownerPersonId: milestone.ownerPersonId ?? null,
+          ownerName: milestone.ownerName?.trim() || null,
+          status: milestone.status ?? 'not_started',
+        };
+        if (typeof milestone.id === 'number') {
+          await tx
+            .update(spaceQuestMilestones)
+            .set(values)
+            .where(eq(spaceQuestMilestones.id, milestone.id));
+        } else {
+          await tx.insert(spaceQuestMilestones).values(values);
+        }
       }
       editEvents.push({
         text: `Updated Milestones (${patch.milestones.length} milestone${

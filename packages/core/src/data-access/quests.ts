@@ -6,7 +6,19 @@ import {
   readQuestUpdatesPage as readQuestUpdatesPageQuery,
 } from '../space-quests/server/list-quests-read';
 import { createQuestDraftUnlessDuplicate as createQuestDraftUnlessDuplicateQuery } from '../space-quests/server/draft-write-store';
-import { postSpaceQuestUpdate as postSpaceQuestUpdateQuery } from '../space-quests/server/mutations';
+import {
+  deleteSpaceQuest as deleteSpaceQuestQuery,
+  postSpaceQuestUpdate as postSpaceQuestUpdateQuery,
+  updateSpaceQuest as updateSpaceQuestQuery,
+} from '../space-quests/server/mutations';
+import {
+  getQuestTaskBySlug as getQuestTaskBySlugQuery,
+  listQuestTasksForQuest as listQuestTasksForQuestQuery,
+} from '../space-quests/server/task-queries';
+import {
+  createQuestTask as createQuestTaskQuery,
+  updateQuestTask as updateQuestTaskQuery,
+} from '../space-quests/server/task-mutations';
 import { connectionFor } from './connection';
 import type { DataRequest, WriteCtx } from './types';
 
@@ -78,4 +90,53 @@ export async function storeQuestUpdate(
     if (error instanceof QuestUpdateRolledBack) return error.result;
     throw error;
   }
+}
+
+export function listQuestTasksForQuest(
+  request: DataRequest,
+  args: Parameters<typeof listQuestTasksForQuestQuery>[0],
+) {
+  return listQuestTasksForQuestQuery(args, { db: connectionFor(request) });
+}
+
+export function getQuestTaskBySlug(
+  request: DataRequest,
+  args: Parameters<typeof getQuestTaskBySlugQuery>[0],
+) {
+  return getQuestTaskBySlugQuery(args, { db: connectionFor(request) });
+}
+
+/** The app's own task create, which checks status and quest membership itself. */
+export function createQuestTaskRecord(
+  ctx: WriteCtx,
+  args: Parameters<typeof createQuestTaskQuery>[0],
+) {
+  return createQuestTaskQuery(args, { db: connectionFor(ctx) });
+}
+
+/** The app's own task update, which checks status and quest membership itself. */
+export function updateQuestTaskRecord(
+  ctx: WriteCtx,
+  args: Parameters<typeof updateQuestTaskQuery>[0],
+) {
+  return updateQuestTaskQuery(args, { db: connectionFor(ctx) });
+}
+
+/** The app's own quest patch, which checks lead/member, archived and proposed itself. */
+export function updateSpaceQuestRecord(
+  ctx: WriteCtx,
+  args: Parameters<typeof updateSpaceQuestQuery>[0],
+) {
+  return updateSpaceQuestQuery(args, {
+    db: connectionFor(ctx),
+    origin: ctx.origin,
+  });
+}
+
+/** The app's own quest delete, which checks lead/creator and ratified itself. */
+export function deleteSpaceQuestRecord(
+  ctx: WriteCtx,
+  args: Parameters<typeof deleteSpaceQuestQuery>[0],
+) {
+  return deleteSpaceQuestQuery(args, { db: connectionFor(ctx) });
 }

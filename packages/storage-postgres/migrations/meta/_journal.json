@@ -827,6 +827,13 @@
       "when": 1796496078072,
       "tag": "0117_investor_bank_transfers_bridge_activity_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1796496078073,
+      "tag": "0118_space_quest_tasks",
+      "breakpoints": true
     }
   ]
 }

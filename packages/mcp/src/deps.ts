@@ -34,6 +34,18 @@ import type {
   CreatedQuestDraft,
   PostQuestUpdateInput,
   PostedQuestUpdate,
+  ListQuestTasksInput,
+  ListQuestTasksData,
+  GetQuestTaskInput,
+  QuestTaskDetail,
+  CreateQuestTaskInput,
+  CreatedQuestTask,
+  UpdateQuestTaskInput,
+  UpdatedQuestTask,
+  UpdateQuestInput,
+  UpdatedQuest,
+  DeleteQuestInput,
+  DeletedQuest,
 } from '@hypha-platform/core/server';
 
 /**
@@ -90,6 +102,14 @@ export type McpFeatures = {
     input: GetQuestInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: QuestDetail } | Failure>;
+  listQuestTasks(
+    input: ListQuestTasksInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListQuestTasksData } | Failure>;
+  getQuestTask(
+    input: GetQuestTaskInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: QuestTaskDetail } | Failure>;
   getMyMembership(
     input: { spaceSlug: string },
     caller: UserCaller,
@@ -124,6 +144,22 @@ export type McpFeatures = {
     input: PostQuestUpdateInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: PostedQuestUpdate } | Failure>;
+  createQuestTask(
+    input: CreateQuestTaskInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CreatedQuestTask } | Failure>;
+  updateQuestTask(
+    input: UpdateQuestTaskInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedQuestTask } | Failure>;
+  updateQuest(
+    input: UpdateQuestInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedQuest } | Failure>;
+  deleteQuest(
+    input: DeleteQuestInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: DeletedQuest } | Failure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -140,9 +176,17 @@ export type ToolCallLog = {
     spaceId?: number;
     signalId?: number;
     questId?: number;
+    taskId?: number;
     draftId?: number;
     duplicate?: boolean;
-    action?: 'create' | 'update' | 'vote' | 'comment' | 'draft' | 'post';
+    action?:
+      | 'create'
+      | 'update'
+      | 'vote'
+      | 'comment'
+      | 'draft'
+      | 'post'
+      | 'delete';
     vote?: 'up' | 'down' | 'remove';
     fields?: string[];
     changed?: boolean;
@@ -169,6 +213,8 @@ export type McpDeps = {
   personUrl(personSlug: string): string;
   /** Link to a quest page, built from the two slugs and the app base URL, never from content. */
   questUrl(spaceSlug: string, questSlug: string): string;
+  /** Link to a quest task page, built from the three slugs and the app base URL. */
+  questTaskUrl(spaceSlug: string, questSlug: string, taskSlug: string): string;
   /**
    * Link to a quest draft: the app's create-quest form opened on the draft, built from the space
    * slug, the draft id and the app base URL, never from content.

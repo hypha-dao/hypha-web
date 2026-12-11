@@ -4,6 +4,7 @@ import { formatQuestCalendarDate } from '../calendar-date';
 import {
   buildMilestoneStatusPatch,
   canChangeMilestoneStatus,
+  canEditQuestTasks,
   milestoneEditorChrome,
   questHtmlHasVisibleText,
   questOverviewVisibility,
@@ -383,6 +384,18 @@ describe('milestone status changes', () => {
     ).toBe(false);
     expect(
       canChangeMilestoneStatus(null, { ...baseQuest, status: 'active' }),
+    ).toBe(false);
+    expect(
+      canEditQuestTasks(
+        { id: 2, name: 'Grace' },
+        { ...baseQuest, status: 'active' },
+      ),
+    ).toBe(true);
+    expect(
+      canEditQuestTasks(
+        { id: 1, name: 'Ada' },
+        { ...baseQuest, status: 'proposed' },
+      ),
     ).toBe(false);
   });
 });

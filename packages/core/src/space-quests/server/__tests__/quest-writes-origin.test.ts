@@ -32,6 +32,7 @@ import { schemaCreateSpaceQuest } from '../../validation';
 function captureDb() {
   const inserts: { table: unknown; values: Record<string, unknown> }[] = [];
   const db = {
+    transaction: async (fn: (tx: never) => Promise<unknown>) => fn(db as never),
     select: () => ({
       from: () => ({ where: () => Promise.resolve([]) }),
     }),
