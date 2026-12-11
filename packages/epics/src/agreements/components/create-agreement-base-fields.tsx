@@ -417,10 +417,11 @@ export function CreateAgreementBaseFields({
       (typeof video === 'string' && video.trim().length > 0);
     const destination = new URL(successfulUrl, window.location.origin);
     destination.searchParams.set('memory', hasFile ? 'files' : 'conversations');
-    void revalidateSpaceMemoryOrg(spaceSlug).finally(() => {
-      router.replace(`${destination.pathname}${destination.search}`, {
-        scroll: false,
-      });
+    // Kick any already-mounted list cache, then hand off to the memory page.
+    // The page reloads page 1 when it sees `?memory=` so the new row appears.
+    void revalidateSpaceMemoryOrg(spaceSlug);
+    router.replace(`${destination.pathname}${destination.search}`, {
+      scroll: false,
     });
   }, [form, mode, progress, router, spaceSlug, successfulUrl]);
 
