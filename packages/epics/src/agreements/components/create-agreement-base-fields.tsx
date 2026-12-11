@@ -465,7 +465,6 @@ export function CreateAgreementBaseFields({
     } catch {
       /* ignore */
     }
-    hasAppliedSpaceBannerDefaultRef.current = false;
   }, [form]);
 
   return (
