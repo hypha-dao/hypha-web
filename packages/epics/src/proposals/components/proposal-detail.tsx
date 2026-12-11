@@ -6,6 +6,7 @@ import { ProposalHead, ProposalHeadProps } from './proposal-head';
 import { Separator, AttachmentList, Skeleton } from '@hypha-platform/ui';
 import { ProposalVideo } from './proposal-video';
 import Image from 'next/image';
+import { resolveSignalVideo } from '../../coherence/utils/signal-video';
 import {
   useProposalDetailsWeb3Rpc,
   DbToken,
@@ -1241,6 +1242,24 @@ export const ProposalDetail = ({
   const exchangeDetails =
     label === 'Exchange' ? parseExchangeDetailsFromDescription(content) : null;
   const isQuestProposal = label === 'Quest';
+  const resolvedVideo = isQuestProposal ? null : resolveSignalVideo(videoUrl);
+  const proposalImageSrc = leadImage || DEFAULT_SPACE_LEAD_IMAGE;
+  const proposalImage = (
+    <Skeleton
+      width="100%"
+      height="150px"
+      loading={isLoading}
+      className="rounded-lg"
+    >
+      <Image
+        height={150}
+        width={554}
+        className="w-full object-cover rounded-lg max-h-[150px]"
+        src={proposalImageSrc}
+        alt={title ?? ''}
+      />
+    </Skeleton>
+  );
   const hasProposalDetails =
     !isQuestProposal &&
     Boolean(
@@ -1315,20 +1334,8 @@ export const ProposalDetail = ({
         />
       </div>
       <Separator />
-      <Skeleton
-        width="100%"
-        height="150px"
-        loading={isLoading}
-        className="rounded-lg"
-      >
-        <Image
-          height={150}
-          width={554}
-          className="w-full object-cover rounded-lg max-h-[150px]"
-          src={leadImage || DEFAULT_SPACE_LEAD_IMAGE}
-          alt={title ?? ''}
-        />
-      </Skeleton>
+      {/* Hero: video replaces the image slot when present; otherwise show space/lead image. */}
+      {resolvedVideo ? <ProposalVideo videoUrl={videoUrl} /> : proposalImage}
       <ExpireProposalBanner
         isDisplay={displayExpireProposalBanner && canAct}
         quorumReached={quorumReached}
@@ -1352,7 +1359,8 @@ export const ProposalDetail = ({
       ) : (
         <>
           {descriptionMarkdown}
-          <ProposalVideo videoUrl={videoUrl} />
+          {/* When both exist: video (hero) → description → image → attachments. */}
+          {resolvedVideo ? proposalImage : null}
           <AttachmentList
             attachments={attachments || []}
             label={tProposalDetails('labels.attachments')}

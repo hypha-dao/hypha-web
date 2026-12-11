@@ -23,11 +23,14 @@ import {
 } from '@hypha-platform/core/client';
 import { stripExchangeDetailsBlock } from '../utils/strip-exchange-details-block';
 import { stripEnergyProposalMarker } from '../utils/energy-proposal-markers';
+import { SignalVideoPlayer } from '../../coherence/components/signal-video-player';
+import { resolveSignalVideo } from '../../coherence/utils/signal-video';
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 
 /** Compact lead strip — tall enough to read as media, short enough for dense grids. */
 const LEAD_IMAGE_HEIGHT_PX = 80;
+const DOCUMENT_PLACEHOLDER_IMAGE = '/placeholder/document-lead-image.webp';
 
 interface Document {
   id?: number;
@@ -35,15 +38,54 @@ interface Document {
   description?: string;
   createdAt?: Date;
   status?: DocumentStatus;
+  videoUrl?: string | null;
 }
 
 interface DocumentCardProps {
   isLoading: boolean;
   leadImage?: string;
+  videoUrl?: string | null;
   creator?: Creator;
   badges?: BadgeItem[];
   interactions?: React.ReactNode;
   layout?: 'list' | 'cards';
+}
+
+function DocumentLeadMedia({
+  title,
+  leadImage,
+  videoUrl,
+  width,
+  height,
+  className,
+}: {
+  title?: string;
+  leadImage?: string;
+  videoUrl?: string | null;
+  width: number;
+  height: number;
+  className?: string;
+}) {
+  const video = resolveSignalVideo(videoUrl);
+  if (video) {
+    return (
+      <div
+        className={cn('relative overflow-hidden bg-black', className)}
+        style={{ width, height }}
+      >
+        <SignalVideoPlayer video={video} title={title || ''} />
+      </div>
+    );
+  }
+  return (
+    <Image
+      className={cn('object-cover', className)}
+      src={leadImage || DOCUMENT_PLACEHOLDER_IMAGE}
+      alt={title || ''}
+      width={width}
+      height={height}
+    />
+  );
 }
 
 function stripHtmlComments(text: string): string {
@@ -126,6 +168,7 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
   description,
   isLoading,
   leadImage,
+  videoUrl,
   creator,
   badges,
   interactions,
@@ -190,12 +233,13 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
             height={`${LIST_THUMB_PX}px`}
             width={`${LIST_THUMB_PX}px`}
           >
-            <Image
-              className="size-14 shrink-0 rounded-none object-cover"
-              src={leadImage || '/placeholder/document-lead-image.webp'}
-              alt={title || ''}
+            <DocumentLeadMedia
+              title={title}
+              leadImage={leadImage}
+              videoUrl={videoUrl}
               width={LIST_THUMB_PX}
               height={LIST_THUMB_PX}
+              className="size-14 shrink-0 rounded-none"
             />
           </Skeleton>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -255,12 +299,13 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
           height={`${LEAD_IMAGE_HEIGHT_PX}px`}
           width="250px"
         >
-          <Image
-            className="h-full w-full rounded-none object-cover"
-            src={leadImage || '/placeholder/document-lead-image.webp'}
-            alt={title || ''}
+          <DocumentLeadMedia
+            title={title}
+            leadImage={leadImage}
+            videoUrl={videoUrl}
             width={250}
             height={LEAD_IMAGE_HEIGHT_PX}
+            className="h-full w-full rounded-none"
           />
         </Skeleton>
       </CardHeader>

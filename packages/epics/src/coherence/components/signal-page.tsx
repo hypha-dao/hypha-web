@@ -503,6 +503,13 @@ export function SignalPage({
 
         {hasRightMedia ? (
           <aside className="flex min-w-0 flex-col gap-3">
+            {video ? (
+              <div className="w-full overflow-hidden border border-border/70 bg-black">
+                <div className="relative aspect-video w-full">
+                  <SignalVideoPlayer video={video} title={signal.title} />
+                </div>
+              </div>
+            ) : null}
             {leadImage ? (
               <a
                 href={leadImage.url}
@@ -516,13 +523,6 @@ export function SignalPage({
                   className="aspect-[4/3] w-full object-cover"
                 />
               </a>
-            ) : null}
-            {video ? (
-              <div className="w-full overflow-hidden border border-border/70 bg-black">
-                <div className="relative aspect-video w-full">
-                  <SignalVideoPlayer video={video} title={signal.title} />
-                </div>
-              </div>
             ) : null}
             {moreImages.map((image) => (
               <a

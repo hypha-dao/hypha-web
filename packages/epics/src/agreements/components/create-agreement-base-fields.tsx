@@ -9,7 +9,6 @@ import {
   FormField,
   FormItem,
   FormMessage,
-  UploadLeadImage,
   Separator,
   Badge,
   AddAttachment,
@@ -635,54 +634,7 @@ export function CreateAgreementBaseFields({
       </div>
       <div className="flex flex-col gap-6">
         {beforeContent}
-        {mode !== 'memory' && !hideLeadImage ? (
-          <section className="rounded-none border border-border/70 bg-background-2 p-4 lg:p-6">
-            <FormField
-              control={form.control}
-              name="leadImage"
-              render={({ field }) => (
-                <FormItem>
-                  <FormControl>
-                    <UploadLeadImage
-                      onChange={field.onChange}
-                      maxFileSize={ALLOWED_IMAGE_FILE_SIZE}
-                      enableImageResizer={true}
-                      cropDialogLabels={{
-                        title: tCommon('uploadLeadImage.cropTitle'),
-                        description: tCommon('uploadLeadImage.cropDescription'),
-                        cancel: tCommon('uploadLeadImage.cancel'),
-                        confirm: tCommon('uploadLeadImage.confirm'),
-                      }}
-                      messages={{
-                        dropHere: tCommon('uploadLeadImage.dropHere'),
-                        fileTooLarge: tCommon('uploadLeadImage.fileTooLarge'),
-                        uploadFailed: tCommon('uploadLeadImage.uploadFailed'),
-                      }}
-                      uploadText={tAgreementFlow.rich(
-                        'createAgreementBaseFields.uploadImageLabel',
-                        {
-                          accent: (chunks) => (
-                            <span className="text-accent-11">{chunks}</span>
-                          ),
-                        },
-                      )}
-                      defaultImage={
-                        typeof field.value === 'string'
-                          ? field.value.trim().length > 0
-                            ? field.value
-                            : null
-                          : resubmitFormData?.leadImage?.trim()
-                          ? resubmitFormData.leadImage
-                          : undefined
-                      }
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </section>
-        ) : null}
+        {/* Lead-image uploader removed: space banner stays the silent default. */}
         <section className="min-w-0 max-w-full overflow-hidden rounded-none border border-border/70 bg-background-2 p-4 lg:p-6">
           <FormField
             control={form.control}
