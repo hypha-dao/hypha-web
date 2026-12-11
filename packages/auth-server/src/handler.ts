@@ -60,6 +60,11 @@ const WELL_KNOWN = '/.well-known/oauth-authorization-server';
 /** A channel id (uuid) as the connected-apps page sends it back. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** A list that could not be checked now is a 503 (try again); every other grant error is a 400. */
+function grantErrorStatus(error: GrantError): number {
+  return error.code === 'space_check_unavailable' ? 503 : 400;
+}
+
 export function isAllowedAuthServerPath(
   pathname: string,
   method: string,
@@ -386,7 +391,8 @@ async function handleConnectedApps(
     if (result === 'not_editable') return answer(409, { error: 'app_changed' });
     return answer(200, { ok: true });
   } catch (error) {
-    if (error instanceof GrantError) return answer(400, { error: error.code });
+    if (error instanceof GrantError)
+      return answer(grantErrorStatus(error), { error: error.code });
     throw error;
   }
 }
@@ -541,7 +547,8 @@ async function handleConsent(
           value,
         };
     } catch (error) {
-      if (error instanceof GrantError) return refuse(400, error.code);
+      if (error instanceof GrantError)
+        return refuse(grantErrorStatus(error), error.code);
       throw error;
     }
   }

@@ -7,15 +7,16 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 /**
  * Migration 0108 and the control-plane reads on a real Postgres.
  *
- * Runs only when AUTH_SERVER_TEST_DATABASE_URL is set (the same throwaway database the
- * authorization-server suite uses), never against a shared, preview or production database:
- * it drops and re-creates the four control-plane tables. It creates a bare `people` table only
- * when the database has none.
+ * Runs only when CONTROL_PLANE_TEST_DATABASE_URL is set: a throwaway database of its own, never
+ * a shared, preview or production one, and never the one the authorization-server suite uses. It
+ * drops and re-creates the four control-plane tables from the migrations it needs, so the
+ * database is left with that reduced schema. It creates a bare `people` table only when the
+ * database has none.
  */
 vi.mock('server-only', () => ({}));
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
-const TEST_DB_URL = process.env.AUTH_SERVER_TEST_DATABASE_URL;
+const TEST_DB_URL = process.env.CONTROL_PLANE_TEST_DATABASE_URL;
 const MIGRATION = path.resolve(
   __dirname,
   '../../../../storage-postgres/migrations/0108_channels_client_registry.sql',
@@ -358,6 +359,27 @@ describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
         environment: 'staging',
         status: 'active',
       });
+    });
+
+    it('reads only the main source: an active source of another purpose is never the route', async () => {
+      await pool.query(
+        `insert into channel_sources (channel_id, source_type, environment, purpose, level, provider, status, secret_ref)
+         values ($1, 'postgres', 'staging', 'matrix', 'L1', 'neon', 'active', 'enc:k1.matrix')`,
+        [otherChannelId],
+      );
+      try {
+        const route = await reads.findClientRoute(
+          `${PREFIX}-partner`,
+          { environment: 'staging' },
+          { db },
+        );
+        expect(route?.source).toMatchObject({ purpose: 'main' });
+      } finally {
+        await pool.query(
+          `delete from channel_sources where channel_id = $1 and purpose = 'matrix'`,
+          [otherChannelId],
+        );
+      }
     });
 
     it('returns null for an unknown client', async () => {

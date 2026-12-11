@@ -403,8 +403,9 @@ run('channel grants and channel MCP resources', () => {
         ceiling: ['spaces:read', 'offline_access'],
         linked: [AMS],
       });
+      // This server has no way to read Amsterdam's Spaces: a list cannot be checked (503).
       const listed = await connect(AMS, READ, [1]);
-      expect(listed.consent?.res.status).toBe(400);
+      expect(listed.consent?.res.status).toBe(503);
       const r = await connect(AMS);
       expect(r.token?.status).toBe(200);
       const claims = decodeJwt(r.token!.body.access_token);
@@ -919,7 +920,8 @@ run('channel grants and channel MCP resources', () => {
         spacesEditable: true,
         channelId: amsterdamId,
       });
-      // No way to read Amsterdam's Spaces, or they lack the id: refused, nothing is written.
+      // No way to read Amsterdam's Spaces, it cannot answer, or they lack the id: refused, nothing
+      // is written; only a missing id is the person's to change.
       await expect(
         changeConnectedAppSpaces(
           s.pool,
@@ -929,7 +931,19 @@ run('channel grants and channel MCP resources', () => {
           checkWith(undefined),
           amsterdamId,
         ),
-      ).rejects.toMatchObject({ code: 'unknown_space' });
+      ).rejects.toMatchObject({ code: 'space_check_unavailable' });
+      await expect(
+        changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          app!.id,
+          [1],
+          checkWith(async () => {
+            throw new Error('down');
+          }),
+          amsterdamId,
+        ),
+      ).rejects.toMatchObject({ code: 'space_check_unavailable' });
       await expect(
         changeConnectedAppSpaces(
           s.pool,

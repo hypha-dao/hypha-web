@@ -19,7 +19,11 @@ export type GrantValue = 'all' | number[];
 
 export class GrantError extends Error {
   constructor(
-    readonly code: 'invalid_request' | 'unknown_space' | 'too_many_spaces',
+    readonly code:
+      | 'invalid_request'
+      | 'unknown_space'
+      | 'too_many_spaces'
+      | 'space_check_unavailable',
   ) {
     super(code);
     this.name = 'GrantError';
@@ -236,7 +240,8 @@ export async function assertSpacesExist(
  * Every listed Space must exist in the channel's own data (#2781 PR 4: the grant table has no
  * foreign key to a Space, since a channel's Spaces may live in another database). The Hypha
  * channel is checked in this database; another channel through `check`, which reads the channel's
- * source. Without `check`, or when it cannot tell, the list is refused.
+ * source. Without `check`, or when it cannot answer, the list is refused as
+ * `space_check_unavailable`; an id it does not have, as `unknown_space`.
  */
 export async function assertChannelSpacesExist(
   pool: Pick<AuthDbPool, 'query'>,
@@ -247,11 +252,14 @@ export async function assertChannelSpacesExist(
     | undefined,
 ): Promise<void> {
   if (channelId === HYPHA_CHANNEL_ID) return assertSpacesExist(pool, ids);
-  let found = false;
+  // Without a way to read the channel's Spaces, or when it cannot answer now, the list cannot be
+  // checked: refused as unavailable (try again), not as a wrong choice.
+  if (!check) throw new GrantError('space_check_unavailable');
+  let found: boolean;
   try {
-    found = check ? await check(channelId, ids) : false;
+    found = await check(channelId, ids);
   } catch {
-    found = false;
+    throw new GrantError('space_check_unavailable');
   }
   if (!found) throw new GrantError('unknown_space');
 }

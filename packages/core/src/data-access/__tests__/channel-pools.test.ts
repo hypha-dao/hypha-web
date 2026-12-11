@@ -304,6 +304,80 @@ describe('channel pools: a running request keeps its pool (review fixes)', () =>
     expect(pools.connection('a')).toEqual({ secret: 'enc:a' });
   });
 
+  it('closeAll waits for a pool already closing at the end of its grace period', async () => {
+    vi.useFakeTimers();
+    let finish: () => void = () => undefined;
+    let closed = false;
+    let closes = 0;
+    const pools = createChannelPools({
+      readSecret: async (ref) => ref,
+      adapters: {
+        postgres: {
+          open: (_s, secret) => ({
+            database: { secret } as never,
+            // The first pool's close is slow; the others close at once.
+            close: () =>
+              closes++ > 0
+                ? Promise.resolve()
+                : new Promise<void>((resolve) => {
+                    finish = () => {
+                      closed = true;
+                      resolve();
+                    };
+                  }),
+          }),
+        },
+      },
+      log: () => undefined,
+      closeGraceMs: 10,
+    });
+    await pools.prepare(source('a'));
+    await pools.prepare(source('a', { secretKeyId: 'app2' })); // retires the first
+    await vi.advanceTimersByTimeAsync(20); // its close has started, not finished
+    let done = false;
+    const all = pools.closeAll().then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(false);
+    finish();
+    await all;
+    expect(closed).toBe(true);
+  });
+
+  it('a pool still opening when closeAll runs is closed, never installed', async () => {
+    let release: () => void = () => undefined;
+    const closes: string[] = [];
+    const pools = createChannelPools({
+      readSecret: async (ref) => {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return ref;
+      },
+      adapters: {
+        postgres: {
+          open: (_s, secret) => ({
+            database: { secret } as never,
+            close: async () => {
+              closes.push(secret);
+            },
+          }),
+        },
+      },
+      log: () => undefined,
+    });
+    const preparing = pools
+      .prepare(source('a', { secretRef: 'enc:late' }))
+      .catch((error: unknown) => error);
+    const all = pools.closeAll();
+    release();
+    await all;
+    expect(await preparing).toMatchObject({ code: 'not_open' });
+    expect(closes).toEqual(['enc:late']);
+    expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
+  });
+
   it('closeAll also closes pools still in their grace period', async () => {
     const { pools, opened } = harness();
     await pools.prepare(source('a'));

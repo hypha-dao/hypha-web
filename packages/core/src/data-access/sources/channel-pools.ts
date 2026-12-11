@@ -105,23 +105,37 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
   const opening = new Map<string, Promise<Entry>>();
   let sequence = 0;
 
-  // Pools taken out of the map, still open for their grace period.
-  const retiring = new Map<Entry, ReturnType<typeof setTimeout>>();
+  // Pools taken out of the map: waiting out their grace period (`timer`), then closing (`closing`)
+  // until the close settles, so `closeAll` can wait for it.
+  const retiring = new Map<
+    Entry,
+    {
+      timer: ReturnType<typeof setTimeout> | null;
+      closing: Promise<void> | null;
+    }
+  >();
+  // Raised by `closeAll`: a pool whose open began before it is closed, never installed.
+  let generation = 0;
   // The newest source version installed per channel, kept after its pool closes: an older source
   // never comes back.
   const newest = new Map<string, number>();
 
   const retire = (entry: Entry) => {
     if (entry.idle) clearTimeout(entry.idle);
-    retiring.set(
-      entry,
-      unref(
-        setTimeout(() => {
-          retiring.delete(entry);
-          entry.close().catch(() => undefined);
-        }, closeGraceMs),
-      ),
+    const state: {
+      timer: ReturnType<typeof setTimeout> | null;
+      closing: Promise<void> | null;
+    } = { timer: null, closing: null };
+    state.timer = unref(
+      setTimeout(() => {
+        state.timer = null;
+        state.closing = entry
+          .close()
+          .catch(() => undefined)
+          .finally(() => retiring.delete(entry));
+      }, closeGraceMs),
     );
+    retiring.set(entry, state);
   };
 
   const remove = (channelId: string) => {
@@ -255,8 +269,14 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
         makeRoom(source.channelId);
         // Installed inside the flight: the channel's place stays counted until the pool is in
         // the map, so no other channel can take it in between.
+        const startedIn = generation;
         flight = open(source, ++sequence)
-          .then((entry) => {
+          .then(async (entry) => {
+            // `closeAll` ran while this one opened: close it, never install it.
+            if (startedIn !== generation) {
+              await entry.close().catch(() => undefined);
+              throw new SourceUnavailableError('not_open');
+            }
             install(source, entry);
             return entry;
           })
@@ -280,16 +300,27 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
 
     /** Closes every pool now (tests, shutdown). */
     async closeAll(): Promise<void> {
-      const entries = [...pools.values(), ...retiring.keys()];
-      for (const timer of retiring.values()) clearTimeout(timer);
-      retiring.clear();
+      generation += 1;
+      const pending = [...opening.values()];
+      const open = [...pools.values()];
       pools.clear();
-      await Promise.all(
-        entries.map((entry) => {
+      const closing: Promise<unknown>[] = [];
+      for (const [entry, state] of retiring) {
+        if (state.timer) {
+          clearTimeout(state.timer);
+          closing.push(entry.close().catch(() => undefined));
+        } else if (state.closing) closing.push(state.closing);
+      }
+      retiring.clear();
+      await Promise.all([
+        ...open.map((entry) => {
           if (entry.idle) clearTimeout(entry.idle);
           return entry.close().catch(() => undefined);
         }),
-      );
+        ...closing,
+        // Opens still running: each closes its own pool when it finishes (see `prepare`).
+        ...pending.map((flight) => flight.catch(() => undefined)),
+      ]);
     },
   };
 }

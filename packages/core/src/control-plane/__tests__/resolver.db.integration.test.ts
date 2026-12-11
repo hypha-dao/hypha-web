@@ -401,15 +401,20 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         ).toBe(false);
       });
 
-      it('a channel whose source cannot be reached checks nothing true', async () => {
+      it('a channel whose source cannot be reached is unavailable, not a missing Space', async () => {
         await q(`update channels set status = 'suspended' where id = $1`, [
           channelId,
         ]);
-        expect(
-          await channelSource.spacesExistInChannel(channelId, [spaceId], {
+        const warn = vi
+          .spyOn(console, 'warn')
+          .mockImplementation(() => undefined);
+        await expect(
+          channelSource.spacesExistInChannel(channelId, [spaceId], {
             find,
           }),
-        ).toBe(false);
+        ).rejects.toBeInstanceOf(channelSource.SpaceCheckUnavailableError);
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
         await q(`update channels set status = 'active' where id = $1`, [
           channelId,
         ]);
