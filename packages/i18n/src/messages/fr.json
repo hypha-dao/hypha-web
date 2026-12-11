@@ -5870,7 +5870,8 @@
       "validationRequired": "Titre, piste, région, statut d’exécution et prénom du contact sont requis.",
       "createFailed": "Impossible de créer la carte. Réessayez.",
       "noMembers": "Aucun membre trouvé.",
-      "noCountries": "Aucun pays trouvé."
+      "noCountries": "Aucun pays trouvé.",
+      "attachmentAuthRequired": "Connectez-vous pour téléverser des pièces jointes."
     },
     "fields": {
       "swimlane": "Swimlane",

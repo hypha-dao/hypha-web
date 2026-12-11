@@ -5875,7 +5875,8 @@
       "validationRequired": "Tittel, swimlane, regio, uitvoeringsstatus og voornaam av het contact er obligatorisk.",
       "createFailed": "Kort kon ikke bli aangemaakt. Probeer opnieuw.",
       "noMembers": "Ingen medlemmer gevonden.",
-      "noCountries": "Ingen landen gevonden."
+      "noCountries": "Ingen landen gevonden.",
+      "attachmentAuthRequired": "Logg inn for å laste opp vedlegg."
     },
     "fields": {
       "swimlane": "Svømmebane",

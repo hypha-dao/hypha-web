@@ -175,13 +175,17 @@ export function NewDealDialog({
   const [showNoteVideo, setShowNoteVideo] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [showSuccess, setShowSuccess] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
   const successTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
+  // Bumped on open/close so a cancelled upload cannot mutate a new draft.
+  const submitIdRef = React.useRef(0);
   // Portal member/country menus into the dialog so they stay clickable
   // without a nested modal pointer-events lock (that blocked Create card).
   const [dialogContentEl, setDialogContentEl] =
     React.useState<HTMLDivElement | null>(null);
+  const isBusy = isSubmitting || isCreating || isUploading;
 
   React.useEffect(
     () => () => {
@@ -231,9 +235,23 @@ export function NewDealDialog({
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = open;
     if (open && !wasOpen) {
+      submitIdRef.current += 1;
+      setIsSubmitting(false);
       resetForm();
     }
+    if (!open && wasOpen) {
+      submitIdRef.current += 1;
+      setIsSubmitting(false);
+    }
   }, [open, resetForm]);
+
+  const handleOpenChange = React.useCallback(
+    (next: boolean) => {
+      if (!next && isBusy) return;
+      onOpenChange(next);
+    },
+    [isBusy, onOpenChange],
+  );
 
   React.useEffect(() => {
     if (isConfigLoading) return;
@@ -322,11 +340,14 @@ export function NewDealDialog({
       }
     }
 
+    const submitId = ++submitIdRef.current;
+    setIsSubmitting(true);
+    setError(null);
     try {
       let nextImages = noteImages;
       let nextDocuments = noteDocuments;
       if ((noteImageFiles.length > 0 || noteDocumentFiles.length > 0) && !jwt) {
-        throw new Error('Authentication is required to upload attachments.');
+        throw new Error(t('newDeal.attachmentAuthRequired'));
       }
       if (noteImageFiles.length > 0) {
         try {
@@ -334,10 +355,12 @@ export function NewDealDialog({
             noteImageFiles,
             upload,
           );
+          if (submitId !== submitIdRef.current) return;
           nextImages = [...noteImages, ...uploadedImages];
           setNoteImages(nextImages);
           setNoteImageFiles([]);
         } catch (uploadError) {
+          if (submitId !== submitIdRef.current) return;
           keepUploadedFiles(
             uploadError,
             noteImages,
@@ -354,10 +377,12 @@ export function NewDealDialog({
             noteDocumentFiles,
             upload,
           );
+          if (submitId !== submitIdRef.current) return;
           nextDocuments = [...noteDocuments, ...uploadedDocuments];
           setNoteDocuments(nextDocuments);
           setNoteDocumentFiles([]);
         } catch (uploadError) {
+          if (submitId !== submitIdRef.current) return;
           keepUploadedFiles(
             uploadError,
             noteDocuments,
@@ -375,6 +400,7 @@ export function NewDealDialog({
         videoUrl: videoToStore || null,
       });
 
+      if (submitId !== submitIdRef.current) return;
       await createDeal({
         title: title.trim(),
         pipelineSwimlane: swimlane,
@@ -410,6 +436,7 @@ export function NewDealDialog({
           },
         ],
       });
+      if (submitId !== submitIdRef.current) return;
       resetForm();
       onOpenChange(false);
       // Brief success notice instead of opening the deal details panel.
@@ -417,22 +444,35 @@ export function NewDealDialog({
       if (successTimerRef.current) clearTimeout(successTimerRef.current);
       successTimerRef.current = setTimeout(() => setShowSuccess(false), 3500);
     } catch (err) {
+      if (submitId !== submitIdRef.current) return;
       setError(err instanceof Error ? err.message : t('newDeal.createFailed'));
+    } finally {
+      if (submitId === submitIdRef.current) {
+        setIsSubmitting(false);
+      }
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         ref={setDialogContentEl}
         className="flex max-h-[85vh] flex-col overflow-hidden"
         onPointerDownOutside={(event) => {
+          if (isBusy) {
+            event.preventDefault();
+            return;
+          }
           const target = event.target as HTMLElement | null;
           if (target?.closest('[data-pipeline-select-content="true"]')) {
             event.preventDefault();
           }
         }}
         onInteractOutside={(event) => {
+          if (isBusy) {
+            event.preventDefault();
+            return;
+          }
           const target = event.target as HTMLElement | null;
           if (target?.closest('[data-pipeline-select-content="true"]')) {
             event.preventDefault();
@@ -623,7 +663,7 @@ export function NewDealDialog({
             documentFiles={noteDocumentFiles}
             videoUrl={noteVideoUrl}
             showVideo={showNoteVideo}
-            disabled={isCreating || isUploading}
+            disabled={isBusy}
             onMarkdownChange={setNotesMarkdown}
             onImagesChange={setNoteImages}
             onImageFilesChange={setNoteImageFiles}
@@ -745,12 +785,10 @@ export function NewDealDialog({
           </Button>
           <Button
             type="button"
-            disabled={
-              !canSubmit || isCreating || isUploading || isConfigLoading
-            }
+            disabled={!canSubmit || isBusy || isConfigLoading}
             onClick={submit}
           >
-            {isUploading || isCreating ? t('saving') : t('newDeal.create')}
+            {isBusy ? t('saving') : t('newDeal.create')}
           </Button>
         </div>
       </DialogContent>

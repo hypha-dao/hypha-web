@@ -152,6 +152,7 @@ export function memoryVideoLink(raw: string | null | undefined): string | null {
     host === 'm.youtube.com' ||
     host === 'youtube-nocookie.com' ||
     host.endsWith('.youtube.com') ||
+    host.endsWith('.youtube-nocookie.com') ||
     host === 'vimeo.com' ||
     host === 'player.vimeo.com' ||
     host.endsWith('.vimeo.com')

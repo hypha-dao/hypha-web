@@ -5906,6 +5906,7 @@
       "valueLabel": "Value",
       "priorityLabel": "Priority",
       "validationRequired": "Title, swimlane, region, execution status, and contact first name are required.",
+      "attachmentAuthRequired": "Sign in to upload attachments.",
       "createFailed": "Could not create the card. Try again."
     },
     "fields": {

@@ -68,13 +68,7 @@ import {
 } from '../../governance';
 import { isPast } from 'date-fns';
 import { usePathname } from 'next/navigation';
-import {
-  Fragment,
-  useState,
-  useEffect,
-  useMemo,
-  useCallback,
-} from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback } from 'react';
 import { TransparencyLevel } from '../../spaces/components/transparency-level';
 import { useTranslations } from 'next-intl';
 import { formatUnits } from 'viem';
@@ -1311,13 +1305,20 @@ export const ProposalDetail = ({
       loading={isLoading}
       className="overflow-hidden rounded-lg"
     >
-      <Image
-        height={416}
-        width={554}
-        className="aspect-[4/3] w-full rounded-lg object-cover"
-        src={src}
-        alt={alt}
-      />
+      <a
+        href={src}
+        target="_blank"
+        rel="noreferrer"
+        className="block overflow-hidden rounded-lg"
+      >
+        <Image
+          height={416}
+          width={554}
+          className="aspect-[4/3] w-full object-cover"
+          src={src}
+          alt={alt}
+        />
+      </a>
     </Skeleton>
   );
   const proposalImage = heroImage

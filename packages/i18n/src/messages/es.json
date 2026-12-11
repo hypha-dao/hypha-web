@@ -5887,7 +5887,8 @@
       "validationRequired": "Título, pista, región, estado de ejecución y nombre del contacto son obligatorios.",
       "createFailed": "No se pudo crear la tarjeta. Inténtalo de nuevo.",
       "noMembers": "No se encontraron miembros.",
-      "noCountries": "No se encontraron países."
+      "noCountries": "No se encontraron países.",
+      "attachmentAuthRequired": "Inicia sesión para subir archivos adjuntos."
     },
     "fields": {
       "swimlane": "Swimlane",

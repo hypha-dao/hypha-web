@@ -46,6 +46,7 @@ import { RotateCcw, Video } from 'lucide-react';
 import { cn } from '@hypha-platform/ui-utils';
 import { SignalImagePicker } from '../../coherence/components/signal-image-picker';
 import {
+  isImageAttachment,
   signalVideoLinkHost,
   signalVideoLinkProblem,
 } from '../../coherence/utils/signal-video';
@@ -211,6 +212,12 @@ export function CreateAgreementBaseFields({
         [...images, ...documents, ...nextImageFiles, ...nextDocumentFiles],
         { shouldDirty: true, shouldValidate: mode === 'memory' },
       );
+      // Keep leadImage aligned with the editable image gallery (resubmit + edits).
+      const lead = images[0]?.url?.trim() ?? '';
+      form.setValue('leadImage', lead || undefined, {
+        shouldDirty: true,
+        shouldValidate: false,
+      });
     },
     [form, mode],
   );
@@ -241,11 +248,30 @@ export function CreateAgreementBaseFields({
       }
 
       setResubmitFormData(parsed);
-      if (parsed.attachments && parsed.attachments.length > 0) {
-        const split = splitAgreementAttachments(parsed.attachments);
-        setKeptImages(split.images);
-        setKeptDocuments(split.documents);
-        writeProposalAttachments(split.images, [], split.documents, []);
+      const split = splitAgreementAttachments(parsed.attachments ?? []);
+      let images = split.images;
+      const documents = split.documents;
+      const restoredLead =
+        typeof parsed.leadImage === 'string' ? parsed.leadImage.trim() : '';
+      if (
+        restoredLead &&
+        isImageAttachment(restoredLead) &&
+        !images.some((image) => image.url === restoredLead)
+      ) {
+        images = [
+          {
+            name: restoredLead.split('/').pop() || 'lead-image',
+            url: restoredLead,
+          },
+          ...images,
+        ];
+      }
+      if (images.length > 0 || documents.length > 0) {
+        setKeptImages(images);
+        setKeptDocuments(documents);
+        writeProposalAttachments(images, [], documents, []);
+      } else if (restoredLead) {
+        form.setValue('leadImage', restoredLead, { shouldDirty: false });
       }
       if (typeof parsed.videoUrl === 'string' && parsed.videoUrl.trim()) {
         form.setValue('videoUrl', parsed.videoUrl, { shouldDirty: false });

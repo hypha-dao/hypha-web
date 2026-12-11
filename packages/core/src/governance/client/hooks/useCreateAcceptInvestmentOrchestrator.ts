@@ -245,9 +245,7 @@ export const useCreateAcceptInvestmentOrchestrator = ({
         // Mark upload failed even on Web2-only paths so isError/isPending settle.
         errorTask(
           'UPLOAD_FILES',
-          err instanceof Error
-            ? err.message
-            : 'Failed to save proposal media',
+          err instanceof Error ? err.message : 'Failed to save proposal media',
         );
         // Only delete the Web2 agreement if the on-chain write hasn't occurred yet
         if (web2Slug && !createdOnChain) {

@@ -5873,7 +5873,8 @@
       "validationRequired": "Titel, Swimlane, Region, Ausführungsstatus und Vorname des Kontakts sind erforderlich.",
       "createFailed": "Karte konnte nicht erstellt werden. Bitte erneut versuchen.",
       "noMembers": "Keine Mitglieder gefunden.",
-      "noCountries": "Keine Länder gefunden."
+      "noCountries": "Keine Länder gefunden.",
+      "attachmentAuthRequired": "Melde dich an, um Anhänge hochzuladen."
     },
     "fields": {
       "swimlane": "Swimlane",

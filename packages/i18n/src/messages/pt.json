@@ -5872,7 +5872,8 @@
       "validationRequired": "Título, faixa, região, estado de execução e nome do contacto são obrigatórios.",
       "createFailed": "Não foi possível criar o cartão. Tente novamente.",
       "noMembers": "Nenhum membro encontrado.",
-      "noCountries": "Nenhum país encontrado."
+      "noCountries": "Nenhum país encontrado.",
+      "attachmentAuthRequired": "Inicie sessão para carregar anexos."
     },
     "fields": {
       "swimlane": "Swimlane",
