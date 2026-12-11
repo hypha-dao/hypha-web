@@ -33,6 +33,7 @@ export interface Document {
   updatedAt: Date;
   creator?: Creator;
   leadImage?: string;
+  videoUrl?: string | null;
   attachments?: (string | Attachment)[];
   web3ProposalId: number | null;
   label?: string;

@@ -4,12 +4,19 @@ import { formatISO } from 'date-fns';
 import { FormVoting } from './form-voting';
 import { ProposalHead, ProposalHeadProps } from './proposal-head';
 import { Separator, AttachmentList, Skeleton } from '@hypha-platform/ui';
+import { ProposalVideo } from './proposal-video';
 import Image from 'next/image';
+import {
+  isImageAttachment,
+  resolveSignalVideo,
+  signalVideoLinkProblem,
+} from '../../coherence/utils/signal-video';
 import {
   useProposalDetailsWeb3Rpc,
   DbToken,
   DEFAULT_SPACE_LEAD_IMAGE,
   Attachment,
+  useSpaceBySlug,
   useSpaceDetailsWeb3Rpc,
   SpaceDetails,
   Document,
@@ -61,7 +68,7 @@ import {
 } from '../../governance';
 import { isPast } from 'date-fns';
 import { usePathname } from 'next/navigation';
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback } from 'react';
 import { TransparencyLevel } from '../../spaces/components/transparency-level';
 import { useTranslations } from 'next-intl';
 import { formatUnits } from 'viem';
@@ -455,6 +462,7 @@ type ProposalDetailProps = ProposalHeadProps & {
   content?: string;
   closeUrl: string;
   leadImage?: string;
+  videoUrl?: string | null;
   attachments?: (string | Attachment)[];
   proposalId?: number | null | undefined;
   /**
@@ -509,6 +517,7 @@ export const ProposalDetail = ({
   content,
   closeUrl,
   leadImage,
+  videoUrl,
   attachments,
   proposalId,
   web3SpaceId,
@@ -541,6 +550,7 @@ export const ProposalDetail = ({
   // reads don't wait on the on-chain proposal fetch. Fall back to the proposal
   // once it resolves for any consumer opened without the prop.
   const effectiveWeb3SpaceId = web3SpaceId ?? proposalDetails?.spaceId ?? null;
+  const { space } = useSpaceBySlug(spaceSlug);
   const { spaceDetails } = useSpaceDetailsWeb3Rpc({
     spaceId: effectiveWeb3SpaceId,
   });
@@ -1238,6 +1248,82 @@ export const ProposalDetail = ({
   const exchangeDetails =
     label === 'Exchange' ? parseExchangeDetailsFromDescription(content) : null;
   const isQuestProposal = label === 'Quest';
+  // Match ProposalVideo: only treat the URL as a hero when it can actually play.
+  const resolvedVideo =
+    isQuestProposal || signalVideoLinkProblem(videoUrl)
+      ? null
+      : resolveSignalVideo(videoUrl);
+
+  // Detail shows uploaded media only — never the space banner / shared placeholder.
+  // Create form used to silent-default leadImage to the space hero; strip that here.
+  // Wait for space so we do not flash the banner as if it were an upload.
+  const spaceBanner = space?.leadImage?.trim() ?? '';
+  const rawLead = leadImage?.trim() ?? '';
+  const uploadedLead =
+    space &&
+    rawLead &&
+    rawLead !== DEFAULT_SPACE_LEAD_IMAGE &&
+    rawLead !== spaceBanner
+      ? rawLead
+      : '';
+
+  const attachmentFiles = (attachments ?? []).flatMap((item) => {
+    if (typeof item === 'string') {
+      const url = item.trim();
+      if (!url) return [];
+      return [{ name: url.split('/').pop() || 'attachment', url }];
+    }
+    const url = item?.url?.trim() ?? '';
+    if (!url) return [];
+    return [
+      {
+        name: item.name?.trim() || url.split('/').pop() || 'attachment',
+        url,
+      },
+    ];
+  });
+  const pictureAttachments = attachmentFiles.filter((file) =>
+    isImageAttachment(file.url, file.name),
+  );
+  const documentAttachments = attachmentFiles.filter(
+    (file) => !isImageAttachment(file.url, file.name),
+  );
+  const gallery = [
+    ...(uploadedLead &&
+    !pictureAttachments.some((file) => file.url === uploadedLead)
+      ? [{ name: title ?? '', url: uploadedLead }]
+      : []),
+    ...pictureAttachments,
+  ];
+  const heroImage = gallery[0] ?? null;
+  const moreImages = gallery.slice(1);
+
+  const renderProposalImage = (src: string, alt: string) => (
+    <Skeleton
+      width="100%"
+      height="240px"
+      loading={isLoading}
+      className="overflow-hidden rounded-lg"
+    >
+      <a
+        href={src}
+        target="_blank"
+        rel="noreferrer"
+        className="block overflow-hidden rounded-lg"
+      >
+        <Image
+          height={416}
+          width={554}
+          className="aspect-[4/3] w-full object-cover"
+          src={src}
+          alt={alt}
+        />
+      </a>
+    </Skeleton>
+  );
+  const proposalImage = heroImage
+    ? renderProposalImage(heroImage.url, heroImage.name || title || '')
+    : null;
   const hasProposalDetails =
     !isQuestProposal &&
     Boolean(
@@ -1312,20 +1398,8 @@ export const ProposalDetail = ({
         />
       </div>
       <Separator />
-      <Skeleton
-        width="100%"
-        height="150px"
-        loading={isLoading}
-        className="rounded-lg"
-      >
-        <Image
-          height={150}
-          width={554}
-          className="w-full object-cover rounded-lg max-h-[150px]"
-          src={leadImage || DEFAULT_SPACE_LEAD_IMAGE}
-          alt={title ?? ''}
-        />
-      </Skeleton>
+      {/* Hero: video first; else the first uploaded image (never space default). */}
+      {resolvedVideo ? <ProposalVideo videoUrl={videoUrl} /> : proposalImage}
       <ExpireProposalBanner
         isDisplay={displayExpireProposalBanner && canAct}
         quorumReached={quorumReached}
@@ -1349,10 +1423,19 @@ export const ProposalDetail = ({
       ) : (
         <>
           {descriptionMarkdown}
-          <AttachmentList
-            attachments={attachments || []}
-            label={tProposalDetails('labels.attachments')}
-          />
+          {/* When video is hero: description → uploaded images → non-image files. */}
+          {resolvedVideo ? proposalImage : null}
+          {moreImages.map((image) => (
+            <Fragment key={image.url}>
+              {renderProposalImage(image.url, image.name)}
+            </Fragment>
+          ))}
+          {documentAttachments.length > 0 ? (
+            <AttachmentList
+              attachments={documentAttachments}
+              label={tProposalDetails('labels.attachments')}
+            />
+          ) : null}
         </>
       )}
       {documentSlug && !readOnly ? (
@@ -1387,6 +1470,7 @@ export const ProposalDetail = ({
         documentTitle={title}
         documentDescription={resubmitDescription}
         documentLeadImage={leadImage}
+        documentVideoUrl={videoUrl}
         documentAttachments={attachments}
         spaceSlug={spaceSlug}
         closeUrl={closeUrl}

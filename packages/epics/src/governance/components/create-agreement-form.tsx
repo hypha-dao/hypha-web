@@ -32,9 +32,11 @@ const baseCreateAgreementFormSchema =
   schemaCreateAgreementForm.extend(createAgreementFiles);
 
 const schemaCreateMemoryForm = baseCreateAgreementFormSchema.refine(
-  (data) => (data.attachments?.length ?? 0) > 0,
+  (data) =>
+    (data.attachments?.length ?? 0) > 0 ||
+    (typeof data.videoUrl === 'string' && data.videoUrl.trim().length > 0),
   {
-    message: 'Please upload at least one document for this memory.',
+    message: 'Add an image, a document, or a video link for this memory.',
     path: ['attachments'],
   },
 );
@@ -102,6 +104,7 @@ export const CreateAgreementForm = ({
       title: '',
       description: '',
       leadImage: undefined,
+      videoUrl: '',
       attachments: undefined,
       spaceId: spaceId ?? undefined,
       creatorId: person?.id,

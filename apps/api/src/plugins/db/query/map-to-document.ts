@@ -45,6 +45,7 @@ export function mapToDocument(
     slug: dbDocument.slug ?? '',
     state: dbDocument.state as DocumentState,
     leadImage: dbDocument.leadImage || '',
+    videoUrl: dbDocument.videoUrl?.trim() || null,
     attachments: dbDocument.attachments || [],
     createdAt: dbDocument.createdAt,
     updatedAt: dbDocument.updatedAt,

@@ -2927,7 +2927,8 @@
       "proposalContent": "Содржина на предлогот",
       "proposalContentPlaceholder": "Напишете ја содржината на вашиот предлог овде...",
       "errors": {
-        "memoryAttachmentsRequired": "Ве молиме прикачете барем еден документ за оваа меморија."
+        "memoryAttachmentsRequired": "Додајте слика, документ или видео врска за оваа меморија.",
+        "videoLinkUnsupported": "Внесете врска од YouTube, Vimeo или директна видеодатотека."
       },
       "editor": {
         "toolbar": {
@@ -4678,7 +4679,7 @@
     "spaceMemoryOutline": "Содржина",
     "newMemoryUploadDocumentsTitle": "Прикачи документи",
     "newMemoryUploadingFiles": "Се прикачуваат мемории на просторот...",
-    "newMemoryAttachmentsRequired": "Ве молиме прикачете барем еден документ за оваа меморија.",
+    "newMemoryAttachmentsRequired": "Додајте слика, документ или видео врска за оваа меморија.",
     "newMemory": "Нова меморија",
     "tagGroup": {
       "purpose": "Цел и стратегија",
@@ -5856,7 +5857,8 @@
       "validationRequired": "Наслов, патека, регион, статус на извршување и име на контакт се задолжителни.",
       "createFailed": "Не можеше да се создаде картичката. Обидете се повторно.",
       "noMembers": "Нема пронајдени членови.",
-      "noCountries": "Нема пронајдени земји."
+      "noCountries": "Нема пронајдени земји.",
+      "attachmentAuthRequired": "Најавете се за да прикачите прилози."
     },
     "fields": {
       "swimlane": "Swimlane",

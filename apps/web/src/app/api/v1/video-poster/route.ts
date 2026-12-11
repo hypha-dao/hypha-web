@@ -11,9 +11,15 @@ export async function GET(request: NextRequest) {
   if (!/^\d+$/.test(id)) {
     return NextResponse.json({ thumbnail: null }, { status: 400 });
   }
+  const rawHash = request.nextUrl.searchParams.get('h')?.trim() ?? '';
+  const hash = rawHash && /^[A-Za-z0-9]+$/.test(rawHash) ? rawHash : null;
 
   const endpoint = new URL('https://vimeo.com/api/oembed.json');
-  endpoint.searchParams.set('url', `https://vimeo.com/${id}`);
+  // Unlisted Vimeo links need the privacy hash in the oEmbed URL.
+  endpoint.searchParams.set(
+    'url',
+    hash ? `https://vimeo.com/${id}/${hash}` : `https://vimeo.com/${id}`,
+  );
   endpoint.searchParams.set('width', '640');
 
   try {

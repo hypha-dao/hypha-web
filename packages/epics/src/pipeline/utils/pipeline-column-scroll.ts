@@ -1,5 +1,3 @@
-import type { WheelEvent } from 'react';
-
 /** Scroll the nearest scrollable ancestor, or the window. */
 function scrollScrollableAncestorOrWindow(
   from: HTMLElement,
@@ -31,15 +29,16 @@ function scrollScrollableAncestorOrWindow(
 /**
  * When a pipeline column has no internal overflow, wheel events should scroll
  * the page instead of being swallowed by the column shell.
+ *
+ * Must be attached with `{ passive: false }` — React `onWheel` is passive and
+ * cannot call `preventDefault`.
  */
-export function handlePipelineColumnWheel(
-  event: WheelEvent<HTMLElement>,
-): void {
+export function handlePipelineColumnWheel(event: WheelEvent): void {
   if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
     return;
   }
 
-  const column = event.currentTarget;
+  const column = event.currentTarget as HTMLElement;
   if (column.scrollHeight > column.clientHeight + 1) {
     return;
   }
@@ -49,10 +48,8 @@ export function handlePipelineColumnWheel(
 }
 
 /** Forward wheel from column chrome (header/padding) to the page scroll. */
-export function handlePipelineColumnShellWheel(
-  event: WheelEvent<HTMLElement>,
-): void {
-  const shell = event.currentTarget;
+export function handlePipelineColumnShellWheel(event: WheelEvent): void {
+  const shell = event.currentTarget as HTMLElement;
   const stack = shell.querySelector<HTMLElement>('[data-pipeline-card-stack]');
 
   if (stack?.contains(event.target as Node)) {

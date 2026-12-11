@@ -17,10 +17,16 @@ describe('spaceMemoryBranchForAsset', () => {
     );
   });
 
-  it('keeps written memories in conversations with discussion summaries', () => {
+  it('keeps written memories in conversations and their uploads in files', () => {
     expect(spaceMemoryBranchForAsset({ source: 'memory' })).toBe(
       'conversations',
     );
+    expect(
+      spaceMemoryBranchForAsset({
+        source: 'memory',
+        appUrl: 'https://cdn.example/photo.jpg',
+      }),
+    ).toBe('files');
   });
 
   it('keeps AI chat matrix media in ai and other uploads in files', () => {

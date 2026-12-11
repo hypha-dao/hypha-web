@@ -15,7 +15,11 @@ import {
 
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useExchangeStakesAndTokensMutationsWeb3Rpc } from './useExchangeStakesAndTokensMutations.web3.rpc';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateExchangeArg = z.infer<typeof schemaExchangeStakesAndTokens> & {
@@ -121,10 +125,9 @@ export const useCreateExchangeStakesAndTokensOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -188,6 +191,7 @@ export const useCreateExchangeStakesAndTokensOrchestrator = ({
 
       const web3SpaceId = arg.web3SpaceId;
 
+      let chainSubmitted = false;
       try {
         if (config && typeof web3SpaceId === 'number') {
           startTask('CREATE_WEB3_AGREEMENT');
@@ -211,9 +215,10 @@ export const useCreateExchangeStakesAndTokensOrchestrator = ({
               arg.buyerAddress) as `0x${string}`,
           });
           completeTask('CREATE_WEB3_AGREEMENT');
+          chainSubmitted = true;
         }
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
           completeTask('UPLOAD_FILES');
@@ -222,7 +227,15 @@ export const useCreateExchangeStakesAndTokensOrchestrator = ({
           completeTask('UPLOAD_FILES');
         }
       } catch (err) {
-        if (web2Slug) {
+        if (chainSubmitted) {
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          );
+        }
+        if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }
         throw err;
@@ -296,11 +309,16 @@ export const useCreateExchangeStakesAndTokensOrchestrator = ({
     currentAction,
     progress,
     isPending:
-      (progress > 0 && progress < 100) ||
-      Object.values(taskState).some(
-        (task) => task.status === TaskStatus.IS_PENDING,
+      ((progress > 0 && progress < 100) ||
+        Object.values(taskState).some(
+          (task) => task.status === TaskStatus.IS_PENDING,
+        )) &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
       ),
-    isError: errors.length > 0,
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };

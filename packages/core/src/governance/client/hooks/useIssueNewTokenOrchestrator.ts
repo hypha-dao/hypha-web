@@ -7,7 +7,11 @@ import { z } from 'zod';
 import { produce } from 'immer';
 
 import { useIssueTokenMutationsWeb3Rpc } from './useIssueNewTokenMutations.web3.rsc';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { useTokenFileUploads } from './useTokenFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import {
@@ -164,10 +168,9 @@ export const useCreateIssueTokenOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -244,6 +247,7 @@ export const useCreateIssueTokenOrchestrator = ({
       });
       completeTask('CREATE_TOKEN');
 
+      let chainSubmitted = false;
       try {
         if (config) {
           startTask('CREATE_WEB3_AGREEMENT');
@@ -412,9 +416,10 @@ export const useCreateIssueTokenOrchestrator = ({
             authorizedMinters: arg.authorizedMinters,
           });
           completeTask('CREATE_WEB3_AGREEMENT');
+          chainSubmitted = true;
         }
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
           completeTask('UPLOAD_FILES');
@@ -423,7 +428,15 @@ export const useCreateIssueTokenOrchestrator = ({
           completeTask('UPLOAD_FILES');
         }
       } catch (err) {
-        if (web2Slug) {
+        if (chainSubmitted) {
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          );
+        }
+        if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }
         throw err;
@@ -500,8 +513,15 @@ export const useCreateIssueTokenOrchestrator = ({
     taskState,
     currentAction,
     progress,
-    isPending: progress > 0 && progress < 100,
-    isError: errors.length > 0,
+    isPending:
+      progress > 0 &&
+      progress < 100 &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
+      ),
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };

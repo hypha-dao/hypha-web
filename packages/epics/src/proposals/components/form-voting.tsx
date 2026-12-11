@@ -115,6 +115,7 @@ export const FormVoting = ({
   documentTitle,
   documentDescription,
   documentLeadImage,
+  documentVideoUrl,
   documentAttachments,
   spaceSlug,
   closeUrl,
@@ -152,6 +153,7 @@ export const FormVoting = ({
   documentTitle?: string;
   documentDescription?: string;
   documentLeadImage?: string;
+  documentVideoUrl?: string | null;
   documentAttachments?: (string | { name: string; url: string })[];
   spaceSlug?: string;
   closeUrl?: string;
@@ -312,6 +314,7 @@ export const FormVoting = ({
         title: documentTitle || '',
         description: documentDescription || '',
         leadImage: documentLeadImage || undefined,
+        videoUrl: documentVideoUrl || undefined,
         attachments: documentAttachments || undefined,
         ...(proposalTemplateData ?? {}),
         ...(redeemResubmitPayload

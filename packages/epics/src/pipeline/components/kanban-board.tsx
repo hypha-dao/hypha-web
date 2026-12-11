@@ -18,6 +18,8 @@ type KanbanBoardProps = {
   activeDealId?: number | null;
   wide?: boolean;
   probabilities?: ProbabilityMatrix;
+  /** Hosting space banner — used when a deal note has no lead image. */
+  spaceLeadImage?: string | null;
   /** Display only: no drag and drop, cards are inert. Default off. */
   readOnly?: boolean;
 };
@@ -30,6 +32,7 @@ export function KanbanBoard({
   activeDealId,
   wide = false,
   probabilities,
+  spaceLeadImage,
   readOnly = false,
 }: KanbanBoardProps) {
   return (
@@ -53,6 +56,7 @@ export function KanbanBoard({
           wide={wide}
           probabilities={probabilities}
           stages={stages}
+          spaceLeadImage={spaceLeadImage}
           readOnly={readOnly}
         />
       ))}

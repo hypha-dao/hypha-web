@@ -36,6 +36,10 @@ import {
   uploadSignalFiles,
   writeSignalCreateMedia,
 } from '../coherence/utils/signal-media';
+import {
+  signalVideoLinkHost,
+  signalVideoLinkProblem,
+} from '../coherence/utils/signal-video';
 
 const DRAFT_KEY = EXCHANGE_CAPITALS_DRAFT_KEY;
 
@@ -166,6 +170,7 @@ export function NetworkQuickCreate({
     useState<(typeof RECIPROCAL_EXCHANGE_TYPES)[number]>('Insight');
   const [signalText, setSignalText] = useState('');
   const [signalImages, setSignalImages] = useState<File[]>([]);
+  const [signalVideoUrl, setSignalVideoUrl] = useState('');
   const [signalDocuments, setSignalDocuments] = useState<File[]>([]);
   const [linkedPayouts, setLinkedPayouts] = useState<LinkedTreasuryPayout[]>([
     { amount: '', token: '' },
@@ -591,6 +596,22 @@ export function NetworkQuickCreate({
             </div>
             <div>
               <p className="text-1 text-neutral-11">
+                {tSignals('signalFormVideo')}
+              </p>
+              <input
+                type="url"
+                value={signalVideoUrl}
+                placeholder="https://"
+                aria-label={tSignals('signalFormVideo')}
+                onChange={(event) => setSignalVideoUrl(event.target.value)}
+                className="mt-2 h-10 w-full border border-border bg-neutral-2 px-3 text-2 outline-none"
+              />
+              <p className="mt-1 text-1 text-neutral-11">
+                {tSignals('signalFormVideoHint')}
+              </p>
+            </div>
+            <div>
+              <p className="text-1 text-neutral-11">
                 {tSignals('signalFormAttachments')}
               </p>
               <AddAttachment
@@ -619,6 +640,20 @@ export function NetworkQuickCreate({
               type="button"
               disabled={!spaceSlug || !signalText.trim() || saving}
               onClick={() => {
+                const video = signalVideoUrl.trim();
+                const videoProblem = signalVideoLinkProblem(video);
+                if (videoProblem) {
+                  setNote(
+                    videoProblem === 'blocked'
+                      ? tSignals('signalFormVideoBlocked', {
+                          host: signalVideoLinkHost(video),
+                        })
+                      : videoProblem === 'too-long'
+                      ? tSignals('signalFormVideoTooLong')
+                      : tSignals('signalFormVideoUnsupported'),
+                  );
+                  return;
+                }
                 void (async () => {
                   setSaving(true);
                   setNote(null);
@@ -631,7 +666,11 @@ export function NetworkQuickCreate({
                       signalDocuments,
                       uploadSignalMedia,
                     );
-                    writeSignalCreateMedia({ images, documents });
+                    writeSignalCreateMedia({
+                      images,
+                      documents,
+                      ...(video ? { videoUrl: video } : {}),
+                    });
                     openSignal(signalType, signalText, linkedPayouts);
                   } catch {
                     setNote(tSignals('signalFormUploadFailed'));

@@ -70,7 +70,7 @@ import {
 import {
   resolveSignalVideo,
   signalVideoPoster,
-  vimeoPosterId,
+  vimeoPosterRequest,
 } from '../coherence/utils/signal-video';
 import { resolveDateFnsLocale } from '../utils/date-fns-locale';
 import {
@@ -515,16 +515,19 @@ function ExchangeMedia({
   const photo = images[0]?.url ?? null;
   const image = !failed && photo ? photo : null;
   const document = documents[0] ?? null;
-  const vimeoId = video ? vimeoPosterId(video) : null;
+  const vimeoPosterReq = video ? vimeoPosterRequest(video) : null;
+  const vimeoPosterIdKey = vimeoPosterReq?.id ?? null;
+  const vimeoPosterHashKey = vimeoPosterReq?.hash ?? null;
 
   useEffect(() => {
-    if (!vimeoId || image) return;
+    if (!vimeoPosterIdKey || image) return;
     const controller = new AbortController();
     const load = async () => {
-      const response = await fetch(
-        `/api/v1/video-poster?id=${encodeURIComponent(vimeoId)}`,
-        { signal: controller.signal },
-      );
+      const params = new URLSearchParams({ id: vimeoPosterIdKey });
+      if (vimeoPosterHashKey) params.set('h', vimeoPosterHashKey);
+      const response = await fetch(`/api/v1/video-poster?${params}`, {
+        signal: controller.signal,
+      });
       if (!response.ok) return;
       const body = (await response.json()) as { thumbnail?: unknown };
       if (typeof body.thumbnail === 'string' && body.thumbnail) {
@@ -536,7 +539,7 @@ function ExchangeMedia({
       console.error('[ExchangeMedia] vimeo poster failed', error);
     });
     return () => controller.abort();
-  }, [image, vimeoId]);
+  }, [image, vimeoPosterHashKey, vimeoPosterIdKey]);
 
   if (!video && !image && !document) return null;
 

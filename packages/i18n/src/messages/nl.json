@@ -2947,7 +2947,8 @@
       "proposalContent": "Voorstel Inhoud",
       "proposalContentPlaceholder": "Typ hier de inhoud van uw voorstel...",
       "errors": {
-        "memoryAttachmentsRequired": "Upload ten minste één document voor dit geheugen."
+        "memoryAttachmentsRequired": "Voeg een afbeelding, een document of een videolink toe voor deze herinnering.",
+        "videoLinkUnsupported": "Voer een YouTube-, Vimeo- of directe videobestandslink in."
       },
       "editor": {
         "toolbar": {
@@ -4697,7 +4698,7 @@
     "spaceMemoryOutline": "Overzicht",
     "newMemoryUploadDocumentsTitle": "Documenten uploaden",
     "newMemoryUploadingFiles": "Ruimteherinneringen uploaden...",
-    "newMemoryAttachmentsRequired": "Upload ten minste één document voor dit geheugen.",
+    "newMemoryAttachmentsRequired": "Voeg een afbeelding, een document of een videolink toe voor deze herinnering.",
     "newMemory": "Nieuw geheugen",
     "tagGroup": {
       "purpose": "Doel & strategie",
@@ -5875,7 +5876,8 @@
       "validationRequired": "Titel, swimlane, regio, uitvoeringsstatus en voornaam van het contact zijn verplicht.",
       "createFailed": "Kaart kon niet worden aangemaakt. Probeer opnieuw.",
       "noMembers": "Geen leden gevonden.",
-      "noCountries": "Geen landen gevonden."
+      "noCountries": "Geen landen gevonden.",
+      "attachmentAuthRequired": "Log in om bijlagen te uploaden."
     },
     "fields": {
       "swimlane": "Swimlane",

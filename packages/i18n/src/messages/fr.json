@@ -2373,6 +2373,10 @@
       "addAttachmentLabel": "Ajouter une pièce jointe (JPEG, PNG, WebP ou PDF — max 1 Go)",
       "proposalContent": "Contenu de la proposition",
       "proposalContentPlaceholder": "Saisissez ici le contenu de votre proposition...",
+      "errors": {
+        "memoryAttachmentsRequired": "Ajoutez une image, un document ou un lien vidéo pour ce souvenir.",
+        "videoLinkUnsupported": "Saisissez un lien YouTube, Vimeo ou un fichier vidéo direct."
+      },
       "editor": {
         "toolbar": {
           "blockTypes": {
@@ -4119,7 +4123,7 @@
     "spaceMemoryOutline": "Sommaire",
     "newMemoryUploadDocumentsTitle": "Téléverser des documents",
     "newMemoryUploadingFiles": "Téléversement des souvenirs de l'espace...",
-    "newMemoryAttachmentsRequired": "Veuillez téléverser au moins un document pour ce souvenir.",
+    "newMemoryAttachmentsRequired": "Ajoutez une image, un document ou un lien vidéo pour ce souvenir.",
     "newMemory": "Nouvelle mémoire",
     "spaceMemoryEmptyTab": "Aucun élément trouvé dans cette vue.",
     "spaceMemoryAiChatEmpty": "Les mémoires du chat IA ne sont pas encore disponibles.",
@@ -5866,7 +5870,8 @@
       "validationRequired": "Titre, piste, région, statut d’exécution et prénom du contact sont requis.",
       "createFailed": "Impossible de créer la carte. Réessayez.",
       "noMembers": "Aucun membre trouvé.",
-      "noCountries": "Aucun pays trouvé."
+      "noCountries": "Aucun pays trouvé.",
+      "attachmentAuthRequired": "Connectez-vous pour téléverser des pièces jointes."
     },
     "fields": {
       "swimlane": "Swimlane",

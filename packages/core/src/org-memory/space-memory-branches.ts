@@ -31,8 +31,16 @@ export function isSpaceMemoryAiChatLabel(
 export function spaceMemoryBranchForAsset(input: {
   source: SpaceMemorySource | string;
   documentLabel?: string | null;
+  /** Set when a memory row is an uploaded file or video, not the written note. */
+  appUrl?: string | null;
+  mxcUri?: string | null;
 }): SpaceMemoryBranch {
-  if (input.source === 'discussion_summary' || input.source === 'memory') {
+  if (input.source === 'memory') {
+    return input.appUrl?.trim() || input.mxcUri?.trim()
+      ? 'files'
+      : 'conversations';
+  }
+  if (input.source === 'discussion_summary') {
     return 'conversations';
   }
   if (input.source === 'call_recording' || input.source === 'call_transcript') {
@@ -50,9 +58,12 @@ export function spaceMemoryBranchForAsset(input: {
 export function spaceMemoryBranchForItem(
   item: SpaceMemoryItem,
 ): SpaceMemoryBranch {
+  const memoryFile =
+    item.source === 'memory' && !item.url.startsWith('memory://');
   return spaceMemoryBranchForAsset({
     source: item.source,
     documentLabel: item.context.documentLabel,
+    appUrl: memoryFile ? item.url : undefined,
   });
 }
 
@@ -60,6 +71,8 @@ export function countSpaceMemoryBranches(
   assets: ReadonlyArray<{
     source: SpaceMemorySource | string;
     documentLabel?: string | null;
+    appUrl?: string | null;
+    mxcUri?: string | null;
   }>,
 ): SpaceMemoryBranchCounts {
   const counts: SpaceMemoryBranchCounts = {

@@ -5,21 +5,26 @@ import { cn } from '@hypha-platform/ui-utils';
 import { SIGNAL_STATUS_CARD_STACK_CLASS } from '../utils/signal-board-layout';
 import { handleSignalColumnWheel } from '../utils/signal-column-scroll-chain';
 
-type SignalStatusCardStackProps = React.ComponentProps<'div'>;
+type SignalStatusCardStackProps = Omit<React.ComponentProps<'div'>, 'onWheel'>;
 
 export function SignalStatusCardStack({
   className,
-  onWheel,
   ...props
 }: SignalStatusCardStackProps) {
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.addEventListener('wheel', handleSignalColumnWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleSignalColumnWheel);
+  }, []);
+
   return (
     <div
+      ref={ref}
       data-signal-card-stack=""
       className={cn(SIGNAL_STATUS_CARD_STACK_CLASS, className)}
-      onWheel={(event) => {
-        handleSignalColumnWheel(event);
-        onWheel?.(event);
-      }}
       {...props}
     />
   );

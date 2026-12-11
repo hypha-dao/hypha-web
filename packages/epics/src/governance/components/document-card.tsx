@@ -23,11 +23,14 @@ import {
 } from '@hypha-platform/core/client';
 import { stripExchangeDetailsBlock } from '../utils/strip-exchange-details-block';
 import { stripEnergyProposalMarker } from '../utils/energy-proposal-markers';
+import {
+  resolveSignalVideo,
+  signalVideoPoster,
+} from '../../coherence/utils/signal-video';
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 
-/** Compact lead strip — tall enough to read as media, short enough for dense grids. */
-const LEAD_IMAGE_HEIGHT_PX = 80;
+const DOCUMENT_PLACEHOLDER_IMAGE = '/placeholder/document-lead-image.webp';
 
 interface Document {
   id?: number;
@@ -35,15 +38,95 @@ interface Document {
   description?: string;
   createdAt?: Date;
   status?: DocumentStatus;
+  videoUrl?: string | null;
 }
 
 interface DocumentCardProps {
   isLoading: boolean;
   leadImage?: string;
+  videoUrl?: string | null;
   creator?: Creator;
   badges?: BadgeItem[];
   interactions?: React.ReactNode;
   layout?: 'list' | 'cards';
+}
+
+function DocumentLeadMedia({
+  title,
+  leadImage,
+  videoUrl,
+  width,
+  height,
+  className,
+  variant,
+}: {
+  title?: string;
+  leadImage?: string;
+  videoUrl?: string | null;
+  width: number;
+  height: number;
+  className?: string;
+  /** Card grid: full-width 16:9 / 4:3. List: compact square thumb. */
+  variant: 'card' | 'list';
+}) {
+  const video = resolveSignalVideo(videoUrl);
+  if (video) {
+    // Static poster — fills the frame with object-cover (no letterboxed iframe)
+    // and keeps the card the sole click/keyboard target.
+    const poster = signalVideoPoster(video);
+    return (
+      <div
+        className={cn(
+          'relative overflow-hidden bg-black',
+          variant === 'card' ? 'aspect-video w-full' : undefined,
+          className,
+        )}
+        style={variant === 'list' ? { width, height } : undefined}
+        aria-hidden
+      >
+        {poster ? (
+          // eslint-disable-next-line @next/next/no-img-element -- external YouTube CDN poster
+          <img
+            src={poster}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            draggable={false}
+          />
+        ) : video.kind === 'file' ? (
+          <video
+            src={video.src}
+            muted
+            playsInline
+            preload="metadata"
+            className="absolute inset-0 h-full w-full object-cover"
+            aria-hidden
+          />
+        ) : (
+          <div className="absolute inset-0 bg-neutral-3" />
+        )}
+      </div>
+    );
+  }
+  if (variant === 'card') {
+    return (
+      <Image
+        className={cn('aspect-[4/3] w-full object-cover', className)}
+        src={leadImage || DOCUMENT_PLACEHOLDER_IMAGE}
+        alt={title || ''}
+        width={width}
+        height={Math.round((width * 3) / 4)}
+      />
+    );
+  }
+  return (
+    <Image
+      className={cn('object-cover', className)}
+      src={leadImage || DOCUMENT_PLACEHOLDER_IMAGE}
+      alt={title || ''}
+      width={width}
+      height={height}
+    />
+  );
 }
 
 function stripHtmlComments(text: string): string {
@@ -126,6 +209,7 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
   description,
   isLoading,
   leadImage,
+  videoUrl,
   creator,
   badges,
   interactions,
@@ -190,12 +274,14 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
             height={`${LIST_THUMB_PX}px`}
             width={`${LIST_THUMB_PX}px`}
           >
-            <Image
-              className="size-14 shrink-0 rounded-none object-cover"
-              src={leadImage || '/placeholder/document-lead-image.webp'}
-              alt={title || ''}
+            <DocumentLeadMedia
+              title={title}
+              leadImage={leadImage}
+              videoUrl={videoUrl}
               width={LIST_THUMB_PX}
               height={LIST_THUMB_PX}
+              variant="list"
+              className="size-14 shrink-0 rounded-none"
             />
           </Skeleton>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -245,22 +331,21 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
       className={cn('craft-card-interactive group flex h-full w-full flex-col')}
       data-document-layout="cards"
     >
-      <CardHeader
-        className="flex-shrink-0 overflow-hidden rounded-none p-0"
-        style={{ height: LEAD_IMAGE_HEIGHT_PX }}
-      >
+      <CardHeader className="flex-shrink-0 overflow-hidden rounded-none p-0">
         <Skeleton
           loading={isLoading}
-          className="h-full min-w-full"
-          height={`${LEAD_IMAGE_HEIGHT_PX}px`}
+          className="min-w-full"
           width="250px"
+          height="140px"
         >
-          <Image
-            className="h-full w-full rounded-none object-cover"
-            src={leadImage || '/placeholder/document-lead-image.webp'}
-            alt={title || ''}
+          <DocumentLeadMedia
+            title={title}
+            leadImage={leadImage}
+            videoUrl={videoUrl}
             width={250}
-            height={LEAD_IMAGE_HEIGHT_PX}
+            height={140}
+            variant="card"
+            className="rounded-none"
           />
         </Skeleton>
       </CardHeader>

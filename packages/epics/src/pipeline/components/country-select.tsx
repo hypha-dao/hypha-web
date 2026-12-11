@@ -33,8 +33,13 @@ type CountrySelectProps = {
   allowNone?: boolean;
   disabled?: boolean;
   className?: string;
-  /** Use true outside dialogs; false inside modal dialogs. */
+  /**
+   * Prefer `false` inside a modal Dialog and pass `portalContainer` so the
+   * menu portals into the dialog (body has `pointer-events: none`).
+   */
   popoverModal?: boolean;
+  /** Portal target — set to the open Dialog content when used inside one. */
+  portalContainer?: HTMLElement | null;
 };
 
 export function CountrySelect({
@@ -49,9 +54,11 @@ export function CountrySelect({
   disabled = false,
   className,
   popoverModal = true,
+  portalContainer,
 }: CountrySelectProps) {
   const [open, setOpen] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState('');
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   const options = React.useMemo(() => {
     const allow = new Set(
@@ -153,8 +160,11 @@ export function CountrySelect({
       <PopoverContent
         className="z-[200] w-[var(--radix-popover-trigger-width)] min-w-[12rem] p-0"
         align="start"
-        onOpenAutoFocus={(event) => event.preventDefault()}
-        onCloseAutoFocus={(event) => event.preventDefault()}
+        container={portalContainer ?? undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          requestAnimationFrame(() => searchInputRef.current?.focus());
+        }}
         onPointerDownOutside={(event) => {
           // Keep open when interacting with nested portaled UI; otherwise default close.
           const target = event.target as HTMLElement | null;
@@ -171,11 +181,13 @@ export function CountrySelect({
           <div className="flex items-center gap-2 border-b border-neutral-5 px-2 py-1.5">
             <Search className="size-3.5 shrink-0 text-neutral-10" />
             <Input
+              ref={searchInputRef}
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder={searchPlaceholder}
               className="h-6 border-0 bg-transparent px-0 text-2 shadow-none focus-visible:ring-0"
               disabled={disabled}
+              autoComplete="off"
               onKeyDown={(event) => {
                 // Let Escape reach the popover so it can close; contain the rest.
                 if (event.key !== 'Escape') event.stopPropagation();

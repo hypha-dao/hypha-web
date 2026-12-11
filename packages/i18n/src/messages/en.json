@@ -2975,7 +2975,8 @@
       "proposalContent": "Proposal Content",
       "proposalContentPlaceholder": "Type your proposal content here...",
       "errors": {
-        "memoryAttachmentsRequired": "Please upload at least one document for this memory."
+        "memoryAttachmentsRequired": "Add an image, a document, or a video link for this memory.",
+        "videoLinkUnsupported": "Enter a YouTube, Vimeo, or direct video file link."
       },
       "editor": {
         "toolbar": {
@@ -4727,7 +4728,7 @@
     "spaceMemoryOutline": "Outline",
     "newMemoryUploadDocumentsTitle": "Upload Documents",
     "newMemoryUploadingFiles": "Uploading space memories...",
-    "newMemoryAttachmentsRequired": "Please upload at least one document for this memory.",
+    "newMemoryAttachmentsRequired": "Add an image, a document, or a video link for this memory.",
     "newMemory": "New memory",
     "tagGroup": {
       "purpose": "Purpose & strategy",
@@ -5905,6 +5906,7 @@
       "valueLabel": "Value",
       "priorityLabel": "Priority",
       "validationRequired": "Title, swimlane, region, execution status, and contact first name are required.",
+      "attachmentAuthRequired": "Sign in to upload attachments.",
       "createFailed": "Could not create the card. Try again."
     },
     "fields": {
