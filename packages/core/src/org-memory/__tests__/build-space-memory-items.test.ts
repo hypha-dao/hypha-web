@@ -76,6 +76,9 @@ describe('buildSpaceMemoryItemsFromDocuments', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.kind).toBe('document');
     expect(memoryVideoLink('https://example.com/notes')).toBeNull();
+    expect(
+      memoryVideoLink('https://m.youtube-nocookie.com/embed/abc123XYZ_0'),
+    ).toBe('https://m.youtube-nocookie.com/embed/abc123XYZ_0');
     expect(memoryVideoLink('https://cdn.example/clip.mp4')).toBe(
       'https://cdn.example/clip.mp4',
     );

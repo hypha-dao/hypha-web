@@ -165,7 +165,6 @@ export function CountrySelect({
           event.preventDefault();
           requestAnimationFrame(() => searchInputRef.current?.focus());
         }}
-        onCloseAutoFocus={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => {
           // Keep open when interacting with nested portaled UI; otherwise default close.
           const target = event.target as HTMLElement | null;

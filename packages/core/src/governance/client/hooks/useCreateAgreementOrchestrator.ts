@@ -329,7 +329,10 @@ export const useCreateAgreementOrchestrator = ({
 
   const errors = React.useMemo(() => {
     const taskErrors = (
-      Object.values(taskState) as Array<{ status: TaskStatus; message?: string }>
+      Object.values(taskState) as Array<{
+        status: TaskStatus;
+        message?: string;
+      }>
     )
       .filter((task) => task.status === TaskStatus.ERROR && task.message)
       .map((task) => new Error(task.message));

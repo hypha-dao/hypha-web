@@ -344,7 +344,6 @@ export function SpaceMemberSelect(props: SpaceMemberSelectProps) {
           // otherwise leave the caret elsewhere).
           requestAnimationFrame(() => searchInputRef.current?.focus());
         }}
-        onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <div
           data-pipeline-select-content="true"

@@ -5,10 +5,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import { SIGNAL_STATUS_CARD_STACK_CLASS } from '../utils/signal-board-layout';
 import { handleSignalColumnWheel } from '../utils/signal-column-scroll-chain';
 
-type SignalStatusCardStackProps = Omit<
-  React.ComponentProps<'div'>,
-  'onWheel'
->;
+type SignalStatusCardStackProps = Omit<React.ComponentProps<'div'>, 'onWheel'>;
 
 export function SignalStatusCardStack({
   className,
