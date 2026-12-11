@@ -291,44 +291,9 @@ export function CreateAgreementBaseFields({
 
   const { space } = useSpaceBySlug(spaceSlug as string);
 
-  /** Pre-fill proposal banner from space hero image once (users can still replace it). */
-  const hasAppliedSpaceBannerDefaultRef = React.useRef(false);
-
-  React.useEffect(() => {
-    if (hideLeadImage || resubmitFormData?.leadImage?.trim()) {
-      return;
-    }
-
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = sessionStorage.getItem(RESUBMIT_FORM_DATA_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as { leadImage?: string };
-          if (parsed?.leadImage?.trim()) {
-            return;
-          }
-        }
-      } catch {
-        /* ignore */
-      }
-    }
-
-    const bannerUrl = space?.leadImage?.trim();
-    if (!bannerUrl || hasAppliedSpaceBannerDefaultRef.current) {
-      return;
-    }
-
-    const current = form.getValues('leadImage');
-    if (typeof current === 'string' && current.trim().length > 0) {
-      return;
-    }
-    if (current instanceof File) {
-      return;
-    }
-
-    form.setValue('leadImage', bannerUrl, { shouldValidate: true });
-    hasAppliedSpaceBannerDefaultRef.current = true;
-  }, [hideLeadImage, space?.leadImage, resubmitFormData, form]);
+  // Lead image is user-uploaded only (SignalImagePicker → attachments). List
+  // cards fall back to the space banner via resolveInviteLeadImage; detail
+  // never shows the space default as if it were proposal media.
 
   const spaceIdBigInt =
     typeof space?.web3SpaceId === 'number'
@@ -634,7 +599,6 @@ export function CreateAgreementBaseFields({
       </div>
       <div className="flex flex-col gap-6">
         {beforeContent}
-        {/* Lead-image uploader removed: space banner stays the silent default. */}
         <section className="min-w-0 max-w-full overflow-hidden rounded-none border border-border/70 bg-background-2 p-4 lg:p-6">
           <FormField
             control={form.control}
