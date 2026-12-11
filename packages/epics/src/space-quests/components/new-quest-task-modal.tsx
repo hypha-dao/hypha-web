@@ -27,7 +27,12 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import type { QuestSpaceMember } from '../hooks/use-space-quests';
 import { storedQuestRichText } from '../utils/quest-rich-text';
@@ -36,7 +41,7 @@ const LABEL_CLASS =
   'text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11';
 
 const PORTED_LAYER_SELECTOR =
-  '[data-radix-popper-content-wrapper], [data-radix-select-content], [role="listbox"]';
+  '[data-radix-popper-content-wrapper], [data-radix-select-content], [data-new-task-assignee-picker], [role="listbox"]';
 
 export function keepPortaledLayerOpen(event: {
   target: EventTarget | null;
@@ -46,6 +51,43 @@ export function keepPortaledLayerOpen(event: {
   if (target instanceof Element && target.closest(PORTED_LAYER_SELECTOR)) {
     event.preventDefault();
   }
+}
+
+export function moveAssigneeHighlight(
+  current: number,
+  count: number,
+  delta: number,
+): number {
+  if (count <= 0) return 0;
+  return (current + delta + count) % count;
+}
+
+export function assigneePickerListKeyAction(
+  key: string,
+  highlightIndex: number,
+  itemCount: number,
+): { highlightIndex: number; select: boolean; close: boolean } | null {
+  if (key === 'ArrowDown') {
+    return {
+      highlightIndex: moveAssigneeHighlight(highlightIndex, itemCount, 1),
+      select: false,
+      close: false,
+    };
+  }
+  if (key === 'ArrowUp') {
+    return {
+      highlightIndex: moveAssigneeHighlight(highlightIndex, itemCount, -1),
+      select: false,
+      close: false,
+    };
+  }
+  if (key === 'Enter') {
+    return { highlightIndex, select: itemCount > 0, close: false };
+  }
+  if (key === 'Escape') {
+    return { highlightIndex, select: false, close: true };
+  }
+  return null;
 }
 
 export type NewQuestTaskDraft = {
@@ -88,6 +130,8 @@ export function NewQuestTaskModal({
   const [assigneeIds, setAssigneeIds] = useState<number[]>([]);
   const [memberQuery, setMemberQuery] = useState('');
   const [memberOpen, setMemberOpen] = useState(false);
+  const [highlightIndex, setHighlightIndex] = useState(0);
+  const [dialogHost, setDialogHost] = useState<HTMLElement | null>(null);
   const [saving, setSaving] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -101,6 +145,8 @@ export function NewQuestTaskModal({
     setType('engineering');
     setAssigneeIds([]);
     setMemberQuery('');
+    setMemberOpen(false);
+    setHighlightIndex(0);
     setAttempted(false);
     setSaving(false);
     setSubmitError(null);
@@ -121,6 +167,38 @@ export function NewQuestTaskModal({
       return member.name.toLowerCase().includes(query);
     });
   }, [assigneeIds, memberQuery, spaceMembers]);
+
+  const selectMember = (member: QuestSpaceMember) => {
+    setAssigneeIds((current) =>
+      current.includes(member.personId)
+        ? current
+        : [...current, member.personId],
+    );
+    setMemberOpen(false);
+    setMemberQuery('');
+    setHighlightIndex(0);
+  };
+
+  const handlePickerKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    const action = assigneePickerListKeyAction(
+      event.key,
+      highlightIndex,
+      filteredMembers.length,
+    );
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action.close) {
+      setMemberOpen(false);
+      return;
+    }
+    if (action.select) {
+      const member = filteredMembers[action.highlightIndex];
+      if (member) selectMember(member);
+      return;
+    }
+    setHighlightIndex(action.highlightIndex);
+  };
 
   const handleCreate = async () => {
     setAttempted(true);
@@ -147,6 +225,7 @@ export function NewQuestTaskModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        ref={setDialogHost}
         hideCloseButton
         className="flex min-h-0 flex-col gap-0 overflow-visible p-0"
         data-testid="new-quest-task-modal"
@@ -309,59 +388,91 @@ export function NewQuestTaskModal({
                   </span>
                 ))}
               </div>
-              <Popover open={memberOpen} onOpenChange={setMemberOpen}>
+              <Popover
+                modal={false}
+                open={memberOpen}
+                onOpenChange={(next) => {
+                  setMemberOpen(next);
+                  if (next) {
+                    setHighlightIndex(0);
+                    return;
+                  }
+                  setMemberQuery('');
+                  setHighlightIndex(0);
+                }}
+              >
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
                     variant="outline"
                     colorVariant="neutral"
                     className="rounded-none"
+                    data-testid="new-task-search-members"
                   >
                     {t('tasks.searchMembers')}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent
-                  className="w-72 rounded-none p-2"
+                  container={dialogHost ?? undefined}
+                  collisionBoundary={dialogHost ?? undefined}
+                  collisionPadding={12}
+                  side="top"
                   align="start"
+                  className="w-72 rounded-none p-2"
+                  data-new-task-assignee-picker=""
+                  data-testid="new-task-assignee-picker"
+                  onOpenAutoFocus={(event) => {
+                    event.preventDefault();
+                    const root = event.currentTarget as HTMLElement;
+                    root.querySelector<HTMLInputElement>('input')?.focus();
+                  }}
+                  onCloseAutoFocus={(event) => event.preventDefault()}
                   onEscapeKeyDown={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
                     setMemberOpen(false);
                   }}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter' && event.key !== 'Escape') return;
-                    event.stopPropagation();
-                    if (event.key === 'Enter') event.preventDefault();
-                  }}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onKeyDown={handlePickerKeyDown}
                 >
                   <p className="px-1 pb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
                     {t('tasks.membersOf', { space: spaceName })}
                   </p>
                   <Input
                     value={memberQuery}
-                    onChange={(event) => setMemberQuery(event.target.value)}
-                    placeholder={t('tasks.searchMembers')}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Enter') return;
-                      event.preventDefault();
-                      event.stopPropagation();
+                    onChange={(event) => {
+                      setMemberQuery(event.target.value);
+                      setHighlightIndex(0);
                     }}
+                    placeholder={t('tasks.searchMembers')}
+                    data-testid="new-task-assignee-search"
+                    onKeyDown={handlePickerKeyDown}
                   />
-                  <div className="mt-2 max-h-48 overflow-y-auto">
-                    {filteredMembers.map((member) => (
+                  <div
+                    className="mt-2 max-h-48 overflow-y-auto"
+                    role="listbox"
+                    aria-label={t('tasks.membersOf', { space: spaceName })}
+                  >
+                    {filteredMembers.map((member, index) => (
                       <button
                         key={member.personId}
                         type="button"
-                        className="flex w-full items-center gap-2 px-1 py-1.5 text-left text-[13px] hover:bg-foreground/5"
+                        role="option"
+                        aria-selected={index === highlightIndex}
+                        className={cn(
+                          'flex w-full items-center gap-2 px-1 py-1.5 text-left text-[13px] hover:bg-foreground/5',
+                          index === highlightIndex && 'bg-foreground/5',
+                        )}
                         data-testid={`new-task-assignee-${member.personId}`}
-                        onClick={() => {
-                          setAssigneeIds((current) =>
-                            current.includes(member.personId)
-                              ? current
-                              : [...current, member.personId],
-                          );
-                          setMemberOpen(false);
-                          setMemberQuery('');
+                        onPointerDown={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          selectMember(member);
+                        }}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          selectMember(member);
                         }}
                       >
                         <PersonAvatar
