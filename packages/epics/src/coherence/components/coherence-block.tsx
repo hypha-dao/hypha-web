@@ -12,7 +12,6 @@ import {
   DEFAULT_SIGNAL_WORKFLOW,
   filterSignalsByTitle,
   parseSignalSort,
-  parseSignalTimeFrame,
   rankSignals,
   signalListUpvoteSummaryState,
   useFindCoherences,
@@ -72,19 +71,23 @@ import {
   writeStoredSignalFeedStage,
   type SignalFeedStage,
 } from '../lib/signal-feed-stage';
+import {
+  LEGACY_TOP_WINDOW_QUERY_KEY,
+  replaceSignalFeedQuery,
+  resolveSignalFeedTimeFrame,
+  SIGNAL_TIME_FRAME_QUERY_KEY,
+} from '../lib/signal-feed-query';
 import { personRosterDisplayLabel } from '../../common/human-chat-panel/build-space-roster-mention-candidates';
 import type { UseMembers } from '../../spaces/hooks/types';
 
 export const SIGNAL_SORT_QUERY_KEY = 'sort';
-export const SIGNAL_TIME_FRAME_QUERY_KEY = 't';
+export { SIGNAL_TIME_FRAME_QUERY_KEY };
 export const SIGNAL_STAGE_QUERY_KEY = 'stage';
 /** Title-only feed search. Distinct from the board's `title` query. */
 export const SIGNAL_TITLE_QUERY_KEY = 'q';
 export const SIGNAL_PERSON_QUERY_KEY = 'person';
 export const SIGNAL_TYPE_QUERY_KEY = 'type';
 export const SIGNAL_DOMAIN_QUERY_KEY = 'domain';
-/** Earlier `?top=7d|30d|all` links still open on the matching time frame. */
-const LEGACY_TOP_WINDOW_QUERY_KEY = 'top';
 const ARCHIVED_QUERY_KEY = 'archived';
 
 function parsePersonIds(raw: string | null): number[] {
@@ -227,12 +230,11 @@ export function CoherenceBlock({
   // choice, which defaults to top by voting power.
   const sort = sortParam === null ? storedSort : parseSignalSort(sortParam);
   // Same for the window: `t`, then the older `top` param, then this browser.
-  const timeFrame =
-    timeFrameParam !== null
-      ? parseSignalTimeFrame(timeFrameParam)
-      : legacyTopParam !== null
-      ? parseSignalTimeFrame(legacyTopParam)
-      : storedTimeFrame;
+  const timeFrame = resolveSignalFeedTimeFrame(
+    timeFrameParam,
+    legacyTopParam,
+    storedTimeFrame,
+  );
   const personQuery = searchParams.get(SIGNAL_PERSON_QUERY_KEY);
   const typeQuery = searchParams.get(SIGNAL_TYPE_QUERY_KEY);
   const domainQuery = searchParams.get(SIGNAL_DOMAIN_QUERY_KEY);
@@ -297,20 +299,12 @@ export function CoherenceBlock({
 
   const replaceQuery = React.useCallback(
     (key: string, value: string, defaultValue: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      const legacyTop = params.get(LEGACY_TOP_WINDOW_QUERY_KEY);
-      if (legacyTop != null) {
-        params.delete(LEGACY_TOP_WINDOW_QUERY_KEY);
-        const legacyTimeFrame = parseSignalTimeFrame(legacyTop);
-        if (
-          !params.has(SIGNAL_TIME_FRAME_QUERY_KEY) &&
-          legacyTimeFrame !== DEFAULT_SIGNAL_TIME_FRAME
-        ) {
-          params.set(SIGNAL_TIME_FRAME_QUERY_KEY, legacyTimeFrame);
-        }
-      }
-      if (value === defaultValue) params.delete(key);
-      else params.set(key, value);
+      const params = replaceSignalFeedQuery(
+        searchParams.toString(),
+        key,
+        value,
+        defaultValue,
+      );
       const query = params.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, {
         scroll: false,

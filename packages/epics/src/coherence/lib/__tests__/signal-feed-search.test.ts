@@ -220,7 +220,8 @@ describe('feed title search', () => {
     expect(filtersSource).toContain('COHERENCE_OVERVIEW_TYPES');
     expect(filtersSource).toContain('signal-time-frame-pill');
     expect(feedSource).toContain('SIGNAL_TIME_FRAME_QUERY_KEY');
-    expect(feedSource).toContain('parseSignalTimeFrame');
+    expect(feedSource).toContain('replaceSignalFeedQuery');
+    expect(feedSource).toContain('resolveSignalFeedTimeFrame');
     expect(feedSource).toContain('DEFAULT_SIGNAL_TIME_FRAME');
     expect(feedSource).toContain('readStoredSignalFeedTimeFrame');
     const cardSource = readFileSync(

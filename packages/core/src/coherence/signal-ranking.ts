@@ -61,7 +61,11 @@ export function parseSignalTimeFrame(
   if ((SIGNAL_TIME_FRAMES as readonly string[]).includes(raw ?? '')) {
     return raw as SignalTimeFrame;
   }
-  return LEGACY_TIME_FRAMES[raw ?? ''] ?? DEFAULT_SIGNAL_TIME_FRAME;
+  const legacyKey = raw ?? '';
+  if (!Object.hasOwn(LEGACY_TIME_FRAMES, legacyKey)) {
+    return DEFAULT_SIGNAL_TIME_FRAME;
+  }
+  return LEGACY_TIME_FRAMES[legacyKey] ?? DEFAULT_SIGNAL_TIME_FRAME;
 }
 
 function toBigInt(raw: string | undefined): bigint {

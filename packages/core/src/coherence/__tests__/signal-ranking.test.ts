@@ -111,7 +111,10 @@ describe('signal sort defaults', () => {
     expect(parseSignalTimeFrame('bogus')).toBe('week');
     expect(parseSignalTimeFrame('now')).toBe('week');
     expect(parseSignalTimeFrame('year')).toBe('year');
+    expect(parseSignalTimeFrame('7d')).toBe('week');
     expect(parseSignalTimeFrame('30d')).toBe('month');
+    expect(parseSignalTimeFrame('constructor')).toBe('week');
+    expect(parseSignalTimeFrame('__proto__')).toBe('week');
   });
 });
 
