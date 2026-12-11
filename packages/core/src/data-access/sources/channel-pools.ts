@@ -32,7 +32,7 @@ export type ChannelSource = SourceDescriptor & {
   secretRef: string;
   /** The key the secret is encrypted under (`enc:`), or null for `env:`. */
   secretKeyId: string | null;
-  /** When the registry rows this was read from last changed (epoch seconds): newer wins. */
+  /** When the source row this was read from last changed (epoch seconds): newer wins. */
   version: number;
 };
 
@@ -119,17 +119,21 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
   /** Used within the grace period: a request may still be running on it. */
   const inUse = (entry: Entry) => Date.now() - entry.usedAt < closeGraceMs;
 
+  const openingChannels = () =>
+    [...opening.keys()].map((k) => k.slice(0, k.indexOf('\u0000')));
+  const isOpening = (channelId: string) =>
+    openingChannels().includes(channelId);
+
   /**
    * Refuses a channel that has no pool when the cap is reached and every pool is in use. Opens in
    * progress count, so a burst of new channels cannot pass the cap.
    */
   const makeRoom = (channelId: string) => {
-    const taken = new Set(pools.keys());
-    for (const flightKey of opening.keys())
-      taken.add(flightKey.slice(0, flightKey.indexOf('\u0000')));
+    const taken = new Set([...pools.keys(), ...openingChannels()]);
     if (taken.has(channelId) || taken.size < max) return;
     for (const [other, entry] of pools) {
-      if (!inUse(entry)) return remove(other);
+      // A channel whose replacement is opening keeps its place: closing its pool frees nothing.
+      if (!inUse(entry) && !isOpening(other)) return remove(other);
     }
     throw new SourceUnavailableError('at_capacity');
   };

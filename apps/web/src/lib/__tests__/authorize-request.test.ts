@@ -160,6 +160,27 @@ describe('authorizeRequest: guard, then resolver, then rate slot', () => {
     expect(order).not.toContain('slot');
   });
 
+  it("a channel database that fails is a refusal, not an error, and its detail isn't logged", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { deps: d, order } = deps({
+      bindPerson: async () => {
+        throw new Error('relation "people" does not exist');
+      },
+    });
+    const r = await authorizeRequest(
+      request(await issuer.sign(AUDIENCE)),
+      surface,
+      d,
+    );
+    expect(r).toMatchObject({
+      ok: true,
+      access: { kind: 'refused', refusal: { code: 'source_unavailable' } },
+    });
+    expect(order).not.toContain('slot');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('people');
+    warn.mockRestore();
+  });
+
   it('no profile is a clear refusal, not a guest, and takes no slot', async () => {
     const { deps: d, order } = deps({
       resolve: async () => ({

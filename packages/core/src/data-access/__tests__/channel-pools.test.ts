@@ -191,6 +191,20 @@ describe('channel pools: a running request keeps its pool (review fixes)', () =>
     expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
   });
 
+  it('a quiet pool whose replacement is opening gives its place to no one else', async () => {
+    vi.useFakeTimers();
+    const { pools, opened } = harness({ max: 1 });
+    await pools.prepare(source('a'));
+    await vi.advanceTimersByTimeAsync(20);
+    const replacing = pools.prepare(source('a', { secretKeyId: 'app2' }));
+    await expect(pools.prepare(source('b'))).rejects.toMatchObject({
+      code: 'at_capacity',
+    });
+    await replacing;
+    expect(pools.size()).toBe(1);
+    expect(opened).toHaveLength(2);
+  });
+
   it('channels still opening count against the cap', async () => {
     const { pools, opened } = harness({ max: 1 });
     const first = pools.prepare(source('a'));

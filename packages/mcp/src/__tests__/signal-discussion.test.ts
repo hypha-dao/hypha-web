@@ -396,6 +396,20 @@ describe('hypha_comment_signal', () => {
     expect(logs[0]).toMatchObject({ outcome: f.code, write: { personId: 1 } });
   });
 
+  it("the write line names the channel the person's local id belongs to", async () => {
+    const { deps, logs } = withComment(
+      vi.fn(async () => ({
+        ok: false as const,
+        code: 'discussion_unavailable' as const,
+        field: 'room',
+        message: 'raw',
+      })),
+    );
+    if (deps.access.kind === 'caller') deps.access.channel = { id: 'c-1' };
+    await comment(deps);
+    expect(logs[0]).toMatchObject({ write: { channelId: 'c-1', personId: 1 } });
+  });
+
   it('the text for a cause Hypha cannot repair does not send the user to Hypha', () => {
     expect(ERRORS.notLinked.unmatched).not.toMatch(/open (this|the)/i);
     expect(ERRORS.notLinked.unmatched).toMatch(/Hypha team/);

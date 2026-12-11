@@ -86,25 +86,29 @@ describe('bindCallerToChannel (K155)', () => {
     return r.caller;
   };
 
-  it('the platform identity has no `id` a channel query could take', async () => {
+  it('the platform identity has no numeric id a channel query could take', async () => {
     const caller = await platform();
-    expect(caller.identity).toMatchObject({ sub: claims.sub, platformId: 9 });
+    expect(caller.identity).toMatchObject({ sub: claims.sub });
+    expect(caller.identity).not.toHaveProperty('platformId');
     expect(caller.identity).not.toHaveProperty('id');
     expect(caller).not.toHaveProperty('person');
   });
 
-  it('only the local id comes from the channel, asked by subject', async () => {
-    findChannelPersonId.mockResolvedValue(41);
-    const r = await bindCallerToChannel(await platform(), 'ams');
-    expect(findChannelPersonId).toHaveBeenCalledWith(
-      { actor: { kind: 'service', name: 'identity' }, channelId: 'ams' },
-      { sub: claims.sub, platformId: 9 },
-    );
-    expect(r).toMatchObject({
-      ok: true,
-      caller: { address: '0xAbC', person: { id: 41, name: 'Alice' } },
-    });
-  });
+  it.each(['8bab779e-6b85-41e9-b62b-b39bfcebebc5', 'ams'])(
+    'only the local id comes from the channel, asked by subject (%s)',
+    async (channelId) => {
+      findChannelPersonId.mockResolvedValue(41);
+      const r = await bindCallerToChannel(await platform(), channelId);
+      expect(findChannelPersonId).toHaveBeenCalledWith(
+        { actor: { kind: 'service', name: 'identity' }, channelId },
+        { sub: claims.sub },
+      );
+      expect(r).toMatchObject({
+        ok: true,
+        caller: { address: '0xAbC', person: { id: 41, name: 'Alice' } },
+      });
+    },
+  );
 
   it('no row on the channel is a typed failure', async () => {
     findChannelPersonId.mockResolvedValue(null);

@@ -137,7 +137,6 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
 
     it("binds to the channel's own row, never to the platform's number", async () => {
       const { identity, bound } = await bind(ALICE);
-      expect(identity.platformId).toBe(SHARED_ID);
       expect(identity).not.toHaveProperty('id');
       expect(bound).toMatchObject({
         ok: true,

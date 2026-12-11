@@ -1,7 +1,5 @@
 import 'server-only';
 
-import { HYPHA_CHANNEL_ID } from '@hypha-platform/storage-postgres';
-
 import {
   findPersonBySub as findPersonBySubQuery,
   findPersonIdBySub as findPersonIdBySubQuery,
@@ -18,13 +16,11 @@ export function findPersonBySub(
 
 /**
  * The person's id in a channel's database, found by subject; null when they have no row there.
- * The Hypha channel's database is the platform one, so the platform id is the local id and
- * nothing is read.
+ * The same read for every channel (K155).
  */
-export async function findChannelPersonId(
+export function findChannelPersonId(
   request: { actor: ServiceActor; channelId: string },
-  { sub, platformId }: { sub: string; platformId: number },
+  input: Parameters<typeof findPersonIdBySubQuery>[0],
 ): Promise<number | null> {
-  if (request.channelId === HYPHA_CHANNEL_ID) return platformId;
-  return findPersonIdBySubQuery({ sub }, { db: connectionFor(request) });
+  return findPersonIdBySubQuery(input, { db: connectionFor(request) });
 }

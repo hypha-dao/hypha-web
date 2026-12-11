@@ -104,6 +104,8 @@ export async function runTool(
   const started = now();
   const personId =
     deps.access.kind === 'caller' ? deps.access.caller.person.id : undefined;
+  const channelId =
+    deps.access.kind === 'caller' ? deps.access.channel?.id : undefined;
   const finish = (outcome: string, itemCount?: number, audit?: WriteAudit) =>
     deps.log({
       tool,
@@ -115,6 +117,7 @@ export async function runTool(
       ...(options.write
         ? {
             write: {
+              ...(channelId !== undefined ? { channelId } : {}),
               ...(personId !== undefined ? { personId } : {}),
               ...(audit ?? {}),
             },

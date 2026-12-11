@@ -26,12 +26,11 @@ type UserCaller = Extract<Caller, { kind: 'user' }>;
 
 /**
  * Who the person is, from the platform database (K155). The subject is the only thing that
- * crosses to another database. The numeric id is the platform's own, so it is not called `id`:
- * no feature or query of a channel can take it before `bindCallerToChannel`.
+ * crosses to another database, so the platform's numeric id is dropped: a feature or a query of
+ * a channel takes the id `bindCallerToChannel` reads there.
  */
 export type PlatformPerson = Omit<UserCaller['person'], 'id' | 'sub'> & {
   sub: string;
-  platformId: number;
 };
 
 export type PlatformCaller = {
@@ -67,12 +66,12 @@ export async function resolveCaller(
       'No Hypha profile exists for this account. Create one in Hypha first.',
     );
   }
-  const { id: platformId, sub: _sub, ...profile } = person;
+  const { id: _id, sub: _sub, ...profile } = person;
   return {
     ok: true,
     caller: {
       kind: 'user',
-      identity: { ...profile, sub: claims.sub, platformId },
+      identity: { ...profile, sub: claims.sub },
       address: (person.address as `0x${string}` | null | undefined) ?? null,
       via: {
         clientId: claims.clientId,
@@ -87,16 +86,14 @@ export async function resolveCaller(
 /**
  * The caller as one channel knows them (K155). Identity, wallet address, grants and profile stay
  * the platform's; the channel contributes only the id of the person's own row, found by subject.
- * On the Hypha channel the two databases are one, so nothing is read.
  */
 export async function bindCallerToChannel(
   { identity, address, via }: PlatformCaller,
   channelId: string,
 ): Promise<{ ok: true; caller: UserCaller & { via: CallerVia } } | Failure> {
-  const { platformId, ...profile } = identity;
   const id = await findChannelPersonId(
     { actor: IDENTITY, channelId },
-    { sub: identity.sub, platformId },
+    { sub: identity.sub },
   );
   if (id === null)
     return failure(
@@ -105,6 +102,6 @@ export async function bindCallerToChannel(
     );
   return {
     ok: true,
-    caller: { kind: 'user', person: { ...profile, id }, address, via },
+    caller: { kind: 'user', person: { ...identity, id }, address, via },
   };
 }

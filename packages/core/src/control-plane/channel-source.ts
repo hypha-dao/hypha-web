@@ -30,7 +30,7 @@ export async function findChannelMainSource(
 ): Promise<ChannelSource | null> {
   const result = await db.execute(sql`
     select s.id, s.source_type, s.provider, s.secret_ref, sec.key_id,
-           extract(epoch from greatest(s.updated_at, sec.created_at))::float8 as source_version
+           extract(epoch from s.updated_at)::float8 as source_version
       from channels ch
       join channel_sources s
         on s.channel_id = ch.id and s.source_type = 'postgres'

@@ -280,7 +280,21 @@ export async function authorizeRequest(
     });
   }
 
-  const bound = await deps.bindPerson(resolved.caller, channel.channelId);
+  let bound: BindResult;
+  try {
+    bound = await deps.bindPerson(resolved.caller, channel.channelId);
+  } catch (error) {
+    const e = error as { name?: string; code?: string };
+    console.warn('[authorize] the person could not be read in the channel', {
+      channelId: channel.channelId,
+      name: e?.name,
+      code: e?.code,
+    });
+    return refused({
+      code: 'source_unavailable',
+      message: CHANNEL_REFUSAL_MESSAGES.source_unavailable,
+    });
+  }
   if (!bound.ok) {
     return refused({
       code: 'no_profile',

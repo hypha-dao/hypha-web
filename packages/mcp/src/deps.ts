@@ -62,7 +62,8 @@ export type Refusal = {
 };
 
 export type McpAccess =
-  | { kind: 'caller'; caller: UserCaller }
+  /** `channel`: where the caller's local person id means something; for the write log line. */
+  | { kind: 'caller'; caller: UserCaller; channel?: { id: string } }
   | { kind: 'refused'; refusal: Refusal };
 
 export type McpFeatures = {
