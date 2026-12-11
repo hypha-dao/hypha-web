@@ -33,6 +33,7 @@ export type McpRequestDeps = {
   proposalUrl(spaceSlug: string, proposalSlug: string): string;
   signalUrl(spaceSlug: string, signalSlug: string): string;
   questUrl(spaceSlug: string, questSlug: string): string;
+  questTaskUrl(spaceSlug: string, questSlug: string, taskSlug: string): string;
   questDraftUrl(spaceSlug: string, draftId: number): string;
   personUrl(personSlug: string): string;
   slot?: RateSlot;
@@ -281,6 +282,7 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
           proposalUrl: deps.proposalUrl,
           signalUrl: deps.signalUrl,
           questUrl: deps.questUrl,
+          questTaskUrl: deps.questTaskUrl,
           questDraftUrl: deps.questDraftUrl,
           personUrl: deps.personUrl,
           log: deps.log ?? consoleLogger,

@@ -88,6 +88,8 @@ describe('quest writes: listing', () => {
       await close();
       expect(names).not.toContain('hypha_create_quest_draft');
       expect(names).not.toContain('hypha_post_quest_update');
+      expect(names).not.toContain('hypha_create_quest_task');
+      expect(names).not.toContain('hypha_update_quest_task');
     }
   });
 
@@ -96,11 +98,13 @@ describe('quest writes: listing', () => {
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.slice(-2).map((t) => t.name)).toEqual([
+    expect(tools.slice(-4).map((t) => t.name)).toEqual([
       'hypha_create_quest_draft',
       'hypha_post_quest_update',
+      'hypha_create_quest_task',
+      'hypha_update_quest_task',
     ]);
-    for (const t of tools.slice(-2)) {
+    for (const t of tools.slice(-4)) {
       expect(t.annotations).toEqual({
         readOnlyHint: false,
         destructiveHint: false,

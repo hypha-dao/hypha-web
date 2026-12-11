@@ -90,28 +90,44 @@ export function listSignalsFailureText(failure: Failure): string {
  */
 export function questWriteFailureText(
   failure: Failure,
-  kind: 'draft' | 'update',
+  kind: 'draft' | 'update' | 'task',
 ): string {
   switch (failure.code) {
     case 'forbidden':
       return failure.field === 'quest'
-        ? ERRORS.questMemberOnly
+        ? kind === 'task'
+          ? ERRORS.questTaskMemberOnly
+          : ERRORS.questMemberOnly
         : ERRORS.questWriteNotAllowed;
     case 'archived':
-      return ERRORS.questArchived;
+      return kind === 'task' ? ERRORS.questTaskArchived : ERRORS.questArchived;
     case 'not_active':
-      return ERRORS.questNotActive;
+      return kind === 'task'
+        ? ERRORS.questTaskNotActive
+        : ERRORS.questNotActive;
     case 'limit_reached':
       return ERRORS.questDraftLimit;
     case 'invalid_input':
       return failure.field === 'milestone'
-        ? ERRORS.invalidMilestone
+        ? kind === 'task'
+          ? ERRORS.invalidTaskMilestone
+          : ERRORS.invalidMilestone
+        : failure.field === 'assignees'
+        ? ERRORS.invalidAssignees
+        : failure.field === 'assigneesRoster'
+        ? ERRORS.assigneesNoRoster
+        : failure.field === 'assigneesAmbiguous'
+        ? ERRORS.assigneesAmbiguous
+        : failure.field === 'checklist'
+        ? ERRORS.invalidChecklist
         : writeFailureText(failure);
     default:
       return writeFailureText(
         failure,
         kind === 'draft'
           ? ERRORS.questDraftRateLimited
+          : kind === 'task'
+          ? ERRORS.questTaskRateLimited
           : ERRORS.questUpdateRateLimited,
       );
   }

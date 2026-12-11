@@ -36,6 +36,8 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_signal_discussion',
       'hypha_list_quests',
       'hypha_get_quest',
+      'hypha_list_quest_tasks',
+      'hypha_get_quest_task',
     ]);
   });
 
@@ -44,15 +46,17 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
     const { client, close } = await connect(deps);
     const names = (await client.listTools()).tools.map((t) => t.name);
     await close();
-    expect(names.slice(-6)).toEqual([
+    expect(names.slice(-8)).toEqual([
       'hypha_create_signal',
       'hypha_update_signal',
       'hypha_vote_signal',
       'hypha_comment_signal',
       'hypha_create_quest_draft',
       'hypha_post_quest_update',
+      'hypha_create_quest_task',
+      'hypha_update_quest_task',
     ]);
-    expect(names).toHaveLength(17);
+    expect(names).toHaveLength(21);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -105,6 +109,8 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_signal_discussion',
       'hypha_list_quests',
       'hypha_get_quest',
+      'hypha_list_quest_tasks',
+      'hypha_get_quest_task',
       'hypha_create_signal',
       'hypha_comment_signal',
     ]) {
@@ -128,7 +134,9 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
         t.name === 'hypha_list_signals' ||
         t.name === 'hypha_get_signal' ||
         t.name === 'hypha_list_quests' ||
-        t.name === 'hypha_get_quest'
+        t.name === 'hypha_get_quest' ||
+        t.name === 'hypha_list_quest_tasks' ||
+        t.name === 'hypha_get_quest_task'
       ) {
         continue;
       }

@@ -17,3 +17,17 @@ export * from './list-members';
 export * from './create-quest-draft';
 export * from './post-quest-update';
 export * from './mention-people';
+export * from './list-quest-tasks';
+export * from './get-quest-task';
+export {
+  createQuestTask as writeQuestTask,
+  type CreateQuestTaskInput,
+  type CreatedQuestTask,
+  type CreateQuestTaskDeps,
+} from './create-quest-task';
+export {
+  updateQuestTask as patchQuestTask,
+  type UpdateQuestTaskInput,
+  type UpdatedQuestTask,
+  type UpdateQuestTaskDeps,
+} from './update-quest-task';

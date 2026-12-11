@@ -20,6 +20,7 @@ const WRITE_ALLOWED = [
   'spaceId',
   'signalId',
   'questId',
+  'taskId',
   'draftId',
   'duplicate',
   'changed',
@@ -66,6 +67,10 @@ const AUDIT_FIELDS = new Set([
   'type',
   'board',
   'archived',
+  'status',
+  'milestone',
+  'assignees',
+  'checklist',
 ]);
 
 const MAX_STRING = 200;

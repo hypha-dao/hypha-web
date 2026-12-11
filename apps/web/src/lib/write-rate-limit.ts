@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   QUEST_DRAFT_LIMITS,
+  QUEST_TASK_WRITE_LIMITS,
   QUEST_UPDATE_LIMITS,
   SIGNAL_COMMENT_LIMITS,
   SIGNAL_CREATE_LIMITS,
@@ -135,6 +136,25 @@ export function questDraftWindows(
     {
       name: 'quests-draft-hour',
       ruleId: env.WRITE_RATE_RULE_QUESTS_DRAFT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of quest task writes, with their rule ids read from the environment. */
+export function questTaskWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = QUEST_TASK_WRITE_LIMITS;
+  return [
+    {
+      name: 'quests-task-minute',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_TASK_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'quests-task-hour',
+      ruleId: env.WRITE_RATE_RULE_QUESTS_TASK_HOUR,
       window: hour!,
     },
   ];

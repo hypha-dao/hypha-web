@@ -96,37 +96,58 @@ const handleKey = (slug: string): string => {
   );
 };
 
+export type HandleField = 'mention' | 'assignees';
+
+const HANDLE_FIELDS: Record<
+  HandleField,
+  { missing: string; roster: string; ambiguous: string }
+> = {
+  mention: {
+    missing: 'mention',
+    roster: 'mentionRoster',
+    ambiguous: 'mentionAmbiguous',
+  },
+  assignees: {
+    missing: 'assignees',
+    roster: 'assigneesRoster',
+    ambiguous: 'assigneesAmbiguous',
+  },
+};
+
 /**
- * The people named by their profile slug, who must be a member or a delegate of the checked
- * space (read fresh from the chain, as the member list is). Order and duplicates of the input
- * are kept out: each person once, in the order named. A slug that is no member or delegate
- * refuses the whole call, naming the slug the caller sent. Nothing is written.
+ * People named by the profile slug `hypha_list_members` shows as `handle`. They must be a
+ * member or a delegate of the checked space (read fresh from the chain). Order and duplicates
+ * of the input are kept out: each person once, in the order named. A slug that is no member
+ * or delegate refuses the whole call. Nothing is written.
  */
-export async function resolveMentionTargets(
+export async function resolveHandlesToPeople(
   request: DataRequest,
   {
     web3SpaceId,
     slugs,
-    environment,
+    field,
   }: {
     web3SpaceId: number | null | undefined;
     slugs: readonly string[];
-    environment: string | null;
+    field: HandleField;
   },
-): Promise<{ ok: true; targets: MentionTarget[] } | Failure> {
+): Promise<{ ok: true; people: RosterPersonRow[] } | Failure> {
   const wanted = [...new Map(slugs.map((s) => [visibleHandle(s), s])).values()];
-  if (wanted.length === 0) return { ok: true, targets: [] };
+  if (wanted.length === 0) return { ok: true, people: [] };
+  const fields = HANDLE_FIELDS[field];
   const notMember = (slug: string) =>
     failure(
       'invalid_input',
       `"${slug}" is not a member or delegate of this space. Use a handle from hypha_list_members.`,
-      { field: 'mention' },
+      { field: fields.missing },
     );
   if (typeof web3SpaceId !== 'number') {
     return failure(
       'invalid_input',
-      'This space has no on-chain members to mention.',
-      { field: 'mentionRoster' },
+      field === 'assignees'
+        ? 'This space has no on-chain members to assign.'
+        : 'This space has no on-chain members to mention.',
+      { field: fields.roster },
     );
   }
 
@@ -164,21 +185,47 @@ export async function resolveMentionTargets(
       return failure(
         'invalid_input',
         'Two people in this space have handles that look the same.',
-        { field: 'mentionAmbiguous' },
+        { field: fields.ambiguous },
       );
     }
     const [row] = [...group.values()];
     named.set(row!.id, row!);
   }
-  const people = [...named.values()];
+  return { ok: true, people: [...named.values()] };
+}
+
+/**
+ * The people named by their profile slug, who must be a member or a delegate of the checked
+ * space (read fresh from the chain, as the member list is). Order and duplicates of the input
+ * are kept out: each person once, in the order named. A slug that is no member or delegate
+ * refuses the whole call, naming the slug the caller sent. Nothing is written.
+ */
+export async function resolveMentionTargets(
+  request: DataRequest,
+  {
+    web3SpaceId,
+    slugs,
+    environment,
+  }: {
+    web3SpaceId: number | null | undefined;
+    slugs: readonly string[];
+    environment: string | null;
+  },
+): Promise<{ ok: true; targets: MentionTarget[] } | Failure> {
+  const resolved = await resolveHandlesToPeople(request, {
+    web3SpaceId,
+    slugs,
+    field: 'mention',
+  });
+  if (!resolved.ok) return resolved;
   const accounts = await Promise.all(
-    people.map((row) =>
+    resolved.people.map((row) =>
       findPersonMatrixAccount(request, { personId: row.id, environment }),
     ),
   );
   return {
     ok: true,
-    targets: people.map((row, i) => ({
+    targets: resolved.people.map((row, i) => ({
       name: shownName(row),
       personId: row.id,
       matrixUserId: accounts[i] ?? null,
