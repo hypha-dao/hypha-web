@@ -452,16 +452,6 @@ function collectMemoryDocumentAssets(
       });
     }
 
-    const attachments = doc.attachments ?? [];
-    attachments.forEach((a, i) => {
-      const row = normalizeMemoryAttachment(doc, a, i);
-      if (!row?.app_url) return;
-      const key = `memory:${doc.id}:att:${row.app_url}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      out.push(row);
-    });
-
     const video = memoryVideoLink(doc.videoUrl);
     const videoKey = `memory:${doc.id}:video`;
     if (video && !seen.has(videoKey)) {
@@ -477,6 +467,16 @@ function collectMemoryDocumentAssets(
         ...proposalDocContextFields(doc),
       });
     }
+
+    const attachments = doc.attachments ?? [];
+    attachments.forEach((a, i) => {
+      const row = normalizeMemoryAttachment(doc, a, i);
+      if (!row?.app_url) return;
+      const key = `memory:${doc.id}:att:${row.app_url}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(row);
+    });
   }
 
   return out;
@@ -941,6 +941,28 @@ function orgMemoryAssetStableId(asset: OrgMemoryAsset): string {
   return `${asset.source}:${uniqueLocator}`;
 }
 
+/** Within one memory document: video, then image, then other files, then body. */
+function memoryMediaRank(asset: OrgMemoryAsset): number {
+  if (asset.source !== 'memory') return 50;
+  if (!asset.app_url?.trim() && !asset.mxc_uri?.trim()) return 40;
+  const mime = (asset.mime ?? '').toLowerCase();
+  const url = asset.app_url ?? '';
+  if (
+    mime.startsWith('video/') ||
+    asset.filename === 'video' ||
+    /\.(mp4|webm|ogg|mov)(\?|$)/i.test(url)
+  ) {
+    return 0;
+  }
+  if (
+    mime.startsWith('image/') ||
+    /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(url)
+  ) {
+    return 1;
+  }
+  return 2;
+}
+
 function compareOrgMemoryAssetsStable(
   a: OrgMemoryAsset,
   b: OrgMemoryAsset,
@@ -950,6 +972,15 @@ function compareOrgMemoryAssetsStable(
   const tbd = Number.isFinite(tb) ? tb : 0;
   const tad = Number.isFinite(ta) ? ta : 0;
   if (tbd !== tad) return tbd - tad;
+  if (
+    a.source === 'memory' &&
+    b.source === 'memory' &&
+    a.document_id != null &&
+    a.document_id === b.document_id
+  ) {
+    const rank = memoryMediaRank(a) - memoryMediaRank(b);
+    if (rank !== 0) return rank;
+  }
   return orgMemoryAssetStableId(a).localeCompare(orgMemoryAssetStableId(b));
 }
 
