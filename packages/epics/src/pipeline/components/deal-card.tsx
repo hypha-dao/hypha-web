@@ -25,6 +25,8 @@ type DealCardProps = {
   draggable?: boolean;
   active?: boolean;
   probabilities?: ProbabilityMatrix;
+  /** Hosting space banner — used when the deal note has no lead image. */
+  spaceLeadImage?: string | null;
   /**
    * Display only: not draggable, no click, no pointer or hover styling (a
    * plain element, not a button). Default off, so the main app is unchanged.
@@ -92,6 +94,7 @@ export function DealCard({
   draggable = true,
   active = false,
   probabilities,
+  spaceLeadImage,
   readOnly = false,
 }: DealCardProps) {
   const format = useFormatter();
@@ -99,7 +102,7 @@ export function DealCard({
   const probability = effectiveSuccessRate(deal, probabilities);
   const weighted = (deal.value * probability) / 100;
   const isOverride = deal.successRate != null;
-  const { videoUrl, imageUrl } = dealCardLeadMedia(deal.notes);
+  const { videoUrl, imageUrl } = dealCardLeadMedia(deal.notes, spaceLeadImage);
 
   // Read-only: inert, unless the client opted in with `unsupportedActions:
   // 'full-app'`: then the card links to the deal in the full app (new tab).
