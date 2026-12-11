@@ -465,7 +465,7 @@ export function QuestTaskDetail({
                 <div key={item.id} className="flex items-start gap-2">
                   <PersonAvatar
                     size="sm"
-                    shape="square"
+                    shape="circle"
                     showPresence={false}
                     avatarSrc={item.actorAvatarUrl ?? undefined}
                     userName={item.actorName}
@@ -585,7 +585,7 @@ export function QuestTaskDetail({
                     <span className="flex min-w-0 items-center gap-2">
                       <PersonAvatar
                         size="sm"
-                        shape="square"
+                        shape="circle"
                         showPresence={false}
                         avatarSrc={assignee.avatarUrl ?? undefined}
                         userName={assignee.name}
@@ -714,7 +714,7 @@ export function QuestTaskDetail({
                           >
                             <PersonAvatar
                               size="sm"
-                              shape="square"
+                              shape="circle"
                               showPresence={false}
                               avatarSrc={member.avatarUrl ?? undefined}
                               userName={member.name}

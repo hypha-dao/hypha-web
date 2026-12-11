@@ -74,7 +74,7 @@ export function QuestTaskAssigneeAvatars({
         >
           <PersonAvatar
             size="sm"
-            shape="square"
+            shape="circle"
             showPresence={false}
             avatarSrc={assignee.avatarUrl ?? undefined}
             userName={assignee.name}

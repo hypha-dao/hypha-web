@@ -93,7 +93,7 @@ export function QuestDraftMilestoneTasks({
           {task.assigneeName ? (
             <PersonAvatar
               size="sm"
-              shape="square"
+              shape="circle"
               showPresence={false}
               avatarSrc={task.assigneeAvatarUrl ?? undefined}
               userName={task.assigneeName}

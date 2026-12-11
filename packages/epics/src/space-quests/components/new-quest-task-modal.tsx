@@ -365,7 +365,7 @@ export function NewQuestTaskModal({
                   >
                     <PersonAvatar
                       size="sm"
-                      shape="square"
+                      shape="circle"
                       showPresence={false}
                       avatarSrc={member.avatarUrl ?? undefined}
                       userName={member.name}
@@ -477,7 +477,7 @@ export function NewQuestTaskModal({
                       >
                         <PersonAvatar
                           size="sm"
-                          shape="square"
+                          shape="circle"
                           showPresence={false}
                           avatarSrc={member.avatarUrl ?? undefined}
                           userName={member.name}
