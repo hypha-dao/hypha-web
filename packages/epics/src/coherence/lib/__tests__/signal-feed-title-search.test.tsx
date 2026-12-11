@@ -63,10 +63,12 @@ function SearchHarness({
       getMessageFallback={({ key }) => key}
     >
       <SignalFeedFilters
-        stage="open"
+        stage="live"
         onStageChange={() => {}}
         sort="new"
         onSortChange={() => {}}
+        timeFrame="week"
+        onTimeFrameChange={() => {}}
         personIds={[]}
         people={[]}
         currentPersonId={null}
@@ -95,10 +97,13 @@ describe('signal title search', () => {
     fireEvent.change(field, { target: { value: 'roads' } });
 
     expect(onTitleQueryChange).toHaveBeenCalledWith('roads');
+    expect(screen.getByTestId('signal-sort-pill')).toBeTruthy();
+    expect(screen.queryByTestId('signal-time-frame-pill')).toBeNull();
   });
 
   it('opens the filter menu and reports the selected controls', () => {
     const onSortChange = vi.fn();
+    const onTimeFrameChange = vi.fn();
     const onPersonChange = vi.fn();
     render(
       <NextIntlClientProvider
@@ -108,10 +113,12 @@ describe('signal title search', () => {
         getMessageFallback={({ key }) => key}
       >
         <SignalFeedFilters
-          stage="open"
+          stage="live"
           onStageChange={() => {}}
-          sort="new"
+          sort="top-power"
           onSortChange={onSortChange}
+          timeFrame="week"
+          onTimeFrameChange={onTimeFrameChange}
           personIds={[]}
           people={[{ id: 7, label: 'Ada' }]}
           currentPersonId={null}
@@ -127,17 +134,13 @@ describe('signal title search', () => {
       </NextIntlClientProvider>,
     );
 
-    // Sort sits under the search row, as tabs, not inside the filter sheet.
-    expect(screen.getByTestId('signal-sort-tabs').getAttribute('role')).toBe(
-      'tablist',
+    // Sort sits under the search row as outline pills, not inside the filter sheet.
+    const sortPill = screen.getByTestId('signal-sort-pill');
+    expect(sortPill.className).toContain('border');
+    expect(sortPill.className).toContain('rounded-none');
+    expect(screen.getByTestId('signal-time-frame-pill').className).toContain(
+      'rounded-none',
     );
-    const voters = screen.getByTestId('signal-sort-top-voters');
-    expect(voters.getAttribute('role')).toBe('tab');
-    expect(
-      screen.getByTestId('signal-sort-new').getAttribute('aria-selected'),
-    ).toBe('true');
-    fireEvent.mouseDown(voters, { button: 0 });
-    expect(onSortChange).toHaveBeenCalledWith('top-voters');
 
     expect(screen.queryByText('signalFilterPeople')).toBeNull();
     fireEvent.click(screen.getByTestId('signal-feed-filter-button'));
@@ -165,10 +168,12 @@ describe('signal title search', () => {
       const [personIds, setPersonIds] = useState<number[]>([]);
       return (
         <SignalFeedFilters
-          stage="open"
+          stage="live"
           onStageChange={() => {}}
           sort="new"
           onSortChange={() => {}}
+          timeFrame="week"
+          onTimeFrameChange={() => {}}
           personIds={personIds}
           people={[
             { id: 7, label: 'Ada' },
