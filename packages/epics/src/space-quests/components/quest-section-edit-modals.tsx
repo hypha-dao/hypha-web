@@ -337,6 +337,13 @@ export type EditableQuestMilestone = {
   status: QuestMilestoneStatus;
   insertedNew?: boolean;
   wasOrder?: number;
+  tasks?: Array<{
+    title: string;
+    type?: 'design' | 'engineering' | 'research' | 'content' | 'qa' | 'ops';
+    assigneePersonId?: number | null;
+    assigneeName?: string | null;
+    assigneeAvatarUrl?: string | null;
+  }>;
 };
 
 export type EditableQuestMember = {

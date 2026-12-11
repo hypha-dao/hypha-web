@@ -5,8 +5,11 @@ import {
   readableQuestErrorMessage,
   type Person,
   type QuestRecord,
+  type QuestTaskRecord,
   type SpaceQuestsOverview,
+  type schemaCreateQuestTask,
   type schemaCreateSpaceQuest,
+  type schemaPatchQuestTask,
   type schemaPatchSpaceQuest,
   type schemaPostQuestUpdate,
   type schemaQuestCreateDraftPayload,
@@ -554,4 +557,64 @@ export async function deleteQuestDraftRequest({
     await mutate(key, snapshot, { revalidate: false });
     throw error;
   }
+}
+
+export async function createQuestTaskRequest({
+  spaceSlug,
+  questSlug,
+  body,
+  getAccessToken,
+}: {
+  spaceSlug: string;
+  questSlug: string;
+  body: z.input<typeof schemaCreateQuestTask>;
+  getAccessToken?: () => Promise<string | null | undefined>;
+}): Promise<QuestTaskRecord> {
+  const headers = await authHeaders(getAccessToken);
+  const response = await fetch(
+    `/api/v1/spaces/${spaceSlug}/quests/${encodeURIComponent(questSlug)}/tasks`,
+    {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  );
+  if (!response.ok) {
+    throw await requestError(response, 'Failed to create task');
+  }
+  const created = (await response.json()) as QuestTaskRecord;
+  await revalidateSpaceQuests(spaceSlug);
+  return created;
+}
+
+export async function patchQuestTaskRequest({
+  spaceSlug,
+  questSlug,
+  taskSlug,
+  patch,
+  getAccessToken,
+}: {
+  spaceSlug: string;
+  questSlug: string;
+  taskSlug: string;
+  patch: z.infer<typeof schemaPatchQuestTask>;
+  getAccessToken?: () => Promise<string | null | undefined>;
+}): Promise<QuestTaskRecord> {
+  const headers = await authHeaders(getAccessToken);
+  const response = await fetch(
+    `/api/v1/spaces/${spaceSlug}/quests/${encodeURIComponent(
+      questSlug,
+    )}/tasks/${encodeURIComponent(taskSlug)}`,
+    {
+      method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    },
+  );
+  if (!response.ok) {
+    throw await requestError(response, 'Failed to update task');
+  }
+  const updated = (await response.json()) as QuestTaskRecord;
+  await revalidateSpaceQuests(spaceSlug);
+  return updated;
 }

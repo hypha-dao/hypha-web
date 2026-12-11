@@ -14,6 +14,7 @@ import {
   type SpaceQuestMilestone,
   type SpaceQuestUpdate,
 } from '@hypha-platform/storage-postgres';
+import { listQuestTasksForQuest } from './task-queries';
 import type { DbConfig } from '../../common/server/types';
 import { originViewFromColumns } from '../../origin';
 import { findSpaceBySlug } from '../../space/server/queries';
@@ -45,6 +46,7 @@ import type {
   QuestMemberRecord,
   QuestMilestoneRecord,
   QuestRecord,
+  QuestTaskRecord,
   QuestUpdateRecord,
   SpaceQuestsOverview,
 } from '../types';
@@ -244,6 +246,7 @@ type HydratedQuestExtras = {
   members: SpaceQuestMember[];
   deliverables: SpaceQuestDeliverable[];
   updates: SpaceQuestUpdate[];
+  tasks?: QuestTaskRecord[];
 };
 
 export function assembleQuestRecord(
@@ -332,6 +335,7 @@ export function assembleQuestRecord(
     members,
     deliverables,
     updates,
+    tasks: extras.tasks ?? [],
     latestUpdateLine: formatLatestUpdateLine(row, updates),
     latestUpdateAt,
     createdAt: toIso(row.createdAt) ?? new Date().toISOString(),
@@ -505,7 +509,10 @@ export async function getSpaceQuestBySlug(
 ): Promise<QuestRecord | null> {
   const overview = await listSpaceQuests({ spaceSlug }, { db });
   if (!overview) return null;
-  return overview.quests.find((q) => q.slug === questSlug) ?? null;
+  const quest = overview.quests.find((q) => q.slug === questSlug) ?? null;
+  if (!quest) return null;
+  const tasks = await listQuestTasksForQuest({ questId: quest.id }, { db });
+  return { ...quest, tasks };
 }
 
 export async function findSpaceQuestByProposalDocumentId(

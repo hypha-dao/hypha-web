@@ -54,6 +54,15 @@ vi.mock('next-intl', () => ({
       'milestones.status.in_progress': 'In progress',
       'milestones.status.done': 'Done',
       'activity.proposalRejected': 'proposal rejected',
+      'tasks.milestoneHint':
+        'Click a milestone to see its description and tasks.',
+      'tasks.description': 'DESCRIPTION',
+      'tasks.owner': 'Owner',
+      'tasks.tab': 'TASKS',
+      'tasks.doneOfTotal': '{done} of {total} done',
+      'tasks.openBoard': 'OPEN BOARD',
+      'tasks.addTask': 'ADD TASK',
+      'tasks.onTasks': 'ON TASKS',
     };
     return labels[key] ?? key;
   },
@@ -769,6 +778,7 @@ function questFixture(
     members: [],
     deliverables: [],
     updates: [],
+    tasks: [],
     latestUpdateLine: null,
     latestUpdateAt: '2026-11-01T00:00:00.000Z',
     createdAt: '2026-11-01T00:00:00.000Z',

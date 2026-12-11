@@ -197,6 +197,104 @@ export const spaceQuestDrafts = pgTable(
   ],
 );
 
+export const spaceQuestTasks = pgTable(
+  'space_quest_tasks',
+  {
+    id: serial('id').primaryKey(),
+    questId: integer('quest_id')
+      .notNull()
+      .references(() => spaceQuests.id, { onDelete: 'cascade' }),
+    milestoneId: integer('milestone_id')
+      .notNull()
+      .references(() => spaceQuestMilestones.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    status: text('status').notNull().default('todo'),
+    type: text('type').notNull().default('engineering'),
+    createdByPersonId: integer('created_by_person_id').references(
+      () => people.id,
+      { onDelete: 'set null' },
+    ),
+    createdByName: text('created_by_name'),
+    chatRoomId: text('chat_room_id'),
+    messageCount: integer('message_count').notNull().default(0),
+    ...commonDateFields,
+  },
+  (table) => [
+    uniqueIndex('space_quest_tasks_quest_slug_unique').on(
+      table.questId,
+      table.slug,
+    ),
+    index('space_quest_tasks_quest_id_idx').on(table.questId),
+    index('space_quest_tasks_milestone_id_idx').on(table.milestoneId),
+    index('space_quest_tasks_status_idx').on(table.questId, table.status),
+  ],
+);
+
+export const spaceQuestTaskAssignees = pgTable(
+  'space_quest_task_assignees',
+  {
+    id: serial('id').primaryKey(),
+    taskId: integer('task_id')
+      .notNull()
+      .references(() => spaceQuestTasks.id, { onDelete: 'cascade' }),
+    personId: integer('person_id')
+      .notNull()
+      .references(() => people.id, { onDelete: 'cascade' }),
+    ...commonDateFields,
+  },
+  (table) => [
+    uniqueIndex('space_quest_task_assignees_task_person_unique').on(
+      table.taskId,
+      table.personId,
+    ),
+    index('space_quest_task_assignees_task_id_idx').on(table.taskId),
+    index('space_quest_task_assignees_person_id_idx').on(table.personId),
+  ],
+);
+
+export const spaceQuestTaskChecklistItems = pgTable(
+  'space_quest_task_checklist_items',
+  {
+    id: serial('id').primaryKey(),
+    taskId: integer('task_id')
+      .notNull()
+      .references(() => spaceQuestTasks.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    done: boolean('done').notNull().default(false),
+    order: integer('order').notNull().default(1),
+    ...commonDateFields,
+  },
+  (table) => [
+    index('space_quest_task_checklist_items_task_id_idx').on(table.taskId),
+  ],
+);
+
+export const spaceQuestTaskActivity = pgTable(
+  'space_quest_task_activity',
+  {
+    id: serial('id').primaryKey(),
+    taskId: integer('task_id')
+      .notNull()
+      .references(() => spaceQuestTasks.id, { onDelete: 'cascade' }),
+    actorPersonId: integer('actor_person_id').references(() => people.id, {
+      onDelete: 'set null',
+    }),
+    actorName: text('actor_name').notNull(),
+    kind: text('kind').notNull(),
+    fromValue: text('from_value'),
+    toValue: text('to_value'),
+    assigneePersonId: integer('assignee_person_id').references(
+      () => people.id,
+      { onDelete: 'set null' },
+    ),
+    assigneeName: text('assignee_name'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [index('space_quest_task_activity_task_id_idx').on(table.taskId)],
+);
+
 export const spaceQuestUpdates = pgTable(
   'space_quest_updates',
   {
@@ -242,3 +340,23 @@ export type NewSpaceQuestDeliverable = InferInsertModel<
 >;
 export type SpaceQuestUpdate = InferSelectModel<typeof spaceQuestUpdates>;
 export type NewSpaceQuestUpdate = InferInsertModel<typeof spaceQuestUpdates>;
+export type SpaceQuestTask = InferSelectModel<typeof spaceQuestTasks>;
+export type NewSpaceQuestTask = InferInsertModel<typeof spaceQuestTasks>;
+export type SpaceQuestTaskAssignee = InferSelectModel<
+  typeof spaceQuestTaskAssignees
+>;
+export type NewSpaceQuestTaskAssignee = InferInsertModel<
+  typeof spaceQuestTaskAssignees
+>;
+export type SpaceQuestTaskChecklistItem = InferSelectModel<
+  typeof spaceQuestTaskChecklistItems
+>;
+export type NewSpaceQuestTaskChecklistItem = InferInsertModel<
+  typeof spaceQuestTaskChecklistItems
+>;
+export type SpaceQuestTaskActivity = InferSelectModel<
+  typeof spaceQuestTaskActivity
+>;
+export type NewSpaceQuestTaskActivity = InferInsertModel<
+  typeof spaceQuestTaskActivity
+>;

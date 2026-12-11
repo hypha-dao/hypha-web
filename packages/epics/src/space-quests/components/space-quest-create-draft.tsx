@@ -95,6 +95,7 @@ import {
   type EditableQuestMilestone,
 } from './quest-section-edit-modals';
 import { QuestRewardRowsEditor } from './quest-reward-tokens';
+import { QuestDraftMilestoneTasks } from './quest-draft-milestone-tasks';
 import { SpaceQuestChatPanel } from './space-quest-chat-panel';
 import {
   STALE_DEPLOYMENT_MESSAGE,
@@ -1077,6 +1078,16 @@ export function SpaceQuestCreateDraft({
           dueDate: m.dueDate,
           ownerName: m.ownerName,
           status: m.status,
+          tasks: (m.tasks ?? [])
+            .filter((task) => task.title.trim().length > 0)
+            .map((task) => ({
+              title: task.title.trim(),
+              type: task.type ?? 'engineering',
+              status: 'todo' as const,
+              assigneePersonId: task.assigneePersonId ?? null,
+              assigneeName: task.assigneeName ?? null,
+              assigneeAvatarUrl: task.assigneeAvatarUrl ?? null,
+            })),
         })),
         members: withoutPlaceholderLeadDuplicates([
           {
@@ -1144,6 +1155,15 @@ export function SpaceQuestCreateDraft({
             dueDate: m.dueDate,
             ownerName: m.ownerName,
             status: m.status ?? 'not_started',
+            tasks: (m.tasks ?? []).map((task) => ({
+              title: task.title,
+              type: task.type ?? 'engineering',
+              status: task.status ?? 'todo',
+              description: task.description ?? '',
+              assigneePersonId: task.assigneePersonId ?? null,
+              assigneeName: task.assigneeName ?? null,
+              assigneeAvatarUrl: task.assigneeAvatarUrl ?? null,
+            })),
           })),
           members: draftPayload.members.map((m) => ({
             personId: m.personId ?? null,
@@ -1891,6 +1911,19 @@ export function SpaceQuestCreateDraft({
                               Owner · {m.ownerName}
                             </p>
                           ) : null}
+                          <QuestDraftMilestoneTasks
+                            tasks={m.tasks ?? []}
+                            spaceMembers={spaceMembers}
+                            onChange={(next) =>
+                              setMilestones((current) =>
+                                current.map((row, rowIndex) =>
+                                  rowIndex === idx
+                                    ? { ...row, tasks: next }
+                                    : row,
+                                ),
+                              )
+                            }
+                          />
                         </div>
                       ))}
                     </div>
@@ -2120,7 +2153,22 @@ export function SpaceQuestCreateDraft({
           milestones={milestones}
           spaceMembers={spaceMemberPersons}
           spaceMemberNames={spaceMemberNames}
-          onSave={setMilestones}
+          onSave={(next) =>
+            setMilestones(
+              next.map((row, index) => ({
+                ...row,
+                tasks:
+                  row.tasks ??
+                  milestones.find((current) =>
+                    row.id != null && current.id != null
+                      ? current.id === row.id
+                      : false,
+                  )?.tasks ??
+                  milestones[index]?.tasks ??
+                  [],
+              })),
+            )
+          }
         />
         <EditQuestLeadModal
           open={editingModal === 'lead'}

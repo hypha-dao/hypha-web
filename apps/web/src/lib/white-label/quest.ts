@@ -40,7 +40,7 @@ export function servedQuestSlug(raw: string): string | null {
 export function servedQuestTab(
   raw: string,
   settingsServed = false,
-): 'updates' | 'settings' | null {
+): 'updates' | 'settings' | 'tasks' | null {
   // Decoded, as the link guard compares (`%73ettings`).
   let tab: string;
   try {
@@ -49,6 +49,7 @@ export function servedQuestTab(
     return null;
   }
   if (tab === 'updates') return 'updates';
+  if (tab === 'tasks') return 'tasks';
   return tab === 'settings' && settingsServed ? 'settings' : null;
 }
 

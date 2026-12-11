@@ -186,6 +186,16 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
     pattern: '/api/v1/spaces/:slug/quests/:questSlug/updates',
     needs: 'quest',
   },
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/tasks',
+    needs: 'quest',
+  },
+  {
+    methods: ['PATCH'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/tasks/:taskSlug',
+    needs: 'quest',
+  },
   // Compass (#2901). PATCH: save a section's draft, suggest or cancel its
   // removal (the main app also stores the discussion room here; the route
   // refuses that from a host, which mounts no discussion). DELETE: withdraw

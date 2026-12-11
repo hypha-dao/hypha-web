@@ -54,6 +54,10 @@ import {
   spaceQuestMembers,
   spaceQuestDeliverables,
   spaceQuestUpdates,
+  spaceQuestTasks,
+  spaceQuestTaskAssignees,
+  spaceQuestTaskChecklistItems,
+  spaceQuestTaskActivity,
 } from './space-quests';
 import { channels } from './channels';
 import { clientProfiles } from './client-profiles';
@@ -151,6 +155,10 @@ export const schema = {
   spaceQuestMembers,
   spaceQuestDeliverables,
   spaceQuestUpdates,
+  spaceQuestTasks,
+  spaceQuestTaskAssignees,
+  spaceQuestTaskChecklistItems,
+  spaceQuestTaskActivity,
   channels,
   clientProfiles,
   channelSources,

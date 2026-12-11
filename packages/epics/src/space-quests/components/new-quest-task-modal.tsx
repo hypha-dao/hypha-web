@@ -1,0 +1,367 @@
+'use client';
+
+import {
+  QUEST_TASK_STATUSES,
+  QUEST_TASK_STATUS_LABELS,
+  QUEST_TASK_TYPES,
+  QUEST_TASK_TYPE_LABELS,
+  type QuestMilestoneRecord,
+  type QuestTaskStatus,
+  type QuestTaskType,
+} from '@hypha-platform/core/client';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  RichTextEditor,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
+import { X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useEffect, useMemo, useState } from 'react';
+import { PersonAvatar } from '../../people/components/person-avatar';
+import type { QuestSpaceMember } from '../hooks/use-space-quests';
+import { storedQuestRichText } from '../utils/quest-rich-text';
+
+const LABEL_CLASS =
+  'text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11';
+
+export type NewQuestTaskDraft = {
+  title: string;
+  description: string;
+  milestoneId: number;
+  status: QuestTaskStatus;
+  type: QuestTaskType;
+  assigneeIds: number[];
+};
+
+export function NewQuestTaskModal({
+  open,
+  onOpenChange,
+  questName,
+  spaceName,
+  milestones,
+  spaceMembers,
+  initialMilestoneId,
+  initialStatus = 'todo',
+  onCreate,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  questName: string;
+  spaceName: string;
+  milestones: readonly QuestMilestoneRecord[];
+  spaceMembers: readonly QuestSpaceMember[];
+  initialMilestoneId?: number | null;
+  initialStatus?: QuestTaskStatus;
+  onCreate: (draft: NewQuestTaskDraft) => Promise<void> | void;
+}) {
+  const t = useTranslations('SpaceQuests');
+  const defaultMilestoneId = initialMilestoneId ?? milestones[0]?.id ?? 0;
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [milestoneId, setMilestoneId] = useState(defaultMilestoneId);
+  const [status, setStatus] = useState<QuestTaskStatus>(initialStatus);
+  const [type, setType] = useState<QuestTaskType>('engineering');
+  const [assigneeIds, setAssigneeIds] = useState<number[]>([]);
+  const [memberQuery, setMemberQuery] = useState('');
+  const [memberOpen, setMemberOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setTitle('');
+    setDescription('');
+    setMilestoneId(initialMilestoneId ?? milestones[0]?.id ?? 0);
+    setStatus(initialStatus);
+    setType('engineering');
+    setAssigneeIds([]);
+    setMemberQuery('');
+    setAttempted(false);
+    setSaving(false);
+  }, [initialMilestoneId, initialStatus, milestones, open]);
+
+  const titleError = attempted && !title.trim();
+  const milestoneError = attempted && !(milestoneId > 0);
+  const selectedMembers = useMemo(
+    () =>
+      spaceMembers.filter((member) => assigneeIds.includes(member.personId)),
+    [assigneeIds, spaceMembers],
+  );
+  const filteredMembers = useMemo(() => {
+    const query = memberQuery.trim().toLowerCase();
+    return spaceMembers.filter((member) => {
+      if (assigneeIds.includes(member.personId)) return false;
+      if (!query) return true;
+      return member.name.toLowerCase().includes(query);
+    });
+  }, [assigneeIds, memberQuery, spaceMembers]);
+
+  const handleCreate = async () => {
+    setAttempted(true);
+    if (!title.trim() || !(milestoneId > 0)) return;
+    setSaving(true);
+    try {
+      await onCreate({
+        title: title.trim(),
+        description: storedQuestRichText(description),
+        milestoneId,
+        status,
+        type,
+        assigneeIds,
+      });
+      onOpenChange(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        hideCloseButton
+        className="flex min-h-0 flex-col gap-0 overflow-visible p-0"
+        data-testid="new-quest-task-modal"
+      >
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="shrink-0 space-y-1.5 px-5 pb-3 pt-5">
+            <div className="flex items-center justify-between gap-3">
+              <DialogTitle className="font-display text-[18px] font-semibold text-foreground">
+                {t('tasks.newTitle')}
+              </DialogTitle>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="text-neutral-11 hover:text-foreground"
+                aria-label={t('tasks.close')}
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <DialogDescription className="text-xs text-neutral-11">
+              {questName}
+            </DialogDescription>
+          </div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-3">
+            <div className="space-y-1.5">
+              <span className={LABEL_CLASS}>{t('tasks.title')}</span>
+              <Input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                className={cn(titleError && 'border-error-8')}
+                data-testid="new-task-title"
+              />
+              {titleError ? (
+                <p className="text-[11px] text-error-11">
+                  {t('tasks.titleRequired')}
+                </p>
+              ) : null}
+            </div>
+            <div className="space-y-1.5">
+              <span className={LABEL_CLASS}>{t('tasks.description')}</span>
+              <RichTextEditor
+                markdown={description}
+                onChange={setDescription}
+                className="min-h-24 border border-border"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <span className={LABEL_CLASS}>{t('tasks.milestone')}</span>
+                <Select
+                  value={milestoneId > 0 ? String(milestoneId) : ''}
+                  onValueChange={(value) => setMilestoneId(Number(value))}
+                >
+                  <SelectTrigger
+                    className={cn(
+                      'rounded-none',
+                      milestoneError && 'border-error-8',
+                    )}
+                    data-testid="new-task-milestone"
+                  >
+                    <SelectValue placeholder={t('tasks.milestoneRequired')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {milestones.map((milestone) => (
+                      <SelectItem
+                        key={milestone.id}
+                        value={String(milestone.id)}
+                      >
+                        M{milestone.order} · {milestone.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {milestoneError ? (
+                  <p className="text-[11px] text-error-11">
+                    {t('tasks.milestoneRequired')}
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-1.5">
+                <span className={LABEL_CLASS}>{t('tasks.status')}</span>
+                <Select
+                  value={status}
+                  onValueChange={(value) => setStatus(value as QuestTaskStatus)}
+                >
+                  <SelectTrigger
+                    className="rounded-none"
+                    data-testid="new-task-status"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {QUEST_TASK_STATUSES.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {QUEST_TASK_STATUS_LABELS[item]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <span className={LABEL_CLASS}>{t('tasks.type')}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {QUEST_TASK_TYPES.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setType(item)}
+                    className={cn(
+                      'border px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em]',
+                      type === item
+                        ? 'border-foreground bg-foreground text-background'
+                        : 'border-border text-neutral-11 hover:border-foreground/40',
+                    )}
+                  >
+                    {QUEST_TASK_TYPE_LABELS[item]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <span className={LABEL_CLASS}>{t('tasks.assignees')}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {selectedMembers.map((member) => (
+                  <span
+                    key={member.personId}
+                    className="inline-flex items-center gap-1 border border-border px-1.5 py-1 text-[12px]"
+                  >
+                    <PersonAvatar
+                      size="sm"
+                      shape="square"
+                      showPresence={false}
+                      avatarSrc={member.avatarUrl ?? undefined}
+                      userName={member.name}
+                      personId={member.personId}
+                    />
+                    {member.name}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAssigneeIds((current) =>
+                          current.filter((id) => id !== member.personId),
+                        )
+                      }
+                      aria-label={t('tasks.removeAssignee', {
+                        name: member.name,
+                      })}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <Popover open={memberOpen} onOpenChange={setMemberOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    colorVariant="neutral"
+                    className="rounded-none"
+                  >
+                    {t('tasks.searchMembers')}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-72 rounded-none p-2" align="start">
+                  <p className="px-1 pb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
+                    {t('tasks.membersOf', { space: spaceName })}
+                  </p>
+                  <Input
+                    value={memberQuery}
+                    onChange={(event) => setMemberQuery(event.target.value)}
+                    placeholder={t('tasks.searchMembers')}
+                  />
+                  <div className="mt-2 max-h-48 overflow-y-auto">
+                    {filteredMembers.map((member) => (
+                      <button
+                        key={member.personId}
+                        type="button"
+                        className="flex w-full items-center gap-2 px-1 py-1.5 text-left text-[13px] hover:bg-foreground/5"
+                        onClick={() => {
+                          setAssigneeIds((current) =>
+                            current.includes(member.personId)
+                              ? current
+                              : [...current, member.personId],
+                          );
+                          setMemberOpen(false);
+                          setMemberQuery('');
+                        }}
+                      >
+                        <PersonAvatar
+                          size="sm"
+                          shape="square"
+                          showPresence={false}
+                          avatarSrc={member.avatarUrl ?? undefined}
+                          userName={member.name}
+                          personId={member.personId}
+                        />
+                        {member.name}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="px-1 pt-2 text-[11px] text-neutral-11">
+                    {t('tasks.assigneeHelper', { space: spaceName })}
+                  </p>
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3">
+            <Button
+              type="button"
+              variant="outline"
+              colorVariant="neutral"
+              onClick={() => onOpenChange(false)}
+            >
+              {t('tasks.cancel')}
+            </Button>
+            <Button
+              type="button"
+              colorVariant="neutral"
+              className="bg-foreground text-background hover:bg-foreground/90"
+              disabled={saving}
+              onClick={() => void handleCreate()}
+              data-testid="new-task-create"
+            >
+              {t('tasks.create')}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -2,6 +2,7 @@
 export const SPACE_QUEST_DETAIL_TABS = [
   'overview',
   'updates',
+  'tasks',
   'settings',
 ] as const;
 
@@ -48,6 +49,7 @@ export function spaceQuestDetailTabLinks(
   return [
     { key: 'overview', label: 'OVERVIEW', href: baseHref },
     { key: 'updates', label: 'UPDATES', href: `${baseHref}/updates` },
+    { key: 'tasks', label: 'TASKS', href: `${baseHref}/tasks` },
     { key: 'settings', label: 'SETTINGS', href: `${baseHref}/settings` },
   ];
 }

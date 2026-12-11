@@ -75,6 +75,7 @@ import type {
 } from '../validation';
 import type { z } from 'zod';
 import { getSpaceQuestBySlug } from './queries';
+import { insertDraftTasksForMilestones } from './task-mutations';
 import { originToColumns, type Origin } from '../../origin';
 
 /** Every quest writer takes the origin of the path that called it; it never comes from input. */
@@ -430,18 +431,31 @@ export async function createSpaceQuest(
   }
 
   if (input.milestones.length > 0) {
-    await db.insert(spaceQuestMilestones).values(
-      input.milestones.map((m, idx) => ({
-        questId: created.id,
-        order: idx + 1,
-        name: m.name.trim(),
-        description: m.description ?? '',
-        dueDate: m.dueDate?.trim() || null,
-        ownerPersonId: m.ownerPersonId ?? null,
-        ownerName: m.ownerName?.trim() || null,
-        status: m.status ?? 'not_started',
+    const insertedMilestones = await db
+      .insert(spaceQuestMilestones)
+      .values(
+        input.milestones.map((m, idx) => ({
+          questId: created.id,
+          order: idx + 1,
+          name: m.name.trim(),
+          description: m.description ?? '',
+          dueDate: m.dueDate?.trim() || null,
+          ownerPersonId: m.ownerPersonId ?? null,
+          ownerName: m.ownerName?.trim() || null,
+          status: m.status ?? 'not_started',
+        })),
+      )
+      .returning();
+    await insertDraftTasksForMilestones({
+      questId: created.id,
+      milestones: insertedMilestones.map((row, idx) => ({
+        id: row.id,
+        order: row.order,
+        tasks: input.milestones[idx]?.tasks,
       })),
-    );
+      actor: actor ?? {},
+      db,
+    });
   }
 
   const membersToInsert = withoutPlaceholderLeadDuplicates(
@@ -937,23 +951,42 @@ export async function updateSpaceQuest(
       .where(eq(spaceQuests.id, current.id));
 
     if (patch.milestones !== undefined) {
-      await tx
-        .delete(spaceQuestMilestones)
+      const ownedMilestoneRows = await tx
+        .select({ id: spaceQuestMilestones.id })
+        .from(spaceQuestMilestones)
         .where(eq(spaceQuestMilestones.questId, current.id));
-      if (patch.milestones.length > 0) {
-        await tx.insert(spaceQuestMilestones).values(
-          patch.milestones.map((m, idx) => ({
-            ...(typeof m.id === 'number' ? { id: m.id } : {}),
-            questId: current.id,
-            order: idx + 1,
-            name: m.name.trim(),
-            description: m.description ?? '',
-            dueDate: m.dueDate?.trim() || null,
-            ownerPersonId: m.ownerPersonId ?? null,
-            ownerName: m.ownerName?.trim() || null,
-            status: m.status ?? 'not_started',
-          })),
-        );
+      const incomingIds = new Set(
+        patch.milestones
+          .map((milestone) => milestone.id)
+          .filter((id): id is number => typeof id === 'number'),
+      );
+      const removedIds = ownedMilestoneRows
+        .map((row) => row.id)
+        .filter((id) => !incomingIds.has(id));
+      if (removedIds.length > 0) {
+        await tx
+          .delete(spaceQuestMilestones)
+          .where(inArray(spaceQuestMilestones.id, removedIds));
+      }
+      for (const [idx, milestone] of patch.milestones.entries()) {
+        const values = {
+          questId: current.id,
+          order: idx + 1,
+          name: milestone.name.trim(),
+          description: milestone.description ?? '',
+          dueDate: milestone.dueDate?.trim() || null,
+          ownerPersonId: milestone.ownerPersonId ?? null,
+          ownerName: milestone.ownerName?.trim() || null,
+          status: milestone.status ?? 'not_started',
+        };
+        if (typeof milestone.id === 'number') {
+          await tx
+            .update(spaceQuestMilestones)
+            .set(values)
+            .where(eq(spaceQuestMilestones.id, milestone.id));
+        } else {
+          await tx.insert(spaceQuestMilestones).values(values);
+        }
       }
       editEvents.push({
         text: `Updated Milestones (${patch.milestones.length} milestone${

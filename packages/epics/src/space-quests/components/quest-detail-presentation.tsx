@@ -3,16 +3,26 @@
 import {
   formatQuestCalendarDate,
   questHtmlHasVisibleText,
+  questTaskCounts,
   type QuestMilestoneStatus,
   type QuestReward,
+  type QuestTaskRecord,
 } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
-import { ChevronDown, ChevronUp, Pencil } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Pencil } from 'lucide-react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import type { ExtendedToken } from '../../treasury/hooks/use-tokens';
 import { QuestSectionMarkdown } from './quest-section-markdown';
 import { QuestRewardTokenCard } from './quest-reward-tokens';
+import {
+  QuestTaskAssigneeAvatars,
+  QuestTaskProgressBar,
+  QuestTaskStatusBadge,
+  QuestTaskTypeTag,
+} from './quest-task-chrome';
 
 const LABEL_CLASS =
   'text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11';
@@ -204,11 +214,22 @@ export function QuestMilestonesCard({
   milestones,
   locale,
   onEdit,
+  tasks = [],
+  canEdit = false,
+  boardHref,
+  onOpenTask,
+  onAddTask,
 }: {
   milestones: readonly QuestMilestoneCardModel[];
   locale: string;
   onEdit?: () => void;
+  tasks?: readonly QuestTaskRecord[];
+  canEdit?: boolean;
+  boardHref?: string;
+  onOpenTask?: (task: QuestTaskRecord) => void;
+  onAddTask?: (milestoneId: number) => void;
 }) {
+  const t = useTranslations('SpaceQuests');
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => {
     const current = milestones.find((m) => m.status === 'in_progress');
     return new Set(current ? [current.id] : []);
@@ -228,6 +249,10 @@ export function QuestMilestonesCard({
           const showDescription = questHtmlHasVisibleText(
             milestone.description,
           );
+          const milestoneTasks = tasks.filter(
+            (task) => task.milestoneId === milestone.id,
+          );
+          const counts = questTaskCounts(milestoneTasks);
           return (
             <div key={milestone.id} className="py-2.5 first:pt-0">
               <button
@@ -275,6 +300,15 @@ export function QuestMilestonesCard({
                     </span>
                   ) : null}
                 </span>
+                <span className="mt-1 hidden shrink-0 items-center gap-2 sm:flex">
+                  <QuestTaskProgressBar
+                    done={counts.done}
+                    total={counts.total}
+                  />
+                  <span className="text-[11px] tabular-nums text-neutral-11">
+                    {counts.done}/{counts.total}
+                  </span>
+                </span>
                 <span
                   className={cn(
                     'shrink-0 px-2 py-0.5 text-2 font-semibold leading-relaxed',
@@ -289,19 +323,96 @@ export function QuestMilestonesCard({
                   <ChevronDown className="mt-1 size-4 shrink-0 text-neutral-11" />
                 )}
               </button>
-              {isOpen && showDescription ? (
-                <div className="mt-2 pl-11">
-                  <QuestSectionMarkdown
-                    markdown={milestone.description}
-                    empty=""
-                    variant="body"
-                  />
+              {isOpen ? (
+                <div className="mt-2 space-y-3 pl-11">
+                  {showDescription ? (
+                    <div>
+                      <p className={LABEL_CLASS}>{t('tasks.description')}</p>
+                      <QuestSectionMarkdown
+                        markdown={milestone.description}
+                        empty=""
+                        variant="body"
+                      />
+                    </div>
+                  ) : null}
+                  {lines.owner ? (
+                    <p className="text-2 leading-relaxed text-neutral-11">
+                      {t('tasks.owner')} · {lines.owner}
+                    </p>
+                  ) : null}
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className={LABEL_CLASS}>
+                        {t('tasks.tab')}{' '}
+                        <span className="font-medium normal-case tracking-normal">
+                          {t('tasks.doneOfTotal', {
+                            done: counts.done,
+                            total: counts.total,
+                          })}
+                        </span>
+                      </p>
+                      {boardHref ? (
+                        <Link
+                          href={`${boardHref}?milestone=${milestone.id}`}
+                          className="text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11 hover:text-foreground"
+                        >
+                          {t('tasks.openBoard')}
+                        </Link>
+                      ) : null}
+                    </div>
+                    <div className="divide-y divide-border border-y border-border">
+                      {milestoneTasks.map((task) => (
+                        <button
+                          key={task.id}
+                          type="button"
+                          onClick={() => onOpenTask?.(task)}
+                          className="flex w-full items-center gap-2 py-2 text-left hover:bg-foreground/[0.03]"
+                          data-testid={`quest-milestone-task-${task.slug}`}
+                        >
+                          <span
+                            className={cn(
+                              'min-w-0 flex-1 truncate text-[13px] font-medium',
+                              task.status === 'done'
+                                ? 'text-neutral-11'
+                                : 'text-foreground',
+                            )}
+                          >
+                            {task.title}
+                          </span>
+                          <QuestTaskTypeTag type={task.type} />
+                          <QuestTaskAssigneeAvatars
+                            assignees={task.assignees}
+                          />
+                          <QuestTaskStatusBadge status={task.status} />
+                          <ChevronRight className="size-4 shrink-0 text-neutral-11" />
+                        </button>
+                      ))}
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          onClick={() => onAddTask?.(milestone.id)}
+                          className="flex w-full items-center justify-between border border-dashed border-border px-3 py-2 text-left text-[12px] text-neutral-11 hover:border-foreground/40"
+                          data-testid={`quest-milestone-add-task-${milestone.id}`}
+                        >
+                          <span>{t('tasks.addTask')}</span>
+                          <span className="text-[11px]">
+                            {t('tasks.addTaskHint', {
+                              milestone: `M${milestone.order}`,
+                            })}
+                          </span>
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
               ) : null}
             </div>
           );
         })}
       </div>
+      <p className="mt-3 text-[11px] text-neutral-11">
+        {t('tasks.milestoneHint')}
+      </p>
     </section>
   );
 }
@@ -409,10 +520,19 @@ export function QuestDraftParticipantsCard({
 export function QuestParticipantsCard({
   members,
   onEdit,
+  taskAssignees,
+  spaceName,
 }: {
   members: readonly QuestParticipantCardModel[];
   onEdit?: () => void;
+  taskAssignees?: ReadonlyArray<{
+    personId: number;
+    name: string;
+    avatarUrl: string | null;
+  }>;
+  spaceName?: string;
 }) {
+  const t = useTranslations('SpaceQuests');
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => {
     const first = members[0]?.id;
     return new Set(first == null ? [] : [first]);
@@ -495,6 +615,27 @@ export function QuestParticipantsCard({
           );
         })}
       </div>
+      {taskAssignees ? (
+        <div
+          className="mt-4 border-t border-border pt-4"
+          data-testid="quest-on-tasks"
+        >
+          <p className={LABEL_CLASS}>{t('tasks.onTasks')}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <QuestTaskAssigneeAvatars assignees={taskAssignees} max={8} />
+            <span className="text-[12px] text-neutral-11">
+              {t('tasks.spaceMembersAssigned', {
+                count: taskAssignees.length,
+              })}
+            </span>
+          </div>
+          {spaceName ? (
+            <p className="mt-1 text-[11px] text-neutral-11">
+              {t('tasks.anyoneCanBeAssigned', { space: spaceName })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

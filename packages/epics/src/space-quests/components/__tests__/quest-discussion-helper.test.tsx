@@ -88,6 +88,7 @@ function questFixture(): QuestRecord {
     ],
     deliverables: [],
     updates: [],
+    tasks: [],
     latestUpdateLine: null,
     latestUpdateAt: '2026-11-01T00:00:00.000Z',
     createdAt: '2026-11-01T00:00:00.000Z',
