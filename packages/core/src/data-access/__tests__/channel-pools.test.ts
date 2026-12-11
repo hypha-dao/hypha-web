@@ -205,6 +205,39 @@ describe('channel pools: a running request keeps its pool (review fixes)', () =>
     expect(opened).toHaveLength(2);
   });
 
+  it('no channel takes the place in the ticks between an open and its install', async () => {
+    // Ask for another channel after each possible number of microtasks following the open.
+    for (let ticks = 0; ticks < 12; ticks++) {
+      let other: Promise<unknown> = Promise.resolve();
+      const later = (n: number, run: () => void) =>
+        queueMicrotask(() => (n ? later(n - 1, run) : run()));
+      const pools = createChannelPools({
+        readSecret: async (ref) => ref,
+        adapters: {
+          postgres: {
+            open: (_s, secret) => {
+              if (secret === 'replacement')
+                later(ticks, () => {
+                  other = pools.prepare(source('b')).catch(() => undefined);
+                });
+              return { database: {} as never, close: async () => undefined };
+            },
+          },
+        },
+        log: () => undefined,
+        max: 1,
+        closeGraceMs: 0,
+      });
+      await pools.prepare(source('a'));
+      await pools.prepare(source('a', { secretRef: 'replacement' }));
+      // Every queued tick has run before the other request is awaited.
+      await new Promise((resolve) => setImmediate(resolve));
+      await other;
+      expect(pools.size(), `after ${ticks} ticks`).toBe(1);
+      await pools.closeAll();
+    }
+  });
+
   it('channels still opening count against the cap', async () => {
     const { pools, opened } = harness({ max: 1 });
     const first = pools.prepare(source('a'));

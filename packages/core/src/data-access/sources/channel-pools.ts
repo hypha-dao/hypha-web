@@ -179,6 +179,31 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
     };
   }
 
+  /** Puts a newly opened pool in the channel's place, unless a newer one is there. */
+  const install = (source: ChannelSource, entry: Entry) => {
+    const installed = pools.get(source.channelId);
+    if (
+      installed &&
+      (installed.version > entry.version ||
+        (installed.version === entry.version && installed.began > entry.began))
+    ) {
+      // A newer pool was installed while this one opened: keep it, drop this one.
+      retire(entry);
+      return;
+    }
+    // An older source or key held the channel's place: replace it.
+    remove(source.channelId);
+    touch(source.channelId, entry);
+    log({
+      event: 'channel_pool_fill',
+      channelId: source.channelId,
+      sourceId: source.id,
+      sourceType: source.sourceType,
+      keyId: source.secretKeyId ?? 'env',
+      open: pools.size,
+    });
+  };
+
   return {
     /**
      * Makes sure the channel's source is open, so `connection` can answer synchronously. Opens a
@@ -201,34 +226,15 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
       let flight = opening.get(flightKey);
       if (!flight) {
         makeRoom(source.channelId);
-        flight = open(source, ++sequence).finally(() =>
-          opening.delete(flightKey),
-        );
+        // Installed inside the flight: the channel's place stays counted until the pool is in
+        // the map, so no other channel can take it in between.
+        flight = open(source, ++sequence)
+          .then((entry) => {
+            install(source, entry);
+            return entry;
+          })
+          .finally(() => opening.delete(flightKey));
         opening.set(flightKey, flight);
-        const entry = await flight;
-        const installed = pools.get(source.channelId);
-        if (
-          installed &&
-          (installed.version > entry.version ||
-            (installed.version === entry.version &&
-              installed.began > entry.began))
-        ) {
-          // A newer pool was installed while this one opened: keep it, drop this one.
-          retire(entry);
-          return;
-        }
-        // An older source or key held the channel's place: replace it.
-        remove(source.channelId);
-        touch(source.channelId, entry);
-        log({
-          event: 'channel_pool_fill',
-          channelId: source.channelId,
-          sourceId: source.id,
-          sourceType: source.sourceType,
-          keyId: source.secretKeyId ?? 'env',
-          open: pools.size,
-        });
-        return;
       }
       await flight;
     },
