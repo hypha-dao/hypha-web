@@ -178,6 +178,10 @@ export function NewDealDialog({
   const successTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
+  // Portal member/country menus into the dialog so they stay clickable
+  // without a nested modal pointer-events lock (that blocked Create card).
+  const [dialogContentEl, setDialogContentEl] =
+    React.useState<HTMLDivElement | null>(null);
 
   React.useEffect(
     () => () => {
@@ -420,7 +424,8 @@ export function NewDealDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[85vh] overflow-y-auto"
+        ref={setDialogContentEl}
+        className="flex max-h-[85vh] flex-col overflow-hidden"
         onPointerDownOutside={(event) => {
           const target = event.target as HTMLElement | null;
           if (target?.closest('[data-pipeline-select-content="true"]')) {
@@ -440,10 +445,10 @@ export function NewDealDialog({
           }
         }}
       >
-        <DialogHeader>
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t('newDeal.title', itemLabels)}</DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           <SectionTitle>{t('newDeal.overviewSection')}</SectionTitle>
 
           <Field label={t('newDeal.titleLabel')} required>
@@ -460,7 +465,8 @@ export function NewDealDialog({
               value={accountManagerId}
               onChange={setAccountManagerId}
               allowUnassigned
-              popoverModal
+              popoverModal={false}
+              portalContainer={dialogContentEl}
               unassignedLabel={t('newDeal.accountManagerUnassigned')}
               placeholder={
                 isLoadingMembers
@@ -480,7 +486,8 @@ export function NewDealDialog({
               members={members}
               value={teamMemberIds}
               onChange={setTeamMemberIds}
-              popoverModal
+              popoverModal={false}
+              portalContainer={dialogContentEl}
               placeholder={
                 isLoadingMembers
                   ? t('newDeal.loadingMembers')
@@ -519,7 +526,8 @@ export function NewDealDialog({
             <CountrySelect
               value={country}
               countryFocus={countryFocus}
-              popoverModal
+              popoverModal={false}
+              portalContainer={dialogContentEl}
               placeholder={t('newDeal.countryPlaceholder')}
               searchPlaceholder={t('newDeal.countrySearch')}
               noneLabel={t('fields.noCountry')}
@@ -725,25 +733,25 @@ export function NewDealDialog({
               {error}
             </p>
           ) : null}
+        </div>
 
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              {t('cancel')}
-            </Button>
-            <Button
-              type="button"
-              disabled={
-                !canSubmit || isCreating || isUploading || isConfigLoading
-              }
-              onClick={submit}
-            >
-              {isUploading || isCreating ? t('saving') : t('newDeal.create')}
-            </Button>
-          </div>
+        <div className="flex shrink-0 justify-end gap-2 border-t border-border pt-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            {t('cancel')}
+          </Button>
+          <Button
+            type="button"
+            disabled={
+              !canSubmit || isCreating || isUploading || isConfigLoading
+            }
+            onClick={submit}
+          >
+            {isUploading || isCreating ? t('saving') : t('newDeal.create')}
+          </Button>
         </div>
       </DialogContent>
 
