@@ -2744,6 +2744,7 @@
     "screenToggleHidden": "Скриено"
   },
   "AgreementFlow": {
+    "spaceNotOnChain": "Предлогот не е креиран бидејќи овој простор сè уште не е поставен на блокчејнот.",
     "labels": {
       "activateSpaces": "Активирај простори",
       "votingMethod": "Метод на гласање",

@@ -1,6 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslations } from 'next-intl';
 import type { PointerEvent, ReactNode } from 'react';
 import {
@@ -47,6 +55,7 @@ import {
 } from '@hypha-platform/core/client';
 import { usePathname } from 'next/navigation';
 
+import { MobileBottomMenu } from '../mobile-bottom-menu';
 import { HumanChatPanelEmojiMartSurface } from './human-chat-panel-emoji-mart-surface';
 import type { ChatPanelAttachmentMedia } from './chat-panel-media-types';
 import { buildHyphaChatMessageUrl } from './human-chat-message-link';
@@ -56,6 +65,54 @@ import {
   messageLongPressIgnoresTarget,
 } from './message-long-press';
 import { touchComposerFromViewportFlags } from './touch-composer-flags';
+
+const TouchMenuDismissContext = createContext<(() => void) | null>(null);
+
+type MessageMenuItemProps = {
+  disabled?: boolean;
+  className?: string;
+  onSelect?: (event: { preventDefault: () => void }) => void;
+  children?: ReactNode;
+};
+
+function BottomSheetMenuItem({
+  disabled,
+  className,
+  onSelect,
+  children,
+}: MessageMenuItemProps) {
+  const dismiss = useContext(TouchMenuDismissContext);
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      className={cn(
+        'flex min-h-11 w-full items-center gap-2 rounded-none px-3 text-left text-2 font-normal leading-5 text-foreground',
+        'transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        'disabled:pointer-events-none disabled:opacity-50',
+        '[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.25] [&_svg]:text-muted-foreground',
+        className,
+      )}
+      onClick={() => {
+        if (disabled) return;
+        let prevented = false;
+        onSelect?.({
+          preventDefault() {
+            prevented = true;
+          },
+        });
+        if (!prevented) dismiss?.();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function BottomSheetMenuSeparator() {
+  return <div role="separator" className="my-1 h-px bg-neutral-6" />;
+}
 
 const RECENT_REACTIONS_STORAGE_KEY = 'hypha-chat-recent-reactions';
 const RECENT_REACTIONS_BUMP_EVENT = 'hypha-chat-recent-reactions-bump';
@@ -115,7 +172,7 @@ export type HumanChatPanelMessageOverflowProps = {
   onDeleteMessage?: (messageId: string) => void | Promise<void>;
   /** Current Matrix user id; used for delete permission. */
   currentUserId?: string | null;
-  /** Touch: long-press opens the message menu. No hover bar over the text. */
+  /** Touch: long-press opens a sheet that slides up from the bottom of the screen. */
   isTouchComposer?: boolean;
   /** Message author MXID when known (for delete permission). */
   senderMatrixId?: string;
@@ -243,6 +300,7 @@ function MenuSections({
   onAfterAddReaction,
   onAfterQuickReaction,
   onOpenFullReactionPicker,
+  sheetLayout = false,
   Sub,
   SubTrigger,
   SubContent,
@@ -270,11 +328,13 @@ function MenuSections({
   onAfterQuickReaction?: () => void;
   /** Touch: open the emoji grid inside this menu instead of a hover submenu. */
   onOpenFullReactionPicker?: () => void;
-  Sub: typeof ContextMenuSub | typeof DropdownMenuSub;
-  SubTrigger: typeof ContextMenuSubTrigger | typeof DropdownMenuSubTrigger;
-  SubContent: typeof ContextMenuSubContent | typeof DropdownMenuSubContent;
-  Item: typeof ContextMenuItem | typeof DropdownMenuItem;
-  Separator: typeof ContextMenuSeparator | typeof DropdownMenuSeparator;
+  /** Full-width rows for the phone sheet. */
+  sheetLayout?: boolean;
+  Sub?: typeof ContextMenuSub | typeof DropdownMenuSub;
+  SubTrigger?: typeof ContextMenuSubTrigger | typeof DropdownMenuSubTrigger;
+  SubContent?: typeof ContextMenuSubContent | typeof DropdownMenuSubContent;
+  Item: (props: MessageMenuItemProps) => ReactNode;
+  Separator: (props: { className?: string }) => ReactNode;
 }) {
   const handleQuickReact = (emoji: string) => {
     if (!onReact) return;
@@ -285,7 +345,12 @@ function MenuSections({
 
   return (
     <>
-      <div className="flex gap-1 px-1 pb-1 pt-0.5">
+      <div
+        className={cn(
+          'flex gap-1 px-1 pb-1 pt-0.5',
+          sheetLayout && 'gap-2 px-2 pt-1',
+        )}
+      >
         {quickEmojis.map((emoji) => (
           <button
             key={emoji}
@@ -293,6 +358,7 @@ function MenuSections({
             disabled={!canReact || !onReact}
             className={cn(
               'flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-lg transition-colors hover:bg-muted',
+              sheetLayout && 'h-11 w-auto flex-1 rounded-none text-xl',
               (!canReact || !onReact) && 'pointer-events-none opacity-40',
             )}
             aria-label={t('contextReactWith', { emoji })}
@@ -312,7 +378,7 @@ function MenuSections({
         >
           <span className="flex-1">{t('addReactionButton')}</span>
         </Item>
-      ) : (
+      ) : Sub && SubTrigger && SubContent ? (
         <Sub>
           <SubTrigger
             disabled={!canReact || !onReact}
@@ -339,7 +405,7 @@ function MenuSections({
             />
           </SubContent>
         </Sub>
-      )}
+      ) : null}
       <Separator />
       <Item
         disabled={!canEdit}
@@ -421,6 +487,7 @@ export function HumanChatPanelMessageOverflow({
   children,
 }: HumanChatPanelMessageOverflowProps) {
   const t = useTranslations('HumanChatPanel');
+  const tCommon = useTranslations('Common');
   const pathname = usePathname() ?? '';
   const quickEmojis = useQuickReactions();
   const isMobile = useIsMobile();
@@ -514,6 +581,10 @@ export function HumanChatPanelMessageOverflow({
     window.getSelection()?.removeAllRanges();
     setDropdownOpen(true);
   }, []);
+  const dismissTouchMenu = useCallback(() => {
+    setDropdownOpen(false);
+    setReactionPickerOpen(false);
+  }, []);
   const longPress = useMessageLongPress(
     openTouchMenu,
     touchComposer && !disabled,
@@ -566,32 +637,41 @@ export function HumanChatPanelMessageOverflow({
     />
   );
 
-  const dropdownMenu =
-    touchComposer && reactionPickerOpen ? (
+  const actionMenu = touchComposer ? (
+    reactionPickerOpen ? (
       <HumanChatPanelEmojiMartSurface
         ariaLabel={t('addReactionButton')}
         onEmojiSelect={(native) => {
           pushRecentChatReaction(native);
           if (onReact) void onReact(native);
-          setReactionPickerOpen(false);
-          setDropdownOpen(false);
+          dismissTouchMenu();
         }}
       />
     ) : (
-      <MenuSections
-        {...menuPropsBase}
-        onAfterAddReaction={() => setDropdownOpen(false)}
-        onAfterQuickReaction={() => setDropdownOpen(false)}
-        onOpenFullReactionPicker={
-          touchComposer ? () => setReactionPickerOpen(true) : undefined
-        }
-        Sub={DropdownMenuSub}
-        SubTrigger={DropdownMenuSubTrigger}
-        SubContent={DropdownMenuSubContent}
-        Item={DropdownMenuItem}
-        Separator={DropdownMenuSeparator}
-      />
-    );
+      <TouchMenuDismissContext.Provider value={dismissTouchMenu}>
+        <MenuSections
+          {...menuPropsBase}
+          sheetLayout
+          onAfterAddReaction={dismissTouchMenu}
+          onAfterQuickReaction={dismissTouchMenu}
+          onOpenFullReactionPicker={() => setReactionPickerOpen(true)}
+          Item={BottomSheetMenuItem}
+          Separator={BottomSheetMenuSeparator}
+        />
+      </TouchMenuDismissContext.Provider>
+    )
+  ) : (
+    <MenuSections
+      {...menuPropsBase}
+      onAfterAddReaction={() => setDropdownOpen(false)}
+      onAfterQuickReaction={() => setDropdownOpen(false)}
+      Sub={DropdownMenuSub}
+      SubTrigger={DropdownMenuSubTrigger}
+      SubContent={DropdownMenuSubContent}
+      Item={DropdownMenuItem}
+      Separator={DropdownMenuSeparator}
+    />
+  );
 
   const moreSlot = (
     <DropdownMenu
@@ -600,15 +680,12 @@ export function HumanChatPanelMessageOverflow({
         setDropdownOpen(open);
         if (!open) setReactionPickerOpen(false);
       }}
-      modal={touchComposer}
+      modal={false}
     >
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className={cn(
-            'flex shrink-0 items-center justify-center rounded-sm p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground [&_svg]:block',
-            touchComposer ? 'h-9 w-9' : 'h-6 w-6',
-          )}
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground [&_svg]:block"
           aria-label={t('moreButton')}
           aria-expanded={dropdownOpen}
         >
@@ -617,17 +694,12 @@ export function HumanChatPanelMessageOverflow({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        side={touchComposer ? 'top' : 'bottom'}
+        side="bottom"
         sideOffset={4}
         collisionPadding={16}
-        className={cn(
-          'min-w-[220px] p-1',
-          touchComposer &&
-            reactionPickerOpen &&
-            'w-auto max-w-[min(100vw-2rem,352px)] p-0',
-        )}
+        className="min-w-[220px] p-1"
       >
-        {dropdownMenu}
+        {touchComposer ? null : actionMenu}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -659,56 +731,50 @@ export function HumanChatPanelMessageOverflow({
             event.preventDefault();
           }}
         >
-          <DropdownMenu
+          <button
+            type="button"
+            aria-label={t('moreButton')}
+            aria-expanded={dropdownOpen}
+            aria-haspopup="dialog"
+            className="pointer-events-none absolute right-2 top-1 z-10 flex h-9 w-9 items-center justify-center rounded-none text-muted-foreground opacity-0 focus-visible:pointer-events-auto focus-visible:bg-popover focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-border"
+            onClick={openTouchMenu}
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden />
+          </button>
+          {rowInner}
+          <MobileBottomMenu
             open={dropdownOpen}
             onOpenChange={(open) => {
               setDropdownOpen(open);
               if (!open) setReactionPickerOpen(false);
             }}
-            modal
+            closeLabel={tCommon('close')}
+            title={t('moreButton')}
+            testId="chat-message-actions-sheet"
+            onPointerDownOutside={keepMenuPastOpeningPress}
+            onInteractOutside={keepMenuPastOpeningPress}
+            onFocusOutside={keepMenuPastOpeningPress}
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Escape' ||
+                event.key === 'Enter' ||
+                event.key === ' '
+              ) {
+                restoreFocusOnCloseRef.current = true;
+              }
+            }}
+            onCloseAutoFocus={(event) => {
+              if (restoreFocusOnCloseRef.current) {
+                restoreFocusOnCloseRef.current = false;
+                return;
+              }
+              event.preventDefault();
+            }}
           >
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={t('moreButton')}
-                className="pointer-events-none absolute right-2 top-1 z-10 flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground opacity-0 focus-visible:pointer-events-auto focus-visible:bg-popover focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-border"
-              >
-                <MoreHorizontal className="h-4 w-4" aria-hidden />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="center"
-              side="top"
-              sideOffset={8}
-              collisionPadding={16}
-              className={cn(
-                'min-w-[220px] p-1 [&_[role=menuitem]]:min-h-11',
-                reactionPickerOpen &&
-                  'w-auto max-w-[min(100vw-2rem,352px)] p-0',
-              )}
-              onKeyDown={(event) => {
-                if (
-                  event.key === 'Escape' ||
-                  event.key === 'Enter' ||
-                  event.key === ' '
-                ) {
-                  restoreFocusOnCloseRef.current = true;
-                }
-              }}
-              onCloseAutoFocus={(event) => {
-                if (restoreFocusOnCloseRef.current) {
-                  restoreFocusOnCloseRef.current = false;
-                  return;
-                }
-                event.preventDefault();
-              }}
-              onPointerDownOutside={keepMenuPastOpeningPress}
-              onFocusOutside={keepMenuPastOpeningPress}
-            >
-              {dropdownMenu}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {rowInner}
+            <div className={cn(!reactionPickerOpen && 'pe-12')}>
+              {actionMenu}
+            </div>
+          </MobileBottomMenu>
         </div>
       ) : (
         <ContextMenu>

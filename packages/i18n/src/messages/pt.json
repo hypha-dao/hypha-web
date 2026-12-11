@@ -717,6 +717,7 @@
     "proposalVoters": "Votantes"
   },
   "AgreementFlow": {
+    "spaceNotOnChain": "A proposta não foi criada porque este espaço ainda não está configurado na blockchain.",
     "proposalErrors": {
       "recipientRequired": "Adicione um destinatário ou endereço de carteira",
       "invalidEthereumAddress": "Endereço Ethereum inválido",

@@ -21,6 +21,7 @@ import {
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const MINT_RESUBMIT_SEGMENT = 'mint-tokens-to-space-treasury';
 
@@ -47,6 +48,7 @@ export const MintTokensToSpaceTreasuryForm = ({
   web3SpaceId,
   plugin,
 }: MintTokensToSpaceTreasuryFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -100,6 +102,7 @@ export const MintTokensToSpaceTreasuryForm = ({
   useClearResubmitOnSuccess(progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     setFormError(null);
     await createMintTokensToSpaceTreasury({
       ...data,
@@ -160,6 +163,7 @@ export const MintTokensToSpaceTreasuryForm = ({
                 {formError}
               </div>
             )}
+            {spaceOnChainError}
             <div className="flex justify-end w-full">
               <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
             </div>

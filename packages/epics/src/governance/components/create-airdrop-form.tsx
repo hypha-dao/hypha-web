@@ -24,6 +24,7 @@ import { CreateAgreementBaseFields } from '../../agreements';
 import { airdropSchema } from '../../agreements/plugins/airdrop/airdrop.validation';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const AIRDROP_RESUBMIT_SEGMENT = 'airdrop';
 
@@ -54,6 +55,7 @@ export const CreateAirdropForm = ({
   web3SpaceId,
   plugin,
 }: CreateAirdropFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -105,6 +107,7 @@ export const CreateAirdropForm = ({
   useClearResubmitOnSuccess(progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (typeof spaceId !== 'number') {
       console.error('Airdrop spaceId is missing');
       return;
@@ -197,6 +200,7 @@ export const CreateAirdropForm = ({
           />
           {plugin}
           <Separator />
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
             <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>

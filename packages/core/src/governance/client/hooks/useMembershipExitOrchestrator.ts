@@ -15,6 +15,7 @@ import { useAgreementFileUploads } from './useAgreementFileUploads';
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import useSWRMutation from 'swr/mutation';
 import useSWR from 'swr';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type TaskName =
   | 'CREATE_WEB2_AGREEMENT'
@@ -154,6 +155,7 @@ export const useMembershipExitOrchestrator = ({
   const { trigger: membershipExitAction } = useSWRMutation(
     'membershipExitOrchestration',
     async (_: string, { arg }: { arg: MembershipExitArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse({
         ...arg,

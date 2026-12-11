@@ -14,6 +14,7 @@ import {
   schemaCreateAgreementFiles,
 } from '../../validation';
 import { Config } from '@wagmi/core';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 export type VotingMethodType = '1m1v' | '1v1v' | '1t1v';
 
@@ -159,6 +160,7 @@ export const useCreateChangeVotingMethodOrchestrator = ({
   const { trigger: createChangeVotingMethod } = useSWRMutation(
     'createChangeVotingMethodOrchestration',
     async (_: string, { arg }: { arg: CreateChangeVotingMethodArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse(arg);
       const createdAgreement = await web2.createAgreement(inputWeb2);

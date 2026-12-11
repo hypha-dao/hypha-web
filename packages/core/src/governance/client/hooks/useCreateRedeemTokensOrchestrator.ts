@@ -16,6 +16,7 @@ import {
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useRedeemTokensMutationsWeb3Rpc } from './useRedeemTokensMutations.web3.rpc';
 import { useAgreementFileUploads } from './useAgreementFileUploads';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateRedeemTokensArg = z.infer<typeof schemaCreateAgreement> & {
   web3SpaceId: number;
@@ -172,6 +173,7 @@ export const useCreateRedeemTokensOrchestrator = ({
   const { trigger: createRedeemTokens } = useSWRMutation(
     'createRedeemTokensOrchestration',
     async (_: string, { arg }: { arg: CreateRedeemTokensArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse(arg);
       const createAgreement = await web2.createAgreement(inputWeb2);
