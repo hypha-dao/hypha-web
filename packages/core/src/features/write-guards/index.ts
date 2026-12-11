@@ -120,6 +120,18 @@ export const questTaskWriteRateKey = (personId: number) =>
   `quests.task:${personId}`;
 
 /**
+ * Quest edits and deletes: at most 30 a minute and 300 an hour per person, across all AI
+ * clients. Update and delete share one budget. Each write is visible to the quest's members.
+ */
+export const QUEST_EDIT_LIMITS: readonly RateWindow[] = [
+  { limit: 30, windowMs: 60_000 },
+  { limit: 300, windowMs: 3_600_000 },
+];
+
+/** The key of one person's quest-edit budget. Ids only, never a name. */
+export const questEditRateKey = (personId: number) => `quests.edit:${personId}`;
+
+/**
  * A limiter held in memory with fixed windows; every window must allow the write, and a refused
  * write spends nothing. It is per server instance, so it is a safety net against a runaway client,
  * not an exact quota; a shared store can replace it behind `WriteRateLimiter`.

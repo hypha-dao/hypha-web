@@ -96,7 +96,12 @@ const handleKey = (slug: string): string => {
   );
 };
 
-export type HandleField = 'mention' | 'assignees';
+export type HandleField =
+  | 'mention'
+  | 'assignees'
+  | 'lead'
+  | 'members'
+  | 'owner';
 
 const HANDLE_FIELDS: Record<
   HandleField,
@@ -111,6 +116,21 @@ const HANDLE_FIELDS: Record<
     missing: 'assignees',
     roster: 'assigneesRoster',
     ambiguous: 'assigneesAmbiguous',
+  },
+  lead: {
+    missing: 'lead',
+    roster: 'leadRoster',
+    ambiguous: 'leadAmbiguous',
+  },
+  members: {
+    missing: 'members',
+    roster: 'membersRoster',
+    ambiguous: 'membersAmbiguous',
+  },
+  owner: {
+    missing: 'owner',
+    roster: 'ownerRoster',
+    ambiguous: 'ownerAmbiguous',
   },
 };
 
@@ -146,7 +166,9 @@ export async function resolveHandlesToPeople(
       'invalid_input',
       field === 'assignees'
         ? 'This space has no on-chain members to assign.'
-        : 'This space has no on-chain members to mention.',
+        : field === 'mention'
+        ? 'This space has no on-chain members to mention.'
+        : 'This space has no on-chain members to name.',
       { field: fields.roster },
     );
   }

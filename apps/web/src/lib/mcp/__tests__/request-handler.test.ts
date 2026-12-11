@@ -458,6 +458,8 @@ describe('the write tool and the step-up (#2744)', () => {
     'hypha_post_quest_update',
     'hypha_create_quest_task',
     'hypha_update_quest_task',
+    'hypha_update_quest',
+    'hypha_delete_quest',
   ])(
     '%s without quests:write gets a step-up for quests:write, with the quest text (#2610 batch 4b)',
     async (name) => {
@@ -548,7 +550,10 @@ describe('the write tool and the step-up (#2744)', () => {
     });
     const client = await connectClient(handlers, token);
     const names = (await client.listTools()).tools.map((t) => t.name);
-    expect(names.slice(-8)).toEqual([
+    const writes = names.filter(
+      (_, i) => i >= names.indexOf('hypha_create_signal'),
+    );
+    expect(writes).toEqual([
       'hypha_create_signal',
       'hypha_update_signal',
       'hypha_vote_signal',
@@ -557,6 +562,8 @@ describe('the write tool and the step-up (#2744)', () => {
       'hypha_post_quest_update',
       'hypha_create_quest_task',
       'hypha_update_quest_task',
+      'hypha_update_quest',
+      'hypha_delete_quest',
     ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',
@@ -595,6 +602,8 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(names).not.toContain('hypha_post_quest_update');
     expect(names).not.toContain('hypha_create_quest_task');
     expect(names).not.toContain('hypha_update_quest_task');
+    expect(names).not.toContain('hypha_update_quest');
+    expect(names).not.toContain('hypha_delete_quest');
     await client.close();
   });
 });

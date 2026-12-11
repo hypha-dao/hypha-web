@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.19.0
+
+- Quest management (#2978): new write tools, offered only while writes are on and with `quests:write`: `hypha_update_quest` (title, goal, scope, success criteria, rewards, target date, board, lead, status, health, milestones by `order`, members and deliverables; people named by `hypha_list_members` `handle`; no person ids, proposal-document link or settings flags) and `hypha_delete_quest` (`destructiveHint: true`; lead, or the creator of a still-proposed quest; refused when the proposal has been accepted). `hypha_get_quest` names who can edit or delete. New error texts for lead-only, empty patch, ratified delete, named people, deliverables, rate limit and timeouts.
+
 ## 1.18.0
 
 - Quest tasks (#2978): new read tools `hypha_list_quest_tasks` and `hypha_get_quest_task` (checklist, assignees by display name, status, type, milestone order, activity on get; no person ids, avatars or chat rooms; no delete). New write tools, offered only while writes are on and with `quests:write`: `hypha_create_quest_task` and `hypha_update_quest_task` (assignees named by `hypha_list_members` `handle`; milestone by `order`; checklist up to 50). `hypha_get_quest` now includes a compact first page of tasks and says who can edit them. There is no delete; drafts still name no people, so create-draft does not take tasks.

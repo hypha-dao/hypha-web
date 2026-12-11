@@ -6,7 +6,11 @@ import {
   readQuestUpdatesPage as readQuestUpdatesPageQuery,
 } from '../space-quests/server/list-quests-read';
 import { createQuestDraftUnlessDuplicate as createQuestDraftUnlessDuplicateQuery } from '../space-quests/server/draft-write-store';
-import { postSpaceQuestUpdate as postSpaceQuestUpdateQuery } from '../space-quests/server/mutations';
+import {
+  deleteSpaceQuest as deleteSpaceQuestQuery,
+  postSpaceQuestUpdate as postSpaceQuestUpdateQuery,
+  updateSpaceQuest as updateSpaceQuestQuery,
+} from '../space-quests/server/mutations';
 import {
   getQuestTaskBySlug as getQuestTaskBySlugQuery,
   listQuestTasksForQuest as listQuestTasksForQuestQuery,
@@ -116,4 +120,23 @@ export function updateQuestTaskRecord(
   args: Parameters<typeof updateQuestTaskQuery>[0],
 ) {
   return updateQuestTaskQuery(args, { db: connectionFor(ctx) });
+}
+
+/** The app's own quest patch, which checks lead/member, archived and proposed itself. */
+export function updateSpaceQuestRecord(
+  ctx: WriteCtx,
+  args: Parameters<typeof updateSpaceQuestQuery>[0],
+) {
+  return updateSpaceQuestQuery(args, {
+    db: connectionFor(ctx),
+    origin: ctx.origin,
+  });
+}
+
+/** The app's own quest delete, which checks lead/creator and ratified itself. */
+export function deleteSpaceQuestRecord(
+  ctx: WriteCtx,
+  args: Parameters<typeof deleteSpaceQuestQuery>[0],
+) {
+  return deleteSpaceQuestQuery(args, { db: connectionFor(ctx) });
 }

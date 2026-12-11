@@ -16,6 +16,8 @@ import { registerCreateQuestDraft } from './tools/create-quest-draft';
 import { registerPostQuestUpdate } from './tools/post-quest-update';
 import { registerCreateQuestTask } from './tools/create-quest-task';
 import { registerUpdateQuestTask } from './tools/update-quest-task';
+import { registerUpdateQuest } from './tools/update-quest';
+import { registerDeleteQuest } from './tools/delete-quest';
 import { registerGetSignalDiscussion } from './tools/get-signal-discussion';
 import { registerGetQuest } from './tools/get-quest';
 import { registerListQuestTasks } from './tools/list-quest-tasks';
@@ -53,6 +55,8 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_post_quest_update: registerPostQuestUpdate,
     hypha_create_quest_task: registerCreateQuestTask,
     hypha_update_quest_task: registerUpdateQuestTask,
+    hypha_update_quest: registerUpdateQuest,
+    hypha_delete_quest: registerDeleteQuest,
   };
 
 /**
@@ -68,6 +72,8 @@ export const WRITE_TOOL_SCOPES: Readonly<Partial<Record<ToolName, string>>> = {
   hypha_post_quest_update: 'quests:write',
   hypha_create_quest_task: 'quests:write',
   hypha_update_quest_task: 'quests:write',
+  hypha_update_quest: 'quests:write',
+  hypha_delete_quest: 'quests:write',
 };
 
 /**

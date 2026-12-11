@@ -42,6 +42,10 @@ import type {
   CreatedQuestTask,
   UpdateQuestTaskInput,
   UpdatedQuestTask,
+  UpdateQuestInput,
+  UpdatedQuest,
+  DeleteQuestInput,
+  DeletedQuest,
 } from '@hypha-platform/core/server';
 
 /**
@@ -148,6 +152,14 @@ export type McpFeatures = {
     input: UpdateQuestTaskInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: UpdatedQuestTask } | Failure>;
+  updateQuest(
+    input: UpdateQuestInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedQuest } | Failure>;
+  deleteQuest(
+    input: DeleteQuestInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: DeletedQuest } | Failure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -167,7 +179,14 @@ export type ToolCallLog = {
     taskId?: number;
     draftId?: number;
     duplicate?: boolean;
-    action?: 'create' | 'update' | 'vote' | 'comment' | 'draft' | 'post';
+    action?:
+      | 'create'
+      | 'update'
+      | 'vote'
+      | 'comment'
+      | 'draft'
+      | 'post'
+      | 'delete';
     vote?: 'up' | 'down' | 'remove';
     fields?: string[];
     changed?: boolean;

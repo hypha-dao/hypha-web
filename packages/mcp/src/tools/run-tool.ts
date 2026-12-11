@@ -50,7 +50,14 @@ export type WriteAudit = {
   draftId?: number;
   duplicate?: boolean;
   /** Which write: a fixed word. */
-  action?: 'create' | 'update' | 'vote' | 'comment' | 'draft' | 'post';
+  action?:
+    | 'create'
+    | 'update'
+    | 'vote'
+    | 'comment'
+    | 'draft'
+    | 'post'
+    | 'delete';
   /** The vote asked for (fixed words). */
   vote?: 'up' | 'down' | 'remove';
   /** Names of the fields an update changed (fixed names, never their values). */

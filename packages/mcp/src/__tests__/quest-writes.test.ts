@@ -90,25 +90,31 @@ describe('quest writes: listing', () => {
       expect(names).not.toContain('hypha_post_quest_update');
       expect(names).not.toContain('hypha_create_quest_task');
       expect(names).not.toContain('hypha_update_quest_task');
+      expect(names).not.toContain('hypha_update_quest');
+      expect(names).not.toContain('hypha_delete_quest');
     }
   });
 
-  it('come last, as non-idempotent, non-destructive, closed-world writes', async () => {
+  it('come last, as closed-world writes; delete is the destructive one', async () => {
     const { deps } = enabled();
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.slice(-4).map((t) => t.name)).toEqual([
+    const writes = tools.filter((t) => t.annotations?.readOnlyHint === false);
+    const questWrites = writes.filter((t) => t.name.includes('_quest'));
+    expect(questWrites.map((t) => t.name)).toEqual([
       'hypha_create_quest_draft',
       'hypha_post_quest_update',
       'hypha_create_quest_task',
       'hypha_update_quest_task',
+      'hypha_update_quest',
+      'hypha_delete_quest',
     ]);
-    for (const t of tools.slice(-4)) {
+    for (const t of questWrites) {
       expect(t.annotations).toEqual({
         readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
+        destructiveHint: t.name === 'hypha_delete_quest',
+        idempotentHint: t.name === 'hypha_update_quest',
         openWorldHint: false,
       });
     }

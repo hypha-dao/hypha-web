@@ -31,3 +31,16 @@ export {
   type UpdatedQuestTask,
   type UpdateQuestTaskDeps,
 } from './update-quest-task';
+export {
+  updateQuest as patchQuest,
+  type UpdateQuestInput,
+  type UpdatedQuest,
+  type UpdateQuestDeps,
+  QUEST_UPDATE_CHANGED,
+} from './update-quest';
+export {
+  deleteQuest as removeQuest,
+  type DeleteQuestInput,
+  type DeletedQuest,
+  type DeleteQuestDeps,
+} from './delete-quest';

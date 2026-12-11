@@ -25,8 +25,10 @@ import {
   listSignals,
   listSpaces,
   mcpClientOrigin,
+  patchQuest,
   patchQuestTask,
   postQuestUpdate,
+  removeQuest,
   recordSignalUpvoteOnChain,
   resolveCaller,
   updateSignal,
@@ -41,6 +43,7 @@ import { createRateSlot } from '../authorize-request';
 import {
   createFirewallWriteRateLimiter,
   questDraftWindows,
+  questEditWindows,
   questTaskWindows,
   questUpdateWindows,
   signalCommentWindows,
@@ -92,6 +95,7 @@ const getQuestDraftLimiter = () =>
 const getQuestUpdateLimiter = () =>
   limiterFor('quests.update', questUpdateWindows);
 const getQuestTaskLimiter = () => limiterFor('quests.task', questTaskWindows);
+const getQuestEditLimiter = () => limiterFor('quests.edit', questEditWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -222,6 +226,20 @@ export const mcpHandlers = createMcpRequestHandlers({
       if (!ctx) return notAllowed();
       return patchQuestTask(input, ctx, {
         rateLimiter: getQuestTaskLimiter(),
+      });
+    },
+    updateQuest: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return patchQuest(input, ctx, {
+        rateLimiter: getQuestEditLimiter(),
+      });
+    },
+    deleteQuest: async (input, caller) => {
+      const ctx = writeContext(caller);
+      if (!ctx) return notAllowed();
+      return removeQuest(input, ctx, {
+        rateLimiter: getQuestEditLimiter(),
       });
     },
   },
