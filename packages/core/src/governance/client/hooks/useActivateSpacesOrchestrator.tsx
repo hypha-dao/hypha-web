@@ -205,14 +205,14 @@ export const useActivateSpacesOrchestrator = ({
           completeTask('UPLOAD_FILES');
         }
       } catch (err) {
-        if (chainSubmitted) {
-          errorTask(
-            'UPLOAD_FILES',
-            err instanceof Error
-              ? err.message
-              : 'Failed to save proposal media',
-          );
-        }
+        // Always surface media/upload failure — without config there is no
+        // chainSubmitted flag, and isError would otherwise stay false.
+        errorTask(
+          'UPLOAD_FILES',
+          err instanceof Error
+            ? err.message
+            : 'Failed to save proposal media',
+        );
         if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }

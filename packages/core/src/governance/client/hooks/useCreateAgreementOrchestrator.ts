@@ -282,9 +282,7 @@ export const useCreateAgreementOrchestrator = ({
         }
         const message =
           err instanceof Error ? err.message : 'Failed to save proposal media';
-        if (chainSubmitted || skipWeb3Proposal) {
-          errorTask('UPLOAD_FILES', message);
-        }
+        errorTask('UPLOAD_FILES', message);
         // A submitted chain proposal must keep its document so the video can
         // be retried. Memory has no chain row, so a failed save is removed.
         if (web2Slug && !chainSubmitted) {
@@ -330,12 +328,19 @@ export const useCreateAgreementOrchestrator = ({
   );
 
   const errors = React.useMemo(() => {
+    const taskErrors = (
+      Object.values(taskState) as Array<{ status: TaskStatus; message?: string }>
+    )
+      .filter((task) => task.status === TaskStatus.ERROR && task.message)
+      .map((task) => new Error(task.message));
     return [
       web2.errorCreateAgreementMutation,
       web3.errorCreateAgreement,
       web3.errorWaitAgreementFromTransaction,
+      ...taskErrors,
     ].filter(Boolean);
   }, [
+    taskState,
     web2.errorCreateAgreementMutation,
     web3.errorCreateAgreement,
     web3.errorWaitAgreementFromTransaction,
