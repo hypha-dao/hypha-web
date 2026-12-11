@@ -2,29 +2,49 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { packDealNote } from '../../../../../core/src/pipeline/deal-note';
 import { DealDetail } from '../deal-detail';
 
 const h = vi.hoisted(() => ({
   patchDeal: vi.fn(() => Promise.resolve({})),
+  upload: vi.fn(async (files: File[]) =>
+    files.map((file) => ({
+      name: file.name,
+      ufsUrl: `https://files.example/${file.name}`,
+    })),
+  ),
   deals: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock('@hypha-platform/core/client', () => ({
-  useDeals: () => ({
-    deals: h.deals,
-    isLoading: false,
-    error: null,
-    refresh: vi.fn(),
-  }),
-  usePipelineConfig: () => ({
-    tracks: [{ slug: 'Sales', name: 'Sales' }],
-    stages: [{ slug: 'Identified', name: 'Identified' }],
-    itemSingular: 'Opportunity',
-  }),
-  useDealMutations: () => ({
-    patchDeal: h.patchDeal,
-  }),
-}));
+vi.mock('@hypha-platform/core/client', async () => {
+  const note = await import('../../../../../core/src/pipeline/deal-note');
+  return {
+    DEAL_NOTE_MARKDOWN_MAX: note.DEAL_NOTE_MARKDOWN_MAX,
+    DEAL_NOTE_ATTACHMENT_MAX: note.DEAL_NOTE_ATTACHMENT_MAX,
+    packDealNote: note.packDealNote,
+    unpackDealNote: note.unpackDealNote,
+    canonicalDealNote: note.canonicalDealNote,
+    useJwt: () => ({ jwt: 'token' }),
+    useAttachmentUpload: () => ({
+      upload: h.upload,
+      isUploading: false,
+    }),
+    useDeals: () => ({
+      deals: h.deals,
+      isLoading: false,
+      error: null,
+      refresh: vi.fn(),
+    }),
+    usePipelineConfig: () => ({
+      tracks: [{ slug: 'Sales', name: 'Sales' }],
+      stages: [{ slug: 'Identified', name: 'Identified' }],
+      itemSingular: 'Opportunity',
+    }),
+    useDealMutations: () => ({
+      patchDeal: h.patchDeal,
+    }),
+  };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -72,6 +92,44 @@ vi.mock('@hypha-platform/ui', async (importOriginal) => {
     MarkdownSuspense: ({ children }: { children?: string }) => (
       <div>{children}</div>
     ),
+    RichTextEditor: ({
+      markdown,
+      onChange,
+      'aria-label': ariaLabel,
+    }: {
+      markdown?: string;
+      onChange?: (markdown: string) => void;
+      'aria-label'?: string;
+    }) => (
+      <textarea
+        data-testid="deal-description-editor"
+        aria-label={ariaLabel}
+        value={markdown ?? ''}
+        onChange={(event) => onChange?.(event.target.value)}
+      />
+    ),
+    AddAttachment: ({
+      label,
+      hideTrigger,
+      onChange,
+    }: {
+      label?: React.ReactNode;
+      hideTrigger?: boolean;
+      onChange?: (files: File[]) => void;
+    }) =>
+      hideTrigger ? null : (
+        <button
+          type="button"
+          data-testid="deal-note-add-attachment"
+          onClick={() =>
+            onChange?.([
+              new File(['brief'], 'brief.pdf', { type: 'application/pdf' }),
+            ])
+          }
+        >
+          {label}
+        </button>
+      ),
   };
 });
 
@@ -122,6 +180,13 @@ afterEach(() => {
 beforeEach(() => {
   h.patchDeal.mockReset();
   h.patchDeal.mockImplementation(() => Promise.resolve({}));
+  h.upload.mockReset();
+  h.upload.mockImplementation(async (files: File[]) =>
+    files.map((file) => ({
+      name: file.name,
+      ufsUrl: `https://files.example/${file.name}`,
+    })),
+  );
   h.deals.splice(0, h.deals.length);
 });
 
@@ -182,6 +247,75 @@ describe('DealDetail description edit', () => {
     expect(h.patchDeal).toHaveBeenCalledWith(7, {
       notes: 'notes-sentinel-beta',
     });
+  });
+
+  it('saves an attachment with the note in the existing notes text', async () => {
+    const { getByTestId } = renderDetail();
+    fireEvent.click(getByTestId('deal-edit-description'));
+    fireEvent.change(getByTestId('deal-description-editor'), {
+      target: { value: 'notes-sentinel-beta' },
+    });
+    fireEvent.click(getByTestId('deal-note-add-attachment'));
+    fireEvent.click(getByTestId('deal-description-save'));
+    await waitFor(() => {
+      expect(h.patchDeal).toHaveBeenCalledTimes(1);
+    });
+    expect(h.upload).toHaveBeenCalledTimes(1);
+    expect(h.patchDeal).toHaveBeenCalledWith(7, {
+      notes: packDealNote('notes-sentinel-beta', {
+        images: [],
+        documents: [
+          { name: 'brief.pdf', url: 'https://files.example/brief.pdf' },
+        ],
+        videoUrl: null,
+      }),
+    });
+  });
+
+  it('saves a dropped image and a dropped video link in the notes text', async () => {
+    const { getByTestId } = renderDetail();
+    fireEvent.click(getByTestId('deal-edit-description'));
+    fireEvent.drop(getByTestId('deal-note-media'), {
+      dataTransfer: {
+        files: [new File(['img'], 'roof.png', { type: 'image/png' })],
+        getData: (type: string) =>
+          type === 'text/uri-list' ? 'https://youtu.be/dQw4w9WgXcQ' : '',
+      },
+    });
+    fireEvent.click(getByTestId('deal-description-save'));
+    await waitFor(() => {
+      expect(h.patchDeal).toHaveBeenCalledTimes(1);
+    });
+    expect(h.upload).toHaveBeenCalledTimes(1);
+    expect(h.patchDeal).toHaveBeenCalledWith(7, {
+      notes: packDealNote('notes-sentinel-alpha', {
+        images: [{ name: 'roof.png', url: 'https://files.example/roof.png' }],
+        documents: [],
+        videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      }),
+    });
+  });
+
+  it('shows saved images, a video, and documents from the notes text', () => {
+    const { getByRole, getByText, getByTitle } = renderDetail({
+      notes: packDealNote('See the brief', {
+        images: [{ name: 'roof.png', url: 'https://cdn.example/roof.png' }],
+        documents: [
+          { name: 'quote.pdf', url: 'https://cdn.example/quote.pdf' },
+        ],
+        videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      }),
+    });
+    expect(getByText('See the brief')).toBeTruthy();
+    expect(getByRole('img', { name: 'roof.png' }).getAttribute('src')).toBe(
+      'https://cdn.example/roof.png',
+    );
+    expect(getByRole('link', { name: 'quote.pdf' }).getAttribute('href')).toBe(
+      'https://cdn.example/quote.pdf',
+    );
+    expect(getByTitle('signalFormVideo').getAttribute('src')).toContain(
+      'youtube-nocookie.com/embed/',
+    );
   });
 
   it('keeps the editor open and shows saveFailed when patchDeal rejects', async () => {

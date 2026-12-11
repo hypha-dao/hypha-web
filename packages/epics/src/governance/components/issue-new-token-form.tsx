@@ -9,6 +9,7 @@ import {
   useMe,
   useCreateIssueTokenOrchestrator,
   useJwt,
+  UPLOADTHING_STANDARD_MAX_SIZE_LABEL,
   WHITELIST_DUPLICATE_ENTRY_MESSAGE,
   type Space,
   findBlockingDuplicateIssueToken,
@@ -45,6 +46,10 @@ const ISSUE_NEW_TOKEN_ERROR_KEYS: Record<string, string> = {
   'Your file is too large and exceeds the 16 MB limit. Please upload a smaller file.':
     'issueNewTokenForm.errors.fileTooLarge',
   'Your file is too large and exceeds the 16 MB limit. Please upload a smaller file':
+    'issueNewTokenForm.errors.fileTooLarge',
+  [`Your file is too large and exceeds the ${UPLOADTHING_STANDARD_MAX_SIZE_LABEL} limit. Please upload a smaller file.`]:
+    'issueNewTokenForm.errors.fileTooLarge',
+  [`Your file is too large and exceeds the ${UPLOADTHING_STANDARD_MAX_SIZE_LABEL} limit. Please upload a smaller file`]:
     'issueNewTokenForm.errors.fileTooLarge',
   'Your file is too large and exceeds the 4MB limit. Please upload a smaller file.':
     'issueNewTokenForm.errors.fileTooLarge',
@@ -250,7 +255,7 @@ export const IssueNewTokenForm = ({
   const translateIssueNewTokenError = React.useCallback(
     (message: string) => {
       const tooLargeMatch = message.match(
-        /^Your file "(.+)" is too large and exceeds the \d+ ?MB limit\. Please upload a smaller file\.?$/,
+        /^Your file "(.+)" is too large and exceeds the \d+ ?(?:MB|GB) limit\. Please upload a smaller file\.?$/,
       );
       if (tooLargeMatch?.[1]) {
         return tAgreementFlow(
@@ -262,7 +267,7 @@ export const IssueNewTokenForm = ({
       }
 
       const unsupportedFormatMatch = message.match(
-        /^This file "(.+)" format isn[’']t supported\. Please upload a JPEG, PNG, WebP, or PDF \(up to \d+ ?MB\)\.?$/,
+        /^This file "(.+)" format isn[’']t supported\. Please upload a JPEG, PNG, WebP, or PDF \(up to \d+ ?(?:MB|GB)\)\.?$/,
       );
       if (unsupportedFormatMatch?.[1]) {
         return tAgreementFlow(

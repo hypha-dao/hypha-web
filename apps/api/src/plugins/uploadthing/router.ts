@@ -42,17 +42,17 @@ export function newUploadRouter({
   return {
     attachmentUploader: f({
       pdf: {
-        maxFileSize: '16MB',
+        maxFileSize: '1024MB',
         maxFileCount: maxAttachmentsCount,
         contentDisposition: 'attachment',
       },
       image: {
-        maxFileSize: '16MB',
+        maxFileSize: '1024MB',
         maxFileCount: maxAttachmentsCount,
         contentDisposition: 'attachment',
       },
       blob: {
-        maxFileSize: '16MB',
+        maxFileSize: '1024MB',
         maxFileCount: maxAttachmentsCount,
         contentDisposition: 'attachment',
       },
@@ -81,11 +81,11 @@ export function newUploadRouter({
     imageUpload: f({
       image: {
         maxFileCount: 1,
-        maxFileSize: '16MB',
+        maxFileSize: '1024MB',
       },
       blob: {
         maxFileCount: 1,
-        maxFileSize: '16MB',
+        maxFileSize: '1024MB',
       },
     })
       .middleware(async ({ req, files }) => {

@@ -9,6 +9,10 @@ import {
   isGrantOrTenderSwimlane,
   resolveRegionForSpace,
   resolveStatusAfterTrackChange,
+  DEAL_NOTE_MARKDOWN_MAX,
+  canonicalDealNote,
+  packDealNote,
+  unpackDealNote,
   useDealMutations,
   useDeals,
   usePipelineConfig,
@@ -524,44 +528,64 @@ function NotesField({
   notes: string | null;
   onCommit: (notes: string | null) => Promise<unknown>;
 }) {
-  const [draft, setDraft] = React.useState(notes ?? '');
+  const t = useTranslations('Pipeline');
+  const parsed = unpackDealNote(notes);
+  const [draft, setDraft] = React.useState(parsed.markdown);
+  const [error, setError] = React.useState<string | null>(null);
   const dirtyRef = React.useRef(false);
 
   React.useEffect(() => {
     dirtyRef.current = false;
-    setDraft(notes ?? '');
+    setDraft(unpackDealNote(notes).markdown);
   }, [dealId]);
 
   React.useEffect(() => {
     if (!dirtyRef.current) {
-      setDraft(notes ?? '');
+      setDraft(unpackDealNote(notes).markdown);
     }
   }, [notes]);
 
   return (
-    <Textarea
-      value={draft}
-      data-testid="deal-panel-notes"
-      onChange={(event) => {
-        dirtyRef.current = true;
-        setDraft(event.target.value);
-      }}
-      onBlur={(event) => {
-        const next = event.target.value.trim() || null;
-        if (next === notes) {
-          dirtyRef.current = false;
-          return;
-        }
-        void (async () => {
-          try {
-            await onCommit(next);
-            dirtyRef.current = false;
-          } catch {
-            dirtyRef.current = true;
+    <div className="flex flex-col gap-1">
+      <Textarea
+        value={draft}
+        data-testid="deal-panel-notes"
+        onChange={(event) => {
+          dirtyRef.current = true;
+          setDraft(event.target.value);
+        }}
+        onBlur={(event) => {
+          if (event.target.value.trim().length > DEAL_NOTE_MARKDOWN_MAX) {
+            setError(t('fields.notesTooLong', { max: DEAL_NOTE_MARKDOWN_MAX }));
+            return;
           }
-        })();
-      }}
-    />
+          setError(null);
+          const media = unpackDealNote(notes);
+          const next = packDealNote(event.target.value, {
+            images: media.images,
+            documents: media.documents,
+            videoUrl: media.videoUrl,
+          });
+          if (next === canonicalDealNote(notes)) {
+            dirtyRef.current = false;
+            return;
+          }
+          void (async () => {
+            try {
+              await onCommit(next);
+              dirtyRef.current = false;
+            } catch {
+              dirtyRef.current = true;
+            }
+          })();
+        }}
+      />
+      {error ? (
+        <p className="m-0 text-1 text-red-11" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

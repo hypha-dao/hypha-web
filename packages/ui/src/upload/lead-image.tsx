@@ -8,6 +8,7 @@ import { PreviewImg } from './preview-img';
 import { AspectRatio } from '@radix-ui/react-aspect-ratio';
 import Cropper from 'react-easy-crop';
 import { getCroppedImg } from '@hypha-platform/ui-utils';
+import { useBlobPreview } from './blob-preview';
 import { Button } from '../button';
 import {
   Dialog,
@@ -70,7 +71,7 @@ function dataURLtoFile(dataUrl: string, filename: string) {
 export const UploadLeadImage = ({
   onChange,
   defaultImage,
-  maxFileSize = 16 * 1024 * 1024,
+  maxFileSize = 1024 * 1024 * 1024,
   accept,
   aspectRatio = 762 / 270,
   uploadText,
@@ -112,23 +113,30 @@ export const UploadLeadImage = ({
       ? defaultImage
       : null,
   );
+  const {
+    replace: replacePreview,
+    revoke: revokePreview,
+    url: previewUrl,
+  } = useBlobPreview();
+  const { replace: replaceCrop, revoke: revokeCrop } = useBlobPreview();
 
   // Sync remote/string defaults only. Do not clear preview when `defaultImage`
   // becomes undefined because the parent form value is a File — that transition
   // would wipe the crop/local preview right after the first upload.
+  // A remote update must not revoke the crop source: the dialog still uses it.
   React.useEffect(() => {
+    const apply = (next: string | null) => {
+      if (previewUrl.current && previewUrl.current !== next) revokePreview();
+      setPreview(next);
+    };
     if (defaultImage === null) {
-      setPreview(null);
+      apply(null);
       return;
     }
     if (typeof defaultImage === 'string') {
-      if (defaultImage.trim().length === 0) {
-        setPreview(null);
-        return;
-      }
-      setPreview(defaultImage);
+      apply(defaultImage.trim().length === 0 ? null : defaultImage);
     }
-  }, [defaultImage]);
+  }, [defaultImage, previewUrl, revokePreview]);
 
   const [imageSrc, setImageSrc] = React.useState<string | null>(null);
   const [cropBox, setCropBox] = React.useState({ x: 0, y: 0 });
@@ -145,6 +153,9 @@ export const UploadLeadImage = ({
     (acceptedFiles: File[]) => {
       setError(null);
       if (!acceptedFiles.length) {
+        revokePreview();
+        revokeCrop();
+        setImageSrc(null);
         setPreview(
           defaultImage === null
             ? null
@@ -159,19 +170,22 @@ export const UploadLeadImage = ({
       const file = acceptedFiles[0];
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        if (enableImageResizer) {
-          setImageSrc(result);
-        } else {
-          setPreview(result);
-          onChange(file);
-        }
-      };
-      reader.readAsDataURL(file);
+      if (enableImageResizer) {
+        setImageSrc(replaceCrop(file));
+      } else {
+        setPreview(replacePreview(file));
+        onChange(file);
+      }
     },
-    [onChange, defaultImage, enableImageResizer],
+    [
+      replaceCrop,
+      replacePreview,
+      revokeCrop,
+      revokePreview,
+      onChange,
+      defaultImage,
+      enableImageResizer,
+    ],
   );
 
   const onDropRejected = React.useCallback(
@@ -204,6 +218,7 @@ export const UploadLeadImage = ({
       croppedAreaPixels,
       outputMimeType,
     );
+    revokeCrop();
     setPreview(croppedImageUrl);
 
     const fileExtension = outputMimeType === 'image/png' ? 'png' : 'jpg';
@@ -211,7 +226,7 @@ export const UploadLeadImage = ({
     onChange(file);
 
     setImageSrc(null);
-  }, [imageSrc, croppedAreaPixels, onChange]);
+  }, [imageSrc, croppedAreaPixels, onChange, outputMimeType, revokeCrop]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -269,7 +284,10 @@ export const UploadLeadImage = ({
       <Dialog
         open={Boolean(enableImageResizer && imageSrc)}
         onOpenChange={(open) => {
-          if (!open) setImageSrc(null);
+          if (!open) {
+            revokeCrop();
+            setImageSrc(null);
+          }
         }}
       >
         <DialogContent
@@ -308,7 +326,10 @@ export const UploadLeadImage = ({
               variant="outline"
               colorVariant="neutral"
               size="lg"
-              onClick={() => setImageSrc(null)}
+              onClick={() => {
+                revokeCrop();
+                setImageSrc(null);
+              }}
             >
               {cropLabels.cancel}
             </Button>

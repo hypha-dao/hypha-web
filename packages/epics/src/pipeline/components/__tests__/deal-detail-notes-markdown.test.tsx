@@ -8,22 +8,34 @@ const h = vi.hoisted(() => ({
   deals: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock('@hypha-platform/core/client', () => ({
-  useDeals: () => ({
-    deals: h.deals,
-    isLoading: false,
-    error: null,
-    refresh: vi.fn(),
-  }),
-  usePipelineConfig: () => ({
-    tracks: [{ slug: 'Sales', name: 'Sales' }],
-    stages: [{ slug: 'Identified', name: 'Identified' }],
-    itemSingular: 'Opportunity',
-  }),
-  useDealMutations: () => ({
-    patchDeal: vi.fn(() => Promise.resolve({})),
-  }),
-}));
+vi.mock('@hypha-platform/core/client', async () => {
+  const note = await import('../../../../../core/src/pipeline/deal-note');
+  return {
+    DEAL_NOTE_MARKDOWN_MAX: note.DEAL_NOTE_MARKDOWN_MAX,
+    packDealNote: note.packDealNote,
+    unpackDealNote: note.unpackDealNote,
+    canonicalDealNote: note.canonicalDealNote,
+    useJwt: () => ({ jwt: null }),
+    useAttachmentUpload: () => ({
+      upload: vi.fn(),
+      isUploading: false,
+    }),
+    useDeals: () => ({
+      deals: h.deals,
+      isLoading: false,
+      error: null,
+      refresh: vi.fn(),
+    }),
+    usePipelineConfig: () => ({
+      tracks: [{ slug: 'Sales', name: 'Sales' }],
+      stages: [{ slug: 'Identified', name: 'Identified' }],
+      itemSingular: 'Opportunity',
+    }),
+    useDealMutations: () => ({
+      patchDeal: vi.fn(() => Promise.resolve({})),
+    }),
+  };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
