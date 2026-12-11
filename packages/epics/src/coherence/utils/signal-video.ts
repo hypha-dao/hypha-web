@@ -20,7 +20,12 @@ function youtubeId(url: URL): string | null {
     const id = url.pathname.split('/').filter(Boolean)[0];
     return id || null;
   }
-  if (!hostIs(url.hostname, 'youtube.com')) return null;
+  if (
+    !hostIs(url.hostname, 'youtube.com') &&
+    !hostIs(url.hostname, 'youtube-nocookie.com')
+  ) {
+    return null;
+  }
   if (url.pathname === '/watch') return url.searchParams.get('v');
   const parts = url.pathname.split('/').filter(Boolean);
   if (parts[0] === 'embed' || parts[0] === 'shorts' || parts[0] === 'live') {
@@ -56,9 +61,28 @@ export function signalVideoPoster(video: SignalVideoEmbed): string | null {
 
 /** Numeric Vimeo id from an embed URL, for the oEmbed thumbnail. */
 export function vimeoPosterId(video: SignalVideoEmbed): string | null {
+  return vimeoPosterRequest(video)?.id ?? null;
+}
+
+/**
+ * Vimeo oEmbed needs the privacy hash for unlisted videos
+ * (`https://vimeo.com/{id}/{hash}`). Public videos use the id alone.
+ */
+export function vimeoPosterRequest(
+  video: SignalVideoEmbed,
+): { id: string; hash: string | null } | null {
   if (video.kind !== 'vimeo') return null;
-  const id = video.src.split('/').filter(Boolean).pop()?.split('?')[0] ?? '';
-  return /^\d+$/.test(id) ? id : null;
+  let url: URL;
+  try {
+    url = new URL(video.src);
+  } catch {
+    return null;
+  }
+  const id = url.pathname.split('/').filter(Boolean).pop() ?? '';
+  if (!/^\d+$/.test(id)) return null;
+  const rawHash = url.searchParams.get('h');
+  const hash = rawHash && /^[A-Za-z0-9]+$/.test(rawHash) ? rawHash : null;
+  return { id, hash };
 }
 
 /** Turn a pasted video link into something the signal detail can play. */

@@ -6,7 +6,10 @@ import { ProposalHead, ProposalHeadProps } from './proposal-head';
 import { Separator, AttachmentList, Skeleton } from '@hypha-platform/ui';
 import { ProposalVideo } from './proposal-video';
 import Image from 'next/image';
-import { resolveSignalVideo } from '../../coherence/utils/signal-video';
+import {
+  resolveSignalVideo,
+  signalVideoLinkProblem,
+} from '../../coherence/utils/signal-video';
 import {
   useProposalDetailsWeb3Rpc,
   DbToken,
@@ -1242,7 +1245,11 @@ export const ProposalDetail = ({
   const exchangeDetails =
     label === 'Exchange' ? parseExchangeDetailsFromDescription(content) : null;
   const isQuestProposal = label === 'Quest';
-  const resolvedVideo = isQuestProposal ? null : resolveSignalVideo(videoUrl);
+  // Match ProposalVideo: only treat the URL as a hero when it can actually play.
+  const resolvedVideo =
+    isQuestProposal || signalVideoLinkProblem(videoUrl)
+      ? null
+      : resolveSignalVideo(videoUrl);
   const proposalImageSrc = leadImage || DEFAULT_SPACE_LEAD_IMAGE;
   const proposalImage = (
     <Skeleton
