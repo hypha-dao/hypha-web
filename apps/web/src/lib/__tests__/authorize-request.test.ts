@@ -540,6 +540,30 @@ describe("authorizeRequest: the channel and the client's grant, on every request
     );
   });
 
+  it("a ceiling lowered below the surface's own scope refuses the request, though the token holds it", async () => {
+    const { deps: d } = deps({
+      resolveChannel: async () => ({
+        ok: true,
+        channelId: 'amsterdam-id',
+        slug: 'amsterdam',
+        ceiling: ['offline_access'],
+      }),
+    });
+    const r = await authorizeRequest(
+      channelRequest(
+        await issuer.sign(CHANNEL_AUDIENCE, { scope: 'spaces:read' }),
+      ),
+      channelSurface,
+      d,
+    );
+    expect(r.ok && r.access).toEqual(
+      expect.objectContaining({
+        kind: 'refused',
+        refusal: expect.objectContaining({ code: 'scope_not_allowed' }),
+      }),
+    );
+  });
+
   it('effectiveScopes: token ∩ ceiling ∩ allowed, in the token order; no allowed list = no resource limit', () => {
     expect(
       effectiveScopes(['a', 'b', 'c'], ['c', 'b'], ['b', 'c', 'd']),

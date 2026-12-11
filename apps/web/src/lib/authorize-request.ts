@@ -92,6 +92,7 @@ export type Refusal = {
     | 'channel_inactive'
     | 'grant_missing'
     | 'grant_inactive'
+    | 'scope_not_allowed'
     | 'source_unavailable';
   message: string;
   retryAfterSeconds?: number;
@@ -113,6 +114,8 @@ export const CHANNEL_REFUSAL_MESSAGES: Record<
     'This app is not connected to this substrate. Ask the people who run the substrate to allow this app, then connect it again.',
   grant_inactive:
     "This app's connection to this substrate is paused or was ended. Ask the people who run the substrate to restore it, then connect it again.",
+  scope_not_allowed:
+    'This substrate no longer allows this app to read here. Ask the people who run the substrate to allow it, then connect it again.',
   source_unavailable:
     "This substrate's data cannot be reached at the moment. Try again in a few minutes.",
 };
@@ -271,6 +274,16 @@ export async function authorizeRequest(
       message: CHANNEL_REFUSAL_MESSAGES[channel.code],
     });
   }
+  // The surface's own scope must also be within the grant's ceiling and the resource's list: a
+  // token that still holds it is not enough once the ceiling was lowered.
+  if (
+    effectiveScopes([surface.scope], channel.ceiling, surface.allowedScopes)
+      .length === 0
+  )
+    return refused({
+      code: 'scope_not_allowed',
+      message: CHANNEL_REFUSAL_MESSAGES.scope_not_allowed,
+    });
   if (!resolved.ok) {
     return refused({
       code: 'no_profile',
