@@ -374,15 +374,9 @@ export function HumanChatPanelProvider({
           ? options.contextSectionKey ?? null
           : null,
       );
-      // A re-open that only fills in the room id passes no options: keep the
-      // link. Any other open names its own item, or has none (a DM).
-      setCoherenceItemHref((prev) =>
-        options
-          ? options.itemHref?.trim() || null
-          : (coherenceSlug ?? '') === nextSlug
-          ? prev
-          : null,
-      );
+      // Every open names its own item link or has none (a DM, a group, a
+      // room). A re-open that only fills in the room id passes it again.
+      setCoherenceItemHref(options?.itemHref?.trim() || null);
       const peerSlug = options?.peerPerson?.slug?.trim() ?? '';
       const peerAddress = options?.peerPerson?.address?.trim() || null;
       const peerId =
