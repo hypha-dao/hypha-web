@@ -6369,7 +6369,10 @@
         "not_started": "Niet gestart",
         "in_progress": "Bezig",
         "done": "Klaar"
-      }
+      },
+      "removeWithTasks": "{count, plural, one {“{name}” verwijderen? Dan wordt ook # taak verwijderd. Dit kan niet ongedaan worden gemaakt.} other {“{name}” verwijderen? Dan worden ook # taken verwijderd. Dit kan niet ongedaan worden gemaakt.}}",
+      "removeConfirm": "Mijlpaal verwijderen",
+      "removeKeep": "Mijlpaal behouden"
     },
     "tasks": {
       "tab": "TAKEN",

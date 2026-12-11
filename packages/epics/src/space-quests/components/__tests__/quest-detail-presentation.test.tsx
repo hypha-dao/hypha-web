@@ -63,6 +63,10 @@ vi.mock('next-intl', () => ({
       'tasks.openBoard': 'OPEN BOARD',
       'tasks.addTask': 'ADD TASK',
       'tasks.onTasks': 'ON TASKS',
+      'milestones.removeWithTasks':
+        'Remove {name}? Its tasks will also be deleted.',
+      'milestones.removeConfirm': 'Remove milestone',
+      'milestones.removeKeep': 'Keep milestone',
     };
     return labels[key] ?? key;
   },
@@ -680,6 +684,67 @@ describe('milestone editor', () => {
     expect(saved.map((row) => row.name)).toEqual(['Review', 'Draft']);
     expect(saved.map((row) => row.id)).toEqual([2, 1]);
     expect(saved.map((row) => row.status)).toEqual(['done', 'in_progress']);
+  });
+
+  it('asks before removing a milestone that has tasks, then deletes it on confirm', () => {
+    render(
+      <EditQuestMilestonesModal
+        open
+        onOpenChange={() => undefined}
+        milestones={[
+          {
+            id: 1,
+            name: 'Draft',
+            description: 'Notes',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+            tasks: [{ title: 'Draw columns', type: 'design' }],
+          },
+          {
+            id: 2,
+            name: 'Review',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+          },
+          {
+            id: 3,
+            name: 'Ship',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+          },
+        ]}
+        onSave={() => undefined}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('remove-milestone-1'));
+    expect(screen.getByTestId('remove-milestone-confirm')).toBeTruthy();
+    expect(screen.getByDisplayValue('Review')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Draft')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('cancel-remove-milestone'));
+    expect(screen.queryByTestId('remove-milestone-confirm')).toBeNull();
+    expect(screen.getByDisplayValue('Draft')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('remove-milestone-2'));
+    expect(screen.queryByTestId('remove-milestone-confirm')).toBeNull();
+    expect(screen.queryByDisplayValue('Review')).toBeNull();
+    expect(screen.getByDisplayValue('Draft')).toBeTruthy();
+    expect(screen.getByDisplayValue('Ship')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('remove-milestone-1'));
+    fireEvent.click(screen.getByTestId('confirm-remove-milestone'));
+    expect(screen.queryByTestId('remove-milestone-confirm')).toBeNull();
+    expect(screen.queryByDisplayValue('Draft')).toBeNull();
+    expect(screen.getByDisplayValue('Ship')).toBeTruthy();
   });
 
   it('uses the milestone description editor size for the other section editors', () => {

@@ -6363,7 +6363,10 @@
         "not_started": "Nicht begonnen",
         "in_progress": "In Arbeit",
         "done": "Erledigt"
-      }
+      },
+      "removeWithTasks": "{count, plural, one {„{name}“ entfernen? Dabei wird auch # Aufgabe gelöscht. Das kann nicht rückgängig gemacht werden.} other {„{name}“ entfernen? Dabei werden auch # Aufgaben gelöscht. Das kann nicht rückgängig gemacht werden.}}",
+      "removeConfirm": "Meilenstein entfernen",
+      "removeKeep": "Meilenstein behalten"
     },
     "tasks": {
       "tab": "AUFGABEN",

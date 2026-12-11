@@ -6385,7 +6385,10 @@
         "not_started": "Not started",
         "in_progress": "In progress",
         "done": "Done"
-      }
+      },
+      "removeWithTasks": "{count, plural, one {Remove {name}? Its # task will also be deleted. This cannot be undone.} other {Remove {name}? Its # tasks will also be deleted. This cannot be undone.}}",
+      "removeConfirm": "Remove milestone",
+      "removeKeep": "Keep milestone"
     },
     "tasks": {
       "tab": "TASKS",

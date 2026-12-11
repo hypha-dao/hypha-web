@@ -6360,7 +6360,10 @@
         "not_started": "Pas commencé",
         "in_progress": "En cours",
         "done": "Terminé"
-      }
+      },
+      "removeWithTasks": "{count, plural, one {Supprimer {name} ? # tâche sera aussi supprimée. Cette action est irréversible.} other {Supprimer {name} ? # tâches seront aussi supprimées. Cette action est irréversible.}}",
+      "removeConfirm": "Supprimer le jalon",
+      "removeKeep": "Conserver le jalon"
     },
     "tasks": {
       "tab": "TÂCHES",

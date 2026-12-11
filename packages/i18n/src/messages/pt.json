@@ -6362,7 +6362,10 @@
         "not_started": "Não iniciado",
         "in_progress": "Em progresso",
         "done": "Concluído"
-      }
+      },
+      "removeWithTasks": "{count, plural, one {Remover {name}? Também será eliminada # tarefa. Esta ação não pode ser desfeita.} other {Remover {name}? Também serão eliminadas # tarefas. Esta ação não pode ser desfeita.}}",
+      "removeConfirm": "Remover marco",
+      "removeKeep": "Manter marco"
     },
     "tasks": {
       "tab": "TAREFAS",

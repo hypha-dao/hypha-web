@@ -6377,7 +6377,10 @@
         "not_started": "Sin empezar",
         "in_progress": "En curso",
         "done": "Hecho"
-      }
+      },
+      "removeWithTasks": "{count, plural, one {¿Quitar {name}? También se eliminará # tarea. Esta acción no se puede deshacer.} other {¿Quitar {name}? También se eliminarán # tareas. Esta acción no se puede deshacer.}}",
+      "removeConfirm": "Quitar hito",
+      "removeKeep": "Conservar hito"
     },
     "tasks": {
       "tab": "TAREAS",

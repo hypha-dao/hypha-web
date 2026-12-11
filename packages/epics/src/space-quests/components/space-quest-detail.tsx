@@ -2336,6 +2336,12 @@ export function SpaceQuestDetail({
           ownerPersonId: m.ownerPersonId,
           ownerName: m.ownerName,
           status: m.status,
+          tasks: quest.tasks
+            .filter((task) => task.milestoneId === m.id)
+            .map((task) => ({
+              title: task.title,
+              type: task.type,
+            })),
         }))}
         spaceMembers={spaceMemberPersons}
         spaceMemberNames={memberOptions}

@@ -6368,7 +6368,10 @@
         "not_started": "Ikke startet",
         "in_progress": "Pågår",
         "done": "Ferdig"
-      }
+      },
+      "removeWithTasks": "{count, plural, one {Fjerne {name}? Da slettes også # oppgave. Dette kan ikke angres.} other {Fjerne {name}? Da slettes også # oppgaver. Dette kan ikke angres.}}",
+      "removeConfirm": "Fjern milepæl",
+      "removeKeep": "Behold milepæl"
     },
     "tasks": {
       "tab": "OPPGAVER",
