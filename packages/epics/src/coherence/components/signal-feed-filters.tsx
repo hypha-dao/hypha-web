@@ -124,7 +124,7 @@ export function FilterPill<T extends string>({
           variant="outline"
           colorVariant="neutral"
           data-testid={testId}
-          className="data-[state=open]:border-foreground/40 data-[state=open]:bg-foreground/5"
+          className="focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=open]:border-foreground/40 data-[state=open]:bg-foreground/5"
         >
           {label}
           <ChevronDown
@@ -664,7 +664,7 @@ export function SignalFeedFilters({
           {action}
         </div>
         {/* Sort and time-window pills sit under search, same Button outline as the rest of the row. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="-mx-1 flex min-w-0 flex-wrap items-center gap-2 px-1 py-1">
           <FilterPill
             label={t(SORT_LABEL_KEY[sort])}
             heading={t('signalSortBy')}
