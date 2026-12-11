@@ -6409,7 +6409,7 @@
       "search": "Zoeken",
       "searchPlaceholder": "Taken zoeken",
       "filterAll": "Alle",
-      "filteredCount": "{n} taken · {m} klaar",
+      "filteredCount": "{n, plural, =0 {# taken} one {# taak} other {# taken}} · {m} klaar",
       "new": "NIEUWE TAAK",
       "newTitle": "Nieuwe taak",
       "title": "TITEL",

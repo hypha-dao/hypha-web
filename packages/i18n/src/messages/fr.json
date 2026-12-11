@@ -6400,7 +6400,7 @@
       "search": "Rechercher",
       "searchPlaceholder": "Rechercher des tâches",
       "filterAll": "Tous",
-      "filteredCount": "{n} tâches · {m} terminées",
+      "filteredCount": "{n, plural, =0 {# tâches} one {# tâche} other {# tâches}} · {m} terminées",
       "new": "NOUVELLE TÂCHE",
       "newTitle": "Nouvelle tâche",
       "title": "TITRE",

@@ -6402,7 +6402,7 @@
       "search": "Pesquisar",
       "searchPlaceholder": "Pesquisar tarefas",
       "filterAll": "Todos",
-      "filteredCount": "{n} tarefas · {m} concluídas",
+      "filteredCount": "{n, plural, =0 {# tarefas} one {# tarefa} other {# tarefas}} · {m} concluídas",
       "new": "NOVA TAREFA",
       "newTitle": "Nova tarefa",
       "title": "TÍTULO",

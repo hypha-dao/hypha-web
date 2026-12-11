@@ -6390,7 +6390,7 @@
       "search": "Пребарај",
       "searchPlaceholder": "Пребарај задачи",
       "filterAll": "Сите",
-      "filteredCount": "{n} задачи · {m} завршени",
+      "filteredCount": "{n, plural, =0 {# задачи} one {# задача} other {# задачи}} · {m} завршени",
       "new": "НОВА ЗАДАЧА",
       "newTitle": "Нова задача",
       "title": "НАСЛОВ",

@@ -6403,7 +6403,7 @@
       "search": "Suche",
       "searchPlaceholder": "Aufgaben suchen",
       "filterAll": "Alle",
-      "filteredCount": "{n} Aufgaben · {m} erledigt",
+      "filteredCount": "{n, plural, =0 {# Aufgaben} one {# Aufgabe} other {# Aufgaben}} · {m} erledigt",
       "new": "NEUE AUFGABE",
       "newTitle": "Neue Aufgabe",
       "title": "TITEL",

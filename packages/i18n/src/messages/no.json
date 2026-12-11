@@ -6408,7 +6408,7 @@
       "search": "Søk",
       "searchPlaceholder": "Søk i oppgaver",
       "filterAll": "Alle",
-      "filteredCount": "{n} oppgaver · {m} ferdige",
+      "filteredCount": "{n, plural, =0 {# oppgaver} one {# oppgave} other {# oppgaver}} · {m} ferdige",
       "new": "NY OPPGAVE",
       "newTitle": "Ny oppgave",
       "title": "TITTEL",

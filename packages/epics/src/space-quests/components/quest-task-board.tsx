@@ -47,6 +47,8 @@ import {
 } from './quest-task-chrome';
 
 const TASK_BOARD_MOBILE_STATUS_KEY = 'quest-task-board-mobile-status';
+const TASK_BOARD_FILTER_CONTROL_CLASS =
+  'h-8 min-h-8 rounded-none px-2 py-0 text-xs';
 
 function resolveStoredMobileStatus(storageKey: string): QuestTaskStatus {
   if (typeof window === 'undefined') return 'todo';
@@ -194,9 +196,9 @@ export function QuestTaskBoard({
           {moveError}
         </p>
       ) : null}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between lg:gap-3">
         <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <label className="space-y-1">
+          <label className="min-w-0 space-y-0.5">
             <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
               {t('tasks.milestone')}
             </span>
@@ -206,7 +208,7 @@ export function QuestTaskBoard({
                 onFiltersChange({ ...filters, milestone: value })
               }
             >
-              <SelectTrigger className="h-9 rounded-none">
+              <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -219,7 +221,7 @@ export function QuestTaskBoard({
               </SelectContent>
             </Select>
           </label>
-          <label className="space-y-1">
+          <label className="min-w-0 space-y-0.5">
             <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
               {t('tasks.assignee')}
             </span>
@@ -229,7 +231,7 @@ export function QuestTaskBoard({
                 onFiltersChange({ ...filters, assignee: value })
               }
             >
-              <SelectTrigger className="h-9 rounded-none">
+              <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -245,7 +247,7 @@ export function QuestTaskBoard({
               </SelectContent>
             </Select>
           </label>
-          <label className="space-y-1">
+          <label className="min-w-0 space-y-0.5">
             <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
               {t('tasks.type.label')}
             </span>
@@ -255,7 +257,7 @@ export function QuestTaskBoard({
                 onFiltersChange({ ...filters, type: value })
               }
             >
-              <SelectTrigger className="h-9 rounded-none">
+              <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -268,7 +270,7 @@ export function QuestTaskBoard({
               </SelectContent>
             </Select>
           </label>
-          <label className="space-y-1">
+          <label className="min-w-0 space-y-0.5">
             <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
               {t('tasks.search')}
             </span>
@@ -276,13 +278,14 @@ export function QuestTaskBoard({
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
               placeholder={t('tasks.searchPlaceholder')}
-              className="h-9"
+              className={TASK_BOARD_FILTER_CONTROL_CLASS}
+              rootClassName="h-8 min-h-8"
             />
           </label>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex h-8 shrink-0 items-center gap-3 lg:mb-0">
           <p
-            className="text-[12px] text-neutral-11"
+            className="whitespace-nowrap text-[12px] text-neutral-11"
             data-testid="quest-task-filter-count"
           >
             {t('tasks.filteredCount', { n: counts.total, m: counts.done })}
@@ -291,7 +294,7 @@ export function QuestTaskBoard({
             <Button
               type="button"
               colorVariant="neutral"
-              className="rounded-none bg-foreground text-background hover:bg-foreground/90"
+              className="h-8 rounded-none bg-foreground px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-background hover:bg-foreground/90"
               onClick={() => onNewTask()}
               data-testid="quest-new-task"
             >

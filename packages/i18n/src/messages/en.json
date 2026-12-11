@@ -6425,7 +6425,7 @@
       "search": "Search",
       "searchPlaceholder": "Search tasks",
       "filterAll": "All",
-      "filteredCount": "{n} tasks · {m} done",
+      "filteredCount": "{n, plural, =0 {# tasks} one {# task} other {# tasks}} · {m} done",
       "new": "NEW TASK",
       "newTitle": "New task",
       "title": "TITLE",
