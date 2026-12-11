@@ -1,5 +1,6 @@
 // Size guard for the Vercel build output (#2937). Run from the repo root after `vercel build`.
-// Warns above WARN_MIB; fails above FAIL_ABOVE_MIB when that env var is set.
+// Warns above WARN_MIB. When FAIL_ABOVE_MIB is set, also fails above it, or if a
+// listed file is not found.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -7,6 +8,7 @@ const OUTPUT = '.vercel/output/functions';
 const WARN_MIB = 235;
 const FAIL_MIB = Number(process.env.FAIL_ABOVE_MIB || Infinity);
 const SHOWN = 10;
+if (Number.isNaN(FAIL_MIB)) throw new Error('FAIL_ABOVE_MIB is not a number');
 
 const mib = (bytes) => bytes / 1048576;
 
@@ -39,8 +41,8 @@ const measure = (dir) => {
     try {
       const real = fs.realpathSync(p);
       const stat = fs.statSync(real);
-      if (!stat.isFile()) return false;
-      sizes.set(real, stat.size);
+      // Directory symlinks (pnpm) exist but add no size of their own.
+      if (stat.isFile()) sizes.set(real, stat.size);
       return true;
     } catch {
       return false;
@@ -83,12 +85,19 @@ if (process.env.GITHUB_STEP_SUMMARY)
 
 // A listed file that cannot be found makes the size read low.
 const missing = functions.reduce((total, f) => total + f.missing, 0);
-if (missing)
+if (missing) {
+  const gated = FAIL_MIB !== Infinity;
   console.log(
-    `::warning::Function sizes may be low: ${missing} listed files were not found.`,
+    `::${
+      gated ? 'error' : 'warning'
+    }::Function sizes may be low: ${missing} listed files were not found.`,
   );
+  if (gated) process.exitCode = 1;
+}
 
-for (const f of functions.filter((f) => f.size > WARN_MIB)) {
+for (const f of functions.filter(
+  (f) => f.size > Math.min(WARN_MIB, FAIL_MIB),
+)) {
   const failed = f.size > FAIL_MIB;
   console.log(
     `::${failed ? 'error' : 'warning'}::Function ${f.name} is ${f.size.toFixed(
