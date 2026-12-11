@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  ENERGY_TELEMETRY_SWR_FRESH_MS,
+  ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
+  ENERGY_TELEMETRY_SWR_TTL_SECONDS,
+  MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
+  energyTelemetrySwrCacheKey,
   fetchEnergyTelemetry,
   findAllSpacesByWeb3SpaceIds,
   findBankCustomerBySpaceAndProvider,
@@ -15,6 +20,8 @@ import {
   buildMemberEnergyFigures,
   energyPpaV2Abi,
   getMemberSpaces,
+  memberEnergyHomeIncludeTelemetry,
+  membershipOnlyEnergyCommunity,
   pickActivatedBankAccount,
   type MemberEnergyHomeCommunity,
 } from '@hypha-platform/core/client';
@@ -27,6 +34,10 @@ import {
   mappedHostSpaceSlug,
   spacesForEnergyHome,
 } from '@web/lib/white-label/energy-home-scope';
+import {
+  readStaleWhileRevalidate,
+  StaleWhileRevalidateBusyError,
+} from '@web/utils/stale-while-revalidate';
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 /** Return whatever communities finished before the function 504. */
@@ -163,16 +174,31 @@ async function loadCommunity({
   const [telemetry, treasuryAddress, bank] = await Promise.all([
     (async () => {
       if (mapping.factoryCommunityId == null) return null;
+      const communityId = mapping.factoryCommunityId;
       try {
-        return await fetchEnergyTelemetry({
-          communityId: mapping.factoryCommunityId,
-          period: '12m',
+        return await readStaleWhileRevalidate({
+          key: energyTelemetrySwrCacheKey(
+            communityId,
+            MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
+          ),
+          freshMs: ENERGY_TELEMETRY_SWR_FRESH_MS,
+          maxStaleMs: ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
+          ttlSeconds: ENERGY_TELEMETRY_SWR_TTL_SECONDS,
+          load: () =>
+            fetchEnergyTelemetry({
+              communityId,
+              period: MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
+            }),
+          shouldStore: (value) => value.partial !== true,
+          coalesce: { waitMs: 55_000, lockSeconds: 90 },
         });
       } catch (error) {
-        console.warn(
-          '[energy/home] telemetry failed',
-          error instanceof Error ? error.message : error,
-        );
+        if (!(error instanceof StaleWhileRevalidateBusyError)) {
+          console.warn(
+            '[energy/home] telemetry failed',
+            error instanceof Error ? error.message : error,
+          );
+        }
         return null;
       }
     })(),
@@ -256,6 +282,9 @@ export async function GET(
   if (otherPerson) return otherPerson;
   // On a mapped host: only the host's own Space, without its bank details.
   const hostSpaceSlug = mappedHostSpaceSlug(request);
+  const includeTelemetry = memberEnergyHomeIncludeTelemetry(
+    request.nextUrl.searchParams,
+  );
 
   const deadlineAt = Date.now() + ENERGY_HOME_DEADLINE_MS;
 
@@ -327,6 +356,12 @@ export async function GET(
             null,
           );
           if (!access?.hasAccess) return null;
+          if (!includeTelemetry) {
+            return membershipOnlyEnergyCommunity({
+              spaceSlug: space.slug,
+              spaceTitle: space.title ?? space.slug,
+            });
+          }
           return settleByDeadline(
             () =>
               loadCommunity({

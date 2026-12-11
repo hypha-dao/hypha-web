@@ -18,6 +18,24 @@ describe('createTtlCache', () => {
     expect(cache.get('ponta')).toBeUndefined();
   });
 
+  it('honours a per-entry TTL and evicts the least-recent key at maxSize', () => {
+    vi.useFakeTimers();
+    const cache = createTtlCache<string>(1_000, { maxSize: 2 });
+    cache.set('keep', 'long', 10_000);
+    cache.set('drop', 'short', 1_000);
+    vi.advanceTimersByTime(1_001);
+    expect(cache.get('keep')).toBe('long');
+    expect(cache.get('drop')).toBeUndefined();
+
+    cache.set('a', '1');
+    cache.set('b', '2');
+    cache.get('a');
+    cache.set('c', '3');
+    expect(cache.get('a')).toBe('1');
+    expect(cache.get('b')).toBeUndefined();
+    expect(cache.get('c')).toBe('3');
+  });
+
   it('coalesces concurrent loads and skips storing failed sentinels', async () => {
     const cache = createTtlCache<string | null>(5_000);
     let loads = 0;
