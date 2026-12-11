@@ -9,8 +9,12 @@ import {
 import type React from 'react';
 import type { Deal, ProbabilityMatrix } from '@hypha-platform/core/client';
 import { effectiveSuccessRate } from '@hypha-platform/core/client';
+import { Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useFormatter, useTranslations } from 'next-intl';
+import { SignalVideoPlayer } from '../../coherence/components/signal-video-player';
+import { resolveSignalVideo } from '../../coherence/utils/signal-video';
+import { dealCardLeadMedia } from '../lib/deal-card-media';
 import { setDealDragData } from '../utils/deal-dnd-utils';
 
 type DealCardProps = {
@@ -33,6 +37,45 @@ const priorityClass: Record<string, string> = {
   critical: 'border-error-8/70 bg-transparent text-error-11',
 };
 
+/** Compact lead strip — matches proposal document cards in dense columns. */
+const LEAD_MEDIA_HEIGHT_PX = 80;
+
+function DealLeadMedia({
+  title,
+  videoUrl,
+  imageUrl,
+}: {
+  title: string;
+  videoUrl: string | null;
+  imageUrl: string;
+}) {
+  const video = resolveSignalVideo(videoUrl);
+  if (video) {
+    return (
+      <div
+        className="relative w-full overflow-hidden bg-black"
+        style={{ height: LEAD_MEDIA_HEIGHT_PX }}
+        // Keep kanban drag/click on the card; play on the deal detail.
+        aria-hidden
+      >
+        <div className="pointer-events-none absolute inset-0">
+          <SignalVideoPlayer video={video} title={title} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Image
+      className="w-full object-cover"
+      src={imageUrl}
+      alt=""
+      width={250}
+      height={LEAD_MEDIA_HEIGHT_PX}
+      style={{ height: LEAD_MEDIA_HEIGHT_PX }}
+    />
+  );
+}
+
 export function DealCard({
   deal,
   onClick,
@@ -46,6 +89,7 @@ export function DealCard({
   const probability = effectiveSuccessRate(deal, probabilities);
   const weighted = (deal.value * probability) / 100;
   const isOverride = deal.successRate != null;
+  const { videoUrl, imageUrl } = dealCardLeadMedia(deal.notes);
 
   // Read-only: inert, unless the client opted in with `unsupportedActions:
   // 'full-app'`: then the card links to the deal in the full app (new tab).
@@ -58,7 +102,7 @@ export function DealCard({
       : null;
   const className = cn(
     readOnly && !linkHref ? 'craft-card' : 'craft-card-interactive',
-    'w-full p-3 text-left',
+    'w-full overflow-hidden p-0 text-left',
     active && 'border-foreground/35 shadow-none',
     deal.blocked && 'opacity-80',
   );
@@ -84,47 +128,56 @@ export function DealCard({
 
   return (
     <Root {...rootProps} className={className}>
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-2 font-medium text-neutral-12 line-clamp-2">
-          {deal.title}
-        </span>
-        <span
-          className={cn(
-            'shrink-0 rounded-none border px-1.5 py-0.5 text-[10px] uppercase shadow-none',
-            priorityClass[deal.priority] ?? priorityClass.medium,
-          )}
-        >
-          {deal.priority}
-        </span>
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-1 text-neutral-11">
-        <span>
-          {deal.currency}
-          {format.number(deal.value)}
-        </span>
-        <span>·</span>
-        <span title={isOverride ? t('fields.successRateOverride') : undefined}>
-          {probability}%{isOverride ? '*' : ''}
-        </span>
-        <span>·</span>
-        <span>
-          w {deal.currency}
-          {format.number(weighted, { maximumFractionDigits: 0 })}
-        </span>
-      </div>
-      {(deal.region || deal.country) && (
-        <div className="mt-1 text-1 text-neutral-10">
-          {[deal.country, deal.region].filter(Boolean).join(' · ')}
+      <DealLeadMedia
+        title={deal.title}
+        videoUrl={videoUrl}
+        imageUrl={imageUrl}
+      />
+      <div className="p-3">
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-2 font-medium text-neutral-12 line-clamp-2">
+            {deal.title}
+          </span>
+          <span
+            className={cn(
+              'shrink-0 rounded-none border px-1.5 py-0.5 text-[10px] uppercase shadow-none',
+              priorityClass[deal.priority] ?? priorityClass.medium,
+            )}
+          >
+            {deal.priority}
+          </span>
         </div>
-      )}
-      {deal.nextAction ? (
-        <div className="mt-2 truncate text-1 text-neutral-11">
-          → {deal.nextAction}
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-1 text-neutral-11">
+          <span>
+            {deal.currency}
+            {format.number(deal.value)}
+          </span>
+          <span>·</span>
+          <span
+            title={isOverride ? t('fields.successRateOverride') : undefined}
+          >
+            {probability}%{isOverride ? '*' : ''}
+          </span>
+          <span>·</span>
+          <span>
+            w {deal.currency}
+            {format.number(weighted, { maximumFractionDigits: 0 })}
+          </span>
         </div>
-      ) : null}
-      {deal.blocked ? (
-        <div className="mt-2 text-1 text-red-11">Blocked</div>
-      ) : null}
+        {(deal.region || deal.country) && (
+          <div className="mt-1 text-1 text-neutral-10">
+            {[deal.country, deal.region].filter(Boolean).join(' · ')}
+          </div>
+        )}
+        {deal.nextAction ? (
+          <div className="mt-2 truncate text-1 text-neutral-11">
+            → {deal.nextAction}
+          </div>
+        ) : null}
+        {deal.blocked ? (
+          <div className="mt-2 text-1 text-red-11">Blocked</div>
+        ) : null}
+      </div>
     </Root>
   );
 }
