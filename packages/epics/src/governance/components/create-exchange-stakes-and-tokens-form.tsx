@@ -22,6 +22,7 @@ import {
   EXCHANGE_SELLER_BALANCE_EXCEEDED,
 } from '../utils/validate-exchange-seller-balances';
 import { stripExchangeDetailsBlock } from '../utils/strip-exchange-details-block';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const fullSchemaCreateExchangeStakesAndTokensForm =
   schemaExchangeStakesAndTokens;
@@ -58,6 +59,7 @@ export const CreateExchangeStakesAndTokensForm = ({
   web3SpaceId,
   plugin,
 }: CreateExchangeStakesAndTokensFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -118,6 +120,7 @@ export const CreateExchangeStakesAndTokensForm = ({
   const { resubmitKey } = useResubmitProposalData(form, spaceId, person?.id);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (typeof spaceId !== 'number') {
       throw new Error('Space ID is required to create this proposal');
     }
@@ -312,6 +315,7 @@ export const CreateExchangeStakesAndTokensForm = ({
           />
           {plugin}
           <Separator />
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
             <Button type="submit" disabled={!person?.id || isPending}>
               {tAgreementFlow('buttons.publish')}

@@ -16,6 +16,7 @@ import { useScrollToErrors, useResubmitProposalData } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const fullSchemaCreateAcceptInvestmentForm = schemaAcceptInvestment;
 
@@ -36,6 +37,7 @@ export const CreateAcceptInvestmentForm = ({
   web3SpaceId,
   plugin,
 }: CreateAcceptInvestmentFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -102,6 +104,7 @@ export const CreateAcceptInvestmentForm = ({
   }, [orchestratorErrors, tAcceptForm]);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     await createAcceptInvestment({
       ...data,
       spaceId: spaceId as number,
@@ -156,6 +159,7 @@ export const CreateAcceptInvestmentForm = ({
           />
           {plugin}
           <Separator />
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
             <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>

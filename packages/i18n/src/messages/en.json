@@ -2792,6 +2792,7 @@
     "screenToggleHidden": "Hidden"
   },
   "AgreementFlow": {
+    "spaceNotOnChain": "The proposal was not created because this space is not set up on chain yet.",
     "labels": {
       "activateSpaces": "Activate Spaces",
       "votingMethod": "Voting Method",

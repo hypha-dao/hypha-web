@@ -4,6 +4,11 @@ export {
   isStaleClientBundleError,
   type StaleAgreementRef,
 } from '../stale-deployment';
+export {
+  SpaceNotOnChainError,
+  isOnChainSpaceId,
+  requireOnChainProposal,
+} from '../space-not-on-chain';
 export * from './useAddMemberOrchestrator';
 export * from './useAgreementFileUploads';
 export * from './useAgreementMutations.web2.rsc';

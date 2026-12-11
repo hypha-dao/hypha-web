@@ -2191,6 +2191,7 @@
     "screenToggleHidden": "Masqué"
   },
   "AgreementFlow": {
+    "spaceNotOnChain": "La proposition n’a pas été créée, car cet espace n’est pas encore configuré sur la blockchain.",
     "labels": {
       "activateSpaces": "Activer les espaces",
       "votingMethod": "Méthode de vote",
