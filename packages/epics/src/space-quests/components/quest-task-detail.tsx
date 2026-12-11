@@ -173,6 +173,12 @@ export function QuestTaskDetail({
     );
     return next;
   };
+  const queuePatch = (
+    build: Parameters<typeof runPatch>[0],
+    restore?: () => void,
+  ) => {
+    void runPatch(build, restore).catch(() => {});
+  };
   useEffect(() => {
     if (pendingEditsRef.current > 0) return;
     setChecklist(task.checklist);
@@ -186,6 +192,26 @@ export function QuestTaskDetail({
   const [newItem, setNewItem] = useState('');
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignQuery, setAssignQuery] = useState('');
+  const addChecklistItem = () => {
+    const text = newItem.trim();
+    if (!text) return;
+    const previous = checklist;
+    const nextChecklist = [
+      ...checklist,
+      {
+        text,
+        done: false,
+        order: checklist.length + 1,
+      },
+    ];
+    setChecklist(nextChecklist);
+    void runPatch(
+      () => ({ checklist: nextChecklist }),
+      () => setChecklist(previous),
+    )
+      .then(() => setNewItem(''))
+      .catch(() => {});
+  };
   const createdDate = formatQuestCalendarDate(
     task.createdAt.slice(0, 10),
     locale,
@@ -335,7 +361,7 @@ export function QuestTaskDetail({
                           : row,
                       );
                       setChecklist(nextChecklist);
-                      void runPatch(
+                      queuePatch(
                         () => ({ checklist: nextChecklist }),
                         () => setChecklist(previous),
                       );
@@ -353,23 +379,7 @@ export function QuestTaskDetail({
                     onKeyDown={(event) => {
                       if (event.key !== 'Enter') return;
                       event.preventDefault();
-                      const text = newItem.trim();
-                      if (!text) return;
-                      const previous = checklist;
-                      const nextChecklist = [
-                        ...checklist,
-                        {
-                          text,
-                          done: false,
-                          order: checklist.length + 1,
-                        },
-                      ];
-                      setChecklist(nextChecklist);
-                      setNewItem('');
-                      void runPatch(
-                        () => ({ checklist: nextChecklist }),
-                        () => setChecklist(previous),
-                      );
+                      addChecklistItem();
                     }}
                   />
                   <Button
@@ -378,23 +388,7 @@ export function QuestTaskDetail({
                     colorVariant="neutral"
                     className="rounded-none"
                     onClick={() => {
-                      const text = newItem.trim();
-                      if (!text) return;
-                      const previous = checklist;
-                      const nextChecklist = [
-                        ...checklist,
-                        {
-                          text,
-                          done: false,
-                          order: checklist.length + 1,
-                        },
-                      ];
-                      setChecklist(nextChecklist);
-                      setNewItem('');
-                      void runPatch(
-                        () => ({ checklist: nextChecklist }),
-                        () => setChecklist(previous),
-                      );
+                      addChecklistItem();
                     }}
                   >
                     <Plus className="size-4" />
@@ -440,7 +434,7 @@ export function QuestTaskDetail({
                 <Select
                   value={task.status}
                   onValueChange={(value) =>
-                    void runPatch(() => ({
+                    queuePatch(() => ({
                       status: value as QuestTaskStatus,
                     }))
                   }
@@ -466,7 +460,7 @@ export function QuestTaskDetail({
                 <Select
                   value={String(task.milestoneId)}
                   onValueChange={(value) =>
-                    void runPatch(() => ({ milestoneId: Number(value) }))
+                    queuePatch(() => ({ milestoneId: Number(value) }))
                   }
                 >
                   <SelectTrigger className="rounded-none">
@@ -503,7 +497,7 @@ export function QuestTaskDetail({
                 <Select
                   value={task.type}
                   onValueChange={(value) =>
-                    void runPatch(() => ({ type: value as QuestTaskType }))
+                    queuePatch(() => ({ type: value as QuestTaskType }))
                   }
                 >
                   <SelectTrigger className="rounded-none">
@@ -564,7 +558,7 @@ export function QuestTaskDetail({
                             ),
                           );
                           setAssigneeIds(nextIds);
-                          void runPatch(
+                          queuePatch(
                             () => ({ assigneeIds: nextIds }),
                             () => {
                               setAssignees(previousAssignees);
@@ -624,7 +618,7 @@ export function QuestTaskDetail({
                               setAssigneeIds(nextIds);
                               setAssignOpen(false);
                               setAssignQuery('');
-                              void runPatch(
+                              queuePatch(
                                 () => ({ assigneeIds: nextIds }),
                                 () => {
                                   setAssignees(previousAssignees);

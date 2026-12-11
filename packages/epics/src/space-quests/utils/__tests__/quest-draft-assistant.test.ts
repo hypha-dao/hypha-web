@@ -131,6 +131,50 @@ describe('quest-draft-assistant', () => {
     ]);
   });
 
+  it('matches later milestone names before falling back to unused indexes', () => {
+    const current: QuestDraftStateSnapshot = {
+      ...emptyDraft,
+      milestones: [
+        {
+          name: 'A',
+          description: '',
+          dueDate: null,
+          ownerName: 'Vlad Hramtsov',
+          ownerPersonId: 56,
+          status: 'not_started',
+          tasks: [{ title: 'a1' }],
+        },
+        {
+          name: 'B',
+          description: '',
+          dueDate: null,
+          ownerName: 'Vlad Hramtsov',
+          ownerPersonId: 56,
+          status: 'not_started',
+          tasks: [{ title: 'b1' }],
+        },
+      ],
+    };
+    const { next } = applyPatchToQuestDraftState({
+      current,
+      patch: {
+        milestones: [{ name: 'New' }, { name: 'A' }, { name: 'B' }],
+      },
+      spaceMembers: [],
+      viewerDisplayName: 'Vlad Hramtsov',
+    });
+    expect(next.milestones.map((milestone) => milestone.name)).toEqual([
+      'New',
+      'A',
+      'B',
+    ]);
+    expect(next.milestones.map((milestone) => milestone.tasks)).toEqual([
+      [],
+      [{ title: 'a1' }],
+      [{ title: 'b1' }],
+    ]);
+  });
+
   it('does not invent other sections from a bulk draft request', () => {
     const withGoal: QuestDraftStateSnapshot = {
       ...emptyDraft,

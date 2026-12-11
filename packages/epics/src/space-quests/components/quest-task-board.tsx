@@ -117,7 +117,18 @@ export function QuestTaskBoard({
   const [mobileStatus, setMobileStatus] = useState<QuestTaskStatus>(() =>
     resolveStoredMobileStatus(storageKey),
   );
-  const [searchDraft, setSearchDraft] = useState(filters.q);
+  const [searchDraft, setSearchDraftState] = useState(filters.q);
+  const searchDraftRef = useRef(searchDraft);
+  searchDraftRef.current = searchDraft;
+  const setSearchDraft = (value: string) => {
+    searchDraftRef.current = value;
+    setSearchDraftState(value);
+  };
+  const lastSentQRef = useRef(filters.q);
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  const onFiltersChangeRef = useRef(onFiltersChange);
+  onFiltersChangeRef.current = onFiltersChange;
   const [moveError, setMoveError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -125,23 +136,32 @@ export function QuestTaskBoard({
   }, [storageKey]);
 
   useEffect(() => {
-    setSearchDraft((current) =>
-      current.trim() === filters.q ? current : filters.q,
-    );
+    const lastSent = lastSentQRef.current;
+    if (filters.q === lastSent || filters.q === lastSent.trim()) return;
+    lastSentQRef.current = filters.q;
+    setSearchDraft(filters.q);
   }, [filters.q]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
-      if (searchDraft.trim() === filters.q) return;
-      onFiltersChange({ ...filters, q: searchDraft });
+      const current = filtersRef.current;
+      const draft = searchDraftRef.current;
+      if (draft.trim() === current.q) return;
+      lastSentQRef.current = draft;
+      onFiltersChangeRef.current({ ...current, q: draft });
     }, 300);
     return () => window.clearTimeout(handle);
-  }, [filters, onFiltersChange, searchDraft]);
+  }, [searchDraft]);
 
-  const displayedFilters = { ...filters, q: searchDraft };
   const filtered = useMemo(
-    () => filterQuestTasks(tasks, displayedFilters),
-    [displayedFilters, tasks],
+    () =>
+      filterQuestTasks(tasks, {
+        milestone: filters.milestone,
+        assignee: filters.assignee,
+        type: filters.type,
+        q: searchDraft,
+      }),
+    [filters.assignee, filters.milestone, filters.type, searchDraft, tasks],
   );
   const counts = questTaskCounts(filtered);
   const grouped = useMemo(() => groupQuestTasksByStatus(filtered), [filtered]);
@@ -415,6 +435,7 @@ export function QuestTaskBoard({
                           clearDragState();
                           return;
                         }
+                        setMoveError(null);
                         void onMoveStatus(task, status)
                           .then(() => setMoveError(null))
                           .catch(() => {

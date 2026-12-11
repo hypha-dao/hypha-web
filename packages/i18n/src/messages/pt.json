@@ -6377,7 +6377,7 @@
       "addTaskHint": "Abre Nova tarefa com {milestone} selecionado",
       "milestoneHint": "Clique num marco para ver a descrição e as tarefas.",
       "onTasks": "NAS TAREFAS",
-      "spaceMembersAssigned": "{count, plural, one {# membro do space atribuído} other {# membros do space atribuídos}}",
+      "spaceMembersAssigned": "{count, plural, =0 {# membros do space atribuídos} one {# membro do space atribuído} other {# membros do space atribuídos}}",
       "anyoneCanBeAssigned": "Qualquer pessoa em {space} pode ser atribuída a uma tarefa.",
       "milestone": "Marco",
       "assignee": "Atribuído",

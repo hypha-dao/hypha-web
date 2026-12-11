@@ -6375,7 +6375,7 @@
       "addTaskHint": "Ouvre Nouvelle tâche avec {milestone} sélectionné",
       "milestoneHint": "Cliquez sur un jalon pour voir sa description et ses tâches.",
       "onTasks": "SUR LES TÂCHES",
-      "spaceMembersAssigned": "{count, plural, one {# membre du space assigné} other {# membres du space assignés}}",
+      "spaceMembersAssigned": "{count, plural, =0 {# membres du space assignés} one {# membre du space assigné} other {# membres du space assignés}}",
       "anyoneCanBeAssigned": "Toute personne dans {space} peut être assignée à une tâche.",
       "milestone": "Jalon",
       "assignee": "Assigné",

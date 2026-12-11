@@ -1506,25 +1506,29 @@ export function applyPatchToQuestDraftState({
 
   if (clean.milestones && clean.milestones.length > 0) {
     const used = new Set<number>();
-    next.milestones = clean.milestones.map((m, index) => {
-      const name = m.name.trim();
+    const matchedRows: Array<(typeof current.milestones)[number] | undefined> =
+      Array.from({ length: clean.milestones.length });
+    clean.milestones.forEach((m, index) => {
+      const name = m.name.trim().toLowerCase();
       const nameMatchIndex = current.milestones.findIndex(
         (row, rowIndex) =>
-          !used.has(rowIndex) &&
-          row.name.trim().toLowerCase() === name.toLowerCase(),
+          !used.has(rowIndex) && row.name.trim().toLowerCase() === name,
       );
-      let matched =
-        nameMatchIndex >= 0 ? current.milestones[nameMatchIndex] : undefined;
       if (nameMatchIndex >= 0) {
         used.add(nameMatchIndex);
-      } else if (
-        !used.has(index) &&
-        current.milestones[index] &&
-        current.milestones[index] !== undefined
-      ) {
-        matched = current.milestones[index];
-        used.add(index);
+        matchedRows[index] = current.milestones[nameMatchIndex];
       }
+    });
+    clean.milestones.forEach((_, index) => {
+      if (matchedRows[index] || used.has(index) || !current.milestones[index]) {
+        return;
+      }
+      matchedRows[index] = current.milestones[index];
+      used.add(index);
+    });
+    next.milestones = clean.milestones.map((m, index) => {
+      const name = m.name.trim();
+      const matched = matchedRows[index];
       const matchedOwner = m.ownerName
         ? matchQuestMemberByName(spaceMembers, m.ownerName)
         : null;

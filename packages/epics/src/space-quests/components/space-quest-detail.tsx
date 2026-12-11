@@ -1561,6 +1561,7 @@ export function SpaceQuestDetail({
     if (!activeTaskSlug) {
       const leavingTask = previousTaskSlugRef.current;
       lastOpenedTaskKeyRef.current = null;
+      if (leavingTask) fetchedTaskChatRef.current.delete(leavingTask);
       if (
         leavingTask &&
         quest.chatRoomId?.trim() &&
@@ -1595,18 +1596,34 @@ export function SpaceQuestDetail({
           return;
         }
         fetchedTaskChatRef.current.add(task.slug);
-        const provisioned = await fetchQuestTaskRequest({
-          spaceSlug,
-          questSlug: quest.slug,
-          taskSlug: task.slug,
-          getAccessToken,
-        });
-        if (cancelled) return;
-        if (provisioned) {
-          latestTask = provisioned;
-          applyTaskToQuest(provisioned);
-          roomId = provisioned.chatRoomId?.trim() || null;
-          void refresh();
+        try {
+          const provisioned = await fetchQuestTaskRequest({
+            spaceSlug,
+            questSlug: quest.slug,
+            taskSlug: task.slug,
+            getAccessToken,
+          });
+          if (cancelled) {
+            fetchedTaskChatRef.current.delete(task.slug);
+            return;
+          }
+          if (provisioned) {
+            latestTask = provisioned;
+            applyTaskToQuest(provisioned);
+            roomId = provisioned.chatRoomId?.trim() || null;
+            void refresh();
+          }
+          if (!roomId) {
+            fetchedTaskChatRef.current.delete(task.slug);
+            setActionError('Task discussion could not be opened. Try again.');
+            return;
+          }
+        } catch {
+          fetchedTaskChatRef.current.delete(task.slug);
+          if (!cancelled) {
+            setActionError('Task discussion could not be opened. Try again.');
+          }
+          return;
         }
       }
       if (!roomId || cancelled) return;
