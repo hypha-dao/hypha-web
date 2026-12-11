@@ -1,17 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  connectionFor,
   createQuestTask,
   getSpaceQuestBySlug,
   listQuestTasksForQuest,
   questSchemaErrorPayload,
   schemaCreateQuestTask,
 } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
 import {
   authorizeQuestRead,
   authorizeQuestWrite,
   questWriteErrorResponse,
 } from '../../_lib';
+
+const db = connectionFor({
+  actor: { kind: 'service', name: 'space-quest-tasks' },
+});
 
 type Params = { spaceSlug: string; questSlug: string };
 
