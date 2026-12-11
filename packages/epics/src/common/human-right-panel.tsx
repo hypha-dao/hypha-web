@@ -193,6 +193,8 @@ import { useCallJoinInvitation } from './human-chat-panel/use-call-join-invitati
 import { HumanChatPanelCallJoinInvitation } from './human-chat-panel/human-chat-panel-call-join-invitation';
 import { shouldShowCallScaleWarning } from './human-chat-panel/call-scale-warning';
 import { resolveSignalDeepLinkWithRetry } from './human-chat-panel/resolve-signal-deep-link';
+import { signalPageSlugFromPath } from './signal-page-slug';
+import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import {
   useCallMembershipRegistry,
   type CallElsewhereEntry,
@@ -1293,6 +1295,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     coherencePeerPerson,
     coherenceChannel,
     coherenceContextSectionKey,
+    coherenceItemHref,
     coherenceOpenNonce,
     open,
     closeCoherenceChat,
@@ -2141,6 +2144,18 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     [t, spaceCallRoomGroupDeviceCount],
   );
 
+  // Slug of the open thread only when it is known to be a signal's. A
+  // proposal thread with no channel would link to a signal page that does
+  // not exist.
+  const openSignalThreadSlug = (() => {
+    const slug = coherenceSlug?.trim();
+    if (mode !== 'coherence' || !slug) return null;
+    if (coherenceChannel === 'signal') return slug;
+    if (!coherenceChannel && signalPageSlugFromPath(coherenceItemHref) === slug)
+      return slug;
+    return null;
+  })();
+
   const callJoinNotificationTarget = useMemo(() => {
     const slug = spaceSlug?.trim();
     const rid = roomId?.trim();
@@ -2149,13 +2164,9 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       lang: getLocaleFromPath(pathname),
       spaceSlug: slug,
       roomId: rid,
-      signalSlug:
-        mode === 'coherence' &&
-        (!coherenceChannel || coherenceChannel === 'signal')
-          ? coherenceSlug?.trim() || null
-          : null,
+      signalSlug: openSignalThreadSlug,
     };
-  }, [spaceSlug, roomId, pathname, mode, coherenceSlug, coherenceChannel]);
+  }, [spaceSlug, roomId, pathname, openSignalThreadSlug]);
 
   const { joinAlertSoundEnabled, setJoinAlertSoundEnabled } = useCallJoinChime({
     callUiEnabled,
@@ -3267,11 +3278,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
             lang,
             spaceSlug: callSpaceSlug,
             roomId: stableRoomId,
-            signalSlug:
-              mode === 'coherence' &&
-              (!coherenceChannel || coherenceChannel === 'signal')
-                ? coherenceSlug?.trim() || null
-                : null,
+            signalSlug: openSignalThreadSlug,
           });
     const deepLink =
       typeof window !== 'undefined'
@@ -3304,6 +3311,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     callJoinNotificationTarget,
     callUiEnabled,
     coherenceChannel,
+    coherenceItemHref,
+    openSignalThreadSlug,
     coherenceSlug,
     coherenceTitle,
     me?.name,
@@ -5794,6 +5803,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     // the signals screen reopens the thread.
     if (signalDismissUntilClosedRef.current) return;
 
+    // A signal's own page already names the signal and opens its discussion.
+    // The address stays the page's own, whatever the panel shows.
+    if (signalPageSlugFromPath(pathname)) return;
+
     // Proposal, quest, space, context, ecosystem, and network chats are not
     // signal threads. Stop before the writer below, including on the coherence
     // board, or a quest slug is stored in `?signal=`. Off that board a leftover
@@ -5999,6 +6012,13 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
         result.signalSlug,
         null,
         result.spaceSlug,
+        {
+          itemHref: signalDetailPath(
+            getLocaleFromPath(pathname),
+            result.spaceSlug,
+            result.signalSlug,
+          ),
+        },
       );
       openHumanChatPanel();
       setActiveTab('chat');
@@ -6147,8 +6167,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
    */
   const directChatRoomId =
     mode === 'coherence' ? searchParams?.get('chat')?.trim() : undefined;
+  // On a signal's own page the message is in that signal's thread, once the
+  // thread shown is that signal's.
+  const onOwnSignalThread =
+    mode === 'coherence' &&
+    !!coherenceSlug?.trim() &&
+    coherenceSlug.trim() === signalPageSlugFromPath(pathname) &&
+    // The shown room lags a switch of thread; do not search the old one.
+    (!coherenceRoomId?.trim() || coherenceRoomId.trim() === roomId);
   const deepLinkEventId =
-    mode === 'space' || directChatRoomId
+    mode === 'space' || directChatRoomId || onOwnSignalThread
       ? searchParams?.get('msg')?.trim()
       : undefined;
   const deepLinkPagingKeyRef = useRef<string | null>(null);
@@ -6950,11 +6978,42 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     t,
   ]);
 
+  // An item thread opened outside Messages (the signal page, a call, member
+  // home) carries no channel. Its opener names the item's page: same logo,
+  // same link as in Messages.
+  const isOpenItemThread =
+    mode === 'coherence' &&
+    !isDirectConversation &&
+    coherenceChannel === null &&
+    !!coherenceItemHref;
+  const headerItemSpaceSlug = coherenceSpaceSlug?.trim() || spaceSlug?.trim();
+  const headerItemHref =
+    coherenceItemHref ??
+    (coherenceChannel === 'signal' &&
+    coherenceSlug?.trim() &&
+    headerItemSpaceSlug
+      ? signalDetailPath(
+          getLocaleFromPath(pathname),
+          headerItemSpaceSlug,
+          coherenceSlug.trim(),
+        )
+      : null);
+
   return (
     <AgentMentionLabelProvider value={agentMentionLabel}>
       {screenshareTabAudioPromptDialog}
       <SidebarHeader className="gap-0 bg-page-background p-0 dark:bg-background-2">
         <HumanChatPanelHeader
+          titleLink={
+            headerItemHref && mode === 'coherence'
+              ? {
+                  href: headerItemHref,
+                  label: tConnections('inbox.openContext', {
+                    name: coherenceTitle?.trim() || coherenceSlug?.trim() || '',
+                  }),
+                }
+              : undefined
+          }
           title={
             isNetworkSpaceChat || coherenceChannel === 'network'
               ? t('networkRoomTitle')
@@ -7031,7 +7090,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                   resolvedTheme === 'dark' ? 'dark' : 'light',
                 )}
               />
-            ) : coherenceChannel === 'space' ||
+            ) : isOpenItemThread ||
+              coherenceChannel === 'space' ||
               coherenceChannel === 'space-public' ||
               coherenceChannel === 'ecosystem' ||
               coherenceChannel === 'signal' ||

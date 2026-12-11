@@ -1,3 +1,5 @@
+import { signalPath } from '@hypha-platform/core/client';
+
 /**
  * In-app Human Chat deep links for the DHO space route (`/[lang]/dho/[slug]`).
  * Short form: `?msg=<matrixEventId>` when opened on the same space (current room).
@@ -20,7 +22,7 @@ export type HyphaChatMentionDeepLinkInput = {
 
 /**
  * Canonical deep link for mention push/email notifications.
- * Signal threads: `?signal=<slug>&msg=<eventId>`.
+ * Signal threads: the signal's own page with `?msg=<eventId>`.
  * Space chat: `?msg=<eventId>` (or `?chat=<roomId>&msg=` when room differs).
  */
 export function buildHyphaChatMentionDeepLinkUrl({
@@ -31,17 +33,17 @@ export function buildHyphaChatMentionDeepLinkUrl({
   roomId,
   origin,
 }: HyphaChatMentionDeepLinkInput): string {
-  const params = new URLSearchParams();
   const signal = signalSlug?.trim();
   const chatRoom = roomId?.trim();
+  const base = origin?.replace(/\/$/, '');
   if (signal) {
-    params.set('signal', signal);
-  } else if (chatRoom) {
-    params.set('chat', chatRoom);
+    const signalHref = signalPath(lang, spaceSlug, signal, { msg: messageId });
+    return base ? `${base}${signalHref}` : signalHref;
   }
+  const params = new URLSearchParams();
+  if (chatRoom) params.set('chat', chatRoom);
   params.set('msg', messageId);
   const path = `/${lang}/dho/${spaceSlug}?${params.toString()}`;
-  const base = origin?.replace(/\/$/, '');
   return base ? `${base}${path}` : path;
 }
 

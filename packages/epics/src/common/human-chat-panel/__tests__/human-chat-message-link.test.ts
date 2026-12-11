@@ -16,7 +16,7 @@ describe('buildHyphaChatMentionDeepLinkUrl', () => {
         origin: 'https://app.hypha.earth',
       }),
     ).toBe(
-      'https://app.hypha.earth/en/dho/hypha-energy?signal=my-signal&msg=%24abc123',
+      'https://app.hypha.earth/en/dho/hypha-energy/coherence/signal/my-signal?msg=%24abc123',
     );
   });
 

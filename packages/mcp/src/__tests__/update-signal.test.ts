@@ -112,7 +112,7 @@ describe('hypha_update_signal', () => {
     expect(updateSignal).toHaveBeenCalledWith(args, caller);
     expect(r.structuredContent).toEqual({
       slug: 'coh-abcd1234',
-      url: 'https://app.example/en/dho/alpha/coherence?signal=coh-abcd1234',
+      url: 'https://app.example/en/dho/alpha/coherence/signal/coh-abcd1234',
       spaceSlug: 'alpha',
       changed: ['title', 'board'],
       type: 'Need',

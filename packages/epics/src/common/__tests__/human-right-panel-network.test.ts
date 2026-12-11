@@ -130,16 +130,17 @@ describe('network room join guard', () => {
 
   it('does not put a signal join slug on quest channel call links', () => {
     expect(source).toContain('const callJoinNotificationTarget = useMemo');
+    // Only a thread known to be a signal's: channel 'signal', or no channel
+    // with the signal's own page as its item link.
+    expect(source).toContain("if (coherenceChannel === 'signal') return slug;");
     expect(source).toContain(
-      "mode === 'coherence' &&\n        (!coherenceChannel || coherenceChannel === 'signal')",
+      'signalPageSlugFromPath(coherenceItemHref) === slug',
     );
-    expect(source).toContain(
-      '[spaceSlug, roomId, pathname, mode, coherenceSlug, coherenceChannel]',
-    );
+    expect(source).toContain('signalSlug: openSignalThreadSlug,\n    };');
     const fallbackAt = source.indexOf('buildCallJoinHref({\n            lang,');
     expect(fallbackAt).toBeGreaterThan(-1);
-    expect(source.slice(fallbackAt, fallbackAt + 420)).toContain(
-      "!coherenceChannel || coherenceChannel === 'signal'",
+    expect(source.slice(fallbackAt, fallbackAt + 200)).toContain(
+      'signalSlug: openSignalThreadSlug',
     );
   });
 });

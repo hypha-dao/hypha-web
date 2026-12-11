@@ -17,6 +17,7 @@ import {
   getSignalDiscussion,
   getSpace,
   getSpaceDhoPath,
+  signalPath,
   listProposals,
   listQuests,
   listMembers,
@@ -212,11 +213,7 @@ export const mcpHandlers = createMcpRequestHandlers({
       ),
     ),
   signalUrl: (spaceSlug, signalSlug) =>
-    getAbsoluteAppUrl(
-      `${getSpaceDhoPath(spaceSlug, 'coherence')}?signal=${encodeURIComponent(
-        signalSlug,
-      )}`,
-    ),
+    getAbsoluteAppUrl(signalPath('en', spaceSlug, signalSlug)),
   questDraftUrl: (spaceSlug, draftId) =>
     getAbsoluteAppUrl(
       `${getSpaceDhoPath(spaceSlug, 'quests/new')}?draft=${encodeURIComponent(

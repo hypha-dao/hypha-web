@@ -1,9 +1,6 @@
 import { inArray } from 'drizzle-orm';
 import { findPersonById, findSpaceById } from '@hypha-platform/core/server';
-import {
-  getAbsoluteAppUrl,
-  getSpaceDhoPath,
-} from '@hypha-platform/core/server';
+import { getAbsoluteAppUrl, signalPath } from '@hypha-platform/core/server';
 import { db, people } from '@hypha-platform/storage-postgres';
 import { buildNotificationSettingsUrl } from '../../core/notification-settings-url';
 import type { RecipientResolver } from '../../core/recipient-resolver';
@@ -72,9 +69,7 @@ export const resolveSignalAssignedRecipients: RecipientResolver<
   }
 
   const url = getAbsoluteAppUrl(
-    `${getSpaceDhoPath(space.slug, 'coherence')}?signal=${encodeURIComponent(
-      event.payload.signalSlug,
-    )}`,
+    signalPath('en', space.slug, event.payload.signalSlug),
   );
   const actorDisplayName =
     [actor?.name, actor?.surname].filter(Boolean).join(' ').trim() || undefined;

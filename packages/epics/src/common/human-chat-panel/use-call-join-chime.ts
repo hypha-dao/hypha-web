@@ -1,5 +1,6 @@
 'use client';
 
+import { signalPath } from '@hypha-platform/core/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCallPlaybackAudioOutput } from './call-playback-registry';
 
@@ -125,12 +126,14 @@ export type CallJoinNotificationTarget = {
 };
 
 export function buildCallJoinHref(target: CallJoinNotificationTarget): string {
-  const params = new URLSearchParams();
-  params.set('joinCall', '1');
   const signalSlug = target.signalSlug?.trim();
   if (signalSlug) {
-    params.set('signal', signalSlug);
+    return signalPath(target.lang, target.spaceSlug, signalSlug, {
+      joinCall: true,
+    });
   }
+  const params = new URLSearchParams();
+  params.set('joinCall', '1');
   return `/${target.lang}/dho/${target.spaceSlug}?${params.toString()}`;
 }
 
