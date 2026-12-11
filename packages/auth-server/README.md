@@ -219,9 +219,15 @@ with a password from the vault (never in a file, a ticket or a chat):
 ```sql
 CREATE ROLE hypha_reconcile LOGIN PASSWORD '<from the vault>' BYPASSRLS;
 GRANT USAGE ON SCHEMA public TO hypha_reconcile;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO hypha_reconcile;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO hypha_reconcile;
+GRANT SELECT ON channels, client_profiles, channel_client_grants, channel_sources, control_plane_audit,
+  as_oauth_resource, as_oauth_client_resource, as_client_grant, as_client_grant_space TO hypha_reconcile;
+GRANT SELECT ("clientId", "disabled", "scopes") ON as_oauth_client TO hypha_reconcile;
+GRANT SELECT (id, tier, key_id) ON control_plane_secrets TO hypha_reconcile;
+GRANT SELECT (id) ON spaces TO hypha_reconcile;
 ```
+
+Only what `reconcile` reads: never a client secret, a signing key, a token or an encrypted connection string. When
+`reconcile` starts reading another table or column, add it here and to the role.
 
 Then set `OPS_DATABASE_URL` to a connection string with that role for `reconcile` only; every other command needs the
 owner role.

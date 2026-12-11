@@ -55,9 +55,10 @@ describe('createMemoryWriteRateLimiter', () => {
   });
 
   it('keys are independent', () => {
-    const limiter = createMemoryWriteRateLimiter([
-      { limit: 1, windowMs: 60_000 },
-    ]);
+    const limiter = createMemoryWriteRateLimiter(
+      [{ limit: 1, windowMs: 60_000 }],
+      clock().now,
+    );
     expect(limiter.take(signalCreateRateKey('c', 1)).ok).toBe(true);
     expect(limiter.take(signalCreateRateKey('c', 2)).ok).toBe(true);
     expect(limiter.take(signalCreateRateKey('c', 1)).ok).toBe(false);

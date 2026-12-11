@@ -238,6 +238,27 @@ describe('channel pools: a running request keeps its pool (review fixes)', () =>
     }
   });
 
+  it('an older source never comes back after the newer pool closed as idle', async () => {
+    vi.useFakeTimers();
+    const { pools, opened } = harness({ idleCloseMs: 1000 });
+    await pools.prepare(source('a', { id: 'new', version: 2 }));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
+    await pools.prepare(source('a', { id: 'old', version: 1 }));
+    expect(opened).toHaveLength(2);
+    expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
+    await pools.prepare(source('a', { id: 'new', version: 2 }));
+    expect(pools.connection('a')).toBe(opened[2]!.database);
+  });
+
+  it('closeAll also closes pools still in their grace period', async () => {
+    const { pools, opened } = harness();
+    await pools.prepare(source('a'));
+    await pools.prepare(source('a', { secretKeyId: 'app2' }));
+    await pools.closeAll();
+    expect(opened.map((o) => o.closed)).toEqual([true, true]);
+  });
+
   it('channels still opening count against the cap', async () => {
     const { pools, opened } = harness({ max: 1 });
     const first = pools.prepare(source('a'));

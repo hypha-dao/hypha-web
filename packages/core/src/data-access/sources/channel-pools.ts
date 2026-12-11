@@ -100,12 +100,22 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
   const opening = new Map<string, Promise<Entry>>();
   let sequence = 0;
 
+  // Pools taken out of the map, still open for their grace period.
+  const retiring = new Map<Entry, ReturnType<typeof setTimeout>>();
+  // The newest source version installed per channel, kept after its pool closes: an older source
+  // never comes back.
+  const newest = new Map<string, number>();
+
   const retire = (entry: Entry) => {
     if (entry.idle) clearTimeout(entry.idle);
-    unref(
-      setTimeout(() => {
-        entry.close().catch(() => undefined);
-      }, closeGraceMs),
+    retiring.set(
+      entry,
+      unref(
+        setTimeout(() => {
+          retiring.delete(entry);
+          entry.close().catch(() => undefined);
+        }, closeGraceMs),
+      ),
     );
   };
 
@@ -183,17 +193,19 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
   const install = (source: ChannelSource, entry: Entry) => {
     const installed = pools.get(source.channelId);
     if (
-      installed &&
-      (installed.version > entry.version ||
-        (installed.version === entry.version && installed.began > entry.began))
+      entry.version < (newest.get(source.channelId) ?? -Infinity) ||
+      (installed &&
+        installed.version === entry.version &&
+        installed.began > entry.began)
     ) {
-      // A newer pool was installed while this one opened: keep it, drop this one.
+      // A newer source was installed while this one opened: drop this one.
       retire(entry);
       return;
     }
     // An older source or key held the channel's place: replace it.
     remove(source.channelId);
     touch(source.channelId, entry);
+    newest.set(source.channelId, entry.version);
     log({
       event: 'channel_pool_fill',
       channelId: source.channelId,
@@ -253,7 +265,9 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
 
     /** Closes every pool now (tests, shutdown). */
     async closeAll(): Promise<void> {
-      const entries = [...pools.values()];
+      const entries = [...pools.values(), ...retiring.keys()];
+      for (const timer of retiring.values()) clearTimeout(timer);
+      retiring.clear();
       pools.clear();
       await Promise.all(
         entries.map((entry) => {

@@ -93,10 +93,15 @@ export async function spacesExistInChannel(
   const unique = [...new Set(ids)];
   if (unique.length === 0) return true;
   if (!(await openChannelSource(channelId, deps))) return false;
-  const db = connectionFor({ actor: CHANNEL_SPACES_ACTOR, channelId });
-  const found = await db
-    .select({ id: spaces.id })
-    .from(spaces)
-    .where(inArray(spaces.id, unique));
-  return found.length === unique.length;
+  try {
+    const db = connectionFor({ actor: CHANNEL_SPACES_ACTOR, channelId });
+    const found = await db
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(inArray(spaces.id, unique));
+    return found.length === unique.length;
+  } catch {
+    // An open pool whose database cannot answer: the list cannot be checked.
+    return false;
+  }
 }
