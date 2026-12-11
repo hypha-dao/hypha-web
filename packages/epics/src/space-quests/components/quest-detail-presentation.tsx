@@ -8,6 +8,7 @@ import {
   type QuestReward,
   type QuestTaskRecord,
 } from '@hypha-platform/core/client';
+import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { ChevronDown, ChevronRight, ChevronUp, Pencil } from 'lucide-react';
 import Link from 'next/link';
@@ -324,9 +325,9 @@ export function QuestMilestonesCard({
                 )}
               </button>
               {isOpen ? (
-                <div className="mt-2 space-y-3 pl-11">
+                <div className="mt-3 space-y-4 pl-11">
                   {showDescription ? (
-                    <div>
+                    <div className="space-y-1.5">
                       <p className={LABEL_CLASS}>{t('tasks.description')}</p>
                       <QuestSectionMarkdown
                         markdown={milestone.description}
@@ -340,8 +341,8 @@ export function QuestMilestonesCard({
                       {t('tasks.owner')} · {lines.owner}
                     </p>
                   ) : null}
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
                       <p className={LABEL_CLASS}>
                         {t('tasks.tab')}{' '}
                         <span className="font-medium normal-case tracking-normal">
@@ -360,18 +361,18 @@ export function QuestMilestonesCard({
                         </Link>
                       ) : null}
                     </div>
-                    <div className="divide-y divide-border border-y border-border">
+                    <div className="space-y-2">
                       {milestoneTasks.map((task) => (
                         <button
                           key={task.id}
                           type="button"
                           onClick={() => onOpenTask?.(task)}
-                          className="flex w-full items-center gap-2 py-2 text-left hover:bg-foreground/[0.03]"
+                          className="flex w-full items-center gap-3 border border-border bg-background px-3 py-2.5 text-left hover:border-foreground/40 hover:bg-foreground/[0.03]"
                           data-testid={`quest-milestone-task-${task.slug}`}
                         >
                           <span
                             className={cn(
-                              'min-w-0 flex-1 truncate text-[13px] font-medium',
+                              'min-w-0 flex-1 truncate text-2 font-medium leading-relaxed',
                               task.status === 'done'
                                 ? 'text-neutral-11'
                                 : 'text-foreground',
@@ -388,19 +389,21 @@ export function QuestMilestonesCard({
                         </button>
                       ))}
                       {canEdit ? (
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          colorVariant="neutral"
+                          className="h-auto min-h-10 w-full justify-between border-dashed px-3 py-2.5"
                           onClick={() => onAddTask?.(milestone.id)}
-                          className="flex w-full items-center justify-between border border-dashed border-border px-3 py-2 text-left text-[12px] text-neutral-11 hover:border-foreground/40"
                           data-testid={`quest-milestone-add-task-${milestone.id}`}
                         >
                           <span>{t('tasks.addTask')}</span>
-                          <span className="text-[11px]">
+                          <span className="normal-case tracking-normal text-1 font-medium">
                             {t('tasks.addTaskHint', {
                               milestone: `M${milestone.order}`,
                             })}
                           </span>
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
                   </div>

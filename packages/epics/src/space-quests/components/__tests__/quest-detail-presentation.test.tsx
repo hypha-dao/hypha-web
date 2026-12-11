@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { QuestRecord } from '@hypha-platform/core/client';
+import type { QuestRecord, QuestTaskRecord } from '@hypha-platform/core/client';
 import { COMPACT_EDITOR_TOOLBAR_BUTTON_CLASS } from '@hypha-platform/ui';
 import {
   QuestDetailSubheading,
@@ -62,6 +62,9 @@ vi.mock('next-intl', () => ({
       'tasks.doneOfTotal': '{done} of {total} done',
       'tasks.openBoard': 'OPEN BOARD',
       'tasks.addTask': 'ADD TASK',
+      'tasks.addTaskHint': 'Opens New task with {milestone} selected',
+      'tasks.type.engineering': 'Engineering',
+      'tasks.status.todo': 'To do',
       'tasks.onTasks': 'ON TASKS',
       'milestones.removeWithTasks':
         'Remove {name}? Its tasks will also be deleted.',
@@ -207,6 +210,57 @@ describe('quest detail presentation', () => {
     const description = screen.getByText('Write the first pass').closest('div');
     expect(description?.className).toContain('text-2');
     expect(description?.className).toContain('leading-relaxed');
+  });
+
+  it('gives inline milestone tasks padding, gaps, and a shared add-task button', () => {
+    const onAddTask = vi.fn();
+    render(
+      <QuestMilestonesCard
+        locale="en"
+        canEdit
+        onAddTask={onAddTask}
+        milestones={[
+          {
+            id: 2,
+            order: 2,
+            name: 'Review',
+            description: 'Notes',
+            dueDate: null,
+            ownerName: null,
+            status: 'in_progress',
+          },
+        ]}
+        tasks={[
+          taskRow({
+            slug: 'inline-task-1',
+            title: 'Inline Task 1',
+            milestoneId: 2,
+          }),
+          taskRow({
+            id: 12,
+            slug: 'qa-board-task-3',
+            title: 'QA Board Task 3',
+            milestoneId: 2,
+          }),
+        ]}
+      />,
+    );
+
+    const first = screen.getByTestId('quest-milestone-task-inline-task-1');
+    const second = screen.getByTestId('quest-milestone-task-qa-board-task-3');
+    const add = screen.getByTestId('quest-milestone-add-task-2');
+    expect(first.className).toContain('px-3');
+    expect(first.className).toContain('py-2.5');
+    expect(first.className).toContain('border');
+    expect(first.className).toContain('gap-3');
+    expect(first.parentElement?.className).toContain('space-y-2');
+    expect(second.className).toContain('py-2.5');
+    expect(add.tagName).toBe('BUTTON');
+    expect(add.className).toContain('min-h-10');
+    expect(add.className).toContain('border-dashed');
+    expect(add.className).not.toMatch(/(?:^|\s)h-8(?:\s|$)/);
+    fireEvent.click(add);
+    expect(onAddTask).toHaveBeenCalledWith(2);
   });
 
   it('shows the assigned member photo, or initials when there is none', () => {
@@ -850,6 +904,31 @@ describe('milestone editor', () => {
     assertCompactEditor();
   });
 });
+
+function taskRow(
+  overrides: Partial<QuestTaskRecord> &
+    Pick<QuestTaskRecord, 'slug' | 'title' | 'milestoneId'>,
+): QuestTaskRecord {
+  return {
+    id: 11,
+    questId: 1,
+    description: '',
+    status: 'todo',
+    type: 'engineering',
+    assigneeIds: [],
+    assignees: [],
+    checklist: [],
+    activity: [],
+    createdByPersonId: null,
+    createdByName: null,
+    createdByAvatarUrl: null,
+    chatRoomId: null,
+    messageCount: 0,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
 
 function questFixture(
   overrides: Partial<QuestRecord> & Pick<QuestRecord, 'slug' | 'name'>,

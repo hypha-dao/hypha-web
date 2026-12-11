@@ -5,6 +5,7 @@ import {
   type QuestTaskType,
 } from '@hypha-platform/core/client';
 import {
+  Button,
   Input,
   Select,
   SelectContent,
@@ -73,7 +74,7 @@ export function QuestDraftMilestoneTasks({
 
   return (
     <div
-      className="space-y-1.5"
+      className="space-y-2.5"
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
@@ -83,10 +84,10 @@ export function QuestDraftMilestoneTasks({
       {tasks.map((task, index) => (
         <div
           key={`${task.title}-${index}`}
-          className="flex items-center gap-2 py-0.5"
+          className="flex items-center gap-3 border border-border bg-background px-3 py-2.5"
           data-testid={`draft-milestone-task-${index}`}
         >
-          <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
+          <span className="min-w-0 flex-1 truncate text-2 font-medium leading-relaxed text-foreground">
             {task.title}
           </span>
           <QuestTaskTypeTag type={task.type ?? 'engineering'} />
@@ -100,25 +101,28 @@ export function QuestDraftMilestoneTasks({
               personId={task.assigneePersonId ?? undefined}
             />
           ) : null}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            colorVariant="neutral"
+            size="icon"
+            className="size-7 min-h-7 min-w-7"
             aria-label={t('tasks.removeAssignee', { name: task.title })}
             onClick={() =>
               onChange(tasks.filter((_, taskIndex) => taskIndex !== index))
             }
           >
-            <X className="size-3.5 text-neutral-11" />
-          </button>
+            <X className="size-3.5" />
+          </Button>
         </div>
       ))}
       {adding ? (
-        <div className="space-y-1 border border-dashed border-border p-2">
+        <div className="space-y-2.5 border border-dashed border-border p-3">
           <Input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder={t('tasks.title')}
             maxLength={160}
-            className="h-8"
             autoFocus
             onKeyDown={(event) => {
               if (event.key !== 'Enter') return;
@@ -132,7 +136,7 @@ export function QuestDraftMilestoneTasks({
               value={type}
               onValueChange={(value) => setType(value as QuestTaskType)}
             >
-              <SelectTrigger className="h-8 w-36 rounded-none">
+              <SelectTrigger className="w-36 rounded-none">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -144,7 +148,7 @@ export function QuestDraftMilestoneTasks({
               </SelectContent>
             </Select>
             <Select value={assigneeId} onValueChange={setAssigneeId}>
-              <SelectTrigger className="h-8 w-40 rounded-none">
+              <SelectTrigger className="w-40 rounded-none">
                 <SelectValue placeholder={t('tasks.assign')} />
               </SelectTrigger>
               <SelectContent>
@@ -165,14 +169,16 @@ export function QuestDraftMilestoneTasks({
           </div>
         </div>
       ) : tasks.length >= 50 ? null : (
-        <button
+        <Button
           type="button"
-          className="w-full border border-dashed border-border px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-11 hover:border-foreground/40"
+          variant="outline"
+          colorVariant="neutral"
+          className="w-full justify-start border-dashed"
           onClick={() => setAdding(true)}
           data-testid="draft-milestone-add-task"
         >
           {t('tasks.addTask')}
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -11,6 +11,7 @@ import {
 } from '@hypha-platform/core/client';
 import {
   Button,
+  COMPACT_EDITOR_TOOLBAR_BUTTON_CLASS,
   Input,
   Select,
   SelectContent,
@@ -48,8 +49,7 @@ import {
 } from './quest-task-chrome';
 
 const TASK_BOARD_MOBILE_STATUS_KEY = 'quest-task-board-mobile-status';
-const TASK_BOARD_FILTER_CONTROL_CLASS =
-  'h-8 min-h-8 rounded-none px-2 py-0 text-xs';
+const TASK_BOARD_FILTER_CONTROL_CLASS = 'rounded-none';
 
 function resolveStoredMobileStatus(storageKey: string): QuestTaskStatus {
   if (typeof window === 'undefined') return 'todo';
@@ -286,11 +286,10 @@ export function QuestTaskBoard({
               onChange={(event) => setSearchDraft(event.target.value)}
               placeholder={t('tasks.searchPlaceholder')}
               className={TASK_BOARD_FILTER_CONTROL_CLASS}
-              rootClassName="h-8 min-h-8"
             />
           </label>
         </div>
-        <div className="flex h-8 shrink-0 items-center gap-3 lg:mb-0">
+        <div className="flex shrink-0 items-center gap-3 lg:mb-0">
           <p
             className="whitespace-nowrap text-[12px] text-neutral-11"
             data-testid="quest-task-filter-count"
@@ -300,12 +299,10 @@ export function QuestTaskBoard({
           {canEdit ? (
             <Button
               type="button"
-              colorVariant="neutral"
-              className="h-8 rounded-none bg-foreground px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-background hover:bg-foreground/90"
+              className="shrink-0 bg-foreground text-background hover:bg-foreground/90"
               onClick={() => onNewTask()}
               data-testid="quest-new-task"
             >
-              <Plus className="size-4" />
               {t('tasks.new')}
             </Button>
           ) : null}
@@ -328,7 +325,7 @@ export function QuestTaskBoard({
           >
             <SelectTrigger
               id="quest-task-board-mobile-status"
-              className="h-9 w-full rounded-none border-border/60 bg-transparent shadow-none"
+              className="w-full rounded-none border-border/60 bg-transparent shadow-none"
             >
               <SelectValue />
             </SelectTrigger>
@@ -391,16 +388,19 @@ export function QuestTaskBoard({
                     {columnTasks.length}
                   </span>
                   {canEdit ? (
-                    <button
+                    <Button
                       type="button"
-                      className="text-neutral-11 hover:text-foreground"
+                      variant="ghost"
+                      colorVariant="neutral"
+                      size="icon"
+                      className={COMPACT_EDITOR_TOOLBAR_BUTTON_CLASS}
                       aria-label={t('tasks.addToColumn', {
                         status: t(`tasks.statusColumn.${status}`),
                       })}
                       onClick={() => onNewTask({ status })}
                     >
                       <Plus className="size-3.5" />
-                    </button>
+                    </Button>
                   ) : null}
                 </span>
               </div>

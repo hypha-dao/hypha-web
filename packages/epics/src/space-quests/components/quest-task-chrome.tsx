@@ -1,13 +1,24 @@
 'use client';
 
-import {
-  QUEST_TASK_STATUS_COLORS,
-  type QuestTaskStatus,
-  type QuestTaskType,
+import type {
+  QuestTaskStatus,
+  QuestTaskType,
 } from '@hypha-platform/core/client';
+import { Badge } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';
 import { PersonAvatar } from '../../people/components/person-avatar';
+import {
+  OUTLINED_LIST_TAG_SIZE,
+  type OutlinedListTagColor,
+} from '../../common/outlined-list-tag';
+
+const TASK_STATUS_BADGE_COLOR: Record<QuestTaskStatus, OutlinedListTagColor> = {
+  todo: 'neutral',
+  in_progress: 'accent',
+  in_review: 'warn',
+  done: 'success',
+};
 
 export function QuestTaskTypeTag({
   type,
@@ -18,14 +29,14 @@ export function QuestTaskTypeTag({
 }) {
   const t = useTranslations('SpaceQuests');
   return (
-    <span
-      className={cn(
-        'inline-flex max-w-full truncate border border-border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-neutral-11',
-        className,
-      )}
+    <Badge
+      variant="outline"
+      size={OUTLINED_LIST_TAG_SIZE}
+      colorVariant="neutral"
+      className={cn('max-w-full shrink-0 truncate font-medium', className)}
     >
       {t(`tasks.type.${type}`)}
-    </span>
+    </Badge>
   );
 }
 
@@ -37,17 +48,15 @@ export function QuestTaskStatusBadge({
   className?: string;
 }) {
   const t = useTranslations('SpaceQuests');
-  const color = QUEST_TASK_STATUS_COLORS[status];
   return (
-    <span
-      className={cn(
-        'inline-flex shrink-0 items-center px-2 py-0.5 text-[11px] font-semibold',
-        className,
-      )}
-      style={{ color, backgroundColor: `${color}18` }}
+    <Badge
+      variant="soft"
+      size={OUTLINED_LIST_TAG_SIZE}
+      colorVariant={TASK_STATUS_BADGE_COLOR[status]}
+      className={cn('shrink-0 font-medium tracking-normal', className)}
     >
       {t(`tasks.status.${status}`)}
-    </span>
+    </Badge>
   );
 }
 

@@ -12,6 +12,7 @@ import {
 import {
   Button,
   Checkbox,
+  COMPACT_EDITOR_TOOLBAR_BUTTON_CLASS,
   Input,
   Popover,
   PopoverContent,
@@ -24,7 +25,7 @@ import {
   SelectValue,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -318,16 +319,17 @@ export function QuestTaskDetail({
             <div className="mb-3 flex items-center justify-between">
               <h3 className={LABEL_CLASS}>{t('tasks.description')}</h3>
               {canEdit ? (
-                <button
+                <Button
                   type="button"
-                  className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-11 hover:text-foreground"
+                  variant="ghost"
+                  colorVariant="neutral"
                   onClick={() => {
                     setDescriptionDraft(task.description);
                     setEditingDescription((current) => !current);
                   }}
                 >
                   {t('tasks.edit')}
-                </button>
+                </Button>
               ) : null}
             </div>
             {editingDescription && canEdit ? (
@@ -445,12 +447,10 @@ export function QuestTaskDetail({
                     type="button"
                     variant="outline"
                     colorVariant="neutral"
-                    className="rounded-none"
                     onClick={() => {
                       addChecklistItem();
                     }}
                   >
-                    <Plus className="size-4" />
                     {t('tasks.addItem')}
                   </Button>
                 </div>
@@ -603,8 +603,12 @@ export function QuestTaskDetail({
                       </span>
                     </span>
                     {canEdit ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        colorVariant="neutral"
+                        size="icon"
+                        className={COMPACT_EDITOR_TOOLBAR_BUTTON_CLASS}
                         onClick={() => {
                           const removed = assignee;
                           setAssignees(
@@ -643,8 +647,8 @@ export function QuestTaskDetail({
                           name: assignee.name,
                         })}
                       >
-                        <X className="size-3.5 text-neutral-11" />
-                      </button>
+                        <X className="size-3.5" />
+                      </Button>
                     ) : null}
                   </div>
                 ))}
@@ -655,14 +659,12 @@ export function QuestTaskDetail({
                         type="button"
                         variant="outline"
                         colorVariant="neutral"
-                        className="rounded-none"
                       >
-                        <Plus className="size-3.5" />
                         {t('tasks.assignMember')}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent
-                      className="w-72 rounded-none p-2"
+                      className="w-72 rounded-none p-3"
                       align="start"
                     >
                       <Input
@@ -675,7 +677,7 @@ export function QuestTaskDetail({
                           <button
                             key={member.personId}
                             type="button"
-                            className="flex w-full items-center gap-2 px-1 py-1.5 text-left text-[13px] hover:bg-foreground/5"
+                            className="flex w-full items-center gap-2 px-2 py-2 text-left text-2 hover:bg-foreground/5"
                             onClick={() => {
                               const added = {
                                 personId: member.personId,

@@ -1889,7 +1889,7 @@ export function SpaceQuestCreateDraft({
                         </p>
                       ) : null}
                       {milestones.map((m, idx) => (
-                        <div key={idx} className="space-y-0.5 py-1">
+                        <div key={idx} className="space-y-2.5 py-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[13px] font-semibold text-foreground">
                               M{idx + 1} · {m.name}

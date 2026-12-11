@@ -9,6 +9,7 @@ import {
 } from '@hypha-platform/core/client';
 import {
   Button,
+  COMPACT_EDITOR_TOOLBAR_BUTTON_CLASS,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -244,14 +245,17 @@ export function NewQuestTaskModal({
               <DialogTitle className="font-display text-[18px] font-semibold text-foreground">
                 {t('tasks.newTitle')}
               </DialogTitle>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                colorVariant="neutral"
+                size="icon"
+                className={COMPACT_EDITOR_TOOLBAR_BUTTON_CLASS}
                 onClick={() => onOpenChange(false)}
-                className="text-neutral-11 hover:text-foreground"
                 aria-label={t('tasks.close')}
               >
                 <X className="size-4" />
-              </button>
+              </Button>
             </div>
             <DialogDescription className="text-xs text-neutral-11">
               {questName}
@@ -337,31 +341,31 @@ export function NewQuestTaskModal({
             </div>
             <div className="space-y-1.5">
               <span className={LABEL_CLASS}>{t('tasks.type.label')}</span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {QUEST_TASK_TYPES.map((item) => (
-                  <button
+                  <Button
                     key={item}
                     type="button"
-                    onClick={() => setType(item)}
+                    variant={type === item ? 'default' : 'outline'}
+                    colorVariant="neutral"
                     className={cn(
-                      'border px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em]',
-                      type === item
-                        ? 'border-foreground bg-foreground text-background'
-                        : 'border-border text-neutral-11 hover:border-foreground/40',
+                      type === item &&
+                        'bg-foreground text-background hover:bg-foreground/90',
                     )}
+                    onClick={() => setType(item)}
                   >
                     {t(`tasks.type.${item}`)}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
             <div className="space-y-1.5">
               <span className={LABEL_CLASS}>{t('tasks.assignees')}</span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {selectedMembers.map((member) => (
                   <span
                     key={member.personId}
-                    className="inline-flex items-center gap-1 border border-border px-1.5 py-1 text-[12px]"
+                    className="inline-flex items-center gap-2 border border-border bg-background px-2 py-1.5 text-2"
                   >
                     <PersonAvatar
                       size="sm"
@@ -372,8 +376,12 @@ export function NewQuestTaskModal({
                       personId={member.personId}
                     />
                     {member.name}
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      colorVariant="neutral"
+                      size="icon"
+                      className={COMPACT_EDITOR_TOOLBAR_BUTTON_CLASS}
                       onClick={() =>
                         setAssigneeIds((current) =>
                           current.filter((id) => id !== member.personId),
@@ -383,8 +391,8 @@ export function NewQuestTaskModal({
                         name: member.name,
                       })}
                     >
-                      <X className="size-3" />
-                    </button>
+                      <X className="size-3.5" />
+                    </Button>
                   </span>
                 ))}
               </div>
@@ -406,7 +414,6 @@ export function NewQuestTaskModal({
                     type="button"
                     variant="outline"
                     colorVariant="neutral"
-                    className="rounded-none"
                     data-testid="new-task-search-members"
                   >
                     {t('tasks.searchMembers')}
@@ -418,7 +425,7 @@ export function NewQuestTaskModal({
                   collisionPadding={12}
                   side="top"
                   align="start"
-                  className="w-72 rounded-none p-2"
+                  className="w-72 rounded-none p-3"
                   data-new-task-assignee-picker=""
                   data-testid="new-task-assignee-picker"
                   onOpenAutoFocus={(event) => {
@@ -460,7 +467,7 @@ export function NewQuestTaskModal({
                         role="option"
                         aria-selected={index === highlightIndex}
                         className={cn(
-                          'flex w-full items-center gap-2 px-1 py-1.5 text-left text-[13px] hover:bg-foreground/5',
+                          'flex w-full items-center gap-2 px-2 py-2 text-left text-2 hover:bg-foreground/5',
                           index === highlightIndex && 'bg-foreground/5',
                         )}
                         data-testid={`new-task-assignee-${member.personId}`}
