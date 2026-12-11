@@ -138,21 +138,21 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
   const secondaryMeta = (
     <>
       {safeLinks.length > 0 ? (
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
+        <div className="flex min-w-0 max-w-full flex-wrap gap-x-5 gap-y-2">
           {safeLinks.map((link, index) => (
             <a
               key={`${link}_${index}`}
               href={link}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-1 text-white/65 hover:text-white/90"
+              className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-1 text-white/65 hover:text-white/90"
             >
-              <span className="text-white/65 [&_svg]:h-3.5 [&_svg]:w-3.5">
+              <span className="shrink-0 text-white/65 [&_svg]:h-3.5 [&_svg]:w-3.5">
                 <LinkIcon url={link} />
               </span>
               <LinkLabel
                 url={link}
-                className="underline-offset-4 hover:underline"
+                className="min-w-0 truncate underline-offset-4 hover:underline"
               />
             </a>
           ))}
@@ -284,8 +284,13 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
               className="h-px w-full shrink-0 bg-white/10"
               role="presentation"
             />
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 md:gap-3 md:py-3.5">
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {/*
+             * Phone and tablet: the status badge is wider than the spare
+             * space beside the links, and a side-by-side row paints it on
+             * top of them. Stack until lg, where the row is wide enough.
+             */}
+            <div className="flex flex-col gap-3 py-3 md:py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-3">
+              <div className="flex w-full min-w-0 flex-col gap-2 lg:w-auto lg:flex-1">
                 {hasSecondaryMeta ? (
                   <>
                     <button
@@ -339,7 +344,7 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
               {footerTrailing ? (
                 <div
                   {...{ [SPACE_HEADER_ACTIONS_ATTR]: '' }}
-                  className="flex shrink-0 flex-wrap items-center justify-start gap-2 [&_a]:inline-flex [&_a]:items-center [&_div]:inline-flex [&_div]:items-center"
+                  className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-end gap-2 lg:w-auto lg:shrink-0 [&_a]:inline-flex [&_a]:max-w-full [&_a]:min-w-0 [&_a]:items-center [&_div]:inline-flex [&_div]:max-w-full [&_div]:min-w-0 [&_div]:items-center"
                 >
                   {footerTrailing}
                 </div>
