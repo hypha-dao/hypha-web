@@ -2765,6 +2765,7 @@
     "screenToggleHidden": "Versteckt"
   },
   "AgreementFlow": {
+    "spaceNotOnChain": "Der Vorschlag wurde nicht erstellt, weil dieser Space noch nicht on-chain eingerichtet ist.",
     "labels": {
       "activateSpaces": "Spaces aktivieren",
       "votingMethod": "Abstimmungsmethode",
