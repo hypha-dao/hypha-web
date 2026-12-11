@@ -23,13 +23,13 @@ import {
 } from '@hypha-platform/core/client';
 import { stripExchangeDetailsBlock } from '../utils/strip-exchange-details-block';
 import { stripEnergyProposalMarker } from '../utils/energy-proposal-markers';
-import { SignalVideoPlayer } from '../../coherence/components/signal-video-player';
-import { resolveSignalVideo } from '../../coherence/utils/signal-video';
+import {
+  resolveSignalVideo,
+  signalVideoPoster,
+} from '../../coherence/utils/signal-video';
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 
-/** Compact lead strip — tall enough to read as media, short enough for dense grids. */
-const LEAD_IMAGE_HEIGHT_PX = 80;
 const DOCUMENT_PLACEHOLDER_IMAGE = '/placeholder/document-lead-image.webp';
 
 interface Document {
@@ -58,6 +58,7 @@ function DocumentLeadMedia({
   width,
   height,
   className,
+  variant,
 }: {
   title?: string;
   leadImage?: string;
@@ -65,19 +66,56 @@ function DocumentLeadMedia({
   width: number;
   height: number;
   className?: string;
+  /** Card grid: full-width 16:9 / 4:3. List: compact square thumb. */
+  variant: 'card' | 'list';
 }) {
   const video = resolveSignalVideo(videoUrl);
   if (video) {
-    // Cards pass `w-full`; keep height fixed and let the layout own width.
-    // List thumbs keep an explicit square width.
-    const fillWidth = className?.includes('w-full');
+    // Static poster — fills the frame with object-cover (no letterboxed iframe)
+    // and keeps the card the sole click/keyboard target.
+    const poster = signalVideoPoster(video);
     return (
       <div
-        className={cn('relative overflow-hidden bg-black', className)}
-        style={fillWidth ? { height } : { width, height }}
+        className={cn(
+          'relative overflow-hidden bg-black',
+          variant === 'card' ? 'aspect-video w-full' : undefined,
+          className,
+        )}
+        style={variant === 'list' ? { width, height } : undefined}
+        aria-hidden
       >
-        <SignalVideoPlayer video={video} title={title || ''} />
+        {poster ? (
+          // eslint-disable-next-line @next/next/no-img-element -- external YouTube CDN poster
+          <img
+            src={poster}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            draggable={false}
+          />
+        ) : video.kind === 'file' ? (
+          <video
+            src={video.src}
+            muted
+            playsInline
+            preload="metadata"
+            className="absolute inset-0 h-full w-full object-cover"
+            aria-hidden
+          />
+        ) : (
+          <div className="absolute inset-0 bg-neutral-3" />
+        )}
       </div>
+    );
+  }
+  if (variant === 'card') {
+    return (
+      <Image
+        className={cn('aspect-[4/3] w-full object-cover', className)}
+        src={leadImage || DOCUMENT_PLACEHOLDER_IMAGE}
+        alt={title || ''}
+        width={width}
+        height={Math.round((width * 3) / 4)}
+      />
     );
   }
   return (
@@ -242,6 +280,7 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
               videoUrl={videoUrl}
               width={LIST_THUMB_PX}
               height={LIST_THUMB_PX}
+              variant="list"
               className="size-14 shrink-0 rounded-none"
             />
           </Skeleton>
@@ -292,23 +331,21 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
       className={cn('craft-card-interactive group flex h-full w-full flex-col')}
       data-document-layout="cards"
     >
-      <CardHeader
-        className="flex-shrink-0 overflow-hidden rounded-none p-0"
-        style={{ height: LEAD_IMAGE_HEIGHT_PX }}
-      >
+      <CardHeader className="flex-shrink-0 overflow-hidden rounded-none p-0">
         <Skeleton
           loading={isLoading}
-          className="h-full min-w-full"
-          height={`${LEAD_IMAGE_HEIGHT_PX}px`}
+          className="min-w-full"
           width="250px"
+          height="140px"
         >
           <DocumentLeadMedia
             title={title}
             leadImage={leadImage}
             videoUrl={videoUrl}
             width={250}
-            height={LEAD_IMAGE_HEIGHT_PX}
-            className="h-full w-full rounded-none"
+            height={140}
+            variant="card"
+            className="rounded-none"
           />
         </Skeleton>
       </CardHeader>
