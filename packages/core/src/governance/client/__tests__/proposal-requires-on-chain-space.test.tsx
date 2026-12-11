@@ -33,6 +33,8 @@ vi.mock('../hooks/useAgreementMutations.web2.rsc', () => ({
 }));
 vi.mock('../hooks/useAgreementFileUploads', () => ({
   useAgreementFileUploads: () => ({ upload: vi.fn() }),
+  agreementHasMediaToUpload: () => false,
+  agreementMediaUpdate: (files: unknown) => files ?? {},
 }));
 vi.mock('../hooks/useTokenFileUploads', () => ({
   useTokenFileUploads: () => ({ upload: vi.fn() }),
