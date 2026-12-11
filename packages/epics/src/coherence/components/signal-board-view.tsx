@@ -21,7 +21,7 @@ import {
   setSignalDragData,
 } from '../utils/signal-dnd-utils';
 import { isSignalSlugActive } from '../utils/signal-active-styles';
-import { handleSignalColumnShellWheel } from '../utils/signal-column-scroll-chain';
+import { SignalColumnShell } from './signal-column-shell';
 import {
   SIGNAL_KANBAN_COLUMN_SHELL_CLASS,
   SIGNAL_KANBAN_TASK_CARD_SHELL_CLASS,
@@ -196,7 +196,7 @@ export function SignalBoardView({
             draggingSignal.progressStatus !== status.slug;
 
           return (
-            <div
+            <SignalColumnShell
               key={status.slug}
               className={cn(
                 'flex flex-col border-border/50',
@@ -206,7 +206,6 @@ export function SignalBoardView({
                 SIGNAL_KANBAN_COLUMN_SHELL_CLASS,
                 isDropTarget && 'bg-foreground/[0.03]',
               )}
-              onWheel={handleSignalColumnShellWheel}
             >
               <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/40 px-3 py-2.5">
                 <span className="truncate text-xs font-semibold uppercase tracking-wide text-foreground">
@@ -331,7 +330,7 @@ export function SignalBoardView({
                   </div>
                 ) : null}
               </SignalStatusCardStack>
-            </div>
+            </SignalColumnShell>
           );
         })}
       </div>

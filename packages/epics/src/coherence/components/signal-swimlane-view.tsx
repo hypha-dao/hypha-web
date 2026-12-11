@@ -18,7 +18,7 @@ import {
   setSignalDragData,
 } from '../utils/signal-dnd-utils';
 import { isSignalSlugActive } from '../utils/signal-active-styles';
-import { handleSignalColumnShellWheel } from '../utils/signal-column-scroll-chain';
+import { SignalColumnShell } from './signal-column-shell';
 import {
   SIGNAL_SWIMLANE_STATUS_COLUMN_CLASS,
   SIGNAL_SWIMLANE_STATUS_ROW_CLASS,
@@ -204,14 +204,13 @@ export function SignalSwimlaneView({
                       draggingSignal.board !== laneBoard);
 
                   return (
-                    <div
+                    <SignalColumnShell
                       key={dropKey}
                       className={cn(
                         SIGNAL_SWIMLANE_STATUS_COLUMN_CLASS,
                         'min-h-0 border-r border-border/50 last:border-r-0',
                         isDropTarget && 'bg-foreground/[0.03]',
                       )}
-                      onWheel={handleSignalColumnShellWheel}
                     >
                       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/40 px-2.5 py-2">
                         <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -347,7 +346,7 @@ export function SignalSwimlaneView({
                           </div>
                         ) : null}
                       </SignalStatusCardStack>
-                    </div>
+                    </SignalColumnShell>
                   );
                 })}
               </div>
