@@ -68,10 +68,13 @@ function DocumentLeadMedia({
 }) {
   const video = resolveSignalVideo(videoUrl);
   if (video) {
+    // Cards pass `w-full`; keep height fixed and let the layout own width.
+    // List thumbs keep an explicit square width.
+    const fillWidth = className?.includes('w-full');
     return (
       <div
         className={cn('relative overflow-hidden bg-black', className)}
-        style={{ width, height }}
+        style={fillWidth ? { height } : { width, height }}
       >
         <SignalVideoPlayer video={video} title={title || ''} />
       </div>

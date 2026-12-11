@@ -260,15 +260,21 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
         });
         if (cancelled) return;
         await refreshLatest();
+      } catch (error) {
+        if (!cancelled) {
+          console.error('[SpaceMemory] refresh after publish failed', error);
+        }
       } finally {
-        if (cancelled) return;
-        const next = new URLSearchParams(window.location.search);
-        if (!next.has('memory')) return;
-        next.delete('memory');
-        const query = next.toString();
-        router.replace(query ? `${pathname}?${query}` : pathname, {
-          scroll: false,
-        });
+        if (!cancelled) {
+          const next = new URLSearchParams(window.location.search);
+          if (next.has('memory')) {
+            next.delete('memory');
+            const query = next.toString();
+            router.replace(query ? `${pathname}?${query}` : pathname, {
+              scroll: false,
+            });
+          }
+        }
       }
     })();
 

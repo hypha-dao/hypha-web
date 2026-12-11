@@ -972,12 +972,18 @@ function compareOrgMemoryAssetsStable(
   const tbd = Number.isFinite(tb) ? tb : 0;
   const tad = Number.isFinite(ta) ? ta : 0;
   if (tbd !== tad) return tbd - tad;
-  if (
-    a.source === 'memory' &&
-    b.source === 'memory' &&
-    a.document_id != null &&
-    a.document_id === b.document_id
-  ) {
+  // Group by document before media rank so equal timestamps stay transitive
+  // across documents (rank-then-id alone can cycle when docs interleave).
+  const groupA =
+    a.source === 'memory' && a.document_id != null
+      ? `memory:${a.document_id}`
+      : orgMemoryAssetStableId(a);
+  const groupB =
+    b.source === 'memory' && b.document_id != null
+      ? `memory:${b.document_id}`
+      : orgMemoryAssetStableId(b);
+  if (groupA !== groupB) return groupA.localeCompare(groupB);
+  if (a.source === 'memory' && b.source === 'memory') {
     const rank = memoryMediaRank(a) - memoryMediaRank(b);
     if (rank !== 0) return rank;
   }

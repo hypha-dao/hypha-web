@@ -12,8 +12,10 @@ import { effectiveSuccessRate } from '@hypha-platform/core/client';
 import { Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useFormatter, useTranslations } from 'next-intl';
-import { SignalVideoPlayer } from '../../coherence/components/signal-video-player';
-import { resolveSignalVideo } from '../../coherence/utils/signal-video';
+import {
+  resolveSignalVideo,
+  signalVideoPoster,
+} from '../../coherence/utils/signal-video';
 import { dealCardLeadMedia } from '../lib/deal-card-media';
 import { setDealDragData } from '../utils/deal-dnd-utils';
 
@@ -41,26 +43,34 @@ const priorityClass: Record<string, string> = {
 const LEAD_MEDIA_HEIGHT_PX = 80;
 
 function DealLeadMedia({
-  title,
   videoUrl,
   imageUrl,
 }: {
-  title: string;
   videoUrl: string | null;
   imageUrl: string;
 }) {
   const video = resolveSignalVideo(videoUrl);
   if (video) {
+    // Static preview only — no iframe/link so the card stays the sole control
+    // (and keyboard focus cannot enter an aria-hidden player).
+    const poster = signalVideoPoster(video);
     return (
       <div
         className="relative w-full overflow-hidden bg-black"
         style={{ height: LEAD_MEDIA_HEIGHT_PX }}
-        // Keep kanban drag/click on the card; play on the deal detail.
         aria-hidden
       >
-        <div className="pointer-events-none absolute inset-0">
-          <SignalVideoPlayer video={video} title={title} />
-        </div>
+        {poster ? (
+          // eslint-disable-next-line @next/next/no-img-element -- external YouTube CDN poster
+          <img
+            src={poster}
+            alt=""
+            className="h-full w-full object-cover"
+            draggable={false}
+          />
+        ) : (
+          <div className="h-full w-full bg-neutral-3" />
+        )}
       </div>
     );
   }
@@ -128,11 +138,7 @@ export function DealCard({
 
   return (
     <Root {...rootProps} className={className}>
-      <DealLeadMedia
-        title={deal.title}
-        videoUrl={videoUrl}
-        imageUrl={imageUrl}
-      />
+      <DealLeadMedia videoUrl={videoUrl} imageUrl={imageUrl} />
       <div className="p-3">
         <div className="flex items-start justify-between gap-2">
           <span className="text-2 font-medium text-neutral-12 line-clamp-2">

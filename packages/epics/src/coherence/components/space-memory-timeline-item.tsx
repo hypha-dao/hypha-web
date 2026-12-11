@@ -13,7 +13,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import {
   resolveSignalVideo,
   signalVideoPoster,
-  vimeoPosterId,
+  vimeoPosterRequest,
 } from '../utils/signal-video';
 import { ResolvedCallTranscriptExcerpt } from './resolved-call-transcript-excerpt';
 import { SpaceMemoryCallRecordingPlayer } from './space-memory-call-recording-player';
@@ -302,17 +302,20 @@ export function SpaceMemoryTimelineItem({
   const [imageFailed, setImageFailed] = React.useState(false);
   const linkedVideo =
     item.kind === 'video' ? resolveSignalVideo(item.url) : null;
-  const vimeoId = linkedVideo ? vimeoPosterId(linkedVideo) : null;
+  const vimeoPosterReq = linkedVideo ? vimeoPosterRequest(linkedVideo) : null;
+  const vimeoPosterIdKey = vimeoPosterReq?.id ?? null;
+  const vimeoPosterHashKey = vimeoPosterReq?.hash ?? null;
   const [vimeoPoster, setVimeoPoster] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (!vimeoId) return;
+    if (!vimeoPosterIdKey) return;
     const controller = new AbortController();
     const load = async () => {
-      const response = await fetch(
-        `/api/v1/video-poster?id=${encodeURIComponent(vimeoId)}`,
-        { signal: controller.signal },
-      );
+      const params = new URLSearchParams({ id: vimeoPosterIdKey });
+      if (vimeoPosterHashKey) params.set('h', vimeoPosterHashKey);
+      const response = await fetch(`/api/v1/video-poster?${params}`, {
+        signal: controller.signal,
+      });
       if (!response.ok) return;
       const body = (await response.json()) as { thumbnail?: unknown };
       if (typeof body.thumbnail === 'string' && body.thumbnail) {
@@ -324,7 +327,7 @@ export function SpaceMemoryTimelineItem({
       console.error('[SpaceMemory] vimeo poster failed', error);
     });
     return () => controller.abort();
-  }, [vimeoId]);
+  }, [vimeoPosterHashKey, vimeoPosterIdKey]);
   /** After a scaled thumbnail fails, retry full media (Synapse sometimes fails thumbnailing only). */
   const [matrixImagePhase, setMatrixImagePhase] = React.useState<
     'preview' | 'full'
