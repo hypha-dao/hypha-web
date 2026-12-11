@@ -410,10 +410,19 @@ export function CreateAgreementBaseFields({
     if (mode !== 'memory') return;
     if (progress < 100 || hasNavigatedAfterMemoryPublishRef.current) return;
     hasNavigatedAfterMemoryPublishRef.current = true;
+    const attachments = form.getValues('attachments');
+    const video = form.getValues('videoUrl');
+    const hasFile =
+      (Array.isArray(attachments) && attachments.length > 0) ||
+      (typeof video === 'string' && video.trim().length > 0);
+    const destination = new URL(successfulUrl, window.location.origin);
+    destination.searchParams.set('memory', hasFile ? 'files' : 'conversations');
     void revalidateSpaceMemoryOrg(spaceSlug).finally(() => {
-      router.replace(successfulUrl, { scroll: false });
+      router.replace(`${destination.pathname}${destination.search}`, {
+        scroll: false,
+      });
     });
-  }, [mode, progress, router, spaceSlug, successfulUrl]);
+  }, [form, mode, progress, router, spaceSlug, successfulUrl]);
 
   const postProposalCreated = React.useCallback(
     async ({ spaceId, creator }: PostNotifyProposalCreatedInput) => {

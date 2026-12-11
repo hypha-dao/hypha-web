@@ -26,7 +26,7 @@ export const useAgreementFileUploads = (
   onSuccess?: (
     uploadedFiles: AgreementUploadedFiles,
     slug?: string | null | undefined,
-  ) => Promise<void> | void,
+  ) => Promise<unknown> | void,
 ): UseAgreementFileUploadsReturn => {
   const [files, setFiles] = React.useState<AgreementUploadedFiles | null>(null);
 
@@ -104,7 +104,7 @@ export const useAgreementFileUploads = (
 
       await Promise.all(uploadPromises);
       setFiles(uploadedFiles);
-      onSuccess?.(uploadedFiles, slug);
+      await onSuccess?.(uploadedFiles, slug);
     },
     [uploadImage, uploadAttachment, onSuccess],
   );

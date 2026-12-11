@@ -25,7 +25,12 @@ import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.
 import { SpaceMemoryTimelineItem } from './space-memory-timeline-item';
 import { MemoryProse } from './memory-prose';
 import { SpaceMemoryCallTranscriptDialog } from './space-memory-call-transcript-dialog';
-import { useParams } from 'next/navigation';
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from 'next/navigation';
 import { Locale } from '@hypha-platform/i18n';
 import { cn, stripDescription, stripMarkdown } from '@hypha-platform/ui-utils';
 import { spaceMemoryListHeight } from './space-memory-list-height';
@@ -90,6 +95,10 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
   });
   const matrixChatRoomId = space?.chatRoomId?.trim() || null;
   const { lang, id } = useParams<{ lang: Locale; id: string }>();
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const publishedBranch = searchParams.get('memory');
   const format = useFormatter();
   const [branch, setBranch] =
     React.useState<SpaceMemoryBranch>('conversations');
@@ -228,6 +237,21 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
       : branch === 'ai'
       ? aiDiscussions
       : files;
+
+  React.useEffect(() => {
+    if (publishedBranch !== 'files' && publishedBranch !== 'conversations') {
+      return;
+    }
+    branchChosen.current = true;
+    setBranch(publishedBranch);
+    listScrollRef.current?.scrollTo({ top: 0 });
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete('memory');
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  }, [pathname, publishedBranch, router, searchParams]);
 
   React.useEffect(() => {
     if (branchChosen.current || isLoading || searchTerm.trim()) return;

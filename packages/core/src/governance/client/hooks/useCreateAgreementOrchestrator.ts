@@ -132,12 +132,11 @@ export const useCreateAgreementOrchestrator = ({
   });
   const agreementFiles = useAgreementFileUploads(
     authToken,
-    (uploadedFiles, slug) => {
+    (uploadedFiles, slug) =>
       web2.updateAgreementBySlug({
         slug: slug ?? '',
         ...agreementMediaUpdate(uploadedFiles),
-      });
-    },
+      }),
   );
 
   const [taskState, dispatch] = React.useReducer(
