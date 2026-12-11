@@ -193,6 +193,8 @@ export function SignalPage({
   const openedDiscussionMsg = React.useRef<string>('');
   React.useEffect(() => {
     if (!humanChatEnabled || !signal?.slug) return;
+    // The panel removes `msg` after showing it; a later link to it is new.
+    if (!msgParam) openedDiscussionMsg.current = '';
     const newSignal = openedDiscussionSlug.current !== signal.slug;
     const newMsg = !!msgParam && openedDiscussionMsg.current !== msgParam;
     if (!newSignal && !newMsg) return;

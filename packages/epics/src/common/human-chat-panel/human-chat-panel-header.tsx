@@ -134,7 +134,7 @@ export function HumanChatPanelHeader({
   trailingEnd,
   roomChoice,
 }: HumanChatPanelHeaderProps) {
-  const { setOpen, setOpenMobile } = useSidebar();
+  const { setOpen, setOpenMobile, isMobile } = useSidebar();
   const router = useRouter();
   const t = useTranslations('HumanChatPanel');
 
@@ -290,7 +290,12 @@ export function HumanChatPanelHeader({
                       // The page behind may already be the target, and on a
                       // phone the panel covers it: close the panel so the tap
                       // always shows the item.
-                      onClick={() => setOpenMobile(false)}
+                      onClick={() => {
+                        if (!isMobile) return;
+                        // The sheet shows while either flag is set.
+                        setOpen(false);
+                        setOpenMobile(false);
+                      }}
                       className="absolute inset-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-foreground"
                     />
                   </>

@@ -374,9 +374,10 @@ export function HumanChatPanelProvider({
           ? options.contextSectionKey ?? null
           : null,
       );
-      // Re-opens that only fill in the room id pass no options: keep the link.
+      // A re-open that only fills in the room id passes no options: keep the
+      // link. Any other open names its own item, or has none (a DM).
       setCoherenceItemHref((prev) =>
-        options && 'itemHref' in options
+        options
           ? options.itemHref?.trim() || null
           : (coherenceSlug ?? '') === nextSlug
           ? prev

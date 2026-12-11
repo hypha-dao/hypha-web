@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { signalPageSlugFromPath } from './signal-page-slug';
+import {
+  openSignalThreadSlug,
+  signalPageSlugFromPath,
+} from './signal-page-slug';
 
 describe('signalPageSlugFromPath', () => {
   it('reads the slug on a signal page', () => {
@@ -15,5 +18,44 @@ describe('signalPageSlugFromPath', () => {
     expect(signalPageSlugFromPath('/en/dho/hypha/coherence')).toBeNull();
     expect(signalPageSlugFromPath('/en/dho/hypha/overview')).toBeNull();
     expect(signalPageSlugFromPath(null)).toBeNull();
+  });
+});
+
+describe('openSignalThreadSlug', () => {
+  const page = '/en/dho/hypha/coherence/signal/coh-1';
+  const base = {
+    inCoherenceMode: true,
+    slug: 'coh-1',
+    channel: null,
+    itemHref: null,
+  };
+
+  it('keeps a thread tagged as a signal', () => {
+    expect(openSignalThreadSlug({ ...base, channel: 'signal' })).toBe('coh-1');
+  });
+
+  it('keeps an untagged thread whose item link is the signal page', () => {
+    expect(openSignalThreadSlug({ ...base, itemHref: page })).toBe('coh-1');
+  });
+
+  it('drops quest, pipeline and untagged proposal threads', () => {
+    expect(openSignalThreadSlug({ ...base, channel: 'quest' })).toBeNull();
+    expect(openSignalThreadSlug({ ...base, channel: 'pipeline' })).toBeNull();
+    expect(
+      openSignalThreadSlug({
+        ...base,
+        itemHref: '/en/dho/hypha/agreements/proposal/coh-1',
+      }),
+    ).toBeNull();
+    expect(openSignalThreadSlug(base)).toBeNull();
+  });
+
+  it('is null outside coherence mode or without a slug', () => {
+    expect(
+      openSignalThreadSlug({ ...base, itemHref: page, inCoherenceMode: false }),
+    ).toBeNull();
+    expect(
+      openSignalThreadSlug({ ...base, itemHref: page, slug: ' ' }),
+    ).toBeNull();
   });
 });

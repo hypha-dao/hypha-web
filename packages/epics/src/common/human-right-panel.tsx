@@ -193,7 +193,10 @@ import { useCallJoinInvitation } from './human-chat-panel/use-call-join-invitati
 import { HumanChatPanelCallJoinInvitation } from './human-chat-panel/human-chat-panel-call-join-invitation';
 import { shouldShowCallScaleWarning } from './human-chat-panel/call-scale-warning';
 import { resolveSignalDeepLinkWithRetry } from './human-chat-panel/resolve-signal-deep-link';
-import { signalPageSlugFromPath } from './signal-page-slug';
+import {
+  openSignalThreadSlug,
+  signalPageSlugFromPath,
+} from './signal-page-slug';
 import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import {
   useCallMembershipRegistry,
@@ -2147,14 +2150,12 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   // Slug of the open thread only when it is known to be a signal's. A
   // proposal thread with no channel would link to a signal page that does
   // not exist.
-  const openSignalThreadSlug = (() => {
-    const slug = coherenceSlug?.trim();
-    if (mode !== 'coherence' || !slug) return null;
-    if (coherenceChannel === 'signal') return slug;
-    if (!coherenceChannel && signalPageSlugFromPath(coherenceItemHref) === slug)
-      return slug;
-    return null;
-  })();
+  const openSignalSlug = openSignalThreadSlug({
+    inCoherenceMode: mode === 'coherence',
+    slug: coherenceSlug,
+    channel: coherenceChannel,
+    itemHref: coherenceItemHref,
+  });
 
   const callJoinNotificationTarget = useMemo(() => {
     const slug = spaceSlug?.trim();
@@ -2164,9 +2165,9 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       lang: getLocaleFromPath(pathname),
       spaceSlug: slug,
       roomId: rid,
-      signalSlug: openSignalThreadSlug,
+      signalSlug: openSignalSlug,
     };
-  }, [spaceSlug, roomId, pathname, openSignalThreadSlug]);
+  }, [spaceSlug, roomId, pathname, openSignalSlug]);
 
   const { joinAlertSoundEnabled, setJoinAlertSoundEnabled } = useCallJoinChime({
     callUiEnabled,
@@ -2613,6 +2614,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
             startedSlug,
             coherenceDescription,
             coherenceSpaceSlug,
+            { channel: coherenceChannel, itemHref: coherenceItemHref },
           );
           roomIdRef.current = room;
           setRoomId(room);
@@ -3278,7 +3280,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
             lang,
             spaceSlug: callSpaceSlug,
             roomId: stableRoomId,
-            signalSlug: openSignalThreadSlug,
+            signalSlug: openSignalSlug,
           });
     const deepLink =
       typeof window !== 'undefined'
@@ -3312,7 +3314,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     callUiEnabled,
     coherenceChannel,
     coherenceItemHref,
-    openSignalThreadSlug,
+    openSignalSlug,
     coherenceSlug,
     coherenceTitle,
     me?.name,
@@ -4799,6 +4801,9 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                 coherenceSlug,
                 coherenceDescription,
                 coherenceSpaceSlug,
+                // Filling in the room must not lose what the opener said
+                // about the thread (signal tag, item link).
+                { channel: coherenceChannel, itemHref: coherenceItemHref },
               ),
           });
           if (!targetRoomId) return;
@@ -7097,6 +7102,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
               coherenceChannel === 'signal' ||
               coherenceChannel === 'quest' ||
               coherenceChannel === 'proposal' ||
+              coherenceChannel === 'pipeline' ||
               coherenceChannel === 'context' ? (
               <HeaderSpaceLogoMark
                 loading={isSpaceLoading}
