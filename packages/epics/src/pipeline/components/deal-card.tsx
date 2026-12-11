@@ -41,8 +41,8 @@ const priorityClass: Record<string, string> = {
   critical: 'border-error-8/70 bg-transparent text-error-11',
 };
 
-/** Compact lead strip — matches proposal document cards in dense columns. */
-const LEAD_MEDIA_HEIGHT_PX = 80;
+/** Banner / note-image strip. Videos use a taller 16:9 frame. */
+const LEAD_IMAGE_HEIGHT_PX = 96;
 
 function DealLeadMedia({
   videoUrl,
@@ -58,8 +58,7 @@ function DealLeadMedia({
     const poster = signalVideoPoster(video);
     return (
       <div
-        className="relative w-full overflow-hidden bg-black"
-        style={{ height: LEAD_MEDIA_HEIGHT_PX }}
+        className="relative aspect-video w-full overflow-hidden bg-black"
         aria-hidden
       >
         {poster ? (
@@ -67,11 +66,11 @@ function DealLeadMedia({
           <img
             src={poster}
             alt=""
-            className="h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover"
             draggable={false}
           />
         ) : (
-          <div className="h-full w-full bg-neutral-3" />
+          <div className="absolute inset-0 bg-neutral-3" />
         )}
       </div>
     );
@@ -82,8 +81,8 @@ function DealLeadMedia({
       src={imageUrl}
       alt=""
       width={250}
-      height={LEAD_MEDIA_HEIGHT_PX}
-      style={{ height: LEAD_MEDIA_HEIGHT_PX }}
+      height={LEAD_IMAGE_HEIGHT_PX}
+      style={{ height: LEAD_IMAGE_HEIGHT_PX }}
     />
   );
 }
