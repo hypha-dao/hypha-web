@@ -17,6 +17,8 @@ type SignalImagePickerProps = {
   onFilesChange: (files: File[]) => void;
   onKeptChange: (kept: Array<string | { name?: string; url?: string }>) => void;
   disabled?: boolean;
+  /** True when the selection included a file over `maxBytes`. Valid files stay. */
+  onOversizedFiles?: (tooLarge: boolean) => void;
   /** Sits in the same row, for example the video control. */
   beside?: React.ReactNode;
 };
@@ -37,6 +39,7 @@ export function SignalImagePicker({
   onFilesChange,
   onKeptChange,
   disabled = false,
+  onOversizedFiles,
   beside,
 }: SignalImagePickerProps) {
   const attachmentRef = React.useRef<AddAttachmentHandle>(null);
@@ -73,7 +76,9 @@ export function SignalImagePicker({
           label={hint}
           value={[...kept, ...files]}
           defaultAttachments={kept}
+          disabled={disabled}
           onChange={onFilesChange}
+          onOversizedFiles={onOversizedFiles}
           onExistingAttachmentsChange={onKeptChange}
         />
       </div>

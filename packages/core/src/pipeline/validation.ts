@@ -4,6 +4,7 @@ import {
   DEAL_STATUSES,
   terminalProbabilityForStage,
 } from './constants';
+import { DEAL_NOTE_STORED_MAX } from './deal-note';
 
 const pipelineSlug = z
   .string()
@@ -74,7 +75,7 @@ export const schemaCreateDeal = z.object({
   notes: z
     .string()
     .trim()
-    .max(10000)
+    .max(DEAL_NOTE_STORED_MAX)
     .optional()
     .nullable()
     .or(z.literal(''))

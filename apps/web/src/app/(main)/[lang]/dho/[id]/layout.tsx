@@ -220,7 +220,7 @@ export default async function DhoLayout({
                         <SubscriptionBadge
                           web3SpaceId={web3SpaceId}
                           onHeroBackground
-                          className="rounded-none"
+                          className="h-auto min-w-0 max-w-full whitespace-normal rounded-none"
                         />
                       )}
                       <SpaceModeLabel

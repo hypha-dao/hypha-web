@@ -1,3 +1,4 @@
+export * from './deal-note';
 export * from './constants';
 export * from './types';
 export * from './validation';

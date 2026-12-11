@@ -35,8 +35,10 @@ jobs:
         env:
           DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
 
+      # Same exact version in both deploy workflows: the CLI decides how pages are grouped into
+      # functions. Bump both together (#2937).
       - name: Install Vercel CLI
-        run: npm install --global vercel@latest
+        run: npm install --global vercel@68.9.0
 
       - name: Pull Vercel Environment Information
         run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
@@ -47,10 +49,19 @@ jobs:
           vercel env pull apps/web/.env.local --environment=production --token=${{ secrets.VERCEL_TOKEN }}
           vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
         env:
+          # Group pages into functions up to 230 MiB instead of 250, to keep margin under
+          # Vercel's 250 MB function limit (#2937). Same value in both deploy workflows.
+          MAX_UNCOMPRESSED_LAMBDA_SIZE: '241172480'
           PRIVATE_KEY: ${{ secrets.EVM_SC_OWNER_PRIVATE_KEY }}
           DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
           DEFAULT_DB_AUTHENTICATED_URL: ${{ secrets.POSTGRES_AUTHENTICATED_URL }}
           DEFAULT_DB_ANONYMOUS_URL: ${{secrets.POSTGRES_ANONYMOUS_URL}}
+
+      # Report only: Vercel's own 250 MB limit decides, and a broken report must not block (#2937).
+      - name: Check function sizes
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node .github/scripts/function-sizes.mjs || echo "::warning::Function size report failed; deploying anyway."
 
       - name: Deploy Project Artifacts to Vercel
         run: vercel deploy --prebuilt --archive=tgz --prod --token=${{ secrets.VERCEL_TOKEN }}

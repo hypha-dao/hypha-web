@@ -221,6 +221,13 @@ export interface SidebarProps extends React.ComponentProps<'div'> {
    */
   forceSheet?: boolean;
   /**
+   * Width from which a left or right `collapsible="icon"` dock is shown.
+   * `xl` (default): hidden below it, where a bottom tab bar takes over.
+   * `md`: shown from the mobile breakpoint up; below `xl` the expanded panel
+   * lies over the page instead of pushing it.
+   */
+  railBreakpoint?: 'md' | 'xl';
+  /**
    * When this returns true, the mobile Sheet does not dismiss on Escape.
    * Callers own overlay selectors — do not hard-code product markup here.
    */
@@ -236,6 +243,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
       mobileWidth,
       sheetSide,
       forceSheet = false,
+      railBreakpoint = 'xl',
       shouldPreventEscapeDismiss,
       className,
       children,
@@ -319,6 +327,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
     // `w-(--sidebar-width) !important`, so the track painted at 320px and
     // then eased to 72px. A centered page title rode that slide.
     const iconCollapsed = collapsible === 'icon' && state === 'collapsed';
+    const hiddenBelowXl = railBreakpoint === 'xl';
 
     return (
       <div
@@ -347,11 +356,23 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
             offcanvasCollapsed
               ? '!w-0 !min-w-0 !max-w-0 grow-0 basis-0 overflow-hidden'
               : iconCollapsed && (variant === 'floating' || variant === 'inset')
-              ? '!w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4))] grow-0 max-xl:!w-0'
+              ? cn(
+                  '!w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4))] grow-0',
+                  hiddenBelowXl && 'max-xl:!w-0',
+                )
               : iconCollapsed
-              ? // Below xl the mobile spaces rail owns left nav — collapse the gap.
-                '!w-(--sidebar-width-icon) grow-0 max-xl:!w-0 max-xl:!min-w-0 max-xl:!max-w-0'
-              : 'w-(--sidebar-width) grow-0',
+              ? cn(
+                  '!w-(--sidebar-width-icon) grow-0',
+                  // Below xl the mobile spaces rail owns left nav — collapse the gap.
+                  hiddenBelowXl &&
+                    'max-xl:!w-0 max-xl:!min-w-0 max-xl:!max-w-0',
+                )
+              : cn(
+                  'w-(--sidebar-width) grow-0',
+                  !hiddenBelowXl &&
+                    collapsible === 'icon' &&
+                    'max-xl:!w-(--sidebar-width-icon)',
+                ),
           )}
         />
         <div
@@ -362,17 +383,25 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
             // left/right calc can fail when --sidebar-width is a min() value.
             'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) translate-x-0 overflow-visible transition-[transform,width,bottom] duration-300 ease-out md:flex',
             side === 'left'
-              ? 'left-0 max-xl:!bottom-[var(--mobile-tab-offset,0px)] max-xl:!h-auto group-data-[collapsible=offcanvas]:-translate-x-full'
-              : 'right-0 max-xl:!bottom-[var(--mobile-tab-offset,0px)] max-xl:!h-auto group-data-[collapsible=offcanvas]:translate-x-full',
+              ? 'left-0 group-data-[collapsible=offcanvas]:-translate-x-full'
+              : 'right-0 group-data-[collapsible=offcanvas]:translate-x-full',
+            hiddenBelowXl &&
+              'max-xl:!bottom-[var(--mobile-tab-offset,0px)] max-xl:!h-auto',
             // Adjust the padding for floating and inset variants.
             variant === 'floating' || variant === 'inset'
               ? 'p-2'
               : 'group-data-[side=left]:border-r group-data-[side=right]:border-l',
             iconCollapsed &&
               (variant === 'floating' || variant === 'inset'
-                ? '!w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4)_+2px)] max-xl:!hidden'
-                : // Hide collapsed icon rail below xl (spaces rail / tab bar take over).
-                  '!w-(--sidebar-width-icon) max-xl:!hidden'),
+                ? cn(
+                    '!w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4)_+2px)]',
+                    hiddenBelowXl && 'max-xl:!hidden',
+                  )
+                : cn(
+                    '!w-(--sidebar-width-icon)',
+                    // Hide collapsed icon rail below xl (spaces rail / tab bar take over).
+                    hiddenBelowXl && 'max-xl:!hidden',
+                  )),
             className,
           )}
           {...props}

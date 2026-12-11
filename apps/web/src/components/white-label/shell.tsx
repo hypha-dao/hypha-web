@@ -35,6 +35,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  MOBILE_BREAKPOINT_PX,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -67,7 +68,12 @@ const TOP_BAR_PX = 70;
 const TAB_BAR_PX = 68;
 const SUB_NAV_PX = 52;
 /** The main app's desktop chrome breakpoint (`xl`): rail above, bottom bar below. */
-const DESKTOP_QUERY = '(min-width: 1280px)';
+const XL_QUERY = '(min-width: 1280px)';
+/**
+ * The frame's breakpoint (`md`). A partner's page column rarely reaches `xl`,
+ * and a bar fixed to the bottom of a tall iframe is off the visitor's screen.
+ */
+const MD_QUERY = `(min-width: ${MOBILE_BREAKPOINT_PX}px)`;
 /** The main app's rail and menu surface (`ai-left-panel.tsx`). */
 const SURFACE_CLASS = 'bg-background-2 dark:bg-background-5';
 /** The main app's menu row (`ai-left-panel.tsx` `MENU_BUTTON_CLASS`). */
@@ -93,16 +99,16 @@ export type WhiteLabelShellProps = {
   children: React.ReactNode;
 };
 
-function useIsDesktop(): boolean {
-  const [desktop, setDesktop] = React.useState(false);
+function useMinWidth(query: string): boolean {
+  const [matches, setMatches] = React.useState(false);
   React.useEffect(() => {
-    const mq = window.matchMedia(DESKTOP_QUERY);
-    const sync = () => setDesktop(mq.matches);
+    const mq = window.matchMedia(query);
+    const sync = () => setMatches(mq.matches);
     sync();
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
-  }, []);
-  return desktop;
+  }, [query]);
+  return matches;
 }
 
 /**
@@ -110,7 +116,9 @@ function useIsDesktop(): boolean {
  * frame (iframe) alike: the main app's per-Space Focus view. From `xl`, the Space's menu as the main app's
  * sidebar (the shared `Sidebar`: a full-height icon rail that the Space's logo
  * expands to a labelled menu); a top bar (the Space's name, the language
- * button, the account); below `xl` the icon bottom bar. Cross-Space controls
+ * button, the account); below `xl` the icon bottom bar. In the frame the rail
+ * starts at `md` instead, the bottom bar is below `md`, and below `xl` the
+ * labelled menu lies over the page. Cross-Space controls
  * (other Spaces, search, notifications, create, AI, messages) do not exist
  * here. The frame is always signed out (`showAuthControl` false), so it has
  * no account control, only language and theme. In the frame the breakpoints,
@@ -136,7 +144,10 @@ export function WhiteLabelShell({
     { coherenceEnabled, memoryEnabled },
     initialScreenLayout,
   );
-  const desktop = useIsDesktop();
+  const framed = useWhiteLabel()?.mode === 'embed';
+  const wide = useMinWidth(XL_QUERY);
+  // The rail is on screen, so the bottom bar is not.
+  const desktop = useMinWidth(framed ? MD_QUERY : XL_QUERY);
   const [expanded, setExpanded] = React.useState(false);
 
   // Until energy and pipeline are known the list can still grow: the rail
@@ -146,8 +157,49 @@ export function WhiteLabelShell({
     hasMenu && (!settled || showsTabBar(items.map((item) => item.key)));
   const mobileItems = items.filter((item) => !item.mobileHidden);
   const mobileOn = hasMenu && showsTabBar(mobileItems.map((item) => item.key));
-  // The labelled menu exists only with the rail (from `xl`).
+  // The labelled menu exists only with the rail.
   const open = railOn && desktop && expanded;
+  const overlaid = open && !wide;
+
+  // Opening or closing swaps the button that was pressed, which drops keyboard
+  // focus. In the frame, put it on the button that took its place.
+  const focusToggle = React.useRef(false);
+  React.useEffect(() => {
+    if (!focusToggle.current) return;
+    focusToggle.current = false;
+    document.querySelector<HTMLElement>('[data-wl-menu-toggle]')?.focus();
+  }, [open]);
+
+  // A new layout starts closed: a menu opened beside the page must not come
+  // back lying over it.
+  React.useEffect(() => setExpanded(false), [wide, desktop]);
+
+  React.useEffect(() => {
+    if (!overlaid) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      focusToggle.current = true;
+      setExpanded(false);
+    };
+    // Picking a screen closes the menu. A window capture listener, because the
+    // white-label provider takes over link clicks before the link sees them;
+    // deferred, so the link is still in place while that happens.
+    const onPick = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (target.closest('[data-wl-sidebar] a')) {
+        setTimeout(() => {
+          focusToggle.current = true;
+          setExpanded(false);
+        }, 0);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('click', onPick, true);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('click', onPick, true);
+    };
+  }, [overlaid]);
   // The logo opens Overview (with the energy query, when the menu has it), or
   // the first screen when the client leaves Overview out.
   const homeHref =
@@ -156,7 +208,8 @@ export function WhiteLabelShell({
   // Overlays and dialogs place themselves beside the left chrome through
   // `--sidebar-left-width`, as in the main app.
   React.useEffect(() => {
-    const px = railOn && desktop ? (open ? EXPANDED_PX : RAIL_PX) : 0;
+    const px =
+      railOn && desktop ? (open && !overlaid ? EXPANDED_PX : RAIL_PX) : 0;
     document.documentElement.style.setProperty(
       '--sidebar-left-width',
       `${px}px`,
@@ -164,7 +217,7 @@ export function WhiteLabelShell({
     return () => {
       document.documentElement.style.removeProperty('--sidebar-left-width');
     };
-  }, [railOn, desktop, open]);
+  }, [railOn, desktop, open, overlaid]);
 
   return (
     <SidebarProvider
@@ -186,10 +239,27 @@ export function WhiteLabelShell({
           title={title}
           logoUrl={logoUrl}
           open={open}
-          onToggle={() => setExpanded((value) => !value)}
+          framed={framed}
+          onToggle={() => {
+            focusToggle.current = framed;
+            setExpanded((value) => !value);
+          }}
         />
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {overlaid ? (
+        <div
+          data-wl-menu-backdrop
+          aria-hidden
+          // Above the top bar, below the menu.
+          style={{ position: 'fixed', inset: 0, zIndex: 45 }}
+          onClick={() => {
+            focusToggle.current = true;
+            setExpanded(false);
+          }}
+        />
+      ) : null}
+      {/* Out of reach of keyboard and screen reader while the menu covers it. */}
+      <div className="flex min-w-0 flex-1 flex-col" inert={overlaid}>
         <div className="sticky top-0 z-40 shrink-0 bg-page-background">
           <MenuTop
             logoHref={homeHref}
@@ -197,8 +267,9 @@ export function WhiteLabelShell({
               <SpaceMark
                 title={title}
                 logoUrl={logoUrl}
-                // From `xl` the logo is at the top of the rail.
+                // With the rail on screen the logo is at the top of it.
                 logoInRail={railOn}
+                framed={framed}
                 withSignIn={showAuthControl}
               />
             }
@@ -208,7 +279,7 @@ export function WhiteLabelShell({
             showMobileHamburger={false}
           />
         </div>
-        {/* Room for the fixed phone bar (below `xl` only). Inline, not a
+        {/* Room for the fixed phone bar (only while it shows). Inline, not a
             `max-xl:` class: the shared stylesheet is not generated from
             classes that only `apps/web` uses. */}
         <div
@@ -227,6 +298,8 @@ export function WhiteLabelShell({
           spaceSlug={spaceSlug}
           initialScreenLayout={initialScreenLayout}
           items={mobileItems}
+          framed={framed}
+          shown={!desktop}
         />
       ) : null}
     </SidebarProvider>
@@ -260,11 +333,13 @@ function SpaceMark({
   title,
   logoUrl,
   logoInRail,
+  framed,
   withSignIn,
 }: {
   title: string;
   logoUrl: string;
   logoInRail: boolean;
+  framed: boolean;
   withSignIn: boolean;
 }) {
   const reserved = withSignIn
@@ -272,7 +347,12 @@ function SpaceMark({
     : TITLE_RESERVED_REM.readOnly;
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <span className={cn('shrink-0', logoInRail && 'xl:hidden')}>
+      <span
+        className={cn(
+          'shrink-0',
+          logoInRail && (framed ? 'md:hidden' : 'xl:hidden'),
+        )}
+      >
         <SpaceLogo logoUrl={logoUrl} />
       </span>
       <span
@@ -289,23 +369,25 @@ function SpaceMark({
 }
 
 /**
- * The Space's menu from `xl` up, as the main app's sidebar: the shared
+ * The Space's menu from `xl` up (`md` in the frame), as the main app's sidebar: the shared
  * `Sidebar` (fixed, full height), collapsed to a 72px icon rail with the
  * Space's logo on top; the logo expands it to the 320px labelled menu, which
- * pushes the page as in the main app. Below `xl` the shared `Sidebar` hides
- * the rail itself (the bottom bar takes over).
+ * pushes the page as in the main app. Below that width the shared `Sidebar`
+ * hides the rail itself (the bottom bar takes over).
  */
 function WhiteLabelSidebar({
   items,
   title,
   logoUrl,
   open,
+  framed,
   onToggle,
 }: {
   items: WhiteLabelMenuItem[];
   title: string;
   logoUrl: string;
   open: boolean;
+  framed: boolean;
   onToggle: () => void;
 }) {
   const t = useTranslations('Navigation');
@@ -316,6 +398,7 @@ function WhiteLabelSidebar({
       side="left"
       variant="sidebar"
       collapsible="icon"
+      railBreakpoint={framed ? 'md' : 'xl'}
       data-wl-sidebar
       className={cn('z-[50] border-border', SURFACE_CLASS)}
     >
@@ -411,7 +494,7 @@ function WhiteLabelSidebar({
 }
 
 /**
- * The phone (and tablet) bar, below `xl`: the first `FOCUS_MOBILE_ROOT_SLOTS`
+ * The phone (and tablet) bar, below `xl` (below `md` in the frame): the first `FOCUS_MOBILE_ROOT_SLOTS`
  * screens as icon tabs; with more, the Space-name tab opens the rest on a
  * second row (the main app's Focus rules, `splitFocusMobileSections`).
  */
@@ -419,10 +502,15 @@ function WhiteLabelBottomBar({
   spaceSlug,
   initialScreenLayout,
   items,
+  framed,
+  shown,
 }: {
   spaceSlug: string;
   initialScreenLayout?: SpaceScreenLayoutInput | null;
   items: WhiteLabelMenuItem[];
+  framed: boolean;
+  /** False once the rail has taken over: the page keeps no room for the bar. */
+  shown: boolean;
 }) {
   const tAside = useTranslations('ModalAside');
   const tSpaces = useTranslations('Spaces');
@@ -435,14 +523,16 @@ function WhiteLabelBottomBar({
 
   React.useEffect(() => {
     const px = TAB_BAR_PX + (secondary.length > 0 ? SUB_NAV_PX : 0);
+    // `0px`, not unset, while the rail replaces the bar: parts that size
+    // themselves around it assume a bar when there is no value.
     document.documentElement.style.setProperty(
       '--mobile-tab-offset',
-      `calc(${px}px + env(safe-area-inset-bottom, 0px))`,
+      shown ? `calc(${px}px + env(safe-area-inset-bottom, 0px))` : '0px',
     );
     return () => {
       document.documentElement.style.removeProperty('--mobile-tab-offset');
     };
-  }, [secondary.length]);
+  }, [secondary.length, shown]);
 
   const noun = sanitizeSpaceNoun(
     (space?.screenLayout ?? initialScreenLayout ?? undefined)?.noun,
@@ -472,7 +562,10 @@ function WhiteLabelBottomBar({
     <nav
       data-wl-bottom-bar
       aria-label={tAside('spaceNavigation')}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-page-background xl:hidden"
+      className={cn(
+        'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-page-background',
+        framed ? 'md:hidden' : 'xl:hidden',
+      )}
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       {secondary.length > 0 ? (

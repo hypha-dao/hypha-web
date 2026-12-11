@@ -98,21 +98,27 @@ export function BootFrame({
 }) {
   const pathname = usePathname() ?? '';
   const [showThisVisit] = useState(() => !isBootDismissed());
-  // Head bootstrap + this class: ThemeProvider's script arrives too late in the tree.
-  const [dark] = useState(() => isStoredThemeDark());
-  if (typeof window !== 'undefined') noteBootPath(pathname);
+  // First render must match the server. Reading the saved theme or space
+  // mark here makes the phone HTML differ and React logs minified error #418.
+  const [dark, setDark] = useState(false);
 
   // Follow the live URL so a root→space redirect can swap to the space mark
   // without tearing the splash down early.
   const surface = resolveBootSurface(pathname);
   const spaceSlug = surface.kind === 'space' ? surface.slug : null;
-  const [spaceBrand, setSpaceBrand] = useState<BootSpaceBrand | null>(() =>
-    spaceSlug ? readBootSpaceBrand(spaceSlug) : null,
-  );
+  const [spaceBrand, setSpaceBrand] = useState<BootSpaceBrand | null>(null);
   const onSpaceBrand = useCallback((brand: BootSpaceBrand | null) => {
     setSpaceBrand(brand);
   }, []);
 
+  useLayoutEffect(() => {
+    noteBootPath(pathname);
+    setDark(isStoredThemeDark());
+  }, [pathname]);
+
+  // Keyed by slug only. A locale swap changes the path but not the slug
+  // (`/en/dho/team` → `/es/dho/team`). Re-reading the cache there would wipe a
+  // title the splash already fetched when the write did not stick.
   useLayoutEffect(() => {
     if (!spaceSlug) {
       setSpaceBrand(null);
