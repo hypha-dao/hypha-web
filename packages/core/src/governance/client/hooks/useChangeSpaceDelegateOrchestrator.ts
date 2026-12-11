@@ -116,7 +116,7 @@ export const useChangeSpaceDelegateOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
         ...agreementMediaUpdate(uploadedFiles),
       });
@@ -164,6 +164,7 @@ export const useChangeSpaceDelegateOrchestrator = ({
     'changeSpaceDelegateOrchestration',
     async (_: string, { arg }: { arg: ChangeSpaceDelegateArg }) => {
       let web2Slug: string | undefined;
+      let chainSubmitted = false;
       try {
         startTask('CREATE_WEB2_AGREEMENT');
         const inputWeb2 = schemaCreateAgreementWeb2.parse({
@@ -192,6 +193,7 @@ export const useChangeSpaceDelegateOrchestrator = ({
             spaceId: arg.web3SpaceId,
           });
           completeTask('CREATE_WEB3_AGREEMENT');
+          chainSubmitted = true;
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
@@ -201,6 +203,14 @@ export const useChangeSpaceDelegateOrchestrator = ({
         }
         completeTask('UPLOAD_FILES');
       } catch (err) {
+        if (chainSubmitted) {
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          );
+        }
         const message =
           err instanceof Error ? err.message : 'Something went wrong';
         for (const taskName of Object.keys(
@@ -211,7 +221,7 @@ export const useChangeSpaceDelegateOrchestrator = ({
           }
         }
         setCurrentTask(null);
-        if (web2Slug) {
+        if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }
         throw err;

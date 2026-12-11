@@ -29,15 +29,21 @@ function youtubeId(url: URL): string | null {
   return null;
 }
 
-function vimeoId(url: URL): string | null {
+function vimeoEmbed(url: URL): { id: string; hash: string | null } | null {
   if (!hostIs(url.hostname, 'vimeo.com')) return null;
   const parts = url.pathname.split('/').filter(Boolean);
   const id = parts[0] === 'video' ? parts[1] : parts[0];
-  return id && /^\d+$/.test(id) ? id : null;
+  if (!id || !/^\d+$/.test(id)) return null;
+  const queryHash = url.searchParams.get('h');
+  const pathHash = parts[0] === 'video' ? parts[2] : parts[1];
+  const rawHash =
+    queryHash || (pathHash && !/^\d+$/.test(pathHash) ? pathHash : null);
+  const hash = rawHash && /^[A-Za-z0-9]+$/.test(rawHash) ? rawHash : null;
+  return { id, hash };
 }
 
 function isDirectVideo(url: URL): boolean {
-  return /\.(mp4|webm|ogg|mov)(\b|$)/i.test(url.pathname);
+  return /\.(mp4|webm|ogg|mov)$/i.test(url.pathname);
 }
 
 /** Still image for a YouTube embed. Vimeo thumbnails come from oEmbed. */
@@ -78,11 +84,14 @@ export function resolveSignalVideo(
       )}`,
     };
   }
-  const vimeo = vimeoId(url);
+  const vimeo = vimeoEmbed(url);
   if (vimeo) {
+    const hash = vimeo.hash ? `?h=${encodeURIComponent(vimeo.hash)}` : '';
     return {
       kind: 'vimeo',
-      src: `https://player.vimeo.com/video/${encodeURIComponent(vimeo)}`,
+      src: `https://player.vimeo.com/video/${encodeURIComponent(
+        vimeo.id,
+      )}${hash}`,
     };
   }
   if (isDirectVideo(url)) {

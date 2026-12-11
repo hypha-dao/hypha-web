@@ -125,7 +125,7 @@ export const useTokenBurningOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
         ...agreementMediaUpdate(uploadedFiles),
       });
@@ -188,6 +188,7 @@ export const useTokenBurningOrchestrator = ({
       const shouldCreateWeb3ForArg =
         shouldCreateWeb3 && typeof web3SpaceId === 'number';
 
+      let chainSubmitted = false;
       try {
         if (shouldCreateWeb3ForArg) {
           markTaskStarted('CREATE_WEB3_AGREEMENT');
@@ -202,6 +203,7 @@ export const useTokenBurningOrchestrator = ({
             },
           });
           completeTask('CREATE_WEB3_AGREEMENT');
+          chainSubmitted = true;
           activeTask = undefined;
         }
 
@@ -223,7 +225,7 @@ export const useTokenBurningOrchestrator = ({
             err instanceof Error ? err.message : String(err),
           );
         }
-        if (web2Slug) {
+        if (web2Slug && !chainSubmitted) {
           try {
             await deleteAgreementBySlug({ slug: web2Slug });
           } catch (rollbackErr) {
@@ -304,8 +306,15 @@ export const useTokenBurningOrchestrator = ({
     taskState,
     currentAction,
     progress,
-    isPending: progress > 0 && progress < 100,
-    isError: errors.length > 0,
+    isPending:
+      progress > 0 &&
+      progress < 100 &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
+      ),
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };

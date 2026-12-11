@@ -1437,6 +1437,10 @@
       "addAttachmentLabel": "Adicionar anexo (JPEG, PNG, WebP ou PDF — máximo 1 GB)",
       "proposalContent": "Conteúdo da proposta",
       "proposalContentPlaceholder": "Digite o conteúdo da sua proposta aqui...",
+      "errors": {
+        "memoryAttachmentsRequired": "Adicione uma imagem, um documento ou um link de vídeo para esta memória.",
+        "videoLinkUnsupported": "Introduza um link do YouTube, do Vimeo ou de um ficheiro de vídeo direto."
+      },
       "editor": {
         "toolbar": {
           "blockTypes": {
@@ -4121,7 +4125,7 @@
     "spaceMemoryOutline": "Índice",
     "newMemoryUploadDocumentsTitle": "Carregar documentos",
     "newMemoryUploadingFiles": "A carregar memórias do espaço...",
-    "newMemoryAttachmentsRequired": "Carregue pelo menos um documento para esta memória.",
+    "newMemoryAttachmentsRequired": "Adicione uma imagem, um documento ou um link de vídeo para esta memória.",
     "newMemory": "Nova memória",
     "spaceMemoryEmptyTab": "Nenhum item encontrado nesta visualização.",
     "spaceMemoryAiChatEmpty": "As memórias do chat com IA ainda não estão disponíveis.",

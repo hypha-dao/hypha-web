@@ -2947,7 +2947,8 @@
       "proposalContent": "Voorstel Inhoud",
       "proposalContentPlaceholder": "Typ hier de inhoud van uw voorstel...",
       "errors": {
-        "memoryAttachmentsRequired": "Upload ten minste één document voor dit geheugen."
+        "memoryAttachmentsRequired": "Voeg een afbeelding, een document of een videolink toe voor deze herinnering.",
+        "videoLinkUnsupported": "Voer een YouTube-, Vimeo- of directe videobestandslink in."
       },
       "editor": {
         "toolbar": {
@@ -4697,7 +4698,7 @@
     "spaceMemoryOutline": "Overzicht",
     "newMemoryUploadDocumentsTitle": "Documenten uploaden",
     "newMemoryUploadingFiles": "Ruimteherinneringen uploaden...",
-    "newMemoryAttachmentsRequired": "Upload ten minste één document voor dit geheugen.",
+    "newMemoryAttachmentsRequired": "Voeg een afbeelding, een document of een videolink toe voor deze herinnering.",
     "newMemory": "Nieuw geheugen",
     "tagGroup": {
       "purpose": "Doel & strategie",

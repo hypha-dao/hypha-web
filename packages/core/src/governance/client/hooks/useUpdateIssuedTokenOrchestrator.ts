@@ -495,7 +495,7 @@ export const useUpdateIssuedTokenOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
         ...agreementMediaUpdate(uploadedFiles),
       });
@@ -643,6 +643,7 @@ export const useUpdateIssuedTokenOrchestrator = ({
       createdDocumentId = createdAgreement.id;
       completeTask('UPDATE_TOKEN');
 
+      let chainSubmitted = false;
       try {
         if (config) {
           const partialWeb3 = buildPartialUpdateIssuedTokenWeb3Input(
@@ -657,6 +658,7 @@ export const useUpdateIssuedTokenOrchestrator = ({
           startTask('CREATE_WEB3_AGREEMENT');
           await web3.updateIssuedToken(web3ProposalArg);
           completeTask('CREATE_WEB3_AGREEMENT');
+          chainSubmitted = true;
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
@@ -669,14 +671,19 @@ export const useUpdateIssuedTokenOrchestrator = ({
           completeTask('UPLOAD_FILES');
         }
       } catch (err) {
-        if (createdDocumentId !== undefined) {
+        const message =
+          err instanceof Error ? err.message : 'Failed to save proposal media';
+        if (chainSubmitted) {
+          errorTask('UPLOAD_FILES', message);
+        }
+        if (!chainSubmitted && createdDocumentId !== undefined) {
           try {
             await web2TokenMutations.deleteTokenUpdate(createdDocumentId);
           } catch {
             // best-effort cleanup
           }
         }
-        if (web2Slug) {
+        if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }
         throw err;

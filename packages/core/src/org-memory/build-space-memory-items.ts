@@ -158,7 +158,7 @@ export function memoryVideoLink(raw: string | null | undefined): string | null {
   ) {
     return safe;
   }
-  if (/\.(mp4|webm|ogg|mov)(\b|$)/i.test(url.pathname)) return safe;
+  if (/\.(mp4|webm|ogg|mov)$/i.test(url.pathname)) return safe;
   return null;
 }
 

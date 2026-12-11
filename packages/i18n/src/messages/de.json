@@ -2947,6 +2947,10 @@
       "addAttachmentLabel": "Anhang hinzufügen (JPEG, PNG, WebP oder PDF — max. 1 GB)",
       "proposalContent": "Vorschlagsinhalt",
       "proposalContentPlaceholder": "Geben Sie hier Ihren Vorschlagsinhalt ein...",
+      "errors": {
+        "memoryAttachmentsRequired": "Fügen Sie ein Bild, ein Dokument oder einen Videolink für diese Erinnerung hinzu.",
+        "videoLinkUnsupported": "Geben Sie einen YouTube-, Vimeo- oder direkten Videodatei-Link ein."
+      },
       "editor": {
         "toolbar": {
           "blockTypes": {
@@ -4695,7 +4699,7 @@
     "spaceMemoryOutline": "Inhalt",
     "newMemoryUploadDocumentsTitle": "Dokumente hochladen",
     "newMemoryUploadingFiles": "Space-Memories werden hochgeladen...",
-    "newMemoryAttachmentsRequired": "Bitte laden Sie mindestens ein Dokument für diese Erinnerung hoch.",
+    "newMemoryAttachmentsRequired": "Fügen Sie ein Bild, ein Dokument oder einen Videolink für diese Erinnerung hinzu.",
     "newMemory": "Neue Erinnerung",
     "spaceMemoryEmptyTab": "In dieser Ansicht wurden keine Einträge gefunden.",
     "spaceMemoryAiChatEmpty": "AI-Chat-Erinnerungen sind noch nicht verfügbar.",
