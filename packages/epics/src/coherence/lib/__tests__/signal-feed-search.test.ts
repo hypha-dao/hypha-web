@@ -140,11 +140,9 @@ describe('upvote cell shared by the list and the detail', () => {
 });
 
 describe('feed title search', () => {
-  it('filters the full fetched list by title, people, and type, then ranks across all time', () => {
+  it('filters the full fetched list by title, people, and type, then ranks in the selected window', () => {
     expect(feedSource).toContain('filterSignalsByTitle');
-    expect(feedSource).toContain(
-      "rankSignals(matched, { sort, timeFrame: 'all' })",
-    );
+    expect(feedSource).toContain('rankSignals(matched, { sort, timeFrame })');
     expect(feedSource).toContain('SIGNAL_PERSON_QUERY_KEY');
     expect(feedSource).toContain('canonicalSignalType');
     expect(feedSource).toContain("SIGNAL_TITLE_QUERY_KEY = 'q'");
@@ -168,16 +166,18 @@ describe('feed title search', () => {
     expect(searchControlSource).toContain('size="16px"');
     expect(filtersSource).toContain('flex min-w-0 flex-col gap-4');
     expect(filtersSource).toContain('data-testid="signal-stage-tabs"');
-    expect(filtersSource).toContain('signalStageOpen');
-    expect(filtersSource).toContain('signalStageDiscussion');
+    expect(filtersSource).toContain('signalStageLive');
+    expect(filtersSource).not.toContain('signalStageOpen');
+    expect(filtersSource).not.toContain('signalStageDiscussion');
     expect(filtersSource).not.toContain('signalStageConverted');
     expect(filtersSource).toContain('signalStageArchived');
     expect(filtersSource).toContain('variant="switch"');
     expect(
       filtersSource.indexOf('data-testid="signal-stage-tabs"'),
     ).toBeLessThan(filtersSource.indexOf('testId="signal-title-search"'));
-    expect(filtersSource).toContain('<SignalFeedSortToggle');
-    expect(filtersSource).not.toContain("t('signalSortBy')");
+    expect(filtersSource).not.toContain('<SignalFeedSortToggle');
+    expect(filtersSource).toContain('testId="signal-sort-pill"');
+    expect(filtersSource).toContain("t('signalSortBy')");
     expect(filtersSource).toContain('filtersClear');
     expect(filtersSource).toContain('signal-filter-chips');
     expect(filtersSource).toContain('onClearFilters');
@@ -218,7 +218,11 @@ describe('feed title search', () => {
     expect(feedSource).toContain('SIGNAL_DOMAIN_QUERY_KEY');
     expect(feedSource).toContain('selectedDomainSlug');
     expect(filtersSource).toContain('COHERENCE_OVERVIEW_TYPES');
-    expect(filtersSource).not.toContain('signal-time-frame-pill');
+    expect(filtersSource).toContain('signal-time-frame-pill');
+    expect(feedSource).toContain('SIGNAL_TIME_FRAME_QUERY_KEY');
+    expect(feedSource).toContain('parseSignalTimeFrame');
+    expect(feedSource).toContain('DEFAULT_SIGNAL_TIME_FRAME');
+    expect(feedSource).toContain('readStoredSignalFeedTimeFrame');
     const cardSource = readFileSync(
       resolve(__dirname, '../../components/signal-feed-card.tsx'),
       'utf8',

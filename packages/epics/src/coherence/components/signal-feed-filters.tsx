@@ -5,8 +5,11 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { Check, ChevronDown, SearchIcon, X } from 'lucide-react';
 import {
   COHERENCE_OVERVIEW_TYPES,
+  SIGNAL_SORTS,
+  SIGNAL_TIME_FRAMES,
   type CoherenceOverviewType,
   type SignalSort,
+  type SignalTimeFrame,
 } from '@hypha-platform/core/client';
 import {
   Button,
@@ -34,12 +37,24 @@ import {
   SIGNAL_FEED_STAGES,
   type SignalFeedStage,
 } from '../lib/signal-feed-stage';
-import { SignalFeedSortToggle } from './signal-feed-sort-toggle';
 
 const STAGE_LABEL_KEY = {
-  open: 'signalStageOpen',
-  discussion: 'signalStageDiscussion',
+  live: 'signalStageLive',
   archived: 'signalStageArchived',
+} as const;
+
+const SORT_LABEL_KEY = {
+  new: 'signalSortNew',
+  'top-voters': 'signalSortTopVoters',
+  'top-power': 'signalSortTopPower',
+} as const;
+
+const TIME_FRAME_LABEL_KEY = {
+  today: 'signalTimeFrameToday',
+  week: 'signalTimeFrameWeek',
+  month: 'signalTimeFrameMonth',
+  year: 'signalTimeFrameYear',
+  all: 'signalTimeFrameAll',
 } as const;
 
 const MENU_CLASS =
@@ -107,6 +122,7 @@ export function FilterPill<T extends string>({
         <Button
           type="button"
           variant="outline"
+          colorVariant="neutral"
           data-testid={testId}
           className="data-[state=open]:border-foreground/40 data-[state=open]:bg-foreground/5"
         >
@@ -383,6 +399,8 @@ export type SignalFeedFiltersProps = {
   onStageChange: (stage: SignalFeedStage) => void;
   sort: SignalSort;
   onSortChange: (sort: SignalSort) => void;
+  timeFrame: SignalTimeFrame;
+  onTimeFrameChange: (timeFrame: SignalTimeFrame) => void;
   personIds: readonly number[];
   people: readonly SignalFeedPerson[];
   /** Signed-in member. Their name is listed first in the creator filter. */
@@ -442,6 +460,8 @@ export function SignalFeedFilters({
   onStageChange,
   sort,
   onSortChange,
+  timeFrame,
+  onTimeFrameChange,
   personIds,
   people,
   currentPersonId,
@@ -500,6 +520,22 @@ export function SignalFeedFilters({
         label: domain.name,
       })),
     [domains],
+  );
+  const sortOptions = React.useMemo(
+    () =>
+      SIGNAL_SORTS.map((value) => ({
+        value,
+        label: t(SORT_LABEL_KEY[value]),
+      })),
+    [t],
+  );
+  const timeFrameOptions = React.useMemo(
+    () =>
+      SIGNAL_TIME_FRAMES.map((value) => ({
+        value,
+        label: t(TIME_FRAME_LABEL_KEY[value]),
+      })),
+    [t],
   );
   const filtersActive =
     personIds.length > 0 || signalTypes.length > 0 || domainSlugs.length > 0;
@@ -627,8 +663,27 @@ export function SignalFeedFilters({
           </FeedFilterMenu>
           {action}
         </div>
-        {/* Sort sits under search as tabs sized to the row, so phones do not scroll. */}
-        <SignalFeedSortToggle sort={sort} onChange={onSortChange} />
+        {/* Sort and time-window pills sit under search, same Button outline as the rest of the row. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <FilterPill
+            label={t(SORT_LABEL_KEY[sort])}
+            heading={t('signalSortBy')}
+            value={sort}
+            options={sortOptions}
+            onChange={onSortChange}
+            testId="signal-sort-pill"
+          />
+          {sort !== 'new' ? (
+            <FilterPill
+              label={t(TIME_FRAME_LABEL_KEY[timeFrame])}
+              heading={t('signalTimeFrame')}
+              value={timeFrame}
+              options={timeFrameOptions}
+              onChange={onTimeFrameChange}
+              testId="signal-time-frame-pill"
+            />
+          ) : null}
+        </div>
         {/* Desktop / left-menu layouts: selected filters sit under the search row. */}
         {!isMobile && filtersActive ? (
           <div

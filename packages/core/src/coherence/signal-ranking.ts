@@ -40,7 +40,7 @@ export const SIGNAL_RECENT_WINDOW_MS: Record<SignalRecentWindow, number> = {
 
 export const DEFAULT_SIGNAL_TIME_FRAME: SignalTimeFrame = 'week';
 
-export const DEFAULT_SIGNAL_SORT: SignalSort = 'new';
+export const DEFAULT_SIGNAL_SORT: SignalSort = 'top-power';
 
 export function parseSignalSort(raw: string | null | undefined): SignalSort {
   return (SIGNAL_SORTS as readonly string[]).includes(raw ?? '')

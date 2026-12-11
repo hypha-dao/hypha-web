@@ -87,10 +87,10 @@ describe('signal sort defaults', () => {
     expect(SIGNAL_SORTS).toEqual(['new', 'top-voters', 'top-power']);
   });
 
-  it('defaults to newest first', () => {
-    expect(DEFAULT_SIGNAL_SORT).toBe('new');
-    expect(parseSignalSort(null)).toBe('new');
-    expect(parseSignalSort('bogus')).toBe('new');
+  it('defaults to top by voting power', () => {
+    expect(DEFAULT_SIGNAL_SORT).toBe('top-power');
+    expect(parseSignalSort(null)).toBe('top-power');
+    expect(parseSignalSort('bogus')).toBe('top-power');
   });
 
   it('keeps every explicit sort', () => {
