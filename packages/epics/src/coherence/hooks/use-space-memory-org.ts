@@ -84,7 +84,10 @@ export function useSpaceMemoryOrg(spaceSlug: string | undefined) {
         if (token) {
           headers.Authorization = `Bearer ${token}`;
         }
-        const res = await fetch(url, { headers });
+        const res = await fetch(url, {
+          headers,
+          cache: 'no-store',
+        });
         if (!res.ok) {
           throw new Error(`Failed to fetch org memory: ${res.status}`);
         }
@@ -156,6 +159,12 @@ export function useSpaceMemoryOrg(spaceSlug: string | undefined) {
 
   const refresh = React.useCallback(() => mutate(), [mutate]);
 
+  /** After publishing, reload page 1 only so the new row is not buried behind older pages. */
+  const refreshLatest = React.useCallback(async () => {
+    await setSize(1);
+    await mutate();
+  }, [mutate, setSize]);
+
   const loadedPageCount = loadedPages.length;
   const listError = loadedPageCount === 0 ? error : undefined;
   const loadMoreError =
@@ -172,6 +181,7 @@ export function useSpaceMemoryOrg(spaceSlug: string | undefined) {
     error: listError,
     loadMoreError,
     refresh,
+    refreshLatest,
     searchTerm,
     setSearchTerm,
     hasMore,

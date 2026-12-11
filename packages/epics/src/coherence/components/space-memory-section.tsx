@@ -82,6 +82,7 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
     error,
     loadMoreError,
     refresh,
+    refreshLatest,
     searchTerm,
     setSearchTerm,
     hasMore,
@@ -245,13 +246,36 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
     branchChosen.current = true;
     setBranch(publishedBranch);
     listScrollRef.current?.scrollTo({ top: 0 });
-    const next = new URLSearchParams(searchParams.toString());
-    next.delete('memory');
-    const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, {
-      scroll: false,
-    });
-  }, [pathname, publishedBranch, router, searchParams]);
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        // The create form may have revalidated before this list was ready.
+        // Refresh here so the new memory is on page 1 of the active branch.
+        await refreshLatest();
+        if (cancelled) return;
+        // Brief retry covers primary/replica lag after the attachment write.
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 350);
+        });
+        if (cancelled) return;
+        await refreshLatest();
+      } finally {
+        if (cancelled) return;
+        const next = new URLSearchParams(window.location.search);
+        if (!next.has('memory')) return;
+        next.delete('memory');
+        const query = next.toString();
+        router.replace(query ? `${pathname}?${query}` : pathname, {
+          scroll: false,
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, publishedBranch, refreshLatest, router]);
 
   React.useEffect(() => {
     if (branchChosen.current || isLoading || searchTerm.trim()) return;
