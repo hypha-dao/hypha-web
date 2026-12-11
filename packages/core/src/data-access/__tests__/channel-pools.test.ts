@@ -244,11 +244,64 @@ describe('channel pools: a running request keeps its pool (review fixes)', () =>
     await pools.prepare(source('a', { id: 'new', version: 2 }));
     await vi.advanceTimersByTimeAsync(1500);
     expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
-    await pools.prepare(source('a', { id: 'old', version: 1 }));
-    expect(opened).toHaveLength(2);
-    expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
+    await expect(
+      pools.prepare(source('a', { id: 'old', version: 1 })),
+    ).rejects.toMatchObject({ code: 'superseded' });
+    expect(opened).toHaveLength(1);
     await pools.prepare(source('a', { id: 'new', version: 2 }));
-    expect(pools.connection('a')).toBe(opened[2]!.database);
+    expect(pools.connection('a')).toBe(opened[1]!.database);
+  });
+
+  const slowPools = (slowRef: string, over: { idleCloseMs?: number } = {}) => {
+    let release: () => void = () => undefined;
+    const pools = createChannelPools({
+      readSecret: async (ref) => {
+        if (ref === slowRef)
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        return ref;
+      },
+      adapters: {
+        postgres: {
+          open: (_s, secret) => ({
+            database: { secret } as never,
+            close: async () => undefined,
+          }),
+        },
+      },
+      log: () => undefined,
+      closeGraceMs: 10,
+      ...over,
+    });
+    return { pools, release: () => release() };
+  };
+
+  it('an older open that finishes after the newer pool closed is refused, not reported prepared', async () => {
+    vi.useFakeTimers();
+    const { pools, release } = slowPools('enc:old', { idleCloseMs: 1000 });
+    const settled = pools
+      .prepare(source('a', { secretRef: 'enc:old', version: 1 }))
+      .catch((error: unknown) => error);
+    await pools.prepare(source('a', { secretRef: 'enc:new', version: 2 }));
+    await vi.advanceTimersByTimeAsync(1500); // the newer pool closes as idle
+    release();
+    expect(await settled).toMatchObject({ code: 'superseded' });
+    expect(() => pools.connection('a')).toThrow(SourceUnavailableError);
+  });
+
+  it('reusing a pool for a newer source raises the newest version too', async () => {
+    const { pools, release } = slowPools('enc:b');
+    await pools.prepare(source('a', { secretRef: 'enc:a', version: 1 }));
+    // The channel moves to B (version 2), whose open is slow; then back to A (version 3), whose
+    // open pool is reused.
+    const slowB = pools
+      .prepare(source('a', { secretRef: 'enc:b', version: 2 }))
+      .catch((error: unknown) => error);
+    await pools.prepare(source('a', { secretRef: 'enc:a', version: 3 }));
+    release();
+    await slowB;
+    expect(pools.connection('a')).toEqual({ secret: 'enc:a' });
   });
 
   it('closeAll also closes pools still in their grace period', async () => {

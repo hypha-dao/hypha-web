@@ -68,7 +68,12 @@ export type ChannelPoolsDeps = {
 
 export class SourceUnavailableError extends Error {
   constructor(
-    readonly code: 'no_adapter' | 'not_open' | 'open_failed' | 'at_capacity',
+    readonly code:
+      | 'no_adapter'
+      | 'not_open'
+      | 'open_failed'
+      | 'at_capacity'
+      | 'superseded',
   ) {
     super(`channel source unavailable: ${code}`);
     this.name = 'SourceUnavailableError';
@@ -198,8 +203,11 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
         installed.version === entry.version &&
         installed.began > entry.began)
     ) {
-      // A newer source was installed while this one opened: drop this one.
+      // A newer source was installed while this one opened: drop this one. With no pool left in
+      // the channel's place, the request has no source: it is refused, not reported prepared.
       retire(entry);
+      if (!pools.has(source.channelId))
+        throw new SourceUnavailableError('superseded');
       return;
     }
     // An older source or key held the channel's place: replace it.
@@ -231,9 +239,16 @@ export function createChannelPools(deps: ChannelPoolsDeps) {
         (existing.key === key || source.version < existing.version)
       ) {
         existing.version = Math.max(existing.version, source.version);
+        newest.set(
+          source.channelId,
+          Math.max(newest.get(source.channelId) ?? -Infinity, existing.version),
+        );
         touch(source.channelId, existing);
         return;
       }
+      // A source older than one already installed, with no pool open now: nothing to open.
+      if (source.version < (newest.get(source.channelId) ?? -Infinity))
+        throw new SourceUnavailableError('superseded');
       const flightKey = `${source.channelId}\u0000${key}`;
       let flight = opening.get(flightKey);
       if (!flight) {
