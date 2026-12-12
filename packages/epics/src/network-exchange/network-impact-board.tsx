@@ -1,5 +1,6 @@
 'use client';
 
+import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -201,7 +202,7 @@ function StoryDialog({
     : null;
   const href =
     signal && SLUG.test(signal.spaceSlug) && SLUG.test(signal.slug)
-      ? `/${lang}/dho/${signal.spaceSlug}/coherence?signal=${signal.slug}`
+      ? signalDetailPath(lang, signal.spaceSlug, signal.slug)
       : null;
 
   return (

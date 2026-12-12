@@ -17,6 +17,7 @@ import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useSpaceTokenPurchaseMutationsWeb3Rpc } from './useSpaceTokenPurchaseMutations.web3.rsc';
 import { getProposalFromLogs, web3ProposalIdForDb } from '../web3';
 import { publicClient } from '../../../common/web3/public-client';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateSpaceTokenPurchaseArg = z.infer<typeof schemaCreateAgreement> & {
   tokenAddress: string;
@@ -164,6 +165,7 @@ export const useSpaceTokenPurchaseOrchestrator = ({
   const { trigger: createSpaceTokenPurchase } = useSWRMutation(
     'createSpaceTokenPurchaseOrchestration',
     async (_: string, { arg }: { arg: CreateSpaceTokenPurchaseArg }) => {
+      const web3SpaceId = requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse({
         ...arg,
@@ -189,7 +191,7 @@ export const useSpaceTokenPurchaseOrchestrator = ({
         if (config) {
           startTask('CREATE_WEB3_PROPOSAL');
           const txHash = await web3.createSpaceTokenPurchaseProposal({
-            spaceId: arg.web3SpaceId ?? arg.spaceId,
+            spaceId: web3SpaceId,
             tokenAddress: arg.tokenAddress as `0x${string}`,
             activatePurchase: arg.activatePurchase,
             purchasePrice: arg.purchasePrice,

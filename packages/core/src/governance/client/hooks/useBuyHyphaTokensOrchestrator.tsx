@@ -15,6 +15,7 @@ import {
   schemaCreateAgreementWeb2,
 } from '@hypha-platform/core/client';
 import { Config } from '@wagmi/core';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type TaskName =
   | 'CREATE_WEB2_AGREEMENT'
@@ -153,6 +154,7 @@ export const useBuyHyphaTokensOrchestrator = ({
   const { trigger: buyHyphaTokens } = useSWRMutation(
     'buyHyphaTokensOrchestration',
     async (_: string, { arg }: { arg: BuyHyphaTokensArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse(arg);
       const createdAgreement = await web2.createAgreement(inputWeb2);

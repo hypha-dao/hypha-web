@@ -70,9 +70,9 @@ Server action (@hypha-platform/notifications)
 | Event | URL pattern |
 |-------|-------------|
 | Space mention | `/{lang}/dho/{spaceSlug}?msg={eventId}&chat={roomId}` |
-| Thread mention | `/{lang}/dho/{spaceSlug}?signal={coherenceSlug}&msg={eventId}&chat={roomId}` |
+| Thread mention | `/{lang}/dho/{spaceSlug}/coherence/signal/{coherenceSlug}?msg={eventId}` |
 | Space call | `/{lang}/dho/{spaceSlug}?joinCall=1` |
-| Thread call | `/{lang}/dho/{spaceSlug}?joinCall=1&signal={coherenceSlug}` |
+| Thread call | `/{lang}/dho/{spaceSlug}/coherence/signal/{coherenceSlug}?joinCall=1` |
 
 ## Acceptance criteria
 

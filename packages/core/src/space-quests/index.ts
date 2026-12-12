@@ -5,6 +5,7 @@ export * from './guided-step';
 export * from './health-display';
 export * from './proposal-list-status';
 export * from './task-display';
+export * from './quest-room-id';
 export * from './types';
 export * from './markdown';
 export * from './milestone-description';

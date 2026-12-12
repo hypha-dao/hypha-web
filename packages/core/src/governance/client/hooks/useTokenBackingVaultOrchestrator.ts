@@ -16,6 +16,7 @@ import {
 import { useAgreementFileUploads } from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useTokenBackingVaultMutationsWeb3Rsc } from './useTokenBackingVaultMutations.web3.rsc';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateTokenBackingVaultArg = z.infer<typeof schemaCreateAgreement> & {
   tokenBackingVault: {
@@ -181,6 +182,7 @@ export const useCreateTokenBackingVaultOrchestrator = ({
   const { trigger: createTokenBackingVault } = useSWRMutation(
     'createTokenBackingVaultOrchestration',
     async (_: string, { arg }: { arg: CreateTokenBackingVaultArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse(arg);
       const createdAgreement = await web2.createAgreement(inputWeb2);

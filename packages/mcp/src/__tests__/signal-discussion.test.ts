@@ -28,7 +28,7 @@ async function call(
 }
 
 const refs = { spaceSlug: 'alpha', signalSlug: 'coh-1' };
-const URL_OF_SIGNAL = 'https://app.example/en/dho/alpha/coherence?signal=coh-1';
+const URL_OF_SIGNAL = 'https://app.example/en/dho/alpha/coherence/signal/coh-1';
 
 const discussion = (): SignalDiscussion =>
   ({
@@ -398,6 +398,32 @@ describe('hypha_comment_signal', () => {
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toBe(text);
     expect(logs[0]).toMatchObject({ outcome: f.code, write: { personId: 1 } });
+  });
+
+  it("the write line names the channel the person's local id belongs to", async () => {
+    const { deps, logs } = withComment(
+      vi.fn(async () => ({
+        ok: false as const,
+        code: 'discussion_unavailable' as const,
+        field: 'room',
+        message: 'raw',
+      })),
+    );
+    const channelId = '11111111-1111-4111-8111-111111111111';
+    if (deps.access.kind === 'caller') deps.access.channel = { id: channelId };
+    await comment(deps);
+    expect(logs[0]).toMatchObject({ write: { channelId, personId: 1 } });
+    // The emitted line keeps it; text that is not a channel id is dropped.
+    expect(buildToolLogLine(logs[0]!)).toMatchObject({
+      channelId,
+      personId: 1,
+    });
+    expect(
+      buildToolLogLine({
+        ...logs[0]!,
+        write: { ...logs[0]!.write, channelId: 'free text' } as never,
+      }),
+    ).not.toHaveProperty('channelId');
   });
 
   it('the text for a cause Hypha cannot repair does not send the user to Hypha', () => {

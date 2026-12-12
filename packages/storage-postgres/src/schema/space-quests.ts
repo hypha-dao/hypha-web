@@ -172,8 +172,8 @@ export const spaceQuestDeliverables = pgTable(
 );
 
 /**
- * Unfinished create-quest form for one member. Private to the author.
- * Not a quest row and not an agreement.
+ * Unfinished create-quest form for a space. Visible to space members so they
+ * can shape it together. Not a quest row and not an agreement.
  */
 export const spaceQuestDrafts = pgTable(
   'space_quest_drafts',
@@ -187,6 +187,8 @@ export const spaceQuestDrafts = pgTable(
       .references(() => people.id, { onDelete: 'cascade' }),
     name: text('name').notNull().default(''),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    /** Matrix room carried from this draft into the proposed and active quest. */
+    chatRoomId: text('chat_room_id'),
     ...commonDateFields,
   },
   (table) => [

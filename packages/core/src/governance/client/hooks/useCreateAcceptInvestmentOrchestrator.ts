@@ -20,6 +20,7 @@ import {
   appendHyphaInvestmentFormMarker,
   type HyphaInvestmentFormPayloadV1,
 } from '../escrow';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateAcceptInvestmentArg = z.infer<typeof schemaAcceptInvestment> & {
   web3SpaceId?: number;
@@ -166,6 +167,7 @@ export const useCreateAcceptInvestmentOrchestrator = ({
   const { trigger: createAcceptInvestment } = useSWRMutation(
     'createAcceptInvestmentOrchestration',
     async (_: string, { arg }: { arg: CreateAcceptInvestmentArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       if (
         arg.investorSendLegs.length !== 1 ||
         arg.spaceReceiveLegs.length !== 1

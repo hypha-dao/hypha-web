@@ -29,10 +29,7 @@ export async function GET(
   try {
     const auth = await authorizeQuestWrite(request, spaceSlug);
     if (!auth.ok) return auth.response;
-    const draft = await getSpaceQuestDraft(
-      { spaceSlug, draftId, authorPersonId: auth.person.id },
-      { db },
-    );
+    const draft = await getSpaceQuestDraft({ spaceSlug, draftId }, { db });
     if (!draft) {
       return NextResponse.json(
         { error: 'Quest draft not found.', code: 'not_found' },
@@ -65,13 +62,22 @@ export async function DELETE(
     const auth = await authorizeQuestWrite(request, spaceSlug);
     if (!auth.ok) return auth.response;
     const deleted = await deleteSpaceQuestDraft(
-      { spaceSlug, draftId, authorPersonId: auth.person.id },
+      { spaceSlug, draftId, actorPersonId: auth.person.id },
       { db },
     );
     if (deleted === null) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }
-    if (!deleted) {
+    if (!deleted.ok && deleted.error === 'forbidden') {
+      return NextResponse.json(
+        {
+          error: 'Only the draft author can delete this draft.',
+          code: 'forbidden',
+        },
+        { status: 403 },
+      );
+    }
+    if (!deleted.ok) {
       return NextResponse.json(
         { error: 'Quest draft not found.', code: 'not_found' },
         { status: 404 },

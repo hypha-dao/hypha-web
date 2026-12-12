@@ -35,10 +35,17 @@ export type AppView = {
   iconPath: string | null;
   scopes: { scope: string; copyKey: ScopeCopyKey }[];
   reads: boolean;
-  /** Whether "Change spaces" is offered (only for an app on the Hypha channel until PR 4). */
+  /** Whether "Change spaces" is offered (every channel since #2781 PR 4). */
   spacesEditable: boolean;
   writes: boolean;
   spaces: 'all' | { id: number; title: string }[] | null;
+  /**
+   * The channel whose choice the page shows; sent back with a change, so a change never lands on
+   * another channel than the one shown (the server answers `app_changed`).
+   */
+  channelId: string;
+  /** The Spaces of the app's channel the person can pick; null when they could not be read. */
+  pickerSpaces: PickerSpace[] | null;
   connectedOn: string;
   lastActiveOn: string | null;
   initialSpaces: {
@@ -54,12 +61,10 @@ export function ConnectedAppsList({
   personId,
   personName,
   apps: initialApps,
-  pickerSpaces,
 }: {
   personId: string;
   personName: string;
   apps: AppView[];
-  pickerSpaces: PickerSpace[] | null;
 }) {
   const t = useTranslations('AuthServer');
   const [apps, setApps] = React.useState(initialApps);
@@ -132,11 +137,13 @@ export function ConnectedAppsList({
             <AppCard
               key={app.id}
               app={app}
-              pickerSpaces={pickerSpaces}
+              pickerSpaces={app.pickerSpaces}
               onSaveSpaces={async (value) => {
                 setNotice(null);
+                const pickerSpaces = app.pickerSpaces;
                 const r = await post(CONNECTED_APPS_SPACES_PATH, {
                   app: app.id,
+                  channel: app.channelId,
                   space_grants: value,
                 });
                 if (!r.ok) {

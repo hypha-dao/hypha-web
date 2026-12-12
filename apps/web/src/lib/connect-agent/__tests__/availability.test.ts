@@ -127,3 +127,46 @@ describe('handleConnectAgentRequest', () => {
     }
   });
 });
+
+describe('handleConnectAgentRequest: the Hypha channel must be served (#2781 PR 4)', () => {
+  const withServed = (
+    served: (audience: string) => Promise<boolean>,
+    userId = 'did:privy:listed',
+  ) =>
+    handleConnectAgentRequest(
+      new Request('http://localhost/api/v1/people/me/connect-agent', {
+        headers: { Authorization: 'Bearer good' },
+      }),
+      { verify: verifyAs(userId), mcp: () => MCP, served },
+    );
+
+  it('a listed person gets the address only while it answers', async () => {
+    const asked: string[] = [];
+    const on = await withServed(async (audience) => {
+      asked.push(audience);
+      return true;
+    });
+    expect(await on.json()).toMatchObject({ available: true });
+    expect(asked).toEqual([MCP!.audience]);
+    const off = await withServed(async () => false);
+    expect(await off.json()).toEqual(UNAVAILABLE);
+  });
+
+  it('an unlisted person costs no channel read', async () => {
+    let reads = 0;
+    const r = await withServed(async () => {
+      reads += 1;
+      return true;
+    }, 'did:privy:other');
+    expect(await r.json()).toEqual(UNAVAILABLE);
+    expect(reads).toBe(0);
+  });
+
+  it('a failed channel read is the same unavailable answer', async () => {
+    const r = await withServed(async () => {
+      throw new Error('db down');
+    });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual(UNAVAILABLE);
+  });
+});

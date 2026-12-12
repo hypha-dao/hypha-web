@@ -739,7 +739,7 @@ export function SpaceDashboard({
   const nextSignal = linkedWeek[turn % Math.max(linkedWeek.length, 1)];
   /**
    * The greeting arrow opens one record, never a type filter.
-   * A signal link is `?signal=<slug>` so that card is the selected one.
+   * A signal link is the signal's own page.
    */
   const greetingLink = (() => {
     if (situation === 'vote') {
@@ -761,7 +761,7 @@ export function SpaceDashboard({
         : null;
     if (!signal?.slug) return null;
     return {
-      href: `${home}/coherence?signal=${encodeURIComponent(signal.slug)}`,
+      href: `${home}/coherence/signal/${encodeURIComponent(signal.slug)}`,
       title: signal.title?.trim() || signal.slug,
       signalSlug: signal.slug,
     };
@@ -829,10 +829,10 @@ export function SpaceDashboard({
       </div>
       {nextSignal?.slug &&
       greetingLink?.href !==
-        `${home}/coherence?signal=${encodeURIComponent(nextSignal.slug)}` ? (
+        `${home}/coherence/signal/${encodeURIComponent(nextSignal.slug)}` ? (
         <div className="border-t border-border pt-3">
           <Link
-            href={`${home}/coherence?signal=${encodeURIComponent(
+            href={`${home}/coherence/signal/${encodeURIComponent(
               nextSignal.slug,
             )}`}
             className="inline-flex w-full min-w-0 items-baseline gap-1.5 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"

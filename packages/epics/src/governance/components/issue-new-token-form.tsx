@@ -31,6 +31,7 @@ import {
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const ISSUE_TOKEN_RESUBMIT_SEGMENT = 'issue-new-token';
 
@@ -226,6 +227,7 @@ export const IssueNewTokenForm = ({
   web3SpaceId,
   plugin,
 }: IssueNewTokenFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const router = useRouter();
@@ -467,6 +469,7 @@ export const IssueNewTokenForm = ({
   }, [progress, agreementSlug, router, successfulUrl]);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     setFormError(null);
 
     if (!isProposalStatusReady) {
@@ -576,6 +579,7 @@ export const IssueNewTokenForm = ({
                 {formError}
               </div>
             )}
+            {spaceOnChainError}
             <div className="flex justify-end w-full">
               <Button
                 type="submit"

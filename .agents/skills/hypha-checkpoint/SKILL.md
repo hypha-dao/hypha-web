@@ -1,6 +1,6 @@
 ---
 name: hypha-checkpoint
-description: "Record progress at a checkpoint — end of session/day, after a milestone or PR, at a phase transition. Updates ticket spec header, decisions, and activity log in hypha-context; updates the platform view; commits and pushes both repos. Trigger when the developer says: 'let's checkpoint', 'wrap up for the day', 'update the status and activity log', or 'record where we are'."
+description: "Record progress at a checkpoint — end of session/day, after a milestone or PR, at a phase transition. Updates ticket spec header, decisions, and activity log in hypha-context; updates the platform view; may update or close the GitHub issue and linked Hypha signals; commits and pushes both repos. Trigger when the developer says: 'let's checkpoint', 'wrap up for the day', 'update the status and activity log', or 'record where we are'."
 ---
 
 # hypha-checkpoint
@@ -53,6 +53,11 @@ If the work advanced a platform area, update the matching `{platform_progress}/f
 ### 6. Satellite — park or deactivate spec
 - **Ticket Complete:** move `spec-active.local.md` content to `specs-done-cache.local.md` (set `context-wrapup-done: true`), clear `spec-active.local.md`, update `pointers.md`.
 - **Session wrap, ticket ongoing:** auto-park `spec-active.local.md` to `specs-parked.local.md` (no need to ask). Set `context-wrapup-done: true` after push confirmed.
+
+### 6b. GitHub and Hypha signals (soft steps, only where they apply)
+Show the exact text first; every write waits for a yes (the explicit-invocation rule covers commit and push only).
+- **GitHub** (if `github.enabled`): offer a progress comment, label or board-column update. When a ticket is Complete, offer to close its issue: add the outcome, tick the checklist, say what was not done, and check the board shows Done.
+- **Signals** (if any were created or linked): record the URL in the spec header `Signals:` and the activity log. When a ticket is Complete, read each linked signal; if what it describes is resolved, offer a short plain-language comment and archive it (signal status is legacy: archiving is how a signal is closed). If it covers more than the ticket, leave it open and say so. Do not draft new signals unless the person's config has `hypha.suggest_signals: true`.
 
 ### 7. Run git status in both repos, then commit and push
 Check both `hypha-web` and `{hypha_context_root}`. Flag any unstaged changes. Heavy/private material in `.local/` is never committed. Then commit and push (explicit invocation = do this immediately without asking).

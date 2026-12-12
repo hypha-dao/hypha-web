@@ -66,6 +66,14 @@ export * from './space-context';
 export * from './space-quests/server';
 export * from './space-quests';
 export * from './matrix/server';
+export {
+  discardUnusedCreatedRoom,
+  ensureQuestDraftRoom,
+  ensureQuestRoom,
+  openQuestDiscussionRoom,
+  openQuestDraftDiscussionRoom,
+} from './space-quests/server/ensure-quest-room';
+export type { EnsureQuestRoomResult } from './space-quests/server/ensure-quest-room';
 export * from './matrix/types';
 export * from './energy/server';
 export * from './banking/server';

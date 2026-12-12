@@ -31,6 +31,7 @@ import {
 } from '@hypha-platform/core/space/screen-layout';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useMe, useSpaceBySlug } from '@hypha-platform/core/client';
+import { MEMBER_ENERGY_MEMBERSHIP_SWR } from '@hypha-platform/core/energy-home';
 import type { Locale } from '@hypha-platform/i18n';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -148,6 +149,7 @@ export function MobileTabBar({
     pathname === `/${lang}/home/`;
   const { communities: energyCommunities } = useMemberEnergyCommunities(
     person?.slug,
+    MEMBER_ENERGY_MEMBERSHIP_SWR,
   );
   const showEnergy = energyCommunities.length > 0;
   const { data: membership } = useMemberIntelligence();

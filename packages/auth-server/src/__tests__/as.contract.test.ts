@@ -66,6 +66,8 @@ run('authorization server: protocol, gate, revocation, storage', () => {
       spaceGrants: 'all',
       // The name from the client's metadata document (client_name claim).
       clientName: 'Test AI App',
+      // A person token says so (the resource side requires the claim since #2781 PR 4).
+      caller: 'person',
     });
     await expect(
       verifyAccessToken(token, {

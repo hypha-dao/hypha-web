@@ -321,7 +321,9 @@ async function postComment(
   let slotTaken = false;
   const takeSlot = async (): Promise<Failure | null> => {
     if (slotTaken) return null;
-    const slot = await rateLimiter.take(signalCommentRateKey(who.personId));
+    const slot = await rateLimiter.take(
+      signalCommentRateKey(ctx.channelId, who.personId),
+    );
     if (!slot.ok) {
       return failure('rate_limited', 'Too many comments.', {
         retryAfterSeconds: slot.retryAfterSeconds,

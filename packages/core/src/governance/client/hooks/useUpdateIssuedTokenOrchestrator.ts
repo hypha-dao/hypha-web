@@ -32,6 +32,7 @@ import { TokenUpdateData } from '../../types';
 import { parseCapitalKey } from '../../../network/capitals';
 import type { Space } from '../../../space/types';
 import { getAddress, isAddress } from 'viem';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type TaskName =
   | 'CREATE_WEB2_AGREEMENT'
@@ -540,6 +541,7 @@ export const useUpdateIssuedTokenOrchestrator = ({
   const { trigger: updateIssuedToken } = useSWRMutation(
     'updateIssuedTokenOrchestration',
     async (_: string, { arg }: { arg: UpdateIssuedTokenArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       if (!arg.tokenAddress || !arg.web3SpaceId) {
         throw new Error('Either tokenAddress and web3SpaceId must be provided');
       }

@@ -23,6 +23,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@hypha-platform/core/client', () => ({
+  signalPath: (lang: string, space: string, slug: string) =>
+    `/${lang}/dho/${space}/coherence/signal/${slug}`,
   signalListUpvoteSummaryState: () => 'ready',
   useCoherenceMutationsWeb2Rsc: () => ({
     acknowledgeCoherenceAssignment: h.acknowledge,
@@ -66,6 +68,7 @@ vi.mock('../../hooks/use-can-update-signal-tasks', () => ({
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('next/link', () => ({
   default: ({

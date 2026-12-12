@@ -1,6 +1,7 @@
 import { MCP_CHANNEL_RESOURCE_SQL_PATTERN, kindOfResource } from '../config';
+import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import type { OpsContext, Tx } from './context';
-import { REQUEST_READABLE_SOURCE_SQL } from './constants';
+import { MAIN_SOURCE_PURPOSE, REQUEST_READABLE_SOURCE_SQL } from './constants';
 
 /**
  * SQL test on a client id column: the ops script created it. Every `client create` writes a
@@ -36,7 +37,8 @@ export type FindingCode =
   | 'mcp_link_without_grant'
   | 'grant_for_unknown_client'
   | 'grant_ceiling_wider_than_client'
-  | 'space_grant_without_channel_grant';
+  | 'space_grant_without_channel_grant'
+  | 'space_grant_unknown_space';
 
 /** A grant for a client the authorization server has not seen is reported after this many days. */
 export const UNKNOWN_CLIENT_GRANT_DAYS = 30;
@@ -188,14 +190,14 @@ async function scan(db: Db): Promise<Finding[]> {
       where ch.status = 'active'
         and not exists (select 1 from channel_sources s
                          where s.channel_id = ch.id and s.source_type = 'postgres'
-                           and s.status = 'active'
+                           and s.status = 'active' and s.purpose = '${MAIN_SOURCE_PURPOSE}'
                            and ${REQUEST_READABLE_SOURCE_SQL}) order by 1`,
   ))
     add({
       code: 'active_channel_without_active_source',
       severity: 'drift',
       subject: r.slug,
-      note: 'active channel with no active source the request path can read (it cannot serve)',
+      note: 'active channel with no active main source the request path can read (it cannot serve)',
       hint: `channel suspend --slug ${r.slug} until it has one (add-source, or put the existing source right by hand)`,
     });
 
@@ -415,6 +417,27 @@ async function scan(db: Db): Promise<Finding[]> {
       hint: `delete those as_client_grant rows by hand (client "${r.client_id}", channel "${r.slug}"; their space rows go with them). If the channel should allow the client instead: grant create --channel ${r.slug} --client-id ${r.client_id} (grant approve if its grant there is pending)`,
     });
 
+  // Space grants have no foreign key to a Space since #2781 PR 4 (another channel's Spaces live in
+  // its own database). The Hypha channel's are checked here, in its database: an id that names no
+  // Space any more (the Space was deleted after the choice) reads nothing, so it is reported as
+  // information. Another channel's ids are checked by the app against that channel's source when
+  // they are stored; reading another source is not reconcile's job (it is read-only here).
+  for (const r of await q<{ client_id: string; n: string }>(
+    `select gs."clientId" as client_id, count(*)::text as n
+       from as_client_grant_space gs
+      where gs.channel_id = $1
+        and not exists (select 1 from spaces s where s.id = gs."spaceId")
+      group by 1 order by 1`,
+    [HYPHA_CHANNEL_ID],
+  ))
+    add({
+      code: 'space_grant_unknown_space',
+      severity: 'info',
+      subject: r.client_id,
+      note: `${r.n} Hypha space grant row(s) name a Space that does not exist any more (deleted after the choice; reads nothing)`,
+      hint: `optional, by hand: delete those as_client_grant_space rows (client "${r.client_id}", Hypha channel); the person's next "Change spaces" also drops them`,
+    });
+
   return findings;
 }
 
@@ -427,7 +450,17 @@ async function scan(db: Db): Promise<Finding[]> {
 export async function reconcile(
   ctx: Pick<OpsContext, 'pool'>,
 ): Promise<ReconcileResult> {
-  const findings = await scan(ctx.pool);
+  // One read-only transaction: the database refuses any write in it, whatever role runs it
+  // (a read-only role for reconcile is the operator's second guard, see the README).
+  const client = await ctx.pool.connect();
+  let findings: Finding[];
+  try {
+    await client.query('begin transaction read only');
+    findings = await scan(client);
+  } finally {
+    await client.query('rollback').catch(() => undefined);
+    client.release();
+  }
   return {
     findings,
     drift: findings.filter((f) => f.severity === 'drift').length,

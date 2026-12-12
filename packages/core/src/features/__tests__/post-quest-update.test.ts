@@ -36,7 +36,11 @@ const caller = (over: Record<string, unknown> = {}) =>
     },
     ...over,
   } as never);
-const ctx = (c = caller()) => ({ actor: c, origin: ORIGIN });
+const ctx = (c = caller()) => ({
+  actor: c,
+  channelId: 'test-channel',
+  origin: ORIGIN,
+});
 const take = vi.fn();
 const deps = () => ({ rateLimiter: { take } });
 const input = {
@@ -102,7 +106,7 @@ describe('postQuestUpdate', () => {
       },
       actor: { id: 7, name: 'Ada Lovelace', avatarUrl: 'a.png' },
     });
-    expect(take).toHaveBeenCalledWith('quests.update:7');
+    expect(take).toHaveBeenCalledWith('quests.update:test-channel:7');
   });
 
   it('the quest lead may post too; a nickname stands in for a missing name', async () => {

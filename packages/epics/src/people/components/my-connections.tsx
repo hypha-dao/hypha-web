@@ -1797,6 +1797,15 @@ function signalMembershipHint(
   return { onSignalTeam, mentioned };
 }
 
+/** Channels that belong to one item; their thread links back to it. */
+const ITEM_THREAD_KINDS: ReadonlySet<string> = new Set([
+  'signal',
+  'quest',
+  'proposal',
+  'pipeline',
+  'context',
+]);
+
 /** Joined space, signal, ecosystem, and network rooms. Direct chats stay out. */
 function joinedChannelSnapshots(client: MatrixClient): JoinedChannelSnapshot[] {
   const selfId = client.getUserId();
@@ -3503,6 +3512,10 @@ export function MyConnections({
         {
           public: row.inbox.kind === 'space-public',
           channel: row.inbox.kind,
+          // Room chats get no link on the panel logo; items do.
+          itemHref: ITEM_THREAD_KINDS.has(row.inbox.kind)
+            ? inboxContextHref(locale, row.inbox)
+            : null,
           contextSectionKey:
             row.inbox.kind === 'context' &&
             row.inbox.contextSectionKey &&

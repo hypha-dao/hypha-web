@@ -1,10 +1,10 @@
-/** Signal detail route. Chat stays closed until the member opens it. */
+import { signalPath } from '@hypha-platform/core/client';
+
+/** Signal detail route. The page opens the discussion on arrival. */
 export function signalDetailPath(
   lang: string,
   spaceSlug: string,
   signalSlug: string,
 ): string {
-  return `/${lang}/dho/${spaceSlug}/coherence/signal/${encodeURIComponent(
-    signalSlug,
-  )}`;
+  return signalPath(lang, spaceSlug, signalSlug);
 }

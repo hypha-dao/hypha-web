@@ -50,9 +50,13 @@ export function ProposalDiscussionChat({
   const persistRoomId = React.useCallback(
     async (roomId: string) => {
       if (!authToken || !documentSlug) return null;
-      await updateAgreementBySlug({ slug: documentSlug, chatRoomId: roomId });
+      const updated = await updateAgreementBySlug({
+        slug: documentSlug,
+        chatRoomId: roomId,
+      });
       void mutateCache([`/api/v1/documents/${documentSlug}/`]);
-      return roomId;
+      const kept = updated?.chatRoomId?.trim();
+      return kept || roomId;
     },
     [authToken, documentSlug, updateAgreementBySlug],
   );

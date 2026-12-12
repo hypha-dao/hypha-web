@@ -40,7 +40,7 @@ export const SIGNAL_RECENT_WINDOW_MS: Record<SignalRecentWindow, number> = {
 
 export const DEFAULT_SIGNAL_TIME_FRAME: SignalTimeFrame = 'week';
 
-export const DEFAULT_SIGNAL_SORT: SignalSort = 'new';
+export const DEFAULT_SIGNAL_SORT: SignalSort = 'top-power';
 
 export function parseSignalSort(raw: string | null | undefined): SignalSort {
   return (SIGNAL_SORTS as readonly string[]).includes(raw ?? '')
@@ -61,7 +61,11 @@ export function parseSignalTimeFrame(
   if ((SIGNAL_TIME_FRAMES as readonly string[]).includes(raw ?? '')) {
     return raw as SignalTimeFrame;
   }
-  return LEGACY_TIME_FRAMES[raw ?? ''] ?? DEFAULT_SIGNAL_TIME_FRAME;
+  const legacyKey = raw ?? '';
+  if (!Object.hasOwn(LEGACY_TIME_FRAMES, legacyKey)) {
+    return DEFAULT_SIGNAL_TIME_FRAME;
+  }
+  return LEGACY_TIME_FRAMES[legacyKey] ?? DEFAULT_SIGNAL_TIME_FRAME;
 }
 
 function toBigInt(raw: string | undefined): bigint {

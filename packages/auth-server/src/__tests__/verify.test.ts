@@ -77,6 +77,19 @@ describe('verifyAccessToken', () => {
     ).toBeNull();
   });
 
+  it('returns the caller claim from the closed list, or null (missing or unknown)', async () => {
+    const { keys, privateKey } = await setup();
+    const opts = { audience: AUDIENCE, issuer: ISSUER, keys };
+    const callerOf = async (extra: Record<string, unknown>) =>
+      (await verifyAccessToken(await sign(privateKey, extra), opts)).caller;
+    expect(await callerOf({ caller: 'person' })).toBe('person');
+    expect(await callerOf({ caller: 'service' })).toBe('service');
+    // Never makes the token invalid here: the resource side refuses null (`authorizeRequest`).
+    expect(await callerOf({})).toBeNull();
+    expect(await callerOf({ caller: 'admin' })).toBeNull();
+    expect(await callerOf({ caller: ['person'] })).toBeNull();
+  });
+
   it('returns the grant claim: "all" or the space ids', async () => {
     const { keys, privateKey } = await setup();
     const opts = { audience: AUDIENCE, issuer: ISSUER, keys };

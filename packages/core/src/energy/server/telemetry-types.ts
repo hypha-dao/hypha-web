@@ -1,4 +1,11 @@
-export type EnergyTelemetryPeriod = '1d' | '7d' | '30d' | '90d' | '12w' | '12m';
+export type EnergyTelemetryPeriod =
+  | '1d'
+  | '7d'
+  | '30d'
+  | '90d'
+  | '12w'
+  | '12m'
+  | '2m';
 
 export type EnergyTelemetrySourceSeries = {
   meterId: number;
@@ -50,7 +57,14 @@ export const ENERGY_TELEMETRY_PERIODS: EnergyTelemetryPeriod[] = [
   '90d',
   '12w',
   '12m',
+  '2m',
 ];
+
+/**
+ * Member-home figures only need this calendar month and the previous one.
+ * `12m` filled ~366 UTC days on every uncached `/energy/home` request.
+ */
+export const MEMBER_ENERGY_HOME_TELEMETRY_PERIOD: EnergyTelemetryPeriod = '2m';
 
 export const PRODUCTION_METER_LABELS: Record<number, string> = {
   9001: 'Solar park',

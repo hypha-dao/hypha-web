@@ -3,6 +3,7 @@ import {
   CHANNEL_SLUG_PATTERN,
   DEFAULT_SOURCE_ENVIRONMENT,
   DISPLAY_NAME_MAX,
+  MAIN_SOURCE_PURPOSE,
   REQUEST_READABLE_SOURCE_SQL,
   type ChannelStatus,
 } from './constants';
@@ -104,6 +105,7 @@ async function requireActiveSource(
   const { rows } = await tx.query<{ id: string }>(
     `select s.id from channel_sources s
       where s.channel_id = $1 and s.source_type = 'postgres' and s.status = 'active'
+        and s.purpose = '${MAIN_SOURCE_PURPOSE}'
         and ${REQUEST_READABLE_SOURCE_SQL}
       order by (s.environment = $2) desc, s.environment limit 1`,
     [channelId, DEFAULT_SOURCE_ENVIRONMENT],
@@ -111,7 +113,7 @@ async function requireActiveSource(
   if (!rows[0])
     throw new OpsError(
       'state',
-      `channel "${slug}" has no active source the request path can read (app tier): add one with add-source first`,
+      `channel "${slug}" has no active main source the request path can read (app tier): add one with add-source first`,
     );
   return rows[0].id;
 }
@@ -191,6 +193,35 @@ export async function renameChannel(
       detail: { from: channel.slug, to: newSlug },
     });
     return { slug: newSlug };
+  });
+}
+
+/**
+ * Whether the channel's signal votes are also recorded on chain (the Signals contract). On for
+ * every channel unless it opts out; votes made while it is off are not recorded later. Any status
+ * but `revoked`; Hypha's own setting is changeable too.
+ */
+export async function setChannelOnchainVotes(
+  ctx: OpsContext,
+  input: { slug: string; enabled: boolean },
+): Promise<{ slug: string; publishVotesOnChain: boolean }> {
+  return inTransaction(ctx, async (tx) => {
+    const channel = await lockChannel(tx, input.slug);
+    expectStatus(channel, ['pending', 'active', 'suspended'], 'change');
+    await tx.query(
+      `update channels set publish_votes_onchain = $2, updated_at = now() where id = $1`,
+      [channel.id, input.enabled],
+    );
+    await writeAudit(tx, ctx.actor, {
+      action: 'channel.option',
+      channelId: channel.id,
+      detail: {
+        slug: channel.slug,
+        option: 'publish_votes_onchain',
+        value: input.enabled,
+      },
+    });
+    return { slug: channel.slug, publishVotesOnChain: input.enabled };
   });
 }
 

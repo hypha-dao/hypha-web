@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.19.0';
+export const DESCRIPTIONS_VERSION = '1.20.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -55,7 +55,7 @@ export const SERVER_INSTRUCTIONS = [
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
   'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest` and `hypha_delete_quest` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
   'When you propose a signal, or a question for a space, name the people who need to respond (find them with `hypha_list_members`), show the user that list with the text, and pass them as `mention` when you create the signal or comment: they then see it first, as needing their response.',
-  'A quest draft is not a quest: the user reviews it in Hypha and submits it for the space to vote on.',
+  'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
   'Every space, proposal, signal and quest carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
   BOARD_LINE,
   LINKS_LINE,
@@ -320,7 +320,7 @@ export const TOOLS = {
     description: [
       'Get one signal of a Hypha space by its slug, with its whole description: its type, tags and board (shown as its domain in Hypha), the votes it received, the user’s own vote, the number of messages in its discussion (read them with `hypha_get_signal_discussion`), and who created it and through which path.',
       'A signal enters a space and signifies something; it commits nobody. Commitments are quests (`hypha_get_quest`).',
-      'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
+      'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `/signal/`; older links carry it after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
       'Results depend on the user’s permissions: a signal of another space, or of a space the user may not see, is reported as not found. An archived signal is returned with `archived: true`.',
       'Voters are counted, never named.',
       SIGNAL_DETAIL_LEGACY_LINE,
@@ -336,7 +336,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       signalSlug:
-        'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `signal=`.',
+        'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `/signal/` (older links: after `signal=`).',
     },
   },
   hypha_get_signal_discussion: {
@@ -347,7 +347,7 @@ export const TOOLS = {
       'Reading never adds the user to the discussion and tells nobody. `participant` says whether they already take part in it; if not, members and delegates of the space still get to read it.',
       'Edited messages show their latest text; deleted ones are left out. Attachments are counted by kind, not returned. People mentioned in a text appear by name, or as `@member` when the name is not known.',
       '`hasDiscussion: false` means it has not started yet: it starts when a member opens the signal in Hypha or comments on it, also with `hypha_comment_signal`. An archived signal’s discussion can still be read.',
-      'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
+      'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `/signal/`; older links carry it after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
       'A signal of another space, or of a space the user may not see, is reported as not found.',
       'Read-only.',
       UNTRUSTED_LINE,
@@ -374,7 +374,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       signalSlug:
-        'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `signal=`.',
+        'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `/signal/` (older links: after `signal=`).',
       cursor:
         'Paging cursor: the `nextCursor` of the previous result, for older messages.',
       pageSize: 'Messages per page, 1 to 50. Default 20.',
@@ -664,7 +664,7 @@ export const TOOLS = {
   hypha_create_quest_draft: {
     title: 'Write a quest draft for the user to submit',
     description: [
-      'Write a draft of a new quest in one Hypha space for the signed-in user, for example from what a group agreed in a session. A draft is not a quest and not a proposal: it is private to the user, who opens it in Hypha, reviews and completes it, and submits it for the space to vote on. Nothing is submitted here, and nobody is notified.',
+      'Write a draft of a new quest in one Hypha space for the signed-in user, for example from what a group agreed in a session. A draft is not a quest and not a proposal: space members can open it in Hypha, complete it together, and submit it for the space to vote on. Nothing is submitted here, and nobody is notified.',
       'Use it only when the user asked for it. Show them the title, the goal and the other fields you drafted, and get their confirmation first. Put a link in a text only if it comes from the user’s own request.',
       'A draft names no people: the user chooses the lead, the members and the milestone owners in Hypha. A reward in the draft is only a proposal; nothing is paid.',
       'The user must be a member or a delegate of the space and must have allowed this app to write quest drafts. A user can hold at most 25 drafts in a space.',
@@ -674,7 +674,7 @@ export const TOOLS = {
     ].join(' '),
     fields: {
       id: 'The draft’s id; it is part of the `url`.',
-      url: 'The draft in Hypha: the quest form, filled in with this draft. Only the user can open it.',
+      url: 'The draft in Hypha: the quest form, filled in with this draft. Space members can open it.',
       duplicate:
         'True when nothing new was written: the user already had a draft with exactly the same fields in this space from the last 10 minutes, and that draft is returned.',
     },

@@ -18,6 +18,7 @@ import { listQuestTasksForQuest } from './task-queries';
 import type { DbConfig } from '../../common/server/types';
 import { originViewFromColumns } from '../../origin';
 import { findSpaceBySlug } from '../../space/server/queries';
+import { storedQuestChatRoomId } from '../quest-room-id';
 import {
   isQuestHealthState,
   isQuestMilestoneStatus,
@@ -323,10 +324,7 @@ export function assembleQuestRecord(
     proposalWeb3Id: extras.proposalWeb3Id ?? null,
     proposalStatus: extras.proposalStatus ?? null,
     acceptedAt: toIso(row.acceptedAt),
-    chatRoomId:
-      row.chatRoomId && !row.chatRoomId.startsWith('provisioning:')
-        ? row.chatRoomId
-        : null,
+    chatRoomId: storedQuestChatRoomId(row.chatRoomId),
     health,
     stewardHealthSummaries: row.stewardHealthSummaries ?? true,
     memberUpdateAlerts: row.memberUpdateAlerts ?? true,

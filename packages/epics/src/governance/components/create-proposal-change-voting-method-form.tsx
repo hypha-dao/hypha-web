@@ -26,6 +26,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { getResubmitPayloadForTemplate } from '../../utils/resubmit-proposal-template';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const VOTING_RESUBMIT_SEGMENT = 'change-voting-method';
 
@@ -46,6 +47,7 @@ export const CreateProposalChangeVotingMethodForm = ({
   web3SpaceId,
   plugin,
 }: CreateProposalChangeVotingMethodFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const router = useRouter();
@@ -173,6 +175,7 @@ export const CreateProposalChangeVotingMethodForm = ({
   ]);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (!web3SpaceId || !data.votingMethod || isPending || progress === 100)
       return;
 
@@ -251,6 +254,7 @@ export const CreateProposalChangeVotingMethodForm = ({
               : plugin}
           </div>
           <Separator />
+          {spaceOnChainError}
           <div
             className="flex justify-end w-full"
             data-proposal-section="publish"

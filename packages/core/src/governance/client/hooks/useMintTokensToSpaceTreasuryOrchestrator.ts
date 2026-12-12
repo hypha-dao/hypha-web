@@ -16,6 +16,7 @@ import {
 import { useAgreementFileUploads } from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useMintTokensToSpaceTreasuryMutationsWeb3Rsc } from './useMintTokensToSpaceTreasuryMutations.web3.rsc';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateMintTokensToSpaceTreasuryArg = z.infer<
   typeof schemaCreateAgreement
@@ -168,6 +169,7 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
   const { trigger: createMintTokensToSpaceTreasury } = useSWRMutation(
     'createMintTokensToSpaceTreasuryOrchestration',
     async (_: string, { arg }: { arg: CreateMintTokensToSpaceTreasuryArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse(arg);
       const createdAgreement = await web2.createAgreement(inputWeb2);

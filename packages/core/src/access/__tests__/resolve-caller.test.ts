@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 const findPersonBySub = vi.fn();
+const findChannelPersonId = vi.fn();
 vi.mock('../../data-access/people', () => ({
   findPersonBySub: (...a: unknown[]) => findPersonBySub(...a),
+  findChannelPersonId: (...a: unknown[]) => findChannelPersonId(...a),
 }));
 
-import { resolveCaller } from '../resolve-caller';
+import { bindCallerToChannel, resolveCaller } from '../resolve-caller';
 
 const claims = {
   kind: 'user' as const,
@@ -69,5 +71,50 @@ describe('resolveCaller (verified authorization-server claims only)', () => {
     const r = await resolveCaller(claims);
     expect(r).toMatchObject({ ok: false, code: 'no_profile' });
     expect(JSON.stringify(r)).not.toContain('guest');
+  });
+});
+
+describe('bindCallerToChannel (K155)', () => {
+  const platform = async () => {
+    findPersonBySub.mockResolvedValue({
+      id: 9,
+      name: 'Alice',
+      address: '0xAbC',
+    });
+    const r = await resolveCaller(claims);
+    if (!r.ok) throw new Error('no caller');
+    return r.caller;
+  };
+
+  it('the platform identity has no numeric id a channel query could take', async () => {
+    const caller = await platform();
+    expect(caller.identity).toMatchObject({ sub: claims.sub });
+    expect(caller.identity).not.toHaveProperty('platformId');
+    expect(caller.identity).not.toHaveProperty('id');
+    expect(caller).not.toHaveProperty('person');
+  });
+
+  it.each(['8bab779e-6b85-41e9-b62b-b39bfcebebc5', 'ams'])(
+    'only the local id comes from the channel, asked by subject (%s)',
+    async (channelId) => {
+      findChannelPersonId.mockResolvedValue(41);
+      const r = await bindCallerToChannel(await platform(), channelId);
+      expect(findChannelPersonId).toHaveBeenCalledWith(
+        { actor: { kind: 'service', name: 'identity' }, channelId },
+        { sub: claims.sub },
+      );
+      expect(r).toMatchObject({
+        ok: true,
+        caller: { address: '0xAbC', person: { id: 41, name: 'Alice' } },
+      });
+    },
+  );
+
+  it('no row on the channel is a typed failure', async () => {
+    findChannelPersonId.mockResolvedValue(null);
+    expect(await bindCallerToChannel(await platform(), 'ams')).toMatchObject({
+      ok: false,
+      code: 'no_profile',
+    });
   });
 });

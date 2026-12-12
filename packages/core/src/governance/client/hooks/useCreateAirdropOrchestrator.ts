@@ -19,6 +19,7 @@ import {
   AirdropAllocation,
 } from './useAirdropMutations.web3.rpc';
 import { useAgreementFileUploads } from './useAgreementFileUploads';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateAirdropArg = z.infer<typeof schemaCreateAgreement> & {
   airdrop: AirdropAllocation[];
@@ -173,6 +174,7 @@ export const useCreateAirdropOrchestrator = ({
   const { trigger: createAirdrop } = useSWRMutation(
     'createAirdropOrchestration',
     async (_: string, { arg }: { arg: CreateAirdropArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse(arg);
       const createdAgreement = await web2.createAgreement(inputWeb2);

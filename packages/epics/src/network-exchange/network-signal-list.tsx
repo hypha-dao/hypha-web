@@ -1,5 +1,6 @@
 'use client';
 
+import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { Locale } from '@hypha-platform/i18n';
@@ -58,7 +59,7 @@ export function NetworkSignalList({
               {t('connect')}
             </button>
             <Link
-              href={`/${lang}/dho/${signal.spaceSlug}/coherence?signal=${signal.slug}`}
+              href={signalDetailPath(lang, signal.spaceSlug, signal.slug)}
               className="border border-border px-3 py-2 text-1 uppercase tracking-[0.12em]"
             >
               {t('visit')}

@@ -23,6 +23,7 @@ import type { TokenType } from '../../../common';
 import type { Space } from '../../../space/types';
 import { splitWhitelistFormToTargets } from './whitelist-address-diff';
 import { parseCapitalKey } from '../../../network/capitals';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type TaskName =
   | 'CREATE_WEB2_AGREEMENT'
@@ -213,6 +214,7 @@ export const useCreateIssueTokenOrchestrator = ({
   const { trigger: createIssueToken } = useSWRMutation(
     'createIssueTokenOrchestration',
     async (_: string, { arg }: { arg: CreateIssueTokenArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse(arg);
       const createdAgreement = await web2.createAgreement(inputWeb2);

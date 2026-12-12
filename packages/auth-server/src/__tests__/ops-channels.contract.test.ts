@@ -10,6 +10,7 @@ import {
   createClient,
   reactivateChannel,
   renameChannel,
+  setChannelOnchainVotes,
   revokeChannel,
   suspendChannel,
   type OpsContext,
@@ -204,6 +205,32 @@ run('channel commands', () => {
     await suspendChannel(ctx, { slug: 'argonauts' });
     await s.pool.query(`update channel_sources set status = 'suspended'`);
     await refused(reactivateChannel(ctx, { slug: 'argonauts' }), 'state');
+  });
+
+  it('a channel records its signal votes on chain unless it opts out, and the change is audited', async () => {
+    await createChannel(ctx, { slug: 'argonauts', displayName: 'Argonauts' });
+    const read = async () =>
+      (
+        await s.pool.query(
+          `select publish_votes_onchain as on from channels where slug = 'argonauts'`,
+        )
+      ).rows[0].on;
+    expect(await read()).toBe(true);
+    await setChannelOnchainVotes(ctx, { slug: 'argonauts', enabled: false });
+    expect(await read()).toBe(false);
+    await setChannelOnchainVotes(ctx, { slug: 'argonauts', enabled: true });
+    expect(await read()).toBe(true);
+    const audit = await t.auditSince(s.pool, mark);
+    expect(
+      audit.filter((a) => a.action === 'channel.option').map((a) => a.detail),
+    ).toEqual([
+      { slug: 'argonauts', option: 'publish_votes_onchain', value: false },
+      { slug: 'argonauts', option: 'publish_votes_onchain', value: true },
+    ]);
+    await refused(
+      setChannelOnchainVotes(ctx, { slug: 'nobody', enabled: false }),
+      'not_found',
+    );
   });
 
   it('the slug changes only while pending, and no command moves a channel back to pending', async () => {

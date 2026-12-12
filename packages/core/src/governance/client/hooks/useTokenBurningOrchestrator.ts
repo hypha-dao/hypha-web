@@ -16,6 +16,7 @@ import {
 import { useAgreementFileUploads } from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useTokenBurningMutationsWeb3Rsc } from './useTokenBurningMutations.web3.rsc';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateTokenBurningArg = z.infer<typeof schemaCreateAgreement> & {
   tokenBurning: z.infer<typeof schemaTokenBurning.shape.tokenBurning>;
@@ -166,6 +167,7 @@ export const useTokenBurningOrchestrator = ({
   const { trigger: createTokenBurning } = useSWRMutation(
     'createTokenBurningOrchestration',
     async (_: string, { arg }: { arg: CreateTokenBurningArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       let activeTask: TaskName | undefined;
       const markTaskStarted = (taskName: TaskName) => {
         activeTask = taskName;

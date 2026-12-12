@@ -1,18 +1,23 @@
-export const SIGNAL_FEED_STAGES = ['open', 'discussion', 'archived'] as const;
+export const SIGNAL_FEED_STAGES = ['live', 'archived'] as const;
 
 export type SignalFeedStage = (typeof SIGNAL_FEED_STAGES)[number];
 
-export const DEFAULT_SIGNAL_FEED_STAGE: SignalFeedStage = 'open';
+export const DEFAULT_SIGNAL_FEED_STAGE: SignalFeedStage = 'live';
 
 /** One stage for this browser, shared across spaces. */
 export const SIGNAL_FEED_STAGE_STORAGE_KEY = 'hypha.signalFeedStage';
 
+const LEGACY_LIVE_STAGES = new Set(['open', 'discussion']);
+
 export function parseSignalFeedStage(
   raw: string | null | undefined,
 ): SignalFeedStage | null {
-  return (SIGNAL_FEED_STAGES as readonly string[]).includes(raw ?? '')
-    ? (raw as SignalFeedStage)
-    : null;
+  if ((SIGNAL_FEED_STAGES as readonly string[]).includes(raw ?? '')) {
+    return raw as SignalFeedStage;
+  }
+  // Older Open / In discussion links and stored tabs both map onto Live.
+  if (LEGACY_LIVE_STAGES.has(raw ?? '')) return 'live';
+  return null;
 }
 
 function readStoredStage(): SignalFeedStage {
@@ -43,7 +48,7 @@ export function writeStoredSignalFeedStage(stage: SignalFeedStage): void {
 
 /**
  * Where a signal sits in the feed.
- * Archived wins. A comment puts it In Discussion. Everything else is Open.
+ * Archived wins. Everything else is Live (open and in-discussion together).
  * A dedicated Converted stage (via links) is deferred — see #2812.
  */
 export function signalFeedStage(signal: {
@@ -51,15 +56,5 @@ export function signalFeedStage(signal: {
   messages?: number | null;
 }): SignalFeedStage {
   if (signal.archived === true) return 'archived';
-  if ((signal.messages ?? 0) > 0) return 'discussion';
-  return 'open';
-}
-
-/** Open with nothing in it opens on In Discussion. */
-export function leadSignalFeedStage(
-  stage: SignalFeedStage,
-  openCount: number,
-): SignalFeedStage {
-  if (stage === 'open' && openCount === 0) return 'discussion';
-  return stage;
+  return 'live';
 }
