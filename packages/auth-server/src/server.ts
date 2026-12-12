@@ -8,6 +8,7 @@ export * from './handler';
 export * from './connected-apps';
 export * from './protected';
 export * from './consent';
+export * from './grantable-scopes';
 export * from './redirect-display';
 export * from './onboarding-log';
 export * from './grants';

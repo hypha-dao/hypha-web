@@ -32,7 +32,12 @@ const source = (channelId: string) => ({
   version: 1,
 });
 const row = (over: Partial<ChannelAccessRow> = {}): ChannelAccessRow => ({
-  channel: { id: 'ams', slug: 'amsterdam', status: 'active' },
+  channel: {
+    id: 'ams',
+    slug: 'amsterdam',
+    status: 'active',
+    publishVotesOnChain: true,
+  },
   grant: { status: 'active', ceiling: ['spaces:read'] },
   ownChannelId: HYPHA,
   source: source('ams'),
@@ -49,22 +54,59 @@ describe('decideChannelAccess (no input, no output)', () => {
       channelId: 'ams',
       slug: 'amsterdam',
       ceiling: ['spaces:read'],
+      publishVotesOnChain: true,
     });
+  });
+
+  it('carries the channel setting for the on-chain vote record', () => {
+    const optedOut = decideChannelAccess(
+      on(),
+      row({
+        channel: {
+          id: 'ams',
+          slug: 'amsterdam',
+          status: 'active',
+          publishVotesOnChain: false,
+        },
+      }),
+    );
+    expect(optedOut).toMatchObject({ ok: true, publishVotesOnChain: false });
   });
 
   it.each([
     ['no channel row', { channel: null }],
     [
       'pending',
-      { channel: { id: 'ams', slug: 'amsterdam', status: 'pending' } },
+      {
+        channel: {
+          id: 'ams',
+          slug: 'amsterdam',
+          status: 'pending',
+          publishVotesOnChain: true,
+        },
+      },
     ],
     [
       'suspended',
-      { channel: { id: 'ams', slug: 'amsterdam', status: 'suspended' } },
+      {
+        channel: {
+          id: 'ams',
+          slug: 'amsterdam',
+          status: 'suspended',
+          publishVotesOnChain: true,
+        },
+      },
     ],
     [
       'revoked',
-      { channel: { id: 'ams', slug: 'amsterdam', status: 'revoked' } },
+      {
+        channel: {
+          id: 'ams',
+          slug: 'amsterdam',
+          status: 'revoked',
+          publishVotesOnChain: true,
+        },
+      },
     ],
   ])('channel_inactive: %s', (_n, over) => {
     expect(decideChannelAccess(on(), row(over as never))).toEqual({
@@ -108,7 +150,14 @@ describe('decideChannelAccess (no input, no output)', () => {
     expect(
       decideChannelAccess(
         on(['amsterdam', 'hypha']),
-        row({ channel: { id: 'ams', slug: 'amsterdam', status: 'suspended' } }),
+        row({
+          channel: {
+            id: 'ams',
+            slug: 'amsterdam',
+            status: 'suspended',
+            publishVotesOnChain: true,
+          },
+        }),
       ),
     ).toEqual({ ok: false, code: 'mixed_channels' });
     // Its own channel is Amsterdam: the API resource is on the same channel.
@@ -156,7 +205,12 @@ describe('resolveChannelAccess (reads every time, opens the source)', () => {
       {
         read: async () =>
           row({
-            channel: { id: HYPHA, slug: 'hypha', status: 'active' },
+            channel: {
+              id: HYPHA,
+              slug: 'hypha',
+              status: 'active',
+              publishVotesOnChain: true,
+            },
             source: source(HYPHA),
           }),
         prepare,

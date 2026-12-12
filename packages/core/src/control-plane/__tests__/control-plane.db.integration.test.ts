@@ -26,6 +26,11 @@ const PURPOSE_MIGRATION = path.resolve(
   __dirname,
   '../../../../storage-postgres/migrations/0118_channel_source_purpose.sql',
 );
+/** The channel's on-chain vote setting (#2781 PR 4): the `channels` column of migration 0119. */
+const VOTES_MIGRATION = path.resolve(
+  __dirname,
+  '../../../../storage-postgres/migrations/0119_channel_publish_votes_onchain.sql',
+);
 const PREFIX = `cp-${Date.now()}`;
 
 describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
@@ -44,9 +49,14 @@ describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
     .split('--> statement-breakpoint')
     .map((statement) => statement.replace(/^--.*$/gm, '').trim())
     .filter((statement) => statement.includes('"channel_sources"'));
+  const votesStatements = readFileSync(VOTES_MIGRATION, 'utf8')
+    .split('--> statement-breakpoint')
+    .map((statement) => statement.replace(/^--.*$/gm, '').trim())
+    .filter((statement) => statement.includes('"channels"'));
   const migrate = async () => {
     for (const statement of statements) await pool.query(statement);
     for (const statement of purposeStatements) await pool.query(statement);
+    for (const statement of votesStatements) await pool.query(statement);
   };
   const count = async (table: string) =>
     Number(

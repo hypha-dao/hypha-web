@@ -153,10 +153,15 @@ describe('migration 0113 matches the Drizzle schema', () => {
 });
 
 describe('migration 0115 matches the Drizzle schema', () => {
-  it('lists the same audit actions as the schema', () => {
+  it('lists the audit actions of its time, in the order of the current list', () => {
+    const listed = checkList(
+      'control_plane_audit_action_check',
+      'action',
+      grantsSql,
+    );
     expect(
-      checkList('control_plane_audit_action_check', 'action', grantsSql),
-    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+      CONTROL_PLANE_AUDIT_ACTIONS.filter((action) => listed.includes(action)),
+    ).toEqual(listed);
   });
 
   it('lists the same grant statuses and ceiling scopes', () => {
@@ -176,5 +181,34 @@ describe('migration 0115 matches the Drizzle schema', () => {
     ) as { entries: { idx: number; tag: string }[] };
     const entry = journal.entries.find((item) => item.tag === TAG_GRANTS);
     expect(entry?.idx).toBe(115);
+  });
+});
+
+describe('migration 0119 matches the Drizzle schema', () => {
+  const TAG_VOTES = '0119_channel_publish_votes_onchain';
+  const votesSql = readFileSync(
+    path.join(MIGRATIONS, `${TAG_VOTES}.sql`),
+    'utf8',
+  );
+
+  it('lists the same audit actions as the schema', () => {
+    expect(
+      checkList('control_plane_audit_action_check', 'action', votesSql),
+    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+  });
+
+  it('adds the channel setting on by default', () => {
+    expect(votesSql).toContain(
+      'ADD COLUMN IF NOT EXISTS "publish_votes_onchain" boolean NOT NULL DEFAULT true',
+    );
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    expect(journal.entries.find((item) => item.tag === TAG_VOTES)?.idx).toBe(
+      119,
+    );
   });
 });

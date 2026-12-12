@@ -20,6 +20,7 @@ export const CONTROL_PLANE_AUDIT_ACTIONS = [
   'channel.reactivate',
   'channel.revoke',
   'channel.resource',
+  'channel.option',
   'client.create',
   'client.rotate',
   'client.suspend',

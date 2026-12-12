@@ -55,20 +55,77 @@ export const createAgreement = async (
 };
 
 export const updateAgreementBySlug = async (
-  { slug, ...rest }: { slug: string } & UpdateAgreementInput,
+  { slug, chatRoomId, ...rest }: { slug: string } & UpdateAgreementInput,
   { db }: { db: DatabaseInstance },
 ) => {
-  const [updatedAgreement] = await db
-    .update(documents)
-    .set({ ...rest })
-    .where(eq(documents.slug, slug))
-    .returning();
+  const requestedRoom = chatRoomId?.trim() || null;
+  const patch = omitUndefinedValues(rest as Record<string, unknown>);
+  const otherFields = Object.keys(patch).length > 0;
+  let linkedRoom: string | null | undefined;
 
+  if (requestedRoom) {
+    const [current] = await db
+      .select({ id: documents.id, chatRoomId: documents.chatRoomId })
+      .from(documents)
+      .where(eq(documents.slug, slug))
+      .limit(1);
+    if (!current) {
+      throw new Error('Failed to update document');
+    }
+    const storedRoom = current.chatRoomId?.trim() || null;
+    if (storedRoom) {
+      linkedRoom = storedRoom;
+    } else {
+      const [linked] = await db
+        .update(documents)
+        .set({ chatRoomId: requestedRoom })
+        .where(
+          and(
+            eq(documents.id, current.id),
+            sql`(${documents.chatRoomId} is null or ${documents.chatRoomId} !~ '[^[:space:]]')`,
+          ),
+        )
+        .returning();
+      const won = linked?.chatRoomId?.trim() || null;
+      if (won) {
+        linkedRoom = won;
+      } else {
+        const [latest] = await db
+          .select({ chatRoomId: documents.chatRoomId })
+          .from(documents)
+          .where(eq(documents.id, current.id))
+          .limit(1);
+        linkedRoom = latest?.chatRoomId?.trim() || requestedRoom;
+      }
+    }
+  }
+
+  if (otherFields) {
+    const [updatedAgreement] = await db
+      .update(documents)
+      .set(patch as UpdateAgreementInput)
+      .where(eq(documents.slug, slug))
+      .returning();
+
+    if (!updatedAgreement) {
+      throw new Error('Failed to update document');
+    }
+    return linkedRoom
+      ? { ...updatedAgreement, chatRoomId: linkedRoom }
+      : updatedAgreement;
+  }
+
+  const [updatedAgreement] = await db
+    .select()
+    .from(documents)
+    .where(eq(documents.slug, slug))
+    .limit(1);
   if (!updatedAgreement) {
     throw new Error('Failed to update document');
   }
-
-  return updatedAgreement;
+  return requestedRoom
+    ? { ...updatedAgreement, chatRoomId: linkedRoom ?? requestedRoom }
+    : updatedAgreement;
 };
 
 export const deleteAgreementBySlug = async (

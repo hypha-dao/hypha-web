@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { decodeJwt } from 'jose';
 import * as h from '../testing/harness';
-import { loadConsentRequest } from '../consent';
+import { classifyClient, loadConsentRequest } from '../consent';
+import { grantableScopes, readGrantableScopes } from '../grantable-scopes';
 import {
   CIMD_ALLOWED_SCOPES,
   CLIENT_REGISTRATION_CEILING_SCOPES,
@@ -15,6 +16,41 @@ const MCP = 'http://localhost:4000/mcp';
 // A row the library could only have created through dynamic registration: no discovery id.
 const DCR_APP = 'dcr-claimed-app';
 const DCR_CB = 'https://dcr.example.com/callback';
+
+describe('grantableScopes: the one rule for what an app can finally be granted', () => {
+  const base = {
+    kind: 'cimd' as const,
+    clientScopes: null,
+    resources: ['http://localhost:4000/mcp/hypha'],
+    ceiling: ['spaces:read', 'signals:write', 'offline_access'],
+    mcpWritesEnabled: true,
+  };
+  it('is the intersection of the kind, the registration, every resource and the ceiling', () => {
+    expect(grantableScopes(base)).toEqual([
+      'spaces:read',
+      'signals:write',
+      'offline_access',
+    ]);
+    // The ceiling removes a scope the rest allow.
+    expect(grantableScopes({ ...base, ceiling: ['spaces:read'] })).toEqual([
+      'spaces:read',
+    ]);
+    // The app's kind removes it (a self-registered app gets no write scope).
+    expect(grantableScopes({ ...base, kind: 'dcr' })).toEqual([
+      'spaces:read',
+      'offline_access',
+    ]);
+    // The app's own registration removes it.
+    expect(grantableScopes({ ...base, clientScopes: ['spaces:read'] })).toEqual(
+      ['spaces:read'],
+    );
+    // The write switch removes it from the resource.
+    expect(grantableScopes({ ...base, mcpWritesEnabled: false })).toEqual([
+      'spaces:read',
+      'offline_access',
+    ]);
+  });
+});
 
 describe('scope lists per client kind', () => {
   it('DCR keeps its list; CIMD adds signals:write; the library ceiling is their union', () => {
@@ -137,6 +173,32 @@ run('signals:write per client kind (#2744)', () => {
     ))!;
     expect(view.client.kind).toBe('dcr');
     expect(view.scopes.map((x) => x.scope)).not.toContain('signals:write');
+    // The resource side's write check asks the same rule, so it never asks this app for it.
+    const everything = ['spaces:read', 'signals:write', 'offline_access'];
+    expect(
+      await readGrantableScopes(
+        s.pool,
+        {
+          clientId: DCR_APP,
+          resources: [MCP],
+          ceiling: everything,
+          mcpWritesEnabled: true,
+        },
+        classifyClient,
+      ),
+    ).toEqual(['spaces:read', 'offline_access']);
+    expect(
+      await readGrantableScopes(
+        s.pool,
+        {
+          clientId: 'no-such-client',
+          resources: [MCP],
+          ceiling: everything,
+          mcpWritesEnabled: true,
+        },
+        classifyClient,
+      ),
+    ).toEqual([]);
 
     const forged = await h.consent(
       s,

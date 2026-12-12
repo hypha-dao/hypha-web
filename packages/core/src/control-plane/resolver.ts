@@ -85,12 +85,19 @@ export type ChannelAccess =
       slug: string;
       /** The grant's scope ceiling: no token scope outside it is used. */
       ceiling: string[];
+      /** Whether the channel's signal votes are also recorded on chain (it can opt out). */
+      publishVotesOnChain: boolean;
     }
   | { ok: false; code: ChannelRefusalCode };
 
 /** The rows `decideChannelAccess` reads, as stored. */
 export type ChannelAccessRow = {
-  channel: { id: string; slug: string; status: string } | null;
+  channel: {
+    id: string;
+    slug: string;
+    status: string;
+    publishVotesOnChain: boolean;
+  } | null;
   grant: { status: string; ceiling: string[] } | null;
   ownChannelId: string | null;
   source: ChannelSource | null;
@@ -140,6 +147,7 @@ export function decideChannelAccess(
     channelId: channel.id,
     slug: channel.slug,
     ceiling: [...row.grant.ceiling],
+    publishVotesOnChain: channel.publishVotesOnChain,
   };
 }
 
@@ -157,13 +165,14 @@ export async function readChannelAccess(
     with own as (
       select p.channel_id from client_profiles p where p.client_id = ${input.clientId}
     ), target as (
-      select ch.id, ch.slug, ch.status
+      select ch.id, ch.slug, ch.status, ch.publish_votes_onchain
         from channels ch
        where (${input.channelSlug}::text is not null and ch.slug = ${input.channelSlug})
           or (${input.channelSlug}::text is null and ch.id = (select channel_id from own))
        limit 1
     )
     select t.id as channel_id, t.slug as channel_slug, t.status as channel_status,
+           t.publish_votes_onchain as channel_publish_votes,
            g.status as grant_status, g.scope_ceiling as grant_ceiling,
            (select channel_id from own) as own_channel_id,
            s.id as source_id, s.source_type, s.provider, s.secret_ref,
@@ -194,6 +203,8 @@ export async function readChannelAccess(
       id: channelId,
       slug: String(row.channel_slug),
       status: String(row.channel_status),
+      // A row from before the column existed reads as on (the column's default).
+      publishVotesOnChain: row.channel_publish_votes !== false,
     },
     grant:
       row.grant_status == null

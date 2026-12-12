@@ -40,6 +40,8 @@ export async function GET(
     const searchTerm = url.searchParams.get('searchTerm') || undefined;
     const energySharingOnly =
       url.searchParams.get('energySharingOnly') === 'true';
+    const includeDelegates =
+      url.searchParams.get('includeDelegates') === 'true';
 
     let energyMemberAddresses: ReadonlySet<string> | undefined;
     if (energySharingOnly) {
@@ -61,6 +63,7 @@ export async function GET(
           pageSize: pagination.pageSize,
           searchTerm,
           energyMemberAddresses,
+          includeDelegates,
         },
         { db },
       );

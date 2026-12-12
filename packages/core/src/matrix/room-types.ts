@@ -19,6 +19,8 @@ export const HYPHA_ROOM_TYPES = {
   context: 'io.hypha.room.context',
   /** Channel of an accepted Quest (`space_quests.chat_room_id`). */
   quest: 'io.hypha.room.quest',
+  /** Discussion room of one Quest task (`space_quest_tasks.chat_room_id`). */
+  questTask: 'io.hypha.room.quest-task',
   /** Members-only room of a space (`spaces.chat_room_id`). */
   space: 'io.hypha.room.space',
   /** Public room of a space (`hypha-public-<slug>`). */

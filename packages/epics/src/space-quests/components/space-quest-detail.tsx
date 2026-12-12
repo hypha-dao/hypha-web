@@ -5,7 +5,9 @@ import {
   QUEST_HEALTH_STATES,
   buildMilestoneStatusPatch,
   canChangeMilestoneStatus,
+  canEditQuestTasks,
   canMemberEditQuest,
+  distinctQuestTaskAssignees,
   formatQuestCalendarDate,
   isViewerQuestLead,
   ACTIVE_QUEST_HEALTH_LABEL,
@@ -16,10 +18,13 @@ import {
   readableQuestErrorMessage,
   bulletsToMarkdownList,
   useMe,
+  ensureQuestRoom,
   type QuestHealthState,
   type QuestPatchStatus,
   type QuestRecord,
   type QuestStatus,
+  type QuestTaskRecord,
+  type QuestTaskStatus,
   type QuestUpdateRecord,
   type schemaPatchSpaceQuest,
 } from '@hypha-platform/core/client';
@@ -49,7 +54,7 @@ import { QuestUpdateCard } from './quest-update-card';
 import { ArrowUpRight, Pencil, Send } from 'lucide-react';
 import { RecordPager } from '../../common/record-pager';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   useCallback,
@@ -62,9 +67,12 @@ import {
 } from 'react';
 import type { z } from 'zod';
 import {
+  createQuestTaskRequest,
   deleteSpaceQuestRequest,
+  fetchQuestTaskRequest,
   findQuestSpaceMember,
   findQuestSpaceMemberId,
+  patchQuestTaskRequest,
   patchSpaceQuestRequest,
   SpaceQuestRequestError,
   type QuestSpaceMember,
@@ -122,6 +130,16 @@ import {
   spaceQuestDetailTabLinks,
   type SpaceQuestDetailTab,
 } from '../space-quest-tabs';
+import { NewQuestTaskModal } from './new-quest-task-modal';
+import { QuestTaskBoard } from './quest-task-board';
+import { QuestTaskDetail } from './quest-task-detail';
+import {
+  joinQuestHref,
+  parseQuestTaskBoardFilters,
+  questTaskBoardQueryString,
+  questTasksHref,
+  replaceQuestTaskBoardFiltersInHref,
+} from '../utils/quest-task-filters';
 import {
   QUEST_HELPER_OFFLINE_REPLY,
   questAssistHistoryEntries,
@@ -517,6 +535,10 @@ function OverviewTab({
   canEditDeliverables,
   onEditDeliverables,
   readOnly = false,
+  canEditTasks = false,
+  boardHref,
+  onOpenTask,
+  onAddTask,
 }: {
   quest: QuestRecord;
   spaceTokens: readonly ExtendedToken[];
@@ -526,6 +548,10 @@ function OverviewTab({
   onEditDeliverables: () => void;
   /** Hides the Deliverables action instead of showing it disabled. */
   readOnly?: boolean;
+  canEditTasks?: boolean;
+  boardHref?: string;
+  onOpenTask?: (task: QuestTaskRecord) => void;
+  onAddTask?: (milestoneId: number) => void;
 }) {
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
@@ -618,6 +644,11 @@ function OverviewTab({
               ),
             }))}
             locale={locale}
+            tasks={quest.tasks}
+            canEdit={canEditTasks}
+            boardHref={boardHref}
+            onOpenTask={onOpenTask}
+            onAddTask={onAddTask}
           />
         ) : null}
 
@@ -682,6 +713,8 @@ function OverviewTab({
               ...member,
               ...participantPortrait(member, spaceMembers, viewer),
             }))}
+            taskAssignees={distinctQuestTaskAssignees(quest.tasks)}
+            spaceName={quest.spaceTitle}
           />
         ) : null}
 
@@ -1283,18 +1316,21 @@ function SettingsTab({
 export type SpaceQuestDetailHrefs = {
   list: string;
   quest: string;
+  tasks?: string;
 };
 
 export function SpaceQuestDetail({
   spaceSlug,
   questSlug,
   tab = 'overview',
+  taskSlug = null,
   readOnly = false,
   hrefs,
 }: {
   spaceSlug: string;
   questSlug: string;
   tab?: SpaceQuestDetailTab;
+  taskSlug?: string | null;
   /**
    * White label: no discussion (a Matrix room the delivery does not reach),
    * and no edit controls or Settings tab either, unless the delivery's
@@ -1310,6 +1346,7 @@ export function SpaceQuestDetail({
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
   const { closeAiPanel } = useAiPanel();
@@ -1329,8 +1366,22 @@ export function SpaceQuestDetail({
   );
   const { overview: questList } = useSpaceQuests(spaceSlug);
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
+  const taskAssigneeMembers = useQuestSpaceMembers(spaceSlug, {
+    includeDelegates: true,
+  });
   const { spaceTokens } = useQuestRewardTokenCatalog(spaceSlug);
   const [editingModal, setEditingModal] = useState<EditingModal>(null);
+  const [taskModal, setTaskModal] = useState<{
+    open: boolean;
+    milestoneId?: number;
+    status?: QuestTaskStatus;
+  }>({ open: false });
+  const previousTaskSlugRef = useRef<string | null>(null);
+  const lastOpenedTaskKeyRef = useRef<string | null>(null);
+  const fetchedTaskChatRef = useRef(new Set<string>());
+  const questRef = useRef(quest);
+  questRef.current = quest;
+  const patchChainRef = useRef(Promise.resolve());
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [nextStatus, setNextStatus] = useState<QuestPatchStatus>('active');
@@ -1401,13 +1452,13 @@ export function SpaceQuestDetail({
     // Recording the slug then blocks the open once the error clears.
     if (error) return;
     if (readOnly) return;
-    // Proposed and rejected quests have no discussion room.
-    if (!quest || quest.status === 'proposed') return;
+    if (!quest) return;
     if (!quest.chatRoomId?.trim()) return;
+    if (tab === 'tasks' && taskSlug) return;
     if (autoOpenedDiscussionRef.current === quest.slug) return;
     autoOpenedDiscussionRef.current = quest.slug;
     openDiscussionRef.current();
-  }, [error, quest, readOnly]);
+  }, [error, quest, readOnly, tab, taskSlug]);
   const sendDetailRef = useRef<(overridePrompt?: string) => void>(() => {});
   const triggerDetailSend = useCallback(() => {
     sendDetailRef.current();
@@ -1482,6 +1533,132 @@ export function SpaceQuestDetail({
     };
   }, [questSlug]);
 
+  const applyTaskToQuest = useCallback(
+    (updated: QuestTaskRecord) => {
+      void refresh(
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            tasks: current.tasks.some((item) => item.id === updated.id)
+              ? current.tasks.map((item) =>
+                  item.id === updated.id ? updated : item,
+                )
+              : [...current.tasks, updated],
+          };
+        },
+        { revalidate: false },
+      );
+    },
+    [refresh],
+  );
+
+  const openCoherenceChatRef = useRef(openCoherenceChat);
+  openCoherenceChatRef.current = openCoherenceChat;
+  const chatModeRef = useRef(chatMode);
+  chatModeRef.current = chatMode;
+
+  useEffect(() => {
+    if (readOnly) return;
+    if (!quest || quest.status === 'proposed') return;
+    const activeTaskSlug = tab === 'tasks' ? taskSlug?.trim() || null : null;
+    if (!activeTaskSlug) {
+      const leavingTask = previousTaskSlugRef.current;
+      lastOpenedTaskKeyRef.current = null;
+      if (leavingTask) fetchedTaskChatRef.current.delete(leavingTask);
+      if (
+        leavingTask &&
+        quest.chatRoomId?.trim() &&
+        chatModeRef.current === 'coherence'
+      ) {
+        openCoherenceChatRef.current(
+          quest.chatRoomId,
+          quest.name,
+          quest.slug,
+          quest.goal,
+          spaceSlug,
+          { channel: 'quest' },
+        );
+      }
+      previousTaskSlugRef.current = activeTaskSlug;
+      return;
+    }
+
+    const task = quest.tasks.find((item) => item.slug === activeTaskSlug);
+    if (!task) {
+      previousTaskSlugRef.current = activeTaskSlug;
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      let roomId = task.chatRoomId?.trim() || null;
+      let latestTask = task;
+      if (!roomId) {
+        if (fetchedTaskChatRef.current.has(task.slug)) {
+          previousTaskSlugRef.current = activeTaskSlug;
+          return;
+        }
+        fetchedTaskChatRef.current.add(task.slug);
+        try {
+          const provisioned = await fetchQuestTaskRequest({
+            spaceSlug,
+            questSlug: quest.slug,
+            taskSlug: task.slug,
+            getAccessToken,
+          });
+          if (cancelled) {
+            fetchedTaskChatRef.current.delete(task.slug);
+            return;
+          }
+          if (provisioned) {
+            latestTask = provisioned;
+            applyTaskToQuest(provisioned);
+            roomId = provisioned.chatRoomId?.trim() || null;
+            void refresh();
+          }
+          if (!roomId) {
+            fetchedTaskChatRef.current.delete(task.slug);
+            setActionError(t('tasks.discussionFailed'));
+            return;
+          }
+        } catch {
+          fetchedTaskChatRef.current.delete(task.slug);
+          if (!cancelled) {
+            setActionError(t('tasks.discussionFailed'));
+          }
+          return;
+        }
+      }
+      if (!roomId || cancelled) return;
+      const key = `${latestTask.slug}:${roomId}`;
+      if (lastOpenedTaskKeyRef.current === key) return;
+      lastOpenedTaskKeyRef.current = key;
+      openCoherenceChatRef.current(
+        roomId,
+        latestTask.title,
+        quest.slug,
+        latestTask.description,
+        spaceSlug,
+        { channel: 'quest' },
+      );
+    })();
+    previousTaskSlugRef.current = activeTaskSlug;
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    applyTaskToQuest,
+    getAccessToken,
+    quest,
+    readOnly,
+    refresh,
+    spaceSlug,
+    t,
+    tab,
+    taskSlug,
+  ]);
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -1532,11 +1709,91 @@ export function SpaceQuestDetail({
     spaceMembers,
     memberOptions,
   );
+  const canEditTasks = canWrite && canEditQuestTasks(viewer, quest);
+  const taskFilters = parseQuestTaskBoardFilters(searchParams);
+  const tasksHref = questTasksHref(questSlug, baseHref, hrefs);
+  const boardHrefWithFilters = joinQuestHref(
+    tasksHref,
+    '',
+    questTaskBoardQueryString(taskFilters),
+  );
+  const selectedTask = taskSlug
+    ? quest.tasks.find((item) => item.slug === taskSlug) ?? null
+    : null;
+
+  const openTask = (task: QuestTaskRecord) => {
+    router.push(
+      joinQuestHref(
+        tasksHref,
+        `/${encodeURIComponent(task.slug)}`,
+        questTaskBoardQueryString(taskFilters),
+      ),
+    );
+  };
+
+  const openNewTask = (preset?: {
+    milestoneId?: number;
+    status?: QuestTaskStatus;
+  }) => {
+    setTaskModal({
+      open: true,
+      milestoneId: preset?.milestoneId,
+      status: preset?.status,
+    });
+  };
+
+  const createTask = async (draft: {
+    title: string;
+    description: string;
+    milestoneId: number;
+    status: QuestTaskStatus;
+    type: QuestTaskRecord['type'];
+    assigneeIds: number[];
+  }) => {
+    const created = await createQuestTaskRequest({
+      spaceSlug,
+      questSlug: quest.slug,
+      body: draft,
+      getAccessToken,
+    });
+    applyTaskToQuest(created);
+  };
+
+  const patchTask = async (
+    target: QuestTaskRecord,
+    patch: Parameters<typeof patchQuestTaskRequest>[0]['patch'],
+  ) => {
+    const run = async () => {
+      const latestQuest = questRef.current ?? quest;
+      const snapshotTask =
+        latestQuest.tasks.find((item) => item.id === target.id) ?? target;
+      if (patch.status && patch.status !== snapshotTask.status) {
+        applyTaskToQuest({ ...snapshotTask, status: patch.status });
+      }
+      try {
+        const updated = await patchQuestTaskRequest({
+          spaceSlug,
+          questSlug: latestQuest.slug,
+          taskSlug: snapshotTask.slug,
+          patch,
+          getAccessToken,
+        });
+        applyTaskToQuest(updated);
+        return updated;
+      } catch (error) {
+        applyTaskToQuest(snapshotTask);
+        throw error;
+      }
+    };
+    const next = patchChainRef.current.then(run, run);
+    patchChainRef.current = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  };
 
   const openDiscussion = () => {
-    // The quest room is created when the quest is accepted. Proposed,
-    // rejected, and draft quests have no discussion on this page.
-    if (quest.status === 'proposed') return;
     if (openingDiscussionRef.current) return;
     openingDiscussionRef.current = true;
     if (typeof window !== 'undefined' && window.innerWidth < 1200) {
@@ -1554,16 +1811,22 @@ export function SpaceQuestDetail({
       try {
         roomId = snapshot.chatRoomId?.trim() || null;
         if (!roomId) {
-          // The detail request retries provisioning for an accepted quest
-          // whose room was missed. Use that room; do not create one here.
-          const latest = await refresh();
-          if (
-            latest &&
-            typeof latest === 'object' &&
-            'slug' in latest &&
-            typeof latest.chatRoomId === 'string'
-          ) {
-            roomId = latest.chatRoomId.trim() || null;
+          try {
+            const ensured = await ensureQuestRoom(
+              { spaceSlug, questSlug: snapshot.slug },
+              getAccessToken,
+            );
+            roomId = ensured.roomId.trim() || null;
+          } catch {
+            const latest = await refresh();
+            if (
+              latest &&
+              typeof latest === 'object' &&
+              'slug' in latest &&
+              typeof latest.chatRoomId === 'string'
+            ) {
+              roomId = latest.chatRoomId.trim() || null;
+            }
           }
         }
       } catch (error) {
@@ -1900,7 +2163,7 @@ export function SpaceQuestDetail({
         />
       </header>
 
-      {!readOnly && quest.status !== 'proposed' ? (
+      {!readOnly ? (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -1938,6 +2201,11 @@ export function SpaceQuestDetail({
                 {quest.updates.length}
               </span>
             ) : null}
+            {item.key === 'tasks' ? (
+              <span className="ml-1.5 text-neutral-11">
+                {quest.tasks.length}
+              </span>
+            ) : null}
           </Link>
         ))}
       </nav>
@@ -1959,6 +2227,10 @@ export function SpaceQuestDetail({
           canEditDeliverables={canEdit}
           onEditDeliverables={() => setEditingModal('deliverables')}
           readOnly={!canWrite}
+          canEditTasks={canEditTasks}
+          boardHref={tasksHref}
+          onOpenTask={openTask}
+          onAddTask={(milestoneId) => openNewTask({ milestoneId })}
           viewer={
             viewer
               ? {
@@ -1968,6 +2240,51 @@ export function SpaceQuestDetail({
                 }
               : null
           }
+        />
+      ) : null}
+      {tab === 'tasks' && selectedTask ? (
+        <QuestTaskDetail
+          task={selectedTask}
+          questName={quest.name}
+          locale={locale}
+          milestones={quest.milestones}
+          spaceMembers={taskAssigneeMembers}
+          canEdit={canEditTasks}
+          boardHref={boardHrefWithFilters}
+          breadcrumb={{ space: quest.spaceTitle, quest: quest.name }}
+          leadPersonId={quest.leadPersonId}
+          onPatch={(patch) => patchTask(selectedTask, patch)}
+        />
+      ) : null}
+      {tab === 'tasks' && taskSlug && !selectedTask ? (
+        <p className="border border-border bg-background-2 px-4 py-6 text-2 text-neutral-11">
+          {t('tasks.notFound')}
+        </p>
+      ) : null}
+      {tab === 'tasks' && !taskSlug ? (
+        <QuestTaskBoard
+          tasks={quest.tasks}
+          milestones={quest.milestones}
+          spaceMembers={taskAssigneeMembers}
+          filters={taskFilters}
+          onFiltersChange={(next) => {
+            const liveSearch =
+              typeof window !== 'undefined'
+                ? window.location.search
+                : searchParams.toString()
+                ? `?${searchParams.toString()}`
+                : '';
+            router.replace(
+              replaceQuestTaskBoardFiltersInHref(tasksHref, next, liveSearch),
+              { scroll: false },
+            );
+          }}
+          onOpenTask={openTask}
+          onMoveStatus={(task, status) => patchTask(task, { status })}
+          onNewTask={openNewTask}
+          canEdit={canEditTasks}
+          spaceSlug={spaceSlug}
+          questSlug={quest.slug}
         />
       ) : null}
       {tab === 'updates' ? (
@@ -1990,6 +2307,19 @@ export function SpaceQuestDetail({
         />
       ) : null}
 
+      <NewQuestTaskModal
+        open={taskModal.open}
+        onOpenChange={(open) =>
+          setTaskModal((current) => ({ ...current, open }))
+        }
+        questName={quest.name}
+        spaceName={quest.spaceTitle}
+        milestones={quest.milestones}
+        spaceMembers={taskAssigneeMembers}
+        initialMilestoneId={taskModal.milestoneId}
+        initialStatus={taskModal.status}
+        onCreate={createTask}
+      />
       <EditQuestNameModal
         open={editingModal === 'name'}
         onOpenChange={closeModal}
@@ -2035,6 +2365,12 @@ export function SpaceQuestDetail({
           ownerPersonId: m.ownerPersonId,
           ownerName: m.ownerName,
           status: m.status,
+          tasks: quest.tasks
+            .filter((task) => task.milestoneId === m.id)
+            .map((task) => ({
+              title: task.title,
+              type: task.type,
+            })),
         }))}
         spaceMembers={spaceMemberPersons}
         spaceMemberNames={memberOptions}

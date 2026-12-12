@@ -12,6 +12,7 @@ export type AuditAction =
   | 'channel.revoke'
   // The channel's MCP resource row: created, disabled or enabled with the channel's status.
   | 'channel.resource'
+  | 'channel.option'
   | 'client.create'
   | 'client.rotate'
   | 'client.suspend'

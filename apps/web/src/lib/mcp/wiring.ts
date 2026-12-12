@@ -13,6 +13,7 @@ import {
   getMyMembership,
   getMyVote,
   getQuest,
+  getQuestTask,
   getSignal,
   getSignalDiscussion,
   getSpace,
@@ -20,17 +21,22 @@ import {
   signalPath,
   listProposals,
   listQuests,
+  listQuestTasks,
   listMembers,
   listSignals,
   listSpaces,
   mcpClientOrigin,
+  patchQuest,
+  patchQuestTask,
   postQuestUpdate,
+  removeQuest,
   recordSignalUpvoteOnChain,
   resolveCaller,
   bindCallerToChannel,
   resolveChannelAccess,
   updateSignal,
   voteSignals,
+  writeQuestTask,
   type Failure,
   type SignalVoteMirrorEvent,
   type Caller,
@@ -40,6 +46,8 @@ import { createRateSlot } from '../authorize-request';
 import {
   createFirewallWriteRateLimiter,
   questDraftWindows,
+  questEditWindows,
+  questTaskWindows,
   questUpdateWindows,
   signalCommentWindows,
   signalCreateWindows,
@@ -47,9 +55,13 @@ import {
   signalVoteWindows,
   type FirewallWindow,
 } from '../write-rate-limit';
-import { isAuthServerResourceEnabled } from '../../app/(auth)/auth/_lib/server';
+import {
+  authServerGrantableScopes,
+  isAuthServerResourceEnabled,
+} from '../../app/(auth)/auth/_lib/server';
 import { getMcpConfig } from './instance';
 import { createMcpRequestHandlers } from './request-handler';
+import { voteMirrorFor } from './vote-mirror';
 
 /**
  * The one place that wires the hosted MCP server into the app: configuration, the feature
@@ -90,6 +102,8 @@ const getQuestDraftLimiter = () =>
   limiterFor('quests.draft', questDraftWindows);
 const getQuestUpdateLimiter = () =>
   limiterFor('quests.update', questUpdateWindows);
+const getQuestTaskLimiter = () => limiterFor('quests.task', questTaskWindows);
+const getQuestEditLimiter = () => limiterFor('quests.edit', questEditWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -108,9 +122,9 @@ function scheduleVoteMirror(event: SignalVoteMirrorEvent) {
   after(() => recordSignalUpvoteOnChain(event));
 }
 
-const voteDeps = () => ({
+const voteDeps = (channel: { publishVotesOnChain: boolean }) => ({
   rateLimiter: getSignalVoteLimiter(),
-  mirror: scheduleVoteMirror,
+  mirror: voteMirrorFor(channel, scheduleVoteMirror),
 });
 
 /**
@@ -163,88 +177,126 @@ export const mcpHandlers = createMcpRequestHandlers({
   getConfig: getMcpConfig,
   resolve: (claims) => resolveCaller(claims),
   bindPerson: bindCallerToChannel,
+  grantableScopes: authServerGrantableScopes,
   // Read on every request, never cached (D4, D6); the source environment is named (K120).
   findServedChannel: findServedMcpChannel,
   resolveChannel: (input) =>
     resolveChannelAccess({ ...input, environment: SOURCE_ENVIRONMENT }),
   // Every feature runs in the channel the request resolved to: its id picks the data source.
-  featuresFor: ({ id: channelId }) => ({
-    listSpaces: (input, caller) =>
-      listSpaces(input, { actor: caller, channelId }),
-    getSpace: (input, caller) => getSpace(input, { actor: caller, channelId }),
-    listProposals: (input, caller) =>
-      listProposals(input, { actor: caller, channelId }),
-    listSignals: (input, caller) =>
-      listSignals(
-        input,
-        { actor: caller, channelId },
-        { environment: matrixEnvironment() },
-      ),
-    getSignal: (input, caller) =>
-      getSignal(input, { actor: caller, channelId }),
-    getSignalDiscussion: (input, caller) =>
-      getSignalDiscussion(
-        input,
-        { actor: caller, channelId },
-        { environment: matrixEnvironment() },
-      ),
-    listQuests: (input, caller) =>
-      listQuests(input, { actor: caller, channelId }),
-    getQuest: (input, caller) => getQuest(input, { actor: caller, channelId }),
-    getMyVote: ({ spaceSlug, documentSlug }, caller) =>
-      getMyVote({ spaceSlug, documentSlug }, { actor: caller, channelId }),
-    getMyMembership: ({ spaceSlug }, caller) =>
-      getMyMembership({ spaceSlug }, { actor: caller, channelId }),
-    listMembers: (input, caller) =>
-      listMembers(input, { actor: caller, channelId }),
-    createSignal: async (input, caller) => {
-      const ctx = writeContext(caller, channelId);
-      if (!ctx) return notAllowed();
-      return createSignal(input, ctx, {
-        rateLimiter: getSignalCreateLimiter(),
-        vote: voteDeps(),
-        discussion: {
+  featuresFor: (channel) => {
+    const channelId = channel.id;
+    return {
+      listSpaces: (input, caller) =>
+        listSpaces(input, { actor: caller, channelId }),
+      getSpace: (input, caller) =>
+        getSpace(input, { actor: caller, channelId }),
+      listProposals: (input, caller) =>
+        listProposals(input, { actor: caller, channelId }),
+      listSignals: (input, caller) =>
+        listSignals(
+          input,
+          { actor: caller, channelId },
+          { environment: matrixEnvironment() },
+        ),
+      getSignal: (input, caller) =>
+        getSignal(input, { actor: caller, channelId }),
+      getSignalDiscussion: (input, caller) =>
+        getSignalDiscussion(
+          input,
+          { actor: caller, channelId },
+          { environment: matrixEnvironment() },
+        ),
+      listQuests: (input, caller) =>
+        listQuests(input, { actor: caller, channelId }),
+      getQuest: (input, caller) =>
+        getQuest(input, { actor: caller, channelId }),
+      listQuestTasks: (input, caller) =>
+        listQuestTasks(input, { actor: caller, channelId }),
+      getQuestTask: (input, caller) =>
+        getQuestTask(input, { actor: caller, channelId }),
+      getMyVote: ({ spaceSlug, documentSlug }, caller) =>
+        getMyVote({ spaceSlug, documentSlug }, { actor: caller, channelId }),
+      getMyMembership: ({ spaceSlug }, caller) =>
+        getMyMembership({ spaceSlug }, { actor: caller, channelId }),
+      listMembers: (input, caller) =>
+        listMembers(input, { actor: caller, channelId }),
+      createSignal: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return createSignal(input, ctx, {
+          rateLimiter: getSignalCreateLimiter(),
+          vote: voteDeps(channel),
+          discussion: {
+            environment: matrixEnvironment(),
+            keepAlive: (work) => after(work),
+          },
+        });
+      },
+      updateSignal: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return updateSignal(input, ctx, {
+          rateLimiter: getSignalUpdateLimiter(),
+        });
+      },
+      voteSignals: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return voteSignals(input, ctx, voteDeps(channel));
+      },
+      commentSignal: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return commentSignal(input, ctx, {
+          rateLimiter: getSignalCommentLimiter(),
           environment: matrixEnvironment(),
           keepAlive: (work) => after(work),
-        },
-      });
-    },
-    updateSignal: async (input, caller) => {
-      const ctx = writeContext(caller, channelId);
-      if (!ctx) return notAllowed();
-      return updateSignal(input, ctx, {
-        rateLimiter: getSignalUpdateLimiter(),
-      });
-    },
-    voteSignals: async (input, caller) => {
-      const ctx = writeContext(caller, channelId);
-      if (!ctx) return notAllowed();
-      return voteSignals(input, ctx, voteDeps());
-    },
-    commentSignal: async (input, caller) => {
-      const ctx = writeContext(caller, channelId);
-      if (!ctx) return notAllowed();
-      return commentSignal(input, ctx, {
-        rateLimiter: getSignalCommentLimiter(),
-        environment: matrixEnvironment(),
-        keepAlive: (work) => after(work),
-      });
-    },
-    createQuestDraft: async (input, caller) => {
-      const ctx = writeContext(caller, channelId);
-      if (!ctx) return notAllowed();
-      return createQuestDraft(input, ctx, {
-        rateLimiter: getQuestDraftLimiter(),
-      });
-    },
-    postQuestUpdate: async (input, caller) => {
-      const ctx = writeContext(caller, channelId);
-      if (!ctx) return notAllowed();
-      return postQuestUpdate(input, ctx, {
-        rateLimiter: getQuestUpdateLimiter(),
-      });
-    },
-  }),
+        });
+      },
+      createQuestDraft: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return createQuestDraft(input, ctx, {
+          rateLimiter: getQuestDraftLimiter(),
+        });
+      },
+      postQuestUpdate: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return postQuestUpdate(input, ctx, {
+          rateLimiter: getQuestUpdateLimiter(),
+        });
+      },
+      createQuestTask: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return writeQuestTask(input, ctx, {
+          rateLimiter: getQuestTaskLimiter(),
+        });
+      },
+      updateQuestTask: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return patchQuestTask(input, ctx, {
+          rateLimiter: getQuestTaskLimiter(),
+        });
+      },
+      updateQuest: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return patchQuest(input, ctx, {
+          rateLimiter: getQuestEditLimiter(),
+        });
+      },
+      deleteQuest: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return removeQuest(input, ctx, {
+          rateLimiter: getQuestEditLimiter(),
+        });
+      },
+    };
+  },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
   proposalUrl: (spaceSlug, proposalSlug) =>
     getAbsoluteAppUrl(
@@ -266,6 +318,15 @@ export const mcpHandlers = createMcpRequestHandlers({
   questUrl: (spaceSlug, questSlug) =>
     getAbsoluteAppUrl(
       getSpaceDhoPath(spaceSlug, `quests/${encodeURIComponent(questSlug)}`),
+    ),
+  questTaskUrl: (spaceSlug, questSlug, taskSlug) =>
+    getAbsoluteAppUrl(
+      getSpaceDhoPath(
+        spaceSlug,
+        `quests/${encodeURIComponent(questSlug)}/tasks/${encodeURIComponent(
+          taskSlug,
+        )}`,
+      ),
     ),
   slot,
   // A write that outlives the tool deadline is still watched after the response, so its outcome

@@ -1,7 +1,9 @@
 import 'server-only';
 import {
   createAuthServer,
+  classifyClient,
   createAuthServerHandler,
+  createGrantableScopesReader,
   createResourceStatusReader,
   loadAuthServerConfig,
   type AuthServer,
@@ -45,6 +47,35 @@ export async function isAuthServerResourceEnabled(
     () => server?.pool,
   );
   return resourceStatus(identifier);
+}
+
+let grantableScopesReader:
+  | ((input: {
+      clientId: string;
+      resource: string;
+      ceiling: readonly string[];
+    }) => Promise<string[]>)
+  | undefined;
+
+/**
+ * The scopes an app can finally be granted on a channel (the same rule the consent page uses), for
+ * the resource side's write check. Uses the authorization server's pool when this instance built
+ * it, otherwise a small one of its own. Nothing can be granted while the authorization server is off.
+ */
+export async function authServerGrantableScopes(input: {
+  clientId: string;
+  resource: string;
+  ceiling: readonly string[];
+}): Promise<string[]> {
+  const cfg = getAuthServerConfig();
+  if (!cfg.enabled) return [];
+  grantableScopesReader ??= createGrantableScopesReader(
+    cfg.databaseUrl,
+    cfg.mcpWritesEnabled,
+    classifyClient,
+    () => server?.pool,
+  );
+  return grantableScopesReader(input);
 }
 
 export const handleAuthServerRequest = createAuthServerHandler(

@@ -172,6 +172,14 @@ export function canChangeMilestoneStatus(
   return canMemberEditQuest(viewer, quest);
 }
 
+/** Same production editability as quest content: active/paused quest members. */
+export function canEditQuestTasks(
+  viewer: { id?: number | null; name?: string | null } | null | undefined,
+  quest: Pick<QuestRecord, 'leadPersonId' | 'leadName' | 'members' | 'status'>,
+): boolean {
+  return canChangeMilestoneStatus(viewer, quest);
+}
+
 export function milestoneEditorChrome(count: number): {
   addLabel: string;
   showInsertHint: boolean;

@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { QuestRecord } from '@hypha-platform/core/client';
+import type { QuestRecord, QuestTaskRecord } from '@hypha-platform/core/client';
 import { COMPACT_EDITOR_TOOLBAR_BUTTON_CLASS } from '@hypha-platform/ui';
 import {
   QuestDetailSubheading,
@@ -54,6 +54,24 @@ vi.mock('next-intl', () => ({
       'milestones.status.in_progress': 'In progress',
       'milestones.status.done': 'Done',
       'activity.proposalRejected': 'proposal rejected',
+      'tasks.milestoneHint':
+        'Click a milestone to see its description and tasks.',
+      'tasks.description': 'DESCRIPTION',
+      'tasks.owner': 'Owner',
+      'tasks.tab': 'TASKS',
+      'tasks.doneOfTotal': '{done} of {total} done',
+      'tasks.openBoard': 'OPEN BOARD',
+      'tasks.addTask': 'ADD TASK',
+      'tasks.addTaskHint': 'Opens New task with {milestone} selected',
+      'tasks.type.engineering': 'Engineering',
+      'tasks.status.todo': 'To do',
+      'tasks.onTasks': 'ON TASKS',
+      'milestones.removeWithTasks':
+        'Remove {name}? Its tasks will also be deleted.',
+      'milestones.removeConfirm': 'Remove milestone',
+      'milestones.removeKeep': 'Keep milestone',
+      'milestones.nameRequiredWithTasks':
+        'Name this milestone before saving. It still has tasks.',
     };
     return labels[key] ?? key;
   },
@@ -192,6 +210,57 @@ describe('quest detail presentation', () => {
     const description = screen.getByText('Write the first pass').closest('div');
     expect(description?.className).toContain('text-2');
     expect(description?.className).toContain('leading-relaxed');
+  });
+
+  it('gives inline milestone tasks padding, gaps, and a shared add-task button', () => {
+    const onAddTask = vi.fn();
+    render(
+      <QuestMilestonesCard
+        locale="en"
+        canEdit
+        onAddTask={onAddTask}
+        milestones={[
+          {
+            id: 2,
+            order: 2,
+            name: 'Review',
+            description: 'Notes',
+            dueDate: null,
+            ownerName: null,
+            status: 'in_progress',
+          },
+        ]}
+        tasks={[
+          taskRow({
+            slug: 'inline-task-1',
+            title: 'Inline Task 1',
+            milestoneId: 2,
+          }),
+          taskRow({
+            id: 12,
+            slug: 'qa-board-task-3',
+            title: 'QA Board Task 3',
+            milestoneId: 2,
+          }),
+        ]}
+      />,
+    );
+
+    const first = screen.getByTestId('quest-milestone-task-inline-task-1');
+    const second = screen.getByTestId('quest-milestone-task-qa-board-task-3');
+    const add = screen.getByTestId('quest-milestone-add-task-2');
+    expect(first.className).toContain('px-3');
+    expect(first.className).toContain('py-2.5');
+    expect(first.className).toContain('border');
+    expect(first.className).toContain('gap-3');
+    expect(first.parentElement?.className).toContain('space-y-2');
+    expect(second.className).toContain('py-2.5');
+    expect(add.tagName).toBe('BUTTON');
+    expect(add.className).toContain('min-h-10');
+    expect(add.className).toContain('border-dashed');
+    expect(add.className).not.toMatch(/(?:^|\s)h-8(?:\s|$)/);
+    fireEvent.click(add);
+    expect(onAddTask).toHaveBeenCalledWith(2);
   });
 
   it('shows the assigned member photo, or initials when there is none', () => {
@@ -673,6 +742,117 @@ describe('milestone editor', () => {
     expect(saved.map((row) => row.status)).toEqual(['done', 'in_progress']);
   });
 
+  it('asks before removing a milestone that has tasks, then deletes it on confirm', () => {
+    render(
+      <EditQuestMilestonesModal
+        open
+        onOpenChange={() => undefined}
+        milestones={[
+          {
+            id: 1,
+            name: 'Draft',
+            description: 'Notes',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+            tasks: [{ title: 'Draw columns', type: 'design' }],
+          },
+          {
+            id: 2,
+            name: 'Review',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+          },
+          {
+            id: 3,
+            name: 'Ship',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+          },
+        ]}
+        onSave={() => undefined}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('remove-milestone-1'));
+    expect(screen.getByTestId('remove-milestone-confirm')).toBeTruthy();
+    expect(screen.getByDisplayValue('Review')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Draft')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('cancel-remove-milestone'));
+    expect(screen.queryByTestId('remove-milestone-confirm')).toBeNull();
+    expect(screen.getByDisplayValue('Draft')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('remove-milestone-2'));
+    expect(screen.queryByTestId('remove-milestone-confirm')).toBeNull();
+    expect(screen.queryByDisplayValue('Review')).toBeNull();
+    expect(screen.getByDisplayValue('Draft')).toBeTruthy();
+    expect(screen.getByDisplayValue('Ship')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('remove-milestone-1'));
+    fireEvent.click(screen.getByTestId('confirm-remove-milestone'));
+    expect(screen.queryByTestId('remove-milestone-confirm')).toBeNull();
+    expect(screen.queryByDisplayValue('Draft')).toBeNull();
+    expect(screen.getByDisplayValue('Ship')).toBeTruthy();
+  });
+
+  it('blocks save when a blank-named milestone still has tasks', () => {
+    const onSave = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <EditQuestMilestonesModal
+        open
+        onOpenChange={onOpenChange}
+        milestones={[
+          {
+            id: 1,
+            name: '',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+            tasks: [{ title: 'Draw columns', type: 'design' }],
+          },
+          {
+            id: 2,
+            name: 'Review',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+          },
+        ]}
+        onSave={onSave}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId('milestone-name-required')).toBeTruthy();
+
+    const nameInputs = screen.getAllByPlaceholderText(
+      'e.g. Draft review with stewards',
+    );
+    fireEvent.change(nameInputs[0] as HTMLInputElement, {
+      target: { value: 'Draft' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const saved = onSave.mock.calls[0]?.[0] as Array<{ name: string }>;
+    expect(saved.map((row) => row.name)).toEqual(['Draft', 'Review']);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
   it('uses the milestone description editor size for the other section editors', () => {
     const onOpenChange = () => undefined;
     const assertCompactEditor = () => {
@@ -725,6 +905,31 @@ describe('milestone editor', () => {
   });
 });
 
+function taskRow(
+  overrides: Partial<QuestTaskRecord> &
+    Pick<QuestTaskRecord, 'slug' | 'title' | 'milestoneId'>,
+): QuestTaskRecord {
+  return {
+    id: 11,
+    questId: 1,
+    description: '',
+    status: 'todo',
+    type: 'engineering',
+    assigneeIds: [],
+    assignees: [],
+    checklist: [],
+    activity: [],
+    createdByPersonId: null,
+    createdByName: null,
+    createdByAvatarUrl: null,
+    chatRoomId: null,
+    messageCount: 0,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
 function questFixture(
   overrides: Partial<QuestRecord> & Pick<QuestRecord, 'slug' | 'name'>,
 ): QuestRecord {
@@ -769,6 +974,7 @@ function questFixture(
     members: [],
     deliverables: [],
     updates: [],
+    tasks: [],
     latestUpdateLine: null,
     latestUpdateAt: '2026-11-01T00:00:00.000Z',
     createdAt: '2026-11-01T00:00:00.000Z',

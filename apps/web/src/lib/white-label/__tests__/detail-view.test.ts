@@ -181,6 +181,8 @@ describe('link guard: served detail pages', () => {
       ['pipeline', 'track', ':'],
       ['quests', ':'],
       ['quests', ':', 'updates'],
+      ['quests', ':', 'tasks'],
+      ['quests', ':', 'tasks', ':'],
     ]);
   });
 

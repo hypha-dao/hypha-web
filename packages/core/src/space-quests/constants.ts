@@ -37,6 +37,34 @@ export const QUEST_MILESTONE_STATUSES = [
 
 export type QuestMilestoneStatus = (typeof QUEST_MILESTONE_STATUSES)[number];
 
+export const QUEST_TASK_STATUSES = [
+  'todo',
+  'in_progress',
+  'in_review',
+  'done',
+] as const;
+
+export type QuestTaskStatus = (typeof QUEST_TASK_STATUSES)[number];
+
+export const QUEST_TASK_TYPES = [
+  'design',
+  'engineering',
+  'research',
+  'content',
+  'qa',
+  'ops',
+] as const;
+
+export type QuestTaskType = (typeof QUEST_TASK_TYPES)[number];
+
+export const QUEST_TASK_ACTIVITY_KINDS = [
+  'created',
+  'assigned',
+  'status_changed',
+] as const;
+
+export type QuestTaskActivityKind = (typeof QUEST_TASK_ACTIVITY_KINDS)[number];
+
 export const QUEST_HEALTH_STATES = [
   'on_track',
   'at_risk',
@@ -124,6 +152,29 @@ export function isQuestMilestoneStatus(
   return (
     typeof value === 'string' &&
     (QUEST_MILESTONE_STATUSES as readonly string[]).includes(value)
+  );
+}
+
+export function isQuestTaskStatus(value: unknown): value is QuestTaskStatus {
+  return (
+    typeof value === 'string' &&
+    (QUEST_TASK_STATUSES as readonly string[]).includes(value)
+  );
+}
+
+export function isQuestTaskType(value: unknown): value is QuestTaskType {
+  return (
+    typeof value === 'string' &&
+    (QUEST_TASK_TYPES as readonly string[]).includes(value)
+  );
+}
+
+export function isQuestTaskActivityKind(
+  value: unknown,
+): value is QuestTaskActivityKind {
+  return (
+    typeof value === 'string' &&
+    (QUEST_TASK_ACTIVITY_KINDS as readonly string[]).includes(value)
   );
 }
 

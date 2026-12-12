@@ -8,26 +8,30 @@ import {
 } from '../../space-quest-tabs';
 
 describe('quest detail tabs', () => {
-  it('lists overview, updates, and settings', () => {
+  it('lists overview, updates, tasks, and settings', () => {
     expect(SPACE_QUEST_DETAIL_TABS).toEqual([
       'overview',
       'updates',
+      'tasks',
       'settings',
     ]);
     const links = spaceQuestDetailTabLinks('/en/dho/sandbox/quests/alpha');
     expect(links.map((tab) => tab.label)).toEqual([
       'OVERVIEW',
       'UPDATES',
+      'TASKS',
       'SETTINGS',
     ]);
     expect(links.map((tab) => tab.key)).toEqual([
       'overview',
       'updates',
+      'tasks',
       'settings',
     ]);
     expect(links.map((tab) => tab.href)).toEqual([
       '/en/dho/sandbox/quests/alpha',
       '/en/dho/sandbox/quests/alpha/updates',
+      '/en/dho/sandbox/quests/alpha/tasks',
       '/en/dho/sandbox/quests/alpha/settings',
     ]);
     expect(links.some((tab) => /participant/i.test(tab.label))).toBe(false);

@@ -40,11 +40,17 @@ const harness = vi.hoisted(() => ({
       id: 4,
       name: 'Alpha draft',
       updatedAt: new Date().toISOString(),
+      authorPersonId: 7,
+      authorName: 'Ada Lovelace',
+      chatRoomId: null,
     },
     {
       id: 5,
       name: 'Beta draft',
       updatedAt: new Date().toISOString(),
+      authorPersonId: 8,
+      authorName: 'Grace Hopper',
+      chatRoomId: null,
     },
   ],
   deleteQuestDraftRequest: vi.fn().mockResolvedValue(undefined),
@@ -99,6 +105,7 @@ vi.mock('@hypha-platform/core/client', () => ({
     status: string;
     proposalStatus?: string | null;
   }) => quest.status === 'proposed' && quest.proposalStatus === 'rejected',
+  useMe: () => ({ person: { id: 7, name: 'Ada', surname: 'Lovelace' } }),
   useSpaceBySlug: () => ({ space: { slug: 'sandbox' } }),
   useSpaceProposalsWeb3Rpc: () => ({ spaceProposalsIds: undefined }),
   useWithdrawnProposalsWeb3Rpc: () => ({
@@ -161,11 +168,17 @@ afterEach(() => {
       id: 4,
       name: 'Alpha draft',
       updatedAt: new Date().toISOString(),
+      authorPersonId: 7,
+      authorName: 'Ada Lovelace',
+      chatRoomId: null,
     },
     {
       id: 5,
       name: 'Beta draft',
       updatedAt: new Date().toISOString(),
+      authorPersonId: 8,
+      authorName: 'Grace Hopper',
+      chatRoomId: null,
     },
   ];
   harness.draftsEnabled = [];
@@ -174,7 +187,7 @@ afterEach(() => {
 });
 
 describe('quest list drafts', () => {
-  it('shows only the signed-in author’s drafts, with continue and delete', async () => {
+  it('shows space drafts, with continue for members and delete for the author', async () => {
     render(<SpaceQuestsSection spaceSlug="sandbox" />);
 
     const toolbar = screen.getByTestId('quest-list-toolbar');
@@ -208,7 +221,12 @@ describe('quest list drafts', () => {
 
     expect(screen.getByTestId('quest-draft-4')).toBeTruthy();
     expect(screen.getByText('Alpha draft')).toBeTruthy();
+    expect(screen.getByText('Beta draft')).toBeTruthy();
+    expect(screen.getByText(/Ada Lovelace/)).toBeTruthy();
+    expect(screen.getByText(/Grace Hopper/)).toBeTruthy();
     expect(screen.getAllByText(/drafts\.edited just now/)).toHaveLength(2);
+    expect(screen.getByTestId('delete-quest-draft-4')).toBeTruthy();
+    expect(screen.queryByTestId('delete-quest-draft-5')).toBeNull();
     expect(
       screen.getByTestId('continue-quest-draft-4').getAttribute('href'),
     ).toBe('/en/dho/sandbox/quests/new?draft=4');
@@ -249,7 +267,7 @@ describe('quest list drafts', () => {
     expect(screen.getByTestId('quest-draft-4')).toBeTruthy();
   });
 
-  it('hides My drafts when nobody is signed in', () => {
+  it('hides drafts when nobody is signed in', () => {
     harness.visible = false;
     render(<SpaceQuestsSection spaceSlug="sandbox" />);
     expect(screen.queryByTestId('quest-drafts-list')).toBeNull();

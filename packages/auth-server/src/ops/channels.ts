@@ -196,6 +196,35 @@ export async function renameChannel(
   });
 }
 
+/**
+ * Whether the channel's signal votes are also recorded on chain (the Signals contract). On for
+ * every channel unless it opts out; votes made while it is off are not recorded later. Any status
+ * but `revoked`; Hypha's own setting is changeable too.
+ */
+export async function setChannelOnchainVotes(
+  ctx: OpsContext,
+  input: { slug: string; enabled: boolean },
+): Promise<{ slug: string; publishVotesOnChain: boolean }> {
+  return inTransaction(ctx, async (tx) => {
+    const channel = await lockChannel(tx, input.slug);
+    expectStatus(channel, ['pending', 'active', 'suspended'], 'change');
+    await tx.query(
+      `update channels set publish_votes_onchain = $2, updated_at = now() where id = $1`,
+      [channel.id, input.enabled],
+    );
+    await writeAudit(tx, ctx.actor, {
+      action: 'channel.option',
+      channelId: channel.id,
+      detail: {
+        slug: channel.slug,
+        option: 'publish_votes_onchain',
+        value: input.enabled,
+      },
+    });
+    return { slug: channel.slug, publishVotesOnChain: input.enabled };
+  });
+}
+
 /** The audit row of a change of the channel's MCP resource row. */
 async function auditResource(
   ctx: OpsContext,

@@ -45,6 +45,8 @@ import {
   useCoherenceMutationsWeb2Rsc,
   useDeals,
   useEnsureDealRoom,
+  useEnsureQuestRoom,
+  parseQuestDraftChatSlug,
   useHookRegistry,
   useJwt,
   useMatrixUserIdsByPrivySubs,
@@ -1207,6 +1209,7 @@ export function HumanRightPanel(props: HumanRightPanelProps) {
     spaceQuestDraft,
     questChatRequested,
     closeHumanChatPanel,
+    coherenceChannel,
   } = useHumanChatPanel();
   const routeSpaceSlug = getDhoSpaceSlugFromPathname(pathname) || '';
   const section =
@@ -1214,7 +1217,9 @@ export function HumanRightPanel(props: HumanRightPanelProps) {
       ? spaceContextSection
       : null;
   const questDraft =
-    questChatRequested && spaceQuestDraft?.spaceSlug === routeSpaceSlug
+    questChatRequested &&
+    spaceQuestDraft?.spaceSlug === routeSpaceSlug &&
+    coherenceChannel !== 'quest'
       ? spaceQuestDraft
       : null;
 
@@ -1465,6 +1470,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   const { updateSpaceBySlug } = useSpaceMutationsWeb2Rsc(authToken);
   const { ensureSignalRoom } = useCoherenceMutationsWeb2Rsc(authToken);
   const ensureDealRoom = useEnsureDealRoom();
+  const { ensureQuestRoom, ensureQuestDraftRoom } = useEnsureQuestRoom();
 
   const hasSpaceActivityAccess = checkAccess(
     spaceActivityAccess,
@@ -1501,6 +1507,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   ensureSignalRoomRef.current = ensureSignalRoom;
   const ensureDealRoomRef = useRef(ensureDealRoom);
   ensureDealRoomRef.current = ensureDealRoom;
+  const ensureQuestRoomRef = useRef(ensureQuestRoom);
+  ensureQuestRoomRef.current = ensureQuestRoom;
+  const ensureQuestDraftRoomRef = useRef(ensureQuestDraftRoom);
+  ensureQuestDraftRoomRef.current = ensureQuestDraftRoom;
   const {
     open: sidebarOpen,
     isMobile: isSidebarMobile,
@@ -1712,6 +1722,42 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       COHERENCE_ROOM_JOIN_TIMEOUT_MS,
     );
   }, []);
+
+  /** The quest's discussion room: the stored one, or one the server links now. */
+  const getQuestRoom = useCallback((spaceSlug: string, questSlug: string) => {
+    const key = `quest:${spaceSlug.trim()}:${questSlug.trim()}`;
+    return shareSignalRoomRequest(
+      signalRoomInFlightRef.current,
+      key,
+      () =>
+        openSignalRoom({
+          slug: questSlug,
+          ensure: () => ensureQuestRoomRef.current({ spaceSlug, questSlug }),
+          join: (id) => matrixRef.current.joinRoom(id),
+        }),
+      COHERENCE_ROOM_JOIN_TIMEOUT_MS,
+    );
+  }, []);
+
+  /** The draft's discussion room: the stored one, or one the server links now. */
+  const getQuestDraftRoom = useCallback(
+    (spaceSlug: string, draftId: number) => {
+      const key = `quest-draft:${spaceSlug.trim()}:${draftId}`;
+      return shareSignalRoomRequest(
+        signalRoomInFlightRef.current,
+        key,
+        () =>
+          openSignalRoom({
+            slug: String(draftId),
+            ensure: () =>
+              ensureQuestDraftRoomRef.current({ spaceSlug, draftId }),
+            join: (id) => matrixRef.current.joinRoom(id),
+          }),
+        COHERENCE_ROOM_JOIN_TIMEOUT_MS,
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
     setMentionDisplayOverride({});
@@ -3256,6 +3302,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     ? tCommon('joinSpaceToUse')
     : archivedGroup
     ? t('archivedGroupReadOnly')
+    : isJoining
+    ? t('connectionReconnectingDescription')
     : undefined;
 
   useEffect(() => {
@@ -4775,14 +4823,47 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
             });
           }
           if (!targetRoomId) return;
+        } else if (coherenceChannel === 'quest') {
+          const draftId = parseQuestDraftChatSlug(coherenceSlug?.trim() ?? '');
+          const questSlug = coherenceSlug?.trim() ?? '';
+          if (
+            !openingSpaceSlug ||
+            blockSpaceChatForMembership ||
+            (!draftId && !questSlug)
+          ) {
+            setIsJoining(false);
+            return;
+          }
+          const isCurrent = () =>
+            !cancelled && joinEpochRef.current === joinEpoch;
+          const openQuest = () =>
+            draftId
+              ? getQuestDraftRoom(openingSpaceSlug, draftId)
+              : getQuestRoom(openingSpaceSlug, questSlug);
+          if (targetRoomId) {
+            const openedRoomId = await openQuest();
+            if (!isCurrent()) return;
+            targetRoomId = openedRoomId;
+          } else {
+            targetRoomId = await openSignalThreadRoom({
+              open: openQuest,
+              isCurrent,
+              onOpened: (openedRoomId) =>
+                openCoherenceChat(
+                  openedRoomId,
+                  coherenceTitle || '',
+                  questSlug,
+                  coherenceDescription,
+                  openingSpaceSlug,
+                  { channel: 'quest' },
+                ),
+            });
+          }
+          if (!targetRoomId) return;
         } else if (!targetRoomId) {
           // If no room exists yet, only create one when we can link it back
-          if (
-            !coherenceSlug ||
-            blockSpaceChatForMembership ||
-            coherenceChannel === 'quest'
-          ) {
-            // Cannot persist without a slug — skip room creation (quest rooms are server-provisioned)
+          if (!coherenceSlug || blockSpaceChatForMembership) {
+            // Cannot persist without a slug — skip room creation
             setIsJoining(false);
             return;
           }
@@ -7664,6 +7745,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                     ) : null}
                     {coherenceChannel === 'quest' &&
                     coherenceSlug?.trim() &&
+                    parseQuestDraftChatSlug(coherenceSlug.trim()) == null &&
                     (coherenceSpaceSlug?.trim() || spaceSlug) ? (
                       <QuestDiscussionHelper
                         spaceSlug={

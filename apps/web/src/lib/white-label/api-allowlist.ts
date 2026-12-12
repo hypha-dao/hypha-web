@@ -147,7 +147,7 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
   pattern: string;
   needs: CreateAction;
 }[] = [
-  // Quest drafts (the viewer's own; the handler scopes them to the person).
+  // Quest drafts (space members; delete stays author-only in the handler).
   {
     methods: ['GET', 'POST'],
     pattern: '/api/v1/spaces/:slug/quests/drafts',
@@ -156,6 +156,11 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
   {
     methods: ['GET', 'DELETE'],
     pattern: '/api/v1/spaces/:slug/quests/drafts/:draftId',
+    needs: 'quest',
+  },
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/drafts/:draftId/room',
     needs: 'quest',
   },
   // The draft helper (an LLM call). The route itself refuses a host unless the
@@ -178,12 +183,27 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
     pattern: '/api/v1/spaces/:slug/quests/:questSlug',
     needs: 'quest',
   },
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/room',
+    needs: 'quest',
+  },
   // Post a quest update (the Updates tab form). The core checks that the
   // actor may post on that quest; `:questSlug` never takes the static route
   // names (`RESERVED_QUEST_SLUGS`).
   {
     methods: ['POST'],
     pattern: '/api/v1/spaces/:slug/quests/:questSlug/updates',
+    needs: 'quest',
+  },
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/tasks',
+    needs: 'quest',
+  },
+  {
+    methods: ['PATCH'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/tasks/:taskSlug',
     needs: 'quest',
   },
   // Compass (#2901). PATCH: save a section's draft, suggest or cancel its
