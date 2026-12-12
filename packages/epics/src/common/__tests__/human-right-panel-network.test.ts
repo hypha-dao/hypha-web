@@ -128,18 +128,9 @@ describe('network room join guard', () => {
     );
   });
 
-  it('does not put a signal join slug on quest channel call links', () => {
-    expect(source).toContain('const callJoinNotificationTarget = useMemo');
-    expect(source).toContain(
-      "mode === 'coherence' &&\n        (!coherenceChannel || coherenceChannel === 'signal')",
-    );
-    expect(source).toContain(
-      '[spaceSlug, roomId, pathname, mode, coherenceSlug, coherenceChannel]',
-    );
-    const fallbackAt = source.indexOf('buildCallJoinHref({\n            lang,');
-    expect(fallbackAt).toBeGreaterThan(-1);
-    expect(source.slice(fallbackAt, fallbackAt + 420)).toContain(
-      "!coherenceChannel || coherenceChannel === 'signal'",
-    );
+  it('takes the call-link signal slug from the tested helper', () => {
+    // The classification itself is tested in signal-page-slug.test.ts.
+    expect(source).toContain('const openSignalSlug = openSignalThreadSlug({');
+    expect(source).toContain('signalSlug: openSignalSlug');
   });
 });

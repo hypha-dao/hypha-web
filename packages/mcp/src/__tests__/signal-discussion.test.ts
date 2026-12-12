@@ -28,7 +28,7 @@ async function call(
 }
 
 const refs = { spaceSlug: 'alpha', signalSlug: 'coh-1' };
-const URL_OF_SIGNAL = 'https://app.example/en/dho/alpha/coherence?signal=coh-1';
+const URL_OF_SIGNAL = 'https://app.example/en/dho/alpha/coherence/signal/coh-1';
 
 const discussion = (): SignalDiscussion =>
   ({

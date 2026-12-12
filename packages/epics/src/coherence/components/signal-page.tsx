@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Download } from 'lucide-react';
 import { getSignalPath } from '../../common/get-path-function';
 import { RecordPager } from '../../common/record-pager';
@@ -47,6 +48,7 @@ import { SignalUpvoteButton } from './signal-upvote-button';
 import { useVoteEnabled } from '../../common/action-capabilities';
 import { SignalVideoPlayer } from './signal-video-player';
 import { LegacySignalFieldsDetail } from './legacy-signal-fields/legacy-signal-fields-detail';
+import { consumeSkipSignalArrivalOpen } from '../../common/signal-page-slug';
 
 /**
  * Column gap for Created by / Created / Last reply / Discussion.
@@ -179,16 +181,32 @@ export function SignalPage({
       signal.slug,
       signal.description ?? null,
       spaceSlug,
+      { itemHref: getSignalPath(lang, spaceSlug, signal.slug) },
     );
-  }, [openCoherenceChat, signal, spaceSlug]);
+  }, [lang, openCoherenceChat, signal, spaceSlug]);
 
+  // Open once per signal, and again when a link to another message of it
+  // arrives (the panel may have been switched to another thread meanwhile).
+  const msgParam = useSearchParams()?.get('msg')?.trim() ?? '';
+  // The panel removes `msg` once it shows the message; that is not a new
+  // link, so only a new non-empty `msg` opens again.
   const openedDiscussionSlug = React.useRef<string | null>(null);
+  const openedDiscussionMsg = React.useRef<string>('');
   React.useEffect(() => {
     if (!humanChatEnabled || !signal?.slug) return;
-    if (openedDiscussionSlug.current === signal.slug) return;
+    // The panel removes `msg` after showing it; a later link to it is new.
+    if (!msgParam) openedDiscussionMsg.current = '';
+    const newSignal = openedDiscussionSlug.current !== signal.slug;
+    const newMsg = !!msgParam && openedDiscussionMsg.current !== msgParam;
+    if (!newSignal && !newMsg) return;
     openedDiscussionSlug.current = signal.slug;
+    openedDiscussionMsg.current = msgParam;
+    // A phone logo tap closed the panel on purpose; do not cover the page again.
+    if (newSignal && !msgParam && consumeSkipSignalArrivalOpen(signal.slug)) {
+      return;
+    }
     openChat();
-  }, [humanChatEnabled, openChat, signal?.slug]);
+  }, [humanChatEnabled, openChat, signal?.slug, msgParam]);
 
   const signalChatRef = React.useRef({
     mode: chatMode,

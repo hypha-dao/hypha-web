@@ -314,7 +314,7 @@ export const TOOLS = {
     description: [
       'Get one signal of a Hypha space by its slug, with its whole description: its type, tags and board (shown as its domain in Hypha), the votes it received, the user’s own vote, the number of messages in its discussion (read them with `hypha_get_signal_discussion`), and who created it and through which path.',
       'A signal enters a space and signifies something; it commits nobody. Commitments are quests (`hypha_get_quest`).',
-      'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
+      'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `/signal/`; older links carry it after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
       'Results depend on the user’s permissions: a signal of another space, or of a space the user may not see, is reported as not found. An archived signal is returned with `archived: true`.',
       'Voters are counted, never named.',
       SIGNAL_DETAIL_LEGACY_LINE,
@@ -330,7 +330,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       signalSlug:
-        'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `signal=`.',
+        'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `/signal/` (older links: after `signal=`).',
     },
   },
   hypha_get_signal_discussion: {
@@ -341,7 +341,7 @@ export const TOOLS = {
       'Reading never adds the user to the discussion and tells nobody. `participant` says whether they already take part in it; if not, members and delegates of the space still get to read it.',
       'Edited messages show their latest text; deleted ones are left out. Attachments are counted by kind, not returned. People mentioned in a text appear by name, or as `@member` when the name is not known.',
       '`hasDiscussion: false` means it has not started yet: it starts when a member opens the signal in Hypha or comments on it, also with `hypha_comment_signal`. An archived signal’s discussion can still be read.',
-      'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
+      'Never guess a slug: use the one the user gave (in a Hypha signal link, the part after `/signal/`; older links carry it after `signal=`), or find the signal with `hypha_list_signals`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
       'A signal of another space, or of a space the user may not see, is reported as not found.',
       'Read-only.',
       UNTRUSTED_LINE,
@@ -368,7 +368,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       signalSlug:
-        'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `signal=`.',
+        'The signal slug, as returned by `hypha_list_signals` or found in a Hypha signal link after `/signal/` (older links: after `signal=`).',
       cursor:
         'Paging cursor: the `nextCursor` of the previous result, for older messages.',
       pageSize: 'Messages per page, 1 to 50. Default 20.',

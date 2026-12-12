@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildHyphaChatMentionDeepLinkUrl,
+  buildHyphaChatMessageUrl,
   setSignalSearchParam,
 } from '../human-chat-message-link';
 
@@ -16,7 +17,7 @@ describe('buildHyphaChatMentionDeepLinkUrl', () => {
         origin: 'https://app.hypha.earth',
       }),
     ).toBe(
-      'https://app.hypha.earth/en/dho/hypha-energy?signal=my-signal&msg=%24abc123',
+      'https://app.hypha.earth/en/dho/hypha-energy/coherence/signal/my-signal?msg=%24abc123',
     );
   });
 
@@ -63,5 +64,17 @@ describe('setSignalSearchParam', () => {
         null,
       ),
     ).toBe('/en/dho/hypha-platform/coherence?priority=high');
+  });
+});
+describe('buildHyphaChatMessageUrl signal thread', () => {
+  it('links a signal thread message to the signal page', () => {
+    expect(
+      buildHyphaChatMessageUrl('/en/dho/hypha/overview', '!r', '$e', 'coh-1'),
+    ).toBe('/en/dho/hypha/coherence/signal/coh-1?msg=%24e');
+  });
+  it('keeps the space link without a signal', () => {
+    expect(buildHyphaChatMessageUrl('/en/dho/hypha/overview', '!r', '$e')).toBe(
+      '/en/dho/hypha?msg=%24e',
+    );
   });
 });

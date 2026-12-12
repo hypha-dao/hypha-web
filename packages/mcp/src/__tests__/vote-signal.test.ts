@@ -119,7 +119,7 @@ describe('hypha_vote_signal', () => {
       items: [
         {
           signalSlug: 'coh-1',
-          url: 'https://app.example/en/dho/alpha/coherence?signal=coh-1',
+          url: 'https://app.example/en/dho/alpha/coherence/signal/coh-1',
           outcome: 'ok',
           changed: true,
           vote: 'up',
@@ -128,7 +128,7 @@ describe('hypha_vote_signal', () => {
         },
         {
           signalSlug: 'coh-2',
-          url: 'https://app.example/en/dho/alpha/coherence?signal=coh-2',
+          url: 'https://app.example/en/dho/alpha/coherence/signal/coh-2',
           outcome: 'archived',
           changed: false,
           vote: null,

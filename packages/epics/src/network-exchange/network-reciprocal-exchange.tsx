@@ -1,5 +1,6 @@
 'use client';
 
+import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { formatDistanceToNowStrict } from 'date-fns';
@@ -1272,7 +1273,11 @@ export function NetworkReciprocalExchange({
                     cardImages.length > 0 ||
                     signalDocuments.length > 0,
                 );
-                const signalHref = `/${lang}/dho/${signal.spaceSlug}/coherence?signal=${signal.slug}`;
+                const signalHref = signalDetailPath(
+                  lang,
+                  signal.spaceSlug,
+                  signal.slug,
+                );
                 const dueLabel = signal.dueAt
                   ? formatSignalDueDateLabel(signal.dueAt)
                   : null;
