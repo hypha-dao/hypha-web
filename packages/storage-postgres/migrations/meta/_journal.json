@@ -834,6 +834,13 @@
       "when": 1796496078073,
       "tag": "0118_channel_source_purpose",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796582478073,
+      "tag": "0119_channel_publish_votes_onchain",
+      "breakpoints": true
     }
   ]
 }

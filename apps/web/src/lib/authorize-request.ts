@@ -121,7 +121,14 @@ export const CHANNEL_REFUSAL_MESSAGES: Record<
 };
 
 /** The channel a request resolved to: what the tools read and write in. */
-export type ResolvedChannel = { id: string; slug: string };
+export type ResolvedChannel = {
+  id: string;
+  slug: string;
+  /** The scopes the channel's grant allows this app: the limit the write check asks against. */
+  ceiling: readonly string[];
+  /** Whether the channel's signal votes are also recorded on chain. */
+  publishVotesOnChain: boolean;
+};
 
 export type AuthorizeResult =
   | { ok: false; response: Response }
@@ -133,7 +140,12 @@ export type AuthorizeResult =
             caller: Extract<Caller, { kind: 'user' }>;
             channel: ResolvedChannel;
           }
-        | { kind: 'refused'; refusal: Refusal };
+        | {
+            kind: 'refused';
+            refusal: Refusal;
+            /** Who was refused, when known, for the write log line (ids only). */
+            audit?: { channelId?: string; personId?: number };
+          };
       /** For the log line only (allow-listed fields), never for decisions. */
       clientId: string;
     };
@@ -345,7 +357,12 @@ export async function authorizeRequest(
             },
           }
         : caller,
-      channel: { id: channel.channelId, slug: channel.slug },
+      channel: {
+        id: channel.channelId,
+        slug: channel.slug,
+        ceiling: channel.ceiling,
+        publishVotesOnChain: channel.publishVotesOnChain,
+      },
     },
   };
 }

@@ -10,6 +10,7 @@ import {
   reactivateChannel,
   reactivateClient,
   renameChannel,
+  setChannelOnchainVotes,
   revokeChannel,
   revokeClient,
   rotateClient,
@@ -105,6 +106,8 @@ run('every command is atomic', () => {
         createChannel(failing, { slug: 'fresh', displayName: 'Fresh' }),
       'channel rename': () =>
         renameChannel(failing, { slug: 'pending-one', newSlug: 'renamed' }),
+      'channel onchain-votes': () =>
+        setChannelOnchainVotes(failing, { slug: 'live-one', enabled: false }),
       'channel activate': () =>
         activateChannel(failing, { slug: 'pending-one' }),
       'channel suspend': () => suspendChannel(failing, { slug: 'live-one' }),

@@ -100,6 +100,7 @@ function setup(
         'signals:write',
         'quests:write',
       ],
+      publishVotesOnChain: true,
     }),
     featuresFor: () => features as never,
     spaceUrl: (slug) => `https://app.example/en/dho/${slug}/overview`,
@@ -448,6 +449,100 @@ describe('the write tool and the step-up (#2744)', () => {
       expectHeaders(r);
     }
     expect(createSignal).not.toHaveBeenCalled();
+  });
+
+  describe('asking for more permission only when it can be granted', () => {
+    const writeArguments = {
+      name: 'hypha_create_signal',
+      arguments: {
+        spaceSlug: 'a-space',
+        type: 'Need',
+        title: 'A title',
+        description: 'A description',
+      },
+    };
+    const noWriteCeiling = {
+      resolveChannel: async () => ({
+        ok: true as const,
+        channelId: HYPHA_ID,
+        slug: 'hypha',
+        ceiling: ['spaces:read', 'offline_access'],
+        publishVotesOnChain: true,
+      }),
+    };
+
+    it('a scope the channel ceiling does not hold is refused, not asked for again', async () => {
+      const made = setup(WRITES, { resolve, ...noWriteCeiling });
+      (made.features as Record<string, unknown>).createSignal = createSignal;
+      const token = await issuer.sign(AUDIENCE, {
+        scope: 'spaces:read signals:write',
+      });
+      // Not a 403 step-up (the app could ask again and never get the scope): a tool error.
+      const client = await connectClient(made.handlers, token);
+      const r = await client.callTool(writeArguments);
+      expect(r.isError).toBe(true);
+      expect(JSON.stringify(r.content)).toContain(
+        'does not allow this app to write',
+      );
+      expect(createSignal).not.toHaveBeenCalled();
+      await client.close();
+      // One audit line for the refused write, with who was refused (ids only).
+      const writes = made.logs.filter(
+        (l) => (l as { tool?: string }).tool === 'hypha_create_signal',
+      );
+      expect(writes).toEqual([
+        expect.objectContaining({
+          outcome: 'scope_not_allowed',
+          write: { channelId: HYPHA_ID, personId: 1 },
+        }),
+      ]);
+    });
+
+    it('a scope the authorization server cannot grant this app is refused too', async () => {
+      const grantableScopes = vi.fn(async () => ['spaces:read']);
+      const made = setup(WRITES, { resolve, grantableScopes });
+      (made.features as Record<string, unknown>).createSignal = createSignal;
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      const client = await connectClient(made.handlers, token);
+      const r = await client.callTool(writeArguments);
+      expect(r.isError).toBe(true);
+      expect(JSON.stringify(r.content)).toContain(
+        'does not allow this app to write',
+      );
+      await client.close();
+      expect(grantableScopes).toHaveBeenCalledWith(
+        expect.objectContaining({ clientId: expect.any(String) }),
+      );
+    });
+
+    it('a scope it can grant still gets the step-up; a failing check falls back to the channel limits', async () => {
+      const ok = setup(WRITES, {
+        resolve,
+        grantableScopes: async () => ['spaces:read', 'signals:write'],
+      });
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      expect((await ok.handlers.mcp(rpc(token, callWrite))).status).toBe(403);
+      const failing = setup(WRITES, {
+        resolve,
+        grantableScopes: async () => {
+          throw new Error('db down');
+        },
+      });
+      expect((await failing.handlers.mcp(rpc(token, callWrite))).status).toBe(
+        403,
+      );
+    });
+
+    it('a normal request never asks the authorization server', async () => {
+      const grantableScopes = vi.fn(async () => []);
+      const made = setup(WRITES, { resolve, grantableScopes });
+      (made.features as Record<string, unknown>).createSignal = createSignal;
+      const token = await issuer.sign(AUDIENCE, {
+        scope: 'spaces:read signals:write',
+      });
+      await made.handlers.mcp(rpc(token, callWrite));
+      expect(grantableScopes).not.toHaveBeenCalled();
+    });
   });
 
   it.each(['hypha_update_signal', 'hypha_vote_signal', 'hypha_comment_signal'])(
@@ -823,6 +918,7 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
       channelId: 'amsterdam-id',
       slug: 'amsterdam',
       ceiling: ['spaces:read', 'offline_access'],
+      publishVotesOnChain: true,
     }));
     const amsterdamFeatures = {
       listSpaces: vi.fn(async () => emptyList),
@@ -849,10 +945,9 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
         audienceChannels: ['amsterdam'],
       }),
     );
-    expect(featuresFor).toHaveBeenCalledWith({
-      id: 'amsterdam-id',
-      slug: 'amsterdam',
-    });
+    expect(featuresFor).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'amsterdam-id', slug: 'amsterdam' }),
+    );
     expect(amsterdamFeatures.listSpaces).toHaveBeenCalledTimes(1);
     // Hypha's features (its database) are never reached from Amsterdam's URL.
     expect(features.listSpaces).not.toHaveBeenCalled();
@@ -872,6 +967,7 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
                 channelId: HYPHA_ID,
                 slug: 'hypha',
                 ceiling: ['spaces:read', 'offline_access'],
+                publishVotesOnChain: true,
               }
             : { ok: false, code: 'grant_inactive' },
       },
@@ -985,6 +1081,7 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
       channelId: HYPHA_ID,
       slug: 'hypha',
       ceiling: ['spaces:read', 'offline_access'],
+      publishVotesOnChain: true,
     }));
     const { handlers } = setup({}, { resolveChannel });
     await handlers.mcp(

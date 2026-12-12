@@ -212,6 +212,34 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
     });
 
     describe('resolveChannelAccess (on every request)', () => {
+      it('reads the channel setting for the on-chain vote record: on by default, off after an opt-out', async () => {
+        const read = () =>
+          resolve({
+            clientId: AMS_APP,
+            channelSlug: SLUG,
+            audienceChannels: [SLUG],
+          });
+        expect(await read()).toMatchObject({
+          ok: true,
+          publishVotesOnChain: true,
+        });
+        await q(
+          `update channels set publish_votes_onchain = false where id = $1`,
+          [channelId],
+        );
+        try {
+          expect(await read()).toMatchObject({
+            ok: true,
+            publishVotesOnChain: false,
+          });
+        } finally {
+          await q(
+            `update channels set publish_votes_onchain = true where id = $1`,
+            [channelId],
+          );
+        }
+      });
+
       it("the second channel's own client reaches that channel's data, and only it", async () => {
         const access = await resolve({
           clientId: AMS_APP,
@@ -223,6 +251,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
           channelId,
           slug: SLUG,
           ceiling: ['spaces:read', 'offline_access'],
+          publishVotesOnChain: true,
         });
         // The one resolver now gives that channel's own database.
         const conn = data.connectionFor({
@@ -371,6 +400,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
           channelId: tables.HYPHA_CHANNEL_ID,
           slug: 'hypha',
           ceiling: ['spaces:read', 'offline_access', 'signals:write'],
+          publishVotesOnChain: true,
         });
         expect(opened.length).toBe(before);
         expect(

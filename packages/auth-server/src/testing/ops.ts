@@ -37,7 +37,7 @@ export async function snapshot(pool: h.Harness['pool']): Promise<string> {
   const tables: [string, string][] = [
     [
       'channels',
-      'select id, slug, display_name, owner_person_id, status, revoked_at is null as live from channels order by id',
+      'select id, slug, display_name, owner_person_id, status, revoked_at is null as live, publish_votes_onchain from channels order by id',
     ],
     [
       'client_profiles',

@@ -22,6 +22,7 @@ import {
 import {
   authorizeRequest,
   type AuthorizeDeps,
+  type AuthorizeResult,
   type RateSlot,
   type ResolvedChannel,
   type ResolveResult,
@@ -38,6 +39,16 @@ export type McpRequestDeps = {
    */
   resolveChannel(input: ChannelAccessInput): Promise<ChannelAccess>;
   bindPerson: AuthorizeDeps['bindPerson'];
+  /**
+   * The scopes this app can finally be granted on the channel (the authorization server's one
+   * rule). Asked only when a write scope is missing, never on a normal request. Without it, the
+   * channel's ceiling within the resource's scopes is used.
+   */
+  grantableScopes?(input: {
+    clientId: string;
+    resource: string;
+    ceiling: readonly string[];
+  }): Promise<readonly string[]>;
   /** The feature functions, bound to the channel the request resolved to (its data source). */
   featuresFor(channel: ResolvedChannel): McpFeatures;
   /**
@@ -167,6 +178,25 @@ export function stepUpScopes(
   return out;
 }
 
+type McpAccessOf = Extract<AuthorizeResult, { ok: true }>['access'];
+
+/** Whether a missing write scope can be obtained by asking again. */
+async function scopeCanBeGranted(
+  scope: string,
+  input: { clientId: string; resource: string; ceiling: readonly string[] },
+  supported: readonly string[],
+  grantable: McpRequestDeps['grantableScopes'],
+): Promise<boolean> {
+  const withinCeiling = supported.filter((s) => input.ceiling.includes(s));
+  if (!grantable) return withinCeiling.includes(scope);
+  try {
+    return (await grantable(input)).includes(scope);
+  } catch {
+    // The check itself failed: fall back to the channel's own limits, never loop on a guess.
+    return withinCeiling.includes(scope);
+  }
+}
+
 function hostOf(request: Request): string {
   return (
     request.headers.get('host') ?? new URL(request.url).host
@@ -274,10 +304,43 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
       slot: deps.slot,
     });
     if (!authorized.ok) return authorized.response;
+    let access: McpAccessOf = authorized.access;
 
     if (active.writesEnabled) {
       const needed = await missingWriteScope(request, authorized.access);
-      if (needed) {
+      // Asking for more permission only helps when the scope can be granted; otherwise the app
+      // would ask again and never get it (the ceiling or the app's kind removes it).
+      const canBeGranted =
+        needed && authorized.access.kind === 'caller'
+          ? await scopeCanBeGranted(
+              needed.scope,
+              {
+                clientId: authorized.clientId,
+                resource: target.audience,
+                ceiling: authorized.access.channel.ceiling,
+              },
+              target.scopesSupported,
+              deps.grantableScopes,
+            )
+          : true;
+      if (needed && !canBeGranted) {
+        // The tool's own audit line records this refusal (once), with who was refused.
+        access = {
+          kind: 'refused',
+          refusal: {
+            code: 'scope_not_allowed',
+            message:
+              'This substrate does not allow this app to write here. Ask the people who run the substrate to allow it.',
+          },
+          audit:
+            authorized.access.kind === 'caller'
+              ? {
+                  channelId: authorized.access.channel.id,
+                  personId: authorized.access.caller.person.id,
+                }
+              : {},
+        };
+      } else if (needed) {
         // A refused write still gets its audit line (ids only, never the arguments).
         const person =
           authorized.access.kind === 'caller'
@@ -310,7 +373,6 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
       }
     }
 
-    const { access } = authorized;
     // The tools read and write in the channel the request resolved to; a refused request calls no
     // feature (every tool answers with the refusal), so it gets no channel.
     const features: McpFeatures =
