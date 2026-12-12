@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { Radio } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   stripMarkdownToPlain,
@@ -13,6 +12,7 @@ import {
   getSignalPath,
   SignalCategoryTag,
   SignalUpvoteControl,
+  SPACE_SECTION_NAV_ICONS,
 } from '@hypha-platform/epics';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -152,7 +152,7 @@ export function OverviewTopSignalsWidget({
       ) : rows.length === 0 ? (
         <OverviewEmptyState
           layout={placement === 'rail' ? 'stack' : 'split'}
-          icon={Radio}
+          icon={SPACE_SECTION_NAV_ICONS.coherence}
           title={t('topSignalsEmpty')}
           description={t('topSignalsEmptyBody')}
           action={

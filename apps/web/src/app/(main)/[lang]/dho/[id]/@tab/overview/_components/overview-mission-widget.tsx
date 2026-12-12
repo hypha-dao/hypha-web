@@ -1,14 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  FileCheck2,
-  Radio,
-  Scroll,
-  UsersRound,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   officialSectionMarkdown,
@@ -17,6 +10,7 @@ import {
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
 import {
+  SPACE_SECTION_NAV_ICONS,
   useSpaceContext,
   useSpaceDocumentsWithStatuses,
   useSpaceQuests,
@@ -31,6 +25,7 @@ import {
 } from './overview-ops-helpers';
 import {
   OVERVIEW_CARD_TITLE,
+  OVERVIEW_HEADER_ICON,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
@@ -125,12 +120,13 @@ export function OverviewMissionWidget({
     placement === 'rail'
       ? 'grid grid-cols-2 gap-3 sm:gap-4'
       : 'grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4';
+  const MissionIcon = SPACE_SECTION_NAV_ICONS.context;
 
   const stats = [
     {
       key: 'members',
       href: `${home}/members`,
-      icon: UsersRound,
+      icon: SPACE_SECTION_NAV_ICONS.members,
       label: t('missionStatMembers'),
       value: membersTotal,
       sub: t('missionMembersSub', {
@@ -141,7 +137,7 @@ export function OverviewMissionWidget({
     {
       key: 'quests',
       href: `${home}/quests`,
-      icon: Scroll,
+      icon: SPACE_SECTION_NAV_ICONS.quests,
       label: t('missionStatQuests'),
       value: questsTotal,
       sub:
@@ -155,7 +151,7 @@ export function OverviewMissionWidget({
     {
       key: 'signals',
       href: `${home}/coherence`,
-      icon: Radio,
+      icon: SPACE_SECTION_NAV_ICONS.coherence,
       label: t('missionStatSignals'),
       value: openSignals.length,
       sub: t('missionSignalsSub', { count: signalsNewWeek }),
@@ -163,7 +159,7 @@ export function OverviewMissionWidget({
     {
       key: 'agreements',
       href: `${home}/agreements`,
-      icon: FileCheck2,
+      icon: SPACE_SECTION_NAV_ICONS.agreements,
       label: t('missionStatAgreements'),
       value: passedCount,
       sub:
@@ -177,6 +173,11 @@ export function OverviewMissionWidget({
     <div className="flex min-w-0 flex-col gap-6">
       <OverviewWidgetShell className="flex flex-col gap-4 sm:gap-5">
         <div className="flex min-w-0 items-center gap-2">
+          <MissionIcon
+            className={OVERVIEW_HEADER_ICON}
+            strokeWidth={1.5}
+            aria-hidden
+          />
           <h2 className={`${OVERVIEW_CARD_TITLE} flex-1`}>
             {title ?? t('missionLabel')}
           </h2>

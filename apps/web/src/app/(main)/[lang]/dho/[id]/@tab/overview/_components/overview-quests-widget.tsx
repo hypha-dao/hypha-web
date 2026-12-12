@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Flag, ListChecks } from 'lucide-react';
+import { ArrowRight, Flag } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   questHealthDisplay,
@@ -9,7 +9,11 @@ import {
   useMe,
   type QuestRecord,
 } from '@hypha-platform/core/client';
-import { PersonAvatar, useSpaceQuests } from '@hypha-platform/epics';
+import {
+  PersonAvatar,
+  SPACE_SECTION_NAV_ICONS,
+  useSpaceQuests,
+} from '@hypha-platform/epics';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useMembers } from '@web/hooks/use-members';
@@ -192,7 +196,7 @@ export function OverviewQuestsWidget({
       ) : quests.length === 0 ? (
         <OverviewEmptyState
           layout={placement === 'rail' ? 'stack' : 'split'}
-          icon={ListChecks}
+          icon={SPACE_SECTION_NAV_ICONS.quests}
           title={t('questsEmpty')}
           description={t('questsEmptyBody')}
           action={

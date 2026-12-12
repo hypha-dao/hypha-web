@@ -1,10 +1,12 @@
 'use client';
 
 import useSWR from 'swr';
-import { Wallet } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
-import { useDisplayCurrency } from '@hypha-platform/epics';
+import {
+  SPACE_SECTION_NAV_ICONS,
+  useDisplayCurrency,
+} from '@hypha-platform/epics';
 import { Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -15,6 +17,7 @@ import {
 } from './overview-ops-helpers';
 import {
   OVERVIEW_CARD_TITLE,
+  OVERVIEW_HEADER_ICON,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
@@ -60,6 +63,7 @@ export function OverviewLiquidTreasuryWidget({
     rows.every((row) => row.value <= 0) &&
     Number(balance) <= 0;
   const sideBySide = placement === 'main';
+  const TreasuryIcon = SPACE_SECTION_NAV_ICONS.treasury;
 
   return (
     <OverviewWidgetShell
@@ -69,9 +73,16 @@ export function OverviewLiquidTreasuryWidget({
       )}
     >
       <div className="flex min-w-0 flex-col gap-2.5">
-        <h2 className={OVERVIEW_CARD_TITLE}>
-          {title ?? t('liquidTreasuryTitle')}
-        </h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <TreasuryIcon
+            className={OVERVIEW_HEADER_ICON}
+            strokeWidth={1.5}
+            aria-hidden
+          />
+          <h2 className={`${OVERVIEW_CARD_TITLE} flex-1`}>
+            {title ?? t('liquidTreasuryTitle')}
+          </h2>
+        </div>
         {isLoading ? (
           <OverviewRowsSkeleton rows={2} />
         ) : error ? (
@@ -92,7 +103,7 @@ export function OverviewLiquidTreasuryWidget({
           <OverviewEmptyState
             framed={false}
             layout="stack"
-            icon={Wallet}
+            showIcon={false}
             title={t('liquidTreasuryEmptyTitle')}
             description={t('liquidTreasuryEmptyBody')}
           />

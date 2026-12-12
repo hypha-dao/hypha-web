@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { ArrowRight, type LucideIcon } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 export function OverviewQuiet({ children }: { children: ReactNode }) {
   return <p className="text-2 text-neutral-11">{children}</p>;
@@ -46,6 +46,8 @@ export function OverviewWidgetShell({
   );
 }
 
+export const OVERVIEW_HEADER_ICON = 'size-3.5 shrink-0 text-neutral-11';
+
 export const OVERVIEW_CARD_TITLE =
   'min-w-0 truncate text-base font-semibold leading-snug text-foreground';
 
@@ -86,7 +88,7 @@ export function OverviewEmptyState({
   layout = 'split',
   showIcon = true,
 }: {
-  icon?: LucideIcon;
+  icon?: ComponentType<{ className?: string; strokeWidth?: number }>;
   title: string;
   description?: string;
   action?: ReactNode;

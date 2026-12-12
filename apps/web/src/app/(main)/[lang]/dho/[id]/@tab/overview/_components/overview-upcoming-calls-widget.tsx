@@ -2,13 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  CalendarClock,
-  CalendarDays,
-  CalendarPlus,
-  Clock,
-  Video,
-} from 'lucide-react';
+import { CalendarPlus, Clock, Video } from 'lucide-react';
 import {
   useFormatter,
   useLocale,
@@ -21,6 +15,7 @@ import {
   resolveScheduledItemJoinUrl,
   useScheduledItems,
 } from '@hypha-platform/core/client';
+import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 import { Button } from '@hypha-platform/ui';
 
 import { buildIcsCalendar, downloadIcsFile } from './overview-ics';
@@ -32,6 +27,7 @@ import {
 } from './overview-ops-helpers';
 import {
   OVERVIEW_CARD_TITLE,
+  OVERVIEW_HEADER_ICON,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
@@ -100,6 +96,7 @@ export function OverviewUpcomingCallsWidget({
     return () => window.clearTimeout(id);
   }, [now, calls]);
 
+  const CalendarIcon = SPACE_SECTION_NAV_ICONS.calendar;
   const timeFormat = {
     hour: '2-digit' as const,
     minute: '2-digit' as const,
@@ -157,8 +154,8 @@ export function OverviewUpcomingCallsWidget({
   return (
     <OverviewWidgetShell className="flex flex-col gap-6">
       <div className="flex min-w-0 items-center gap-2">
-        <CalendarDays
-          className="size-3.5 shrink-0 text-neutral-11"
+        <CalendarIcon
+          className={OVERVIEW_HEADER_ICON}
           strokeWidth={1.5}
           aria-hidden
         />
@@ -180,7 +177,6 @@ export function OverviewUpcomingCallsWidget({
         <OverviewEmptyState
           framed={false}
           layout="stack"
-          icon={CalendarClock}
           showIcon={false}
           title={t('upcomingCallsEmpty')}
           description={t('upcomingCallsEmptyBody')}
