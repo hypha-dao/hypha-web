@@ -6,7 +6,11 @@ const listSpaces = vi.fn();
 const openChannelSource = vi.fn();
 const bindCallerToChannel = vi.fn();
 vi.mock('@hypha-platform/core/server', () => ({
-  resolveCaller: async () => ({ ok: true, caller: { kind: 'user' } }),
+  // The platform's caller carries no local id; the channel's bound caller has the channel's own.
+  resolveCaller: async () => ({
+    ok: true,
+    caller: { kind: 'user', identity: { sub: 'did:privy:a' } },
+  }),
   listSpaces: (...args: unknown[]) => listSpaces(...args),
   bindCallerToChannel: (...args: unknown[]) => bindCallerToChannel(...args),
   openChannelSource: (...args: unknown[]) => openChannelSource(...args),
@@ -16,6 +20,7 @@ import { reachableSpacesForChannel } from '../own-spaces';
 
 const HYPHA = '8bab779e-6b85-41e9-b62b-b39bfcebebc5';
 const AMSTERDAM = '11111111-1111-4111-8111-111111111111';
+const BOUND = { kind: 'user', person: { id: 77 } };
 
 describe('reachableSpacesForChannel', () => {
   beforeEach(() => {
@@ -23,7 +28,7 @@ describe('reachableSpacesForChannel', () => {
     openChannelSource.mockReset().mockResolvedValue(true);
     bindCallerToChannel
       .mockReset()
-      .mockResolvedValue({ ok: true, caller: { kind: 'user' } });
+      .mockResolvedValue({ ok: true, caller: BOUND });
   });
 
   it("lists the channel's Spaces, sub-spaces too, read in that channel", async () => {
@@ -52,7 +57,8 @@ describe('reachableSpacesForChannel', () => {
     expect(openChannelSource).toHaveBeenCalledWith(HYPHA);
     expect(listSpaces).toHaveBeenCalledWith(
       expect.objectContaining({ mine: true, parentOnly: false }),
-      { actor: { kind: 'user' }, channelId: HYPHA },
+      // The caller bound in the channel, never the platform's.
+      { actor: BOUND, channelId: HYPHA },
     );
     expect(result).toEqual([
       {

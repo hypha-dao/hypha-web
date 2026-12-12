@@ -342,7 +342,8 @@ export async function changeConnectedAppSpaces(
   value: GrantValue,
   /**
    * Checks an explicit list against the Spaces of the app's channel before it is stored; throws
-   * `GrantError('unknown_space')` to refuse (see `assertChannelSpacesExist`). Called before the
+   * `GrantError('unknown_space')` or `GrantError('space_check_unavailable')` to refuse (see
+   * `assertChannelSpacesExist`). Called before the
    * transaction: it may read another channel's own database, which must not hold a connection and
    * its transaction open here.
    */

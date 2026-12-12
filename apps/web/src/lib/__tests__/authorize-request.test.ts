@@ -165,7 +165,7 @@ describe('authorizeRequest: guard, then resolver, then rate slot', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { deps: d, order } = deps({
       bindPerson: async () => {
-        throw new Error('relation "people" does not exist');
+        throw new Error('relation "sentinel-table-9f3c" does not exist');
       },
     });
     const r = await authorizeRequest(
@@ -178,7 +178,16 @@ describe('authorizeRequest: guard, then resolver, then rate slot', () => {
       access: { kind: 'refused', refusal: { code: 'source_unavailable' } },
     });
     expect(order).not.toContain('slot');
-    expect(JSON.stringify(warn.mock.calls)).not.toContain('people');
+    // Only the allowed fields are logged: never the raw error, never its message.
+    expect(warn).toHaveBeenCalledTimes(1);
+    const args = warn.mock.calls[0]!;
+    for (const arg of args) expect(arg).not.toBeInstanceOf(Error);
+    expect(args[1]).toEqual({
+      channelId: expect.any(String),
+      name: 'Error',
+      code: undefined,
+    });
+    expect(String(args[0])).not.toContain('sentinel-table-9f3c');
     warn.mockRestore();
   });
 

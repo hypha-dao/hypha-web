@@ -107,6 +107,16 @@ pnpm --filter @hypha-platform/auth-server test
 
 Without the variable, `pnpm test` runs the tests that need no database and skips the rest.
 
+The core package's database tests use their own variables, each for its own throwaway database
+(never one of the above, and never a shared, preview or production database):
+
+| Variable                                                                 | Used by                                                 | What it does to the database                                                                          |
+| ------------------------------------------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `CHANNEL_TEST_PLATFORM_DATABASE_URL`, `CHANNEL_TEST_SOURCE_DATABASE_URL` | two-database channel tests (app schema applied in both) | Adds and removes its own rows                                                                         |
+| `CONTROL_PLANE_TEST_DATABASE_URL`                                        | control-plane table test                                | Drops and rebuilds the channel tables from the migrations it needs: use a database for this test only |
+
+`pnpm turbo run test:integration` passes these through; no CI workflow sets them, so CI skips these tests.
+
 ## Consent, disconnect and secrets
 
 - **Consent is remembered** per client and scope until the person disconnects the app. It is asked again only when a request needs a scope that was not approved yet. `skip_consent` cannot be set.

@@ -27,6 +27,7 @@ export {
   findChannelMainSource,
   openChannelSource,
   spacesExistInChannel,
+  SpaceCheckUnavailableError,
   type OpenChannelDeps,
 } from './channel-source';
 export {

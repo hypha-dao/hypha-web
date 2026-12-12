@@ -81,9 +81,21 @@ export async function openChannelSource(
 }
 
 /**
+ * The channel's source could not answer whether Spaces exist: the list cannot be checked now
+ * (unlike a missing Space, which the person must change). Nothing is stored either way.
+ */
+export class SpaceCheckUnavailableError extends Error {
+  constructor() {
+    super('the channel source could not be read');
+    this.name = 'SpaceCheckUnavailableError';
+  }
+}
+
+/**
  * Whether every Space id exists in the channel's own data (the grant table has no foreign key to
- * a Space: a channel's Spaces may live in another database). False when the channel's source
- * cannot be reached: a list that cannot be checked is not stored.
+ * a Space: a channel's Spaces may live in another database). False when an id is missing there.
+ * Throws `SpaceCheckUnavailableError` (and logs it, without the error's text) when the channel's
+ * source cannot be reached or does not answer: a list that cannot be checked is not stored.
  */
 export async function spacesExistInChannel(
   channelId: string,
@@ -92,7 +104,12 @@ export async function spacesExistInChannel(
 ): Promise<boolean> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return true;
-  if (!(await openChannelSource(channelId, deps))) return false;
+  if (!(await openChannelSource(channelId, deps))) {
+    console.warn('[spaces] the channel source could not be opened', {
+      channelId,
+    });
+    throw new SpaceCheckUnavailableError();
+  }
   try {
     const db = connectionFor({ actor: CHANNEL_SPACES_ACTOR, channelId });
     const found = await db
@@ -100,8 +117,14 @@ export async function spacesExistInChannel(
       .from(spaces)
       .where(inArray(spaces.id, unique));
     return found.length === unique.length;
-  } catch {
-    // An open pool whose database cannot answer: the list cannot be checked.
-    return false;
+  } catch (error) {
+    // An open pool whose database cannot answer: the list cannot be checked now.
+    const e = error as { name?: string; code?: string };
+    console.warn('[spaces] the channel source did not answer', {
+      channelId,
+      name: e?.name,
+      code: e?.code,
+    });
+    throw new SpaceCheckUnavailableError();
   }
 }

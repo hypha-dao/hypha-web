@@ -227,6 +227,14 @@ describe('the stored grant is only replaced by an approval of the read scope', (
       expect(unknown.status).toBe(400);
       expect((await unknown.json()).error).toBe('unknown_space');
       expect(writeGrant).not.toHaveBeenCalled();
+      // The channel's data could not be read now: a 503 to try again, not a wrong choice.
+      spaceCheck.mockRejectedValueOnce(
+        new GrantError('space_check_unavailable'),
+      );
+      const unavailable = await approve('spaces:read', [9]);
+      expect(unavailable.status).toBe(503);
+      expect((await unavailable.json()).error).toBe('space_check_unavailable');
+      expect(writeGrant).not.toHaveBeenCalled();
       const listed = await approve('spaces:read', [3]);
       expect(listed.status).toBe(200);
       expect(spaceCheck).toHaveBeenLastCalledWith(

@@ -8,7 +8,25 @@ import {
   parseKeyring,
   type SecretTier,
 } from '../../secrets';
+import type { DbConfig } from '../../common/server/types';
 import { createChannelPools, type ChannelPools } from './channel-pools';
+
+/** One encrypted secret row of `control_plane_secrets`, by id, from the given database. */
+export async function readSecretRow(id: string, { db }: DbConfig) {
+  const [row] = await db
+    .select()
+    .from(controlPlaneSecrets)
+    .where(eq(controlPlaneSecrets.id, id))
+    .limit(1);
+  return row
+    ? {
+        id: row.id,
+        tier: row.tier as SecretTier,
+        keyId: row.keyId,
+        payload: row.payload,
+      }
+    : null;
+}
 
 /**
  * The server instance's channel pools (#2781 PR 4). Secrets are read with the app-tier key only
@@ -23,21 +41,8 @@ export function getChannelPools(): ChannelPools {
     const store = createSecretStore({
       keyrings: { app: parseKeyring(process.env[APP_KEYRING_ENV]) },
       rows: {
-        async load(id) {
-          const [row] = await db
-            .select()
-            .from(controlPlaneSecrets)
-            .where(eq(controlPlaneSecrets.id, id))
-            .limit(1);
-          return row
-            ? {
-                id: row.id,
-                tier: row.tier as SecretTier,
-                keyId: row.keyId,
-                payload: row.payload,
-              }
-            : null;
-        },
+        // The secrets live in the platform database.
+        load: (id) => readSecretRow(id, { db }),
       },
     });
     pools = createChannelPools({
