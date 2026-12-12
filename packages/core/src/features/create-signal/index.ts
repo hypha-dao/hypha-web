@@ -244,7 +244,9 @@ export async function createSignal(
   }
 
   // After the access checks, so a refused call spends nothing; a duplicate still counts.
-  const slot = await rateLimiter.take(signalCreateRateKey(personId));
+  const slot = await rateLimiter.take(
+    signalCreateRateKey(ctx.channelId, personId),
+  );
   if (!slot.ok) {
     return failure('rate_limited', 'Too many signals created.', {
       retryAfterSeconds: slot.retryAfterSeconds,

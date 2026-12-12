@@ -587,6 +587,19 @@ export async function searchNetworkPeople(
 export type FindPersonBySubInput = {
   sub: string;
 };
+/** The local id of the person with this subject, in whichever database `db` is. */
+export const findPersonIdBySub = async (
+  { sub }: FindPersonBySubInput,
+  { db }: DbConfig,
+) => {
+  const [person] = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(eq(people.sub, sub))
+    .limit(1);
+  return person?.id ?? null;
+};
+
 export const findPersonBySub = async (
   { sub }: FindPersonBySubInput,
   { db }: DbConfig,

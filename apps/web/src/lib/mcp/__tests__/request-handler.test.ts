@@ -8,6 +8,7 @@ import {
   type McpRequestDeps,
 } from '../request-handler';
 import { loadMcpConfig } from '../config';
+import { CHANNEL_REFUSAL_MESSAGES } from '../../authorize-request';
 import {
   TEST_ISSUER,
   TEST_PERSON,
@@ -19,6 +20,7 @@ const AUDIENCE = `https://${HOST}/mcp`;
 const METADATA = `https://${HOST}/.well-known/oauth-protected-resource/mcp`;
 const HYPHA = `https://${HOST}/mcp/hypha`;
 const HYPHA_METADATA = `https://${HOST}/.well-known/oauth-protected-resource/mcp/hypha`;
+const HYPHA_ID = '8bab779e-6b85-41e9-b62b-b39bfcebebc5';
 
 let issuer: Awaited<ReturnType<typeof createTestIssuer>>;
 beforeAll(async () => {
@@ -82,10 +84,24 @@ function setup(
           via: { clientId: 'c', scopes: [], spaceGrants: null },
         },
       } as never),
-    // Hypha's row is active; any other slug has none unless a test says so.
-    findChannel: async (slug) =>
-      slug === 'hypha' ? { status: 'active' } : null,
-    features: features as never,
+    bindPerson: async (caller) => ({ ok: true, caller: caller as never }),
+    // Hypha is served (active, a main source, its resource rows enabled); any other slug is not
+    // unless a test says so.
+    findServedChannel: async ({ slug }) =>
+      slug === 'hypha' ? { id: HYPHA_ID, slug } : null,
+    // The client's grant on the channel is active, with a ceiling of every scope.
+    resolveChannel: async ({ channelSlug }) => ({
+      ok: true,
+      channelId: HYPHA_ID,
+      slug: channelSlug ?? 'hypha',
+      ceiling: [
+        'spaces:read',
+        'offline_access',
+        'signals:write',
+        'quests:write',
+      ],
+    }),
+    featuresFor: () => features as never,
     spaceUrl: (slug) => `https://app.example/en/dho/${slug}/overview`,
     proposalUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/agreements/proposal/${slug}`,
@@ -511,7 +527,7 @@ describe('the write tool and the step-up (#2744)', () => {
         outcome: 'insufficient_scope',
         durationMs: 0,
         clientId: expect.any(String),
-        write: { personId: 1 },
+        write: { channelId: HYPHA_ID, personId: 1 },
       },
     ]);
     expect(JSON.stringify(logs)).not.toContain('Secret title');
@@ -604,16 +620,18 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     params: {},
   };
 
-  /** The real SDK client against `/mcp/hypha` (in process), as a host connects. */
+  /** The real SDK client against `/mcp/<slug>` (in process), as a host connects. */
   async function connectChannel(
     handlers: ReturnType<typeof setup>['handlers'],
     token: string,
+    slug = 'hypha',
   ) {
-    const transport = new StreamableHTTPClientTransport(new URL(HYPHA), {
+    const url = `https://${HOST}/mcp/${slug}`;
+    const transport = new StreamableHTTPClientTransport(new URL(url), {
       fetch: (input, init) => {
         const request = new Request(input as string, init);
         request.headers.set('host', HOST);
-        return handlers.channelMcp(request, ctx('hypha'));
+        return handlers.channelMcp(request, ctx(slug));
       },
       requestInit: { headers: { authorization: `Bearer ${token}` } },
     });
@@ -710,25 +728,18 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     expect(asked).toContain(HYPHA);
   });
 
-  it('unknown, inactive and not-yet-served slugs answer the same 404, before auth', async () => {
-    const rows: Record<string, { status: string } | null> = {
-      hypha: { status: 'suspended' },
-      amsterdam: { status: 'active' }, // active, but not served yet
-      pending: { status: 'pending' },
-      gone: null,
-    };
-    const { handlers } = setup(
-      {},
-      { findChannel: async (slug) => rows[slug] ?? null },
-    );
+  it('unknown, inactive, sourceless and MCP-off channels answer the same 404, before auth', async () => {
+    // The resolver gives null for each of these alike (not active, no active main source,
+    // resource row disabled or missing); a slug outside the shape is never looked up.
+    const { handlers } = setup({}, { findServedChannel: async () => null });
     const token = await issuer.sign(HYPHA);
     const bodies = new Set<string>();
     for (const slug of [
-      'hypha', // its row is not active
-      'amsterdam',
+      'hypha', // suspended, say
+      'amsterdam', // MCP switched off (its resource row disabled), say
       'pending',
       'gone',
-      'Hypha', // not the exact slug
+      'Hypha', // not the exact slug shape
       '..',
     ]) {
       for (const request of [
@@ -751,26 +762,35 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     expect([...bodies]).toEqual(['Not found']);
   });
 
-  it('a slug that is not served never reads the database', async () => {
-    const findChannel = vi.fn(async () => ({ status: 'active' }));
-    const { handlers } = setup({}, { findChannel });
+  it("asks for the channel by slug and by the URL's own resource row; a slug outside the shape never reads the database", async () => {
+    const findServedChannel = vi.fn(async () => null);
+    const { handlers } = setup({}, { findServedChannel });
+    for (const slug of ['Hypha', '..', 'a', '-x', 'x'.repeat(64)])
+      await handlers.channelMcp(post(`https://${HOST}/mcp/${slug}`), ctx(slug));
+    expect(findServedChannel).not.toHaveBeenCalled();
     await handlers.channelMcp(
       post(`https://${HOST}/mcp/amsterdam`),
       ctx('amsterdam'),
     );
-    expect(findChannel).not.toHaveBeenCalled();
-    await handlers.channelMcp(post(HYPHA), ctx('hypha'));
-    expect(findChannel).toHaveBeenCalledTimes(1);
-    expect(findChannel).toHaveBeenCalledWith('hypha');
+    expect(findServedChannel).toHaveBeenCalledWith({
+      slug: 'amsterdam',
+      resource: `https://${HOST}/mcp/amsterdam`,
+    });
   });
 
   it('the lookup is read again on every request', async () => {
-    let status = 'active';
-    const { handlers } = setup({}, { findChannel: async () => ({ status }) });
+    let served = true;
+    const { handlers } = setup(
+      {},
+      {
+        findServedChannel: async ({ slug }) =>
+          served ? { id: HYPHA_ID, slug } : null,
+      },
+    );
     expect((await handlers.channelMcp(post(HYPHA), ctx('hypha'))).status).toBe(
       401,
     );
-    status = 'suspended';
+    served = false;
     expect((await handlers.channelMcp(post(HYPHA), ctx('hypha'))).status).toBe(
       404,
     );
@@ -780,7 +800,7 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     const { handlers, features } = setup(
       {},
       {
-        findChannel: async () => {
+        findServedChannel: async () => {
           throw new Error('db secret');
         },
       },
@@ -794,6 +814,109 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     expect(await r.json()).toEqual({ error: 'server_error' });
     expectHeaders(r);
     expect(features.listSpaces).not.toHaveBeenCalled();
+  });
+
+  it('another channel is served: its tools run with the features of that channel (#2781 PR 4)', async () => {
+    const AMSTERDAM = `https://${HOST}/mcp/amsterdam`;
+    const resolveChannel = vi.fn(async () => ({
+      ok: true as const,
+      channelId: 'amsterdam-id',
+      slug: 'amsterdam',
+      ceiling: ['spaces:read', 'offline_access'],
+    }));
+    const amsterdamFeatures = {
+      listSpaces: vi.fn(async () => emptyList),
+    };
+    const featuresFor = vi.fn(() => amsterdamFeatures as never);
+    const { handlers, features } = setup(
+      {},
+      {
+        findServedChannel: async ({ slug }) =>
+          slug === 'amsterdam' ? { id: 'amsterdam-id', slug } : null,
+        resolveChannel,
+        featuresFor,
+      },
+    );
+    const client = await connectChannel(
+      handlers,
+      await issuer.sign(AMSTERDAM),
+      'amsterdam',
+    );
+    await client.callTool({ name: 'hypha_list_spaces', arguments: {} });
+    expect(resolveChannel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channelSlug: 'amsterdam',
+        audienceChannels: ['amsterdam'],
+      }),
+    );
+    expect(featuresFor).toHaveBeenCalledWith({
+      id: 'amsterdam-id',
+      slug: 'amsterdam',
+    });
+    expect(amsterdamFeatures.listSpaces).toHaveBeenCalledTimes(1);
+    // Hypha's features (its database) are never reached from Amsterdam's URL.
+    expect(features.listSpaces).not.toHaveBeenCalled();
+    await client.close();
+  });
+
+  it('a grant suspended between two requests is refused at the next one (no cache), as a tool error with plain words', async () => {
+    let status: 'active' | 'suspended' = 'active';
+    const featuresFor = vi.fn();
+    const { handlers, features } = setup(
+      {},
+      {
+        resolveChannel: async () =>
+          status === 'active'
+            ? {
+                ok: true,
+                channelId: HYPHA_ID,
+                slug: 'hypha',
+                ceiling: ['spaces:read', 'offline_access'],
+              }
+            : { ok: false, code: 'grant_inactive' },
+      },
+    );
+    featuresFor.mockImplementation(() => features);
+    const client = await connectChannel(handlers, await issuer.sign(HYPHA));
+    const first = await client.callTool({
+      name: 'hypha_list_spaces',
+      arguments: {},
+    });
+    expect(first.isError).toBeFalsy();
+    expect(features.listSpaces).toHaveBeenCalledTimes(1);
+    status = 'suspended';
+    const second = await client.callTool({
+      name: 'hypha_list_spaces',
+      arguments: {},
+    });
+    expect(second.isError).toBe(true);
+    expect(JSON.stringify(second.content)).toContain(
+      CHANNEL_REFUSAL_MESSAGES.grant_inactive,
+    );
+    expect(features.listSpaces).toHaveBeenCalledTimes(1);
+    await client.close();
+  });
+
+  it('a refused request runs no feature: none is bound for it', async () => {
+    const featuresFor = vi.fn();
+    const { handlers } = setup(
+      {},
+      {
+        resolveChannel: async () => ({ ok: false, code: 'grant_missing' }),
+        featuresFor,
+      },
+    );
+    const client = await connectChannel(handlers, await issuer.sign(HYPHA));
+    const r = await client.callTool({
+      name: 'hypha_list_spaces',
+      arguments: {},
+    });
+    expect(r.isError).toBe(true);
+    expect(JSON.stringify(r.content)).toContain(
+      CHANNEL_REFUSAL_MESSAGES.grant_missing,
+    );
+    expect(featuresFor).not.toHaveBeenCalled();
+    await client.close();
   });
 
   it('other host: 404; kill switch and flag off: 503 on the channel URL and its metadata', async () => {
@@ -836,11 +959,9 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     expect(r.status).toBe(403);
   });
 
-  it('a suspended Hypha row stops the legacy /mcp too (same 404, before auth)', async () => {
-    const { handlers } = setup(
-      {},
-      { findChannel: async () => ({ status: 'suspended' }) },
-    );
+  it('a Hypha that is not served stops the legacy /mcp too (same 404, before auth); /mcp checks its own resource row', async () => {
+    const findServedChannel = vi.fn(async () => null);
+    const { handlers } = setup({}, { findServedChannel });
     const token = await issuer.sign(AUDIENCE);
     for (const r of [
       await handlers.mcp(at(AUDIENCE, token)),
@@ -852,6 +973,31 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
       expect(await r.text()).toBe('Not found');
       expect(r.headers.get('www-authenticate')).toBeNull();
     }
+    expect(findServedChannel).toHaveBeenCalledWith({
+      slug: 'hypha',
+      resource: AUDIENCE,
+    });
+  });
+
+  it('the legacy /mcp goes through the same channel check as /mcp/hypha (Hypha, its grant)', async () => {
+    const resolveChannel = vi.fn(async () => ({
+      ok: true as const,
+      channelId: HYPHA_ID,
+      slug: 'hypha',
+      ceiling: ['spaces:read', 'offline_access'],
+    }));
+    const { handlers } = setup({}, { resolveChannel });
+    await handlers.mcp(
+      at(AUDIENCE, await issuer.sign(AUDIENCE), {
+        body: JSON.stringify(list),
+      }),
+    );
+    expect(resolveChannel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channelSlug: 'hypha',
+        audienceChannels: ['hypha'],
+      }),
+    );
   });
 
   describe('the legacy /mcp switch (MCP_LEGACY_PATH_ENABLED)', () => {

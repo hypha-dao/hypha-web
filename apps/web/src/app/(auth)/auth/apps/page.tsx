@@ -17,7 +17,10 @@ import {
   langParam,
   loadAuthIntl,
 } from '../_lib/intl';
-import { loadPickerSpaces } from '../consent/own-spaces';
+import {
+  reachableSpacesForChannel,
+  type PickerSpace,
+} from '../consent/own-spaces';
 import { AuthCard, AuthFrame, AuthStatus } from '../_lib/frame';
 import { ConnectedAppsList, type AppView } from './apps-list';
 import { CONNECTED_APPS_PAGE } from './paths';
@@ -82,15 +85,40 @@ export default async function ConnectedAppsPage({
   }
 
   const apps = await listConnectedApps(server.pool, personId);
-  const anyReads = apps.some((app) => app.readsSpaces);
-  const pickerSpaces = anyReads ? await loadPickerSpaces(personId) : null;
-  const pickerIds = pickerSpaces ? pickerSpaces.map((space) => space.id) : null;
+  // Each app's picker lists the Spaces of that app's channel (the one its tokens read), read from
+  // that channel's own source: once per channel, only for channels with an app that reads spaces.
+  const readingChannels = [
+    ...new Set(apps.filter((a) => a.readsSpaces).map((a) => a.channelId)),
+  ];
+  const pickerByChannel = new Map<string, PickerSpace[] | null>(
+    await Promise.all(
+      readingChannels.map(
+        async (channelId) =>
+          [
+            channelId,
+            await reachableSpacesForChannel(personId, channelId),
+          ] as const,
+      ),
+    ),
+  );
   const date = new Intl.DateTimeFormat(intl.locale, {
     dateStyle: 'medium',
     timeZone: 'UTC',
   });
 
   const views: AppView[] = apps.map((app) => {
+    const pickerSpaces = app.readsSpaces
+      ? pickerByChannel.get(app.channelId) ?? null
+      : null;
+    const pickerIds = pickerSpaces
+      ? pickerSpaces.map((space) => space.id)
+      : null;
+    // Another channel's Space is named by the authorization server by id only: its title comes
+    // from that channel's list.
+    const titleOf = (space: { id: number; title: string | null }) =>
+      space.title ??
+      pickerSpaces?.find((p) => p.id === space.id)?.title ??
+      `#${space.id}`;
     // No stored grant means the app reads nothing: the picker starts with nothing chosen.
     const current =
       app.spaces === null
@@ -124,7 +152,12 @@ export default async function ConnectedAppsPage({
       spaces:
         app.spaces === null || app.spaces === 'all'
           ? app.spaces
-          : app.spaces.map((space) => ({ id: space.id, title: space.title })),
+          : app.spaces.map((space) => ({
+              id: space.id,
+              title: titleOf(space),
+            })),
+      channelId: app.channelId,
+      pickerSpaces,
       connectedOn: date.format(app.connectedAt),
       lastActiveOn: app.lastActiveAt ? date.format(app.lastActiveAt) : null,
       initialSpaces: initialSpaceChoice(current, pickerIds),
@@ -137,7 +170,6 @@ export default async function ConnectedAppsPage({
         personId={personId}
         personName={clip(session.user.name, 80)}
         apps={views}
-        pickerSpaces={pickerSpaces}
       />
     </AuthIntlProvider>
   );

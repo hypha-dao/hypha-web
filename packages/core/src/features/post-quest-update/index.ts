@@ -169,7 +169,9 @@ export async function postQuestUpdate(
   }
 
   // After every check, so a refused call spends nothing.
-  const slot = await rateLimiter.take(questUpdateRateKey(personId));
+  const slot = await rateLimiter.take(
+    questUpdateRateKey(ctx.channelId, personId),
+  );
   if (!slot.ok) {
     return failure('rate_limited', 'Too many quest updates posted.', {
       retryAfterSeconds: slot.retryAfterSeconds,

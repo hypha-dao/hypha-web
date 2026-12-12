@@ -43,14 +43,28 @@ import type {
  */
 export type UserCaller = Extract<Caller, { kind: 'user' }>;
 
+/**
+ * A request the edge let through the token check but that cannot act: shown to the model as a tool
+ * error with the edge's plain wording (what the person can do). The channel codes come from the
+ * per-request channel check (#2781 PR 4): user-facing words say "app" and "substrate" (K153).
+ */
 export type Refusal = {
-  code: 'no_profile' | 'rate_limited';
+  code:
+    | 'no_profile'
+    | 'rate_limited'
+    | 'person_required'
+    | 'channel_inactive'
+    | 'grant_missing'
+    | 'grant_inactive'
+    | 'scope_not_allowed'
+    | 'source_unavailable';
   message: string;
   retryAfterSeconds?: number;
 };
 
 export type McpAccess =
-  | { kind: 'caller'; caller: UserCaller }
+  /** `channel`: where the caller's local person id means something; for the write log line. */
+  | { kind: 'caller'; caller: UserCaller; channel?: { id: string } }
   | { kind: 'refused'; refusal: Refusal };
 
 export type McpFeatures = {
@@ -136,6 +150,8 @@ export type ToolCallLog = {
   /** Set on a write tool: the line becomes the audit line `mcp.write`. Ids only. */
   write?: {
     /** Absent when the caller could not be resolved. */
+    channelId?: string;
+    /** The person's id in that channel's database; means nothing without `channelId`. */
     personId?: number;
     spaceId?: number;
     signalId?: number;

@@ -234,7 +234,7 @@ export async function castVotesInSpace(
     try {
       slot = budgetSpent
         ? { ok: false }
-        : await rateLimiter.take(signalVoteRateKey(personId));
+        : await rateLimiter.take(signalVoteRateKey(ctx.channelId, personId));
     } catch (error) {
       console.error('[features] signal vote rate check failed', {
         spaceId: space.id,

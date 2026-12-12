@@ -3,6 +3,7 @@ import {
   CHANNEL_SLUG_PATTERN,
   DEFAULT_SOURCE_ENVIRONMENT,
   DISPLAY_NAME_MAX,
+  MAIN_SOURCE_PURPOSE,
   REQUEST_READABLE_SOURCE_SQL,
   type ChannelStatus,
 } from './constants';
@@ -104,6 +105,7 @@ async function requireActiveSource(
   const { rows } = await tx.query<{ id: string }>(
     `select s.id from channel_sources s
       where s.channel_id = $1 and s.source_type = 'postgres' and s.status = 'active'
+        and s.purpose = '${MAIN_SOURCE_PURPOSE}'
         and ${REQUEST_READABLE_SOURCE_SQL}
       order by (s.environment = $2) desc, s.environment limit 1`,
     [channelId, DEFAULT_SOURCE_ENVIRONMENT],
@@ -111,7 +113,7 @@ async function requireActiveSource(
   if (!rows[0])
     throw new OpsError(
       'state',
-      `channel "${slug}" has no active source the request path can read (app tier): add one with add-source first`,
+      `channel "${slug}" has no active main source the request path can read (app tier): add one with add-source first`,
     );
   return rows[0].id;
 }

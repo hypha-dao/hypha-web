@@ -8,7 +8,7 @@ import {
   createSignal,
   determineEnvironment,
   failure,
-  findChannelBySlug,
+  findServedChannel,
   getAbsoluteAppUrl,
   getMyMembership,
   getMyVote,
@@ -26,6 +26,8 @@ import {
   postQuestUpdate,
   recordSignalUpvoteOnChain,
   resolveCaller,
+  bindCallerToChannel,
+  resolveChannelAccess,
   updateSignal,
   voteSignals,
   type Failure,
@@ -44,6 +46,7 @@ import {
   signalVoteWindows,
   type FirewallWindow,
 } from '../write-rate-limit';
+import { isAuthServerResourceEnabled } from '../../app/(auth)/auth/_lib/server';
 import { getMcpConfig } from './instance';
 import { createMcpRequestHandlers } from './request-handler';
 
@@ -113,50 +116,88 @@ const voteDeps = () => ({
  * The edge names the path: an AI client through the authorization server. A write is always
  * attributed to a client; a token without one is refused, as the features do.
  */
-function writeContext(caller: Extract<Caller, { kind: 'user' }>) {
+function writeContext(
+  caller: Extract<Caller, { kind: 'user' }>,
+  channelId: string,
+) {
   const clientId = caller.via?.clientId?.trim();
   if (!clientId) return null;
   return {
     actor: caller,
+    channelId,
     origin: mcpClientOrigin({
       clientId,
       clientName: caller.via?.clientName ?? null,
     }),
   };
 }
+
+/**
+ * The environment of the channel sources requests read: production, named on purpose (K120). The
+ * hosted MCP server runs in production only; the Hypha channel keeps the app's own database
+ * whatever this says (a preview keeps its branch database).
+ */
+const SOURCE_ENVIRONMENT = 'production';
+
+/**
+ * The channel a URL names, when it is served: the channel can be (active, an active main source)
+ * and its MCP resource row is enabled on the authorization server. Both read on every request,
+ * never cached (D4, D6), at once.
+ */
+export async function findServedMcpChannel(input: {
+  slug: string;
+  resource: string;
+}) {
+  const [channel, enabled] = await Promise.all([
+    findServedChannel({ slug: input.slug, environment: SOURCE_ENVIRONMENT }),
+    isAuthServerResourceEnabled(input.resource),
+  ]);
+  return channel && enabled ? channel : null;
+}
+
 const notAllowed = (): Failure =>
   failure('forbidden', 'This app was not allowed to write.');
 
 export const mcpHandlers = createMcpRequestHandlers({
   getConfig: getMcpConfig,
   resolve: (claims) => resolveCaller(claims),
-  findChannel: (slug) => findChannelBySlug(slug),
-  features: {
-    listSpaces: (input, caller) => listSpaces(input, { actor: caller }),
-    getSpace: (input, caller) => getSpace(input, { actor: caller }),
-    listProposals: (input, caller) => listProposals(input, { actor: caller }),
+  bindPerson: bindCallerToChannel,
+  // Read on every request, never cached (D4, D6); the source environment is named (K120).
+  findServedChannel: findServedMcpChannel,
+  resolveChannel: (input) =>
+    resolveChannelAccess({ ...input, environment: SOURCE_ENVIRONMENT }),
+  // Every feature runs in the channel the request resolved to: its id picks the data source.
+  featuresFor: ({ id: channelId }) => ({
+    listSpaces: (input, caller) =>
+      listSpaces(input, { actor: caller, channelId }),
+    getSpace: (input, caller) => getSpace(input, { actor: caller, channelId }),
+    listProposals: (input, caller) =>
+      listProposals(input, { actor: caller, channelId }),
     listSignals: (input, caller) =>
       listSignals(
         input,
-        { actor: caller },
+        { actor: caller, channelId },
         { environment: matrixEnvironment() },
       ),
-    getSignal: (input, caller) => getSignal(input, { actor: caller }),
+    getSignal: (input, caller) =>
+      getSignal(input, { actor: caller, channelId }),
     getSignalDiscussion: (input, caller) =>
       getSignalDiscussion(
         input,
-        { actor: caller },
+        { actor: caller, channelId },
         { environment: matrixEnvironment() },
       ),
-    listQuests: (input, caller) => listQuests(input, { actor: caller }),
-    getQuest: (input, caller) => getQuest(input, { actor: caller }),
+    listQuests: (input, caller) =>
+      listQuests(input, { actor: caller, channelId }),
+    getQuest: (input, caller) => getQuest(input, { actor: caller, channelId }),
     getMyVote: ({ spaceSlug, documentSlug }, caller) =>
-      getMyVote({ spaceSlug, documentSlug }, { actor: caller }),
+      getMyVote({ spaceSlug, documentSlug }, { actor: caller, channelId }),
     getMyMembership: ({ spaceSlug }, caller) =>
-      getMyMembership({ spaceSlug }, { actor: caller }),
-    listMembers: (input, caller) => listMembers(input, { actor: caller }),
+      getMyMembership({ spaceSlug }, { actor: caller, channelId }),
+    listMembers: (input, caller) =>
+      listMembers(input, { actor: caller, channelId }),
     createSignal: async (input, caller) => {
-      const ctx = writeContext(caller);
+      const ctx = writeContext(caller, channelId);
       if (!ctx) return notAllowed();
       return createSignal(input, ctx, {
         rateLimiter: getSignalCreateLimiter(),
@@ -168,19 +209,19 @@ export const mcpHandlers = createMcpRequestHandlers({
       });
     },
     updateSignal: async (input, caller) => {
-      const ctx = writeContext(caller);
+      const ctx = writeContext(caller, channelId);
       if (!ctx) return notAllowed();
       return updateSignal(input, ctx, {
         rateLimiter: getSignalUpdateLimiter(),
       });
     },
     voteSignals: async (input, caller) => {
-      const ctx = writeContext(caller);
+      const ctx = writeContext(caller, channelId);
       if (!ctx) return notAllowed();
       return voteSignals(input, ctx, voteDeps());
     },
     commentSignal: async (input, caller) => {
-      const ctx = writeContext(caller);
+      const ctx = writeContext(caller, channelId);
       if (!ctx) return notAllowed();
       return commentSignal(input, ctx, {
         rateLimiter: getSignalCommentLimiter(),
@@ -189,20 +230,20 @@ export const mcpHandlers = createMcpRequestHandlers({
       });
     },
     createQuestDraft: async (input, caller) => {
-      const ctx = writeContext(caller);
+      const ctx = writeContext(caller, channelId);
       if (!ctx) return notAllowed();
       return createQuestDraft(input, ctx, {
         rateLimiter: getQuestDraftLimiter(),
       });
     },
     postQuestUpdate: async (input, caller) => {
-      const ctx = writeContext(caller);
+      const ctx = writeContext(caller, channelId);
       if (!ctx) return notAllowed();
       return postQuestUpdate(input, ctx, {
         rateLimiter: getQuestUpdateLimiter(),
       });
     },
-  },
+  }),
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
   proposalUrl: (spaceSlug, proposalSlug) =>
     getAbsoluteAppUrl(

@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { SPACE_GRANTS_CLAIM, parseGrantClaim, type GrantValue } from './grants';
 import { CLIENT_NAME_CLAIM, parseClientNameClaim } from './client-name';
+import { CALLER_CLAIM, parseCallerClaim, type CallerKind } from './caller';
 import {
   AUTH_SERVER_API_BASE_PATH,
   AUTH_SERVER_JWKS_PATH,
@@ -24,6 +25,11 @@ export type VerifiedAccessToken = {
    * declared, so unverified; `null` when the token has none (tokens minted before the claim).
    */
   clientName: string | null;
+  /**
+   * Who the token acts for (`caller` claim, #2781): `person` or `service`, or null when the claim
+   * is missing or outside the closed list. The resource side refuses null (`authorizeRequest`).
+   */
+  caller: CallerKind | null;
 };
 
 export type VerifyAccessTokenOptions = {
@@ -110,6 +116,7 @@ export async function verifyAccessToken(
       clientId,
       spaceGrants,
       clientName: parseClientNameClaim(payload[CLIENT_NAME_CLAIM]),
+      caller: parseCallerClaim(payload[CALLER_CLAIM]),
       scopes:
         typeof payload.scope === 'string'
           ? payload.scope.split(' ').filter(Boolean)

@@ -6,6 +6,7 @@ import {
   channels,
   clientProfiles,
   DEFAULT_SOURCE_ENVIRONMENT,
+  MAIN_SOURCE_PURPOSE,
   type Channel,
   type ChannelSource,
   type ClientProfile,
@@ -67,6 +68,7 @@ export async function findClientRoute(
       and(
         eq(channelSources.channelId, channels.id),
         eq(channelSources.sourceType, 'postgres'),
+        eq(channelSources.purpose, MAIN_SOURCE_PURPOSE),
         eq(channelSources.environment, environment),
         eq(channelSources.status, 'active'),
       ),

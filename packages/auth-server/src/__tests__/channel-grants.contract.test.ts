@@ -253,6 +253,19 @@ run('channel grants and channel MCP resources', () => {
       expect((await reconcile(ctx)).drift).toBe(0);
     });
 
+    it("isResourceEnabled answers the app's MCP gate from the same row: enabled, disabled, missing (PR 4)", async () => {
+      const { isResourceEnabled } = await import('../resource-status');
+      expect(await isResourceEnabled(s.pool, AMS)).toBe(false); // no row yet
+      await activateChannel(ctx, { slug: 'amsterdam' });
+      expect(await isResourceEnabled(s.pool, AMS)).toBe(true);
+      await suspendChannel(ctx, { slug: 'amsterdam' });
+      expect(await isResourceEnabled(s.pool, AMS)).toBe(false);
+      await reactivateChannel(ctx, { slug: 'amsterdam' });
+      expect(await isResourceEnabled(s.pool, AMS)).toBe(true);
+      expect(await isResourceEnabled(s.pool, t.MCP_HYPHA)).toBe(true);
+      expect(await isResourceEnabled(s.pool, `${t.MCP}/nowhere`)).toBe(false);
+    });
+
     it("a new channel row takes its allowed scopes from the server's Hypha row, not the script's switch", async () => {
       // The running server has writes on (its seed wrote them to the Hypha rows); the script
       // runs without MCP_WRITES_ENABLED.
@@ -390,8 +403,9 @@ run('channel grants and channel MCP resources', () => {
         ceiling: ['spaces:read', 'offline_access'],
         linked: [AMS],
       });
+      // This server has no way to read Amsterdam's Spaces: a list cannot be checked (503).
       const listed = await connect(AMS, READ, [1]);
-      expect(listed.consent?.res.status).toBe(400);
+      expect(listed.consent?.res.status).toBe(503);
       const r = await connect(AMS);
       expect(r.token?.status).toBe(200);
       const claims = decodeJwt(r.token!.body.access_token);
@@ -878,31 +892,135 @@ run('channel grants and channel MCP resources', () => {
       });
     });
 
-    it('the connected-apps page works on the app\'s channel; another channel than Hypha stays on "all"', async () => {
+    it("the connected-apps page works on the app's channel, any channel, its Spaces checked against that channel", async () => {
       await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
       expect((await connect(AMS)).token?.status).toBe(200);
       const { changeConnectedAppSpaces, listConnectedApps } = await import(
         '../connected-apps'
       );
+      const { assertChannelSpacesExist } = await import('../grants');
+      const amsterdamId = (
+        await q<{ id: string }>(
+          `select id from channels where slug = 'amsterdam'`,
+        )
+      )[0]!.id;
+      // The check the handler wires: Hypha in this database, another channel through the app.
+      const checkWith =
+        (
+          other:
+            | ((id: string, ids: readonly number[]) => Promise<boolean>)
+            | undefined,
+        ) =>
+        (channelId: string, ids: number[]) =>
+          assertChannelSpacesExist(s.pool, channelId, ids, other);
+      const allowAll = checkWith(async () => true);
       const [app] = await listConnectedApps(s.pool, h.PERSON);
-      expect(app).toMatchObject({ spaces: 'all', spacesEditable: false });
-      // Not offered on the page; a save anyway writes nothing.
+      expect(app).toMatchObject({
+        spaces: 'all',
+        spacesEditable: true,
+        channelId: amsterdamId,
+      });
+      // No way to read Amsterdam's Spaces, it cannot answer, or they lack the id: refused, nothing
+      // is written; only a missing id is the person's to change.
+      await expect(
+        changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          app!.id,
+          [1],
+          checkWith(undefined),
+          amsterdamId,
+        ),
+      ).rejects.toMatchObject({ code: 'space_check_unavailable' });
+      await expect(
+        changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          app!.id,
+          [1],
+          checkWith(async () => {
+            throw new Error('down');
+          }),
+          amsterdamId,
+        ),
+      ).rejects.toMatchObject({ code: 'space_check_unavailable' });
+      await expect(
+        changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          app!.id,
+          [1],
+          checkWith(async () => false),
+          amsterdamId,
+        ),
+      ).rejects.toMatchObject({ code: 'unknown_space' });
+      // A request that does not say which channel the page showed (a page served before PR 4)
+      // changes only a Hypha choice: refused here, nothing checked or written.
       expect(
-        await changeConnectedAppSpaces(s.pool, h.PERSON, app!.id, [1]),
+        await changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          app!.id,
+          [1],
+          checkWith(async () => true),
+        ),
       ).toBe('not_editable');
+      expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toBe('all');
+      // Amsterdam's source has the Space: stored on Amsterdam, Hypha untouched.
+      const seen: { channelId: string; ids: readonly number[] }[] = [];
+      expect(
+        await changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          app!.id,
+          [1],
+          checkWith(async (channelId, ids) => {
+            seen.push({ channelId, ids });
+            return true;
+          }),
+          amsterdamId,
+        ),
+      ).toBe('ok');
+      expect(seen).toEqual([{ channelId: amsterdamId, ids: [1] }]);
+      expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toEqual([1]);
       expect(
         await readGrant(s.pool, h.PERSON, APP, HYPHA_CHANNEL_ID),
       ).toBeNull();
+      // Another channel's Space is named by id only (its title is in that channel's data).
+      const [listed] = await listConnectedApps(s.pool, h.PERSON);
+      expect(listed!.spaces).toEqual([{ id: 1, title: null, slug: null }]);
+      expect(
+        await changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          app!.id,
+          'all',
+          allowAll,
+          amsterdamId,
+        ),
+      ).toBe('ok');
       expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
       const [hypha] = await listConnectedApps(s.pool, h.PERSON);
-      expect(hypha).toMatchObject({ spacesEditable: true });
+      expect(hypha).toMatchObject({
+        spacesEditable: true,
+        channelId: HYPHA_CHANNEL_ID,
+      });
       // Approving on Amsterdam again replaces the consent's resources; the Hypha choice the
       // person still holds stays on the page, editable.
       expect((await connect(AMS)).token?.status).toBe(200);
       const [again] = await listConnectedApps(s.pool, h.PERSON);
-      expect(again).toMatchObject({ spacesEditable: true });
+      expect(again).toMatchObject({
+        spacesEditable: true,
+        channelId: HYPHA_CHANNEL_ID,
+      });
       expect(
-        await changeConnectedAppSpaces(s.pool, h.PERSON, again!.id, 'all'),
+        await changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          again!.id,
+          'all',
+          allowAll,
+        ),
       ).toBe('ok');
       // Approving on Amsterdam without spaces:read replaces the consent's scopes too; the kept
       // Hypha choice (from an approval that had it) is still shown and can still be changed.
@@ -917,7 +1035,13 @@ run('channel grants and channel MCP resources', () => {
         readsSpaces: true,
       });
       expect(
-        await changeConnectedAppSpaces(s.pool, h.PERSON, noRead!.id, 'all'),
+        await changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          noRead!.id,
+          'all',
+          allowAll,
+        ),
       ).toBe('ok');
       // Then Hypha again without spaces:read: the stored Hypha choice stays readable and editable.
       expect((await connect(t.MCP_HYPHA, 'offline_access')).token?.status).toBe(
@@ -935,24 +1059,78 @@ run('channel grants and channel MCP resources', () => {
           h.PERSON,
           hyphaNoRead!.id,
           'all',
+          allowAll,
         ),
       ).toBe('ok');
       // Last approval on Amsterdam, page showing the Hypha choice; the Hypha grant is revoked
-      // after the page loaded: the save writes nothing and asks to reload.
+      // after the page loaded: the save names the channel it showed, writes nothing and asks to
+      // reload.
       expect((await connect(AMS, 'offline_access')).token?.status).toBe(200);
       const [shown] = await listConnectedApps(s.pool, h.PERSON);
-      expect(shown).toMatchObject({ spacesEditable: true });
+      expect(shown).toMatchObject({
+        spacesEditable: true,
+        channelId: HYPHA_CHANNEL_ID,
+      });
       await revokeGrant(ctx, { channelSlug: 'hypha', clientId: APP });
       expect(
-        await changeConnectedAppSpaces(s.pool, h.PERSON, shown!.id, 'all'),
+        await changeConnectedAppSpaces(
+          s.pool,
+          h.PERSON,
+          shown!.id,
+          [1],
+          allowAll,
+          shown!.channelId,
+        ),
       ).toBe('not_editable');
+      // Amsterdam's own choice ("all", set above) is untouched.
+      expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toBe('all');
+    });
+
+    it("an explicit Space list on another channel is stored when that channel's source has the Spaces (PR 4)", async () => {
+      await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
       const amsterdamId = (
         await q<{ id: string }>(
           `select id from channels where slug = 'amsterdam'`,
         )
       )[0]!.id;
-      // Amsterdam's own choice ("all", from the first approval) is untouched.
-      expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toBe('all');
+      const seen: { channelId: string; ids: readonly number[] }[] = [];
+      const plain = s;
+      try {
+        s = await h.makeServer(
+          {
+            AUTH_SERVER_SECRET: SECRET,
+            AUTH_SERVER_RESOURCES: `${t.API},${t.MCP}`,
+          },
+          {
+            pool: plain.pool,
+            // The app's check against the channel's own source: it has 7, not 8.
+            spacesExistInChannel: async (channelId, ids) => {
+              seen.push({ channelId, ids });
+              return ids.every((id) => id === 7);
+            },
+          },
+        );
+        await s.channelResourceSync;
+        expect((await connect(AMS, READ, [7, 8])).consent?.res.status).toBe(
+          400,
+        );
+        const r = await connect(AMS, READ, [7]);
+        expect(r.token?.status).toBe(200);
+        expect(decodeJwt(r.token!.body.access_token).space_grants).toEqual([7]);
+        expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toEqual([
+          7,
+        ]);
+        expect(seen.at(-1)).toEqual({ channelId: amsterdamId, ids: [7] });
+        // Hypha's Spaces are still checked in this database, never through the channel check.
+        seen.length = 0;
+        expect(
+          (await connect(t.MCP_HYPHA, READ, [2_000_000_000])).consent?.res
+            .status,
+        ).toBe(400);
+        expect(seen).toEqual([]);
+      } finally {
+        s = plain;
+      }
     });
   });
 

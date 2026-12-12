@@ -12,7 +12,9 @@ import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import {
   ADD_SOURCE_STATUSES,
   DEFAULT_SOURCE_ENVIRONMENT,
+  MAIN_SOURCE_PURPOSE,
   SOURCE_ENVIRONMENT_PATTERN,
+  SOURCE_PURPOSE_PATTERN,
   SOURCE_LEVELS,
   SOURCE_PROVIDERS,
   type AddSourceStatus,
@@ -39,6 +41,8 @@ export type AddSourceInput = {
   /** The connection string. Read from stdin or an environment variable by the entry point. */
   secret: string;
   environment?: string;
+  /** What the source is for: `main` (default, the one requests read) or another name (`matrix`). */
+  purpose?: string;
   level: SourceLevel;
   provider?: SourceProvider;
   region?: string;
@@ -87,6 +91,7 @@ export async function addSource(
   input: AddSourceInput,
 ): Promise<{ sourceId: string; secretRef: string; status: AddSourceStatus }> {
   const environment = input.environment ?? DEFAULT_SOURCE_ENVIRONMENT;
+  const purpose = input.purpose ?? MAIN_SOURCE_PURPOSE;
   const provider = input.provider ?? 'neon';
   const status = input.status ?? 'active';
   const tier = input.tier ?? 'app';
@@ -94,6 +99,11 @@ export async function addSource(
     throw new OpsError(
       'invalid',
       'environment must be lowercase letters, digits and "-"',
+    );
+  if (!SOURCE_PURPOSE_PATTERN.test(purpose))
+    throw new OpsError(
+      'invalid',
+      'purpose must be lowercase letters, digits and "-"',
     );
   if (!(SOURCE_LEVELS as readonly string[]).includes(input.level))
     throw new OpsError(
@@ -144,8 +154,8 @@ export async function addSource(
       );
       await tx.query(
         `insert into channel_sources
-           (id, channel_id, source_type, environment, level, provider, region, status, schema_version, secret_ref)
-         values ($1, $2, 'postgres', $3, $4, $5, $6, $7, $8, $9)`,
+           (id, channel_id, source_type, environment, level, provider, region, status, schema_version, secret_ref, purpose)
+         values ($1, $2, 'postgres', $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           sourceId,
           channel.id,
@@ -156,13 +166,14 @@ export async function addSource(
           status,
           input.schemaVersion ?? null,
           `enc:${encrypted.id}`,
+          purpose,
         ],
       );
     } catch (error) {
       if (isUniqueViolation(error))
         throw new OpsError(
           'conflict',
-          `channel "${channel.slug}" already has a ${environment} source`,
+          `channel "${channel.slug}" already has a ${purpose} ${environment} source`,
         );
       throw error;
     }
@@ -173,6 +184,7 @@ export async function addSource(
       detail: {
         channel: channel.slug,
         environment,
+        purpose,
         level: input.level,
         provider,
         region: input.region ?? null,
@@ -242,7 +254,7 @@ export function createOpsSecretStore(
  */
 export async function checkSource(
   ctx: OpsContext,
-  input: { channelSlug: string; environment?: string },
+  input: { channelSlug: string; environment?: string; purpose?: string },
 ): Promise<{
   sourceId: string;
   environment: string;
@@ -251,6 +263,7 @@ export async function checkSource(
   code?: string;
 }> {
   const environment = input.environment ?? DEFAULT_SOURCE_ENVIRONMENT;
+  const purpose = input.purpose ?? MAIN_SOURCE_PURPOSE;
   const { rows } = await ctx.pool.query<{
     id: string;
     channel_id: string;
@@ -259,14 +272,15 @@ export async function checkSource(
   }>(
     `select s.id, s.channel_id, s.secret_ref, s.status
        from channel_sources s join channels c on c.id = s.channel_id
-      where c.slug = $1 and s.source_type = 'postgres' and s.environment = $2`,
-    [input.channelSlug, environment],
+      where c.slug = $1 and s.source_type = 'postgres' and s.environment = $2
+        and s.purpose = $3`,
+    [input.channelSlug, environment, purpose],
   );
   const source = rows[0];
   if (!source)
     throw new OpsError(
       'not_found',
-      `channel "${input.channelSlug}" has no ${environment} source`,
+      `channel "${input.channelSlug}" has no ${purpose} ${environment} source`,
     );
   const base = { sourceId: source.id, environment };
   const store = createOpsSecretStore(ctx, {

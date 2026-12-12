@@ -226,6 +226,32 @@ run('sources and secrets', () => {
     expect((await source('argonauts', 'staging')).status).toBe('provisioning');
   });
 
+  it("a source has a purpose: 'main' by default; another purpose is a second source of the same environment (PR 4)", async () => {
+    const add = (over: Record<string, unknown>) =>
+      addSource(ctx, {
+        channelSlug: 'argonauts',
+        secret: CONN,
+        level: 'L1',
+        ...over,
+      } as never);
+    await refused(add({ purpose: 'Main!' }), 'invalid');
+    await refused(add({ purpose: '' }), 'invalid');
+    await add({});
+    expect((await source('argonauts', 'production')).purpose).toBe('main');
+    const mark = await t.auditMark(s.pool);
+    await add({ purpose: 'matrix' });
+    await refused(add({ purpose: 'matrix' }), 'conflict');
+    const { rows } = await s.pool.query(
+      `select s.purpose from channel_sources s join channels c on c.id = s.channel_id
+        where c.slug = 'argonauts' and s.environment = 'production' order by 1`,
+    );
+    expect(rows.map((r) => r.purpose)).toEqual(['main', 'matrix']);
+    const added = (await t.auditSince(s.pool, mark)).filter(
+      (event) => event.action === 'source.add',
+    );
+    expect(added).toMatchObject([{ detail: { purpose: 'matrix' } }]);
+  });
+
   it('checks a source: reads the secret (audited), connects, reports ok, never the string', async () => {
     await addSource(ctx, {
       channelSlug: 'argonauts',

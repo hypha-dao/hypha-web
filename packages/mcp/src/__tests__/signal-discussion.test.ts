@@ -396,6 +396,32 @@ describe('hypha_comment_signal', () => {
     expect(logs[0]).toMatchObject({ outcome: f.code, write: { personId: 1 } });
   });
 
+  it("the write line names the channel the person's local id belongs to", async () => {
+    const { deps, logs } = withComment(
+      vi.fn(async () => ({
+        ok: false as const,
+        code: 'discussion_unavailable' as const,
+        field: 'room',
+        message: 'raw',
+      })),
+    );
+    const channelId = '11111111-1111-4111-8111-111111111111';
+    if (deps.access.kind === 'caller') deps.access.channel = { id: channelId };
+    await comment(deps);
+    expect(logs[0]).toMatchObject({ write: { channelId, personId: 1 } });
+    // The emitted line keeps it; text that is not a channel id is dropped.
+    expect(buildToolLogLine(logs[0]!)).toMatchObject({
+      channelId,
+      personId: 1,
+    });
+    expect(
+      buildToolLogLine({
+        ...logs[0]!,
+        write: { ...logs[0]!.write, channelId: 'free text' } as never,
+      }),
+    ).not.toHaveProperty('channelId');
+  });
+
   it('the text for a cause Hypha cannot repair does not send the user to Hypha', () => {
     expect(ERRORS.notLinked.unmatched).not.toMatch(/open (this|the)/i);
     expect(ERRORS.notLinked.unmatched).toMatch(/Hypha team/);
