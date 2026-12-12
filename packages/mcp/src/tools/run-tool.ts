@@ -103,9 +103,13 @@ export async function runTool(
   const now = deps.now ?? Date.now;
   const started = now();
   const personId =
-    deps.access.kind === 'caller' ? deps.access.caller.person.id : undefined;
+    deps.access.kind === 'caller'
+      ? deps.access.caller.person.id
+      : deps.access.audit?.personId;
   const channelId =
-    deps.access.kind === 'caller' ? deps.access.channel?.id : undefined;
+    deps.access.kind === 'caller'
+      ? deps.access.channel?.id
+      : deps.access.audit?.channelId;
   const finish = (outcome: string, itemCount?: number, audit?: WriteAudit) =>
     deps.log({
       tool,

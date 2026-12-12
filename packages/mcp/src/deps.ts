@@ -65,7 +65,12 @@ export type Refusal = {
 export type McpAccess =
   /** `channel`: where the caller's local person id means something; for the write log line. */
   | { kind: 'caller'; caller: UserCaller; channel?: { id: string } }
-  | { kind: 'refused'; refusal: Refusal };
+  | {
+      kind: 'refused';
+      refusal: Refusal;
+      /** Who was refused, when known, for the write log line (ids only). */
+      audit?: { channelId?: string; personId?: number };
+    };
 
 export type McpFeatures = {
   listSpaces(

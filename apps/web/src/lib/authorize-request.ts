@@ -140,7 +140,12 @@ export type AuthorizeResult =
             caller: Extract<Caller, { kind: 'user' }>;
             channel: ResolvedChannel;
           }
-        | { kind: 'refused'; refusal: Refusal };
+        | {
+            kind: 'refused';
+            refusal: Refusal;
+            /** Who was refused, when known, for the write log line (ids only). */
+            audit?: { channelId?: string; personId?: number };
+          };
       /** For the log line only (allow-listed fields), never for decisions. */
       clientId: string;
     };

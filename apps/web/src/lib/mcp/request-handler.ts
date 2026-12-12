@@ -324,6 +324,7 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
             )
           : true;
       if (needed && !canBeGranted) {
+        // The tool's own audit line records this refusal (once), with who was refused.
         access = {
           kind: 'refused',
           refusal: {
@@ -331,14 +332,14 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
             message:
               'This substrate does not allow this app to write here. Ask the people who run the substrate to allow it.',
           },
+          audit:
+            authorized.access.kind === 'caller'
+              ? {
+                  channelId: authorized.access.channel.id,
+                  personId: authorized.access.caller.person.id,
+                }
+              : {},
         };
-        (deps.log ?? consoleLogger)({
-          tool: needed.tool,
-          outcome: 'insufficient_scope',
-          durationMs: 0,
-          clientId: authorized.clientId,
-          write: {},
-        });
       } else if (needed) {
         // A refused write still gets its audit line (ids only, never the arguments).
         const person =

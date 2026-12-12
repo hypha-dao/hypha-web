@@ -486,6 +486,16 @@ describe('the write tool and the step-up (#2744)', () => {
       );
       expect(createSignal).not.toHaveBeenCalled();
       await client.close();
+      // One audit line for the refused write, with who was refused (ids only).
+      const writes = made.logs.filter(
+        (l) => (l as { tool?: string }).tool === 'hypha_create_signal',
+      );
+      expect(writes).toEqual([
+        expect.objectContaining({
+          outcome: 'scope_not_allowed',
+          write: { channelId: HYPHA_ID, personId: 1 },
+        }),
+      ]);
     });
 
     it('a scope the authorization server cannot grant this app is refused too', async () => {
