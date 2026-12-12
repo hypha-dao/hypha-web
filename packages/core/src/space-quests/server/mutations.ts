@@ -455,20 +455,6 @@ export async function createSpaceQuest(
 
   if (!created) return { ok: false, error: 'invalid_input' };
 
-  if (input.draftId && !storedQuestChatRoomId(created.chatRoomId)) {
-    const latestDraft = await getSpaceQuestDraft(
-      { spaceSlug, draftId: input.draftId },
-      { db },
-    );
-    const draftRoom = storedQuestChatRoomId(latestDraft?.chatRoomId);
-    if (draftRoom) {
-      await linkQuestRoomIfNone(
-        { questId: created.id, spaceId: space.id, roomId: draftRoom },
-        { db },
-      );
-    }
-  }
-
   const deliverables = input.deliverables ?? [];
   if (deliverables.length > 0) {
     await db.insert(spaceQuestDeliverables).values(
@@ -542,6 +528,22 @@ export async function createSpaceQuest(
     links: [],
     ...originColumns,
   });
+
+  // After the quest row and its related writes exist, copy a draft room that
+  // landed while we were inserting. Submission does not wait on Matrix.
+  if (input.draftId && !storedQuestChatRoomId(created.chatRoomId)) {
+    const latestDraft = await getSpaceQuestDraft(
+      { spaceSlug, draftId: input.draftId },
+      { db },
+    );
+    const draftRoom = storedQuestChatRoomId(latestDraft?.chatRoomId);
+    if (draftRoom) {
+      await linkQuestRoomIfNone(
+        { questId: created.id, spaceId: space.id, roomId: draftRoom },
+        { db },
+      );
+    }
+  }
 
   const quest = await getSpaceQuestBySlug(
     { spaceSlug, questSlug: created.slug },

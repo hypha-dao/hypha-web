@@ -388,6 +388,40 @@ describe('quest create draft persistence', () => {
     expect(harness.deleteQuestDraftRequest).not.toHaveBeenCalled();
   });
 
+  it('stores the version returned by the unmount save', async () => {
+    seedSession(4);
+    harness.saveQuestDraftRequest.mockImplementation(
+      async ({ id }: { id?: number | null }) => ({
+        id: id ?? 4,
+        name: 'Quest test',
+        updatedAt: '2026-11-15T12:00:01.000Z',
+        authorPersonId: 7,
+        payload: {},
+      }),
+    );
+    const view = render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    view.unmount();
+
+    await waitFor(() => {
+      expect(harness.saveQuestDraftRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spaceSlug: SPACE,
+          id: 4,
+          keepalive: true,
+        }),
+      );
+    });
+    const stored = JSON.parse(
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+    );
+    expect(stored.draftId).toBe(4);
+    expect(stored.updatedAt).toBe('2026-11-15T12:00:01.000Z');
+  });
+
   it('asks to keep or discard on cancel', async () => {
     seedSession(4);
     render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
@@ -491,6 +525,7 @@ describe('quest create draft persistence', () => {
         pending: { step: 'goal', patch: { goal: pendingGoal } },
         checkpoint: null,
         draftId: 4,
+        updatedAt: '2026-11-09T20:02:00.000Z',
       }),
     );
     const fetchMock = vi.fn().mockResolvedValue({
@@ -660,6 +695,7 @@ describe('quest create draft persistence', () => {
         pending: { step: 'goal', patch: { goal: pendingGoal } },
         checkpoint: null,
         draftId: 4,
+        updatedAt: '2026-11-09T20:02:00.000Z',
       }),
     );
     const fetchMock = vi.fn().mockResolvedValue({

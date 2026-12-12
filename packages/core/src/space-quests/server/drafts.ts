@@ -222,12 +222,15 @@ export async function saveSpaceQuestDraft(
       eq(spaceQuestDrafts.spaceId, space.id),
       eq(spaceQuestDrafts.updatedAt, current.updatedAt),
     );
+    const nextUpdatedAt = new Date(
+      Math.max(now.getTime(), current.updatedAt.getTime() + 1),
+    );
     const [updated] = await db
       .update(spaceQuestDrafts)
       .set({
         name,
         payload: payload as Record<string, unknown>,
-        updatedAt: now,
+        updatedAt: nextUpdatedAt,
       })
       .where(updateFilter)
       .returning();

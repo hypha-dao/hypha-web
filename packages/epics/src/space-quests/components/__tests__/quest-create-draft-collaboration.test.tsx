@@ -191,43 +191,56 @@ function emptyDraft(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function matchingPayload() {
+  return {
+    draft: emptyDraft(),
+    messages: [
+      {
+        id: 'helper-1',
+        role: 'member',
+        senderName: 'Quest Helper',
+        text: 'What is the goal?',
+        timestamp: '2026-12-12T07:00:00.000Z',
+      },
+      {
+        id: 'user-1',
+        role: 'user',
+        text: 'Grow food together',
+        timestamp: '2026-12-12T07:01:00.000Z',
+      },
+    ],
+    step: 1,
+    pending: null,
+  };
+}
+
 function seedSession({
   draftId = 9,
   updatedAt = '2026-12-12T08:00:00.000Z',
   authorPersonId = 7,
   conflict = false,
+  conflictDraft = null,
 }: {
   draftId?: number | null;
   updatedAt?: string | null;
   authorPersonId?: number | null;
   conflict?: boolean;
+  conflictDraft?: {
+    id: number;
+    updatedAt: string;
+    payload: Record<string, unknown>;
+  } | null;
 } = {}) {
   window.sessionStorage.setItem(
     questCreateSessionKey(SPACE),
     JSON.stringify({
-      draft: emptyDraft(),
-      messages: [
-        {
-          id: 'helper-1',
-          role: 'member',
-          senderName: 'Quest Helper',
-          text: 'What is the goal?',
-          timestamp: '2026-12-12T07:00:00.000Z',
-        },
-        {
-          id: 'user-1',
-          role: 'user',
-          text: 'Grow food together',
-          timestamp: '2026-12-12T07:01:00.000Z',
-        },
-      ],
-      step: 1,
-      pending: null,
+      ...matchingPayload(),
       checkpoint: null,
       draftId,
       updatedAt,
       authorPersonId,
       conflict,
+      conflictDraft,
     }),
   );
 }
@@ -448,7 +461,12 @@ describe('collaborative quest create drafts', () => {
     );
     seedSession();
     render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
-    fireEvent.click(await screen.findByTestId('open-quest-discussion-button'));
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Shared garden');
+    harness.ensureQuestDraftRoom.mockClear();
+    harness.openCoherenceChat.mockClear();
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
 
     await waitFor(() => {
       expect(resolvers.length).toBeGreaterThan(0);
@@ -472,6 +490,15 @@ describe('collaborative quest create drafts', () => {
 
   it('persists the loaded updatedAt so a later save can send it', async () => {
     seedSession({ updatedAt: null });
+    harness.getQuestDraftRequest.mockResolvedValue({
+      id: 9,
+      name: 'Shared garden',
+      updatedAt: '2026-12-12T08:00:00.000Z',
+      authorPersonId: 7,
+      authorName: 'Vlad Hramtsov',
+      chatRoomId: null,
+      payload: matchingPayload(),
+    });
     render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
     expect(
       (await screen.findByTestId('draft-section-name')).textContent,
@@ -483,10 +510,65 @@ describe('collaborative quest create drafts', () => {
       );
       expect(stored.updatedAt).toBe('2026-12-12T08:00:00.000Z');
       expect(stored.authorPersonId).toBe(7);
+      expect(stored.conflict).not.toBe(true);
     });
     expect(harness.getQuestDraftRequest).toHaveBeenCalledWith(
       expect.objectContaining({ spaceSlug: SPACE, draftId: 9 }),
     );
+  });
+
+  it('keeps local edits when a versionless snapshot does not match the server payload', async () => {
+    harness.getQuestDraftRequest.mockResolvedValue(conflictDraft);
+    seedSession({ updatedAt: null });
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Shared garden');
+
+    await waitFor(() => {
+      expect(screen.getByTestId('quest-draft-reload-theirs')).toBeTruthy();
+    });
+    expect(screen.getByTestId('draft-section-name').textContent).toContain(
+      'Shared garden',
+    );
+    expect(screen.getByTestId('draft-section-name').textContent).not.toContain(
+      'Their garden',
+    );
+    expect(screen.getByTestId('quest-draft-save-status').textContent).toContain(
+      'This draft was updated by someone else. Your edits are still here.',
+    );
+    const stored = JSON.parse(
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+    );
+    expect(stored.conflict).toBe(true);
+    expect(stored.updatedAt).not.toBe(conflictDraft.updatedAt);
+    expect(stored.draft.name).toBe('Shared garden');
+  });
+
+  it('keeps conflicted local edits when reloading with ?draft=N', async () => {
+    harness.getQuestDraftRequest.mockResolvedValue(conflictDraft);
+    seedSession({
+      conflict: true,
+      conflictDraft: {
+        id: conflictDraft.id,
+        updatedAt: conflictDraft.updatedAt,
+        payload: conflictDraft.payload,
+      },
+    });
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={9} />);
+
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Shared garden');
+    expect(screen.getByTestId('draft-section-name').textContent).not.toContain(
+      'Their garden',
+    );
+    expect(screen.getByTestId('quest-draft-reload-theirs')).toBeTruthy();
+    expect(screen.getByTestId('quest-draft-keep-mine')).toBeTruthy();
+    expect(screen.getByTestId('quest-draft-save-status').textContent).toContain(
+      'This draft was updated by someone else. Your edits are still here.',
+    );
+    expect(harness.getQuestDraftRequest).not.toHaveBeenCalled();
   });
 
   it('lets a non-author leave without deleting the shared draft', async () => {

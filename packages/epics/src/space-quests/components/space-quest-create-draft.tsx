@@ -107,7 +107,9 @@ import {
   questCreateDraftIsWorthSaving,
   questCreateDraftPayload,
   questCreateSessionKey,
+  questCreateSessionsSharePayload,
   readQuestCreateSession,
+  readQuestCreateSessionFromDraftPayload,
   writeQuestCreateSession,
   type QuestCreateCheckpoint,
   type QuestCreateConflictDraft,
@@ -533,6 +535,70 @@ export function SpaceQuestCreateDraft({
   const saveDebouncePendingRef = useRef(false);
   const saveInFlightRef = useRef(false);
   const savingVisibleSinceRef = useRef<number | null>(null);
+
+  const beginConflictFromServerDraft = useCallback(
+    (row: {
+      id: number;
+      updatedAt: string;
+      authorPersonId?: number | null;
+      payload: QuestCreateConflictDraft['payload'] | Record<string, unknown>;
+    }) => {
+      serverDraftIdRef.current = row.id;
+      if (typeof row.authorPersonId === 'number') {
+        draftAuthorPersonIdRef.current = row.authorPersonId;
+      }
+      draftConflictRef.current = true;
+      saveDebouncePendingRef.current = false;
+      const snapshot: QuestCreateConflictDraft = {
+        id: row.id,
+        updatedAt: row.updatedAt,
+        payload: row.payload as QuestCreateConflictDraft['payload'],
+      };
+      draftConflictSnapshotRef.current = snapshot;
+      setDraftConflict(snapshot);
+      setDraftSaveState('conflict');
+    },
+    [],
+  );
+
+  const adoptServerDraftVersion = useCallback(
+    (
+      local: QuestCreateSession,
+      row: {
+        id: number;
+        updatedAt: string;
+        authorPersonId: number;
+        payload: unknown;
+      },
+    ): boolean => {
+      const serverSession = readQuestCreateSessionFromDraftPayload(
+        row.payload,
+        {
+          draftId: row.id,
+          updatedAt: row.updatedAt,
+          authorPersonId: row.authorPersonId,
+        },
+      );
+      if (
+        !serverSession ||
+        !questCreateSessionsSharePayload(local, serverSession)
+      ) {
+        beginConflictFromServerDraft({
+          id: row.id,
+          updatedAt: row.updatedAt,
+          authorPersonId: row.authorPersonId,
+          payload:
+            (row.payload as QuestCreateConflictDraft['payload']) ??
+            questCreateDraftPayload(local),
+        });
+        return false;
+      }
+      expectedUpdatedAtRef.current = row.updatedAt;
+      draftAuthorPersonIdRef.current = row.authorPersonId;
+      return true;
+    },
+    [beginConflictFromServerDraft],
+  );
   const showSaving = useCallback(() => {
     if (savingVisibleSinceRef.current == null) {
       savingVisibleSinceRef.current = Date.now();
@@ -572,8 +638,10 @@ export function SpaceQuestCreateDraft({
             draftId,
             getAccessToken: getAccessTokenRef.current,
           });
-          expectedUpdatedAtRef.current = row.updatedAt;
-          draftAuthorPersonIdRef.current = row.authorPersonId;
+          if (!adoptServerDraftVersion(session, row)) {
+            persistCreateSession();
+            return null;
+          }
         } catch {
           await settleSaving(saveGenerationRef.current, 'error');
           return null;
@@ -618,17 +686,7 @@ export function SpaceQuestCreateDraft({
           error.status === 409 &&
           error.draft
         ) {
-          serverDraftIdRef.current = error.draft.id;
-          draftAuthorPersonIdRef.current = error.draft.authorPersonId;
-          draftConflictRef.current = true;
-          saveDebouncePendingRef.current = false;
-          const snapshot = {
-            id: error.draft.id,
-            updatedAt: error.draft.updatedAt,
-            payload: error.draft.payload,
-          };
-          draftConflictSnapshotRef.current = snapshot;
-          setDraftConflict(snapshot);
+          beginConflictFromServerDraft(error.draft);
           persistCreateSession();
           await settleSaving(generation, 'conflict');
           return null;
@@ -640,6 +698,8 @@ export function SpaceQuestCreateDraft({
       }
     },
     [
+      adoptServerDraftVersion,
+      beginConflictFromServerDraft,
       currentCreateSession,
       persistCreateSession,
       settleSaving,
@@ -685,6 +745,45 @@ export function SpaceQuestCreateDraft({
       return;
     }
     if (resumeDraftId) {
+      const local = readQuestCreateSession(window.sessionStorage, key);
+      if (local?.conflict && local.draftId === resumeDraftId) {
+        applyCreateSession(local);
+        if (local.conflictDraft) {
+          holdSessionWrite.current = false;
+          draftHydratingRef.current = false;
+          setDraftHydrating(false);
+          persistCreateSession();
+          return;
+        }
+        let cancelled = false;
+        void (async () => {
+          try {
+            const row = await getQuestDraftRequest({
+              spaceSlug,
+              draftId: resumeDraftId,
+              getAccessToken: getAccessTokenRef.current,
+            });
+            if (cancelled) return;
+            beginConflictFromServerDraft(row);
+            persistCreateSession();
+          } catch {
+            if (cancelled) return;
+            if (!draftConflictSnapshotRef.current) {
+              draftConflictRef.current = false;
+              setDraftSaveState('error');
+            }
+          } finally {
+            if (!cancelled) {
+              draftHydratingRef.current = false;
+              holdSessionWrite.current = false;
+              setDraftHydrating(false);
+            }
+          }
+        })();
+        return () => {
+          cancelled = true;
+        };
+      }
       let cancelled = false;
       void (async () => {
         try {
@@ -715,8 +814,8 @@ export function SpaceQuestCreateDraft({
           persistCreateSession();
         } catch {
           if (cancelled) return;
-          const local = readQuestCreateSession(window.sessionStorage, key);
-          if (local) applyCreateSession(local);
+          const fallback = readQuestCreateSession(window.sessionStorage, key);
+          if (fallback) applyCreateSession(fallback);
           if (serverDraftIdRef.current && !expectedUpdatedAtRef.current) {
             setDraftSaveState('error');
           }
@@ -791,8 +890,7 @@ export function SpaceQuestCreateDraft({
             getAccessToken: getAccessTokenRef.current,
           });
           if (cancelled) return;
-          expectedUpdatedAtRef.current = row.updatedAt;
-          draftAuthorPersonIdRef.current = row.authorPersonId;
+          adoptServerDraftVersion(restored, row);
           persistCreateSession();
         } catch {
           if (cancelled) return;
@@ -810,7 +908,9 @@ export function SpaceQuestCreateDraft({
       };
     }
   }, [
+    adoptServerDraftVersion,
     applyCreateSession,
+    beginConflictFromServerDraft,
     persistCreateSession,
     resumeDraftId,
     spaceSlug,
@@ -897,13 +997,32 @@ export function SpaceQuestCreateDraft({
         .then(() =>
           saveQuestDraftRequest({
             spaceSlug,
-            id: serverDraftIdRef.current,
+            id: session.draftId,
             payload: questCreateDraftPayload(session),
-            expectedUpdatedAt: expectedUpdatedAtRef.current,
+            expectedUpdatedAt: session.updatedAt,
             getAccessToken: getAccessTokenRef.current,
             keepalive: true,
           }),
         )
+        .then((saved) => {
+          if (typeof window === 'undefined' || !saved?.updatedAt) return;
+          const storageKey = questCreateSessionKey(spaceSlug);
+          const stored = readQuestCreateSession(
+            window.sessionStorage,
+            storageKey,
+          );
+          if (
+            stored &&
+            stored.draftId === saved.id &&
+            questCreateSessionsSharePayload(stored, session)
+          ) {
+            writeQuestCreateSession(window.sessionStorage, storageKey, {
+              ...stored,
+              updatedAt: saved.updatedAt,
+              authorPersonId: saved.authorPersonId ?? stored.authorPersonId,
+            });
+          }
+        })
         .catch((error: unknown) => {
           if (error instanceof SpaceQuestRequestError && error.status === 409) {
             writeQuestCreateSession(

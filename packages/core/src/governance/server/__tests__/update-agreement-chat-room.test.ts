@@ -97,6 +97,62 @@ describe('updateAgreementBySlug chatRoomId is link-if-none', () => {
     expect(result.chatRoomId).toBe('!room-a:hs');
   });
 
+  it('returns the stored room when another writer links between read and update', async () => {
+    let selectCount = 0;
+    const db = {
+      select() {
+        return {
+          from() {
+            return {
+              where() {
+                return {
+                  limit: async () => {
+                    selectCount += 1;
+                    if (selectCount === 1) {
+                      return [
+                        { id: 9, chatRoomId: null, slug: 'quest-proposal' },
+                      ];
+                    }
+                    if (selectCount === 2) {
+                      return [{ chatRoomId: '!room-a:hs' }];
+                    }
+                    return [
+                      {
+                        id: 9,
+                        chatRoomId: '!room-a:hs',
+                        slug: 'quest-proposal',
+                      },
+                    ];
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+      update() {
+        return {
+          set() {
+            return {
+              where() {
+                return {
+                  returning: async () => [],
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as DatabaseInstance;
+
+    const result = await updateAgreementBySlug(
+      { slug: 'quest-proposal', chatRoomId: '!room-b:hs' },
+      { db },
+    );
+
+    expect(result.chatRoomId).toBe('!room-a:hs');
+  });
+
   it('does not UPDATE with an empty SET when only slug is passed', async () => {
     const updates: Array<{ set: Record<string, unknown> }> = [];
     const db = {

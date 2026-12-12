@@ -46,12 +46,15 @@ import { schemaCreateSpaceQuest } from '../../validation';
 /** Records every insert by table; selects return no rows. */
 function captureDb() {
   const inserts: { table: unknown; values: Record<string, unknown> }[] = [];
+  const ops: string[] = [];
   const db = {
     select: () => ({
       from: () => ({ where: () => Promise.resolve([]) }),
     }),
     insert: (table: unknown) => ({
       values: (values: Record<string, unknown> | Record<string, unknown>[]) => {
+        if (table === spaceQuests) ops.push('insert-quest');
+        if (table === spaceQuestUpdates) ops.push('insert-updates');
         for (const row of Array.isArray(values) ? values : [values]) {
           inserts.push({ table, values: row });
         }
@@ -69,7 +72,7 @@ function captureDb() {
   };
   const rowsOf = (table: unknown) =>
     inserts.filter((entry) => entry.table === table).map((e) => e.values);
-  return { db: db as never, rowsOf };
+  return { db: db as never, rowsOf, ops };
 }
 
 const actor = { id: 7, name: 'Ada Lovelace', avatarUrl: null };
@@ -205,13 +208,18 @@ describe('createSpaceQuest carries the draft discussion room', () => {
   });
 
   it('links a draft room opened after the first read, without blocking on Matrix', async () => {
-    vi.mocked(getSpaceQuestDraft)
-      .mockResolvedValueOnce({ id: 12, chatRoomId: null } as never)
-      .mockResolvedValueOnce({
-        id: 12,
-        chatRoomId: '!late:example.org',
-      } as never);
-    const { db } = captureDb();
+    const { db, ops } = captureDb();
+    vi.mocked(getSpaceQuestDraft).mockImplementation(async () => {
+      ops.push('read-draft');
+      if (ops.filter((op) => op === 'read-draft').length === 1) {
+        return { id: 12, chatRoomId: null } as never;
+      }
+      return { id: 12, chatRoomId: '!late:example.org' } as never;
+    });
+    linkQuestRoomIfNone.mockImplementation(async ({ roomId }) => {
+      ops.push('link-room');
+      return { linked: true, roomId };
+    });
     const input = schemaCreateSpaceQuest.parse({
       name: 'Garden',
       leadPersonId: 7,
@@ -225,6 +233,11 @@ describe('createSpaceQuest carries the draft discussion room', () => {
 
     expect(result.ok).toBe(true);
     expect(getSpaceQuestDraft).toHaveBeenCalledTimes(2);
+    const secondRead = ops.lastIndexOf('read-draft');
+    expect(ops.indexOf('insert-quest')).toBeGreaterThan(-1);
+    expect(ops.indexOf('insert-updates')).toBeGreaterThan(-1);
+    expect(secondRead).toBeGreaterThan(ops.indexOf('insert-updates'));
+    expect(ops.indexOf('link-room')).toBeGreaterThan(secondRead);
     expect(linkQuestRoomIfNone).toHaveBeenCalledWith(
       { questId: 4, spaceId: 3, roomId: '!late:example.org' },
       { db },

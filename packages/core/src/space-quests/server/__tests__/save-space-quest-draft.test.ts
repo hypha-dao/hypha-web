@@ -106,4 +106,63 @@ describe('saveSpaceQuestDraft concurrency', () => {
     }
     expect(db.update).not.toHaveBeenCalled();
   });
+
+  it('advances updatedAt by at least 1ms when now equals the current token', async () => {
+    const currentAt = new Date('2026-12-12T08:00:00.000Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(currentAt);
+    let setPatch: Record<string, unknown> | undefined;
+    const current = {
+      id: 9,
+      spaceId: 3,
+      updatedAt: currentAt,
+      authorPersonId: 2,
+      payload,
+      name: 'Garden',
+      chatRoomId: null,
+    };
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [current],
+          }),
+        }),
+      }),
+      update: () => ({
+        set: (patch: Record<string, unknown>) => {
+          setPatch = patch;
+          return {
+            where: () => ({
+              returning: async () => [
+                {
+                  ...current,
+                  updatedAt: patch.updatedAt,
+                },
+              ],
+            }),
+          };
+        },
+      }),
+    };
+    try {
+      const result = await saveSpaceQuestDraft(
+        {
+          spaceSlug: 'sandbox',
+          authorPersonId: 7,
+          id: 9,
+          expectedUpdatedAt: currentAt.toISOString(),
+          payload,
+        },
+        { db } as DbConfig,
+      );
+      expect(result.ok).toBe(true);
+      expect(setPatch?.updatedAt).toBeInstanceOf(Date);
+      expect((setPatch?.updatedAt as Date).getTime()).toBe(
+        currentAt.getTime() + 1,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

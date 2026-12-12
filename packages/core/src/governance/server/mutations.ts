@@ -86,7 +86,17 @@ export const updateAgreementBySlug = async (
           ),
         )
         .returning();
-      linkedRoom = linked?.chatRoomId?.trim() || requestedRoom;
+      const won = linked?.chatRoomId?.trim() || null;
+      if (won) {
+        linkedRoom = won;
+      } else {
+        const [latest] = await db
+          .select({ chatRoomId: documents.chatRoomId })
+          .from(documents)
+          .where(eq(documents.id, current.id))
+          .limit(1);
+        linkedRoom = latest?.chatRoomId?.trim() || requestedRoom;
+      }
     }
   }
 

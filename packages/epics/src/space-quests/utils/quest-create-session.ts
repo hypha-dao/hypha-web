@@ -367,6 +367,61 @@ export function questCreateDraftIsWorthSaving(
   return session.messages.length > 1;
 }
 
+export function readQuestCreateSessionFromDraftPayload(
+  payload: unknown,
+  meta: {
+    draftId: number;
+    updatedAt?: string | null;
+    authorPersonId?: number | null;
+  },
+): QuestCreateSession | null {
+  if (!payload || typeof payload !== 'object') return null;
+  return readQuestCreateSession(
+    {
+      getItem: () =>
+        JSON.stringify({
+          ...(payload as object),
+          draftId: meta.draftId,
+          updatedAt: meta.updatedAt ?? null,
+          authorPersonId: meta.authorPersonId ?? null,
+        }),
+    },
+    'draft-payload',
+  );
+}
+
+function omitNullishFields(
+  value: Record<string, unknown>,
+): Record<string, unknown> {
+  const next: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(value)) {
+    if (field != null) next[key] = field;
+  }
+  return next;
+}
+
+export function questCreateSessionsSharePayload(
+  left: QuestCreateSession,
+  right: QuestCreateSession,
+): boolean {
+  const normalize = (session: QuestCreateSession) => {
+    const restored = readQuestCreateSessionFromDraftPayload(
+      questCreateDraftPayload(session),
+      {
+        draftId: session.draftId ?? 1,
+        updatedAt: session.updatedAt,
+        authorPersonId: session.authorPersonId,
+      },
+    );
+    const payload = questCreateDraftPayload(restored ?? session);
+    return JSON.stringify({
+      ...payload,
+      draft: omitNullishFields(payload.draft as Record<string, unknown>),
+    });
+  };
+  return normalize(left) === normalize(right);
+}
+
 export function questCreateDraftPayload(session: QuestCreateSession) {
   return {
     draft: session.draft,
