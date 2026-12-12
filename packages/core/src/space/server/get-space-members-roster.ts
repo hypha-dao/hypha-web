@@ -332,6 +332,8 @@ export async function getSpaceMembersForHttpApi(
     typeof computed.host.web3SpaceId === 'number'
       ? computed.host.web3SpaceId
       : null;
+  // Delegates are independent of the member list: still load them when the
+  // on-chain member roster is empty.
   if (includeDelegates && web3SpaceId != null) {
     try {
       const delegatePeople = await loadDelegatePeople(

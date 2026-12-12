@@ -236,6 +236,9 @@ export function SpaceQuestCreateDraft({
   hrefs?: SpaceQuestCreateHrefs;
 }) {
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
+  const taskAssigneeMembers = useQuestSpaceMembers(spaceSlug, {
+    includeDelegates: true,
+  });
   const spaceMemberNames = useMemo(
     () => spaceMembers.map((m) => m.name),
     [spaceMembers],
@@ -2377,7 +2380,7 @@ export function SpaceQuestCreateDraft({
                           ) : null}
                           <QuestDraftMilestoneTasks
                             tasks={m.tasks ?? []}
-                            spaceMembers={spaceMembers}
+                            spaceMembers={taskAssigneeMembers}
                             onChange={(next) =>
                               setMilestones((current) =>
                                 current.map((row, rowIndex) =>

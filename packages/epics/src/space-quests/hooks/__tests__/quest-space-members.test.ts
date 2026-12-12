@@ -15,8 +15,14 @@ function person(over: Partial<Person> & { id: number; name: string }): Person {
 }
 
 describe('questSpaceMembersPageUrl', () => {
-  it('asks the members API for space delegates as well as members', () => {
-    expect(questSpaceMembersPageUrl('qa-tasks', 2, 100)).toBe(
+  it('omits includeDelegates for default member pickers', () => {
+    expect(questSpaceMembersPageUrl('qa-tasks', 1, 100)).toBe(
+      '/api/v1/spaces/qa-tasks/members?page=1&pageSize=100',
+    );
+  });
+
+  it('asks the members API for space delegates only when requested', () => {
+    expect(questSpaceMembersPageUrl('qa-tasks', 2, 100, true)).toBe(
       '/api/v1/spaces/qa-tasks/members?page=2&pageSize=100&includeDelegates=true',
     );
   });

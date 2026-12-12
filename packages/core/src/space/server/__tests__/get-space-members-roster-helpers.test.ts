@@ -194,6 +194,15 @@ describe('extraDelegateAddresses', () => {
       ),
     ).toEqual(['0xbbb0000000000000000000000000000000000002']);
   });
+
+  it('keeps delegates when the member address list is empty', () => {
+    expect(
+      extraDelegateAddresses(
+        [],
+        ['0xBBB0000000000000000000000000000000000002'],
+      ),
+    ).toEqual(['0xbbb0000000000000000000000000000000000002']);
+  });
 });
 
 describe('appendPersonEntries', () => {
@@ -227,5 +236,20 @@ describe('appendPersonEntries', () => {
     expect(
       merged.map((entry) => entry.member_kind === 'person' && entry.person.id),
     ).toEqual([10, 22]);
+  });
+
+  it('returns delegates when there are no member entries', () => {
+    const delegate = {
+      id: 22,
+      name: 'Grace',
+      slug: 'grace',
+      links: [],
+      createdAt: new Date('2020-01-01'),
+      updatedAt: new Date('2020-01-01'),
+    };
+    const merged = appendPersonEntries([], [delegate]);
+    expect(
+      merged.map((entry) => entry.member_kind === 'person' && entry.person.id),
+    ).toEqual([22]);
   });
 });

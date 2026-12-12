@@ -189,12 +189,15 @@ export function questSpaceMembersPageUrl(
   spaceSlug: string,
   page: number,
   pageSize: number,
+  includeDelegates = false,
 ): string {
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
-    includeDelegates: 'true',
   });
+  if (includeDelegates) {
+    params.set('includeDelegates', 'true');
+  }
   return `/api/v1/spaces/${encodeURIComponent(spaceSlug)}/members?${params}`;
 }
 
@@ -216,17 +219,27 @@ export function questAssigneeRosterFromPeople(
 }
 
 /**
- * Space-scoped roster for quest pickers: on-chain members and delegates of
- * this space from `/api/v1/spaces/[spaceSlug]/members?includeDelegates=true`.
- * Not the network people directory.
+ * Space-scoped roster for quest pickers from
+ * `/api/v1/spaces/[spaceSlug]/members`. Direct members by default. Pass
+ * `includeDelegates: true` only for quest-task assignee pickers — quest
+ * lead/member IDs still have to be direct members.
  */
-export function useQuestSpaceMembers(spaceSlug: string | undefined) {
+export function useQuestSpaceMembers(
+  spaceSlug: string | undefined,
+  options?: { includeDelegates?: boolean },
+) {
+  const includeDelegates = options?.includeDelegates === true;
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
   const viewerKey = authLoading ? null : user?.id ?? 'anonymous';
 
   const { data } = useSWR(
     spaceSlug && viewerKey
-      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'assignees', viewerKey]
+      ? [
+          SPACE_QUESTS_SWR_KEY,
+          spaceSlug,
+          includeDelegates ? 'assignees' : 'members',
+          viewerKey,
+        ]
       : null,
     async ([, slug]) => {
       const headers = await authHeaders(getAccessToken);
@@ -236,7 +249,7 @@ export function useQuestSpaceMembers(spaceSlug: string | undefined) {
 
       for (let page = 1; page <= maxPages; page += 1) {
         const response = await fetch(
-          questSpaceMembersPageUrl(slug, page, pageSize),
+          questSpaceMembersPageUrl(slug, page, pageSize, includeDelegates),
           { headers },
         );
         if (!response.ok) {

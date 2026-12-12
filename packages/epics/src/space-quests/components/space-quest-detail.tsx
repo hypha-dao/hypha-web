@@ -1366,6 +1366,9 @@ export function SpaceQuestDetail({
   );
   const { overview: questList } = useSpaceQuests(spaceSlug);
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
+  const taskAssigneeMembers = useQuestSpaceMembers(spaceSlug, {
+    includeDelegates: true,
+  });
   const { spaceTokens } = useQuestRewardTokenCatalog(spaceSlug);
   const [editingModal, setEditingModal] = useState<EditingModal>(null);
   const [taskModal, setTaskModal] = useState<{
@@ -2245,7 +2248,7 @@ export function SpaceQuestDetail({
           questName={quest.name}
           locale={locale}
           milestones={quest.milestones}
-          spaceMembers={spaceMembers}
+          spaceMembers={taskAssigneeMembers}
           canEdit={canEditTasks}
           boardHref={boardHrefWithFilters}
           breadcrumb={{ space: quest.spaceTitle, quest: quest.name }}
@@ -2262,7 +2265,7 @@ export function SpaceQuestDetail({
         <QuestTaskBoard
           tasks={quest.tasks}
           milestones={quest.milestones}
-          spaceMembers={spaceMembers}
+          spaceMembers={taskAssigneeMembers}
           filters={taskFilters}
           onFiltersChange={(next) => {
             const liveSearch =
@@ -2312,7 +2315,7 @@ export function SpaceQuestDetail({
         questName={quest.name}
         spaceName={quest.spaceTitle}
         milestones={quest.milestones}
-        spaceMembers={spaceMembers}
+        spaceMembers={taskAssigneeMembers}
         initialMilestoneId={taskModal.milestoneId}
         initialStatus={taskModal.status}
         onCreate={createTask}
