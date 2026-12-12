@@ -1,6 +1,9 @@
 import 'server-only';
 
-import { determineEnvironment } from '../../coherence/lib/determine-environment';
+import {
+  deploymentEnvironment,
+  determineEnvironmentWithFallback,
+} from '../../coherence/lib/determine-environment';
 import { Environment } from '../../coherence/types';
 import { getAppBaseUrl } from '../../common/server/get-app-url';
 
@@ -21,10 +24,19 @@ export function matrixEnvironmentFallbackOrder(
 }
 
 export function preferredMatrixEnvironment(): Environment {
-  const fromUrl = determineEnvironment(getAppBaseUrl());
-  if (fromUrl) return fromUrl;
-  const vercel = process.env.VERCEL_ENV;
-  if (vercel === 'production') return Environment.PRODUCTION;
-  if (vercel === 'preview') return Environment.PREVIEW;
-  return Environment.DEVELOPMENT;
+  return deploymentEnvironment({
+    appUrl: getAppBaseUrl(),
+    vercelEnv: process.env.VERCEL_ENV,
+  });
+}
+
+/**
+ * The environment for a request: from its URL, and for a host the app does
+ * not name (a Space on its own domain), the deployment's environment.
+ */
+export function requestMatrixEnvironment(requestUrl: string): Environment {
+  return determineEnvironmentWithFallback(
+    requestUrl,
+    preferredMatrixEnvironment(),
+  );
 }
