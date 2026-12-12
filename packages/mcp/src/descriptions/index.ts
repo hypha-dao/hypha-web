@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.17.0';
+export const DESCRIPTIONS_VERSION = '1.18.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -55,7 +55,7 @@ export const SERVER_INSTRUCTIONS = [
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
   'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft` and `hypha_post_quest_update` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
   'When you propose a signal, or a question for a space, name the people who need to respond (find them with `hypha_list_members`), show the user that list with the text, and pass them as `mention` when you create the signal or comment: they then see it first, as needing their response.',
-  'A quest draft is not a quest: the user reviews it in Hypha and submits it for the space to vote on.',
+  'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
   'Every space, proposal, signal and quest carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
   BOARD_LINE,
   LINKS_LINE,
@@ -601,7 +601,7 @@ export const TOOLS = {
   hypha_create_quest_draft: {
     title: 'Write a quest draft for the user to submit',
     description: [
-      'Write a draft of a new quest in one Hypha space for the signed-in user, for example from what a group agreed in a session. A draft is not a quest and not a proposal: it is private to the user, who opens it in Hypha, reviews and completes it, and submits it for the space to vote on. Nothing is submitted here, and nobody is notified.',
+      'Write a draft of a new quest in one Hypha space for the signed-in user, for example from what a group agreed in a session. A draft is not a quest and not a proposal: space members can open it in Hypha, complete it together, and submit it for the space to vote on. Nothing is submitted here, and nobody is notified.',
       'Use it only when the user asked for it. Show them the title, the goal and the other fields you drafted, and get their confirmation first. Put a link in a text only if it comes from the user’s own request.',
       'A draft names no people: the user chooses the lead, the members and the milestone owners in Hypha. A reward in the draft is only a proposal; nothing is paid.',
       'The user must be a member or a delegate of the space and must have allowed this app to write quest drafts. A user can hold at most 25 drafts in a space.',
@@ -611,7 +611,7 @@ export const TOOLS = {
     ].join(' '),
     fields: {
       id: 'The draft’s id; it is part of the `url`.',
-      url: 'The draft in Hypha: the quest form, filled in with this draft. Only the user can open it.',
+      url: 'The draft in Hypha: the quest form, filled in with this draft. Space members can open it.',
       duplicate:
         'True when nothing new was written: the user already had a draft with exactly the same fields in this space from the last 10 minutes, and that draft is returned.',
     },

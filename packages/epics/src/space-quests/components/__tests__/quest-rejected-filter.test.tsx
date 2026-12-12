@@ -169,6 +169,7 @@ vi.mock('@hypha-platform/core/client', () => ({
   useSignalWorkflow: () => ({ workflow: undefined }),
   useSpaceProposalsWeb3Rpc: () => ({ spaceProposalsIds: undefined }),
   useWithdrawnProposalsWeb3Rpc: () => ({ withdrawnProposalsIds: undefined }),
+  useMe: () => ({ person: { id: 7, name: 'Ada', surname: 'Lovelace' } }),
   useSpaceBySlug: () => ({
     space: {
       slug: 'sandbox',

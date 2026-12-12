@@ -16,6 +16,7 @@ import {
   readableQuestErrorMessage,
   bulletsToMarkdownList,
   useMe,
+  ensureQuestRoom,
   type QuestHealthState,
   type QuestPatchStatus,
   type QuestRecord,
@@ -1401,8 +1402,7 @@ export function SpaceQuestDetail({
     // Recording the slug then blocks the open once the error clears.
     if (error) return;
     if (readOnly) return;
-    // Proposed and rejected quests have no discussion room.
-    if (!quest || quest.status === 'proposed') return;
+    if (!quest) return;
     if (!quest.chatRoomId?.trim()) return;
     if (autoOpenedDiscussionRef.current === quest.slug) return;
     autoOpenedDiscussionRef.current = quest.slug;
@@ -1534,9 +1534,6 @@ export function SpaceQuestDetail({
   );
 
   const openDiscussion = () => {
-    // The quest room is created when the quest is accepted. Proposed,
-    // rejected, and draft quests have no discussion on this page.
-    if (quest.status === 'proposed') return;
     if (openingDiscussionRef.current) return;
     openingDiscussionRef.current = true;
     if (typeof window !== 'undefined' && window.innerWidth < 1200) {
@@ -1554,16 +1551,22 @@ export function SpaceQuestDetail({
       try {
         roomId = snapshot.chatRoomId?.trim() || null;
         if (!roomId) {
-          // The detail request retries provisioning for an accepted quest
-          // whose room was missed. Use that room; do not create one here.
-          const latest = await refresh();
-          if (
-            latest &&
-            typeof latest === 'object' &&
-            'slug' in latest &&
-            typeof latest.chatRoomId === 'string'
-          ) {
-            roomId = latest.chatRoomId.trim() || null;
+          try {
+            const ensured = await ensureQuestRoom(
+              { spaceSlug, questSlug: snapshot.slug },
+              getAccessToken,
+            );
+            roomId = ensured.roomId.trim() || null;
+          } catch {
+            const latest = await refresh();
+            if (
+              latest &&
+              typeof latest === 'object' &&
+              'slug' in latest &&
+              typeof latest.chatRoomId === 'string'
+            ) {
+              roomId = latest.chatRoomId.trim() || null;
+            }
           }
         }
       } catch (error) {
@@ -1900,7 +1903,7 @@ export function SpaceQuestDetail({
         />
       </header>
 
-      {!readOnly && quest.status !== 'proposed' ? (
+      {!readOnly ? (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"

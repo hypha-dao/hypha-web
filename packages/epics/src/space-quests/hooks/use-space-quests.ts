@@ -2,6 +2,7 @@
 
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
+  parseQuestDraftChatSlug,
   readableQuestErrorMessage,
   type Person,
   type QuestRecord,
@@ -23,6 +24,9 @@ export type QuestDraftListItem = {
   id: number;
   name: string;
   updatedAt: string;
+  authorPersonId: number;
+  authorName: string;
+  chatRoomId: string | null;
 };
 
 export type QuestDraftRecord = QuestDraftListItem & {
@@ -102,12 +106,21 @@ export function useSpaceQuests(spaceSlug: string | undefined) {
   };
 }
 
+/** Quest-by-slug fetch key. Draft chat slugs are not quest records. */
+export function spaceQuestDetailSlug(
+  questSlug: string | null | undefined,
+): string | null {
+  if (!questSlug) return null;
+  return parseQuestDraftChatSlug(questSlug) == null ? questSlug : null;
+}
+
 export function useSpaceQuestDetail(
   spaceSlug: string | undefined,
   questSlug: string | null | undefined,
 ) {
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
   const viewerKey = authLoading ? null : user?.id ?? 'anonymous';
+  const questDetailSlug = spaceQuestDetailSlug(questSlug);
 
   const {
     data,
@@ -115,8 +128,8 @@ export function useSpaceQuestDetail(
     isLoading,
     mutate: refresh,
   } = useSWR(
-    spaceSlug && questSlug && viewerKey
-      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'detail', questSlug, viewerKey]
+    spaceSlug && questDetailSlug && viewerKey
+      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'detail', questDetailSlug, viewerKey]
       : null,
     async ([, slug, , qSlug]) => {
       const headers = await authHeaders(getAccessToken);
@@ -292,6 +305,7 @@ export class SpaceQuestRequestError extends Error {
     readonly status: number,
     readonly code: string | null,
     readonly path: Array<string | number> | null = null,
+    readonly draft: QuestDraftRecord | null = null,
   ) {
     super(message);
     this.name = 'SpaceQuestRequestError';
@@ -310,19 +324,30 @@ async function requestError(response: Response, fallback: string) {
   let code: string | null = null;
   let message = fallback;
   let path: Array<string | number> | null = null;
+  let draft: QuestDraftRecord | null = null;
   try {
     const body = (await response.json()) as {
       error?: string;
       code?: string;
       path?: unknown;
+      draft?: QuestDraftRecord;
     };
     code = body.code ?? null;
     path = questErrorPath(body.path);
     message = readableQuestErrorMessage(body.error || fallback);
+    if (body.draft && typeof body.draft === 'object') {
+      draft = body.draft;
+    }
   } catch {
     // Non-JSON error body
   }
-  return new SpaceQuestRequestError(message, response.status, code, path);
+  return new SpaceQuestRequestError(
+    message,
+    response.status,
+    code,
+    path,
+    draft,
+  );
 }
 
 export async function createSpaceQuestRequest({
@@ -430,8 +455,8 @@ export async function deleteSpaceQuestRequest({
 }
 
 /**
- * The signed-in viewer's drafts. `enabled: false` (a delivery without the
- * create flow) fetches nothing and reports the list as not visible.
+ * Space quest drafts visible to members. `enabled: false` (a delivery without
+ * the create flow) fetches nothing and reports the list as not visible.
  */
 export function useMyQuestDrafts(
   spaceSlug: string | undefined,
@@ -495,12 +520,14 @@ export async function saveQuestDraftRequest({
   spaceSlug,
   id,
   payload,
+  expectedUpdatedAt,
   getAccessToken,
   keepalive = false,
 }: {
   spaceSlug: string;
   id?: number | null;
   payload: z.infer<typeof schemaQuestCreateDraftPayload>;
+  expectedUpdatedAt?: string | null;
   getAccessToken?: () => Promise<string | null | undefined>;
   keepalive?: boolean;
 }): Promise<QuestDraftRecord> {
@@ -508,7 +535,15 @@ export async function saveQuestDraftRequest({
   const response = await fetch(`/api/v1/spaces/${spaceSlug}/quests/drafts`, {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify(id ? { id, payload } : { payload }),
+    body: JSON.stringify(
+      id
+        ? {
+            id,
+            payload,
+            expectedUpdatedAt,
+          }
+        : { payload },
+    ),
     keepalive,
   });
   if (!response.ok) {

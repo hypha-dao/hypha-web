@@ -92,7 +92,7 @@ describe.skipIf(!HAS_DB)('quest draft write store (database)', () => {
     expect(r.kind).toBe('created');
     const id = (r as { id: number }).id;
     const read = await drafts.getSpaceQuestDraft(
-      { spaceSlug: `${PREFIX}-space`, draftId: id, authorPersonId: person },
+      { spaceSlug: `${PREFIX}-space`, draftId: id },
       { db },
     );
     expect(read).toMatchObject({
@@ -156,7 +156,7 @@ describe.skipIf(!HAS_DB)('quest draft write store (database)', () => {
 
   it('the cap holds, also when calls race', async () => {
     const held = (await drafts.listSpaceQuestDrafts(
-      { spaceSlug: `${PREFIX}-space`, authorPersonId: person },
+      { spaceSlug: `${PREFIX}-space` },
       { db },
     ))!.length;
     const cap = held + 2;

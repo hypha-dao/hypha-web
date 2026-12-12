@@ -52,11 +52,13 @@ const WRITES: [string, string][] = [
   ['POST', `${Q}/drafts`],
   ['GET', `${Q}/drafts/12`],
   ['DELETE', `${Q}/drafts/12`],
+  ['POST', `${Q}/drafts/12/room`],
   ['POST', `${Q}/draft-assist`],
   ['POST', Q],
   ['PATCH', `${Q}/my-quest`],
   ['DELETE', `${Q}/my-quest`],
   ['POST', `${Q}/my-quest/updates`],
+  ['POST', `${Q}/my-quest/room`],
 ];
 
 describe('quest write list: a login host whose client lists `quest`', () => {
@@ -76,6 +78,10 @@ describe('quest write list: a login host whose client lists `quest`', () => {
       ['POST', `${Q}/drafts/12`],
       ['PATCH', `${Q}/drafts/12`],
       ['PUT', `${Q}/drafts/12`],
+      ['GET', `${Q}/drafts/12/room`],
+      ['DELETE', `${Q}/drafts/12/room`],
+      ['GET', `${Q}/my-quest/room`],
+      ['PATCH', `${Q}/my-quest/room`],
       ['GET', `${Q}/draft-assist`],
       ['PATCH', `${Q}/draft-assist`],
       ['PUT', Q],
